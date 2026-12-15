@@ -42,6 +42,7 @@ header{position:sticky;top:0;z-index:5}[data-fallback]{outline:1px dashed #98763
 @media (max-width:480px){#workspace .panel button{width:100%}#workspace dl{grid-template-columns:1fr}#workspace dd{margin-bottom:.25rem}}
 #workspace .ws-reasons{margin:.1rem 0 0;padding-inline-start:1.1rem}#workspace .ws-reasons li{margin:.15rem 0}
 #workspace .ws-hint{display:block;font-size:.85em;color:#5b6b62;margin-top:.1rem}
+#workspace .ws-item-picker{min-width:0}#workspace .ws-item-picker .ws-field{grid-template-columns:minmax(0,1fr)}#workspace .ws-item-picker select{min-width:0}#workspace .ws-item-selection{min-width:0;max-width:24rem;overflow-wrap:anywhere}
 #workspace .ws-demo{display:grid;gap:.2rem;margin-top:.75rem}#workspace .ws-demo p{margin:0;max-width:none;color:inherit;font-weight:500}#workspace .ws-mark{letter-spacing:.02em}
 #workspace .ws-unverified{background:#fbefec;border-inline-start-color:#8a3b2a;color:#5a2a1c}
 #workspace .ws-offline{max-width:none;margin-top:.75rem;padding:.55rem .8rem;border-radius:.4rem;background:#e9eef6;border-inline-start:.3rem solid #2f4f7a;color:#1c2f4a;font-weight:600}

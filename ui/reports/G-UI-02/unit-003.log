@@ -1,0 +1,174 @@
+$ npm test
+
+> core10-foundation@0.1.0 test
+> node --test tests/*.test.mjs
+
+✔ exact version, canonical scope specificity and precise decimal comparison; no effect permission (2.491165ms)
+✔ source, assignment, revocation, scope conflict, mandatory independence and currency hold (0.88751ms)
+✔ nonmonetary class never receives a synthetic amount/currency; no default settings (1.429696ms)
+✔ R02 definition review intent remains distinct from historical selector and generated approval (6.882415ms)
+✔ exact typed approval parameters and bytes; no default policy or invented authority (3.119028ms)
+✔ PublishPolicy and AdoptWorkshopRelease exact selected input wire are distinct and immutable (2.056318ms)
+✔ M041: required_reviewer_count is a whole number 1..20; absent only on versions proposed before M041 (0.552862ms)
+✔ the browser preview rules agree with the server parser on a battery of values (drift guard) (2.684101ms)
+✔ the alternative independence option is never accepted and nothing is selected by default (1.124532ms)
+✔ all three language profiles carry every settings string, and none is empty (1.61363ms)
+✔ the alternative option is accepted only where the server catalog offers it; mandatory review can never be disabled by the browser (0.459483ms)
+✔ workspaces must be exactly server-shaped {tenant_id,scope_id} UUID pairs; action keys follow the server key rule (0.463289ms)
+✔ support lifecycle panel (042 D1): no default, consequences shown, only the person's choice is forwarded, controls follow capabilities (26.693757ms)
+✔ catalog has no invented values: only independence has recommended/alternative options; the alternative is refused when mandatory (1.313443ms)
+✔ unconfigured is SETUP_REQUIRED; proposals are versioned, chained, audited and never effective on their own (6.528789ms)
+✔ B2: a published version is never withdrawn by the service; an unpublished proposal still can be (2.676721ms)
+✔ fail closed: no authority, forged/absent authorization, bad values, mandatory independence, duplicate open proposal, rollback (5.085232ms)
+✔ tampered or foreign history holds the scope; histories do not leak across tenants or scopes (0.89427ms)
+✔ effectivenessFrom: only a CURRENT_QUALIFIED release backing the version makes it effective; every other case is not effective (1.436587ms)
+✔ authorizeRead needs current READ authority; no authority, forged tokens, or an unconfigured service never authorize (0.388348ms)
+✔ request, vote and register run as the bearer and return only references (2.991328ms)
+✔ unknown, extra or malformed fields are refused before any database call; the client can never name a reviewer, stage or approval state (5.054857ms)
+✔ without lifecycle dependencies, without a bearer, or when the dependency refuses, every workflow operation is held uniformly (0.689115ms)
+✔ M041: a proposal without a valid reviewer count is held uniformly (403) and never reaches the service, with or without a valid bearer (0.972926ms)
+✔ support lifecycle (042 D1): read, request and apply run as the bearer, carry only their own fields, never a quorum, and refuse uniformly (1.570526ms)
+✔ an absolute browser login endpoint must match the trusted provider issuer (9.968535ms)
+✔ the browser SDK transport stops redirects and refuses out-of-provider destinations before sending (34.773413ms)
+✔ the browser receives the same canonical absolute endpoint verified by the server (28.590859ms)
+✔ clean independent build outputs have identical manifests and executable JS imports (3577.705046ms)
+✔ exact versioned envelope and deterministic semantic payload hash (2.503874ms)
+✔ unknown version, malformed values and undeclared fields fail validation (4.388196ms)
+✔ current principal and scope are required, including every supplied dimension (0.63891ms)
+✔ FT09 exposes only its selected read-only status to the browser (1.058494ms)
+✔ public shell, closed server routes and private cache policy (57.938052ms)
+✔ scope test adapters and forwarded identity headers cannot create an ERP session (20.663349ms)
+✔ A/v1 binds the exact server-reserved root, ownership evidence and complete provisioning wire, review only (4.062281ms)
+✔ A/v1 denies cross-tenant, non-root, independent class, malformed custody and mismatched subject (12.411728ms)
+✔ exact reviewed registration fields and generated approval linkage; never a native approval (4.875891ms)
+✔ qualified adoption preserves original lineage and rejects missing/changed proof or ineligible source (2.068696ms)
+✔ full lifecycle, exact replay returns the original receipt without a second write (7.808692ms)
+✔ fail closed without qualification, policy, authorization or with a bad policy (3.484732ms)
+✔ stages cannot be skipped, repeated under a new key or reordered (4.023494ms)
+✔ adopter must be a distinct current authority from the publisher (0.71931ms)
+✔ failed revalidation rolls the whole step back (no record, no receipt) (0.341638ms)
+✔ a store that does not persist the qualified fields is rejected and rolled back (0.421026ms)
+✔ qualification time window must be inside the configured maximum age (0.256512ms)
+✔ verifyCurrent holds unless adopted, same tenant, fresh and authority is currently verified (3.340388ms)
+✔ drives selectApprovalPolicy only through current authority; revocation removes the route input (7.307137ms)
+✔ synthetic native review request and vote persistence, exact replay and quorum without business effects (46.388444ms)
+✔ missing authority, self-review, wrong scope, changed source/digest, revoked replay and rollback fail closed (19.177116ms)
+✔ synthetic serialized contention allows only one stale-version vote to commit (9.010773ms)
+✔ exact signed bytes, key identity, binding and current authority all required (4.786214ms)
+✔ synthetic server root reservation, independent native review and atomic owned-only effect with exact retry (12.112755ms)
+✔ synthetic provisioning denies missing proof, substituted platform review, wrong tenant, self-review, held capability and conflict (21.790491ms)
+✔ synthetic rollback on authority revocation or malformed entitlement; concurrent exact retries apply once (13.548799ms)
+✔ overview summarises only READ-authorized, well-formed actions with their real state and effective limit (8.970495ms)
+✔ overview refuses missing bearer, extra or missing fields, bad ids, an absent adapter and any database refusal uniformly (1.196789ms)
+✔ named workspace lists are accepted, anything else is rejected (1.085464ms)
+✔ actions read from the shared catalog; without a reviewed resource the original key is shown, never a synthesized label (42.453625ms)
+✔ controls follow the caller’s own capabilities; read-only shows none (0.458852ms)
+✔ overview derives status from the versions and effective settings it read, with the service's rule (1.068919ms)
+✔ history that cannot be verified reports SETUP_REQUIRED and never leaks versions (0.562326ms)
+✔ a failure in one action's reads holds the whole overview uniformly and keeps actions independent (0.587593ms)
+✔ without an injected effectiveness check nothing is EFFECTIVE (route contract) (0.579071ms)
+✔ an action without READ is omitted and none of its data is read before the READ check resolves (20.355818ms)
+✔ OLS-T02: exactly three independent profiles with invariant names in order, and the bundle passes release qualification (9.395085ms)
+✔ OLS-T04: no Romanized Bengali anywhere; Bengali and Eng-Bng sentences are in Bengali script (3.044756ms)
+✔ OLS-T08 / T16: one central term dictionary; each term renders the same approved wording in every key and avoided words never appear (3.844295ms)
+✔ OLS-T11 / T32: every text the shipped shell and panel render is registered in the shared catalog for all three profiles (1.268295ms)
+✔ OLS-T18: a missing resource uses the approved fallback visibly with a redacted diagnostic; a missing key never shows a raw key (3.048041ms)
+✔ OLS-T19 / T20 / PARITY-01: typed templates format counts by profile and pass canonical values and original names through unchanged (3.931784ms)
+✔ templates: placeholders must match across profiles; malformed templates and mismatches fail qualification (13.768006ms)
+✔ preference: device choice first (legacy values kept), then the explicit release default; no default means the neutral chooser (0.765929ms)
+✔ meaning parity: threshold wording matches enforcement (review at or above the amount) and resumption is not reported as ended (1.080687ms)
+✔ no assumed-language placeholder text in the page: catalog-driven nodes are empty until a language resolves (0.342469ms)
+✔ additional native signatures bind exact role, lane scope or tenant and independently certified ceremony (7.332941ms)
+✔ platform bootstrap separates native version, canonical payload hash and review basis (7.899512ms)
+✔ canonical hashes preserve submitted strings and cover the exact review field set (0.589076ms)
+✔ accepts each selected channel, bounded Unicode name and optional origin and evidence (12.870601ms)
+✔ closed pre-tenant envelope rejects scope, identity, consent and grant assertions (16.496922ms)
+✔ rejects wrong formats, contradictory hash, unknown version and invalid dates (1.019105ms)
+✔ checked input cannot change while an authoritative caller looks up its review (0.345834ms)
+✔ selected wire preserves exact decimal strings, scoped UUIDs and Unicode field paths (6.452872ms)
+✔ closed envelope/payload, protocol version, value bounds and hash fail closed (8.437151ms)
+✔ membership selection binds actor and exactly one current tenant root (1.010151ms)
+✔ HTTP authenticates before parsing, keeps default shell locked and grants no effects (84.553174ms)
+✔ existing backends can own a database connection (5.715005ms)
+✔ independent distinct canonical quorum and ordered stages; no database write or approval receipt (6.265183ms)
+✔ cross-tenant, changed digest, route drift, stale version, scope and self-review fail closed (2.230125ms)
+✔ altered or forged history cannot satisfy a prior stage, admit duplicates or reopen a terminal stage (3.205846ms)
+✔ selected rule-definition review-only wire and tenant ReviewAction wire are parsed without producing a vote (3.105626ms)
+✔ bootstrap, apply version, minted approval, wrong scope and unbound extra fields fail the scoped input parser (1.747487ms)
+✖ UI-C01 the workspace catalog passes the full release check of the shared language system (34.897784ms)
+✔ UI-C02 every screen, op, hold reason, outcome and field shown has words in all three languages (59.871647ms)
+✔ UI-C03 input: only listed fields, nothing defaulted, empty optional left out, start-now marker (0.989741ms)
+✔ UI-C04 one idempotency key per attempt: same input keeps it, a change or a committed receipt renews it (0.26875ms)
+✔ UI-C05 refusals become plain messages; only a well-formed hold key is passed on (0.281107ms)
+✔ UI-C06 the screens add no second status landmark to the shared page (the shell owns role=status) (3.83448ms)
+✔ UI-C07 every writer refusal token the B02 screens can meet has plain words in all three languages (2.474379ms)
+✔ UI-C08 input kinds of B02-C: whole numbers, one value per line, ticked server rows (0.441086ms)
+✔ UI-C09 every reason a profile plan can carry (043/053 compile_manifest) has plain words in all three languages (0.446784ms)
+✔ UI-C10 every writer refusal token the B03 master-data screens can meet has plain words in all three languages (0.401878ms)
+✔ UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches, plain words for every refusal (0.914729ms)
+✔ UI-C12 UI-00: DEMO environment only from every ruled server field; confirm tick; offline words; every server op is on a screen (1.071173ms)
+✔ UI-C13 MC04 UI acceptance: the coverage manifest is current and every route op has a screen, words in three languages and a test (387.356276ms)
+✔ UI-C14 money steps: a C1E01 enforcement refusal is "not approved" with its key, and every S11 and review refusal has plain words (0.853599ms)
+✔ UI-C15 B02-E business and sites: every refusal token the hierarchy and site writers raise has plain words in all three languages (36.739923ms)
+✔ UI-C16 B02-F members and reviewer roles: every refusal token of AddMember, RegisterRoleKey and AssignRoleKey has plain words (5.562949ms)
+✔ UI-C17 B02-G devices: every refusal token of EnrollDevice and RevokeDevice has plain words; the screen fills the holder from the server (3.786989ms)
+✔ UI-C18 B02-H where I work: every refusal token of SwitchContext, ResolveScope and GrantAuthority has plain words; places and grants are filled from the server (5.703468ms)
+✔ UI-C19 UI-B04-S1 books (PROVISIONAL): refusal words, dates, and approvals used only as approved (0.735032ms)
+✔ UI-C20 MC04-UI001-01 request and review words, version, held paths and confirmations (0.688994ms)
+✔ MC04-UI002-03/05 native configuration keys, words and no command or private helper (0.576116ms)
+✔ MC04-UI003-04 evidence records only a confirmed intent and keeps the other branches held (0.731046ms)
+✔ UI-R01 unknown ops and wrong methods are refused uniformly; the prefix is not probe-able (1.758284ms)
+✔ UI-R02 authentication and exact body shape are checked before any adapter call (0.61894ms)
+✔ UI-R03 the catalog lists every op with its server outcome; HELD and REAL_ONLY commands never reach the database (2.533987ms)
+✔ UI-R04 a supported command forwards only validated input and the caller key; the receipt is returned as committed or replayed (1.411007ms)
+✔ UI-R05 reads take no idempotency key and return the adapter rows (0.943142ms)
+✔ UI-R06 database refusals become plain codes; no database text, detail or stack leaks (1.497546ms)
+✔ UI-R07 receipts carry only primitive, JSON-safe values (no database objects pass through) (0.596557ms)
+✔ UI-R08 B02-C: DefineAttribute takes only offered kinds and types, allowed values as unique text; held configuration and activation never reach the database (0.467645ms)
+✔ UI-R09 B03-A: master-data commands forward only their typed fields; malformed input never reaches the database; held branches never do (0.573402ms)
+✔ MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact selectors and explicit instants (12.888539ms)
+✔ MC04-UI003-02 C301 accepts only the six typed inputs, scope belongs to the envelope (0.96912ms)
+✔ S05C-0002 returns only the signed subject and respects ordinary bearer syntax (15.563104ms)
+✔ S05C-0002 refuses missing credentials, malformed credentials and a different signer (1.490516ms)
+✔ S05C-0002 enforces the configured issuer, audience, algorithm and subject (7.449223ms)
+✔ S05C-0002 requires expiration and checks the server clock on each use (4.074076ms)
+✔ incomplete trust configuration cannot produce a verifier (0.676726ms)
+✔ the local trust configuration accepts only public key material (0.199777ms)
+✔ S05C-0470 checks the current provider session on each use of a signed user token (4.995245ms)
+✔ a stalled provider check ends with no effects and a later request succeeds (5134.840859ms)
+✔ unsigned pending access check restarts on visibility restore and ignores the stale reply (28.553013ms)
+ℹ tests 134
+ℹ suites 0
+ℹ pass 133
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8300.940373
+
+✖ failing tests:
+
+test at tests/ui-workspace-client.test.mjs:12:1
+✖ UI-C01 the workspace catalog passes the full release check of the shared language system (34.897784ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + [
+  +   'avoided_term:ws.hold.EVIDENCE_PAIR_NOT_ADMITTED',
+  +   'avoided_term:ws.hold.OPENING_INTENT_KIND_NOT_ADMITTED'
+  + ]
+  - []
+
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-client.test.mjs:13:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'avoided_term:ws.hold.EVIDENCE_PAIR_NOT_ADMITTED', 'avoided_term:ws.hold.OPENING_INTENT_KIND_NOT_ADMITTED' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit 1

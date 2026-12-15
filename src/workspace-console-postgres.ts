@@ -6,6 +6,7 @@
 // effects are the writer's. Reads come from the provisional UI-xx read functions (ui/migrations), which re-prove authority the same way.
 import type postgres from 'postgres';
 import {bindSubject} from './subject-assertion.ts';
+import {isUuid} from './contract.ts';
 import type {WorkspaceConsoleDeps} from './workspace-console-route.ts';
 
 type Verify=(authorization:string)=>Promise<string|null>;
@@ -60,7 +61,69 @@ const transition=(to:'WITHDRAW'|'EXPIRE')=>async({q,s,t,i,k}:Ctx)=>{
     ${i.expected_version as number}::bigint,${k})`);
   return {request_id:r.subject_ref,transition:to,state:r.state,version:r.version,transition_id:r.transition_id,audit_seq:r.audit_seq,replayed:r.replayed};};
 
+// C190 is a single response, never an arbitrary list. A shape change is unavailable until reviewed.
+function exact(value:unknown,fields:string[]):value is In{
+  return !!value&&typeof value==='object'&&Object.getPrototypeOf(value)===Object.prototype&&
+    Object.keys(value).length===fields.length&&fields.every(k=>Object.hasOwn(value,k));
+}
+const count=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+// C74 joins api._instant(finite cutoff) and a nonnegative bigint. Compare the
+// canonical decimal strings by length and digits to retain every microsecond.
+function validWatermark(value:unknown):value is string{
+  if(typeof value!=='string'||value.length>39)return false;
+  const parts=/^(-?)(0|[1-9][0-9]{0,18})#(0|[1-9][0-9]{0,18})$/.exec(value);
+  if(!parts)return false;
+  const [,sign,micros,sequence]=parts;
+  const within=(digits:string,max:string)=>digits.length<max.length||(digits.length===max.length&&digits<=max);
+  // At the latest PG17 timestamp extract(epoch) rounds up before truncation.
+  return (sign ? micros!=='0'&&within(micros,'210866803200000000') : within(micros,'9224318016000000000'))&&
+    within(sequence,'9223372036854775807');
+}
+export function projectScopedResult(raw:unknown,scope:string,key:string){
+  const fields=['scope_id','projection_key','coverage_state','reason_key','rows','next_cursor'];
+  const hasSnapshot=exact(raw,[...fields,'snapshot_id']);
+  if(!hasSnapshot&&!exact(raw,fields))return unavailable();
+  const {scope_id,projection_key,coverage_state,reason_key,rows,next_cursor}=raw;
+  if(scope_id!==scope||projection_key!==key||next_cursor!==null||!Array.isArray(rows))return unavailable();
+  const base={scope_id,projection_key,coverage_state,reason_key,next_cursor};
+  if(!hasSnapshot){
+    if(rows.length!==0||!((coverage_state==='UNKNOWN'&&(reason_key==='NO_METRIC_DEFINITION'||reason_key==='NO_SNAPSHOT'))||
+      (coverage_state==='HELD'&&reason_key==='PROJECTION_READ_NOT_BUILT')))return unavailable();
+    return {...base,rows:[]};
+  }
+  // 069 / HW5 boundary only. Positive producer acceptance needs the combined tree.
+  const {snapshot_id}=raw;
+  if(!isUuid(snapshot_id)||rows.length!==1||!exact(rows[0],['eligible_count','covered_count','unknown_count',
+    'coverage_state','coverage_ratio','source_watermark','manifest_digest']))return unavailable();
+  const row=rows[0];
+  const {eligible_count,covered_count,unknown_count,coverage_ratio,source_watermark,manifest_digest}=row;
+  if(row.coverage_state!==coverage_state||!validWatermark(source_watermark)||
+    typeof manifest_digest!=='string'||!/^[0-9a-f]{64}$/.test(manifest_digest))return unavailable();
+  if(coverage_state==='UNKNOWN'){
+    // A missing source has no counts. An evaluated empty set has three actual zero counts.
+    const absent=reason_key==='TRACKING_MANDATORY_SOURCE_ABSENT'&&
+      eligible_count===null&&covered_count===null&&unknown_count===null;
+    const empty=reason_key==='NO_ELIGIBLE_SET'&&eligible_count===0&&covered_count===0&&unknown_count===0;
+    if(coverage_ratio!==null||!(absent||empty))return unavailable();
+  }else{
+    if(!count(eligible_count)||eligible_count===0||!count(covered_count)||!count(unknown_count)||
+      covered_count>eligible_count||unknown_count!==eligible_count-covered_count)return unavailable();
+    if(unknown_count===0){
+      if(coverage_state!=='COMPLETE'||reason_key!==null)return unavailable();
+    }else if(coverage_state!=='PARTIAL'||reason_key!=='REQUIRED_SOURCE_NOT_COVERED')return unavailable();
+    if(!exact(coverage_ratio,['numerator','denominator'])||
+      coverage_ratio.numerator!==covered_count||coverage_ratio.denominator!==eligible_count)return unavailable();
+  }
+  return {...base,snapshot_id,rows:[{eligible_count,covered_count,unknown_count,coverage_state,source_watermark,manifest_digest,
+    coverage_ratio:coverage_ratio===null?null:{numerator:coverage_ratio.numerator,denominator:coverage_ratio.denominator}}]};
+}
+
 const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
+  read_scoped_projection:async({q,s,t,sc,i})=>{
+    const request={scope_id:sc,projection_key:i.projection_key,page_size:i.page_size};
+    const {result}=one(await q<{result:unknown}[]>`SELECT api.read_scoped_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS result`);
+    return projectScopedResult(result,sc,i.projection_key as string);
+  },
   status:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_workspace_status(${s},${t}::uuid,${sc}::uuid)`}),
   my_authority:async({q,s,t,sc,i})=>({rows:await q`SELECT * FROM api.ui_my_authority(${s},${t}::uuid,${sc}::uuid,${i.actions as string[]}::text[])`}),
   staff:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_staff_authority(${s},${t}::uuid,${sc}::uuid)`}),
@@ -111,6 +174,16 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // 058 only records an intent. COMMITTED/REPLAYED is the transport outcome, never a financial effect.
+  open_evidence_intent:async({q,s,t,sc,i,k})=>{
+    const {intent_kind,intent_key,target_key,version_key,target_digest,expires_at}=i;
+    const request={scope_id:sc,intent_kind,intent_key,target_key,version_key,target_digest,expires_at};
+    const {intent_id,command_receipt_id,audit_seq,replayed}=one(await q<Record<string,unknown>[]>`SELECT intent_id,command_receipt_id,audit_seq,replayed
+      FROM api.open_evidence_intent(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+    if(typeof intent_id!=='string'||typeof command_receipt_id!=='string'||typeof replayed!=='boolean'||!(/^[1-9]\d*$/).test(String(audit_seq)))
+      return unavailable();
+    return {intent_id,command_receipt_id,audit_seq,replayed,state:'RECORDED'};
+  },
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
   // at the workspace's root scope. ASSIGN carries no reason and REVOKE no end time, exactly as the writer requires.
   add_member:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.add_member(${s},${t}::uuid,${i.principal_id as string}::uuid,
@@ -230,7 +303,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
 
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):WorkspaceConsoleDeps{
   // A command first passes the DEMO gate (UI-06, MC04 DEMO-ENV-r1): without this database's live synthetic marker it is refused HELD
-  // ENVIRONMENT_NOT_DEMO in the same transaction, before the writer runs, so nothing is written. UI-002 also requires this marker even though it is read-only.
+  // ENVIRONMENT_NOT_DEMO in the same transaction. The UI-002 and UI-004 reads require the same marker.
   const run=async<T>(authorization:string,tenantId:string,scopeId:string,input:In,key:string,demoGate:boolean,work:(c:Ctx)=>Promise<T>):Promise<T>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -238,7 +311,8 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify):Workspace
       return work({q,s,t:tenantId,sc:scopeId,i:input,k:key});}) as Promise<T>;
   };
   return {
-    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',op==='resolve_effective_configuration',f):Promise.reject(new Error('unavailable'));},
+    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',
+      op==='resolve_effective_configuration'||op==='read_scoped_projection',f):Promise.reject(new Error('unavailable'));},
     command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
   };
 }

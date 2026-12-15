@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "fdee181256b04deffa771942d01158b729f8be204124aec45b6019a6e135d85b",
- "inputs": 108,
+ "source_sha256": "eb971749d6c8a39be7a22680b4a5b27e3457665ddd5d9353c4160d045e2acccf",
+ "inputs": 115,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 172,
-  "covered": 172,
-  "held": 101,
-  "gap_functions": 61
+  "ops": 177,
+  "covered": 177,
+  "held": 104,
+  "gap_functions": 59
  },
  "ops": [
   {
@@ -52,6 +52,8 @@
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui_003_browser.py",
+    "ui/tests/ui_004_browser.py",
     "ui/tests/ui_00_browser.py",
     "ui/tests/ui_b02a_browser.py",
     "ui/tests/ui_b02b_browser.py",
@@ -71,6 +73,8 @@
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
+    "{lang}-intent-recorded-{width}",
+    "{lang}-projection-unknown-{width}",
     "{lang}-30-demo-banner",
     "EN-31-offline",
     "EN-33-desktop-forms",
@@ -120,7 +124,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -145,11 +150,15 @@
    "language_keys": [],
    "tests": [
     "ui/tests/ui-b02a-postgres.mjs",
+    "ui/tests/ui_003_browser.py",
+    "ui/tests/ui_004_browser.py",
     "ui/tests/ui_b02a_browser.py",
     "tests/ui-workspace-client.test.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
+    "{lang}-intent-recorded-{width}",
+    "{lang}-projection-unknown-{width}",
     "{lang}-01-overview",
     "{lang}-02-staff",
     "BN-03-grant-receipt",
@@ -2719,6 +2728,282 @@
    "covered": true
   },
   {
+   "op": "open_evidence_intent",
+   "route": "POST /api/v1/workspace/open_evidence_intent",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "058 proves OpenEvidenceIntent at the selected scope",
+   "screens": [
+    {
+     "screen": "evidence",
+     "as": "action"
+    }
+   ],
+   "fields": [
+    {
+     "name": "intent_kind",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "intent_key",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "target_key",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "version_key",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "target_digest",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "expires_at",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "confirm",
+     "type": "confirm",
+     "optional": false,
+     "sent": false
+    }
+   ],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_evidence_intent",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.intent_kind",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.intent_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.target_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.version_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.target_digest",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.intent_expiry",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.confirm",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/lib-ui-restored.mjs",
+    "ui/tests/ui-003-postgres.mjs",
+    "ui/tests/ui_003_browser.py",
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-intent-recorded-{width}"
+   ],
+   "covered": true
+  },
+  {
+   "op": "register_evidence_artifact",
+   "route": "POST /api/v1/workspace/register_evidence_artifact",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "RegisterEvidenceArtifact",
+   "held_reason": "EVIDENCE_PAIR_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "evidence",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "database_function": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_evidence_artifact",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.hold.EVIDENCE_PAIR_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-003-postgres.mjs",
+    "ui/tests/ui_003_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-intent-recorded-{width}"
+   ],
+   "covered": true
+  },
+  {
+   "op": "open_opening_intent",
+   "route": "POST /api/v1/workspace/open_opening_intent",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "OpenEvidenceIntent",
+   "held_reason": "OPENING_INTENT_KIND_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "evidence",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "database_function": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_opening_intent",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.hold.OPENING_INTENT_KIND_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui_003_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-intent-recorded-{width}"
+   ],
+   "covered": true
+  },
+  {
+   "op": "open_other_rule_intent",
+   "route": "POST /api/v1/workspace/open_other_rule_intent",
+   "kind": "command",
+   "outcome": "HELD",
+   "action": "OpenEvidenceIntent",
+   "held_reason": "RULE_DEFINITION_FAMILY_NOT_ADMITTED",
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "evidence",
+     "as": "action"
+    }
+   ],
+   "fields": [],
+   "database_function": null,
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_other_rule_intent",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.hold.RULE_DEFINITION_FAMILY_NOT_ADMITTED",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui_003_browser.py",
+    "tests/ui-workspace-client.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-intent-recorded-{width}"
+   ],
+   "covered": true
+  },
+  {
+   "op": "read_scoped_projection",
+   "route": "POST /api/v1/workspace/read_scoped_projection",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": "ReadScopedProjection",
+   "held_reason": null,
+   "authority": "059 proves ReadScopedProjection at the selected scope",
+   "screens": [
+    {
+     "screen": "projections",
+     "as": "scoped projection lookup"
+    }
+   ],
+   "fields": [
+    {
+     "name": "projection_key",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "page_size",
+     "type": "int",
+     "optional": true,
+     "sent": true
+    }
+   ],
+   "database_function": "api.read_scoped_projection",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.read_scoped_projection",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.projection_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.page_size",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/lib-ui-restored.mjs",
+    "ui/tests/ui-004-postgres.mjs",
+    "ui/tests/ui_004_browser.py",
+    "tests/ui-workspace-client.test.mjs",
+    "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [
+    "{lang}-projection-unknown-{width}"
+   ],
+   "covered": true
+  },
+  {
    "op": "openings",
    "route": "POST /api/v1/workspace/openings",
    "kind": "read",
@@ -2920,7 +3205,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -4518,6 +4804,14 @@
     {
      "screen": "workplace",
      "as": "list"
+    },
+    {
+     "screen": "projections",
+     "as": "selected place"
+    },
+    {
+     "screen": "evidence",
+     "as": "selected place"
     }
    ],
    "fields": [],
@@ -5300,6 +5594,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui_b04_browser.py",
     "ui/tests/ui_b04s1_browser.py"
@@ -5310,7 +5605,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5377,11 +5673,18 @@
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
+    "ui/tests/ui_b04s1_browser.py",
     "tests/ui-workspace-client.test.mjs"
    ],
-   "screenshots": [],
+   "screenshots": [
+    "{lang}-62-books",
+    "EN-63-chart-set",
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
+   ],
    "covered": true
   },
   {
@@ -5467,7 +5770,8 @@
    "screenshots": [
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5569,6 +5873,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b04s1_browser.py"
@@ -5576,7 +5881,8 @@
    "screenshots": [
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5605,6 +5911,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui_b04s1_browser.py",
     "tests/ui-workspace-client.test.mjs"
@@ -5612,7 +5919,8 @@
    "screenshots": [
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -5645,6 +5953,7 @@
     }
    ],
    "tests": [
+    "ui/tests/q08-books.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "ui/tests/ui-b04s1-postgres.mjs",
     "ui/tests/ui_b04_browser.py",
@@ -5657,7 +5966,8 @@
     "{lang}-45-ledger-held",
     "{lang}-62-books",
     "EN-63-chart-set",
-    "EN-64-period-review"
+    "EN-64-period-review",
+    "{lang}-Q08-books-{width}"
    ],
    "covered": true
   },
@@ -8185,16 +8495,8 @@
    "migration": "055_configuration_engine.sql"
   },
   {
-   "function": "api.open_evidence_intent",
-   "migration": "058_b03_effect_core_and_evidence_intent.sql"
-  },
-  {
    "function": "api.register_evidence_artifact",
    "migration": "058_b03_effect_core_and_evidence_intent.sql"
-  },
-  {
-   "function": "api.read_scoped_projection",
-   "migration": "059_b03_rpt_read_core.sql"
   },
   {
    "function": "api.register_party_contact",

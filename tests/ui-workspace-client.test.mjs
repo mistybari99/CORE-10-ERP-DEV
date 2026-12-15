@@ -35,8 +35,80 @@ test('UI-C03 input: only listed fields, nothing defaulted, empty optional left o
   assert.ok(!('note' in r.input)&&!('extra' in r.input));
   assert.match(r.input.valid_to,/^2026-12-20T10:30:00[+-]\d{2}:\d{2}$/);
   assert.equal(buildInput(a,{reason:'x',delegable:true,'valid_from:mode':'later',valid_from:'',valid_to:'bad'}).missing.join(),'valid_from,valid_to');
-  assert.equal(localInstant('2026-02-30T10:00')!==null,true,'calendar normalisation is the server\'s job; shape only here');
+  assert.equal(localInstant('2026-02-30T10:00'),null,'never send a normalized calendar date');
   assert.equal(localInstant('10:00'),null);
+});
+
+// The device's zone is part of the input. Restore the test worker's zone even on a failed assertion.
+function inZone(zone, check) {
+  const before = process.env.TZ;
+  try {
+    process.env.TZ = zone;
+    check();
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
+}
+
+test('MC06-UI02-R03 reject skipped and repeated minutes, including half-hour changes', () => {
+  inZone('America/New_York', () => {
+    for (const minute of ['2027-03-14T02:00','2027-03-14T02:30','2027-03-14T02:59',
+      '2027-11-07T01:00','2027-11-07T01:30','2027-11-07T01:59']) {
+      assert.equal(localInstant(minute), null, minute);
+    }
+  });
+  inZone('Australia/Lord_Howe', () => {
+    assert.equal(localInstant('2027-04-04T01:45'), null);
+    assert.equal(localInstant('2027-10-03T02:15'), null);
+    assert.equal(localInstant('2027-04-04T02:00'), '2027-04-04T02:00:00+10:30');
+  });
+  inZone('Pacific/Apia', () => assert.equal(localInstant('2011-12-30T12:00'), null));
+});
+
+test('MC06-UI02-R03 reject normalized dates and preserve real local offsets at the boundaries', () => {
+  inZone('America/New_York', () => {
+    for (const [local, offset] of [['2027-03-14T01:59','-05:00'],['2027-03-14T03:00','-04:00'],
+      ['2027-11-07T00:59','-04:00'],['2027-11-07T02:00','-05:00']]) {
+      assert.equal(localInstant(local), local + ':00' + offset);
+    }
+  });
+  inZone('Asia/Dhaka', () => {
+    for (const local of ['2027-03-14T02:30','2027-11-07T01:30','2028-02-29T00:00']) {
+      assert.equal(localInstant(local), local + ':00+06:00');
+    }
+    for (const bad of ['2027-02-30T12:00','2027-02-29T00:00','2027-00-01T00:00','2027-13-01T12:00',
+      '2027-02-01T24:00','2027-03-01T09:60','2027-03-01T09:00Z','0000-01-01T00:00']) {
+      assert.equal(localInstant(bad), null, bad);
+    }
+  });
+});
+
+test('MC06-UI02-R03 ambiguous expiry, later start and optional DATETIME facts block submission', () => {
+  inZone('America/New_York', () => {
+    const action = {fields: [{name:'expires_at',type:'instant'}, {name:'valid_from',type:'start'},
+      {name:'fact:seen',type:'fact',fact:{key:'seen',kind:'DATETIME',required:false}}]};
+    const entry = local => ({expires_at:local, 'valid_from:mode':'later', valid_from:local, 'fact:seen':local});
+    for (const bad of ['2027-11-07T01:30','2027-03-14T02:30','2027-02-30T09:00']) {
+      const result = buildInput(action, entry(bad));
+      assert.deepEqual(result.missing, ['expires_at','valid_from','fact:seen']);
+      assert.deepEqual(result.input, {});
+    }
+    const iso = '2027-03-14T03:00:00-04:00';
+    assert.deepEqual(buildInput(action, entry('2027-03-14T03:00')).input,
+      {expires_at:iso, valid_from:iso, values:[{key:'seen',kind:'DATETIME',value:iso}]});
+    const now = buildInput(action, {...entry('2027-03-14T03:00'), 'valid_from:mode':'now',
+      valid_from:'2027-11-07T01:30', 'fact:seen':''});
+    assert.deepEqual(now.missing, []);
+    assert.deepEqual(now.input, {expires_at:iso, valid_from:NOW});
+  });
+});
+
+test('MC06-UI02-R03 invalid local time guidance is available without fallback', () => {
+  for (const lang of PROFILE_IDS) {
+    const msg = createLanguage(bundle, lang).resolve('ws.invalidLocalTime', {fields:'expiration'});
+    assert.ok(!msg.missing && !msg.fallback && msg.text.includes('expiration'), lang);
+  }
 });
 
 test('UI-C04 one idempotency key per attempt: same input keeps it, a change or a committed receipt renews it', ()=>{
@@ -339,5 +411,96 @@ test('MC04-UI002-03/05 native configuration keys, words and no command or privat
       const k='ws.'+group+'.'+word,r=lang.resolve(k,{});
       assert.ok(!r.missing&&!r.fallback,p+' '+k);
     }
+  }
+});
+
+test('MC04-UI003-04 evidence records only a confirmed intent and keeps the other branches held',()=>{
+  const s=SCREENS.find(x=>x.id==='evidence');
+  assert.deepEqual(s.authority,['OpenEvidenceIntent']);
+  const form=s.actions.find(x=>x.op==='open_evidence_intent');
+  const input={intent_kind:'RULE_DEFINITION',intent_key:'proof',target_key:'APPROVAL',version_key:'r1',
+    target_digest:'0'.repeat(64),expires_at:'2030-03-01T14:00'};
+  const built=buildInput(form,{...input,scope_id:'wrong',artifact:'never'});
+  assert.deepEqual(built.missing,['confirm']);
+  assert.deepEqual(built.input,{...input,expires_at:localInstant(input.expires_at)});
+  for(const op of ['register_evidence_artifact','open_opening_intent','open_other_rule_intent']){
+    assert.ok(s.actions.some(a=>a.op===op));assert.equal(CONSOLE_OPS[op].outcome,'HELD');
+  }
+  for(const lang of PROFILE_IDS)for(const key of ['ws.intentRecorded','ws.intentReplay','ws.field.intent_id','ws.field.intent_expiry',
+    'ws.value.CAPABILITY_BLUEPRINT','ws.value.RULE_DEFINITION','ws.value.state.RECORDED','ws.reason.evidence_intent_expiry_not_future'])
+    assert.ok(createLanguage(bundle,lang).has(key),key);
+});
+
+test('MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls',()=>{
+  const screen=SCREENS.find(s=>s.id==='projections');
+  assert.deepEqual(screen.authority,['ReadScopedProjection']);
+  assert.equal(screen.lookup.op,'read_scoped_projection');
+  assert.equal(screen.actions,undefined);
+  assert.equal(CONSOLE_OPS[screen.lookup.op].kind,'read');
+  for(const lang of PROFILE_IDS){
+    const l=createLanguage(bundle,lang);
+    for(const key of ['ws.value.NO_METRIC_DEFINITION','ws.field.source_watermark','ws.hold.PROJECTION_NOT_INTEGRATED',
+      'ws.hold.PROJECTION_READ_NOT_BUILT','ws.field.projection_key','ws.field.page_size',
+      ...['UNKNOWN','HELD','COMPLETE','PARTIAL'].map(k=>'ws.value.coverage_state.'+k)])assert.ok(l.has(key),key);
+  }
+});
+
+test('MC04-UI02-R01 projection reasons are distinct and localized without fallback',()=>{
+  const reasons=['NO_METRIC_DEFINITION','NO_SNAPSHOT','TRACKING_MANDATORY_SOURCE_ABSENT',
+    'NO_ELIGIBLE_SET','REQUIRED_SOURCE_NOT_COVERED','PROJECTION_READ_NOT_BUILT'];
+  for(const profile of PROFILE_IDS){
+    const l=createLanguage(bundle,profile);
+    const text=reasons.map(reason=>{
+      const r=l.resolve('ws.value.'+reason,{});
+      assert.ok(!r.missing&&!r.fallback&&r.text.trim()&&!r.text.includes(reason),profile+' '+reason);
+      if(profile!=='EN')assert.match(r.text,/\p{Script=Bengali}/u);
+      return r.text;
+    });
+    assert.equal(new Set(text).size,reasons.length);
+    assert.doesNotMatch(l.t('ws.value.coverage_state.PARTIAL'),/কিছু তথ্য পাওয়া গেছে/);
+  }
+});
+
+test('MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator',async()=>{
+  const {projectionDetails}=await import('../web/workspace.js');
+  const missing={coverage_state:'UNKNOWN',eligible_count:null,covered_count:null,unknown_count:null,
+    coverage_ratio:null,source_watermark:'1797114657680149#0'};
+  assert.deepEqual(projectionDetails(missing),[['source_watermark','1797114657680149#0']]);
+  assert.deepEqual(projectionDetails({...missing,eligible_count:0,covered_count:0,unknown_count:0}),
+    [['eligible_count','0'],['source_watermark','1797114657680149#0']]);
+  assert.deepEqual(projectionDetails({...missing,coverage_state:'PARTIAL',eligible_count:5,covered_count:0,
+    unknown_count:5,coverage_ratio:{numerator:0,denominator:5}}),[
+    ['eligible_count','5'],['covered_count','0'],['unknown_count','5'],['coverage_ratio','0 / 5'],['source_watermark','1797114657680149#0']]);
+});
+
+test('UI-PAPER-INTEGER-01 safe integer facts use exact supported numeric values', () => {
+  const action = {fields: [{name: 'fact:count', type: 'fact', fact: {key: 'count', kind: 'INTEGER', required: true, sensitive: false}}]};
+  for (const raw of ['1000000000000000', '-1000000000000000', '9007199254740991', '-9007199254740991']) {
+    const result = buildInput(action, {'fact:count': raw});
+    assert.deepEqual(result.missing, []);
+    assert.equal(BigInt(JSON.parse(JSON.stringify(result.input.values[0])).value), BigInt(raw));
+  }
+});
+
+test('UI-PAPER-INTEGER-02 unsafe and malformed facts remain unsent inputs', () => {
+  const action = {fields: [{name: 'fact:count', type: 'fact', fact: {key: 'count', kind: 'INTEGER', required: true, sensitive: false}}]};
+  for (const raw of ['9007199254740992', '9007199254740993', '-9007199254740992', '999999999999999999', '1.5', '1e3']) {
+    const result = buildInput(action, {'fact:count': raw});
+    assert.deepEqual(result.missing, ['fact:count']);
+    assert.equal(result.input.values, undefined);
+  }
+});
+
+test('UI-PAPER-INTEGER-03 invalid integer guidance is localized and distinct from required input', () => {
+  for (const profile of PROFILE_IDS) {
+    const lang = createLanguage(bundle, profile);
+    const invalid = lang.resolve('ws.invalidInteger', {fields: 'count'});
+    const required = lang.resolve('ws.missing', {fields: 'count'});
+    assert.equal(invalid.missing, false);
+    assert.equal(invalid.fallback, false);
+    assert.match(invalid.text, /-9007199254740991/);
+    assert.match(invalid.text, /9007199254740991/);
+    assert.ok(invalid.text.includes('count'));
+    assert.notEqual(invalid.text, required.text);
   }
 });

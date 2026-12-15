@@ -1,0 +1,33 @@
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui_003_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_003_browser.py /tmp/gu1-m0f8vq4j/s ui_003_browser
+{
+ "ui_003_browser": "fail",
+ "failed": [
+  "MC04-UI003-03",
+  "MC04-UI003-04"
+ ],
+ "tests": {
+  "MC04-UI003-03": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "TimeoutError: Page.select_option: Timeout 7500ms exceeded.\nCall log:\n  - waiting for locator(\"#ws-screen\")\n    - locator resolved to <select id=\"ws-screen\" aria-label=\"স্ক্রিন\">…</select>\n  - attempting select option action\n    2 × waiting for element to be visible and enabled\n      - did not find some options\n    - retrying select option action\n    - waiting 20ms\n    2 × waiting for element to be visible and enabled\n      - did not find some options\n    - retrying select option action\n      - waiting 100ms\n    15 × waiting for element to be visible and enabled\n       - did not find some options\n     - retrying select option action\n       - waiting 500ms\n"
+   ]
+  },
+  "MC04-UI003-04": {
+   "status": "FAIL",
+   "observed": {},
+   "failed": [
+    "TimeoutError: Page.select_option: Timeout 7500ms exceeded.\nCall log:\n  - waiting for locator(\"#ws-screen\")\n    - locator resolved to <select id=\"ws-screen\" aria-label=\"Screen\">…</select>\n  - attempting select option action\n    2 × waiting for element to be visible and enabled\n      - did not find some options\n    - retrying select option action\n    - waiting 20ms\n    2 × waiting for element to be visible and enabled\n      - did not find some options\n    - retrying select option action\n      - waiting 100ms\n    15 × waiting for element to be visible and enabled\n       - did not find some options\n     - retrying select option action\n       - waiting 500ms\n"
+   ]
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui_003_browser.py']
+exit 1

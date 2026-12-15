@@ -1,5 +1,92 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## Q08_BOOKS_C231 · W4 author hand-back · CODEX_LOCAL · 2026-12-15
+
+[Books contract and reproduction](../design/mc04/Q08-Books.md) · [preflight](Q08-Books/preflight.log) · [R02 C231](Q08-Books/source.log) · [test and image verification](Q08-Books/verification.log)
+
+Author pre-check on clean `ui/workspace` base `240a588cf4b9e3258be822daf6a3756a7ec92feb` and verified rootless PG 17.12. The separate `codex/q08-books-c231` implementation is `6f9e26e6fec8a71e88b59166764ffe3962a45542` (tree `9fa7840c2b26daef3263ad62c67185e11ae0eb79`). Integrated testing used the four-file delta on a disposable archive of `92184ad294076a41c8a053e1d802e46a0ed7cd37`. The shared runner, release policy, registration, approval and publication rules are unchanged.
+
+Before the fix [UB1-08](Q08-Books/red-browser.log) rendered 31 December at 7 PM in New York after publishing the approved 1 January plan. The [picker](Q08-Books/red-unit.log) printed a literal null in each language. Both errors are corrected. The [initial fixture run](Q08-Books/fixture-first.log) exposed the PostgreSQL driver's empty Result type and the registrar's missing-array refusal. We check the actual empty array length and assert both invalid registration refusals. The [first unit run](Q08-Books/coverage-first.log) caught a stale coverage manifest. Each candidate now generates and checks its own manifest. Failure logs retain the failed outputs with trailing blank-line spaces removed.
+
+| Check and exact commands | Result |
+| --- | --- |
+| [Lane](Q08-Books/lane.log) and [Q08](Q08-Books/build.log) with npm run typecheck, npm test, coverage and build | Exit 0. 135/135 and 161/161 respectively. Shipped JS matches the source. |
+| [Compatibility](Q08-Books/compatibility.log) on archived PR #67 head `dce902695a5ba999527391c0967e6af59873e21b` | Exit 0. Delta applies, 30 selected tests and all 159 passed including R01–R03. No write to that branch. |
+| [Native](Q08-Books/native.log) UI-00, B04, B04-S1, S1 and S11 | Exit 0. 59 PASS. Retained F-09 and T-06 NOT_RUN for the held journal, actual spend and related producer paths. |
+| [Browser regression](Q08-Books/regression-browser.log) UI-00, B04, B02-C/E and B03-A/B | Exit 0. 27 PASS including UE-06, time-bearing forms, layout and target sizes. |
+| [Books](Q08-Books/books.log) and [clean repeat](Q08-Books/repeat.log) | Exit 0. UB1-06–08 twice on fresh clusters. One publication per run, exact plan, receipt, audit and four accounts. 18 day and layout checks per run. Restore equal including ACL, forced RLS and 1,381 validated foreign keys. Four supplemental Q08 checks passed using the actual RELEASED_ONLY route. |
+
+**93 distinct cases passed and two stayed NOT_RUN** across the native and browser logs. The repeat is excluded. [Six workspace captures](../shots/Q08-Books) are synthetic UB1-08 candidate evidence for Control, with the viewport width in each filename. Existing gallery and earlier evidence are untouched.
+
+Next is independent exact-head review. Lead retains the full Docker/provider suite, CI, integration and release gates. No hosted work, native producer admission, new journal posting, stock, transfer, purchase or receipt path, broader reviewer-role change or package exit. No remaining author edits planned.
+
+## G-UI-02 · MC06-UI02-R03-20261215-01 · CODEX_LOCAL · 2026-12-15 Asia/Dhaka
+
+Author pre-check matched [the R03 decision](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#issuecomment-7712284391) on `codex/g-ui-02` at `c17a55ab3e4ccfea93198515ff0bf156779fe60c`. A002 completed and released review custody. Existing W4 writer resumed this correction alone. [Live lane](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/240a588cf4b9e3258be822daf6a3756a7ec92feb/ui/design/mc04/GOAL.md) differs from the original `464408cd75b28519d9a420dd66f8802063372e0b` base only in GOAL.md. No rebase. [Rootless preflight](G-UI-02/r03-preflight.log), [source pins](G-UI-02/r03-source.log) and [decision](DECISIONS.md) cover C301 and the preserved R01/R02 scope.
+
+| Check | Author result |
+| --- | --- |
+| Fail first | [Five unit failures](G-UI-02/r03-red-unit.log), [first Chromium failure](G-UI-02/r03-red-browser.log), [separate cases](G-UI-02/r03-red-zones.log), all exit 1 before the correction. New York 2027-03-14 02:30 and 2027-11-07 01:30 each sent a command and displayed a receipt. February 30 produced only the generic missing-field warning. |
+| Client | [Focused](G-UI-02/r03-target.log) 27/27 including R01/R02, scheduled start, optional typed DATETIME, skipped date and half-hour shifts. [Typecheck, 156/156 tests and build](G-UI-02/r03-checks.log) passed. [Cumulative catalog](G-UI-02/r03-catalog.log) and [clean handoff](G-UI-02/r03-handoff.log) passed with 1,031 messages and 177/177 operations. |
+| Browser | [Main](G-UI-02/r03-browser.log) and [shared callers](G-UI-02/r03-shared-browser.log) passed, 57 cases across 15 Chromium suites including B02-H and UE-06. Gap, overlap and invalid calendar × BN/ENG_BNG/EN had zero commands and receipts, with unchanged audit counts. Each of four valid controls stored the exact wire and UTC expiry once and replayed the original receipt without a second audit or effect. [Fresh captures](G-UI-02/r03-screens.log) checked 30 PNGs at five widths in scratch. Earlier screenshots and logs retained. |
+| PostgreSQL | [Core and restore](G-UI-02/r03-pg.log) and [shared suites](G-UI-02/r03-shared-pg.log) passed 86 cases across 18 suites, including 058/059, UI-F1, negative, concurrency, restricted roles, RLS, ACL, FK and dump/restore checks. [Case counts](G-UI-02/r03-counts.log) exclude the capture rerun. The first index scan flagged three synthetic form UUIDs in the shared PG log. Consistent labels replace those values. [Rescan](G-UI-02/r03-scan.log) uses the unchanged scanner. |
+
+Next is independent exact-head review on #67. The 059 group retains five NOT_RUN cases (CURRENT, LAGGING, drilldown, grant revocation and stale cursor). Combined producer, broader C190, C299, opening, reviewer-role and history holds remain. No B04 admission or hosted work. Lead retains Docker/provider, CI, integration and release. No workspace or canonical push.
+
+## M007 · MC04-UI02-R02 · CODEX_LOCAL · 2026-12-14
+
+Original G-UI-02 worktree and [open correction](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6321688469) matched `249188329aa36a3f1a8fff7925ce8c647c820861` on `codex/g-ui-02`. Reviewed base `464408cd75b28519d9a420dd66f8802063372e0b`. [Live UI goal](https://github.com/mistybari99/CORE-10-ERP-DEV/blob/c672a49dc64fe66de5bb036e5cf905353394df0e/ui/design/mc04/GOAL.md) keeps this correction on the same PR. [Source, boundaries and limits](DECISIONS.md). Prior commits and evidence preserved.
+
+| Check | Result |
+|---|---|
+| Wire and display | [Fail-first](G-UI-02/r02-red.log) exit 1 for LOT, EXPIRY, SYNTH_DIM and malformed input. [Retest](G-UI-02/r02-target.log) exit 0, 19/19 including R01, exact native outputs through display and a nonzero sequence above JS safe integer precision. |
+| Database | [Initial probe](G-UI-02/r02-instant.log) exit 1 identified the rounding at the maximum timestamp. [Rootless PG17.12](G-UI-02/r02-pg.log) exit 0 with measured limits, 059, UI-004 through UI-001, UI-00, UI-F1, ACL/RLS/FK and restore checks. Native 059 still answers UNKNOWN with no rows or writes. |
+| UI and build | [Chromium](G-UI-02/r02-browser.log) exit 0 for UI-004, UI-003, B03-B including UE-06, B02-I, UI-002, B02-H and UI-00. [Checks](G-UI-02/r02-checks.log) and [clean handoff](G-UI-02/r02-handoff.log) exit 0 with 177/177 registered operations, typecheck, 152/152 tests and build. [Scan](G-UI-02/r02-scan.log) exit 0. |
+
+Next is independent re-CHECK. Native combined 069 / TR-002A acceptance and five 059 producer cases remain NOT_RUN. No authority, migration, shared file, CI, release or prior screen change. Lead retains full provider, Docker and exact-head CI. No merge.
+
+## G-UI-02 · PR #67 · MC04-UI02-R01 · CODEX_LOCAL · 2026-12-13
+
+Author pre-check matched [the open MC04 review](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/67#pullrequestreview-6316517540), base `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b` and delivery head `add23f3b2ca6e7d0b17f4d09a6d35a6417f998fb`. Preserved both commits. [C190 decisions](DECISIONS.md) follow the wire facts supplied in the review. No other lane fetch, new writer, grant or migration.
+
+| Check | Author evidence |
+|---|---|
+| MC04-UI004-03 | [Fail-first](G-UI-02/r01-red.log) exit 1 reproduced the three rejected shapes and the missing ratio checks. [First retest](G-UI-02/r01-parser.log) caught a Bengali term. [Final retest](G-UI-02/r01-parser-final.log) exit 0, 13/13 targeted checks including contradictory responses, BN, ENG_BNG and EN without fallback, missing counts, zero eligible and zero covered. |
+| Native and restore | [059](G-UI-02/r01-native.log) and [restricted suites](G-UI-02/r01-pg.log) exit 0. Actual C190 still returns UNKNOWN / NO_METRIC_DEFINITION without writes. UI-004, UI-003, UI-002, UI-001, UI-00 and UI-F1 pass. Restores preserve ACLs, RLS, FKs and row digests. Both routes refuse a copied marker. |
+| Browser | [Chromium](G-UI-02/r01-browser.log) exit 0 for UI-004, UI-003, B03-B including UE-06, B02-I, UI-002, B02-H and UI-00. UE-06 observed a native COMMITTED receipt with RESOLVED / SAME_OCCURRENCE. |
+| Build and handoff | [Checks](G-UI-02/r01-checks.log) exit 0 for coverage 177/177, typecheck, 146/146 units and build. [Clean archive](G-UI-02/r01-handoff.log) with [updated patches](../handoff/UI-004/README.md) reproduced 1,030 messages byte for byte and passed all units. [Leak scan](G-UI-02/r01-scan.log) exit 0. |
+
+No temporary edits to shared files remain. Native 069 / TR-002A positive acceptance is HELD and NOT_RUN until Lead supplies the combined tree. Five 059 producer scenarios remain NOT_RUN. Existing holds, full Docker/provider and exact-head CI gates are unchanged. Next is MC04 CHECK of the updated draft PR. No merge.
+
+## G-UI-02 · UI-004 · CODEX_LOCAL · 2026-12-12
+
+Author pre-check PASS. Started from `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b`. [Stage B spec](../design/mc04/UI-004.md) followed the local UI-003 checkpoint `91c907b2b9740e8b01b59f3926bd1d0d54c7ac0f`. Checked 059 C190, R-05/06, the UI-01/06/12 selected place and grant path, 055 lookup, native harness and UI-003 patches. Reused the [rootless preflight](G-UI-02/preflight.log). No 069 producer, new migration, writer or grant. [Decisions](DECISIONS.md) · [combined handoff](../handoff/UI-004/README.md) · [commands, outputs and exits](G-UI-02/).
+
+| Acceptance | Local result |
+|---|---|
+| MC04-UI004-01 | [Native 059](G-UI-02/native-059.log) R-00 through R-08 pass. [Restricted C190](G-UI-02/pg-004.log) exit 0. Default 50 and bounds 1 and 500 match the native reply for the selected scope and key. UNKNOWN, NO_METRIC_DEFINITION, empty rows, null cursor and no persistent changes. |
+| MC04-UI004-02 | [Red route](G-UI-02/red-unit-004.log) and [red PG](G-UI-02/red-pg-004.log) exit 1 before implementation. Missing or revoked grant, wrong tenant or scope, absent or copied DEMO marker, invalid key or size, cursor, extra scope and command key refused. [Combined PG and dump/restore](G-UI-02/regression-pg-004.log) exit 0 for UI-004, UI-003, UI-002, UI-001 and UI-00. Function privileges, forced RLS, table ACLs, FK validation and restored row digests match. |
+| MC04-UI004-03 | [Route and parser](G-UI-02/route-004.log) exit 0. Unit coverage for UNKNOWN, HELD, PARTIAL, COMPLETE, missing function and malformed results. Positive 069 / TR-002A integration HELD. R-NOT-RUN preserves five producer-dependent cases. |
+| MC04-UI004-04 | [Red browser](G-UI-02/red-browser-004.log) exit 1 before the screen. [Final Chromium](G-UI-02/browser-004-final.log) exit 0. One explicit read at a selected site, no invented count, receipt or success indicator. [15 screenshots](../shots/UI-004/) across BN, ENG_BNG and EN at 320, 360, 390, 411 and 1280 px with 44 px targets. |
+| MC04-UI004-05 | [First unit run](G-UI-02/unit-004.log) flagged two Bengali terms. Corrected both labels. [Checks](G-UI-02/checks-004.log) exit 0 for locale generation, coverage 177/177 (104 held, 59 API gaps), typecheck, 137/137 units and build. [UI-F1](G-UI-02/runtime-004.log), [UE-06 and UI-001–003 browser regressions](G-UI-02/regression-004.log), [clean archive with cumulative patches](G-UI-02/handoff-004.log) and [leak scan](G-UI-02/scan-004.log) exit 0. |
+
+Author post-check only. Both released stages complete locally. Temporary runtime, shared runner and generated catalog edits reversed. The only changes outside `ui/` are the workspace console adapter, route, client and their two unit suites. No canonical, deployment, workflow, shared authority, numbered migration or previous screenshot change.
+
+Next is MC04 CHECK on the single delivery PR to `ui/workspace`. Lead owns full pinned Docker, provider and exact-head CI. The native helper does not run the container-dependent provider suite. C299, file handling, opening and other rule families, historical mode, reviewer-role matching and queued screens remain HELD. B04 remains NOT_RUN on this base without 077. No package exit or merge.
+
+## G-UI-02 · UI-003 · CODEX_LOCAL · 2026-12-12
+
+Author pre-check PASS on clean `ui/workspace` at `464408cd75b28519d9a420dd66f8802063372e0b`. Verified merged ancestor `d71277a27c63c787f3268b3d44b5c19a861d274c`, STATUS, active goal and [rootless PG17.12 preflight](G-UI-02/preflight.log). Reviewed G-UI-01, corrected UE-06, UI-F1, UI-002, UI-01/06/12, 011 and 058, the bound route, S1 and the UI harness. [Stage A spec](../design/mc04/UI-003.md) · [decisions](DECISIONS.md) · [handoff](../handoff/UI-003/README.md). One writer. No migration or new privilege. The provider, full Docker and CI checks remain with Lead.
+
+| Acceptance | Local result |
+|---|---|
+| MC04-UI003-01 | [Native 058](G-UI-02/native-058.log) S1-00 through S1-14 pass. [Restricted route and restore](G-UI-02/pg-003-restore.log) exit 0. APPROVAL, method_version_ref and an explicit capability each produced one occurrence, intent, recorded receipt and audit. Same-key concurrent requests returned the same identifiers. Native hash matched. No committed effect. |
+| MC04-UI003-02 | [Red unit](G-UI-02/red-unit-003.log) and [red PG](G-UI-02/red-pg-003.log) exit 1 before the route. Missing or copied marker, wrong tenant or scope, absent grant, invalid input, expired intent and held branches refused. Restored rows, owner census, ACLs, forced RLS and validated FKs match. |
+| MC04-UI003-03 | [Red browser](G-UI-02/red-browser-003.log) exit 1 before the screen. [Chromium](G-UI-02/browser-003-final.log) exit 0 at a selected site. Confirmation, offline, missing facts, pending, duplicate submit and original receipt on retry after a lost response. [15 receipt screenshots](../shots/UI-003/) in BN, ENG_BNG and EN across 320, 360, 390, 411 and 1280 px with 44 px targets. |
+| MC04-UI003-04 | [First unit check](G-UI-02/unit-003.log) caught two avoided Bengali terms. Corrected the text. [Checks](G-UI-02/checks-003.log) typecheck, 134/134 units, 176/176 registered operations and build exit 0. [Fresh handoff](G-UI-02/handoff-003.log) matches generated catalog. [Browser regression](G-UI-02/regression-003.log) exit 0 covers UE-06, UI-001, UI-002, workplace and UI-00. |
+
+HELD — no C299 registration, artifact handling, opening or other rule-family admission. Next released stage is UI-004. No reviewer-role narrowing, history, B04 or canonical change.
+
 ## PR #64 · MC04-UI-R01 · UE-06 · CODEX_LOCAL · 2026-12-12
 
 Author retest PASS for the [review of `2c59490`](https://github.com/mistybari99/CORE-10-ERP-DEV/pull/64#pullrequestreview-6312135129). [Diagnosis](DECISIONS.md) and [commands, observations and exits](G-UI-01/ue-06.log). The original assertion missed the receipt when refresh removed the action. The corrected test checks the resolved row, the native receipt and a return visit. No application changes.

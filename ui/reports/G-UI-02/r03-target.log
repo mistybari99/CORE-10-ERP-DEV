@@ -1,0 +1,50 @@
+CODEX_LOCAL
+$ mkdir ../ui-r03-trial
+git archive HEAD | tar -x -C ../ui-r03-trial
+cp --parents web/workspace.js tests/ui-workspace-client.test.mjs ui/tests/ui_003_browser.py ui/tests/ui_goal_browser.py ui/tests/ui-003-observe.mjs ui/tools/workspace_locales.py ui/handoff/UI-004/README.md ui/handoff/UI-004/workspace-locales.json.patch ../ui-r03-trial
+cmp package-lock.json /workspace/CORE-10-ERP-DEV/package-lock.json
+ln -s /workspace/CORE-10-ERP-DEV/node_modules ../ui-r03-trial/node_modules
+cd ../ui-r03-trial
+git apply ui/handoff/UI-F1/runtime-bind.patch
+git apply ui/handoff/UI-004/tests-postgres.py.patch
+git apply ui/handoff/UI-004/workspace-locales.json.patch
+cmp web/workspace-locales.json ../ui-r03-gen/web/workspace-locales.json
+node --test --test-name-pattern='MC04-UI02-R0[12]|MC06-UI02-R03|MC04-UI00[34]|UI-C0[13]|UI-C11' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs
+✔ UI-C01 the workspace catalog passes the full release check of the shared language system (53.794606ms)
+✔ UI-C03 input: only listed fields, nothing defaulted, empty optional left out, start-now marker (1.531365ms)
+✔ MC06-UI02-R03 reject skipped and repeated minutes, including half-hour changes (0.816694ms)
+✔ MC06-UI02-R03 reject normalized dates and preserve real local offsets at the boundaries (0.616618ms)
+✔ MC06-UI02-R03 ambiguous expiry, later start and optional DATETIME facts block submission (0.729981ms)
+✔ MC06-UI02-R03 invalid local time guidance is available without fallback (23.220002ms)
+✔ UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches, plain words for every refusal (2.107667ms)
+✔ MC04-UI003-04 evidence records only a confirmed intent and keeps the other branches held (1.35258ms)
+✔ MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls (0.551886ms)
+✔ MC04-UI02-R01 projection reasons are distinct and localized without fallback (1.111778ms)
+✔ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.629862ms)
+✔ MC04-UI003-02 C301 accepts only the six typed inputs, scope belongs to the envelope (9.668883ms)
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (1.365894ms)
+▶ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer
+  ✔ preserves NO_SNAPSHOT (0.317446ms)
+  ✔ preserves TRACKING_MANDATORY_SOURCE_ABSENT (0.306195ms)
+  ✔ preserves NO_ELIGIBLE_SET (0.242956ms)
+  ✔ preserves REQUIRED_SOURCE_NOT_COVERED (0.389311ms)
+  ✔ PARTIAL requires the exact ratio (1.135341ms)
+  ✔ COMPLETE requires the exact ratio (0.418556ms)
+  ✔ rejects contradictory reasons, counts and snapshot presence (2.129278ms)
+✔ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (21.087588ms)
+▶ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display
+  ✔ LOT COMPLETE (0.414337ms)
+  ✔ EXPIRY PARTIAL (0.223039ms)
+  ✔ SYNTH_DIM UNKNOWN (0.208351ms)
+  ✔ canonical microseconds and nonnegative bigint sequence stay exact (0.510488ms)
+  ✔ non-native types, noncanonical decimals and out-of-range components are unavailable (2.132573ms)
+✔ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display (11.656403ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 370.519355
+exit 0

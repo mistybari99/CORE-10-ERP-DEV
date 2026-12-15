@@ -1,0 +1,50 @@
+$ python3 ui/tools/workspace_locales.py && node --test --test-name-pattern='MC04-UI02-R01|MC04-UI004|UI-C01' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs && npm run typecheck
+/workspace/work/g-ui-02/web/workspace-locales.json 1030
+✖ UI-C01 the workspace catalog passes the full release check of the shared language system (42.665775ms)
+✔ MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls (18.097891ms)
+✔ MC04-UI02-R01 projection reasons are distinct and localized without fallback (1.593212ms)
+✔ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.641615ms)
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (4.052849ms)
+▶ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer
+  ✔ preserves NO_SNAPSHOT (0.288542ms)
+  ✔ preserves TRACKING_MANDATORY_SOURCE_ABSENT (0.279806ms)
+  ✔ preserves NO_ELIGIBLE_SET (0.276509ms)
+  ✔ preserves REQUIRED_SOURCE_NOT_COVERED (0.272892ms)
+  ✔ PARTIAL requires the exact ratio (0.862499ms)
+  ✔ COMPLETE requires the exact ratio (0.256912ms)
+  ✔ rejects contradictory reasons, counts and snapshot presence (1.447998ms)
+✔ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (18.979106ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 12
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 344.896988
+
+✖ failing tests:
+
+test at tests/ui-workspace-client.test.mjs:12:1
+✖ UI-C01 the workspace catalog passes the full release check of the shared language system (42.665775ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + [
+  +   'avoided_term:ws.value.NO_SNAPSHOT'
+  + ]
+  - []
+
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-client.test.mjs:13:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ 'avoided_term:ws.value.NO_SNAPSHOT' ],
+    expected: [],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+exit 1

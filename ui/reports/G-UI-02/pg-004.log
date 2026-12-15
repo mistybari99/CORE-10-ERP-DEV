@@ -1,0 +1,123 @@
+$ python3 ui/reports/G-UI-01/native.py ui/tests/ui-004-postgres.mjs
+$ node ui/tests/ui-004-postgres.mjs /tmp/gu1-2pp5n6vq/s ui_004_postgres
+{
+ "ui_004_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI004-01": {
+   "status": "PASS",
+   "observed": {
+    "1": {
+     "status": 200,
+     "body": {
+      "scope_id": "cc20352f-d800-4e9a-ac12-f4330cfdf7aa",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "500": {
+     "status": 200,
+     "body": {
+      "scope_id": "cc20352f-d800-4e9a-ac12-f4330cfdf7aa",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "role": {
+     "current_user": "c10_uiproj_w_ac3ccefe",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "default": {
+     "status": 200,
+     "body": {
+      "scope_id": "cc20352f-d800-4e9a-ac12-f4330cfdf7aa",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI004-02": {
+   "status": "PASS",
+   "observed": {
+    "preMarkerChanges": {},
+    "absent": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "badKey": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "zero": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "large": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "cursor": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "scopeInput": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "commandKey": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {},
+    "revoked": {
+     "status": 403,
+     "body": {
+      "code": "not_authorized",
+      "effect_refs": []
+     }
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.... done
+server stopped
+FAILED []
+exit 0

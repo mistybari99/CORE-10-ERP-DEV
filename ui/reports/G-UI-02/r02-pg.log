@@ -1,0 +1,1186 @@
+$ python3 ui/reports/G-UI-01/native.py tests/b03-s1r-postgres.mjs ui/tests/ui-004-postgres.mjs ui/tests/ui-003-postgres.mjs ui/tests/ui-002-postgres.mjs ui/tests/ui-b02i-postgres.mjs ui/tests/ui-00-postgres.mjs ui/handoff/UI-F1/runtime-bound-session.mjs
+$ node tests/b03-s1r-postgres.mjs local /tmp/gu1-dvp7ztx3/s b03_s1r_postgres
+{
+ "b03_s1r_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "R-00": {
+   "status": "PASS",
+   "observed": {
+    "no_marker": true,
+    "adm": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission",
+    "nob": "55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ReadScopedProjection has no qualified metric definition to read outside a live synthetic isolation context (AP-06 binding trigger: no metric definitions without E-2 or qualified coverage); re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition) and its own non-synthetic admission"
+   }
+  },
+  "setup_mode": {
+   "status": "PASS",
+   "observed": {
+    "marker": true
+   }
+  },
+  "R-01": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.projection_cursor": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.report_definition": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "rpt.source_snapshot": {
+     "rls": true,
+     "append_only": true,
+     "guard": true,
+     "client": false
+    },
+    "fks": [
+     "rpt.metric_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.metric_definition: FOREIGN KEY (tenant_id, formula_ref, formula_family) REFERENCES pol.registered_definition(tenant_id, id, family_key) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, last_event_id) REFERENCES \"int\".canonical_event(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.projection_cursor: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, metric_version_ref) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.report_definition: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id) REFERENCES sas.tenant(id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, metric_version_id) REFERENCES rpt.metric_definition(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, scope_id) REFERENCES iam.scope_registry(tenant_id, id) ON DELETE RESTRICT",
+     "rpt.source_snapshot: FOREIGN KEY (tenant_id, source_manifest_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT"
+    ],
+    "formula_family": "'formula_ref'::text"
+   }
+  },
+  "R-02": {
+   "status": "PASS",
+   "observed": {
+    "rpt.metric_definition": "55000:HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.metric_definition: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 19:53 Q-2 (formula_ref, AP06-D2: exact pinned formula schema/version, handler and admission), then private C/192 / C/75",
+    "rpt.report_definition": "55000:HELD: METRIC_DEFINITION_FAMILY_NOT_ADMITTED: rpt.report_definition: no formula_ref definition has a producer (C/278 admits APPROVAL and method_version_ref only); re-entry MC04 19:53 Q-2 (formula_ref, AP06-D2: exact pinned formula schema/version, handler and admission), then private C/192 / C/75",
+    "rpt.source_snapshot": "55000:HELD: EVIDENCE_PAIR_NOT_ADMITTED: rpt.source_snapshot needs the RPT_SOURCE_MANIFEST / SERVER_DERIVED pair; re-entry MC04 19:53 Q-1/Q-2: RPT_SOURCE_MANIFEST / SERVER_DERIVED is a separate native RefreshProjection producer, not a C/299 upload pair and not opened by Q-1",
+    "rpt.projection_cursor": "55000:HELD: PROJECTION_DEFINITION_ABSENT: rpt.projection_cursor: no report definition to project; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)",
+    "physical rpt.metric_definition": "23514:new row for relation \"metric_definition\" violates check constraint \"metric_definition_unadmitted\"",
+    "physical rpt.report_definition": "23514:new row for relation \"report_definition\" violates check constraint \"report_definition_unadmitted\"",
+    "physical rpt.source_snapshot": "23514:new row for relation \"source_snapshot\" violates check constraint \"source_snapshot_unadmitted\"",
+    "physical rpt.projection_cursor": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_unadmitted\"",
+    "rows": 0
+   }
+  },
+  "R-03": {
+   "status": "PASS",
+   "observed": {
+    "coverage_family": "23514:new row for relation \"metric_definition\" violates check constraint \"metric_coverage_rule_family\"",
+    "coverage_state": "23514:new row for relation \"source_snapshot\" violates check constraint \"source_snapshot_coverage_state_check\"",
+    "no_manifest": "23502:null value in column \"source_manifest_ref\" of relation \"source_snapshot\" violates not-null constraint",
+    "negative_sequence": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_last_sequence_check\"",
+    "cursor_state": "23514:new row for relation \"projection_cursor\" violates check constraint \"projection_cursor_state_check\""
+   }
+  },
+  "R-04": {
+   "status": "PASS",
+   "observed": {
+    "guard": "family_key NOT IN ('APPROVAL','method_version_ref')",
+    "insert": "55000:qualified native definition writer unavailable for this family"
+   }
+  },
+  "R-05": {
+   "status": "PASS",
+   "observed": {
+    "result": {
+     "rows": [],
+     "scope_id": "fea9e1f1-0e3d-4a20-9b51-65a82540699a",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "next_cursor": null,
+     "coverage_state": "UNKNOWN",
+     "projection_key": "sales.daily"
+    },
+    "changed": {},
+    "other_key": "UNKNOWN"
+   }
+  },
+  "R-06": {
+   "status": "PASS",
+   "observed": {
+    "page0": "23514:projection_read_request_invalid",
+    "page501": "23514:projection_read_request_invalid",
+    "bad_key": "23514:projection_read_request_invalid",
+    "extra": "23514:projection_read_request_invalid",
+    "cross_scope_cursor": "23514:projection_cursor_scope_mismatch",
+    "other_tenant_cursor": "23514:projection_cursor_scope_mismatch",
+    "cursor_extra": "23514:projection_read_request_invalid",
+    "cursor_negative": "23514:projection_read_request_invalid",
+    "cursor_fraction": "23514:projection_read_request_invalid",
+    "cursor_bad_key": "23514:projection_read_request_invalid",
+    "other_tenant_scope": "42501:authority held",
+    "unbound": "42501:subject is not verified in this transaction",
+    "no_grant": "42501:authority held",
+    "deny": "42501:authority held",
+    "other_tenant_actor": "42501:authority held",
+    "deny_detail": "42501:authority held|DENY_FACT",
+    "nogrant_detail": "42501:authority held|NO_CURRENT_GRANT",
+    "before_revoke": "OK",
+    "after_revoke": "42501:authority held"
+   }
+  },
+  "R-07": {
+   "status": "PASS",
+   "observed": {
+    "app_execute": false,
+    "definer_execute": true,
+    "guard_execute": false,
+    "manifest": "23514:projection_refresh_request_invalid",
+    "hash": "23514:projection_refresh_request_invalid",
+    "target_negative": "23514:projection_refresh_request_invalid",
+    "target_fraction": "23514:projection_refresh_request_invalid",
+    "reader_execute": false,
+    "definer_hold": "55000:HELD: PROJECTION_REFRESH_NOT_BUILT: RefreshProjection over a report definition; re-entry MC04 19:53 Q-2 (formula_ref and an actual qualified METRIC_COVERAGE definition; C192 / C75 stay HELD)",
+    "result": {
+     "lag": null,
+     "state": "UNKNOWN",
+     "scope_id": "fea9e1f1-0e3d-4a20-9b51-65a82540699a",
+     "reason_key": "NO_METRIC_DEFINITION",
+     "projection_key": "sales.daily"
+    },
+    "other_tenant_scope": "23503:projection_scope_unknown"
+   }
+  },
+  "R-08": {
+   "status": "PASS",
+   "observed": {
+    "k1": [
+     {
+      "action_key": "ReadScopedProjection",
+      "state": "SUPPORTED",
+      "handler": "read_scoped_projection",
+      "handler_migration": "059"
+     }
+    ],
+    "k5": [
+     {
+      "action_key": "ReadScopedProjection",
+      "work_class": "MANDATORY"
+     }
+    ],
+    "k1_059": [
+     "ReadScopedProjection:SUPPORTED"
+    ],
+    "k5_059": [
+     "ReadScopedProjection:MANDATORY"
+    ]
+   }
+  },
+  "R-NOT-RUN": {
+   "status": "NOT_RUN",
+   "observed": {
+    "not_run_reentry": [
+     "contiguous events -> CURRENT",
+     "gap -> LAGGING with lag visible",
+     "same snapshot same drilldown",
+     "grant revoked between pages on real rows",
+     "stale cursor recovery on real rows"
+    ],
+    "re_entry": "MC04 19:53 Q-2 ACCEPT-MODIFIED: formula_ref (AP06-D2, exact pinned schema/version, handler, review, admission), then the private C/192 and C/75 producers; RPT_SOURCE_MANIFEST is a separate RefreshProjection producer"
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ node ui/tests/ui-004-postgres.mjs /tmp/gu1-dvp7ztx3/s ui_004_postgres
+{
+ "ui_004_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI02-R02": {
+   "status": "PASS",
+   "observed": {
+    "limits": {
+     "earliest": "-210866803200000000",
+     "before_epoch": "-1",
+     "epoch": "0",
+     "latest": "9224318016000000000",
+     "max_sequence": "9223372036854775807"
+    }
+   }
+  },
+  "MC04-UI004-01": {
+   "status": "PASS",
+   "observed": {
+    "1": {
+     "status": 200,
+     "body": {
+      "scope_id": "94898f49-3b19-4ee1-9cd2-5948d79323b5",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "500": {
+     "status": 200,
+     "body": {
+      "scope_id": "94898f49-3b19-4ee1-9cd2-5948d79323b5",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "role": {
+     "current_user": "c10_uiproj_w_57d2d148",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "default": {
+     "status": 200,
+     "body": {
+      "scope_id": "94898f49-3b19-4ee1-9cd2-5948d79323b5",
+      "projection_key": "sales.daily",
+      "coverage_state": "UNKNOWN",
+      "reason_key": "NO_METRIC_DEFINITION",
+      "next_cursor": null,
+      "rows": []
+     }
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI004-02": {
+   "status": "PASS",
+   "observed": {
+    "preMarkerChanges": {},
+    "absent": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "badKey": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "zero": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "large": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "cursor": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "scopeInput": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "commandKey": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {},
+    "revoked": {
+     "status": 403,
+     "body": {
+      "code": "not_authorized",
+      "effect_refs": []
+     }
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+read_scoped_projection c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+ui_require_demo_environment c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+restore equal, RLS forced, direct access denied rpt.metric_definition FKs 2|t rows 0|
+restore equal, RLS forced, direct access denied rpt.report_definition FKs 3|t rows 0|
+restore equal, RLS forced, direct access denied rpt.projection_cursor FKs 3|t rows 0|
+restore equal, RLS forced, direct access denied rpt.source_snapshot FKs 4|t rows 0|
+Copied marker, restricted route open_evidence_intent {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+Copied marker, restricted route read_scoped_projection {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+No persistent changes
+$ node ui/tests/ui-003-postgres.mjs /tmp/gu1-dvp7ztx3/s ui_003_postgres
+{
+ "ui_003_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI003-01": {
+   "status": "PASS",
+   "observed": {
+    "role": {
+     "current_user": "c10_uiev_w_78247110",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "APPROVAL": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "92f62b43-3fbe-409a-8948-05b52ff53852",
+         "command_receipt_id": "1f2d450d-1f23-4602-9993-a08ef4b5ed01",
+         "audit_seq": "1",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "92f62b43-3fbe-409a-8948-05b52ff53852",
+         "command_receipt_id": "1f2d450d-1f23-4602-9993-a08ef4b5ed01",
+         "audit_seq": "1",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "92f62b43-3fbe-409a-8948-05b52ff53852",
+      "source_receipt_id": "1f2d450d-1f23-4602-9993-a08ef4b5ed01",
+      "seq": "1",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    },
+    "method_version_ref": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "b882b72e-6672-45b4-ac8f-928002d1ef7f",
+         "command_receipt_id": "87322b69-0b33-4c15-af01-5d5a71c01892",
+         "audit_seq": "2",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "b882b72e-6672-45b4-ac8f-928002d1ef7f",
+         "command_receipt_id": "87322b69-0b33-4c15-af01-5d5a71c01892",
+         "audit_seq": "2",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "b882b72e-6672-45b4-ac8f-928002d1ef7f",
+      "source_receipt_id": "87322b69-0b33-4c15-af01-5d5a71c01892",
+      "seq": "2",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    },
+    "planned stock count": {
+     "replies": [
+      {
+       "status": 200,
+       "body": {
+        "status": "COMMITTED",
+        "receipt": {
+         "intent_id": "6248a919-4d73-4bf2-b778-759875b48674",
+         "command_receipt_id": "edd6a3a2-8690-41fa-ba05-54d53c49e124",
+         "audit_seq": "3",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      },
+      {
+       "status": 200,
+       "body": {
+        "status": "REPLAYED",
+        "receipt": {
+         "intent_id": "6248a919-4d73-4bf2-b778-759875b48674",
+         "command_receipt_id": "edd6a3a2-8690-41fa-ba05-54d53c49e124",
+         "audit_seq": "3",
+         "state": "RECORDED"
+        },
+        "effect_refs": []
+       }
+      }
+     ],
+     "changed": {
+      "iam.scope_decision": 2,
+      "ops.occurrence": 1,
+      "aud.audit_record": 1,
+      "ops.command_receipt": 1,
+      "ops.evidence_intent": 1
+     },
+     "stored": {
+      "id": "6248a919-4d73-4bf2-b778-759875b48674",
+      "source_receipt_id": "edd6a3a2-8690-41fa-ba05-54d53c49e124",
+      "seq": "3",
+      "state": "RECORDED",
+      "effect_refs": [],
+      "committed_at": null,
+      "exact": true,
+      "hashed": true
+     }
+    }
+   }
+  },
+  "MC04-UI003-02": {
+   "status": "PASS",
+   "observed": {
+    "unmarked": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "digest": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "past": {
+     "code": "refused_invalid",
+     "reason": "evidence_intent_expiry_not_future",
+     "effect_refs": []
+    },
+    "kind": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "extra": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "bytes": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "rule": {
+     "code": "held",
+     "reason": "RULE_DEFINITION_FAMILY_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "opening": {
+     "code": "held",
+     "reason": "OPENING_INTENT_KIND_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "artifact": {
+     "code": "held",
+     "reason": "EVIDENCE_PAIR_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+open_evidence_intent c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+ui_require_demo_environment c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+restore equal, RLS forced, direct access denied ops.evidence_intent FKs 4|t rows 3|96c8b4b9c51f880b62fa17782f7aa61e
+restore equal, RLS forced, direct access denied ops.occurrence FKs 2|t rows 3|fd531f95fc37388fbd9af4fdc0c77ac9
+restore equal, RLS forced, direct access denied ops.command_receipt FKs 5|t rows 3|998979a2c1aec6f3ff367ddff11892b9
+restore equal, RLS forced, direct access denied aud.audit_record FKs 5|t rows 3|d881d502a32f9284f9144e293a7a80f7
+Copied marker, restricted route open_evidence_intent {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+Copied marker, restricted route read_scoped_projection {"status":409,"body":{"code":"held","reason":"ENVIRONMENT_NOT_DEMO","effect_refs":[]}}
+No persistent changes
+$ node ui/tests/ui-002-postgres.mjs /tmp/gu1-dvp7ztx3/s ui_002_postgres
+{
+ "ui_002_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "MC04-UI002-01": {
+   "status": "PASS",
+   "observed": {
+    "role": {
+     "current_user": "c10_uicfg_w_705d14a0",
+     "rolsuper": false,
+     "rolbypassrls": false
+    },
+    "current": {
+     "rows": [
+      {
+       "state": "ACTIVE",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "f49d51cb-dc06-4992-b1a8-1a54489e07dd",
+       "origin_scope_ref": "343274eb-35cd-46e7-9c93-42079c5df0dd"
+      }
+     ]
+    },
+    "pair": {
+     "rows": [
+      {
+       "state": "INHERITED",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [],
+       "effective_value_ref": "f49d51cb-dc06-4992-b1a8-1a54489e07dd",
+       "origin_scope_ref": "343274eb-35cd-46e7-9c93-42079c5df0dd"
+      }
+     ]
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-02": {
+   "status": "PASS",
+   "observed": {
+    "unverified": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "member": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "tenant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "scope": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "unrelated": {
+     "code": "refused_invalid",
+     "reason": "configuration_selector_unknown",
+     "effect_refs": []
+    },
+    "wrongKind": {
+     "code": "refused_invalid",
+     "reason": "configuration_scope_kind_not_allowed",
+     "effect_refs": []
+    },
+    "history": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "badPair": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "time": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "key": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "MC04-UI002-03": {
+   "status": "PASS",
+   "observed": {
+    "before": {
+     "rows": [
+      {
+       "state": "NO_CURRENT_EFFECT",
+       "setting_key": "attribute.schema",
+       "definition_version": "0.5-g055-fnd24-attribute-schema",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "NO_SOURCE_ROW_AT_AS_OF"
+       ]
+      }
+     ]
+    },
+    "tracking": {
+     "rows": [
+      {
+       "state": "BLOCKED",
+       "setting_key": "tracking.dimension",
+       "definition_version": "0.5-g055-ap03-tracking-selector",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "HELD",
+        "TRACKING_MANDATORY_SOURCE_ABSENT"
+       ]
+      }
+     ]
+    },
+    "generic": {
+     "rows": [
+      {
+       "state": "UNSUPPORTED",
+       "setting_key": "sales.price",
+       "definition_version": "0.26r-held-control",
+       "policy_epoch": 0,
+       "reason_keys": [
+        "SETTING_FAMILY_NOT_BUILT_IN_G"
+       ]
+      }
+     ]
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+pg_dump and restore equal (function ACL, definer, RLS, validated FKs, rows)
+api|resolve_effective_configuration|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_my_requests|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_require_demo_environment|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_review_queue|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+pol.action_request|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=arw/postgres}
+ops.command_receipt|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.request_transition|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.review_decision|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.action_request|action_request_requested_by_fkey|t
+pol.action_request|action_request_tenant_id_fkey|t
+pol.action_request|action_request_tenant_id_occurrence_id_fkey|t
+pol.action_request|action_request_tenant_id_scope_id_fkey|t
+ops.command_receipt|command_receipt_actor_id_fkey|t
+ops.command_receipt|command_receipt_request_fk|t
+ops.command_receipt|command_receipt_tenant_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_occurrence_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_scope_id_fkey|t
+pol.review_decision|decision_genesis_route_fk|t
+pol.review_decision|decision_genesis_stage_fk|t
+pol.request_transition|request_transition_actor_id_fkey|t
+pol.request_transition|request_transition_tenant_id_authority_decision_id_fkey|t
+pol.request_transition|request_transition_tenant_id_fkey|t
+pol.request_transition|request_transition_tenant_id_receipt_id_fkey|t
+pol.request_transition|request_transition_tenant_id_request_id_fkey|t
+pol.request_transition|request_transition_tenant_id_scope_id_fkey|t
+pol.review_decision|review_decision_reviewer_id_fkey|t
+pol.review_decision|review_decision_tenant_id_fkey|t
+pol.review_decision|review_decision_tenant_id_policy_version_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_request_payload_diges_fkey|t
+pol.review_decision|review_decision_tenant_id_review_authority_decision_id_fkey|t
+pol.review_decision|review_decision_tenant_id_stage_assignment_id_request_id_p_fkey|t
+0
+0
+4
+$ node ui/tests/ui-b02i-postgres.mjs /tmp/gu1-dvp7ztx3/s ui_b02i_postgres
+{
+ "ui_b02i_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UQ-01": {
+   "status": "PASS",
+   "observed": {
+    "noDemo": {
+     "code": "held",
+     "reason": "ENVIRONMENT_NOT_DEMO",
+     "effect_refs": []
+    },
+    "status": 200,
+    "row": {
+     "kind": "MINE",
+     "id": "c1bef21f-cbde-4148-96ee-88c6651bcda9",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T04:04:18.416Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T04:04:18.429Z"
+    },
+    "viewer": {
+     "rows": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-02": {
+   "status": "PASS",
+   "observed": {
+    "noGrant": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "withdraw": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "c1bef21f-cbde-4148-96ee-88c6651bcda9",
+      "transition": "WITHDRAW",
+      "state": "WITHDRAWN",
+      "version": "2",
+      "transition_id": "8d15ab6e-bbfe-48b7-9a1b-42a0ff170cf0",
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "after": {
+     "kind": "MINE",
+     "id": "c1bef21f-cbde-4148-96ee-88c6651bcda9",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "300",
+     "currency": "XTS",
+     "state": "WITHDRAWN",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T04:04:18.416Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T04:04:18.429Z"
+    },
+    "twice": {
+     "code": "refused_invalid",
+     "reason": "request_transition_not_allowed",
+     "effect_refs": []
+    },
+    "stale": {
+     "code": "retry",
+     "reason": "stale_expected_version",
+     "effect_refs": []
+    },
+    "other": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UQ-03": {
+   "status": "PASS",
+   "observed": {
+    "early": {
+     "code": "refused_invalid",
+     "reason": "request_not_expired",
+     "effect_refs": []
+    },
+    "lapsed": {
+     "kind": "LAPSED",
+     "id": "feee32f1-4de2-4623-a460-b979ffbc0b0d",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-14T04:04:23.105Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T04:04:19.114Z"
+    },
+    "expire": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "feee32f1-4de2-4623-a460-b979ffbc0b0d",
+      "transition": "EXPIRE",
+      "state": "EXPIRED",
+      "version": "2",
+      "transition_id": "babcc37b-be30-414d-998a-f5c48acbecce",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "own": {
+     "kind": "MINE",
+     "id": "feee32f1-4de2-4623-a460-b979ffbc0b0d",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "200",
+     "currency": "XTS",
+     "state": "EXPIRED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-14T04:04:23.105Z",
+     "window_passed": true,
+     "can_withdraw": false,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T04:04:19.114Z"
+    }
+   }
+  },
+  "UQ-04": {
+   "status": "PASS",
+   "observed": {
+    "ack": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "339b21c4-306e-460e-997e-ba98093a71c3",
+      "decision": "ACKNOWLEDGE",
+      "request_status": "SUBMITTED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "kind": "MINE",
+     "id": "e9ad8f35-e744-4c52-ba19-b9e838008ba7",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "SUBMITTED",
+     "version": "1",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T04:04:18.495Z",
+     "window_passed": false,
+     "can_withdraw": true,
+     "decision_reason": null,
+     "reason": null,
+     "created_at": "2026-12-14T04:04:18.504Z"
+    },
+    "noReason": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "ret": {
+     "status": "COMMITTED",
+     "receipt": {
+      "review_id": "4015dea8-1af0-4506-a1b8-628b66bb00ee",
+      "decision": "RETURN",
+      "request_status": "RETURNED",
+      "stage_state": "PENDING"
+     },
+     "effect_refs": []
+    },
+    "back": {
+     "kind": "MINE",
+     "id": "e9ad8f35-e744-4c52-ba19-b9e838008ba7",
+     "action_key": "fixture.synthetic.spend",
+     "amount": "900",
+     "currency": "XTS",
+     "state": "RETURNED",
+     "version": "2",
+     "approvals": 0,
+     "required": 2,
+     "valid_until": "2026-12-15T04:04:18.495Z",
+     "window_passed": false,
+     "can_withdraw": false,
+     "decision_reason": "Synthetic: add the supplier quote",
+     "reason": null,
+     "created_at": "2026-12-14T04:04:18.504Z"
+    },
+    "heldReturn": {
+     "code": "held",
+     "reason": "REVIEWER_RETURNS_REQUEST",
+     "effect_refs": []
+    },
+    "heldAdopt": {
+     "code": "held",
+     "reason": "ADOPTED_BY_ITS_OWN_STEP",
+     "effect_refs": []
+    }
+   }
+  },
+  "UQ-05": {
+   "status": "PASS",
+   "observed": {
+    "statuses": [
+     "COMMITTED",
+     "REPLAYED"
+    ]
+   }
+  }
+ }
+}
+
+
+exit
+0
+owner_census equal 62a1ad50339a9826648e0e9e89847efe
+pg_dump and restore equal (function ACL, definer, RLS, validated FKs, rows)
+api|resolve_effective_configuration|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_my_requests|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_require_demo_environment|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+api|ui_review_queue|c10_definer|t|{"search_path=pg_catalog, pg_temp"}|{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}|t|f
+pol.action_request|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=arw/postgres}
+ops.command_receipt|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.request_transition|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.review_decision|t|t|postgres|{postgres=arwdDxtm/postgres,c10_definer=ar/postgres}
+pol.action_request|action_request_requested_by_fkey|t
+pol.action_request|action_request_tenant_id_fkey|t
+pol.action_request|action_request_tenant_id_occurrence_id_fkey|t
+pol.action_request|action_request_tenant_id_scope_id_fkey|t
+ops.command_receipt|command_receipt_actor_id_fkey|t
+ops.command_receipt|command_receipt_request_fk|t
+ops.command_receipt|command_receipt_tenant_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_occurrence_id_fkey|t
+ops.command_receipt|command_receipt_tenant_id_scope_id_fkey|t
+pol.review_decision|decision_genesis_route_fk|t
+pol.review_decision|decision_genesis_stage_fk|t
+pol.request_transition|request_transition_actor_id_fkey|t
+pol.request_transition|request_transition_tenant_id_authority_decision_id_fkey|t
+pol.request_transition|request_transition_tenant_id_fkey|t
+pol.request_transition|request_transition_tenant_id_receipt_id_fkey|t
+pol.request_transition|request_transition_tenant_id_request_id_fkey|t
+pol.request_transition|request_transition_tenant_id_scope_id_fkey|t
+pol.review_decision|review_decision_reviewer_id_fkey|t
+pol.review_decision|review_decision_tenant_id_fkey|t
+pol.review_decision|review_decision_tenant_id_policy_version_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_fkey|t
+pol.review_decision|review_decision_tenant_id_request_id_request_payload_diges_fkey|t
+pol.review_decision|review_decision_tenant_id_review_authority_decision_id_fkey|t
+pol.review_decision|review_decision_tenant_id_stage_assignment_id_request_id_p_fkey|t
+3
+6
+14
+$ node ui/tests/ui-00-postgres.mjs /tmp/gu1-dvp7ztx3/s ui_00_postgres
+{
+ "ui_00_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "U0-01": {
+   "status": "PASS",
+   "observed": {
+    "marker_before": null,
+    "status": {
+     "environment_kind": "UNVERIFIED",
+     "synthetic_scope": false,
+     "production_allowed": false,
+     "outbound_allowed": false,
+     "operational_activation": false
+    },
+    "command": {
+     "status": 409,
+     "body": {
+      "code": "held",
+      "reason": "ENVIRONMENT_NOT_DEMO",
+      "effect_refs": []
+     }
+    },
+    "changed": {},
+    "read": 200,
+    "held": {
+     "code": "held",
+     "reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "effect_refs": []
+    }
+   }
+  },
+  "U0-02": {
+   "status": "PASS",
+   "observed": {
+    "status": {
+     "environment_kind": "DEMO",
+     "synthetic_scope": true,
+     "production_allowed": false,
+     "outbound_allowed": false,
+     "operational_activation": false
+    },
+    "command": {
+     "status": 200,
+     "state": "COMMITTED"
+    },
+    "changed": {
+     "ops.occurrence": 1,
+     "iam.authority_command": 1,
+     "iam.grant_terms": 1,
+     "iam.authority_grant": 1,
+     "iam.authority_revision": 1
+    }
+   }
+  },
+  "U0-03": {
+   "status": "PASS",
+   "observed": {
+    "staff": "not_authorized",
+    "outsider": "not_authorized",
+    "changed": {}
+   }
+  },
+  "U0-04": {
+   "status": "PASS",
+   "observed": {
+    "spoof": "invalid_request",
+    "acl": {
+     "acl": "{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}",
+     "owner": "c10_definer"
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+$ node ui/handoff/UI-F1/runtime-bound-session.mjs /tmp/gu1-dvp7ztx3/s runtime_bound_session
+{
+ "ui_f1_runtime_bound_session": "pass",
+ "failed": [],
+ "tests": {
+  "F1-01": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "1b7097c8-4f62-4f8e-8e0b-3ae9cf58d285"
+     ]
+    },
+    "catalog": 403
+   }
+  },
+  "F1-02": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "1b7097c8-4f62-4f8e-8e0b-3ae9cf58d285"
+     ]
+    },
+    "settings": 403
+   }
+  },
+  "F1-03": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": false,
+     "workspaces": []
+    }
+   }
+  },
+  "F1-04": {
+   "status": "PASS",
+   "observed": {
+    "session": {
+     "status": 200,
+     "authenticated": true,
+     "workspaces": [
+      "154249a1-f956-4d5f-88b7-2ff40b615a72"
+     ]
+    }
+   }
+  }
+ }
+}
+
+
+exit
+0
+waiting for server to shut down.............. done
+server stopped
+FAILED []
+exit 0

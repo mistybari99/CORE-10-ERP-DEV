@@ -1,0 +1,173 @@
+CODEX_LOCAL
+$ mkdir ../ui-r03-red
+git archive HEAD | tar -x -C ../ui-r03-red
+cmp package-lock.json /workspace/CORE-10-ERP-DEV/package-lock.json
+ln -s /workspace/CORE-10-ERP-DEV/node_modules ../ui-r03-red/node_modules
+cp tests/ui-workspace-client.test.mjs ../ui-r03-red/tests/
+cd ../ui-r03-red
+git apply ui/handoff/UI-F1/runtime-bind.patch
+git apply ui/handoff/UI-004/tests-postgres.py.patch
+git apply ui/handoff/UI-004/workspace-locales.json.patch
+node --test --test-name-pattern='MC0[46]-UI02-R0[123]|MC04-UI00[34]|UI-C0[13]|UI-C11' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs
+✔ UI-C01 the workspace catalog passes the full release check of the shared language system (52.224027ms)
+✖ UI-C03 input: only listed fields, nothing defaulted, empty optional left out, start-now marker (2.575805ms)
+✖ MC06-UI02-R03 reject skipped and repeated minutes, including half-hour changes (0.731674ms)
+✖ MC06-UI02-R03 reject normalized dates and preserve real local offsets at the boundaries (0.677141ms)
+✖ MC06-UI02-R03 ambiguous expiry, later start and optional DATETIME facts block submission (1.083975ms)
+✖ MC06-UI02-R03 invalid local time guidance is available without fallback (15.052803ms)
+✔ UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches, plain words for every refusal (1.775602ms)
+✔ MC04-UI003-04 evidence records only a confirmed intent and keeps the other branches held (1.057455ms)
+✔ MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls (0.61814ms)
+✔ MC04-UI02-R01 projection reasons are distinct and localized without fallback (1.213327ms)
+✔ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.576141ms)
+✔ MC04-UI003-02 C301 accepts only the six typed inputs, scope belongs to the envelope (5.441995ms)
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (1.160669ms)
+▶ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer
+  ✔ preserves NO_SNAPSHOT (0.338695ms)
+  ✔ preserves TRACKING_MANDATORY_SOURCE_ABSENT (0.430378ms)
+  ✔ preserves NO_ELIGIBLE_SET (0.306415ms)
+  ✔ preserves REQUIRED_SOURCE_NOT_COVERED (0.512091ms)
+  ✔ PARTIAL requires the exact ratio (2.224806ms)
+  ✔ COMPLETE requires the exact ratio (0.349045ms)
+  ✔ rejects contradictory reasons, counts and snapshot presence (1.759813ms)
+✔ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (19.716336ms)
+▶ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display
+  ✔ LOT COMPLETE (0.604074ms)
+  ✔ EXPIRY PARTIAL (0.333205ms)
+  ✔ SYNTH_DIM UNKNOWN (0.284154ms)
+  ✔ canonical microseconds and nonnegative bigint sequence stay exact (0.571323ms)
+  ✔ non-native types, noncanonical decimals and out-of-range components are unavailable (2.158351ms)
+✔ MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display (11.935712ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 22
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 350.121169
+
+✖ failing tests:
+
+test at tests/ui-workspace-client.test.mjs:30:1
+✖ UI-C03 input: only listed fields, nothing defaulted, empty optional left out, start-now marker (2.575805ms)
+  AssertionError [ERR_ASSERTION]: never send a normalized calendar date
+  + actual - expected
+
+  + '2026-02-30T10:00:00+06:00'
+  - null
+
+      at TestContext.<anonymous> (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:38:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at node:internal/test_runner/test:1305:31
+      at node:internal/process/task_queues:151:7
+      at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+      at AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '2026-02-30T10:00:00+06:00',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-client.test.mjs:54:1
+✖ MC06-UI02-R03 reject skipped and repeated minutes, including half-hour changes (0.731674ms)
+  AssertionError [ERR_ASSERTION]: 2027-03-14T02:00
+  + actual - expected
+
+  + '2027-03-14T02:00:00-04:00'
+  - null
+
+      at file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:58:14
+      at inZone (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:47:5)
+      at TestContext.<anonymous> (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:55:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '2027-03-14T02:00:00-04:00',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-client.test.mjs:69:1
+✖ MC06-UI02-R03 reject normalized dates and preserve real local offsets at the boundaries (0.677141ms)
+  AssertionError [ERR_ASSERTION]: 2027-02-30T12:00
+  + actual - expected
+
+  + '2027-02-30T12:00:00+06:00'
+  - null
+
+      at file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:82:14
+      at inZone (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:47:5)
+      at TestContext.<anonymous> (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:76:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '2027-02-30T12:00:00+06:00',
+    expected: null,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-client.test.mjs:87:1
+✖ MC06-UI02-R03 ambiguous expiry, later start and optional DATETIME facts block submission (1.083975ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + []
+  - [
+  -   'expires_at',
+  -   'valid_from',
+  -   'fact:seen'
+  - ]
+
+      at file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:94:14
+      at inZone (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:47:5)
+      at TestContext.<anonymous> (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:88:3)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [],
+    expected: [ 'expires_at', 'valid_from', 'fact:seen' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-client.test.mjs:107:1
+✖ MC06-UI02-R03 invalid local time guidance is available without fallback (15.052803ms)
+  AssertionError [ERR_ASSERTION]: BN
+      at TestContext.<anonymous> (file:///workspace/work/ui-r03-red/tests/ui-workspace-client.test.mjs:110:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+exit 1

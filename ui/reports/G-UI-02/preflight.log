@@ -1,0 +1,97 @@
+CODEX_LOCAL 2026-12-12 ui/workspace G-UI-02
+$ bash (inline)
+set -euo pipefail
+umask 077
+test -z "$(git status --porcelain)"
+git rev-parse HEAD
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/ui/workspace)"
+git merge-base --is-ancestor 464408cd75b28519d9a420dd66f8802063372e0b HEAD
+git merge-base --is-ancestor d71277a27c63c787f3268b3d44b5c19a861d274c HEAD
+test -f ui/reports/STATUS.md
+grep '^## Active Goal G-UI-02' ui/design/mc04/GOAL.md
+python3 - <<'PY'
+import os, subprocess as sp, tempfile, shlex
+from pathlib import Path
+b=Path(os.environ.get('CORE10_PG_BIN') or (Path.home()/'.core10/pg17-bin').read_text().strip())
+uid=os.getuid()
+print('bin',b,'owner uid',uid)
+assert b.is_absolute() and b.is_dir() and uid!=0
+env=dict(PATH=str(b)+':'+os.environ['PATH'],HOME=os.environ['HOME'],PGPASSFILE='/dev/null')
+if os.environ.get('LD_LIBRARY_PATH'): env['LD_LIBRARY_PATH']=os.environ['LD_LIBRARY_PATH']
+def run(*args):
+    print('$',shlex.join(map(str,args)))
+    p=sp.run(args,capture_output=True,env=env,text=True)
+    print(p.stdout.strip(),'exit',p.returncode)
+    if p.returncode: raise RuntimeError(p.stderr)
+    return p.stdout.strip()
+for tool in 'initdb postgres pg_ctl pg_isready psql pg_dump'.split():
+    assert os.access(b/tool,os.X_OK) and '(PostgreSQL) 17.12' in run(b/tool,'--version')
+with tempfile.TemporaryDirectory(prefix='ui02-') as tmp:
+    root=Path(tmp); data=root/'pg'; sock=root/'s'; sock.mkdir(mode=0o700)
+    run('initdb','-D',data,'-U','postgres','--auth-local=trust','--auth-host=reject','-E','UTF8','--locale=C')
+    assert all(p.stat().st_mode & 0o777 == 0o700 and p.stat().st_uid==uid for p in (root,data,sock))
+    conn=['-h',sock,'-U','postgres','-d','postgres']
+    try:
+        run('pg_ctl','-D',data,'-l',root/'server.log','-o',f"-k {sock} -c listen_addresses='' -c unix_socket_permissions=0700",'-w','start')
+        pid=(data/'postmaster.pid').read_text().splitlines()[0]
+        assert Path('/proc',pid).stat().st_uid==uid
+        print('postmaster',pid,'owner uid',uid)
+        run('pg_isready',*conn)
+        assert run('psql','-XAtq','-v','ON_ERROR_STOP=1',*conn,'-c',"select current_user,current_setting('server_version_num'),current_setting('listen_addresses'),3*7")=='postgres|170012||21'
+    finally:
+        if (data/'postmaster.pid').exists(): run('pg_ctl','-D',data,'-m','fast','-w','stop')
+assert not root.exists()
+print('private cluster removed')
+PY
+
+464408cd75b28519d9a420dd66f8802063372e0b
+## Active Goal G-UI-02
+bin /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin owner uid 1000
+$ /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin/initdb --version
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1) exit 0
+$ /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin/postgres --version
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1) exit 0
+$ /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin/pg_ctl --version
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1) exit 0
+$ /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin/pg_isready --version
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1) exit 0
+$ /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin/psql --version
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1) exit 0
+$ /home/agent/.local/opt/postgresql-17/usr/lib/postgresql/17/bin/pg_dump --version
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1) exit 0
+$ initdb -D /tmp/ui02-_fbw2q9s/pg -U postgres --auth-local=trust --auth-host=reject -E UTF8 --locale=C
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/ui02-_fbw2q9s/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/ui02-_fbw2q9s/pg -l logfile start exit 0
+$ pg_ctl -D /tmp/ui02-_fbw2q9s/pg -l /tmp/ui02-_fbw2q9s/server.log -o '-k /tmp/ui02-_fbw2q9s/s -c listen_addresses='"'"''"'"' -c unix_socket_permissions=0700' -w start
+waiting for server to start.... done
+server started exit 0
+postmaster 49835 owner uid 1000
+$ pg_isready -h /tmp/ui02-_fbw2q9s/s -U postgres -d postgres
+/tmp/ui02-_fbw2q9s/s:5432 - accepting connections exit 0
+$ psql -XAtq -v ON_ERROR_STOP=1 -h /tmp/ui02-_fbw2q9s/s -U postgres -d postgres -c 'select current_user,current_setting('"'"'server_version_num'"'"'),current_setting('"'"'listen_addresses'"'"'),3*7'
+postgres|170012||21 exit 0
+$ pg_ctl -D /tmp/ui02-_fbw2q9s/pg -m fast -w stop
+waiting for server to shut down.... done
+server stopped exit 0
+private cluster removed
+exit 0

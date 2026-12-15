@@ -1,0 +1,238 @@
+--- a/src/workspace-console-postgres.ts
++++ b/src/workspace-console-postgres.ts
+@@ -6,14 +6,8 @@
+ // supported option (e.g. the tenant-root scope of the workspace, SCOPE_ALL). It decides nothing: authority, holds, validity, replay and
+ // effects are the writer's. Reads come from the UI read functions (migrations 067-078), which re-prove authority the same way.
+ import type postgres from 'postgres';
+-<<<<<<< numbered
+ import {bindSubjectIfRequired} from './subject-assertion.ts';
+-||||||| workspace
+-import {bindSubject} from './subject-assertion.ts';
+-=======
+-import {bindSubject} from './subject-assertion.ts';
+ import {isUuid} from './contract.ts';
+->>>>>>> candidate
+ import type {WorkspaceConsoleDeps} from './workspace-console-route.ts';
+
+ type Verify=(authorization:string)=>Promise<string|null>;
+@@ -314,6 +308,7 @@
+ // passes the DEMO gate (072). It decides nothing else: each writer still re-proves authority, holds and the gate. tests/workspace-console-bind
+ // UI-B06 checks that these names are exactly the calls in this file.
+ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.freeze({
++  open_evidence_intent:['api.open_evidence_intent'],read_scoped_projection:['api.read_scoped_projection'],
+   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],support:['api.support_grants'],
+   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
+   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
+@@ -338,7 +333,7 @@
+   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
+   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
+ });
+-const GATED_READS=new Set(['resolve_effective_configuration']);
++const GATED_READS=new Set(['resolve_effective_configuration','read_scoped_projection']);
+
+ export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'}
+ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
+@@ -408,15 +403,8 @@
+     }) as Promise<ReadonlySet<string>>;
+   };
+   return {
+-<<<<<<< numbered
+     ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
+     read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},
+-||||||| workspace
+-    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',op==='resolve_effective_configuration',f):Promise.reject(new Error('unavailable'));},
+-=======
+-    read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',
+-      op==='resolve_effective_configuration'||op==='read_scoped_projection',f):Promise.reject(new Error('unavailable'));},
+->>>>>>> candidate
+     command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
+   };
+ }
+--- a/src/workspace-console-route.ts
++++ b/src/workspace-console-route.ts
+@@ -289,6 +289,8 @@
+   barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
+   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
+   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
++  projections:{group:'B03',read:'work_context',lookup:'read_scoped_projection',authority:['ReadScopedProjection'],ops:{}},
++  evidence:{group:'B03',read:'work_context',authority:['OpenEvidenceIntent'],ops:{open_evidence_intent:[],register_evidence_artifact:[],open_opening_intent:[],open_other_rule_intent:[]}},
+   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
+   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
+   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
+@@ -336,6 +338,7 @@
+     if(!s.link&&!s.always&&(s.read?!ops.has(s.read):!shown.length))continue;
+     // B04 (PROVISIONAL) screens stay hidden until one of their writers is released, even when their read is deployed (review round 1 F1).
+     if(s.group==='B04'&&!shown.length)continue;
++    if((id==='evidence'&&!shown.length)||(id==='projections'&&!ops.has('read_scoped_projection')))continue;
+     out[id]={group:s.group,ops:shown,lookup:!!s.lookup&&ops.has(s.lookup),authority:ops.has('my_authority')?(s.authority??[]).filter(k=>actions.has(k)):[]};
+   }
+   return out;
+--- a/tests/ui-workspace-client.test.mjs
++++ b/tests/ui-workspace-client.test.mjs
+@@ -413,7 +413,6 @@
+     }
+   }
+ });
+-<<<<<<< numbered
+
+ // ---- M1b Owner preview rule: the browser shows only what the server's catalog lists; it decides nothing itself.
+ test('PV-C01 the server screen index is exactly the screens, reads, lookups, commands and feeding reads of the browser registry',()=>{
+@@ -470,8 +469,6 @@
+   assert.equal(st.view.read,'staff');
+   assert.deepEqual(readsToLoad(st.view,all),{reads:['staff','status'],authority:true},'local: every read, as before');
+ });
+-||||||| workspace
+-=======
+
+ test('MC04-UI003-04 evidence records only a confirmed intent and keeps the other branches held',()=>{
+   const s=SCREENS.find(x=>x.id==='evidence');
+@@ -563,4 +560,3 @@
+     assert.notEqual(invalid.text, required.text);
+   }
+ });
+->>>>>>> candidate
+--- a/tests/ui-workspace-route.test.mjs
++++ b/tests/ui-workspace-route.test.mjs
+@@ -174,7 +174,6 @@
+   assert.equal((await post(route,'_resolve_attribute_schema',{...base,input})).status,403);
+   assert.equal(calls.length,5);
+ });
+-<<<<<<< numbered
+
+ // ---- M1b Owner preview rule (2026-12-14 00:30 Asia/Dhaka, MC04-DEMO-M1B-20261213 + A1): the preview shows only screens and actions whose
+ // backend is deployed; the SERVER decides from the database it is connected to (deps.released), never the browser. Hidden is not deleted:
+@@ -293,8 +292,6 @@
+     assert.equal(calls.filter(c=>c[0]!=='released').length,0);
+   }
+ });
+-||||||| workspace
+-=======
+
+ test('MC04-UI003-02 C301 accepts only the six typed inputs, scope belongs to the envelope',async()=>{
+   const {deps,calls}=fakes(), route=createWorkspaceConsoleRoute(deps);
+@@ -448,4 +445,16 @@
+     }
+   });
+ });
+->>>>>>> candidate
++
++test('MC07 selected screens require work context and a released native operation',async()=>{
++  const catalog=async ops=>(await post(released(['status','my_authority',...ops]).route,'catalog',{tenant_id:T,scope_id:S})).body.screens;
++  const selected=['open_evidence_intent','read_scoped_projection'];
++  for(const ops of [selected,['work_context']]){
++    const screens=await catalog(ops);
++    assert.equal(screens.evidence,undefined);
++    assert.equal(screens.projections,undefined);
++  }
++  const screens=await catalog(['work_context',...selected,'register_evidence_artifact']);
++  assert.deepEqual(screens.evidence,{group:'B03',ops:['open_evidence_intent'],lookup:false,authority:['OpenEvidenceIntent']});
++  assert.deepEqual(screens.projections,{group:'B03',ops:[],lookup:true,authority:['ReadScopedProjection']});
++});
+--- a/web/workspace.js
++++ b/web/workspace.js
+@@ -661,17 +661,9 @@
+     if (!conn || !ws) return;
+     const v = ++loadVersion;
+     lookup = null;
+-<<<<<<< numbered
+-||||||| workspace
+-    if (s.link) { render(); return; }
+-=======
+     place = null;
+-    if (s.selected) authority.clear();
+-    if (s.link) { render(); return; }
+->>>>>>> candidate
+     data.set('loading', true); render();
+     try {
+-<<<<<<< numbered
+       // The server's catalog first: it says which screens and steps exist here (M1b preview rule); nothing is read for a screen it does not list.
+       if (!catalog) {
+         const cat = await post('catalog', {});
+@@ -681,24 +673,14 @@
+       const cur = current();
+       if (!cur || cur.screen.link) { data.set('loading', false); render(); return; }
+       const s = cur.view;
++      if (s.selected) authority.clear();
+       const { reads, authority: facts } = readsToLoad(s, catalog);
+       const rs = await Promise.all([...reads.map(op => post(op, {})),
+-        facts ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+-||||||| workspace
+-      const every = [...(s.actions ?? []), ...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
+-      const reads = [...new Set([s.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
+-      const [cat, ...rs] = await Promise.all([catalog ? Promise.resolve({ status: 200, body: catalog }) : post('catalog', {}), ...reads.map(op => post(op, {})),
+-        s.authority?.length ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+-=======
+-      const every = [...(s.actions ?? []), ...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
+-      const reads = [...new Set([s.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
+-      const [cat, ...rs] = await Promise.all([catalog ? Promise.resolve({ status: 200, body: catalog }) : post('catalog', {}), ...reads.map(op => post(op, {})),
+-        s.authority?.length && !s.selected ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+->>>>>>> candidate
++        facts && !s.selected ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+       if (v !== loadVersion) return;
+       reads.forEach((op, i) => data.set(op, rs[i]));
+       let mine = rs[reads.length];
+-      if (s.selected) {
++      if (s.selected && facts) {
+         const ctx = data.get('work_context');
+         const current = ctx?.status === 200 ? ctx.body.rows.filter(r => r.kind === 'CURRENT') : [];
+         if (current.length === 1 && current[0].scope_kind && UUID.test(current[0].scope_id)) {
+@@ -762,7 +744,7 @@
+     if (staleDuplicate) {
+       results.set(formKey, { refusal, staleDuplicate: true });
+       // The recorded refusal is final for this attempted action. Refresh authoritative read data once, never resubmit.
+-      if (screen().id === 'duplicates' && scope === ws?.scope_id) { await load(); return; }
++      if (current()?.view.id === 'duplicates' && scope === ws?.scope_id) { await load(); return; }
+     } else results.set(formKey, { refusal });
+     render();
+   }
+@@ -926,18 +908,10 @@
+     return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), input);
+   }
+   function actionView(a, opts = {}) {
+-<<<<<<< numbered
+-    const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
+-    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey });
+-||||||| workspace
+-    const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
+-    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
+-=======
+-    const op = a.op, spec = outcomeOf(op), selected = screen().selected;
++    const op = a.op, spec = outcomeOf(op), selected = current()?.view.selected;
+     const scope = selected ? place?.scope_id : ws.scope_id;
+     const formKey = opts.formKey ?? (selected ? op + ':' + scope : op);
+-    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
+->>>>>>> candidate
++    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey });
+     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
+     const fact = spec?.action ? authority.get(spec.action) : null;
+     const requiresFact = selected || ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
+@@ -1107,17 +1081,6 @@
+       host.append(box);
+     }
+     // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
+-<<<<<<< numbered
+-    if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
+-    const resp = s.read ? data.get(s.read) : undefined;
+-    if (s.read) host.append(listView(s, s.list, resp));
+-    if (s.read && (!resp || resp.status === 200))
+-||||||| workspace
+-    if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
+-    const resp = data.get(s.read);
+-    host.append(listView(s, s.list, resp));
+-    if (!resp || resp.status === 200)
+-=======
+     if (s.lookup && !s.selected && !data.get('loading')) host.append(lookupView(s.lookup));
+     const resp = data.get(s.read);
+     if (s.selected && !data.get('loading')) {
+@@ -1125,9 +1088,8 @@
+         : el('span', { className: 'ws-hold', text: t('ws.selectPlace') }), el('br'), t('ws.configGuide', { screen: t('ws.screen.workplace') })));
+       if (s.lookup) host.append(projectionView(s.lookup));
+     }
+-    if (s.list) host.append(listView(s, s.list, resp));
+-    if (!resp || resp.status === 200)
+->>>>>>> candidate
++    if (s.read && s.list) host.append(listView(s, s.list, resp));
++    if (s.read && (!resp || resp.status === 200))
+       for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
+     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }
+   }

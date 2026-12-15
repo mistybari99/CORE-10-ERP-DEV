@@ -24,9 +24,9 @@ def screen(key, title, intro):
 B04_ROWS = [
   # ---- marks
   ('ws.provisionalMark', L, [], {}, 'PROVISIONAL', 'অস্থায়ী', 'PROVISIONAL · অস্থায়ী'),
-  ('ws.provisional', G, [], {}, 'Built on writers that are still being checked and are not part of the main system yet. Use it only to try things out.',
-     'এখনো যাচাই চলছে এমন অংশের ওপর বানানো, যা মূল সিস্টেমে এখনো যোগ হয়নি। শুধু চেষ্টা করে দেখার জন্য ব্যবহার করুন।',
-     'এখনো যাচাই চলছে এমন Writer-এর ওপর বানানো, যা Main System-এ এখনো যোগ হয়নি। শুধু Try করে দেখার জন্য ব্যবহার করুন।'),
+  ('ws.provisional', G, [], {}, 'This screen is under review. Use test data only.',
+     'এই স্ক্রিনের যাচাই চলছে। শুধু পরীক্ষার তথ্য ব্যবহার করুন।',
+     'এই Screen-এর Review চলছে। শুধু Test Data ব্যবহার করুন।'),
   hold('B04_NOT_ON_CANONICAL', 'Accounts and stock are not added to this server yet, so nothing here can be done.',
        'হিসাব ও স্টকের অংশ এই সার্ভারে এখনো যোগ হয়নি, তাই এখানে কিছুই করা যাবে না।', 'Accounts ও Stock-এর অংশ এই Server-এ এখনো যোগ হয়নি, তাই এখানে কিছুই করা যাবে না।'),
   # ---- Reviews (B02 catch-up)
@@ -92,6 +92,9 @@ B04_ROWS = [
   op('b04_define_fiscal_period', 'Use this approval: open the period', 'এই অ্যাপ্রুভাল ব্যবহার করুন: সময়কাল খুলুন', 'এই Approval Use করুন: Period খুলুন'),
   op('b04_request_chart_approval', 'Ask approval to use a list of accounts', 'একটি হিসাবের তালিকা ব্যবহারের অ্যাপ্রুভাল চান', 'একটি Chart of Accounts Use-এর Approval চান'),
   op('b04_register_chart_definition', 'Add a new list of accounts', 'নতুন হিসাবের তালিকা যোগ করুন', 'নতুন Chart of Accounts যোগ করুন'),
+  ('ws.checkApproval', G, [], {}, 'Check the company and any account list before using this approval. The current list cannot confirm them.',
+    'এই অ্যাপ্রুভাল ব্যবহারের আগে কোম্পানি ও প্রযোজ্য হিসাবের তালিকা যাচাই করুন। বর্তমান তালিকা থেকে সেগুলো নিশ্চিত করা যায়নি।',
+    'এই Approval ব্যবহারের আগে Company ও প্রযোজ্য Chart of Accounts যাচাই করুন। বর্তমান List থেকে সেগুলো নিশ্চিত করা যায়নি।'),
   ('ws.companies', H, [], {}, 'Companies', 'কোম্পানি', 'Company'),
   ('ws.charts', H, [], {}, 'Lists of accounts you may use', 'যেসব হিসাবের তালিকা ব্যবহার করতে পারেন', 'যেসব Chart of Accounts Use করতে পারেন'),
   ('ws.accountPlans', H, [], {}, 'Lists of accounts in use', 'চালু হিসাবের তালিকা', 'চালু Chart of Accounts'),

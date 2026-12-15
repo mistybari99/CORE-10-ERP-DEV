@@ -15,8 +15,12 @@ const profileVersion = catalogRow('PROFILE', r => `${r.label} v${r.version}`);
 const packVersion = catalogRow('PACK', r => `${r.label} r${r.version}`);
 const methodVersion = catalogRow('METHOD', r => r.label);
 // B03 master data: one server read (UI-04) serves the item, unit and barcode screens, so each screen's own read feeds its pick lists.
-const unitOf = read => ({ read, rows: r => r.kind === 'UNIT', value: r => r.id, label: r => `${r.code} · ${r.dimension}` });
-const itemOf = read => ({ read, rows: r => r.kind === 'ITEM' && r.state === 'ACTIVE', value: r => r.id, label: r => `${r.label} · ${r.code}` });
+const unitOf = read => ({ read, requireCurrentSelection: true, rows: r => r.kind === 'UNIT', value: r => r.id, label: r => `${r.code} · ${r.dimension}` });
+const itemKind = (r, t) => r.item_kind || t('ws.value.UNKNOWN');
+// Put the stable code and kind first in native option text. Keep the full selected identity visible below it.
+const itemOf = read => ({ read, rows: r => r.kind === 'ITEM' && r.state === 'ACTIVE', value: r => r.id, requireCurrentSelection: true,
+  label: (r, t) => `${r.code} · ${itemKind(r, t)} · ${r.label}`,
+  describe: (r, t) => `${t('ws.field.code')}: ${r.code} · ${t('ws.field.item_kind')}: ${itemKind(r, t)} · ${r.label}` });
 // B04 S11 (PROVISIONAL): one server read (UI-07) feeds the treasury screen's pick lists.
 const tre = (kind, ok, label) => ({ read: 'treasury', rows: r => r.kind === kind && ok(r), value: r => r.id, label });
 const entityPick = tre('ENTITY', () => true, r => `${r.label} · ${r.currency}`);
@@ -26,7 +30,19 @@ const partyPick = { read: 'parties', rows: r => r.state === 'ACTIVE', value: r =
 // UI-B04-S1: only the requester may use an approval (the writer adopts for the requester only), once.
 const usableApproval = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && r.mine === true && !!r.review_id;
 const bookEntity = { read: 'b04_books', rows: r => r.kind === 'ENTITY', value: r => r.id, label: r => r.label };
-const bookChart = { read: 'b04_books', rows: r => r.kind === 'CHART', value: r => r.id, label: r => `${r.label} · ${r.accounts}`, disabled: r => r.state !== 'CURRENT' };
+const bookCount = (count, t) => count ?? t('ws.value.UNKNOWN');
+const bookChart = { read: 'b04_books', requireCurrentSelection: true, rows: r => r.kind === 'CHART', value: r => r.id, label: (r, t) => `${r.label} · ${bookCount(r.accounts, t)}`, disabled: r => r.state !== 'CURRENT' };
+// Only a reference in this authorized response can identify an approved target.
+// A matching label alone is never a join key. Disambiguate identical names with the full identifier.
+function bookTarget(rows, kind, id) {
+  if (!UUID.test(id)) return null;
+  const matches = rows.filter(r => r.kind === kind && r.id === id);
+  if (matches.length !== 1) return null;
+  const row = matches[0], label = typeof row.label === 'string' && row.label.trim();
+  if (!label) return null;
+  const shared = rows.some(r => r.kind === kind && r.id !== id && typeof r.label === 'string' && r.label.trim() === label);
+  return { label: shared ? label + ' · ' + id : label, current: kind !== 'CHART' || row.state === 'CURRENT' };
+}
 const approvalOf = (action, r) => r.action_key === action && r.state === 'APPROVED' && r.used === false && !!r.review_id;
 // B04 slices whose every command is HELD by its writer: the screen lists them, disabled, with the writer's own reason.
 const heldScreen = (id, ops) => ({ id, group: 'B04', provisional: true, authority: [...new Set(ops.map(o => o[1]))], actions: ops.map(o => ({ op: 'b04_' + o[0] })) });
@@ -226,6 +242,16 @@ export const SCREENS = Object.freeze([
       rowActions: [{ op: 'resolve_duplicate', when: r => r.state === 'OPEN' && r.can_resolve === true, fill: r => ({ dedup_case_id: r.id, decision: 'SAME_OCCURRENCE' }),
         fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     actions: [{ op: 'resolve_duplicate_distinct' }] },
+  { id: 'projections', group: 'B03', read: 'work_context', selected: true, authority: ['ReadScopedProjection'],
+    lookup: { op: 'read_scoped_projection', fields: [{ name: 'projection_key', type: 'key' }, { name: 'page_size', type: 'int', optional: true }] } },
+  { id: 'evidence', group: 'B03', read: 'work_context', selected: true, authority: ['OpenEvidenceIntent'],
+    actions: [
+      { op: 'open_evidence_intent', fields: [
+        { name: 'intent_kind', type: 'choice', options: ['RULE_DEFINITION', 'CAPABILITY_BLUEPRINT'] },
+        { name: 'intent_key', type: 'text' }, { name: 'target_key', type: 'text' }, { name: 'version_key', type: 'text' },
+        { name: 'target_digest', type: 'text' }, { name: 'expires_at', type: 'instant', label: 'intent_expiry' },
+        { name: 'confirm', type: 'confirm' }] },
+      { op: 'register_evidence_artifact' }, { op: 'open_opening_intent' }, { op: 'open_other_rule_intent' }] },
   { id: 'openings', group: 'B03', read: 'openings', authority: ['StageOpening', 'ApproveOpening'],
     list: { title: r => r.kind === 'BATCH' ? r.as_of : r.legacy_namespace, fields: ['kind', 'state', 'row_count', 'subject_kind', 'created_at'] },
     actions: [{ op: 'stage_opening' }, { op: 'approve_opening' }, { op: 'register_identity_crosswalk' }] },
@@ -343,7 +369,7 @@ export function buildInput(action, values) {
       if (d.sensitive || d.kind === 'REFERENCE') continue;
       if (raw === undefined || raw === null || String(raw).trim() === '') { if (d.required) missing.push(f.name); continue; }
       const x = String(raw).trim();
-      const v = d.kind === 'BOOLEAN' ? (raw === true || raw === false ? raw : null) : d.kind === 'INTEGER' ? (/^-?[0-9]{1,15}$/.test(x) ? Number(x) : null)
+      const v = d.kind === 'BOOLEAN' ? (raw === true || raw === false ? raw : null) : d.kind === 'INTEGER' ? (/^-?[0-9]{1,16}$/.test(x) && Number.isSafeInteger(Number(x)) ? Number(x) : null)
         : d.kind === 'DATETIME' ? localInstant(x) : x;
       if (v === null) { missing.push(f.name); continue; }
       (input.values ??= []).push({ key: d.key, kind: d.kind, value: v });
@@ -364,12 +390,22 @@ export function buildInput(action, values) {
   return { input, missing };
 }
 export function localInstant(v) {
+  if (typeof v !== 'string') return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v);
-  if (!m) return null;
-  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
-  if (Number.isNaN(d.getTime())) return null;
+  if (!m || m[1] === '0000') return null;
+  // An offset-free ISO date-time is local. Reject calendar rollover and clocks that skipped this minute.
+  const d = new Date(v);
+  const matches = date => date.getFullYear() === +m[1] && date.getMonth() === +m[2] - 1 &&
+    date.getDate() === +m[3] && date.getHours() === +m[4] && date.getMinutes() === +m[5];
+  if (!matches(d)) return null;
+  // Date picks the earlier occurrence of a repeated minute. Try the offset after the
+  // transition as well, using the actual shift (some zones move by only half an hour).
+  const tomorrow = new Date(d.getTime() + 24 * 60 * 60000);
+  const shift = tomorrow.getTimezoneOffset() - d.getTimezoneOffset();
+  if (shift > 0 && matches(new Date(d.getTime() + shift * 60000))) return null;
   const off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-', a = Math.abs(off);
-  return `${v}:00${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+  const wire = `${v}:00${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+  return Date.parse(wire) === d.getTime() ? wire : null;
 }
 // One idempotency key per attempted request: the same key while the input is unchanged (a retry, a language switch or a second tap can
 // only replay), a new key once the input changes or after a committed receipt.
@@ -377,6 +413,16 @@ export function attemptKey(state, op, input, mint = () => crypto.randomUUID()) {
   const sig = JSON.stringify(input);
   if (!state.key || state.sig !== sig || state.done) { state.key = 'ui-' + op.replace(/_/g, '-') + '-' + mint(); state.sig = sig; state.done = false; }
   return state.key;
+}
+
+// Only the reviewed aggregate fields are displayable. Missing source counts stay absent.
+export function projectionDetails(row) {
+  const fields = row.coverage_state === 'UNKNOWN' ? ['eligible_count'] : ['eligible_count', 'covered_count', 'unknown_count'];
+  const details = fields.filter(k => row[k] != null).map(k => [k, String(row[k])]);
+  const ratio = row.coverage_ratio;
+  if (ratio) details.push(['coverage_ratio', ratio.numerator + ' / ' + ratio.denominator]);
+  details.push(['source_watermark', row.source_watermark]);
+  return details;
 }
 
 export function mountWorkspace(section, deps = {}) {
@@ -396,8 +442,11 @@ export function mountWorkspace(section, deps = {}) {
   t.has = k => !!lang?.has(k);
   const fmtInstant = v => { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : new Intl.DateTimeFormat(lang?.formatter ?? 'en', { dateStyle: 'medium', timeStyle: 'short', numberingSystem: bundle?.profiles?.find(p => p.id === profile)?.numbering ?? 'latn' }).format(d); };
   const value = (field, v) => {
+    if (field === 'accounts') return String(bookCount(v, t));
     if (v === null || v === undefined || v === '') return '—';
     if (typeof v === 'boolean') return t(v ? 'ws.yes' : 'ws.no');
+    // A Books plan takes effect on the approved calendar day. Other reads also use this key for instants.
+    if (field === 'effective_from' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
     if (/(_at|_from|_to|_until|^at)$/.test(field) && typeof v === 'string' && !Number.isNaN(Date.parse(v))) return fmtInstant(v);
     if (field === 'reasons' && typeof v === 'string') { // a writer's reason token, optionally naming a pack or action: plain words when known
       const m = /^([a-z][a-z_]{2,60})(?::(.{1,160}))?$/.exec(v);
@@ -518,45 +567,149 @@ export function mountWorkspace(section, deps = {}) {
     }
     return card;
   }
+  // C190 is an explicit, one-page read. Discard the result on edit, navigation or a change of place.
+  function projectionView(spec) {
+    const x = lookup;
+    const card = el('details', { className: 'ws-action', 'data-op': spec.op, open: true },
+      el('summary', { text: t('ws.op.' + spec.op) }));
+    const allowed = place && authority.get('ReadScopedProjection')?.allowed === true;
+    const enabled = x && allowed && online && demoNow() && !x.pending;
+    if (place && !allowed) card.append(el('p', { className: 'ws-hold', text: t('ws.projectionDenied') }));
+    if (!demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
+    const form = el('form', { className: 'ws-form', noValidate: true });
+    for (const f of spec.fields) {
+      const size = f.name === 'page_size', id = size ? 'ws-page-size' : 'ws-projection-key';
+      const control = el('input', { id, type: 'text', inputMode: size ? 'numeric' : undefined,
+        autocomplete: 'off', value: x?.values[f.name] ?? '', disabled: !enabled });
+      control.addEventListener('input', () => {
+        x.values[f.name] = control.value;
+        x.row = x.error = null;
+        card.querySelector('#ws-projection-result, .ws-bad')?.remove();
+      });
+      form.append(el('label', { className: 'ws-field', for: id }, el('span', { text: t('ws.field.' + f.name) }), control));
+    }
+    form.append(el('button', { type: 'submit', text: t('ws.op.' + spec.op), disabled: !enabled }));
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      if (!enabled || !form.isConnected || x.pending || x !== lookup) return;
+      const { input, missing } = buildInput(spec, x.values);
+      x.row = x.error = null;
+      if (missing.length) { x.error = refusalMessage(400, { code: 'invalid_request' }); render(); return; }
+      x.pending = true;
+      render();
+      try {
+        const r = await post(spec.op, { scope_id: x.scope, input });
+        if (r.status === 200 && r.body?.scope_id === x.scope && r.body.projection_key === input.projection_key) x.row = r.body;
+        else x.error = refusalMessage(r.status, r.body);
+      } catch { x.error = refusalMessage(503, null); }
+      finally { x.pending = false; if (x === lookup) render(); }
+    });
+    card.append(form);
+    if (x?.pending) card.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+    if (x?.error) card.append(el('div', { className: 'ws-bad', role: 'alert' }, el('p', { text: t(x.error.key) }),
+      x.error.reason && reasonView(x.error)));
+    if (x?.row) {
+      const { coverage_state: state, reason_key: reason, rows, projection_key: key } = x.row;
+      const result = el('article', { className: 'ws-row', id: 'ws-projection-result', 'data-state': state, 'aria-live': 'polite' },
+        el('h4', { text: value('coverage_state', state) }), el('strong', { text: key }));
+      if (reason) result.append(el('p', { text: value('reason_key', reason) }));
+      const aggregate = rows[0];
+      if (aggregate) {
+        result.append(el('dl', {}, ...projectionDetails(aggregate).flatMap(([k, text]) => [
+          el('dt', { text: t('ws.field.' + k) }),
+          el('dd', { text }),
+        ])));
+      }
+      card.append(result);
+    }
+    return card;
+  }
+  // UI-12 is read at the session root. Only an actual CURRENT row selects the place for these operations.
+  let place = null;
   async function load() {
     if (!conn || !ws) return;
     const v = ++loadVersion, s = screen();
     lookup = null;
+    place = null;
+    if (s.selected) authority.clear();
     if (s.link) { render(); return; }
     data.set('loading', true); render();
     try {
       const every = [...(s.actions ?? []), ...(s.list?.rowActions ?? []), ...(s.extraLists ?? []).flatMap(x => x.rowActions ?? [])];
       const reads = [...new Set([s.read, 'status', ...every.flatMap(a => (a.fields ?? []).map(f => f.source?.read)).filter(Boolean)])].filter(Boolean);
       const [cat, ...rs] = await Promise.all([catalog ? Promise.resolve({ status: 200, body: catalog }) : post('catalog', {}), ...reads.map(op => post(op, {})),
-        s.authority?.length ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
+        s.authority?.length && !s.selected ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
       if (v !== loadVersion) return;
       if (cat.status === 200) catalog = cat.body;
       reads.forEach((op, i) => data.set(op, rs[i]));
-      const mine = rs[reads.length];
+      let mine = rs[reads.length];
+      if (s.selected) {
+        const ctx = data.get('work_context');
+        const current = ctx?.status === 200 ? ctx.body.rows.filter(r => r.kind === 'CURRENT') : [];
+        if (current.length === 1 && current[0].scope_kind && UUID.test(current[0].scope_id)) {
+          const selected = current[0];
+          mine = await post('my_authority', { scope_id: selected.scope_id, input: { actions: s.authority } });
+          if (v !== loadVersion) return;
+          place = selected;
+        }
+      }
       authority.clear();
       if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
-      if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
+      if (s.lookup && s.selected) lookup = { scope: place?.scope_id, values: { page_size: '50' } };
+      else if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
       if (v !== loadVersion) return;
     } catch { if (v !== loadVersion) return; data.set(s.read, { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
   }
-  async function submit(op, fill, fields, formKey) {
-    if (busy) return;
+  async function submit(op, fill, fields, formKey, scope) {
+    if (busy || data.get('loading')) return;
+    const submissionWorkspace = ws;
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state);
     const { input, missing } = buildInput({ fields }, state.values ?? {});
+    // The current page can omit a still-valid unit. Keep the draft and require an explicit selection.
+    const staleSelections = new Set();
+    for (const f of fields) {
+      if (f.type !== 'select' || !f.source?.requireCurrentSelection || !input[f.name]) continue;
+      const resp = data.get(f.source.read);
+      if (resp?.status === 200 && (resp.body.rows ?? []).some(r => f.source.rows(r) && f.source.value(r) === input[f.name] && !f.source.disabled?.(r))) continue;
+      staleSelections.add(f.name);
+      if (!missing.includes(f.name)) missing.push(f.name);
+    }
     Object.assign(input, fill ?? {});
-    if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
+    if (missing.length) {
+      const invalid = fields.filter(f => missing.includes(f.name)).map(f => ({
+        field: f, staleSelection: staleSelections.has(f.name), localTime: f.type === 'instant' || f.fact?.kind === 'DATETIME' ||
+          (f.type === 'start' && state.values?.[f.name + ':mode'] === 'later'),
+        integer: f.type === 'fact' && f.fact.kind === 'INTEGER' && String(state.values?.[f.name] ?? '').trim() !== ''
+      }));
+      results.set(formKey, { missing: invalid });
+      render();
+      const group = [...host.querySelectorAll('[data-validation-group]')].find(n => n.dataset.validationGroup === formKey);
+      const target = group?.querySelector('[aria-invalid="true"]') ?? group?.querySelector('[role="alert"]');
+      target?.focus();
+      return;
+    }
     if (!online) { results.set(formKey, { offline: true }); render(); return; }
     const key = attemptKey(state, op, input);
     // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
     if (state.nowKey !== key) { state.nowKey = key; state.nowAt = new Date(Date.now() + skew).toISOString(); }
-    for (const [k, v] of Object.entries(input)) if (v === NOW) input[k] = state.nowAt;
+    for (const f of fields) if (f.type === 'start' && input[f.name] === NOW) input[f.name] = state.nowAt;
     busy = true; results.set(formKey, { pending: true }); render();
     let out;
-    try { out = await post(op, { input, idempotency_key: key }); } catch { out = { status: 503, body: { code: 'unavailable' } }; }
+    try { out = await post(op, { scope_id: scope, input, idempotency_key: key }); } catch { out = { status: 503, body: { code: 'unavailable' } }; }
     busy = false;
+    // A previous session or workspace may finish after a new one has opened the same form.
+    if (ws !== submissionWorkspace || forms.get(formKey) !== state) { render(); return; }
     if (out.status === 200 && out.body?.receipt && (out.body?.status === 'COMMITTED' || out.body?.status === 'REPLAYED')) { state.done = true; state.values = {}; results.set(formKey, { receipt: out.body }); await load(); return; }
-    results.set(formKey, { refusal: refusalMessage(out.status, out.body) }); render();
+    const refusal = refusalMessage(out.status, out.body);
+    const staleDuplicate = op === 'resolve_duplicate' && out.status === 422 &&
+      out.body?.code === 'refused_invalid' && refusal.reason === 'dedup_case_not_open';
+    if (staleDuplicate) {
+      results.set(formKey, { refusal, staleDuplicate: true });
+      // The recorded refusal is final for this attempted action. Refresh authoritative read data once, never resubmit.
+      if (screen().id === 'duplicates' && scope === ws?.scope_id) { await load(); return; }
+    } else results.set(formKey, { refusal });
+    render();
   }
   const outcomeOf = op => catalog?.ops?.[op] ?? null;
   function resultView(formKey) { const n = resultNode(formKey); if (n) n.dataset.form = formKey; return n; }
@@ -565,13 +718,32 @@ export function mountWorkspace(section, deps = {}) {
     if (!r) return null;
     if (r.pending) return el('p', { className: 'ws-result', 'aria-live': 'polite', text: t('ws.sending') });
     if (r.offline) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.offlineNotSent') });
-    if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.join(', ') }) });
+    if (r.missing) {
+      const times = [], integers = [], stale = [], other = [];
+      for (const { field: f, localTime, integer, staleSelection } of r.missing) {
+        const label = f.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + (f.label ?? f.name));
+        (staleSelection ? stale : localTime ? times : integer ? integers : other).push(label);
+      }
+      const messages = [];
+      if (times.length) messages.push(t('ws.invalidLocalTime', { fields: times.join(', ') }));
+      if (integers.length) messages.push(t('ws.invalidInteger', { fields: integers.join(', ') }));
+      if (stale.length) {
+        const item = r.missing.some(m => m.staleSelection && m.field.source.describe);
+        messages.push(stale.join(', ') + ': ' + (item ? t('ws.value.UNKNOWN') + '. ' + t('ws.choose') : t('ws.reselect')));
+      }
+      if (other.length) messages.push(t('ws.missing', { fields: other.join(', ') }));
+      return el('p', { className: 'ws-result ws-bad', role: 'alert', text: messages.join(' ') });
+    }
     if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
+      r.staleDuplicate ? el('p', { className: 'ws-hint', text: t('ws.field.dedup_case_id') + ': ' + formKey.slice('resolve_duplicate:'.length) }) : null,
       r.refusal.reason ? reasonView(r.refusal) : null);
     const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done
     const hr = held && typeof rc.receipt.hold_reason === 'string' ? rc.receipt.hold_reason : null;
+    const intent = formKey.startsWith('open_evidence_intent:');
+    const success = intent ? (rc.status === 'REPLAYED' ? 'ws.intentReplay' : 'ws.intentRecorded')
+      : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed';
     return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), 'aria-live': 'polite' },
-      el('p', { text: t(held ? 'ws.recordedHeld' : rc.status === 'REPLAYED' ? 'ws.replayed' : 'ws.committed') }),
+      el('p', { text: t(held ? 'ws.recordedHeld' : success) }),
       hr ? el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + hr) ? t('ws.hold.' + hr) : t('ws.holdUnnamed') }) : null,
       el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)).flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), (k === 'reasons' && Array.isArray(v) && v.length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...v.map(x => el('li', { text: value(k, x) })))) : el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
   }
@@ -586,9 +758,24 @@ export function mountWorkspace(section, deps = {}) {
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state); state.values ??= {};
     const id = 'ws-' + formKey.replace(/[^a-z0-9]/gi, '-') + '-' + f.name, cur = state.values[f.name];
     // A change answers the last warning: drop it from the screen too (no full re-render, so typing keeps its focus). A receipt stays.
-    const set = v => { state.values[f.name] = v; const was = results.get(formKey); results.delete(formKey);
-      if (was && !was.receipt) for (const n of host.querySelectorAll('[data-form]')) if (n.dataset.form === formKey) n.remove(); };
-    const hintKey = 'ws.hint.' + f.name, label = el('span', { text: t('ws.field.' + f.name) }, lang.has(hintKey) ? el('small', { className: 'ws-hint', text: t(hintKey) }) : null);
+    const clearWarning = () => {
+      const was = results.get(formKey);
+      results.delete(formKey);
+      if (was?.missing) for (const group of host.querySelectorAll('[data-validation-group]')) {
+        if (group.dataset.validationGroup !== formKey) continue;
+        for (const control of group.querySelectorAll('[aria-invalid="true"]')) {
+          control.removeAttribute('aria-invalid');
+          control.removeAttribute('aria-describedby');
+        }
+      }
+      if (was && !was.receipt) for (const n of host.querySelectorAll('[data-form]')) if (n.dataset.form === formKey) n.remove();
+    };
+    const set = v => {
+      if (results.get(formKey)?.pending) return;
+      state.values[f.name] = v; clearWarning();
+    };
+    const name = f.label ?? f.name;
+    const hintKey = 'ws.hint.' + name, label = el('span', { text: t('ws.field.' + name) }, lang.has(hintKey) ? el('small', { className: 'ws-hint', text: t(hintKey) }) : null);
     if (f.type === 'start') {
       const mode = state.values[f.name + ':mode'];
       const box = el('fieldset', { className: 'ws-choice' }, el('legend', { text: t('ws.field.' + f.name) }));
@@ -596,7 +783,7 @@ export function mountWorkspace(section, deps = {}) {
       at.addEventListener('input', () => set(at.value));
       for (const m of ['now', 'later']) {
         const r = el('input', { type: 'radio', name: id + '-mode', checked: mode === m });
-        r.addEventListener('change', () => { state.values[f.name + ':mode'] = m; results.delete(formKey); at.hidden = m !== 'later'; });
+        r.addEventListener('change', () => { state.values[f.name + ':mode'] = m; clearWarning(); at.hidden = m !== 'later'; });
         box.append(el('label', {}, r, el('span', { text: t(m === 'now' ? 'ws.startNow' : 'ws.startLater') })));
       }
       box.append(at);
@@ -635,9 +822,26 @@ export function mountWorkspace(section, deps = {}) {
     }
     if (f.type === 'select') {
       const resp = data.get(f.source.read), rows = resp?.status === 200 ? (resp.body.rows ?? []).filter(f.source.rows) : [];
-      const sel = el('select', { id }, el('option', { value: '', text: t('ws.choose') }), ...rows.map(r => el('option', { value: f.source.value(r), text: f.source.label(r, t), disabled: f.source.disabled?.(r) ?? false, selected: cur === f.source.value(r) })));
-      sel.addEventListener('change', () => set(sel.value));
-      return el('label', { className: 'ws-field', for: id }, label, sel);
+      const unavailable = f.source.requireCurrentSelection && cur && !rows.some(r => f.source.value(r) === cur);
+      // A missing required unit or chart has no selectable value. Keep its identity visible
+      // in the placeholder and in the draft until the user explicitly chooses a replacement.
+      // Item pickers also support clearing an optional item and retain their separate hint.
+      const absent = unavailable && !f.source.describe;
+      const unknown = () => t('ws.value.UNKNOWN') + ' · ' + cur;
+      const sel = el('select', { id }, el('option', { value: '', text: absent ? unknown() : t('ws.choose'), disabled: !!absent, selected: !!absent }),
+        unavailable && !absent ? el('option', { value: cur, text: unknown(), selected: true, disabled: true }) : null,
+        ...rows.map(r => {
+          const disabled = f.source.disabled?.(r) ?? false;
+          const text = f.source.label(r, t) + (disabled && f.source === bookChart ? ' · ' + value('state', r.state) : '');
+          return el('option', { value: f.source.value(r), text, disabled, selected: cur === f.source.value(r) });
+        }));
+      const field = el('label', { className: 'ws-field', for: id }, label, sel);
+      const describe = f.source.describe;
+      if (!describe) { sel.addEventListener('change', () => set(sel.value)); return field; }
+      const selectedText = id => { const row = rows.find(r => f.source.value(r) === id); return row ? describe(row, t) : id && f.source.requireCurrentSelection ? t('ws.value.UNKNOWN') + ' · ' + id : ''; };
+      const identity = el('small', { className: 'ws-hint ws-item-selection', 'aria-live': 'polite', text: selectedText(cur) });
+      sel.addEventListener('change', () => { set(sel.value); identity.textContent = selectedText(sel.value); });
+      return el('div', { className: 'ws-item-picker' }, field, identity);
     }
     const input = el('input', { id, type: f.type === 'instant' ? 'datetime-local' : f.type === 'date' ? 'date' : 'text', value: cur ?? '', autocomplete: 'off', inputMode: f.type === 'decimal' ? 'decimal' : f.type === 'int' ? 'numeric' : undefined });
     input.addEventListener('input', () => set(input.value));
@@ -667,11 +871,13 @@ export function mountWorkspace(section, deps = {}) {
     return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), input);
   }
   function actionView(a, opts = {}) {
-    const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
+    const op = a.op, spec = outcomeOf(op), selected = screen().selected;
+    const scope = selected ? place?.scope_id : ws.scope_id;
+    const formKey = opts.formKey ?? (selected ? op + ':' + scope : op);
     const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op });
     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
     const fact = spec?.action ? authority.get(spec.action) : null;
-    const requiresFact = ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
+    const requiresFact = selected || ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
     const status = !spec ? 'unknown' : spec.outcome !== 'SUPPORTED' ? spec.outcome :
       requiresFact && !fact ? 'unknown' : fact && fact.allowed !== true ? 'NOT_ALLOWED' : 'OK';
     card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), status !== 'OK' ? el('span', { className: 'ws-chip ws-chip-' + status.toLowerCase(), text: t('ws.outcome.' + status) }) : null));
@@ -683,27 +889,69 @@ export function mountWorkspace(section, deps = {}) {
     }
     if (status === 'NOT_ALLOWED') card.append(el('p', { className: 'ws-hold', text: t('ws.notAllowed', { fact: t('ws.fact.' + (fact.fact ?? 'NO_CURRENT_GRANT')) }) }));
     const form = el('form', { className: 'ws-form', noValidate: true });
-    for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
+    const missing = results.get(formKey)?.missing;
+    const errorId = 'ws-validation-' + encodeURIComponent(formKey);
+    if (missing) card.setAttribute('data-validation-group', formKey);
+    for (const f of a.fields ?? []) {
+      const field = fieldView(f, formKey);
+      if (missing?.some(item => item.field.name === f.name)) {
+        for (const control of field.querySelectorAll('input, select, textarea')) {
+          if (control.disabled || control.hidden || (f.type === 'start' && control.type === 'radio' && forms.get(formKey)?.values?.[f.name + ':mode'] === 'later')) continue;
+          control.setAttribute('aria-invalid', 'true');
+          control.setAttribute('aria-describedby', errorId);
+        }
+      }
+      form.append(field);
+    }
     if (status === 'OK' && !demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
-    const button = el('button', { type: 'submit', disabled: busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    const button = el('button', { type: 'submit', disabled: !scope || busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    // Lock only the submitted draft until its outcome is known, including on language changes.
+    if (results.get(formKey)?.pending || (selected && button.disabled))
+      for (const control of form.querySelectorAll('input, select, textarea')) control.disabled = true;
     form.append(button);
-    form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey); });
+    form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey, scope); });
+    const res = resultView(formKey);
+    if (missing && res) { res.id = errorId; res.tabIndex = -1; }
+    if (selected && res) card.append(res);
     card.append(form);
-    const res = resultView(formKey); if (res) card.append(res);
+    if (!selected && res) card.append(res);
     return card;
   }
   function listView(s, spec, resp) {
     const wrap = el('div', { className: 'ws-list' });
     if (!resp) return wrap;
-    if (resp.status !== 200) { const m = refusalMessage(resp.status, resp.body); wrap.append(el('p', { className: 'ws-bad', role: 'alert', text: t(m.key) })); return wrap; }
+    if (resp.status !== 200) {
+      const m = refusalMessage(resp.status, resp.body); wrap.append(el('p', { className: 'ws-bad', role: 'alert', text: t(m.key) }));
+      // The failed read hides all lists, including Books approvals. Keep confirmed outcomes
+      // for this screen once, separate from the read failure. Never replay the command here.
+      const actions = [spec, ...(s.extraLists ?? [])].flatMap(list => list.rowActions ?? []);
+      let retained = false;
+      for (const [key, result] of results) {
+        if (!result.receipt && !result.staleDuplicate) continue;
+        const action = actions.find(a => key.startsWith(a.op + ':'));
+        if (!action) continue;
+        retained = true;
+        const caseId = result.receipt?.receipt?.dedup_case_id;
+        wrap.append(el('article', { className: result.receipt ? 'ws-row ws-done' : 'ws-row' },
+          el('h4', { text: t('ws.op.' + action.op) }),
+          caseId ? el('p', { className: 'ws-hint', text: t('ws.field.dedup_case_id') + ': ' + caseId }) : null, resultView(key)));
+      }
+      if (retained) {
+        const retry = el('button', { type: 'button', className: 'ws-retry-read', text: t('ws.retryRead'), disabled: data.get('loading') || !online });
+        retry.addEventListener('click', () => { if (!data.get('loading') && online) void load(); });
+        wrap.append(el('p', { className: 'ws-hint', text: t('ws.staleList') }), retry);
+      }
+      return wrap;
+    }
     const rows = (resp.body.rows ?? []).filter(spec.rows ?? (() => true));
     // A row the person just acted on may leave the list (a reviewed request leaves the reviewer's queue): its receipt stays in view (UI-F15).
     const shown = new Set(rows.map(r => r.id ?? ''));
     // Expiry appears in two lists. Retain a departed row's receipt only in its original list.
     const listKey = spec.heading ?? '';
     for (const ra of spec.rowActions ?? []) for (const [k, v] of results)
-      if (v?.receipt && forms.get(k)?.listKey === listKey && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
-        wrap.append(el('article', { className: 'ws-row ws-done' }, el('h4', { text: t('ws.op.' + ra.op) }), resultView(k)));
+      if ((v?.receipt || (ra.op === 'resolve_duplicate' && v?.staleDuplicate)) &&
+          forms.get(k)?.listKey === listKey && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
+        wrap.append(el('article', { className: v.receipt ? 'ws-row ws-done' : 'ws-row' }, el('h4', { text: t('ws.op.' + ra.op) }), resultView(k)));
     if (!rows.length) { wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') })); return wrap; }
     for (const r of rows) {
       // A title may name an action: its plain name (ws.moneyStep.<action>) when the catalog has one, else the key as the server sent it.
@@ -711,14 +959,28 @@ export function mountWorkspace(section, deps = {}) {
       const title = spec.title ? spec.title(r, step) : spec.title_of ? spec.title_of(r, step) : null;
       const card = el('article', { className: 'ws-row', 'data-state': r.state ?? r.tenant_state ?? '' },
         title ? el('h4', { text: value('title', title) }) : null,
-        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined).flatMap(f => {
+        // A missing chart count has the same meaning as a null count in the Books picker.
+        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined || (r.kind === 'CHART' && f === 'accounts')).flatMap(f => {
           const items = spec.show?.[f] ? spec.show[f](r, t) : (f === 'reasons' && Array.isArray(r[f])) ? r[f].map(x => value(f, x)) : null;
           return [el('dt', { text: t('ws.field.' + f) }), items ? (items.length ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...items.map(x => el('li', { text: x })))) : el('dd', { text: '—' }))
             : el('dd', { text: Array.isArray(r[f]) ? (r[f].length ? r[f].map(x => value(f, x)).join(', ') : '—') : value(f, r[f]) })];
         })));
+      let identified = true;
+      if (s.id === 'b04_ledger' && r.kind === 'APPROVAL') {
+        const company = bookTarget(resp.body.rows, 'ENTITY', r.entity_id);
+        const publishing = r.action_key === 'PublishChartOfAccounts';
+        const chart = publishing && bookTarget(resp.body.rows, 'CHART', r.definition_id);
+        const details = el('dl', {}, el('dt', { text: t('ws.field.entity_id') }), el('dd', { text: company?.label ?? t('ws.value.UNKNOWN') }));
+        if (publishing) details.append(el('dt', { text: t('ws.field.account_definition_ref') }), el('dd', { text: chart?.label ?? t('ws.value.UNKNOWN') }));
+        card.append(details);
+        identified = !!company && (!publishing || !!chart?.current);
+        if (!identified && !r.used) card.append(el('p', { className: 'ws-hold', text: t('ws.checkApproval') }));
+      }
       for (const ra of spec.rowActions ?? []) {
         const formKey = ra.op + ':' + (r.id ?? '');
-        if (!ra.when || ra.when(r)) {
+        if (ra.op === 'resolve_duplicate' && results.get(formKey)?.staleDuplicate) {
+          card.append(resultView(formKey));
+        } else if (identified && (!ra.when || ra.when(r))) {
           if (!forms.has(formKey)) forms.set(formKey, { listKey });
           card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey, titleKey: 'ws.op.' + ra.op }));
         } else if (results.get(formKey)?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
@@ -736,7 +998,7 @@ export function mountWorkspace(section, deps = {}) {
     const head = el('div', { className: 'ws-head' }, el('h2', { id: 'ws-title', text: t('ws.title') }));
     if (conn.workspaces.length > 1) {
       const pick = el('select', { id: 'ws-workspace', 'aria-label': t('ws.workspace') }, ...conn.workspaces.map((w, i) => el('option', { value: String(i), text: w.name ?? short(w.tenant_id), selected: w === ws })));
-      pick.addEventListener('change', () => { ws = conn.workspaces[Number(pick.value)]; catalog = null; data.clear(); results.clear(); void load(); });
+      pick.addEventListener('change', () => { ws = conn.workspaces[Number(pick.value)]; catalog = null; data.clear(); results.clear(); forms.clear(); authority.clear(); openCards.clear(); void load(); });
       head.append(el('label', { className: 'ws-field', for: 'ws-workspace' }, el('span', { text: t('ws.workspace') }), pick));
     }
     const nav = el('select', { id: 'ws-screen', 'aria-label': t('ws.screen') }, ...['B02', 'B03', 'B04'].map(g => {
@@ -748,7 +1010,8 @@ export function mountWorkspace(section, deps = {}) {
     host.append(head);
     if (!online) host.append(el('p', { className: 'ws-offline', role: 'note', 'aria-live': 'polite', text: t('ws.offline') }));
     if (row) {
-      host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
+      const level = s.selected ? place?.scope_kind : row.scope_kind;
+      host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', level) }), ' · ',
         el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) })));
       // The environment banner is always shown and comes only from the server's status row (never from the address, storage or a role).
       const demo = isDemoEnvironment(row);
@@ -769,9 +1032,14 @@ export function mountWorkspace(section, deps = {}) {
       host.append(box);
     }
     // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
-    if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
+    if (s.lookup && !s.selected && !data.get('loading')) host.append(lookupView(s.lookup));
     const resp = data.get(s.read);
-    host.append(listView(s, s.list, resp));
+    if (s.selected && !data.get('loading')) {
+      host.append(el('p', { className: 'ws-place' }, place ? el('strong', { text: [place.label, value('scope_kind', place.scope_kind)].filter(Boolean).join(' · ') })
+        : el('span', { className: 'ws-hold', text: t('ws.selectPlace') }), el('br'), t('ws.configGuide', { screen: t('ws.screen.workplace') })));
+      if (s.lookup) host.append(projectionView(s.lookup));
+    }
+    if (s.list) host.append(listView(s, s.list, resp));
     if (!resp || resp.status === 200)
       for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }

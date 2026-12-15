@@ -1,0 +1,152 @@
+$ node --test --test-name-pattern='MC04-UI02-R01|MC04-UI004|UI-C01' tests/ui-workspace-route.test.mjs tests/ui-workspace-client.test.mjs
+✔ UI-C01 the workspace catalog passes the full release check of the shared language system (74.980976ms)
+✔ MC04-UI004-05 scoped projection is a read with translated coverage states and no publication controls (17.278478ms)
+✖ MC04-UI02-R01 projection reasons are distinct and localized without fallback (2.20479ms)
+✖ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.924506ms)
+✔ MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh (7.017938ms)
+▶ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer
+  ✖ preserves NO_SNAPSHOT (0.637527ms)
+  ✖ preserves TRACKING_MANDATORY_SOURCE_ABSENT (0.354556ms)
+  ✔ preserves NO_ELIGIBLE_SET (0.494969ms)
+  ✖ preserves REQUIRED_SOURCE_NOT_COVERED (0.290034ms)
+  ✖ PARTIAL requires the exact ratio (2.494784ms)
+  ✖ COMPLETE requires the exact ratio (0.304021ms)
+  ✖ rejects contradictory reasons, counts and snapshot presence (1.504565ms)
+✖ MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer (26.940814ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 4
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 401.597262
+
+✖ failing tests:
+
+test at tests/ui-workspace-client.test.mjs:376:1
+✖ MC04-UI02-R01 projection reasons are distinct and localized without fallback (2.20479ms)
+  AssertionError [ERR_ASSERTION]: BN NO_SNAPSHOT
+      at file:///workspace/work/g-ui-02/tests/ui-workspace-client.test.mjs:383:14
+      at Array.map (<anonymous>)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-client.test.mjs:381:24)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-client.test.mjs:392:1
+✖ MC04-UI02-R01 show the actual zero eligible count only when supplied, preserve a zero numerator (0.924506ms)
+  TypeError [Error]: projectionDetails is not a function
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-client.test.mjs:396:20)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+
+test at tests/ui-workspace-route.test.mjs:242:13
+✖ preserves NO_SNAPSHOT (0.637527ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:79:83)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:222:22)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:242:68)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:242:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+
+test at tests/ui-workspace-route.test.mjs:242:13
+✖ preserves TRACKING_MANDATORY_SOURCE_ABSENT (0.354556ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:90:87)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:222:22)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:242:68)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:242:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+
+test at tests/ui-workspace-route.test.mjs:242:13
+✖ preserves REQUIRED_SOURCE_NOT_COVERED (0.290034ms)
+  Error: unavailable
+      at unavailable (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:16:36)
+      at projectScopedResult (file:///workspace/work/g-ui-02/src/workspace-console-postgres.ts:96:46)
+      at parse (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:222:22)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:242:68)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:242:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+
+test at tests/ui-workspace-route.test.mjs:245:13
+✖ PARTIAL requires the exact ratio (2.494784ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:247:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:245:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /^Error: unavailable$/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-route.test.mjs:245:13
+✖ COMPLETE requires the exact ratio (0.304021ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:247:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:245:13)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /^Error: unavailable$/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+
+test at tests/ui-workspace-route.test.mjs:251:11
+✖ rejects contradictory reasons, counts and snapshot presence (1.504565ms)
+  AssertionError [ERR_ASSERTION]: Missing expected exception.
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:255:48)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at TestContext.test (node:internal/test_runner/test:400:20)
+      at TestContext.<anonymous> (file:///workspace/work/g-ui-02/tests/ui-workspace-route.test.mjs:251:11)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /^Error: unavailable$/,
+    operator: 'throws',
+    diff: 'simple'
+  }
+exit 1

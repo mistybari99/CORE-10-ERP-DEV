@@ -59,12 +59,13 @@ def run(suite, cases):
         with sync_playwright() as engine:
             browser = engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'))
 
-            def open_page(who, lang='EN', width=390):
+            def open_page(who, lang='EN', width=390, *, timezone_id=None, mobile=False):
                 u = info['users'][who]
                 session = json.dumps({'access_token': u['token'], 'token_type': 'bearer', 'expires_in': 1800,
                     'expires_at': 4102444800, 'refresh_token': 'synthetic-not-used', 'user': {'id': u['subject'],
                     'aud': 'authenticated', 'app_metadata': {}, 'user_metadata': {}, 'created_at': '2026-01-01T00:00:00Z', 'is_anonymous': False}})
-                page = browser.new_page(viewport={'width':width, 'height':860}, locale='en-US')
+                page = browser.new_page(viewport={'width':width, 'height':860}, locale='en-US', timezone_id=timezone_id,
+                                        is_mobile=mobile, has_touch=mobile)
                 page.set_default_timeout(7500)
                 page.add_init_script(f"try{{localStorage.setItem('core10.auth.{origin}/auth/v1',{json.dumps(session)});"
                                      f"localStorage.setItem('core10.language',{json.dumps(lang)})}}catch(e){{}}")

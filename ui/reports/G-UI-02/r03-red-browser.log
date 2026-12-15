@@ -1,0 +1,144 @@
+CODEX_LOCAL
+$ cp ui/tests/{ui-003-observe.mjs,ui_003_browser.py,ui_goal_browser.py} ../ui-r03-red/ui/tests/
+cd ../ui-r03-red
+python3 -B ui/reports/G-UI-01/native.py ui/tests/ui_003_browser.py
+$ /opt/codex/runtimes/codex-primary-runtime/dependencies/python/bin/python3 ui/tests/ui_003_browser.py /tmp/gu1-c7stadwf/s ui_003_browser
+{
+ "ui_003_browser": "fail",
+ "failed": [
+  "MC06-UI02-R03-invalid"
+ ],
+ "tests": {
+  "MC04-UI003-03": {
+   "status": "PASS",
+   "observed": {
+    "BN": {
+     "receipt": {
+      "intent_id": "109e375a-171b-4ac2-8f45-2ab8f7983c57",
+      "command_receipt_id": "fcd47d88-ffbc-4951-8bb9-3799d5df8e14",
+      "audit_seq": "27",
+      "state": "RECORDED"
+     },
+     "display": "প্রমাণের অনুরোধ রেকর্ড হয়েছে। কোনো ফাইল পাঠানো হয়নি।\n\nঅনুরোধ নম্বর\n109e375a\nরসিদ\nfcd47d88\nঅডিট নম্বর\n27\nঅবস্থা\nরেকর্ড হয়েছে"
+    },
+    "BN-320": "RECORDED, fits, targets >=44",
+    "BN-360": "RECORDED, fits, targets >=44",
+    "BN-390": "RECORDED, fits, targets >=44",
+    "BN-411": "RECORDED, fits, targets >=44",
+    "BN-1280": "RECORDED, fits, targets >=44",
+    "ENG_BNG": {
+     "receipt": {
+      "intent_id": "ec753818-4bcd-4a5a-8f04-333239c1ab09",
+      "command_receipt_id": "6bf8dfb2-0070-4c85-80d5-bf503f103de0",
+      "audit_seq": "28",
+      "state": "RECORDED"
+     },
+     "display": "Intent রেকর্ড হয়েছে। কোনো File Upload হয়নি।\n\nIntent Number\nec753818\nReceipt\n6bf8dfb2\nAudit Number\n28\nStatus\nRecorded"
+    },
+    "ENG_BNG-320": "RECORDED, fits, targets >=44",
+    "ENG_BNG-360": "RECORDED, fits, targets >=44",
+    "ENG_BNG-390": "RECORDED, fits, targets >=44",
+    "ENG_BNG-411": "RECORDED, fits, targets >=44",
+    "ENG_BNG-1280": "RECORDED, fits, targets >=44",
+    "EN": {
+     "receipt": {
+      "intent_id": "81d7a5ca-9a6d-4bb6-9426-f6fbc46ec410",
+      "command_receipt_id": "d6be3e0c-e530-4cb1-a5d9-870a164588c2",
+      "audit_seq": "29",
+      "state": "RECORDED"
+     },
+     "display": "Intent recorded. No file was uploaded.\n\nIntent number\n81d7a5ca\nReceipt\nd6be3e0c\nAudit number\n29\nState\nRecorded"
+    },
+    "EN-320": "RECORDED, fits, targets >=44",
+    "EN-360": "RECORDED, fits, targets >=44",
+    "EN-390": "RECORDED, fits, targets >=44",
+    "EN-411": "RECORDED, fits, targets >=44",
+    "EN-1280": "RECORDED, fits, targets >=44"
+   }
+  },
+  "MC04-UI003-04": {
+   "status": "PASS",
+   "observed": {
+    "retry": {
+     "status": "REPLAYED",
+     "receipt": {
+      "intent_id": "f4562bf7-f03e-496e-8a03-970212990720",
+      "command_receipt_id": "1e4f601d-73b9-467f-86a7-2aea56a1c764",
+      "audit_seq": "30",
+      "state": "RECORDED"
+     },
+     "effect_refs": []
+    }
+   }
+  },
+  "MC06-UI02-R03-invalid": {
+   "status": "FAIL",
+   "observed": {
+    "BN 2027-03-14T02:30": {
+     "commands": 1,
+     "receipts": 1
+    }
+   },
+   "failed": [
+    "AssertionError: 2027-03-14T02:30"
+   ]
+  },
+  "MC06-UI02-R03-valid": {
+   "status": "PASS",
+   "observed": {
+    "America/New_York 2094-03-14T01:59": {
+     "wire": "2094-03-14T01:59:00-05:00",
+     "stored_utc": "2094-03-14T06:59:00.000000Z",
+     "receipt": {
+      "intent_id": "f0b3f258-9a87-498e-a366-cb0576c6c009",
+      "command_receipt_id": "cc066d09-6ffd-4dd3-a225-aa2263d10d62",
+      "audit_seq": "32",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "America/New_York 2094-03-14T03:00": {
+     "wire": "2094-03-14T03:00:00-04:00",
+     "stored_utc": "2094-03-14T07:00:00.000000Z",
+     "receipt": {
+      "intent_id": "a25b2764-58f7-4abf-9fee-38d919c5f529",
+      "command_receipt_id": "1bc340c1-8c40-45d9-af35-23ed56c124bd",
+      "audit_seq": "33",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "Asia/Dhaka 2094-03-14T02:30": {
+     "wire": "2094-03-14T02:30:00+06:00",
+     "stored_utc": "2094-03-13T20:30:00.000000Z",
+     "receipt": {
+      "intent_id": "17b8bb7e-8939-4b8e-b615-73b603d3f03e",
+      "command_receipt_id": "494bce39-1fe6-46da-803f-47c33080e264",
+      "audit_seq": "34",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    },
+    "Asia/Dhaka 2094-11-07T01:30": {
+     "wire": "2094-11-07T01:30:00+06:00",
+     "stored_utc": "2094-11-06T19:30:00.000000Z",
+     "receipt": {
+      "intent_id": "d39a42f4-7eb0-4c6e-bbc9-8c7dc9639af1",
+      "command_receipt_id": "9e375be8-572f-4aad-a571-d2b933a6ae1b",
+      "audit_seq": "35",
+      "state": "RECORDED"
+     },
+     "replay": "unchanged"
+    }
+   }
+  }
+ }
+}
+
+
+exit
+1
+waiting for server to shut down.... done
+server stopped
+FAILED ['ui/tests/ui_003_browser.py']
+exit 1

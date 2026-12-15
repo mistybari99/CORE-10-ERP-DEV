@@ -174,3 +174,156 @@ test('MC04-UI002-02 bounded CURRENT resolver accepts only the 055 keys, exact se
   assert.equal((await post(route,'_resolve_attribute_schema',{...base,input})).status,403);
   assert.equal(calls.length,5);
 });
+
+test('MC04-UI003-02 C301 accepts only the six typed inputs, scope belongs to the envelope',async()=>{
+  const {deps,calls}=fakes(), route=createWorkspaceConsoleRoute(deps);
+  const send=input=>post(route,'open_evidence_intent',{tenant_id:T,scope_id:S,input,idempotency_key:'ui-evidence-1'});
+  const valid={intent_kind:'RULE_DEFINITION',intent_key:'একটি নথি',target_key:'APPROVAL',version_key:'first version',
+    target_digest:'b'.repeat(64),expires_at:'2030-02-28T19:12:31+06:00'};
+  for(const input of [valid,{...valid,target_key:'method_version_ref'},
+    {...valid,intent_kind:'CAPABILITY_BLUEPRINT',target_key:'Planned capability',intent_key:'ক'.repeat(160)}]){
+    assert.equal((await send(input)).status,200);
+    assert.deepEqual(calls.at(-1),['command','open_evidence_intent',AUTH,T,S,input,'ui-evidence-1']);
+  }
+  for(const extra of [{intent_key:'x'.repeat(161)},{intent_key:''},{version_key:' '},{target_key:null},{intent_kind:'NOPE'},
+    {target_digest:'A'.repeat(64)},{target_digest:'b'.repeat(63)},{scope_id:U},{hash:'x'},{artifact_bytes:[1]},
+    ...['2030-02-29T00:00:00Z','2030-01-01T25:00:00Z','2030-01-01T00:00:00','2030-01-01T00:00Z','infinity'].map(expires_at=>({expires_at}))])
+    assert.equal((await send({...valid,...extra})).status,400,JSON.stringify(extra));
+  for(const field of Object.keys(valid)){
+    const input={...valid};delete input[field];assert.equal((await send(input)).status,400);
+  }
+  assert.equal((await send({...valid,target_key:'formula_ref'})).body.reason,'RULE_DEFINITION_FAMILY_NOT_ADMITTED');
+  assert.equal((await send({...valid,intent_kind:'OPENING_IMPORT'})).body.reason,'OPENING_INTENT_KIND_NOT_ADMITTED');
+  assert.equal(calls.length,3);
+});
+
+test('MC04-UI004-02 only a bounded projection read, no key, cursor, extra scope or refresh',async()=>{
+  const {deps,calls}=fakes(),route=createWorkspaceConsoleRoute(deps);
+  const op='read_scoped_projection', input={projection_key:'sales.daily'};
+  const read=(fields,extra={})=>post(route,op,{tenant_id:T,scope_id:S,input:fields,...extra});
+  assert.equal((await read(input)).status,200);
+  assert.deepEqual(calls[0],['read',op,AUTH,T,S,{...input,page_size:50}]);
+  for(const page_size of [1,500])assert.equal((await read({...input,page_size})).status,200);
+  for(const page_size of [0,501,-1,0.5,null,true,'50'])assert.equal((await read({...input,page_size})).status,400);
+  for(const projection_key of ['',1,'two words','x'.repeat(161),'x\n'])assert.equal((await read({projection_key})).status,400);
+  for(const extra of [{cursor:null},{scope_id:S},{sql:'unavailable'},{idempotency_key:'x'},{page:1}])
+    assert.equal((await read({...input,...extra})).status,400);
+  assert.equal((await read(input,{idempotency_key:'x'})).status,400);
+  assert.equal(calls.length,3);
+  assert.equal((await post(route,'refresh_projection',{})).status,403);
+  const missing=createWorkspaceConsoleRoute(fakes({read:()=>{throw err('42883','function api.read_scoped_projection(unknown, uuid, jsonb) does not exist');}}).deps);
+  const r=await post(missing,op,{tenant_id:T,scope_id:S,input});
+  assert.deepEqual(r,{status:409,body:{code:'held',reason:'PROJECTION_NOT_INTEGRATED',effect_refs:[]}});
+});
+
+test('MC04-UI004-03 safe projection parser only, no claim of an integrated metric producer',async t=>{
+  const {projectScopedResult}=await import('../src/workspace-console-postgres.ts');
+  const base={scope_id:S,projection_key:'sales.daily',coverage_state:'UNKNOWN',reason_key:'NO_METRIC_DEFINITION',rows:[],next_cursor:null};
+  const parse=value=>projectScopedResult(value,S,base.projection_key);
+  assert.deepEqual(parse(base),base);
+  const held={...base,coverage_state:'HELD',reason_key:'PROJECTION_READ_NOT_BUILT'};
+  assert.deepEqual(parse(held),held);
+  const row={eligible_count:5,covered_count:4,unknown_count:1,coverage_state:'PARTIAL',
+    coverage_ratio:{numerator:4,denominator:5},source_watermark:'1797114657535449#0',manifest_digest:'b'.repeat(64)};
+  const part={...base,snapshot_id:U,coverage_state:'PARTIAL',reason_key:'REQUIRED_SOURCE_NOT_COVERED',rows:[row]};
+  assert.deepEqual(parse(part),part);
+  const full={...part,coverage_state:'COMPLETE',reason_key:null,
+    rows:[{...row,coverage_state:'COMPLETE',covered_count:5,unknown_count:0,coverage_ratio:{numerator:5,denominator:5}}]};
+  assert.deepEqual(parse(full),full);
+  // MC04-UI02-R01. These cases pin the reviewed 069 wire without installing a producer.
+  const noSnapshot={...base,reason_key:'NO_SNAPSHOT'};
+  const unknown={...row,coverage_state:'UNKNOWN',coverage_ratio:null};
+  const absent={...base,snapshot_id:U,reason_key:'TRACKING_MANDATORY_SOURCE_ABSENT',
+    rows:[{...unknown,eligible_count:null,covered_count:null,unknown_count:null}]};
+  const empty={...base,snapshot_id:U,reason_key:'NO_ELIGIBLE_SET',
+    rows:[{...unknown,eligible_count:0,covered_count:0,unknown_count:0}]};
+  const uncovered={...part,rows:[{...row,covered_count:0,unknown_count:5,coverage_ratio:{numerator:0,denominator:5}}]};
+  for(const wire of [noSnapshot,absent,empty,uncovered]){
+    await t.test('preserves '+wire.reason_key,()=>assert.deepEqual(parse(wire),wire));
+  }
+  for(const wire of [part,full]){
+    await t.test(wire.coverage_state+' requires the exact ratio',()=>{
+      for(const coverage_ratio of [null,undefined,{numerator:0,denominator:5},{numerator:1,denominator:1}]){
+        assert.throws(()=>parse({...wire,rows:[{...wire.rows[0],coverage_ratio}]}),/^Error: unavailable$/);
+      }
+    });
+  }
+  await t.test('rejects contradictory reasons, counts and snapshot presence',()=>{
+    for(const wire of [noSnapshot,absent,empty,part,full]){
+      for(const reason_key of [null,'NO_SNAPSHOT','TRACKING_MANDATORY_SOURCE_ABSENT','NO_ELIGIBLE_SET',
+        'REQUIRED_SOURCE_NOT_COVERED','PARTIAL_COVERAGE','UNREVIEWED_REASON']){
+        if(reason_key!==wire.reason_key)assert.throws(()=>parse({...wire,reason_key}),/^Error: unavailable$/);
+      }
+    }
+    for(const wire of [{...noSnapshot,snapshot_id:U},{...noSnapshot,rows:empty.rows},{...absent,rows:[]},
+      {...empty,rows:[{...unknown,eligible_count:5,covered_count:0,unknown_count:5}]},
+      {...part,rows:[{...row,covered_count:5,unknown_count:0,coverage_ratio:{numerator:5,denominator:5}}]},
+      {...full,rows:[{...full.rows[0],covered_count:4,unknown_count:1,coverage_ratio:{numerator:4,denominator:5}}]},
+      {...uncovered,rows:[{...uncovered.rows[0],coverage_ratio:null}]}]){
+      assert.throws(()=>parse(wire),/^Error: unavailable$/);
+    }
+    for(const wire of [absent,empty]){
+      for(const key of ['eligible_count','covered_count','unknown_count','coverage_ratio']){
+        const wrong=key==='coverage_ratio'?{numerator:0,denominator:1}:wire===absent?0:null;
+        assert.throws(()=>parse({...wire,rows:[{...wire.rows[0],[key]:wrong}]}),/^Error: unavailable$/);
+      }
+    }
+  });
+  const badRows=[{payload:'private'},{covered_count:5},{unknown_count:-1},{eligible_count:1.2},{eligible_count:'5'},
+    {covered_count:6},{coverage_state:'COMPLETE'},{coverage_state:'UNKNOWN'},{source_watermark:{raw:true}},
+    {source_watermark:-1},{manifest_digest:'B'.repeat(64)},{unknown_count:9},{eligible_count:2**53},
+    {coverage_ratio:{numerator:4,denominator:0}},{coverage_ratio:{numerator:3,denominator:5}},
+    {coverage_ratio:{numerator:4,denominator:5,source:'private'}},{coverage_ratio:{numerator:'4',denominator:5}}];
+  for(const value of [null,[],{}, {...base,scope_id:U},{...base,projection_key:'something_else'},{...base,rows:[row]},
+    {...base,reason_key:'raw payload'},{...base,coverage_state:'COMPLETE'},{...base,coverage_state:'PARTIAL'},
+    {...part,source_payload:'private'},{...part,rows:[]},{...part,rows:[row,row]},{...part,next_cursor:{sequence:1}},
+    {...part,snapshot_id:'invalid'},{...part,snapshot_id:undefined},{...part,coverage_state:'COMPLETE'},
+    {...full,rows:[{...row,coverage_state:'COMPLETE'}]},...badRows.map(r=>({...part,rows:[{...row,...r}]}))]){
+    assert.throws(()=>parse(value),/^Error: unavailable$/);
+  }
+});
+
+test('MC04-UI02-R02 preserve C190 watermarks from ordinary native outputs through display',async t=>{
+  const {projectScopedResult}=await import('../src/workspace-console-postgres.ts');
+  const {projectionDetails}=await import('../web/workspace.js');
+  // MC04-TR002A-01 ordinary.log at 1744d7c6. Only the local scope/key envelope is supplied here.
+  const cases=[
+    {name:'LOT',id:'6e1005fa-1f46-4578-9722-ef03dbd373e3',reason:null,
+      output:{eligible_count:1,covered_count:1,unknown_count:0,coverage_state:'COMPLETE',
+        coverage_ratio:{numerator:1,denominator:1},source_watermark:'1797114657350498#0',
+        manifest_digest:'fd180a557f083e110aafdc1672b0602c96ebe0cd9d5d2967ce63c350409abedc'}},
+    {name:'EXPIRY',id:'533775ef-f13b-485b-b7ee-5b1c231cbe7d',reason:'REQUIRED_SOURCE_NOT_COVERED',
+      output:{eligible_count:2,covered_count:1,unknown_count:1,coverage_state:'PARTIAL',
+        coverage_ratio:{numerator:1,denominator:2},source_watermark:'1797114657535449#0',
+        manifest_digest:'57bb812330aa987ef51a45154a9947224ba84b25b6b2229786160c24b7cc5679'}},
+    {name:'SYNTH_DIM',id:'85bf8638-3092-4ee2-b4b1-28f365ab4d85',reason:'TRACKING_MANDATORY_SOURCE_ABSENT',
+      output:{eligible_count:null,covered_count:null,unknown_count:null,coverage_state:'UNKNOWN',
+        coverage_ratio:null,source_watermark:'1797114657680149#0',
+        manifest_digest:'2600ad47746e5823fd43d9267db63ca477ca34f1fc80a7a4ca092c38c24ae2be'}},
+  ];
+  const parse=({id,reason,output})=>projectScopedResult({scope_id:S,projection_key:'sales.daily',snapshot_id:id,
+    coverage_state:output.coverage_state,reason_key:reason,rows:[output],next_cursor:null},S,'sales.daily');
+  for(const sample of cases){
+    await t.test(sample.name+' '+sample.output.coverage_state,()=>{
+      const [row]=parse(sample).rows;
+      assert.deepEqual(row,sample.output);
+      assert.deepEqual(projectionDetails(row).at(-1),['source_watermark',sample.output.source_watermark]);
+    });
+  }
+  const withMark=source_watermark=>parse({...cases[0],output:{...cases[0].output,source_watermark}});
+  await t.test('canonical microseconds and nonnegative bigint sequence stay exact',()=>{
+    for(const mark of ['1797114657350498#7','9007199254740993#9007199254740993','0#0','-1#1',
+      '-210866803200000000#0','9224318016000000000#9223372036854775807']){
+      const [row]=withMark(mark).rows;
+      assert.equal(row.source_watermark,mark);
+      assert.deepEqual(projectionDetails(row).at(-1),['source_watermark',mark]);
+    }
+  });
+  await t.test('non-native types, noncanonical decimals and out-of-range components are unavailable',()=>{
+    for(const mark of [17,0,1797114657350498,null,undefined,false,[],{},'','17','17#','#0','1#0#0','-0#0',
+      '01#0','+1#0','1#+1','1#01','1#-1','1.0#1','1#1.0','1e6#0',' 1#0','1#0 ','1#0\n','1#০',
+      '-210866803200000001#0','9224318016000000001#0','0#9223372036854775808','9'.repeat(200)+'#0']){
+      assert.throws(()=>withMark(mark),/^Error: unavailable$/);
+    }
+  });
+});
