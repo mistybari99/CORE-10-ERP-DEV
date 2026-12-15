@@ -41,7 +41,10 @@ BATCHES = {'039-048': ('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439
            '079-083': ('79-83', '52abc41004b118c71c332f67d983ddd2d0705b809b1996fe743e3b46e808263a', 303879),
            # M3 (MC06 PLAN_C_RULINGS, CRITICAL DEPENDENCY CLOSURE): the contiguous B04 batch 084-102 (Q06 084-087, Q07 088-100,
            # Q08 101-102), one atomic unit onto the 083 ledger, rehearsed in deploy/release-check.py
-           '084-102': ('84-102', 'b0addce86d8d59996b316120e07cba1d8a80905a7600cbc9100291ba27ab11d8', 796327)}
+           '084-102': ('84-102', 'b0addce86d8d59996b316120e07cba1d8a80905a7600cbc9100291ba27ab11d8', 796327),
+           # M4 (MC06 ruling MC06-FIN02-103-C014-20261215-01 item 7): G-FIN-02 (103, B04-S7-MD1) as its own forward batch after the
+           # released 084-102, one atomic unit onto the 102 ledger, rendered from canonical 8cf13e8 and rehearsed in deploy/release-check.py
+           '103-103': ('103-103', '5a9b5169df609db1c4d710e76247e0109bdb853732dbced86a74980f06746d8c', 56943)}
 PROJECT = 'oveezwznpqmdehufupbf'
 POOLER_HOST = 'aws-0-ap-southeast-1.pooler.supabase.com'   # Supabase session pooler (IPv4; GitHub runners have no IPv6)
 MIGRATIONS = sorted((root/'migrations').glob('*.sql'))
@@ -89,15 +92,17 @@ class RenderIncrement(unittest.TestCase):
 
     def test_release_batches_2026_12_09(self):
         # Owner 2026-12-09 22:08: two atomic batches, each under the connector's ~1 MB limit
-        for first, last in ((39, 48), (49, 57), (58, 78), (79, 83), (84, 102)):
+        for first, last in ((39, 48), (49, 57), (58, 78), (79, 83), (84, 102), (103, 103)):
             self.assertLess(len(self.check_range(first, last).encode()), 1_000_000)
 
     def test_range_is_exact_reconstruction(self):
         # review 2026-12-09 S4: a range unit is the single-N header, then only the migrations with their ledger rows, then the single-M tail
-        for first, last in ((39, 48), (49, 57), (37, 57), (58, 78), (79, 83), (84, 102)):
+        for first, last in ((39, 48), (49, 57), (37, 57), (58, 78), (79, 83), (84, 102), (103, 103)):
             single_first, single_last = render(str(first)).decode(), render(str(last)).decode()
             targets = MIGRATIONS[first-1:last]
-            expected = (f"-- CORE 10 Protected DEV increment: {targets[0].name} .. {targets[-1].name} onto the verified 001-{first-1:03d} ledger (render_increment.py).\n"
+            # M4: a one-migration range (103-103) carries the single-N title, as render_increment.py writes it (test_range_of_one_equals_single)
+            title = targets[0].name if first == last else f'{targets[0].name} .. {targets[-1].name}'
+            expected = (f"-- CORE 10 Protected DEV increment: {title} onto the verified 001-{first-1:03d} ledger (render_increment.py).\n"
                         + single_first[single_first.index('\n')+1:single_first.index('-- ===== ')]
                         + ''.join(f"-- ===== {f.name}\n{f.read_text('utf-8')}\nINSERT INTO foundation.migration(sequence,name,sha256) VALUES "
                                   f"({int(f.name[:3])},'{f.name}','{sha256(f.read_bytes()).hexdigest()}');\n" for f in targets)
@@ -344,7 +349,7 @@ class DbApplyWorkflow(DeployWorkflow):
     def test_inputs(self):
         on = self.code.split('\npermissions:', 1)[0] + '\n'
         self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
-                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102']\n", on)
+                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103']\n", on)
         self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
                       '        type: string\n', on)
         self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])
@@ -431,10 +436,11 @@ class ReleaseRehearsal(unittest.TestCase):
     """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""
     def test_batches_and_drills(self):
         src = (root/'deploy/release-check.py').read_text()
-        self.assertIn('batches = [(39, 48), (49, 57), (58, 78), (79, 83), (84, 102)]', src)
+        self.assertIn('batches = [(39, 48), (49, 57), (58, 78), (79, 83), (84, 102), (103, 103)]', src)
         for drill in ("'batch2_on_038_refused'", "'unchanged_after_refusal'", "'batch1_on_048_refused'", "'batch3_on_048_refused'",
                       "'batch3_on_078_refused'", "'batch4_on_057_refused'", "'batch4_on_083_refused'",
-                      "'batch5_on_078_refused'", "'batch5_on_102_refused'", "'tls_rehearsal'"):
+                      "'batch5_on_078_refused'", "'batch5_on_102_refused'", "'batch6_on_083_refused'", "'batch6_on_103_refused'",
+                      "'tls_rehearsal'"):
             self.assertIn(drill, src)
 
     def test_worker_matrix_covers_workspace(self):
