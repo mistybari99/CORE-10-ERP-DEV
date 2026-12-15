@@ -22,7 +22,11 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
    the head, then tests the exact PR head commit. The run is valid only for the base it printed: a later move of the canonical branch is
    not re-tested by a re-run (same payload), so the Lead's merge rule re-checks the current canonical head against the printed base.
    A fork head fails the unmodified workflow red; fork safety itself rests on GitHub's read-only, secret-less fork runs.
-   The manual dispatch path, its identity checks and the release workflows' dispatch-only CI gate are unchanged."""
+   The manual dispatch path and its identity checks are unchanged.
+5. Q-REL-FF (Owner 2026-12-14 08:17; MC06 reviews 6323957893, 6342026201): the two release gates still accept an exact-head
+   workflow_dispatch success first; without one, they accept a same-repository pull-request run only when canonical was
+   fast-forwarded to exactly its head and one compare response from its tested base, judged whole, lists only product paths
+   (ReleaseGateBehaviour runs each workflow's real gate step against a fake GitHub API)."""
 import re, subprocess, sys, tempfile, unittest
 from hashlib import sha256
 from pathlib import Path
@@ -639,7 +643,8 @@ class CiWorkflow(unittest.TestCase):
         self.assertEqual(used, {'number', 'head.sha', 'head.repo.id', 'base.ref', 'base.sha'})
 
     def test_release_gates_still_dispatch_only(self):
-        # a pull-request run never counts for a Protected DEV deploy or database batch
+        # the dispatch query counts only workflow_dispatch runs; a pull-request run counts for a Protected DEV deploy or database batch
+        # only through the Q-REL-FF fast-forward path (ReleaseGateBehaviour)
         for wf in (WORKFLOW, DB_WORKFLOW):
             self.assertEqual(wf.read_text().count('.conclusion == "success" and .event == "workflow_dispatch"'), 1, wf.name)
 
@@ -648,11 +653,32 @@ FAKE_GH = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys
 args = sys.argv[1:]
 if args[:1] != ['api']: sys.exit(2)
+calls = os.environ['FAKE_GH_DATA'] + '.calls'   # every request is logged, so a test can count how often an endpoint was read
+with open(calls, 'a') as log: log.write(json.dumps(args[1]) + '\n')
 data = json.load(open(os.environ['FAKE_GH_DATA']))
 if args[1] not in data: sys.exit(1)
+reply = data[args[1]]
+if isinstance(reply, dict) and '__responses__' in reply:   # successive requests of one endpoint get successive responses
+    n = sum(json.loads(l) == args[1] for l in open(calls)) - 1
+    reply = reply['__responses__'][min(n, len(reply['__responses__']) - 1)]
 jq = args[args.index('--jq') + 1] if '--jq' in args else '.'
-sys.stdout.write(subprocess.run(['jq', '-r', jq], input=json.dumps(data[args[1]]), capture_output=True, text=True, check=True).stdout)
+sys.stdout.buffer.write(subprocess.run(['jq', '-r', jq], input=json.dumps(reply).encode(), capture_output=True, check=True).stdout)   # bytes as jq wrote them
 '''
+
+
+def changed(path, status='modified', **more):
+    """One compare file entry as GitHub's REST API returns it: filename and status, plus previous_filename for a rename or copy."""
+    return {'filename': path, 'status': status, **more}
+
+
+# The fast-forward path's default deny (MC06 ruling C): CI, its tool setup, the verify chain, runners, test selection, harness classes,
+# release tooling and unknown paths. Every one is refused as a changed path and as the exact old path of a declared rename or copy.
+DENIED_PATHS = ('.github/workflows/b01.yml', '.github/ci/b01-tools.sh', '.github/workflows/protected-dev-db-apply.yml',
+                'tools/verify.py', 'tools/scan.py', 'tools/b02_gates.py', 'tests/postgres.py', 'tests/browser.py',
+                'tests/test_b02_gates.py', 'ui/tests/run_pg.py', 'package.json', 'package-lock.json', 'deploy/supabase/render_increment.py')
+# the product paths it accepts: a migration, server source, and each web asset type
+PRODUCT_PATHS = ('migrations/999_x.sql', 'migrations/104_b04_s8_y.sql', 'src/x.ts', 'src/a/b-c_d.ts', 'web/x.js', 'web/a/x.css',
+                 'web/x.html', 'web/x.json', 'web/x.svg', 'web/x.png')
 
 
 class ReleaseGateBehaviour(unittest.TestCase):
@@ -660,7 +686,10 @@ class ReleaseGateBehaviour(unittest.TestCase):
     The exact-head dispatch path and the fast-forward pull-request path pass; every acceptance condition, broken alone, fails.
     r4: the world is the one after a fast-forward merge, as GitHub reports it: the run's own pull_requests[] is empty (it lists open PRs
     only; live run 49219281142 of merged PR #81 shows []), the PR is found through commits/{sha}/pulls, and the base is the one the run's
-    verify job printed (the tested payload base), not the PR's base.sha, which GitHub may move."""
+    verify job printed (the tested payload base); r4 round 2: it must also equal GitHub's record of the PR's base.sha (the merged PR keeps
+    its pre-merge base), so a moved base.sha refuses.
+    r5 (MC06 review 6342026201): the compare is one response, read once and judged whole; every file entry is one complete string path
+    with a known status, a declared rename or copy carries its exact old path, and no malformed or ambiguous entry is skipped."""
     REPO, RID, CANON = 'mistybari99/CORE-10-ERP-DEV', 1482333914, 'ccr-8b686ba2-vitt45'
     C, B, M, REF = 'c' * 40, 'b' * 40, 'a' * 40, 'claude/x'
 
@@ -682,9 +711,9 @@ class ReleaseGateBehaviour(unittest.TestCase):
                'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': []}
         job = {'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}
         cmp = {'status': 'ahead', 'ahead_by': 3, 'behind_by': 0,
-               'files': [{'filename': 'migrations/999_x.sql'}, {'filename': 'src/x-route.ts'}, {'filename': 'web/x.js'}]}
+               'files': [changed('migrations/999_x.sql', 'added'), changed('src/x-route.ts'), changed('web/x.js')]}
         head, runs, pulls, jobs, log, tested = self.C, [run], [pr], [job], self.log(self.B), self.B
-        runs_total = pulls_pad = jobs_total = None
+        runs_total = pulls_pad = jobs_total = cmp_responses = None
         for k, v in over.items():
             if k == 'head': head = v
             elif k == 'extra_run': runs = [run, dict(run, id=100, **v)]
@@ -698,6 +727,7 @@ class ReleaseGateBehaviour(unittest.TestCase):
             elif k == 'log': log = v
             elif k == 'tested': tested = v
             elif k == 'cmp': cmp.update(v)
+            elif k == 'cmp_responses': cmp_responses = v
             elif k == 'pr_number': pr['number'] = v
             elif k.startswith('pr_'): pr[k[3:]].update(v)
             else: run[k] = v
@@ -711,16 +741,20 @@ class ReleaseGateBehaviour(unittest.TestCase):
                 f'repos/{self.REPO}/commits/{self.C}/pulls?per_page=100': pulls,
                 f'repos/{self.REPO}/actions/runs/{rid}/jobs?per_page=100': {'total_count': jobs_total or len(jobs), 'jobs': jobs},
                 f'repos/{self.REPO}/actions/jobs/{jid}/logs': log,
-                f'repos/{self.REPO}/compare/{tested}...{self.C}': cmp}
+                f'repos/{self.REPO}/compare/{tested}...{self.C}': {'__responses__': cmp_responses} if cmp_responses else cmp}
 
     def run_gate(self, wf, data):
+        json = __import__('json')
         with tempfile.TemporaryDirectory() as d:
             Path(d, 'gh').write_text(FAKE_GH); Path(d, 'gh').chmod(0o755)
-            Path(d, 'data.json').write_text(__import__('json').dumps(data))
+            Path(d, 'data.json').write_text(json.dumps(data))
             env = {'PATH': d + ':/usr/bin:/bin', 'FAKE_GH_DATA': str(Path(d, 'data.json')), 'COMMIT': self.C, 'GITHUB_SHA': self.C,
                    'GITHUB_REPOSITORY': self.REPO, 'GITHUB_REPOSITORY_ID': str(self.RID), 'GITHUB_REF': 'refs/heads/' + self.CANON,
                    'RUNNER_ENVIRONMENT': 'github-hosted', 'GH_TOKEN': 'unused'}
-            return subprocess.run(['bash', '-c', self.gate(wf)], env=env, capture_output=True, text=True)
+            r = subprocess.run(['bash', '-c', self.gate(wf)], env=env, capture_output=True, text=True)
+            calls = Path(d, 'data.json.calls')
+            r.calls = [json.loads(l) for l in calls.read_text().splitlines()] if calls.exists() else []
+            return r
 
     def check(self, ok, **over):
         for wf in (WORKFLOW, DB_WORKFLOW):
@@ -733,10 +767,11 @@ class ReleaseGateBehaviour(unittest.TestCase):
         self.check(True, dispatch=True, conclusion='failure')   # a dispatch run alone suffices; the PR run is not consulted
 
     def test_fast_forward_positive(self):
-        self.check(True)                                          # after the merge: the run lists no PR, the PR's base.sha is the head
+        self.check(True)                                          # after the merge: the run lists no PR; the PR keeps its pre-merge base.sha,
+                                                                  # which the run's printed (tested) base equals
         self.check(True, log=self.log(self.B, self.B))           # a re-printed identical base is one base
         self.check(True, log=self.log(self.B, crlf=True))
-        self.check(True, cmp={'files': [{'filename': f'migrations/{i:03d}_x.sql'} for i in range(299)]})
+        self.check(True, cmp={'files': [changed(f'migrations/{i:03d}_x.sql', 'added') for i in range(299)]})
 
     def test_merged_pr_is_found_without_the_runs_pull_requests(self):
         """MUST (r3 review): r3 read the PR from the run's pull_requests[], which is empty once canonical is fast-forwarded, so the
@@ -748,7 +783,7 @@ class ReleaseGateBehaviour(unittest.TestCase):
         r3 accepted without any path check. Fail-first: the run's tested base B sees tools/verify.py changed and r4 denies."""
         pr = {'number': 7, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': self.C, 'repo': {'id': self.RID}}}
         for wf in (WORKFLOW, DB_WORKFLOW):
-            data = self.world(pull_requests=[pr], cmp={'files': [{'filename': 'tools/verify.py'}]})
+            data = self.world(pull_requests=[pr], cmp={'files': [changed('tools/verify.py')]})
             data[f'repos/{self.REPO}/compare/{self.C}...{self.C}'] = {'status': 'identical', 'ahead_by': 0, 'behind_by': 0, 'files': []}
             r = self.run_gate(wf, data)
             self.assertNotEqual(r.returncode, 0, f'{wf.name}: {r.stdout}{r.stderr}')
@@ -786,26 +821,111 @@ class ReleaseGateBehaviour(unittest.TestCase):
             'status behind, behind_by 0': {'cmp': {'status': 'behind'}},
             'identical (nothing tested against the base)': {'cmp': {'status': 'identical', 'ahead_by': 0, 'files': []}},
             'ahead by 0': {'cmp': {'ahead_by': 0}},
-            'diff truncated at 300 files': {'cmp': {'files': [{'filename': f'migrations/{i:03d}_x.sql'} for i in range(300)]}},
+            'diff truncated at 300 files': {'cmp': {'files': [changed(f'migrations/{i:03d}_x.sql', 'added') for i in range(300)]}},
         }
-        for path in ('.github/workflows/b01.yml', '.github/ci/b01-tools.sh', '.github/workflows/protected-dev-db-apply.yml',
-                     'tools/verify.py', 'tools/scan.py', 'tools/b02_gates.py', 'tests/postgres.py', 'tests/browser.py',
-                     'tests/test_b02_gates.py', 'ui/tests/run_pg.py', 'package.json', 'package-lock.json', 'deploy/supabase/render_increment.py'):
-            cases['changes ' + path] = {'cmp': {'files': [{'filename': 'migrations/999_x.sql'}, {'filename': path}]}}
-        cases['renames away from tools/verify.py'] = {'cmp': {'files': [{'filename': 'tools/v2.py', 'previous_filename': 'tools/verify.py'}]}}
+        for path in DENIED_PATHS:
+            cases['changes ' + path] = {'cmp': {'files': [changed('migrations/999_x.sql', 'added'), changed(path)]}}
+        cases['renames away from tools/verify.py'] = {'cmp': {'files': [changed('tools/v2.py', 'renamed', previous_filename='tools/verify.py')]}}
         # MC06 ruling C (2026-12-14): the complete runner and selection dependency closure, every harness class and unknown paths
-        for path in MC06_NAMED + ('tests/x-postgres.mjs', 'tests/lib-b04.mjs', 'tests/b02-synthetic-harness.mjs', 'ui/tests/lib-ui.mjs',
-                     'ui/tests/ui-00-postgres.mjs', 'tests/fixtures/b02_receipt_valid.json', 'tests/membership.sql', 'governance/B03.json',
-                     'b04/design/S4.json', 'ui/tools/coverage.mjs', 'ui/reports/COVERAGE.json', 'tsconfig.json', 'README.md', '.gitignore',
-                     'migrations/README.md', 'src/x.js', 'web/x', 'deploy/release-check.py'):
-            cases['changes ' + path] = {'cmp': {'files': [{'filename': 'migrations/999_x.sql'}, {'filename': path}]}}
-        cases['renames a harness file into src/'] = {'cmp': {'files': [{'filename': 'src/x.ts', 'previous_filename': 'tests/lib-b04.mjs'}]}}
-        cases['renames a product file into tests/'] = {'cmp': {'files': [{'filename': 'tests/x.mjs', 'previous_filename': 'src/x.ts'}]}}
+        for path in MC06_NAMED + MC06_HARNESS:
+            cases['changes ' + path] = {'cmp': {'files': [changed('migrations/999_x.sql', 'added'), changed(path)]}}
+        cases['renames a harness file into src/'] = {'cmp': {'files': [changed('src/x.ts', 'renamed', previous_filename='tests/lib-b04.mjs')]}}
+        cases['renames a product file into tests/'] = {'cmp': {'files': [changed('tests/x.mjs', 'renamed', previous_filename='src/x.ts')]}}
         cases['compare without a file list'] = {'cmp': {'files': None}}
         cases['compare file list not an array'] = {'cmp': {'files': {'filename': 'src/x.ts'}}}
         for name, over in cases.items():
             with self.subTest(name):
                 self.check(False, **over)
+
+    def test_one_compare_response(self):
+        """MC06 review 6342026201: r4 requested the comparison twice, its status and counts from one response and its paths from a second,
+        so the list it counted need not be the list it judged. The gate requests it once and reads status, counts and every path from that
+        one response; the response must be well formed as a whole (numeric counts, at least one and fewer than 300 entries)."""
+        for wf in (WORKFLOW, DB_WORKFLOW):
+            with self.subTest('one compare request', wf=wf.name):
+                r = self.run_gate(wf, self.world())
+                self.assertEqual(r.returncode, 0, f'{wf.name}: {r.stdout}{r.stderr}')
+                self.assertEqual([c for c in r.calls if '/compare/' in c], [f'repos/{self.REPO}/compare/{self.B}...{self.C}'], wf.name)
+        first = {'status': 'ahead', 'ahead_by': 2, 'behind_by': 0, 'files': [changed('migrations/999_x.sql', 'added'), changed('tools/verify.py')]}
+        cases = {
+            'the counted response changes tools/verify.py, a second one only product code':
+                {'cmp_responses': [first, dict(first, files=[changed('migrations/999_x.sql', 'added'), changed('src/x.ts')])]},
+            'ahead with no file entries': {'cmp': {'files': []}},
+            'ahead_by a string': {'cmp': {'ahead_by': '3'}}, 'behind_by a string': {'cmp': {'behind_by': '0'}},
+            'ahead_by not an integer': {'cmp': {'ahead_by': 2.5}}, 'status carrying counts': {'cmp': {'status': 'ahead 3 0 1'}},
+            '300 entries, each a product rename': {'cmp': {'files': [changed(f'src/r{i}.ts', 'renamed', previous_filename=f'src/o{i}.ts')
+                                                                     for i in range(300)]}},
+        }
+        for name, over in cases.items():
+            with self.subTest(name):
+                self.check(False, **over)
+
+    def test_product_paths_positive(self):
+        """The full allow set passes on both gates in every entry form GitHub reports, a declared rename or copy with its exact old path
+        (which is judged too) included; 299 renames are 598 paths, every one judged."""
+        for status in ('added', 'modified', 'removed', 'changed', 'unchanged'):
+            with self.subTest(status):
+                self.check(True, cmp={'files': [changed(p, status) for p in PRODUCT_PATHS]})
+        for status in ('renamed', 'copied'):
+            with self.subTest(status):
+                self.check(True, cmp={'files': [changed(p, status, previous_filename=PRODUCT_PATHS[i - 1]) for i, p in enumerate(PRODUCT_PATHS)]})
+        self.check(True, cmp={'files': [changed(f'src/r{i}.ts', 'renamed', previous_filename=f'src/o{i}.ts') for i in range(299)]})
+
+    def test_denied_paths_as_the_exact_old_path(self):
+        """The full deny set, as the exact old path of a declared rename into a product path, is refused on both gates (and as the
+        source of a declared copy, which is read the same way)."""
+        for path in DENIED_PATHS + MC06_NAMED + MC06_HARNESS:
+            for status in ('renamed', 'copied') if path in DENIED_PATHS else ('renamed',):
+                with self.subTest(path=path, status=status):
+                    self.check(False, cmp={'files': [changed('migrations/999_x.sql', 'added'), changed('src/x.ts', status, previous_filename=path)]})
+
+    def test_malformed_path_negative(self):
+        """MC06 review 6342026201: every filename must be one complete, nonempty JSON string. r4 printed the filename fields as
+        newline-separated text and skipped empty lines, so an empty path, or one path spanning lines that are each a product path, passed.
+        A control character, a non-string, a non-object entry, a missing or unknown status, or a repeated filename is refused; no entry is
+        dropped."""
+        p = 'src/x.ts'
+        bad = {
+            'empty filename beside a product file': [changed(p), changed('')], 'only an empty filename': [changed('')],
+            'filename with a trailing newline': [changed(p + '\n')], 'one filename spanning two product paths': [changed(p + '\nweb/y.js')],
+            'filename spanning lines with CR LF': [changed(p + '\r\nweb/y.js')], 'filename with a NUL byte': [changed('src/x\u0000.ts')],
+            'filename with a tab': [changed('src/x\t.ts')], 'filename with an escape sequence': [changed('src/x\u001b[0m.ts')],
+            'filename with DEL': [changed('src/x\u007f.ts')], 'filename with a leading space': [changed(' ' + p)],
+            'filename with NEL (U+0085)': [changed(p + '\u0085')], 'filename with LINE SEPARATOR (U+2028)': [changed(p + ' web/y.js')],
+            'filename null': [changed(None)], 'filename missing': [{'status': 'modified'}], 'filename a number': [changed(7)],
+            'filename true': [changed(True)], 'filename a list of a product path': [changed([p])], 'filename an object': [changed({'path': p})],
+            'entry a bare string': [p], 'entry null beside a product file': [changed(p), None], 'entry a list': [[p]],
+            'status missing': [{'filename': p}], 'status unknown': [changed(p, 'moved')], 'status not a string': [changed(p, ['modified'])],
+            'same filename listed twice': [changed(p), changed(p)], 'same filename, two statuses': [changed(p, 'added'), changed(p, 'removed')],
+        }
+        for name, files in bad.items():
+            with self.subTest(name):
+                self.check(False, cmp={'files': files})
+
+    def test_incomplete_rename_metadata_negative(self):
+        """MC06 review 6342026201: a declared rename or copy must carry its exact old path as one complete, nonempty string (r4 dropped a
+        null or false previous_filename and skipped an empty one), and an entry that is not a rename or copy must carry none."""
+        new, old = 'src/y.ts', 'src/x.ts'
+        bad = {
+            'rename without previous_filename': [changed(new, 'renamed')],
+            'rename with previous_filename null': [changed(new, 'renamed', previous_filename=None)],
+            'rename with previous_filename empty': [changed(new, 'renamed', previous_filename='')],
+            'rename with previous_filename false': [changed(new, 'renamed', previous_filename=False)],
+            'rename with previous_filename a number': [changed(new, 'renamed', previous_filename=0)],
+            'rename with previous_filename a list': [changed(new, 'renamed', previous_filename=[old])],
+            'rename whose old path spans two product paths': [changed(new, 'renamed', previous_filename=old + '\nweb/y.js')],
+            'rename whose old path has a trailing newline': [changed(new, 'renamed', previous_filename=old + '\n')],
+            'rename whose old path has a NUL byte': [changed(new, 'renamed', previous_filename='src/x\u0000.ts')],
+            'rename onto its own path': [changed(new, 'renamed', previous_filename=new)],
+            'copy without previous_filename': [changed(new, 'copied')],
+            'copy with previous_filename empty': [changed(new, 'copied', previous_filename='')],
+            'previous_filename on a modified entry': [changed(new, previous_filename=old)],
+            'previous_filename on an added entry': [changed(new, 'added', previous_filename=old)],
+            'previous_filename null on a modified entry': [changed(new, previous_filename=None)],
+        }
+        for name, files in bad.items():
+            with self.subTest(name):
+                self.check(False, cmp={'files': files})
 
     def test_b01_prints_the_base_the_gate_reads(self):
         """The gate reads the tested base from the line b01's verify job prints (its success then proves that base an ancestor of the head); pin
@@ -852,6 +972,10 @@ class ReleaseGateBehaviour(unittest.TestCase):
 
 MC06_NAMED = ('tools/package_gate.py', 'tools/migrate.py', 'tests/authority_chain.py', 'tests/grant_facts.py', 'tests/provider_session.py',
               'tests/storage_contracts.py', 'tests/test_b03_exit_record.py', 'tests/test_b04_admission_record.py', 'ui/tests/ui_goal_browser.py')
+MC06_HARNESS = ('tests/x-postgres.mjs', 'tests/lib-b04.mjs', 'tests/b02-synthetic-harness.mjs', 'ui/tests/lib-ui.mjs',
+                'ui/tests/ui-00-postgres.mjs', 'tests/fixtures/b02_receipt_valid.json', 'tests/membership.sql', 'governance/B03.json',
+                'b04/design/S4.json', 'ui/tools/coverage.mjs', 'ui/reports/COVERAGE.json', 'tsconfig.json', 'README.md', '.gitignore',
+                'migrations/README.md', 'src/x.js', 'web/x', 'deploy/release-check.py')
 
 if __name__ == '__main__':
     unittest.main()
