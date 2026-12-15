@@ -1,0 +1,461 @@
+{
+  "candidate_sha256": "af6a6b0d3b48e89014df04efc95379c78a5836712c8f5f9047b8e2382cba12e9",
+  "input_sha256": "fdec2b3e442656a7ccde80f17283127d0ab2fa8e9ce90a15ef946ae9e296df21",
+  "merge_base": "565850d628c1948a4f2056575c8f5cab0e181e8c",
+  "patches": [
+    {
+      "path": "b04/handoff/S1/b02-fixture.patch",
+      "sha256": "dbee2b495afe79cc3daa8b11680f6aa190dd924f7d905a270fa72052c13a23e5",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S1/b02-gates-fk-pin.patch",
+      "sha256": "641d171322a1cc4bcdb3d31ce349ac6561dff373cc390b8289bfe1f9117efa45",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S1/b02-profile-ledger-schema.patch",
+      "sha256": "23bef7b5fc121835dc307264fc1321c21efb157dfd9b02506dfdaf4ddef0c757",
+      "target": "tests/b02-profile-activation-postgres.mjs"
+    },
+    {
+      "path": "b04/handoff/S1/b03-hw1-test.patch",
+      "sha256": "21ee6ae1d6f511a037ace383a9c4a875fe8bf4d0b4c3110b4eeab6f18338fca5",
+      "target": "tests/b03-hw1-postgres.mjs"
+    },
+    {
+      "path": "b04/handoff/S1/b03-s1-test.patch",
+      "sha256": "a259f4d54071fbf7855af1a22f8f556877a0fef3ef9d2a2edd6d5047d5d7d926",
+      "target": "tests/b03-s1-postgres.mjs"
+    },
+    {
+      "path": "b04/handoff/S1/governance-k3.patch",
+      "sha256": "c28f7144ff1e582e41060f204a401f93a6e50814f1ee8272958efaeb4724bb4d",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S1/tests-postgres.patch",
+      "sha256": "9d543104036a8ef960018f7abdb12b88207237917b0407cc4001ab8739e55aee",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S2/b02-fixture.patch",
+      "sha256": "c9767cc9c1904c860154cd8f56e3f1189c0a658db0e53b38f1b0a6a0e03f7144",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S2/b02-gates-fk-pin.patch",
+      "sha256": "cedc0e17a3a499d3ccdbcc3007928f241cf96327324680ac9fe8620567747256",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S2/governance-k3.patch",
+      "sha256": "e0302b5876a8f4112046f919a306b4dd45da4f9e0a3b7bd931e5dff593bdb34e",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S2/tests-postgres.patch",
+      "sha256": "7633d3dde52c39aab2f67be4985b595a713550e3ba93a7daad277951c89e6448",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S3/b02-fixture.patch",
+      "sha256": "50de052b51051c7a73199c761b9a413f35f4086a34997d14bc10d1adfa1423d7",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S3/b02-gates-fk-pin.patch",
+      "sha256": "da1fab4811b8bf129ea632dbf544bb5a906563be4cecd8ec857ad0f504f23762",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S3/governance-k3.patch",
+      "sha256": "0eb9f12ff557732f3ad93a20c1e2e0bd86a6b9e819b6dcad29f51daf49562fa8",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S3/tests-postgres.patch",
+      "sha256": "dc9cdc6934d162d81b55af4675adac8a98a7db596b7c91689b448798abe6a116",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S4/b02-fixture.patch",
+      "sha256": "850a64bbd479246d6889c3c9365e7cfb92ecac012445bbe38854513a2fceb652",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S4/b02-gates-fk-pin.patch",
+      "sha256": "42864f38cc99d12218ca74bb521ea23067ef3ac026547c8c36254b702f1418d4",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S4/b02-profile-ledger-schema.patch",
+      "sha256": "7cf3590c814324a1f8fab9fd3c00831c5c11ad86450d5c99b8c3573cae7f1c79",
+      "target": "tests/b02-profile-activation-postgres.mjs"
+    },
+    {
+      "path": "b04/handoff/S4/governance-k3.patch",
+      "sha256": "952a5dba3895df9b1107d017e43bd0239102002105b56fa7af3a1604ae8923e3",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S4/tests-postgres.patch",
+      "sha256": "4401b3c46cf6c7721c1dc4ed67022a76cb1b02d959d61b790d0c0fd419ff5c11",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S5/b02-fixture.patch",
+      "sha256": "6e73dfedbb7cd3d0a98323a57b5f8cadf451db24aa07a863139802ef80ad3640",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S5/b02-gates-fk-pin.patch",
+      "sha256": "361acdb123d82a51b564e96d0eae2aeaf514451391aa59fc77df73be6294a6df",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S5/governance-k3.patch",
+      "sha256": "8b98fd10ec9933b9bbb8ea41808a67b99db61b04cb44c18a4cdc0c88ddbff7ff",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S5/tests-postgres.patch",
+      "sha256": "df7c6ca8205fcc074c904b87ac6b78c2ecfa71f314b4ef40a3515445053f0644",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S6/b02-fixture.patch",
+      "sha256": "0b6995a690d8b01b2dd3b61dbcbac2ac2b35e69bd3ab1dd422e9affd36800c98",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S6/b02-gates-fk-pin.patch",
+      "sha256": "9ccb6b915f7c91219e9d5d7e2dcdefd3daa233c47c2cd965d4815b25fb0687ee",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S6/governance-k3.patch",
+      "sha256": "e30d068ad02762855f5bf584e1247c33966682caa46989316fe058045e5fc11d",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S6/tests-postgres.patch",
+      "sha256": "7e95b6aa4e5541b8041f736973a4324f03c2ed5ee4990b843f47a0b4d0198207",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S7/b02-fixture.patch",
+      "sha256": "b51146ee88270f5df574416408eac71a0748b020d0fabff1f956d49fb481f1b8",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S7/b02-gates-fk-pin.patch",
+      "sha256": "23e65a2d8c04641ba95fc7cb91fa873b697a24c0b03d64f674e7cdffd61df40f",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S7/governance-k3.patch",
+      "sha256": "ffabffe4dba079c384a6b1d5c5de838c5f3fc5a707519bda3a63750176dc5a7b",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S7/tests-postgres.patch",
+      "sha256": "2c3ec0256b12cab3fbdd70648b1e87af35aad6cd7c7584e6c65bd10963e9213f",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S8/b02-fixture.patch",
+      "sha256": "4d60a43197e02c5a288b3bda86516f5b0dad39962d46ce2d6f9f5f9dd253b17d",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S8/b02-gates-fk-pin.patch",
+      "sha256": "d3977caee73eeba5936cb1a71ea809397e94c322b3b139593aede39e4e2cbbf8",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S8/b02-profile-ledger-schema.patch",
+      "sha256": "ae2c3e00cfc7e538db9b9704b034072f15252c14803f9fcc8e99d6db4a44ad10",
+      "target": "tests/b02-profile-activation-postgres.mjs"
+    },
+    {
+      "path": "b04/handoff/S8/governance-k3.patch",
+      "sha256": "e15ce9dfd5cea84029a182869021e0f726babd8084d58b3e199fbb0a158b80ac",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S8/tests-postgres.patch",
+      "sha256": "8e9a867f3e0245485422cdeb5555cc608d458394c07a66f4c301fa88288e9d32",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S9/b02-fixture.patch",
+      "sha256": "7528b647924fa2778202d5a477b61dfdb3b78baa3e19d91433108e9d665ac86c",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S9/b02-gates-fk-pin.patch",
+      "sha256": "cb6c9cf18a127b2b85c0c19d03d86c5fe4bed7cf470398c1f84f2649b72e0caf",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S9/governance-k3.patch",
+      "sha256": "84043302e72842dcb9ffc222159714b1d1694747c1212522a8351325d9fc0cde",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S9/tests-postgres.patch",
+      "sha256": "98f5c2777cd6f39881acefc4ec6b44dde3812ecbe5aee32ceabedd4dd61bf62e",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S10/b02-fixture.patch",
+      "sha256": "8d7d3d911278426b3c730c6fd2938e21dbbdf7ef077f7fe4887f2752711aba30",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S10/b02-gates-fk-pin.patch",
+      "sha256": "34149957d8a9dde2ad741d87d116ec34cf8c51987e7b0062ee752041b8683c1c",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S10/governance-k3.patch",
+      "sha256": "a88ea8e6c41a92f68e08cf263ed52cb02fdfdd5d057bbc56d490201f5cc885b4",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S10/tests-postgres.patch",
+      "sha256": "d39eedd87e798458a873b960ae8d286cf64119e5438a5667a59910fc2e2eb774",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S11/b02-fixture.patch",
+      "sha256": "82e3d0e93680dd1e4f702d4f0c77e0eec260caf0b82c50a457c69830b99dac38",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S11/b02-gates-fk-pin.patch",
+      "sha256": "c064d05312733d992802d010a300d351a06219b05eb7bce0fe39349ca8add6d0",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S11/b03-s1-test.patch",
+      "sha256": "4fd95b2e0035d1960e8ff518173055a323cc198fa6b0d8fbdf0140fb4fa09d79",
+      "target": "tests/b03-s1-postgres.mjs"
+    },
+    {
+      "path": "b04/handoff/S11/governance-k3.patch",
+      "sha256": "4e0661877edd9a192b8e8672bc7e86aca1bf7d249a3c0b363e911c415877a674",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S11/tests-postgres.patch",
+      "sha256": "d9bed0227f9981562ded79557d60dbf310f2cbc6372261cae3e599909409838d",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/S12/b02-fixture.patch",
+      "sha256": "1530907654fdaeba2a7aedae0ac579ef842a17a9bb2ff685d339b599536b5cfb",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/S12/b02-gates-fk-pin.patch",
+      "sha256": "eb0877fabd4dcac8d5bd7ac06dea3832a37614f0570d4475c3b5aa709150d0f7",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/S12/governance-k3.patch",
+      "sha256": "e11ecc3b2343986c9ec5b6877dd04768b0d28fefa502b104728e30052d6e680c",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/S12/tests-postgres.patch",
+      "sha256": "e206b9ca4155938efca10266cf1194c49d51f117fe57e37ff99ba854c8e62e3a",
+      "target": "tests/postgres.py"
+    },
+    {
+      "path": "b04/handoff/G-FIN-01/b02-fixture.patch",
+      "sha256": "417ec6b5662a51d7511e670d64642fa161da8130ccb76fa69c8d8ac145c4a9be",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/G-FIN-01/governance-k3.patch",
+      "sha256": "fce453abeb3145647fcc385d6790d44697acfdb3a7a01ed1a5821d631252bd37",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/b02-fixture.patch",
+      "sha256": "2482b864614197dbb3c01aa719bde9f7c4c5f65711c7a19a92160319e39e9bbe",
+      "target": "tests/fixtures/b02_receipt_valid.json"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/b02-gates-fk-pin.patch",
+      "sha256": "33ac1b5ebfab9c4105a8c3db2e42ce7b699d49582e7d9ecd06ea76ac4b84d37f",
+      "target": "tools/b02_gates.py"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/ci-allowlist.patch",
+      "sha256": "fce682bc9670bfb49e857f99b7009c3918c353013a90420a2dcf9f42c0c87de7",
+      "target": ".github/workflows/b01.yml"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/governance-k3.patch",
+      "sha256": "b26dab6678abce53fcfd868eeeee6159d10d686d271575ec15a647a0930c0039",
+      "target": "governance/B02.json"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/s7-source.patch",
+      "sha256": "fffb098ba46932b094ef0044f135b8ac3091d544ed4a32068562167ea64b9cc9",
+      "target": "b04/design/S7.json"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/storage-sources.patch",
+      "sha256": "81e1cdfc00ef5663be8d43a1e1f6decb87a0e946c92adcb4f2cb676b829f0e29",
+      "target": "governance/storage-sources.json"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/storage-suite.patch",
+      "sha256": "a921541d3be180d48c0f4b61dd8c8f5069f7eb07bcf7170d4b78120548ec3293",
+      "target": "tests/lib-b04-storage.mjs"
+    },
+    {
+      "path": "b04/handoff/G-FIN-02/tests-postgres.patch",
+      "sha256": "25db332bdba90a27ca41024d95be9bdb10c7bb8554679da7a7bc4bf3ca242e6c",
+      "target": "tests/postgres.py"
+    }
+  ],
+  "required_pass": {
+    "b04-s1": [
+      "F-11",
+      "F-12",
+      "F-13",
+      "F-14",
+      "MC04-CL-R03",
+      "MC04-CL-R03-expiry"
+    ],
+    "b04-s11": [
+      "W-08",
+      "W-09",
+      "W-10",
+      "W-11",
+      "W-12",
+      "W-13",
+      "W-14",
+      "W-15",
+      "MC04-D33-01",
+      "MC04-D33-02",
+      "MC04-D33-03",
+      "MC04-D33-04",
+      "MC04-D33-05"
+    ],
+    "b04-s7md": [
+      "MC04-S7MD-01",
+      "MC04-S7MD-02",
+      "MC04-S7MD-03",
+      "MC04-S7MD-04",
+      "MC04-S7MD-05",
+      "MC04-FIN02-R01"
+    ]
+  },
+  "reviewed_head": "3243e345897da7ce94c7844b0888415c1d4966b4",
+  "roots": [
+    "tests",
+    "tools",
+    "governance",
+    "migrations",
+    "b04/design",
+    ".github/workflows"
+  ],
+  "runner": "b04/codex-local/run_pg.py",
+  "runner_sha256": "6a02d74903bc8806bc117f8f5b53383be7233e5228235558ca5e7a26abc693e8",
+  "source": "804449655ef90c8b250fe6ceb6cecf401760f53c",
+  "suites": [
+    "b01",
+    "b02-business-hierarchy",
+    "b02-effect-basis",
+    "b02-request-lifecycle",
+    "b02-scoped-authority",
+    "b03-exit",
+    "b03-hw1",
+    "b03-hw2",
+    "b03-s1",
+    "b03-s1r",
+    "b03-s2",
+    "b03-s3a",
+    "b03-s3b",
+    "b03-s4",
+    "b03-s5",
+    "b04-s1",
+    "b04-s10",
+    "b04-s11",
+    "b04-s12",
+    "b04-s2",
+    "b04-s3",
+    "b04-s4",
+    "b04-s5",
+    "b04-s6",
+    "b04-s7",
+    "b04-s7md",
+    "b04-s8",
+    "b04-s9",
+    "k3"
+  ],
+  "targets": {
+    ".github/workflows/b01.yml": {
+      "base_sha256": "abdb0abdfb552560a68ddc454d93f4fe41c6f2ac2a004dfdba1a4ed38e2b39c6",
+      "candidate_sha256": "bbeb6cfe33ef907c4b7b8e86826823e5cb660d1c32f29f0444c493277e93386a",
+      "integration_owner": "Lead"
+    },
+    "b04/design/S7.json": {
+      "base_sha256": "1659618c0c74ff45a5289e8394874a8f13f15484b92476d6b0a97e60ac5fd3ac",
+      "candidate_sha256": "cabb21e8333e5b2c5988ea9f734a42b826e05bd68e6eaf5fcd559eb6eac09d9c",
+      "integration_owner": "Lead"
+    },
+    "governance/B02.json": {
+      "base_sha256": "06a01ea709d2dd831ea6359f8c94bc27ea4746c2cc6b1f9a1abe3d00219e0eea",
+      "candidate_sha256": "54ae9f90086e7dc77a56b0617bc6cbaaf570355e9535566f5c9936c80a9aa100",
+      "integration_owner": "Lead"
+    },
+    "governance/storage-sources.json": {
+      "base_sha256": "2c274555ff0f92c7536b52c7189f25ea74039aba2e238195be9ffb64b4e122cf",
+      "candidate_sha256": "5f1b945f943fe1a2485cd2f32a25f46f4dd8dd01a58480179f7a2abd119ee1b5",
+      "integration_owner": "Lead"
+    },
+    "tests/b02-profile-activation-postgres.mjs": {
+      "base_sha256": "57109bff6cd0404fb21428d437166dd4ccedcc6e6720cf04f3f4a675ef0f3fd2",
+      "candidate_sha256": "bd5bdd1a1b46272de6e04c3ccc7f1d18c20d4a90535b23148fd45f88ae27f386",
+      "integration_owner": "Lead"
+    },
+    "tests/b03-hw1-postgres.mjs": {
+      "base_sha256": "d5c50b49f763f48766748cc78a483117651fbc45bff70953797aebc6e530961b",
+      "candidate_sha256": "8b37c603b3d786521b67a1cc18e25336a487b2845f1b20991dc0527e7acf8c4f",
+      "integration_owner": "Lead"
+    },
+    "tests/b03-s1-postgres.mjs": {
+      "base_sha256": "781ba46e08fd771889bd32085d78abf6912e58ea662c694ce19b2d3a271ecf05",
+      "candidate_sha256": "5faa9996ddfb4e0c88371c29d98f08cbf168924d07199bb9b11f3bb381401ae4",
+      "integration_owner": "Lead"
+    },
+    "tests/fixtures/b02_receipt_valid.json": {
+      "base_sha256": "9ae19a7793748a6573d6a475babb80d2cd33a8d17f225d36c7ed4af48ec92ab5",
+      "candidate_sha256": "62008fb18945f657324175f31024b21d7e424e84028cd80f2cf7513f39a9e087",
+      "integration_owner": "Lead"
+    },
+    "tests/lib-b04-storage.mjs": {
+      "base_sha256": "3291be49507794fab1c97985840e4449aaff712354757d7dd0b3e26fec3cc049",
+      "candidate_sha256": "58ce2b9fa0844454d307cec3834e8a74ed5ff08c138d68b8be0ba91b49ef969e",
+      "integration_owner": "Lead"
+    },
+    "tests/postgres.py": {
+      "base_sha256": "c63bd320f8714480e48750ae4a87c18976a6661324252e0ccbc9a175a23c624c",
+      "candidate_sha256": "76da8944d105ecb3f125aa5a3853ae0b0c7f4d09a01eeea0734d63555960a13c",
+      "integration_owner": "Lead"
+    },
+    "tools/b02_gates.py": {
+      "base_sha256": "e831da5aa90f9b517c590b207330ccf48a22b8474229aac1ae59622295e42493",
+      "candidate_sha256": "38653a08984046bc358c54798f9e85d4ef02cf2c7c743f0e6173af0a2f7794c7",
+      "integration_owner": "Lead"
+    }
+  },
+  "zero_fuzz": true
+}

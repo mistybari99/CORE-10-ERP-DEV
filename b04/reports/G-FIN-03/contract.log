@@ -1,0 +1,11 @@
+$ python3 -B b04/design/mc04/check_fin03.py
+test_projection (__main__.Contract.test_projection) ... ok
+test_reject_drift_and_self_release (__main__.Contract.test_reject_drift_and_self_release) ... ok
+test_source (__main__.Contract.test_source) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.037s
+
+OK
+31 supplier projections exercised
+exit 0

@@ -1,0 +1,148 @@
+$ npm --offline --no-update-notifier run typecheck && npm --offline --no-update-notifier test && python3 -B b04/codex-local/test_run_pg.py && python3 -B -m unittest tests.test_b02_gates
+
+> core10-foundation@0.1.0 typecheck
+> tsc --noEmit
+
+
+> core10-foundation@0.1.0 test
+> node --test tests/*.test.mjs
+
+✔ exact version, canonical scope specificity and precise decimal comparison; no effect permission (6.058416ms)
+✔ source, assignment, revocation, scope conflict, mandatory independence and currency hold (2.384195ms)
+✔ nonmonetary class never receives a synthetic amount/currency; no default settings (2.645627ms)
+✔ R02 definition review intent remains distinct from historical selector and generated approval (3.515613ms)
+✔ exact typed approval parameters and bytes; no default policy or invented authority (16.531688ms)
+✔ PublishPolicy and AdoptWorkshopRelease exact selected input wire are distinct and immutable (5.184052ms)
+✔ M041: required_reviewer_count is a whole number 1..20; absent only on versions proposed before M041 (1.078649ms)
+✔ the browser preview rules agree with the server parser on a battery of values (drift guard) (6.236141ms)
+✔ the alternative independence option is never accepted and nothing is selected by default (3.167257ms)
+✔ all three language profiles carry every settings string, and none is empty (2.192284ms)
+✔ the alternative option is accepted only where the server catalog offers it; mandatory review can never be disabled by the browser (0.54206ms)
+✔ workspaces must be exactly server-shaped {tenant_id,scope_id} UUID pairs; action keys follow the server key rule (0.779727ms)
+✔ support lifecycle panel (042 D1): no default, consequences shown, only the person's choice is forwarded, controls follow capabilities (96.537817ms)
+✔ catalog has no invented values: only independence has recommended/alternative options; the alternative is refused when mandatory (3.310808ms)
+✔ unconfigured is SETUP_REQUIRED; proposals are versioned, chained, audited and never effective on their own (11.229955ms)
+✔ B2: a published version is never withdrawn by the service; an unpublished proposal still can be (5.62395ms)
+✔ fail closed: no authority, forged/absent authorization, bad values, mandatory independence, duplicate open proposal, rollback (10.350332ms)
+✔ tampered or foreign history holds the scope; histories do not leak across tenants or scopes (1.852355ms)
+✔ effectivenessFrom: only a CURRENT_QUALIFIED release backing the version makes it effective; every other case is not effective (1.496304ms)
+✔ authorizeRead needs current READ authority; no authority, forged tokens, or an unconfigured service never authorize (0.484391ms)
+✔ request, vote and register run as the bearer and return only references (4.653193ms)
+✔ unknown, extra or malformed fields are refused before any database call; the client can never name a reviewer, stage or approval state (0.934367ms)
+✔ without lifecycle dependencies, without a bearer, or when the dependency refuses, every workflow operation is held uniformly (1.131829ms)
+✔ M041: a proposal without a valid reviewer count is held uniformly (403) and never reaches the service, with or without a valid bearer (7.125933ms)
+✔ support lifecycle (042 D1): read, request and apply run as the bearer, carry only their own fields, never a quorum, and refuse uniformly (2.664663ms)
+✔ an absolute browser login endpoint must match the trusted provider issuer (21.161298ms)
+✔ the browser SDK transport stops redirects and refuses out-of-provider destinations before sending (63.672988ms)
+✔ the browser receives the same canonical absolute endpoint verified by the server (57.43503ms)
+✔ clean independent build outputs have identical manifests and executable JS imports (4033.59344ms)
+✔ exact versioned envelope and deterministic semantic payload hash (4.58252ms)
+✔ unknown version, malformed values and undeclared fields fail validation (1.429459ms)
+✔ current principal and scope are required, including every supplied dimension (1.13221ms)
+✔ FT09 exposes only its selected read-only status to the browser (2.024759ms)
+✔ public shell, closed server routes and private cache policy (101.112077ms)
+✔ scope test adapters and forwarded identity headers cannot create an ERP session (43.254438ms)
+✔ A/v1 binds the exact server-reserved root, ownership evidence and complete provisioning wire, review only (7.980402ms)
+✔ A/v1 denies cross-tenant, non-root, independent class, malformed custody and mismatched subject (6.716444ms)
+✔ exact reviewed registration fields and generated approval linkage; never a native approval (7.739159ms)
+✔ qualified adoption preserves original lineage and rejects missing/changed proof or ineligible source (2.843369ms)
+✔ full lifecycle, exact replay returns the original receipt without a second write (10.412127ms)
+✔ fail closed without qualification, policy, authorization or with a bad policy (1.580894ms)
+✔ stages cannot be skipped, repeated under a new key or reordered (2.307771ms)
+✔ adopter must be a distinct current authority from the publisher (1.140034ms)
+✔ failed revalidation rolls the whole step back (no record, no receipt) (0.727709ms)
+✔ a store that does not persist the qualified fields is rejected and rolled back (2.053182ms)
+✔ qualification time window must be inside the configured maximum age (1.086033ms)
+✔ verifyCurrent holds unless adopted, same tenant, fresh and authority is currently verified (3.570847ms)
+✔ drives selectApprovalPolicy only through current authority; revocation removes the route input (7.727887ms)
+✔ synthetic native review request and vote persistence, exact replay and quorum without business effects (22.690221ms)
+✔ missing authority, self-review, wrong scope, changed source/digest, revoked replay and rollback fail closed (15.355756ms)
+✔ synthetic serialized contention allows only one stale-version vote to commit (6.397173ms)
+✔ exact signed bytes, key identity, binding and current authority all required (6.412173ms)
+✔ synthetic server root reservation, independent native review and atomic owned-only effect with exact retry (14.662283ms)
+✔ synthetic provisioning denies missing proof, substituted platform review, wrong tenant, self-review, held capability and conflict (13.060408ms)
+✔ synthetic rollback on authority revocation or malformed entitlement; concurrent exact retries apply once (8.965818ms)
+✔ overview summarises only READ-authorized, well-formed actions with their real state and effective limit (7.557628ms)
+✔ overview refuses missing bearer, extra or missing fields, bad ids, an absent adapter and any database refusal uniformly (1.653842ms)
+✔ named workspace lists are accepted, anything else is rejected (1.136478ms)
+✔ actions read from the shared catalog; without a reviewed resource the original key is shown, never a synthesized label (19.53079ms)
+✔ controls follow the caller’s own capabilities; read-only shows none (0.577055ms)
+✔ overview derives status from the versions and effective settings it read, with the service's rule (3.452896ms)
+✔ history that cannot be verified reports SETUP_REQUIRED and never leaks versions (0.884895ms)
+✔ a failure in one action's reads holds the whole overview uniformly and keeps actions independent (1.140205ms)
+✔ without an injected effectiveness check nothing is EFFECTIVE (route contract) (1.01005ms)
+✔ an action without READ is omitted and none of its data is read before the READ check resolves (21.619869ms)
+✔ OLS-T02: exactly three independent profiles with invariant names in order, and the bundle passes release qualification (12.687885ms)
+✔ OLS-T04: no Romanized Bengali anywhere; Bengali and Eng-Bng sentences are in Bengali script (5.286284ms)
+✔ OLS-T08 / T16: one central term dictionary; each term renders the same approved wording in every key and avoided words never appear (5.591989ms)
+✔ OLS-T11 / T32: every text the shipped shell and panel render is registered in the shared catalog for all three profiles (2.479054ms)
+✔ OLS-T18: a missing resource uses the approved fallback visibly with a redacted diagnostic; a missing key never shows a raw key (7.258388ms)
+✔ OLS-T19 / T20 / PARITY-01: typed templates format counts by profile and pass canonical values and original names through unchanged (9.680788ms)
+✔ templates: placeholders must match across profiles; malformed templates and mismatches fail qualification (18.268646ms)
+✔ preference: device choice first (legacy values kept), then the explicit release default; no default means the neutral chooser (1.323049ms)
+✔ meaning parity: threshold wording matches enforcement (review at or above the amount) and resumption is not reported as ended (2.627162ms)
+✔ no assumed-language placeholder text in the page: catalog-driven nodes are empty until a language resolves (0.613013ms)
+✔ additional native signatures bind exact role, lane scope or tenant and independently certified ceremony (13.48636ms)
+✔ platform bootstrap separates native version, canonical payload hash and review basis (7.125746ms)
+✔ canonical hashes preserve submitted strings and cover the exact review field set (0.81366ms)
+✔ accepts each selected channel, bounded Unicode name and optional origin and evidence (15.73525ms)
+✔ closed pre-tenant envelope rejects scope, identity, consent and grant assertions (2.362414ms)
+✔ rejects wrong formats, contradictory hash, unknown version and invalid dates (1.622532ms)
+✔ checked input cannot change while an authoritative caller looks up its review (0.493428ms)
+✔ selected wire preserves exact decimal strings, scoped UUIDs and Unicode field paths (9.300516ms)
+✔ closed envelope/payload, protocol version, value bounds and hash fail closed (5.626153ms)
+✔ membership selection binds actor and exactly one current tenant root (1.173697ms)
+✔ HTTP authenticates before parsing, keeps default shell locked and grants no effects (117.770273ms)
+✔ existing backends can own a database connection (12.342447ms)
+✔ independent distinct canonical quorum and ordered stages; no database write or approval receipt (8.25005ms)
+✔ cross-tenant, changed digest, route drift, stale version, scope and self-review fail closed (4.073974ms)
+✔ altered or forged history cannot satisfy a prior stage, admit duplicates or reopen a terminal stage (5.607748ms)
+✔ selected rule-definition review-only wire and tenant ReviewAction wire are parsed without producing a vote (7.46934ms)
+✔ bootstrap, apply version, minted approval, wrong scope and unbound extra fields fail the scoped input parser (4.44392ms)
+✔ S05C-0002 returns only the signed subject and respects ordinary bearer syntax (41.429623ms)
+✔ S05C-0002 refuses missing credentials, malformed credentials and a different signer (3.249653ms)
+✔ S05C-0002 enforces the configured issuer, audience, algorithm and subject (14.250617ms)
+✔ S05C-0002 requires expiration and checks the server clock on each use (7.149118ms)
+✔ incomplete trust configuration cannot produce a verifier (0.870427ms)
+✔ the local trust configuration accepts only public key material (0.546227ms)
+✔ S05C-0470 checks the current provider session on each use of a signed user token (11.146598ms)
+✔ a stalled provider check ends with no effects and a later request succeeds (5219.648586ms)
+✔ unsigned pending access check restarts on visibility restore and ignores the stale reply (72.828151ms)
+ℹ tests 101
+ℹ suites 0
+ℹ pass 101
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8835.874479
+test_isolated_and_cleaned (__main__.NativeTest.test_isolated_and_cleaned) ... ok
+test_manual_demand_requires_all_five_passes_and_treasury_boundary (__main__.NativeTest.test_manual_demand_requires_all_five_passes_and_treasury_boundary) ... ok
+test_no_target_or_script_input (__main__.NativeTest.test_no_target_or_script_input) ... ok
+test_required_cases_cannot_be_absent_or_deferred (__main__.NativeTest.test_required_cases_cannot_be_absent_or_deferred) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 5.471s
+
+OK
+...............................................................................................................E....................
+======================================================================
+ERROR: test_valid_receipt_passes (tests.test_b02_gates.Gates.test_valid_receipt_passes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/tests/test_b02_gates.py", line 13, in test_valid_receipt_passes
+    self.assertTrue(b02_gates.validate(VALID))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/CORE-10-ERP-DEV/tools/b02_gates.py", line 5459, in validate
+    check_function_ownership(gov, migs)
+  File "/workspace/CORE-10-ERP-DEV/tools/b02_gates.py", line 5119, in check_function_ownership
+    _k3_fail('migration %03d has no slice in K-3.migrations' % num)
+  File "/workspace/CORE-10-ERP-DEV/tools/b02_gates.py", line 4761, in _k3_fail
+    raise ValueError('thread_contracts K-3 (function owner): ' + msg)
+ValueError: thread_contracts K-3 (function owner): migration 067 has no slice in K-3.migrations
+
+----------------------------------------------------------------------
+Ran 132 tests in 282.193s
+
+FAILED (errors=1)
+exit 1

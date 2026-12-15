@@ -1,0 +1,6 @@
+$ python3 -B b04/handoff/G-FIN-03/test_manifest.py
+Traceback (most recent call last):
+  File "/workspace/CORE-10-ERP-DEV/b04/handoff/G-FIN-03/test_manifest.py", line 7, in <module>
+    import manifest as m
+ModuleNotFoundError: No module named 'manifest'
+exit 1

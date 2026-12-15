@@ -1,0 +1,26 @@
+CODEX_LOCAL on clean b04/workspace 02eb24c291632ae66c70564883e0e4d9251cc92f
+git diff --stat 804449655ef90c8b250fe6ceb6cecf401760f53c HEAD
+ b04/design/mc04/GOAL.md | 301 +++++++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 284 insertions(+), 17 deletions(-)
+$ python3 -B - <<'PY'
+import sys,os
+sys.path.insert(0,'b04/codex-local')
+from run_pg import cluster
+with cluster() as pg:
+    path=pg.socket.parent
+    print('UID',os.getuid(),'process owner verified',pg.socket)
+    for cmd in 'initdb postgres pg_ctl pg_isready psql pg_dump'.split(): print(pg.call(cmd,'--version').strip())
+    print(pg.sql("select current_user,current_setting('server_version_num'),current_setting('listen_addresses'),current_setting('unix_socket_permissions'),3*7"))
+assert not path.exists()
+print('clean stop and removal')
+PY
+UID 1000 process owner verified /tmp/b04pg-7t7q9ygk/socket
+initdb (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_ctl (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_isready (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+psql (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+pg_dump (PostgreSQL) 17.12 (Debian 17.12-0+deb13u1)
+postgres|170012||0700|21
+clean stop and removal
+exit 0

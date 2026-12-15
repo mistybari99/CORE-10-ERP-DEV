@@ -341,3 +341,23 @@ default. Questions that need an MC04 ruling are in `b04/reports/MC04_QUESTIONS.m
   MC04/Lead. No change to 001–082, D33, grants outside fixtures or holds.
   [STATUS](reports/STATUS.md) records the checks. Next is MC04 CHECK on
   the same PR.
+
+- **D-41 · G-FIN-03 / FIN03-P and FIN03-A · CODEX_LOCAL**. Start
+  `02eb24c291632ae66c70564883e0e4d9251cc92f`. Reconstruct only the
+  [accepted FIN inputs](handoff/G-FIN-03/NOTES.md) with the original
+  runner. Canonical 067–083 already belong to UI/TR. Lead must reconcile
+  overlapping numbers, K-3, owners and shared gates. The [supplier
+  proposals](design/mc04/FIN03-A.md) retain C133 MONETARY, C134
+  NONMONETARY and every native refusal. A direct C299 contract and exact
+  independent approval mapping are missing. Require the selected source
+  and nonauthor review before re-entry. See [STATUS](reports/STATUS.md)
+  for actual checks, the B02 race observation and unpatched baseline.
+
+- **D-42 · G-FIN-03 · PR80 R1 · MC04_CORRECTION**. From
+  `107a2a62ff0c188abd17cc13928286cbc8ccba8c`, keep the signed expiry
+  independent of the submitted quote and pin both proposed field lists.
+  Replace those pins only with an independently accepted contract.
+  The detached C46 fixture checks the full ordered set at deferred commit.
+  SQL aggregates can otherwise ignore unknown membership or amounts.
+  Keep the original 1,000-line ceiling and R1-A two-line minimum. No shared
+  trigger, migration or grant changed. [Tests and holds](reports/STATUS.md).
