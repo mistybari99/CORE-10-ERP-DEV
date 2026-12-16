@@ -10,10 +10,14 @@ file's own statement and keyword nodes:
   b04   the same setup and ledger proof, the fixture_env statement, the B04 block, and a receipt made of the original keywords
         b04_slices_postgres, postgres, image and migrations
 
-A block is the empty-dict assignment of its result name directly followed by the for loop over its suites. Each block, the ledger proof,
-fixture_env and every receipt keyword must be found exactly once; a part's statements may read only names that its own selected statements,
-run_suite or the module define; and after the blocks are removed nothing may still read them. Any other shape raises SelectionError before
-anything runs. The 'all' part is tests/postgres.py itself, run unchanged, as b01.yml runs it."""
+A block is the empty-dict assignment of its result name directly followed by the for loop over its suites. Each block, fixture_env and
+every receipt keyword must be found exactly once; the ledger proof is the first `assert psql(ledger) == expected`. No kept statement, kept
+nested function or receipt keyword may read a name that a dropped statement binds where the full run would see it, and every name the
+composed run_suite reads must resolve, scope by scope, to its own bindings, the module's or a builtin. Any other shape raises SelectionError
+before anything runs. The 'all' part is tests/postgres.py itself, run unchanged, as b01.yml runs it.
+
+What the pilot proves is receipt-level equivalence: the joined part receipts equal the full run's receipt. A suite that takes another path
+inside a part but still reports the same cases and results would not show; the ui and b04 suites set up their own roles and databases."""
 import ast, builtins, copy, hashlib, json, subprocess, sys
 from pathlib import Path
 
@@ -39,27 +43,60 @@ def _names(nodes, ctx):
     return {n.id for x in nodes for n in ast.walk(x) if isinstance(n, ast.Name) and isinstance(n.ctx, ctx)}
 
 
+SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
 def _scope_walk(node):
-    """ast.walk that does not enter a nested function, lambda or class: their bindings are not the enclosing scope's."""
+    """ast.walk that yields a nested function, lambda, class or comprehension but does not enter it: its bindings are its own."""
     todo = [node]
     while todo:
         n = todo.pop()
         yield n
-        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+        if n is node and isinstance(n, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)) or not isinstance(n, SCOPES):
             todo.extend(ast.iter_child_nodes(n))
 
 
 def _defined(nodes):
-    """Names the statements bind in their own scope (assignment targets, loop and with targets, def, class, import)."""
+    """Names the statements bind in their own scope (assignment, loop, with and except targets, def, class, import)."""
     found = set()
     for x in nodes:
         for n in _scope_walk(x):
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
                 found.add(n.id)
             elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 found.add(n.name)
             elif isinstance(n, (ast.Import, ast.ImportFrom)):
                 found.update((a.asname or a.name).split('.')[0] for a in n.names)
+            elif isinstance(n, ast.ExceptHandler) and n.name:
+                found.add(n.name)
+    return found
+
+
+def _scope_locals(node):
+    """The names a nested scope binds for itself: its parameters, its comprehension targets and what its body binds."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        a = node.args
+        params = {x.arg for x in [*a.posonlyargs, *a.args, *a.kwonlyargs, *([a.vararg] if a.vararg else []), *([a.kwarg] if a.kwarg else [])]}
+        body = node.body if isinstance(node.body, list) else [node.body]
+        return params | _defined(body)
+    if isinstance(node, ast.ClassDef):
+        return _defined(node.body)
+    return _defined([g.target for g in node.generators]) | _defined([node])
+
+
+def _free_reads(nodes, bound):
+    """Every name read in nodes that no enclosing scope up to `bound` binds: each nested scope resolves against its own bindings."""
+    found = set()
+    for x in nodes:
+        for n in _scope_walk(x):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in bound:
+                found.add(n.id)
+            elif isinstance(n, SCOPES) and n is not x or isinstance(n, SCOPES) and n is x and not isinstance(n, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+                inner = _scope_locals(n)
+                children = [c for c in ast.iter_child_nodes(n) if not isinstance(c, ast.arguments)]
+                found |= _free_reads(children, bound | inner)
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                    found |= _free_reads(n.args.defaults + [d for d in n.args.kw_defaults if d], bound)
     return found
 
 
@@ -114,6 +151,36 @@ def select(source):
     return tree, rs, try_, kw, proof, env, blocks
 
 
+def _check_part(part, tree, rs, body, kept, keywords):
+    """A part may only read what the same statements see in the full run (review round 1 of the driver, S1-S3).
+    - No kept statement, receipt keyword or kept nested function may read a name that a dropped statement binds where the full run would
+      see that binding: before the kept statement, or anywhere for a function, lambda or the receipt (they run or are read later).
+      This covers a dropped rebinding of a name the part still binds earlier or takes from the module, and a block's names read after it.
+    - Every name the composed run_suite reads must resolve, scope by scope, to its own bindings, the module's or a builtin."""
+    kept_set = set(kept)
+    dropped = [j for j in range(len(body) - 1) if j not in kept_set]
+    late = _free_reads(rs.body[:-1], set()) | _free_reads([k.value for k in keywords], set())
+    for k in kept:
+        stmt = body[k]
+        reads = _free_reads([stmt], set())
+        deferred = _free_reads([n for n in ast.walk(stmt) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))], set())
+        for d in dropped:
+            hit = _defined([body[d]]) & (reads if d < k else deferred)
+            if hit:
+                raise SelectionError(f'part {part}: line {stmt.lineno} reads {sorted(hit)}, which the dropped line {body[d].lineno} binds')
+    for d in dropped:
+        hit = _defined([body[d]]) & late
+        if hit:
+            raise SelectionError(f'part {part}: the receipt or a nested function reads {sorted(hit)}, which the dropped line {body[d].lineno} binds')
+    stmts = [body[j] for j in kept]
+    a = rs.args
+    function = {x.arg for x in [*a.posonlyargs, *a.args, *a.kwonlyargs]} | _defined(rs.body[:-1]) | _defined(stmts)
+    module = _defined(tree.body[:-1]) | set(dir(builtins))
+    missing = _free_reads([*rs.body[:-1], *stmts, *(k.value for k in keywords)], function) - module
+    if missing:
+        raise SelectionError(f'part {part} reads names its statements do not define: {sorted(missing)}')
+
+
 def build(part, source):
     """The module tests/postgres.py would be if its run_suite were the given part, without its __main__ block."""
     if part not in PARTS:
@@ -122,23 +189,14 @@ def build(part, source):
     body = try_.body
     block_ids = {j for i in blocks.values() for j in (i, i + 1)}
     if part == 'core':
-        stmts = [s for j, s in enumerate(body[:-1]) if j not in block_ids]
+        kept = [j for j in range(len(body) - 1) if j not in block_ids]
         keywords = [k for k in body[-1].value.keywords if k.arg not in OWN.values()]
-        leftover = _names(stmts, ast.Load) | {n.id for k in keywords for n in ast.walk(k.value) if isinstance(n, ast.Name)}
-        hit = leftover & {name for pair in BLOCKS.values() for name in pair}
-        if hit:
-            raise SelectionError(f'core still reads {sorted(hit)} after the blocks are removed')
     else:
         i = blocks[part]
-        stmts = body[:proof + 1] + ([body[env]] if part == 'b04' else []) + body[i:i + 2]
+        kept = [*range(proof + 1), *([env] if part == 'b04' else []), i, i + 1]
         keywords = [kw[OWN[part]], *(kw[c] for c in CHAIN)]
-        # names local to a nested function, lambda or comprehension inside the selected statements count as their own
-        nested = _names(stmts, ast.Store) | {a.arg for x in stmts for n in ast.walk(x) if isinstance(n, ast.arg) for a in [n]}
-        available = (_defined(tree.body[:-1]) | _defined(rs.body[:-1]) | _defined(stmts) | nested | {a.arg for a in rs.args.args}
-                     | set(dir(builtins)))
-        missing = (_names(stmts, ast.Load) | {n.id for k in keywords for n in ast.walk(k.value) if isinstance(n, ast.Name)}) - available
-        if missing:
-            raise SelectionError(f'part {part} reads names its statements do not define: {sorted(missing)}')
+    stmts = [body[j] for j in kept]
+    _check_part(part, tree, rs, body, kept, keywords)
     ret = ast.Return(value=ast.Call(func=ast.Name(id='dict', ctx=ast.Load()), args=[], keywords=keywords))
     new_try = ast.Try(body=[*stmts, ret], handlers=try_.handlers, orelse=try_.orelse, finalbody=try_.finalbody)
     new_rs = copy.copy(rs)
@@ -157,12 +215,19 @@ def plan(part, source):
             'lines': [[s.lineno, s.end_lineno] for s in stmts], 'receipt': [k.arg for k in rs_new.body[-1].body[-1].value.keywords]}
 
 
-def run(part):
+def prepare(part):
+    """Load the composed module as `python3 tests/postgres.py` would load the file: tests/ first on the path, __file__ the file itself.
+    Nothing runs a database here; the module's top level only imports and defines."""
     source = SOURCE.read_text()
     code = compile(build(part, source), str(SOURCE), 'exec')
     namespace = {'__name__': 'ci_part_postgres', '__file__': str(SOURCE)}
     sys.path[0] = str(SOURCE.parent)  # what `python3 tests/postgres.py` puts first on the path; not this driver's own folder
     exec(code, namespace)  # the file's own statements, recomposed; see the module docstring
+    return namespace
+
+
+def run(part):
+    namespace = prepare(part)
     try:
         print(json.dumps(namespace['suite'](), indent=2))
     except subprocess.CalledProcessError as failure:  # as tests/postgres.py's own __main__ block does

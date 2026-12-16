@@ -141,7 +141,7 @@ def _leaves(a, b, path, out):
     elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
         for i, (x, y) in enumerate(zip(a, b)):
             _leaves(x, y, f'{path}[{i}]', out)
-    elif a != b:
+    elif type(a) is not type(b) or a != b:  # 1, 1.0 and True are not the same leaf
         same_shape = _shape(a) is not None and _shape(a) == _shape(b)
         out['run_variant' if _variant(path) and same_shape else 'different'].append(path)
 

@@ -270,13 +270,18 @@ class Parts(unittest.TestCase):
     def test_core_reading_a_removed_block_is_refused(self):
         def read(body):
             body.insert(len(body) - 1, ast.parse('assert b04_slices').body[0])
-        self.refuse(mutate(read), ['core'], "core still reads ['b04_slices']")
+        self.refuse(mutate(read), ['core'], "reads ['b04_slices'], which the dropped line")
 
     def test_part_reading_an_undefined_name_is_refused(self):
         def reach(body):
             body[self.blocks['ui'] + 1].body.insert(0, ast.parse('grants').body[0])
-        self.refuse(mutate(reach), ['ui'], "part ui reads names its statements do not define: ['grants']")
+        self.refuse(mutate(reach), ['ui'], "reads ['grants'], which the dropped line")
         ci_part.build('core', mutate(reach))  # the full run defines grants, so core keeps the statement
+
+        def nowhere(body):
+            body[self.blocks['b04'] + 1].body.insert(0, ast.parse('defined_nowhere').body[0])
+        self.refuse(mutate(nowhere), ['b04'], "reads names its statements do not define: ['defined_nowhere']")
+        ci_part.build('core', mutate(nowhere))  # core and ui do not run the B04 block
 
     def test_missing_receipt_keyword_is_refused(self):
         def drop(body):
@@ -290,6 +295,63 @@ class Parts(unittest.TestCase):
             del body[i:i + 2]
             body[self.proof:self.proof] = block
         self.refuse(mutate(move), ci_part.PARTS, 'are not in that order')
+
+    def test_selection_is_pinned_to_the_frozen_file(self):
+        # tests/postgres.py is frozen by the B03 exit record, so the selection is pinned by line, not only by select's own indices
+        body = self.orig
+        self.assertEqual([body[i].lineno for i in (self.proof, self.env, self.blocks['ui'], self.blocks['b04'])], [88, 103, 634, 666])
+        self.assertEqual(ast.unparse(body[self.proof]), 'assert psql(ledger) == expected')
+
+    def test_review_probes_are_refused(self):
+        # S1: a dropped statement rebinds a module name (root) or a closure name (env) that the part still reads
+        def rebind_root(body):
+            body.insert(self.proof + 1, ast.parse("root = root / 'ui-fixture-root'").body[0])
+        self.refuse(mutate(rebind_root), ['ui', 'b04'], "reads ['root'], which the dropped line")
+
+        def rebind_env(body):
+            body.insert(self.proof + 1, ast.parse("env = dict(env, X='1')").body[0])
+        self.refuse(mutate(rebind_env), ['ui', 'b04'], "the receipt or a nested function reads ['env'], which the dropped line")
+
+        # S2: a lambda parameter of the same name does not make an outer read resolve
+        def shadow(body):
+            loop = body[self.blocks['ui'] + 1]
+            loop.body.insert(0, ast.parse('(lambda ui_extra: ui_extra)(1)').body[0])
+            loop.body.insert(1, ast.parse('ui_extra').body[0])
+        self.refuse(mutate(shadow), ['ui'], "reads names its statements do not define: ['ui_extra']")
+
+        # S3: a name only the block binds, read after it, is refused for core
+        def late(body):
+            body.insert(len(body) - 1, ast.parse('assert ui_suite').body[0])
+        self.refuse(mutate(late), ['core'], "reads ['ui_suite'], which the dropped line")
+
+    def test_other_shapes_are_refused(self):
+        def overlap(body):
+            # the B04 block directly after the UI block's assignment: the blocks would share a statement
+            i = self.blocks['ui']
+            body[i + 1:i + 1] = [body[self.blocks['b04']], body[self.blocks['b04'] + 1]]
+        self.refuse(mutate(overlap), ci_part.PARTS, 'expected exactly one ui_slices block, found 0')
+        tree = ast.parse(SOURCE)
+        rs = [n for n in tree.body if getattr(n, 'name', None) == 'run_suite'][0]
+        rs.body.append(ast.parse('pass').body[0])
+        self.refuse(ast.unparse(tree), ci_part.PARTS, 'run_suite does not end with its try statement')
+        self.refuse(SOURCE.replace("if __name__=='__main__':", "if __name__=='__other__':", 1), ci_part.PARTS, 'does not end with its __main__ block')
+
+    def test_prepare_loads_the_module_as_the_file_would(self):
+        saved = list(sys.path)
+        try:
+            for part in ci_part.PARTS:
+                ns = ci_part.prepare(part)
+                self.assertEqual(ns['root'], root)
+                # as for `python3 tests/postgres.py`: tests/ first, then the file's own insert of tools/ ahead of it
+                self.assertEqual(sys.path[:2], [str(root / 'tools'), str(root / 'tests')])
+                self.assertEqual(ns['image'], ns['image'].strip())
+                self.assertTrue(callable(ns['suite']) and callable(ns['run_suite']))
+                self.assertNotIn('__main__', ns['__name__'])
+        finally:
+            sys.path[:] = saved
+
+    def test_compare_types_differ(self):
+        self.assertEqual(ci_shards.compare({'a': 1, 'b': True, 'c': 1.0}, {'a': True, 'b': 1, 'c': 1})['different'], ['a', 'b', 'c'])
 
     def test_plan_lists_the_statements(self):
         plan = ci_part.plan('ui', SOURCE)
