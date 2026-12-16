@@ -429,17 +429,17 @@ const OVERVIEW=SCREENS.find(s=>s.id==='overview');
 const PREVIEW_CATALOG={visibility:'RELEASED_ONLY',ops:{status:{kind:'read',outcome:'SUPPORTED'},my_authority:{kind:'read',outcome:'SUPPORTED'}},
   screens:{overview:{group:'B02',ops:[],lookup:false,authority:OVERVIEW.authority??[]},approval:{group:'B02',ops:[],lookup:false,authority:[]}}};
 const T=createLanguage(bundle,'EN').t;
-async function mounted(slowMs=60000){
+async function mounted(slowMs=60000,profile='EN'){
   const {mountWorkspace}=await import('../web/workspace.js');
   const realFetch=globalThis.fetch;globalThis.fetch=async()=>({json:async()=>bundle});
   const section=fakeDocument(),server=fakeServer();
   const ws=mountWorkspace(section,{catalogSlowMs:slowMs});
-  await ws.setProfile('EN');globalThis.fetch=realFetch;
+  await ws.setProfile(profile);globalThis.fetch=realFetch;
   ws.connect({workspaces:[{tenant_id:'t',scope_id:'s',name:'Demo'}],post:server.post});
   await tick();
   const options=()=>section.all.filter(n=>n.tagName==='OPTION').map(n=>n.value);
-  const retry=()=>section.all.find(n=>n.tagName==='BUTTON'&&n.text===T('ws.retryList'));
-  return {section,server,options,retry};
+  const retry=(t=createLanguage(bundle,profile).t)=>section.all.find(n=>n.tagName==='BUTTON'&&n.text===t('ws.retryList'));
+  return {section,server,options,retry,ws};
 }
 test('PV-C04 the listed screens are drawn as soon as a valid catalog arrives, while status and my_authority are still unanswered',async()=>{
   const {section,server,options}=await mounted();
@@ -495,4 +495,100 @@ test('PV-C07 a screen read or authority answer without a row list is shown as no
   assert.deepEqual(options(),['overview','approval'],'the screens stay offered');
   assert.ok(section.text.includes(T('ws.err.unavailable')),'the unreadable read is said');
   assert.ok(!section.text.includes(T('ws.loading')));
+});
+
+// ---- IR-UI-PREVIEW-01 residual (MC07 reviews 21:14 and 21:31, 16 Dec; MC07-ROUTE-05 step 3). The cases below are SYNTHETIC malformed answers
+// fed to the client; the hosted catalog route has not been observed sending them. A catalog is taken only when it has the shape the server
+// sends: a known visibility, an ops object of objects, and a screens object that lists the overview and approval screens, every listed entry
+// being {group: text, ops: [text], lookup: yes/no, authority: [text]}. Anything else is said as unreadable, with a retry, and nothing is read.
+const VALID_ENTRY={group:'B02',ops:[],lookup:false,authority:[]};
+const BUILT_CATALOG={...PREVIEW_CATALOG,visibility:'BUILT'};
+const BAD_SCREENS=[
+  {},                                                                            // review 21:14: screens empty object
+  {overview:null},                                                               // review 21:14: overview null
+  {overview:[]},                                                                 // review 21:14: overview array
+  {overview:{group:'B02',ops:'bad',lookup:false,authority:[]}},                  // review 21:14: invalid ops type
+  {overview:PREVIEW_CATALOG.screens.overview,approval:VALID_ENTRY,parties:[]},   // one valid screen list entry, one malformed
+  {overview:{...PREVIEW_CATALOG.screens.overview,ops:'bad'},approval:VALID_ENTRY},
+  {overview:PREVIEW_CATALOG.screens.overview,approval:null},
+  {overview:{...VALID_ENTRY,authority:'GrantAuthority'},approval:VALID_ENTRY},
+  {overview:{...VALID_ENTRY,lookup:'yes'},approval:VALID_ENTRY},
+  {overview:{...VALID_ENTRY,ops:[1]},approval:VALID_ENTRY},
+];
+test('PV-C08 a catalog whose screen list is malformed is said as unreadable with a retry in every language; no screen read or command is sent',async()=>{
+  for(const p of PROFILE_IDS){
+    const t=createLanguage(bundle,p).t;
+    for(const screens of BAD_SCREENS){
+      const label=p+' '+JSON.stringify(screens);
+      const {section,server,options,retry}=await mounted(60000,p);
+      await server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens}});
+      assert.deepEqual(options(),[],'no screen is offered: '+label);
+      assert.ok(section.text.includes(t('ws.catalogBad')),'malformed catalog is named: '+label);
+      assert.ok(!section.text.includes(t('ws.empty')),'not shown as an empty list: '+label);
+      assert.ok(!section.text.includes(t('ws.loading')),'not left loading: '+label);
+      assert.ok(retry(t),'a retry is offered: '+label);
+      assert.deepEqual(server.calls,['catalog'],'nothing else is asked: '+label);
+      retry(t).listeners.click.forEach(f=>f());await tick();
+      assert.deepEqual(server.calls,['catalog','catalog'],'retry asks for the catalog again and nothing else: '+label);
+      await server.answer('catalog',{status:200,body:BUILT_CATALOG});
+      assert.deepEqual(options(),['overview','approval'],'a valid answer after the retry is drawn: '+label);
+    }
+  }
+  // the top level is checked too: ops must be an object of objects and visibility one of the server's words
+  for(const body of [{...BUILT_CATALOG,ops:[]},{...BUILT_CATALOG,ops:null},{...BUILT_CATALOG,ops:{status:'read'}},{...BUILT_CATALOG,visibility:'EVERYTHING'},
+    (({ops,...rest})=>rest)(BUILT_CATALOG)]){
+    const {section,server,options,retry}=await mounted();
+    await server.answer('catalog',{status:200,body});
+    assert.deepEqual(options(),[]);assert.ok(section.text.includes(T('ws.catalogBad'))&&retry(),JSON.stringify(body));
+    assert.deepEqual(server.calls,['catalog']);
+  }
+});
+test('PV-C09 the valid 2-screen and full catalogs are still drawn in every language; a malformed answer survives a language switch',async()=>{
+  for(const p of PROFILE_IDS){
+    let m=await mounted(60000,p);
+    await m.server.answer('catalog',{status:200,body:BUILT_CATALOG});
+    assert.deepEqual(m.options(),['overview','approval'],p);
+    // a full local catalog (every screen listed, the server's own entry shape) lists all 23 screens
+    m=await mounted(60000,p);
+    const all={visibility:'ALL',configuration_settings:[],ops:Object.fromEntries(Object.entries(CONSOLE_OPS).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}])),
+      screens:Object.fromEntries(SCREENS.map(s=>[s.id,{group:s.group,ops:[],lookup:!!s.lookup,authority:s.authority??[]}]))};
+    await m.server.answer('catalog',{status:200,body:all});
+    assert.deepEqual(m.options(),SCREENS.map(s=>s.id),p);
+    // a 23-screen list (the size of the hosted BUILT list reported at 21:14) is drawn whole, in registry order
+    m=await mounted(60000,p);
+    const ids=['overview','approval',...SCREENS.map(s=>s.id).filter(id=>id!=='overview'&&id!=='approval').slice(0,21)];
+    await m.server.answer('catalog',{status:200,body:{...all,visibility:'BUILT',screens:Object.fromEntries(ids.map(id=>[id,all.screens[id]]))}});
+    assert.equal(m.options().length,23,p);assert.deepEqual(m.options(),SCREENS.map(s=>s.id).filter(id=>ids.includes(id)),p);
+  }
+  const m=await mounted(60000,'BN');
+  await m.server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens:{overview:[]}}});
+  assert.ok(m.section.text.includes(createLanguage(bundle,'BN').t('ws.catalogBad')));
+  const realFetch=globalThis.fetch;globalThis.fetch=async()=>({json:async()=>bundle});
+  await m.ws.setProfile('ENG_BNG');globalThis.fetch=realFetch;
+  const t=createLanguage(bundle,'ENG_BNG').t;
+  assert.ok(m.section.text.includes(t('ws.catalogBad'))&&m.retry(t),'the failure is said again in the new language, with its retry');
+  assert.deepEqual(m.server.calls,['catalog'],'a language switch asks nothing');
+});
+test('PV-C10 a status or authority answer of {} or [] is not answered in every language; rows:[] is a valid empty answer; order does not matter',async()=>{
+  for(const p of PROFILE_IDS){
+    const t=createLanguage(bundle,p).t;
+    for(const body of [{},[]]){
+      for(const reverse of [false,true]){
+        const label=p+' '+JSON.stringify(body)+(reverse?' (authority first)':'');
+        const {section,server,options}=await mounted(60000,p);
+        await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+        if(reverse){await server.answer('my_authority',{status:200,body});await server.answer('status',{status:200,body});}
+        else{await server.answer('status',{status:200,body});await server.answer('my_authority',{status:200,body});}
+        assert.deepEqual(options(),['overview','approval'],label);
+        assert.ok(section.text.includes(t('ws.err.unavailable')),'the malformed status is said as not answered: '+label);
+        assert.ok(!section.text.includes(t('ws.loading')),label);
+        assert.ok(server.calls.every(op=>['catalog','status','my_authority'].includes(op)),'no command is sent: '+server.calls);
+      }
+    }
+    const {section,server}=await mounted(60000,p);
+    await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+    await server.answer('my_authority',{status:200,body:{rows:[]}});await server.answer('status',{status:200,body:{rows:[]}});
+    assert.ok(!section.text.includes(t('ws.err.unavailable')),'rows:[] is a valid empty answer, not a failure: '+p);
+    assert.ok(!section.text.includes(t('ws.loading')),p);
+  }
 });
