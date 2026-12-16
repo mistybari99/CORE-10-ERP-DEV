@@ -420,7 +420,7 @@ function fakeDocument(){
 function fakeServer(){
   const calls=[],waiting=[];
   const post=(op,body)=>new Promise(resolve=>{calls.push(op);waiting.push({op,body,resolve});});
-  const answer=async(op,r)=>{const i=waiting.findIndex(w=>w.op===op);assert.ok(i>=0,'a request for '+op+' is waiting: '+waiting.map(w=>w.op));
+  const answer=async(op,r)=>{const i=waiting.findLastIndex(w=>w.op===op);assert.ok(i>=0,'a request for '+op+' is waiting: '+waiting.map(w=>w.op));
     waiting.splice(i,1)[0].resolve(r);await new Promise(r=>setTimeout(r,0));};
   return {calls,waiting,post,answer};
 }
@@ -431,10 +431,10 @@ const PREVIEW_CATALOG={visibility:'RELEASED_ONLY',ops:{status:{kind:'read',outco
 const T=createLanguage(bundle,'EN').t;
 async function mounted(slowMs=60000){
   const {mountWorkspace}=await import('../web/workspace.js');
-  globalThis.fetch=async()=>({json:async()=>bundle});
+  const realFetch=globalThis.fetch;globalThis.fetch=async()=>({json:async()=>bundle});
   const section=fakeDocument(),server=fakeServer();
   const ws=mountWorkspace(section,{catalogSlowMs:slowMs});
-  await ws.setProfile('EN');
+  await ws.setProfile('EN');globalThis.fetch=realFetch;
   ws.connect({workspaces:[{tenant_id:'t',scope_id:'s',name:'Demo'}],post:server.post});
   await tick();
   const options=()=>section.all.filter(n=>n.tagName==='OPTION').map(n=>n.value);
@@ -463,6 +463,7 @@ test('PV-C05 a catalog answer that is not a screen list is said as such, never a
     assert.ok(retry(),'a retry is offered');
     retry().listeners.click.forEach(f=>f());await tick();
     assert.deepEqual(server.calls,['catalog','catalog'],'retry asks for the catalog again and nothing else');
+    assert.ok(section.text.includes(T('ws.loading'))&&!section.text.includes(T('ws.catalogBad'))&&!retry(),'after the click: Loading, not the old failure');
     await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
     assert.deepEqual(options(),['overview','approval']);
   }
@@ -478,8 +479,20 @@ test('PV-C06 a refused or failed catalog shows its own message with a retry; a s
   assert.ok(!m.section.text.includes(T('ws.catalogSlow')));
   await tick(20);
   assert.ok(m.section.text.includes(T('ws.catalogSlow'))&&m.retry(),'a slow catalog is said separately, with a retry');
+  m.retry().listeners.click.forEach(f=>f());await tick();
+  assert.ok(!m.section.text.includes(T('ws.catalogSlow')),'a retried request starts without the slow note');
+  await tick(20);
+  assert.ok(m.section.text.includes(T('ws.catalogSlow')),'and gets it again only once it is slow itself');
   await m.server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
   assert.deepEqual(m.options(),['overview','approval']);
   assert.ok(!m.section.text.includes(T('ws.catalogSlow')),'the slow note goes once the list arrives');
   assert.ok(m.server.calls.every(op=>['catalog','status','my_authority'].includes(op)),'no command is ever sent: '+m.server.calls);
+});
+test('PV-C07 a screen read or authority answer without a row list is shown as not answered; the console never goes blank',async()=>{
+  const {section,server,options}=await mounted();
+  await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+  await server.answer('status',{status:200,body:null});await server.answer('my_authority',{status:200,body:'x'});
+  assert.deepEqual(options(),['overview','approval'],'the screens stay offered');
+  assert.ok(section.text.includes(T('ws.err.unavailable')),'the unreadable read is said');
+  assert.ok(!section.text.includes(T('ws.loading')));
 });

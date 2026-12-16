@@ -554,15 +554,18 @@ export function mountWorkspace(section, deps = {}) {
     }
     return card;
   }
+  // A read answered 200 without a row list (an unreadable body) is shown as not answered, never drawn from (the console must not go blank).
+  const readable = r => r?.status === 200 && !(r.body && typeof r.body === 'object' && (r.body.rows === undefined || Array.isArray(r.body.rows)))
+    ? { status: 503, body: { code: 'unavailable' } } : r;
   async function load() {
     if (!conn || !ws) return;
     const v = ++loadVersion;
     lookup = null;
+    if (!catalog) { data.delete('catalog'); catalogSlow = false; } // a retry or a new workspace shows Loading, not the last failure or slow note
     data.set('loading', true); render();
     try {
       // The server's catalog first: it says which screens and steps exist here (M1b preview rule); nothing is read for a screen it does not list.
       if (!catalog) {
-        data.delete('catalog'); catalogSlow = false;
         const slow = setTimeout(() => { if (v === loadVersion && !catalog) { catalogSlow = true; render(); } }, catalogSlowMs);
         let cat;
         try { cat = await post('catalog', {}); } finally { clearTimeout(slow); }
@@ -581,8 +584,8 @@ export function mountWorkspace(section, deps = {}) {
       const rs = await Promise.all([...reads.map(op => post(op, {})),
         facts ? post('my_authority', { input: { actions: s.authority } }) : Promise.resolve(null)]);
       if (v !== loadVersion) return;
-      reads.forEach((op, i) => data.set(op, rs[i]));
-      const mine = rs[reads.length];
+      reads.forEach((op, i) => data.set(op, readable(rs[i])));
+      const mine = readable(rs[reads.length]);
       authority.clear();
       if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
       if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
