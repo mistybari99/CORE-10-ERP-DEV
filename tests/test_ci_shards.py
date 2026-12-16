@@ -324,9 +324,45 @@ class Parts(unittest.TestCase):
             body.insert(len(body) - 1, ast.parse('assert ui_suite').body[0])
         self.refuse(mutate(late), ['core'], "reads ['ui_suite'], which the dropped line")
 
+    def around_ui(self, before, inside, after):
+        """tests/postgres.py with statements before the blocks, at the top of the UI loop and before the receipt."""
+        def change(body):
+            body.insert(len(body) - 1, ast.parse(after).body[0]) if after else None
+            loop = body[self.blocks['ui'] + 1]
+            loop.body[0:0] = ast.parse(inside).body if inside else []
+            body[self.proof + 1:self.proof + 1] = ast.parse(before).body if before else []
+        return mutate(change)
+
+    def test_round2_probes_are_refused(self):
+        # S1: a comprehension's first iterator is read in the enclosing scope
+        self.refuse(self.around_ui("tag = 'a'", "tag = 'b'", 'assert [tag for tag in tag]'), ['core'], "reads ['tag'], which the dropped line")
+        def nowhere(body):
+            body[self.blocks['b04'] + 1].body.insert(0, ast.parse('[nowhere for nowhere in nowhere]').body[0])
+        self.refuse(mutate(nowhere), ['b04'], "reads names its statements do not define: ['nowhere']")
+        # S2: constructs the check does not model are refused outright
+        for code in ("[(expected := 'X') for _ in [1]]", "match 'X':\n    case expected:\n        pass",
+                     'def bump():\n    nonlocal expected\n    expected = 1', 'def bump():\n    global env\n    env = 1', 'class K:\n    zz = 1'):
+            self.refuse(self.around_ui(None, code, None), ci_part.PARTS, 'which the part check does not model')
+        # S3: a lazy generator made before the blocks reads its names when consumed after them
+        self.refuse(self.around_ui("tag2 = 'a'\ng2 = (tag2 for _ in [1])", "tag2 = 'X'", 'assert list(g2)'), ['core'],
+                    "reads ['tag2'], which the dropped line")
+
+    def test_round2_mutants_are_refused(self):
+        # S4: each of these is caught by one rule only, so removing that rule fails here
+        # a kept nested function reads a name only the UI loop rebinds (deferred reads)
+        self.refuse(self.around_ui('tag9 = 1\ndef peek():\n    return tag9', 'tag9 = 2', 'assert peek()'), ['core'],
+                    "reads ['tag9'], which the dropped line")
+        # an except-handler name bound in the dropped loop
+        self.refuse(self.around_ui('tag8 = 1', 'try:\n    pass\nexcept Exception as tag8:\n    pass', 'assert tag8'), ['core'],
+                    "reads ['tag8'], which the dropped line")
+        # a del in the dropped loop
+        self.refuse(self.around_ui('tag7 = 1', 'del tag7', 'assert tag7'), ['core'], "reads ['tag7'], which the dropped line")
+        # a default argument is read in the enclosing scope, even when it shares the parameter's name
+        self.refuse(self.around_ui('tag6 = 1', 'tag6 = 2', 'f6 = lambda tag6=tag6: tag6'), ['core'], "reads ['tag6'], which the dropped line")
+
     def test_other_shapes_are_refused(self):
         def overlap(body):
-            # the B04 block directly after the UI block's assignment: the blocks would share a statement
+            # a copy of the B04 pair inserted between the UI pair's two statements breaks the UI pair: it is no longer a block
             i = self.blocks['ui']
             body[i + 1:i + 1] = [body[self.blocks['b04']], body[self.blocks['b04'] + 1]]
         self.refuse(mutate(overlap), ci_part.PARTS, 'expected exactly one ui_slices block, found 0')

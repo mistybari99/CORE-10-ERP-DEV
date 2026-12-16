@@ -16,7 +16,8 @@ nested function or receipt keyword may read a name that a dropped statement bind
 composed run_suite reads must resolve, scope by scope, to its own bindings, the module's or a builtin. Any other shape raises SelectionError
 before anything runs. The 'all' part is tests/postgres.py itself, run unchanged, as b01.yml runs it.
 
-What the pilot proves is receipt-level equivalence: the joined part receipts equal the full run's receipt. A suite that takes another path
+The check covers name bindings only, not mutation of a shared object (a dropped `x[k] = v` or `x.append(v)` is not seen); run_suite
+may not use global, nonlocal, match, an assignment expression, a class or async code. What the pilot proves is receipt-level equivalence: the joined part receipts equal the full run's receipt. A suite that takes another path
 inside a part but still reports the same cases and results would not show; the ui and b04 suites set up their own roles and databases."""
 import ast, builtins, copy, hashlib, json, subprocess, sys
 from pathlib import Path
@@ -84,19 +85,31 @@ def _scope_locals(node):
     return _defined([g.target for g in node.generators]) | _defined([node])
 
 
+COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+# Constructs the part check does not model; none occurs in tests/postgres.py's run_suite, so meeting one refuses (driver review round 2, S2).
+UNMODELLED = (ast.Global, ast.Nonlocal, ast.Match, ast.NamedExpr, ast.ClassDef, ast.AsyncFunctionDef, ast.Await)
+
+
 def _free_reads(nodes, bound):
-    """Every name read in nodes that no enclosing scope up to `bound` binds: each nested scope resolves against its own bindings."""
+    """Every name read in nodes that no enclosing scope up to `bound` binds: each nested scope resolves against its own bindings.
+    A function's or lambda's defaults and decorators, and a comprehension's first iterator, are read in the enclosing scope."""
     found = set()
-    for x in nodes:
-        for n in _scope_walk(x):
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in bound:
+    for n in nodes:
+        if isinstance(n, ast.Name):
+            if isinstance(n.ctx, ast.Load) and n.id not in bound:
                 found.add(n.id)
-            elif isinstance(n, SCOPES) and n is not x or isinstance(n, SCOPES) and n is x and not isinstance(n, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-                inner = _scope_locals(n)
-                children = [c for c in ast.iter_child_nodes(n) if not isinstance(c, ast.arguments)]
-                found |= _free_reads(children, bound | inner)
-                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-                    found |= _free_reads(n.args.defaults + [d for d in n.args.kw_defaults if d], bound)
+        elif isinstance(n, (ast.FunctionDef, ast.Lambda)):
+            a = n.args
+            found |= _free_reads([*a.defaults, *(d for d in a.kw_defaults if d), *getattr(n, 'decorator_list', [])], bound)
+            found |= _free_reads(n.body if isinstance(n.body, list) else [n.body], bound | _scope_locals(n))
+        elif isinstance(n, COMPREHENSIONS):
+            inner = bound | _scope_locals(n)
+            first, *rest = n.generators
+            found |= _free_reads([first.iter], bound)
+            elts = [n.key, n.value] if isinstance(n, ast.DictComp) else [n.elt]
+            found |= _free_reads([*elts, *first.ifs, *(x for g in rest for x in (g.iter, *g.ifs))], inner)
+        else:
+            found |= _free_reads(list(ast.iter_child_nodes(n)), bound)
     return found
 
 
@@ -128,6 +141,9 @@ def select(source):
     try_ = _one([n for n in rs.body if isinstance(n, ast.Try)], 'try statement in run_suite')
     if rs.body[-1] is not try_:
         raise SelectionError('run_suite does not end with its try statement')
+    odd = sorted({type(n).__name__ for n in ast.walk(rs) if isinstance(n, UNMODELLED)})
+    if odd:
+        raise SelectionError(f'run_suite uses {odd}, which the part check does not model')
     body = try_.body
     ret = body[-1]
     if not (isinstance(ret, ast.Return) and isinstance(ret.value, ast.Call) and isinstance(ret.value.func, ast.Name)
@@ -146,7 +162,7 @@ def select(source):
     env = _one([i for i, s in enumerate(body) if isinstance(s, ast.Assign) and [ast.unparse(t) for t in s.targets] == ['fixture_env']],
                'fixture_env statement')
     blocks = {part: _block(body, *BLOCKS[part]) for part in BLOCKS}
-    if not proof < env < min(blocks.values()) or abs(blocks['ui'] - blocks['b04']) < 2:
+    if not proof < env < min(blocks.values()):
         raise SelectionError('the ledger proof, fixture_env and the blocks are not in that order')
     return tree, rs, try_, kw, proof, env, blocks
 
@@ -163,7 +179,7 @@ def _check_part(part, tree, rs, body, kept, keywords):
     for k in kept:
         stmt = body[k]
         reads = _free_reads([stmt], set())
-        deferred = _free_reads([n for n in ast.walk(stmt) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))], set())
+        deferred = _free_reads([n for n in ast.walk(stmt) if isinstance(n, (ast.FunctionDef, ast.Lambda, ast.GeneratorExp))], set())
         for d in dropped:
             hit = _defined([body[d]]) & (reads if d < k else deferred)
             if hit:
