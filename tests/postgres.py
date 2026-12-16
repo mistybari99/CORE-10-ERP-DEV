@@ -54,14 +54,84 @@ def function_ownership(psql, directory, db='b02_function_owner'):
         result['changed'][files[i].name] = changed
         result['violations'] += violations
     return result
-def suite():
+def ui_loop(psql, migration, socket_dir):
+    """The UI screen suites (receipt key ui_slices); run in place by the full suite, or alone by --part ui."""
+    # UI screens (ui/workspace handoffs UI-00, B02-A..B03-B, B02-D..B02-I, UI-002; Lead integration Q02b): the workspace console reads
+    # 067-078 (UI-01..UI-12 and UI-14) and the phone-width browser suites over the restricted role. Each suite runs on its own throwaway
+    # database migrated through the whole chain (receipt key ui_<slice>). Browser suites need CHROMIUM_PATH (and LD_LIBRARY_PATH where
+    # set), so they get the full environment like settings_live. Since Q08 the 4 B04 suites (ui-b04*, ui_b04*) run in this loop too, over the
+    # B04 chain and their UI-07/UI-13 reads 101/102 (30 suites in all).
+    ui_slices = {}
+    for ui_slice, ui_runner, ui_suite in (('00_postgres', 'node', 'ui/tests/ui-00-postgres.mjs'), ('00_browser', sys.executable, 'ui/tests/ui_00_browser.py'),
+                                          ('b02a_postgres', 'node', 'ui/tests/ui-b02a-postgres.mjs'), ('b02a_browser', sys.executable, 'ui/tests/ui_b02a_browser.py'),
+                                          ('b02b_postgres', 'node', 'ui/tests/ui-b02b-postgres.mjs'), ('b02b_browser', sys.executable, 'ui/tests/ui_b02b_browser.py'),
+                                          ('b02c_postgres', 'node', 'ui/tests/ui-b02c-postgres.mjs'), ('b02c_browser', sys.executable, 'ui/tests/ui_b02c_browser.py'),
+                                          ('b03a_postgres', 'node', 'ui/tests/ui-b03a-postgres.mjs'), ('b03a_browser', sys.executable, 'ui/tests/ui_b03a_browser.py'),
+                                          ('b03b_postgres', 'node', 'ui/tests/ui-b03b-postgres.mjs'), ('b03b_browser', sys.executable, 'ui/tests/ui_b03b_browser.py'),
+                                          ('b02d_postgres', 'node', 'ui/tests/ui-b02d-postgres.mjs'), ('b02d_browser', sys.executable, 'ui/tests/ui_b02d_browser.py'),
+                                          ('b02e_postgres', 'node', 'ui/tests/ui-b02e-postgres.mjs'), ('b02e_browser', sys.executable, 'ui/tests/ui_b02e_browser.py'),
+                                          ('b02f_postgres', 'node', 'ui/tests/ui-b02f-postgres.mjs'), ('b02f_browser', sys.executable, 'ui/tests/ui_b02f_browser.py'),
+                                          ('b02g_postgres', 'node', 'ui/tests/ui-b02g-postgres.mjs'), ('b02g_browser', sys.executable, 'ui/tests/ui_b02g_browser.py'),
+                                          ('b02h_postgres', 'node', 'ui/tests/ui-b02h-postgres.mjs'), ('b02h_browser', sys.executable, 'ui/tests/ui_b02h_browser.py'),
+                                          ('b02i_postgres', 'node', 'ui/tests/ui-b02i-postgres.mjs'), ('b02i_browser', sys.executable, 'ui/tests/ui_b02i_browser.py'),
+                                          ('002_postgres', 'node', 'ui/tests/ui-002-postgres.mjs'), ('002_browser', sys.executable, 'ui/tests/ui_002_browser.py'),
+                                          # Q08: the B04 screens over 101 (UI-07 treasury reads) and 102 (UI-13 books reads), handoff UI-B04
+                                          ('b04_postgres', 'node', 'ui/tests/ui-b04-postgres.mjs'), ('b04_browser', sys.executable, 'ui/tests/ui_b04_browser.py'),
+                                          ('b04s1_postgres', 'node', 'ui/tests/ui-b04s1-postgres.mjs'), ('b04s1_browser', sys.executable, 'ui/tests/ui_b04s1_browser.py')):
+        ui_db = 'ui_' + ui_slice
+        psql(f'CREATE DATABASE {ui_db}'); psql(migration, db=ui_db)
+        ui_run = subprocess.run([ui_runner, str(root/ui_suite), str(socket_dir), ui_db], capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)
+        ui_out = json.loads(ui_run.stdout) if ui_run.stdout.strip().startswith('{') else {}
+        # a failing case names its own failure message in the assertion (PR #70: CI showed only 'UW-06'), never just its id
+        assert ui_run.returncode == 0 and ui_out.get(f'ui_{ui_slice}') == 'pass', (ui_slice, ui_out.get('failed'), {
+            k: v.get('failed') for k, v in sorted(ui_out.get('tests', {}).items()) if v.get('status') != 'PASS'}, ui_run.stderr[-2000:])
+        ui_slices[f'ui_{ui_slice}'] = {k: v.get('status') for k, v in sorted(ui_out.get('tests', {}).items())}
+        # each UI database is dropped once its outcome is recorded (30 suites since Q08): 26 more fully migrated databases in the one tmpfs
+        # data directory ran the CI runner out of space (PR #70 run 49054694695: 'could not extend file ... No space left on device')
+        psql(f'DROP DATABASE {ui_db} WITH (FORCE)')
+    return ui_slices
+
+def b04_loop(psql, migration, socket_dir, fixture_env):
+    """The B04 slice suites (receipt key b04_slices_postgres); run in place by the full suite, or alone by --part b04."""
+    # B04 slices (Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12: the reviewed FIN lane delivery as 084, 086 and 087 with the Lead K-3 union
+    # 085; Q07: S4-S12 as 088-099, the storage slices checked against b04/design/<slice>.json). Same contract as the B03 loop: each slice suite runs on its own throwaway database migrated through the whole chain and must pass
+    # (receipt key b04_<slice>_postgres); NOT_RUN items carry a named re-entry; the per-case outcome is recorded and pinned by
+    # tools/b02_gates.py. A slice's suite is listed here in the change that adds its migration. Each database is dropped once recorded.
+    b04_slices = {}
+    for b04_slice, b04_suite in tuple((f's{n}', f'tests/b04-s{n}-postgres.mjs') for n in range(1, 13)) + (('s7md', 'tests/b04-s7md-postgres.mjs'),):
+        b04_db = 'b04_' + b04_slice
+        psql(f'CREATE DATABASE {b04_db}'); psql(migration, db=b04_db)
+        b04_run = subprocess.run(['node', str(root/b04_suite), 'local', str(socket_dir), b04_db], capture_output=True, text=True, env=fixture_env)
+        b04_out = json.loads(b04_run.stdout) if b04_run.stdout.strip().startswith('{') else {}
+        assert b04_run.returncode == 0 and b04_out.pop(f'b04_{b04_slice}_postgres', None) == 'pass', (b04_slice, b04_out.get('failed'), {
+            k: v.get('failed') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') not in ('PASS', 'NOT_RUN')}, b04_run.stderr[-2000:])
+        if b04_slice == 's7md':   # G-FIN-02 (migration 103, B04-S7-MD1): MC04-S7MD-01..05 and MC04-FIN02-R01 must each PASS
+            for n in range(1, 6):
+                case = f'MC04-S7MD-{n:02}'
+                assert b04_out.get('tests', {}).get(case, {}).get('status') == 'PASS', (b04_slice, case)
+            assert b04_out.get('tests', {}).get('MC04-FIN02-R01', {}).get('status') == 'PASS', b04_slice
+        b04_slices[f'b04_{b04_slice}_postgres'] = 'pass'
+        b04_slices[f'b04_{b04_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
+        assert all(isinstance(v, list) and v for v in b04_slices[f'b04_{b04_slice}_not_run'].values()), (b04_slice, 'NOT_RUN without a named re-entry')
+        b04_slices[f'b04_{b04_slice}_cases'] = {k: v.get('status') for k, v in sorted(b04_out.get('tests', {}).items())}
+        assert b04_slices[f'b04_{b04_slice}_cases'] and all(v in ('PASS', 'NOT_RUN') for v in b04_slices[f'b04_{b04_slice}_cases'].values()), (b04_slice, b04_slices[f'b04_{b04_slice}_cases'])
+        psql(f'DROP DATABASE {b04_db} WITH (FORCE)')
+    return b04_slices
+
+# CI sharding pilot parts. 'all' is the full suite, unchanged and still the controlling gate. 'core' is everything except the UI and B04
+# loops; 'ui' and 'b04' run one loop each on their own disposable PostgreSQL and also report the server version, image and migration ledger,
+# so the aggregator (tools/ci_shards.py) can require one identical chain across parts before it joins them into one receipt.
+PARTS = ('all', 'core', 'ui', 'b04')
+
+def suite(part='all'):
+    assert part in PARTS, part
     # A private parent restricts access to the bind-mounted Unix sockets.
     with TemporaryDirectory(prefix='core10-pg-') as tmp:
         socket_dir = Path(tmp) / 'socket'
         socket_dir.mkdir()
-        return run_suite(socket_dir)
+        return run_suite(socket_dir, part)
 
-def run_suite(socket_dir):
+def run_suite(socket_dir, part='all'):
     cid=invoke([*docker,'run','--pull=never','--rm','-d','--network','none','--mount',f'type=bind,src={socket_dir},dst=/var/run/postgresql','--tmpfs','/var/lib/postgresql/data','-e','POSTGRES_HOST_AUTH_METHOD=trust',image,'-c',"listen_addresses="]).stdout.strip()
     def psql_args(db):
         return [*docker,'exec','-i',cid,'psql','-XAtq','-v','ON_ERROR_STOP=1','-U','postgres','-d',db]
@@ -81,6 +151,11 @@ def run_suite(socket_dir):
         assert psql("SHOW listen_addresses;")==''
         psql("SELECT 'ops.command_receipt'::regclass;",failure="does not exist")
         migration=migration_sql(root/'migrations')
+        if part in ('ui', 'b04'):
+            chain=[f'{i}:{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}' for i,p in enumerate(sorted((root/'migrations').glob('*.sql')),1)]
+            part_env = {'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull}
+            loop = {'ui_slices': ui_loop(psql, migration, socket_dir)} if part == 'ui' else {'b04_slices_postgres': b04_loop(psql, migration, socket_dir, part_env)}
+            return dict(loop, postgres=psql("SHOW server_version;"), image=image, migrations=chain)
         psql(migration)
         ledger="SELECT sequence||':'||name||':'||sha256 FROM foundation.migration ORDER BY sequence;"
         expected='\n'.join(f'{i}:{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}' for i,p in enumerate(sorted((root/'migrations').glob('*.sql')),1))
@@ -626,62 +701,10 @@ def run_suite(socket_dir):
         runtime_bound_out = json.loads(runtime_bound_run.stdout) if runtime_bound_run.stdout.strip().startswith('{') else {}
         assert runtime_bound_run.returncode == 0 and runtime_bound_out.get('ui_f1_runtime_bound_session') == 'pass', (runtime_bound_out.get('failed'), runtime_bound_out.get('tests'), runtime_bound_run.stderr[-2000:])
         runtime_bound_session = {'ui_f1_runtime_bound_session': 'pass', 'cases': {k: v.get('status') for k, v in sorted(runtime_bound_out.get('tests', {}).items())}}
-        # UI screens (ui/workspace handoffs UI-00, B02-A..B03-B, B02-D..B02-I, UI-002; Lead integration Q02b): the workspace console reads
-        # 067-078 (UI-01..UI-12 and UI-14) and the phone-width browser suites over the restricted role. Each suite runs on its own throwaway
-        # database migrated through the whole chain (receipt key ui_<slice>). Browser suites need CHROMIUM_PATH (and LD_LIBRARY_PATH where
-        # set), so they get the full environment like settings_live. Since Q08 the 4 B04 suites (ui-b04*, ui_b04*) run in this loop too, over the
-        # B04 chain and their UI-07/UI-13 reads 101/102 (30 suites in all).
-        ui_slices = {}
-        for ui_slice, ui_runner, ui_suite in (('00_postgres', 'node', 'ui/tests/ui-00-postgres.mjs'), ('00_browser', sys.executable, 'ui/tests/ui_00_browser.py'),
-                                              ('b02a_postgres', 'node', 'ui/tests/ui-b02a-postgres.mjs'), ('b02a_browser', sys.executable, 'ui/tests/ui_b02a_browser.py'),
-                                              ('b02b_postgres', 'node', 'ui/tests/ui-b02b-postgres.mjs'), ('b02b_browser', sys.executable, 'ui/tests/ui_b02b_browser.py'),
-                                              ('b02c_postgres', 'node', 'ui/tests/ui-b02c-postgres.mjs'), ('b02c_browser', sys.executable, 'ui/tests/ui_b02c_browser.py'),
-                                              ('b03a_postgres', 'node', 'ui/tests/ui-b03a-postgres.mjs'), ('b03a_browser', sys.executable, 'ui/tests/ui_b03a_browser.py'),
-                                              ('b03b_postgres', 'node', 'ui/tests/ui-b03b-postgres.mjs'), ('b03b_browser', sys.executable, 'ui/tests/ui_b03b_browser.py'),
-                                              ('b02d_postgres', 'node', 'ui/tests/ui-b02d-postgres.mjs'), ('b02d_browser', sys.executable, 'ui/tests/ui_b02d_browser.py'),
-                                              ('b02e_postgres', 'node', 'ui/tests/ui-b02e-postgres.mjs'), ('b02e_browser', sys.executable, 'ui/tests/ui_b02e_browser.py'),
-                                              ('b02f_postgres', 'node', 'ui/tests/ui-b02f-postgres.mjs'), ('b02f_browser', sys.executable, 'ui/tests/ui_b02f_browser.py'),
-                                              ('b02g_postgres', 'node', 'ui/tests/ui-b02g-postgres.mjs'), ('b02g_browser', sys.executable, 'ui/tests/ui_b02g_browser.py'),
-                                              ('b02h_postgres', 'node', 'ui/tests/ui-b02h-postgres.mjs'), ('b02h_browser', sys.executable, 'ui/tests/ui_b02h_browser.py'),
-                                              ('b02i_postgres', 'node', 'ui/tests/ui-b02i-postgres.mjs'), ('b02i_browser', sys.executable, 'ui/tests/ui_b02i_browser.py'),
-                                              ('002_postgres', 'node', 'ui/tests/ui-002-postgres.mjs'), ('002_browser', sys.executable, 'ui/tests/ui_002_browser.py'),
-                                              # Q08: the B04 screens over 101 (UI-07 treasury reads) and 102 (UI-13 books reads), handoff UI-B04
-                                              ('b04_postgres', 'node', 'ui/tests/ui-b04-postgres.mjs'), ('b04_browser', sys.executable, 'ui/tests/ui_b04_browser.py'),
-                                              ('b04s1_postgres', 'node', 'ui/tests/ui-b04s1-postgres.mjs'), ('b04s1_browser', sys.executable, 'ui/tests/ui_b04s1_browser.py')):
-            ui_db = 'ui_' + ui_slice
-            psql(f'CREATE DATABASE {ui_db}'); psql(migration, db=ui_db)
-            ui_run = subprocess.run([ui_runner, str(root/ui_suite), str(socket_dir), ui_db], capture_output=True, text=True, env={**os.environ, 'PGPASSFILE': os.devnull}, cwd=root)
-            ui_out = json.loads(ui_run.stdout) if ui_run.stdout.strip().startswith('{') else {}
-            # a failing case names its own failure message in the assertion (PR #70: CI showed only 'UW-06'), never just its id
-            assert ui_run.returncode == 0 and ui_out.get(f'ui_{ui_slice}') == 'pass', (ui_slice, ui_out.get('failed'), {
-                k: v.get('failed') for k, v in sorted(ui_out.get('tests', {}).items()) if v.get('status') != 'PASS'}, ui_run.stderr[-2000:])
-            ui_slices[f'ui_{ui_slice}'] = {k: v.get('status') for k, v in sorted(ui_out.get('tests', {}).items())}
-            # each UI database is dropped once its outcome is recorded (30 suites since Q08): 26 more fully migrated databases in the one tmpfs
-            # data directory ran the CI runner out of space (PR #70 run 49054694695: 'could not extend file ... No space left on device')
-            psql(f'DROP DATABASE {ui_db} WITH (FORCE)')
-        # B04 slices (Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12: the reviewed FIN lane delivery as 084, 086 and 087 with the Lead K-3 union
-        # 085; Q07: S4-S12 as 088-099, the storage slices checked against b04/design/<slice>.json). Same contract as the B03 loop: each slice suite runs on its own throwaway database migrated through the whole chain and must pass
-        # (receipt key b04_<slice>_postgres); NOT_RUN items carry a named re-entry; the per-case outcome is recorded and pinned by
-        # tools/b02_gates.py. A slice's suite is listed here in the change that adds its migration. Each database is dropped once recorded.
-        b04_slices = {}
-        for b04_slice, b04_suite in tuple((f's{n}', f'tests/b04-s{n}-postgres.mjs') for n in range(1, 13)) + (('s7md', 'tests/b04-s7md-postgres.mjs'),):
-            b04_db = 'b04_' + b04_slice
-            psql(f'CREATE DATABASE {b04_db}'); psql(migration, db=b04_db)
-            b04_run = subprocess.run(['node', str(root/b04_suite), 'local', str(socket_dir), b04_db], capture_output=True, text=True, env=fixture_env)
-            b04_out = json.loads(b04_run.stdout) if b04_run.stdout.strip().startswith('{') else {}
-            assert b04_run.returncode == 0 and b04_out.pop(f'b04_{b04_slice}_postgres', None) == 'pass', (b04_slice, b04_out.get('failed'), {
-                k: v.get('failed') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') not in ('PASS', 'NOT_RUN')}, b04_run.stderr[-2000:])
-            if b04_slice == 's7md':   # G-FIN-02 (migration 103, B04-S7-MD1): MC04-S7MD-01..05 and MC04-FIN02-R01 must each PASS
-                for n in range(1, 6):
-                    case = f'MC04-S7MD-{n:02}'
-                    assert b04_out.get('tests', {}).get(case, {}).get('status') == 'PASS', (b04_slice, case)
-                assert b04_out.get('tests', {}).get('MC04-FIN02-R01', {}).get('status') == 'PASS', b04_slice
-            b04_slices[f'b04_{b04_slice}_postgres'] = 'pass'
-            b04_slices[f'b04_{b04_slice}_not_run'] = {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(b04_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}
-            assert all(isinstance(v, list) and v for v in b04_slices[f'b04_{b04_slice}_not_run'].values()), (b04_slice, 'NOT_RUN without a named re-entry')
-            b04_slices[f'b04_{b04_slice}_cases'] = {k: v.get('status') for k, v in sorted(b04_out.get('tests', {}).items())}
-            assert b04_slices[f'b04_{b04_slice}_cases'] and all(v in ('PASS', 'NOT_RUN') for v in b04_slices[f'b04_{b04_slice}_cases'].values()), (b04_slice, b04_slices[f'b04_{b04_slice}_cases'])
-            psql(f'DROP DATABASE {b04_db} WITH (FORCE)')
+        # CI sharding pilot (MC06 fast-pipeline ruling item 3): the UI and B04 loops are their own functions, so a part can run one alone on its
+        # own disposable PostgreSQL; the full suite (part all, the controlling b01 gate) runs both here, in the same order as before.
+        ui_slices = ui_loop(psql, migration, socket_dir) if part == 'all' else None
+        b04_slices = b04_loop(psql, migration, socket_dir, fixture_env) if part == 'all' else None
         # EG-05 (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1): the exit suite's database, after its injected-fault
         # rollbacks and clean retries, survives a dump WITH owners and a restore with the listed B03 tables (the master, receipt, occurrence,
         # dedup, form, offline and projection rows the writers touch; not every B03 table) equal, no receipt committed and no effect slot,
@@ -717,12 +740,18 @@ def run_suite(socket_dir):
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
         function_owner = function_ownership(psql, root/'migrations')
-        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, site_writer_postgres=site_writer, b03_slices_postgres=b03_slices, b04_slices_postgres=b04_slices, runtime_bound_session=runtime_bound_session, ui_slices=ui_slices, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        receipt = dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, site_writer_postgres=site_writer, b03_slices_postgres=b03_slices, b04_slices_postgres=b04_slices, runtime_bound_session=runtime_bound_session, ui_slices=ui_slices, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        if part == 'core':
+            del receipt['ui_slices'], receipt['b04_slices_postgres']
+        return receipt
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':
     try:
-        print(json.dumps(suite(),indent=2))
+        # usage: tests/postgres.py [--part all|core|ui|b04]; no argument is the full suite
+        args = sys.argv[1:]
+        assert args in ([], ['--part', 'all'], ['--part', 'core'], ['--part', 'ui'], ['--part', 'b04']), args
+        print(json.dumps(suite(args[1] if args else 'all'),indent=2))
     except subprocess.CalledProcessError as failure:  # surface the failing suite's own diagnostics (a captured stderr is otherwise lost)
         err = failure.stderr or ''
         print(err if len(err) <= 8000 else err[:6000] + '\n...\n' + err[-2000:], file=sys.stderr)

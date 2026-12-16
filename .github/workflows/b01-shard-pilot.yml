@@ -1,0 +1,274 @@
+name: B01 CI sharding pilot (equivalence benchmark; not a release gate)
+# MC06 fast-pipeline ruling item 3 (CI sharding pilot by 20 Dec; Lead 5). This workflow is evidence only. The release gates read b01.yml
+# (job 'verify') alone, so nothing here can qualify a release. b01.yml stays the controlling full suite until independent proof and an
+# exact gate-change acceptance. Read-only: contents: read, no secret, environment, deploy, hosted action or repository write.
+# It runs:
+# - the PostgreSQL suite as three parts (core, ui, b04), each on its own runner and disposable PostgreSQL;
+# - the old full suite (part all) on the same commit, for the one-time old/new equivalence benchmark;
+# - the rest of b01 in one job;
+# - one aggregate job. It runs even when a dependency failed, was skipped or was cancelled. It joins the parts with tools/ci_shards.py
+#   (all parts exactly once, same head, tree, run and manifest, then the strict b02_gates validator). It requires the joined receipt to
+#   equal the full-suite receipt, and it fails on anything incomplete.
+# Triggers:
+# - manual dispatch on canonical or the release branch;
+# - pull requests to canonical that change the pilot's own files. Not on every PR, so routine CI is not run twice.
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Full SHA of the commit to benchmark (canonical or release branch head)
+        required: true
+        type: string
+  pull_request:
+    branches: [ccr-8b686ba2-vitt45]
+    paths: [.github/workflows/b01-shard-pilot.yml, tools/ci_shards.py, tests/test_ci_shards.py]
+permissions:
+  contents: read
+concurrency:
+  group: b01-shard-pilot-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+env:
+  TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, ui, b04, all]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check trigger and runner identity
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              [[ "$GITHUB_REF" == refs/heads/ccr-8b686ba2-vitt45 || "$GITHUB_REF" == refs/heads/ccr-927c5a28-i17fhp ]]
+              test "$GITHUB_SHA" = "$REVIEWED_SHA"
+              test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+              ;;
+            pull_request)
+              test "$GITHUB_REF" = "refs/pull/$PR_NUMBER/merge"
+              test "$PR_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_HEAD_REPO_ID" = 1482333914
+              ;;
+            *) exit 1 ;;
+          esac
+          [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          printf 'Event %s, tested commit %s, run %s attempt %s\n' "$GITHUB_EVENT_NAME" "$TESTED_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+      - name: Check out the commit under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the head itself (for a pull request, the merge commit must carry the head's tree)
+        run: |
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$TESTED_SHA^{tree}")"
+            git checkout -q --detach "$TESTED_SHA"
+          fi
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+      - name: Install pinned CI toolchain
+        run: bash .github/ci/b01-tools.sh
+      - name: Preload immutable test images on this VM
+        run: |
+          for image in \
+            postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 \
+            supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f \
+            node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 \
+            supabase/postgres@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7
+          do
+            docker --host=unix:///var/run/docker.sock pull "$image"
+          done
+      - name: Install pinned development tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: PostgreSQL suite, part ${{ matrix.part }}
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          mkdir -p "out/$PART"
+          start=$(date +%s)
+          set +e
+          python3 tests/postgres.py --part "$PART" > "out/$PART/receipt-$PART.json"
+          rc=$?
+          set -e
+          end=$(date +%s)
+          python3 - "$PART" "$rc" "$start" "$end" <<'EOF'
+          import json, subprocess, sys
+          part, rc, start, end = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+          git = lambda *a: subprocess.check_output(['git', *a], text=True).strip()
+          manifest = subprocess.check_output([sys.executable, 'tools/ci_shards.py', 'manifest'], text=True).strip()
+          import os
+          meta = {'part': part, 'exit': rc, 'sha': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),
+                  'run_id': os.environ['GITHUB_RUN_ID'], 'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'], 'manifest': manifest, 'seconds': end - start}
+          open(f'out/{part}/meta-{part}.json', 'w').write(json.dumps(meta))
+          print(json.dumps(meta))
+          EOF
+          exit "$rc"
+      - name: Keep the part receipt for the aggregate job (one day, this run only)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: shard-${{ matrix.part }}
+          path: out/${{ matrix.part }}/
+          retention-days: 1
+          if-no-files-found: ignore
+  rest:
+    # Everything else b01.yml runs, unchanged, in one job: the five tools/verify.py commands besides tests/postgres.py, the gate
+    # self-test (tests.test_b02_gates), and the record, Worker and release steps.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check trigger and runner identity
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              [[ "$GITHUB_REF" == refs/heads/ccr-8b686ba2-vitt45 || "$GITHUB_REF" == refs/heads/ccr-927c5a28-i17fhp ]]
+              test "$GITHUB_SHA" = "$REVIEWED_SHA"
+              test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+              ;;
+            pull_request)
+              test "$GITHUB_REF" = "refs/pull/$PR_NUMBER/merge"
+              test "$PR_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_HEAD_REPO_ID" = 1482333914
+              ;;
+            *) exit 1 ;;
+          esac
+          [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          printf 'Event %s, tested commit %s, run %s attempt %s\n' "$GITHUB_EVENT_NAME" "$TESTED_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+      - name: Check out the commit under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the head itself (for a pull request, the merge commit must carry the head's tree)
+        run: |
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$TESTED_SHA^{tree}")"
+            git checkout -q --detach "$TESTED_SHA"
+          fi
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+      - name: Install pinned CI toolchain
+        run: bash .github/ci/b01-tools.sh
+      - name: Preload immutable test images on this VM
+        run: |
+          for image in \
+            postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 \
+            ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 \
+            supabase/postgres@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7
+          do
+            docker --host=unix:///var/run/docker.sock pull "$image"
+          done
+      - name: Install pinned development tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Package gate, B03 exit and B04 admission records
+        run: |
+          python3 tools/package_gate.py self-test
+          python3 tools/package_gate.py show B02:exit B03:admission B03:exit B04:admission
+          python3 tools/package_gate.py exit B03 > /dev/null
+          python3 -m unittest tests.test_b03_exit_record
+          python3 tools/package_gate.py admission B04 > /dev/null
+          python3 -m unittest tests.test_b04_admission_record
+      - name: tools/verify.py commands other than tests/postgres.py
+        run: |
+          npm run typecheck
+          npm test
+          python3 -m unittest tests.test_b02_gates
+          python3 tests/browser.py
+          python3 tools/scan.py --self-test
+          python3 tools/scan.py --commit HEAD
+      - name: Worker adapter dry run, release tooling self-test and release rehearsal
+        run: |
+          (cd deploy/worker && npm ci --ignore-scripts --no-audit --no-fund && chmod +x node_modules/@cloudflare/workerd-linux-64/bin/workerd \
+            && node build-assets.mjs && ../../node_modules/.bin/tsc -p tsconfig.json && npx wrangler deploy --dry-run --outdir dist)
+          python3 -m unittest deploy/release_tooling_test.py
+          python3 deploy/release-check.py
+  aggregate:
+    needs: [part, rest]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check trigger and runner identity
+        env:
+          REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch)
+              [[ "$GITHUB_REF" == refs/heads/ccr-8b686ba2-vitt45 || "$GITHUB_REF" == refs/heads/ccr-927c5a28-i17fhp ]]
+              test "$GITHUB_SHA" = "$REVIEWED_SHA"
+              test "$WORKFLOW_SHA" = "$REVIEWED_SHA"
+              ;;
+            pull_request)
+              test "$GITHUB_REF" = "refs/pull/$PR_NUMBER/merge"
+              test "$PR_BASE_REF" = ccr-8b686ba2-vitt45
+              test "$PR_HEAD_REPO_ID" = 1482333914
+              ;;
+            *) exit 1 ;;
+          esac
+          [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          printf 'Event %s, tested commit %s, run %s attempt %s\n' "$GITHUB_EVENT_NAME" "$TESTED_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+      - name: Check out the commit under test
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test the head itself (for a pull request, the merge commit must carry the head's tree)
+        run: |
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$TESTED_SHA^{tree}")"
+            git checkout -q --detach "$TESTED_SHA"
+          fi
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+      - name: Install pinned CI toolchain
+        run: bash .github/ci/b01-tools.sh
+      - name: Aggregator negative equivalence tests (missing, duplicate, stale, failed or misplaced part; omitted or failed case)
+        run: python3 -m unittest tests.test_ci_shards
+      - name: Collect the part receipts of this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: shard-*
+          path: collected
+      - name: Join the parts, validate strictly and compare with the full suite on the same commit
+        env:
+          PART_RESULT: ${{ needs.part.result }}
+          REST_RESULT: ${{ needs.rest.result }}
+        run: |
+          mkdir parts
+          for p in core ui b04; do test -d "collected/shard-$p" && cp -r "collected/shard-$p" "parts/$p"; done
+          python3 tools/ci_shards.py join parts "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > joined.json
+          python3 - <<'EOF'
+          import json, pathlib
+          meta = json.loads(pathlib.Path('collected/shard-all/meta-all.json').read_text())
+          assert meta['exit'] == 0, ('full suite did not pass', meta)
+          for p in ('core', 'ui', 'b04', 'all'):
+              m = json.loads(next(pathlib.Path('collected').glob(f'shard-{p}/meta-{p}.json')).read_text())
+              print(f"part {p}: {m['seconds']} s, exit {m['exit']}")
+          EOF
+          python3 tools/ci_shards.py compare joined.json collected/shard-all/receipt-all.json
+          test "$REST_RESULT" = success
+          test "$PART_RESULT" = success
