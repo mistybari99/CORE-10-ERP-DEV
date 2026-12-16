@@ -206,7 +206,7 @@
      card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
      const fact = spec?.action ? authority.get(spec.action) : null;
      const requiresFact = selected || ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
-@@ -1113,17 +1087,6 @@
+@@ -1127,17 +1101,6 @@
        host.append(box);
      }
      // One read feeds the main list and every extra list: a refused read is said once (UI-F16), not once per list.
@@ -224,7 +224,7 @@
      if (s.lookup && !s.selected && !data.get('loading')) host.append(lookupView(s.lookup));
      const resp = data.get(s.read);
      if (s.selected && !data.get('loading')) {
-@@ -1131,9 +1094,8 @@
+@@ -1145,9 +1108,8 @@
          : el('span', { className: 'ws-hold', text: t('ws.selectPlace') }), el('br'), t('ws.configGuide', { screen: t('ws.screen.workplace') })));
        if (s.lookup) host.append(projectionView(s.lookup));
      }

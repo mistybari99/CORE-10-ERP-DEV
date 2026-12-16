@@ -72,11 +72,11 @@ with tempfile.TemporaryDirectory(prefix='m7-') as tmp:
             assert db.isidentifier() and Path(suite).is_file()
             sql('CREATE DATABASE ' + db)
             sql(chain, db)
-            assert sql('SELECT count(*),max(sequence) FROM foundation.migration', db) == '103|103'
+            assert sql('SELECT count(*),max(sequence) FROM foundation.migration', db) == '104|104'
             command = [sys.executable if suite.endswith('.py') else 'node', suite]
-            if suite.startswith('tests/b04-'):
+            if suite.startswith(('tests/b03-', 'tests/b04-')):
                 command.append('local')
-            print('PG17.12 migrations 001-103', *command, sock, db, flush=True)
+            print('PG17.12 migrations 001-104', *command, sock, db, flush=True)
             run(*command, sock, db)
             if db == 'ui_b04s1_browser':
                 restore_books(db)

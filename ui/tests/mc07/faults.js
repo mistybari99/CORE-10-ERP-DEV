@@ -138,7 +138,7 @@ async profile => {
   }
   for (const op of ['resolve_duplicate',publish]) for (const outcome of ['COMMITTED','REPLAYED','refused']) {
     const dup = op==='resolve_duplicate', screen = dup ? 'duplicates' : 'b04_ledger';
-    for (const fault of ['503','timeout','departed','resolved']) {
+    for (const fault of ['503','timeout','departed','resolved','old-page']) {
       if (outcome==='refused' && fault!=='503') continue;
       await test(dup?'IR-UI-03':'IR-UI-BOOKS-02',outcome+' '+fault,async()=>{
         await start(screen,dup?[duplicate(6),duplicate(7)]:books);
@@ -146,7 +146,9 @@ async profile => {
         if (dup) {set(card,'reason','reviewed');set(card,'confirm',true);}
         if (outcome!=='refused') scenario.result={status:200,body:{status:outcome,receipt:{command_receipt_id:'abcd1234-1234-4000-8000-123456789000',
           audit_seq:82,...(dup?{dedup_case_id:id(6),state:'RESOLVED'}:{account_plan_id:id(81)})}}};
+        const previous = scenario.rows;
         scenario.rows = fault==='resolved' ? dup?[{...duplicate(6),state:'RESOLVED'}]:[...books.slice(0,2),{...approval(1),used:true}] : [];
+        if (fault==='old-page') scenario.rows=previous;
         if (fault==='503'||fault==='timeout') scenario.fault=fault;
         await submit(card);
         const receipts = () => section.querySelectorAll('.ws-good[data-form^="'+op+':"]');
@@ -156,6 +158,15 @@ async profile => {
         const confirmed = () => check(receipts().length===1 && receipts()[0].textContent.includes('abcd1234'),'lost or duplicate receipt');
         confirmed();
         check(scenario.reads===2,'unexpected read count');
+        if (fault==='old-page') {
+          const row = receipts()[0].closest('article');
+          check(!row.querySelector('button[type=submit]'),'completed action offered again');
+          check(cards(op).length===(dup?1:0),'wrong sibling action removed');
+          await app.setProfile(next); confirmed();
+          scenario.rows = dup ? [duplicate(7)] : [];
+          $('.ws-retry-read').click(); await tick(); confirmed();
+          check(scenario.reads===3 && !section.querySelector('.ws-retry-read'),'stale retry did not settle');
+        }
         if (scenario.fault) {
           check(section.querySelectorAll('[role=alert]').length===1,'read error count');
           await app.setProfile(next); confirmed();
@@ -169,6 +180,13 @@ async profile => {
       });
     }
   }
+  await test('IR-UI-BOOKS-02','previous period page',async()=>{
+    await start('b04_ledger',[company(1),company(2),approval(1,true),approval(2,true)]);
+    scenario.result={status:200,body:{status:'COMMITTED',receipt:{fiscal_period_id:id(82)}}};
+    await submit(cards(period)[0]);
+    check(cards(period).length===1 && cards(period)[0].closest('article').textContent.includes(id(2)), 'wrong approval locked');
+    check(scenario.writes.length===1 && scenario.writes[0].body.input.entity_id===id(1),'wrong period submission');
+  });
   for (const outcome of ['COMMITTED','REPLAYED','refused']) await test('IR-UI-BOOKS-03',outcome,async()=>{
     await start('b04_ledger',[...books,company(2,'Second Co')]);
     const card = () => cards(ask)[0], other = () => cards(ask)[1];

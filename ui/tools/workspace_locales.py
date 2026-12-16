@@ -44,6 +44,8 @@ ROWS = [
     'বর্তমান তালিকা থেকে এই মানটি বাছা যাচ্ছে না। তালিকা দেখে আবার বেছে নিন।', 'বর্তমান List থেকে এই Option বাছা যাচ্ছে না। আবার Select করুন।'),
   ('ws.staleList', M, [], {}, 'The list could not be refreshed. Check the result above before continuing.',
     'তালিকা হালনাগাদ করা যায়নি। এগোনোর আগে উপরের ফলাফল দেখুন।', 'List Refresh করা যায়নি। এগোনোর আগে উপরের Result দেখুন।'),
+  ('ws.staleRow', M, [], {}, 'The receipt confirms this step. Refresh the list to see the updated status.',
+    'রসিদ অনুযায়ী কাজটি হয়েছে। নতুন অবস্থা দেখতে তালিকা হালনাগাদ করুন।', 'Receipt অনুযায়ী কাজটি হয়েছে। নতুন Status দেখতে List Refresh করুন।'),
   ('ws.retryRead', L, [], {}, 'Refresh list', 'তালিকা হালনাগাদ করুন', 'List Refresh করুন'),
   ('ws.noChoices', M, [], {}, 'Nothing to choose from yet.', 'বেছে নেওয়ার মতো এখনো কিছু নেই।', 'বেছে নেওয়ার মতো এখনো কিছু নেই।'),
   ('ws.onePerLine', G, [], {}, 'One per line.', 'প্রতি লাইনে একটি।', 'প্রতি লাইনে একটি।'),

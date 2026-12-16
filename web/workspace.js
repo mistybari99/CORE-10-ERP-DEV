@@ -239,7 +239,7 @@ export const SCREENS = Object.freeze([
   { id: 'duplicates', group: 'B03', read: 'duplicates', authority: ['ResolveDuplicate', 'CaptureOccurrence'],
     list: { title: r => `${r.first_origin} / ${r.second_origin}`, fields: ['state', 'decision', 'form_name', 'identity', 'first_origin', 'first_at', 'second_origin', 'second_at', 'reason', 'updated_at'],
       show: { identity: (r, t) => (r.identity ?? []).map(f => `${factLabel(f, t)}: ${factValue(f, t)}`) },
-      rowActions: [{ op: 'resolve_duplicate', when: r => r.state === 'OPEN' && r.can_resolve === true, fill: r => ({ dedup_case_id: r.id, decision: 'SAME_OCCURRENCE' }),
+      rowActions: [{ op: 'resolve_duplicate', singleUse: true, when: r => r.state === 'OPEN' && r.can_resolve === true, fill: r => ({ dedup_case_id: r.id, decision: 'SAME_OCCURRENCE' }),
         fields: [{ name: 'reason', type: 'text' }, { name: 'confirm', type: 'confirm' }] }] },
     actions: [{ op: 'resolve_duplicate_distinct' }] },
   { id: 'projections', group: 'B03', read: 'work_context', selected: true, authority: ['ReadScopedProjection'],
@@ -290,9 +290,9 @@ export const SCREENS = Object.freeze([
       { heading: 'ws.approvals', rows: r => r.kind === 'APPROVAL', fields: ['state', 'used', 'mine', 'created_at'],
         title_of: (r, step) => `${step(r.action_key)} · ${r.starts_on ? r.starts_on + ' – ' + r.ends_on : 'r' + r.revision + ' · ' + r.effective_from}`,
         rowActions: [
-          { op: 'b04_define_fiscal_period', when: r => usableApproval('DefineFiscalPeriod', r),
+          { op: 'b04_define_fiscal_period', singleUse: true, when: r => usableApproval('DefineFiscalPeriod', r),
             fill: r => ({ entity_id: r.entity_id, starts_on: r.starts_on, ends_on: r.ends_on, review_id: r.review_id }), fields: [] },
-          { op: 'b04_publish_chart_of_accounts', when: r => usableApproval('PublishChartOfAccounts', r),
+          { op: 'b04_publish_chart_of_accounts', singleUse: true, when: r => usableApproval('PublishChartOfAccounts', r),
             fill: r => ({ entity_id: r.entity_id, revision: Number(r.revision), account_definition_ref: r.definition_id, effective_from: r.effective_from, review_id: r.review_id }), fields: [] }] },
       { heading: 'ws.companies', rows: r => r.kind === 'ENTITY', title_of: r => r.label, fields: ['currency', 'revision'],
         rowActions: [{ op: 'b04_request_chart_approval', fill: r => ({ entity_id: r.id, revision: Number(r.revision) }),
@@ -917,6 +917,11 @@ export function mountWorkspace(section, deps = {}) {
     if (!selected && res) card.append(res);
     return card;
   }
+  function retryListButton() {
+    const retry = el('button', { type: 'button', className: 'ws-retry-read', text: t('ws.retryRead'), disabled: data.get('loading') || !online });
+    retry.addEventListener('click', () => { if (!data.get('loading') && online) void load(); });
+    return retry;
+  }
   function listView(s, spec, resp) {
     const wrap = el('div', { className: 'ws-list' });
     if (!resp) return wrap;
@@ -942,10 +947,8 @@ export function mountWorkspace(section, deps = {}) {
       const message = readOnlyError ? 'ws.staleList' : refusalMessage(resp.status, resp.body).key;
       wrap.append(el('p', { className: 'ws-bad', role: 'alert', text: t(message) }));
       if (retained) {
-        const retry = el('button', { type: 'button', className: 'ws-retry-read', text: t('ws.retryRead'), disabled: data.get('loading') || !online });
-        retry.addEventListener('click', () => { if (!data.get('loading') && online) void load(); });
         if (!readOnlyError) wrap.append(el('p', { className: 'ws-hint', text: t('ws.staleList') }));
-        wrap.append(retry);
+        wrap.append(retryListButton());
       }
       return wrap;
     }
@@ -963,10 +966,18 @@ export function mountWorkspace(section, deps = {}) {
       // A title may name an action: its plain name (ws.moneyStep.<action>) when the catalog has one, else the key as the server sent it.
       const step = k => lang?.has('ws.moneyStep.' + k) ? t('ws.moneyStep.' + k) : k;
       const title = spec.title ? spec.title(r, step) : spec.title_of ? spec.title_of(r, step) : null;
-      const card = el('article', { className: 'ws-row', 'data-state': r.state ?? r.tenant_state ?? '' },
+      // A 200 response can still offer a one-use action already confirmed for
+      // this row. Keep the identifying details and omit the obsolete decision.
+      const staleAction = spec.rowActions?.find(a => {
+        if (!a.singleUse) return false;
+        const receipt = results.get(a.op + ':' + r.id)?.receipt?.receipt;
+        return receipt && receipt.state !== 'HELD' && a.when(r);
+      });
+      const fields = staleAction ? spec.fields.filter(f => !['state', 'used', 'decision', 'reason', 'updated_at'].includes(f)) : spec.fields;
+      const card = el('article', { className: 'ws-row', 'data-state': staleAction ? '' : r.state ?? r.tenant_state ?? '' },
         title ? el('h4', { text: value('title', title) }) : null,
         // A missing chart count has the same meaning as a null count in the Books picker.
-        el('dl', {}, ...spec.fields.filter(f => r[f] !== undefined || (r.kind === 'CHART' && f === 'accounts')).flatMap(f => {
+        el('dl', {}, ...fields.filter(f => r[f] !== undefined || (r.kind === 'CHART' && f === 'accounts')).flatMap(f => {
           const items = spec.show?.[f] ? spec.show[f](r, t) : (f === 'reasons' && Array.isArray(r[f])) ? r[f].map(x => value(f, x)) : null;
           return [el('dt', { text: t('ws.field.' + f) }), items ? (items.length ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...items.map(x => el('li', { text: x })))) : el('dd', { text: '—' }))
             : el('dd', { text: Array.isArray(r[f]) ? (r[f].length ? r[f].map(x => value(f, x)).join(', ') : '—') : value(f, r[f]) })];
@@ -980,16 +991,19 @@ export function mountWorkspace(section, deps = {}) {
         if (publishing) details.append(el('dt', { text: t('ws.field.account_definition_ref') }), el('dd', { text: chart?.label ?? t('ws.value.UNKNOWN') }));
         card.append(details);
         identified = !!company && (!publishing || !!chart?.current);
-        if (!identified && !r.used) card.append(el('p', { className: 'ws-hold', text: t('ws.checkApproval') }));
+        if (!identified && !r.used && !staleAction) card.append(el('p', { className: 'ws-hold', text: t('ws.checkApproval') }));
       }
       for (const ra of spec.rowActions ?? []) {
         const formKey = ra.op + ':' + (r.id ?? '');
-        if (ra.op === 'resolve_duplicate' && results.get(formKey)?.staleDuplicate) {
+        const outcome = results.get(formKey);
+        if (ra === staleAction) {
+          card.append(resultView(formKey), el('p', { className: 'ws-bad', role: 'alert', text: t('ws.staleRow') }), retryListButton());
+        } else if (ra.op === 'resolve_duplicate' && outcome?.staleDuplicate) {
           card.append(resultView(formKey));
         } else if (identified && (!ra.when || ra.when(r))) {
           if (!forms.has(formKey)) forms.set(formKey, { listKey });
           card.append(actionView(ra.facts ? { ...ra, fields: [...(ra.fields ?? []), ...ra.facts(r)] } : ra, { fill: ra.fill(r), formKey, titleKey: 'ws.op.' + ra.op }));
-        } else if (results.get(formKey)?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
+        } else if (outcome?.receipt) card.append(resultView(formKey));   // the step is over for this row: keep its receipt in view
       }
       wrap.append(card);
     }

@@ -135,7 +135,8 @@ def mobile(open_page, info, obs):
         card = action(p, 'register_item')
         chosen = info['units']['pc']
         field(card, 'base_uom_id').select_option(chosen)
-        field(card, 'item_name').fill('Synthetic draft')
+        # Text equal to the scheduled-start sentinel must survive reselection literally.
+        field(card, 'item_name').fill('@now')
         field(card, 'item_kind').fill('GOODS')
         screen(p, 'units')
         def omit_unit(route):
@@ -154,16 +155,20 @@ def mobile(open_page, info, obs):
         expect(select).to_have_value('')
         expect(select.locator(f'option[value="{chosen}"]')).to_have_count(0)
         expect(card.locator('[role=alert]')).to_contain_text(CAT['ws.reselect'][lang])
-        expect(field(card, 'item_name')).to_have_value('Synthetic draft')
+        expect(field(card, 'item_name')).to_have_value('@now')
         assert 'register_item' not in p.posts
         select.select_option(info['units']['kg'])
-        with p.expect_response('**/workspace/register_item') as command:
+        with p.expect_response('**/workspace/register_item') as command, p.expect_response('**/workspace/items') as items:
             card.locator('button[type=submit]').tap()
-        assert command.value.request.post_data_json['input']['base_uom_id'] == info['units']['kg']
+        sent = command.value.request.post_data_json['input']
+        assert sent['base_uom_id'] == info['units']['kg'] and sent['item_name'] == '@now'
         assert command.value.json()['status'] == 'COMMITTED'
+        created = command.value.json()['receipt']['item_id']
+        item, = (r for r in items.value.json()['rows'] if r['kind'] == 'ITEM' and r['id'] == created)
+        assert item['label'] == '@now' and item['base_uom_id'] == sent['base_uom_id']
         expect(card.locator('.ws-good')).to_be_visible()
         assert p.posts.count('register_item') == 1
-        obs[lang] = 'touch, item code/kind/name, missing unit blocked, explicit replacement committed once'
+        obs[lang] = 'touch, item code/kind/name, missing unit blocked, replacement committed once, literal @now read back'
         p.close()
 
 
@@ -171,7 +176,10 @@ def recovery(open_page, info, obs):
     for op, read, actor, sid in [('resolve_duplicate','duplicates','owner','duplicates'),
                                  ('b04_publish_chart_of_accounts','b04_books','accountant','b04_ledger')]:
         p = open_page(actor, 'BN', 390, mobile=True)
-        screen(p, sid)
+        with p.expect_response('**/workspace/'+read) as first:
+            screen(p, sid)
+        assert first.value.status == 200
+        previous = first.value.json()
         card = action(p, op)
         if op == 'resolve_duplicate':
             stale = open_page(actor, 'EN', 390)
@@ -179,7 +187,7 @@ def recovery(open_page, info, obs):
             other = action(stale, op)
             field(other, 'reason').fill('Earlier tab')
             other.locator('input[type=checkbox]').check()
-            field(card, 'reason').fill('Same delivery')
+            field(card, 'reason').fill('@now')
             card.locator('button[type=submit]').click()
             linked(card, card.locator('input[type=checkbox]'))
             card.locator('input[type=checkbox]').check()
@@ -228,17 +236,43 @@ def recovery(open_page, info, obs):
             assert p.posts.count(op) == 1
             shot(p, f'{lang}-MC07-{op}-390')
         assert p.posts.count(read) == 2
+        # A retry can return an older, successful page. Keep the native receipt
+        # and do not let that page re-enable the same one-use command.
+        p.route('**/workspace/'+read, lambda route: route.fulfill(json=previous), times=1)
+        with p.expect_response('**/workspace/'+read) as older:
+            retry.tap()
+        assert older.value.status == 200
+        settled(p)
+        expect(card).to_have_count(0)
+        expect(result).to_have_count(1)
+        expect(result).to_contain_text(number[:8])
+        old_row = result.locator('xpath=ancestor::article')
+        expect(old_row).to_have_attribute('data-state', '')
+        if op == 'b04_publish_chart_of_accounts':
+            expect(old_row).to_contain_text('Synthetic Trading Ltd')
+            expect(old_row).to_contain_text('synthetic-shop-chart/1')
+        for lang in LANGS:
+            p.select_option('#language', lang)
+            expect(old_row.locator(':scope > dl dt', has_text=CAT['ws.field.state'][lang])).to_have_count(0)
+            expect(retry).to_have_text(CAT['ws.retryRead'][lang])
+            expect(p.locator('#workspace [role=alert]')).to_have_text(CAT['ws.staleRow'][lang])
+            expect(card).to_have_count(0)
+            shot(p, f'{lang}-MC07-{op}-old-page-390')
+        assert p.posts.count(read) == 3 and p.posts.count(op) == 1
         with p.expect_response('**/workspace/'+read) as response:
             retry.tap()
         row, = (r for r in response.value.json()['rows'] if r['id'] == identity)
         assert row['state'] == ('RESOLVED' if op == 'resolve_duplicate' else 'PUBLISHED')
+        if op == 'resolve_duplicate':
+            assert sent['reason'] == row['reason'] == '@now'
+            assert native['occurrence_ids'] == [row['first_occurrence_id'], row['second_occurrence_id']]
         settled(p)
         expect(result).to_have_count(1)
         expect(result).to_contain_text(identity[:8])
         expect(result).to_contain_text(number[:8])
         expect(retry).to_have_count(0)
-        assert p.posts.count(read) == 3 and p.posts.count(op) == 1
-        obs[op] = dict(receipt=native, state=row['state'], reads=3, commands=1)
+        assert p.posts.count(read) == 4 and p.posts.count(op) == 1
+        obs[op] = dict(receipt=native, state=row['state'], reads=4, commands=1, stale_action=False)
         p.close()
         if op == 'resolve_duplicate':
             # A second tab's stale view must retain a refusal for this very case.
