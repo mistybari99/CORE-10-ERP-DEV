@@ -11,6 +11,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'tools'))
 import ci_shards  # noqa: E402
+import ci_part  # noqa: E402
+import ast  # noqa: E402
 
 # The strict-gate fixture plus the chain facts every real receipt carries (server version, image, migration ledger; synthetic values).
 FULL = dict(json.loads((root / 'tests/fixtures/b02_receipt_valid.json').read_text()), postgres='17.0',
@@ -174,6 +176,125 @@ class Shards(unittest.TestCase):
         self.assertTrue(ci_shards._variant('root_contention[12].waiter_pid'))
         self.assertFalse(ci_shards._variant('root_contention[0].x.holder_pid'))
         self.assertFalse(ci_shards._variant('root_contentionX.holder_pid'))
+
+
+SOURCE = (root / 'tests/postgres.py').read_text()
+
+
+def try_body(module):
+    rs = [n for n in module.body if isinstance(n, ast.FunctionDef) and n.name == 'run_suite'][0]
+    return rs.body[-1].body
+
+
+def mutate(change):
+    """tests/postgres.py with run_suite's try body changed by change(body), as source."""
+    tree = ast.parse(SOURCE)
+    change(try_body(tree))
+    return ast.unparse(ast.fix_missing_locations(tree))
+
+
+class Parts(unittest.TestCase):
+    """tools/ci_part.py: each part is made of tests/postgres.py's own nodes, the parts cover the suite, and any other shape is refused."""
+
+    def setUp(self):
+        self.orig = try_body(ast.parse(SOURCE))
+        _, _, _, _, self.proof, self.env, self.blocks = ci_part.select(SOURCE)
+
+    def dumps(self, stmts):
+        return [ast.dump(s) for s in stmts]
+
+    def test_parts_are_the_files_own_statements(self):
+        ui, b04 = self.blocks['ui'], self.blocks['b04']
+        block = {ui, ui + 1, b04, b04 + 1}
+        want = {'core': [s for i, s in enumerate(self.orig[:-1]) if i not in block],
+                'ui': self.orig[:self.proof + 1] + self.orig[ui:ui + 2],
+                'b04': self.orig[:self.proof + 1] + [self.orig[self.env]] + self.orig[b04:b04 + 2]}
+        for part, stmts in want.items():
+            got = try_body(ci_part.build(part, SOURCE))
+            self.assertEqual(self.dumps(got[:-1]), self.dumps(stmts), part)
+        # the blocks are the UI and B04 suite loops, after the ledger proof and fixture_env
+        self.assertEqual([ast.unparse(self.orig[i].targets[0]) for i in (ui, b04)], ['ui_slices', 'b04_slices'])
+        self.assertTrue(self.proof < self.env < min(ui, b04))
+
+    def test_parts_cover_the_receipt(self):
+        keywords = {p: [k.arg for k in try_body(ci_part.build(p, SOURCE))[-1].value.keywords] for p in ci_part.PARTS}
+        full = [k.arg for k in self.orig[-1].value.keywords]
+        self.assertEqual(keywords['core'], [k for k in full if k not in ('ui_slices', 'b04_slices_postgres')])
+        self.assertEqual(keywords['ui'], ['ui_slices', *ci_shards.CHAIN])
+        self.assertEqual(keywords['b04'], ['b04_slices_postgres', *ci_shards.CHAIN])
+        self.assertEqual(ci_part.CHAIN, ci_shards.CHAIN)
+        self.assertEqual(set(ci_part.OWN.values()), {k for v in ci_shards.OWN.values() for k in v})
+        # each part's keywords are the file's own keyword nodes
+        orig = {k.arg: ast.dump(k) for k in self.orig[-1].value.keywords}
+        for p in ci_part.PARTS:
+            for k in try_body(ci_part.build(p, SOURCE))[-1].value.keywords:
+                self.assertEqual(ast.dump(k), orig[k.arg])
+
+    def test_module_outside_run_suite_is_unchanged(self):
+        tree = ast.parse(SOURCE)
+        keep = [ast.dump(n) for n in tree.body[:-1] if getattr(n, 'name', None) != 'run_suite']
+        for p in ci_part.PARTS:
+            built = ci_part.build(p, SOURCE)
+            self.assertEqual([ast.dump(n) for n in built.body if getattr(n, 'name', None) != 'run_suite'], keep)
+            rs = [n for n in built.body if getattr(n, 'name', None) == 'run_suite'][0]
+            orig_rs = [n for n in tree.body if getattr(n, 'name', None) == 'run_suite'][0]
+            self.assertEqual(self.dumps(rs.body[:-1]), self.dumps(orig_rs.body[:-1]))
+            self.assertEqual(self.dumps(rs.body[-1].finalbody), self.dumps(orig_rs.body[-1].finalbody))
+            compile(built, 'tests/postgres.py', 'exec')
+
+    def refuse(self, source, parts, message):
+        for p in parts:
+            with self.assertRaises(ci_part.SelectionError, msg=p) as caught:
+                ci_part.build(p, source)
+            self.assertIn(message, str(caught.exception))
+
+    def test_unknown_part_is_refused(self):
+        self.refuse(SOURCE, ['all', 'UI', ''], 'unknown part')
+
+    def test_duplicate_block_is_refused(self):
+        def dup(body):
+            i = self.blocks['ui']
+            body[i + 2:i + 2] = copy.deepcopy(body[i:i + 2])
+        self.refuse(mutate(dup), ci_part.PARTS, 'expected exactly one ui_slices block, found 2')
+
+    def test_missing_block_is_refused(self):
+        def rename(body):
+            body[self.blocks['b04']].targets[0].id = 'b04_other'
+        self.refuse(mutate(rename), ci_part.PARTS, 'expected exactly one b04_slices block, found 0')
+
+    def test_block_bound_elsewhere_is_refused(self):
+        def rebind(body):
+            body.insert(len(body) - 1, ast.parse('ui_slices = dict(ui_slices)').body[0])
+        self.refuse(mutate(rebind), ci_part.PARTS, 'is bound outside its block')
+
+    def test_core_reading_a_removed_block_is_refused(self):
+        def read(body):
+            body.insert(len(body) - 1, ast.parse('assert b04_slices').body[0])
+        self.refuse(mutate(read), ['core'], "core still reads ['b04_slices']")
+
+    def test_part_reading_an_undefined_name_is_refused(self):
+        def reach(body):
+            body[self.blocks['ui'] + 1].body.insert(0, ast.parse('grants').body[0])
+        self.refuse(mutate(reach), ['ui'], "part ui reads names its statements do not define: ['grants']")
+        ci_part.build('core', mutate(reach))  # the full run defines grants, so core keeps the statement
+
+    def test_missing_receipt_keyword_is_refused(self):
+        def drop(body):
+            body[-1].value.keywords = [k for k in body[-1].value.keywords if k.arg != 'image']
+        self.refuse(mutate(drop), ci_part.PARTS, 'receipt keyword image missing')
+
+    def test_blocks_before_the_ledger_proof_are_refused(self):
+        def move(body):
+            i = self.blocks['ui']
+            block = body[i:i + 2]
+            del body[i:i + 2]
+            body[self.proof:self.proof] = block
+        self.refuse(mutate(move), ci_part.PARTS, 'are not in that order')
+
+    def test_plan_lists_the_statements(self):
+        plan = ci_part.plan('ui', SOURCE)
+        self.assertEqual(plan['statements'], self.proof + 1 + 2)
+        self.assertEqual(plan['receipt'], ['ui_slices', *ci_shards.CHAIN])
 
 
 if __name__ == '__main__':

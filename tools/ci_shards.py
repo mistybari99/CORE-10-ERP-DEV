@@ -1,6 +1,7 @@
 """CI sharding pilot aggregator (MC06 fast-pipeline ruling, item 3; Lead 5).
 
-The pilot runs tests/postgres.py as three parts (core, ui, b04), each on its own disposable PostgreSQL. This tool is the trusted
+The pilot runs tests/postgres.py as three parts (core, ui, b04; composed by tools/ci_part.py from the file's own statements, the file
+itself unchanged), each on its own disposable PostgreSQL. This tool is the trusted
 validator that joins them. It fails closed unless:
 - every expected part is present exactly once, with no missing, duplicate or unknown part;
 - every part reports exit 0;
@@ -32,9 +33,9 @@ OWN = {'ui': ('ui_slices',), 'b04': ('b04_slices_postgres',)}  # the keys only t
 
 
 def manifest_digest():
-    """The digest of this validator and of the suite runner it partitions: a part made under another manifest cannot be joined."""
+    """The digest of this validator, the part driver and the suite runner it partitions: a part made under another manifest cannot be joined."""
     h = hashlib.sha256()
-    for rel in ('tools/ci_shards.py', 'tests/postgres.py'):
+    for rel in ('tools/ci_shards.py', 'tools/ci_part.py', 'tests/postgres.py'):
         h.update(rel.encode() + b'\0' + (ROOT / rel).read_bytes() + b'\0')
     return h.hexdigest()
 

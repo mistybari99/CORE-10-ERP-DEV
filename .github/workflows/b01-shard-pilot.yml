@@ -3,8 +3,9 @@ name: B01 CI sharding pilot (equivalence benchmark; not a release gate)
 # (job 'verify') alone, so nothing here can qualify a release. b01.yml stays the controlling full suite until independent proof and an
 # exact gate-change acceptance. Read-only: contents: read, no secret, environment, deploy, hosted action or repository write.
 # It runs:
-# - the PostgreSQL suite as three parts (core, ui, b04), each on its own runner and disposable PostgreSQL;
-# - the old full suite (part all) on the same commit, for the one-time old/new equivalence benchmark;
+# - the PostgreSQL suite as three parts (core, ui, b04), each on its own runner and disposable PostgreSQL. tools/ci_part.py composes each
+#   part from tests/postgres.py's own statements; the file itself stays unchanged (the B03 exit record pins it);
+# - the old full suite (part all, tests/postgres.py run exactly as b01 runs it) on the same commit, for the old/new equivalence benchmark;
 # - the rest of b01 in one job;
 # - one aggregate job. It runs even when a dependency failed, was skipped or was cancelled. It joins the parts with tools/ci_shards.py
 #   (all parts exactly once, same head, tree, run and manifest, then the strict b02_gates validator). It requires the joined receipt to
@@ -13,7 +14,7 @@ name: B01 CI sharding pilot (equivalence benchmark; not a release gate)
 # Triggers:
 # - manual dispatch on canonical or the release branch;
 # - pull requests to canonical that change the pilot's own files or tests/postgres.py, the file it partitions (so partition drift shows
-#   during the pilot). Not on every PR, so routine CI is not run twice.
+#   during the pilot; tools/ci_part.py also refuses any shape it does not recognise). Not on every PR, so routine CI is not run twice.
 # Use "Re-run all jobs" only. "Re-run failed jobs" leaves the passed parts at the earlier attempt, and the join then refuses them as stale
 # (fail closed by design: every part must come from the same run attempt).
 on:
@@ -25,7 +26,7 @@ on:
         type: string
   pull_request:
     branches: [ccr-8b686ba2-vitt45]
-    paths: [.github/workflows/b01-shard-pilot.yml, tools/ci_shards.py, tests/test_ci_shards.py, tests/postgres.py]
+    paths: [.github/workflows/b01-shard-pilot.yml, tools/ci_shards.py, tools/ci_part.py, tests/test_ci_shards.py, tests/postgres.py]
 permissions:
   contents: read
 concurrency:
@@ -107,7 +108,11 @@ jobs:
           mkdir -p "out/$PART"
           start=$(date +%s)
           set +e
-          python3 tests/postgres.py --part "$PART" > "out/$PART/receipt-$PART.json"
+          if [ "$PART" = all ]; then
+            python3 tests/postgres.py > "out/$PART/receipt-$PART.json"
+          else
+            python3 tools/ci_part.py plan "$PART" && python3 tools/ci_part.py run "$PART" > "out/$PART/receipt-$PART.json"
+          fi
           rc=$?
           set -e
           end=$(date +%s)
