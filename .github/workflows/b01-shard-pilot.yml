@@ -8,7 +8,8 @@ name: B01 CI sharding pilot (equivalence benchmark; not a release gate)
 # - the rest of b01 in one job;
 # - one aggregate job. It runs even when a dependency failed, was skipped or was cancelled. It joins the parts with tools/ci_shards.py
 #   (all parts exactly once, same head, tree, run and manifest, then the strict b02_gates validator). It requires the joined receipt to
-#   equal the full-suite receipt, and it fails on anything incomplete.
+#   equal the full-suite receipt leaf by leaf, except the named, shape-checked run-variant leaves in tools/ci_shards.py.
+#   It fails on anything incomplete.
 # Triggers:
 # - manual dispatch on canonical or the release branch;
 # - pull requests to canonical that change the pilot's own files or tests/postgres.py, the file it partitions (so partition drift shows

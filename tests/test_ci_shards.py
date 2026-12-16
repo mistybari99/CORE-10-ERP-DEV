@@ -161,6 +161,20 @@ class Shards(unittest.TestCase):
         self.assertEqual(ci_shards.compare(a, b)['different'],
                          ['authority_chain.restore_sha256', 'root_contention[0].holder_pid', 'root_contention[0].mode'])
 
+    def test_run_variant_patterns_are_exact(self):
+        # precision values are fixed configuration, not run-made: only the two hashes may vary
+        a = {'configuration_engine_postgres': {'tests': {'A09': {'observed': {'precision_hash': {'h1': 'a' * 64, 'h2': 'b' * 64, 'p1': 2, 'p2': 3}}}}}}
+        b = copy.deepcopy(a)
+        b['configuration_engine_postgres']['tests']['A09']['observed']['precision_hash'].update(h1='c' * 64, h2='d' * 64, p1=3, p2=2)
+        self.assertEqual(ci_shards.compare(a, b)['different'], ['configuration_engine_postgres.tests.A09.observed.precision_hash.p1',
+                                                                'configuration_engine_postgres.tests.A09.observed.precision_hash.p2'])
+        # '*' is one segment and '[*]' one index: deeper or renamed paths are not waived
+        self.assertTrue(ci_shards._variant('configuration_engine_postgres.tests.F06.observed.after.valid_until'))
+        self.assertFalse(ci_shards._variant('configuration_engine_postgres.tests.F06.observed.a.b.valid_until'))
+        self.assertTrue(ci_shards._variant('root_contention[12].waiter_pid'))
+        self.assertFalse(ci_shards._variant('root_contention[0].x.holder_pid'))
+        self.assertFalse(ci_shards._variant('root_contentionX.holder_pid'))
+
 
 if __name__ == '__main__':
     unittest.main()

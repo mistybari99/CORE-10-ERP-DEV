@@ -8,7 +8,8 @@ validator that joins them. It fails closed unless:
 - every part carries exactly its own receipt keys;
 - the server version, image and migration ledger (read back from a migrated database) are identical across parts.
 The joined receipt is then checked by tools/b02_gates.validate, the same strict validator as the full suite, so a missing case, a
-failed or skipped result, or a changed expected outcome fails exactly as it does today. The pilot never replaces the controlling
+failed or skipped result, or a changed expected outcome fails exactly as it does today. 'benchmark' then requires the joined receipt to
+equal a full-suite receipt of the same run, leaf by leaf, except the named, shape-checked run-variant leaves (RUN_VARIANT). The pilot never replaces the controlling
 full-suite b01 gate.
 
 usage:
@@ -18,7 +19,6 @@ usage:
                                                                the full-suite part of the same run: identity, exit 0, then compare
   ci_shards.py manifest                                        prints the manifest digest a part records
 """
-import fnmatch
 import hashlib
 import json
 import re
@@ -93,7 +93,8 @@ def join(directory, sha, tree, run_id, run_attempt):
 # integer); a different shape, a missing leaf or any other difference is a real difference. Nothing else is waived.
 RUN_VARIANT = (
     'authority_chain.restore_sha256',
-    'configuration_engine_postgres.tests.A09.observed.precision_hash.*',
+    'configuration_engine_postgres.tests.A09.observed.precision_hash.h1',
+    'configuration_engine_postgres.tests.A09.observed.precision_hash.h2',
     'configuration_engine_postgres.tests.F06.observed.*.effective_value_ref',
     'configuration_engine_postgres.tests.F06.observed.*.origin_scope_ref',
     'configuration_engine_postgres.tests.F06.observed.*.valid_until',
@@ -115,8 +116,17 @@ def _shape(value):
     return None
 
 
+def _pattern(pattern):
+    """'*' matches exactly one path segment (a key without '.', '[' or ']'); '[*]' matches one list index."""
+    return re.compile('^' + '.'.join(
+        re.escape(part).replace(re.escape('[*]'), r'\[[0-9]+\]').replace(re.escape('*'), r'[^.\[\]]+') for part in pattern.split('.')) + '$')
+
+
+VARIANT_PATTERNS = tuple(_pattern(p) for p in RUN_VARIANT)
+
+
 def _variant(path):
-    return any(fnmatch.fnmatchcase(path, pattern.replace('[*]', '[[]*[]]')) for pattern in RUN_VARIANT)
+    return any(rx.match(path) for rx in VARIANT_PATTERNS)
 
 
 def _leaves(a, b, path, out):
