@@ -514,6 +514,8 @@ const BAD_SCREENS=[
   {overview:{...VALID_ENTRY,authority:'GrantAuthority'},approval:VALID_ENTRY},
   {overview:{...VALID_ENTRY,lookup:'yes'},approval:VALID_ENTRY},
   {overview:{...VALID_ENTRY,ops:[1]},approval:VALID_ENTRY},
+  {overview:PREVIEW_CATALOG.screens.overview},                                    // review round 1 F2: the approval screen is not listed
+  {overview:{...VALID_ENTRY,group:7},approval:VALID_ENTRY},                       // review round 1 F2: a group that is not text
 ];
 test('PV-C08 a catalog whose screen list is malformed is said as unreadable with a retry in every language; no screen read or command is sent',async()=>{
   for(const p of PROFILE_IDS){
@@ -536,10 +538,11 @@ test('PV-C08 a catalog whose screen list is malformed is said as unreadable with
   }
   // the top level is checked too: ops must be an object of objects and visibility one of the server's words
   for(const body of [{...BUILT_CATALOG,ops:[]},{...BUILT_CATALOG,ops:null},{...BUILT_CATALOG,ops:{status:'read'}},{...BUILT_CATALOG,visibility:'EVERYTHING'},
-    (({ops,...rest})=>rest)(BUILT_CATALOG)]){
-    const {section,server,options,retry}=await mounted();
+    (({ops,...rest})=>rest)(BUILT_CATALOG)])for(const p of PROFILE_IDS){
+    const t=createLanguage(bundle,p).t;
+    const {section,server,options,retry}=await mounted(60000,p);
     await server.answer('catalog',{status:200,body});
-    assert.deepEqual(options(),[]);assert.ok(section.text.includes(T('ws.catalogBad'))&&retry(),JSON.stringify(body));
+    assert.deepEqual(options(),[]);assert.ok(section.text.includes(t('ws.catalogBad'))&&retry(t),p+' '+JSON.stringify(body));
     assert.deepEqual(server.calls,['catalog']);
   }
 });
@@ -590,5 +593,76 @@ test('PV-C10 a status or authority answer of {} or [] is not answered in every l
     await server.answer('my_authority',{status:200,body:{rows:[]}});await server.answer('status',{status:200,body:{rows:[]}});
     assert.ok(!section.text.includes(t('ws.err.unavailable')),'rows:[] is a valid empty answer, not a failure: '+p);
     assert.ok(!section.text.includes(t('ws.loading')),p);
+  }
+});
+
+// Review round 1 (independent, 16 Dec) F1 and F3: an answer to an older request (before a retry, or for the workspace left) is never drawn,
+// in every language; a workspace switch after a malformed catalog clears its failure and asks the new workspace only.
+async function mountedTwo(profile,slowMs=60000){
+  const {mountWorkspace}=await import('../web/workspace.js');
+  const realFetch=globalThis.fetch;globalThis.fetch=async()=>({json:async()=>bundle});
+  const section=fakeDocument(),server=fakeServer();
+  const ws=mountWorkspace(section,{catalogSlowMs:slowMs});
+  await ws.setProfile(profile);globalThis.fetch=realFetch;
+  ws.connect({workspaces:[{tenant_id:'a',scope_id:'sa',name:'A'},{tenant_id:'b',scope_id:'sb',name:'B'}],post:server.post});
+  await tick();
+  const screenOptions=()=>{const nav=section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-screen');return nav?nav.all.filter(n=>n.tagName==='OPTION').map(n=>n.value):[];};
+  const pick=async i=>{const sel=section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-workspace');assert.ok(sel,'the workspace picker is shown');sel.value=String(i);sel.listeners.change.forEach(f=>f());await tick();};
+  return {section,server,screenOptions,pick};
+}
+const release=async(server,i,r)=>{const w=server.waiting.splice(i,1)[0];w.resolve(r);await tick();return w;};
+test('PV-C11 a catalog answer from before a retry is ignored, malformed or valid, in every language',async()=>{
+  for(const p of PROFILE_IDS){
+    const t=createLanguage(bundle,p).t;
+    // the first (slow) request answers malformed after the retry was sent: it is not shown; the retry's valid answer is drawn
+    let m=await mounted(5,p);
+    await tick(20);assert.ok(m.retry(t),'slow: a retry is offered');
+    m.retry(t).listeners.click.forEach(f=>f());await tick();
+    assert.deepEqual(m.server.calls,['catalog','catalog']);
+    await release(m.server,0,{status:200,body:{...BUILT_CATALOG,screens:{overview:null}}});
+    assert.ok(!m.section.text.includes(t('ws.catalogBad')),p+': the stale malformed answer is not shown');
+    assert.ok(m.section.text.includes(t('ws.loading')),p+': the retry is still loading');
+    assert.deepEqual(m.options(),[]);
+    await m.server.answer('catalog',{status:200,body:BUILT_CATALOG});
+    assert.deepEqual(m.options(),['overview','approval'],p);
+    // the retry answers malformed first; the first request's valid answer then arrives late: it is not drawn
+    m=await mounted(5,p);
+    await tick(20);m.retry(t).listeners.click.forEach(f=>f());await tick();
+    await m.server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens:{overview:[]}}});
+    assert.ok(m.section.text.includes(t('ws.catalogBad'))&&m.retry(t),p);
+    await release(m.server,0,{status:200,body:BUILT_CATALOG});
+    assert.deepEqual(m.options(),[],p+': a stale valid catalog is not drawn');
+    assert.ok(m.section.text.includes(t('ws.catalogBad'))&&m.retry(t),p+': the current failure stays, with its retry');
+    assert.ok(m.server.calls.every(op=>op==='catalog'),'nothing but the catalog is asked: '+m.server.calls);
+  }
+});
+test('PV-C12 a workspace switch after a malformed catalog clears the failure and asks the new workspace; stale answers of the old one are ignored',async()=>{
+  for(const p of PROFILE_IDS){
+    const t=createLanguage(bundle,p).t;
+    const {section,server,screenOptions,pick}=await mountedTwo(p);
+    assert.equal(server.waiting.at(-1).body.tenant_id,'a');
+    await server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens:{overview:[]}}});
+    assert.ok(section.text.includes(t('ws.catalogBad')),p);assert.deepEqual(screenOptions(),[]);
+    await pick(1);
+    assert.ok(!section.text.includes(t('ws.catalogBad')),p+': the old failure is gone');
+    assert.ok(section.text.includes(t('ws.loading')),p+': the new workspace is loading');
+    assert.equal(server.waiting.at(-1).op,'catalog');assert.equal(server.waiting.at(-1).body.tenant_id,'b','the catalog is asked for the new workspace');
+    await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+    assert.deepEqual(screenOptions(),['overview','approval'],p);
+    assert.ok(server.waiting.filter(w=>w.op!=='catalog').every(w=>w.body.tenant_id==='b'),'the reads go to the new workspace');
+    // back to A while B's reads are pending: B's late answers (malformed or not) are not drawn for A
+    await pick(0);
+    const stale=server.waiting.filter(w=>w.body.tenant_id==='b');assert.ok(stale.length>=2,'B still has pending reads');
+    for(const w of stale){server.waiting.splice(server.waiting.indexOf(w),1);w.resolve({status:200,body:{}});}
+    await tick();
+    assert.ok(!section.text.includes(t('ws.err.unavailable')),p+': a stale read of the workspace left is not shown');
+    assert.deepEqual(screenOptions(),[],p+': A has no catalog yet');assert.ok(section.text.includes(t('ws.loading')),p);
+    await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+    assert.equal(server.waiting.at(-1).body.tenant_id,'a');
+    assert.deepEqual(screenOptions(),['overview','approval'],p);
+    assert.ok(!section.text.includes(t('ws.err.unavailable')),p+': A is drawn without B\'s late answers while its own reads are pending');
+    await server.answer('status',{status:200,body:{rows:[]}});await server.answer('my_authority',{status:200,body:{rows:[]}});
+    assert.ok(!section.text.includes(t('ws.err.unavailable'))&&!section.text.includes(t('ws.loading')),p+': A\'s own valid empty answers');
+    assert.ok(server.calls.every(op=>['catalog','status','my_authority'].includes(op)),'no command is sent: '+server.calls);
   }
 });
