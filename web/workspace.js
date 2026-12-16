@@ -315,8 +315,10 @@ export function isDemoEnvironment(row) {
 // catalog lists, and nothing before that catalog arrives; it never decides what is shown. On the preview the server lists only what is
 // deployed; locally it lists everything (held steps shown disabled with their reason, as before). An op the catalog lists that is not one of
 // the screen's own commands is ignored. Returns the shown screens in registry order, each with a view that keeps only the listed parts.
+// A catalog is an object whose screens is a list keyed by screen id (an object, not an array); anything else is not a catalog.
+export const isCatalog = catalog => !!catalog && typeof catalog === 'object' && !Array.isArray(catalog) && typeof catalog.screens === 'object' && catalog.screens !== null && !Array.isArray(catalog.screens);
 export function shownScreens(catalog) {
-  const listed = catalog && typeof catalog.screens === 'object' && catalog.screens !== null && !Array.isArray(catalog.screens) ? catalog.screens : null;
+  const listed = isCatalog(catalog) ? catalog.screens : null;
   if (!listed) return [];
   return SCREENS.filter(s => Object.hasOwn(listed, s.id) && listed[s.id] && typeof listed[s.id] === 'object').map(s => {
     const c = listed[s.id], ops = new Set(Array.isArray(c.ops) ? c.ops : []), facts = Array.isArray(c.authority) ? c.authority : [];
@@ -416,6 +418,9 @@ export function mountWorkspace(section, deps = {}) {
   let bundle = null, lang = null, profile = null, conn = null, ws = null, screenId = 'overview', catalog = null;
   const data = new Map(), authority = new Map(), forms = new Map(), results = new Map(), openCards = new Set(); // open cards survive a re-render (language switch)
   let busy = false, loadVersion = 0, skew = 0; // skew: server clock minus device clock, from each response's Date header
+  // IR-UI-PREVIEW-01: a catalog that has not answered after this long is said to be slow (with a retry); it is still drawn when it arrives.
+  const catalogSlowMs = Number.isFinite(deps.catalogSlowMs) ? deps.catalogSlowMs : 8000;
+  let catalogSlow = false;
   // Offline: nothing is sent while the device says it is offline; typed entries stay on the screen (MC04 §7: clear not-committed status).
   const win = doc.defaultView;
   let online = win?.navigator?.onLine !== false;
@@ -557,9 +562,17 @@ export function mountWorkspace(section, deps = {}) {
     try {
       // The server's catalog first: it says which screens and steps exist here (M1b preview rule); nothing is read for a screen it does not list.
       if (!catalog) {
-        const cat = await post('catalog', {});
+        data.delete('catalog'); catalogSlow = false;
+        const slow = setTimeout(() => { if (v === loadVersion && !catalog) { catalogSlow = true; render(); } }, catalogSlowMs);
+        let cat;
+        try { cat = await post('catalog', {}); } finally { clearTimeout(slow); }
         if (v !== loadVersion) return;
-        if (cat.status === 200) catalog = cat.body; else data.set('catalog', cat);
+        catalogSlow = false;
+        // IR-UI-PREVIEW-01: only a screen list is a catalog; anything else is said as an unreadable answer, never left as endless loading.
+        if (cat?.status === 200 && isCatalog(cat.body)) catalog = cat.body;
+        else data.set('catalog', cat?.status === 200 ? { status: 200, body: null, malformed: true } : cat ?? { status: 503, body: { code: 'unavailable' } });
+        // The listed screens are drawn as soon as the catalog arrives, before any screen read or authority fact answers.
+        render();
       }
       const cur = current();
       if (!cur || cur.screen.link) { data.set('loading', false); render(); return; }
@@ -574,7 +587,7 @@ export function mountWorkspace(section, deps = {}) {
       if (mine?.status === 200) for (const row of mine.body.rows ?? []) authority.set(row.action_key, row);
       if (s.lookup) await loadLookup(v).catch(() => {}); // a lookup failure must not discard the configuration list
       if (v !== loadVersion) return;
-    } catch { if (v !== loadVersion) return; const cur = current(); data.set(cur?.view.read ?? 'catalog', { status: 503, body: { code: 'unavailable' } }); }
+    } catch { if (v !== loadVersion) return; catalogSlow = false; const cur = current(); data.set(cur?.view.read ?? 'catalog', { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
   }
   async function submit(op, fill, fields, formKey) {
@@ -798,10 +811,16 @@ export function mountWorkspace(section, deps = {}) {
       host.append(el('div', { className: demo ? 'ws-demo' : 'ws-demo ws-unverified', role: 'note', 'data-environment': demo ? 'DEMO' : 'UNVERIFIED' },
         el('strong', { className: 'ws-mark', text: t(demo ? 'ws.demoMark' : 'ws.envUnverified') }), el('p', { text: t(demo ? 'ws.demo' : 'ws.envUnverifiedWhy') })));
     }
-    if (!s) { // no catalog yet, or it was refused: nothing is offered (the browser never guesses a screen)
+    if (!s) { // no catalog yet, or it was refused or unreadable: nothing is offered (the browser never guesses a screen)
       const c = data.get('catalog');
-      host.append(c ? el('p', { className: 'ws-bad', role: 'alert', text: t(refusalMessage(c.status, c.body).key) })
-        : catalog ? el('p', { className: 'ws-empty', text: t('ws.empty') }) : el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+      // A failed, unreadable or slow catalog is said in its own words, each with a retry that asks for the catalog again (no command).
+      const retry = () => { const b = el('button', { type: 'button', className: 'ws-retry', text: t('ws.retryList') }); b.addEventListener('click', () => { catalog = null; void load(); }); return b; };
+      if (c) host.append(el('p', { className: 'ws-bad', role: 'alert', text: t(c.malformed ? 'ws.catalogBad' : refusalMessage(c.status, c.body).key) }), retry());
+      else if (catalog) host.append(el('p', { className: 'ws-empty', text: t('ws.empty') }));
+      else {
+        host.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+        if (catalogSlow) host.append(el('p', { className: 'ws-slow', role: 'note', text: t('ws.catalogSlow') }), retry());
+      }
       return;
     }
     host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));

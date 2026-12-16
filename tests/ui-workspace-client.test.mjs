@@ -397,3 +397,89 @@ test('PV-C03 a released catalog that lists the overview but not its status read:
   assert.equal(st.view.read,'staff');
   assert.deepEqual(readsToLoad(st.view,all),{reads:['staff','status'],authority:true},'local: every read, as before');
 });
+
+// ---- IR-UI-PREVIEW-01 (MC07 review 13:32 Dhaka, 16 Dec; Owner 16 Dec 15:09 UTC: the Lead fixes and releases it). The console is mounted on a
+// small stand-in document (no browser) and fed by a fake server whose answers the test releases one by one.
+function fakeDocument(){
+  const win={navigator:{onLine:true},addEventListener(){}};
+  class Node{
+    constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.attrs={};this.listeners={};this.dataset={};this.textContent='';
+      this.className='';this.id='';this.hidden=false;this.value='';this.selected=false;this.disabled=false;this.open=false;this.type='';}
+    setAttribute(k,v){this.attrs[k]=String(v);} getAttribute(k){return this.attrs[k]??null;}
+    append(...kids){for(const k of kids)this.children.push(typeof k==='string'?Object.assign(new Node('#text'),{textContent:k}):k);}
+    replaceChildren(...kids){this.children=[];this.append(...kids);}
+    addEventListener(e,f){(this.listeners[e]??=[]).push(f);}
+    querySelector(){return null;} querySelectorAll(){return [];}
+    get all(){return [this,...this.children.flatMap(c=>c.all)];}
+    get text(){return this.textContent+this.children.map(c=>c.text).join('');}
+  }
+  const doc={defaultView:win,createElement:t=>new Node(t)};
+  const section=new Node('section');section.ownerDocument=doc;
+  return section;
+}
+function fakeServer(){
+  const calls=[],waiting=[];
+  const post=(op,body)=>new Promise(resolve=>{calls.push(op);waiting.push({op,body,resolve});});
+  const answer=async(op,r)=>{const i=waiting.findIndex(w=>w.op===op);assert.ok(i>=0,'a request for '+op+' is waiting: '+waiting.map(w=>w.op));
+    waiting.splice(i,1)[0].resolve(r);await new Promise(r=>setTimeout(r,0));};
+  return {calls,waiting,post,answer};
+}
+const tick=(ms=0)=>new Promise(r=>setTimeout(r,ms));
+const OVERVIEW=SCREENS.find(s=>s.id==='overview');
+const PREVIEW_CATALOG={visibility:'RELEASED_ONLY',ops:{status:{kind:'read',outcome:'SUPPORTED'},my_authority:{kind:'read',outcome:'SUPPORTED'}},
+  screens:{overview:{group:'B02',ops:[],lookup:false,authority:OVERVIEW.authority??[]},approval:{group:'B02',ops:[],lookup:false,authority:[]}}};
+const T=createLanguage(bundle,'EN').t;
+async function mounted(slowMs=60000){
+  const {mountWorkspace}=await import('../web/workspace.js');
+  globalThis.fetch=async()=>({json:async()=>bundle});
+  const section=fakeDocument(),server=fakeServer();
+  const ws=mountWorkspace(section,{catalogSlowMs:slowMs});
+  await ws.setProfile('EN');
+  ws.connect({workspaces:[{tenant_id:'t',scope_id:'s',name:'Demo'}],post:server.post});
+  await tick();
+  const options=()=>section.all.filter(n=>n.tagName==='OPTION').map(n=>n.value);
+  const retry=()=>section.all.find(n=>n.tagName==='BUTTON'&&n.text===T('ws.retryList'));
+  return {section,server,options,retry};
+}
+test('PV-C04 the listed screens are drawn as soon as a valid catalog arrives, while status and my_authority are still unanswered',async()=>{
+  const {section,server,options}=await mounted();
+  assert.deepEqual(server.calls,['catalog']);
+  assert.deepEqual(options(),[],'nothing is offered before the catalog');
+  await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+  assert.deepEqual(options(),['overview','approval'],'the catalog\'s screens are offered while the screen reads are pending');
+  assert.ok(server.waiting.some(w=>w.op==='status')&&server.waiting.some(w=>w.op==='my_authority'),'the reads are still pending');
+  assert.ok(section.text.includes(T('ws.screen.overview')),'the screen itself is drawn');
+  await server.answer('status',{status:200,body:{rows:[]}});await server.answer('my_authority',{status:200,body:{rows:[]}});
+  assert.deepEqual(options(),['overview','approval']);
+  assert.ok(!section.text.includes(T('ws.loading')),'loading ends once the reads answer');
+});
+test('PV-C05 a catalog answer that is not a screen list is said as such, never as endless loading, and can be asked again',async()=>{
+  for(const body of [null,{},{screens:[]},'x']){
+    const {section,server,options,retry}=await mounted();
+    await server.answer('catalog',{status:200,body});
+    assert.deepEqual(options(),[]);
+    assert.ok(section.text.includes(T('ws.catalogBad')),'malformed catalog is named: '+JSON.stringify(body));
+    assert.ok(!section.text.includes(T('ws.loading')),'not left loading: '+JSON.stringify(body));
+    assert.ok(retry(),'a retry is offered');
+    retry().listeners.click.forEach(f=>f());await tick();
+    assert.deepEqual(server.calls,['catalog','catalog'],'retry asks for the catalog again and nothing else');
+    await server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+    assert.deepEqual(options(),['overview','approval']);
+  }
+});
+test('PV-C06 a refused or failed catalog shows its own message with a retry; a slow one says so with a retry and still draws on arrival',async()=>{
+  let m=await mounted();
+  await m.server.answer('catalog',{status:503,body:{code:'unavailable'}});
+  assert.ok(m.section.text.includes(T('ws.err.unavailable'))&&m.retry()&&!m.section.text.includes(T('ws.catalogBad')));
+  m=await mounted();
+  m.server.waiting[0].resolve(Promise.reject(new Error('network')));await tick();
+  assert.ok(m.section.text.includes(T('ws.err.unavailable'))&&m.retry(),'a network failure is said, with a retry');
+  m=await mounted(5);
+  assert.ok(!m.section.text.includes(T('ws.catalogSlow')));
+  await tick(20);
+  assert.ok(m.section.text.includes(T('ws.catalogSlow'))&&m.retry(),'a slow catalog is said separately, with a retry');
+  await m.server.answer('catalog',{status:200,body:PREVIEW_CATALOG});
+  assert.deepEqual(m.options(),['overview','approval']);
+  assert.ok(!m.section.text.includes(T('ws.catalogSlow')),'the slow note goes once the list arrives');
+  assert.ok(m.server.calls.every(op=>['catalog','status','my_authority'].includes(op)),'no command is ever sent: '+m.server.calls);
+});

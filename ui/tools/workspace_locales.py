@@ -185,6 +185,10 @@ ROWS = [
   ('ws.loading', S, [], {}, 'Loading…', 'লোড হচ্ছে…', 'লোড হচ্ছে…'),
   ('ws.sending', S, [], {}, 'Sending to the server…', 'সার্ভারে পাঠানো হচ্ছে…', 'Server-এ পাঠানো হচ্ছে…'),
   ('ws.empty', M, [], {}, 'Nothing here yet.', 'এখানে এখনো কিছু নেই।', 'এখানে এখনো কিছু নেই।'),
+  # IR-UI-PREVIEW-01: the screen list (server catalog) slow, unreadable, and asked again
+  ('ws.catalogSlow', S, [], {}, 'The screen list is taking longer than usual. You can wait or try again.', 'স্ক্রিনের তালিকা আসতে স্বাভাবিকের চেয়ে বেশি সময় লাগছে। অপেক্ষা করুন বা আবার চেষ্টা করুন।', 'Screen-এর তালিকা আসতে স্বাভাবিকের চেয়ে বেশি সময় লাগছে। অপেক্ষা করুন বা আবার চেষ্টা করুন।'),
+  ('ws.catalogBad', E, [], {}, 'The screen list could not be read. Try again; nothing was changed.', 'স্ক্রিনের তালিকা পড়া যায়নি। আবার চেষ্টা করুন; কিছুই বদলানো হয়নি।', 'Screen-এর তালিকা পড়া যায়নি। আবার চেষ্টা করুন; কিছুই বদলানো হয়নি।'),
+  ('ws.retryList', L, [], {}, 'Try again', 'আবার চেষ্টা করুন', 'Try again'),
   ('ws.actions', H, [], {}, 'What you can do', 'আপনি যা করতে পারেন', 'Actions'),
   ('ws.members', H, [], {}, 'Members', 'সদস্যরা', 'Members'),
   ('ws.choose', L, [], {}, 'Choose…', 'বেছে নিন…', 'Choose…'),
