@@ -6,7 +6,7 @@ validator that joins them. It fails closed unless:
 - every part reports exit 0;
 - every part names the same head SHA, tree, run id, run attempt and manifest digest, and these equal the values passed in;
 - every part carries exactly its own receipt keys;
-- the server version, image and migration ledger are identical across parts.
+- the server version, image and migration ledger (read back from a migrated database) are identical across parts.
 The joined receipt is then checked by tools/b02_gates.validate, the same strict validator as the full suite, so a missing case, a
 failed or skipped result, or a changed expected outcome fails exactly as it does today. The pilot never replaces the controlling
 full-suite b01 gate.
@@ -14,10 +14,14 @@ full-suite b01 gate.
 usage:
   ci_shards.py join <dir> <sha> <tree> <run_id> <run_attempt>   writes the joined receipt to stdout
   ci_shards.py compare <joined.json> <full.json>               old/new equivalence on one frozen candidate
+  ci_shards.py benchmark <joined.json> <all_dir> <sha> <tree> <run_id> <run_attempt>
+                                                               the full-suite part of the same run: identity, exit 0, then compare
   ci_shards.py manifest                                        prints the manifest digest a part records
 """
+import fnmatch
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -57,7 +61,7 @@ def join(directory, sha, tree, run_id, run_attempt):
     want = {'sha': sha, 'tree': tree, 'run_id': str(run_id), 'run_attempt': str(run_attempt), 'manifest': manifest_digest()}
     for name in PARTS:
         meta, receipt = parts[name]
-        if meta.get('exit') != 0:
+        if type(meta.get('exit')) is not int or meta['exit'] != 0:
             raise ValueError(f"part {name} did not pass (exit {meta.get('exit')!r})")
         for field, value in want.items():
             if str(meta.get(field)) != value:
@@ -83,11 +87,75 @@ def join(directory, sha, tree, run_id, run_attempt):
     return joined
 
 
+# Run-variant leaves: values that differ between two full-suite runs of one unchanged tree because the run itself makes them (random ids,
+# wall-clock times, process ids, digests over run-made rows). Observed by comparing two local full runs of tree 228e7597 (16 Dec): these
+# leaves and no others differed. A leaf listed here may differ only if both values have the same shape (uuid, timestamp, sha256 hex or
+# integer); a different shape, a missing leaf or any other difference is a real difference. Nothing else is waived.
+RUN_VARIANT = (
+    'authority_chain.restore_sha256',
+    'configuration_engine_postgres.tests.A09.observed.precision_hash.*',
+    'configuration_engine_postgres.tests.F06.observed.*.effective_value_ref',
+    'configuration_engine_postgres.tests.F06.observed.*.origin_scope_ref',
+    'configuration_engine_postgres.tests.F06.observed.*.valid_until',
+    'configuration_engine_postgres.tests.F07.observed.*.effective_value_ref',
+    'configuration_engine_postgres.tests.F07.observed.*.origin_scope_ref',
+    'root_contention[*].holder_pid',
+    'root_contention[*].waiter_pid',
+)
+SHAPES = (('uuid', re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')),
+          ('timestamp', re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$')),
+          ('sha256', re.compile(r'^[0-9a-f]{64}$')))
+
+
+def _shape(value):
+    if isinstance(value, int) and not isinstance(value, bool):
+        return 'integer'
+    if isinstance(value, str):
+        return next((name for name, rx in SHAPES if rx.match(value)), None)
+    return None
+
+
+def _variant(path):
+    return any(fnmatch.fnmatchcase(path, pattern.replace('[*]', '[[]*[]]')) for pattern in RUN_VARIANT)
+
+
+def _leaves(a, b, path, out):
+    if isinstance(a, dict) and isinstance(b, dict):
+        for key in sorted(set(a) | set(b)):
+            sub = f'{path}.{key}' if path else str(key)
+            if key not in a or key not in b:
+                out['different'].append(sub)
+            else:
+                _leaves(a[key], b[key], sub, out)
+    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        for i, (x, y) in enumerate(zip(a, b)):
+            _leaves(x, y, f'{path}[{i}]', out)
+    elif a != b:
+        same_shape = _shape(a) is not None and _shape(a) == _shape(b)
+        out['run_variant' if _variant(path) and same_shape else 'different'].append(path)
+
+
 def compare(joined, full):
-    """Old/new equivalence: the same key set and, key by key, the same value. Every difference is listed; none is waived here."""
-    diffs = sorted(set(joined) ^ set(full))
-    diffs += [k for k in sorted(set(joined) & set(full)) if joined[k] != full[k]]
-    return diffs
+    """Old/new equivalence, leaf by leaf. Returns {'different': [...], 'run_variant': [...]}; equivalent only if 'different' is empty."""
+    out = {'different': [], 'run_variant': []}
+    _leaves(joined, full, '', out)
+    return out
+
+
+def benchmark(joined, directory, sha, tree, run_id, run_attempt):
+    """The old full suite of this same run (part 'all') is held to the same identity as the parts before it is compared."""
+    metas = sorted(Path(directory).glob('**/meta-all.json'))
+    if len(metas) != 1:
+        raise ValueError(f'expected exactly one full-suite part, found {len(metas)}')
+    meta = json.loads(metas[0].read_text())
+    if meta.get('part') != 'all' or type(meta.get('exit')) is not int or meta['exit'] != 0:
+        raise ValueError(f"full suite did not pass (exit {meta.get('exit')!r})")
+    want = {'sha': sha, 'tree': tree, 'run_id': str(run_id), 'run_attempt': str(run_attempt), 'manifest': manifest_digest()}
+    for field, value in want.items():
+        if str(meta.get(field)) != value:
+            raise ValueError(f'full suite: {field} {meta.get(field)!r} is not {value!r} (stale or foreign)')
+    full = json.loads(metas[0].with_name('receipt-all.json').read_text())
+    return compare(joined, full)
 
 
 def main(argv):
@@ -96,9 +164,13 @@ def main(argv):
     elif argv[:1] == ['join'] and len(argv) == 6:
         print(json.dumps(join(*argv[1:]), indent=2))
     elif argv[:1] == ['compare'] and len(argv) == 3:
-        diffs = compare(json.loads(Path(argv[1]).read_text()), json.loads(Path(argv[2]).read_text()))
-        print(json.dumps({'equivalent': not diffs, 'differing_keys': diffs}, indent=2))
-        return 1 if diffs else 0
+        result = compare(json.loads(Path(argv[1]).read_text()), json.loads(Path(argv[2]).read_text()))
+        print(json.dumps(dict(result, equivalent=not result['different']), indent=2))
+        return 1 if result['different'] else 0
+    elif argv[:1] == ['benchmark'] and len(argv) == 7:
+        result = benchmark(json.loads(Path(argv[1]).read_text()), *argv[2:])
+        print(json.dumps(dict(result, equivalent=not result['different']), indent=2))
+        return 1 if result['different'] else 0
     else:
         raise SystemExit(__doc__)
     return 0

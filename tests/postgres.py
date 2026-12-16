@@ -119,8 +119,8 @@ def b04_loop(psql, migration, socket_dir, fixture_env):
     return b04_slices
 
 # CI sharding pilot parts. 'all' is the full suite, unchanged and still the controlling gate. 'core' is everything except the UI and B04
-# loops; 'ui' and 'b04' run one loop each on their own disposable PostgreSQL and also report the server version, image and migration ledger,
-# so the aggregator (tools/ci_shards.py) can require one identical chain across parts before it joins them into one receipt.
+# loops; 'ui' and 'b04' run one loop each on their own disposable PostgreSQL and also report the server version, the image and the migration
+# ledger read back from a database they migrated, so the aggregator (tools/ci_shards.py) can require one identical chain across parts before it joins them into one receipt.
 PARTS = ('all', 'core', 'ui', 'b04')
 
 def suite(part='all'):
@@ -152,10 +152,15 @@ def run_suite(socket_dir, part='all'):
         psql("SELECT 'ops.command_receipt'::regclass;",failure="does not exist")
         migration=migration_sql(root/'migrations')
         if part in ('ui', 'b04'):
-            chain=[f'{i}:{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}' for i,p in enumerate(sorted((root/'migrations').glob('*.sql')),1)]
+            # the ledger this part reports is read back from a database it migrated, and must equal the checked-out chain (as core checks)
+            chain='\n'.join(f'{i}:{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}' for i,p in enumerate(sorted((root/'migrations').glob('*.sql')),1))
+            psql('CREATE DATABASE part_chain'); psql(migration, db='part_chain')
+            read_chain = psql("SELECT sequence||':'||name||':'||sha256 FROM foundation.migration ORDER BY sequence;", db='part_chain')
+            assert read_chain == chain, 'part migration ledger differs from the checked-out chain'
+            psql('DROP DATABASE part_chain WITH (FORCE)')
             part_env = {'PATH': os.environ['PATH'], 'PGPASSFILE': os.devnull}
             loop = {'ui_slices': ui_loop(psql, migration, socket_dir)} if part == 'ui' else {'b04_slices_postgres': b04_loop(psql, migration, socket_dir, part_env)}
-            return dict(loop, postgres=psql("SHOW server_version;"), image=image, migrations=chain)
+            return dict(loop, postgres=psql("SHOW server_version;"), image=image, migrations=read_chain.splitlines())
         psql(migration)
         ledger="SELECT sequence||':'||name||':'||sha256 FROM foundation.migration ORDER BY sequence;"
         expected='\n'.join(f'{i}:{p.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}' for i,p in enumerate(sorted((root/'migrations').glob('*.sql')),1))
