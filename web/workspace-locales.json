@@ -1209,6 +1209,27 @@
    "BN": "এখানে এখনো কিছু নেই।",
    "ENG_BNG": "এখানে এখনো কিছু নেই।"
   },
+  "ws.catalogSlow": {
+   "type": "status",
+   "terms": [],
+   "EN": "The screen list is taking longer than usual. You can wait or try again.",
+   "BN": "স্ক্রিনের তালিকা আসতে স্বাভাবিকের চেয়ে বেশি সময় লাগছে। অপেক্ষা করুন বা আবার চেষ্টা করুন।",
+   "ENG_BNG": "Screen-এর তালিকা আসতে স্বাভাবিকের চেয়ে বেশি সময় লাগছে। অপেক্ষা করুন বা আবার চেষ্টা করুন।"
+  },
+  "ws.catalogBad": {
+   "type": "error",
+   "terms": [],
+   "EN": "The screen list could not be read. Try again; nothing was changed.",
+   "BN": "স্ক্রিনের তালিকা পড়া যায়নি। আবার চেষ্টা করুন; কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "Screen-এর তালিকা পড়া যায়নি। আবার চেষ্টা করুন; কিছুই বদলানো হয়নি।"
+  },
+  "ws.retryList": {
+   "type": "label",
+   "terms": [],
+   "EN": "Try again",
+   "BN": "আবার চেষ্টা করুন",
+   "ENG_BNG": "Try again"
+  },
   "ws.actions": {
    "type": "heading",
    "terms": [],
