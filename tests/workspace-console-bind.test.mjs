@@ -228,3 +228,20 @@ test('UI-B08 released(): where this database cannot bind the subject (no trust k
       e => e instanceof TypeError && e.message === 'restricted_unauthenticated', why);
   }
 });
+// Owner 2026-12-16 ("তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো"): built() lists every op whose every api.* function is deployed and
+// executable here, whether or not this database passes the DEMO gate or can bind the subject. It runs no read, no DEMO gate and no binding:
+// one catalog query, so the listing itself cannot be held up by a read; each call is still refused by the database exactly as before.
+test('UI-B10 built(): every op whose functions are deployed, commands and bound reads included; nothing is run for the caller', async () => {
+  const functions = ['ui_workspace_status', 'ui_staff_authority', 'support_grants', 'ui_parties', 'grant_authority', 'register_party', 'ui_require_demo_environment'];
+  const f = probeSql({functions, demo: false, needsBinding: ['ui_workspace_status', 'ui_staff_authority'], bind: pgError('42501', 'subject assertion refused', 'not_configured')});
+  const a = createWorkspaceConsole(f.sql, async () => 'subject-1', {visibility: 'BUILT'});
+  assert.equal(a.visibility, 'BUILT');
+  assert.equal(a.released, undefined, 'no per-caller probe is offered');
+  assert.deepEqual([...await a.built(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'parties', 'register_party', 'staff', 'status', 'support']);
+  assert.deepEqual(f.calls.filter(c => !(typeof c === 'string' && c.includes('pg_catalog.pg_proc'))), [], 'no binding, no DEMO gate, no read: only the deployment query');
+  const missing = probeSql({functions: ['ui_workspace_status']});
+  assert.deepEqual([...await createWorkspaceConsole(missing.sql, async () => 'subject-1', {visibility: 'BUILT'}).built(AUTH)], ['status'], 'an op with a function not deployed is not listed');
+  await assert.rejects(createWorkspaceConsole(f.sql, async () => null, {visibility: 'BUILT'}).built(AUTH), e => e instanceof TypeError && e.message === 'restricted_unauthenticated');
+  const broken = {begin: () => Promise.reject(new Error('connection reset'))};
+  await assert.rejects(createWorkspaceConsole(broken, async () => 'subject-1', {visibility: 'BUILT'}).built(AUTH), /connection reset/, 'a fault is an outage');
+});

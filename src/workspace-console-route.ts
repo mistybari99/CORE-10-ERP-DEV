@@ -298,22 +298,36 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
 });
 
 // Visibility. ALL (the default: local servers and suites) lists every op, every HELD reason and every screen, as before. RELEASED_ONLY (the
-// composed runtime: the Protected DEV preview) lists only what is deployed in the database the server is connected to: deps.released()
+// composed runtime until 2026-12-16; kept for local suites that select it) lists only what is deployed in the database the server is connected to: deps.released()
 // answers which ops' api.* functions exist there and, for commands and gated reads, whether that database passes the DEMO gate. HELD ops are
 // never listed there (a step that is still held does not appear), and an op that is not listed is refused before the adapter. Hiding is not
 // deleting: the code, the HELD reasons and the local tests stay.
-export type Visibility='ALL'|'RELEASED_ONLY';
+// BUILT (Owner 2026-12-16, "তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো"; the composed runtime since then): every SUPPORTED op whose
+// api.* functions are deployed in the connected database is listed (deps.built()), with no DEMO, bound-subject or per-caller filter: the screens
+// already built are shown. Each call is still decided by the database exactly as before (a command meets the DEMO gate, a read that needs a
+// bound subject answers HELD). HELD and REAL_ONLY steps stay unlisted, and an unlisted op is refused before the adapter, as in RELEASED_ONLY.
+// Disclosed (review r1 S2): in BUILT a B04 (PROVISIONAL) screen is shown once one of its SUPPORTED writers is deployed in the connected
+// database, not once it is released; the hosted database carries only canonical (merged and applied) migrations, and each such writer is still
+// refused there by the DEMO gate.
+export type Visibility='ALL'|'RELEASED_ONLY'|'BUILT';
 export interface WorkspaceConsoleDeps{
   read(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>):Promise<unknown>;
   command(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>,idempotencyKey:string):Promise<Record<string,unknown>>;
   readonly visibility?:Visibility;
   // place: given for the catalog only; the adapter then also runs each released read for this caller there (M1b P1 rework).
   released?(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>;
+  // BUILT: the ops whose every api.* function is deployed and executable here (deployment only; nothing is run for the caller).
+  built?(authorization:string):Promise<ReadonlySet<string>>;
 }
 // The ops shown: in RELEASED_ONLY only SUPPORTED ops the probe names; with no probe, or any other visibility value, nothing (fail closed).
 async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>{
   const all=Object.keys(CONSOLE_OPS);
   if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
+  if(deps.visibility==='BUILT'){
+    if(typeof deps.built!=='function')throw new Error('unavailable');
+    const b=await deps.built(authorization);
+    return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&b.has(op)));
+  }
   if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
   const r=await (place===undefined?deps.released(authorization):deps.released(authorization,place));
   return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&r.has(op)));
@@ -327,7 +341,8 @@ function screensOf(ops:ReadonlySet<string>){
   for(const [id,s] of Object.entries(CONSOLE_SCREENS)){
     const shown=Object.entries(s.ops).filter(([op,sources])=>ops.has(op)&&sources.every(x=>ops.has(x))).map(([op])=>op);
     if(!s.link&&!s.always&&(s.read?!ops.has(s.read):!shown.length))continue;
-    // B04 (PROVISIONAL) screens stay hidden until one of their writers is released, even when their read is deployed (review round 1 F1).
+    // B04 (PROVISIONAL) screens stay hidden until one of their writers is listed (released, or in BUILT deployed), even when their read is
+    // deployed (review round 1 F1).
     if(s.group==='B04'&&!shown.length)continue;
     out[id]={group:s.group,ops:shown,lookup:!!s.lookup&&ops.has(s.lookup),authority:ops.has('my_authority')?(s.authority??[]).filter(k=>actions.has(k)):[]};
   }
@@ -453,7 +468,7 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
-      return {status:200,body:{visibility:all?'ALL':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
+      return {status:200,body:{visibility:all?'ALL':deps.visibility==='BUILT'?'BUILT':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
         ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}])),
         screens:screensOf(ops)}};
     }
