@@ -315,10 +315,19 @@ export function isDemoEnvironment(row) {
 // catalog lists, and nothing before that catalog arrives; it never decides what is shown. On the preview the server lists only what is
 // deployed; locally it lists everything (held steps shown disabled with their reason, as before). An op the catalog lists that is not one of
 // the screen's own commands is ignored. Returns the shown screens in registry order, each with a view that keeps only the listed parts.
-// A catalog is an object whose screens is a list keyed by screen id (an object, not an array); anything else is not a catalog.
-export const isCatalog = catalog => !!catalog && typeof catalog === 'object' && !Array.isArray(catalog) && typeof catalog.screens === 'object' && catalog.screens !== null && !Array.isArray(catalog.screens);
+// IR-UI-PREVIEW-01 (MC07 reviews 21:14 and 21:31): a catalog is taken only in the shape the server sends (src/workspace-console-route.ts):
+// a known visibility, an ops object of objects, and a screens object (not an array) that lists the overview and approval screens (the
+// server always lists both), every listed entry being {group: text, ops: [text], lookup: yes/no, authority: [text]}. One malformed entry
+// makes the whole answer unreadable: the browser never guesses which part of a broken list is right.
+const plainObject = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const texts = x => Array.isArray(x) && x.every(v => typeof v === 'string');
+const catalogEntry = c => plainObject(c) && typeof c.group === 'string' && texts(c.ops) && typeof c.lookup === 'boolean' && texts(c.authority);
+export const isCatalog = catalog => plainObject(catalog) && ['ALL', 'BUILT', 'RELEASED_ONLY'].includes(catalog.visibility)
+  && plainObject(catalog.ops) && Object.values(catalog.ops).every(plainObject)
+  && plainObject(catalog.screens) && Object.hasOwn(catalog.screens, 'overview') && Object.hasOwn(catalog.screens, 'approval')
+  && Object.values(catalog.screens).every(catalogEntry);
 export function shownScreens(catalog) {
-  const listed = isCatalog(catalog) ? catalog.screens : null;
+  const listed = plainObject(catalog) && plainObject(catalog.screens) ? catalog.screens : null;
   if (!listed) return [];
   return SCREENS.filter(s => Object.hasOwn(listed, s.id) && listed[s.id] && typeof listed[s.id] === 'object').map(s => {
     const c = listed[s.id], ops = new Set(Array.isArray(c.ops) ? c.ops : []), facts = Array.isArray(c.authority) ? c.authority : [];
@@ -554,8 +563,10 @@ export function mountWorkspace(section, deps = {}) {
     }
     return card;
   }
-  // A read answered 200 without a row list (an unreadable body) is shown as not answered, never drawn from (the console must not go blank).
-  const readable = r => r?.status === 200 && !(r.body && typeof r.body === 'object' && (r.body.rows === undefined || Array.isArray(r.body.rows)))
+  // A read answered 200 without a row list (an unreadable body: null, {}, [], text, or rows that are not a list) is shown as not answered,
+  // never drawn from as an empty list (the console must not go blank). Every read load() asks answers {rows: [...]} (the configuration
+  // lookup is loaded separately); only {rows: []} is a valid empty answer.
+  const readable = r => r?.status === 200 && !(plainObject(r.body) && Array.isArray(r.body.rows))
     ? { status: 503, body: { code: 'unavailable' } } : r;
   async function load() {
     if (!conn || !ws) return;
