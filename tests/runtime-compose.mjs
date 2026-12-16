@@ -100,12 +100,24 @@ assert.ok(wsCat.body.screens.parties.ops.includes('register_party'),'the built c
 // the database still decides each call: status needs a bound subject (HELD here); a command is refused by the DEMO gate, nothing written
 const st=await post(app,'/api/v1/workspace/status','owner',{tenant_id:T,scope_id:R});
 assert.deepEqual([st.status,st.body.code],[409,'held'],'status '+JSON.stringify(st.body));
-const before=await sql`SELECT count(*)::int AS n FROM ops.command_receipt`;
+const census=()=>sql`SELECT (SELECT count(*) FROM ops.command_receipt)::int AS receipts,(SELECT count(*) FROM mdm.party)::int AS parties,(SELECT count(*) FROM aud.audit_record)::int AS audit`;
+const before=await census();
 const cmd=await post(app,'/api/v1/workspace/register_party','owner',{tenant_id:T,scope_id:R,idempotency_key:'rc-built',input:{party_name:'DEMO Supplier A',role_key:'SUPPLIER'}});
 assert.deepEqual([cmd.status,cmd.body.code,cmd.body.reason],[409,'held','ENVIRONMENT_NOT_DEMO'],'command '+JSON.stringify(cmd.body));
-assert.deepEqual(await sql`SELECT count(*)::int AS n FROM ops.command_receipt`,before,'nothing written');
+assert.deepEqual(await census(),before,'nothing written: no receipt, no party, no audit event');
 const hidden=await post(app,'/api/v1/workspace/stage_opening','owner',{tenant_id:T,scope_id:R,idempotency_key:'rc-hidden',input:{}});
 assert.equal(hidden.status,403);assert.equal(hidden.body.reason,'NOT_RELEASED');
+// the listing follows what the runtime role can execute (review r1 S1): withdraw EXECUTE on one deployed read from the app role, compose a fresh
+// runtime (a fresh 30 s catalog cache) and exactly the ops that need it disappear while every other built op stays; restore the grant after.
+const gone=Object.keys(OP_FUNCTIONS).filter(op=>(OP_FUNCTIONS[op]??[]).includes('api.ui_parties'));
+assert.ok(gone.length>=1&&gone.every(op=>builtOps.includes(op)),'api.ui_parties backs a listed op');
+await sql`REVOKE EXECUTE ON FUNCTION api.ui_parties(text,uuid,uuid) FROM c10_app_writer`;
+try{
+  const narrowed=await listen(composeRuntime(cfg,{createApp,sql:appSql,ceremonySql:sql,auth:stubAuth}).app);
+  const nCat=await post(narrowed,'/api/v1/workspace/catalog','owner',{tenant_id:T,scope_id:R});assert.equal(nCat.status,200);
+  assert.deepEqual(Object.keys(nCat.body.ops).sort(),builtOps.filter(op=>!gone.includes(op)).sort(),'only the ops backed by the withdrawn function disappear');
+  await new Promise(r=>narrowed.close(r));
+}finally{await sql`GRANT EXECUTE ON FUNCTION api.ui_parties(text,uuid,uuid) TO c10_app_writer`;}
 results.workspace_console={visibility:wsCat.body.visibility,ops:Object.keys(wsCat.body.ops).length,screens:shownScreens.length,status_read:st.body.code,command:cmd.body.reason,hidden_step:hidden.body.reason};
 results.composed={workspaces:'server-resolved',mandatory_from_registry:true,saved_not_effective:true,unauthorized:403};
 

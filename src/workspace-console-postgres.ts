@@ -330,7 +330,8 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   };
   // BUILT (Owner 2026-12-16): the ops whose every api.* function is deployed and executable by this role, for a verified subject. One catalog
   // query, read once per 30 s per server instance; no binding, no DEMO gate and no read is run for the caller, so the listing cannot be held up
-  // or hidden by a read. Each call is still refused by the database exactly as before.
+  // or hidden by a read. Each call is still refused by the database exactly as before. Functions are matched by name: if only one overload of a
+  // name were executable the op would be listed and its call would still fail closed (42501 -> 403, 42883 -> 503), as with released().
   let deployed:{at:number;fns:ReadonlySet<string>}|null=null;
   const built=async(authorization:string):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
