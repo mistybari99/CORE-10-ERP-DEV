@@ -4125,11 +4125,12 @@
    "trust": 403
   },
   "workspace_console": {
-   "hidden_command": "NOT_RELEASED",
-   "ops": 0,
-   "reads": {},
-   "screens": 2,
-   "visibility": "RELEASED_ONLY"
+   "command": "ENVIRONMENT_NOT_DEMO",
+   "hidden_step": "NOT_RELEASED",
+   "ops": 71,
+   "screens": 23,
+   "status_read": "held",
+   "visibility": "BUILT"
   }
  },
  "settings_authority_postgres": {

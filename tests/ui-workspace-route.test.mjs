@@ -292,3 +292,43 @@ test('PV-07 a probe fault that is not "not signed in" is an outage, never not_au
     assert.equal(calls.filter(c=>c[0]!=='released').length,0);
   }
 });
+
+// ---- Owner 2026-12-16 (Asia/Dhaka, Lead 5 session): "তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো" — the screens already built are
+// shown in the real preview. BUILT visibility (the composed runtime since then) lists every SUPPORTED op whose api.* functions are deployed in
+// the connected database, with no DEMO, bound-subject or per-caller answer filter; the server still refuses at call time exactly as before (the
+// DEMO gate refuses a command, a read that needs a bound subject answers HELD). HELD and REAL_ONLY steps stay unlisted; unlisted ops stay refused
+// before the adapter; no probe, a failing probe or an unknown value still fails closed. Supersedes the M1b P1 per-caller listing on the preview.
+const built=(ops,over={})=>{const {deps,calls}=fakes(over);return {calls,route:createWorkspaceConsoleRoute({...deps,visibility:'BUILT',
+  built:async(...args)=>{calls.push(['built',...args]);if(over.builtThrows)throw over.builtThrows;return new Set(ops);}})};};
+test('PV-09 built visibility: every deployed SUPPORTED op is listed, commands included; the catalog asks deployment only, never a per-caller probe',async()=>{
+  const ops=[...B02_READS,...B03_READS,'register_party','register_item','publish_conversion','grant_authority','resolve_effective_configuration','stage_opening',
+    'register_party_person','release_commitment','treasury'];
+  const {route,calls}=built(ops);
+  const r=await post(route,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(r.status,200);assert.equal(r.body.visibility,'BUILT');
+  assert.deepEqual(calls,[['built',AUTH]],'deployment only: no place, no read run for this caller');
+  assert.deepEqual(Object.keys(r.body.ops).sort(),ops.filter(o=>CONSOLE_OPS[o].outcome==='SUPPORTED').sort());
+  assert.equal(r.body.ops.stage_opening,undefined,'a HELD step is never listed');assert.equal(r.body.ops.register_party_person,undefined);
+  assert.equal(r.body.ops.register_party.kind,'command','a built command is listed (the server still refuses it without the DEMO marker)');
+  assert.deepEqual(r.body.screens.parties,{group:'B03',ops:['register_party'],lookup:false,authority:['RegisterParty']});
+  assert.deepEqual(r.body.screens.staff.ops,['grant_authority']);
+  assert.ok(r.body.screens.overview&&r.body.screens.approval&&r.body.screens.units&&r.body.screens.openings);
+  assert.deepEqual(r.body.screens.b04_treasury,{group:'B04',ops:['release_commitment'],lookup:false,authority:['ReleaseCommitment']});
+  // a listed op reaches the adapter; an unlisted one is refused before it, the same way as RELEASED_ONLY
+  assert.equal((await post(route,'register_party',{tenant_id:T,scope_id:S,input:{party_name:'DEMO Supplier A',role_key:'SUPPLIER'},idempotency_key:'pv-09'})).status,200);
+  assert.deepEqual(await post(route,'b04_books',{tenant_id:T,scope_id:S}),{status:403,body:{code:'held',reason:'NOT_RELEASED',effect_refs:[]}});
+  assert.deepEqual(calls.filter(c=>c[0]!=='built').map(c=>c[0]),['command']);
+  assert.deepEqual(calls.filter(c=>c[0]==='built'),[['built',AUTH],['built',AUTH],['built',AUTH]]);
+});
+test('PV-10 built visibility fails closed: no probe, a failing probe or a signed-out caller shows nothing and calls nothing',async()=>{
+  const {deps,calls}=fakes();
+  const noProbe=createWorkspaceConsoleRoute({...deps,visibility:'BUILT'});
+  assert.deepEqual(await post(noProbe,'catalog',{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}});
+  const onlyReleased=createWorkspaceConsoleRoute({...deps,visibility:'BUILT',released:async()=>new Set(B02_READS)});
+  assert.deepEqual(await post(onlyReleased,'status',{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}},'BUILT never falls back to released()');
+  const failing=built(B02_READS,{builtThrows:new Error('connection refused')});
+  assert.deepEqual(await post(failing.route,'catalog',{tenant_id:T,scope_id:S}),{status:503,body:{code:'unavailable',effect_refs:[]}});
+  const unauth=built(B02_READS,{builtThrows:new TypeError('restricted_unauthenticated')});
+  assert.equal((await post(unauth.route,'catalog',{tenant_id:T,scope_id:S})).status,401);
+  assert.equal(calls.length+failing.calls.filter(c=>c[0]!=='built').length+unauth.calls.filter(c=>c[0]!=='built').length,0);
+});

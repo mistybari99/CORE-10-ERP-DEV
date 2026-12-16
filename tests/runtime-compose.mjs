@@ -10,6 +10,8 @@ import postgres from 'postgres';
 import {createApp} from '../src/server.ts';
 import {readRuntimeConfig,composeRuntime,createProviderSessionClient} from '../src/runtime.ts';
 import {SETTINGS_ACTION_KEYS} from '../src/approval-settings-postgres.ts';
+import {CONSOLE_OPS,CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
+import {OP_FUNCTIONS} from '../src/workspace-console-postgres.ts';
 
 const [socketDir,database]=process.argv.slice(2);
 const sql=postgres({host:socketDir,user:'postgres',database,max:6,onnotice:()=>{}});
@@ -76,31 +78,35 @@ const prop=await post(app,'/api/v1/approval-settings/propose','owner',{...ctx,pa
 // saved is never effective: status stays PROPOSED until native publication + adoption exist
 assert.equal((await post(app,'/api/v1/approval-settings/status','owner',ctx)).body.status,'PROPOSED');
 assert.equal((await post(app,'/api/v1/approval-settings/history','outsider',ctx)).status,403);
-// M1b Owner preview rule: the composed runtime (the one the Protected DEV Worker runs) lists only what this database has deployed, decided by
-// the server; with no DEMO marker no command is listed or callable, and no B04 screen exists (its reads are not on canonical).
+// Owner 2026-12-16 ("তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো"): the composed runtime (the one the Protected DEV Worker runs)
+// lists every screen whose backend is built (its api.* functions are deployed here), decided by the server from this database; HELD and
+// REAL_ONLY steps stay unlisted. Here no subject key is pinned and there is no DEMO marker (the Protected DEV condition): the screens are
+// listed, and the database still refuses at call time exactly as before: a read that needs a bound subject answers HELD, a command is refused
+// by the DEMO gate before its writer runs, and nothing is written. Supersedes the M1b P1 per-caller listing (overview and approval only).
 const wsCat=await post(app,'/api/v1/workspace/catalog','owner',{tenant_id:T,scope_id:R});
-assert.equal(wsCat.status,200);assert.equal(wsCat.body.visibility,'RELEASED_ONLY');
-assert.deepEqual(Object.values(wsCat.body.ops).filter(x=>x.kind==='command'||x.outcome!=='SUPPORTED'),[],'no command and no held step listed');
-assert.deepEqual(Object.keys(wsCat.body.screens).filter(id=>id.startsWith('b04_')),[],'no B04 screen');
-const hidden=await post(app,'/api/v1/workspace/register_party','owner',{tenant_id:T,scope_id:R,idempotency_key:'rc-hidden',input:{party_name:'DEMO Supplier A',role_key:'SUPPLIER'}});
-assert.equal(hidden.status,403);assert.equal(hidden.body.reason,'NOT_RELEASED');
-// review round 1 F4: here no subject key is pinned (the Protected DEV condition): every workspace screen needs the status read, which needs a
-// bound subject, so exactly the approval-settings link is listed, and every listed read really answers.
-// M1b P1 rework (Owner, 2026-12-14 02:00 Asia/Dhaka): the Workspace overview and approval settings stay visible; a read is listed only when
-// it actually answers for the signed-in user here. With no subject key pinned, status needs a bound subject (HELD here) and support is
-// refused by the database for this owner (no GrantSupport/RevokeSupport), so no read is listed and both are refused before the database.
-assert.deepEqual(Object.keys(wsCat.body.screens),['overview','approval']);
-const readStatus={};
-for(const [op,x] of Object.entries(wsCat.body.ops))if(x.kind==='read'){const r=await post(app,'/api/v1/workspace/'+op,'owner',{tenant_id:T,scope_id:R});
-  assert.equal(r.status,200,op+' '+JSON.stringify(r.body));readStatus[op]=r.status;}
-assert.deepEqual(readStatus,{},'every listed read answers; here none does');
-// status needs a bound subject: not deployed for this caller, refused before the database. support is deployed; called directly (it is not
-// in the catalog) it answers for itself: the database's own refusal for this owner, never held and never an outage.
+assert.equal(wsCat.status,200);assert.equal(wsCat.body.visibility,'BUILT');
+assert.deepEqual(Object.values(wsCat.body.ops).filter(x=>x.outcome!=='SUPPORTED'),[],'no held or real-only step listed');
+// expected independently: the api functions this app role may execute here, from the catalog (as the owner connection reads it)
+const exec=new Set((await sql`SELECT 'api.'||p.proname AS f FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+  WHERE n.nspname='api' AND pg_catalog.has_function_privilege(${RT},p.oid,'EXECUTE')`).map(r=>r.f));
+const builtOps=Object.keys(CONSOLE_OPS).filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&(OP_FUNCTIONS[op]??[]).length&&OP_FUNCTIONS[op].every(f=>exec.has(f)));
+assert.deepEqual(Object.keys(wsCat.body.ops).sort(),builtOps.sort(),'exactly the built SUPPORTED ops');
+assert.ok(builtOps.length>=40,'the whole built chain, not a handful: '+builtOps.length);
+const shownScreens=Object.keys(wsCat.body.screens);
+for(const id of ['overview','approval','staff','support','configuration','profile','parties','items','units','barcodes','forms','openings','requests'])
+  assert.ok(shownScreens.includes(id),'built screen listed: '+id);
+assert.ok(shownScreens.every(id=>Object.hasOwn(CONSOLE_SCREENS,id)));
+assert.ok(wsCat.body.screens.parties.ops.includes('register_party'),'the built command is shown');
+// the database still decides each call: status needs a bound subject (HELD here); a command is refused by the DEMO gate, nothing written
 const st=await post(app,'/api/v1/workspace/status','owner',{tenant_id:T,scope_id:R});
-assert.deepEqual([st.status,st.body.reason],[403,'NOT_RELEASED'],'status');
-const sp=await post(app,'/api/v1/workspace/support','owner',{tenant_id:T,scope_id:R});
-assert.deepEqual([sp.status,sp.body.code],[403,'not_authorized'],'support');
-results.workspace_console={visibility:wsCat.body.visibility,reads:readStatus,ops:Object.keys(wsCat.body.ops).length,screens:Object.keys(wsCat.body.screens).length,hidden_command:hidden.body.reason};
+assert.deepEqual([st.status,st.body.code],[409,'held'],'status '+JSON.stringify(st.body));
+const before=await sql`SELECT count(*)::int AS n FROM ops.command_receipt`;
+const cmd=await post(app,'/api/v1/workspace/register_party','owner',{tenant_id:T,scope_id:R,idempotency_key:'rc-built',input:{party_name:'DEMO Supplier A',role_key:'SUPPLIER'}});
+assert.deepEqual([cmd.status,cmd.body.code,cmd.body.reason],[409,'held','ENVIRONMENT_NOT_DEMO'],'command '+JSON.stringify(cmd.body));
+assert.deepEqual(await sql`SELECT count(*)::int AS n FROM ops.command_receipt`,before,'nothing written');
+const hidden=await post(app,'/api/v1/workspace/stage_opening','owner',{tenant_id:T,scope_id:R,idempotency_key:'rc-hidden',input:{}});
+assert.equal(hidden.status,403);assert.equal(hidden.body.reason,'NOT_RELEASED');
+results.workspace_console={visibility:wsCat.body.visibility,ops:Object.keys(wsCat.body.ops).length,screens:shownScreens.length,status_read:st.body.code,command:cmd.body.reason,hidden_step:hidden.body.reason};
 results.composed={workspaces:'server-resolved',mandatory_from_registry:true,saved_not_effective:true,unauthorized:403};
 
 // 4. trust-setup is mounted by the composition and refuses unrelated authenticated principals

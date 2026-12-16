@@ -261,7 +261,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
 });
 const GATED_READS=new Set(['resolve_effective_configuration']);
 
-export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'}
+export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'|'BUILT'}
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
   // A command first passes the DEMO gate (UI-06, MC04 DEMO-ENV-r1): without this database's live synthetic marker it is refused HELD
   // ENVIRONMENT_NOT_DEMO in the same transaction, before the writer runs, so nothing is written. UI-002 also requires this marker even though it is read-only.
@@ -328,8 +328,24 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
       return out;
     }) as Promise<ReadonlySet<string>>;
   };
+  // BUILT (Owner 2026-12-16): the ops whose every api.* function is deployed and executable by this role, for a verified subject. One catalog
+  // query, read once per 30 s per server instance; no binding, no DEMO gate and no read is run for the caller, so the listing cannot be held up
+  // or hidden by a read. Each call is still refused by the database exactly as before.
+  let deployed:{at:number;fns:ReadonlySet<string>}|null=null;
+  const built=async(authorization:string):Promise<ReadonlySet<string>>=>{
+    const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
+    if(!s)throw new TypeError('restricted_unauthenticated');
+    if(!deployed||Date.now()-deployed.at>30_000){
+      const rows=await sql.begin(async q=>q<{f:string}[]>`SELECT p.proname AS f FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE') GROUP BY p.proname`) as {f:string}[];
+      deployed={at:Date.now(),fns:new Set(rows.map(r=>'api.'+r.f))};
+    }
+    const fns=deployed.fns;
+    return new Set(Object.entries(OP_FUNCTIONS).filter(([,fs])=>fs.length>0&&fs.every(f=>fns.has(f))).map(([op])=>op));
+  };
   return {
     ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
+    ...(options.visibility==='BUILT'?{visibility:'BUILT' as const,built}:{}),
     read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},
     command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
   };
