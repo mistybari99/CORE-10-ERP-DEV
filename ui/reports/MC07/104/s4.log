@@ -1,0 +1,1080 @@
+CODEX_LOCAL
+$ cd ../mc07-104-numbered
+python3 -B ../mc07-ui/ui/handoff/MC07/native.py tests/b03-s4w-postgres.mjs ui/tests/ui-b03b-postgres.mjs ui/tests/mc07/unit-page.mjs ui/tests/q08-books.mjs ui/tests/ui-b04s1-postgres.mjs
+The files belonging to this database system will be owned by user "agent".
+This user must also own the server process.
+
+The database cluster will be initialized with locale "C".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+creating directory /tmp/m7-1tq5nt72/pg ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default "max_connections" ... 100
+selecting default "shared_buffers" ... 128MB
+selecting default time zone ... Asia/Dhaka
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /tmp/m7-1tq5nt72/pg -l logfile start
+
+waiting for server to start.... done
+server started
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-104 node tests/b03-s4w-postgres.mjs local /tmp/m7-1tq5nt72/s b03_s4w_postgres
+{
+ "b03_s4w_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "S4W-MEMBERSHIP-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:46:42.685368Z",
+     "boundary": "2026-12-16T05:46:42.685369Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-MEMBERSHIP-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  },
+  "S4W-DENY-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:46:47.344518Z",
+     "boundary": "2026-12-16T05:46:47.344519Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-DENY-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  },
+  "S4W-SCOPE-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:46:51.870880Z",
+     "boundary": "2026-12-16T05:46:51.870881Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-SCOPE-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  },
+  "S4W-OVERLAP-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:46:56.399569Z",
+     "boundary": "2026-12-16T05:46:56.399570Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-OVERLAP-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  },
+  "S4W-ENTITY-MEMBERSHIP-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "chain": [
+     "ENTITY:leaf",
+     "TENANT:root"
+    ],
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:47:00.934352Z",
+     "boundary": "2026-12-16T05:47:00.934353Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "receipt_scopes": [
+     "leaf"
+    ],
+    "decision_facts": [
+     "leaf:SCOPED_ALLOW_FACT"
+    ],
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-ENTITY-MEMBERSHIP-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  },
+  "S4W-ENTITY-DENY-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "chain": [
+     "ENTITY:leaf",
+     "TENANT:root"
+    ],
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:47:05.502022Z",
+     "boundary": "2026-12-16T05:47:05.502023Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "receipt_scopes": [
+     "leaf"
+    ],
+    "decision_facts": [
+     "leaf:SCOPED_ALLOW_FACT"
+    ],
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-ENTITY-DENY-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  },
+  "S4W-ENTITY-SCOPE-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "chain": [
+     "ENTITY:leaf",
+     "TENANT:root"
+    ],
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:47:10.041620Z",
+     "boundary": "2026-12-16T05:47:10.041621Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "receipt_scopes": [
+     "leaf"
+    ],
+    "decision_facts": [
+     "leaf:SCOPED_ALLOW_FACT"
+    ],
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-ENTITY-SCOPE-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  },
+  "S4W-ENTITY-OVERLAP-ALLOWED": {
+   "status": "PASS",
+   "observed": {
+    "chain": [
+     "ENTITY:leaf",
+     "TENANT:root"
+    ],
+    "c84_public_publication": "55000:HELD: FORM_PRINT_MAPPING_HELD: PublishFormVersion requires field_schema.print_template_version_id and no print template registry is admitted (C049 AWAIT_DECISION, AP07 form / print reuse); re-entry C049 closed: a CP0023 form-contract reuse proof or a narrow AP07 delta",
+    "c81": {
+     "before": "2026-12-16T05:47:14.563110Z",
+     "boundary": "2026-12-16T05:47:14.563111Z",
+     "receipts": "two distinct CAPTURED receipts, empty effects; replay matched; old/new interchanges refused"
+    },
+    "c83": "same-revision duplicate resolved once with both occurrence IDs; DISTINCT without evidence refused",
+    "receipt_scopes": [
+     "leaf"
+    ],
+    "decision_facts": [
+     "leaf:SCOPED_ALLOW_FACT"
+    ],
+    "permitted": "after observed waits: C81 key, C83 key, C81 alternate-key origin; exact results and audit IDs retained; changed key/payload pairs refused"
+   }
+  },
+  "S4W-ENTITY-OVERLAP-REFUSED": {
+   "status": "PASS",
+   "observed": {
+    "blocked_before_and_after_cutoff": {
+     "waited": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "fresh": [
+      "42501:authority held",
+      "42501:authority held",
+      "42501:authority held"
+     ],
+     "changed": {}
+    },
+    "business": "unchanged, 4 command receipts",
+    "result": "no receipt replay and no committed row delta"
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-104 node ui/tests/ui-b03b-postgres.mjs /tmp/m7-1tq5nt72/s ui_b03b_postgres
+{
+ "ui_b03b_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UE-01": {
+   "status": "PASS",
+   "observed": {
+    "form": {
+     "kind": "FORM",
+     "id": "8cc4107b-46b9-4b5b-aebd-506792ef9f8e",
+     "form_key": "synthetic-form-1",
+     "revision": 1,
+     "scope_id": "6acdf160-a0a8-4112-b936-ceeea93ba268",
+     "form_name": "synthetic-goods-in-v1",
+     "effective_from": "2026-12-16T05:47:22.213Z",
+     "in_force": true,
+     "can_capture": true,
+     "form_hash": "25d9b0a990f25e5e47d7540079b9aeb63fca0ff13a6d0920ff57b5784b535716",
+     "fields": [
+      {
+       "key": "lot",
+       "kind": "KEY",
+       "required": true,
+       "label_key": "synthetic.form.lot",
+       "sensitive": false
+      },
+      {
+       "key": "qty",
+       "kind": "DECIMAL",
+       "required": true,
+       "unit_key": "kg",
+       "label_key": "synthetic.form.qty",
+       "precision": 3,
+       "sensitive": false
+      },
+      {
+       "key": "note",
+       "kind": "TEXT",
+       "required": false,
+       "label_key": "synthetic.form.note",
+       "sensitive": true
+      }
+     ],
+     "form_version_id": null,
+     "origin_id": null,
+     "occurred_at": null,
+     "capture_state": null,
+     "dedup_case_id": null,
+     "facts": null,
+     "created_at": "2026-12-16T05:47:23.218Z"
+    },
+    "later": {
+     "kind": "FORM",
+     "id": "37f4b044-77cb-4e00-a228-fbb304a213b7",
+     "form_key": "synthetic-form-2",
+     "revision": 1,
+     "scope_id": "6acdf160-a0a8-4112-b936-ceeea93ba268",
+     "form_name": "synthetic-count-sheet-v1",
+     "effective_from": "2026-12-17T05:47:23.222Z",
+     "in_force": false,
+     "can_capture": false,
+     "form_hash": "a89ed48a5b5f0d01c1e513e93d747296891d7b6107493fa7d951259c2e22e310",
+     "fields": [
+      {
+       "key": "lot",
+       "kind": "KEY",
+       "required": true,
+       "label_key": "synthetic.form.lot",
+       "sensitive": false
+      },
+      {
+       "key": "qty",
+       "kind": "DECIMAL",
+       "required": true,
+       "unit_key": "kg",
+       "label_key": "synthetic.form.qty",
+       "precision": 3,
+       "sensitive": false
+      },
+      {
+       "key": "note",
+       "kind": "TEXT",
+       "required": false,
+       "label_key": "synthetic.form.note",
+       "sensitive": true
+      }
+     ],
+     "form_version_id": null,
+     "origin_id": null,
+     "occurred_at": null,
+     "capture_state": null,
+     "dedup_case_id": null,
+     "facts": null,
+     "created_at": "2026-12-16T05:47:23.224Z"
+    },
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "capture": {
+     "status": "COMMITTED",
+     "receipt": {
+      "occurrence_id": "fdb0e532-5542-4069-9275-ce3475543e11",
+      "receipt_id": "4ea9aca8-260d-4165-bce5-a4f43da8a271",
+      "state": "CAPTURED",
+      "dedup_case_id": null,
+      "audit_seq": "1"
+     },
+     "effect_refs": []
+    },
+    "replay": "REPLAYED",
+    "row": {
+     "kind": "CAPTURE",
+     "id": "fdb0e532-5542-4069-9275-ce3475543e11",
+     "form_key": "synthetic-form-1",
+     "revision": 1,
+     "scope_id": "6acdf160-a0a8-4112-b936-ceeea93ba268",
+     "form_name": "synthetic-goods-in-v1",
+     "effective_from": null,
+     "in_force": null,
+     "can_capture": null,
+     "form_hash": null,
+     "fields": null,
+     "form_version_id": "8cc4107b-46b9-4b5b-aebd-506792ef9f8e",
+     "origin_id": "paper-e3d65e81",
+     "occurred_at": "2026-12-16T05:47:23.550Z",
+     "capture_state": "CAPTURED",
+     "dedup_case_id": null,
+     "facts": [
+      {
+       "key": "lot",
+       "kind": "KEY",
+       "value": "LOT-1",
+       "label_key": "synthetic.form.lot"
+      },
+      {
+       "key": "qty",
+       "kind": "DECIMAL",
+       "value": "5",
+       "label_key": "synthetic.form.qty"
+      }
+     ],
+     "created_at": "2026-12-16T05:47:23.589Z"
+    },
+    "badHash": {
+     "code": "refused_invalid",
+     "reason": "capture_form_mismatch",
+     "effect_refs": []
+    },
+    "unknown": {
+     "code": "refused_invalid",
+     "reason": "form_version_unknown",
+     "effect_refs": []
+    },
+    "future": {
+     "code": "refused_invalid",
+     "reason": "occurred_at_in_future",
+     "effect_refs": []
+    },
+    "notInForce": {
+     "code": "refused_invalid",
+     "reason": "form_not_in_force",
+     "effect_refs": []
+    },
+    "sensitive": {
+     "code": "held",
+     "reason": "CAPTURE_SENSITIVE_FACT_HELD",
+     "effect_refs": []
+    },
+    "publish_form_version": {
+     "code": "held",
+     "reason": "FORM_PRINT_MAPPING_HELD",
+     "effect_refs": []
+    },
+    "capture_with_evidence": {
+     "code": "held",
+     "reason": "CAPTURE_EVIDENCE_PAIR_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "offline_replay": {
+     "code": "held",
+     "reason": "OFFLINE_ACTIONS_OFF",
+     "effect_refs": []
+    }
+   }
+  },
+  "UE-02": {
+   "status": "PASS",
+   "observed": {
+    "capture": {
+     "status": "COMMITTED",
+     "receipt": {
+      "occurrence_id": "12d20954-9da6-4f63-8605-d37caeba9ab8",
+      "receipt_id": "a2aa74dc-fc94-420c-aa2d-922ded46e6d9",
+      "state": "CONFLICT",
+      "dedup_case_id": "9eb2d95f-9deb-41d5-ae48-3c55025969ef",
+      "audit_seq": "2"
+     },
+     "effect_refs": []
+    },
+    "row": {
+     "id": "9eb2d95f-9deb-41d5-ae48-3c55025969ef",
+     "state": "OPEN",
+     "decision": "UNRESOLVED",
+     "reason": null,
+     "form_version_id": "8cc4107b-46b9-4b5b-aebd-506792ef9f8e",
+     "form_name": "synthetic-goods-in-v1",
+     "first_occurrence_id": "12d20954-9da6-4f63-8605-d37caeba9ab8",
+     "first_origin": "online-9f92af70",
+     "first_at": "2026-12-16T05:47:24.159Z",
+     "second_occurrence_id": "fdb0e532-5542-4069-9275-ce3475543e11",
+     "second_origin": "paper-e3d65e81",
+     "second_at": "2026-12-16T05:47:23.550Z",
+     "identity": [
+      {
+       "key": "lot",
+       "kind": "KEY",
+       "value": "LOT-1",
+       "label_key": "synthetic.form.lot"
+      }
+     ],
+     "can_resolve": true,
+     "created_at": "2026-12-16T05:47:24.187Z",
+     "updated_at": "2026-12-16T05:47:24.187Z"
+    },
+    "clerk": false,
+    "staff": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "resolve_duplicate_distinct": {
+     "code": "held",
+     "reason": "DEDUP_DECISION_NOT_PROVEN",
+     "effect_refs": []
+    },
+    "clerkResolve": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "resolve": {
+     "status": "COMMITTED",
+     "receipt": {
+      "dedup_case_id": "9eb2d95f-9deb-41d5-ae48-3c55025969ef",
+      "occurrence_ids": [
+       "12d20954-9da6-4f63-8605-d37caeba9ab8",
+       "fdb0e532-5542-4069-9275-ce3475543e11"
+      ],
+      "state": "RESOLVED",
+      "decision": "SAME_OCCURRENCE",
+      "version": "2",
+      "receipt_id": "1ff8df01-8ff8-4d8c-a5a7-824fe507a722",
+      "audit_seq": "3"
+     },
+     "effect_refs": []
+    },
+    "after": {
+     "id": "9eb2d95f-9deb-41d5-ae48-3c55025969ef",
+     "state": "RESOLVED",
+     "decision": "SAME_OCCURRENCE",
+     "reason": "Synthetic: the paper and the online entry are one delivery",
+     "form_version_id": "8cc4107b-46b9-4b5b-aebd-506792ef9f8e",
+     "form_name": "synthetic-goods-in-v1",
+     "first_occurrence_id": "12d20954-9da6-4f63-8605-d37caeba9ab8",
+     "first_origin": "online-9f92af70",
+     "first_at": "2026-12-16T05:47:24.159Z",
+     "second_occurrence_id": "fdb0e532-5542-4069-9275-ce3475543e11",
+     "second_origin": "paper-e3d65e81",
+     "second_at": "2026-12-16T05:47:23.550Z",
+     "identity": [
+      {
+       "key": "lot",
+       "kind": "KEY",
+       "value": "LOT-1",
+       "label_key": "synthetic.form.lot"
+      }
+     ],
+     "can_resolve": false,
+     "created_at": "2026-12-16T05:47:24.187Z",
+     "updated_at": "2026-12-16T05:47:24.477Z"
+    },
+    "again": {
+     "code": "refused_invalid",
+     "reason": "dedup_case_not_open",
+     "effect_refs": []
+    }
+   }
+  },
+  "UE-03": {
+   "status": "PASS",
+   "observed": {
+    "read": {
+     "rows": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "stage_opening": {
+     "code": "held",
+     "reason": "OPENING_EVIDENCE_PAIR_NOT_ADMITTED",
+     "effect_refs": []
+    },
+    "approve_opening": {
+     "code": "held",
+     "reason": "OPENING_POSTING_HELD",
+     "effect_refs": []
+    },
+    "register_identity_crosswalk": {
+     "code": "held",
+     "reason": "CROSSWALK_HELD",
+     "effect_refs": []
+    }
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-104 node ui/tests/mc07/unit-page.mjs /tmp/m7-1tq5nt72/s unit_page
+{
+ "mc07_unit_page": "pass",
+ "failed": [],
+ "tests": {
+  "IR-UI-01-page-1999": {
+   "status": "PASS",
+   "observed": {
+    "total": 1999,
+    "returned": 1999,
+    "originalListed": true,
+    "originalStored": true
+   }
+  },
+  "IR-UI-01-page-2000": {
+   "status": "PASS",
+   "observed": {
+    "total": 2000,
+    "returned": 2000,
+    "originalListed": true,
+    "originalStored": true
+   }
+  },
+  "IR-UI-01-page-2001": {
+   "status": "PASS",
+   "observed": {
+    "total": 2001,
+    "returned": 2000,
+    "originalListed": false,
+    "originalStored": true
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-104 node ui/tests/q08-books.mjs /tmp/m7-1tq5nt72/s q08_books
+{
+ "q08_books": "pass",
+ "failed": [],
+ "tests": {
+  "Q08-Books-01": {
+   "status": "PASS",
+   "observed": {
+    "actions": [
+     "b04_request_period_approval",
+     "b04_define_fiscal_period",
+     "b04_publish_chart_of_accounts",
+     "b04_request_chart_approval"
+    ],
+    "empty": 0
+   }
+  },
+  "Q08-Books-04": {
+   "status": "PASS",
+   "observed": {
+    "missing": "keys",
+    "empty": "accounts"
+   }
+  },
+  "Q08-Books-02": {
+   "status": "PASS",
+   "observed": {
+    "BN": "synthetic-measured/1 · 4",
+    "ENG_BNG": "synthetic-measured/1 · 4",
+    "EN": "synthetic-measured/1 · 4"
+   }
+  },
+  "Q08-Books-03": {
+   "status": "PASS",
+   "observed": {
+    "noGrant": 403,
+    "nonMember": 403,
+    "otherTenant": 403,
+    "entityScope": 403,
+    "extraField": 400
+   }
+  }
+ }
+}
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+PG17.12 migrations 001-104 node ui/tests/ui-b04s1-postgres.mjs /tmp/m7-1tq5nt72/s ui_b04s1_postgres
+{
+ "ui_b04s1_postgres": "pass",
+ "failed": [],
+ "tests": {
+  "UB1-01": {
+   "status": "PASS",
+   "observed": {
+    "status": 200,
+    "entity": {
+     "kind": "ENTITY",
+     "id": "61aed856-14ab-428a-bc45-74c7c4bd2e7b",
+     "entity_id": "61aed856-14ab-428a-bc45-74c7c4bd2e7b",
+     "definition_id": null,
+     "label": "Synthetic Books Ltd",
+     "action_key": null,
+     "state": "ACTIVE",
+     "currency": "XTS",
+     "account_kind": null,
+     "revision": "0",
+     "accounts": null,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "version": "1",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-16T05:47:50.394Z"
+    },
+    "chart": {
+     "kind": "CHART",
+     "id": "5c2772c9-c71c-46b7-b82d-6407c65f2d9f",
+     "entity_id": null,
+     "definition_id": "5c2772c9-c71c-46b7-b82d-6407c65f2d9f",
+     "label": "synthetic-shop-chart/1",
+     "action_key": null,
+     "state": "CURRENT",
+     "currency": null,
+     "account_kind": null,
+     "revision": null,
+     "accounts": 4,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "version": null,
+     "valid_from": "2026-12-16T05:47:51.175Z",
+     "valid_to": null,
+     "created_at": null
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "outsider": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UB1-02": {
+   "status": "PASS",
+   "observed": {
+    "ask": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "70258cde-909c-452a-af11-2ef4a0387b96",
+      "action_key": "DefineFiscalPeriod",
+      "state": "SUBMITTED",
+      "required_reviewers": 2,
+      "audit_seq": "4"
+     },
+     "effect_refs": []
+    },
+    "reviews": [
+     {
+      "status": "COMMITTED",
+      "receipt": {
+       "review_id": "a4bd85ef-168d-4ac1-aff5-b7995a096059",
+       "decision": "APPROVE",
+       "request_status": "SUBMITTED",
+       "stage_state": "PENDING"
+      },
+      "effect_refs": []
+     },
+     {
+      "status": "COMMITTED",
+      "receipt": {
+       "review_id": "febfcced-7f19-4339-a3fc-1d7af282b65e",
+       "decision": "APPROVE",
+       "request_status": "APPROVED",
+       "stage_state": "APPROVED"
+      },
+      "effect_refs": []
+     }
+    ],
+    "approval": {
+     "kind": "APPROVAL",
+     "id": "70258cde-909c-452a-af11-2ef4a0387b96",
+     "entity_id": "61aed856-14ab-428a-bc45-74c7c4bd2e7b",
+     "definition_id": null,
+     "label": null,
+     "action_key": "DefineFiscalPeriod",
+     "state": "APPROVED",
+     "currency": null,
+     "account_kind": null,
+     "revision": null,
+     "accounts": null,
+     "starts_on": "2027-01-01",
+     "ends_on": "2027-01-31",
+     "effective_from": null,
+     "review_id": "febfcced-7f19-4339-a3fc-1d7af282b65e",
+     "used": false,
+     "mine": true,
+     "version": "2",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-16T05:47:51.462Z"
+    },
+    "define": {
+     "status": "COMMITTED",
+     "receipt": {
+      "fiscal_period_id": "f8790802-0ca5-4389-bfc8-810b27053ea3",
+      "state": "OPEN",
+      "request_id": "70258cde-909c-452a-af11-2ef4a0387b96",
+      "command_receipt_id": "61e7dc0a-cc66-4a20-9b43-2cb4ac6f8aa4",
+      "audit_seq": "8"
+     },
+     "effect_refs": []
+    },
+    "period": {
+     "kind": "PERIOD",
+     "id": "f8790802-0ca5-4389-bfc8-810b27053ea3",
+     "entity_id": "61aed856-14ab-428a-bc45-74c7c4bd2e7b",
+     "definition_id": null,
+     "label": "Synthetic Books Ltd · 2027-01-01 – 2027-01-31",
+     "action_key": null,
+     "state": "OPEN",
+     "currency": null,
+     "account_kind": null,
+     "revision": null,
+     "accounts": null,
+     "starts_on": "2027-01-01",
+     "ends_on": "2027-01-31",
+     "effective_from": null,
+     "review_id": null,
+     "used": null,
+     "mine": null,
+     "version": "1",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-16T05:47:51.702Z"
+    },
+    "again": {
+     "code": "conflict",
+     "reason": "request_already_adopted",
+     "effect_refs": []
+    },
+    "bad_date": {
+     "code": "invalid_request",
+     "effect_refs": []
+    },
+    "changed": {},
+    "overlap": {
+     "code": "refused_invalid",
+     "reason": "fiscal_period_overlap",
+     "effect_refs": []
+    },
+    "overlap_changed": {}
+   }
+  },
+  "UB1-03": {
+   "status": "PASS",
+   "observed": {
+    "ask": {
+     "status": "COMMITTED",
+     "receipt": {
+      "request_id": "90d37bd5-43b2-486a-a6f5-a99de0c905f6",
+      "action_key": "PublishChartOfAccounts",
+      "state": "SUBMITTED",
+      "required_reviewers": 2,
+      "audit_seq": "12"
+     },
+     "effect_refs": []
+    },
+    "approval": {
+     "kind": "APPROVAL",
+     "id": "90d37bd5-43b2-486a-a6f5-a99de0c905f6",
+     "entity_id": "61aed856-14ab-428a-bc45-74c7c4bd2e7b",
+     "definition_id": "5c2772c9-c71c-46b7-b82d-6407c65f2d9f",
+     "label": null,
+     "action_key": "PublishChartOfAccounts",
+     "state": "APPROVED",
+     "currency": null,
+     "account_kind": null,
+     "revision": "0",
+     "accounts": null,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": "2027-01-01",
+     "review_id": "0fb8a6df-ac6d-4290-aaa3-e59925a193f5",
+     "used": false,
+     "mine": true,
+     "version": "2",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-16T05:47:52.183Z"
+    },
+    "publish": {
+     "status": "COMMITTED",
+     "receipt": {
+      "account_plan_id": "fa218560-f4e0-46a9-a31a-3180b2572759",
+      "command_receipt_id": "64f0871c-c77f-4663-befa-cba9651048d7",
+      "audit_seq": "19"
+     },
+     "effect_refs": []
+    },
+    "accounts": [
+     "Synthetic Books Ltd · 1000:ASSET:",
+     "Synthetic Books Ltd · 1100:ASSET:XTS",
+     "Synthetic Books Ltd · 2000:LIABILITY:",
+     "Synthetic Books Ltd · 4000:INCOME:"
+    ],
+    "plan": {
+     "kind": "PLAN",
+     "id": "fa218560-f4e0-46a9-a31a-3180b2572759",
+     "entity_id": "61aed856-14ab-428a-bc45-74c7c4bd2e7b",
+     "definition_id": "5c2772c9-c71c-46b7-b82d-6407c65f2d9f",
+     "label": "synthetic-shop-chart/1",
+     "action_key": null,
+     "state": "PUBLISHED",
+     "currency": null,
+     "account_kind": null,
+     "revision": "0",
+     "accounts": null,
+     "starts_on": null,
+     "ends_on": null,
+     "effective_from": "2027-01-01",
+     "review_id": "0fb8a6df-ac6d-4290-aaa3-e59925a193f5",
+     "used": null,
+     "mine": null,
+     "version": "1",
+     "valid_from": null,
+     "valid_to": null,
+     "created_at": "2026-12-16T05:47:52.531Z"
+    },
+    "stale": {
+     "code": "refused_invalid",
+     "reason": "chart_revision_not_next",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  },
+  "UB1-04": {
+   "status": "PASS",
+   "observed": {
+    "held": {
+     "code": "held",
+     "reason": "EVIDENCE_PRODUCER_HELD",
+     "effect_refs": []
+    },
+    "viewer": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "clerk": {
+     "code": "not_authorized",
+     "effect_refs": []
+    },
+    "changed": {},
+    "before": {
+     "iam.scope_decision": 3,
+     "ops.occurrence": 1,
+     "pol.review_intent_binding": 1,
+     "pol.review_decision": 2,
+     "pol.action_request": 1,
+     "pol.approval_stage_assignment": 1,
+     "aud.audit_record": 3,
+     "ops.command_receipt": 3
+    }
+   }
+  },
+  "UB1-05": {
+   "status": "PASS",
+   "observed": {
+    "read": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_request_period_approval": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_define_fiscal_period": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_request_chart_approval": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "b04_publish_chart_of_accounts": {
+     "code": "held",
+     "reason": "B04_NOT_ON_CANONICAL",
+     "effect_refs": []
+    },
+    "changed": {}
+   }
+  }
+ }
+}
+waiting for server to shut down........... done
+server stopped
+private cluster removed
+exit 0

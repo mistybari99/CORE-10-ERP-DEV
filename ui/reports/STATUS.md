@@ -1,5 +1,9 @@
 # CORE 10 UI thread — status (branch `ui/workspace`)
 
+## MC07 · migration 104 · stale page recovery · 16 December 2026 Dhaka
+
+[Correction and fresh acceptance](MC07/104/README.md) on `d09b13b4795b20832e744fd44098007c7579e7be` extends the combined candidate without reapplying the earlier PRs. Reconstructed against #91 at `844a0f6`. All six UI items are ready for independent review. Exact-head qualification and integration stay with the active Lead.
+
 ## MC07 · W4 / 0010 · combined #67 and #86 · 16 December 2026 Dhaka
 
 The [six corrections and test evidence](MC07/README.md) cover the existing UI scope on `240a588`. Implementation `4ca872846115bb8766ee5855bdd151ca6af4aa70` and final read alert `874b9e3c919c2e486cfb9ddef61e30745891bc40` are on `codex/mc07-ui-integration`. The [handoff](../handoff/MC07/README.md) reconstructs the separate numbered candidate on `9760520` after the #89 release tooling change. Lead 4 owns integration. All six findings await independent acceptance and applicable exact-head CI. Both package exits remain open. No release or activation.

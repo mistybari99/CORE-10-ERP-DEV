@@ -1,0 +1,72 @@
+CODEX_LOCAL
+$ git show -s --format='%H %T %P'
+git diff --check 240a588cf4b9e3258be822daf6a3756a7ec92feb HEAD
+git diff --exit-code 240a588cf4b9e3258be822daf6a3756a7ec92feb HEAD -- ui/design/mc04/GOAL.md
+git merge-base --is-ancestor 7b4a4d9ee8b6666856356dd40acd77008ebc8e43 HEAD
+python3 -B ui/handoff/MC07/prepare.py ../mc07-104-clean
+(cd ../mc07-104-clean && sha256sum -c ../mc07-ui/ui/handoff/MC07/numbered.sha256)
+diff -qr --exclude=node_modules --exclude=__pycache__ ../mc07-104-tested ../mc07-104-clean
+diff -qr ../mc07-104-numbered/src ../mc07-104-clean/src
+diff -qr ../mc07-104-numbered/migrations ../mc07-104-clean/migrations
+diff -qr --exclude=live.py --exclude=__pycache__ ../mc07-104-numbered/ui/tests ../mc07-104-clean/ui/tests
+mkdir ../mc07-104-lane-clean
+git archive HEAD |tar -xC ../mc07-104-lane-clean
+(cd ../mc07-104-lane-clean
+git apply ui/handoff/UI-F1/runtime-bind.patch
+git apply ui/handoff/UI-004/tests-postgres.py.patch
+python3 -B ui/tools/workspace_locales.py
+node ui/tools/coverage.mjs --check
+cmp web/workspace-locales.json ../mc07-104-clean/web/workspace-locales.json
+cmp web/workspace.js ../mc07-104-lane/web/workspace.js)
+python3 - <<'PY'
+from pathlib import Path
+import json
+def catalog(folder):
+    return json.loads(Path('../'+folder+'/web/workspace-locales.json').read_text())['messages']
+before=catalog('m7-release-check')
+after=catalog('mc07-104-clean')
+assert len(before)==1036 and set(after)-set(before)=={'ws.staleRow'}
+assert all(after[k]==v for k,v in before.items())
+print('All 1036 original messages unchanged. One new key in three profiles.')
+PY
+d09b13b4795b20832e744fd44098007c7579e7be 4c251dd9d1be25ae139d3e92635b2094483bacf2 7b4a4d9ee8b6666856356dd40acd77008ebc8e43
+patching file src/workspace-console-postgres.ts
+patching file src/workspace-console-route.ts
+patching file tests/ui-workspace-client.test.mjs
+patching file tests/ui-workspace-route.test.mjs
+patching file web/workspace.js
+/workspace/work/mc07-104-clean/web/workspace-locales.json 1037
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+d09b13b4795b20832e744fd44098007c7579e7be on 844a0f6527147cb91866b29ae6ad5da2db7d7c04 27 files verified
+src/workspace-console-postgres.ts: OK
+src/workspace-console-route.ts: OK
+tests/ui-books-calendar.test.mjs: OK
+tests/ui-workspace-client.test.mjs: OK
+tests/ui-workspace-route.test.mjs: OK
+ui/reports/COVERAGE.json: OK
+ui/tests/lib-ui-restored.mjs: OK
+ui/tests/mc07/browser.py: OK
+ui/tests/mc07/faults.js: OK
+ui/tests/mc07/live.py: OK
+ui/tests/mc07/unit-page.mjs: OK
+ui/tests/q08-books.mjs: OK
+ui/tests/ui-003-observe.mjs: OK
+ui/tests/ui-003-postgres.mjs: OK
+ui/tests/ui-004-postgres.mjs: OK
+ui/tests/ui-live-server.mjs: OK
+ui/tests/ui_003_browser.py: OK
+ui/tests/ui_004_browser.py: OK
+ui/tests/ui_b04s1_browser.py: OK
+ui/tests/ui_goal_browser.py: OK
+ui/tools/coverage.mjs: OK
+ui/tools/workspace_locales.py: OK
+ui/tools/workspace_locales_b03.py: OK
+ui/tools/workspace_locales_b04.py: OK
+web/styles.css: OK
+web/workspace-locales.json: OK
+web/workspace.js: OK
+/workspace/work/mc07-104-lane-clean/web/workspace-locales.json 1037
+{"ops":177,"covered":177,"held":104,"gap_functions":59}
+All 1036 original messages unchanged. One new key in three profiles.
+exit 0

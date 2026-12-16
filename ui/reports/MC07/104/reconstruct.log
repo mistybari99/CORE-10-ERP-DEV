@@ -1,0 +1,64 @@
+CODEX_LOCAL
+$ git show -s --format='%H %T %s' 844a0f6527147cb91866b29ae6ad5da2db7d7c04 7b4a4d9ee8b6666856356dd40acd77008ebc8e43
+git merge-base --is-ancestor 97605209c9f26e0f0050752efe3cd8c2e656f308 844a0f6527147cb91866b29ae6ad5da2db7d7c04
+git diff --name-status 97605209c9f26e0f0050752efe3cd8c2e656f308 844a0f6527147cb91866b29ae6ad5da2db7d7c04
+python3 -B ui/handoff/MC07/prepare.py ../mc07-104-numbered
+cd ../mc07-104-numbered
+sha256sum -c ../mc07-ui/ui/handoff/MC07/numbered.sha256
+echo '385f5dd25a8b5255569547617e9467033cda639c405ae602b84bfd6e6d9f49dd  migrations/104_b03_s4_online_wait_replay.sql'|sha256sum --check
+cmp package-lock.json /workspace/CORE-10-ERP-DEV/package-lock.json
+ln -s /workspace/CORE-10-ERP-DEV/node_modules node_modules
+844a0f6527147cb91866b29ae6ad5da2db7d7c04 2f8b10349954917dca32ccb0e3a748907b8fe660 Merge PR #91: Wave 2 B03 S4 online wait and replay (104, batch 104-104)
+7b4a4d9ee8b6666856356dd40acd77008ebc8e43 c7cd792f49cb7200e110f165e1830f97fec636c1 MC07 verify identical UI outputs after the upstream #89 release tooling change
+M	.github/workflows/b01.yml
+M	.github/workflows/protected-dev-db-apply.yml
+M	deploy/release-check.py
+M	deploy/release_tooling_test.py
+M	docs/B02_PROTECTED_DEV_RELEASE.md
+M	governance/B02.json
+M	governance/B03.json
+A	migrations/104_b03_s4_online_wait_replay.sql
+A	tests/b03-s4w-postgres.mjs
+M	tests/fixtures/b02_receipt_valid.json
+M	tests/postgres.py
+M	tests/test_b03_exit_record.py
+M	tools/b02_gates.py
+M	ui/reports/COVERAGE.json
+patching file src/workspace-console-postgres.ts
+patching file src/workspace-console-route.ts
+patching file tests/ui-workspace-client.test.mjs
+patching file tests/ui-workspace-route.test.mjs
+patching file web/workspace.js
+/workspace/work/mc07-104-numbered/web/workspace-locales.json 1036
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+{"ops":177,"covered":177,"held":104,"gap_functions":134}
+7b4a4d9ee8b6666856356dd40acd77008ebc8e43 on 844a0f6527147cb91866b29ae6ad5da2db7d7c04 27 files verified
+src/workspace-console-postgres.ts: OK
+src/workspace-console-route.ts: OK
+tests/ui-books-calendar.test.mjs: OK
+tests/ui-workspace-client.test.mjs: OK
+tests/ui-workspace-route.test.mjs: OK
+ui/reports/COVERAGE.json: OK
+ui/tests/lib-ui-restored.mjs: OK
+ui/tests/mc07/browser.py: OK
+ui/tests/mc07/faults.js: OK
+ui/tests/mc07/live.py: OK
+ui/tests/mc07/unit-page.mjs: OK
+ui/tests/q08-books.mjs: OK
+ui/tests/ui-003-observe.mjs: OK
+ui/tests/ui-003-postgres.mjs: OK
+ui/tests/ui-004-postgres.mjs: OK
+ui/tests/ui-live-server.mjs: OK
+ui/tests/ui_003_browser.py: OK
+ui/tests/ui_004_browser.py: OK
+ui/tests/ui_b04s1_browser.py: OK
+ui/tests/ui_goal_browser.py: OK
+ui/tools/coverage.mjs: OK
+ui/tools/workspace_locales.py: OK
+ui/tools/workspace_locales_b03.py: OK
+ui/tools/workspace_locales_b04.py: OK
+web/styles.css: OK
+web/workspace-locales.json: OK
+web/workspace.js: OK
+migrations/104_b03_s4_online_wait_replay.sql: OK
+exit 0
