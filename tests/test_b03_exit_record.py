@@ -1939,6 +1939,11 @@ class B03TrIntegration(unittest.TestCase):
                  'tests/b03-hw5-postgres.mjs': 'c813e733be469befa42668fb8a6e523e4be830954fc440cd5b236050b0b6c492',
                  'tests/b03-hw6-postgres.mjs': '47c5df60538829741ebd9372521ddb076d8deee1e805c2963cee57d4435bcb11',
                  'tests/b03-tr001-postgres.mjs': 'c10a49842bc1fabca95fb783c4aacea4cfdc830f72f354e44bfcd96205045ccf'}
+    # suites added after the TR delivery, each by its own ADD entry for its own forward migration, in entry order after the TR suites:
+    # (migration, suite key, sha256 of the migration, sha256 of the suite as added). MC06-INTAKE-0013-20261215: 104 (K-3 B03-S4-R1) is
+    # forward.sql of the frozen MC06-S4-0013 delivery (tree 4019cf32) byte for byte, and s4w (SA-025) its online wait replay suite.
+    LATER = (('104_b03_s4_online_wait_replay.sql', 's4w', '385f5dd25a8b5255569547617e9467033cda639c405ae602b84bfd6e6d9f49dd',
+              '6441032afa124109dc8646b93b46e74a9138dafd751fe7cc34f6c9d3b45d899c'),)
 
     def test_q04_01_migrations_byte_identical_and_renumbered(self):
         for new, lane, _, digest in self.TR:
@@ -1951,13 +1956,13 @@ class B03TrIntegration(unittest.TestCase):
                          ['migrations/' + t[0] for t in self.TR])
 
     def test_q04_02_suites_registered_in_order(self):
-        keys = [t[2] for t in self.TR]
+        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER]
         self.assertEqual(list(rev_b03_suites('HEAD')), list(rev_b03_suites(EXIT_COMMIT)) + keys)
         problems, view = amendment_view('HEAD')
         self.assertEqual(problems, [])
         self.assertEqual(view['added'], [(k, 'tests/b03-%s-postgres.mjs' % k) for k in keys])
         adds = [e for e in register_entries('HEAD') if e['change'] == 'ADD']
-        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR])
+        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER])
         self.assertEqual([e['suite'] for e in view['successors']], ['tr001'])
         run_commit = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
         self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
@@ -1973,6 +1978,20 @@ class B03TrIntegration(unittest.TestCase):
             self.assertIn(digest, chain, path)
             if digest != chain[-1]:
                 self.assertEqual(rev_sha256('HEAD', path), chain[-1], path)
+
+    def test_q04_09_later_suites_and_their_migrations(self):
+        # MC06-INTAKE-0013-20261215: 104 keeps the frozen delivery's bytes and replaces exactly the two 063 functions under its own K-3
+        # slice; s4w is added by SA-025 for 104 and its bytes as added are a link of its chain (a later change is only a later entry)
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
+        self.assertEqual((k3['migrations']['104'], k3['may_replace']['B03-S4-R1']), ('B03-S4-R1', ['api.capture_occurrence', 'api.resolve_duplicate']))
+        entries = register_entries('HEAD')
+        for mig, key, mig_sha, suite_sha in self.LATER:
+            self.assertEqual(hashlib.sha256(rev_file('HEAD', 'migrations/' + mig)).hexdigest(), mig_sha, mig)
+            path = 'tests/b03-%s-postgres.mjs' % key
+            add = [e for e in entries if e['path'] == path and e['change'] == 'ADD']
+            self.assertEqual([(e['id'], e['sha256_before'], e['sha256_after'], e['required_by']) for e in add],
+                             [('SA-025', None, suite_sha, 'migrations/' + mig)], path)
+            self.assertIn('MC06-INTAKE-0013-20261215', add[0]['ruling_section'])
 
     def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
         """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect
@@ -2067,6 +2086,9 @@ class B03SlicesReceiptGate(unittest.TestCase):
     def test_b03_missing_key(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_s4_cases'))
     def test_b03_extra_key(self): self.rejects(lambda r: r['b03_slices_postgres'].__setitem__('b03_s6_postgres', 'pass'))
     def test_b03_suite_not_pass(self): self.rejects(lambda r: r['b03_slices_postgres'].__setitem__('b03_exit_postgres', 'fail'))
+    def test_b03_s4w_missing(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_s4w_postgres'))  # MC06-INTAKE-0013 (104)
+    def test_b03_s4w_entity_case_kept(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s4w_cases'].pop('S4W-ENTITY-SCOPE-REFUSED'))
+    def test_b03_s4w_refusal_failed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s4w_cases'].__setitem__('S4W-MEMBERSHIP-REFUSED', 'FAIL'))
     def test_b03_dropped_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_cases'].pop('X-05'))
     def test_b03_unlisted_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1_cases'].__setitem__('S1-99', 'PASS'))
     def test_b03_pass_downgraded(self):

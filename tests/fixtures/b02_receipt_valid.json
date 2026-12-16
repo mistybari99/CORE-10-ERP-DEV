@@ -1722,7 +1722,8 @@
    "100_b04_tre_marker_guard.sql",
    "101_ui07_b04_treasury_reads.sql",
    "102_ui13_b04_books_reads.sql",
-   "103_b04_manual_purchase_demand.sql"
+   "103_b04_manual_purchase_demand.sql",
+   "104_b03_s4_online_wait_replay.sql"
   ],
   "violations": [],
   "changed": {
@@ -1889,7 +1890,11 @@
    ],
    "101_ui07_b04_treasury_reads.sql": [],
    "102_ui13_b04_books_reads.sql": [],
-   "103_b04_manual_purchase_demand.sql": []
+   "103_b04_manual_purchase_demand.sql": [],
+   "104_b03_s4_online_wait_replay.sql": [
+    "api.capture_occurrence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.resolve_duplicate(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -9847,6 +9852,26 @@
    "setup_definition": "PASS",
    "setup_mode": "PASS",
    "setup_route": "PASS"
+  },
+  "b03_s4w_postgres": "pass",
+  "b03_s4w_not_run": {},
+  "b03_s4w_cases": {
+   "S4W-DENY-ALLOWED": "PASS",
+   "S4W-DENY-REFUSED": "PASS",
+   "S4W-ENTITY-DENY-ALLOWED": "PASS",
+   "S4W-ENTITY-DENY-REFUSED": "PASS",
+   "S4W-ENTITY-MEMBERSHIP-ALLOWED": "PASS",
+   "S4W-ENTITY-MEMBERSHIP-REFUSED": "PASS",
+   "S4W-ENTITY-OVERLAP-ALLOWED": "PASS",
+   "S4W-ENTITY-OVERLAP-REFUSED": "PASS",
+   "S4W-ENTITY-SCOPE-ALLOWED": "PASS",
+   "S4W-ENTITY-SCOPE-REFUSED": "PASS",
+   "S4W-MEMBERSHIP-ALLOWED": "PASS",
+   "S4W-MEMBERSHIP-REFUSED": "PASS",
+   "S4W-OVERLAP-ALLOWED": "PASS",
+   "S4W-OVERLAP-REFUSED": "PASS",
+   "S4W-SCOPE-ALLOWED": "PASS",
+   "S4W-SCOPE-REFUSED": "PASS"
   },
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,

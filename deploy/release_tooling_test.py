@@ -48,7 +48,10 @@ BATCHES = {'039-048': ('39-48', '19b9b89499e29c07db794126a423bb914bbd159f0609439
            '084-102': ('84-102', 'b0addce86d8d59996b316120e07cba1d8a80905a7600cbc9100291ba27ab11d8', 796327),
            # M4 (MC06 ruling MC06-FIN02-103-C014-20261215-01 item 7): G-FIN-02 (103, B04-S7-MD1) as its own forward batch after the
            # released 084-102, one atomic unit onto the 102 ledger, rendered from canonical 8cf13e8 and rehearsed in deploy/release-check.py
-           '103-103': ('103-103', '5a9b5169df609db1c4d710e76247e0109bdb853732dbced86a74980f06746d8c', 56943)}
+           '103-103': ('103-103', '5a9b5169df609db1c4d710e76247e0109bdb853732dbced86a74980f06746d8c', 56943),
+           # MC06-INTAKE-0013-20261215: the B03 S4 online wait replay correction (104, B03-S4-R1) as its own forward batch after 103-103,
+           # one atomic unit onto the 103 ledger, rendered from the candidate's migration 104 and rehearsed in deploy/release-check.py
+           '104-104': ('104-104', 'd9d0378d7e1e7626a39a47ad00588c660cb2aec847087830a8253ff1337551f9', 53479)}
 PROJECT = 'oveezwznpqmdehufupbf'
 POOLER_HOST = 'aws-0-ap-southeast-1.pooler.supabase.com'   # Supabase session pooler (IPv4; GitHub runners have no IPv6)
 MIGRATIONS = sorted((root/'migrations').glob('*.sql'))
@@ -96,12 +99,12 @@ class RenderIncrement(unittest.TestCase):
 
     def test_release_batches_2026_12_09(self):
         # Owner 2026-12-09 22:08: two atomic batches, each under the connector's ~1 MB limit
-        for first, last in ((39, 48), (49, 57), (58, 78), (79, 83), (84, 102), (103, 103)):
+        for first, last in ((39, 48), (49, 57), (58, 78), (79, 83), (84, 102), (103, 103), (104, 104)):
             self.assertLess(len(self.check_range(first, last).encode()), 1_000_000)
 
     def test_range_is_exact_reconstruction(self):
         # review 2026-12-09 S4: a range unit is the single-N header, then only the migrations with their ledger rows, then the single-M tail
-        for first, last in ((39, 48), (49, 57), (37, 57), (58, 78), (79, 83), (84, 102), (103, 103)):
+        for first, last in ((39, 48), (49, 57), (37, 57), (58, 78), (79, 83), (84, 102), (103, 103), (104, 104)):
             single_first, single_last = render(str(first)).decode(), render(str(last)).decode()
             targets = MIGRATIONS[first-1:last]
             # M4: a one-migration range (103-103) carries the single-N title, as render_increment.py writes it (test_range_of_one_equals_single)
@@ -389,7 +392,7 @@ class DbApplyWorkflow(DeployWorkflow):
     def test_inputs(self):
         on = self.code.split('\npermissions:', 1)[0] + '\n'
         self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
-                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103']\n", on)
+                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104']\n", on)
         self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
                       '        type: string\n', on)
         self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])
@@ -476,11 +479,11 @@ class ReleaseRehearsal(unittest.TestCase):
     """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""
     def test_batches_and_drills(self):
         src = (root/'deploy/release-check.py').read_text()
-        self.assertIn('batches = [(39, 48), (49, 57), (58, 78), (79, 83), (84, 102), (103, 103)]', src)
+        self.assertIn('batches = [(39, 48), (49, 57), (58, 78), (79, 83), (84, 102), (103, 103), (104, 104)]', src)
         for drill in ("'batch2_on_038_refused'", "'unchanged_after_refusal'", "'batch1_on_048_refused'", "'batch3_on_048_refused'",
                       "'batch3_on_078_refused'", "'batch4_on_057_refused'", "'batch4_on_083_refused'",
                       "'batch5_on_078_refused'", "'batch5_on_102_refused'", "'batch6_on_083_refused'", "'batch6_on_103_refused'",
-                      "'tls_rehearsal'"):
+                      "'batch7_on_102_refused'", "'batch7_on_104_refused'", "'tls_rehearsal'"):
             self.assertIn(drill, src)
 
     def test_worker_matrix_covers_workspace(self):

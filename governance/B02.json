@@ -3941,7 +3941,8 @@
         "100": "B04-TRE01",
         "101": "UI-07",
         "102": "UI-13",
-        "103": "B04-S7-MD1"
+        "103": "B04-S7-MD1",
+        "104": "B03-S4-R1"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4259,6 +4260,10 @@
         "B04-TRE01": [
           "api.release_commitment",
           "api.reserve_headroom"
+        ],
+        "B03-S4-R1": [
+          "api.capture_occurrence",
+          "api.resolve_duplicate"
         ]
       },
       "lane_number_map": {

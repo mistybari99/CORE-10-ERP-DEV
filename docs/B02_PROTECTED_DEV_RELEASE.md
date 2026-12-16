@@ -627,3 +627,20 @@ This section changes the release tooling only. Nothing was applied or deployed w
   - refused when applied again on 103, with the ledger unchanged;
   - equal to the one-migration path in catalog fingerprint, ledger rows and per-table row counts.
 - There is no new workflow, secret, environment, route or permission. The dispatch gate is unchanged.
+
+## 17. Release path for 104-104, the B03 S4 correction as its own forward batch (MC06-INTAKE-0013-20261215)
+
+This section changes the release tooling only. Nothing was applied or deployed when it was written.
+
+**Batch 104-104.**
+- MC06-INTAKE-0013-20261215: migration 104 ships as its own forward batch after 103-103 (section 16).
+- Contents:
+  - B03 S4: 104 (`104_b03_s4_online_wait_replay.sql`, B03-S4-R1), the online wait replay correction of C/81 CaptureOccurrence and C/83 ResolveDuplicate. It is the frozen MC06-S4-0013 `forward.sql`, byte for byte.
+- `protected-dev-db-apply.yml` offers a seventh batch, `104-104`. It is pinned by sha256 `d9d0378d7e1e7626a39a47ad00588c660cb2aec847087830a8253ff1337551f9` and size 53479 bytes, which is under the connector's 1 MB limit. A one-migration range renders byte-identically to the single increment 104.
+- The unit refuses to apply unless the ledger is exactly 001-103 with matching checksums.
+- `deploy/release-check.py` rehearses it through `apply-simple.mjs`, like the other batches:
+  - refused on the 102 ledger by its own ledger guard ("expected exactly 103 migrations"), with the ledger unchanged;
+  - applied onto 103;
+  - refused when applied again on 104, with the ledger unchanged;
+  - equal to the one-migration path in catalog fingerprint, ledger rows and per-table row counts.
+- There is no new workflow, secret, environment, route or permission. The dispatch gate is unchanged.
