@@ -815,6 +815,20 @@ export function mountWorkspace(section, deps = {}) {
     nav.addEventListener('change', () => { screenId = nav.value; void load(); });
     head.append(el('label', { className: 'ws-field', for: 'ws-screen' }, el('span', { text: t('ws.screen') }), nav));
     host.append(head);
+    // Owner 17 Dec ("জাস্ট একটা পেজ"): the same list as the Screen box, each screen its own button, grouped as in the box, so every listed
+    // screen can be seen and opened in one tap. Only what the server's catalog lists; nothing before a valid catalog.
+    if (s) {
+      const menu = el('nav', { id: 'ws-menu', className: 'ws-menu', 'aria-label': t('ws.screen') }, ...['B02', 'B03', 'B04'].map(g => {
+        const items = shown.map(x => x.screen).filter(x => x.group === g);
+        return items.length ? el('div', { className: 'ws-menu-group' }, el('span', { className: 'ws-menu-label', text: t('ws.group.' + g) }), ...items.map(x => {
+          const b = el('button', { type: 'button', className: x.id === s.id ? 'ws-menu-item ws-menu-current' : 'ws-menu-item', text: t('ws.screen.' + x.id), 'aria-current': x.id === s.id ? 'page' : null });
+          b.dataset.screen = x.id;
+          b.addEventListener('click', () => { screenId = x.id; void load(); });
+          return b;
+        })) : null;
+      }).filter(Boolean));
+      host.append(menu);
+    }
     if (!online) host.append(el('p', { className: 'ws-offline', role: 'note', 'aria-live': 'polite', text: t('ws.offline') }));
     if (row) {
       host.append(el('p', { className: 'ws-context' }, el('strong', { text: row.tenant_name }), ' · ', el('span', { text: value('scope_kind', row.scope_kind) }), ' · ',
