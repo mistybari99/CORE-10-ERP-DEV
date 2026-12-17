@@ -1154,6 +1154,13 @@
    "BN": "স্ক্রিন",
    "ENG_BNG": "Screen"
   },
+  "ws.screenMenu": {
+   "type": "label",
+   "terms": [],
+   "EN": "All screens",
+   "BN": "সব স্ক্রিন",
+   "ENG_BNG": "Sob screen"
+  },
   "ws.group.B02": {
    "type": "label",
    "terms": [

@@ -796,6 +796,8 @@ export function mountWorkspace(section, deps = {}) {
     // Each card's open or shut state is read from the screen now, not only from its 'toggle' event: that event is queued, so a redraw that
     // runs first (the refresh after a write, 'online') would shut a card the person had just opened (UI test UW-08).
     for (const d of host.querySelectorAll?.('details[data-card]') ?? []) { if (d.open) openCards.add(d.dataset.card); else openCards.delete(d.dataset.card); }
+    // Review r1 S2: a redraw replaces the menu; the screen button that had the keyboard focus gets it back.
+    const focused = doc.activeElement, refocus = focused?.tagName === 'BUTTON' && focused.dataset?.screen ? focused.dataset.screen : null;
     host.replaceChildren();
     section.hidden = !conn || !ws;
     if (section.hidden) return;
@@ -818,16 +820,19 @@ export function mountWorkspace(section, deps = {}) {
     // Owner 17 Dec ("জাস্ট একটা পেজ"): the same list as the Screen box, each screen its own button, grouped as in the box, so every listed
     // screen can be seen and opened in one tap. Only what the server's catalog lists; nothing before a valid catalog.
     if (s) {
-      const menu = el('nav', { id: 'ws-menu', className: 'ws-menu', 'aria-label': t('ws.screen') }, ...['B02', 'B03', 'B04'].map(g => {
+      const buttons = [];
+      const menu = el('nav', { id: 'ws-menu', className: 'ws-menu', 'aria-label': t('ws.screenMenu') }, ...['B02', 'B03', 'B04'].map(g => {
         const items = shown.map(x => x.screen).filter(x => x.group === g);
         return items.length ? el('div', { className: 'ws-menu-group' }, el('span', { className: 'ws-menu-label', text: t('ws.group.' + g) }), ...items.map(x => {
           const b = el('button', { type: 'button', className: x.id === s.id ? 'ws-menu-item ws-menu-current' : 'ws-menu-item', text: t('ws.screen.' + x.id), 'aria-current': x.id === s.id ? 'page' : null });
-          b.dataset.screen = x.id;
-          b.addEventListener('click', () => { screenId = x.id; void load(); });
+          b.dataset.screen = x.id; buttons.push(b);
+          // the screen already shown is not loaded again (as choosing the same option in the box changes nothing)
+          b.addEventListener('click', () => { if (x.id === s.id) return; screenId = x.id; void load(); });
           return b;
         })) : null;
       }).filter(Boolean));
       host.append(menu);
+      if (refocus) buttons.find(b => b.dataset.screen === refocus)?.focus();
     }
     if (!online) host.append(el('p', { className: 'ws-offline', role: 'note', 'aria-live': 'polite', text: t('ws.offline') }));
     if (row) {

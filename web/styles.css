@@ -54,3 +54,4 @@ header{position:sticky;top:0;z-index:5}[data-fallback]{outline:1px dashed #98763
 #workspace .ws-menu .ws-menu-item,#workspace .panel .ws-menu .ws-menu-item{width:auto;margin:0;min-height:44px;padding:.4rem .75rem;border:1px solid #8ba69c;border-radius:999px;background:#eef3ef;color:#152d2b;font:inherit;cursor:pointer}
 #workspace .ws-menu .ws-menu-current,#workspace .panel .ws-menu .ws-menu-current{background:#102c29;border-color:#102c29;color:#fff}
 #workspace .ws-menu .ws-menu-item:focus-visible{outline:3px solid #bd8515;outline-offset:2px}
+#workspace .ws-menu .ws-menu-item{min-width:44px}

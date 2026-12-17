@@ -688,7 +688,7 @@ test('PV-C13 every listed screen is a visible button in every language; a tap op
     assert.deepEqual(b.map(x=>x.text),m.options().map(id=>t('ws.screen.'+id)),p+': each button says its screen in this language');
     assert.deepEqual(b.filter(x=>x.getAttribute('aria-current')==='page').map(x=>x.dataset.screen),['overview'],p+': the screen shown is marked');
     m.server.calls.length=0;
-    b.find(x=>x.dataset.screen==='parties').listeners.click.forEach(f=>f());await tick();
+    const tap=b.find(x=>x.dataset.screen==='parties');tap.focus();tap.listeners.click.forEach(f=>f());await tick(); // a tap focuses the button, as in a browser
     assert.ok(m.server.calls.includes('parties'),p+': a tap opens the screen (its list is asked): '+m.server.calls);
     assert.ok(m.server.calls.every(op=>['parties','status','my_authority'].includes(op)),p+': reads only, no command: '+m.server.calls);
     const after=menuButtons(m.section);
