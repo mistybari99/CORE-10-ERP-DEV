@@ -700,7 +700,7 @@ test('PV-C13 every listed screen is a visible button in every language; a tap op
     assert.equal(m.section.all.find(n=>n.tagName==='NAV'&&n.id==='ws-menu').getAttribute('aria-label'),t('ws.screenMenu'),p+': the menu has its own name, not the Screen box\'s');
     // review r1 S2: the tapped screen keeps the keyboard focus after the redraw
     const doc=m.section.ownerDocument;
-    assert.equal(doc.activeElement?.dataset?.screen,'parties',p+': focus stays on the tapped screen');
+    assert.equal(doc.activeElement,menuButtons(m.section).find(x=>x.dataset.screen==='parties'),p+': focus moves to the redrawn button of the tapped screen');
     // review r1 S3: tapping the screen already shown asks nothing again (as choosing the same option in the box)
     m.server.calls.length=0;
     after.find(x=>x.dataset.screen==='parties').listeners.click.forEach(f=>f());await tick();
@@ -712,6 +712,7 @@ test('PV-C13 every listed screen is a visible button in every language; a tap op
     const sel=m2.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-workspace');sel.value='1';sel.listeners.change.forEach(f=>f());await tick();
     await m2.server.answer('catalog',{status:200,body:{...cat,screens:Object.fromEntries(['overview','approval','staff'].map(id=>[id,entry(id)]))}});
     assert.deepEqual(menuButtons(m2.section).filter(x=>x.getAttribute('aria-current')==='page').map(x=>x.dataset.screen),['overview'],p+': fallback marked in the menu');
+    assert.deepEqual(menuButtons(m2.section).filter(x=>x.className.split(' ').includes('ws-menu-current')).map(x=>x.dataset.screen),['overview'],p+': fallback filled in the menu');
     assert.equal(m2.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-screen').all.find(n=>n.tagName==='OPTION'&&n.selected)?.value,'overview',p+': and in the box');
     // a malformed catalog shows no menu
     const bad=await mounted(60000,p);
