@@ -48,3 +48,10 @@ header{position:sticky;top:0;z-index:5}[data-fallback]{outline:1px dashed #98763
 #workspace .ws-confirm{display:flex;align-items:center;gap:.6rem;min-height:44px;margin-top:.6rem;font-weight:600}#workspace .ws-confirm input{min-width:1.25rem;min-height:1.25rem}
 #workspace input[type=date],#workspace textarea{width:100%;max-width:24rem;min-height:44px;padding:.45rem .6rem;border:1px solid #8ba69c;border-radius:.4rem;font:inherit;background:#fff;color:inherit}
 #workspace .panel a{display:inline-flex;align-items:center;min-height:44px}#workspace .ws-choice label{display:flex;align-items:center;gap:.6rem}
+/* Screen menu (Owner 17 Dec): every listed screen as its own button, grouped; the current one filled. Wraps on a phone; 44px targets. */
+#workspace .ws-menu{display:grid;gap:.6rem;margin-top:.9rem;padding:.75rem;border:1px solid #c9d6d0;border-radius:.5rem;background:#fff}
+#workspace .ws-menu-group{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}#workspace .ws-menu-label{flex-basis:100%;font-size:.8rem;font-weight:650;color:#5b6b66}
+#workspace .ws-menu .ws-menu-item,#workspace .panel .ws-menu .ws-menu-item{width:auto;margin:0;min-height:44px;padding:.4rem .75rem;border:1px solid #8ba69c;border-radius:999px;background:#eef3ef;color:#152d2b;font:inherit;cursor:pointer}
+#workspace .ws-menu .ws-menu-current,#workspace .panel .ws-menu .ws-menu-current{background:#102c29;border-color:#102c29;color:#fff}
+#workspace .ws-menu .ws-menu-item:focus-visible{outline:3px solid #bd8515;outline-offset:2px}
+#workspace .ws-menu .ws-menu-item{min-width:44px}

@@ -410,6 +410,7 @@ function fakeDocument(){
     replaceChildren(...kids){this.children=[];this.append(...kids);}
     addEventListener(e,f){(this.listeners[e]??=[]).push(f);}
     querySelector(){return null;} querySelectorAll(){return [];}
+    focus(){doc.activeElement=this;}
     get all(){return [this,...this.children.flatMap(c=>c.all)];}
     get text(){return this.textContent+this.children.map(c=>c.text).join('');}
   }
@@ -664,5 +665,58 @@ test('PV-C12 a workspace switch after a malformed catalog clears the failure and
     await server.answer('status',{status:200,body:{rows:[]}});await server.answer('my_authority',{status:200,body:{rows:[]}});
     assert.ok(!section.text.includes(t('ws.err.unavailable'))&&!section.text.includes(t('ws.loading')),p+': A\'s own valid empty answers');
     assert.ok(server.calls.every(op=>['catalog','status','my_authority'].includes(op)),'no command is sent: '+server.calls);
+  }
+});
+
+// ---- Owner 17 Dec ("আমি কিচ্ছুই দেখতে পারতেছি না, জাস্ট একটা পেজ"; "আমি শুধু তো ওনার পেজ থেকে ঘুরে ঘুরে প্রিভিউগুলো দেখবো"): the hosted preview
+// listed 23 screens, but only inside the small Screen box, and no screen other than the overview was ever opened there. Every screen the
+// server lists is also shown as its own button, grouped as in the box, in every language; a tap opens that screen exactly as the box does.
+const menuButtons=section=>{const nav=section.all.find(n=>n.tagName==='NAV'&&n.id==='ws-menu');return nav?nav.all.filter(n=>n.tagName==='BUTTON'):null;};
+test('PV-C13 every listed screen is a visible button in every language; a tap opens it like the Screen box; nothing before a valid catalog',async()=>{
+  const ids=['overview','approval','staff','parties','items'];
+  const entry=id=>({...VALID_ENTRY,group:SCREENS.find(s=>s.id===id).group});
+  const cat={...BUILT_CATALOG,ops:{...BUILT_CATALOG.ops,staff:{kind:'read',outcome:'SUPPORTED'},parties:{kind:'read',outcome:'SUPPORTED'},items:{kind:'read',outcome:'SUPPORTED'}},
+    screens:Object.fromEntries(ids.map(id=>[id,entry(id)]))};
+  for(const p of PROFILE_IDS){
+    const t=createLanguage(bundle,p).t;
+    const m=await mounted(60000,p);
+    assert.equal(menuButtons(m.section),null,p+': no menu before the catalog');
+    await m.server.answer('catalog',{status:200,body:cat});
+    const b=menuButtons(m.section);
+    assert.ok(b,p+': the screen menu is shown');
+    assert.deepEqual(b.map(x=>x.dataset.screen),m.options(),p+': one button per listed screen, in the order of the Screen box');
+    assert.deepEqual(b.map(x=>x.text),m.options().map(id=>t('ws.screen.'+id)),p+': each button says its screen in this language');
+    assert.deepEqual(b.filter(x=>x.getAttribute('aria-current')==='page').map(x=>x.dataset.screen),['overview'],p+': the screen shown is marked');
+    m.server.calls.length=0;
+    const tap=b.find(x=>x.dataset.screen==='parties');tap.focus();tap.listeners.click.forEach(f=>f());await tick(); // a tap focuses the button, as in a browser
+    assert.ok(m.server.calls.includes('parties'),p+': a tap opens the screen (its list is asked): '+m.server.calls);
+    assert.ok(m.server.calls.every(op=>['parties','status','my_authority'].includes(op)),p+': reads only, no command: '+m.server.calls);
+    const after=menuButtons(m.section);
+    assert.deepEqual(after.filter(x=>x.getAttribute('aria-current')==='page').map(x=>x.dataset.screen),['parties'],p);
+    assert.equal(m.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-screen').all.find(n=>n.tagName==='OPTION'&&n.selected)?.value,'parties',p+': the Screen box follows');
+    assert.ok(m.section.all.some(n=>n.tagName==='H2'||n.tagName==='H3')&&m.section.text.includes(t('ws.intro.parties')),p+': the parties screen is drawn');
+    assert.equal(after.find(x=>x.dataset.screen==='parties').className.split(' ').includes('ws-menu-current'),true,p+': the current button is filled');
+    assert.deepEqual(m.section.all.filter(n=>n.tagName==='SPAN'&&n.className==='ws-menu-label').map(n=>n.text),['B02','B03'].map(g=>t('ws.group.'+g)),p+': each group is labelled');
+    assert.equal(m.section.all.find(n=>n.tagName==='NAV'&&n.id==='ws-menu').getAttribute('aria-label'),t('ws.screenMenu'),p+': the menu has its own name, not the Screen box\'s');
+    // review r1 S2: the tapped screen keeps the keyboard focus after the redraw
+    const doc=m.section.ownerDocument;
+    assert.equal(doc.activeElement,menuButtons(m.section).find(x=>x.dataset.screen==='parties'),p+': focus moves to the redrawn button of the tapped screen');
+    // review r1 S3: tapping the screen already shown asks nothing again (as choosing the same option in the box)
+    m.server.calls.length=0;
+    after.find(x=>x.dataset.screen==='parties').listeners.click.forEach(f=>f());await tick();
+    assert.deepEqual(m.server.calls,[],p+': the current screen is not reloaded');
+    // review r1 S1: a catalog that no longer lists the chosen screen falls back to the overview in the menu, as in the box
+    const m2=await mountedTwo(p);
+    await m2.server.answer('catalog',{status:200,body:cat});
+    menuButtons(m2.section).find(x=>x.dataset.screen==='parties').listeners.click.forEach(f=>f());await tick();
+    const sel=m2.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-workspace');sel.value='1';sel.listeners.change.forEach(f=>f());await tick();
+    await m2.server.answer('catalog',{status:200,body:{...cat,screens:Object.fromEntries(['overview','approval','staff'].map(id=>[id,entry(id)]))}});
+    assert.deepEqual(menuButtons(m2.section).filter(x=>x.getAttribute('aria-current')==='page').map(x=>x.dataset.screen),['overview'],p+': fallback marked in the menu');
+    assert.deepEqual(menuButtons(m2.section).filter(x=>x.className.split(' ').includes('ws-menu-current')).map(x=>x.dataset.screen),['overview'],p+': fallback filled in the menu');
+    assert.equal(m2.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-screen').all.find(n=>n.tagName==='OPTION'&&n.selected)?.value,'overview',p+': and in the box');
+    // a malformed catalog shows no menu
+    const bad=await mounted(60000,p);
+    await bad.server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens:{overview:[]}}});
+    assert.equal(menuButtons(bad.section),null,p+': no menu for an unreadable catalog');
   }
 });
