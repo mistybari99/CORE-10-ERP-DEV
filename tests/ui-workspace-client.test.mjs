@@ -410,6 +410,7 @@ function fakeDocument(){
     replaceChildren(...kids){this.children=[];this.append(...kids);}
     addEventListener(e,f){(this.listeners[e]??=[]).push(f);}
     querySelector(){return null;} querySelectorAll(){return [];}
+    focus(){doc.activeElement=this;}
     get all(){return [this,...this.children.flatMap(c=>c.all)];}
     get text(){return this.textContent+this.children.map(c=>c.text).join('');}
   }
@@ -694,6 +695,24 @@ test('PV-C13 every listed screen is a visible button in every language; a tap op
     assert.deepEqual(after.filter(x=>x.getAttribute('aria-current')==='page').map(x=>x.dataset.screen),['parties'],p);
     assert.equal(m.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-screen').all.find(n=>n.tagName==='OPTION'&&n.selected)?.value,'parties',p+': the Screen box follows');
     assert.ok(m.section.all.some(n=>n.tagName==='H2'||n.tagName==='H3')&&m.section.text.includes(t('ws.intro.parties')),p+': the parties screen is drawn');
+    assert.equal(after.find(x=>x.dataset.screen==='parties').className.split(' ').includes('ws-menu-current'),true,p+': the current button is filled');
+    assert.deepEqual(m.section.all.filter(n=>n.tagName==='SPAN'&&n.className==='ws-menu-label').map(n=>n.text),['B02','B03'].map(g=>t('ws.group.'+g)),p+': each group is labelled');
+    assert.equal(m.section.all.find(n=>n.tagName==='NAV'&&n.id==='ws-menu').getAttribute('aria-label'),t('ws.screenMenu'),p+': the menu has its own name, not the Screen box\'s');
+    // review r1 S2: the tapped screen keeps the keyboard focus after the redraw
+    const doc=m.section.ownerDocument;
+    assert.equal(doc.activeElement?.dataset?.screen,'parties',p+': focus stays on the tapped screen');
+    // review r1 S3: tapping the screen already shown asks nothing again (as choosing the same option in the box)
+    m.server.calls.length=0;
+    after.find(x=>x.dataset.screen==='parties').listeners.click.forEach(f=>f());await tick();
+    assert.deepEqual(m.server.calls,[],p+': the current screen is not reloaded');
+    // review r1 S1: a catalog that no longer lists the chosen screen falls back to the overview in the menu, as in the box
+    const m2=await mountedTwo(p);
+    await m2.server.answer('catalog',{status:200,body:cat});
+    menuButtons(m2.section).find(x=>x.dataset.screen==='parties').listeners.click.forEach(f=>f());await tick();
+    const sel=m2.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-workspace');sel.value='1';sel.listeners.change.forEach(f=>f());await tick();
+    await m2.server.answer('catalog',{status:200,body:{...cat,screens:Object.fromEntries(['overview','approval','staff'].map(id=>[id,entry(id)]))}});
+    assert.deepEqual(menuButtons(m2.section).filter(x=>x.getAttribute('aria-current')==='page').map(x=>x.dataset.screen),['overview'],p+': fallback marked in the menu');
+    assert.equal(m2.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-screen').all.find(n=>n.tagName==='OPTION'&&n.selected)?.value,'overview',p+': and in the box');
     // a malformed catalog shows no menu
     const bad=await mounted(60000,p);
     await bad.server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens:{overview:[]}}});
