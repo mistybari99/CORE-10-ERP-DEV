@@ -267,30 +267,26 @@ jobs:
         run: |
           mkdir -p "out/$PART"
           start=$(date +%s)
-          set +e
-          python3 tools/ci_part.py plan "$PART" && python3 tools/ci_part.py run "$PART" > "out/$PART/receipt-$PART.json"
-          rc=$?
-          set -e
+          python3 tools/ci_part.py plan "$PART"
+          python3 tools/ci_part.py run "$PART" > "out/$PART/receipt-$PART.json"
           end=$(date +%s)
-          python3 - "$PART" "$rc" "$start" "$end" <<'EOF'
+          python3 - "$PART" "$start" "$end" <<'EOF'
           import json, os, subprocess, sys
-          part, rc, start, end = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
+          part, start, end = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
           git = lambda *a: subprocess.check_output(['git', *a], text=True).strip()
           manifest = subprocess.check_output([sys.executable, 'tools/ci_shards.py', 'manifest'], text=True).strip()
-          meta = {'part': part, 'exit': rc, 'sha': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),
+          meta = {'part': part, 'exit': 0, 'sha': git('rev-parse', 'HEAD'), 'tree': git('rev-parse', 'HEAD^{tree}'),
                   'run_id': os.environ['GITHUB_RUN_ID'], 'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'], 'manifest': manifest, 'seconds': end - start}
           open(f'out/{part}/meta-{part}.json', 'w').write(json.dumps(meta))
           print(json.dumps(meta))
           EOF
-          exit "$rc"
       - name: Keep the part receipt for the gate job (one day, this run only)
-        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: part-${{ matrix.part }}
           path: out/${{ matrix.part }}/
           retention-days: 1
-          if-no-files-found: ignore
+          if-no-files-found: error
   rest:
     # Every other check of 'verify', each step byte-identical to its 'verify' copy (tests/test_b01_gate.py): the candidate tree and
     # allow-list check, the records and gates, the tools/verify.py commands other than tests/postgres.py (with its pinned toolchain
@@ -536,10 +532,9 @@ jobs:
           PART_RESULT: ${{ needs.part.result }}
           REST_RESULT: ${{ needs.rest.result }}
         run: |
-          mkdir parts
-          for p in core ui b04; do cat "collected/part-$p/meta-$p.json" 2>/dev/null || printf 'part %s: no meta' "$p"; echo; done
-          for p in core ui b04; do if test -d "collected/part-$p"; then cp -r "collected/part-$p" "parts/$p"; fi; done
-          python3 tools/ci_shards.py join parts "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > joined.json
           test "$REST_RESULT" = success
           test "$PART_RESULT" = success
+          mkdir parts
+          for p in core ui b04; do cp -r "collected/part-$p" "parts/$p"; done
+          python3 tools/ci_shards.py join parts "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > joined.json
           printf 'Gate passed: tested commit %s, parts and rest of run %s attempt %s\n' "$TESTED_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
