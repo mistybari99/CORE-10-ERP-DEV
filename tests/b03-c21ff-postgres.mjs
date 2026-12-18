@@ -26,8 +26,8 @@
 //   C21-FF-14  C22 ApproveOpening on a REAL staged batch stays OPENING_POSTING_HELD; PARTY_CONSENT_EVIDENCE / PARTY with a complete request
 //              inside the synthetic context stays refused; K-1: only the successor keys are SUPPORTED.
 //   C21-FF-15  REJECT_REQUIRED_BLANK quarantines the row naming the required key; a blank optional cell stays unknown (absent, not zero).
-//   C21-FF-16  after authority: unknown artifact 23503; source_hash mismatch, as_of in the future, a mapped column missing from the header
-//              (both orders) 23514.
+//   C21-FF-16  after authority: unknown artifact 23503 (authority at the tenant root: a leaf-only actor gets 42501); source_hash
+//              mismatch, as_of in the future, a mapped column missing from the header (both orders) 23514.
 //   C21-FF-17  UNKNOWN_NOT_ZERO on the FF-03 batch: a blank required cell stays unknown (row VALIDATED, coverage UNKNOWN); a real 0 is kept.
 //   C21-FF-18  the r1 synthetic-only hold text is in the installed body (b03-c21ne NE-02 proves it at every call site without a marker).
 // The opening source document body used here (a JSON object {header,rows}) is a PROVISIONAL contract assumption of this builder, recorded
@@ -271,12 +271,20 @@ await test('C21-FF-15',async(o,ok)=>{
 // refusals after authority on the evidence and the mapping: nothing written
 await test('C21-FF-16',async(o,ok)=>{
   for(const [n,q,want] of [
-    ['unknown_artifact',{...q0(),artifact_id:uuid()},'23503:opening_artifact_unknown'],
     ['source_hash_mismatch',{...q0(),source_hash:'0'.repeat(64)},'23514:opening_source_hash_mismatch'],
     ['as_of_future',{...q0(),as_of:future()},'23514:opening_as_of_future'],
     ['missing_column',{...q0(),row_mapping:{...MAPPING,mappings:[{source_column:'Z',target_key:'qty',required:true}]}},'23514:opening_mapping_column_unknown'],
     ['missing_column_reversed',{...q0(),row_mapping:{...MAPPING,mappings:[{source_column:'B',target_key:'item_ref',required:false},{source_column:'Z',target_key:'qty',required:true}]}},'23514:opening_mapping_column_unknown']]){
     const r=await nw(()=>stage('adm',A,q,key('ff16')));o[n]=r.out;ok(r.out===want&&empty(r.changed),`${n}: ${want}, nothing written`);}
+  // an unknown artifact fixes no scope, so authority is met at the tenant root first (no existence oracle): the leaf-only actor learns
+  // nothing (42501); an actor granted at the root learns 23503 (Lead 5 fix of this fail-first case, measured against 106: the case first
+  // assumed the leaf grant reached the tenant root)
+  const qu={...q0(),artifact_id:uuid()};
+  const u0=await nw(()=>stage('adm',A,qu,key('ff16u0')));o.unknown_artifact_leaf_only=u0.out;
+  ok(u0.out==='42501:authority held'&&empty(u0.changed),'unknown artifact, leaf-only actor: 42501 (no existence oracle), nothing written');
+  await A.grant('rev','StageOpeningR1');
+  const u1=await nw(()=>stage('rev',A,qu,key('ff16u1')));o.unknown_artifact=u1.out;
+  ok(u1.out==='23503:opening_artifact_unknown'&&empty(u1.changed),'unknown artifact, actor granted at the tenant root: 23503, nothing written');
 });
 
 // UNKNOWN_NOT_ZERO (FF-03's batch): a blank required cell is kept unknown, never zero, and the row is VALIDATED with coverage UNKNOWN
