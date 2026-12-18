@@ -4644,6 +4644,36 @@ def _h135_setup_actions(entry, gate):
 SPEC['h135_setup_actions_postgres'] = {'pass': [], 'other': {}, 'whole': _h135_setup_actions}
 
 
+# H-13.5 preview Owner bootstrap (CORE10 control H-13.5 as cut by the Owner 2026-12-18 19:22; Lead decisions G-15.1): receipt key
+# preview_bootstrap_postgres of tests/postgres.py, fail-closed. Exactly the keys preview_bootstrap_postgres ('pass'), preview_bootstrap_cases
+# and preview_bootstrap_not_run; the case map is pinned exactly from the measured run (a dropped, unlisted, failed or downgraded case fails).
+# No case is NOT_RUN, so preview_bootstrap_not_run must be empty. The suite's unstatused records (setup, arming) are not cases.
+PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_signed_in_sees_workspace": "PASS", "E2_catalog_and_reads": "PASS",
+                           "E3_setup_commands": "PASS", "E4_parties_items_units": "PASS", "E5_settings": "PASS", "E6_people_and_access": "PASS",
+                           "E7_excluded_actions_stay_refused": "PASS", "P0_unrendered_template_refused": "PASS", "P1_unarmed_refused": "PASS",
+                           "P2_wrong_digest_refused": "PASS", "P3_anonymous_sign_in_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
+                           "P4b_definer_already_held_refused": "PASS", "P5_right_digest_bootstrap_as_hosted_shaped_owner": "PASS",
+                           "P6_second_run_writes_nothing": "PASS", "P7_new_principal_path_and_drift": "PASS", "R1_readback_before_read_only": "PASS",
+                           "R2_readback_after": "PASS"}
+
+
+def _preview_bootstrap(entry, gate):
+    keys = {'preview_bootstrap_postgres', 'preview_bootstrap_cases', 'preview_bootstrap_not_run'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['preview_bootstrap_postgres'] != PASS:
+        raise ValueError(f'{gate}.preview_bootstrap_postgres is not pass: {entry["preview_bootstrap_postgres"]!r}')
+    cases, not_run = entry['preview_bootstrap_cases'], entry['preview_bootstrap_not_run']
+    if cases != PREVIEW_BOOTSTRAP_CASES:
+        diff = sorted(k for k in set(cases) | set(PREVIEW_BOOTSTRAP_CASES) if cases.get(k) != PREVIEW_BOOTSTRAP_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.preview_bootstrap_cases differs from the pinned case map: {diff!r}')
+    if not isinstance(not_run, dict) or set(not_run) != {c for c, v in PREVIEW_BOOTSTRAP_CASES.items() if v == 'NOT_RUN'}:
+        raise ValueError(f'{gate}.preview_bootstrap_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+
+
+SPEC['preview_bootstrap_postgres'] = {'pass': [], 'other': {}, 'whole': _preview_bootstrap}
+
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
