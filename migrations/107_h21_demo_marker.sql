@@ -14,11 +14,14 @@
 --
 -- Rulings applied: Q1 the hosted provisioner shape is the existing c10_synthetic_provisioner with EXACTLY ONE pg_auth_members row: member =
 -- the owner of foundation.synthetic_isolation_marker (a non-superuser), grantor = OID 10, ADMIN true, INHERIT false, SET false; NOLOGIN, no
--- attribute, a member of nothing; no separate role. Q2 both ways: arm stamps system_identifier from pg_control_system() when the caller
--- (the owner) AND c10_definer may both execute it, else NULL (review L-1: c10_definer evaluates every api read and the 072 gate, so a
--- value the owner alone can read, e.g. through pg_monitor, is not stamped). A binding with a non-NULL system_identifier is live only while
--- the same value is readable by the caller and c10_definer (unreadable now = not live, never an error). Q2 FALLBACK: a binding armed with
--- NULL rests on the database OID and the provisioner role OID. Q4: valid_until is
+-- attribute, a member of nothing; no separate role. Q2 both ways: system_identifier is read from pg_control_system() only when the caller,
+-- the owner of foundation.synthetic_isolation_marker AND c10_definer may ALL execute it, else it is NULL for every one of them (review
+-- L-1 and round 2 S1: the owner evaluates the marker for owner-context writes, c10_definer for every api read and the 072 gate; a value
+-- readable by only one of them would make the marker live for one and not the other, in either direction). arm stamps that value. A
+-- binding with a non-NULL system_identifier is live only while the same value is readable that way (unreadable now = not live for every
+-- view at once, never an error). Q2 FALLBACK: a binding armed with NULL rests on the database OID and the provisioner role OID. The
+-- database OID is 5 (the `postgres` database) on every hosted project, so ACROSS hosted projects the fallback rests on the provisioner role
+-- OID alone (and on valid_until); only within one cluster does the database OID separate anything (T05). Q4: valid_until is
 -- after now and at most 90 days ahead (arm and the binding stamp refuse otherwise, 22023); arming again appends epoch + 1 and only the
 -- highest epoch counts; api.demo_environment_status() returns the end date for the Project status screen.
 -- NOT in 107 (H-13.5: later units, not now): the operational seal (Q6), revocation, the Worker digest check / gate overload (Q5, design
@@ -28,7 +31,14 @@
 --   foundation.hosted_provisioner_oid()         the hosted provisioner role, if it has exactly the Q1 shape (public catalogs only)
 --   foundation.demo_environment_binding         append-only, forced RLS, PUBLIC nothing, SELECT for c10_definer; a BEFORE INSERT trigger
 --                                               stamps database_oid, provisioner_oid, system_identifier, epoch (previous + 1), created_at
---                                               and binding_digest = sha256 of the canonical JSON of every field (caller values discarded)
+--                                               and binding_digest (caller values discarded). binding_digest is the lowercase hex sha256 of the
+--                                               UTF-8 jsonb text output of jsonb_build_object over the ten other fields: jsonb orders keys by
+--                                               length, then bytewise (id, epoch, marker_id, created_at, valid_until, database_oid,
+--                                               provisioner_oid, deployment_commit, project_ref_claim, system_identifier) and prints
+--                                               {"key": value, "key": value} (": " and ", "); id, marker_id, the two OIDs, system_identifier
+--                                               (null when not stamped), the claims and both times are JSON strings, epoch a JSON number; times
+--                                               are UTC YYYY-MM-DDTHH:MI:SS.ffffffZ (six fraction digits). H21-T25 recomputes it outside the
+--                                               database for every stored epoch.
 --   foundation.demo_environment_identity()      (database_oid, provisioner_oid, system_identifier) read from the server; NULL fields when
 --                                               a fact is unreadable (fail closed, never an error that would bypass HELD)
 --   foundation.demo_binding_matches(...)        the pure comparison of a binding's identity with an identity (so tests can present any)
@@ -61,6 +71,20 @@
 --   (6) every consumer of the marker (044, 046, 054, 061, 085, 100 and the others) sees a live marker on an armed Protected DEV (Q10
 --       accepted); each keeps its own checks.
 --   (7) a new guard: the append-only binding table.
+--   If the hosted role ever lost its OID-10 ADMIN row (a superuser or platform action only: the owner cannot remove a grant made by OID
+--   10), it would have the strict 039 shape and the marker would be live through the 039 branch without any binding or end date; that is
+--   limit (b) territory (whoever can do it can alter the database).
+-- Cost (review round 2, S2): the hosted branch of live_synthetic_marker() is ONE standard-SQL query (the composed equivalent, kept for
+-- api.demo_environment_status and as the reference H21-T24 compares in every probed state, is the 039 branch OR hosted_provisioner_oid()
+-- AND live_demo_binding(marker) IS NOT NULL). A standard-SQL function called from inside another function's body is re-planned on every
+-- outer call (and the planner also evaluates a STABLE call once more for selectivity); c1f40c7 nested five such functions, ten calls per
+-- evaluation. Now the two identity facts are plpgsql (plans cached per session, pg_catalog only, so the restricted definer still needs no
+-- USAGE on schema foundation), each called at most once through a scalar sub-select, and the hosted branch is tested first (on an armed
+-- hosted database the 039 call is skipped). Measured on the pinned image, one machine, median ms per call over 1000 calls: armed hosted
+-- shape (c1f40c7 -> now) owner 1.9 -> 0.12, c10_definer through sas.live_synthetic_marker() 3.1 -> 0.30, and count(*) of 1000 rows under
+-- a policy `m = sas.live_synthetic_marker()` (the 084 / 103 shape) 3.05 s -> 0.26 s; the CI shape (039 branch live): owner 0.19 (pure 039
+-- body) -> 0.23, c10_definer through sas 0.45 (pure 039 body; c1f40c7 1.26) -> 0.45. What remains above the 039 owner cost on the CI
+-- shape is the one hosted_provisioner_oid() call made before the 039 test. H21-T24 pins the call counts, not a wall-clock time.
 -- Disclosed limits: (a) a physical copy (base backup, PITR, cloned volume, or a project provisioned from the same pre-initialised volume)
 -- keeps the database OID, the role OID and possibly system_identifier: it is not separated by this file (039 limit 2). Without the seal and
 -- the release-check assertions (deferred by H-13.5), the later real environment is protected only by never running the arming unit there
@@ -68,10 +92,11 @@
 -- (or a superuser) can alter its own database: disable triggers, write rows (039 limit 1). (c) The transaction-local token and the
 -- advisory lock are accident guards only (R6): the owner could set both; deployment control (only the protected workflow holds the
 -- database password) is the boundary at arm time, as for any migration. (d) Without revocation (deferred), a binding ends only at its
--- valid_until or when a later epoch replaces it. (e) The system_identifier is stamped only while c10_definer may execute
--- pg_control_system(); on a hosted project where it may not, every binding rests on the two OIDs (the Q2 fallback) and the separation of a
--- copied project rests on them alone (limit (a)). Granting or revoking that privilege later changes liveness: a binding stamped while it
--- was readable is not live once it is not (fail closed), and a re-arm is needed after such a change.
+-- valid_until or when a later epoch replaces it. (e) The system_identifier is stamped only while the owner AND c10_definer may both execute
+-- pg_control_system(); on a hosted project where either may not, every binding rests on the two OIDs (the Q2 fallback), i.e. across hosted
+-- projects on the role OID alone, and the separation of a copied project rests on them (limit (a)). For a binding stamped WITH a
+-- system_identifier, revoking that privilege later (from either) makes it not live for every view at once (fail closed: owner and console
+-- agree, H21-T09c) and a re-arm, which then stamps NULL, is needed; a binding stamped with NULL is not affected by later grants.
 -- No function outside api is SECURITY DEFINER (the 039 invariant: exactly the two settings-audit pairing checks and the enforcement
 -- revalidation). Standard-SQL bodies are bound at creation, so the restricted definer needs no USAGE on schema foundation to evaluate the
 -- use-time predicate; it gets SELECT on the binding table (USING true) and EXECUTE on the read predicates only.
@@ -101,18 +126,22 @@ END $check$;
 -- c10_synthetic_provisioner, if it has exactly the hosted shape: NOLOGIN, no attribute, a member of nothing, and exactly ONE membership row
 -- naming it: member = the (non-superuser) owner of the marker table, grantor = the bootstrap superuser (OID 10), ADMIN only. Any further
 -- row (a SET or INHERIT grant left behind, a second member, a grant by another grantor) makes the role unusable.
+-- plpgsql (plans cached per session: review S2) reading pg_catalog only: the marker table is found by schema and name in pg_class (no
+-- regclass input, which would need USAGE on schema foundation at run time; the restricted definer has none).
 CREATE FUNCTION foundation.hosted_provisioner_oid() RETURNS oid
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
-BEGIN ATOMIC
-    SELECT r.oid FROM pg_roles r WHERE r.rolname='c10_synthetic_provisioner' AND NOT r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolbypassrls
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+    RETURN (SELECT r.oid FROM pg_roles r WHERE r.rolname='c10_synthetic_provisioner' AND NOT r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolbypassrls
        AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
        AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid)                       -- inherits no other role
        AND (SELECT count(*) FROM pg_auth_members m WHERE m.roleid=r.oid)=1                          -- exactly one membership row ...
-       AND EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_class c ON c.oid='foundation.synthetic_isolation_marker'::regclass
+       AND EXISTS (SELECT 1 FROM pg_auth_members m
+                   JOIN pg_class c ON c.relname='synthetic_isolation_marker' AND c.relkind='r'
+                   JOIN pg_namespace n ON n.oid=c.relnamespace AND n.nspname='foundation'
                    JOIN pg_roles o ON o.oid=c.relowner
                    WHERE m.roleid=r.oid AND m.member=c.relowner AND NOT o.rolsuper                -- ... held by the marker table's owner
-                     AND m.grantor=10::oid AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option);
-END;
+                     AND m.grantor=10::oid AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option));
+END $$;
 REVOKE ALL ON FUNCTION foundation.hosted_provisioner_oid() FROM PUBLIC;
 
 -- ---------------------------------------------------------------- 2. the binding table (append-only, definer-only read)
@@ -135,16 +164,21 @@ ALTER TABLE foundation.demo_environment_binding FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON foundation.demo_environment_binding FROM PUBLIC;
 
 -- ---------------------------------------------------------------- 3. the server-attested identity and the pure comparison (Q2)
--- system_identifier from pg_control, or NULL unless BOTH the caller AND c10_definer may execute pg_control_system() (checked first: the
--- call is never attempted without the privilege, so an unreadable identity is NULL, not an error). c10_definer evaluates every api read
--- and the 072 gate, so a value only the owner can read is never stamped at arm time and never seen at use time (review L-1: otherwise an
--- owner holding pg_monitor would stamp a value the definer cannot read, and the armed marker would be live for the owner but HELD for the
--- console). Reads pg_catalog only.
+-- system_identifier from pg_control, or NULL unless the caller, the owner of foundation.synthetic_isolation_marker AND c10_definer may ALL
+-- execute pg_control_system() (checked first: the call is never attempted without the privilege, so an unreadable identity is NULL, not an
+-- error). The owner evaluates the marker for owner-context writes and arm, c10_definer for every api read and the 072 gate; requiring both
+-- makes every view NULL together, so a stamped value is live for all of them or for none (review L-1: owner-only, the console was HELD;
+-- round 2 S1: definer-only, the owner saw no marker and would classify its writes OPERATIONAL while the console said DEMO). Reads
+-- pg_catalog only (the table is found by schema and name, see hosted_provisioner_oid).
 CREATE FUNCTION foundation.demo_system_identifier() RETURNS bigint
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE own oid;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='c10_definer')
+    SELECT c.relowner INTO own FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='foundation' AND c.relname='synthetic_isolation_marker' AND c.relkind='r';
+    IF own IS NULL OR NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='c10_definer')
        OR NOT has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')
+       OR NOT has_function_privilege(own, 'pg_catalog.pg_control_system()', 'EXECUTE')
        OR NOT has_function_privilege('c10_definer', 'pg_catalog.pg_control_system()', 'EXECUTE') THEN
         RETURN NULL;
     END IF;
@@ -184,13 +218,22 @@ END;
 REVOKE ALL ON FUNCTION foundation.live_demo_binding(uuid) FROM PUBLIC;
 
 -- ---------------------------------------------------------------- 4. 039 live marker: the hosted branch (guard changes 1, 2)
+-- The hosted branch is the flattened equivalent of `m.provisioner_oid=hosted_provisioner_oid() AND live_demo_binding(m.id) IS NOT NULL`
+-- (one query: see Cost in the header; H21-T24 compares it with that composition in every probed state). The marker row already carries
+-- this database's OID, so the binding matches when its database_oid and provisioner_oid equal the marker's and, if it carries a
+-- system_identifier, the readable one (demo_binding_matches). The 039 branch is the same test as in 039; both facts are scalar sub-selects
+-- (evaluated at most once, never by the planner), and the hosted branch is tried first.
 CREATE OR REPLACE FUNCTION foundation.live_synthetic_marker() RETURNS uuid
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
 BEGIN ATOMIC
     SELECT m.id FROM foundation.synthetic_isolation_marker m
     WHERE m.database_oid=(SELECT d.oid FROM pg_database d WHERE d.datname=current_database())
-      AND (m.provisioner_oid=foundation.synthetic_provisioner_oid()                                  -- 039 branch
-           OR (m.provisioner_oid=foundation.hosted_provisioner_oid() AND foundation.live_demo_binding(m.id) IS NOT NULL));   -- 107 hosted branch
+      AND ((m.provisioner_oid=(SELECT foundation.hosted_provisioner_oid())                          -- 107 hosted branch
+            AND EXISTS (SELECT 1 FROM (SELECT x.database_oid, x.provisioner_oid, x.system_identifier, x.valid_until
+                                       FROM foundation.demo_environment_binding x WHERE x.marker_id=m.id ORDER BY x.epoch DESC LIMIT 1) b
+                        WHERE clock_timestamp() < b.valid_until AND b.database_oid=m.database_oid AND b.provisioner_oid=m.provisioner_oid
+                          AND (b.system_identifier IS NULL OR b.system_identifier=(SELECT foundation.demo_system_identifier()))))
+           OR m.provisioner_oid=(SELECT foundation.synthetic_provisioner_oid()));                    -- 039 branch
 END;
 
 -- ---------------------------------------------------------------- 5. the release unit caller and the arm token (accident guards)
@@ -282,8 +325,10 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION foundation.require_demo_release_unit() FROM PUBLIC;
 
+-- createrole_self_grant is pinned empty (review N6): a session default of 'set,inherit' would add a second, SET/INHERIT membership row to
+-- the role arm creates, and the Q1 shape (exactly one ADMIN-only row) would refuse it.
 CREATE FUNCTION foundation.arm_demo_environment(p_project_ref text, p_commit text, p_valid_until timestamptz) RETURNS char(64)
-LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET createrole_self_grant='' AS $$
 DECLARE prov oid; mk uuid; mk_prov oid; d char(64); sid bigint;
 BEGIN
     PERFORM foundation.require_demo_release_unit();
@@ -320,7 +365,8 @@ BEGIN
     IF foundation.live_synthetic_marker() IS DISTINCT FROM mk THEN
         RAISE EXCEPTION 'the armed marker is not live' USING ERRCODE='55000';
     END IF;
-    -- live as c10_definer sees it too (L-1): a stamped system_identifier must be one the definer can read
+    -- live as c10_definer sees it too (L-1): a stamped system_identifier must be one the definer can read. Since round 2 (S1) this cannot
+    -- fail (demo_system_identifier stamps nothing c10_definer cannot read); kept as a belt-and-braces check of that invariant at arm time.
     IF sid IS NOT NULL AND NOT has_function_privilege('c10_definer', 'pg_catalog.pg_control_system()', 'EXECUTE') THEN
         RAISE EXCEPTION 'the binding carries a system_identifier c10_definer cannot read; the marker would be HELD for the console' USING ERRCODE='55000';
     END IF;

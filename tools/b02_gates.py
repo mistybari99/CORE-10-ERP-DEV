@@ -4593,7 +4593,7 @@ SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
 # (a dropped, unlisted, failed or downgraded case fails); T09b is review L-1 (identity readable by the owner only); T08 (revocation) and T18 (operational seal) are NOT_RUN because H-13.5 keeps
 # those parts out of 107, and the NOT_RUN cases are exactly the keys of h21_demo_marker_not_run, each with a non-empty re-entry list. The
 # design's T16, T17 and T21-T23 are release-check / renderer / tooling drills of their own units and are not part of this suite.
-H21_CASES = {"H21-T01": "PASS", "H21-T02": "PASS", "H21-T03": "PASS", "H21-T04": "PASS", "H21-T05": "PASS", "H21-T06": "PASS", "H21-T07": "PASS", "H21-T08": "NOT_RUN", "H21-T09": "PASS", "H21-T09b": "PASS", "H21-T10": "PASS", "H21-T11": "PASS", "H21-T12": "PASS", "H21-T13": "PASS", "H21-T14": "PASS", "H21-T15": "PASS", "H21-T18": "NOT_RUN", "H21-T19": "PASS", "H21-T20": "PASS"}
+H21_CASES = {"H21-T01": "PASS", "H21-T02": "PASS", "H21-T03": "PASS", "H21-T04": "PASS", "H21-T05": "PASS", "H21-T06": "PASS", "H21-T07": "PASS", "H21-T07b": "PASS", "H21-T08": "NOT_RUN", "H21-T09": "PASS", "H21-T09b": "PASS", "H21-T09c": "PASS", "H21-T10": "PASS", "H21-T11": "PASS", "H21-T12": "PASS", "H21-T13": "PASS", "H21-T14": "PASS", "H21-T15": "PASS", "H21-T18": "NOT_RUN", "H21-T19": "PASS", "H21-T20": "PASS", "H21-T24": "PASS", "H21-T25": "PASS"}
 
 
 def _h21_demo_marker(entry, gate):

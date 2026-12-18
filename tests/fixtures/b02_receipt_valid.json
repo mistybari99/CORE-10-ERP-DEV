@@ -10209,9 +10209,11 @@
    "H21-T05": "PASS",
    "H21-T06": "PASS",
    "H21-T07": "PASS",
+   "H21-T07b": "PASS",
    "H21-T08": "NOT_RUN",
    "H21-T09": "PASS",
    "H21-T09b": "PASS",
+   "H21-T09c": "PASS",
    "H21-T10": "PASS",
    "H21-T11": "PASS",
    "H21-T12": "PASS",
@@ -10220,7 +10222,9 @@
    "H21-T15": "PASS",
    "H21-T18": "NOT_RUN",
    "H21-T19": "PASS",
-   "H21-T20": "PASS"
+   "H21-T20": "PASS",
+   "H21-T24": "PASS",
+   "H21-T25": "PASS"
   },
   "h21_demo_marker_not_run": {
    "H21-T08": [
