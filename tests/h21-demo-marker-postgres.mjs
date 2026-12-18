@@ -314,6 +314,25 @@ try {
         ok((await a.live()) === marker, 're-armed for the next cases');
     });
 
+    await test('H21-T09b', async (o, ok) => {   // identity_readable_by_owner_only: stamped only what c10_definer can read (L-1)
+        // hosted shape: the owner may execute pg_control_system() (e.g. through pg_monitor) while c10_definer, who evaluates every api
+        // read and the 072 gate, may not. The binding must then rest on the OIDs (system_identifier NULL), or the preview stays HELD.
+        await asu.unsafe(`REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM PUBLIC; GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO ${OWNER}`);
+        try {
+            o.digest = await a.arm(later(30));
+            o.binding_system_identifier = (await a.latest()).system_identifier;
+            o.live_owner = await a.live(); o.definer = await a.definerLive(); o.gate = await a.gate(); o.status = await a.status();
+        } finally {
+            await asu.unsafe(`REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM ${OWNER}; GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO PUBLIC`);
+        }
+        ok(o.binding_system_identifier === null, 'the binding carries no system_identifier the definer cannot read');
+        ok(o.live_owner === marker && o.definer.a === marker && o.gate === 'DEMO', 'live for the owner AND through c10_definer; the 072 gate answers DEMO');
+        ok(o.status?.live === true && o.status.binding_digest === o.digest, 'status (as c10_definer): live, this epoch');
+        o.rearm = await a.arm(later(30));
+        o.rearmed_system_identifier = (await a.latest()).system_identifier;
+        ok((await a.live()) === marker && o.rearmed_system_identifier !== null, 're-armed with the grants restored: system_identifier stamped again');
+    });
+
     await test('H21-T14', async (o, ok) => {   // marker_and_binding_immutable
         o.marker = {update: await refusal(() => ao`UPDATE foundation.synthetic_isolation_marker SET purpose_digest=purpose_digest`),
                     delete: await refusal(() => ao`DELETE FROM foundation.synthetic_isolation_marker`),
