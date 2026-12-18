@@ -97,6 +97,11 @@
 -- projects on the role OID alone, and the separation of a copied project rests on them (limit (a)). For a binding stamped WITH a
 -- system_identifier, revoking that privilege later (from either) makes it not live for every view at once (fail closed: owner and console
 -- agree, H21-T09c) and a re-arm, which then stamps NULL, is needed; a binding stamped with NULL is not affected by later grants.
+-- Name resolution (round 3, M1): every function 107 creates or replaces pins search_path=pg_catalog, pg_temp (the repo convention: 051,
+-- 093, 098, 099), so pg_temp is searched LAST, and every catalog relation in their bodies is written pg_catalog.*. A function's own SET
+-- overrides its caller's, so the api SECURITY DEFINER setting alone does not protect a nested INVOKER function; a plpgsql body resolves
+-- names at run time in the caller's session, where a temp view named pg_auth_members (or pg_roles, pg_class, pg_namespace) would
+-- otherwise come first. H21-T26 attacks all three HELD states that way and requires HELD.
 -- No function outside api is SECURITY DEFINER (the 039 invariant: exactly the two settings-audit pairing checks and the enforcement
 -- revalidation). Standard-SQL bodies are bound at creation, so the restricted definer needs no USAGE on schema foundation to evaluate the
 -- use-time predicate; it gets SELECT on the binding table (USING true) and EXECUTE on the read predicates only.
@@ -127,18 +132,21 @@ END $check$;
 -- naming it: member = the (non-superuser) owner of the marker table, grantor = the bootstrap superuser (OID 10), ADMIN only. Any further
 -- row (a SET or INHERIT grant left behind, a second member, a grant by another grantor) makes the role unusable.
 -- plpgsql (plans cached per session: review S2) reading pg_catalog only: the marker table is found by schema and name in pg_class (no
--- regclass input, which would need USAGE on schema foundation at run time; the restricted definer has none).
+-- regclass input, which would need USAGE on schema foundation at run time; the restricted definer has none). Because this body is parsed
+-- at run time, in the CALLER's session, every catalog relation is written pg_catalog.* and the function pins search_path=pg_catalog,
+-- pg_temp (round 3, M1): with `pg_catalog` alone PostgreSQL searches the session's temp schema FIRST for relations, so any role with TEMP
+-- could shadow pg_auth_members / pg_roles / pg_class / pg_namespace with a temp view and make a HELD marker read live (H21-T26).
 CREATE FUNCTION foundation.hosted_provisioner_oid() RETURNS oid
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
-    RETURN (SELECT r.oid FROM pg_roles r WHERE r.rolname='c10_synthetic_provisioner' AND NOT r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolbypassrls
+    RETURN (SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname='c10_synthetic_provisioner' AND NOT r.rolcanlogin AND NOT r.rolsuper AND NOT r.rolbypassrls
        AND NOT r.rolcreaterole AND NOT r.rolcreatedb AND NOT r.rolreplication
-       AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid)                       -- inherits no other role
-       AND (SELECT count(*) FROM pg_auth_members m WHERE m.roleid=r.oid)=1                          -- exactly one membership row ...
-       AND EXISTS (SELECT 1 FROM pg_auth_members m
-                   JOIN pg_class c ON c.relname='synthetic_isolation_marker' AND c.relkind='r'
-                   JOIN pg_namespace n ON n.oid=c.relnamespace AND n.nspname='foundation'
-                   JOIN pg_roles o ON o.oid=c.relowner
+       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m WHERE m.member=r.oid)                       -- inherits no other role
+       AND (SELECT count(*) FROM pg_catalog.pg_auth_members m WHERE m.roleid=r.oid)=1                          -- exactly one membership row ...
+       AND EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
+                   JOIN pg_catalog.pg_class c ON c.relname='synthetic_isolation_marker' AND c.relkind='r'
+                   JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace AND n.nspname='foundation'
+                   JOIN pg_catalog.pg_roles o ON o.oid=c.relowner
                    WHERE m.roleid=r.oid AND m.member=c.relowner AND NOT o.rolsuper                -- ... held by the marker table's owner
                      AND m.grantor=10::oid AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option));
 END $$;
@@ -171,25 +179,25 @@ REVOKE ALL ON foundation.demo_environment_binding FROM PUBLIC;
 -- round 2 S1: definer-only, the owner saw no marker and would classify its writes OPERATIONAL while the console said DEMO). Reads
 -- pg_catalog only (the table is found by schema and name, see hosted_provisioner_oid).
 CREATE FUNCTION foundation.demo_system_identifier() RETURNS bigint
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE own oid;
 BEGIN
-    SELECT c.relowner INTO own FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    SELECT c.relowner INTO own FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='foundation' AND c.relname='synthetic_isolation_marker' AND c.relkind='r';
-    IF own IS NULL OR NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='c10_definer')
+    IF own IS NULL OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname='c10_definer')
        OR NOT has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')
        OR NOT has_function_privilege(own, 'pg_catalog.pg_control_system()', 'EXECUTE')
        OR NOT has_function_privilege('c10_definer', 'pg_catalog.pg_control_system()', 'EXECUTE') THEN
         RETURN NULL;
     END IF;
-    RETURN (SELECT c.system_identifier FROM pg_control_system() c);
+    RETURN (SELECT c.system_identifier FROM pg_catalog.pg_control_system() c);
 END $$;
 REVOKE ALL ON FUNCTION foundation.demo_system_identifier() FROM PUBLIC;
 
 CREATE FUNCTION foundation.demo_environment_identity(OUT database_oid oid, OUT provisioner_oid oid, OUT system_identifier bigint)
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp
 BEGIN ATOMIC
-    SELECT (SELECT d.oid FROM pg_database d WHERE d.datname=current_database()), foundation.hosted_provisioner_oid(), foundation.demo_system_identifier();
+    SELECT (SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=current_database()), foundation.hosted_provisioner_oid(), foundation.demo_system_identifier();
 END;
 REVOKE ALL ON FUNCTION foundation.demo_environment_identity() FROM PUBLIC;
 
@@ -197,7 +205,7 @@ REVOKE ALL ON FUNCTION foundation.demo_environment_identity() FROM PUBLIC;
 -- system_identifier, the identity carries the same one (Q2: a binding armed while it was unreadable rests on the two OIDs).
 CREATE FUNCTION foundation.demo_binding_matches(b_database_oid oid, b_provisioner_oid oid, b_system_identifier bigint,
                                                 i_database_oid oid, i_provisioner_oid oid, i_system_identifier bigint) RETURNS boolean
-LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog
+LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp
 BEGIN ATOMIC
     SELECT coalesce(b_database_oid IS NOT NULL AND b_provisioner_oid IS NOT NULL AND b_database_oid=i_database_oid
                     AND b_provisioner_oid=i_provisioner_oid
@@ -207,7 +215,7 @@ REVOKE ALL ON FUNCTION foundation.demo_binding_matches(oid,oid,bigint,oid,oid,bi
 
 -- The live binding of a marker, or NULL: its highest-epoch binding, before valid_until, matching this server's identity.
 CREATE FUNCTION foundation.live_demo_binding(p_marker uuid) RETURNS uuid
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp
 BEGIN ATOMIC
     SELECT b.id FROM (SELECT x.id, x.database_oid, x.provisioner_oid, x.system_identifier, x.valid_until FROM foundation.demo_environment_binding x
                       WHERE x.marker_id=p_marker ORDER BY x.epoch DESC LIMIT 1) b
@@ -224,10 +232,10 @@ REVOKE ALL ON FUNCTION foundation.live_demo_binding(uuid) FROM PUBLIC;
 -- system_identifier, the readable one (demo_binding_matches). The 039 branch is the same test as in 039; both facts are scalar sub-selects
 -- (evaluated at most once, never by the planner), and the hosted branch is tried first.
 CREATE OR REPLACE FUNCTION foundation.live_synthetic_marker() RETURNS uuid
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp
 BEGIN ATOMIC
     SELECT m.id FROM foundation.synthetic_isolation_marker m
-    WHERE m.database_oid=(SELECT d.oid FROM pg_database d WHERE d.datname=current_database())
+    WHERE m.database_oid=(SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=current_database())
       AND ((m.provisioner_oid=(SELECT foundation.hosted_provisioner_oid())                          -- 107 hosted branch
             AND EXISTS (SELECT 1 FROM (SELECT x.database_oid, x.provisioner_oid, x.system_identifier, x.valid_until
                                        FROM foundation.demo_environment_binding x WHERE x.marker_id=m.id ORDER BY x.epoch DESC LIMIT 1) b
@@ -239,19 +247,19 @@ END;
 -- ---------------------------------------------------------------- 5. the release unit caller and the arm token (accident guards)
 -- The caller owns the marker table and this backend holds the release unit's pg_advisory_xact_lock(63010, 1).
 CREATE FUNCTION foundation.demo_release_unit_caller() RETURNS boolean
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp
 BEGIN ATOMIC
-    SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles o ON o.oid=c.relowner
+    SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles o ON o.oid=c.relowner
                    WHERE c.oid='foundation.synthetic_isolation_marker'::regclass AND o.rolname=current_user)
-       AND EXISTS (SELECT 1 FROM pg_locks l WHERE l.locktype='advisory' AND l.pid=pg_backend_pid() AND l.granted AND l.mode='ExclusiveLock'
-                   AND l.database=(SELECT d.oid FROM pg_database d WHERE d.datname=current_database())
+       AND EXISTS (SELECT 1 FROM pg_catalog.pg_locks l WHERE l.locktype='advisory' AND l.pid=pg_backend_pid() AND l.granted AND l.mode='ExclusiveLock'
+                   AND l.database=(SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname=current_database())
                    AND l.classid=63010::oid AND l.objid=1::oid AND l.objsubid=2);
 END;
 REVOKE ALL ON FUNCTION foundation.demo_release_unit_caller() FROM PUBLIC;
 
 -- The transaction-local token arm sets around its own inserts (never a proof: R6).
 CREATE FUNCTION foundation.demo_write_admitted(p_what text) RETURNS boolean
-LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp
 BEGIN ATOMIC
     SELECT foundation.demo_release_unit_caller()
        AND coalesce(current_setting('core10.demo_environment_write', true), '') = p_what||':'||txid_current()::text;
@@ -260,7 +268,7 @@ REVOKE ALL ON FUNCTION foundation.demo_write_admitted(text) FROM PUBLIC;
 
 -- ---------------------------------------------------------------- 6. 039 stamp trigger: the hosted branch (guard change 3)
 CREATE OR REPLACE FUNCTION foundation.stamp_synthetic_marker() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE prov oid := foundation.synthetic_provisioner_oid();
 BEGIN
     IF prov IS NULL OR (SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname=current_user) IS DISTINCT FROM prov THEN
@@ -282,7 +290,7 @@ END $$;
 
 -- ---------------------------------------------------------------- 7. the binding stamp; immutability
 CREATE FUNCTION foundation.stamp_demo_binding() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE prov oid := foundation.hosted_provisioner_oid(); idn record;
 BEGIN
     IF NOT foundation.demo_write_admitted('arm') OR prov IS NULL
@@ -313,9 +321,9 @@ CREATE TRIGGER preserve_binding_truncate BEFORE TRUNCATE ON foundation.demo_envi
 
 -- ---------------------------------------------------------------- 8. arm (SECURITY INVOKER; release unit only)
 CREATE FUNCTION foundation.require_demo_release_unit() RETURNS void
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_roles o ON o.oid=c.relowner
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_roles o ON o.oid=c.relowner
                    WHERE c.oid='foundation.synthetic_isolation_marker'::regclass AND o.rolname=current_user) THEN
         RAISE EXCEPTION 'only the owner of the isolation marker (the migration owner) may arm' USING ERRCODE='42501';
     END IF;
@@ -328,7 +336,7 @@ REVOKE ALL ON FUNCTION foundation.require_demo_release_unit() FROM PUBLIC;
 -- createrole_self_grant is pinned empty (review N6): a session default of 'set,inherit' would add a second, SET/INHERIT membership row to
 -- the role arm creates, and the Q1 shape (exactly one ADMIN-only row) would refuse it.
 CREATE FUNCTION foundation.arm_demo_environment(p_project_ref text, p_commit text, p_valid_until timestamptz) RETURNS char(64)
-LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog SET createrole_self_grant='' AS $$
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET createrole_self_grant='' AS $$
 DECLARE prov oid; mk uuid; mk_prov oid; d char(64); sid bigint;
 BEGIN
     PERFORM foundation.require_demo_release_unit();
@@ -341,7 +349,7 @@ BEGIN
     IF p_valid_until IS NULL OR p_valid_until <= clock_timestamp() OR p_valid_until > clock_timestamp() + interval '90 days' THEN
         RAISE EXCEPTION 'valid_until must be after now and at most 90 days ahead (CORE10 control Q4)' USING ERRCODE='22023';
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='c10_synthetic_provisioner') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname='c10_synthetic_provisioner') THEN
         CREATE ROLE c10_synthetic_provisioner NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
     END IF;
     prov := foundation.hosted_provisioner_oid();

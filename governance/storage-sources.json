@@ -1429,7 +1429,7 @@
       },
       "foundation.demo_environment_binding": {
         "migration": "migrations/107_h21_demo_marker.sql",
-        "line": 148,
+        "line": 156,
         "purpose": "Append-only, epoch-numbered binding of the hosted demo marker to this database's identity (database OID, hosted provisioner role OID, system identifier when readable), a synthetic project ref claim, the deployment commit and a valid_until of at most 90 days",
         "master_basis": [
           "H-2.1 hosted demo marker design (CORE10 control H-13.1..H-13.3, rulings Q1-Q12)",
