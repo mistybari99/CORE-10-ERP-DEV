@@ -1,11 +1,11 @@
 """b01.yml release gate as parallel parts (H-4.1, H-10.3; Owner yes 2026-12-18 10:21, REPO-READY).
 
 The full PostgreSQL suite runs as the parts of tools/ci_part.py (the #93 pilot design) next to one job that runs everything else
-b01 checks. One final job, 'gate', joins the parts with tools/ci_shards.py (strict b02_gates validator) and is the job every
-release must pass. The old single job 'verify' keeps running beside it, unchanged, but it is not required (job-level
-continue-on-error), so its 45-minute limit can no longer stop a merge on time alone. These tests prove that no check is lost:
+b01 checks. One final job, 'gate', joins the parts with tools/ci_shards.py (strict b02_gates validator) and must pass too;
+the old single job 'verify' keeps running beside it, unchanged and still required (control N-078 M1): its
+failure fails the run, and its 45-minute limit still cancels the run (run 50236795257). These tests prove that no check is lost:
 every step of 'verify' is present, byte for byte, on the required path, and the required path cannot pass with a part missing.
-Stdlib plus PyYAML (pinned by the CI image's Python).
+Stdlib plus PyYAML, installed by hash from tools/ci_requirements.txt.
 """
 from pathlib import Path
 import re
@@ -39,9 +39,12 @@ class B01GateTest(unittest.TestCase):
     def test_jobs_present(self):
         self.assertEqual(set(self.jobs), {'verify', 'part', 'rest', 'gate'})
 
-    def test_old_verify_runs_but_is_not_required(self):
+    def test_old_verify_runs_and_stays_required(self):
+        # Control N-078 M1: no continue-on-error, so a failed or timed-out verify can never conclude the run as success.
         verify = self.jobs['verify']
-        self.assertIs(verify.get('continue-on-error'), True)
+        self.assertNotIn('continue-on-error', verify)
+        for step in steps(verify):
+            self.assertNotIn('continue-on-error', step, step.get('name'))
         self.assertNotIn('needs', verify)
         self.assertNotIn('if', verify)
         # It still runs the full suite exactly as before.
