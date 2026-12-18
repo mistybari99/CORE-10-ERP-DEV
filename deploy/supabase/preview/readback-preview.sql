@@ -3,7 +3,8 @@
 -- which refuses any unit not wrapped that way (or calling a known side-effect function) and prints the rows as JSON lines. Its output goes to
 -- a public Actions log, so it returns no ids, no emails, no email domains, no names, no bare sha256 of an id, and no creation day.
 -- Result 1: one summary row of counts and booleans, including the counts of the sign-ins that are NOT listed (anonymous, reserved domain, no
--- email, deleted, banned now).
+-- email domain, deleted, banned now). pg_control_system_execute_privilege is whether the reading role holds EXECUTE on pg_control_system()
+-- (has_function_privilege; the function is not called): whether the system identifier can be read by this role at all.
 -- Result 2: one row per ELIGIBLE provider sign-in (auth.users: not anonymous, an 'other' email domain, not deleted, not banned now; the
 -- eligibility block below is shared verbatim with bootstrap-owner.sql), most recent sign-in first: its Owner pick (sha256 hex of
 -- 'CORE10/preview-owner/v1/' and the id as text: the value the bootstrap is rendered with; a v4 UUID cannot be recovered from it), whether an
@@ -16,7 +17,7 @@ SELECT (SELECT count(*) FROM auth.users)                                        
        (SELECT count(*) FROM sas.plan_version)                                                             AS plan_versions,
        (SELECT count(*) FROM pro.profile_version v WHERE v.state='READY')                                  AS ready_profiles,
        foundation.live_synthetic_marker() IS NOT NULL                                                      AS armed,
-       has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')                   AS pg_control_system_callable,
+       has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')                   AS pg_control_system_execute_privilege,
        (SELECT max(sequence) FROM foundation.migration)                                                    AS ledger_max,
        c.users_listed, c.users_anonymous, c.users_reserved_domain, c.users_no_email, c.users_deleted, c.users_banned
   FROM (SELECT count(*) FILTER (WHERE f.eligible)                                                         AS users_listed,
@@ -27,16 +28,18 @@ SELECT (SELECT count(*) FROM auth.users)                                        
                count(*) FILTER (WHERE e.banned)                                                           AS users_banned
           FROM auth.users u
 -- >>> preview owner eligibility (ONE definition, verbatim in bootstrap-owner.sql and readback-preview.sql; deploy/release_tooling_test.py
--- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null.
+-- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null (the
+-- bootstrap refuses such a schema before this block: PREVIEW_PROVIDER_COLUMNS_MISSING).
 -- pick: the Owner pick digest, sha256 of the fixed prefix 'CORE10/preview-owner/v1/' and the user id as text (never the bare sha256(id));
--- domain_class: 'none' without an email, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
+-- domain: the lower-cased text after the last '@', trailing dots stripped; NULL without an email, without an '@' or when empty;
+-- domain_class: 'none' without a domain, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
 -- example.com / example.net / example.org, else 'other'; eligible: not anonymous, an 'other' domain, not deleted, not banned now.
 CROSS JOIN LATERAL (SELECT to_jsonb(u) AS j) x
+CROSS JOIN LATERAL (SELECT nullif(regexp_replace(lower(substring(x.j->>'email' from '@([^@]*)$')), '\.+$', ''), '') AS domain) dm
 CROSS JOIN LATERAL (SELECT encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick,
        coalesce((x.j->>'is_anonymous')::boolean, false) AS anonymous,
-       CASE WHEN nullif(x.j->>'email','') IS NULL THEN 'none'
-            WHEN lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)(test|example|invalid|localhost)$'
-              OR lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
+       CASE WHEN dm.domain IS NULL THEN 'none'
+            WHEN dm.domain ~ '(^|\.)(test|example|invalid|localhost)$' OR dm.domain ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
             ELSE 'other' END AS domain_class,
        nullif(x.j->>'deleted_at','') IS NOT NULL AS deleted,
        coalesce(nullif(x.j->>'banned_until','')::timestamptz > now(), false) AS banned) e
@@ -50,16 +53,18 @@ SELECT e.pick                                                                   
        to_char((x.j->>'last_sign_in_at')::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD')                    AS last_sign_in_day_utc
   FROM auth.users u
 -- >>> preview owner eligibility (ONE definition, verbatim in bootstrap-owner.sql and readback-preview.sql; deploy/release_tooling_test.py
--- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null.
+-- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null (the
+-- bootstrap refuses such a schema before this block: PREVIEW_PROVIDER_COLUMNS_MISSING).
 -- pick: the Owner pick digest, sha256 of the fixed prefix 'CORE10/preview-owner/v1/' and the user id as text (never the bare sha256(id));
--- domain_class: 'none' without an email, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
+-- domain: the lower-cased text after the last '@', trailing dots stripped; NULL without an email, without an '@' or when empty;
+-- domain_class: 'none' without a domain, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
 -- example.com / example.net / example.org, else 'other'; eligible: not anonymous, an 'other' domain, not deleted, not banned now.
 CROSS JOIN LATERAL (SELECT to_jsonb(u) AS j) x
+CROSS JOIN LATERAL (SELECT nullif(regexp_replace(lower(substring(x.j->>'email' from '@([^@]*)$')), '\.+$', ''), '') AS domain) dm
 CROSS JOIN LATERAL (SELECT encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick,
        coalesce((x.j->>'is_anonymous')::boolean, false) AS anonymous,
-       CASE WHEN nullif(x.j->>'email','') IS NULL THEN 'none'
-            WHEN lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)(test|example|invalid|localhost)$'
-              OR lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
+       CASE WHEN dm.domain IS NULL THEN 'none'
+            WHEN dm.domain ~ '(^|\.)(test|example|invalid|localhost)$' OR dm.domain ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
             ELSE 'other' END AS domain_class,
        nullif(x.j->>'deleted_at','') IS NOT NULL AS deleted,
        coalesce(nullif(x.j->>'banned_until','')::timestamptz > now(), false) AS banned) e

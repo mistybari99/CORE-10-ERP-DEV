@@ -117,19 +117,23 @@ const onlyCountsAndBooleans = row => !!row && Object.values(row).every(v => type
 const EXPECTED_WRITE = {'iam.scope_registry': 1, 'sas.tenant': 1, 'iam.membership': 1, 'iam.authority_grant': ACTIONS.length, 'sas.plan_version': 1, 'pro.profile_version': 1,
     'mdm.unit': UNITS.length};
 const USER_KEYS = ['owner_subject_sha256','has_active_principal','current_memberships','last_sign_in_day_utc'];
-// Twelve sign-ins: the eight of Protected DEV (docs/B02_PROTECTED_DEV_RELEASE.md:483: the Owner, approvers and test sign-ins on reserved
-// domains, one anonymous sign-in, one more sign-in on another domain) and four that exercise eligibility (S1): one deleted, one banned until
-// tomorrow, one whose ban has ended (eligible) and one without an email. All synthetic. Eligible (listed): the Owner, staff, back.
-const signIns = owner => { const day = n => new Date(Date.now() - n * 86400000); const ids = {anon: uuid(), reserved: uuid(), deleted: uuid(), banned: uuid(), noEmail: uuid()};
+// Fifteen sign-ins: the eight of Protected DEV (docs/B02_PROTECTED_DEV_RELEASE.md:483: the Owner, approvers and test sign-ins on reserved
+// domains, one anonymous sign-in, one more sign-in on another domain) and seven that exercise eligibility (S1, round 3 NIT-1): one deleted,
+// one banned until tomorrow, one whose ban has ended (eligible), one without an email, one whose email has no '@' (no domain: 'none') and
+// two on a reserved domain written with one and with two trailing dots. All synthetic. Eligible (listed): the Owner, staff, back.
+const signIns = owner => { const day = n => new Date(Date.now() - n * 86400000);
+    const ids = {anon: uuid(), reserved: uuid(), deleted: uuid(), banned: uuid(), noEmail: uuid(), noAt: uuid(), trailingDot: uuid(), trailingDots: uuid()};
     return {...ids, rows: [[owner, 'owner@shop.synthetic', false, day(30), day(1)], [ids.reserved, 'approver1@core10-demo.test', false, day(20), day(2)],
         [uuid(), 'approver2@core10-demo.test', false, day(19), null], [uuid(), 'reviewer@core10-demo.test', false, day(18), day(3)],
         [uuid(), 'someone@example.com', false, day(17), null], [uuid(), 'x@mail.example', false, day(16), null], [ids.anon, null, true, day(15), day(15)],
         [uuid(), 'staff@staff.synthetic', false, day(14), day(4)],
         [ids.deleted, 'gone@shop.synthetic', false, day(13), day(5), day(1), null], [ids.banned, 'blocked@shop.synthetic', false, day(12), day(6), null, day(-1)],
-        [uuid(), 'back@shop.synthetic', false, day(11), day(7), null, day(2)], [ids.noEmail, null, false, day(10), day(8)]]}; };
+        [uuid(), 'back@shop.synthetic', false, day(11), day(7), null, day(2)], [ids.noEmail, null, false, day(10), day(8)],
+        [ids.noAt, 'owner-without-at.shop.synthetic', false, day(9), day(9)], [ids.trailingDot, 'trailing@Example.COM.', false, day(9), day(10)],
+        [ids.trailingDots, 'dots@core10-demo.TEST..', false, day(9), null]]}; };
 const addSignIns = async (a, set) => { for (const [id, email, anonymous, created, last, deleted = null, banned = null] of set.rows)
     await a`INSERT INTO auth.users (id,email,is_anonymous,created_at,last_sign_in_at,deleted_at,banned_until) VALUES (${id},${email},${anonymous},${created},${last},${deleted},${banned})`; };
-const LISTED = 3, USERS = 12;
+const LISTED = 3, USERS = 15;
 const A = conn(database), B = conn(DB_B);
 const OWNER_SUB = uuid(), OWNER_SUB_B = uuid();
 OUT.setup = {a: await shape(A), b: await shape(B)};
@@ -155,6 +159,16 @@ await refused('P3b_reserved_domain_refused', bootstrapFor(SET_A.reserved), 'PREV
 await refused('P3c_deleted_sign_in_refused', bootstrapFor(SET_A.deleted), 'PREVIEW_OWNER_NOT_ELIGIBLE');
 await refused('P3d_banned_sign_in_refused', bootstrapFor(SET_A.banned), 'PREVIEW_OWNER_NOT_ELIGIBLE');
 await refused('P3e_no_email_sign_in_refused', bootstrapFor(SET_A.noEmail), 'PREVIEW_OWNER_NOT_ELIGIBLE');
+// round 3 NIT-1: an email without '@' has no domain ('none', not 'other'); trailing dots do not hide a reserved domain
+await refused('P3g_email_without_at_refused', bootstrapFor(SET_A.noAt), 'PREVIEW_OWNER_NOT_ELIGIBLE');
+await refused('P3h_reserved_domain_trailing_dot_refused', bootstrapFor(SET_A.trailingDot), 'PREVIEW_OWNER_NOT_ELIGIBLE');
+await refused('P3i_reserved_domain_trailing_dots_refused', bootstrapFor(SET_A.trailingDots), 'PREVIEW_OWNER_NOT_ELIGIBLE');
+// round 3 SHOULD-2: the shared block reads provider columns through to_jsonb, where a missing column reads as null; so the bootstrap refuses
+// unless auth.users has every column it reads (each renamed away in turn in this throwaway database, then restored), even for the Owner's pick
+for (const col of ['email', 'deleted_at', 'banned_until', 'is_anonymous'])
+    await refused('P3f_provider_column_missing_' + col, UNIT, 'PREVIEW_PROVIDER_COLUMNS_MISSING',
+        async () => { await A.unsafe(`ALTER TABLE auth.users RENAME COLUMN ${col} TO ${col}_gone`); },
+        async () => { await A.unsafe(`ALTER TABLE auth.users RENAME COLUMN ${col}_gone TO ${col}`); });
 // S2: the selection uses the prefixed pick only; the bare sha256 of the id does not select anybody
 await refused('P2b_unprefixed_digest_refused', readFileSync(render('bootstrap', sha(OWNER_SUB)), 'utf8'), 'PREVIEW_OWNER_NOT_FOUND');
 await refused('P4_owner_principal_not_active_refused', UNIT, 'PREVIEW_OWNER_PRINCIPAL_NOT_ACTIVE', async () => {},
@@ -168,7 +182,7 @@ await test('P4b_definer_already_held_refused', async (o, ok) => {
 });
 // ---- readback before, through the read-only tool (writes nothing; prints no id, email or domain) ----
 // Nothing personal in the printed readback: no id, email or domain, no bare sha256(id) of anybody, and no pick of a sign-in that is not listed.
-const leaks = (text, set, listed = []) => set.rows.flatMap(([id, email]) => [id, sha(id), ...(listed.includes(id) ? [] : [pick(id)]), ...(email ? [email, email.split('@')[1]] : [])])
+const leaks = (text, set, listed = []) => set.rows.flatMap(([id, email]) => [id, sha(id), ...(listed.includes(id) ? [] : [pick(id)]), ...(email ? [email, ...email.split('@').slice(1)] : [])])
     .filter(x => text.includes(x));
 let rbBefore;
 await test('R1_readback_before_read_only', async (o, ok) => {
@@ -178,8 +192,9 @@ await test('R1_readback_before_read_only', async (o, ok) => {
     ok(onlyCountsAndBooleans(r.summary), 'summary: counts and booleans only');
     ok(Number(r.summary.auth_users) === USERS && Number(r.summary.active_principals_of_auth_users) === 1 && r.summary.armed === true
         && r.summary.subject_key_pinned === false && Number(r.summary.plan_versions) === 0 && Number(r.summary.ready_profiles) === 0, 'expected summary before');
-    ok(Number(r.summary.users_listed) === LISTED && Number(r.summary.users_anonymous) === 1 && Number(r.summary.users_reserved_domain) === 5
-        && Number(r.summary.users_no_email) === 1 && Number(r.summary.users_deleted) === 1 && Number(r.summary.users_banned) === 1, 'counts only for the sign-ins not listed');
+    ok(Number(r.summary.users_listed) === LISTED && Number(r.summary.users_anonymous) === 1 && Number(r.summary.users_reserved_domain) === 7
+        && Number(r.summary.users_no_email) === 2 && Number(r.summary.users_deleted) === 1 && Number(r.summary.users_banned) === 1, 'counts only for the sign-ins not listed');
+    ok(typeof r.summary.pg_control_system_execute_privilege === 'boolean' && !('pg_control_system_callable' in r.summary), 'the privilege field, named as what it reports');
     ok(r.users.length === LISTED && r.users.every(u => JSON.stringify(Object.keys(u)) === JSON.stringify(USER_KEYS)), 'rows only for the eligible sign-ins, only the allowed columns');
     ok(o.leaks.length === 0, 'no id, email, domain, bare sha256(id) or unlisted pick printed');
     const me = r.users.find(u => u.owner_subject_sha256 === pick(OWNER_SUB));

@@ -36,11 +36,13 @@
 -- selects the single auth.users row with that pick, by the eligibility block shared verbatim with readback-preview.sql (which prints the
 -- pick of every ELIGIBLE sign-in, so the Owner is picked from that list). The prefix keeps the printed value from being the bare sha256 of an
 -- id that may be used elsewhere; a v4 UUID has 122 random bits, so the pick cannot be turned back into the subject. Round 2 S1: a matched
--- sign-in that is not eligible (no email, a reserved domain, deleted, banned now) is refused (PREVIEW_OWNER_NOT_ELIGIBLE), after the
--- anonymous refusal. Refusals (SQLSTATE 55000 "HELD: <KEY>: ...", nothing written):
+-- sign-in that is not eligible (no email domain, a reserved domain, deleted, banned now) is refused (PREVIEW_OWNER_NOT_ELIGIBLE), after
+-- the anonymous refusal. Refusals (SQLSTATE 55000 "HELD: <KEY>: ...", nothing written):
 -- template not rendered; not read committed; the owner already holds c10_definer INHERIT/SET; the database not armed as demo
--- (foundation.live_synthetic_marker() IS NULL); auth.users absent; no auth user with the pick (PREVIEW_OWNER_NOT_FOUND); that user anonymous
--- (PREVIEW_OWNER_ANONYMOUS) or not eligible (PREVIEW_OWNER_NOT_ELIGIBLE); a non-ACTIVE principal holding the subject. Other auth users (approvers, test sign-ins) are left untouched.
+-- (foundation.live_synthetic_marker() IS NULL); auth.users absent; auth.users without one of the columns the eligibility block reads
+-- (email, deleted_at, banned_until, is_anonymous: PREVIEW_PROVIDER_COLUMNS_MISSING, round 3 SHOULD-2); no auth user with the pick
+-- (PREVIEW_OWNER_NOT_FOUND); that user anonymous (PREVIEW_OWNER_ANONYMOUS) or not eligible (PREVIEW_OWNER_NOT_ELIGIBLE); a non-ACTIVE
+-- principal holding the subject. Other auth users (approvers, test sign-ins) are left untouched.
 -- Second run (idempotent, decided): if a tenant with setup_key 'demo-preview-owner' already exists, the unit VERIFIES it (bootstrapped for this
 -- Owner principal, ACTIVE, one current TENANT root, exactly one current membership of the Owner there, every action below a current ROOT ALLOW
 -- fact, the seven units present) and then writes NOTHING (NOTICE "already bootstrapped"); if it does not verify it refuses
@@ -101,19 +103,25 @@ BEGIN
         RAISE EXCEPTION 'HELD: PREVIEW_NOT_ARMED: this database carries no live synthetic marker (not armed as demo); nothing written' USING ERRCODE='55000'; END IF;
     IF to_regclass('auth.users') IS NULL THEN
         RAISE EXCEPTION 'HELD: PREVIEW_NO_PROVIDER_USERS: auth.users is absent; nothing written' USING ERRCODE='55000'; END IF;
+    -- round 3 SHOULD-2: the eligibility block reads these columns through to_jsonb, where a missing one reads as null and would pass
+    IF (SELECT count(*) FROM pg_attribute a WHERE a.attrelid = 'auth.users'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+          AND a.attname = ANY (ARRAY['email','deleted_at','banned_until','is_anonymous'])) <> 4 THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_PROVIDER_COLUMNS_MISSING: auth.users lacks email, deleted_at, banned_until or is_anonymous; nothing written' USING ERRCODE='55000'; END IF;
     SELECT count(*), min(u.id::text), bool_or(e.anonymous), bool_and(f.eligible) INTO n, v_subject, v_anon, v_eligible
       FROM auth.users u
 -- >>> preview owner eligibility (ONE definition, verbatim in bootstrap-owner.sql and readback-preview.sql; deploy/release_tooling_test.py
--- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null.
+-- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null (the
+-- bootstrap refuses such a schema before this block: PREVIEW_PROVIDER_COLUMNS_MISSING).
 -- pick: the Owner pick digest, sha256 of the fixed prefix 'CORE10/preview-owner/v1/' and the user id as text (never the bare sha256(id));
--- domain_class: 'none' without an email, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
+-- domain: the lower-cased text after the last '@', trailing dots stripped; NULL without an email, without an '@' or when empty;
+-- domain_class: 'none' without a domain, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
 -- example.com / example.net / example.org, else 'other'; eligible: not anonymous, an 'other' domain, not deleted, not banned now.
 CROSS JOIN LATERAL (SELECT to_jsonb(u) AS j) x
+CROSS JOIN LATERAL (SELECT nullif(regexp_replace(lower(substring(x.j->>'email' from '@([^@]*)$')), '\.+$', ''), '') AS domain) dm
 CROSS JOIN LATERAL (SELECT encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick,
        coalesce((x.j->>'is_anonymous')::boolean, false) AS anonymous,
-       CASE WHEN nullif(x.j->>'email','') IS NULL THEN 'none'
-            WHEN lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)(test|example|invalid|localhost)$'
-              OR lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
+       CASE WHEN dm.domain IS NULL THEN 'none'
+            WHEN dm.domain ~ '(^|\.)(test|example|invalid|localhost)$' OR dm.domain ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
             ELSE 'other' END AS domain_class,
        nullif(x.j->>'deleted_at','') IS NOT NULL AS deleted,
        coalesce(nullif(x.j->>'banned_until','')::timestamptz > now(), false) AS banned) e
@@ -124,7 +132,7 @@ CROSS JOIN LATERAL (SELECT NOT e.anonymous AND e.domain_class = 'other' AND NOT 
     IF n > 1 THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_AMBIGUOUS: more than one sign-in matches the owner pick; nothing written' USING ERRCODE='55000'; END IF;
     IF v_anon THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_ANONYMOUS: the matching sign-in is anonymous; nothing written' USING ERRCODE='55000'; END IF;
     IF NOT v_eligible THEN
-        RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_ELIGIBLE: the matching sign-in has no email, is on a reserved domain, is deleted or is banned; nothing written' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_ELIGIBLE: the matching sign-in has no email domain, is on a reserved domain, is deleted or is banned; nothing written' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM iam.principal p WHERE p.auth_subject=v_subject AND p.state<>'ACTIVE') THEN
         RAISE EXCEPTION 'HELD: PREVIEW_OWNER_PRINCIPAL_NOT_ACTIVE: the Owner''s principal exists but is not ACTIVE; nothing written' USING ERRCODE='55000'; END IF;
     SELECT count(*) INTO n FROM iam.principal p WHERE p.auth_subject=v_subject AND p.state='ACTIVE';

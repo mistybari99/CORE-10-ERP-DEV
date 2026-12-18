@@ -6,7 +6,8 @@
       arrives as a validated workflow input; the subject itself is never in the repository. Refused, writing nothing, unless the pick is well
       formed and the template holds the placeholder exactly once.
   render_preview.py readback <out.sql>
-      readback-preview.sql, copied byte for byte."""
+      readback-preview.sql, copied byte for byte. Its summary field pg_control_system_execute_privilege is whether the reading role holds
+      EXECUTE on pg_control_system() (has_function_privilege; the function is not called), not a call of it (round 3 NIT-3)."""
 import re, sys
 from hashlib import sha256
 from pathlib import Path

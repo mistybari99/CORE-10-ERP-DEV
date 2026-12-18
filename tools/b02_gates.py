@@ -4653,7 +4653,11 @@ PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_
                            "E7_excluded_actions_stay_refused": "PASS", "P0_unrendered_template_refused": "PASS", "P1_unarmed_refused": "PASS",
                            "P2_wrong_digest_refused": "PASS", "P2b_unprefixed_digest_refused": "PASS", "P3_anonymous_sign_in_refused": "PASS",
                            "P3b_reserved_domain_refused": "PASS", "P3c_deleted_sign_in_refused": "PASS", "P3d_banned_sign_in_refused": "PASS",
-                           "P3e_no_email_sign_in_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
+                           "P3e_no_email_sign_in_refused": "PASS",
+                           "P3f_provider_column_missing_banned_until": "PASS", "P3f_provider_column_missing_deleted_at": "PASS",
+                           "P3f_provider_column_missing_email": "PASS", "P3f_provider_column_missing_is_anonymous": "PASS",
+                           "P3g_email_without_at_refused": "PASS", "P3h_reserved_domain_trailing_dot_refused": "PASS",
+                           "P3i_reserved_domain_trailing_dots_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
                            "P4b_definer_already_held_refused": "PASS", "P5_right_digest_bootstrap_as_hosted_shaped_owner": "PASS",
                            "P6_second_run_writes_nothing": "PASS", "P7_new_principal_path_and_drift": "PASS", "R1_readback_before_read_only": "PASS",
                            "R2_readback_after": "PASS"}

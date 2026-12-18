@@ -6,7 +6,8 @@
 // So no statement can end the read-only transaction early (a DO block inside an explicit transaction cannot commit or roll back: PostgreSQL
 // refuses transaction control there), and the raw text may not name read-write mode, the read-only settings or session characteristics, or
 // carry a psql meta-command. The server then refuses every data write inside the READ ONLY transaction, which is rolled back. A read-only
-// transaction does not stop side-effecting functions, so the known ones (SIDE_EFFECT below) are refused in code and dollar-quoted bodies;
+// transaction does not stop side-effecting functions, so the known ones (SIDE_EFFECT below) are refused in code and dollar-quoted bodies,
+// and so is every Unicode-escaped identifier U&"..." (it can spell any name, e.g. U&"pg\005fadvisory\005flock"; round 3 SHOULD-1);
 // disclosed: a name inside a string given to a dynamic-SQL function is not seen; the units run here are pinned and reviewed like every other
 // unit. A server error prints its SQLSTATE (and statement) only, never the server's message.
 // Usage: node deploy/supabase/readonly-query.mjs --check <unit.sql>        (static check only; no connection)
@@ -25,7 +26,8 @@ const RAW_BANNED = [[/read[\s_]*write/i, 'read-write mode'], [/read_only/i, 'a r
 
 // Lexes a unit: `out` is the text with comments, strings, quoted identifiers and dollar-quoted bodies blanked out, LENGTH-PRESERVING (so a
 // server error position maps to its statement); `scan` is the code text searched for side-effect functions: like `out`, but a dollar-quoted
-// body (a DO or function body) is lexed again and kept as code, and a quoted identifier keeps its name. null if anything is unterminated.
+// body (a DO or function body) is lexed again and kept as code, and a quoted identifier keeps its name between its double quotes (so a
+// U&"..." identifier stays visible as U&" in code). null if anything is unterminated.
 function lex(text) {
   let out = '', scan = '', i = 0;
   const blank = (n, keep = ' ') => { out += ' '.repeat(n); scan += keep; };
@@ -42,7 +44,7 @@ function lex(text) {
         j++; }
       blank(j + 1 - i); i = j + 1; continue; }
     if (c === '"') { const j = text.indexOf('"', i + 1); if (j < 0) return null;
-      out += 'x' + ' '.repeat(j - i); scan += ' ' + text.slice(i + 1, j) + ' '; i = j + 1; continue; }
+      out += 'x' + ' '.repeat(j - i); scan += '"' + text.slice(i + 1, j) + '"'; i = j + 1; continue; }
     if (c === '$') { const m = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(text.slice(i));
       if (m && !/[A-Za-z0-9_]$/.test(out)) { const j = text.indexOf(m[0], i + m[0].length); if (j < 0) return null;
         const body = lex(text.slice(i + m[0].length, j)); if (!body) return null;
@@ -53,9 +55,13 @@ function lex(text) {
 }
 const statements = text => { const l = lex(text); return l && l.out.split(';').map(s => s.replace(/\s+/g, ' ').trim().toUpperCase()).filter(Boolean); };
 // Known functions with effects a READ ONLY transaction does not stop (signalling backends, advisory locks, other connections, large
-// objects, settings, notifications, sequences), in code text and in dollar-quoted bodies (round 2 NIT 1). Strings and comments are not code:
-// a name inside a string passed to a dynamic-SQL function is not seen (disclosed; the units run here are pinned and reviewed).
-const SIDE_EFFECT = /\b(pg_terminate_backend|pg_cancel_backend|pg_(?:try_)?advisory_[a-z_]*|dblink[a-z_]*|lo_[a-z0-9_]+|set_config|pg_notify|nextval|setval)\b/i;
+// objects, settings, notifications, sequences; round 3 NIT-2: sleeping, configuration reload, statistics reset, logical WAL messages,
+// replication slots, WAL switch), in code text and in dollar-quoted bodies (round 2 NIT 1). Strings and comments are not code: a name inside
+// a string passed to a dynamic-SQL function is not seen (disclosed; the units run here are pinned and reviewed).
+const SIDE_EFFECT = new RegExp('\\b(pg_terminate_backend|pg_cancel_backend|pg_(?:try_)?advisory_[a-z_]*|dblink[a-z_]*|lo_[a-z0-9_]+|set_config|pg_notify'
+  + '|nextval|setval|pg_sleep(?:_for|_until)?|pg_reload_conf|pg_stat_reset[a-z_]*|pg_logical_emit_message|pg_create_[a-z_]*replication_slot|pg_switch_wal)\\b', 'i');
+// A Unicode-escaped identifier (U&"...", any letter case, also in a dollar-quoted body): its escapes can spell any name (round 3 SHOULD-1).
+const UNICODE_IDENT = /(^|[^A-Za-z0-9_$])U&"/i;
 // The 0-based statement index of a 1-based server error position, or null.
 const statementAt = (text, position) => { const p = Number(position), l = lex(text);
   return l && Number.isInteger(p) && p >= 1 ? (l.out.slice(0, p - 1).match(/;/g) ?? []).length : null; };
@@ -66,7 +72,9 @@ export function readOnlyRefusal(text) {
   for (const [re, what] of RAW_BANNED) if (re.test(text)) return 'the unit names ' + what;
   const st = statements(text);
   if (!st) return 'unterminated quote, comment or dollar-quoted body';
-  const fx = SIDE_EFFECT.exec(lex(text).scan);
+  const { scan } = lex(text);
+  if (UNICODE_IDENT.test(scan)) return 'the unit uses a Unicode-escaped identifier (U&"...")';
+  const fx = SIDE_EFFECT.exec(scan);
   if (fx) return 'the unit calls a side-effect function (' + fx[1].toLowerCase().slice(0, 40) + ')';
   if (st.length < 3) return 'not wrapped in BEGIN READ ONLY ... ROLLBACK';
   if (!/^(BEGIN( WORK| TRANSACTION)?|START TRANSACTION) READ ONLY$/.test(st[0])) return 'the first statement is not BEGIN READ ONLY';
