@@ -30,6 +30,13 @@
 //              mismatch, as_of in the future, a mapped column missing from the header (both orders) 23514.
 //   C21-FF-17  UNKNOWN_NOT_ZERO on the FF-03 batch: a blank required cell stays unknown (row VALIDATED, coverage UNKNOWN); a real 0 is kept.
 //   C21-FF-18  the r1 synthetic-only hold text is in the installed body (b03-c21ne NE-02 proves it at every call site without a marker).
+// Lead 5 H-5.5 extension (written and shown failing on 105 and on the unreviewed 106 draft before 106 was completed):
+//   C21-FF-19  300 mappings admitted; at most 200 stored values per row counted as populated targets after conversion: 200 kept, a row of
+//              201 / 300 populated QUARANTINED whole as VALUE_COUNT_EXCEEDED:<n> with no value stored (never truncated or split); a real 0
+//              kept; a blank required K0 under both blank policies; both mapping orders.
+//   C21-FF-20  UUID and header cases 23514 before authority (artifact / template / conversion id not a lowercase UUID, header_row 0, "1",
+//              1.5, 301 mappings, a 146-character target key), the same for another tenant's actor; the header match is exact; a
+//              145-character key is admitted and named in full by REQUIRED_BLANK / VALUE_REFUSED.
 // The opening source document body used here (a JSON object {header,rows}) is a PROVISIONAL contract assumption of this builder, recorded
 // as an open question (no C299 opening source format is selected); change it with the reviewed contract.
 // Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-acceptance-postgres.mjs, renamed to this B03
@@ -303,6 +310,63 @@ await test('C21-FF-17',async(o,ok)=>{
 await test('C21-FF-18',async(o,ok)=>{
   const [p]=await admin`SELECT position(${TXR.stage_syn} in prosrc)>0 AS has FROM pg_proc WHERE oid='api.stage_opening(text,uuid,jsonb,text)'::regprocedure`;
   o.hold_in_body=p?.has;ok(p?.has===true,'the r1 SYNTHETIC_CONTEXT_REQUIRED hold is in the installed body');
+});
+
+// H-5.5: up to 300 mappings; at most 200 stored values per row, counted as POPULATED targets after conversion (not mapped source columns);
+// a row over 200 is QUARANTINED whole (VALUE_COUNT_EXCEEDED:<n>, no value stored: never truncated or split); a real 0 kept; a missing
+// (blank) required K0 under both blank policies; both mapping orders give the same rows
+await test('C21-FF-19',async(o,ok)=>{
+  const N=300,cols=Array.from({length:N},(_,i)=>'C'+i);
+  const cells=(k,k0='0')=>cols.map((_,i)=>i===0?k0:(i<k?String(i):''));      // K0 = k0, then C1..C(k-1) populated, the rest blank
+  const doc={schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC 200/201 probe',header:cols.map(c=>({column:c,kind:'INTEGER'})),
+    rows:[cells(200),cells(201),cells(300),cells(201,''),cells(202,'')]};
+  const {artifact,hash}=await mkArtifact(doc);
+  const maps=cols.map((c,i)=>({source_column:c,target_key:'K'+i,required:i===0}));
+  const keysOf=async(batch,row)=>(await admin`SELECT x->>'key' k FROM mdm.import_row r, jsonb_array_elements(r.typed_facts->'values') x
+    WHERE r.batch_id=${batch} AND r.row_key=${row}`).map(r=>r.k).sort();
+  const range=(a,b)=>Array.from({length:b-a},(_,i)=>'K'+(a+i)).sort();
+  let i=0;
+  for(const policy of ['UNKNOWN_NOT_ZERO','REJECT_REQUIRED_BLANK'])for(const rev of [false,true]){
+    const c=`${policy}/${rev?'reversed':'forward'}`,m=rev?[...maps].reverse():maps;i++;
+    let v;const r=await nw(async()=>{v=await stage('adm',A,{as_of:past(3_600_000*(10+i)),artifact_id:artifact,source_hash:hash,
+      row_mapping:{...MAPPING,mappings:m,blank_policy:policy}},key('ff19'));});
+    o[c]={out:r.out,state:v?.state};ok(r.out==='OK'&&v?.state==='QUARANTINED',`${c}: 300 mappings admitted, the batch QUARANTINED`);
+    if(!v?.batch_id)continue;
+    const rows=(await admin`SELECT row_key,state,coverage,jsonb_array_length(typed_facts->'values') n FROM mdm.import_row WHERE batch_id=${v.batch_id} ORDER BY row_key`)
+      .map(x=>[x.row_key,x.state,x.coverage,x.n]);o[c].rows=rows;
+    const blankK0=policy==='REJECT_REQUIRED_BLANK'?[['row:4','QUARANTINED','REQUIRED_BLANK:K0',0],['row:5','QUARANTINED','REQUIRED_BLANK:K0',0]]
+      :[['row:4','VALIDATED','UNKNOWN',200],['row:5','QUARANTINED','VALUE_COUNT_EXCEEDED:201',0]];
+    ok(JSON.stringify(rows)===JSON.stringify([['row:1','VALIDATED','UNKNOWN',200],['row:2','QUARANTINED','VALUE_COUNT_EXCEEDED:201',0],
+      ['row:3','QUARANTINED','VALUE_COUNT_EXCEEDED:300',0],...blankK0]),`${c}: 200 populated kept, 201 / 300 quarantined whole, blank K0 per policy`);
+    const k1=await keysOf(v.batch_id,'row:1');ok(JSON.stringify(k1)===JSON.stringify(range(0,200)),`${c}: row 1 stores exactly K0..K199 (counted after conversion)`);
+    const [z]=await admin`SELECT x->>'value' v,jsonb_typeof(x->'value') t FROM mdm.import_row r, jsonb_array_elements(r.typed_facts->'values') x
+      WHERE r.batch_id=${v.batch_id} AND r.row_key='row:1' AND x->>'key'='K0'`;o[c].k0=z;ok(z?.v==='0'&&z.t==='number',`${c}: a real 0 is kept as 0`);
+    if(policy==='UNKNOWN_NOT_ZERO'){const k4=await keysOf(v.batch_id,'row:4');ok(JSON.stringify(k4)===JSON.stringify(range(1,201)),`${c}: blank K0 absent (unknown, never zero)`);}
+  }
+});
+
+// H-5.5 UUID and header cases: refused 23514 before authority (another tenant's actor gets the same answer), nothing written; the header
+// match is exact; the target-key bound is the longest key a quarantine coverage can name in full (160 - len('REQUIRED_BLANK:') = 145)
+await test('C21-FF-20',async(o,ok)=>{
+  const mp=x=>({...q0(),row_mapping:{...MAPPING,...x}}),k146='k'.repeat(146);
+  for(const [n,q] of [
+    ['artifact_uuid_uppercase',{...q0(),artifact_id:(ARTIFACT??uuid()).toUpperCase()}],['artifact_not_uuid',{...q0(),artifact_id:'artifact-1'}],
+    ['template_uuid_uppercase',mp({template_version_id:uuid().toUpperCase()})],['template_not_uuid',mp({template_version_id:'tpl-1'})],
+    ['conversion_not_uuid',mp({mappings:[{source_column:'A',target_key:'qty',required:true,conversion_version_id:'conv-1'}]})],
+    ['header_row_zero',mp({header_row:0})],['header_row_text',mp({header_row:'1'})],['header_row_fraction',mp({header_row:1.5})],
+    ['mappings_301',mp({mappings:Array.from({length:301},(_,i)=>({source_column:'c'+i,target_key:'k'+i,required:false}))})],
+    ['target_key_146',mp({mappings:[{source_column:'A',target_key:k146,required:true}]})]]){
+    const r=await nw(()=>stage('adm',A,q,key('ff20')));const f=await nw(()=>stage('bown',A,q,key('ff20b')));
+    o[n]={out:r.out,foreign:f.out};ok(r.out==='23514:opening_request_invalid'&&f.out===r.out&&empty(r.changed)&&empty(f.changed),`${n}: 23514 before authority, nothing written`);}
+  const cs=await nw(()=>stage('adm',A,mp({mappings:[{source_column:'a',target_key:'qty',required:true}]}),key('ff20c')));o.column_case=cs.out;
+  ok(cs.out==='23514:opening_mapping_column_unknown'&&empty(cs.changed),'header match is exact (a is not A), nothing written');
+  const k145='k'.repeat(145);
+  const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC key-bound probe',rows:[['','item-1'],['x','item-2']]});
+  let v;const r=await nw(async()=>{v=await stage('adm',A,{as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:{...MAPPING,
+    blank_policy:'REJECT_REQUIRED_BLANK',mappings:[{source_column:'A',target_key:k145,required:true},{source_column:'B',target_key:'item_ref',required:false}]}},key('ff20k'));});
+  o.key_145=r.out;ok(r.out==='OK'&&v?.state==='QUARANTINED','a 145-character target key is admitted');
+  if(v?.batch_id){const rows=(await rowsOf(v.batch_id)).map(x=>[x.row_key,x.state,x.coverage]);o.key_145_rows=rows.map(x=>[x[0],x[1],x[2].length]);
+    ok(JSON.stringify(rows)===JSON.stringify([['row:1','QUARANTINED','REQUIRED_BLANK:'+k145],['row:2','QUARANTINED','VALUE_REFUSED:'+k145]]),'each coverage names the 145-character key in full (160 and 159 characters)');}
 });
 
 OUT['C21-FF-06']={status:'NOT_RUN',observed:{not_run_reentry:['C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)']}};
