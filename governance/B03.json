@@ -20103,6 +20103,16 @@
         "required_by": "migrations/106_b03_stage_opening_r1.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
         "reason": "The exact-head non-author review of 04dbc78 (merge-ready, one NIT). FF-22 read the grant's valid_to back into a JS Date, which keeps milliseconds only, and compared the clock with that copy; the real valid_to can be up to 1 ms later, so the lock could be released while the window was still open and FF-22 could fail with nothing wrong. FF-22 now compares clock_timestamp() with the grant row's valid_to in the database. No case id, outcome or other suite changes."
+      },
+      {
+        "id": "SA-036",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "6e696f29f5367d30c7ca0826adadcd518371378fdd1ca156531e2692c7cd2604",
+        "sha256_after": "71e39826bb331d01cf6cdb318bee8c2802aced600bc9982b25d4ce8ac3a4cf8f",
+        "required_by": "migrations/107_h21_demo_marker.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the H-2.1 hosted demo marker accepted by CORE10 control H-13.1..H-13.3 (Q1-Q12, Q12: 107 now), as cut by the Owner's H-13.5, mechanism only, synthetic-only, K-3 slice B04-H21-DEMO-MARKER)",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 107 adds exactly one FK (foundation.demo_environment_binding.marker_id -> foundation.synthetic_isolation_marker), so the pin moves 0/1397 -> 0/1398, the total measured on 001..107 (0/1397 measured on 001..106), with every FK still validated. No other assertion changes."
       }
     ]
   }
