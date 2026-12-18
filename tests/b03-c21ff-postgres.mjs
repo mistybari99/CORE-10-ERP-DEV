@@ -41,8 +41,11 @@
 //   C21-FF-20  also: a source_timezone the server does not know (pg_timezone_names) 23514 before authority.
 //   C21-FF-21  concurrency, waits observed in pg_locks (never inferred from time): two keys for the same (entity, source, as_of) at once:
 //              one batch, the other 23505 opening_batch_exists; the same key twice at once: one batch, the second call is its replay.
-//   C21-FF-22  a replay re-proves authority (the 104 lesson): after a DENY grant for the stager at the leaf, replaying its own key is
-//              42501 and writes nothing.
+//   C21-FF-22  a replay re-proves authority at the live clock (the 104 lesson, 106 step 4): a grant window that ends while the replay
+//              waits on its key lock (seen in pg_locks) makes the replay 42501 with nothing written (it fails if step 4 is removed); and
+//              after a DENY at the leaf the replay is 42501 already at step 3.
+// Lead 5 second review round (exact-head review of 714cf01): FF-22 above replaces the DENY-only case, which step 3 refused first and so
+// did not prove step 4; FF-20 adds the pseudo-zones localtime / posixrules / Factory; FF-21 / FF-22 count waiters in this database only.
 // The opening source document body used here (a JSON object {header,rows}) is a PROVISIONAL contract assumption of this builder, recorded
 // as an open question (no C299 opening source format is selected); change it with the reviewed contract.
 // Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-acceptance-postgres.mjs, renamed to this B03
@@ -60,7 +63,7 @@
 import {createHash} from 'node:crypto';
 import {harness,uuid,one,refusal} from './lib-b03.mjs';
 
-const H=await harness('c21ff',['adm','req','rev','bown','cown']);
+const H=await harness('c21ff',['adm','req','rev','lap','bown','cown']);
 const {admin,S,key,as,nw,test,setup,finish,OUT}=H;
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const iso=ms=>new Date(ms).toISOString().replace('.000Z','Z');
@@ -102,7 +105,7 @@ const grantAt=async(X,who,action,scope=X.L)=>{const id=uuid();
 
 let A,B,C,INTENT,ARTIFACT;
 try{
-({A,B,C}=await setup({A:['adm','req','rev'],B:['bown'],C:['cown']}));
+({A,B,C}=await setup({A:['adm','req','rev','lap'],B:['bown'],C:['cown']}));
 const mode=await H.normalMode();OUT.setup_mode={status:mode.optional==='ADMIT'?'PASS':'FAIL',observed:mode};
 Object.assign(A,await entityLeaf(A));
 for(const k of ['req','adm'])await grantAt(A,k,'OpenEvidenceIntent');
@@ -362,7 +365,9 @@ await test('C21-FF-20',async(o,ok)=>{
     ['header_row_zero',mp({header_row:0})],['header_row_text',mp({header_row:'1'})],['header_row_fraction',mp({header_row:1.5})],
     ['mappings_301',mp({mappings:Array.from({length:301},(_,i)=>({source_column:'c'+i,target_key:'k'+i,required:false}))})],
     ['target_key_146',mp({mappings:[{source_column:'A',target_key:k146,required:true}]})],
-    ['source_timezone_unknown',mp({source_timezone:'Mars/Olympus_Mons'})],['source_timezone_word',mp({source_timezone:'banana'})]]){
+    ['source_timezone_unknown',mp({source_timezone:'Mars/Olympus_Mons'})],['source_timezone_word',mp({source_timezone:'banana'})],
+    ['source_timezone_localtime',mp({source_timezone:'localtime'})],['source_timezone_posixrules',mp({source_timezone:'posixrules'})],
+    ['source_timezone_factory',mp({source_timezone:'Factory'})]]){
     const r=await nw(()=>stage('adm',A,q,key('ff20')));const f=await nw(()=>stage('bown',A,q,key('ff20b')));
     o[n]={out:r.out,foreign:f.out};ok(r.out==='23514:opening_request_invalid'&&f.out===r.out&&empty(r.changed)&&empty(f.changed),`${n}: 23514 before authority, nothing written`);}
   const cs=await nw(()=>stage('adm',A,mp({mappings:[{source_column:'a',target_key:'qty',required:true}]}),key('ff20c')));o.column_case=cs.out;
@@ -388,7 +393,8 @@ await test('C21-FF-21',async(o,ok)=>{
       await tx`SELECT pg_advisory_xact_lock(hashtextextended(${k}::text,0))`;
       pending=Promise.all(calls.map(ik=>stage('adm',A,q,ik).then(v=>({batch:v.batch_id,replayed:v.replayed}),e=>({err:e.code+':'+e.message}))));
       for(let i=0;i<300;i++){
-        const [{n}]=await tx`SELECT count(*)::int n FROM pg_locks WHERE NOT granted AND locktype='advisory'`;
+        const [{n}]=await tx`SELECT count(*)::int n FROM pg_locks WHERE NOT granted AND locktype='advisory'
+          AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`;
         if(n>=waiters){o[label+'_waiters']=n;return;}
         await new Promise(r=>setTimeout(r,20));}
       throw new Error(label+': the waits were not observed');});
@@ -402,15 +408,43 @@ await test('C21-FF-21',async(o,ok)=>{
     'the same key twice at once: one batch, the second call is its replay');
 });
 
-// a replay re-proves authority at the live clock: a DENY grant for the stager makes its own replay 42501, nothing written
+// a replay re-proves authority at the live clock (step 4, the 104 lesson). A grant change cannot commit while a stage call holds its
+// authority barrier, so the lapse step 4 can meet is a time window that ends while the replay waits on its key lock: 'lap' holds its only
+// StageOpeningR1 grant until valid_to; it stages, its replay passes step 3 inside the window and waits on the key lock (seen in pg_locks),
+// the window ends, the lock is released, and the replay is 42501 with nothing written. Without the step-4 re-proof it would return the
+// stored batch. Then a DENY at the leaf: the replay is refused already at step 3 (42501), nothing written.
 await test('C21-FF-22',async(o,ok)=>{
   const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC replay-authority probe'});
   const q={as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:MAPPING},ik=key('ff22');
-  const v=await stage('req',A,q,ik).catch(e=>({err:e.code+':'+e.message}));o.first=v;ok(v?.batch_id&&v.replayed===false,'the granted stager stages');
+  const gid=uuid();
+  const [{until}]=await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+    VALUES (${gid},${A.T},1,now(),now(),${A.m.lap},'StageOpeningR1',${A.L},NULL,NULL,now()-interval '1 minute',clock_timestamp()+interval '6 seconds',NULL,'ALLOW')
+    RETURNING valid_to AS until`;
+  const v=await stage('lap',A,q,ik).catch(e=>({err:e.code+':'+e.message}));o.first=v;ok(v?.batch_id&&v.replayed===false,'the stager stages inside its window');
+  const [{k}]=await admin`SELECT 'mdm.opening_batch.key:'||${A.T}::text||':'||${ik}::text AS k`;
+  let pending;
+  await admin.begin(async tx=>{
+    await tx`SELECT pg_advisory_xact_lock(hashtextextended(${k}::text,0))`;
+    pending=nw(()=>stage('lap',A,q,ik));
+    let seen=false;
+    for(let i=0;i<300&&!seen;i++){
+      const [{n,inside}]=await tx`SELECT count(*)::int n,bool_and(clock_timestamp()<${until}::timestamptz) inside FROM pg_locks
+        WHERE NOT granted AND locktype='advisory' AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`;
+      if(n>=1){if(!inside)throw new Error('the replay reached the key lock after the window ended');o.waiters=n;seen=true;}
+      else await new Promise(r=>setTimeout(r,20));}
+    if(!seen)throw new Error('the replay wait was not observed');
+    for(let i=0;i<500;i++){const [{past_}]=await tx`SELECT clock_timestamp()>${until}::timestamptz past_`;if(past_)break;await new Promise(r=>setTimeout(r,20));}
+    const [{gone}]=await tx`SELECT clock_timestamp()>${until}::timestamptz gone`;if(!gone)throw new Error('the window did not end');});
+  const r=await pending;o.replay_after_window={out:r.out,changed:r.changed};
+  ok(r.out==='42501:authority held'&&empty(r.changed),'the window ends while the replay waits on its key lock: 42501 at step 4, nothing written');
+  const ik2=key('ff22d'),q2={...q,as_of:past(7_200_000)};
+  const w=await stage('req',A,q2,ik2).catch(e=>({err:e.code+':'+e.message}));o.deny_first=w;
+  ok(w?.batch_id&&w.replayed===false,'the granted stager stages');
   await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
     VALUES (${uuid()},${A.T},1,now(),now(),${A.m.req},'StageOpeningR1',${A.L},NULL,NULL,now()-interval '1 second',NULL,NULL,'DENY')`;
-  const r=await nw(()=>stage('req',A,q,ik));o.replay_after_deny={out:r.out,changed:r.changed};
-  ok(r.out==='42501:authority held'&&empty(r.changed),'its replay after the DENY: 42501, nothing written');
+  const d=await nw(()=>stage('req',A,q2,ik2));
+  o.replay_after_deny={out:d.out,changed:d.changed};
+  ok(d.out==='42501:authority held'&&empty(d.changed),'after a DENY at the leaf its replay is 42501 (refused at step 3), nothing written');
 });
 
 OUT['C21-FF-06']={status:'NOT_RUN',observed:{not_run_reentry:['C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)']}};

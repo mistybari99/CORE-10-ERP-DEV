@@ -43,11 +43,12 @@
 -- their ROW (the first fault named) instead of refusing the whole request, so a reviewer sees every faulty row at once; the request itself
 -- is refused 23514 only for request / mapping / evidence faults. Ambiguous reuse (one source column to several target keys) is refused by D3
 -- until a selected template authority defines source-reuse semantics (MC07 16 Dec: hold ambiguous reuse). source_timezone must name a zone
--- the server knows (pg_timezone_names; otherwise 23514 opening_request_invalid, before authority) and is applied to nothing: a DATETIME cell
+-- the server knows (pg_timezone_names; otherwise 23514 opening_request_invalid, before authority), never a pseudo-zone (localtime, posixrules,
+-- Factory, the posix/ and right/ trees), and is applied to nothing; the accepted names follow the server's tzdata. A DATETIME cell
 -- must carry its own offset (r1 converts nothing, D4: no FX). What r1 stores of the row_mapping: template_version_id in every row's
 -- typed_facts; the whole request (header_row, source_timezone, mappings, blank_policy) is bound by the receipt's payload hash (replay and
--- conflict compare it) and is NOT stored readably in r1 -- a later reader (C22) re-derives nothing from it; storing the mapping needs a
--- column the T/240 table design does not have (an open question for the reviewed C22 admission, not opened here).
+-- an idempotency-key conflict compare it; opening_batch_exists does not) and is NOT stored readably in r1 -- a later reader (C22)
+-- re-derives nothing from it; storing the mapping needs a column the T/240 table design does not have (an open question for the reviewed C22 admission, not opened here).
 -- mdm.opening_batch / mdm.import_row: <table>_unadmitted CHECK (false) dropped, state limited to VALIDATED / QUARANTINED; INSERT for the
 -- definer under the tenant policy; the producer guard admits them only for the definer (the r1 handler), only inside a live synthetic
 -- isolation context, and a batch only on an OPENING_SOURCE_DOCUMENT artifact of the same content hash. The three crosswalk / manifest tables
@@ -158,6 +159,7 @@ BEGIN
           AND ops._s4_uuid(m->'template_version_id')
           AND jsonb_typeof(m->'header_row') = 'number' AND (m->>'header_row') ~ '^[0-9]{1,9}$' AND (m->>'header_row')::int >= 1
           AND ops._s4_key(m->'source_timezone') AND EXISTS (SELECT FROM pg_catalog.pg_timezone_names z WHERE z.name = m->>'source_timezone')
+          AND m->>'source_timezone' NOT IN ('localtime','posixrules','Factory') AND (m->>'source_timezone') COLLATE "C" !~ '^(posix|right)/'
           AND jsonb_typeof(m->'blank_policy') = 'string' AND m->>'blank_policy' IN ('UNKNOWN_NOT_ZERO','REJECT_REQUIRED_BLANK')
           AND jsonb_typeof(m->'mappings') = 'array' AND jsonb_array_length(m->'mappings') BETWEEN 1 AND 300
           AND NOT EXISTS (SELECT FROM jsonb_array_elements(m->'mappings') e
