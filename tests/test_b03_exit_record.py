@@ -880,7 +880,10 @@ SCOPED = ('C014', 'C017', 'C022')
 # describe the table; they are not identity, so a later register refresh may change them without touching the accepted exit.
 SUPPORT_IDENTITY = ('migration', 'line', 'package')
 M103 = 'migrations/103_b04_manual_purchase_demand.sql'
-SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line'))}
+# H-2.1 hosted demo marker (CORE10 control H-13.1..H-13.3, cut by H-13.5; K-3 slice B04-H21-DEMO-MARKER): the binding table of 107
+M107 = 'migrations/107_h21_demo_marker.sql'
+SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
+                      M107: ('B04', ('foundation.demo_environment_binding',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):
@@ -1303,8 +1306,10 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertNotEqual(hashlib.sha256(head_file(STORAGE, binary=True)).hexdigest(), self.storage_source(self.proofs)['sha256'])
         self.assertEqual(SUPPORT_SUCCESSORS[M103], ('B04', ('pur.manual_demand', 'pur.purchase_request_line')))
         self.assertEqual((now['count'], len(now['tables'])), (62 + sum(len(ts) for _, ts in SUPPORT_SUCCESSORS.values()),) * 2)
-        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(SUPPORT_SUCCESSORS[M107], ('B04', ('foundation.demo_environment_binding',)))
+        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['foundation.demo_environment_binding', 'pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M103), ['pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M107), ['foundation.demo_environment_binding'])
         self.assertTrue(_gates.check_support_tables(*self.support))
         self.assertEqual(historical_storage_problems(self.proofs, self.exit_proofs, self.exit_storage), [])
         self.assertEqual(current_support_problems(self.exit_storage, *self.support, self.b02), [])
@@ -1376,7 +1381,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         # one of the two not listed at all, or the count not moved with the register
         dropped = lambda s, tx: (s['tables'].pop('pur.purchase_request_line'), s.__setitem__('count', s['count'] - 1))
         self.current_rejects(dropped, 'support tables added after the accepted exit')
-        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 2')
+        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 3')
         # a successor pinned to a package that does not own its K-3 slice (103 is B04-S7-MD1)
         self.current_rejects(lambda s, tx: None, "%s is K-3 slice 'B04-S7-MD1', not a B03 slice" % M103,
                              successors={M103: ('B03', SUPPORT_SUCCESSORS[M103][1])})
