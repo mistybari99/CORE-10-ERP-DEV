@@ -1,6 +1,6 @@
 // H-2.1 hosted demo marker (migration 107), fail-first PostgreSQL suite. Design docs/H-2.1_DEMO_MARKER_DESIGN.md section 6 (T01-T15,
 // T18-T20; T16, T17, T21, T22 and T23 are release-tooling drills of deploy/release-check.py and the renderers, written in their own unit,
-// so their numbers are kept free here; T07b, T09b, T09c, T24 and T25 come from the review rounds on PR #105). CORE10 control H-13.1..H-13.3
+// so their numbers are kept free here; T07b, T09b, T09c, T24, T25 and T26 come from the review rounds on PR #105). CORE10 control H-13.1..H-13.3
 // (Q1-Q12) as cut by the Owner's H-13.5 (18 Dec 2026 19:22): the
 // revocation (T08) and the operational seal (T18) are not in 107, so those two cases are NOT_RUN with their re-entry; the Worker digest
 // overload is not in 107, so no case calls it. SYNTHETIC ONLY: throwaway clusters, synthetic project ref, commit and principals; nothing
@@ -42,10 +42,10 @@ const docker = (args, input) => execFileSync('docker', ['--host=unix:///var/run/
 // ---------------------------------------------------------------- receipt (house style: every test recorded, an exception is a failure)
 const OUT = {};
 const test = async (id, f) => {
-    const obs = {}, fails = [];
+    const obs = {}, fails = [], t0 = Date.now();
     const ok = (c, l) => { if (!c) fails.push(l); };
     try { await f(obs, ok); } catch (e) { fails.push('exception: ' + fmt(e)); }
-    OUT[id] = {status: fails.length ? 'FAIL' : 'PASS', observed: obs, ...(fails.length ? {failed: fails} : {})};
+    OUT[id] = {status: fails.length ? 'FAIL' : 'PASS', ms: Date.now() - t0, observed: obs, ...(fails.length ? {failed: fails} : {})};
 };
 
 // A case whose subject is not in 107 (H-13.5): recorded NOT_RUN with its re-entry, never counted as a pass.
@@ -82,9 +82,11 @@ const migrateHosted = c => {
 };
 
 // ---------------------------------------------------------------- probes over a (owner, superuser) pair of pools
-// Every owner probe of the marker also evaluates the COMPOSED reference (the c1f40c7 body: 039 branch OR hosted_provisioner_oid() AND
-// live_demo_binding()), so the flattened hosted branch of 107 (review S2) is checked against it in every state the cases create.
-const EQUIV = {n: 0, mismatches: []};
+// Every owner probe of the marker, and every c10_definer probe through sas (round 3, S1), also evaluates the COMPOSED reference (the
+// c1f40c7 body: 039 branch OR hosted_provisioner_oid() AND live_demo_binding()) from the same role, so the flattened hosted branch of 107
+// (review S2) is checked against it in every state the cases create. c10_definer has no USAGE on schema foundation (by design), so its
+// reference runs in a transaction that grants it USAGE and is always rolled back.
+const EQUIV = {n: 0, definer_n: 0, mismatches: []};
 const REFERENCE = `SELECT m.id FROM foundation.synthetic_isolation_marker m WHERE m.database_oid=(SELECT d.oid FROM pg_database d WHERE d.datname=current_database())
     AND (m.provisioner_oid=foundation.synthetic_provisioner_oid() OR (m.provisioner_oid=foundation.hosted_provisioner_oid() AND foundation.live_demo_binding(m.id) IS NOT NULL))`;
 const probes = (own, su) => {
@@ -94,10 +96,19 @@ const probes = (own, su) => {
         asRole, unit,
         live: async () => {
             const [r] = await own.unsafe(`SELECT foundation.live_synthetic_marker() AS m, (${REFERENCE}) AS ref`);
-            EQUIV.n++; if (r.m !== r.ref) EQUIV.mismatches.push(r);
+            EQUIV.n++; if (r.m !== r.ref) EQUIV.mismatches.push({view: 'owner', ...r});
             return r.m;
         },
-        definerLive: () => asRole('c10_definer', async tx => (await tx`SELECT sas.live_synthetic_marker() AS a, sas.live_isolation_marker() AS b`)[0]),
+        definerLive: async () => {
+            const r = await asRole('c10_definer', async tx => (await tx`SELECT sas.live_synthetic_marker() AS a, sas.live_isolation_marker() AS b`)[0]);
+            const ref = await su.begin(async tx => {
+                await tx.unsafe('GRANT USAGE ON SCHEMA foundation TO c10_definer'); await tx.unsafe('SET LOCAL ROLE c10_definer');
+                const [x] = await tx.unsafe(`SELECT (${REFERENCE}) AS ref`);
+                throw Object.assign(new Error('rollback'), {ref: x.ref});
+            }).catch(e => { if (e.message === 'rollback') return e.ref; throw e; });
+            EQUIV.definer_n++; if (r.a !== ref) EQUIV.mismatches.push({view: 'c10_definer', m: r.a, ref});
+            return r;
+        },
         gate: () => refusal(() => asRole('c10_app_writer', async tx => (await tx`SELECT api.ui_require_demo_environment() AS g`)[0].g)),
         status: () => asRole('c10_app_reader', async tx => (await tx`SELECT api.demo_environment_status() AS s`)[0].s),
         arm: (until, ref = REF, commit = COMMIT) => unit(async tx => (await tx`SELECT foundation.arm_demo_environment(${ref}, ${commit}, ${until}) AS d`)[0].d),
@@ -136,10 +147,15 @@ const canonicalDigest = r => {
 try {
     // ---------------------------------------------------------------- set-up: A (hosted, migrated)
     const A = await cluster();
+    const pendingB = cluster();   // B (another initdb) boots while A migrates (CI time, round 3); awaited before T06
+    pendingB.catch(() => {});
     migrateHosted(A);
     const ao = pool(A.sock, OWNER, 'postgres'), asu = pool(A.sock, 'postgres', 'postgres');
     const a = probes(ao, asu);
     let marker = null, rootId = null, armedDump = null;
+    // ONE short epoch (5 s) serves T20, T10 and T09 (CI time, round 3): T20 arms it over the long epoch, records every before / after fact
+    // around a single wait on the server clock, and re-arms; T10 and T09 assert their facts from this record.
+    let SHORT = null;
 
     await test('H21-T01', async (o, ok) => {   // fresh_ledger_has_no_marker
         o.ledger = (await ao`SELECT count(*)::int AS n, max(name) AS last FROM foundation.migration`)[0];
@@ -228,29 +244,30 @@ try {
         const usable = () => a.asRole('c10_definer', async tx => (await tx`SELECT sas.trust_row_usable(${rootId}, 'ROOT') AS u`)[0].u);
         o.classified = (await ao`SELECT isolation_marker_id AS m FROM sas.trust_isolation_class WHERE record_id=${rootId}`)[0]?.m;
         o.usable_armed = await usable();
-        const until = soon(); await a.arm(until);   // a new epoch that ends in 5 s (no revocation in 107: H-13.5)
+        const S = SHORT = {};
+        S.old = await a.latest();
+        S.old_still_valid = (await ao`SELECT valid_until > clock_timestamp() + interval '1 day' AS v FROM foundation.demo_environment_binding WHERE id=${S.old.id}`)[0].v;
+        const until = soon(); S.digest = await a.arm(until);   // a new epoch that ends in 5 s (no revocation in 107: H-13.5)
+        S.cur = await a.latest(); S.live_before = await a.live();
         await waitPast(ao, until);
-        o.usable_ended = await usable(); o.live_ended = await a.live();
-        o.rearmed_digest = await a.arm(later(30));
-        o.usable_rearmed = await usable();
+        S.live_after = await a.live(); S.gate_after = await a.gate(); S.status_after = await a.status();
+        o.usable_ended = await usable(); o.live_ended = S.live_after;
+        o.rearmed_digest = S.rearm = await a.arm(later(30));
+        o.usable_rearmed = await usable(); S.live_rearmed = await a.live();
         ok(o.classified === marker, 'the root ceremony is classified under the hosted marker');
         ok(o.usable_armed === true && o.usable_ended === false && o.live_ended === null, 'it dies with the binding');
         ok(o.usable_rearmed === true, 'a new epoch of the same marker revives it (the marker identity is unchanged)');
     });
 
-    await test('H21-T10', async (o, ok) => {   // stale_epoch_refused: only the highest epoch counts
-        const old = await a.latest();
-        o.old_still_valid = (await ao`SELECT valid_until > clock_timestamp() + interval '1 day' AS v FROM foundation.demo_environment_binding WHERE id=${old.id}`)[0].v;
-        const until = soon(); o.new_digest = await a.arm(until);
-        const cur = await a.latest();
-        o.epochs = [old.epoch, cur.epoch]; o.live_new = await a.live();
-        await waitPast(ao, until);
-        o.live_after = await a.live(); o.gate_after = await a.gate(); o.status = await a.status();
-        o.rearm = await a.arm(later(30));
+    await test('H21-T10', async (o, ok) => {   // stale_epoch_refused: only the highest epoch counts (the shared short epoch of T20)
+        const S = SHORT, old = S.old, cur = S.cur;
+        o.old_still_valid = S.old_still_valid; o.new_digest = S.digest;
+        o.epochs = [old.epoch, cur.epoch]; o.live_new = S.live_before;
+        o.live_after = S.live_after; o.gate_after = S.gate_after; o.status = S.status_after; o.rearm = S.rearm;
         ok(cur.epoch === old.epoch + 1 && cur.binding_digest === o.new_digest && o.live_new === marker, 'epoch + 1, live');
         ok(o.old_still_valid === true && o.live_after === null && o.gate_after === HELD, 'the newest epoch ended: not live, although the older epoch is still within its end date');
         ok(o.status?.live === false && o.status.epoch === cur.epoch && o.status.binding_digest === o.new_digest, 'status names the newest epoch');
-        ok((await a.live()) === marker, 're-armed for the next cases');
+        ok(S.live_rearmed === marker && (await a.live()) === marker, 're-armed for the next cases');
     });
 
     armedDump = A.dump('postgres');
@@ -265,7 +282,7 @@ try {
         ok(o.live === null && o.gate === HELD, 'not live, gate HELD');
     });
 
-    const B = await cluster();
+    const B = await pendingB;
     const bo = pool(B.sock, OWNER, 'postgres'), bsu = pool(B.sock, 'postgres', 'postgres');
     const b = probes(bo, bsu);
     await test('H21-T06', async (o, ok) => {   // restore_without_role_not_live
@@ -334,15 +351,13 @@ try {
 
     notRun('H21-T08', ['H-13.5 (Owner 2026-12-18 19:22): revocation is not in 107; this case re-enters with the revocation unit']);   // revoked_binding_not_live
 
-    await test('H21-T09', async (o, ok) => {   // expired_binding_not_live
-        const until = soon(); o.digest = await a.arm(until);
-        o.live_before = await a.live();
-        await waitPast(ao, until);
-        o.live_after = await a.live(); o.gate = await a.gate(); o.status_live = (await a.status())?.live;
+    await test('H21-T09', async (o, ok) => {   // expired_binding_not_live (the shared short epoch of T20)
+        const S = SHORT;
+        o.digest = S.digest; o.live_before = S.live_before;
+        o.live_after = S.live_after; o.gate = S.gate_after; o.status_live = S.status_after?.live; o.rearm = S.rearm;
         ok(o.live_before === marker, 'live before valid_until');
         ok(o.live_after === null && o.gate === HELD && o.status_live === false, 'not live after valid_until');
-        o.rearm = await a.arm(later(30));
-        ok((await a.live()) === marker, 're-armed for the next cases');
+        ok(S.live_rearmed === marker && (await a.live()) === marker, 're-armed for the next cases');
     });
 
     await test('H21-T09b', async (o, ok) => {   // identity_readable_by_owner_only: stamped only what c10_definer can read (L-1)
@@ -389,6 +404,64 @@ try {
         o.restored_digest = await a.arm(later(30));
         o.restored_system_identifier = (await a.latest()).system_identifier;
         ok((await a.live()) === marker && o.restored_system_identifier !== null, 'grants restored and re-armed: system_identifier stamped again');
+    });
+
+    await test('H21-T26', async (o, ok) => {   // temp_schema_shadowing_cannot_fake_live (round 3, M1)
+        // A non-owner LOGIN role with TEMP (the database default) shadows the catalogs 107 reads (pg_auth_members, pg_roles, pg_class,
+        // pg_namespace) with temp views. A function whose search_path is `pg_catalog` alone searches pg_temp FIRST for relations, so in three
+        // states that must be HELD the shadows would make the marker live. Each state is checked HELD without the shadows first (no vacuous
+        // pass), then with them: api.demo_environment_status() and the 072 gate as the attacker, sas.live_synthetic_marker() as c10_definer
+        // in a session with the same shadows.
+        await asu.unsafe(`CREATE ROLE c10_h21_attacker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS IN ROLE c10_app_reader, c10_app_writer`);
+        const att = pool(A.sock, 'c10_h21_attacker', 'postgres');
+        const oidOf = async n => (await asu`SELECT oid::text AS o FROM pg_roles WHERE rolname=${n}`)[0].o;   // a stored view takes no regrole constant
+        const [prov, writer, definer] = [await oidOf('c10_synthetic_provisioner'), await oidOf('c10_app_writer'), await oidOf('c10_definer')];
+        const pass = {pg_auth_members: 'SELECT * FROM pg_catalog.pg_auth_members', pg_roles: 'SELECT * FROM pg_catalog.pg_roles',
+                      pg_class: 'SELECT * FROM pg_catalog.pg_class', pg_namespace: 'SELECT * FROM pg_catalog.pg_namespace'};
+        const views = shadow => Object.entries({...pass, ...shadow}).map(([v, q]) => `CREATE TEMP VIEW ${v} AS ${q}; GRANT SELECT ON ${v} TO PUBLIC;`).join('\n');
+        const rolledBack = (sql, f) => sql.begin(async tx => { const r = await f(tx); throw Object.assign(new Error('rollback'), {r}); })
+            .catch(e => { if (e.message === 'rollback') return e.r; throw e; });
+        const observe = shadow => ({
+            attacker: () => rolledBack(att, async tx => {
+                if (shadow) await tx.unsafe(views(shadow));
+                const status = (await tx`SELECT api.demo_environment_status() AS s`)[0].s;
+                const gate = await refusal(() => tx.savepoint(async sp => (await sp`SELECT api.ui_require_demo_environment() AS g`)[0].g));
+                return {status_live: status?.live, gate};
+            }),
+            definer: () => rolledBack(asu, async tx => {
+                if (shadow) await tx.unsafe(views(shadow));
+                await tx.unsafe('SET LOCAL ROLE c10_definer');
+                return (await tx`SELECT sas.live_synthetic_marker() AS a`)[0].a;
+            })});
+        const held = r => r.attacker.status_live === false && r.attacker.gate === HELD && r.definer === null;
+        const states = {
+            extra_member: {break: 'GRANT c10_synthetic_provisioner TO c10_app_writer', undo: 'REVOKE c10_synthetic_provisioner FROM c10_app_writer',
+                           shadow: {pg_auth_members: `SELECT * FROM pg_catalog.pg_auth_members WHERE member <> ${writer}::oid`}},
+            login_drift: {break: 'ALTER ROLE c10_synthetic_provisioner LOGIN', undo: 'ALTER ROLE c10_synthetic_provisioner NOLOGIN',
+                          shadow: {pg_roles: `SELECT r.rolname, r.rolsuper, r.rolinherit, r.rolcreaterole, r.rolcreatedb,
+                              (r.rolcanlogin AND r.rolname <> 'c10_synthetic_provisioner') AS rolcanlogin, r.rolreplication, r.rolbypassrls, r.oid FROM pg_catalog.pg_roles r`}},
+            identifier_definer_only: {
+                break: 'REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM PUBLIC; GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO c10_definer',
+                undo: 'REVOKE EXECUTE ON FUNCTION pg_catalog.pg_control_system() FROM c10_definer; GRANT EXECUTE ON FUNCTION pg_catalog.pg_control_system() TO PUBLIC',
+                // the marker table "owned" by c10_definer (who may read pg_control_system), and the provisioner's ADMIN row rewritten to match
+                shadow: {pg_class: `SELECT c.oid, c.relname, c.relnamespace, c.relkind, CASE WHEN c.relname='synthetic_isolation_marker' THEN ${definer}::oid ELSE c.relowner END AS relowner FROM pg_catalog.pg_class c`,
+                         pg_auth_members: `SELECT m.oid, m.roleid, CASE WHEN m.roleid=${prov}::oid THEN ${definer}::oid ELSE m.member END AS member, m.grantor, m.admin_option, m.inherit_option, m.set_option FROM pg_catalog.pg_auth_members m`}}};
+        o.armed_with_identifier = (await a.latest()).system_identifier !== null && (await a.live()) === marker;
+        ok(o.armed_with_identifier, 'armed, live, system_identifier stamped (no vacuous pass)');
+        for (const [k, st] of Object.entries(states)) {
+            await asu.unsafe(st.break);
+            try {
+                const plain = observe(null), shadowed = observe(st.shadow);
+                o[k] = {plain: {attacker: await plain.attacker(), definer: await plain.definer()},
+                        shadowed: {attacker: await shadowed.attacker(), definer: await shadowed.definer()}};
+            } finally { await asu.unsafe(st.undo); }
+            ok(held(o[k].plain), k + ': HELD without shadows (the state is a real refusal)');
+            ok(held(o[k].shadowed), k + ': still HELD with temp-schema shadows of pg_auth_members, pg_roles, pg_class, pg_namespace');
+        }
+        await att.end({timeout: 5});
+        await asu.unsafe('DROP ROLE c10_h21_attacker');
+        o.restored = await a.live();
+        ok(o.restored === marker, 'every state undone: live again');
     });
 
     await test('H21-T14', async (o, ok) => {   // marker_and_binding_immutable
@@ -450,15 +523,32 @@ try {
         // the composed helpers (c1f40c7: 10 nested calls per evaluation, each nested standard-SQL function re-planned on every call and
         // also evaluated by the planner for selectivity). Timings are recorded only (never asserted: a loaded runner must not flake).
         const N = 200, FN = `schemaname IN ('foundation','sas')`;
-        const read = () => JSON.parse(A.psql(`SELECT pg_stat_clear_snapshot(); SELECT coalesce(json_object_agg(schemaname||'.'||funcname, calls), '{}') FROM pg_stat_user_functions WHERE ${FN};`).trim().split('\n').at(-1));
-        const run = (role, expr) => A.psql(`SET track_functions = 'all'; SET ROLE ${role}; SELECT count(${expr}) FROM generate_series(1, ${N}); RESET ROLE; SELECT pg_stat_force_next_flush(); SELECT 1;`);
         const delta = (x, y) => Object.fromEntries(Object.keys(y).map(k => [k, (y[k] - (x[k] ?? 0)) / N]).filter(([, v]) => v > 0));
-        const c0 = read(); run('c10_definer', 'sas.live_synthetic_marker()'); const c1 = read(); run(OWNER, 'foundation.live_synthetic_marker()'); const c2 = read();
-        o.per_evaluation = {definer_via_sas: delta(c0, c1), owner: delta(c1, c2)};
-        const ms = role => { const plan = JSON.parse(A.psql(`SET ROLE ${role}; EXPLAIN (ANALYZE, FORMAT JSON) SELECT ${role === OWNER ? 'foundation' : 'sas'}.live_synthetic_marker() FROM generate_series(1, ${N});`).trim());
-            return Math.round(plan[0]['Execution Time'] / N * 1000) / 1000; };
-        o.ms_per_call_observed = {definer_via_sas: ms('c10_definer'), owner: ms(OWNER)};
-        o.equivalence = {owner_probes: EQUIV.n, mismatches: EQUIV.mismatches};
+        // one reserved superuser session per cluster: track_functions on for it alone, stats flushed at its next idle point
+        const counted = async (sql, owner) => {
+            const conn = await sql.reserve();
+            try {
+                const read = async () => { await conn`SELECT pg_stat_clear_snapshot()`;
+                    return Object.fromEntries((await conn.unsafe(`SELECT schemaname||'.'||funcname AS f, calls::int AS c FROM pg_stat_user_functions WHERE ${FN}`)).map(r => [r.f, r.c])); };
+                const run = async (role, expr) => { await conn.unsafe(`SET track_functions = 'all'`); await conn.unsafe(`SET ROLE ${role}`);
+                    await conn.unsafe(`SELECT count(${expr}) FROM generate_series(1, ${N})`); await conn.unsafe('RESET ROLE'); await conn.unsafe('RESET track_functions');
+                    await conn`SELECT pg_stat_force_next_flush()`; await conn`SELECT 1`; };
+                const ms = async (role, expr) => { await conn.unsafe(`SET ROLE ${role}`);
+                    const [p] = await conn.unsafe(`EXPLAIN (ANALYZE, FORMAT JSON) SELECT ${expr} FROM generate_series(1, ${N})`); await conn.unsafe('RESET ROLE');
+                    return Math.round(p['QUERY PLAN'][0]['Execution Time'] / N * 1000) / 1000; };
+                const c0 = await read(); await run('c10_definer', 'sas.live_synthetic_marker()'); const c1 = await read();
+                await run(owner, 'foundation.live_synthetic_marker()'); const c2 = await read();
+                return {per_evaluation: {definer_via_sas: delta(c0, c1), owner: delta(c1, c2)},
+                        ms_per_call_observed: {definer_via_sas: await ms('c10_definer', 'sas.live_synthetic_marker()'), owner: await ms(owner, 'foundation.live_synthetic_marker()')}};
+            } finally { conn.release(); }
+        };
+        Object.assign(o, await counted(asu, OWNER));
+        // the CI 039 shape (round 3, S2): the local cluster's superuser-provisioned 039 marker (T15 reuses it), counted in one session
+        const lo = pool(socketDir, 'postgres', database);
+        if (!(await probes(lo, lo).live())) await provisionIsolation(lo, database);
+        const ci = await counted(lo, 'postgres');
+        o.per_evaluation_ci_039 = ci.per_evaluation; o.ms_per_call_observed_ci_039 = ci.ms_per_call_observed;
+        o.equivalence = {owner_probes: EQUIV.n, definer_probes: EQUIV.definer_n, mismatches: EQUIV.mismatches};
         o.live = await a.live();
         ok(o.live === marker, 'armed and live (no vacuous pass)');
         for (const [who, d] of Object.entries(o.per_evaluation)) {
@@ -470,7 +560,13 @@ try {
             ok(Object.entries(d).filter(([k]) => k.startsWith('foundation.') && k !== 'foundation.live_synthetic_marker').reduce((t, [, v]) => t + v, 0) <= 2,
                who + ': at most two nested foundation calls per evaluation');
         }
-        ok(EQUIV.n >= 30 && EQUIV.mismatches.length === 0, 'the flattened hosted branch equals the composed reference in every probed state');
+        for (const [who, d] of Object.entries(o.per_evaluation_ci_039)) {
+            ok(d['foundation.live_synthetic_marker'] === 1 && (d['foundation.synthetic_provisioner_oid'] ?? 0) === 1, 'CI 039 ' + who + ': one evaluation, the 039 test once');
+            ok(['foundation.live_demo_binding', 'foundation.demo_environment_identity', 'foundation.demo_binding_matches'].every(k => !(k in d)), 'CI 039 ' + who + ': no composed helper');
+            ok(Object.entries(d).filter(([k]) => k.startsWith('foundation.') && k !== 'foundation.live_synthetic_marker').reduce((t, [, v]) => t + v, 0) <= 2,
+               'CI 039 ' + who + ': at most two nested foundation calls per evaluation (hosted_provisioner_oid, then the 039 test)');
+        }
+        ok(EQUIV.n >= 30 && EQUIV.definer_n >= 6 && EQUIV.mismatches.length === 0, 'the flattened hosted branch equals the composed reference in every probed state, as the owner and as c10_definer');
     });
 
     await test('H21-T07b', async (o, ok) => {   // marker_of_another_role_refused (review N4, N6); last case on A: it ends A's marker for good
