@@ -1,39 +1,61 @@
--- CORE 10 Protected DEV preview: Owner bootstrap unit (control ruling H-13.5, Owner 19:22). Plain SQL, NOT a migration (adds no ledger row).
+-- CORE 10 Protected DEV preview: Owner bootstrap unit TEMPLATE (control ruling H-13.5, Owner 19:22; Lead G-15.1). Plain SQL, NOT a migration
+-- (adds no ledger row). This file is the pinned template; deploy/supabase/preview/render_preview.py renders the unit by replacing its ONE
+-- placeholder (in c_owner_pin below) with the Owner's subject digest, a validated workflow input. The unrendered template refuses itself.
 -- Run ONCE by the hosted migration owner (`postgres`: NOSUPERUSER, CREATEROLE, BYPASSRLS, owner of the CORE 10 schemas) through the existing
 -- db-apply path (deploy/supabase/apply-simple.mjs: one simple-query message = one implicit transaction). Any refusal raises and nothing is written.
--- Local rehearsal: tests/preview-bootstrap-postgres.mjs.
+-- Local rehearsal: tests/preview-bootstrap-postgres.mjs; tooling self-test: deploy/release_tooling_test.py PreviewTooling.
 --
 -- What it does: gives the Owner's EXISTING sign-in a demo workspace and the owner role in it, so he can use the screens and commands already
 -- built (setup, people and access, items, units, parties, settings). It reuses what the local UI tests do (ui/tests/lib-ui.mjs uiHarness ->
--- tests/lib-settings-flow.mjs seedPlan/world, the starting grants of ui/tests/ui-live-server.mjs, lib-ui.mjs profileCatalog):
+-- tests/lib-settings-flow.mjs seedPlan/world, the starting grants of ui/tests/ui-live-server.mjs, lib-ui.mjs profileCatalog, and the unit
+-- fixture of ui-live-server.mjs through the 061 private writer):
 --   - iam.principal        0 or 1 row: the Owner's ACTIVE principal, only if none exists yet for his provider subject (identity row);
 --   - sas.plan_version     0 or 1 row: synthetic plan 'demo-preview' v1, only if absent (as seedPlan);
 --   - sas.tenant           1 row: 'DEMO preview workspace (synthetic)', setup_key 'demo-preview-owner', RESERVED -> ACTIVE (as world());
 --   - iam.scope_registry   1 row: the TENANT root scope (as world());
 --   - iam.membership       1 row: the Owner's ACTIVE membership at that root (as world());
 --   - iam.authority_grant  17 rows: root-scope ALLOW grants for the Owner's membership (as world().grant), list below;
---   - pro.profile_version  0 or 1 row: synthetic READY profile 'synthetic-basic-shop' v1, only if no READY profile exists (as profileCatalog).
+--   - pro.profile_version  0 or 1 row: synthetic READY profile 'synthetic-basic-shop' v1, only if no READY profile exists (as profileCatalog);
+--   - mdm.unit             7 rows: a standard unit set of the new workspace (pc, kg, g, L, mL, box, dozen), each only if absent, through the
+--                          061 private writer api._publish_synthetic_unit (synthetic-marked by the database).
 -- Control (H-13.5): tenant, root scope, membership and authority-grant genesis are trust/identity rows and MAY be written directly in this unit;
--- no SYNTHETIC-GENESIS writer is built. It seeds NO business rows (no legal entity, business, site, party, item, unit, evidence, settings):
--- the Owner adds them himself through the screens. No iam.owner_bootstrap / tenant class is written (no writer reachable here), so the
+-- no SYNTHETIC-GENESIS writer is built. It seeds NO business rows (no legal entity, business, site, party, item, evidence, settings): the
+-- Owner adds them himself through the screens. No iam.owner_bootstrap / tenant class is written (no writer reachable here), so the
 -- owner_protected DENY guard of 051 does not cover this membership (disclosed).
--- Lead decision G-15.1: pro.profile_version is deployment-owned catalog with no writer (043 B-3, lib-ui.mjs profileCatalog comment);
--- api.provision_business needs one READY or PUBLISHED profile (050 _provision_business), so this unit inserts one synthetic READY
--- profile when none is READY.
+-- Lead decision G-15.1 (profile): pro.profile_version is deployment-owned catalog with no writer (043 B-3, lib-ui.mjs profileCatalog comment);
+-- api.provision_business needs one READY or PUBLISHED profile (050 _provision_business), so this unit inserts one synthetic READY profile
+-- when none is READY.
+-- Lead decision G-15.1 (units), TO BE CONFIRMED BY CONTROL: units are reference data, not business rows. Items need a base unit and units
+-- have no screen writer (publish_unit HELD UNIT_REGISTRY_NOT_ADMITTED), so the unit publishes a small standard set through the private writer
+-- ui-live-server.mjs uses. That writer runs only for c10_definer (061: EXECUTE to c10_definer only), so the unit takes the temporary
+-- c10_definer INHERIT/SET grant exactly as deploy/supabase/render_increment.py does: refused if already held, granted for this unit only,
+-- revoked before it ends, and the revocation proved by the post-check.
 --
--- The Owner is identified WITHOUT any id or email in the repository: Protected DEV has only the Owner's sign-in ("no new users"), so the unit
--- refuses unless auth.users holds exactly one row, and that row's id::text is his provider subject (the token's sub, src/verified-subject.ts).
--- Preconditions (each refusal is SQLSTATE 55000 "HELD: <KEY>: ..." and writes nothing): read committed; the database is armed as demo
--- (foundation.live_synthetic_marker() IS NOT NULL); auth.users exists and holds exactly one row; no non-ACTIVE principal holds that subject.
+-- The Owner is identified WITHOUT any id or email in the repository (Lead G-15.1, digest pin): the rendered unit carries sha256 hex of his
+-- provider user id as text (the token's sub, src/verified-subject.ts) and selects the single auth.users row with that digest. A v4 UUID has
+-- 122 random bits, so the digest cannot be turned back into the subject. Refusals (SQLSTATE 55000 "HELD: <KEY>: ...", nothing written):
+-- template not rendered; not read committed; the owner already holds c10_definer INHERIT/SET; the database not armed as demo
+-- (foundation.live_synthetic_marker() IS NULL); auth.users absent; no auth user with the digest (PREVIEW_OWNER_NOT_FOUND); that user anonymous
+-- (PREVIEW_OWNER_ANONYMOUS); a non-ACTIVE principal holding the subject. Other auth users (approvers, test sign-ins) are left untouched.
 -- Second run (idempotent, decided): if a tenant with setup_key 'demo-preview-owner' already exists, the unit VERIFIES it (bootstrapped for this
 -- Owner principal, ACTIVE, one current TENANT root, exactly one current membership of the Owner there, every action below a current ROOT ALLOW
--- fact) and then writes NOTHING (NOTICE "already bootstrapped"); if the existing workspace does not verify it refuses
+-- fact, the seven units present) and then writes NOTHING (NOTICE "already bootstrapped"); if it does not verify it refuses
 -- (HELD: PREVIEW_BOOTSTRAP_DRIFT). Why a verified no-op and not a refusal: the db-apply path can report "OUTCOME UNKNOWN" after a commit
 -- (deploy/supabase/remote-apply.mjs), and a re-dispatch must then be safe and must say whether the workspace is in place; it never duplicates.
--- The read-back at the end returns only booleans and counts, never ids, names or emails.
+-- The read-back at the end returns only booleans and counts, never ids, names or emails (the apply path does not print rows: read the state
+-- with readback-preview.sql through deploy/supabase/readonly-query.mjs).
 SELECT pg_advisory_xact_lock(63010, 2);
+DO $pre$ BEGIN
+    IF current_setting('transaction_isolation') <> 'read committed' THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_ISOLATION: the bootstrap requires read committed' USING ERRCODE='55000'; END IF;
+    IF EXISTS (SELECT FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE r.rolname='c10_definer' AND a.member=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+               AND (a.inherit_option OR a.set_option)) THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_DEFINER_ALREADY_HELD: migration owner already holds c10_definer INHERIT/SET' USING ERRCODE='55000'; END IF;
+END $pre$;
+GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;  -- this unit only (the 061 unit writer); revoked below
 DO $bootstrap$
 DECLARE
+    c_owner_pin   constant text := '__OWNER_SUBJECT_SHA256__';   -- render_preview.py replaces this ONE placeholder
     c_tenant_name constant text := 'DEMO preview workspace (synthetic)';
     c_setup_key   constant text := 'demo-preview-owner';
     c_plan_key    constant text := 'demo-preview';
@@ -60,20 +82,28 @@ DECLARE
         -- (read gate any of ComposeProfile/PreviewActivation/ActivateProfile, 069; compose_profile, preview_activation 043/053)
         'DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation'
     ];
+    -- the standard unit set (Lead G-15.1 units): code, dimension (061 accepts any ^[A-Z][A-Z_]{0,63}$; 062 converts within one dimension),
+    -- precision; pc/kg/g/box as ui/tests/ui-live-server.mjs
+    c_unit_codes  constant text[] := ARRAY['pc','kg','g','L','mL','box','dozen'];
+    c_unit_dims   constant text[] := ARRAY['COUNT','MASS','MASS','VOLUME','VOLUME','COUNT','COUNT'];
+    c_unit_prec   constant int[]  := ARRAY[0,3,0,3,0,0,0];
     at timestamptz := now();
-    n_users bigint; n bigint; v_subject text; v_principal uuid; v_plan uuid; v_tenant uuid; v_root uuid; v_membership uuid; a text;
+    v_anon boolean; i int; n bigint; v_subject text; v_principal uuid; v_plan uuid; v_tenant uuid; v_root uuid; v_membership uuid; a text;
     old sas.tenant;
 BEGIN
-    IF current_setting('transaction_isolation') <> 'read committed' THEN
-        RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_ISOLATION: the bootstrap requires read committed' USING ERRCODE='55000'; END IF;
+    IF c_owner_pin COLLATE "C" !~ '^[0-9a-f]{64}$' THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_PIN_NOT_RENDERED: render this template with render_preview.py; nothing written' USING ERRCODE='55000'; END IF;
     IF foundation.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: PREVIEW_NOT_ARMED: this database carries no live synthetic marker (not armed as demo); nothing written' USING ERRCODE='55000'; END IF;
     IF to_regclass('auth.users') IS NULL THEN
         RAISE EXCEPTION 'HELD: PREVIEW_NO_PROVIDER_USERS: auth.users is absent; nothing written' USING ERRCODE='55000'; END IF;
-    SELECT count(*) INTO n_users FROM auth.users;
-    IF n_users <> 1 THEN
-        RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_UNIQUE: auth.users must hold exactly one sign-in (the Owner), found %; nothing written', n_users USING ERRCODE='55000'; END IF;
-    SELECT u.id::text INTO v_subject FROM auth.users u;
+    SELECT count(*) INTO n FROM auth.users u WHERE encode(sha256(convert_to(u.id::text,'UTF8')),'hex')=c_owner_pin;
+    IF n = 0 THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_FOUND: no sign-in matches the owner digest; nothing written' USING ERRCODE='55000'; END IF;
+    IF n > 1 THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_AMBIGUOUS: more than one sign-in matches the owner digest; nothing written' USING ERRCODE='55000'; END IF;
+    -- is_anonymous is read through to_jsonb so a provider schema without the column reads as not anonymous (no anonymous sign-ins there)
+    SELECT u.id::text, coalesce((to_jsonb(u)->>'is_anonymous')::boolean, false) INTO v_subject, v_anon
+      FROM auth.users u WHERE encode(sha256(convert_to(u.id::text,'UTF8')),'hex')=c_owner_pin;
+    IF v_anon THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_ANONYMOUS: the matching sign-in is anonymous; nothing written' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM iam.principal p WHERE p.auth_subject=v_subject AND p.state<>'ACTIVE') THEN
         RAISE EXCEPTION 'HELD: PREVIEW_OWNER_PRINCIPAL_NOT_ACTIVE: the Owner''s principal exists but is not ACTIVE; nothing written' USING ERRCODE='55000'; END IF;
     SELECT count(*) INTO n FROM iam.principal p WHERE p.auth_subject=v_subject AND p.state='ACTIVE';
@@ -88,7 +118,8 @@ BEGIN
         SELECT s.id INTO v_root FROM iam.scope_registry s WHERE s.tenant_id=old.id AND s.scope_kind='TENANT' AND s.valid_from<=at AND (s.valid_to IS NULL OR at<s.valid_to);
         IF v_principal IS NULL OR old.bootstrap_principal_id<>v_principal OR old.state<>'ACTIVE' OR v_root IS NULL
            OR (SELECT count(*) FROM iam.current_root_membership(v_subject, old.id, v_root))<>1
-           OR EXISTS (SELECT FROM unnest(c_actions) x(k) WHERE iam.root_grant_fact(v_subject, old.id, v_root, x.k)<>'ROOT_ALLOW_FACT') THEN
+           OR EXISTS (SELECT FROM unnest(c_actions) x(k) WHERE iam.root_grant_fact(v_subject, old.id, v_root, x.k)<>'ROOT_ALLOW_FACT')
+           OR EXISTS (SELECT FROM unnest(c_unit_codes) x(c) WHERE NOT EXISTS (SELECT FROM mdm.unit u WHERE u.tenant_id=old.id AND u.unit_code=x.c)) THEN
             RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_DRIFT: a demo preview workspace exists but does not verify for the Owner; nothing written' USING ERRCODE='55000'; END IF;
         RAISE NOTICE 'preview bootstrap: already bootstrapped and verified; nothing written';
         RETURN;
@@ -134,6 +165,13 @@ BEGIN
                 'READY');
     END IF;
 
+    -- ---- the standard unit set (Lead G-15.1 units), each only if absent, through the 061 private writer (as ui-live-server.mjs)
+    FOR i IN 1..cardinality(c_unit_codes) LOOP
+        IF NOT EXISTS (SELECT FROM mdm.unit u WHERE u.tenant_id=v_tenant AND u.unit_code=c_unit_codes[i]) THEN
+            PERFORM api._publish_synthetic_unit(v_tenant, c_unit_codes[i], c_unit_dims[i], c_unit_prec[i]);
+        END IF;
+    END LOOP;
+
     -- ---- post-check (inside the transaction: any failure rolls everything back)
     IF (SELECT count(*) FROM iam.current_root_membership(v_subject, v_tenant, v_root))<>1 THEN
         RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_POSTCHECK: the Owner''s root membership does not resolve' USING ERRCODE='55000'; END IF;
@@ -141,8 +179,16 @@ BEGIN
         RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_POSTCHECK: a grant does not resolve to a root ALLOW fact' USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM pro.profile_version v WHERE v.state='READY') THEN
         RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_POSTCHECK: no READY profile' USING ERRCODE='55000'; END IF;
+    IF (SELECT count(*) FROM mdm.unit u WHERE u.tenant_id=v_tenant AND u.unit_code=ANY(c_unit_codes))<>cardinality(c_unit_codes) THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_POSTCHECK: the standard units are not all present' USING ERRCODE='55000'; END IF;
     RAISE NOTICE 'preview bootstrap: workspace written (% root grants)', cardinality(c_actions);
 END $bootstrap$;
+REVOKE c10_definer FROM CURRENT_USER;
+DO $post$ BEGIN
+    IF EXISTS (SELECT FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE r.rolname='c10_definer' AND a.member=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+               AND (a.inherit_option OR a.set_option)) THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_POSTCHECK: temporary c10_definer grant not revoked' USING ERRCODE='55000'; END IF;
+END $post$;
 -- Read-back: booleans and counts only (never ids, names or emails).
 SELECT (SELECT count(*) FROM sas.tenant t WHERE t.setup_key='demo-preview-owner')                                      AS preview_tenants,
        EXISTS (SELECT FROM sas.tenant t WHERE t.setup_key='demo-preview-owner' AND t.state='ACTIVE')                    AS tenant_active,
@@ -154,4 +200,7 @@ SELECT (SELECT count(*) FROM sas.tenant t WHERE t.setup_key='demo-preview-owner'
        (SELECT count(*) FROM sas.tenant t JOIN iam.authority_grant g ON g.tenant_id=t.id
          WHERE t.setup_key='demo-preview-owner' AND g.effect='ALLOW' AND g.revoked_at IS NULL)                          AS owner_root_grants,
        EXISTS (SELECT FROM pro.profile_version v WHERE v.state='READY')                                                 AS profile_ready,
+       (SELECT count(*) FROM sas.tenant t JOIN mdm.unit u ON u.tenant_id=t.id WHERE t.setup_key='demo-preview-owner')    AS units,
+       EXISTS (SELECT FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.roleid WHERE r.rolname='c10_definer'
+                AND a.member=(SELECT oid FROM pg_roles WHERE rolname=current_user) AND (a.inherit_option OR a.set_option)) AS definer_held,
        foundation.live_synthetic_marker() IS NOT NULL                                                                   AS armed;
