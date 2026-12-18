@@ -309,11 +309,10 @@ await test('E2_catalog_and_reads', async (o, ok) => {
     const r = await post('my_authority', {actions: ACTIONS}); o.reads.my_authority = r.status;
     o.my_authority_root_allow = (r.body?.rows ?? []).filter(x => x.fact === 'ROOT_ALLOW_FACT').length;
     o.my_authority_other = (r.body?.rows ?? []).filter(x => x.fact !== 'ROOT_ALLOW_FACT').map(x => `${x.action_key}:${x.fact}`);
-    // Disclosed finding: the three setup actions outside the 048 grantable-action registry resolve ACTION_NOT_REGISTERED in the 051 resolver
-    // (iam.resolve_scope_fact, which the screens' authority facts use), although their writers admit the root grant (E3 commits them).
-    const UNREGISTERED = ['ConfigureLocation','ProvisionBusiness','ProvisionLegalEntity'];
-    ok(r.status === 200 && o.my_authority_root_allow === ACTIONS.length - UNREGISTERED.length
-        && JSON.stringify(o.my_authority_other) === JSON.stringify(UNREGISTERED.map(k => k + ':ACTION_NOT_REGISTERED')), 'my_authority facts as disclosed');
+    // The finding disclosed before 108 (the 050 setup actions ConfigureLocation, ProvisionBusiness and ProvisionLegalEntity resolved
+    // ACTION_NOT_REGISTERED in the 051 resolver, iam.resolve_scope_fact) is closed by 108 (issue #104), which is in this chain: every granted
+    // action now resolves to its root ALLOW fact.
+    ok(r.status === 200 && o.my_authority_root_allow === ACTIONS.length && o.my_authority_other.length === 0, 'my_authority: every granted action a root ALLOW fact (108)');
     const h = await post('hierarchy', {}); E.profile = h.body?.rows?.find(x => x.kind === 'PROFILE')?.id; ok(!!E.profile, 'the synthetic READY profile is offered on the business screen');
     o.profile_offered = !!E.profile;
 });
