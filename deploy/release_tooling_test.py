@@ -582,6 +582,7 @@ CI_UPLOAD = """      - name: Keep the part receipt for the gate job (one day, th
           path: out/${{ matrix.part }}/
           retention-days: 1
           if-no-files-found: error
+          overwrite: true
 """
 CI_DOWNLOAD = """      - name: Collect the part receipts of this run
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093

@@ -117,6 +117,14 @@ class B01GateTest(unittest.TestCase):
         self.assertIn('test "$(npm --version)" = 11.19.1', rest)
         self.assertIn('python3 -m unittest tests.test_b02_gates', rest)
 
+    def test_rest_holds_every_other_verify_step_whole(self):
+        # review of PR #98 (SHOULD 3): not only the run text. Every verify step except the tools/verify.py one is in 'rest' as the
+        # identical whole step (name, env, working-directory, shell, run), in the same order.
+        verify = [s for s in steps(self.jobs['verify']) if s.get('run') != 'python3 tools/verify.py']
+        names = {s['name'] for s in verify}
+        rest = [s for s in steps(self.jobs['rest']) if s.get('name') in names]
+        self.assertEqual(rest, verify)
+
     def test_candidate_tree_check_is_identical_in_rest(self):
         def find(job):
             found = [s for s in steps(job) if s.get('name') == 'Confirm independently tested candidate tree']
@@ -136,6 +144,8 @@ class B01GateTest(unittest.TestCase):
         found = [s for s in steps(self.jobs['rest']) if s.get('name') == 'b01 gate shape (tests/test_b01_gate.py)']
         self.assertEqual(len(found), 1)
         run = found[0]['run']
+        self.assertIn('python3 -m pip --isolated install', run)
+        self.assertIn('--index-url https://pypi.org/simple', run)
         self.assertIn('--require-hashes', run)
         self.assertIn('--only-binary=:all:', run)
         self.assertIn('--no-deps', run)
