@@ -1,7 +1,7 @@
 // C21 StageOpening FAIL-FIRST acceptance (builder CLAUDE-DUET-mb; CONTROL_3 C3-03). Real PostgreSQL, SYNTHETIC data only, a throwaway
-// database. NOT registered in tools/b02_gates.py or tests/postgres.py (registration is for Lead 5, with the forward migration that requires
-// it). On canonical f602b670 C21-FF-01..03 FAIL BY DESIGN: they describe the prerequisites the Lead asked Control to decide (baton LEAD_5,
-// 17 Dec 21:45 UTC, D1 and D2). They turn green only when a reviewed forward migration admits, synthetic-only:
+// database. As delivered by PR #97 (history): not yet registered, and on canonical f602b670 C21-FF-01..03 failed by design, describing the
+// prerequisites the Lead asked Control to decide (baton LEAD_5, 17 Dec 21:45 UTC, D1 and D2). Now registered in the B03 loop of
+// tests/postgres.py with 105 / 106, which admit, synthetic-only:
 //   C21-FF-01  C/301 OpenEvidenceIntent intent_kind OPENING_IMPORT (today 55000 OPENING_INTENT_KIND_NOT_ADMITTED, 058/065/084);
 //   C21-FF-02  C/299 RegisterEvidenceArtifact OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT, the RD-082 opening pair only, bound to the
 //              FF-01 intent, QUARANTINED, one artifact per intent, digest bound (today 55000 EVIDENCE_PAIR_NOT_ADMITTED, 080);
@@ -37,6 +37,12 @@
 //   C21-FF-20  UUID and header cases 23514 before authority (artifact / template / conversion id not a lowercase UUID, header_row 0, "1",
 //              1.5, 301 mappings, a 146-character target key), the same for another tenant's actor; the header match is exact; a
 //              145-character key is admitted and named in full by REQUIRED_BLANK / VALUE_REFUSED.
+// Lead 5 review round (independent review of 105 / 106, SHOULD 1 and SHOULD 2; written and shown failing before the fix):
+//   C21-FF-20  also: a source_timezone the server does not know (pg_timezone_names) 23514 before authority.
+//   C21-FF-21  concurrency, waits observed in pg_locks (never inferred from time): two keys for the same (entity, source, as_of) at once:
+//              one batch, the other 23505 opening_batch_exists; the same key twice at once: one batch, the second call is its replay.
+//   C21-FF-22  a replay re-proves authority (the 104 lesson): after a DENY grant for the stager at the leaf, replaying its own key is
+//              42501 and writes nothing.
 // The opening source document body used here (a JSON object {header,rows}) is a PROVISIONAL contract assumption of this builder, recorded
 // as an open question (no C299 opening source format is selected); change it with the reviewed contract.
 // Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-acceptance-postgres.mjs, renamed to this B03
@@ -355,7 +361,8 @@ await test('C21-FF-20',async(o,ok)=>{
     ['conversion_not_uuid',mp({mappings:[{source_column:'A',target_key:'qty',required:true,conversion_version_id:'conv-1'}]})],
     ['header_row_zero',mp({header_row:0})],['header_row_text',mp({header_row:'1'})],['header_row_fraction',mp({header_row:1.5})],
     ['mappings_301',mp({mappings:Array.from({length:301},(_,i)=>({source_column:'c'+i,target_key:'k'+i,required:false}))})],
-    ['target_key_146',mp({mappings:[{source_column:'A',target_key:k146,required:true}]})]]){
+    ['target_key_146',mp({mappings:[{source_column:'A',target_key:k146,required:true}]})],
+    ['source_timezone_unknown',mp({source_timezone:'Mars/Olympus_Mons'})],['source_timezone_word',mp({source_timezone:'banana'})]]){
     const r=await nw(()=>stage('adm',A,q,key('ff20')));const f=await nw(()=>stage('bown',A,q,key('ff20b')));
     o[n]={out:r.out,foreign:f.out};ok(r.out==='23514:opening_request_invalid'&&f.out===r.out&&empty(r.changed)&&empty(f.changed),`${n}: 23514 before authority, nothing written`);}
   const cs=await nw(()=>stage('adm',A,mp({mappings:[{source_column:'a',target_key:'qty',required:true}]}),key('ff20c')));o.column_case=cs.out;
@@ -367,6 +374,43 @@ await test('C21-FF-20',async(o,ok)=>{
   o.key_145=r.out;ok(r.out==='OK'&&v?.state==='QUARANTINED','a 145-character target key is admitted');
   if(v?.batch_id){const rows=(await rowsOf(v.batch_id)).map(x=>[x.row_key,x.state,x.coverage]);o.key_145_rows=rows.map(x=>[x[0],x[1],x[2].length]);
     ok(JSON.stringify(rows)===JSON.stringify([['row:1','QUARANTINED','REQUIRED_BLANK:'+k145],['row:2','QUARANTINED','VALUE_REFUSED:'+k145]]),'each coverage names the 145-character key in full (160 and 159 characters)');}
+});
+
+// concurrency: the waits are observed in pg_locks while this transaction holds the batch lock (never inferred from time)
+await test('C21-FF-21',async(o,ok)=>{
+  const [{e:ent}]=await admin`SELECT entity_id e FROM iam.scope_registry WHERE id=${A.L}`;
+  const race=async(label,calls,waiters)=>{
+    const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC concurrency probe '+label});
+    const q={as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:MAPPING};
+    const [{k}]=await admin`SELECT 'mdm.opening_batch:'||${A.T}::text||':'||${ent}::text||':'||${hash}::text||':'||api._instant(${q.as_of}::timestamptz) AS k`;
+    let pending;
+    await admin.begin(async tx=>{
+      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${k}::text,0))`;
+      pending=Promise.all(calls.map(ik=>stage('adm',A,q,ik).then(v=>({batch:v.batch_id,replayed:v.replayed}),e=>({err:e.code+':'+e.message}))));
+      for(let i=0;i<300;i++){
+        const [{n}]=await tx`SELECT count(*)::int n FROM pg_locks WHERE NOT granted AND locktype='advisory'`;
+        if(n>=waiters){o[label+'_waiters']=n;return;}
+        await new Promise(r=>setTimeout(r,20));}
+      throw new Error(label+': the waits were not observed');});
+    const res=await pending;const [{n}]=await admin`SELECT count(*)::int n FROM mdm.opening_batch WHERE tenant_id=${A.T} AND source_hash=${hash}`;
+    return {res,batches:n};};
+  const two=await race('two_keys',[key('ff21a'),key('ff21b')],2);o.two_keys=two;
+  const okd=two.res.filter(x=>x.batch),errs=two.res.filter(x=>x.err).map(x=>x.err);
+  ok(two.batches===1&&okd.length===1&&JSON.stringify(errs)===JSON.stringify(['23505:opening_batch_exists']),'two keys at once: one batch, the other 23505');
+  const ik=key('ff21c'),same=await race('same_key',[ik,ik],2);o.same_key=same;
+  ok(same.batches===1&&same.res.every(x=>x.batch&&x.batch===same.res[0].batch)&&same.res.filter(x=>x.replayed===true).length===1,
+    'the same key twice at once: one batch, the second call is its replay');
+});
+
+// a replay re-proves authority at the live clock: a DENY grant for the stager makes its own replay 42501, nothing written
+await test('C21-FF-22',async(o,ok)=>{
+  const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC replay-authority probe'});
+  const q={as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:MAPPING},ik=key('ff22');
+  const v=await stage('req',A,q,ik).catch(e=>({err:e.code+':'+e.message}));o.first=v;ok(v?.batch_id&&v.replayed===false,'the granted stager stages');
+  await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+    VALUES (${uuid()},${A.T},1,now(),now(),${A.m.req},'StageOpeningR1',${A.L},NULL,NULL,now()-interval '1 second',NULL,NULL,'DENY')`;
+  const r=await nw(()=>stage('req',A,q,ik));o.replay_after_deny={out:r.out,changed:r.changed};
+  ok(r.out==='42501:authority held'&&empty(r.changed),'its replay after the DENY: 42501, nothing written');
 });
 
 OUT['C21-FF-06']={status:'NOT_RUN',observed:{not_run_reentry:['C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)']}};

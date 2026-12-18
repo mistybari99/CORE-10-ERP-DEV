@@ -4476,7 +4476,7 @@ B03_CASES['s4w'] = {
 # Control CORE10_Q_BATON_CONTROL_3 C3-08 (builder PR #97 folded in; migrations 105 RD-082 opening pair and 106 StageOpening r1): the C21
 # no-effect suite (c21ne: content fingerprint, the StageOpening / ApproveOpening call sites, the mapping matrix, precision) and the C21
 # acceptance suite (c21ff: C/301 OPENING_IMPORT, C/299 opening pair, StageOpening r1, C22 and the other pairs still held; FF-07..FF-18 the
-# r1 acceptance extension, FF-19 / FF-20 the H-5.5 mapping cases). NE-06-decision runs since Q6 is decided (106 ops.opening_cell_fact).
+# r1 acceptance extension, FF-19 / FF-20 the H-5.5 mapping cases, FF-21 / FF-22 the review round: concurrency and replay authority). NE-06-decision runs since Q6 is decided (106 ops.opening_cell_fact).
 B03_CASES['c21ne'] = {
   "C21-NE-01": "PASS",
   "C21-NE-02": "PASS",
@@ -4508,6 +4508,8 @@ B03_CASES['c21ff'] = {
   "C21-FF-18": "PASS",
   "C21-FF-19": "PASS",
   "C21-FF-20": "PASS",
+  "C21-FF-21": "PASS",
+  "C21-FF-22": "PASS",
   "setup_mode": "PASS"
 }
 B03_ROW_COUNT_TABLES = ["mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant", "mdm.unit", "mdm.conversion", "mdm.barcode_alias", "mdm.attribute_version", "mdm.identity_crosswalk", "mdm.opening_batch", "ops.occurrence", "ops.command_receipt", "ops.dedup_case", "ops.paper_form_version", "ops.offline_envelope", "ops.offline_dependency", "rpt.source_snapshot", "rpt.projection_cursor"]
