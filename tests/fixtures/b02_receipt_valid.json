@@ -1726,7 +1726,8 @@
    "104_b03_s4_online_wait_replay.sql",
    "105_b03_rd082_opening_pair.sql",
    "106_b03_stage_opening_r1.sql",
-   "107_h21_demo_marker.sql"
+   "107_h21_demo_marker.sql",
+   "108_h135_setup_action_registry.sql"
   ],
   "violations": [],
   "changed": {
@@ -1909,7 +1910,8 @@
    "107_h21_demo_marker.sql": [
     "foundation.live_synthetic_marker()",
     "foundation.stamp_synthetic_marker()"
-   ]
+   ],
+   "108_h135_setup_action_registry.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -6638,7 +6640,7 @@
    "definer_wrong_environment": "42501:capability_environment_identity_mismatch",
    "definer_other_marker": "42501:capability_synthetic_marker_not_live",
    "app_role_insert": "42501:permission denied for schema pol",
-   "grantable_rows": 39
+   "grantable_rows": 43
   },
   "register": {
    "invalid_key": "23514:capability_request_invalid",
@@ -8505,7 +8507,7 @@
       "ResolveEffectiveConfiguration": "NONMONETARY",
       "EnableTracking": "NONMONETARY"
      },
-     "total": 39
+     "total": 43
     }
    },
    "K02": {
@@ -10236,6 +10238,17 @@
    ]
   },
   "h21_demo_marker_postgres": "pass"
+ },
+ "h135_setup_actions_postgres": {
+  "h135_setup_actions_cases": {
+   "SA-01": "PASS",
+   "SA-02": "PASS",
+   "SA-03": "PASS",
+   "SA-04": "PASS",
+   "SA-05": "PASS",
+   "SA-06": "PASS"
+  },
+  "h135_setup_actions_postgres": "pass"
  },
  "runtime_bound_session": {
   "ui_f1_runtime_bound_session": "pass",

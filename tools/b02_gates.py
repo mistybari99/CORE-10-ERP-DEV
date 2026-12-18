@@ -3256,7 +3256,7 @@ register('capability_method_postgres', [], {
               'NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))',
  'definer_other_marker': '42501:capability_synthetic_marker_not_live',
  'definer_wrong_environment': '42501:capability_environment_identity_mismatch',
- 'grantable_rows': 39,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice); +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking)
+ 'grantable_rows': 43,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice); +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking); +4 at 108 with handler_migration '050' (the 050 setup actions, K-3 B04-H135-SETUP-ACTIONS, #104)
  'replica_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
  'rows_before': 0,
  'superuser_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
@@ -4618,6 +4618,29 @@ def _h21_demo_marker(entry, gate):
 
 
 SPEC['h21_demo_marker_postgres'] = {'pass': [], 'other': {}, 'whole': _h21_demo_marker}
+
+
+# H-13.5 preview setup actions (migration 108, issue #104; K-3 slice B04-H135-SETUP-ACTIONS): receipt key h135_setup_actions_postgres of
+# tests/postgres.py, fail-closed. Exactly the keys h135_setup_actions_postgres ('pass') and h135_setup_actions_cases; the case map is pinned
+# exactly from the measured run (a dropped, unlisted, failed or downgraded case fails). SA-01 proves the defect on 001..107 (no vacuous
+# pass); SA-02..SA-06 prove 108 on the populated database (four registry rows and nothing else, the owner's facts allowed, a member
+# without a grant not allowed, GrantAuthority grants all four, no automatic grant).
+H135_CASES = {"SA-01": "PASS", "SA-02": "PASS", "SA-03": "PASS", "SA-04": "PASS", "SA-05": "PASS", "SA-06": "PASS"}
+
+
+def _h135_setup_actions(entry, gate):
+    keys = {'h135_setup_actions_postgres', 'h135_setup_actions_cases'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['h135_setup_actions_postgres'] != PASS:
+        raise ValueError(f'{gate}.h135_setup_actions_postgres is not pass: {entry["h135_setup_actions_postgres"]!r}')
+    cases = entry['h135_setup_actions_cases']
+    if cases != H135_CASES:
+        diff = sorted(k for k in set(cases) | set(H135_CASES) if cases.get(k) != H135_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.h135_setup_actions_cases differs from the pinned case map: {diff!r}')
+
+
+SPEC['h135_setup_actions_postgres'] = {'pass': [], 'other': {}, 'whole': _h135_setup_actions}
 
 
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
