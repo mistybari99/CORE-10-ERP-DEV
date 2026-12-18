@@ -35,9 +35,11 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   status:R(),
   my_authority:R({actions:'key[]'}),
   staff:R(),
+  grant_places:R(),
   grant_authority:C('GrantAuthority',{subject_id:'uuid',action_key:'key',valid_from:'instant',valid_to:'instant',effect:['ALLOW','DENY'],delegable:'bool'}),
   revoke_authority:C('RevokeAuthority',{grant_id:'uuid',reason:'text'}),
-  grant_authority_below_root:H('GrantAuthority','SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED'),
+  // C-001 below the tenant root (051): one place (entity, business, site or location) from grant_places; the writer re-checks the place.
+  grant_authority_below_root:C('GrantAuthority',{subject_id:'uuid',action_key:'key',place_id:'uuid',valid_from:'instant',valid_to:'instant',effect:['ALLOW','DENY'],delegable:'bool'}),
   // ---- B02 support access, tenant suspension and resume, resource mode, configuration, profile (slices B02-B, B02-C)
   support:R(),
   grant_support:C('GrantSupport',{support_principal_id:'uuid',expires_at:'instant',consent_evidence_id:'uuid'}),
@@ -263,7 +265,7 @@ export interface ScreenSpec{readonly group:'B02'|'B03'|'B04';readonly read?:stri
   readonly authority?:readonly string[];readonly ops:Readonly<Record<string,readonly string[]>>}
 export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   overview:{group:'B02',read:'status',always:true,authority:['GrantAuthority','RevokeAuthority','AddMember','GrantSupport','RevokeSupport','SuspendTenant','ResumeTenant','ComposeProfile','PreviewActivation','ActivateProfile','RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate','StageOpening','ApproveOpening','ReviewAction'],ops:{}},
-  staff:{group:'B02',read:'staff',authority:['GrantAuthority','RevokeAuthority','AddMember'],ops:{grant_authority:['staff'],grant_authority_below_root:[],add_member:[],revoke_authority:[]}},
+  staff:{group:'B02',read:'staff',authority:['GrantAuthority','RevokeAuthority','AddMember'],ops:{grant_authority:['staff'],grant_authority_below_root:['staff','grant_places'],add_member:[],revoke_authority:[]}},
   support:{group:'B02',read:'support',authority:['GrantSupport','RevokeSupport'],ops:{grant_support:[],revoke_support:[]}},
   suspension:{group:'B02',read:'lifecycle',authority:['SuspendTenant','ResumeTenant'],ops:{suspend_tenant:[],resume_tenant:[]}},
   resource:{group:'B02',read:'resource',ops:{}},

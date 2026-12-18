@@ -9,7 +9,11 @@
 //         no row carries a provider subject; nothing is written.
 //   UA-04 route end-to-end: grant_authority commits (receipt), the same key replays (REPLAYED, nothing new), the grantee's fact becomes
 //         ROOT_ALLOW_FACT; revoke_authority commits and the fact ends; an unauthorized caller gets not_authorized and nothing is written;
-//         the HELD op grant_authority_below_root is refused before the database.
+//         a HELD op (suspend_tenant) is refused before the database.
+//   UA-05 below the workspace root (C-001 GrantAuthority, 051 scope_id below TENANT): grant_places lists the current places below the root
+//         (entity, business, site) with plain labels to a GrantAuthority holder at the root, and to nobody else; grant_authority_below_root
+//         commits a grant at one site (receipt, replay), the grantee holds a SCOPED_ALLOW_FACT at that site and nothing at the root (R-08
+//         inheritance OFF); another tenant's place and an unauthorized caller are refused and write no grant, receipt or audit.
 // Usage: node ui/tests/ui-b02a-postgres.mjs <unix-socket-dir> <database>
 import {uiHarness,one,refusal} from './lib-ui.mjs';
 import {createWorkspaceConsoleRoute} from '../../src/workspace-console-route.ts';
@@ -88,9 +92,54 @@ try{
     const f2=await call('staff','my_authority',{tenant_id:A.T,scope_id:A.R,input:{actions:['ReviewAction']}});
     o.afterRevoke=f2.body.rows?.[0]?.fact;ok(f2.body.rows?.[0]?.allowed===false,'fact ended');
     const c3=await census();
-    const held=await call('owner','grant_authority_below_root',{tenant_id:A.T,scope_id:A.R,input:{},idempotency_key:key('h')});
-    o.held=held.body;ok(held.status===403&&held.body.code==='held'&&held.body.reason==='SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED','held op refused before the database');
+    const held=await call('owner','suspend_tenant',{tenant_id:A.T,scope_id:A.R,input:{},idempotency_key:key('h')});
+    o.held=held.body;ok(held.status===403&&held.body.code==='held'&&held.body.reason==='TENANT_SUSPEND_ACTION_HELD','held op refused before the database');
     o.heldChanged=delta(c3,await census());ok(empty(o.heldChanged),'held op writes nothing');
+  });
+  await test('UA-05',async(o,ok)=>{
+    await H.normalMode();
+    for(const a of ['ProvisionLegalEntity','ProvisionBusiness','CreateSite'])await A.grant('owner',a);
+    const base={tenant_id:A.T,scope_id:A.R},now=(ms=0)=>new Date(Date.now()+ms).toISOString(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    const {PROFILE}=await H.profileCatalog(A,'uia');
+    const ent=(await call('owner','provision_legal_entity',{...base,input:{legal_name:'Synthetic Traders Ltd',base_currency:'BDT',jurisdiction_key:'BD',effective_from:now(-1000)},idempotency_key:key('e')})).body.receipt;
+    await sleep(300);
+    const biz=(await call('owner','provision_business',{...base,input:{entity_id:ent.entity_id,business_name:'Synthetic Corner Shop',profile_version_id:PROFILE.basic,locale:'BN',
+      base_currency:'BDT',timezone:'Asia/Dhaka',effective_from:now(-100)},idempotency_key:key('b')})).body.receipt;
+    await sleep(300);
+    const site=(await call('owner','create_site',{...base,input:{business_id:biz.business_id,site_name:'Synthetic Main Branch',site_kind:'SHOP',site_code:'MAIN',effective_from:now(-50)},idempotency_key:key('s')})).body.receipt;
+    const [siteScope]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${site.site_id}`;
+    o.siteScope=siteScope?.id;ok(!!siteScope,'a site exists below the root');
+    const c0=await census();
+    const r=await call('owner','grant_places',base);o.status=r.status;
+    const rows=r.body.rows??[];o.places=rows.map(x=>[x.scope_kind,x.label]);
+    ok(r.status===200&&rows.every(x=>x.kind==='PLACE'),'GrantAuthority holder reads the places');
+    ok(['ENTITY','BUSINESS','SITE'].every(k=>rows.some(x=>x.scope_kind===k))&&!rows.some(x=>x.scope_kind==='TENANT'),'every place below the root, not the root itself');
+    ok(rows.some(x=>x.scope_id===siteScope.id&&x.label==='Synthetic Main Branch · MAIN'&&x.site_id===site.site_id),'the site with its plain label');
+    o.revokeOnly=(await call('staff','grant_places',base)).body;ok(o.revokeOnly?.code==='not_authorized','RevokeAuthority alone is refused');
+    o.outsider=(await call('outsider','grant_places',base)).body;ok(o.outsider?.code==='not_authorized','non-member refused');
+    o.readChanged=delta(c0,await census());ok(empty(o.readChanged),'the read writes nothing');
+    const from=now(1000),to=now(7*86_400_000);
+    const input={subject_id:H.P.staff,action_key:'ReviewAction',place_id:siteScope.id,valid_from:from,valid_to:to,effect:'ALLOW',delegable:false};
+    const k=key('below');
+    const g=await call('owner','grant_authority_below_root',{...base,input,idempotency_key:k});
+    o.grant=g.body;ok(g.status===200&&g.body.status==='COMMITTED'&&typeof g.body.receipt?.grant_id==='string','grant at the site committed with receipt');
+    const [row]=await admin`SELECT scope_id FROM iam.authority_grant WHERE id=${g.body.receipt?.grant_id??null}`;
+    ok(row?.scope_id===siteScope.id,'the grant is at the site');
+    const c1=await census();
+    const again=await call('owner','grant_authority_below_root',{...base,input,idempotency_key:k});
+    o.replay=again.body.status;ok(again.body.status==='REPLAYED'&&again.body.receipt.grant_id===g.body.receipt.grant_id,'replay returns the original');
+    o.replayChanged=delta(c1,await census());ok(empty(o.replayChanged),'replay writes nothing');
+    await sleep(1200);
+    const atSite=one(await as('staff',tx=>tx`SELECT * FROM api.ui_my_authority(${S('staff')},${A.T}::uuid,${siteScope.id}::uuid,${['ReviewAction']}::text[])`));
+    o.atSite=atSite.fact;ok(atSite.fact==='SCOPED_ALLOW_FACT'&&atSite.allowed===true,'grantee holds it at the site');
+    const atRoot=await call('staff','my_authority',{...base,input:{actions:['ReviewAction']}});
+    o.atRoot=atRoot.body.rows?.[0]?.fact;ok(atRoot.body.rows?.[0]?.allowed===false,'and not at the whole workspace');
+    const c2=await census();
+    const cross=await call('owner','grant_authority_below_root',{...base,input:{...input,place_id:B.R},idempotency_key:key('x')});
+    o.cross=cross.body;ok(cross.status===422&&cross.body.code==='refused_invalid','another tenant place refused');
+    const denied=await call('other','grant_authority_below_root',{...base,input:{...input,subject_id:H.P.owner},idempotency_key:key('d')});
+    o.denied=denied.body;ok(denied.body.code==='not_authorized','unauthorized caller refused');
+    o.refusedChanged=delta(c2,await census());ok(Object.keys(o.refusedChanged).every(t=>t==='iam.scope_decision'),'refusals write no grant, receipt or audit');
   });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}
 finally{ok=await finish('ui_b02a_postgres');}

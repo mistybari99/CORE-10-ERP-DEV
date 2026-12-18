@@ -149,7 +149,7 @@ test('UI-B07 released(): only ops whose every function is deployed; commands and
   assert.deepEqual([...await a.released(AUTH)].sort(), ['parties', 'staff', 'status']);
   const on = probeSql({functions: all, demo: true});
   const b = createWorkspaceConsole(on.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
-  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'parties', 'register_party', 'resolve_effective_configuration', 'staff', 'status'],
+  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'grant_authority_below_root', 'parties', 'register_party', 'resolve_effective_configuration', 'staff', 'status'],
     'a B04 approval request is not listed without its writer (publish_budget), even with the basis and request writers deployed');
   const noGate = probeSql({functions: [...reads, ...writers], demo: true});
   const c = createWorkspaceConsole(noGate.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
@@ -218,10 +218,10 @@ test('UI-B08 released(): where this database cannot bind the subject (no trust k
   const needsBinding = ['ui_workspace_status', 'ui_staff_authority'];
   const unbound = probeSql({functions, demo: true, needsBinding, bind: pgError('42501', 'subject assertion refused', 'not_configured')});
   const a = createWorkspaceConsole(unbound.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
-  assert.deepEqual([...await a.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'support']);
+  assert.deepEqual([...await a.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'grant_authority_below_root', 'support']);
   const bound = probeSql({functions, demo: true, needsBinding});
   const b = createWorkspaceConsole(bound.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'});
-  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'staff', 'status', 'support']);
+  assert.deepEqual([...await b.released(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'grant_authority_below_root', 'staff', 'status', 'support']);
   for (const why of ['bad_signature', 'expired']) {
     const refused = probeSql({functions, demo: true, needsBinding, bind: pgError('42501', 'subject assertion refused', why)});
     await assert.rejects(createWorkspaceConsole(refused.sql, async () => 'subject-1', {visibility: 'RELEASED_ONLY'}).released(AUTH),
@@ -237,7 +237,7 @@ test('UI-B10 built(): every op whose functions are deployed, commands and bound 
   const a = createWorkspaceConsole(f.sql, async () => 'subject-1', {visibility: 'BUILT'});
   assert.equal(a.visibility, 'BUILT');
   assert.equal(a.released, undefined, 'no per-caller probe is offered');
-  assert.deepEqual([...await a.built(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'parties', 'register_party', 'staff', 'status', 'support']);
+  assert.deepEqual([...await a.built(AUTH)].sort(), ['delegate_authority', 'grant_authority', 'grant_authority_below_root', 'parties', 'register_party', 'staff', 'status', 'support']);
   assert.deepEqual(f.calls.filter(c => !(typeof c === 'string' && c.includes('pg_catalog.pg_proc'))), [], 'no binding, no DEMO gate, no read: only the deployment query');
   const missing = probeSql({functions: ['ui_workspace_status']});
   assert.deepEqual([...await createWorkspaceConsole(missing.sql, async () => 'subject-1', {visibility: 'BUILT'}).built(AUTH)], ['status'], 'an op with a function not deployed is not listed');
