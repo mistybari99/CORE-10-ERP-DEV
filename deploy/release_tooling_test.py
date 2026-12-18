@@ -665,20 +665,20 @@ class CiWorkflow(unittest.TestCase):
         self.assertEqual(self.job_steps['rest'][2], self.steps[2])   # the candidate tree and allow-list check, byte for byte
 
     def test_no_conditional_or_tolerated_step(self):
-        # a skipped or failure-tolerant job or step would show a green check without verification. H-10.3 (PR #98): exactly two
-        # job-level exceptions. 'verify' is tolerated (continue-on-error) because 'gate' decides the run instead; 'gate' runs always()
-        # so that a failed, skipped or cancelled part or 'rest' turns it red (a skipped required job would count as passing). No step
-        # is conditional or tolerated.
+        # a skipped or failure-tolerant job or step would show a green check without verification. H-10.3 (PR #98), control N-078 M1:
+        # exactly one job-level exception. 'gate' runs always() so that a failed, skipped or cancelled part or 'rest' turns it red (a
+        # skipped required job would count as passing). 'verify' is not tolerated: with continue-on-error a dispatch run whose verify
+        # failed would conclude success, and both Protected DEV release workflows accept such a run. No step is conditional or tolerated.
         self.assertEqual(re.findall(r'''(?mi)^\s*(?:-\s*)?['"]?\s*(?:if|continue-on-error)\s*['"]?\s*:.*$''', self.code),
-                         ['    continue-on-error: true', '    if: always()'])
+                         ['    if: always()'])
         self.assertEqual(list(self.jobs), ['verify', 'part', 'rest', 'gate'])
-        keys = {'verify': ['continue-on-error', 'runs-on', 'timeout-minutes', 'env', 'steps'],
+        keys = {'verify': ['runs-on', 'timeout-minutes', 'env', 'steps'],
                 'part': ['strategy', 'runs-on', 'timeout-minutes', 'env', 'steps'],
                 'rest': ['runs-on', 'timeout-minutes', 'env', 'steps'],
                 'gate': ['needs', 'if', 'runs-on', 'timeout-minutes', 'env', 'steps']}
         for name, block in self.jobs.items():
             self.assertEqual(re.findall(r'(?m)^    (\S+):', block), keys[name], name)
-        self.assertIn('    continue-on-error: true\n', self.jobs['verify'])
+        self.assertNotIn('continue-on-error', self.jobs['verify'])
         self.assertTrue(self.jobs['gate'].startswith('    needs: [part, rest]\n    if: always()\n'), self.jobs['gate'][:80])
         # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case); 'rest'
         # carries the byte-identical copy
