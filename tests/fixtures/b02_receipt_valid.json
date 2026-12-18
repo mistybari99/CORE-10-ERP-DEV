@@ -1724,7 +1724,8 @@
    "102_ui13_b04_books_reads.sql",
    "103_b04_manual_purchase_demand.sql",
    "104_b03_s4_online_wait_replay.sql",
-   "105_b03_rd082_opening_pair.sql"
+   "105_b03_rd082_opening_pair.sql",
+   "106_b03_stage_opening_r1.sql"
   ],
   "violations": [],
   "changed": {
@@ -1899,6 +1900,10 @@
    "105_b03_rd082_opening_pair.sql": [
     "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "106_b03_stage_opening_r1.sql": [
+    "api.stage_opening(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "mdm.guard_b03_s5_insert()"
    ]
   }
  },

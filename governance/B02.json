@@ -3943,7 +3943,8 @@
         "102": "UI-13",
         "103": "B04-S7-MD1",
         "104": "B03-S4-R1",
-        "105": "B03-RD082-R1"
+        "105": "B03-RD082-R1",
+        "106": "B03-S5-R1"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4281,6 +4282,10 @@
         "B03-RD082-R1": [
           "api.open_evidence_intent",
           "api.register_evidence_artifact"
+        ],
+        "B03-S5-R1": [
+          "api.stage_opening",
+          "mdm.guard_b03_s5_insert"
         ]
       },
       "lane_number_map": {
