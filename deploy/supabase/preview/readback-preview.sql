@@ -1,24 +1,14 @@
--- CORE 10 Protected DEV preview: READ-ONLY readback before and after the rendered bootstrap-owner.sql (control ruling H-13.5, Lead G-15.1).
--- Writes nothing: the whole unit runs in a READ ONLY transaction that is rolled back; run it with deploy/supabase/readonly-query.mjs, which
--- refuses any unit not wrapped that way and prints the rows as JSON lines. It returns no ids, no emails, no email domains, no names, no
--- subjects. The DO block only sets a transaction-local setting (allowed in a read-only transaction) so that a refused pg_control_system()
--- is reported as "no" instead of aborting the readback.
--- Result 1: one summary row of counts and booleans.
--- Result 2: one row per provider sign-in (auth.users), oldest first: the sha256 hex of its id as text (the digest the bootstrap is rendered
--- with; a v4 UUID cannot be recovered from it), is_anonymous, the email domain class ('reserved' for a domain ending in .test, .example,
--- .invalid or .localhost, or equal to or under example.com / example.net / example.org; 'other' for any other domain; 'none' with no email),
--- whether an ACTIVE principal holds it, its count of current memberships, and the UTC day only of last_sign_in_at and created_at.
--- Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null.
+-- CORE 10 Protected DEV preview: READ-ONLY readback before and after the rendered bootstrap-owner.sql (control ruling H-13.5, Lead G-15.1,
+-- round 2). Writes nothing: the whole unit runs in a READ ONLY transaction that is rolled back; run it with deploy/supabase/readonly-query.mjs,
+-- which refuses any unit not wrapped that way (or calling a known side-effect function) and prints the rows as JSON lines. Its output goes to
+-- a public Actions log, so it returns no ids, no emails, no email domains, no names, no bare sha256 of an id, and no creation day.
+-- Result 1: one summary row of counts and booleans, including the counts of the sign-ins that are NOT listed (anonymous, reserved domain, no
+-- email, deleted, banned now).
+-- Result 2: one row per ELIGIBLE provider sign-in (auth.users: not anonymous, an 'other' email domain, not deleted, not banned now; the
+-- eligibility block below is shared verbatim with bootstrap-owner.sql), most recent sign-in first: its Owner pick (sha256 hex of
+-- 'CORE10/preview-owner/v1/' and the id as text: the value the bootstrap is rendered with; a v4 UUID cannot be recovered from it), whether an
+-- ACTIVE principal holds it, its count of current memberships, and the UTC day only of last_sign_in_at (the Owner recognises his own row by it).
 BEGIN READ ONLY;
-DO $probe$
-BEGIN
-    BEGIN
-        PERFORM 1 FROM pg_control_system();
-        PERFORM set_config('core10.readback.pg_control_system', 'yes', true);
-    EXCEPTION WHEN OTHERS THEN
-        PERFORM set_config('core10.readback.pg_control_system', 'no', true);
-    END;
-END $probe$;
 SELECT (SELECT count(*) FROM auth.users)                                                                  AS auth_users,
        (SELECT count(*) FROM iam.principal p WHERE p.state='ACTIVE'
            AND EXISTS (SELECT FROM auth.users u WHERE u.id::text=p.auth_subject))                          AS active_principals_of_auth_users,
@@ -26,19 +16,55 @@ SELECT (SELECT count(*) FROM auth.users)                                        
        (SELECT count(*) FROM sas.plan_version)                                                             AS plan_versions,
        (SELECT count(*) FROM pro.profile_version v WHERE v.state='READY')                                  AS ready_profiles,
        foundation.live_synthetic_marker() IS NOT NULL                                                      AS armed,
-       current_setting('core10.readback.pg_control_system') = 'yes'                                        AS pg_control_system_callable,
-       (SELECT max(sequence) FROM foundation.migration)                                                    AS ledger_max;
-SELECT encode(sha256(convert_to(u.id::text,'UTF8')),'hex')                                                AS subject_sha256,
-       coalesce((x.j->>'is_anonymous')::boolean, false)                                                    AS is_anonymous,
+       has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')                   AS pg_control_system_callable,
+       (SELECT max(sequence) FROM foundation.migration)                                                    AS ledger_max,
+       c.users_listed, c.users_anonymous, c.users_reserved_domain, c.users_no_email, c.users_deleted, c.users_banned
+  FROM (SELECT count(*) FILTER (WHERE f.eligible)                                                         AS users_listed,
+               count(*) FILTER (WHERE e.anonymous)                                                        AS users_anonymous,
+               count(*) FILTER (WHERE NOT e.anonymous AND e.domain_class = 'reserved')                    AS users_reserved_domain,
+               count(*) FILTER (WHERE NOT e.anonymous AND e.domain_class = 'none')                        AS users_no_email,
+               count(*) FILTER (WHERE e.deleted)                                                          AS users_deleted,
+               count(*) FILTER (WHERE e.banned)                                                           AS users_banned
+          FROM auth.users u
+-- >>> preview owner eligibility (ONE definition, verbatim in bootstrap-owner.sql and readback-preview.sql; deploy/release_tooling_test.py
+-- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null.
+-- pick: the Owner pick digest, sha256 of the fixed prefix 'CORE10/preview-owner/v1/' and the user id as text (never the bare sha256(id));
+-- domain_class: 'none' without an email, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
+-- example.com / example.net / example.org, else 'other'; eligible: not anonymous, an 'other' domain, not deleted, not banned now.
+CROSS JOIN LATERAL (SELECT to_jsonb(u) AS j) x
+CROSS JOIN LATERAL (SELECT encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick,
+       coalesce((x.j->>'is_anonymous')::boolean, false) AS anonymous,
        CASE WHEN nullif(x.j->>'email','') IS NULL THEN 'none'
             WHEN lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)(test|example|invalid|localhost)$'
               OR lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
-            ELSE 'other' END                                                                               AS email_domain_class,
+            ELSE 'other' END AS domain_class,
+       nullif(x.j->>'deleted_at','') IS NOT NULL AS deleted,
+       coalesce(nullif(x.j->>'banned_until','')::timestamptz > now(), false) AS banned) e
+CROSS JOIN LATERAL (SELECT NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible) f
+-- <<< preview owner eligibility
+       ) c;
+SELECT e.pick                                                                                              AS owner_subject_sha256,
        EXISTS (SELECT FROM iam.principal p WHERE p.auth_subject=u.id::text AND p.state='ACTIVE')          AS has_active_principal,
        (SELECT count(*) FROM iam.principal p JOIN iam.membership m ON m.principal_id=p.id
          WHERE p.auth_subject=u.id::text AND m.state='ACTIVE' AND m.valid_from<=now() AND (m.valid_to IS NULL OR now()<m.valid_to)) AS current_memberships,
-       to_char((x.j->>'last_sign_in_at')::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD')                    AS last_sign_in_day_utc,
-       to_char((x.j->>'created_at')::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD')                         AS created_day_utc
-  FROM auth.users u CROSS JOIN LATERAL (SELECT to_jsonb(u) AS j) x
- ORDER BY (x.j->>'created_at')::timestamptz NULLS LAST, 1;
+       to_char((x.j->>'last_sign_in_at')::timestamptz AT TIME ZONE 'UTC', 'YYYY-MM-DD')                    AS last_sign_in_day_utc
+  FROM auth.users u
+-- >>> preview owner eligibility (ONE definition, verbatim in bootstrap-owner.sql and readback-preview.sql; deploy/release_tooling_test.py
+-- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null.
+-- pick: the Owner pick digest, sha256 of the fixed prefix 'CORE10/preview-owner/v1/' and the user id as text (never the bare sha256(id));
+-- domain_class: 'none' without an email, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
+-- example.com / example.net / example.org, else 'other'; eligible: not anonymous, an 'other' domain, not deleted, not banned now.
+CROSS JOIN LATERAL (SELECT to_jsonb(u) AS j) x
+CROSS JOIN LATERAL (SELECT encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick,
+       coalesce((x.j->>'is_anonymous')::boolean, false) AS anonymous,
+       CASE WHEN nullif(x.j->>'email','') IS NULL THEN 'none'
+            WHEN lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)(test|example|invalid|localhost)$'
+              OR lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
+            ELSE 'other' END AS domain_class,
+       nullif(x.j->>'deleted_at','') IS NOT NULL AS deleted,
+       coalesce(nullif(x.j->>'banned_until','')::timestamptz > now(), false) AS banned) e
+CROSS JOIN LATERAL (SELECT NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible) f
+-- <<< preview owner eligibility
+ WHERE f.eligible
+ ORDER BY (x.j->>'last_sign_in_at')::timestamptz DESC NULLS LAST, 1;
 ROLLBACK;

@@ -1,6 +1,6 @@
 -- CORE 10 Protected DEV preview: Owner bootstrap unit TEMPLATE (control ruling H-13.5, Owner 19:22; Lead G-15.1). Plain SQL, NOT a migration
 -- (adds no ledger row). This file is the pinned template; deploy/supabase/preview/render_preview.py renders the unit by replacing its ONE
--- placeholder (in c_owner_pin below) with the Owner's subject digest, a validated workflow input. The unrendered template refuses itself.
+-- placeholder (in c_owner_pin below) with the Owner pick digest, a validated workflow input. The unrendered template refuses itself.
 -- Run ONCE by the hosted migration owner (`postgres`: NOSUPERUSER, CREATEROLE, BYPASSRLS, owner of the CORE 10 schemas) through the existing
 -- db-apply path (deploy/supabase/apply-simple.mjs: one simple-query message = one implicit transaction). Any refusal raises and nothing is written.
 -- Local rehearsal: tests/preview-bootstrap-postgres.mjs; tooling self-test: deploy/release_tooling_test.py PreviewTooling.
@@ -31,12 +31,16 @@
 -- c10_definer INHERIT/SET grant exactly as deploy/supabase/render_increment.py does: refused if already held, granted for this unit only,
 -- revoked before it ends, and the revocation proved by the post-check.
 --
--- The Owner is identified WITHOUT any id or email in the repository (Lead G-15.1, digest pin): the rendered unit carries sha256 hex of his
--- provider user id as text (the token's sub, src/verified-subject.ts) and selects the single auth.users row with that digest. A v4 UUID has
--- 122 random bits, so the digest cannot be turned back into the subject. Refusals (SQLSTATE 55000 "HELD: <KEY>: ...", nothing written):
+-- The Owner is identified WITHOUT any id or email in the repository (Lead G-15.1, digest pin; round 2 S2): the rendered unit carries the Owner
+-- pick, sha256 hex of 'CORE10/preview-owner/v1/' followed by his provider user id as text (the token's sub, src/verified-subject.ts), and
+-- selects the single auth.users row with that pick, by the eligibility block shared verbatim with readback-preview.sql (which prints the
+-- pick of every ELIGIBLE sign-in, so the Owner is picked from that list). The prefix keeps the printed value from being the bare sha256 of an
+-- id that may be used elsewhere; a v4 UUID has 122 random bits, so the pick cannot be turned back into the subject. Round 2 S1: a matched
+-- sign-in that is not eligible (no email, a reserved domain, deleted, banned now) is refused (PREVIEW_OWNER_NOT_ELIGIBLE), after the
+-- anonymous refusal. Refusals (SQLSTATE 55000 "HELD: <KEY>: ...", nothing written):
 -- template not rendered; not read committed; the owner already holds c10_definer INHERIT/SET; the database not armed as demo
--- (foundation.live_synthetic_marker() IS NULL); auth.users absent; no auth user with the digest (PREVIEW_OWNER_NOT_FOUND); that user anonymous
--- (PREVIEW_OWNER_ANONYMOUS); a non-ACTIVE principal holding the subject. Other auth users (approvers, test sign-ins) are left untouched.
+-- (foundation.live_synthetic_marker() IS NULL); auth.users absent; no auth user with the pick (PREVIEW_OWNER_NOT_FOUND); that user anonymous
+-- (PREVIEW_OWNER_ANONYMOUS) or not eligible (PREVIEW_OWNER_NOT_ELIGIBLE); a non-ACTIVE principal holding the subject. Other auth users (approvers, test sign-ins) are left untouched.
 -- Second run (idempotent, decided): if a tenant with setup_key 'demo-preview-owner' already exists, the unit VERIFIES it (bootstrapped for this
 -- Owner principal, ACTIVE, one current TENANT root, exactly one current membership of the Owner there, every action below a current ROOT ALLOW
 -- fact, the seven units present) and then writes NOTHING (NOTICE "already bootstrapped"); if it does not verify it refuses
@@ -88,7 +92,7 @@ DECLARE
     c_unit_dims   constant text[] := ARRAY['COUNT','MASS','MASS','VOLUME','VOLUME','COUNT','COUNT'];
     c_unit_prec   constant int[]  := ARRAY[0,3,0,3,0,0,0];
     at timestamptz := now();
-    v_anon boolean; i int; n bigint; v_subject text; v_principal uuid; v_plan uuid; v_tenant uuid; v_root uuid; v_membership uuid; a text;
+    v_anon boolean; v_eligible boolean; i int; n bigint; v_subject text; v_principal uuid; v_plan uuid; v_tenant uuid; v_root uuid; v_membership uuid; a text;
     old sas.tenant;
 BEGIN
     IF c_owner_pin COLLATE "C" !~ '^[0-9a-f]{64}$' THEN
@@ -97,13 +101,30 @@ BEGIN
         RAISE EXCEPTION 'HELD: PREVIEW_NOT_ARMED: this database carries no live synthetic marker (not armed as demo); nothing written' USING ERRCODE='55000'; END IF;
     IF to_regclass('auth.users') IS NULL THEN
         RAISE EXCEPTION 'HELD: PREVIEW_NO_PROVIDER_USERS: auth.users is absent; nothing written' USING ERRCODE='55000'; END IF;
-    SELECT count(*) INTO n FROM auth.users u WHERE encode(sha256(convert_to(u.id::text,'UTF8')),'hex')=c_owner_pin;
-    IF n = 0 THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_FOUND: no sign-in matches the owner digest; nothing written' USING ERRCODE='55000'; END IF;
-    IF n > 1 THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_AMBIGUOUS: more than one sign-in matches the owner digest; nothing written' USING ERRCODE='55000'; END IF;
-    -- is_anonymous is read through to_jsonb so a provider schema without the column reads as not anonymous (no anonymous sign-ins there)
-    SELECT u.id::text, coalesce((to_jsonb(u)->>'is_anonymous')::boolean, false) INTO v_subject, v_anon
-      FROM auth.users u WHERE encode(sha256(convert_to(u.id::text,'UTF8')),'hex')=c_owner_pin;
+    SELECT count(*), min(u.id::text), bool_or(e.anonymous), bool_and(f.eligible) INTO n, v_subject, v_anon, v_eligible
+      FROM auth.users u
+-- >>> preview owner eligibility (ONE definition, verbatim in bootstrap-owner.sql and readback-preview.sql; deploy/release_tooling_test.py
+-- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null.
+-- pick: the Owner pick digest, sha256 of the fixed prefix 'CORE10/preview-owner/v1/' and the user id as text (never the bare sha256(id));
+-- domain_class: 'none' without an email, 'reserved' for a domain ending in .test, .example, .invalid or .localhost or equal to or under
+-- example.com / example.net / example.org, else 'other'; eligible: not anonymous, an 'other' domain, not deleted, not banned now.
+CROSS JOIN LATERAL (SELECT to_jsonb(u) AS j) x
+CROSS JOIN LATERAL (SELECT encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick,
+       coalesce((x.j->>'is_anonymous')::boolean, false) AS anonymous,
+       CASE WHEN nullif(x.j->>'email','') IS NULL THEN 'none'
+            WHEN lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)(test|example|invalid|localhost)$'
+              OR lower(substring(x.j->>'email' from '@([^@]*)$')) ~ '(^|\.)example\.(com|net|org)$' THEN 'reserved'
+            ELSE 'other' END AS domain_class,
+       nullif(x.j->>'deleted_at','') IS NOT NULL AS deleted,
+       coalesce(nullif(x.j->>'banned_until','')::timestamptz > now(), false) AS banned) e
+CROSS JOIN LATERAL (SELECT NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible) f
+-- <<< preview owner eligibility
+     WHERE e.pick = c_owner_pin;
+    IF n = 0 THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_FOUND: no sign-in matches the owner pick; nothing written' USING ERRCODE='55000'; END IF;
+    IF n > 1 THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_AMBIGUOUS: more than one sign-in matches the owner pick; nothing written' USING ERRCODE='55000'; END IF;
     IF v_anon THEN RAISE EXCEPTION 'HELD: PREVIEW_OWNER_ANONYMOUS: the matching sign-in is anonymous; nothing written' USING ERRCODE='55000'; END IF;
+    IF NOT v_eligible THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_ELIGIBLE: the matching sign-in has no email, is on a reserved domain, is deleted or is banned; nothing written' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM iam.principal p WHERE p.auth_subject=v_subject AND p.state<>'ACTIVE') THEN
         RAISE EXCEPTION 'HELD: PREVIEW_OWNER_PRINCIPAL_NOT_ACTIVE: the Owner''s principal exists but is not ACTIVE; nothing written' USING ERRCODE='55000'; END IF;
     SELECT count(*) INTO n FROM iam.principal p WHERE p.auth_subject=v_subject AND p.state='ACTIVE';

@@ -1,8 +1,10 @@
 """Render the Protected DEV preview units (H-13.5, Lead G-15.1). Deterministic; never connects; prints sha256 and size in bytes of the output.
   render_preview.py bootstrap <owner_subject_sha256> <out.sql>
-      bootstrap-owner.sql (the pinned template) with its ONE placeholder replaced by the Owner's subject digest: sha256 hex of the provider
-      user id as text, exactly 64 lowercase hex characters (it arrives as a validated workflow input; the subject itself is never in the
-      repository). Refused, writing nothing, unless the digest is well formed and the template holds the placeholder exactly once.
+      bootstrap-owner.sql (the pinned template) with its ONE placeholder replaced by the Owner pick: exactly 64 lowercase hex characters,
+      sha256 hex of the UTF-8 text 'CORE10/preview-owner/v1/' followed by the provider user id as text (round 2 S2: never the bare sha256 of
+      the id). It is read from the owner_subject_sha256 column of the readback (readback-preview.sql lists the eligible sign-ins only) and
+      arrives as a validated workflow input; the subject itself is never in the repository. Refused, writing nothing, unless the pick is well
+      formed and the template holds the placeholder exactly once.
   render_preview.py readback <out.sql>
       readback-preview.sql, copied byte for byte."""
 import re, sys
