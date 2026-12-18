@@ -16,6 +16,15 @@
 // as an open question (no C299 opening source format is selected); change it with the reviewed contract.
 // Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-acceptance-postgres.mjs, renamed to this B03
 // suite (key c21ff, receipt key b03_c21ff_postgres) and run in the B03 loop of tests/postgres.py; the notes above describe the PR as delivered.
+// Lead 5 contract adaptation (C3-08: Q4 / Q5 are the Lead's choice, recorded in the 105 / 106 migration headers), each a change of the
+// PR's provisional assumptions only, no assertion weakened:
+//   (a) the opening source document is the selected r1 format c21.opening-source.synthetic.r1 (Q4): {schema, label, header, rows} with a
+//       TYPED header ({column, kind}); the PR's untyped header ['A','B'] and schema id '...provisional' were the builder's placeholder;
+//   (b) the intent, the artifact and the batch live at an ENTITY leaf scope of a current legal entity (mdm.opening_batch.entity_id is NOT
+//       NULL and the batch takes its entity from the evidence scope); the grants are exact-scope ALLOW grants at that leaf (R-05), so the
+//       PR's tenant-root scope becomes the leaf;
+//   (c) StageOpening r1 is authorised by the NEW successor K-1 key StageOpeningR1 (Q5; K-1 rows are immutable, the 064 StageOpening row
+//       stays HELD, the 080 RegisterRuleDefinitionEvidence pattern); the C/299 opening pair key RegisterOpeningSourceEvidence is kept.
 // Usage: node tests/b03-c21ff-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
 import {harness,uuid,one} from './lib-b03.mjs';
@@ -35,13 +44,13 @@ const c299=(who,X,req,ik)=>as(who,tx=>tx`SELECT * FROM api.register_evidence_art
 const stage=(who,X,q,ik)=>as(who,tx=>tx`SELECT * FROM api.stage_opening(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one));
 const approve=(who,X,q,ik)=>as(who,tx=>tx`SELECT * FROM api.approve_opening(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one));
 
-// SYNTHETIC opening source document (provisional body shape, see header)
-const DOC={schema:'c21.opening-source.synthetic.provisional',label:'SYNTHETIC opening import (NOT OPERATIONAL)',
-  header:['A','B'],rows:[['10','item-1'],['0','item-2'],['','item-3']]};
+// SYNTHETIC opening source document, the selected r1 format (adaptation (a))
+const DOC={schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening import (NOT OPERATIONAL)',
+  header:[{column:'A',kind:'INTEGER'},{column:'B',kind:'TEXT'}],rows:[['10','item-1'],['0','item-2'],['','item-3']]};
 const BODY=JSON.stringify(DOC),HASH=sha(Buffer.from(BODY));
-const intentReq=(X,o={})=>({scope_id:X.R,intent_kind:o.kind??'OPENING_IMPORT',intent_key:'c21-'+uuid().slice(0,8),target_key:'opening_batch',
+const intentReq=(X,o={})=>({scope_id:X.L,intent_kind:o.kind??'OPENING_IMPORT',intent_key:'c21-'+uuid().slice(0,8),target_key:'opening_batch',
   version_key:'c21-r1',target_digest:o.digest??HASH,expires_at:future()});
-const artReq=(X,intent,o={})=>({scope_id:X.R,kind:o.kind??'OPENING_SOURCE_DOCUMENT',subject_kind:o.subject_kind??'OPENING_IMPORT_INTENT',subject_id:intent,
+const artReq=(X,intent,o={})=>({scope_id:X.L,kind:o.kind??'OPENING_SOURCE_DOCUMENT',subject_kind:o.subject_kind??'OPENING_IMPORT_INTENT',subject_id:intent,
   quarantined_object_ref:`${X.T}/${uuid()}`,expected_content_hash:HASH,captured_at:past(),
   source_description:'SYNTHETIC C21 opening source document (NOT OPERATIONAL)',content_base64:Buffer.from(BODY).toString('base64')});
 const MAPPING={template_version_id:uuid(),header_row:1,source_timezone:'Asia/Dhaka',
@@ -50,11 +59,22 @@ const FINV=async()=>(await admin`SELECT n.nspname||'.'||c.relname t,
     (xpath('/row/c/text()',query_to_xml(format('SELECT count(*) AS c FROM %I.%I',n.nspname,c.relname),false,true,'')))[1]::text::bigint n
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname IN ('fin','inv')`).filter(r=>Number(r.n)>0).map(r=>r.t);
 
+// adaptation (b): an ENTITY leaf of a current legal entity (the b03-s4w / B04 S1 pattern) and exact-scope ALLOW grants at it
+const entityLeaf=async X=>{const E=uuid(),id=uuid();
+  await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
+    VALUES (${E},${X.T},1,now(),now(),'Synthetic legal entity',NULL,'XTS','ACTIVE',${'le-'+E.slice(0,8)},'XX',now()-interval '30 days')`;
+  await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${id},${X.T},'ENTITY',${E},now()-interval '1 day')`;
+  return {L:id,E};};
+const grantAt=async(X,who,action,scope=X.L)=>{const id=uuid();
+  await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+    VALUES (${id},${X.T},1,now(),now(),${X.m[who]},${action},${scope},NULL,NULL,now()-interval '1 minute',NULL,NULL,'ALLOW')`;return id;};
+
 let A,B,INTENT,ARTIFACT;
 try{
 ({A,B}=await setup({A:['adm','req','rev'],B:['bown']}));
 const mode=await H.normalMode();OUT.setup_mode={status:mode.optional==='ADMIT'?'PASS':'FAIL',observed:mode};
-for(const k of ['req','adm'])await A.grant(k,'OpenEvidenceIntent');
+Object.assign(A,await entityLeaf(A));
+for(const k of ['req','adm'])await grantAt(A,k,'OpenEvidenceIntent');
 
 await test('C21-FF-01',async(o,ok)=>{
   let v;const r=await nw(async()=>{v=await open('req',A,intentReq(A),key('intent'));});
@@ -67,7 +87,7 @@ await test('C21-FF-01',async(o,ok)=>{
 });
 
 await test('C21-FF-02',async(o,ok)=>{
-  for(const k of ['req'])await A.grant(k,'RegisterOpeningSourceEvidence').catch(e=>{o.grant=String(e.message);});
+  for(const k of ['req'])await grantAt(A,k,'RegisterOpeningSourceEvidence').catch(e=>{o.grant=String(e.message);});
   const req=artReq(A,INTENT??uuid()),ik=key('art');
   let v;const r=await nw(async()=>{v=await c299('req',A,req,ik);});o.out=r.out;o.value=v;
   ok(!HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED'),'OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT is no longer refused EVIDENCE_PAIR_NOT_ADMITTED');
@@ -80,7 +100,7 @@ await test('C21-FF-02',async(o,ok)=>{
 });
 
 await test('C21-FF-03',async(o,ok)=>{
-  await A.grant('adm','StageOpening');
+  await grantAt(A,'adm','StageOpeningR1').catch(e=>{o.grant=String(e.message);});   // adaptation (c)
   const q={as_of:past(3_600_000),artifact_id:ARTIFACT??uuid(),source_hash:HASH,row_mapping:MAPPING},ik=key('stage');
   let v;const r=await nw(async()=>{v=await stage('adm',A,q,ik);});o.out=r.out;o.changed=r.changed;o.value=v;
   ok(!HELD_KEY(r.out,'OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),'StageOpening is no longer held for the evidence pair');

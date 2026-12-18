@@ -22,6 +22,18 @@
 //              ambiguous reuse") and the opening source document format (C299 OPENING_SOURCE_DOCUMENT), neither selected today.
 // Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-noeffect-postgres.mjs, renamed to this B03
 // suite (key c21ne, receipt key b03_c21ne_postgres) and run in the B03 loop of tests/postgres.py; the notes above describe the PR as delivered.
+// Lead 5 contract adaptation (C3-08 D2 / D3 / Q6; StageOpening r1 is migration 106), each change named, no assertion weakened:
+//   NE-02 / NE-04  StageOpening r1 is synthetic-only (D1/D2): outside a live synthetic isolation context (this suite never arms one) every
+//                  call site meets the exact 55000 SYNTHETIC_CONTEXT_REQUIRED hold of r1, before authority and tenant state, with no count
+//                  and no content delta; the PR's OPENING_EVIDENCE_PAIR_NOT_ADMITTED text is the 064 hold that r1 replaces. The wrong-hold
+//                  probe mutates the r1 text.
+//   NE-05          D3 (one source column maps to ONE target key): every one-column-to-n-targets request is now refused 23514
+//                  opening_request_invalid before any hold (the PR recorded it valid and held, the gap MC07 named); the T/240 projection
+//                  observations are unchanged.
+//   NE-06-decision Q6 is decided (refuse out-of-range values, never round or truncate): it now runs against the r1 cell conversion
+//                  ops.opening_cell_fact (106) instead of NOT_RUN.
+//   NE-07          missing column, REJECT_REQUIRED_BLANK naming the key, UNKNOWN_NOT_ZERO and repeated source now run in b03-c21ff (the source
+//                  format is selected, Q4); only the template-authority re-entry stays NOT_RUN here.
 // Usage: node tests/b03-c21ne-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid} from './lib-b03.mjs';
 
@@ -42,7 +54,7 @@ const fdelta=(a,b)=>{const d=[];for(const k of new Set([...Object.keys(a),...Obj
 // nw plus content: the count census of lib-b03 and the fingerprint, both before and after
 const nc=async f=>{const a=await fingerprint();const r=await nw(f);const b=await fingerprint();return {...r,content:fdelta(a,b)};};
 
-const TX={stage:'HELD: OPENING_EVIDENCE_PAIR_NOT_ADMITTED: StageOpening (mdm.opening_batch.artifact_id NOT NULL; no admitted opening evidence pair); re-entry MC04 19:53 Q-1 (OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and OPENING_IMPORT accepted in design only): B03 admission + RD-082 held-contract admission, then the exact StageOpening successor (VALIDATED or QUARANTINED, no economic effect), with the C007/COV mapping and the C008 review intent (HO P4); OD-A3 INDEPENDENT_REVIEWER_REQUIRED',
+const TX={stage:'HELD: SYNTHETIC_CONTEXT_REQUIRED: StageOpening r1 (c21.stage-opening.synthetic.r1) stages only a synthetic opening source document (C/299 OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT, 105) inside a live synthetic isolation context (B-2); real opening data stays HELD (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D2; RD-082 opening pair synthetic-only)',
   approve:'HELD: OPENING_POSTING_HELD: ApproveOpening (native INV/FIN opening posting is B04; no committed effect slot in B03); re-entry B04 admitted, the INV/FIN effect kinds admitted in T412, C035 closed and the C006 B04 part'};
 const stage=(k,T,q,ik=key('stage'))=>as(k,tx=>tx`SELECT * FROM api.stage_opening(${S(k)},${T}::uuid,${tx.json(q)},${ik})`);
 const approve=(k,T,q,ik=key('approve'))=>as(k,tx=>tx`SELECT * FROM api.approve_opening(${S(k)},${T}::uuid,${tx.json(q)},${ik})`);
@@ -77,7 +89,7 @@ await test('C21-NE-02',async(o,ok)=>{
   await A.grant('adm','StageOpening');
   for(const [n,who,T] of SITES()){
     const r=await nc(()=>stage(who,T,STAGE));o[n]={out:r.out,count:r.changed,content:r.content};
-    ok(r.out==='55000:'+TX.stage,`${n}: exact OPENING_EVIDENCE_PAIR_NOT_ADMITTED`);
+    ok(r.out==='55000:'+TX.stage,`${n}: exact r1 SYNTHETIC_CONTEXT_REQUIRED hold`);
     ok(empty(r.changed)&&r.content.length===0,`${n}: no count and no content delta`);}
   const [x]=await admin`SELECT (SELECT count(*) FROM mdm.opening_batch)::int b,(SELECT count(*) FROM mdm.import_row)::int r,
     (SELECT count(*) FROM ops.command_receipt WHERE action_key='StageOpening')::int c`;
@@ -105,7 +117,7 @@ await test('C21-NE-04',async(o,ok)=>{
   const a1=await nc(()=>approve('adm',A.T,APPROVE,ik)),a2=await nc(()=>approve('adm',A.T,APPROVE,ik));
   o.approve_retry=[a1.out,a2.out];ok(a1.out==='55000:'+TX.approve&&a2.out===a1.out&&[a1,a2].every(r=>r.content.length===0),'ApproveOpening retry: same exact hold, no delta');
   // the assertion tells a wrong hold apart: the B03 hold key with another text is not the exact hold
-  o.wrong_hold_detected=('55000:'+TX.stage.replace('VALIDATED or QUARANTINED','VALIDATED'))!=='55000:'+TX.stage;ok(o.wrong_hold_detected,'wrong-hold text is not accepted');
+  o.wrong_hold_detected=('55000:'+TX.stage.replace('live synthetic isolation context','synthetic isolation context'))!=='55000:'+TX.stage;ok(o.wrong_hold_detected,'wrong-hold text is not accepted');
 });
 
 await test('C21-NE-05',async(o,ok)=>{
@@ -117,9 +129,8 @@ await test('C21-NE-05',async(o,ok)=>{
     const populated=maps.map(x=>({key:x.target_key,kind:'INTEGER',value:0}));
     const [{p,e}]=await admin`SELECT mdm._import_facts_valid(${admin.json({template_version_id:u,source_row_hash:HEX('b'),values:populated})}) p,
       mdm._import_facts_valid(${admin.json({template_version_id:u,source_row_hash:HEX('b'),values:[]})}) e`;
-    o[c]={out:r.out===('55000:'+TX.stage)?'HELD(exact)':r.out,content:r.content,projected_zero_row_valid:p,empty_facts_valid:e,
-      required:maps.find(x=>x.required).target_key};
-    ok(r.out==='55000:'+TX.stage&&empty(r.changed)&&r.content.length===0,`${c}: request valid, exact hold, no delta`);
+    o[c]={out:r.out,content:r.content,projected_zero_row_valid:p,empty_facts_valid:e,required:maps.find(x=>x.required).target_key};
+    ok(r.out==='23514:opening_request_invalid'&&empty(r.changed)&&r.content.length===0,`${c}: D3 one column to ${n} targets refused 23514, no delta`);
     ok(p===(n<=200),`${c}: projected row valid iff populated targets <= 200`);
     ok(e===true,`${c}: empty facts valid (T/240 cannot enforce required K0)`);}
 });
@@ -136,12 +147,24 @@ await test('C21-NE-06',async(o,ok)=>{
   o.wire_schema={INTEGER:'{"type":"integer"} (unbounded; 1.0 is an integer in JSON Schema 2020-12)',DATETIME:'{"format":"date-time"} (RFC 3339)'};
   ok(o.integer['18 digits']===true&&o.integer['19 digits (int64 max 9223372036854775807)']===false,'observed: INTEGER limited to 18 digits (wire: unbounded)');
   ok(o.datetime['6 fraction digits']===true&&o.datetime['7 fraction digits']===false,'observed: DATETIME limited to 6 fraction digits');
-  OUT['C21-NE-06-decision']={status:'NOT_RUN',observed:{not_run_reentry:['IR-OPEN-03: Control/Lane C decision on the stored precision vs the T/240 wire schema (refuse, or widen the wire schema to the stored limits); no rounding or truncation in either case']}};
+});
+
+// Q6 (C3-08): the r1 cell conversion refuses every value the stored validator cannot hold exactly; nothing is rounded or truncated
+await test('C21-NE-06-decision',async(o,ok)=>{
+  // read the fact's kind and value as text (->>): a JSON number of 18 digits would lose precision in JavaScript
+  const f=async(kind,cell)=>{const [r]=await admin`SELECT x IS NULL n,x->>'key' key,x->>'kind' kind,x->>'value' value,jsonb_typeof(x->'value') t
+    FROM ops.opening_cell_fact('K0',${kind},${cell}) x`;return r.n?null:{key:r.key,kind:r.kind,value:r.value,type:r.t};};
+  const cases=[['INTEGER','999999999999999999','999999999999999999'],['INTEGER','9223372036854775807',null],['INTEGER','1.0',null],['INTEGER','-0',null],
+    ['INTEGER','1e3',null],['INTEGER','007',null],['DECIMAL','1.123456789012','1.123456789012'],['DECIMAL','1.1234567890123',null],
+    ['DATETIME','2026-12-16T00:00:00.123456Z','2026-12-16T00:00:00.123456Z'],['DATETIME','2026-12-16T00:00:00.1234567Z',null],
+    ['DATETIME','2026-12-16T00:00Z',null],['DATE','2026-02-30',null],['TEXT','x'.repeat(4001),null]];
+  for(const [kind,cell,want] of cases){let got;try{got=await f(kind,cell);}catch(e){got='error:'+e.message;}
+    const label=`${kind}:${cell.length>40?cell.slice(0,12)+'...('+cell.length+')':cell}`;o[label]=got===null?'REFUSED':got;
+    if(want===null)ok(got===null,`${label}: refused, not rounded or truncated`);
+    else ok(got&&got.key==='K0'&&got.kind===kind&&got.value===want&&got.type===(kind==='INTEGER'?'number':'string'),`${label}: kept exactly`);}
 });
 
 OUT['C21-NE-07']={status:'NOT_RUN',observed:{not_run_reentry:[
-  'selected template authority with explicit source-reuse semantics (MC07 16 Dec: hold ambiguous reuse; Lead 5 D3, default refuse)',
-  'C299 OPENING_SOURCE_DOCUMENT content format selected (no opening pair among the 60 recovered routes; Lead 5 D1)',
-  'then: missing source column A in both orders, REJECT_REQUIRED_BLANK names K0, UNKNOWN_NOT_ZERO keeps unknowns, repeated source never silently collapsed, origin hashes and retry identity unchanged on refusal']}};
+  'selected template authority with explicit source-reuse semantics (MC07 16 Dec: hold ambiguous reuse); until then D3 refuses every reuse (NE-05) and the missing-column, required-blank and unknown cases run in b03-c21ff']}};
 }catch(e){OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
 await finish('b03_c21ne_postgres');
