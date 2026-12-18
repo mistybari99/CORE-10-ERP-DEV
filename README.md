@@ -1,5 +1,7 @@
 # CORE 10 · controlled development
 
+Start here: read C10-OWNER-MASTER first (Google Sheet `1c706xJE0Dmhc0ZkotB50dwL-e8mr8wsbpdzrr19S8QQ`), then follow its Parts G, H, I and J.
+
 The R02 foundation includes the local workspace shell, private relational contracts and B02 identity checks. See `governance/B01.json` for the Lead appointment and `governance/B02.json` for tested commits, source bindings and open obligations. The default local server starts with a locked workspace. The isolated sign-in fixture composes an issuer-bound provider and native principal lookup. A registered current session receives an authenticated identity with an empty workspace and action list.
 
 ## Run locally
