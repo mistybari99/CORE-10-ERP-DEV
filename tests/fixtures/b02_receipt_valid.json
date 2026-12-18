@@ -10254,6 +10254,12 @@
  },
  "preview_bootstrap_postgres": {
   "preview_bootstrap_cases": {
+   "A0_arm_refused_without_107": "PASS",
+   "A1_unrendered_arm_template_refused": "PASS",
+   "A2_batch_105_108_as_hosted_owner": "PASS",
+   "A3_arm_as_hosted_owner": "PASS",
+   "A4_bootstrap_on_the_armed_database": "PASS",
+   "A5_second_arm_appends_next_epoch": "PASS",
    "E0_without_key_pin_writers_held": "PASS",
    "E1_owner_signed_in_sees_workspace": "PASS",
    "E2_catalog_and_reads": "PASS",

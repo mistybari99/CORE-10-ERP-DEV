@@ -15,10 +15,19 @@
 // ui/tests/lib-ui.mjs does), the real console route over the restricted writer role lists the workspace and runs the built commands of setup,
 // people and access, items (on the bootstrap's own units), units, parties and settings. After the bootstrap the only fixture write is the
 // other member's principal (a principal has no writer).
-// Usage: node tests/preview-bootstrap-postgres.mjs local <unix-socket-dir> <database>   (the database: freshly migrated 001..N, unarmed)
+// Case group A (the arming unit deploy/supabase/preview/arm-demo.sql, rendered by render_preview.py with a synthetic commit): on a throwaway
+// cluster with the HOSTED shape, started here on the image tests/postgres.py pins (as tests/h21-demo-marker-postgres.mjs does: a 039-shaped
+// c10_synthetic_provisioner of the caller's cluster, a cluster-wide role, would make 107 refuse to arm). Its bootstrap superuser only sets the
+// shape up and reads; the migration owner (NOSUPERUSER CREATEROLE BYPASSRLS, owner of the `postgres` database) creates the c10 roles itself,
+// applies 001..104 under the temporary c10_definer grant, then (A0, A1) the arming unit refuses on that ledger without 107; then (with 107
+// in this tree) the db-apply batch 105-108 rendered by deploy/supabase/render_increment.py (its digest compared with the workflow pin), the
+// arm (marker live, 072 gate DEMO for c10_app_writer, read-back booleans), the bootstrap on the armed database, the readback through the
+// read-only tool, and a second arm appending epoch 2. 107 and 108 are in this tree, so A2..A5 always run (no NOT_RUN case; review MUST 1):
+// without them each fails.
+// Usage: node tests/preview-bootstrap-postgres.mjs local <unix-socket-dir> <database> [image]   (the database: freshly migrated 001..N, unarmed)
 import {createHash, generateKeyPairSync, randomUUID as uuid} from 'node:crypto';
 import {spawnSync, execFileSync} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -29,8 +38,8 @@ import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import {createRestrictedLifecycle, createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
 
-const [mode, socketDir, database] = process.argv.slice(2);
-if (mode !== 'local' || !socketDir || !database) { console.error('usage: node tests/preview-bootstrap-postgres.mjs local <unix-socket-dir> <database>'); process.exit(2); }
+const [mode, socketDir, database, imageArg] = process.argv.slice(2);
+if (mode !== 'local' || !socketDir || !database) { console.error('usage: node tests/preview-bootstrap-postgres.mjs local <unix-socket-dir> <database> [image]'); process.exit(2); }
 const root = new URL('..', import.meta.url), path = f => fileURLToPath(new URL(f, root));
 const TEMPLATE = readFileSync(path('deploy/supabase/preview/bootstrap-owner.sql'), 'utf8');
 const sha = t => createHash('sha256').update(t, 'utf8').digest('hex');
@@ -41,7 +50,9 @@ const render = (...args) => { const out = join(TMP, `unit-${uuid().slice(0, 8)}.
 // The Owner pick (S2, G-15.1 round 2): sha256 of a fixed prefix and the provider user id, so the printed digest is not sha256(id) itself.
 const pick = subject => sha('CORE10/preview-owner/v1/' + subject);
 const bootstrapFor = subject => readFileSync(render('bootstrap', pick(subject)), 'utf8');
-const READBACK_FILE = render('readback');
+// The readback is rendered with the dispatched commit (#107 NIT 1: demo_commit_matches compares the newest binding with it); synthetic.
+const readbackFor = commit => render('readback', commit);
+const READBACK_FILE = readbackFor('c0ffee01'.repeat(5));
 const run = uuid().slice(0, 8), OWNER = `c10_pv_owner_${run}`, W = `c10_pv_w_${run}`, DB_B = `${database}_pvb`;
 const fmt = e => e?.code ? `${e.code}:${e.message}` : String(e?.message ?? e);
 const code = async p => { try { await p; return 'OK'; } catch (e) { return fmt(e); } };
@@ -98,15 +109,15 @@ async function shape(a) {
     return {owner_superuser: me.rolsuper, owner_createrole: me.rolcreaterole, owner_bypassrls: me.rolbypassrls, core_tables_left_with_superuser: left.n};
 }
 // One simple-query message, as apply-simple.mjs sends it; returns the read-back row and the notices.
-async function apply(db, text) {
-    const notices = [], s = conn(db, OWNER, notices);
+async function apply(db, text, host = socketDir, user = OWNER) {
+    const notices = [], s = postgres({host, user, database: db, max: 2, onnotice: n => notices.push(n.message)});
     try { const r = await s.unsafe(text).simple(); const rows = Array.isArray(r[0]) ? r.filter(x => x.length).at(-1) : r; return {row: rows?.[0] ?? null, notices}; }
     finally { await s.end(); }
 }
 // The readback through the read-only tool (local mode), as the hosted-shaped owner; returns {status, summary, users, stdout, stderr}.
-function readonly(db, file = READBACK_FILE) {
-    const r = spawnSync('node', [path('deploy/supabase/readonly-query.mjs'), socketDir, db, file], {encoding: 'utf8',
-        env: {PATH: process.env.PATH, PGPORT: '5432', PGUSER: OWNER}});
+function readonly(db, file = READBACK_FILE, host = socketDir, user = OWNER) {
+    const r = spawnSync('node', [path('deploy/supabase/readonly-query.mjs'), host, db, file], {encoding: 'utf8',
+        env: {PATH: process.env.PATH, PGPORT: '5432', PGUSER: user}});
     // result = the statement's index in the unit: 0 BEGIN READ ONLY, 1 the summary, 2 the listed sign-ins, 3 ROLLBACK
     const lines = r.stdout.split('\n').filter(Boolean).map(l => JSON.parse(l));
     return {status: r.status, summary: lines.find(l => l.result === 1)?.row, users: lines.filter(l => l.result === 2).map(l => l.row),
@@ -114,6 +125,9 @@ function readonly(db, file = READBACK_FILE) {
 }
 const definerRows = async a => a`SELECT admin_option, inherit_option, set_option FROM pg_auth_members WHERE roleid='c10_definer'::regrole AND member=${OWNER}::regrole`;
 const onlyCountsAndBooleans = row => !!row && Object.values(row).every(v => typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)));
+const SUMMARY_DAY_KEYS = ['demo_valid_until_day_utc'];   // the readback summary's one UTC-day field (null without 107 or a binding)
+const summaryOk = row => !!row && Object.entries(row).every(([k, v]) => (v === null && k.startsWith('demo_')) || (SUMMARY_DAY_KEYS.includes(k) ? /^\d{4}-\d{2}-\d{2}$/.test(v)
+    : typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v))));
 const EXPECTED_WRITE = {'iam.scope_registry': 1, 'sas.tenant': 1, 'iam.membership': 1, 'iam.authority_grant': ACTIONS.length, 'sas.plan_version': 1, 'pro.profile_version': 1,
     'mdm.unit': UNITS.length};
 const USER_KEYS = ['owner_subject_sha256','has_active_principal','current_memberships','last_sign_in_day_utc'];
@@ -189,7 +203,7 @@ await test('R1_readback_before_read_only', async (o, ok) => {
     const c0 = await census(A); const r = readonly(database); o.delta = delta(c0, await census(A)); rbBefore = o.summary = r.summary;
     o.status = r.status; o.users = r.users.length; o.leaks = leaks(r.stdout + r.stderr, SET_A, listedA);
     ok(r.status === 0 && r.stderr.includes('DONE (read only, rolled back)') && r.other === 0, 'tool ran read-only'); ok(same(o.delta, {}), 'nothing written');
-    ok(onlyCountsAndBooleans(r.summary), 'summary: counts and booleans only');
+    ok(summaryOk(r.summary), 'summary: counts, booleans and one UTC day only');
     ok(Number(r.summary.auth_users) === USERS && Number(r.summary.active_principals_of_auth_users) === 1 && r.summary.armed === true
         && r.summary.subject_key_pinned === false && Number(r.summary.plan_versions) === 0 && Number(r.summary.ready_profiles) === 0, 'expected summary before');
     ok(Number(r.summary.users_listed) === LISTED && Number(r.summary.users_anonymous) === 1 && Number(r.summary.users_reserved_domain) === 7
@@ -309,11 +323,10 @@ await test('E2_catalog_and_reads', async (o, ok) => {
     const r = await post('my_authority', {actions: ACTIONS}); o.reads.my_authority = r.status;
     o.my_authority_root_allow = (r.body?.rows ?? []).filter(x => x.fact === 'ROOT_ALLOW_FACT').length;
     o.my_authority_other = (r.body?.rows ?? []).filter(x => x.fact !== 'ROOT_ALLOW_FACT').map(x => `${x.action_key}:${x.fact}`);
-    // Disclosed finding: the three setup actions outside the 048 grantable-action registry resolve ACTION_NOT_REGISTERED in the 051 resolver
-    // (iam.resolve_scope_fact, which the screens' authority facts use), although their writers admit the root grant (E3 commits them).
-    const UNREGISTERED = ['ConfigureLocation','ProvisionBusiness','ProvisionLegalEntity'];
-    ok(r.status === 200 && o.my_authority_root_allow === ACTIONS.length - UNREGISTERED.length
-        && JSON.stringify(o.my_authority_other) === JSON.stringify(UNREGISTERED.map(k => k + ':ACTION_NOT_REGISTERED')), 'my_authority facts as disclosed');
+    // The finding disclosed before 108 (the 050 setup actions ConfigureLocation, ProvisionBusiness and ProvisionLegalEntity resolved
+    // ACTION_NOT_REGISTERED in the 051 resolver, iam.resolve_scope_fact) is closed by 108 (issue #104), which is in this chain: every granted
+    // action now resolves to its root ALLOW fact.
+    ok(r.status === 200 && o.my_authority_root_allow === ACTIONS.length && o.my_authority_other.length === 0, 'my_authority: every granted action a root ALLOW fact (108)');
     const h = await post('hierarchy', {}); E.profile = h.body?.rows?.find(x => x.kind === 'PROFILE')?.id; ok(!!E.profile, 'the synthetic READY profile is offered on the business screen');
     o.profile_offered = !!E.profile;
 });
@@ -369,8 +382,136 @@ await w.end();
 await A.unsafe(`DROP OWNED BY ${W}; DROP ROLE ${W}`).catch(() => {});
 await A.unsafe(`REASSIGN OWNED BY ${OWNER} TO postgres; DROP OWNED BY ${OWNER}; DROP ROLE ${OWNER}`).catch(() => {});   // the throwaway owner role
 await A.end();
+
+// ---- case group A: the arming unit on a throwaway HOSTED-SHAPED cluster (see the header), then the bootstrap on the armed database ----
+const IMAGE = imageArg || 'postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7';   // tests/postgres.py `image`
+const HAS_105_108 = ['107_h21_demo_marker.sql', '108_h135_setup_action_registry.sql'].every(f => existsSync(path('migrations/' + f)));
+const HOWNER = 'c10_pv_hosted_owner', HDB = 'postgres';
+const COMMIT_1 = 'c0ffee01'.repeat(5), COMMIT_2 = 'c0ffee02'.repeat(5);   // synthetic commits
+const docker = (args, input) => execFileSync('docker', ['--host=unix:///var/run/docker.sock', ...args], {input, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['pipe', 'pipe', 'pipe']});
+const armFor = commit => readFileSync(render('arm', commit), 'utf8');
+const ARM_TEMPLATE = readFileSync(path('deploy/supabase/preview/arm-demo.sql'), 'utf8');
+let H = null;
+try {
+    // the cluster: hosted shape as tests/h21-demo-marker-postgres.mjs builds it
+    const dir = mkdtempSync(join(tmpdir(), 'c10-preview-arm-')), hsock = join(dir, 'socket'); mkdirSync(hsock);
+    const cid = docker(['run', '--pull=never', '--rm', '-d', '--network', 'none', '--mount', `type=bind,src=${hsock},dst=/var/run/postgresql`,
+        '--tmpfs', '/var/lib/postgresql/data', '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', IMAGE, '-c', 'listen_addresses=']).trim();
+    H = {cid, dir, hsock};
+    for (let i = 0; ; i++) {
+        let ready = false;
+        try { docker(['exec', cid, 'pg_isready', '-U', 'postgres']); ready = docker(['exec', cid, 'cat', '/proc/1/comm']).trim() === 'postgres'; } catch {}
+        if (ready) break;
+        if (i > 240) throw new Error('throwaway PostgreSQL did not start');
+        await new Promise(r => setTimeout(r, 250));
+    }
+    const hpsql = (sql, user = 'postgres') => docker(['exec', '-i', cid, 'psql', '-XAtq', '-v', 'ON_ERROR_STOP=1', '-U', user, '-d', HDB], sql);
+    hpsql(`CREATE ROLE ${HOWNER} LOGIN NOSUPERUSER CREATEROLE BYPASSRLS NOCREATEDB NOREPLICATION; ALTER DATABASE ${HDB} OWNER TO ${HOWNER};`);
+    hpsql(['c10_definer', 'c10_app_writer', 'c10_app_reader'].map(r => `CREATE ROLE ${r} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;`).join('\n'), HOWNER);
+    // 001..104 as the owner under the temporary c10_definer grant (deploy/supabase/render_release.py), through tools/migrate.py's own renderer
+    const mdir = join(TMP, 'migrations-104'); mkdirSync(mdir);
+    const all = readdirSync(path('migrations')).filter(f => /^\d{3}_[a-z0-9_]+\.sql$/.test(f)).sort();
+    for (const f of all.filter(f => Number(f.slice(0, 3)) <= 104)) writeFileSync(join(mdir, f), readFileSync(join(path('migrations'), f)));
+    const chain104 = execFileSync('python3', ['-c', 'import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from migrate import migration_sql; '
+        + 'sys.stdout.write(migration_sql(Path(sys.argv[2])))', path('tools'), mdir], {encoding: 'utf8', maxBuffer: 1 << 30});
+    hpsql('GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;', HOWNER); hpsql(chain104, HOWNER); hpsql('REVOKE c10_definer FROM CURRENT_USER;', HOWNER);
+    // the provider's auth.users stand-in (platform-owned there; the migration owner reads it) and 8 sign-ins
+    hpsql(`CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, is_anonymous boolean NOT NULL DEFAULT false, created_at timestamptz,
+        last_sign_in_at timestamptz, deleted_at timestamptz, banned_until timestamptz); GRANT USAGE ON SCHEMA auth TO ${HOWNER}; GRANT SELECT ON auth.users TO ${HOWNER};`);
+    const hsu = postgres({host: hsock, user: 'postgres', database: HDB, max: 2, onnotice: () => {}});
+    const OWNER_SUB_H = uuid(), SET_H = signIns(OWNER_SUB_H); await addSignIns(hsu, SET_H);
+    const hcensus = async () => (await hsu`SELECT (SELECT count(*) FROM foundation.synthetic_isolation_marker)::int AS marker,
+        (SELECT CASE WHEN to_regclass('foundation.demo_environment_binding') IS NULL THEN -1 ELSE 0 END) AS binding_table,
+        EXISTS (SELECT FROM pg_roles WHERE rolname='c10_synthetic_provisioner') AS provisioner_role,
+        (SELECT max(sequence) FROM foundation.migration)::int AS ledger_max`)[0];
+    const hdefiner = async () => (await hsu`SELECT admin_option, inherit_option, set_option FROM pg_auth_members WHERE roleid='c10_definer'::regrole AND member=${HOWNER}::regrole`)
+        .map(r => `admin:${r.admin_option} inherit:${r.inherit_option} set:${r.set_option}`);
+    const asRole = (role, f) => hsu.begin(async tx => { await tx.unsafe(`SET LOCAL ROLE ${role}`); return f(tx); });
+    const gateValue = async () => { try { return await asRole('c10_app_writer', async tx => (await tx`SELECT api.ui_require_demo_environment() AS g`)[0].g); } catch (e) { return fmt(e); } };
+    const happly = text => apply(HDB, text, hsock, HOWNER);
+
+    await test('A0_arm_refused_without_107', async (o, ok) => {
+        const c0 = await hcensus(), t0 = await census(hsu); o.before = c0;
+        o.result = await code(happly(armFor(COMMIT_1))); o.delta = delta(t0, await census(hsu)); o.after = await hcensus(); o.definer = await hdefiner();
+        ok(c0.ledger_max === 104 && c0.binding_table === -1 && c0.marker === 0 && !c0.provisioner_role, 'the 001..104 ledger: no 107, no marker, no provisioner');
+        ok(o.result.startsWith('55000:HELD: PREVIEW_ARM_NEEDS_107'), 'refused: 107 absent'); ok(same(o.delta, {}), 'nothing written');
+        ok(JSON.stringify(o.after) === JSON.stringify(c0), 'no marker, binding or role'); ok(o.definer.join() === 'admin:true inherit:false set:false', 'owner holds c10_definer ADMIN only');
+    });
+    await test('A1_unrendered_arm_template_refused', async (o, ok) => {
+        const t0 = await census(hsu); o.result = await code(happly(ARM_TEMPLATE)); o.delta = delta(t0, await census(hsu));
+        ok(ARM_TEMPLATE.split('__DEPLOYMENT_COMMIT__').length === 2, 'the template holds its one placeholder');
+        ok(o.result.startsWith('55000:HELD: PREVIEW_ARM_NOT_RENDERED'), 'refused: not rendered'); ok(same(o.delta, {}), 'nothing written');
+    });
+    if (!HAS_105_108) {
+        for (const id of ['A2_batch_105_108_as_hosted_owner', 'A3_arm_as_hosted_owner', 'A4_bootstrap_on_the_armed_database', 'A5_second_arm_appends_next_epoch'])
+            await test(id, async () => { throw new Error('migrations 107 and 108 must be in this tree'); });
+    } else {
+        await test('A2_batch_105_108_as_hosted_owner', async (o, ok) => {
+            const out = join(TMP, 'unit-105-108.sql');
+            const printed = execFileSync('python3', [path('deploy/supabase/render_increment.py'), '105-108', out], {encoding: 'utf8'}).trim().split(' ');
+            const unit = readFileSync(out); o.rendered = {sha256: createHash('sha256').update(unit).digest('hex'), size: unit.length};
+            const pin = /\n\s*105-108\) range=105-108; want=([0-9a-f]{64}); size=(\d+) ;;\n/.exec(readFileSync(path('.github/workflows/protected-dev-db-apply.yml'), 'utf8'));
+            o.workflow_pin = pin ? {sha256: pin[1], size: Number(pin[2])} : null;
+            ok(printed[0] === o.rendered.sha256 && Number(printed[1]) === o.rendered.size, 'render_increment.py printed the digest it wrote');
+            ok(!!pin && pin[1] === o.rendered.sha256 && Number(pin[2]) === o.rendered.size, 'the workflow pin is this batch');
+            const r = await happly(unit.toString('utf8')); o.after = await hcensus(); o.definer = await hdefiner();
+            ok(o.after.ledger_max === 108 && o.after.binding_table === 0 && o.after.marker === 0 && !o.after.provisioner_role, 'ledger 108; the batch arms nothing');
+            ok(o.definer.join() === 'admin:true inherit:false set:false', 'the temporary c10_definer grant is revoked');
+            o.gate = await gateValue(); ok(o.gate.startsWith('55000:HELD: ENVIRONMENT_NOT_DEMO'), 'gate still HELD before arming');
+            const b = await code(happly(bootstrapFor(OWNER_SUB_H))); o.bootstrap_unarmed = b; ok(b.startsWith('55000:HELD: PREVIEW_NOT_ARMED'), 'the bootstrap refuses before arming');
+        });
+        let armDay = null;
+        const armed = async (o, ok, commit, epoch) => {
+            const t0 = await census(hsu); const r = await happly(armFor(commit)); o.readback = r.row; o.notices = r.notices; o.delta = delta(t0, await census(hsu));
+            const day = d => new Date(d).toISOString().slice(0, 10), lo = day(Date.now() + 90 * 86400000 - 5 * 60000 - 86400000), hi = day(Date.now() + 90 * 86400000);
+            ok(!!r.row && Object.entries(r.row).every(([k, v]) => k === 'valid_until_day_utc' ? /^\d{4}-\d{2}-\d{2}$/.test(v) : (typeof v === 'boolean' || typeof v === 'number')),
+                'read-back: booleans, the epoch and one UTC day only');
+            ok(r.row?.marker_live === true && r.row.epoch === epoch && r.row.commit_matches === true && r.row.project_ref_matches === true, 'live, epoch, commit and ref');
+            ok(r.row?.valid_until_day_utc >= lo && r.row.valid_until_day_utc <= hi, 'valid_until: 90 days ahead less 5 minutes');
+            ok(r.notices.some(n => n.includes('preview arm: marker live')), 'NOTICE marker live');
+            o.gate = await gateValue(); ok(o.gate === 'DEMO', 'the 072 gate answers DEMO for c10_app_writer');
+            o.definer_sees = await asRole('c10_definer', async tx => (await tx`SELECT sas.live_synthetic_marker() IS NOT NULL AS live`)[0].live);
+            ok(o.definer_sees === true, 'c10_definer sees the marker live');
+            o.definer = await hdefiner(); ok(o.definer.join() === 'admin:true inherit:false set:false', 'owner holds c10_definer ADMIN only');
+        };
+        await test('A3_arm_as_hosted_owner', async (o, ok) => {
+            await armed(o, ok, COMMIT_1, 1); armDay = o.readback?.valid_until_day_utc ?? null;
+            ok(same(o.delta, {'foundation.synthetic_isolation_marker': 1, 'foundation.demo_environment_binding': 1}), 'exactly one marker and one binding');
+            o.provisioner = (await hsu`SELECT r.rolcanlogin, (SELECT count(*)::int FROM pg_auth_members m WHERE m.roleid=r.oid) AS rows FROM pg_roles r WHERE r.rolname='c10_synthetic_provisioner'`)[0];
+            ok(o.provisioner?.rolcanlogin === false && o.provisioner.rows === 1, 'the hosted provisioner: NOLOGIN, one membership row');
+        });
+        await test('A4_bootstrap_on_the_armed_database', async (o, ok) => {
+            const c0 = await census(hsu); const r = await happly(bootstrapFor(OWNER_SUB_H)); o.readback = r.row; o.delta = delta(c0, await census(hsu));
+            ok(same(o.delta, {...EXPECTED_WRITE, 'iam.principal': 1}), 'exactly the expected rows plus the Owner principal');
+            ok(r.row?.armed === true && Number(r.row.owner_root_grants) === ACTIONS.length && Number(r.row.units) === UNITS.length && r.row.definer_held === false, 'read-back values');
+            const rb = readonly(HDB, READBACK_FILE, hsock, HOWNER); o.summary = rb.summary; o.leaks = leaks(rb.stdout + rb.stderr, SET_H, [OWNER_SUB_H, SET_H.rows[7][0], SET_H.rows[10][0]]);
+            ok(rb.status === 0 && summaryOk(rb.summary), 'readback through the read-only tool');
+            ok(!!armDay && rb.summary?.demo_valid_until_day_utc === armDay, 'readback: the end day the arm read back');
+            ok(rb.summary?.armed === true && rb.summary.demo_binding_epoch === 1 && rb.summary.ledger_max === 108, 'readback: armed, epoch 1, ledger 108');
+            const me = rb.users.find(u => u.owner_subject_sha256 === pick(OWNER_SUB_H)); ok(me?.has_active_principal === true && Number(me.current_memberships) === 1, 'the Owner row');
+            ok(rb.summary?.demo_commit_matches === true && rb.summary.demo_project_ref_matches === true && typeof rb.summary.demo_system_identifier_stamped === 'boolean',
+                'readback: the newest binding was armed from this commit for this project');
+            ok(o.leaks.length === 0, 'no id, email or domain printed');
+            o.definer = await hdefiner(); ok(o.definer.join() === 'admin:true inherit:false set:false', 'the temporary c10_definer grant is revoked');
+        });
+        await test('A5_second_arm_appends_next_epoch', async (o, ok) => {
+            await armed(o, ok, COMMIT_2, 2);
+            ok(same(o.delta, {'foundation.demo_environment_binding': 1}), 'one more binding, the same marker');
+            const rb = readonly(HDB, readbackFor(COMMIT_2), hsock, HOWNER); o.summary = rb.summary;
+            ok(rb.status === 0 && rb.summary?.demo_binding_epoch === 2 && rb.summary.armed === true && rb.summary.demo_commit_matches === true, 'readback: epoch 2, armed, this commit');
+            const old = readonly(HDB, READBACK_FILE, hsock, HOWNER); o.readback_at_commit_1 = old.summary?.demo_commit_matches;
+            ok(old.status === 0 && old.summary?.demo_commit_matches === false, 'a readback rendered at another commit says so');
+            const c0 = await census(hsu); await happly(bootstrapFor(OWNER_SUB_H)); ok(same(delta(c0, await census(hsu)), {}), 'the workspace stays as it was (verified no-op)');
+        });
+    }
+    await hsu.end();
+} catch (e) {
+    OUT.A_cluster = {status: 'FAIL', failed: ['exception: ' + fmt(e)]};
+} finally {
+    if (H) { try { docker(['stop', '--time', '2', H.cid]); } catch {} rmSync(H.dir, {recursive: true, force: true}); }
+}
 rmSync(TMP, {recursive: true, force: true});
 
-const failed = Object.entries(OUT).filter(([, v]) => v.status && v.status !== 'PASS').map(([k]) => k);
+const failed = Object.entries(OUT).filter(([, v]) => v.status && v.status !== 'PASS' && v.status !== 'NOT_RUN').map(([k]) => k);   // NOT_RUN carries its re-entry
 console.log(JSON.stringify({preview_bootstrap_postgres: failed.length ? 'fail' : 'pass', failed, tests: OUT}, null, 1));
 process.exit(failed.length ? 1 : 0);

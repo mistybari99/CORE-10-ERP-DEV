@@ -4647,7 +4647,9 @@ SPEC['h135_setup_actions_postgres'] = {'pass': [], 'other': {}, 'whole': _h135_s
 # H-13.5 preview Owner bootstrap (CORE10 control H-13.5 as cut by the Owner 2026-12-18 19:22; Lead decisions G-15.1): receipt key
 # preview_bootstrap_postgres of tests/postgres.py, fail-closed. Exactly the keys preview_bootstrap_postgres ('pass'), preview_bootstrap_cases
 # and preview_bootstrap_not_run; the case map is pinned exactly from the measured run (a dropped, unlisted, failed or downgraded case fails).
-# No case is NOT_RUN, so preview_bootstrap_not_run must be empty. The suite's unstatused records (setup, arming) are not cases.
+# The suite's unstatused records (setup, arming) are not cases. Case group A (coordinator part B: the arming unit arm-demo.sql, the batch
+# 105-108 and the bootstrap on the armed database, on a hosted-shape throwaway cluster): A0..A5 all PASS (107 and 108 are in this tree;
+# review MUST 1), so preview_bootstrap_not_run must be empty and a run that skips any of them fails.
 PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_signed_in_sees_workspace": "PASS", "E2_catalog_and_reads": "PASS",
                            "E3_setup_commands": "PASS", "E4_parties_items_units": "PASS", "E5_settings": "PASS", "E6_people_and_access": "PASS",
                            "E7_excluded_actions_stay_refused": "PASS", "P0_unrendered_template_refused": "PASS", "P1_unarmed_refused": "PASS",
@@ -4660,7 +4662,9 @@ PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_
                            "P3i_reserved_domain_trailing_dots_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
                            "P4b_definer_already_held_refused": "PASS", "P5_right_digest_bootstrap_as_hosted_shaped_owner": "PASS",
                            "P6_second_run_writes_nothing": "PASS", "P7_new_principal_path_and_drift": "PASS", "R1_readback_before_read_only": "PASS",
-                           "R2_readback_after": "PASS"}
+                           "R2_readback_after": "PASS", "A0_arm_refused_without_107": "PASS", "A1_unrendered_arm_template_refused": "PASS",
+                           "A2_batch_105_108_as_hosted_owner": "PASS", "A3_arm_as_hosted_owner": "PASS", "A4_bootstrap_on_the_armed_database": "PASS",
+                           "A5_second_arm_appends_next_epoch": "PASS"}
 
 
 def _preview_bootstrap(entry, gate):
@@ -4669,12 +4673,15 @@ def _preview_bootstrap(entry, gate):
         raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
     if entry['preview_bootstrap_postgres'] != PASS:
         raise ValueError(f'{gate}.preview_bootstrap_postgres is not pass: {entry["preview_bootstrap_postgres"]!r}')
-    cases, not_run = entry['preview_bootstrap_cases'], entry['preview_bootstrap_not_run']
-    if cases != PREVIEW_BOOTSTRAP_CASES:
-        diff = sorted(k for k in set(cases) | set(PREVIEW_BOOTSTRAP_CASES) if cases.get(k) != PREVIEW_BOOTSTRAP_CASES.get(k)) if isinstance(cases, dict) else cases
+    cases, not_run, pinned = entry['preview_bootstrap_cases'], entry['preview_bootstrap_not_run'], PREVIEW_BOOTSTRAP_CASES
+    if cases != pinned:
+        diff = sorted(k for k in set(cases) | set(pinned) if cases.get(k) != pinned.get(k)) if isinstance(cases, dict) else cases
         raise ValueError(f'{gate}.preview_bootstrap_cases differs from the pinned case map: {diff!r}')
-    if not isinstance(not_run, dict) or set(not_run) != {c for c, v in PREVIEW_BOOTSTRAP_CASES.items() if v == 'NOT_RUN'}:
+    if not isinstance(not_run, dict) or set(not_run) != {c for c, v in pinned.items() if v == 'NOT_RUN'}:
         raise ValueError(f'{gate}.preview_bootstrap_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+    for c, r in not_run.items():
+        if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+            raise ValueError(f'{gate}.preview_bootstrap_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
 
 
 SPEC['preview_bootstrap_postgres'] = {'pass': [], 'other': {}, 'whole': _preview_bootstrap}

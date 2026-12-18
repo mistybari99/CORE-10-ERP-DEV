@@ -370,11 +370,16 @@ APPLY_STEP = """      - name: Apply the batch to Protected DEV in one transactio
           PGDATABASE: postgres
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           COMMIT: ${{ inputs.commit }}
+          BATCH: ${{ inputs.batch }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
-          env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+          if test "$BATCH" = preview-readback; then
+            env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote unit.sql
+          else
+            env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+          fi
 """ % (POOLER_HOST, PROJECT)
 
 class DbApplyWorkflow(DeployWorkflow):
@@ -392,10 +397,12 @@ class DbApplyWorkflow(DeployWorkflow):
     def test_inputs(self):
         on = self.code.split('\npermissions:', 1)[0] + '\n'
         self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
-                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104']\n", on)
+                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104', '105-108', 'preview-readback', 'preview-arm', 'preview-bootstrap']\n", on)
         self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
                       '        type: string\n', on)
-        self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])
+        self.assertIn("      owner_subject_sha256:\n        description: preview-bootstrap only - the Owner pick from preview-readback, sha256 hex of 'CORE10/preview-owner/v1/' + his provider user id (64 lowercase); empty otherwise\n"
+                      "        required: false\n        type: string\n        default: ''\n", on)
+        self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit', 'owner_subject_sha256'])
 
     def test_gate_first_and_exact(self):
         steps = self.steps('apply')
@@ -427,7 +434,8 @@ class DbApplyWorkflow(DeployWorkflow):
             self.assertIn(line, step)
         self.assertEqual(set(re.findall(r'[a-z0-9.-]+\.supabase\.(?:com|co)\b', self.code)), {POOLER_HOST})
         self.assertEqual(set(re.findall(r'postgres\.([a-z]{20})', self.code)), {PROJECT})
-        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
+        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote unit.sql',
+                                                                               'env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
         for word in ('psql', 'curl', 'wrangler', 'PGPASSWORD=', '$PGPASSWORD', 'toJSON', 'GITHUB_ENV', 'defaults:'):
             self.assertNotIn(word, self.code, word)
         self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
@@ -569,11 +577,21 @@ class PreviewTooling(unittest.TestCase):
             with self.assertRaises(SystemExit): mod.render_bootstrap(t, digest)
 
     def test_render_preview_readback(self):
-        r, data = self.render_preview('readback')
-        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(data, PREVIEW_READBACK.read_bytes())
+        # #107 NIT 1: the readback is rendered with the dispatched commit (one placeholder, inside the binding query)
+        template, sha = PREVIEW_READBACK.read_text(), 'c0ffee07' * 5
+        self.assertEqual(template.count('__READBACK_COMMIT__'), 1)
+        r, data = self.render_preview('readback', sha)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(data, template.replace('__READBACK_COMMIT__', sha).encode())
         self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
+        for bad in ([], [sha.upper()], [sha[:-1]], ['g' * 40]):
+            r, data = self.render_preview('readback', *bad)
+            self.assertEqual(r.returncode, 1, bad); self.assertIsNone(data, bad)
         r, _ = self.render_preview('other')
         self.assertEqual(r.returncode, 1)
+        for col in ('AS demo_binding_epoch', 'AS demo_valid_until_day_utc', 'AS demo_system_identifier_stamped', 'AS demo_commit_matches',
+                    'AS demo_project_ref_matches'):
+            self.assertIn(col, template, col)
+        self.assertIn("b.deployment_commit = ''__READBACK_COMMIT__'' AS commit_matches, b.project_ref_claim = ''%s'' AS project_ref_matches" % PROJECT, template)
 
     def test_bootstrap_template_holds_c10_definer_only_inside(self):
         unit = PREVIEW_BOOTSTRAP.read_text()
@@ -695,6 +713,139 @@ class PreviewRound2(unittest.TestCase):
         src = READONLY.read_text()
         self.assertNotIn('e.message', src)
         self.assertIn('REFUSED BY THE SERVER - SQLSTATE ', src)
+
+PREVIEW_ARM = root/'deploy/supabase/preview/arm-demo.sql'
+ARM_PIN = '__DEPLOYMENT_COMMIT__'
+# H-13.5 batch 105-108 (105/106 the B03 C21 opening pair, 107 the hosted demo marker of PR #105 head c399fd2, 108 the setup-action
+# registry of PR #110 head 9855653): rendered by render_increment.py from this tree.
+BATCH_105_108 = ('105-108', 'cfafd4fad82446e48b20547bf424fad540faa550b48cfc30b751b9e3e891c606', 132540)
+PREVIEW_TEMPLATES = {'preview-readback': PREVIEW_READBACK, 'preview-arm': PREVIEW_ARM, 'preview-bootstrap': PREVIEW_BOOTSTRAP}
+
+class PreviewWorkflow(unittest.TestCase):
+    """H-13.5 (Lead G-15.1, coordinator part B): the db-apply workflow's batch 105-108 and its three preview units. The render step's own
+    script and the apply step's own script are run here against stand-ins (npm, gh and node replaced by stubs on PATH; no network, no
+    database, no credentials) so the tests judge exactly what the workflow runs."""
+    def setUp(self):
+        self.text = DB_WORKFLOW.read_text()
+        wf = DbApplyWorkflow('test_inputs'); wf.setUp(); self.steps = wf.steps('apply')
+
+    @staticmethod
+    def script(step):
+        body = step.split('        run: |\n', 1)[1]
+        return ''.join(l[10:] + '\n' for l in body.splitlines())
+
+    def stubs(self, d, **extra):
+        bin_ = Path(d)/'bin'; bin_.mkdir()
+        progs = {'npm': 'exit 0', 'gh': 'printf "%s\\n" "$COMMIT"', 'node': 'printf "node %s\\n" "$*" >> "$STUB_LOG"', **extra}
+        for name, body in progs.items():
+            f = bin_/name; f.write_text('#!/bin/bash\n' + body + '\n'); f.chmod(0o755)
+        return str(bin_) + ':' + __import__('os').environ['PATH']
+
+    def run_render(self, batch, digest='', sha='c0ffee03' * 5, tamper=None):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(root/'deploy', Path(d)/'deploy'); shutil.copytree(root/'migrations', Path(d)/'migrations')
+            if tamper: (Path(d)/tamper).write_text((Path(d)/tamper).read_text() + '\n-- tampered\n')
+            env = {'PATH': self.stubs(d), 'BATCH': batch, 'OWNER_SUBJECT_SHA256': digest, 'GITHUB_SHA': sha, 'HOME': d}
+            r = subprocess.run(['bash', '-c', self.script(self.steps[3])], capture_output=True, text=True, cwd=d, env=env)
+            unit = (Path(d)/'unit.sql').read_bytes() if (Path(d)/'unit.sql').exists() else None
+        return r, unit
+
+    def test_workflow_template_pins_match_the_files(self):
+        step = self.steps[3]
+        pins = re.findall(r'^            (preview-[a-z]+)\) template=(deploy/supabase/preview/[a-z-]+\.sql); tmpl_want=([0-9a-f]{64}); tmpl_size=(\d+) ;;$', step, re.M)
+        self.assertEqual([p[0] for p in pins], ['preview-readback', 'preview-arm', 'preview-bootstrap'])
+        for batch, file, want, size in pins:
+            data = (root/file).read_bytes()
+            self.assertEqual(root/file, PREVIEW_TEMPLATES[batch], batch)
+            self.assertEqual((sha256(data).hexdigest(), len(data)), (want, int(size)), batch)
+        # the pins are checked before rendering, and a changed template is refused before anything is rendered
+        self.assertLess(step.index('test "$(sha256sum "$template" | cut -d\' \' -f1)" = "$tmpl_want"'), step.index('render_preview.py readback'))
+        for batch, file in (('preview-readback', 'deploy/supabase/preview/readback-preview.sql'), ('preview-arm', 'deploy/supabase/preview/arm-demo.sql'),
+                            ('preview-bootstrap', 'deploy/supabase/preview/bootstrap-owner.sql')):
+            r, unit = self.run_render(batch, sha256(b'synthetic').hexdigest() if batch == 'preview-bootstrap' else '', tamper=file)
+            self.assertNotEqual(r.returncode, 0, batch); self.assertIsNone(unit, batch)
+
+    def test_batch_105_108_pinned(self):
+        arg, digest, size = BATCH_105_108
+        self.assertIn(f'            105-108) range={arg}; want={digest}; size={size} ;;\n', self.steps[3])
+        self.assertNotIn('105-107', self.text)
+        self.assertEqual(sorted(f.name[:3] for f in (root/'migrations').glob('10[5-9]_*.sql')), ['105', '106', '107', '108'])
+        data = render(arg)
+        self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size))
+
+    def test_preview_units_rendered_as_pinned(self):
+        sha = 'c0ffee04' * 5
+        r, unit = self.run_render('preview-readback', sha=sha)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(unit, PREVIEW_READBACK.read_text().replace('__READBACK_COMMIT__', sha).encode())
+        r, unit = self.run_render('preview-arm', sha=sha)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(unit, PREVIEW_ARM.read_text().replace(ARM_PIN, sha).encode())
+        digest = sha256(b'synthetic-owner').hexdigest()
+        r, unit = self.run_render('preview-bootstrap', digest)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(unit, PREVIEW_BOOTSTRAP.read_text().replace(PIN, digest).encode())
+        self.assertNotIn(digest, r.stdout + r.stderr)   # the digest is not echoed
+        r, unit = self.run_render('nothing-else')
+        self.assertNotEqual(r.returncode, 0); self.assertIsNone(unit)
+
+    def test_bad_owner_digests_refused(self):
+        good = sha256(b'synthetic-owner').hexdigest()
+        for bad in ('', good.upper(), good[:-1], good + '0', 'g' * 64, good[:32] + ' ' + good[33:], "$(touch pwned)" + good[14:], good + '\n', '-' + good[1:]):
+            r, unit = self.run_render('preview-bootstrap', bad)
+            self.assertNotEqual(r.returncode, 0, repr(bad)); self.assertIsNone(unit, repr(bad))
+        # every other batch refuses a non-empty digest before anything is rendered
+        for batch in ('preview-readback', 'preview-arm', '104-104', '105-108'):
+            r, unit = self.run_render(batch, good)
+            self.assertNotEqual(r.returncode, 0, batch); self.assertIsNone(unit, batch)
+        step = self.steps[3]
+        self.assertLess(step.index('[[ "$OWNER_SUBJECT_SHA256" =~ ^[0-9a-f]{64}$ ]]'), step.index('npm ci'))
+        self.assertIn('          OWNER_SUBJECT_SHA256: ${{ inputs.owner_subject_sha256 }}\n', step)
+        self.assertEqual(self.text.count('inputs.owner_subject_sha256'), 1)   # only the render step (no credentials) sees it
+
+    def test_preview_readback_runs_only_readonly_query(self):
+        options = re.search(r"options: \[(.*)\]", self.text).group(1).replace("'", '').split(', ')
+        apply = self.script(self.steps[4])
+        self.assertEqual(self.text.count('readonly-query.mjs'), 2)   # the header comment and the one command
+        for batch in options:
+            with tempfile.TemporaryDirectory() as d:
+                log = Path(d)/'log'
+                env = {'PATH': self.stubs(d), 'BATCH': batch, 'COMMIT': 'c0ffee05' * 5, 'STUB_LOG': str(log), 'GITHUB_REPOSITORY': 'x/y', 'GH_TOKEN': 't'}
+                r = subprocess.run(['bash', '-c', apply], capture_output=True, text=True, cwd=d, env=env)
+                ran = log.read_text().splitlines()
+            self.assertEqual(r.returncode, 0, (batch, r.stderr))
+            want = 'deploy/supabase/readonly-query.mjs --remote unit.sql' if batch == 'preview-readback' else 'deploy/supabase/apply-simple.mjs --remote unit.sql'
+            self.assertEqual(ran, ['node ' + want], batch)
+        # and what preview-readback renders is the read-only readback, which readonly-query.mjs accepts (and refuses anything else)
+        r = subprocess.run(['node', str(READONLY), '--check', str(PREVIEW_READBACK)], capture_output=True, text=True, cwd=root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_arm_template(self):
+        unit = PREVIEW_ARM.read_text()
+        self.assertEqual(unit.count(ARM_PIN), 1)
+        self.assertEqual(unit.count('SELECT pg_advisory_xact_lock(63010, 1);'), 1)
+        self.assertLess(unit.index('SELECT pg_advisory_xact_lock(63010, 1);'), unit.index('PERFORM foundation.arm_demo_environment('))
+        code = '\n'.join(l for l in unit.splitlines() if not l.lstrip().startswith('--'))
+        self.assertEqual(code.count('foundation.arm_demo_environment('), 2)   # the 107-present check and the one call
+        self.assertIn("c_ref     constant text := '%s';" % PROJECT, unit)   # the workflow's PGUSER suffix
+        self.assertIn("v_until := clock_timestamp() + interval '90 days' - interval '5 minutes';", unit)
+        self.assertLess(unit.index('PREVIEW_ARM_NEEDS_107'), unit.index('PERFORM foundation.arm_demo_environment('))
+        self.assertFalse(any(l.lstrip().startswith('\\') for l in unit.splitlines()))
+        self.assertNotIn('api.', code)   # the migration owner has no USAGE on schema api
+        for word in ('BEGIN;', 'COMMIT', 'ROLLBACK', 'END;', 'GRANT', 'REVOKE', 'UPDATE', 'DELETE', 'INSERT', 'TRUNCATE', 'SET ROLE'):
+            self.assertNotRegex(code, r'(?i)\b' + re.escape(word).replace('\\ ', '\\s+') + (r'\b' if word[-1].isalpha() else ''), word)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('render_preview', RENDER_PREVIEW); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        sha = 'c0ffee06' * 5
+        self.assertEqual(mod.render_arm(unit, sha), unit.replace(ARM_PIN, sha))
+        for bad in (sha.upper(), sha[:-1], sha + '0', 'g' * 40, '', "'; DROP TABLE x; --" + 'a' * 21):
+            with self.assertRaises(SystemExit): mod.render_arm(unit, bad)
+        for t in ('no placeholder', ARM_PIN + ARM_PIN):
+            with self.assertRaises(SystemExit): mod.render_arm(t, sha)
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([sys.executable, str(RENDER_PREVIEW), 'arm', sha, str(Path(d)/'a.sql')], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr); data = (Path(d)/'a.sql').read_bytes()
+            self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
+            r = subprocess.run([sys.executable, str(RENDER_PREVIEW), 'arm', 'nothex', str(Path(d)/'b.sql')], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1); self.assertFalse((Path(d)/'b.sql').exists())
 
 class ReleaseRehearsal(unittest.TestCase):
     """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""
