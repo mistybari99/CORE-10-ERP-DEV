@@ -11,7 +11,7 @@
 //         ROOT_ALLOW_FACT; revoke_authority commits and the fact ends; an unauthorized caller gets not_authorized and nothing is written;
 //         a HELD op (suspend_tenant) is refused before the database.
 //   UA-05 below the workspace root (C-001 GrantAuthority, 051 scope_id below TENANT): grant_places lists the current places below the root
-//         (entity, business, site) with plain labels to a GrantAuthority holder at the root, and to nobody else; grant_authority_below_root
+//         (entity, business, site, location) with plain labels to a GrantAuthority holder at the root, and to nobody else; grant_authority_below_root
 //         commits a grant at one site (receipt, replay), the grantee holds a SCOPED_ALLOW_FACT at that site and nothing at the root (R-08
 //         inheritance OFF); another tenant's place, a same-tenant member without GrantAuthority and a holder of a DELEGATED GrantAuthority
 //         (the writer's 040 _prove wants a root fact) are refused, and the refusals write nothing.
@@ -99,7 +99,7 @@ try{
   });
   await test('UA-05',async(o,ok)=>{
     await H.normalMode();
-    for(const a of ['ProvisionLegalEntity','ProvisionBusiness','CreateSite'])await A.grant('owner',a);
+    for(const a of ['ProvisionLegalEntity','ProvisionBusiness','CreateSite','ConfigureLocation'])await A.grant('owner',a);
     const base={tenant_id:A.T,scope_id:A.R},now=(ms=0)=>new Date(Date.now()+ms).toISOString(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const {PROFILE}=await H.profileCatalog(A,'uia');
     const ent=(await call('owner','provision_legal_entity',{...base,input:{legal_name:'Synthetic Traders Ltd',base_currency:'BDT',jurisdiction_key:'BD',effective_from:now(-1000)},idempotency_key:key('e')})).body.receipt;
@@ -110,12 +110,17 @@ try{
     const site=(await call('owner','create_site',{...base,input:{business_id:biz.business_id,site_name:'Synthetic Main Branch',site_kind:'SHOP',site_code:'MAIN',effective_from:now(-50)},idempotency_key:key('s')})).body.receipt;
     const [siteScope]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${site.site_id}`;
     o.siteScope=siteScope?.id;ok(!!siteScope,'a site exists below the root');
+    await sleep(300);
+    const loc=(await call('owner','configure_location',{...base,input:{site_id:site.site_id,location_code:'SHELF-A',location_kind:'SHELF',effective_from:now(-20)},idempotency_key:key('l')})).body.receipt;
+    const [locScope]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='LOCATION' AND location_id=${loc?.location_id??null}`;
+    o.locScope=locScope?.id;ok(!!locScope,'a location exists below the site');
     const c0=await census();
     const r=await call('owner','grant_places',base);o.status=r.status;
     const rows=r.body.rows??[];o.places=rows.map(x=>[x.scope_kind,x.label]);
     ok(r.status===200&&rows.every(x=>x.kind==='PLACE'),'GrantAuthority holder reads the places');
-    ok(['ENTITY','BUSINESS','SITE'].every(k=>rows.some(x=>x.scope_kind===k))&&!rows.some(x=>x.scope_kind==='TENANT'),'every place below the root, not the root itself');
+    ok(['ENTITY','BUSINESS','SITE','LOCATION'].every(k=>rows.some(x=>x.scope_kind===k))&&!rows.some(x=>x.scope_kind==='TENANT'),'every place below the root, not the root itself');
     ok(rows.some(x=>x.scope_id===siteScope.id&&x.label==='Synthetic Main Branch · MAIN'&&x.site_id===site.site_id),'the site with its plain label');
+    ok(rows.some(x=>x.scope_id===locScope.id&&x.label==='Synthetic Main Branch › SHELF-A'&&x.site_id===site.site_id&&x.location_id===loc.location_id),'the location with its site name');
     o.revokeOnly=(await call('staff','grant_places',base)).body;ok(o.revokeOnly?.code==='not_authorized','RevokeAuthority alone is refused');
     o.outsider=(await call('outsider','grant_places',base)).body;ok(o.outsider?.code==='not_authorized','non-member refused');
     o.readChanged=delta(c0,await census());ok(empty(o.readChanged),'the read writes nothing');

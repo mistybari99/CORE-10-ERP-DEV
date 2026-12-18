@@ -1,4 +1,5 @@
--- UI-NNN (PROVISIONAL, UNNUMBERED: the Lead assigns the migration number at integration and moves this file into migrations/).
+-- 109 (K-3 slice UI-B02A-PLACES; reserved on the Migration numbers issue #113 for PR #109; was the provisional ui/migrations/UI-NNN file, moved
+-- here byte-for-byte in its SQL so canonical CI applies it, review N-081 MUST 1). Creates one new read function; replaces nothing.
 -- CORE 10 B02/B03 catch-up (CLAUDE-DUET-mb, issue #108): the place list for "Give authority for one branch or site" (C-001 GrantAuthority,
 -- 051 api.grant_authority with a scope_id below the tenant root; R-08 inheritance OFF, so the grant authorizes exactly that place).
 -- Read-only. Same rules as UI-01..UI-12: SECURITY DEFINER owned by c10_definer, 040 subject binding, READ COMMITTED, writes nothing, exact
