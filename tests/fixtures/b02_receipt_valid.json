@@ -1723,7 +1723,8 @@
    "101_ui07_b04_treasury_reads.sql",
    "102_ui13_b04_books_reads.sql",
    "103_b04_manual_purchase_demand.sql",
-   "104_b03_s4_online_wait_replay.sql"
+   "104_b03_s4_online_wait_replay.sql",
+   "105_b03_rd082_opening_pair.sql"
   ],
   "violations": [],
   "changed": {
@@ -1894,6 +1895,10 @@
    "104_b03_s4_online_wait_replay.sql": [
     "api.capture_occurrence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.resolve_duplicate(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "105_b03_rd082_opening_pair.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -5855,7 +5860,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1396",
+   "fk_unvalidated_over_total": "0/1397",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -9913,7 +9918,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1396",
+   "fk_unvalidated_over_total": "0/1397",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,

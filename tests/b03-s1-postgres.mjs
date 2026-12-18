@@ -17,11 +17,15 @@
 //          families TRADE_SCAN_SCHEME / TRADE_MEASUREMENT_METHOD / UNIT_AND_ALIASES / UNIT_ROLE_AND_PACKAGE (ACCEPT-MODIFIED in
 //          design, each HELD until its certified schema, handler, proof and admission, K-3 handover); refused even without any grant.
 //          [069 HW5] formula_ref is admitted (MC04 final ruling TR-03): its intent opens with a grant and is refused without one.
+//          [105 B03-RD082-R1] OPENING_IMPORT is admitted synthetic-only (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1): target_key other
+//          than opening_batch is 23514 before authority, and at the tenant root (not an ENTITY scope) 23514 after authority (no grant: 42501),
+//          nothing written; every OTHER OPENING_* kind (here OPENING_BALANCE) keeps the exact OPENING_INTENT_KIND_NOT_ADMITTED hold.
 //   S1-08  invalid requests (missing, extra or non-string field, bad digest, bad time, past expiry, unknown kind): 23514, nothing written.
 //   S1-09  authority: unbound, another bound subject, no grant, other tenant: refused, nothing written.
 //   S1-10  one intent per (tenant, scope, kind, key): a second key for the same intent key is 23505.
 //   S1-11  RegisterEvidenceArtifact: the B02 CAPABILITY pair and B03 subjects (consent, opening, retirement) 55000 EVIDENCE_PAIR_NOT_ADMITTED,
 //          [068 HW4] the RULE_DEFINITION pair is native (synthetic only): an incomplete request is 23514, nothing written;
+//          [105 B03-RD082-R1] so is the opening pair OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (C3-08 D1); consent keeps the hold;
 //          re-entry MC04 19:53 Q-1(c) RD-082 (the candidate itself: b03/candidate, suite b03-e1c).
 //   S1-12  AP05-D1: retention_policy_id stays NULL-only; no UPDATE/DELETE/TRUNCATE privilege for the runtime roles; owner DELETE refused.
 //   S1-13  registry: K-1 OpenEvidenceIntent SUPPORTED / RegisterEvidenceArtifact HELD (058); K-5 OpenEvidenceIntent OPTIONAL.
@@ -162,7 +166,16 @@ await test('S1-06',async(o,ok)=>{
 });
 
 await test('S1-07',async(o,ok)=>{
-  const cases={opening:[{intent_kind:'OPENING_IMPORT',target_key:'opening'},'OPENING_INTENT_KIND_NOT_ADMITTED','Q-1'],
+  // [105] OPENING_IMPORT is admitted synthetic-only (C3-08 D1): only to opening_batch, only at an ENTITY scope; nothing written on refusal
+  {const t=await nw(()=>open('adm',A,intent(A,{intent_kind:'OPENING_IMPORT',target_key:'opening'}),key('open-opening-target')));
+   const tn=await refusal(()=>open('nob',A,intent(A,{intent_kind:'OPENING_IMPORT',target_key:'opening'}),key('open-opening-target-nob')));
+   o.opening_import_target={out:t.out,changed:t.changed,ungranted:tn};
+   ok(t.out==='23514:evidence_intent_opening_target_invalid'&&tn===t.out&&Object.keys(t.changed).length===0,'opening_import: [105] target other than opening_batch 23514 before authority, nothing written');
+   const r=await nw(()=>open('adm',A,intent(A,{intent_kind:'OPENING_IMPORT',target_key:'opening_batch'}),key('open-opening-root')));
+   const rn=await refusal(()=>open('nob',A,intent(A,{intent_kind:'OPENING_IMPORT',target_key:'opening_batch'}),key('open-opening-root-nob')));
+   o.opening_import_root={out:r.out,changed:r.changed,ungranted:rn};
+   ok(r.out==='23514:evidence_intent_opening_scope_not_entity'&&rn===AUTH&&Object.keys(r.changed).length===0,'opening_import: [105] at the tenant root 23514 after authority (no grant 42501), nothing written');}
+  const cases={opening:[{intent_kind:'OPENING_BALANCE',target_key:'opening'},'OPENING_INTENT_KIND_NOT_ADMITTED','Q-1'],
     scan:[{target_key:'TRADE_SCAN_SCHEME'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     measure:[{target_key:'TRADE_MEASUREMENT_METHOD'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
     unit_aliases:[{target_key:'UNIT_AND_ALIASES'},'RULE_DEFINITION_FAMILY_NOT_ADMITTED','Q-2'],
@@ -216,8 +229,11 @@ await test('S1-11',async(o,ok)=>{
   // [068 HW4, MC04 final ruling TR-A] the RULE_DEFINITION pair has its native synthetic writer now: this incomplete request is 23514
   {const r=await nw(()=>reg('adm',A,req('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),key('reg-b02_rule')));o.b02_rule=r.out;
    ok(r.out==='23514:evidence_artifact_request_invalid','b02_rule: [068] native pair, incomplete request 23514');ok(Object.keys(r.changed).length===0,'b02_rule: nothing written');}
+  // [105 B03-RD082-R1, C3-08 D1] the opening pair has its native synthetic writer now: this incomplete request is 23514
+  {const r=await nw(()=>reg('adm',A,req('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),key('reg-opening')));o.opening=r.out;
+   ok(r.out==='23514:evidence_artifact_request_invalid','opening: [105] native pair, incomplete request 23514');ok(Object.keys(r.changed).length===0,'opening: nothing written');}
   const cases={b02_cap:['CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'],
-    consent:['PARTY_CONSENT_EVIDENCE','PARTY'],opening:['OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'],retirement:['MASTER_RETIREMENT_EVIDENCE','MASTER_RETIREMENT']};
+    consent:['PARTY_CONSENT_EVIDENCE','PARTY'],retirement:['MASTER_RETIREMENT_EVIDENCE','MASTER_RETIREMENT']};
   for(const [n,[k,sk]] of Object.entries(cases)){const r=await nw(()=>reg('adm',A,req(k,sk),key('reg-'+n)));o[n]=r.out;
     ok(HELD_KEY(r.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&(n.startsWith('b02_')?r.out.includes('re-entry MC04 19:53 Q-1')&&r.out.includes('no native producer is admitted'):r.out.includes('re-entry MC04 19:53 Q-1(c)')&&r.out.includes('RD-082')),`${n}: held with re-entry`);
     ok(Object.keys(r.changed).length===0,`${n}: nothing written`);}

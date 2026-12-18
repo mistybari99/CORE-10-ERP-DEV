@@ -10,6 +10,8 @@
 //   HW4-03  E-5 evaluator choices 1-6, 11 on the r1 adapter (reasons, AVAILABLE rule, duplicates, ordering, dimension, PARTIAL with unknown).
 //   HW4-04  admission and holds: formula_version_ref admitted at the single point; formula_ref and the HW1 families keep their exact holds;
 //           C/299 keeps the 058 holds for every other pair; K-1 RegisterEvidenceArtifact still HELD; successor key and K-5 row.
+//           [105 B03-RD082-R1] the RD-082 opening pair is native synthetic-only now (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1): its
+//           incomplete request is 23514; PARTY_CONSENT_EVIDENCE / PARTY is the other pair that keeps the RD-082 hold.
 //   HW4-05  C/299 native RULE_DEFINITION pair (synthetic-only r1 schema): positive write with the 0.24r receipt wire, replay, changed payload,
 //           consumed intent, digest / content / media mismatch, expired intent, no grant, outside the synthetic context; nothing written on refusal.
 //   HW4-06  TR-02 registration: the exact pack binding (default [] refused, unqualified pair refused), a changed source value refused; the chain
@@ -183,8 +185,10 @@ await test('HW4-04',async(o,ok)=>{
   await A.grant('req','RegisterRuleDefinitionEvidence');
   const cap=await nw(()=>c299('req',A,{scope_id:A.R,kind:'CAPABILITY_SCHEMA',subject_kind:'CAPABILITY_BLUEPRINT',subject_id:uuid(),quarantined_object_ref:`${A.T}/${uuid()}`,expected_content_hash:sha('c'),captured_at:past(),source_description:'x'},key('cap')));
   o.capability=cap.out;ok(HELD_KEY(cap.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&cap.out.includes('is a 0.24r original pair')&&empty(cap.changed),'the capability pairs keep the 058 hold');
-  const op=await nw(()=>c299('req',A,{scope_id:A.R,kind:'OPENING_SOURCE_DOCUMENT',subject_kind:'OPENING_IMPORT_INTENT',subject_id:uuid(),quarantined_object_ref:`${A.T}/${uuid()}`,expected_content_hash:sha('o'),captured_at:past(),source_description:'x'},key('opn')));
+  const op=await nw(()=>c299('req',A,{scope_id:A.R,kind:'PARTY_CONSENT_EVIDENCE',subject_kind:'PARTY',subject_id:uuid(),quarantined_object_ref:`${A.T}/${uuid()}`,expected_content_hash:sha('o'),captured_at:past(),source_description:'x'},key('opn')));
   o.other=op.out;ok(HELD_KEY(op.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&op.out.includes('RD-082')&&empty(op.changed),'every other pair keeps the 058 RD-082 hold');
+  const opn=await nw(()=>c299('req',A,{scope_id:A.R,kind:'OPENING_SOURCE_DOCUMENT',subject_kind:'OPENING_IMPORT_INTENT',subject_id:uuid(),quarantined_object_ref:`${A.T}/${uuid()}`,expected_content_hash:sha('o'),captured_at:past(),source_description:'x'},key('opn105')));
+  o.opening=opn.out;ok(opn.out==='23514:evidence_artifact_request_invalid'&&empty(opn.changed),'[105] the opening pair is native: its incomplete request is 23514, nothing written');
   o.k1=(await admin`SELECT action_key||':'||handler||':'||handler_migration||':'||state AS r FROM iam.grantable_action WHERE action_key IN ('RegisterEvidenceArtifact','RegisterRuleDefinitionEvidence') ORDER BY 1`).map(r=>r.r);
   ok(JSON.stringify(o.k1)===JSON.stringify(['RegisterEvidenceArtifact:register_evidence_artifact:058:HELD','RegisterRuleDefinitionEvidence:register_evidence_artifact:068:SUPPORTED']),'K-1: the original row stays HELD; the narrow successor key is SUPPORTED');
   o.k5=(await admin`SELECT work_class||':'||array_to_string(handlers,',')||':'||handler_migration AS r FROM sas.action_work_class WHERE action_key='RegisterRuleDefinitionEvidence'`).map(r=>r.r);

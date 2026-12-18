@@ -20003,6 +20003,36 @@
         "required_by": "migrations/104_b03_s4_online_wait_replay.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; B03 S4 successor B03-S4-R1 for the C/81 CaptureOccurrence and C/83 ResolveDuplicate online replay after a wait under the selected current-actor contract, forward migration 104 after the G-FIN-02 batch 103); MC06-INTAKE-0013-20261215 (Lead integration of the MC06-S4-0013 correction)",
         "reason": "104 replaces the two 063 bodies so that a C/81 or C/83 call answered from a stored receipt or origin (by key, or by origin under another key) first re-proves the bound subject, principal, membership, exact action and scope with the scoped proof and checks the scope chain and the single tenant-root membership at the live clock; a call that waited on the key or form lock while its authority lapsed is refused 42501 and its own decision rolls back. This new suite (absent at the accepted exit) is the frozen delivery's wait.mjs (MC06-S4-0013, tree 4019cf32) ported into the B03 harness with every original assertion kept, four modes (membership expiry, DENY, scope expiry, overlapping membership) at the tenant root and at an ENTITY leaf, each permitted before and refused after the cutoff; the B03 loop of tests/postgres.py runs it after tr001 and tools/b02_gates.py pins its 16 cases. No exit suite, harness module or migration up to 103 changes."
+      },
+      {
+        "id": "SA-026",
+        "path": "tests/b03-s1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "26f3a6ee766dbcab9c13c9db0c337b0e346111c33f0ce28fbcf2d67e99db8e61",
+        "sha256_after": "1b4e8feb6da942f99633684dd52c2efb9f72d52fc4558527e15a121181423884",
+        "required_by": "migrations/105_b03_rd082_opening_pair.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the RD-082 contract admission (lifting that hold) named by MC04 19:53 Q-1(c) as the re-entry of the opening holds, admitted for the OPENING pair only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D1 and numbered 105 by D5, synthetic-only, K-3 slice B03-RD082-R1)",
+        "reason": "S1-07 and S1-11 pinned the RD-082 opening holds that 105 lifts for the opening pair only. S1-07: an OPENING_IMPORT intent with a target other than opening_batch is now 23514 evidence_intent_opening_target_invalid before authority, and at the tenant root 23514 evidence_intent_opening_scope_not_entity after authority (no grant: 42501), nothing written; the exact OPENING_INTENT_KIND_NOT_ADMITTED hold, its Q-1 / RD-082 re-entry, hold-before-authority and key-reuse assertions now run on OPENING_BALANCE, an OPENING_* kind whose hold is unchanged. S1-11: the opening pair OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT has its native synthetic writer, so its incomplete request is 23514 evidence_artifact_request_invalid with nothing written (as the 068 RULE_DEFINITION pair); PARTY_CONSENT_EVIDENCE / PARTY, MASTER_RETIREMENT and the capability pair keep their exact holds. No other case changes."
+      },
+      {
+        "id": "SA-027",
+        "path": "tests/b03-hw4-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "c71dd2840b0364a668e8cd409ad8cb44d9190231a3e2b749a4c53ceef4d2229a",
+        "sha256_after": "433431fc3ec1998b96b04a73e4f60be090fffe38b5ff7578394934cf21989599",
+        "required_by": "migrations/105_b03_rd082_opening_pair.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the RD-082 contract admission (lifting that hold) named by MC04 19:53 Q-1(c) as the re-entry of the opening holds, admitted for the OPENING pair only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D1 and numbered 105 by D5, synthetic-only, K-3 slice B03-RD082-R1)",
+        "reason": "HW4-04 used the opening pair as its example of a pair that keeps the RD-082 hold; 105 admits that pair (synthetic-only), so the example becomes PARTY_CONSENT_EVIDENCE / PARTY with the same exact-hold assertion, and a new assertion pins that the opening pair is native (an incomplete request 23514, nothing written). No other case changes."
+      },
+      {
+        "id": "SA-028",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "df12893c0857c5a83ff16b794a2681ebe6dc5b49f3108813e97734ab8ad185d6",
+        "sha256_after": "6e696f29f5367d30c7ca0826adadcd518371378fdd1ca156531e2692c7cd2604",
+        "required_by": "migrations/105_b03_rd082_opening_pair.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the RD-082 contract admission (lifting that hold) named by MC04 19:53 Q-1(c) as the re-entry of the opening holds, admitted for the OPENING pair only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D1 and numbered 105 by D5, synthetic-only, K-3 slice B03-RD082-R1)",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 105 adds exactly one FK (ops.artifact_typed_subject.opening_import_intent_id -> ops.evidence_intent, the typed subject of the opening pair), so the pin moves 0/1396 -> 0/1397, the total measured on 001..105 (104 adds no REFERENCES clause), with every FK still validated."
       }
     ]
   }

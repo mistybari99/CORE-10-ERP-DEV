@@ -3942,7 +3942,8 @@
         "101": "UI-07",
         "102": "UI-13",
         "103": "B04-S7-MD1",
-        "104": "B03-S4-R1"
+        "104": "B03-S4-R1",
+        "105": "B03-RD082-R1"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4078,11 +4079,18 @@
           "to": "HW6",
           "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
         },
-        "api.open_evidence_intent": {
-          "from": "HW1",
-          "to": "B04-S1",
-          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
-        },
+        "api.open_evidence_intent": [
+          {
+            "from": "HW1",
+            "to": "B04-S1",
+            "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+          },
+          {
+            "from": "B04-S1",
+            "to": "B03-RD082-R1",
+            "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): B04-S1 (084) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more intent kind, OPENING_IMPORT (target_key opening_batch, at a current ENTITY scope), only under a live synthetic isolation marker; every other OPENING_* kind keeps the exact 084 OPENING_INTENT_KIND_NOT_ADMITTED hold and every other kind, family and action is unchanged"
+          }
+        ],
         "api.request_method_definition": {
           "from": "HW1",
           "to": "B04-S1",
@@ -4102,6 +4110,11 @@
           "from": "B04-D33-TRE",
           "to": "B04-TRE01",
           "reason": "FIN-M1B-TRE-01 (Lead correction, Plan C rulings 2026-12-14 B; Q07): 100 (slice B04-TRE01) replaces api.release_commitment after 098 (slice B04-D33-TRE) in number order, adding only the live synthetic isolation guard before the idempotent replay. api.release_commitment was created in 095 (slice B04-S11)."
+        },
+        "api.register_evidence_artifact": {
+          "from": "HW4",
+          "to": "B03-RD082-R1",
+          "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): HW4 (080) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more C/299 pair, OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (synthetic-only, format c21.opening-source.synthetic.r1, successor key RegisterOpeningSourceEvidence); PARTY_CONSENT_EVIDENCE / PARTY and every other pair keep their exact 080 holds and the RULE_DEFINITION branch is unchanged"
         }
       },
       "may_replace": {
@@ -4264,6 +4277,10 @@
         "B03-S4-R1": [
           "api.capture_occurrence",
           "api.resolve_duplicate"
+        ],
+        "B03-RD082-R1": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
         ]
       },
       "lane_number_map": {
