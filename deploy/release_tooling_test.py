@@ -613,8 +613,31 @@ class PreviewRound2(unittest.TestCase):
         blk = boot[0]
         for needle in ("encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick",
                        "x.j->>'deleted_at'", "x.j->>'banned_until'", "'(^|\\.)(test|example|invalid|localhost)$'", "'(^|\\.)example\\.(com|net|org)$'",
-                       "NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible"):
+                       "NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible",
+                       # round 3 NIT-1: no '@' (or an empty domain) is 'none'; trailing dots are stripped before the reserved match
+                       "nullif(regexp_replace(lower(substring(x.j->>'email' from '@([^@]*)$')), '\\.+$', ''), '') AS domain) dm",
+                       "CASE WHEN dm.domain IS NULL THEN 'none'"):
             self.assertIn(needle, blk, needle)
+        self.assertNotIn("WHEN nullif(x.j->>'email','') IS NULL THEN 'none'", blk)
+
+    def test_bootstrap_requires_provider_columns(self):
+        # round 3 SHOULD-2: the shared block reads provider columns through to_jsonb (a missing column reads as null, failing open), so the
+        # bootstrap refuses, outside the shared block and before the selection, unless auth.users has all four columns (pg_attribute)
+        boot = PREVIEW_BOOTSTRAP.read_text(); blk = self.blocks(boot)[0]
+        self.assertIn("RAISE EXCEPTION 'HELD: PREVIEW_PROVIDER_COLUMNS_MISSING", boot); self.assertNotIn('RAISE EXCEPTION', blk)
+        self.assertIn("FROM pg_attribute a WHERE a.attrelid = 'auth.users'::regclass AND a.attnum > 0 AND NOT a.attisdropped", boot)
+        self.assertIn("ARRAY['email','deleted_at','banned_until','is_anonymous']", boot)
+        self.assertLess(boot.index("'HELD: PREVIEW_NO_PROVIDER_USERS"), boot.index("'HELD: PREVIEW_PROVIDER_COLUMNS_MISSING"))
+        self.assertLess(boot.index("'HELD: PREVIEW_PROVIDER_COLUMNS_MISSING"), boot.index(ELIGIBILITY_OPEN))
+
+    def test_control_function_field_names_privilege(self):
+        # round 3 NIT-3: the field reports the EXECUTE privilege on pg_control_system(), and is named and documented so
+        rb, rp = PREVIEW_READBACK.read_text(), RENDER_PREVIEW.read_text()
+        self.assertNotIn('pg_control_system_callable', rb)
+        self.assertIn("has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')", rb)
+        self.assertRegex(rb, r"'EXECUTE'\)\s+AS pg_control_system_execute_privilege,")
+        self.assertIn('pg_control_system_execute_privilege', rb.split('\nBEGIN READ ONLY;')[0])   # the header says what it means
+        self.assertIn('pg_control_system_execute_privilege', rp)
 
     def test_pick_is_prefixed_everywhere(self):
         boot, rb = PREVIEW_BOOTSTRAP.read_text(), PREVIEW_READBACK.read_text()
@@ -647,8 +670,25 @@ class PreviewRound2(unittest.TestCase):
                          'BEGIN READ ONLY;\nSELECT 1 WHERE EXISTS (SELECT %s);\nROLLBACK;\n'):
                 r = self.check(wrap % n)
                 self.assertEqual(r.returncode, 1, (n, wrap)); self.assertIn('readonly-query: REFUSED - the unit calls a side-effect function', r.stderr, n)
-        # the same words inside strings, comments or quoted identifiers are not calls
-        ok = "BEGIN READ ONLY;\n-- set_config( nextval(\nSELECT 'pg_notify(x)' AS t, \"setvalue\" AS c /* dblink( */ FROM (SELECT 1 AS \"setvalue\") q;\nROLLBACK;\n"
+        # round 3 NIT-2: more functions with effects a READ ONLY transaction does not stop
+        for n in ['pg_sleep(1)', "pg_sleep_for('1 s')", 'pg_sleep_until(now())', 'pg_reload_conf()', 'pg_stat_reset()', "pg_stat_reset_shared('io')",
+                  'pg_stat_reset_single_table_counters(1)', "pg_logical_emit_message(true,'a','b')", "pg_create_logical_replication_slot('s','p')",
+                  "pg_create_physical_replication_slot('s')", 'pg_switch_wal()', '"pg_sleep"(1)', 'pg_catalog."pg_switch_wal"()']:
+            for wrap in ('BEGIN READ ONLY;\nSELECT %s;\nROLLBACK;\n', 'BEGIN READ ONLY;\nDO $b$ BEGIN PERFORM %s; END $b$;\nROLLBACK;\n'):
+                r = self.check(wrap % n)
+                self.assertEqual(r.returncode, 1, (n, wrap)); self.assertIn('readonly-query: REFUSED - the unit calls a side-effect function', r.stderr, n)
+        # round 3 SHOULD-1: a Unicode-escaped identifier U&"..." can spell any name (U&"pg\005fadvisory\005flock" is pg_advisory_lock), so it
+        # is refused in code text and in dollar-quoted bodies, in any letter case
+        for n in ['U&"pg\\005fadvisory\\005flock"(424242)', 'u&"pg\\005fadvisory\\005flock"(424242)', 'pg_catalog.U&"pg!005fsleep" UESCAPE \'!\'(1)',
+                  'U&"d\\0061ta" FROM (SELECT 1 AS data) q', 'U&"x"']:
+            for wrap in ('BEGIN READ ONLY;\nSELECT %s;\nROLLBACK;\n', 'BEGIN READ ONLY;\nDO $b$ BEGIN PERFORM %s; END $b$;\nROLLBACK;\n',
+                         'BEGIN READ ONLY;\nDO $$ BEGIN EXECUTE $q$SELECT %s$q$; END $$;\nROLLBACK;\n'):
+                r = self.check(wrap % n)
+                self.assertEqual(r.returncode, 1, (n, wrap)); self.assertIn('readonly-query: REFUSED - the unit uses a Unicode-escaped identifier (U&"...")', r.stderr, n)
+        # the same words inside strings, comments or quoted identifiers are not calls; U&" in a string or a comment, a U&'' string constant
+        # and an identifier ending in u& are not Unicode-escaped identifiers
+        ok = ("BEGIN READ ONLY;\n-- set_config( nextval( U&\"pg\\005fsleep\"\nSELECT 'pg_notify(x)' AS t, \"setvalue\" AS c /* dblink( pg_sleep( */, 'U&\"x\"' AS s,"
+              " U&'d\\0061ta' AS u, \"pg_sleeper\" FROM (SELECT 1 AS \"setvalue\", 2 AS \"pg_sleeper\") q;\nROLLBACK;\n")
         r = self.check(ok); self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_server_error_prints_sqlstate_only(self):
