@@ -2,8 +2,9 @@
 // Fail-first PostgreSQL suite. SYNTHETIC ONLY: a throwaway database, synthetic principals, tenant and signing key; nothing here is a
 // deployment value or a secret.
 //
-// Finding (#104): 050 never registered ProvisionLegalEntity, ProvisionBusiness, ConfigureLocation and TransitionBusinessLifecycle in
-// iam.grantable_action (048), while every later writer migration registers its actions. So the 051 resolver (iam.resolve_scope_fact, read
+// Finding (#104): 050 never registered four of its six actions (ProvisionLegalEntity, ProvisionBusiness, ConfigureLocation and
+// TransitionBusinessLifecycle) in iam.grantable_action (048), while every later writer migration registers its actions. Its other two,
+// ProvisionBusinessHierarchy and PublishLocalePolicy, stay unregistered: they have no console route and are not part of #104. So the 051 resolver (iam.resolve_scope_fact, read
 // by 067 api.ui_my_authority) answers ACTION_NOT_REGISTERED for them even when the member holds a current root ALLOW grant, the screen
 // (web/workspace.js actionView) keeps their buttons disabled, and GrantAuthority (048 grant_authority -> iam.grantable_action_check) refuses
 // to grant them. 108 appends the four rows (NONMONETARY, handler = the 050 api function, handler_migration '050', SUPPORTED,
@@ -26,7 +27,16 @@
 //         grantee's fact becomes ROOT_ALLOW_FACT, allowed.
 //   SA-06 no automatic grant: 108 wrote no iam.authority_grant row (SA-02 census) and the grants of the four actions are exactly the
 //         fixture and SA-05 grants; first_owner_default is false for all four, so the fixed first-owner set does not include them; each
-//         command keeps its own checks (the owner's ProvisionLegalEntity commits through the route; a malformed request is refused).
+//         command keeps its own checks (the owner's ProvisionLegalEntity commits through the route; called directly, the 050 writer
+//         itself refuses a malformed request, 23514 legal_entity_request_invalid).
+//   SA-07 negative grantors: a member without GrantAuthority, and a member holding only a DELEGATED GrantAuthority (009 root_grant_fact
+//         answers UNRESOLVED_DELEGATION for it), are each refused when granting any of the four: route not_authorized (403), writer
+//         42501 'authority held' (040 api._prove); nothing is granted.
+//   SA-08 delegation of a 050 action (known limit, disclosed in 108, not changed here: Lead decision G-15.1): a manager grants the owner a
+//         delegable root ProvisionLegalEntity, the owner delegates it to a member. The member's UI fact is DELEGATED_ALLOW_FACT (allowed, so
+//         the button is enabled), but the 050 command proves through 040 api._prove / 009 root_grant_fact, which answers
+//         UNRESOLVED_DELEGATION, so the command is refused (route not_authorized, writer 42501 'authority held') and writes nothing. The same
+//         UI/handler mismatch already exists for every 034-050 action; a later card resolves it.
 // CLI: node tests/h135-setup-actions-postgres.mjs <socket-dir> <database>   -> one receipt JSON {h135_setup_actions_postgres, failed, tests}
 import {createHash} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
@@ -49,9 +59,8 @@ const ROWS=[['ConfigureLocation','NONMONETARY','configure_location','050','SUPPO
 const BOOTSTRAP=['GrantAuthority','RevokeAuthority','AddMember','RegisterRoleKey','AssignRoleKey','ProvisionLegalEntity','ProvisionBusiness',
   'CreateSite','ConfigureLocation','RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','DefineAttribute',
   'ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation'];
-const ALLOWED=new Set(['ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT']);
 
-const H=await uiHarness('h135',['owner','staff','denied','grantee','outsider'],{socketDir,database});
+const H=await uiHarness('h135',['owner','staff','denied','grantee','mgr','dg','dl','target','outsider'],{socketDir,database});
 const {admin,w,P,S,as,census,delta,test,setup,finish,bearer,verify,key}=H;
 const empty=d=>Object.keys(d).length===0;
 const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
@@ -67,7 +76,7 @@ const workClass=async()=>(await admin`SELECT action_key||':'||work_class||':'||a
 const grantInput=(principal,action)=>({subject_id:principal,action_key:action,valid_from:now(-1000),valid_to:now(7*86_400_000),effect:'ALLOW',delegable:false});
 let ok=false;
 try{
-  const {A}=await setup({A:['owner','staff','denied','grantee'],B:['outsider']});
+  const {A}=await setup({A:['owner','staff','denied','grantee','mgr','dg','dl','target'],B:['outsider']});
   await H.demoMarker();   // the preview database is armed as demo (UI-06: every command needs the live marker)
   for(const a of BOOTSTRAP)await A.grant('owner',a);
   await A.grant('denied','ConfigureLocation',{effect:'DENY'});
@@ -162,8 +171,56 @@ try{
     const k=key('owner-le'),input={legal_name:'Synthetic Preview Ltd',base_currency:'BDT',jurisdiction_key:'BD',effective_from:now(-1000)};
     const e=await call('owner','provision_legal_entity',{...base,input,idempotency_key:k});
     o.entity={status:e.status,state:e.body?.status};ok(e.status===200&&e.body?.status==='COMMITTED','the owner\'s ProvisionLegalEntity commits through the route');
-    const bad=await call('owner','provision_legal_entity',{...base,input:{...input,base_currency:'not a currency'},idempotency_key:key('owner-le-bad')});
-    o.invalid={status:bad.status,code:bad.body?.code};ok(bad.body?.status!=='COMMITTED','a malformed request is still refused by the command');
+    const c0=await census();
+    o.invalid=await refusal(()=>as('owner',tx=>tx`SELECT * FROM api.provision_legal_entity(${S('owner')},${A.T}::uuid,${A.R}::uuid,
+      'Synthetic Preview Ltd','bdt','BD',NULL,${key('owner-le-bad')},${now(-1000)}::timestamptz,NULL)`));
+    ok(o.invalid==='23514:legal_entity_request_invalid','the 050 writer itself refuses a malformed request');
+    o.invalidChanged=delta(c0,await census());ok(empty(o.invalidChanged),'the refusal writes nothing');
+  });
+
+  // a grant through the 051 writer, directly (the exact refusal), for the negative grantor cases
+  const grantDirect=(who,principal,action)=>refusal(()=>as(who,tx=>tx`SELECT * FROM api.grant_authority(${S(who)},${A.T}::uuid,
+    ${tx.json({...grantInput(principal,action),scope_id:A.R,record_selector_kind:'SCOPE_ALL',field_mode:'REGISTERED_ACTION_DEFAULT'})}::jsonb,${key('direct-'+who)})`));
+  // the manager: a native, delegable root GrantAuthority from the owner (the bootstrap's root grants carry no delegable terms)
+  const mgrGrant=await call('owner','grant_authority',{...base,input:{...grantInput(P.mgr,'GrantAuthority'),delegable:true},idempotency_key:key('mgr-ga')});
+  const childInput=(principal,action,parent)=>({parent_grant_id:parent,subject_id:principal,action_key:action,place_id:A.R,
+    valid_from:now(-500),valid_to:now(6*86_400_000),delegable:false});
+
+  await test('SA-07',async(o,ok)=>{
+    ok(applied,'108 applied');
+    o.mgr=mgrGrant.body?.status;ok(o.mgr==='COMMITTED','the manager holds a delegable root GrantAuthority');
+    const dg=await call('mgr','delegate_authority',{...base,input:childInput(P.dg,'GrantAuthority',mgrGrant.body?.receipt?.grant_id),idempotency_key:key('dg-ga')});
+    o.delegation=dg.body?.status;ok(dg.status===200&&o.delegation==='COMMITTED','a member receives a delegated GrantAuthority');
+    o.dgFacts={ui:(await facts('dg',A,['GrantAuthority'])).rows.GrantAuthority,
+      root:(await admin`SELECT iam.root_grant_fact(${S('dg')},${A.T}::uuid,${A.R}::uuid,'GrantAuthority') f`)[0].f};
+    ok(o.dgFacts.ui?.fact==='DELEGATED_ALLOW_FACT'&&o.dgFacts.root==='UNRESOLVED_DELEGATION','his only GrantAuthority is the delegated one');
+    const c0=await census();o.refused={};
+    for(const who of ['staff','dg'])for(const a of FOUR){
+      const r=await call(who,'grant_authority',{...base,input:grantInput(P.target,a),idempotency_key:key('neg-'+who+'-'+a)});
+      const d=await grantDirect(who,P.target,a);
+      o.refused[who+':'+a]={status:r.status,code:r.body?.code,direct:d};
+      ok(r.status===403&&r.body?.code==='not_authorized'&&d==='42501:authority held',who+' refused granting '+a);}
+    o.changed=Object.keys(delta(c0,await census())).filter(t=>t!=='iam.scope_decision');ok(o.changed.length===0,'no grant, receipt or audit written');
+    const t=await facts('target',A,FOUR);o.target=t.rows;ok(FOUR.every(k=>t.rows[k]?.fact==='NO_CURRENT_GRANT'),'the target holds none of the four');
+  });
+
+  await test('SA-08',async(o,ok)=>{
+    ok(applied,'108 applied');
+    const parent=await call('mgr','grant_authority',{...base,input:{...grantInput(P.owner,'ProvisionLegalEntity'),delegable:true},idempotency_key:key('owner-ple')});
+    o.parent=parent.body?.status;ok(parent.status===200&&o.parent==='COMMITTED','the owner receives a delegable root ProvisionLegalEntity');
+    const d=await call('owner','delegate_authority',{...base,input:childInput(P.dl,'ProvisionLegalEntity',parent.body?.receipt?.grant_id),idempotency_key:key('dl-ple')});
+    o.delegation=d.body?.status;ok(d.status===200&&o.delegation==='COMMITTED','the owner delegates ProvisionLegalEntity to a member');
+    o.ui=(await facts('dl',A,['ProvisionLegalEntity'])).rows.ProvisionLegalEntity;
+    ok(o.ui?.fact==='DELEGATED_ALLOW_FACT'&&o.ui.allowed===true,'the UI fact is DELEGATED_ALLOW_FACT, allowed (recorded: the button is enabled)');
+    o.root=(await admin`SELECT iam.root_grant_fact(${S('dl')},${A.T}::uuid,${A.R}::uuid,'ProvisionLegalEntity') f`)[0].f;
+    ok(o.root==='UNRESOLVED_DELEGATION','the 050 handler\'s proof (009 root_grant_fact) answers UNRESOLVED_DELEGATION');
+    const c0=await census();
+    const r=await call('dl','provision_legal_entity',{...base,input:{legal_name:'Synthetic Delegate Ltd',base_currency:'BDT',jurisdiction_key:'BD',effective_from:now(-1000)},idempotency_key:key('dl-le')});
+    o.command={status:r.status,code:r.body?.code};ok(r.status===403&&r.body?.code==='not_authorized','the route refuses the delegate\'s command');
+    o.direct=await refusal(()=>as('dl',tx=>tx`SELECT * FROM api.provision_legal_entity(${S('dl')},${A.T}::uuid,${A.R}::uuid,
+      'Synthetic Delegate Ltd','BDT','BD',NULL,${key('dl-le-direct')},${now(-1000)}::timestamptz,NULL)`));
+    ok(o.direct==='42501:authority held','the 050 writer refuses it: 42501 authority held');
+    o.changed=Object.keys(delta(c0,await census())).filter(t=>t!=='iam.scope_decision');ok(o.changed.length===0,'no entity, receipt or audit written');
   });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}
 finally{ok=await finish('h135_setup_actions_postgres');}

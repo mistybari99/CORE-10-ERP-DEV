@@ -4624,8 +4624,9 @@ SPEC['h21_demo_marker_postgres'] = {'pass': [], 'other': {}, 'whole': _h21_demo_
 # tests/postgres.py, fail-closed. Exactly the keys h135_setup_actions_postgres ('pass') and h135_setup_actions_cases; the case map is pinned
 # exactly from the measured run (a dropped, unlisted, failed or downgraded case fails). SA-01 proves the defect on 001..107 (no vacuous
 # pass); SA-02..SA-06 prove 108 on the populated database (four registry rows and nothing else, the owner's facts allowed, a member
-# without a grant not allowed, GrantAuthority grants all four, no automatic grant).
-H135_CASES = {"SA-01": "PASS", "SA-02": "PASS", "SA-03": "PASS", "SA-04": "PASS", "SA-05": "PASS", "SA-06": "PASS"}
+# without a grant not allowed, GrantAuthority grants all four, no automatic grant); SA-07 refuses a grantor without GrantAuthority and one
+# holding only a delegated GrantAuthority; SA-08 records the disclosed delegation limit (DELEGATED_ALLOW_FACT on screen, the 050 command refused).
+H135_CASES = {"SA-01": "PASS", "SA-02": "PASS", "SA-03": "PASS", "SA-04": "PASS", "SA-05": "PASS", "SA-06": "PASS", "SA-07": "PASS", "SA-08": "PASS"}
 
 
 def _h135_setup_actions(entry, gate):

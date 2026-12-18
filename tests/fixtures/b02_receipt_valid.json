@@ -10246,7 +10246,9 @@
    "SA-03": "PASS",
    "SA-04": "PASS",
    "SA-05": "PASS",
-   "SA-06": "PASS"
+   "SA-06": "PASS",
+   "SA-07": "PASS",
+   "SA-08": "PASS"
   },
   "h135_setup_actions_postgres": "pass"
  },

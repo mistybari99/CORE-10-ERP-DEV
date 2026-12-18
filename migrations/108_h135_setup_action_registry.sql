@@ -1,11 +1,20 @@
 -- 108 (K-3 slice B04-H135-SETUP-ACTIONS). H-13.5 preview, issue #104 (Owner yes to 108 as proposed there, 2026-12-18).
--- 050 (business hierarchy) never registered its four setup actions in the 048 grant registry iam.grantable_action, while every later writer
+-- 050 (business hierarchy) never registered four of its six actions in the 048 grant registry iam.grantable_action, while every later writer
 -- migration (051..106) registers its own. So the 051 resolver answers ACTION_NOT_REGISTERED for them even when the member holds a current
 -- root ALLOW grant, the screen keeps their buttons disabled, and GrantAuthority cannot grant them. This migration appends the four rows in
 -- the pattern of 060 and 062 (K-1): NONMONETARY, handler = the 050 api function, handler_migration '050', SUPPORTED, first_owner_default false.
--- Nothing else changes: no grant is created, no function or other row is touched, the fixed first-owner set is unchanged, and every command
--- keeps its own checks. Their 054 work class rows (K-5, MANDATORY) already exist and are not changed.
--- Proof: tests/h135-setup-actions-postgres.mjs (receipt key h135_setup_actions_postgres).
+-- 050's other two actions, ProvisionBusinessHierarchy and PublishLocalePolicy, stay unregistered: neither has a console route, and #104 does
+-- not cover them.
+-- Nothing else changes: no grant is created, no function or other row is touched, the fixed first-owner set (first_owner_default) is
+-- unchanged, and every command keeps its own checks. Their 054 work class rows (K-5, MANDATORY) already exist and are not changed.
+-- Disclosed effects (review of #110; Lead decision G-15.1: behaviour is not changed here):
+--   * api.choose_first_owner_actions (048:384-411) accepts any SUPPORTED NONMONETARY registered action, so a tenant's bootstrap principal can
+--     now name these four in an explicit first-owner choice. That is the owner's own choice, not an automatic grant, and it is the same for
+--     every K-1 row added since (060, 062, ...).
+--   * Known limit, for a later card: a DELEGATED grant of one of these actions reads DELEGATED_ALLOW_FACT in the 051 resolver (so the screen
+--     enables the button), but the 050 writers prove through 040 api._prove / 009 root_grant_fact, which answers UNRESOLVED_DELEGATION, so the
+--     command is refused (42501). The same UI/handler mismatch already exists for every 034-050 action; 108 does not widen what a command admits.
+-- Proof: tests/h135-setup-actions-postgres.mjs (receipt key h135_setup_actions_postgres; SA-07 negative grantors, SA-08 the delegation limit).
 
 DO $$ BEGIN
     IF to_regclass('iam.grantable_action') IS NULL OR to_regclass('sas.action_work_class') IS NULL
