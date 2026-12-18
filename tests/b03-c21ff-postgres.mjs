@@ -14,7 +14,9 @@
 //   C21-FF-06  OD-A3 INDEPENDENT_REVIEWER_REQUIRED for the approval of a staged batch: NOT_RUN, re-entry C22 admission.
 // The opening source document body used here (a JSON object {header,rows}) is a PROVISIONAL contract assumption of this builder, recorded
 // as an open question (no C299 opening source format is selected); change it with the reviewed contract.
-// Usage: node tests/c21-opening-acceptance-postgres.mjs local <unix-socket-dir> <database>
+// Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-acceptance-postgres.mjs, renamed to this B03
+// suite (key c21ff, receipt key b03_c21ff_postgres) and run in the B03 loop of tests/postgres.py; the notes above describe the PR as delivered.
+// Usage: node tests/b03-c21ff-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
 import {harness,uuid,one} from './lib-b03.mjs';
 
@@ -105,4 +107,4 @@ await test('C21-FF-05',async(o,ok)=>{
 
 OUT['C21-FF-06']={status:'NOT_RUN',observed:{not_run_reentry:['C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)']}};
 }catch(e){OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
-await finish('c21_opening_acceptance_postgres');
+await finish('b03_c21ff_postgres');

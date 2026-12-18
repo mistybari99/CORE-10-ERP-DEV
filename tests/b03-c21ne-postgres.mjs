@@ -20,7 +20,9 @@
 //              INTEGER and DATETIME edges recorded as observed; NOT_RUN for the decision itself.
 //   C21-NE-07  repeated source and missing column after conversion: NOT_RUN, re-entry = the selected template authority (MC07 "hold
 //              ambiguous reuse") and the opening source document format (C299 OPENING_SOURCE_DOCUMENT), neither selected today.
-// Usage: node tests/c21-opening-noeffect-postgres.mjs local <unix-socket-dir> <database>
+// Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-noeffect-postgres.mjs, renamed to this B03
+// suite (key c21ne, receipt key b03_c21ne_postgres) and run in the B03 loop of tests/postgres.py; the notes above describe the PR as delivered.
+// Usage: node tests/b03-c21ne-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid} from './lib-b03.mjs';
 
 const H=await harness('c21ne',['adm','none','bown','cown']);
@@ -142,4 +144,4 @@ OUT['C21-NE-07']={status:'NOT_RUN',observed:{not_run_reentry:[
   'C299 OPENING_SOURCE_DOCUMENT content format selected (no opening pair among the 60 recovered routes; Lead 5 D1)',
   'then: missing source column A in both orders, REJECT_REQUIRED_BLANK names K0, UNKNOWN_NOT_ZERO keeps unknowns, repeated source never silently collapsed, origin hashes and retry identity unchanged on refusal']}};
 }catch(e){OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
-await finish('c21_opening_noeffect_postgres');
+await finish('b03_c21ne_postgres');
