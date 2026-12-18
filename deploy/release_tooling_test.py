@@ -475,6 +475,120 @@ class DbApplyWorkflow(DeployWorkflow):
     test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
     test_rollback_without_force = test_rollback_point_hashes_and_version_printed = test_previews_stay_off = None
 
+READONLY = root/'deploy/supabase/readonly-query.mjs'
+RENDER_PREVIEW = root/'deploy/supabase/preview/render_preview.py'
+PREVIEW_BOOTSTRAP = root/'deploy/supabase/preview/bootstrap-owner.sql'
+PREVIEW_READBACK = root/'deploy/supabase/preview/readback-preview.sql'
+PIN = '__OWNER_SUBJECT_SHA256__'
+
+class PreviewTooling(unittest.TestCase):
+    """H-13.5 / G-15.1 (Lead): the preview units and their tools. render_preview.py renders the Owner bootstrap from its pinned template with
+    exactly one validated digest (the Owner's subject is never in the repository) and copies the readback; readonly-query.mjs runs a unit only
+    if it is wrapped BEGIN READ ONLY ... ROLLBACK with nothing but read statements between, prints result rows as JSON lines, and never
+    prints connection details. No network, no database: the remote path is refused before any connection is opened."""
+    def check(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/'unit.sql'; f.write_text(text)
+            return subprocess.run(['node', str(READONLY), '--check', str(f)], capture_output=True, text=True, cwd=root)
+
+    def test_readback_unit_is_read_only(self):
+        r = self.check(PREVIEW_READBACK.read_text())
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertIn('readonly-query: read-only unit ok', r.stdout)
+
+    def test_refuses_any_unit_not_wrapped_read_only(self):
+        ok = 'BEGIN READ ONLY;\nSELECT 1;\nROLLBACK;\n'
+        self.assertEqual(self.check(ok).returncode, 0)
+        # a DO body's plpgsql BEGIN/END and words inside strings or comments are not statements
+        self.assertEqual(self.check("BEGIN READ ONLY;\n-- COMMIT;\nDO $x$ BEGIN PERFORM 1; END $x$;\nSELECT 'COMMIT; END;' AS t;\nROLLBACK;\n").returncode, 0)
+        bad = {'no wrapper': 'SELECT 1;\n',
+               'plain begin': 'BEGIN;\nSELECT 1;\nROLLBACK;\n',
+               'ends with commit': 'BEGIN READ ONLY;\nSELECT 1;\nCOMMIT;\n',
+               'commit inside': 'BEGIN READ ONLY;\nCOMMIT;\nSELECT 1;\nROLLBACK;\n',
+               'end inside': 'BEGIN READ ONLY;\nEND;\nSELECT 1;\nROLLBACK;\n',
+               'rollback early': 'BEGIN READ ONLY;\nROLLBACK;\nSELECT 1;\nROLLBACK;\n',
+               'statement after rollback': 'BEGIN READ ONLY;\nSELECT 1;\nROLLBACK;\nSELECT 2;\n',
+               'read write': 'BEGIN READ WRITE;\nSELECT 1;\nROLLBACK;\n',
+               'write statement': 'BEGIN READ ONLY;\nINSERT INTO t VALUES (1);\nROLLBACK;\n',
+               'set': 'BEGIN READ ONLY;\nSET transaction_read_only = off;\nROLLBACK;\n',
+               'set_config read only': "BEGIN READ ONLY;\nSELECT set_config('transaction_read_only','off',true);\nROLLBACK;\n",
+               'session characteristics': 'BEGIN READ ONLY;\nSELECT 1;\nROLLBACK;\nSET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE;\n',
+               'call': 'BEGIN READ ONLY;\nCALL p();\nROLLBACK;\n',
+               'unterminated quote': "BEGIN READ ONLY;\nSELECT 'x;\nROLLBACK;\n",
+               'psql meta': 'BEGIN READ ONLY;\n\\gset\nROLLBACK;\n',
+               'the bootstrap template': PREVIEW_BOOTSTRAP.read_text()}
+        for name, text in bad.items():
+            r = self.check(text)
+            self.assertEqual(r.returncode, 1, name); self.assertIn('readonly-query: REFUSED', r.stderr, name)
+
+    def test_remote_needs_environment_and_prints_no_connection_details(self):
+        env = {'PATH': __import__('os').environ['PATH'], 'PGHOST': POOLER_HOST}
+        r = subprocess.run(['node', str(READONLY), '--remote', str(PREVIEW_READBACK)], capture_output=True, text=True, cwd=root, env=env)
+        self.assertEqual(r.returncode, 1); self.assertIn('readonly-query: --remote needs PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD', r.stderr)
+        self.assertNotIn(POOLER_HOST, r.stdout + r.stderr)
+        # an address is refused by the verified-TLS rule before any socket is opened; nothing of the connection is echoed
+        env = {'PATH': env['PATH'], 'PGHOST': '127.0.0.1', 'PGPORT': '1', 'PGUSER': 'postgres.secretuser', 'PGDATABASE': 'secretdb', 'PGPASSWORD': 'secretpw'}
+        r = subprocess.run(['node', str(READONLY), '--remote', str(PREVIEW_READBACK)], capture_output=True, text=True, cwd=root, env=env)
+        self.assertEqual(r.returncode, 1); self.assertIn('readonly-query: NOT CONNECTED', r.stderr)
+        for word in ('127.0.0.1', 'secretuser', 'secretdb', 'secretpw'): self.assertNotIn(word, r.stdout + r.stderr, word)
+        # a unit that is not read-only is refused before the environment is even read
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/'u.sql'; f.write_text('SELECT 1;\n')
+            r = subprocess.run(['node', str(READONLY), '--remote', str(f)], capture_output=True, text=True, cwd=root, env=env)
+        self.assertEqual(r.returncode, 1); self.assertIn('readonly-query: REFUSED', r.stderr); self.assertNotIn('NOT CONNECTED', r.stderr)
+
+    def test_remote_path_reuses_the_verified_connection(self):
+        src, remote = READONLY.read_text(), REMOTE.read_text()
+        self.assertIn("import { remoteConnection } from './remote-apply.mjs';", src)
+        self.assertIn("import { SUPABASE_CA } from './remote-tls.mjs';", src)
+        self.assertEqual(remote.count('export function remoteConnection(env, ca)'), 1)
+        self.assertIn('    sql = remoteConnection(env, ca);\n', remote)   # applyRemote and readonly-query open the same connection
+        self.assertNotIn('verifiedTls', src); self.assertNotIn('password', src.replace('PGPASSWORD', ''))
+        self.assertNotRegex(src, r'console\.\w+\([^)]*env\.')   # no environment value is ever printed
+
+    def render_preview(self, *args):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)/'out.sql'
+            r = subprocess.run([sys.executable, str(RENDER_PREVIEW), *args, str(out)], capture_output=True, text=True)
+            return r, (out.read_bytes() if out.exists() else None)
+
+    def test_render_preview_bootstrap(self):
+        template = PREVIEW_BOOTSTRAP.read_text()
+        self.assertEqual(template.count(PIN), 1)
+        digest = sha256(b'synthetic-subject').hexdigest()
+        r, data = self.render_preview('bootstrap', digest)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(data, template.replace(PIN, digest).encode())
+        self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
+        for bad in (digest.upper(), digest[:-1], digest + '0', 'g' * 64, '', "' OR true --" + 'a' * 52):
+            r, data = self.render_preview('bootstrap', bad)
+            self.assertEqual(r.returncode, 1, bad); self.assertIsNone(data, bad); self.assertNotIn(bad or 'x', r.stdout)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('render_preview', RENDER_PREVIEW); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        self.assertEqual(mod.render_bootstrap('a ' + PIN + ' b', digest), 'a ' + digest + ' b')
+        for t in ('no placeholder', PIN + PIN, PIN + ' and ' + PIN):
+            with self.assertRaises(SystemExit): mod.render_bootstrap(t, digest)
+
+    def test_render_preview_readback(self):
+        r, data = self.render_preview('readback')
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(data, PREVIEW_READBACK.read_bytes())
+        self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
+        r, _ = self.render_preview('other')
+        self.assertEqual(r.returncode, 1)
+
+    def test_bootstrap_template_holds_c10_definer_only_inside(self):
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        self.assertFalse(any(l.lstrip().startswith('\\') for l in unit.splitlines()))
+        self.assertEqual(unit.count('SELECT pg_advisory_xact_lock(63010, 2);'), 1)
+        grant = unit.index('GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;')
+        revoke = unit.index('REVOKE c10_definer FROM CURRENT_USER;')
+        self.assertEqual((unit.count('GRANT c10_definer'), unit.count('REVOKE c10_definer')), (1, 1))
+        self.assertLess(unit.index('migration owner already holds c10_definer INHERIT/SET'), grant)
+        self.assertLess(grant, unit.index('PERFORM api._publish_synthetic_unit('))
+        self.assertLess(unit.index('PERFORM api._publish_synthetic_unit('), revoke)
+        self.assertLess(revoke, unit.index('temporary c10_definer grant not revoked'))
+        for word in ('BEGIN;', 'COMMIT', 'ROLLBACK', 'auth.users WHERE email', '@'):
+            self.assertNotIn(word, unit.split('\n-- Read-back')[0].split('SELECT pg_advisory_xact_lock')[1], word)
+
 class ReleaseRehearsal(unittest.TestCase):
     """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""
     def test_batches_and_drills(self):

@@ -14,11 +14,17 @@ import { verifiedTls } from './remote-tls.mjs';
 const LEDGER = 'SELECT count(*)::int AS n, max(sequence)::int AS m FROM foundation.migration';
 const text = e => String(e?.message ?? e);
 
+// The one connection shape of the remote path (also used by readonly-query.mjs): verified TLS against the given authority with the host name
+// checked, SCRAM required, one connection, no prepared statements. verifiedTls refuses an address or a malformed authority before any socket.
+export function remoteConnection(env, ca) {
+  return postgres({ host: env.PGHOST, port: Number(env.PGPORT), user: env.PGUSER, database: env.PGDATABASE, max: 1, onnotice: () => {},
+    password: env.PGPASSWORD, ssl: verifiedTls(ca, env.PGHOST), require_auth: 'scram-sha-256', prepare: false });
+}
+
 export async function applyRemote(env, ca, unit) {
   let sql, sent = false, committed = false;
   try {
-    sql = postgres({ host: env.PGHOST, port: Number(env.PGPORT), user: env.PGUSER, database: env.PGDATABASE, max: 1, onnotice: () => {},
-      password: env.PGPASSWORD, ssl: verifiedTls(ca, env.PGHOST), require_auth: 'scram-sha-256', prepare: false });
+    sql = remoteConnection(env, ca);
     const [before] = await sql.unsafe(LEDGER).simple();
     console.log(`ledger before apply: count ${before.n}, max sequence ${before.m}`);
     sent = true;
