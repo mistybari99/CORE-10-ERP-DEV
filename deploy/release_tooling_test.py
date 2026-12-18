@@ -566,16 +566,55 @@ CI_STEPS = ['Check trigger and runner identity', 'Check out the commit under tes
             'Release tooling self-test (batch renderer, Protected DEV deploy and database workflows; no credentials)',
             'Supabase release rehearsal and Worker equivalence (deploy/release-check.py)']
 
+CI_TEST_HEAD = """      - name: Test the head itself (for a pull request, the merge commit must carry the head's tree)
+        run: |
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            test "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$TESTED_SHA^{tree}")"
+            git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"
+            git checkout -q --detach "$TESTED_SHA"
+          fi
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+"""
+CI_UPLOAD = """      - name: Keep the part receipt for the gate job (one day, this run only)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: part-${{ matrix.part }}
+          path: out/${{ matrix.part }}/
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+"""
+CI_DOWNLOAD = """      - name: Collect the part receipts of this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: part-*
+          path: collected
+"""
+CI_PART_STEPS = CI_STEPS[:2] + ["Test the head itself (for a pull request, the merge commit must carry the head's tree)"] + CI_STEPS[3:6] + [
+    'PostgreSQL suite, part ${{ matrix.part }}', 'Keep the part receipt for the gate job (one day, this run only)']
+CI_REST_STEPS = CI_STEPS[:10] + ["tools/verify.py commands other than tests/postgres.py (with verify.py's pinned toolchain check)",
+                                 'b01 gate shape (tests/test_b01_gate.py)'] + CI_STEPS[11:]
+CI_GATE_STEPS = CI_PART_STEPS[:4] + ['Join negative tests (missing, duplicate, stale, failed or misplaced part; omitted or failed case)',
+                                     'Collect the part receipts of this run',
+                                     "Join the parts and validate the joined receipt strictly; require every part and 'rest' to have passed"]
+
 class CiWorkflow(unittest.TestCase):
     """Q00 (Owner approval CORE10_OWNER_APPROVAL_CI_ON_PR_2026-12-12): CI on pull requests to the canonical branch, test-only."""
     def setUp(self):
         self.text = CI_WORKFLOW.read_text()
         self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
-        body = self.code.split('\njobs:\n  verify:\n', 1)[1]
-        raw = re.split(r'(?m)^      - ', body.split('    steps:\n', 1)[1])
-        self.assertEqual(raw[0], '')
-        self.unnamed = [r for r in raw[1:] if not r.startswith('name: ')]
-        self.steps = ['      - ' + r for r in raw[1:]]
+        # H-10.3 (PR #98): the jobs verify (the old single job, kept, not required), part, rest and gate. Each job's block and steps
+        # are read on their own, so every check below still sees verify exactly as before, and the new jobs are held to the same rules.
+        split = re.split(r'(?m)^  (\S+):\n', self.code.split('\njobs:\n', 1)[1])
+        self.assertEqual(split[0], '')
+        self.jobs = dict(zip(split[1::2], split[2::2]))
+        self.job_steps, self.unnamed = {}, []
+        for name, block in self.jobs.items():
+            raw = re.split(r'(?m)^      - ', block.split('    steps:\n', 1)[1])
+            self.assertEqual(raw[0], '')
+            self.unnamed += [r for r in raw[1:] if not r.startswith('name: ')]
+            self.job_steps[name] = ['      - ' + r for r in raw[1:]]
+        self.steps = self.job_steps['verify']
 
     def test_triggers_exact(self):
         on = re.search(r'^on:\n((?:  .*\n|\n)+?)(?=^\S)', self.code, re.M).group(1)
@@ -604,42 +643,87 @@ class CiWorkflow(unittest.TestCase):
                 self.assertEqual(self.code.count('wrangler deploy'), self.code.count('wrangler deploy --dry-run'), 'only dry runs')
                 continue
             self.assertNotIn(word, self.code, word)
-        self.assertEqual(self.code.count('persist-credentials: false'), 1)
-        self.assertEqual(self.code.count('uses: '), 1)   # the one pinned checkout action
+        # one pinned checkout action per job, without persisted credentials; the only other actions are the pinned artifact pair that
+        # carries the part receipts of this run from 'part' to 'gate'
+        checkout = 'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
+        actions = {'verify': [checkout], 'part': [checkout, 'uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'],
+                   'rest': [checkout], 'gate': [checkout, 'uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093']}
+        for name, block in self.jobs.items():
+            self.assertEqual(re.findall(r'(?m)\buses: \S+', block), actions[name], name)
+            self.assertEqual(block.count('persist-credentials: false'), 1, name)
+        self.assertEqual(self.code.count('uses: '), 6)
 
     def test_identity_first_and_exact(self):
-        self.assertEqual(self.steps[0], CI_GATE)
-        self.assertEqual(self.steps[1], CI_CHECKOUT)
-        self.assertTrue(self.steps[2].startswith(CI_CONFIRM_HEAD), self.steps[2][:400])
+        for name in ('verify', 'part', 'rest', 'gate'):
+            steps = self.job_steps[name]
+            self.assertEqual(steps[0], CI_GATE, name)
+            self.assertEqual(steps[1], CI_CHECKOUT, name)
+            if name in ('verify', 'rest'):
+                self.assertTrue(steps[2].startswith(CI_CONFIRM_HEAD), steps[2][:400])
+            else:
+                self.assertEqual(steps[2], CI_TEST_HEAD, name)
+        self.assertEqual(self.job_steps['rest'][2], self.steps[2])   # the candidate tree and allow-list check, byte for byte
 
     def test_no_conditional_or_tolerated_step(self):
-        # a skipped or failure-tolerant job or step would show a green check without verification
-        self.assertNotRegex(self.code, r'''(?mi)^\s*(-\s*)?['"]?\s*(if|continue-on-error)\s*['"]?\s*:''', 'conditional or tolerated job/step')
-        self.assertEqual(re.findall(r'(?m)^  (\S+):', self.code.split('\njobs:\n', 1)[1]), ['verify'])   # one job
-        self.assertEqual(re.findall(r'(?m)^    (\S+):', self.code.split('\njobs:\n', 1)[1]), ['runs-on', 'timeout-minutes', 'env', 'steps'])
-        # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case)
+        # a skipped or failure-tolerant job or step would show a green check without verification. H-10.3 (PR #98), control N-078 M1:
+        # exactly one job-level exception. 'gate' runs always() so that a failed, skipped or cancelled part or 'rest' turns it red (a
+        # skipped required job would count as passing). 'verify' is not tolerated: with continue-on-error a dispatch run whose verify
+        # failed would conclude success, and both Protected DEV release workflows accept such a run. No step is conditional or tolerated.
+        self.assertEqual(re.findall(r'''(?mi)^\s*(?:-\s*)?['"]?\s*(?:if|continue-on-error)\s*['"]?\s*:.*$''', self.code),
+                         ['    if: always()'])
+        self.assertEqual(list(self.jobs), ['verify', 'part', 'rest', 'gate'])
+        keys = {'verify': ['runs-on', 'timeout-minutes', 'env', 'steps'],
+                'part': ['strategy', 'runs-on', 'timeout-minutes', 'env', 'steps'],
+                'rest': ['runs-on', 'timeout-minutes', 'env', 'steps'],
+                'gate': ['needs', 'if', 'runs-on', 'timeout-minutes', 'env', 'steps']}
+        for name, block in self.jobs.items():
+            self.assertEqual(re.findall(r'(?m)^    (\S+):', block), keys[name], name)
+        self.assertNotIn('continue-on-error', self.jobs['verify'])
+        self.assertTrue(self.jobs['gate'].startswith('    needs: [part, rest]\n    if: always()\n'), self.jobs['gate'][:80])
+        # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case); 'rest'
+        # carries the byte-identical copy
         allow = [l for l in self.code.splitlines() if '|| true' in l]
-        self.assertEqual(len(allow), 1); self.assertTrue(allow[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), allow[0][:120])
+        self.assertEqual(len(allow), 2); self.assertEqual(allow[0], allow[1])
+        self.assertIn(allow[0], self.jobs['verify']); self.assertIn(allow[0], self.jobs['rest'])
+        self.assertTrue(allow[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), allow[0][:120])
         self.assertTrue(allow[0].endswith("' || true)\""), allow[0][-40:])
         rest = self.code.replace(allow[0], '')
-        for word in ('always()', 'failure()', 'cancelled()', '|| true', 'set +e', '|| :', 'exit 0'):
+        self.assertEqual(rest.count('always()'), 1)   # the gate's job-level if only
+        rest = rest.replace('    if: always()\n', '')
+        for word in ('always()', 'failure()', 'cancelled()', 'success()', '|| true', 'set +e', '|| :', 'exit 0'):
             self.assertNotIn(word, rest, word)
-        # the only other '||' are the two pinned TESTED_SHA expressions and the allow-list's own fail-closed 'test -z ... || { ...; exit 1; }'
-        ors = [l.strip() for l in rest.splitlines() if '||' in l]
-        self.assertEqual(ors, ['TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}'] * 2
-                         + ['test -z "$changed" || { printf \'Unexpected change: %s\\n\' $changed; exit 1; }'])
-        # in the verification steps no shell construct that hides a failing command from bash -e
-        for st in self.steps[3:]:
-            self.assertNotRegex(st.split('\n', 1)[1], r'(?m)&&|\|\||^\s*!\s|\bif\b|\bthen\b|\buntil\b|\bwhile\b|\btrap\b|set\s+[+-]', st[:80])
+        # the only other '||' are the pinned TESTED_SHA expressions (two in each job) and the allow-list's own fail-closed
+        # 'test -z ... || { ...; exit 1; }' in verify and its copy in rest
+        tested = 'TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}'
+        fail = 'test -z "$changed" || { printf \'Unexpected change: %s\\n\' $changed; exit 1; }'
+        expect = {'verify': [tested] * 2 + [fail], 'part': [tested] * 2, 'rest': [tested] * 2 + [fail], 'gate': [tested] * 2}
+        for name, block in self.jobs.items():
+            self.assertEqual([l.strip() for l in block.replace(allow[0], '').splitlines() if '||' in l], expect[name], name)
+        # in the verification steps of every job no shell construct that hides a failing command from bash -e
+        # (the two artifact steps run no shell; each is pinned whole)
+        for name, steps in self.job_steps.items():
+            for st in steps[3:]:
+                if 'run:' not in st:
+                    self.assertIn(st, (CI_UPLOAD, CI_DOWNLOAD), st[:80])
+                    continue
+                self.assertNotRegex(st.split('\n', 1)[1], r'(?m)&&|\|\||^\s*!\s|\bif\b|\bthen\b|\buntil\b|\bwhile\b|\btrap\b|set\s+[+-]', st[:80])
+        self.assertEqual(sum(st in (CI_UPLOAD, CI_DOWNLOAD) for steps in self.job_steps.values() for st in steps), 2)
 
     def test_steps_pinned(self):
         # every verification step runs, in this order, on both triggers; nothing after the confirm step re-checks out another commit
         self.assertEqual(self.unnamed, [])   # every step is named, so none can hide inside another's text
         self.assertEqual([st.split('\n')[0][14:] for st in self.steps], CI_STEPS)
-        for st in self.steps[3:]:
-            self.assertNotIn('${{', st); self.assertNotRegex(st, r'(?i)github_sha|github\.')
-            self.assertNotRegex(st, r'\bgit\s+(-\S+\s+)*(checkout|switch|reset|restore|worktree|stash|pull|fetch|merge|rebase|cherry-pick|am|apply|update-ref|symbolic-ref|read-tree)\b', st[:80])
-        self.assertEqual(self.code.count('git checkout'), 1)
+        for name, names in (('part', CI_PART_STEPS), ('rest', CI_REST_STEPS), ('gate', CI_GATE_STEPS)):
+            self.assertEqual([st.split('\n')[0][14:] for st in self.job_steps[name]], names, name)
+        # in the new jobs the only expressions after the first three steps are the matrix part and the two needed results
+        allowed = {'verify': set(), 'rest': set(), 'part': {'matrix.part'}, 'gate': {'needs.part.result', 'needs.rest.result'}}
+        for name, steps in self.job_steps.items():
+            for st in steps[3:]:
+                self.assertLessEqual(set(re.findall(r'\$\{\{\s*([^}]*?)\s*\}\}', st)), allowed[name], st[:80])
+                self.assertNotRegex(st, r'(?i)github_sha|github\.')
+                self.assertNotRegex(st, r'\bgit\s+(-\S+\s+)*(checkout|switch|reset|restore|worktree|stash|pull|fetch|merge|rebase|cherry-pick|am|apply|update-ref|symbolic-ref|read-tree)\b', st[:80])
+        for name, block in self.jobs.items():
+            self.assertEqual(block.count('git checkout'), 1, name)   # in the confirm or test-head step only
         # the confirm step is pinned whole: the head checks, then the allow-list, then exactly these four lines
         tail = self.steps[2][len(CI_CONFIRM_HEAD):].splitlines()
         self.assertTrue(tail[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), tail[0][:100])
@@ -649,7 +733,7 @@ class CiWorkflow(unittest.TestCase):
 
     def test_untrusted_event_fields_only_through_env(self):
         # no expression inside a run script, and of the pull request only number, head sha, head repo id, base ref and base sha
-        for step in self.steps:
+        for step in [st for steps in self.job_steps.values() for st in steps]:
             if 'run: |' in step:
                 self.assertNotIn('${{', step.split('run: |', 1)[1], step[:80])
         used = set(re.findall(r'github\.event\.pull_request\.([\w.]+)', self.code))
@@ -945,11 +1029,16 @@ class ReleaseGateBehaviour(unittest.TestCase):
         that producer, so a change to it (a dispatch-only change) cannot silently leave the gate reading nothing or something else."""
         b01 = (WORKFLOW.parents[2] / '.github/workflows/b01.yml').read_text()
         self.assertIn('\njobs:\n  verify:\n', b01)
-        for line in ('PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}', 'parents="$(git rev-list --parents -n 1 HEAD)"',
-                     """printf 'Merge commit and parents: %s; payload base %s\\n' "$parents" "$PR_BASE_SHA\"""",
-                     'git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"'):
-            self.assertEqual(b01.count(line), 1, line)
-        self.assertLess(b01.index('printf \'Merge commit and parents'), b01.index('git merge-base --is-ancestor "$PR_BASE_SHA"'))
+        # H-10.3 (PR #98): the gate reads the log of the job named verify; that job's block holds each producer line exactly once.
+        # 'rest' carries the byte-identical confirm step, and 'part' and 'gate' test the same base on their own runners.
+        verify = b01.split('\njobs:\n  verify:\n', 1)[1].split('\n  part:\n', 1)[0]
+        total = {'PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}': 4, 'parents="$(git rev-list --parents -n 1 HEAD)"': 2,
+                 """printf 'Merge commit and parents: %s; payload base %s\\n' "$parents" "$PR_BASE_SHA\"""": 2,
+                 'git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"': 4}
+        for line, count in total.items():
+            self.assertEqual(verify.count(line), 1, line)
+            self.assertEqual(b01.count(line), count, line)
+        self.assertLess(verify.index('printf \'Merge commit and parents'), verify.index('git merge-base --is-ancestor "$PR_BASE_SHA"'))
 
     def test_runner_closure_is_denied(self):
         """The fast-forward path only accepts product paths; derive the real runner / selection closure from the repository and check
