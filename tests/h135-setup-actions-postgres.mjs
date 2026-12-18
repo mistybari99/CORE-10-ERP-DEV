@@ -57,14 +57,14 @@ const empty=d=>Object.keys(d).length===0;
 const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
 const call=async(who,op,body)=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body});
 const now=(ms=0)=>new Date(Date.now()+ms).toISOString();
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const facts=async(who,A,actions)=>{const r=await call(who,'my_authority',{tenant_id:A.T,scope_id:A.R,input:{actions}});
   return {status:r.status,body:r.body,rows:Object.fromEntries((r.body?.rows??[]).map(x=>[x.action_key,{fact:x.fact,allowed:x.allowed}]))};};
 const registry=async()=>(await admin`SELECT action_key,subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action
   WHERE action_key IN ${admin(FOUR)} ORDER BY action_key COLLATE "C"`).map(r=>[r.action_key,r.subject_kind,r.handler,r.handler_migration,r.state,r.first_owner_default]);
 const workClass=async()=>(await admin`SELECT action_key||':'||work_class||':'||array_to_string(handlers,',')||':'||handler_migration AS r
   FROM sas.action_work_class WHERE action_key IN ${admin(FOUR)} ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-const grantInput=(principal,action)=>({subject_id:principal,action_key:action,valid_from:now(1000),valid_to:now(7*86_400_000),effect:'ALLOW',delegable:false});
+// valid_from one second in the past (051 grant_authority admits up to 5 s back), so the grant is current at once: no sleep
+const grantInput=(principal,action)=>({subject_id:principal,action_key:action,valid_from:now(-1000),valid_to:now(7*86_400_000),effect:'ALLOW',delegable:false});
 let ok=false;
 try{
   const {A}=await setup({A:['owner','staff','denied','grantee'],B:['outsider']});
@@ -148,7 +148,6 @@ try{
       o.grants[a]={status:g.body?.status,code:g.body?.code,replay:again.body?.status};
       ok(g.status===200&&g.body?.status==='COMMITTED'&&typeof g.body?.receipt?.grant_id==='string','GrantAuthority commits '+a);
       ok(again.body?.status==='REPLAYED'&&again.body?.receipt?.grant_id===g.body?.receipt?.grant_id,'the same key replays '+a);}
-    await sleep(1200);
     const f=await facts('grantee',A,FOUR);o.facts=f.rows;
     ok(FOUR.every(k=>f.rows[k]?.fact==='ROOT_ALLOW_FACT'&&f.rows[k].allowed===true),'the grantee now holds each of the four');
   });
