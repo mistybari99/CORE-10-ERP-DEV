@@ -4651,7 +4651,9 @@ SPEC['h135_setup_actions_postgres'] = {'pass': [], 'other': {}, 'whole': _h135_s
 PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_signed_in_sees_workspace": "PASS", "E2_catalog_and_reads": "PASS",
                            "E3_setup_commands": "PASS", "E4_parties_items_units": "PASS", "E5_settings": "PASS", "E6_people_and_access": "PASS",
                            "E7_excluded_actions_stay_refused": "PASS", "P0_unrendered_template_refused": "PASS", "P1_unarmed_refused": "PASS",
-                           "P2_wrong_digest_refused": "PASS", "P3_anonymous_sign_in_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
+                           "P2_wrong_digest_refused": "PASS", "P2b_unprefixed_digest_refused": "PASS", "P3_anonymous_sign_in_refused": "PASS",
+                           "P3b_reserved_domain_refused": "PASS", "P3c_deleted_sign_in_refused": "PASS", "P3d_banned_sign_in_refused": "PASS",
+                           "P3e_no_email_sign_in_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
                            "P4b_definer_already_held_refused": "PASS", "P5_right_digest_bootstrap_as_hosted_shaped_owner": "PASS",
                            "P6_second_run_writes_nothing": "PASS", "P7_new_principal_path_and_drift": "PASS", "R1_readback_before_read_only": "PASS",
                            "R2_readback_after": "PASS"}

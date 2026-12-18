@@ -586,8 +586,75 @@ class PreviewTooling(unittest.TestCase):
         self.assertLess(grant, unit.index('PERFORM api._publish_synthetic_unit('))
         self.assertLess(unit.index('PERFORM api._publish_synthetic_unit('), revoke)
         self.assertLess(revoke, unit.index('temporary c10_definer grant not revoked'))
-        for word in ('BEGIN;', 'COMMIT', 'ROLLBACK', 'auth.users WHERE email', '@'):
-            self.assertNotIn(word, unit.split('\n-- Read-back')[0].split('SELECT pg_advisory_xact_lock')[1], word)
+        body = unit.split('\n-- Read-back')[0].split('SELECT pg_advisory_xact_lock')[1]
+        for word in ('BEGIN;', 'COMMIT', 'ROLLBACK', 'auth.users WHERE email'):
+            self.assertNotIn(word, body, word)
+        self.assertNotRegex(body, r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]')   # no email address (the shared block has only the '@' of its domain pattern)
+
+ELIGIBILITY_OPEN, ELIGIBILITY_CLOSE = '-- >>> preview owner eligibility', '-- <<< preview owner eligibility'
+
+class PreviewRound2(unittest.TestCase):
+    """G-15.1 round 2 (non-author review of #106): S1 the bootstrap refuses a matched sign-in that is not eligible, by ONE eligibility
+    definition shared verbatim with the readback; S2 the Owner pick is a prefixed digest and the readback prints rows only for eligible
+    sign-ins (counts for the rest, no created day); NIT 2 a server error prints its SQLSTATE only; NIT 1 known side-effect functions are
+    refused by readonly-query.mjs (code text and dollar-quoted bodies; strings and comments are not code)."""
+    @staticmethod
+    def blocks(text):
+        out, i = [], 0
+        while True:
+            a = text.find(ELIGIBILITY_OPEN, i)
+            if a < 0: return out
+            b = text.index(ELIGIBILITY_CLOSE, a); out.append(text[a:b + len(ELIGIBILITY_CLOSE)]); i = b + 1
+
+    def test_one_eligibility_definition(self):
+        boot, rb = self.blocks(PREVIEW_BOOTSTRAP.read_text()), self.blocks(PREVIEW_READBACK.read_text())
+        self.assertEqual((len(boot), len(rb)), (1, 2))
+        self.assertTrue(all(b == boot[0] for b in rb), 'the readback and the bootstrap must share the eligibility block verbatim')
+        blk = boot[0]
+        for needle in ("encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick",
+                       "x.j->>'deleted_at'", "x.j->>'banned_until'", "'(^|\\.)(test|example|invalid|localhost)$'", "'(^|\\.)example\\.(com|net|org)$'",
+                       "NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible"):
+            self.assertIn(needle, blk, needle)
+
+    def test_pick_is_prefixed_everywhere(self):
+        boot, rb = PREVIEW_BOOTSTRAP.read_text(), PREVIEW_READBACK.read_text()
+        for text in (boot, rb):
+            self.assertNotRegex(text, r"sha256\(convert_to\(u\.id::text")   # never the bare sha256(id)
+        self.assertIn('WHERE e.pick = c_owner_pin', boot)
+        self.assertIn('PREVIEW_OWNER_NOT_ELIGIBLE', boot)
+        self.assertLess(boot.index('PREVIEW_OWNER_ANONYMOUS'), boot.index("RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_ELIGIBLE"))
+        self.assertIn("CORE10/preview-owner/v1/", RENDER_PREVIEW.read_text())   # the renderer documents the form
+
+    def test_readback_lists_only_eligible(self):
+        rb = PREVIEW_READBACK.read_text()
+        self.assertNotIn('created_day', rb); self.assertNotIn('email_domain_class', rb.split('\nBEGIN READ ONLY;')[1])
+        self.assertIn(' WHERE f.eligible\n', rb)
+        self.assertIn('AS last_sign_in_day_utc', rb)
+        for count in ('users_listed', 'users_anonymous', 'users_reserved_domain', 'users_no_email', 'users_deleted', 'users_banned'):
+            self.assertIn('AS ' + count, rb)
+
+    def check(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/'unit.sql'; f.write_text(text)
+            return subprocess.run(['node', str(READONLY), '--check', str(f)], capture_output=True, text=True, cwd=root)
+
+    def test_side_effect_functions_refused(self):
+        names = ['pg_terminate_backend(1)', 'PG_CANCEL_BACKEND(1)', 'pg_advisory_lock(1)', 'pg_advisory_lock_shared(1)', 'pg_try_advisory_lock(1)',
+                 'pg_advisory_xact_lock(1)', 'pg_advisory_unlock_all()', 'pg_try_advisory_xact_lock_shared(1)', "dblink('x','y')", "dblink_exec('x')",
+                 'lo_import(1)', 'lo_unlink(1)', "set_config('a','b',true)", "pg_notify('c','p')", "nextval('s')", "SetVal('s', 1)", 'pg_catalog.setval ( 1 )']
+        for n in names:
+            for wrap in ('BEGIN READ ONLY;\nSELECT %s;\nROLLBACK;\n', 'BEGIN READ ONLY;\nDO $b$ BEGIN PERFORM %s; END $b$;\nROLLBACK;\n',
+                         'BEGIN READ ONLY;\nSELECT 1 WHERE EXISTS (SELECT %s);\nROLLBACK;\n'):
+                r = self.check(wrap % n)
+                self.assertEqual(r.returncode, 1, (n, wrap)); self.assertIn('readonly-query: REFUSED - the unit calls a side-effect function', r.stderr, n)
+        # the same words inside strings, comments or quoted identifiers are not calls
+        ok = "BEGIN READ ONLY;\n-- set_config( nextval(\nSELECT 'pg_notify(x)' AS t, \"setvalue\" AS c /* dblink( */ FROM (SELECT 1 AS \"setvalue\") q;\nROLLBACK;\n"
+        r = self.check(ok); self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_server_error_prints_sqlstate_only(self):
+        src = READONLY.read_text()
+        self.assertNotIn('e.message', src)
+        self.assertIn('REFUSED BY THE SERVER - SQLSTATE ', src)
 
 class ReleaseRehearsal(unittest.TestCase):
     """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""
