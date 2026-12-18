@@ -4590,10 +4590,10 @@ SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
 # H-2.1 hosted demo marker (migration 107; CORE10 control H-13.1..H-13.3 as cut by the Owner's H-13.5 (2026-12-18 19:22); design
 # docs/H-2.1_DEMO_MARKER_DESIGN.md section 6): receipt key h21_demo_marker_postgres of tests/postgres.py, fail-closed. Exactly the keys
 # h21_demo_marker_postgres ('pass'), h21_demo_marker_cases and h21_demo_marker_not_run; the case map is pinned exactly from the measured run
-# (a dropped, unlisted, failed or downgraded case fails); T08 (revocation) and T18 (operational seal) are NOT_RUN because H-13.5 keeps
+# (a dropped, unlisted, failed or downgraded case fails); T09b is review L-1 (identity readable by the owner only); T08 (revocation) and T18 (operational seal) are NOT_RUN because H-13.5 keeps
 # those parts out of 107, and the NOT_RUN cases are exactly the keys of h21_demo_marker_not_run, each with a non-empty re-entry list. The
 # design's T16, T17 and T21-T23 are release-check / renderer / tooling drills of their own units and are not part of this suite.
-H21_CASES = {"H21-T01": "PASS", "H21-T02": "PASS", "H21-T03": "PASS", "H21-T04": "PASS", "H21-T05": "PASS", "H21-T06": "PASS", "H21-T07": "PASS", "H21-T08": "NOT_RUN", "H21-T09": "PASS", "H21-T10": "PASS", "H21-T11": "PASS", "H21-T12": "PASS", "H21-T13": "PASS", "H21-T14": "PASS", "H21-T15": "PASS", "H21-T18": "NOT_RUN", "H21-T19": "PASS", "H21-T20": "PASS"}
+H21_CASES = {"H21-T01": "PASS", "H21-T02": "PASS", "H21-T03": "PASS", "H21-T04": "PASS", "H21-T05": "PASS", "H21-T06": "PASS", "H21-T07": "PASS", "H21-T08": "NOT_RUN", "H21-T09": "PASS", "H21-T09b": "PASS", "H21-T10": "PASS", "H21-T11": "PASS", "H21-T12": "PASS", "H21-T13": "PASS", "H21-T14": "PASS", "H21-T15": "PASS", "H21-T18": "NOT_RUN", "H21-T19": "PASS", "H21-T20": "PASS"}
 
 
 def _h21_demo_marker(entry, gate):

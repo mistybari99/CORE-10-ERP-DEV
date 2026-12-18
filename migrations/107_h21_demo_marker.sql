@@ -14,9 +14,11 @@
 --
 -- Rulings applied: Q1 the hosted provisioner shape is the existing c10_synthetic_provisioner with EXACTLY ONE pg_auth_members row: member =
 -- the owner of foundation.synthetic_isolation_marker (a non-superuser), grantor = OID 10, ADMIN true, INHERIT false, SET false; NOLOGIN, no
--- attribute, a member of nothing; no separate role. Q2 both ways: arm stamps system_identifier from pg_control_system() when the caller may
--- execute it, else NULL. A binding with a non-NULL system_identifier is live only while the same value is readable (unreadable now = not
--- live, never an error). Q2 FALLBACK: a binding armed with NULL rests on the database OID and the provisioner role OID. Q4: valid_until is
+-- attribute, a member of nothing; no separate role. Q2 both ways: arm stamps system_identifier from pg_control_system() when the caller
+-- (the owner) AND c10_definer may both execute it, else NULL (review L-1: c10_definer evaluates every api read and the 072 gate, so a
+-- value the owner alone can read, e.g. through pg_monitor, is not stamped). A binding with a non-NULL system_identifier is live only while
+-- the same value is readable by the caller and c10_definer (unreadable now = not live, never an error). Q2 FALLBACK: a binding armed with
+-- NULL rests on the database OID and the provisioner role OID. Q4: valid_until is
 -- after now and at most 90 days ahead (arm and the binding stamp refuse otherwise, 22023); arming again appends epoch + 1 and only the
 -- highest epoch counts; api.demo_environment_status() returns the end date for the Project status screen.
 -- NOT in 107 (H-13.5: later units, not now): the operational seal (Q6), revocation, the Worker digest check / gate overload (Q5, design
@@ -66,7 +68,10 @@
 -- (or a superuser) can alter its own database: disable triggers, write rows (039 limit 1). (c) The transaction-local token and the
 -- advisory lock are accident guards only (R6): the owner could set both; deployment control (only the protected workflow holds the
 -- database password) is the boundary at arm time, as for any migration. (d) Without revocation (deferred), a binding ends only at its
--- valid_until or when a later epoch replaces it.
+-- valid_until or when a later epoch replaces it. (e) The system_identifier is stamped only while c10_definer may execute
+-- pg_control_system(); on a hosted project where it may not, every binding rests on the two OIDs (the Q2 fallback) and the separation of a
+-- copied project rests on them alone (limit (a)). Granting or revoking that privilege later changes liveness: a binding stamped while it
+-- was readable is not live once it is not (fail closed), and a re-arm is needed after such a change.
 -- No function outside api is SECURITY DEFINER (the 039 invariant: exactly the two settings-audit pairing checks and the enforcement
 -- revalidation). Standard-SQL bodies are bound at creation, so the restricted definer needs no USAGE on schema foundation to evaluate the
 -- use-time predicate; it gets SELECT on the binding table (USING true) and EXECUTE on the read predicates only.
@@ -130,12 +135,17 @@ ALTER TABLE foundation.demo_environment_binding FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON foundation.demo_environment_binding FROM PUBLIC;
 
 -- ---------------------------------------------------------------- 3. the server-attested identity and the pure comparison (Q2)
--- system_identifier from pg_control, or NULL when the caller may not execute pg_control_system() (checked first: the call is never
--- attempted without the privilege, so an unreadable identity is NULL, not an error). Reads pg_catalog only.
+-- system_identifier from pg_control, or NULL unless BOTH the caller AND c10_definer may execute pg_control_system() (checked first: the
+-- call is never attempted without the privilege, so an unreadable identity is NULL, not an error). c10_definer evaluates every api read
+-- and the 072 gate, so a value only the owner can read is never stamped at arm time and never seen at use time (review L-1: otherwise an
+-- owner holding pg_monitor would stamp a value the definer cannot read, and the armed marker would be live for the owner but HELD for the
+-- console). Reads pg_catalog only.
 CREATE FUNCTION foundation.demo_system_identifier() RETURNS bigint
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
 BEGIN
-    IF NOT has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE') THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='c10_definer')
+       OR NOT has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')
+       OR NOT has_function_privilege('c10_definer', 'pg_catalog.pg_control_system()', 'EXECUTE') THEN
         RETURN NULL;
     END IF;
     RETURN (SELECT c.system_identifier FROM pg_control_system() c);
@@ -274,7 +284,7 @@ REVOKE ALL ON FUNCTION foundation.require_demo_release_unit() FROM PUBLIC;
 
 CREATE FUNCTION foundation.arm_demo_environment(p_project_ref text, p_commit text, p_valid_until timestamptz) RETURNS char(64)
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog AS $$
-DECLARE prov oid; mk uuid; mk_prov oid; d char(64);
+DECLARE prov oid; mk uuid; mk_prov oid; d char(64); sid bigint;
 BEGIN
     PERFORM foundation.require_demo_release_unit();
     IF foundation.synthetic_provisioner_oid() IS NOT NULL THEN
@@ -305,10 +315,14 @@ BEGIN
     INSERT INTO foundation.demo_environment_binding (id, marker_id, epoch, database_oid, provisioner_oid, system_identifier, project_ref_claim,
                                                      deployment_commit, valid_until, created_at, binding_digest)
     VALUES (gen_random_uuid(), mk, 1, 0, 0, NULL, p_project_ref, p_commit, p_valid_until, clock_timestamp(), repeat('0', 64))
-    RETURNING binding_digest INTO d;
+    RETURNING binding_digest, system_identifier INTO d, sid;
     PERFORM set_config('core10.demo_environment_write', '', true);
     IF foundation.live_synthetic_marker() IS DISTINCT FROM mk THEN
         RAISE EXCEPTION 'the armed marker is not live' USING ERRCODE='55000';
+    END IF;
+    -- live as c10_definer sees it too (L-1): a stamped system_identifier must be one the definer can read
+    IF sid IS NOT NULL AND NOT has_function_privilege('c10_definer', 'pg_catalog.pg_control_system()', 'EXECUTE') THEN
+        RAISE EXCEPTION 'the binding carries a system_identifier c10_definer cannot read; the marker would be HELD for the console' USING ERRCODE='55000';
     END IF;
     RETURN d;
 END $$;
