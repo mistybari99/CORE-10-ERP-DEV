@@ -13,7 +13,8 @@
 //   UA-05 below the workspace root (C-001 GrantAuthority, 051 scope_id below TENANT): grant_places lists the current places below the root
 //         (entity, business, site) with plain labels to a GrantAuthority holder at the root, and to nobody else; grant_authority_below_root
 //         commits a grant at one site (receipt, replay), the grantee holds a SCOPED_ALLOW_FACT at that site and nothing at the root (R-08
-//         inheritance OFF); another tenant's place and an unauthorized caller are refused and write no grant, receipt or audit.
+//         inheritance OFF); another tenant's place, a same-tenant member without GrantAuthority and a holder of a DELEGATED GrantAuthority
+//         (the writer's 040 _prove wants a root fact) are refused, and the refusals write nothing.
 // Usage: node ui/tests/ui-b02a-postgres.mjs <unix-socket-dir> <database>
 import {uiHarness,one,refusal} from './lib-ui.mjs';
 import {createWorkspaceConsoleRoute} from '../../src/workspace-console-route.ts';
@@ -137,9 +138,21 @@ try{
     const c2=await census();
     const cross=await call('owner','grant_authority_below_root',{...base,input:{...input,place_id:B.R},idempotency_key:key('x')});
     o.cross=cross.body;ok(cross.status===422&&cross.body.code==='refused_invalid','another tenant place refused');
-    const denied=await call('other','grant_authority_below_root',{...base,input:{...input,subject_id:H.P.owner},idempotency_key:key('d')});
-    o.denied=denied.body;ok(denied.body.code==='not_authorized','unauthorized caller refused');
-    o.refusedChanged=delta(c2,await census());ok(Object.keys(o.refusedChanged).every(t=>t==='iam.scope_decision'),'refusals write no grant, receipt or audit');
+    const denied=await call('staff','grant_authority_below_root',{...base,input:{...input,subject_id:H.P.other},idempotency_key:key('d')});
+    o.denied=denied.body;ok(denied.body.code==='not_authorized','same-tenant member without GrantAuthority refused');
+    o.refusedChanged=delta(c2,await census());ok(empty(o.refusedChanged),'refusals write nothing');
+    // a DELEGATED GrantAuthority at the root: neither the place list nor the writer admits it (040 _prove: root fact only)
+    const dg=await call('owner','grant_authority',{...base,input:{subject_id:H.P.other,action_key:'GrantAuthority',valid_from:now(1000),valid_to:now(86_400_000),effect:'ALLOW',delegable:true},idempotency_key:key('dg')});
+    ok(dg.body.status==='COMMITTED','owner gives other a delegable GrantAuthority');
+    await sleep(1200);
+    const pass=await call('other','delegate_authority',{...base,input:{parent_grant_id:dg.body.receipt.grant_id,subject_id:H.P.staff,action_key:'GrantAuthority',place_id:A.R,valid_from:now(1000),valid_to:now(3_600_000),delegable:false},idempotency_key:key('dl')});
+    o.delegated=pass.body.status;ok(pass.body.status==='COMMITTED','other passes it on to staff');
+    await sleep(1200);
+    const c3=await census();
+    o.delegatedRead=(await call('staff','grant_places',base)).body;ok(o.delegatedRead?.code==='not_authorized','a delegated holder is not shown the places');
+    const dw=await call('staff','grant_authority_below_root',{...base,input:{...input,subject_id:H.P.other},idempotency_key:key('dw')});
+    o.delegatedWrite=dw.body;ok(dw.body.code==='not_authorized','and the writer refuses it too');
+    o.delegatedChanged=delta(c3,await census());ok(empty(o.delegatedChanged),'nothing written');
   });
 }catch(e){H.OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}
 finally{ok=await finish('ui_b02a_postgres');}

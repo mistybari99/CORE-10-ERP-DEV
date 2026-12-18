@@ -41,7 +41,7 @@ const workMember = { read: 'work_context', rows: r => r.kind === 'MEMBER', value
 const placeIds = r => Object.fromEntries(['entity_id', 'business_id', 'site_id', 'location_id'].filter(f => r[f]).map(f => [f, r[f]]));
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
 // C-001 below the tenant root: the places a root GrantAuthority holder may give authority for (api.ui_grant_places), by name and level.
-const grantPlace = { read: 'grant_places', rows: r => r.kind === 'PLACE', value: r => r.scope_id, label: (r, t) => `${r.label ?? short(r.scope_id)} · ${t('ws.value.' + r.scope_kind)}` };
+const grantPlace = { read: 'grant_places', rows: r => r.kind === 'PLACE', value: r => r.scope_id, label: (r, t) => [r.label, t('ws.value.' + r.scope_kind)].filter(Boolean).join(' · ') };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
 // list.rowActions: commands started from one row (the row fills the id field).
