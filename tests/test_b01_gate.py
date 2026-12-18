@@ -124,6 +124,12 @@ class B01GateTest(unittest.TestCase):
             return found[0]
         self.assertEqual(find(self.jobs['verify']), find(self.jobs['rest']))
 
+    def test_rest_has_the_job_environment_of_verify(self):
+        # PR #98 run 50229785327: 'rest' copied verify's steps but not its job-level env, so the candidate-tree step read an empty
+        # PRODUCT_SHA and failed. The copied steps must see the same job environment.
+        self.assertEqual(self.jobs['rest'].get('env'), self.jobs['verify'].get('env'))
+        self.assertTrue(self.jobs['verify'].get('env', {}).get('PRODUCT_SHA'))
+
     def test_identity_checks_identical(self):
         def find(job):
             found = [s for s in steps(job) if s.get('name') == 'Check trigger and runner identity']

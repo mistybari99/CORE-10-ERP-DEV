@@ -297,6 +297,8 @@ jobs:
     # check), the Worker dry run, the release tooling self-test and the release rehearsal.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      PRODUCT_SHA: 8ab15779081a588b05016a25bb5cc4ee775e15d6
     steps:
       - name: Check trigger and runner identity
         env:
