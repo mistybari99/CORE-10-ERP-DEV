@@ -130,6 +130,22 @@ class B01GateTest(unittest.TestCase):
         self.assertEqual(self.jobs['rest'].get('env'), self.jobs['verify'].get('env'))
         self.assertTrue(self.jobs['verify'].get('env', {}).get('PRODUCT_SHA'))
 
+    def test_gate_shape_runs_with_a_hash_pinned_parser(self):
+        # PR #98 run 50230344116: the runner's Python has no PyYAML, so this module could not even be imported there. 'rest'
+        # installs exactly one hash-pinned wheel into a throwaway directory and runs this module with it.
+        found = [s for s in steps(self.jobs['rest']) if s.get('name') == 'b01 gate shape (tests/test_b01_gate.py)']
+        self.assertEqual(len(found), 1)
+        run = found[0]['run']
+        self.assertIn('--require-hashes', run)
+        self.assertIn('--only-binary=:all:', run)
+        self.assertIn('--no-deps', run)
+        self.assertIn('--target "$RUNNER_TEMP/ci-pylib" -r tools/ci_requirements.txt', run)
+        self.assertIn('PYTHONPATH="$RUNNER_TEMP/ci-pylib" python3 -m unittest tests.test_b01_gate', run)
+        reqs = [line for line in (ROOT / 'tools' / 'ci_requirements.txt').read_text().splitlines()
+                if line.strip() and not line.startswith('#')]
+        self.assertEqual(len(reqs), 1)
+        self.assertRegex(reqs[0], r'^PyYAML==6\.0\.2 --hash=sha256:[0-9a-f]{64}$')
+
     def test_identity_checks_identical(self):
         def find(job):
             found = [s for s in steps(job) if s.get('name') == 'Check trigger and runner identity']
