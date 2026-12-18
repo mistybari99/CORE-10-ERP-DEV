@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 64,
+    "count": 65,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1425,6 +1425,26 @@
         "tests": [
           "tests/b04-s7md-postgres.mjs",
           "tests/b04-s7-postgres.mjs"
+        ]
+      },
+      "foundation.demo_environment_binding": {
+        "migration": "migrations/107_h21_demo_marker.sql",
+        "line": 114,
+        "purpose": "Append-only, epoch-numbered binding of the hosted demo marker to this database's identity (database OID, hosted provisioner role OID, system identifier when readable), a synthetic project ref claim, the deployment commit and a valid_until of at most 90 days",
+        "master_basis": [
+          "H-2.1 hosted demo marker design (CORE10 control H-13.1..H-13.3, rulings Q1-Q12)",
+          "DEMO-ENV-r1 (governance/B04.json demo environment, Part J B04)",
+          "M039 G1 foundation.synthetic_isolation_marker (CR-B02-LEAD-01-SYNTHETIC-FIRST-APPROVAL-REQUEST-01)"
+        ],
+        "package": "B04",
+        "writers": [
+          "foundation.arm_demo_environment (stamped by trigger foundation.stamp_demo_binding)"
+        ],
+        "sole_writer": "foundation.arm_demo_environment (stamped by trigger foundation.stamp_demo_binding)",
+        "synthetic_or_test_only": true,
+        "synthetic_note": "Exists only to make the synthetic marker live in a hosted demo database; written only by the migration owner inside a release unit, never by a runtime role.",
+        "tests": [
+          "tests/h21-demo-marker-postgres.mjs"
         ]
       }
     }

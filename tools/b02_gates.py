@@ -1378,7 +1378,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/1397',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397
+ 'fk_unvalidated_over_total': '0/1398',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397; B04-H21-DEMO-MARKER (H-2.1, Owner H-13.5): +1 at 107 (foundation.demo_environment_binding.marker_id), measured on 001..107 = 0/1398
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -4585,6 +4585,35 @@ def _b04_slices(entry, gate):
 
 
 SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
+
+
+# H-2.1 hosted demo marker (migration 107; CORE10 control H-13.1..H-13.3 as cut by the Owner's H-13.5 (2026-12-18 19:22); design
+# docs/H-2.1_DEMO_MARKER_DESIGN.md section 6): receipt key h21_demo_marker_postgres of tests/postgres.py, fail-closed. Exactly the keys
+# h21_demo_marker_postgres ('pass'), h21_demo_marker_cases and h21_demo_marker_not_run; the case map is pinned exactly from the measured run
+# (a dropped, unlisted, failed or downgraded case fails); T08 (revocation) and T18 (operational seal) are NOT_RUN because H-13.5 keeps
+# those parts out of 107, and the NOT_RUN cases are exactly the keys of h21_demo_marker_not_run, each with a non-empty re-entry list. The
+# design's T16, T17 and T21-T23 are release-check / renderer / tooling drills of their own units and are not part of this suite.
+H21_CASES = {"H21-T01": "PASS", "H21-T02": "PASS", "H21-T03": "PASS", "H21-T04": "PASS", "H21-T05": "PASS", "H21-T06": "PASS", "H21-T07": "PASS", "H21-T08": "NOT_RUN", "H21-T09": "PASS", "H21-T10": "PASS", "H21-T11": "PASS", "H21-T12": "PASS", "H21-T13": "PASS", "H21-T14": "PASS", "H21-T15": "PASS", "H21-T18": "NOT_RUN", "H21-T19": "PASS", "H21-T20": "PASS"}
+
+
+def _h21_demo_marker(entry, gate):
+    keys = {'h21_demo_marker_postgres', 'h21_demo_marker_cases', 'h21_demo_marker_not_run'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['h21_demo_marker_postgres'] != PASS:
+        raise ValueError(f'{gate}.h21_demo_marker_postgres is not pass: {entry["h21_demo_marker_postgres"]!r}')
+    cases, not_run = entry['h21_demo_marker_cases'], entry['h21_demo_marker_not_run']
+    if cases != H21_CASES:
+        diff = sorted(k for k in set(cases) | set(H21_CASES) if cases.get(k) != H21_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.h21_demo_marker_cases differs from the pinned case map: {diff!r}')
+    if not isinstance(not_run, dict) or set(not_run) != {c for c, v in H21_CASES.items() if v == 'NOT_RUN'}:
+        raise ValueError(f'{gate}.h21_demo_marker_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+    for c, r in not_run.items():
+        if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+            raise ValueError(f'{gate}.h21_demo_marker_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+
+
+SPEC['h21_demo_marker_postgres'] = {'pass': [], 'other': {}, 'whole': _h21_demo_marker}
 
 
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).

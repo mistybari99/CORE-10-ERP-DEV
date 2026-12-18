@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "f06b39e52296e478e3bbd5b0e5e936ab134fbaf9718b558d20cf2d6590769fc0",
- "inputs": 148,
+ "source_sha256": "3ec94ccc0a3618c3f6e360811bf04f720cd16c14391bef7580b1bf4a74fa8d7d",
+ "inputs": 149,
  "viewports": [
   320,
   360,
@@ -23,7 +23,7 @@
   "ops": 172,
   "covered": 172,
   "held": 101,
-  "gap_functions": 136
+  "gap_functions": 137
  },
  "ops": [
   {
@@ -8564,6 +8564,10 @@
   {
    "function": "api.record_purchase_request_synthetic",
    "migration": "103_b04_manual_purchase_demand.sql"
+  },
+  {
+   "function": "api.demo_environment_status",
+   "migration": "107_h21_demo_marker.sql"
   }
  ]
 }

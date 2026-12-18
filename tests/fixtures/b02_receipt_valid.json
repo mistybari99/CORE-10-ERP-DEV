@@ -1725,7 +1725,8 @@
    "103_b04_manual_purchase_demand.sql",
    "104_b03_s4_online_wait_replay.sql",
    "105_b03_rd082_opening_pair.sql",
-   "106_b03_stage_opening_r1.sql"
+   "106_b03_stage_opening_r1.sql",
+   "107_h21_demo_marker.sql"
   ],
   "violations": [],
   "changed": {
@@ -1904,6 +1905,10 @@
    "106_b03_stage_opening_r1.sql": [
     "api.stage_opening(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "mdm.guard_b03_s5_insert()"
+   ],
+   "107_h21_demo_marker.sql": [
+    "foundation.live_synthetic_marker()",
+    "foundation.stamp_synthetic_marker()"
    ]
   }
  },
@@ -5865,7 +5870,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1397",
+   "fk_unvalidated_over_total": "0/1398",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -9934,7 +9939,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1397",
+   "fk_unvalidated_over_total": "0/1398",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10194,6 +10199,37 @@
    "MC04-S7MD-04": "PASS",
    "MC04-S7MD-05": "PASS"
   }
+ },
+ "h21_demo_marker_postgres": {
+  "h21_demo_marker_cases": {
+   "H21-T01": "PASS",
+   "H21-T02": "PASS",
+   "H21-T03": "PASS",
+   "H21-T04": "PASS",
+   "H21-T05": "PASS",
+   "H21-T06": "PASS",
+   "H21-T07": "PASS",
+   "H21-T08": "NOT_RUN",
+   "H21-T09": "PASS",
+   "H21-T10": "PASS",
+   "H21-T11": "PASS",
+   "H21-T12": "PASS",
+   "H21-T13": "PASS",
+   "H21-T14": "PASS",
+   "H21-T15": "PASS",
+   "H21-T18": "NOT_RUN",
+   "H21-T19": "PASS",
+   "H21-T20": "PASS"
+  },
+  "h21_demo_marker_not_run": {
+   "H21-T08": [
+    "H-13.5 (Owner 2026-12-18 19:22): revocation is not in 107; this case re-enters with the revocation unit"
+   ],
+   "H21-T18": [
+    "H-13.5 (Owner 2026-12-18 19:22): the operational seal is not in 107; this case re-enters with the seal unit"
+   ]
+  },
+  "h21_demo_marker_postgres": "pass"
  },
  "runtime_bound_session": {
   "ui_f1_runtime_bound_session": "pass",
