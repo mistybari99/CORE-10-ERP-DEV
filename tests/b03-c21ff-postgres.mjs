@@ -12,6 +12,24 @@
 //   C21-FF-04  C/22 ApproveOpening keeps its exact OPENING_POSTING_HELD hold (C22 stays HELD; no posting from staging).
 //   C21-FF-05  the other RD-082 pair (PARTY_CONSENT_EVIDENCE / PARTY) and an unknown OPENING_* intent kind stay refused 55000.
 //   C21-FF-06  OD-A3 INDEPENDENT_REVIEWER_REQUIRED for the approval of a staged batch: NOT_RUN, re-entry C22 admission.
+// Lead 5 extension (C3-08 order step 3; written and shown failing on 105 before 106), each with nothing written on refusal:
+//   C21-FF-07  D3 one source column to two targets (both orders) 23514; header_row other than 1 23514; a conversion_version_id 55000
+//              OPENING_CONVERSION_NOT_ADMITTED -- all before authority (an ungranted actor gets the same answer).
+//   C21-FF-08  Q6: INTEGER beyond 18 digits or not an integer text, DECIMAL beyond 12 fraction digits, DATETIME beyond 6 fraction digits:
+//              the value is refused, its row QUARANTINED with coverage VALUE_REFUSED:<key>, the batch QUARANTINED; nothing rounded/truncated.
+//   C21-FF-09  replay returns the original (only the authority decision is written); changed request / another actor 23505; another key
+//              for the same (entity, source, as_of) 23505 opening_batch_exists.
+//   C21-FF-10  cross-tenant: another tenant's actor 42501; this tenant's artifact staged in another tenant 23503 opening_artifact_unknown.
+//   C21-FF-11  a tenant that is not ACTIVE: 55000 HELD: tenant not ACTIVE.
+//   C21-FF-12  REPEATABLE READ refused C1E03 first.
+//   C21-FF-13  no economic effect on row CONTENT (fingerprint of every table): only the allowed tables change; RECORDED no-effect receipt.
+//   C21-FF-14  C22 ApproveOpening on a REAL staged batch stays OPENING_POSTING_HELD; PARTY_CONSENT_EVIDENCE / PARTY with a complete request
+//              inside the synthetic context stays refused; K-1: only the successor keys are SUPPORTED.
+//   C21-FF-15  REJECT_REQUIRED_BLANK quarantines the row naming the required key; a blank optional cell stays unknown (absent, not zero).
+//   C21-FF-16  after authority: unknown artifact 23503; source_hash mismatch, as_of in the future, a mapped column missing from the header
+//              (both orders) 23514.
+//   C21-FF-17  UNKNOWN_NOT_ZERO on the FF-03 batch: a blank required cell stays unknown (row VALIDATED, coverage UNKNOWN); a real 0 is kept.
+//   C21-FF-18  the r1 synthetic-only hold text is in the installed body (b03-c21ne NE-02 proves it at every call site without a marker).
 // The opening source document body used here (a JSON object {header,rows}) is a PROVISIONAL contract assumption of this builder, recorded
 // as an open question (no C299 opening source format is selected); change it with the reviewed contract.
 // Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-acceptance-postgres.mjs, renamed to this B03
@@ -27,9 +45,9 @@
 //       stays HELD, the 080 RegisterRuleDefinitionEvidence pattern); the C/299 opening pair key RegisterOpeningSourceEvidence is kept.
 // Usage: node tests/b03-c21ff-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
-import {harness,uuid,one} from './lib-b03.mjs';
+import {harness,uuid,one,refusal} from './lib-b03.mjs';
 
-const H=await harness('c21ff',['adm','req','rev','bown']);
+const H=await harness('c21ff',['adm','req','rev','bown','cown']);
 const {admin,S,key,as,nw,test,setup,finish,OUT}=H;
 const sha=s=>createHash('sha256').update(s).digest('hex');
 const iso=ms=>new Date(ms).toISOString().replace('.000Z','Z');
@@ -69,9 +87,9 @@ const grantAt=async(X,who,action,scope=X.L)=>{const id=uuid();
   await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
     VALUES (${id},${X.T},1,now(),now(),${X.m[who]},${action},${scope},NULL,NULL,now()-interval '1 minute',NULL,NULL,'ALLOW')`;return id;};
 
-let A,B,INTENT,ARTIFACT;
+let A,B,C,INTENT,ARTIFACT;
 try{
-({A,B}=await setup({A:['adm','req','rev'],B:['bown']}));
+({A,B,C}=await setup({A:['adm','req','rev'],B:['bown'],C:['cown']}));
 const mode=await H.normalMode();OUT.setup_mode={status:mode.optional==='ADMIT'?'PASS':'FAIL',observed:mode};
 Object.assign(A,await entityLeaf(A));
 for(const k of ['req','adm'])await grantAt(A,k,'OpenEvidenceIntent');
@@ -123,6 +141,160 @@ await test('C21-FF-05',async(o,ok)=>{
   ok(p.out.startsWith('55000:')&&empty(p.changed),'PARTY_CONSENT_EVIDENCE / PARTY stays refused 55000');
   const u=await nw(()=>open('req',A,intentReq(A,{kind:'OPENING_BALANCE'}),key('ob')));o.other_opening_kind=u.out;
   ok(u.out.startsWith('55000:')&&empty(u.changed),'another OPENING_* intent kind stays refused 55000');
+});
+
+// ---------------------------------------------------------------- Lead 5 acceptance extension (C3-08 order step 3), fail-first before 106
+const TXR={stage_syn:'HELD: SYNTHETIC_CONTEXT_REQUIRED: StageOpening r1 (c21.stage-opening.synthetic.r1) stages only a synthetic opening source document (C/299 OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT, 105) inside a live synthetic isolation context (B-2); real opening data stays HELD (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D2; RD-082 opening pair synthetic-only)',
+  conversion:'HELD: OPENING_CONVERSION_NOT_ADMITTED: StageOpening r1 converts a source cell only by its header kind; a mapping conversion_version_id (a C/31 unit conversion) is not admitted in r1; re-entry a reviewed conversion consumer for opening rows'};
+// row-content fingerprint of every ordinary table (as b03-c21ne NE-01; iam.subject_binding excluded as the census excludes it)
+const fingerprint=async()=>{const rows=await admin`SELECT n.nspname||'.'||c.relname AS t,
+    (xpath('/row/f/text()',query_to_xml(format('SELECT coalesce(md5(string_agg(md5(x::text),%L ORDER BY md5(x::text))),%L) AS f FROM %I.%I x',
+      ',','empty',n.nspname,c.relname),false,true,'')))[1]::text AS f
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')`;
+  return Object.fromEntries(rows.filter(r=>r.t!=='iam.subject_binding').map(r=>[r.t,r.f]));};
+const fdelta=(a,b)=>{const d=[];for(const k of new Set([...Object.keys(a),...Object.keys(b)]))if(a[k]!==b[k])d.push(k);return d.sort();};
+// a fresh OPENING_IMPORT intent and its registered opening source document (one artifact per intent)
+const mkArtifact=async(doc)=>{const body=JSON.stringify(doc),hash=sha(Buffer.from(body));
+  const i=await open('req',A,{...intentReq(A),target_digest:hash},key('mk-i'));
+  const a=await c299('req',A,{...artReq(A,i.intent_id),expected_content_hash:hash,content_base64:Buffer.from(body).toString('base64')},key('mk-a'));
+  return {artifact:a.artifact_id,hash};};
+const rowsOf=async batch=>(await admin`SELECT row_key,state,coverage,typed_facts->'values' v FROM mdm.import_row WHERE batch_id=${batch} ORDER BY row_key`)
+  .map(r=>({row_key:r.row_key,state:r.state,coverage:r.coverage,values:r.v}));
+const factText=async(batch,row)=>(await admin`SELECT x->>'key' k,x->>'kind' kind,x->>'value' v,jsonb_typeof(x->'value') t
+  FROM mdm.import_row r, jsonb_array_elements(r.typed_facts->'values') x WHERE r.batch_id=${batch} AND r.row_key=${row} ORDER BY 1`).map(r=>`${r.k}:${r.kind}:${r.t}:${r.v}`);
+const q0=()=>({as_of:past(3_600_000),artifact_id:ARTIFACT??uuid(),source_hash:HASH,row_mapping:MAPPING});
+await grantAt(A,'req','StageOpeningR1').catch(()=>{});
+
+// D3 and the r1 request holds: refused before authority and before any read, nothing written
+await test('C21-FF-07',async(o,ok)=>{
+  const two={...MAPPING,mappings:[{source_column:'A',target_key:'qty',required:true},{source_column:'A',target_key:'qty_copy',required:false}]};
+  for(const [n,q,want] of [
+    ['d3_one_column_two_targets',{...q0(),row_mapping:two},'23514:opening_request_invalid'],
+    ['d3_reversed',{...q0(),row_mapping:{...two,mappings:[...two.mappings].reverse()}},'23514:opening_request_invalid'],
+    ['header_row_2',{...q0(),row_mapping:{...MAPPING,header_row:2}},'23514:opening_header_row_unsupported'],
+    ['conversion',{...q0(),row_mapping:{...MAPPING,mappings:[{source_column:'A',target_key:'qty',required:true,conversion_version_id:uuid()}]}},'55000:'+TXR.conversion]]){
+    const r=await nw(()=>stage('adm',A,q,key('ff07')));const u=await refusal(()=>stage('rev',A,q,key('ff07u')));
+    o[n]={out:r.out,ungranted:u};ok(r.out===want&&u===want&&empty(r.changed),`${n}: ${want.slice(0,40)} before authority, nothing written`);}
+});
+
+// Q6: an out-of-range or non-exact value is refused (row QUARANTINED, the key named), never rounded or truncated
+await test('C21-FF-08',async(o,ok)=>{
+  const doc={schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC Q6 probe',
+    header:[{column:'A',kind:'INTEGER'},{column:'B',kind:'DECIMAL'},{column:'C',kind:'DATETIME'}],
+    rows:[['1','1.5','2026-12-16T00:00:00Z'],['9223372036854775807','0.1','2026-12-16T00:00:00Z'],['2','1.1234567890123','2026-12-16T00:00:00Z'],
+      ['3','2.0','2026-12-16T00:00:00.1234567Z'],['1.0','2.0','2026-12-16T00:00:00Z']]};
+  const {artifact,hash}=await mkArtifact(doc);
+  const map={...MAPPING,mappings:[{source_column:'A',target_key:'qty',required:true},{source_column:'B',target_key:'price',required:false},
+    {source_column:'C',target_key:'counted_at',required:false}]};
+  let v;const r=await nw(async()=>{v=await stage('adm',A,{as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:map},key('ff08'));});
+  o.out=r.out;o.value=v;ok(r.out==='OK'&&v?.state==='QUARANTINED','the batch is QUARANTINED (not refused whole, not repaired)');
+  if(v?.batch_id){o.rows=await rowsOf(v.batch_id);
+    ok(JSON.stringify(o.rows.map(x=>[x.row_key,x.state,x.coverage]))===JSON.stringify([['row:1','VALIDATED','COMPLETE'],['row:2','QUARANTINED','VALUE_REFUSED:qty'],
+      ['row:3','QUARANTINED','VALUE_REFUSED:price'],['row:4','QUARANTINED','VALUE_REFUSED:counted_at'],['row:5','QUARANTINED','VALUE_REFUSED:qty']]),'each refused value names its key');
+    o.row1=await factText(v.batch_id,'row:1');
+    ok(JSON.stringify(o.row1)===JSON.stringify(['counted_at:DATETIME:string:2026-12-16T00:00:00Z','price:DECIMAL:string:1.5','qty:INTEGER:number:1']),'a valid row keeps every value exactly');
+    o.stored=(await admin`SELECT string_agg(r.typed_facts::text,'|') s FROM mdm.import_row r WHERE r.batch_id=${v.batch_id}`)[0].s;
+    ok(!['9223372036854775807','922337203685477','1.123456789012"','.123456Z','2026-12-16T00:00:00.123456'].some(x=>o.stored.includes(x)),'no refused value is stored, rounded or truncated');}
+});
+
+// replay, payload / actor conflict and one batch per (entity, source, as_of)
+await test('C21-FF-09',async(o,ok)=>{
+  const doc={...DOC,label:'SYNTHETIC replay probe'};const {artifact,hash}=await mkArtifact(doc);
+  const q={as_of:past(7_200_000),artifact_id:artifact,source_hash:hash,row_mapping:MAPPING},ik=key('ff09');
+  const v=await stage('adm',A,q,ik).catch(e=>({err:e.code+':'+e.message}));o.first=v;ok(v?.batch_id&&v.replayed===false,'first call stages');
+  let w;const r=await nw(async()=>{w=await stage('adm',A,q,ik);});o.replay={out:r.out,changed:r.changed,value:w};
+  ok(w?.replayed===true&&w.batch_id===v?.batch_id&&w.state===v?.state,'same key, same request: the original batch, replayed');
+  ok(JSON.stringify(r.changed)===JSON.stringify({'iam.scope_decision':1}),'a replay writes only its authority decision');
+  const c=await nw(()=>stage('adm',A,{...q,as_of:past(10_800_000)},ik));o.changed_payload=c.out;
+  ok(c.out==='23505:idempotency_key_reused_with_different_payload'&&empty(c.changed),'same key, changed request 23505');
+  const x=await nw(()=>stage('req',A,q,ik));o.other_actor=x.out;
+  ok(x.out==='23505:idempotency_key_reused_by_another_actor'&&empty(x.changed),'same key, another actor 23505');
+  const d=await nw(()=>stage('adm',A,q,key('ff09b')));o.duplicate=d.out;
+  ok(d.out==='23505:opening_batch_exists'&&empty(d.changed),'another key, same entity / source / as_of: 23505, one batch');
+});
+
+// cross-tenant: another tenant's actor meets authority; this tenant's artifact is unknown in another tenant
+await test('C21-FF-10',async(o,ok)=>{
+  const q=q0();
+  const x=await nw(()=>stage('bown',A,q,key('ff10a')));o.foreign_actor=x.out;ok(x.out==='42501:authority held'&&empty(x.changed),'another tenant\'s actor: 42501, nothing written');
+  await B.grant('bown','StageOpeningR1');
+  const y=await nw(()=>stage('bown',B,q,key('ff10b')));o.foreign_artifact=y.out;ok(y.out==='23503:opening_artifact_unknown'&&empty(y.changed),'an artifact of another tenant is unknown (23503), nothing written');
+});
+
+// a tenant that is not ACTIVE: the exact hold, before authority, nothing written
+await test('C21-FF-11',async(o,ok)=>{
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${C.T}`;});
+  const r=await nw(()=>stage('cown',C,q0(),key('ff11')));o.out=r.out;ok(r.out==='55000:HELD: tenant not ACTIVE'&&empty(r.changed),'suspended tenant: 55000 HELD: tenant not ACTIVE, nothing written');
+});
+
+// REPEATABLE READ is refused first (C1E03), before the subject is read
+await test('C21-FF-12',async(o,ok)=>{
+  const rr=await nw(()=>H.w.begin('isolation level repeatable read',tx=>tx.unsafe('SELECT * FROM api.stage_opening($1,$2::uuid,$3::jsonb,$4)',[S('adm'),A.T,q0(),key('rr')])));
+  o.out=rr.out;ok(rr.out.startsWith('C1E03:')&&empty(rr.changed),'REPEATABLE READ refused C1E03 first, nothing written');
+});
+
+// no economic effect, on row CONTENT: only the staging, receipt, occurrence, audit and decision tables change
+await test('C21-FF-13',async(o,ok)=>{
+  const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC content probe'});
+  const f0=await fingerprint();let v;
+  const r=await nw(async()=>{v=await stage('adm',A,{as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:MAPPING},key('ff13'));});
+  const f1=await fingerprint();o.out=r.out;o.content=fdelta(f0,f1);
+  ok(r.out==='OK'&&v?.batch_id,'staged');ok(o.content.length>0&&o.content.every(t=>ALLOWED.has(t)),'content delta only inside staging / receipt / occurrence / audit / decision');
+  o.receipt=(await admin`SELECT action_key,state,contract_version,effect_refs,committed_at FROM ops.command_receipt WHERE tenant_id=${A.T} AND action_key='StageOpening' AND result_projection->>'batch_id'=${v?.batch_id??''}`)[0];
+  ok(o.receipt?.state==='RECORDED'&&o.receipt.contract_version==='c21.stage-opening.synthetic.r1'&&JSON.stringify(o.receipt.effect_refs)==='[]'&&o.receipt.committed_at===null,'a RECORDED no-effect receipt (effect_refs [], not committed)');
+  o.fin_inv=await FINV();o.slots=(await admin`SELECT count(*)::int n FROM ops.committed_effect_slot`)[0].n;ok(o.fin_inv.length===0&&o.slots===0,'no fin / inv row, no committed effect slot');
+});
+
+// C22 stays HELD on a real staged batch; the PARTY_CONSENT pair stays refused inside the synthetic context with a complete request
+await test('C21-FF-14',async(o,ok)=>{
+  const [b]=await admin`SELECT id FROM mdm.opening_batch WHERE tenant_id=${A.T} LIMIT 1`;o.batch=!!b;ok(!!b,'a staged batch exists');
+  const r=await nw(()=>approve('rev',A,{batch_id:b?.id??uuid(),review_receipt_id:uuid()},key('ff14')));o.approve=r.out;
+  ok(HELD_KEY(r.out,'OPENING_POSTING_HELD')&&empty(r.changed),'C22 ApproveOpening on a real batch: OPENING_POSTING_HELD, nothing written');
+  const body=JSON.stringify({consent:true}),h=sha(Buffer.from(body));
+  const p=await nw(()=>c299('req',A,{...artReq(A,uuid(),{kind:'PARTY_CONSENT_EVIDENCE',subject_kind:'PARTY'}),expected_content_hash:h,content_base64:Buffer.from(body).toString('base64')},key('ff14p')));
+  o.party=p.out;ok(HELD_KEY(p.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&p.out.includes('RD-082')&&empty(p.changed),'PARTY_CONSENT_EVIDENCE / PARTY: the RD-082 hold, nothing written');
+  o.k1=(await admin`SELECT action_key||':'||state r FROM iam.grantable_action WHERE action_key IN ('StageOpening','StageOpeningR1','ApproveOpening','RegisterEvidenceArtifact','RegisterOpeningSourceEvidence') ORDER BY 1`).map(x=>x.r);
+  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:HELD','RegisterEvidenceArtifact:HELD','RegisterOpeningSourceEvidence:SUPPORTED','StageOpening:HELD','StageOpeningR1:SUPPORTED']),'K-1: only the two successor keys are SUPPORTED');
+});
+
+// REJECT_REQUIRED_BLANK quarantines the row and names the required key; a blank optional cell stays unknown
+await test('C21-FF-15',async(o,ok)=>{
+  const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC required-blank probe',rows:[['10','item-1'],['','item-2'],['5','']]});
+  let v;const r=await nw(async()=>{v=await stage('adm',A,{as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:{...MAPPING,blank_policy:'REJECT_REQUIRED_BLANK'}},key('ff15'));});
+  o.out=r.out;o.value=v;ok(r.out==='OK'&&v?.state==='QUARANTINED','the batch is QUARANTINED');
+  if(v?.batch_id){o.rows=(await rowsOf(v.batch_id)).map(x=>[x.row_key,x.state,x.coverage]);
+    ok(JSON.stringify(o.rows)===JSON.stringify([['row:1','VALIDATED','COMPLETE'],['row:2','QUARANTINED','REQUIRED_BLANK:qty'],['row:3','VALIDATED','UNKNOWN']]),'the required blank names qty; a blank optional cell is unknown');
+    o.row3=await factText(v.batch_id,'row:3');ok(JSON.stringify(o.row3)===JSON.stringify(['qty:INTEGER:number:5']),'the unknown cell is absent, never zero');}
+});
+
+// refusals after authority on the evidence and the mapping: nothing written
+await test('C21-FF-16',async(o,ok)=>{
+  for(const [n,q,want] of [
+    ['unknown_artifact',{...q0(),artifact_id:uuid()},'23503:opening_artifact_unknown'],
+    ['source_hash_mismatch',{...q0(),source_hash:'0'.repeat(64)},'23514:opening_source_hash_mismatch'],
+    ['as_of_future',{...q0(),as_of:future()},'23514:opening_as_of_future'],
+    ['missing_column',{...q0(),row_mapping:{...MAPPING,mappings:[{source_column:'Z',target_key:'qty',required:true}]}},'23514:opening_mapping_column_unknown'],
+    ['missing_column_reversed',{...q0(),row_mapping:{...MAPPING,mappings:[{source_column:'B',target_key:'item_ref',required:false},{source_column:'Z',target_key:'qty',required:true}]}},'23514:opening_mapping_column_unknown']]){
+    const r=await nw(()=>stage('adm',A,q,key('ff16')));o[n]=r.out;ok(r.out===want&&empty(r.changed),`${n}: ${want}, nothing written`);}
+});
+
+// UNKNOWN_NOT_ZERO (FF-03's batch): a blank required cell is kept unknown, never zero, and the row is VALIDATED with coverage UNKNOWN
+await test('C21-FF-17',async(o,ok)=>{
+  const [b]=await admin`SELECT id,state,entity_id,artifact_id,source_hash FROM mdm.opening_batch WHERE tenant_id=${A.T} AND artifact_id=${ARTIFACT??uuid()} LIMIT 1`;
+  o.batch=b?{state:b.state,entity_is_leaf_entity:b.entity_id===A.E,source_hash:b.source_hash===HASH}:null;
+  ok(b&&b.state==='VALIDATED'&&b.entity_id===A.E&&b.source_hash===HASH,'FF-03 batch: VALIDATED, the leaf\'s legal entity, the source digest');
+  if(b){o.rows=(await rowsOf(b.id)).map(x=>[x.row_key,x.state,x.coverage]);
+    ok(JSON.stringify(o.rows)===JSON.stringify([['row:1','VALIDATED','COMPLETE'],['row:2','VALIDATED','COMPLETE'],['row:3','VALIDATED','UNKNOWN']]),'rows: two complete, one unknown');
+    o.row2=await factText(b.id,'row:2');o.row3=await factText(b.id,'row:3');
+    ok(JSON.stringify(o.row2)===JSON.stringify(['item_ref:TEXT:string:item-2','qty:INTEGER:number:0'])&&JSON.stringify(o.row3)===JSON.stringify(['item_ref:TEXT:string:item-3']),'a real 0 is kept; a blank is absent (unknown, not zero)');}
+});
+
+// StageOpening r1 is synthetic-only: a database without a live synthetic isolation marker is proved in b03-c21ne (NE-02); here the hold text
+// is pinned against the function body so the two suites agree
+await test('C21-FF-18',async(o,ok)=>{
+  const [p]=await admin`SELECT position(${TXR.stage_syn} in prosrc)>0 AS has FROM pg_proc WHERE oid='api.stage_opening(text,uuid,jsonb,text)'::regprocedure`;
+  o.hold_in_body=p?.has;ok(p?.has===true,'the r1 SYNTHETIC_CONTEXT_REQUIRED hold is in the installed body');
 });
 
 OUT['C21-FF-06']={status:'NOT_RUN',observed:{not_run_reentry:['C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)']}};
