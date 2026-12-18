@@ -14,6 +14,12 @@
 -- grants) and sole_eligible_approval_grants (grants of ReviewAction or TransitionRequest anywhere): the bootstrap's Q9 refusal
 -- (PREVIEW_OWNER_HOLDS_OTHER_ACCESS) fires unless other_memberships, other_grants and approval_grants are all 0 (on the first run,
 -- preview_tenants 0, "other" means anywhere).
+-- The newest 107 demo binding (null without 107 or without a binding), as counts and booleans: demo_binding_epoch, demo_binding_unexpired
+-- (valid_until still ahead), demo_binding_days_left (whole days to valid_until, 0 once passed), demo_system_identifier_stamped, whether it
+-- was armed from the commit this readback was rendered with (demo_commit_matches; render_preview.py readback <commit>: the dispatched commit;
+-- the placeholder is in the binding query below) and whether it names this project (demo_project_ref_matches; the db-apply workflow's PGUSER
+-- suffix). The binding is read through query_to_xml so that the readback also runs on a database without 107 (no DO block and no
+-- set_config: readonly-query.mjs refuses both kinds of side effect).
 -- pg_control_system_execute_privilege is whether the reading role holds EXECUTE on pg_control_system() (has_function_privilege; the function
 -- is not called): whether the system identifier can be read by this role at all.
 BEGIN READ ONLY;
@@ -33,7 +39,13 @@ SELECT (SELECT count(*) FROM auth.users)                                        
        CASE WHEN c.users_eligible = 1 THEN c.e_other_memberships END                                       AS sole_eligible_other_memberships,
        CASE WHEN c.users_eligible = 1 THEN c.e_demo_memberships END                                        AS sole_eligible_demo_memberships,
        CASE WHEN c.users_eligible = 1 THEN c.e_other_grants END                                            AS sole_eligible_other_grants,
-       CASE WHEN c.users_eligible = 1 THEN c.e_approval_grants END                                         AS sole_eligible_approval_grants
+       CASE WHEN c.users_eligible = 1 THEN c.e_approval_grants END                                         AS sole_eligible_approval_grants,
+       (xpath('/row/epoch/text()', d.b))[1]::text::int                                                     AS demo_binding_epoch,
+       (xpath('/row/unexpired/text()', d.b))[1]::text::boolean                                             AS demo_binding_unexpired,
+       (xpath('/row/days_left/text()', d.b))[1]::text::int                                                 AS demo_binding_days_left,
+       (xpath('/row/sysid/text()', d.b))[1]::text::boolean                                                 AS demo_system_identifier_stamped,
+       (xpath('/row/commit_matches/text()', d.b))[1]::text::boolean                                        AS demo_commit_matches,
+       (xpath('/row/project_ref_matches/text()', d.b))[1]::text::boolean                                   AS demo_project_ref_matches
   FROM (SELECT count(*) FILTER (WHERE f.eligible)                                                         AS users_eligible,
                count(*) FILTER (WHERE e.anonymous)                                                        AS users_anonymous,
                count(*) FILTER (WHERE NOT e.anonymous AND e.domain_class = 'reserved')                    AS users_reserved_domain,
@@ -77,5 +89,11 @@ CROSS JOIN LATERAL (SELECT encode(sha256(convert_to('CORE10/preview-owner/v1/'||
        coalesce(nullif(x.j->>'banned_until','')::timestamptz > now(), false) AS banned) e
 CROSS JOIN LATERAL (SELECT NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible) f
 -- <<< preview owner eligibility
-       ) c;
+       ) c
+ CROSS JOIN LATERAL (SELECT CASE WHEN to_regclass('foundation.demo_environment_binding') IS NOT NULL THEN query_to_xml(
+       'SELECT b.epoch, b.valid_until > now() AS unexpired, greatest(0, floor(extract(epoch FROM b.valid_until - now()) / 86400))::int AS days_left,
+               b.system_identifier IS NOT NULL AS sysid,
+               b.deployment_commit = ''__READBACK_COMMIT__'' AS commit_matches, b.project_ref_claim = ''oveezwznpqmdehufupbf'' AS project_ref_matches
+          FROM (SELECT 1) one LEFT JOIN LATERAL (SELECT * FROM foundation.demo_environment_binding x ORDER BY x.epoch DESC LIMIT 1) b ON true',
+       false, true, '') END AS b) d;
 ROLLBACK;

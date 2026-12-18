@@ -710,10 +710,12 @@ def run_suite(socket_dir):
         # H-13.5 preview Owner bootstrap (deploy/supabase/preview/bootstrap-owner.sql rendered by render_preview.py, its read-only readback through
         # deploy/supabase/readonly-query.mjs; CORE10 control H-13.5 as cut by the Owner 2026-12-18 19:22, Lead decisions G-15.1). The suite runs on
         # its own throwaway database here, migrated through the whole chain, as a hosted-shaped non-superuser migration owner it creates and drops,
-        # with a copy of that database for the new-principal path that it drops itself. Receipt key preview_bootstrap_postgres: every case PASS (no
-        # NOT_RUN case); the case map is pinned by tools/b02_gates.py. The database is dropped once recorded.
+        # with a copy of that database for the new-principal path that it drops itself; its case group A (the arming unit arm-demo.sql, the batch
+        # 105-108 and the bootstrap on the armed database) starts its own hosted-shape throwaway cluster on this same pinned image. Receipt key
+        # preview_bootstrap_postgres: every case PASS (A2..A5 included: 107 and 108 are in the tree); the case map is pinned by
+        # tools/b02_gates.py. The database is dropped once recorded.
         psql('CREATE DATABASE preview_bootstrap'); psql(migration, db='preview_bootstrap')
-        pv_run = subprocess.run(['node', str(root/'tests/preview-bootstrap-postgres.mjs'), 'local', str(socket_dir), 'preview_bootstrap'], capture_output=True, text=True, env=fixture_env)
+        pv_run = subprocess.run(['node', str(root/'tests/preview-bootstrap-postgres.mjs'), 'local', str(socket_dir), 'preview_bootstrap', str(image)], capture_output=True, text=True, env=fixture_env)
         pv_out = json.loads(pv_run.stdout) if pv_run.stdout.strip().startswith('{') else {}
         assert pv_run.returncode == 0 and pv_out.get('preview_bootstrap_postgres') == 'pass', (pv_out.get('failed'), {
             k: v.get('failed') for k, v in sorted(pv_out.get('tests', {}).items()) if isinstance(v, dict) and v.get('status') not in (None, 'PASS', 'NOT_RUN')}, pv_run.stderr[-2000:])
