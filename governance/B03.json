@@ -20033,6 +20033,46 @@
         "required_by": "migrations/105_b03_rd082_opening_pair.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the RD-082 contract admission (lifting that hold) named by MC04 19:53 Q-1(c) as the re-entry of the opening holds, admitted for the OPENING pair only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D1 and numbered 105 by D5, synthetic-only, K-3 slice B03-RD082-R1)",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 105 adds exactly one FK (ops.artifact_typed_subject.opening_import_intent_id -> ops.evidence_intent, the typed subject of the opening pair), so the pin moves 0/1396 -> 0/1397, the total measured on 001..105 (104 adds no REFERENCES clause), with every FK still validated."
+      },
+      {
+        "id": "SA-029",
+        "path": "tests/b03-s5-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "a39e1de78ee98d1b85de1c807f345fc65d732d13b8d4e05b5187d373e548776e",
+        "sha256_after": "47c9ade36d5a436005e51c32cc8db32955fcdb5daf79af7d50483714c674bbf1",
+        "required_by": "migrations/106_b03_stage_opening_r1.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
+        "reason": "S5 pinned the 064 holds that 106 lifts for StageOpening r1 only. 106 makes api.stage_opening the producer of mdm.opening_batch and mdm.import_row (synthetic-only, successor key StageOpeningR1): their CHECK (false) is replaced by the r1 state CHECK (VALIDATED / QUARANTINED), c10_definer gets INSERT under a tenant insert policy and the producer guard admits the definer only. So O5-01 / O5-09 pin the definer INSERT (still no UPDATE / DELETE / TRUNCATE), the insert policy, the exact constraint set with the r1 state CHECK and the ACL owner + c10_definer INSERT + SELECT for those two tables; O5-06 / O5-11 pin the OPENING_PRODUCER_ONLY guard text and, with triggers bypassed, the r1 state CHECK refusing the state POSTED (nothing written); O5-07 adds the r1 state CHECK probe and drops CHECK (false) only on the three tables that keep it; O5-10 names api.stage_opening as the only writer of the two tables; O5-02 / O5-11 / O5-12 pin the exact r1 SYNTHETIC_CONTEXT_REQUIRED hold (the suite arms no synthetic marker), O5-02 also the r1 OPENING_CONVERSION_NOT_ADMITTED hold and a granted plain request; O5-13: D3 refuses one source column mapped to two targets 23514 with an empty change set (was: valid, then refused 55000 by the 064 text). Every assertion on the three crosswalk / manifest tables, ApproveOpening and RegisterIdentityCrosswalk is unchanged; no assertion dropped."
+      },
+      {
+        "id": "SA-030",
+        "path": "tests/b03-exit-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "037b8b8b72318142b30460434e85c1af8f993a44bbb66c04a6f1d6595fa6a46a",
+        "sha256_after": "d3a4cb053bb83f18a22007ff913d73d03b16aa8d0b6d2ea59100ca96b40cd1cd",
+        "required_by": "migrations/106_b03_stage_opening_r1.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
+        "reason": "X-01 asserted that the validated UNKNOWN_NOT_ZERO StageOpening request meets the 064 OPENING_EVIDENCE_PAIR_NOT_ADMITTED hold before any write. Under 106, inside the suite's live synthetic context, the same validated request is refused before any write at authority (42501, no StageOpeningR1 grant) and, once granted, at the unknown artifact (23503 opening_artifact_unknown); both with nothing written. The four blank policies that would turn a blank into zero or N/A stay refused 23514 and no batch or import row exists; no other case changes."
+      },
+      {
+        "id": "SA-031",
+        "path": "tests/b03-c21ne-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "2819ac7ed919da8b2762be40eb5955126a63c323fd28bd70aa4d3794bd4f46a1",
+        "required_by": "migrations/106_b03_stage_opening_r1.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
+        "reason": "New B03 suite (absent at the accepted exit): builder PR #97's C21 no-effect suite (CLAUDE-DUET-mb, head 822b26b, folded in by Control CORE10_Q_BATON_CONTROL_3 C3-08), renamed to the B03 key c21ne and adapted to the r1 contract: a row-content fingerprint of every table, the StageOpening / ApproveOpening call sites (the exact r1 SYNTHETIC_CONTEXT_REQUIRED text and the exact C/22 posting text, no count or content delta), the D3 mapping matrix (both blank policies, both orders, 2 / 200 / 201 / 300 targets refused 23514), the stored precision and the Q6 decision against ops.opening_cell_fact (106). The B03 loop of tests/postgres.py runs it after s4w; tools/b02_gates.py pins its 8 cases (NE-07 NOT_RUN: template authority re-entry). No exit suite, harness module or migration up to 105 changes."
+      },
+      {
+        "id": "SA-032",
+        "path": "tests/b03-c21ff-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "43bd738eba6edb09b73bb34fb05da9445978a753009b54034c0da39695ef5038",
+        "required_by": "migrations/106_b03_stage_opening_r1.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
+        "reason": "New B03 suite (absent at the accepted exit): builder PR #97's C21 acceptance suite, renamed to the B03 key c21ff, adapted to the r1 contract (Q4 typed source document, ENTITY leaf scope, Q5 successor key StageOpeningR1) and extended by Lead 5 fail-first before 106: FF-01 / FF-02 the 105 opening pair, FF-03 and FF-07..FF-18 StageOpening r1 (D3, header_row, conversion hold, Q6 refusal per row, replay / conflict / one batch, cross-tenant, tenant state, REPEATABLE READ, no economic effect on row content with a RECORDED no-effect receipt, C22 still refused on a real batch, blank policies, evidence refusals, the hold text), FF-19 / FF-20 the H-5.5 cases (300 mappings, 200 / 201 populated values per row quarantined whole, zero and missing required K0, UUID and header cases); FF-04 / FF-05 the refusals that stay. The B03 loop runs it after c21ne; tools/b02_gates.py pins its 21 cases (FF-06 NOT_RUN: C22 admission, OD-A3 independent reviewer). No exit suite, harness module or migration up to 105 changes."
       }
     ]
   }

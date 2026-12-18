@@ -9886,13 +9886,8 @@
   },
   "b03_c21ne_postgres": "pass",
   "b03_c21ne_not_run": {
-   "C21-NE-06-decision": [
-    "IR-OPEN-03: Control/Lane C decision on the stored precision vs the T/240 wire schema (refuse, or widen the wire schema to the stored limits); no rounding or truncation in either case"
-   ],
    "C21-NE-07": [
-    "selected template authority with explicit source-reuse semantics (MC07 16 Dec: hold ambiguous reuse; Lead 5 D3, default refuse)",
-    "C299 OPENING_SOURCE_DOCUMENT content format selected (no opening pair among the 60 recovered routes; Lead 5 D1)",
-    "then: missing source column A in both orders, REJECT_REQUIRED_BLANK names K0, UNKNOWN_NOT_ZERO keeps unknowns, repeated source never silently collapsed, origin hashes and retry identity unchanged on refusal"
+    "selected template authority with explicit source-reuse semantics (MC07 16 Dec: hold ambiguous reuse); until then D3 refuses every reuse (NE-05) and the missing-column, required-blank and unknown cases run in b03-c21ff"
    ]
   },
   "b03_c21ne_cases": {
@@ -9902,7 +9897,7 @@
    "C21-NE-04": "PASS",
    "C21-NE-05": "PASS",
    "C21-NE-06": "PASS",
-   "C21-NE-06-decision": "NOT_RUN",
+   "C21-NE-06-decision": "PASS",
    "C21-NE-07": "NOT_RUN"
   },
   "b03_c21ff_postgres": "pass",
@@ -9918,6 +9913,20 @@
    "C21-FF-04": "PASS",
    "C21-FF-05": "PASS",
    "C21-FF-06": "NOT_RUN",
+   "C21-FF-07": "PASS",
+   "C21-FF-08": "PASS",
+   "C21-FF-09": "PASS",
+   "C21-FF-10": "PASS",
+   "C21-FF-11": "PASS",
+   "C21-FF-12": "PASS",
+   "C21-FF-13": "PASS",
+   "C21-FF-14": "PASS",
+   "C21-FF-15": "PASS",
+   "C21-FF-16": "PASS",
+   "C21-FF-17": "PASS",
+   "C21-FF-18": "PASS",
+   "C21-FF-19": "PASS",
+   "C21-FF-20": "PASS",
    "setup_mode": "PASS"
   },
   "b03_exit_restore": {

@@ -11,7 +11,8 @@
 //         bypassed, rolled back); RefreshProjection refuses a caller-claimed coverage or value 23514; ReadScopedProjection answers
 //         UNKNOWN with no value for several keys; StageOpening refuses a blank policy that would turn a blank into zero or N/A 23514 and
 //         holds the UNKNOWN_NOT_ZERO request before any write. The measured-zero / N/A producer stays HELD (E-2 formula_ref / METRIC_COVERAGE,
-//         C036); recorded in X-01N.
+//         C036); recorded in X-01N. [106 B03-S5-R1, SA-030] StageOpening r1 (synthetic-only) replaces the 064 hold: the validated
+//         UNKNOWN_NOT_ZERO request is refused before any write at authority (42501 without StageOpeningR1) and at the unknown artifact (23503).
 //   X-02  EG-02 collision rejection under real concurrency: two live sessions race one shared unique key; the second blocks on the writer's
 //         advisory lock (observed in pg_locks) and, once the first commits, is refused 23505 with nothing written (RegisterBarcode: same
 //         scheme / code / scope for two items; PublishConversion: the same unit pair and start). The same barcode key in another tenant is not
@@ -105,7 +106,12 @@ await test('X-01',async(o,ok)=>{
     const r=await nw(()=>stage({...STAGE,row_mapping:{...MAPPING,blank_policy:bp}}));o['blank_'+bp]=r.out;
     ok(r.out.startsWith('23514:')&&empty(r.changed),`StageOpening blank_policy ${bp} refused 23514, nothing written`);}
   const held=await nw(()=>stage(STAGE));o.blank_unknown_not_zero=held.out;
-  ok(HELD_KEY(held.out,'OPENING_EVIDENCE_PAIR_NOT_ADMITTED')&&empty(held.changed),'UNKNOWN_NOT_ZERO validated, then HELD before any write');
+  // [106 B03-S5-R1, SA-030] StageOpening r1 replaces the 064 hold: inside this suite's live synthetic context the validated UNKNOWN_NOT_ZERO
+  // request meets authority (no StageOpeningR1 grant: 42501) and, granted, the unknown artifact (23503); nothing written either way
+  ok(held.out==='42501:authority held'&&empty(held.changed),'UNKNOWN_NOT_ZERO validated, then refused before any write (no StageOpeningR1 grant)');
+  await A.grant('adm','StageOpeningR1');
+  const unknown=await nw(()=>stage(STAGE));o.blank_unknown_not_zero_granted=unknown.out;
+  ok(unknown.out==='23503:opening_artifact_unknown'&&empty(unknown.changed),'UNKNOWN_NOT_ZERO validated, granted: the unknown artifact refused before any write');
   o.rows=one(await admin`SELECT (SELECT count(*) FROM rpt.source_snapshot)+(SELECT count(*) FROM rpt.projection_cursor)+(SELECT count(*) FROM mdm.import_row)+(SELECT count(*) FROM mdm.opening_batch) AS n`).n;
   ok(Number(o.rows)===0,'no snapshot, cursor, import row or opening batch exists');
 });

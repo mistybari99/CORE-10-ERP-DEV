@@ -1944,6 +1944,9 @@ class B03TrIntegration(unittest.TestCase):
     # forward.sql of the frozen MC06-S4-0013 delivery (tree 4019cf32) byte for byte, and s4w (SA-025) its online wait replay suite.
     LATER = (('104_b03_s4_online_wait_replay.sql', 's4w', '385f5dd25a8b5255569547617e9467033cda639c405ae602b84bfd6e6d9f49dd',
               '6441032afa124109dc8646b93b46e74a9138dafd751fe7cc34f6c9d3b45d899c'),)
+    # Control CORE10_Q_BATON_CONTROL_3 C3-08 (D2, D5): the C21 suites of builder PR #97, adapted and extended by Lead 5, are added by their own
+    # ADD entries for 106 (K-3 B03-S5-R1, StageOpening r1), after s4w: (migration, suite key, register entry id). Their bytes are the chain.
+    C21 = (('106_b03_stage_opening_r1.sql', 'c21ne', 'SA-031'), ('106_b03_stage_opening_r1.sql', 'c21ff', 'SA-032'))
 
     def test_q04_01_migrations_byte_identical_and_renumbered(self):
         for new, lane, _, digest in self.TR:
@@ -1956,13 +1959,13 @@ class B03TrIntegration(unittest.TestCase):
                          ['migrations/' + t[0] for t in self.TR])
 
     def test_q04_02_suites_registered_in_order(self):
-        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER]
+        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER] + [t[1] for t in self.C21]
         self.assertEqual(list(rev_b03_suites('HEAD')), list(rev_b03_suites(EXIT_COMMIT)) + keys)
         problems, view = amendment_view('HEAD')
         self.assertEqual(problems, [])
         self.assertEqual(view['added'], [(k, 'tests/b03-%s-postgres.mjs' % k) for k in keys])
         adds = [e for e in register_entries('HEAD') if e['change'] == 'ADD']
-        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER])
+        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER + self.C21])
         self.assertEqual([e['suite'] for e in view['successors']], ['tr001'])
         run_commit = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
         self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
@@ -1992,6 +1995,20 @@ class B03TrIntegration(unittest.TestCase):
             self.assertEqual([(e['id'], e['sha256_before'], e['sha256_after'], e['required_by']) for e in add],
                              [('SA-025', None, suite_sha, 'migrations/' + mig)], path)
             self.assertIn('MC06-INTAKE-0013-20261215', add[0]['ruling_section'])
+
+    def test_q04_10_c21_suites_and_106(self):
+        # C3-08: 106 replaces exactly api.stage_opening and mdm.guard_b03_s5_insert (both 064) under its own K-3 slice; c21ne and c21ff are
+        # added by their own ADD entries for 106, and the frozen s5 and exit suites are amended for 106 by MODIFY entries only
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
+        self.assertEqual((k3['migrations']['106'], k3['may_replace']['B03-S5-R1']), ('B03-S5-R1', ['api.stage_opening', 'mdm.guard_b03_s5_insert']))
+        entries = register_entries('HEAD')
+        for mig, key, sid in self.C21:
+            path = 'tests/b03-%s-postgres.mjs' % key
+            add = [e for e in entries if e['path'] == path and e['change'] == 'ADD']
+            self.assertEqual([(e['id'], e['sha256_before'], e['required_by']) for e in add], [(sid, None, 'migrations/' + mig)], path)
+            self.assertIn('CORE10_Q_BATON_CONTROL_3 C3-08', add[0]['ruling_section'])
+        mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/106_b03_stage_opening_r1.sql' and e['change'] == 'MODIFY']
+        self.assertEqual(mods, [('SA-029', 'tests/b03-s5-postgres.mjs'), ('SA-030', 'tests/b03-exit-postgres.mjs')])
 
     def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
         """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect
