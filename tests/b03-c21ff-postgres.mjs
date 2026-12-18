@@ -70,7 +70,7 @@ const stage=(who,X,q,ik)=>as(who,tx=>tx`SELECT * FROM api.stage_opening(${S(who)
 const approve=(who,X,q,ik)=>as(who,tx=>tx`SELECT * FROM api.approve_opening(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one));
 
 // SYNTHETIC opening source document, the selected r1 format (adaptation (a))
-const DOC={schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening import (NOT OPERATIONAL)',
+const DOC={schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening source document (NOT OPERATIONAL)',
   header:[{column:'A',kind:'INTEGER'},{column:'B',kind:'TEXT'}],rows:[['10','item-1'],['0','item-2'],['','item-3']]};
 const BODY=JSON.stringify(DOC),HASH=sha(Buffer.from(BODY));
 const intentReq=(X,o={})=>({scope_id:X.L,intent_kind:o.kind??'OPENING_IMPORT',intent_key:'c21-'+uuid().slice(0,8),target_key:'opening_batch',
