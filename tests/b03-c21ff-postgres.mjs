@@ -45,7 +45,8 @@
 //              waits on its key lock (seen in pg_locks) makes the replay 42501 with nothing written (it fails if step 4 is removed); and
 //              after a DENY at the leaf the replay is 42501 already at step 3.
 // Lead 5 second review round (exact-head review of 714cf01): FF-22 above replaces the DENY-only case, which step 3 refused first and so
-// did not prove step 4; FF-20 adds the pseudo-zones localtime / posixrules / Factory; FF-21 / FF-22 count waiters in this database only.
+// did not prove step 4; FF-20 adds the pseudo-zones localtime / posixrules / Factory; FF-21 / FF-22 count waiters in this database only;
+// FF-22 compares the clock with the grant row's valid_to in the database (a JS Date keeps milliseconds only).
 // The opening source document body used here (a JSON object {header,rows}) is a PROVISIONAL contract assumption of this builder, recorded
 // as an open question (no C299 opening source format is selected); change it with the reviewed contract.
 // Lead 5 integration (Control CORE10_Q_BATON_CONTROL_3 C3-08): PR #97's tests/c21-opening-acceptance-postgres.mjs, renamed to this B03
@@ -417,9 +418,8 @@ await test('C21-FF-22',async(o,ok)=>{
   const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC replay-authority probe'});
   const q={as_of:past(3_600_000),artifact_id:artifact,source_hash:hash,row_mapping:MAPPING},ik=key('ff22');
   const gid=uuid();
-  const [{until}]=await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-    VALUES (${gid},${A.T},1,now(),now(),${A.m.lap},'StageOpeningR1',${A.L},NULL,NULL,now()-interval '1 minute',clock_timestamp()+interval '6 seconds',NULL,'ALLOW')
-    RETURNING valid_to AS until`;
+  await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+    VALUES (${gid},${A.T},1,now(),now(),${A.m.lap},'StageOpeningR1',${A.L},NULL,NULL,now()-interval '1 minute',clock_timestamp()+interval '6 seconds',NULL,'ALLOW')`;
   const v=await stage('lap',A,q,ik).catch(e=>({err:e.code+':'+e.message}));o.first=v;ok(v?.batch_id&&v.replayed===false,'the stager stages inside its window');
   const [{k}]=await admin`SELECT 'mdm.opening_batch.key:'||${A.T}::text||':'||${ik}::text AS k`;
   let pending;
@@ -428,13 +428,13 @@ await test('C21-FF-22',async(o,ok)=>{
     pending=nw(()=>stage('lap',A,q,ik));
     let seen=false;
     for(let i=0;i<300&&!seen;i++){
-      const [{n,inside}]=await tx`SELECT count(*)::int n,bool_and(clock_timestamp()<${until}::timestamptz) inside FROM pg_locks
+      const [{n,inside}]=await tx`SELECT count(*)::int n,bool_and(clock_timestamp()<(SELECT g.valid_to FROM iam.authority_grant g WHERE g.id=${gid})) inside FROM pg_locks
         WHERE NOT granted AND locktype='advisory' AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`;
       if(n>=1){if(!inside)throw new Error('the replay reached the key lock after the window ended');o.waiters=n;seen=true;}
       else await new Promise(r=>setTimeout(r,20));}
     if(!seen)throw new Error('the replay wait was not observed');
-    for(let i=0;i<500;i++){const [{past_}]=await tx`SELECT clock_timestamp()>${until}::timestamptz past_`;if(past_)break;await new Promise(r=>setTimeout(r,20));}
-    const [{gone}]=await tx`SELECT clock_timestamp()>${until}::timestamptz gone`;if(!gone)throw new Error('the window did not end');});
+    for(let i=0;i<500;i++){const [{past_}]=await tx`SELECT clock_timestamp()>g.valid_to past_ FROM iam.authority_grant g WHERE g.id=${gid}`;if(past_)break;await new Promise(r=>setTimeout(r,20));}
+    const [{gone}]=await tx`SELECT clock_timestamp()>g.valid_to gone FROM iam.authority_grant g WHERE g.id=${gid}`;if(!gone)throw new Error('the window did not end');});
   const r=await pending;o.replay_after_window={out:r.out,changed:r.changed};
   ok(r.out==='42501:authority held'&&empty(r.changed),'the window ends while the replay waits on its key lock: 42501 at step 4, nothing written');
   const ik2=key('ff22d'),q2={...q,as_of:past(7_200_000)};

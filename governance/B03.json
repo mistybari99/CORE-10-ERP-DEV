@@ -20093,6 +20093,16 @@
         "required_by": "migrations/106_b03_stage_opening_r1.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
         "reason": "The exact-head non-author review of 714cf01. SHOULD: SA-033's FF-22 did not prove 106's replay re-proof (step 4): the DENY grant was refused at step 3 first, so FF-22 stayed green with step 4 removed. FF-22 now uses a stager whose only StageOpeningR1 grant ends while its replay waits on the key lock (wait seen in pg_locks): the replay is 42501 with nothing written; with the step-4 re-proof removed it returns the stored batch (shown failing on that mutation); the DENY case is kept and described as a step-3 refusal. A sixth synthetic actor 'lap' (tenant A, no grant but that window) is added for it. NIT 1: 106 now also refuses the pseudo-zones localtime, posixrules, Factory and the posix/ and right/ trees, so FF-20 gains three cases (shown failing on 106 at 714cf01). NIT 3: FF-21 / FF-22 count advisory waiters in this database only. No case id is added; tools/b02_gates.py keeps 23 cases. No other suite, harness module or migration up to 105 changes."
+      },
+      {
+        "id": "SA-035",
+        "path": "tests/b03-c21ff-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "2a15fbcc2ea9377f3f00ad3c634b34fc2a7d288813aaf7d1b1d9aa38ce245dbd",
+        "sha256_after": "f107236ef0919d3ae83d23b3daa296abcc1c1f597f127483cba35e96e1c1cc95",
+        "required_by": "migrations/106_b03_stage_opening_r1.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
+        "reason": "The exact-head non-author review of 04dbc78 (merge-ready, one NIT). FF-22 read the grant's valid_to back into a JS Date, which keeps milliseconds only, and compared the clock with that copy; the real valid_to can be up to 1 ms later, so the lock could be released while the window was still open and FF-22 could fail with nothing wrong. FF-22 now compares clock_timestamp() with the grant row's valid_to in the database. No case id, outcome or other suite changes."
       }
     ]
   }

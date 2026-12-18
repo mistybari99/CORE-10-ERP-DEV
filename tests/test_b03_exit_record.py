@@ -1999,7 +1999,7 @@ class B03TrIntegration(unittest.TestCase):
     def test_q04_10_c21_suites_and_106(self):
         # C3-08: 106 replaces exactly api.stage_opening and mdm.guard_b03_s5_insert (both 064) under its own K-3 slice; c21ne and c21ff are
         # added by their own ADD entries for 106, and the frozen s5 and exit suites are amended for 106 by MODIFY entries only; the 105/106
-        # review round (SA-033) and the exact-head review of 714cf01 (SA-034) amend c21ff by one MODIFY entry each
+        # review round (SA-033) and the exact-head reviews of 714cf01 (SA-034) and 04dbc78 (SA-035) amend c21ff by one MODIFY entry each
         k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
         self.assertEqual((k3['migrations']['106'], k3['may_replace']['B03-S5-R1']), ('B03-S5-R1', ['api.stage_opening', 'mdm.guard_b03_s5_insert']))
         entries = register_entries('HEAD')
@@ -2010,7 +2010,8 @@ class B03TrIntegration(unittest.TestCase):
             self.assertIn('CORE10_Q_BATON_CONTROL_3 C3-08', add[0]['ruling_section'])
         mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/106_b03_stage_opening_r1.sql' and e['change'] == 'MODIFY']
         self.assertEqual(mods, [('SA-029', 'tests/b03-s5-postgres.mjs'), ('SA-030', 'tests/b03-exit-postgres.mjs'),
-                                ('SA-033', 'tests/b03-c21ff-postgres.mjs'), ('SA-034', 'tests/b03-c21ff-postgres.mjs')])
+                                ('SA-033', 'tests/b03-c21ff-postgres.mjs'), ('SA-034', 'tests/b03-c21ff-postgres.mjs'),
+                                ('SA-035', 'tests/b03-c21ff-postgres.mjs')])
 
     def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
         """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect
