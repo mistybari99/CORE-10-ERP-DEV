@@ -781,6 +781,39 @@ ARM_PIN = '__DEPLOYMENT_COMMIT__'
 # H-13.5 batch 105-108 (105/106 the B03 C21 opening pair, 107 the hosted demo marker of PR #105 head c399fd2, 108 the setup-action
 # registry of PR #110 head 9855653): rendered by render_increment.py from this tree.
 BATCH_105_108 = ('105-108', 'cfafd4fad82446e48b20547bf424fad540faa550b48cfc30b751b9e3e891c606', 132540)
+# control H-16.14 (card #124): migrations numbered above the pinned 105-108 batch must be listed as pending in governance/B04.json
+PINNED_TOP = int(BATCH_105_108[0].split('-')[1])   # 108, the top of the pinned hosted batch
+
+def migration_names():
+    # every *.sql file, as render_increment.py and release-check.py take them (numbered by name[:3]), not only well-formed names
+    return sorted(f.name for f in (root/'migrations').glob('*.sql'))
+
+def migration_numbers():
+    return [n[:3] for n in migration_names()]
+
+def preview_pending_migrations():
+    import json
+    return json.loads((root/'governance'/'B04.json').read_text())['demo_and_preview'].get('preview_pending_migrations')
+
+def pending_migration_problems(numbers, pending):
+    """Every migration number above PINNED_TOP is in pending; every pending number is above PINNED_TOP and has a file; pending is a sorted
+    list of unique three-digit strings."""
+    bad = []
+    if not (isinstance(pending, list) and all(isinstance(n, str) and len(n) == 3 and n.isdigit() for n in pending)
+            and pending == sorted(set(pending))):
+        return ['preview_pending_migrations is not a sorted list of unique three-digit strings']
+    for n in pending:
+        if int(n) <= PINNED_TOP:
+            bad.append('preview_pending_migrations lists %s, which is not above %d' % (n, PINNED_TOP))
+        elif n not in numbers:
+            bad.append('preview_pending_migrations lists %s but migrations/ has no such file' % n)
+    if len(numbers) != len(set(numbers)):
+        bad.append('duplicate migration number: %s' % sorted({n for n in numbers if numbers.count(n) > 1}))
+    for n in numbers:
+        if n.isdigit() and int(n) > PINNED_TOP and n not in pending:
+            bad.append('migration %s is above %d but not in preview_pending_migrations' % (n, PINNED_TOP))
+    return bad
+
 PREVIEW_TEMPLATES = {'preview-readback': PREVIEW_READBACK, 'preview-arm': PREVIEW_ARM, 'preview-bootstrap': PREVIEW_BOOTSTRAP}
 
 class PreviewWorkflow(unittest.TestCase):
@@ -832,9 +865,45 @@ class PreviewWorkflow(unittest.TestCase):
         arg, digest, size = BATCH_105_108
         self.assertIn(f'            105-108) range={arg}; want={digest}; size={size} ;;\n', self.steps[3])
         self.assertNotIn('105-107', self.text)
-        self.assertEqual(sorted(f.name[:3] for f in (root/'migrations').glob('10[5-9]_*.sql')), ['105', '106', '107', '108'])
+        self.assertEqual(sorted(f.name[:3] for f in (root/'migrations').glob('10[5-8]_*.sql')), ['105', '106', '107', '108'])
         data = render(arg)
         self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size))
+
+    def test_migrations_above_108_are_listed_pending(self):
+        # control H-16.14 (card #124): the tripwire that every migration after 104 is in a pinned hosted batch stays as strict as the old
+        # glob(10[5-9]) line. 105-108 are the pinned batch above; every migration file numbered above 108 must be listed in
+        # governance/B04.json demo_and_preview.preview_pending_migrations (not yet in a pinned hosted batch; the hosted batch for them is
+        # needs-owner NO-3, C-34), and every listed number must have its file. The Integrator removes numbers only in the PR that adds
+        # their pinned batch; each migration PR adds its own number.
+        pending = preview_pending_migrations()
+        self.assertEqual(pending_migration_problems(migration_numbers(), pending), [])
+
+    def test_pending_migration_tripwire_refuses(self):
+        # H-16.14 fail-first cases for the check above, on stand-in lists (no file is touched)
+        on_main = ['103', '104', '105', '106', '107', '108']
+        self.assertEqual(pending_migration_problems(on_main, []), [])
+        self.assertEqual(pending_migration_problems(on_main + ['109'], ['109']), [])
+        self.assertEqual(pending_migration_problems(on_main + ['109', '110'], ['109', '110']), [])
+        self.assertEqual(pending_migration_problems(on_main + ['109'], []), ['migration 109 is above 108 but not in preview_pending_migrations'])
+        self.assertEqual(pending_migration_problems(on_main + ['109', '110'], ['109']),
+                         ['migration 110 is above 108 but not in preview_pending_migrations'])
+        self.assertEqual(pending_migration_problems(on_main, ['109']), ['preview_pending_migrations lists 109 but migrations/ has no such file'])
+        self.assertEqual(pending_migration_problems(on_main + ['109', '109'], ['109']), ["duplicate migration number: ['109']"])
+        for bad in (['108'], ['107'], ['105']):   # a pinned or older number may not be listed as pending
+            self.assertIn('preview_pending_migrations lists %s, which is not above 108' % bad[0], pending_migration_problems(on_main, bad))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings',
+                      pending_migration_problems(on_main + ['109', '110'], ['110', '109']))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings',
+                      pending_migration_problems(on_main + ['109'], ['109', '109']))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings', pending_migration_problems(on_main + ['109'], [109]))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings', pending_migration_problems(on_main, None))
+        # the real files: every *.sql name in migrations/ starts NNN_, and the numbers run 001, 002, ... with no gap or duplicate
+        # (tools/migrate.py refuses a non-contiguous chain too)
+        names = migration_names()
+        self.assertEqual([n for n in names if not re.match(r'^\d{3}_', n)], [])
+        nums = migration_numbers()
+        self.assertEqual(nums, ['%03d' % i for i in range(1, len(nums) + 1)])
+        self.assertTrue({'105', '106', '107', '108'} <= set(nums))
 
     def test_preview_units_rendered_as_pinned(self):
         sha = 'c0ffee04' * 5
