@@ -10302,6 +10302,25 @@
   "preview_bootstrap_not_run": {},
   "preview_bootstrap_postgres": "pass"
  },
+ "c045_review_floor_census_postgres": {
+  "c045_review_floor_census_cases": {
+   "CF-01": "PASS",
+   "CF-02": "PASS",
+   "CF-03": "PASS",
+   "CF-04": "PASS",
+   "CF-05": "PASS",
+   "CF-06": "PASS",
+   "CF-07": "PASS",
+   "CB-01": "PASS",
+   "CB-02": "PASS",
+   "CB-03": "PASS",
+   "CB-04": "PASS",
+   "CB-05": "PASS",
+   "CB-06": "PASS",
+   "CB-07": "PASS"
+  },
+  "c045_review_floor_census_postgres": "pass"
+ },
  "runtime_bound_session": {
   "ui_f1_runtime_bound_session": "pass",
   "cases": {
