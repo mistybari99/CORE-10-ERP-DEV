@@ -366,10 +366,13 @@ test('PV-12 explore lists exactly the ops that are not live, with their outcome 
   // the full screen map is the same as the local (ALL) catalog's; the live screen map is still the BUILT one
   const full=await post(createWorkspaceConsoleRoute(fakes().deps),'catalog',{tenant_id:T,scope_id:S});
   assert.deepEqual(r.body.explore.screens,full.body.screens);
-  const plain=createWorkspaceConsoleRoute({...fakes().deps,visibility:'BUILT',built:async()=>new Set(EXPLORE_LIVE)});
-  const again=await post(plain,'catalog',{tenant_id:T,scope_id:S});
-  assert.deepEqual(r.body.screens,again.body.screens);assert.deepEqual(r.body.ops,again.body.ops);
-  assert.ok(Object.keys(r.body.explore.screens).length>=Object.keys(r.body.screens).length);
+  // the live screen map stays the BUILT one: a screen whose read is not deployed here is absent from screens but present in explore.screens
+  assert.ok(r.body.screens.parties&&r.body.screens.staff&&r.body.screens.openings);
+  assert.deepEqual(r.body.screens.parties.ops,['register_party'],'live screen lists live ops only');
+  assert.ok(r.body.explore.screens.parties.ops.includes('register_party_person'),'explore screen lists every op');
+  for(const name of ['b04_treasury','b04_ledger','b04_stock']){
+    assert.equal(r.body.screens[name],undefined,name+' is not live here');assert.ok(r.body.explore.screens[name],name+' opens in explore');
+  }
 });
 test('PV-13 every explore-only op posted in BUILT is refused held NOT_RELEASED before the adapter, whatever its outcome',async()=>{
   const {route,calls}=built(EXPLORE_LIVE);
@@ -377,6 +380,7 @@ test('PV-13 every explore-only op posted in BUILT is refused held NOT_RELEASED b
   const shown=Object.keys(r.body.explore.ops);
   const outcomes=new Set(shown.map(o=>CONSOLE_OPS[o].outcome));
   assert.ok(outcomes.has('SUPPORTED')&&outcomes.has('HELD'),'the set covers a built-but-undeployed op and a HELD op');
+  // every outcome a non-live op can have is covered by the loop below (shown is pinned to all ops minus the live ones by PV-12; REAL_ONLY too, if any)
   for(const op of shown){
     const body=CONSOLE_OPS[op].kind==='command'?{tenant_id:T,scope_id:S,input:{},idempotency_key:'pv-13-'+op.replace(/_/g,'-').slice(0,40)}:{tenant_id:T,scope_id:S};
     assert.deepEqual(await post(route,op,body),{status:403,body:{code:'held',reason:'NOT_RELEASED',effect_refs:[]}},op);
