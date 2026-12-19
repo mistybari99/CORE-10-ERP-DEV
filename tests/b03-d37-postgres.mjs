@@ -2,7 +2,9 @@
 // Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only (demo sensitive values, no personal data), a throwaway database.
 //   D37-01  authority before any field-specific capture refusal: a sensitive value on a form of the tenant is refused 42501 'authority held'
 //           to a tenant member without the CaptureOccurrence grant, exactly as to an outsider, for a known and an unknown form alike, nothing
-//           written; a granted member still meets the sensitive-value hold (55000 CAPTURE_SENSITIVE_FACT_HELD), nothing written.
+//           written; a granted member still meets the sensitive-value hold (55000 CAPTURE_SENSITIVE_FACT_HELD), nothing written. Pinned as
+//           disclosed (111 header a, the C21-FF-16 rule): an actor granted only at the tenant root gets 42501 for a known form at an ENTITY
+//           leaf and 23503 for an unknown form.
 //   D37-02  the 5 s publish grace cannot supersede a capture already made: a later revision whose effective_from is at or before the
 //           occurred_at of a capture on an earlier revision of the same form is refused 23514 form_effective_from_before_capture, nothing
 //           written; one that starts after it is accepted. Publish and capture serialize on the form's advisory lock: a publish waits for
@@ -11,7 +13,7 @@
 //           (^[A-Za-z0-9_.:/-]{1,160}$), and allowed_values is refused on any other kind: 23514 form_request_invalid (the private publisher
 //           and the C/84 request validation alike); a well-formed ENUM form is accepted.
 //   D37-04  the duplicate lookup of CaptureOccurrence (tenant, form version, identity hash, first by created_at, id) has its own partial
-//           index on ops.command_receipt, and the planner can answer the lookup from it.
+//           index on ops.command_receipt, and the planner answers the lookup from it with the body's parameter types (uuid, text, bpchar).
 // Usage: node tests/b03-d37-postgres.mjs local <unix-socket-dir> <database>
 import {setTimeout as sleep} from 'node:timers/promises';
 import {harness,uuid,one,refusal,AUTH} from './lib-b03.mjs';
@@ -33,6 +35,12 @@ const SECRET={secret:['TEXT','synthetic demo secret']};
 // every session blocked on an advisory lock held by the backend `pid` (observed, never inferred from delay)
 const blockedBy=pid=>admin`SELECT count(DISTINCT l.pid)::int n FROM pg_locks l WHERE NOT l.granted AND l.locktype='advisory' AND ${pid}::int=ANY(pg_blocking_pids(l.pid))`.then(r=>r[0].n);
 const waitBlocked=async pid=>{for(let i=0;i<300;i++){if(await blockedBy(pid)>0)return true;await sleep(15);}return false;};
+// an ENTITY leaf of a current legal entity (the b03-s4w / c21ff pattern)
+const entityLeaf=async X=>{const E=uuid(),id=uuid();
+  await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
+    VALUES (${E},${X.T},1,now(),now(),'Synthetic legal entity',NULL,'XTS','ACTIVE',${'le-'+E.slice(0,8)},'XX',now()-interval '30 days')`;
+  await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${id},${X.T},'ENTITY',${E},now()-interval '1 day')`;
+  return id;};
 
 let A,B;
 try{
@@ -58,12 +66,19 @@ await test('D37-01',async(o,ok)=>{
   ok(g.out.startsWith('55000:HELD: CAPTURE_SENSITIVE_FACT_HELD: ')&&g.out.includes('OD-A8'),'granted member: the sensitive-value hold, with its re-entry');
   ok(empty(g.changed),'granted member: nothing written');
   const fine=await capture('adm',A,await req(F),key('fine'));o.granted_plain=fine.state;ok(fine.state==='CAPTURED','granted member, no sensitive value: CAPTURED');
+  // disclosed, not closed (111 header a): adm holds CaptureOccurrence at the tenant root only
+  const L=await form({scope_id:await entityLeaf(A)});
+  const leaf=await nw(async()=>capture('adm',A,await req(L,{},V(SECRET)),key('leaf')));o.root_grantee_leaf_form=leaf.out;
+  const unk=await nw(async()=>capture('adm',A,{...await req(L),form_version_id:uuid()},key('leafu')));o.root_grantee_unknown_form=unk.out;
+  ok(leaf.out===AUTH&&empty(leaf.changed),'root-only grantee, known form at a leaf: 42501, nothing written');
+  ok(unk.out==='23503:form_version_unknown'&&empty(unk.changed),'root-only grantee, unknown form: 23503 (disclosed, the C21-FF-16 rule)');
 });
 
 await test('D37-02',async(o,ok)=>{
-  // (a) committed capture, then a back-dated later revision
+  // (a) committed capture, then a back-dated later revision. The capture is dated 3 s ahead (inside its 5 s future grace), so every
+  // effective_from below lies in the future and the publish grace (5 s into the past) cannot refuse it however slow the runner is.
   const F=await form({effective_from:iso(Date.now()-4000)});
-  const c1=await req(F,{occurred_at:iso(Date.now()-1000)});const r1=await capture('adm',A,c1,key('c1'));o.capture=r1.state;
+  const c1=await req(F,{occurred_at:iso(Date.now()+3000)});const r1=await capture('adm',A,c1,key('c1'));o.capture=r1.state;
   const back=await nw(()=>synth(A.T,{...F.q,field_schema:F.schema,effective_from:iso(Date.parse(c1.occurred_at)-1000)}));o.back_dated=back.out;
   ok(r1.state==='CAPTURED'&&back.out==='23514:form_effective_from_before_capture','a revision starting before a capture on the earlier revision: 23514');
   ok(empty(back.changed),'refused revision: nothing written');
@@ -76,7 +91,7 @@ await test('D37-02',async(o,ok)=>{
   const G=await form({effective_from:iso(Date.now()-4000)});
   let pending,waited;
   const cap=await as('adm',async tx=>{
-    const q=await req(G);const x=one(await tx.unsafe('SELECT * FROM api.capture_occurrence($1,$2::uuid,$3::jsonb,$4)',[S('adm'),A.T,q,key('cb')]));
+    const q=await req(G,{occurred_at:iso(Date.now()+3000)});const x=one(await tx.unsafe('SELECT * FROM api.capture_occurrence($1,$2::uuid,$3::jsonb,$4)',[S('adm'),A.T,q,key('cb')]));
     const pid=one(await tx`SELECT pg_backend_pid() p`).p;
     pending=refusal(()=>synth(A.T,{...G.q,effective_from:iso(Date.parse(q.occurred_at)-500)}));
     waited=await waitBlocked(pid);return x.state;});
@@ -127,9 +142,12 @@ await test('D37-04',async(o,ok)=>{
   o.indexes=ix;
   ok(ix.length===1&&ix[0].n==='command_receipt_capture_identity_idx','one partial capture index on ops.command_receipt');
   ok(ix.length===1&&/\(tenant_id, \(\(result_projection ->> 'form_version_id'::text\)\), \(\(result_projection ->> 'identity_hash'::text\)\), created_at, id\)/.test(ix[0].d),'its keys: tenant, form version, identity hash, created_at, id');
-  const plan=await admin.begin(async tx=>{await tx`SET LOCAL enable_seqscan=off`;
-    return (await tx.unsafe(`EXPLAIN (FORMAT JSON) SELECT c.occurrence_id FROM ops.command_receipt c WHERE c.tenant_id='${A.T}'::uuid AND c.action_key='CaptureOccurrence'
-      AND c.result_projection->>'form_version_id'='${uuid()}' AND c.result_projection->>'identity_hash'='${'0'.repeat(64)}' ORDER BY c.created_at, c.id LIMIT 1`))[0]['QUERY PLAN'];});
+  // the body's lookup as a generic plan over its own parameter types: p_tenant uuid, f.id::text, idh char(64)
+  const plan=await admin.begin(async tx=>{await tx`SET LOCAL enable_seqscan=off`;await tx`SET LOCAL plan_cache_mode=force_generic_plan`;
+    await tx.unsafe(`PREPARE d37_lookup(uuid,text,bpchar) AS SELECT c.occurrence_id FROM ops.command_receipt c WHERE c.tenant_id = $1 AND c.action_key = 'CaptureOccurrence'
+      AND c.result_projection->>'form_version_id' = $2 AND c.result_projection->>'identity_hash' = $3 ORDER BY c.created_at, c.id LIMIT 1`);
+    const p=(await tx.unsafe(`EXPLAIN (FORMAT JSON) EXECUTE d37_lookup('${A.T}','${uuid()}','${'0'.repeat(64)}')`))[0]['QUERY PLAN'];
+    await tx.unsafe('DEALLOCATE d37_lookup');return p;});
   o.plan=JSON.stringify(plan).match(/"Node Type":"[^"]+"|"Index Name":"[^"]+"/g);
   ok(JSON.stringify(plan).includes('"Index Name":"command_receipt_capture_identity_idx"'),'the duplicate lookup is answered from the index');
   const body=one(await admin`SELECT prosrc FROM pg_proc WHERE oid='api.capture_occurrence(text,uuid,jsonb,text)'::regprocedure`).prosrc;

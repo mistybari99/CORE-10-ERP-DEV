@@ -20119,7 +20119,7 @@
         "path": "tests/b03-d37-postgres.mjs",
         "change": "ADD",
         "sha256_before": null,
-        "sha256_after": "b073c2b86c2223d32984ffed6c25d50dfd229b5f07cb4476f4256c13ffcf8222",
+        "sha256_after": "0e38e2d377906cf1b349a643cc64a6af9948b0d0b732e3eb7c6e5092bb187101",
         "required_by": "migrations/111_b03_d37_capture_authority.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D D37 ACCEPT-MODIFIED: authorization before any field / existence-specific refusal, the disclosed member-without-grant leakage fixed now, grace supersession, enums, unindexed lookup and the outstanding 063 NITs with tests, not waiting for OA); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up, Owner 2026-12-19), card #115, K-3 slice B03-D37, synthetic-only",
         "reason": "New B03 suite (absent at the accepted exit) for Q-D-063-D37, written fail-first: on the chain through 108 all four cases fail (D37-01 a member without the grant met the sensitive-value refusal 55000 while an outsider met 42501; D37-02 a revision inside the 5 s grace superseded a committed capture, and publish and capture did not wait for each other; D37-03 an ENUM field without values, with an empty list or with a value no captured ENUM fact can match, and allowed_values on other kinds, were accepted; D37-04 no index answered the duplicate lookup); with 111 all four pass. The B03 loop of tests/postgres.py runs it after c21ff and tools/b02_gates.py pins its four cases PASS. Synthetic demo values only."
@@ -20143,14 +20143,14 @@
         "id": "Q-D-063-D37",
         "state": "CLOSED",
         "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/115",
-        "pull_request": "opened with card #115",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/116",
         "closed_by": [
           "migrations/111_b03_d37_capture_authority.sql",
           "tests/b03-d37-postgres.mjs",
           "tests/b03-s4-postgres.mjs (SA-038)"
         ],
         "evidence": "tests/b03-d37-postgres.mjs D37-01..D37-04 PASS (receipt key b03_d37_postgres): authority before the sensitive-value refusal (member without the grant and outsider both 42501, known and unknown form); no supersession of a committed capture by the publish grace, publish and capture serialized on the form lock; ENUM allowed_values; the duplicate lookup index. Sensitive and REFERENCE values stay refused 55000 until their own re-entry (OD-A8 candidate; reference-kind resolution).",
-        "disclosed": "An actor allowed at the tenant root and refused at a leaf by a DENY grant still tells an unknown form (23503) from a known form at that leaf (42501). The request-only refusals (shape, evidence_ids, REFERENCE, tenant not ACTIVE) reach an outsider before authority, the same for every tenant. D-36 is its own obligation (Q-D-063-D36)."
+        "disclosed": "Not closed by this item (111 header a-d; pinned in D37-01): (a) an unknown form meets authority at the tenant root (the C21-FF-16 rule of 106), so an actor allowed there tells an unknown form (23503) from a known form at a leaf where it holds no ALLOW (42501); with R-08 inheritance OFF that is every root-only grantee. Whether that root-grantee distinction is acceptable under the D37 ruling is put to control on PR #116. (b) The tenant-state refusal (55000 tenant not ACTIVE) stays before authority, as in every writer since 043, so an outsider tells a non-ACTIVE or unknown tenant id from an ACTIVE one. (c) 42501 DETAIL differs (NOT_A_MEMBER / NO_CURRENT_GRANT) below the route. (d) ENUM forms stored before 111 are not re-validated. D-36 is its own obligation (Q-D-063-D36)."
       }
     ]
   }
