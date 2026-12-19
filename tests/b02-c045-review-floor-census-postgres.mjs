@@ -288,7 +288,7 @@ const trigOn=(tbl,name)=>TRG.find(t=>t.tbl===tbl&&t.name===name);
 const insertGate=(tbl,fn,pred)=>{const t=TRG.find(x=>x.tbl===tbl&&x.fn===fn&&['O','A'].includes(x.en)&&before(x.type)&&rowLevel(x.type)&&(x.type&4));
   const b=byName(fn)[0]?.body??'';return !!t&&(pred?pred.test(b):G.FULLY_APPROVED.test(b));};
 
-let ok=false;
+let ok=false,roleW=null,connW=null;
 try{
 // ================================================================ census ================================================================
 await test('CF-01',async(o,ok)=>{
@@ -437,9 +437,9 @@ await test('CF-06',async(o,ok)=>{
 // ================================================================ behaviour ================================================================
 const NAMES=['owner','req','sign','publisher','adopter','rev1','rev2','maker','obs','asg'];
 const P=Object.fromEntries(NAMES.map(n=>[n,uuid()]));const PLAN=uuid();
-const W='c10_c045_w_'+uuid().slice(0,8);
+const W='c10_c045_w_'+uuid().slice(0,8);roleW=W;
 await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
-const w=postgres({host:socketDir,user:W,database,max:2,onnotice:()=>{}});
+const w=postgres({host:socketDir,user:W,database,max:2,onnotice:()=>{}});connW=w;
 const verify=async a=>typeof a==='string'&&a.startsWith('sub:')?a.slice(4):null;
 const tok=k=>'sub:synthetic-'+k,S=k=>'synthetic-'+k;
 const rt={store:createRestrictedSettingsStore(w,verify),authority:createRestrictedSettingsAuthority(w,verify),life:createRestrictedLifecycle(w,verify)};
@@ -574,9 +574,10 @@ await test('CB-06',async(o,ok)=>{needSetup(ok);if(setupError)return;
   const c=await assign(P.obs);o.independent={independence:c?.independence,mode_source:c?.mode_source};
   ok(c?.independence==='INDEPENDENT'&&c?.mode_source==='DEFAULT','another member is assigned');
 });
-await w.end();
 }catch(e){OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}
 finally{
+  if(connW)await connW.end().catch(()=>{});
+  if(roleW)await admin.unsafe(`DROP ROLE IF EXISTS ${roleW}`).catch(e=>{OUT.cleanup={status:'FAIL',failed:['cleanup: '+e.message]};});
   await admin.end();
   const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS').map(([k])=>k);
   console.log(JSON.stringify({c045_review_floor_census_postgres:failed.length?'fail':'pass',failed,tests:OUT},null,1));
