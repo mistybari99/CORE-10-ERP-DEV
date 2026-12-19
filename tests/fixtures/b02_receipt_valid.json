@@ -10262,6 +10262,17 @@
   },
   "h135_setup_actions_postgres": "pass"
  },
+ "h111_search_path_postgres": {
+  "h111_search_path_cases": {
+   "H111-T01": "PASS",
+   "H111-T02": "PASS",
+   "H111-T03": "PASS",
+   "H111-T04": "PASS",
+   "H111-T05": "PASS",
+   "H111-T06": "PASS"
+  },
+  "h111_search_path_postgres": "pass"
+ },
  "runtime_bound_session": {
   "ui_f1_runtime_bound_session": "pass",
   "cases": {

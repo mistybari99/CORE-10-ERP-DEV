@@ -17,6 +17,15 @@ class Gates(unittest.TestCase):
     def rejects(self, fn):
         with self.assertRaises(ValueError): b02_gates.validate(mutate(fn))
     def test_missing_gate(self): self.rejects(lambda r: r.pop('approval_state_postgres'))
+    def test_h111_case_map_pinned(self):
+        # card #111: the h111_search_path_postgres section is fail-closed (checked on the section alone; validate() runs it on the receipt)
+        ok = VALID['h111_search_path_postgres']
+        self.assertIsNone(b02_gates._h111_search_path(copy.deepcopy(ok), 'h111'))
+        for bad in (lambda e: e['h111_search_path_cases'].pop('H111-T01'), lambda e: e['h111_search_path_cases'].__setitem__('H111-T04', 'NOT_RUN'),
+                    lambda e: e['h111_search_path_cases'].__setitem__('H111-T99', 'PASS'), lambda e: e.__setitem__('h111_search_path_postgres', 'fail'),
+                    lambda e: e.__setitem__('extra', 1)):
+            e = copy.deepcopy(ok); bad(e)
+            with self.assertRaises(ValueError): b02_gates._h111_search_path(e, 'h111')
     def test_failed_scenario(self): self.rejects(lambda r: r['native_review_postgres'].__setitem__('tenant_isolation', 'fail'))
     def test_dropped_scenario(self): self.rejects(lambda r: r['owned_provisioning_postgres'].pop('approval_negatives'))
     def test_unlisted_scenario(self): self.rejects(lambda r: r['native_review_postgres'].__setitem__('surprise', 'pass'))
