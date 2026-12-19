@@ -3947,7 +3947,8 @@
         "106": "B03-S5-R1",
         "107": "B04-H21-DEMO-MARKER",
         "108": "B04-H135-SETUP-ACTIONS",
-        "109": "UI-B02A-PLACES"
+        "109": "UI-B02A-PLACES",
+        "110": "SEC-SEARCHPATH-PGTEMP"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4293,6 +4294,15 @@
         "B04-H21-DEMO-MARKER": [
           "foundation.live_synthetic_marker",
           "foundation.stamp_synthetic_marker"
+        ],
+        "SEC-SEARCHPATH-PGTEMP": [
+          "aud.check_evidence_subject_kind",
+          "iam.grantable_action_check",
+          "pol.authority_barrier_exclusive",
+          "pol.capability_reconciliation",
+          "pol.require_native_publication",
+          "pol.valid_attribute_definition",
+          "sas.require_platform_consent_withdrawal"
         ]
       },
       "lane_number_map": {

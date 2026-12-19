@@ -4716,6 +4716,30 @@ def _c045_review_floor_census(entry, gate):
 SPEC['c045_review_floor_census_postgres'] = {'pass': [], 'other': {}, 'whole': _c045_review_floor_census}
 
 
+# Card #111 temp-schema shadowing (migration 110; K-3 slice SEC-SEARCHPATH-PGTEMP): receipt key h111_search_path_postgres of tests/postgres.py,
+# fail-closed. Exactly the keys h111_search_path_postgres ('pass') and h111_search_path_cases; the case map is pinned exactly (a dropped,
+# unlisted, failed or downgraded case fails). H111-T01 proves the defect on 001..109 (no vacuous pass: a TEMP-only LOGIN role's temp views
+# named pg_proc / pg_attribute are read by iam.grantable_action_check and aud.check_evidence_subject_kind); T02 applies 110 as
+# tools/migrate.py does (exactly the seven functions change, pinned search_path=pg_catalog, pg_temp, bodies equal up to pg_catalog.); T03
+# the attacker holds TEMP only; T04 / T05 the same shadows are ignored after 110; T06 no catalog relation unqualified in the seven bodies.
+H111_CASES = {"H111-T01": "PASS", "H111-T02": "PASS", "H111-T03": "PASS", "H111-T04": "PASS", "H111-T05": "PASS", "H111-T06": "PASS"}
+
+
+def _h111_search_path(entry, gate):
+    keys = {'h111_search_path_postgres', 'h111_search_path_cases'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['h111_search_path_postgres'] != PASS:
+        raise ValueError(f'{gate}.h111_search_path_postgres is not pass: {entry["h111_search_path_postgres"]!r}')
+    cases = entry['h111_search_path_cases']
+    if cases != H111_CASES:
+        diff = sorted(k for k in set(cases) | set(H111_CASES) if cases.get(k) != H111_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.h111_search_path_cases differs from the pinned case map: {diff!r}')
+
+
+SPEC['h111_search_path_postgres'] = {'pass': [], 'other': {}, 'whole': _h111_search_path}
+
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
