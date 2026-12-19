@@ -2,7 +2,8 @@
 app, route, adapter and api.* writers over a throwaway PostgreSQL database (ui/tests/ui-live-server.mjs). SYNTHETIC data only; only provider
 sign-in is replaced by a locally signed SYNTHETIC session placed in the official client's storage (as tests/settings_live.py does).
   UB-01 overview: DEMO banner from the server's synthetic fact; workspace name, state, level; the caller's own authority facts.
-  UB-02 staff list: grants with state (current / revoked), members; the held branch/site control is visible, disabled, with the plain reason.
+  UB-02 staff list: grants with state (current / revoked), members; the branch/site control (C-001 below the root) is open, with no hold
+        reason and a place picker that names the fixture's places in plain words (site name and level); an incomplete submit sends nothing.
   UB-03 grant through the screen: an incomplete form sends nothing; a language switch keeps the entries and sends nothing; one submit sends
         exactly one command and shows the server receipt; the new grant is listed.
   UB-04 not allowed: a member without GrantAuthority sees the control disabled with the plain fact; a member with neither capability gets
@@ -20,6 +21,8 @@ shots = pathlib.Path(os.environ['UI_SHOT_DIR']) if os.environ.get('UI_SHOT_DIR')
 if shots: shots.mkdir(parents=True, exist_ok=True)
 server = subprocess.Popen(['node', str(root / 'ui/tests/ui-live-server.mjs'), sock, db], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, cwd=root)
 OUT, LANGS = {}, ('BN', 'ENG_BNG', 'EN')
+CAT = json.load(open(root / 'web/workspace-locales.json', encoding='utf-8'))['messages']
+W = lambda key, lang: CAT[key][lang]
 
 
 def test(name, fn):
@@ -86,10 +89,16 @@ try:
                 o[lang + '_current'] = ws.locator('.ws-row[data-state=CURRENT]').count()
                 assert o[lang + '_current'] >= 3, 'two owner grants, one staff grant, one DENY grant'
                 card = ws.locator('details.ws-action[data-op=grant_authority_below_root]')
-                expect(card.locator('summary')).to_contain_text(held)
+                expect(card.locator('summary')).to_contain_text(W('ws.op.grant_authority_below_root', lang))
+                expect(card.locator('summary')).not_to_contain_text(held)
                 card.locator('summary').click()
-                expect(card.locator('button')).to_be_disabled()
-                expect(card.locator('small')).to_contain_text('SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED')
+                expect(card.locator('.ws-hold')).to_have_count(0)
+                picker = card.locator('#ws-grant-authority-below-root-place_id option')
+                expect(picker.filter(has_text='Synthetic Main Branch · MAIN · ' + W('ws.value.SITE', lang))).to_have_count(1)
+                o[lang + '_places'] = picker.count()
+                card.locator('button[type=submit]').click()
+                expect(card.locator('.ws-result')).to_contain_text(W('ws.missing', lang).split('{')[0].strip())
+                assert 'grant_authority_below_root' not in page.posts, 'an incomplete form sends nothing'
                 shot(page, f'{lang}-02-staff')
                 page.close()
         test('UB-02', ub02)

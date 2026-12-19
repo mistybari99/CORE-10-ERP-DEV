@@ -1727,7 +1727,8 @@
    "105_b03_rd082_opening_pair.sql",
    "106_b03_stage_opening_r1.sql",
    "107_h21_demo_marker.sql",
-   "108_h135_setup_action_registry.sql"
+   "108_h135_setup_action_registry.sql",
+   "109_uib02a_grant_places.sql"
   ],
   "violations": [],
   "changed": {
@@ -1911,7 +1912,8 @@
     "foundation.live_synthetic_marker()",
     "foundation.stamp_synthetic_marker()"
    ],
-   "108_h135_setup_action_registry.sql": []
+   "108_h135_setup_action_registry.sql": [],
+   "109_uib02a_grant_places.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -4144,7 +4146,7 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 71,
+   "ops": 73,
    "screens": 23,
    "status_read": "held",
    "visibility": "BUILT"
@@ -10350,7 +10352,8 @@
    "UA-01": "PASS",
    "UA-02": "PASS",
    "UA-03": "PASS",
-   "UA-04": "PASS"
+   "UA-04": "PASS",
+   "UA-05": "PASS"
   },
   "ui_b02a_browser": {
    "UB-01": "PASS",
