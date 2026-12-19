@@ -13,13 +13,13 @@ class LanePatterns(unittest.TestCase):
     def test_lane_files_admitted(self):
         for p in ['migrations/113_b04_eng_journal_dimension.sql', 'tests/b04-eng-journal-postgres.mjs', 'tests/b04-pur-invoice-postgres.mjs',
                   'tests/b04-pay-shift-postgres.mjs', 'tests/b05-recipe-postgres.mjs', 'b05/design/B5-0.json', 'tests/app-router.test.mjs',
-                  'ui/tests/app_board_browser.py', 'web/app.js', 'web/app-locales.json', 'web/app-form.js', 'web/preview-registry.json',
+                  'ui/tests/app_board_browser.py', 'web/app-main.js', 'web/app-locales.json', 'web/app.css', 'web/app-form.js', 'web/preview-registry.json',
                   'tools/gen-forms.mjs', 'src/ops-inv.ts', 'governance/B05.json']:
             self.assertTrue(L.lane(p), p)
 
     def test_outside_patterns_refused(self):
         for p in ['migrations/113_X.sql', 'migrations/1130_x.sql', 'migrations/../x.sql', 'tests/b04-s13-postgres.mjs', 'tests/b06-x.mjs',
-                  'web/workspace.js', 'web/apps.js', 'web/app.html', 'tools/gen-x.py', '.github/workflows/new.yml', 'deploy2/x.sh',
+                  'web/workspace.js', 'web/apps.js', 'web/app.html', 'web/app.js', 'web/app-x.json', 'web/app-x.css', 'web/approval-settings.js', 'tools/gen-x.py', '.github/workflows/new.yml', 'deploy2/x.sh',
                   'src/server.ts', 'governance/b05.json', 'governance/B05.yml', 'tests/app-x.sh', 'ui/tests/app-x.py', 'src/ops.ts']:
             self.assertFalse(L.lane(p), p)
 
@@ -48,7 +48,24 @@ class Rules(unittest.TestCase):
         self.assertTrue(L.runner_errors(['tests/b04-eng-stock-postgres.mjs'], runner))
         self.assertTrue(L.runner_errors(['ui/tests/app_site_browser.py'], runner))
         self.assertTrue(L.runner_errors(['tests/app-router.mjs'], runner))  # not *.test.mjs and not named by a runner
+        self.assertTrue(L.runner_errors(['tests/app-a.mjs'], "node tests/xapp-a.mjs tests/app-a.mjs.bak"))  # whole name only
+        self.assertTrue(L.runner_errors(['tests/b05-x-postgres.mjs'], "# tests/b05-x-postgres.mjs is run later\n// b05-x-postgres.mjs"))  # comments do not run
         self.assertEqual(L.runner_errors(['tests/b04-s1-postgres.mjs'], ''), [])  # exact-entry file: not this rule's business
+
+    def test_existing_file_needs_exact_entry(self):
+        explicit = L.explicit_entries((root / '.github/workflows/b01.yml').read_text(encoding='utf-8'))
+        existed = lambda p: p in {'migrations/001_keys.sql', 'governance/B02-review-stage-integrity.json', 'migrations/038_site_and_support_lifecycle.sql'}
+        self.assertTrue(L.existing_errors(['migrations/001_keys.sql'], existed, explicit))
+        self.assertTrue(L.existing_errors(['governance/B02-review-stage-integrity.json'], existed, explicit))
+        self.assertEqual(L.existing_errors(['migrations/038_site_and_support_lifecycle.sql'], existed, explicit), [])  # its own exact entry
+        self.assertEqual(L.existing_errors(['migrations/113_new.sql', 'web/app-main.js'], existed, explicit), [])  # new files
+        for pattern in L.LANE_PATTERNS: self.assertNotIn(pattern, explicit.pattern.split('|'))
+
+    def test_governance_name_in_code_only(self):
+        text = L.code_lines("# governance/B05.json is read later\nx = 1")
+        self.assertFalse(L.named('B05.json', text))
+        self.assertTrue(L.named('B05.json', L.code_lines("load('governance/B05.json')")))
+        self.assertFalse(L.named('B05.json', 'load("governance/XB05.json")'))
 
     def test_unread_governance_refused(self):
         self.assertEqual(L.governance_errors(['governance/B05.json'], lambda path, stem: True), [])
