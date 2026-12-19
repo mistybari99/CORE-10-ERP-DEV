@@ -370,11 +370,16 @@ APPLY_STEP = """      - name: Apply the batch to Protected DEV in one transactio
           PGDATABASE: postgres
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           COMMIT: ${{ inputs.commit }}
+          BATCH: ${{ inputs.batch }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
-          env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+          if test "$BATCH" = preview-readback; then
+            env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote unit.sql
+          else
+            env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+          fi
 """ % (POOLER_HOST, PROJECT)
 
 class DbApplyWorkflow(DeployWorkflow):
@@ -392,10 +397,10 @@ class DbApplyWorkflow(DeployWorkflow):
     def test_inputs(self):
         on = self.code.split('\npermissions:', 1)[0] + '\n'
         self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
-                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104']\n", on)
+                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104', '105-108', 'preview-readback', 'preview-arm', 'preview-bootstrap']\n", on)
         self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
                       '        type: string\n', on)
-        self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])
+        self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])   # H-16.3: no Owner input (owner_subject_sha256 removed)
 
     def test_gate_first_and_exact(self):
         steps = self.steps('apply')
@@ -427,7 +432,8 @@ class DbApplyWorkflow(DeployWorkflow):
             self.assertIn(line, step)
         self.assertEqual(set(re.findall(r'[a-z0-9.-]+\.supabase\.(?:com|co)\b', self.code)), {POOLER_HOST})
         self.assertEqual(set(re.findall(r'postgres\.([a-z]{20})', self.code)), {PROJECT})
-        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
+        self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote unit.sql',
+                                                                               'env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
         for word in ('psql', 'curl', 'wrangler', 'PGPASSWORD=', '$PGPASSWORD', 'toJSON', 'GITHUB_ENV', 'defaults:'):
             self.assertNotIn(word, self.code, word)
         self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
@@ -474,6 +480,444 @@ class DbApplyWorkflow(DeployWorkflow):
     # inherited Worker-only checks that do not apply to this workflow
     test_one_worker_one_account = test_deploy_keeps_dashboard_settings = test_token_only_where_needed = None
     test_rollback_without_force = test_rollback_point_hashes_and_version_printed = test_previews_stay_off = None
+
+READONLY = root/'deploy/supabase/readonly-query.mjs'
+RENDER_PREVIEW = root/'deploy/supabase/preview/render_preview.py'
+PREVIEW_BOOTSTRAP = root/'deploy/supabase/preview/bootstrap-owner.sql'
+PREVIEW_READBACK = root/'deploy/supabase/preview/readback-preview.sql'
+OLD_PIN = '__OWNER_SUBJECT_SHA256__'   # the Owner-pick placeholder of earlier rounds: gone (H-16.3)
+
+class PreviewTooling(unittest.TestCase):
+    """H-13.5 / G-15.1 (Lead); control H-16.1/H-16.3: the preview units and their tools. render_preview.py copies the Owner bootstrap and the
+    readback, verified (no placeholder: the bootstrap takes no input and selects the sole eligible sign-in); readonly-query.mjs runs a unit only
+    if it is wrapped BEGIN READ ONLY ... ROLLBACK with nothing but read statements between, prints result rows as JSON lines, and never
+    prints connection details. No network, no database: the remote path is refused before any connection is opened."""
+    def check(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/'unit.sql'; f.write_text(text)
+            return subprocess.run(['node', str(READONLY), '--check', str(f)], capture_output=True, text=True, cwd=root)
+
+    def test_readback_unit_is_read_only(self):
+        r = self.check(PREVIEW_READBACK.read_text())
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertIn('readonly-query: read-only unit ok', r.stdout)
+
+    def test_refuses_any_unit_not_wrapped_read_only(self):
+        ok = 'BEGIN READ ONLY;\nSELECT 1;\nROLLBACK;\n'
+        self.assertEqual(self.check(ok).returncode, 0)
+        # a DO body's plpgsql BEGIN/END and words inside strings or comments are not statements
+        self.assertEqual(self.check("BEGIN READ ONLY;\n-- COMMIT;\nDO $x$ BEGIN PERFORM 1; END $x$;\nSELECT 'COMMIT; END;' AS t;\nROLLBACK;\n").returncode, 0)
+        bad = {'no wrapper': 'SELECT 1;\n',
+               'plain begin': 'BEGIN;\nSELECT 1;\nROLLBACK;\n',
+               'ends with commit': 'BEGIN READ ONLY;\nSELECT 1;\nCOMMIT;\n',
+               'commit inside': 'BEGIN READ ONLY;\nCOMMIT;\nSELECT 1;\nROLLBACK;\n',
+               'end inside': 'BEGIN READ ONLY;\nEND;\nSELECT 1;\nROLLBACK;\n',
+               'rollback early': 'BEGIN READ ONLY;\nROLLBACK;\nSELECT 1;\nROLLBACK;\n',
+               'statement after rollback': 'BEGIN READ ONLY;\nSELECT 1;\nROLLBACK;\nSELECT 2;\n',
+               'read write': 'BEGIN READ WRITE;\nSELECT 1;\nROLLBACK;\n',
+               'write statement': 'BEGIN READ ONLY;\nINSERT INTO t VALUES (1);\nROLLBACK;\n',
+               'set': 'BEGIN READ ONLY;\nSET transaction_read_only = off;\nROLLBACK;\n',
+               'set_config read only': "BEGIN READ ONLY;\nSELECT set_config('transaction_read_only','off',true);\nROLLBACK;\n",
+               'session characteristics': 'BEGIN READ ONLY;\nSELECT 1;\nROLLBACK;\nSET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE;\n',
+               'call': 'BEGIN READ ONLY;\nCALL p();\nROLLBACK;\n',
+               'unterminated quote': "BEGIN READ ONLY;\nSELECT 'x;\nROLLBACK;\n",
+               'psql meta': 'BEGIN READ ONLY;\n\\gset\nROLLBACK;\n',
+               'the bootstrap template': PREVIEW_BOOTSTRAP.read_text()}
+        for name, text in bad.items():
+            r = self.check(text)
+            self.assertEqual(r.returncode, 1, name); self.assertIn('readonly-query: REFUSED', r.stderr, name)
+
+    def test_remote_needs_environment_and_prints_no_connection_details(self):
+        env = {'PATH': __import__('os').environ['PATH'], 'PGHOST': POOLER_HOST}
+        r = subprocess.run(['node', str(READONLY), '--remote', str(PREVIEW_READBACK)], capture_output=True, text=True, cwd=root, env=env)
+        self.assertEqual(r.returncode, 1); self.assertIn('readonly-query: --remote needs PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD', r.stderr)
+        self.assertNotIn(POOLER_HOST, r.stdout + r.stderr)
+        # an address is refused by the verified-TLS rule before any socket is opened; nothing of the connection is echoed
+        env = {'PATH': env['PATH'], 'PGHOST': '127.0.0.1', 'PGPORT': '1', 'PGUSER': 'postgres.secretuser', 'PGDATABASE': 'secretdb', 'PGPASSWORD': 'secretpw'}
+        r = subprocess.run(['node', str(READONLY), '--remote', str(PREVIEW_READBACK)], capture_output=True, text=True, cwd=root, env=env)
+        self.assertEqual(r.returncode, 1); self.assertIn('readonly-query: NOT CONNECTED', r.stderr)
+        for word in ('127.0.0.1', 'secretuser', 'secretdb', 'secretpw'): self.assertNotIn(word, r.stdout + r.stderr, word)
+        # a unit that is not read-only is refused before the environment is even read
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/'u.sql'; f.write_text('SELECT 1;\n')
+            r = subprocess.run(['node', str(READONLY), '--remote', str(f)], capture_output=True, text=True, cwd=root, env=env)
+        self.assertEqual(r.returncode, 1); self.assertIn('readonly-query: REFUSED', r.stderr); self.assertNotIn('NOT CONNECTED', r.stderr)
+
+    def test_remote_path_reuses_the_verified_connection(self):
+        src, remote = READONLY.read_text(), REMOTE.read_text()
+        self.assertIn("import { remoteConnection } from './remote-apply.mjs';", src)
+        self.assertIn("import { SUPABASE_CA } from './remote-tls.mjs';", src)
+        self.assertEqual(remote.count('export function remoteConnection(env, ca)'), 1)
+        self.assertIn('    sql = remoteConnection(env, ca);\n', remote)   # applyRemote and readonly-query open the same connection
+        self.assertNotIn('verifiedTls', src); self.assertNotIn('password', src.replace('PGPASSWORD', ''))
+        self.assertNotRegex(src, r'console\.\w+\([^)]*env\.')   # no environment value is ever printed
+
+    def render_preview(self, *args):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)/'out.sql'
+            r = subprocess.run([sys.executable, str(RENDER_PREVIEW), *args, str(out)], capture_output=True, text=True)
+            return r, (out.read_bytes() if out.exists() else None)
+
+    def test_render_preview_bootstrap(self):
+        # H-16.3: the bootstrap takes no input; the renderer copies it verified and refuses an Owner digest (the earlier form)
+        template = PREVIEW_BOOTSTRAP.read_text()
+        self.assertNotIn(OLD_PIN, template); self.assertNotRegex(template, r'__[A-Z][A-Z0-9_]*__')
+        r, data = self.render_preview('bootstrap')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(data, PREVIEW_BOOTSTRAP.read_bytes())
+        self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
+        digest = sha256(b'synthetic-subject').hexdigest()
+        for extra in ([digest], ['x', 'y']):
+            r, data = self.render_preview('bootstrap', *extra)
+            self.assertEqual(r.returncode, 1, extra); self.assertIsNone(data, extra); self.assertNotIn(digest, r.stdout)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('render_preview', RENDER_PREVIEW); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        self.assertEqual(mod.render_bootstrap('SELECT 1;\n'), 'SELECT 1;\n')
+        for t in ('a ' + OLD_PIN + ' b', 'x __DEPLOYMENT_COMMIT__', '\\set x 1\n'):
+            with self.assertRaises(SystemExit): mod.render_bootstrap(t)
+
+    def test_render_preview_readback(self):
+        # #107 NIT 1: the readback is rendered with the dispatched commit (one placeholder, inside the binding query)
+        template, sha = PREVIEW_READBACK.read_text(), 'c0ffee07' * 5
+        self.assertEqual(template.count('__READBACK_COMMIT__'), 1)
+        r, data = self.render_preview('readback', sha)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(data, template.replace('__READBACK_COMMIT__', sha).encode())
+        self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
+        for bad in ([], [sha.upper()], [sha[:-1]], ['g' * 40], [sha, 'extra']):
+            r, data = self.render_preview('readback', *bad)
+            self.assertEqual(r.returncode, 1, bad); self.assertIsNone(data, bad)
+        r, _ = self.render_preview('other')
+        self.assertEqual(r.returncode, 1)
+        for col in ('AS demo_binding_epoch', 'AS demo_binding_unexpired', 'AS demo_binding_days_left', 'AS demo_system_identifier_stamped',
+                    'AS demo_commit_matches', 'AS demo_project_ref_matches'):   # H-16.3: counts and booleans only (no UTC day)
+            self.assertIn(col, template, col)
+        self.assertNotIn('demo_valid_until_day_utc', template)
+        self.assertIn("b.deployment_commit = ''__READBACK_COMMIT__'' AS commit_matches, b.project_ref_claim = ''%s'' AS project_ref_matches" % PROJECT, template)
+
+    def test_bootstrap_takes_no_c10_definer(self):
+        # H-16.1: no units, so no 061 private writer and no temporary c10_definer grant, pre-check or post-check
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        self.assertFalse(any(l.lstrip().startswith('\\') for l in unit.splitlines()))
+        self.assertEqual(unit.count('SELECT pg_advisory_xact_lock(63010, 2);'), 1)
+        self.assertNotRegex(unit, r'(?im)^\s*(GRANT|REVOKE|SET\s+ROLE|RESET\s+ROLE)\b')
+        code = re.sub(r'--[^\n]*', '', unit)   # the SQL without its comments (the header names what was dropped)
+        for word in ('_publish_synthetic_unit', 'mdm.unit', 'c_unit_codes', 'PREVIEW_DEFINER_ALREADY_HELD', 'temporary c10_definer grant', 'WITH INHERIT'):
+            self.assertNotIn(word, code, word)
+        body = unit.split('\n-- Read-back')[0].split('SELECT pg_advisory_xact_lock')[1]
+        for word in ('BEGIN;', 'COMMIT', 'ROLLBACK', 'auth.users WHERE email'):
+            self.assertNotIn(word, body, word)
+        self.assertNotRegex(body, r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]')   # no email address (the shared block has only the '@' of its domain pattern)
+        readback = unit.split('\n-- Read-back')[1]
+        self.assertNotIn(' AS units', readback); self.assertIn('AS definer_held', readback)
+
+    def test_bootstrap_writes_only_trust_identity_and_kept_catalog_rows(self):
+        # H-16.1: tenant, root scope, membership, root grants and the Owner principal; plan and profile KEPT pending a control ruling
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        self.assertEqual(set(re.findall(r'INSERT INTO ([a-z]+\.[a-z_]+)', unit)),
+                         {'iam.principal', 'sas.plan_version', 'sas.tenant', 'iam.scope_registry', 'iam.membership', 'iam.authority_grant', 'pro.profile_version'})
+        self.assertEqual(set(re.findall(r'UPDATE ([a-z]+\.[a-z_]+)', unit)), {'sas.tenant'})
+        self.assertNotRegex(unit, r'(?i)\bDELETE\s+FROM\b|\bPERFORM\s+api\.')
+        header = unit.split('\nSELECT pg_advisory_xact_lock')[0]
+        self.assertEqual(header.count('KEPT, NEEDS CONTROL RULING (H-16.1 question)'), 1)
+        for evidence in ('migrations/001_keys.sql:65', 'migrations/050_business_hierarchy.sql:475'):
+            self.assertIn(evidence, header)
+
+    def test_bootstrap_selects_the_sole_eligible_sign_in(self):
+        # H-16.3: no pick, no input; exactly one eligible sign-in or PREVIEW_OWNER_NOT_UNIQUE; the second-sign-up risk is disclosed
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        for gone in ('c_owner_pin', 'e.pick =', 'PREVIEW_PIN_NOT_RENDERED', 'PREVIEW_OWNER_NOT_FOUND', 'PREVIEW_OWNER_AMBIGUOUS'):
+            self.assertNotIn(gone, unit, gone)
+        self.assertIn('     WHERE f.eligible;\n    IF n <> 1 THEN\n        RAISE EXCEPTION \'HELD: PREVIEW_OWNER_NOT_UNIQUE', unit)
+        header = unit.split('\nSELECT pg_advisory_xact_lock')[0]
+        self.assertIn('anyone who signs up to the preview with a non-reserved email becomes a second eligible sign-in', header)
+
+    def test_bootstrap_q9_owner_holds_no_other_access(self):
+        # H-16.1 Q9: refused before anything is written, on the first run (anything anywhere) and on the second (outside the demo tenant, or
+        # an approval grant anywhere); platform and support grants always
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        q9 = unit.index("RAISE EXCEPTION 'HELD: PREVIEW_OWNER_HOLDS_OTHER_ACCESS")
+        self.assertLess(q9, unit.index('-- ---- second run: verify, then write nothing'))
+        self.assertLess(q9, unit.index('INSERT INTO'))
+        self.assertIn("c_approval_actions constant text[] := ARRAY['ReviewAction','TransitionRequest'];", unit)
+        for needle in ("m.tenant_id IS DISTINCT FROM v_tenant AND m.state<>'ENDED' AND (m.valid_to IS NULL OR at<m.valid_to)",
+                       '(g.tenant_id IS DISTINCT FROM v_tenant OR g.action_key=ANY(c_approval_actions))',
+                       'JOIN sas.platform_authority_grant g ON g.principal_id=p.id', 'JOIN sas.support_grant g ON g.support_principal_id=p.id'):
+            self.assertIn(needle, unit)
+        self.assertNotIn("'ReviewAction','TransitionRequest'", unit.split('c_actions constant text[] := ARRAY[')[1].split('];')[0])
+
+class PreviewRemoteApply(unittest.TestCase):
+    """H-16.3: the db-apply path prints a server refusal as its SQLSTATE only (never the server's message), like readonly-query.mjs."""
+    def describe(self, js_error):
+        prog = ("import postgres from 'postgres'; import {describeError} from './deploy/supabase/remote-apply.mjs';"
+                f" process.stdout.write(describeError({js_error}));")
+        return subprocess.run(['node', '--input-type=module', '-e', prog], capture_output=True, text=True, cwd=root)
+
+    def test_server_error_prints_sqlstate_only(self):
+        r = self.describe("new postgres.PostgresError({message: 'HELD: PREVIEW_X: synthetic-secret-detail', code: '55000', severity: 'ERROR'})")
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(r.stdout, 'server error, SQLSTATE 55000')
+        r = self.describe("new postgres.PostgresError({message: 'synthetic-secret-detail', code: 'bad code!', severity: 'FATAL'})")
+        self.assertEqual(r.stdout, 'server error, SQLSTATE unknown')
+        # a client-side error keeps its own text (deploy/release-check.py reads the certificate reason from it)
+        r = self.describe("new Error('unable to verify the first certificate')")
+        self.assertEqual(r.stdout, 'unable to verify the first certificate')
+
+    def test_every_error_line_goes_through_describe(self):
+        remote = REMOTE.read_text()
+        self.assertNotIn('console.error(text(e))', remote)
+        self.assertEqual(remote.count('console.error(describeError(e));'), 2)
+        self.assertEqual(remote.count('export function describeError(e)'), 1)
+        self.assertNotRegex(remote, r'console\.\w+\([^)]*e\.message')
+
+ELIGIBILITY_OPEN, ELIGIBILITY_CLOSE = '-- >>> preview owner eligibility', '-- <<< preview owner eligibility'
+
+class PreviewRound2(unittest.TestCase):
+    """G-15.1 round 2 (non-author review of #106): S1 the bootstrap refuses a matched sign-in that is not eligible, by ONE eligibility
+    definition shared verbatim with the readback; S2 the Owner pick is a prefixed digest and the readback prints rows only for eligible
+    sign-ins (counts for the rest, no created day); NIT 2 a server error prints its SQLSTATE only; NIT 1 known side-effect functions are
+    refused by readonly-query.mjs (code text and dollar-quoted bodies; strings and comments are not code)."""
+    @staticmethod
+    def blocks(text):
+        out, i = [], 0
+        while True:
+            a = text.find(ELIGIBILITY_OPEN, i)
+            if a < 0: return out
+            b = text.index(ELIGIBILITY_CLOSE, a); out.append(text[a:b + len(ELIGIBILITY_CLOSE)]); i = b + 1
+
+    def test_one_eligibility_definition(self):
+        boot, rb = self.blocks(PREVIEW_BOOTSTRAP.read_text()), self.blocks(PREVIEW_READBACK.read_text())
+        self.assertEqual((len(boot), len(rb)), (1, 1))   # H-16.3: the readback has one result, so one block
+        self.assertTrue(all(b == boot[0] for b in rb), 'the readback and the bootstrap must share the eligibility block verbatim')
+        blk = boot[0]
+        for needle in ("encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick",
+                       "x.j->>'deleted_at'", "x.j->>'banned_until'", "'(^|\\.)(test|example|invalid|localhost)$'", "'(^|\\.)example\\.(com|net|org)$'",
+                       "NOT e.anonymous AND e.domain_class = 'other' AND NOT e.deleted AND NOT e.banned AS eligible",
+                       # round 3 NIT-1: no '@' (or an empty domain) is 'none'; trailing dots are stripped before the reserved match
+                       "nullif(regexp_replace(lower(substring(x.j->>'email' from '@([^@]*)$')), '\\.+$', ''), '') AS domain) dm",
+                       "CASE WHEN dm.domain IS NULL THEN 'none'"):
+            self.assertIn(needle, blk, needle)
+        self.assertNotIn("WHEN nullif(x.j->>'email','') IS NULL THEN 'none'", blk)
+
+    def test_bootstrap_requires_provider_columns(self):
+        # round 3 SHOULD-2: the shared block reads provider columns through to_jsonb (a missing column reads as null, failing open), so the
+        # bootstrap refuses, outside the shared block and before the selection, unless auth.users has all four columns (pg_attribute)
+        boot = PREVIEW_BOOTSTRAP.read_text(); blk = self.blocks(boot)[0]
+        self.assertIn("RAISE EXCEPTION 'HELD: PREVIEW_PROVIDER_COLUMNS_MISSING", boot); self.assertNotIn('RAISE EXCEPTION', blk)
+        self.assertIn("FROM pg_attribute a WHERE a.attrelid = 'auth.users'::regclass AND a.attnum > 0 AND NOT a.attisdropped", boot)
+        self.assertIn("ARRAY['email','deleted_at','banned_until','is_anonymous']", boot)
+        self.assertLess(boot.index("'HELD: PREVIEW_NO_PROVIDER_USERS"), boot.index("'HELD: PREVIEW_PROVIDER_COLUMNS_MISSING"))
+        self.assertLess(boot.index("'HELD: PREVIEW_PROVIDER_COLUMNS_MISSING"), boot.index(ELIGIBILITY_OPEN))
+
+    def test_control_function_field_names_privilege(self):
+        # round 3 NIT-3: the field reports the EXECUTE privilege on pg_control_system(), and is named and documented so
+        rb, rp = PREVIEW_READBACK.read_text(), RENDER_PREVIEW.read_text()
+        self.assertNotIn('pg_control_system_callable', rb)
+        self.assertIn("has_function_privilege(current_user, 'pg_catalog.pg_control_system()', 'EXECUTE')", rb)
+        self.assertRegex(rb, r"'EXECUTE'\)\s+AS pg_control_system_execute_privilege,")
+        self.assertIn('pg_control_system_execute_privilege', rb.split('\nBEGIN READ ONLY;')[0])   # the header says what it means
+        self.assertIn('pg_control_system_execute_privilege', rp)
+
+    def test_no_digest_of_an_id_is_ever_output(self):
+        # H-16.3: the shared block still computes its prefixed pick (kept verbatim), but nothing selects it any more; never the bare sha256(id)
+        boot, rb = PREVIEW_BOOTSTRAP.read_text(), PREVIEW_READBACK.read_text()
+        for text in (boot, rb):
+            self.assertNotRegex(text, r"sha256\(convert_to\(u\.id::text")
+            outside = text.replace(self.blocks(text)[0], '')
+            self.assertNotIn('e.pick', outside); self.assertNotIn('owner_subject_sha256', outside)
+        self.assertNotIn('owner_subject_sha256', RENDER_PREVIEW.read_text())
+
+    def test_readback_prints_counts_and_booleans_only(self):
+        # H-16.3: one summary row; no per-sign-in rows, no pick, no day of a sign-in
+        rb = PREVIEW_READBACK.read_text(); body = rb.split('\nBEGIN READ ONLY;')[1]
+        for gone in ('created_day', 'last_sign_in', 'owner_subject_sha256', 'email_domain_class', ' WHERE f.eligible\n', 'to_char(', 'users_listed'):
+            self.assertNotIn(gone, body, gone)
+        self.assertEqual(len(re.findall(r'(?m)^SELECT ', body)), 1)
+        for count in ('users_eligible', 'users_anonymous', 'users_reserved_domain', 'users_no_email', 'users_deleted', 'users_banned', 'preview_tenants'):
+            self.assertIn('AS ' + count, rb)
+        for f in ('has_active_principal', 'principal_not_active', 'other_memberships', 'demo_memberships', 'other_grants', 'approval_grants'):
+            self.assertRegex(body, r'CASE WHEN c\.users_eligible = 1 THEN c\.e_' + f + r' END\s+AS sole_eligible_' + f)
+        self.assertIn('anyone who signs up with a non-reserved email', rb.split('\nBEGIN READ ONLY;')[0])
+
+    def check(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d)/'unit.sql'; f.write_text(text)
+            return subprocess.run(['node', str(READONLY), '--check', str(f)], capture_output=True, text=True, cwd=root)
+
+    def test_side_effect_functions_refused(self):
+        names = ['pg_terminate_backend(1)', 'PG_CANCEL_BACKEND(1)', 'pg_advisory_lock(1)', 'pg_advisory_lock_shared(1)', 'pg_try_advisory_lock(1)',
+                 'pg_advisory_xact_lock(1)', 'pg_advisory_unlock_all()', 'pg_try_advisory_xact_lock_shared(1)', "dblink('x','y')", "dblink_exec('x')",
+                 'lo_import(1)', 'lo_unlink(1)', "set_config('a','b',true)", "pg_notify('c','p')", "nextval('s')", "SetVal('s', 1)", 'pg_catalog.setval ( 1 )']
+        for n in names:
+            for wrap in ('BEGIN READ ONLY;\nSELECT %s;\nROLLBACK;\n', 'BEGIN READ ONLY;\nDO $b$ BEGIN PERFORM %s; END $b$;\nROLLBACK;\n',
+                         'BEGIN READ ONLY;\nSELECT 1 WHERE EXISTS (SELECT %s);\nROLLBACK;\n'):
+                r = self.check(wrap % n)
+                self.assertEqual(r.returncode, 1, (n, wrap)); self.assertIn('readonly-query: REFUSED - the unit calls a side-effect function', r.stderr, n)
+        # round 3 NIT-2: more functions with effects a READ ONLY transaction does not stop
+        for n in ['pg_sleep(1)', "pg_sleep_for('1 s')", 'pg_sleep_until(now())', 'pg_reload_conf()', 'pg_stat_reset()', "pg_stat_reset_shared('io')",
+                  'pg_stat_reset_single_table_counters(1)', "pg_logical_emit_message(true,'a','b')", "pg_create_logical_replication_slot('s','p')",
+                  "pg_create_physical_replication_slot('s')", 'pg_switch_wal()', '"pg_sleep"(1)', 'pg_catalog."pg_switch_wal"()']:
+            for wrap in ('BEGIN READ ONLY;\nSELECT %s;\nROLLBACK;\n', 'BEGIN READ ONLY;\nDO $b$ BEGIN PERFORM %s; END $b$;\nROLLBACK;\n'):
+                r = self.check(wrap % n)
+                self.assertEqual(r.returncode, 1, (n, wrap)); self.assertIn('readonly-query: REFUSED - the unit calls a side-effect function', r.stderr, n)
+        # round 3 SHOULD-1: a Unicode-escaped identifier U&"..." can spell any name (U&"pg\005fadvisory\005flock" is pg_advisory_lock), so it
+        # is refused in code text and in dollar-quoted bodies, in any letter case
+        for n in ['U&"pg\\005fadvisory\\005flock"(424242)', 'u&"pg\\005fadvisory\\005flock"(424242)', 'pg_catalog.U&"pg!005fsleep" UESCAPE \'!\'(1)',
+                  'U&"d\\0061ta" FROM (SELECT 1 AS data) q', 'U&"x"']:
+            for wrap in ('BEGIN READ ONLY;\nSELECT %s;\nROLLBACK;\n', 'BEGIN READ ONLY;\nDO $b$ BEGIN PERFORM %s; END $b$;\nROLLBACK;\n',
+                         'BEGIN READ ONLY;\nDO $$ BEGIN EXECUTE $q$SELECT %s$q$; END $$;\nROLLBACK;\n'):
+                r = self.check(wrap % n)
+                self.assertEqual(r.returncode, 1, (n, wrap)); self.assertIn('readonly-query: REFUSED - the unit uses a Unicode-escaped identifier (U&"...")', r.stderr, n)
+        # the same words inside strings, comments or quoted identifiers are not calls; U&" in a string or a comment, a U&'' string constant
+        # and an identifier ending in u& are not Unicode-escaped identifiers
+        ok = ("BEGIN READ ONLY;\n-- set_config( nextval( U&\"pg\\005fsleep\"\nSELECT 'pg_notify(x)' AS t, \"setvalue\" AS c /* dblink( pg_sleep( */, 'U&\"x\"' AS s,"
+              " U&'d\\0061ta' AS u, \"pg_sleeper\" FROM (SELECT 1 AS \"setvalue\", 2 AS \"pg_sleeper\") q;\nROLLBACK;\n")
+        r = self.check(ok); self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_server_error_prints_sqlstate_only(self):
+        src = READONLY.read_text()
+        self.assertNotIn('e.message', src)
+        self.assertIn('REFUSED BY THE SERVER - SQLSTATE ', src)
+
+PREVIEW_ARM = root/'deploy/supabase/preview/arm-demo.sql'
+ARM_PIN = '__DEPLOYMENT_COMMIT__'
+# H-13.5 batch 105-108 (105/106 the B03 C21 opening pair, 107 the hosted demo marker of PR #105 head c399fd2, 108 the setup-action
+# registry of PR #110 head 9855653): rendered by render_increment.py from this tree.
+BATCH_105_108 = ('105-108', 'cfafd4fad82446e48b20547bf424fad540faa550b48cfc30b751b9e3e891c606', 132540)
+PREVIEW_TEMPLATES = {'preview-readback': PREVIEW_READBACK, 'preview-arm': PREVIEW_ARM, 'preview-bootstrap': PREVIEW_BOOTSTRAP}
+
+class PreviewWorkflow(unittest.TestCase):
+    """H-13.5 (Lead G-15.1, coordinator part B): the db-apply workflow's batch 105-108 and its three preview units. The render step's own
+    script and the apply step's own script are run here against stand-ins (npm, gh and node replaced by stubs on PATH; no network, no
+    database, no credentials) so the tests judge exactly what the workflow runs."""
+    def setUp(self):
+        self.text = DB_WORKFLOW.read_text()
+        wf = DbApplyWorkflow('test_inputs'); wf.setUp(); self.steps = wf.steps('apply')
+
+    @staticmethod
+    def script(step):
+        body = step.split('        run: |\n', 1)[1]
+        return ''.join(l[10:] + '\n' for l in body.splitlines())
+
+    def stubs(self, d, **extra):
+        bin_ = Path(d)/'bin'; bin_.mkdir()
+        progs = {'npm': 'exit 0', 'gh': 'printf "%s\\n" "$COMMIT"', 'node': 'printf "node %s\\n" "$*" >> "$STUB_LOG"', **extra}
+        for name, body in progs.items():
+            f = bin_/name; f.write_text('#!/bin/bash\n' + body + '\n'); f.chmod(0o755)
+        return str(bin_) + ':' + __import__('os').environ['PATH']
+
+    def run_render(self, batch, sha='c0ffee03' * 5, tamper=None, extra_env=None):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(root/'deploy', Path(d)/'deploy'); shutil.copytree(root/'migrations', Path(d)/'migrations')
+            if tamper: (Path(d)/tamper).write_text((Path(d)/tamper).read_text() + '\n-- tampered\n')
+            env = {'PATH': self.stubs(d), 'BATCH': batch, 'GITHUB_SHA': sha, 'HOME': d, **(extra_env or {})}
+            r = subprocess.run(['bash', '-c', self.script(self.steps[3])], capture_output=True, text=True, cwd=d, env=env)
+            unit = (Path(d)/'unit.sql').read_bytes() if (Path(d)/'unit.sql').exists() else None
+        return r, unit
+
+    def test_workflow_template_pins_match_the_files(self):
+        step = self.steps[3]
+        pins = re.findall(r'^            (preview-[a-z]+)\) template=(deploy/supabase/preview/[a-z-]+\.sql); tmpl_want=([0-9a-f]{64}); tmpl_size=(\d+) ;;$', step, re.M)
+        self.assertEqual([p[0] for p in pins], ['preview-readback', 'preview-arm', 'preview-bootstrap'])
+        for batch, file, want, size in pins:
+            data = (root/file).read_bytes()
+            self.assertEqual(root/file, PREVIEW_TEMPLATES[batch], batch)
+            self.assertEqual((sha256(data).hexdigest(), len(data)), (want, int(size)), batch)
+        # the pins are checked before rendering, and a changed template is refused before anything is rendered
+        self.assertLess(step.index('test "$(sha256sum "$template" | cut -d\' \' -f1)" = "$tmpl_want"'), step.index('render_preview.py readback'))
+        for batch, file in (('preview-readback', 'deploy/supabase/preview/readback-preview.sql'), ('preview-arm', 'deploy/supabase/preview/arm-demo.sql'),
+                            ('preview-bootstrap', 'deploy/supabase/preview/bootstrap-owner.sql')):
+            r, unit = self.run_render(batch, tamper=file)
+            self.assertNotEqual(r.returncode, 0, batch); self.assertIsNone(unit, batch)
+
+    def test_batch_105_108_pinned(self):
+        arg, digest, size = BATCH_105_108
+        self.assertIn(f'            105-108) range={arg}; want={digest}; size={size} ;;\n', self.steps[3])
+        self.assertNotIn('105-107', self.text)
+        self.assertEqual(sorted(f.name[:3] for f in (root/'migrations').glob('10[5-9]_*.sql')), ['105', '106', '107', '108'])
+        data = render(arg)
+        self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size))
+
+    def test_preview_units_rendered_as_pinned(self):
+        sha = 'c0ffee04' * 5
+        r, unit = self.run_render('preview-readback', sha=sha)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(unit, PREVIEW_READBACK.read_text().replace('__READBACK_COMMIT__', sha).encode())
+        r, unit = self.run_render('preview-arm', sha=sha)
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(unit, PREVIEW_ARM.read_text().replace(ARM_PIN, sha).encode())
+        r, unit = self.run_render('preview-bootstrap')   # H-16.3: a verified copy, no input
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(unit, PREVIEW_BOOTSTRAP.read_bytes())
+        r, unit = self.run_render('nothing-else')
+        self.assertNotEqual(r.returncode, 0); self.assertIsNone(unit)
+
+    def test_bootstrap_takes_no_workflow_input(self):
+        # H-16.3 / N-086: the owner_subject_sha256 input, its validation and its env are gone; preview-bootstrap renders with no input, and a
+        # stray OWNER_SUBJECT_SHA256 in the environment changes nothing
+        for word in ('owner_subject_sha256', 'OWNER_SUBJECT_SHA256', 'Owner pick', 'Owner picks'):
+            self.assertNotIn(word, self.text, word)
+        step = self.steps[3]
+        self.assertIn('              preview-bootstrap) python3 deploy/supabase/preview/render_preview.py bootstrap unit.sql ;;\n', step)
+        digest = sha256(b'synthetic-owner').hexdigest()
+        r, unit = self.run_render('preview-bootstrap', extra_env={'OWNER_SUBJECT_SHA256': digest})
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(unit, PREVIEW_BOOTSTRAP.read_bytes()); self.assertNotIn(digest, r.stdout + r.stderr)
+        # N-086: the header says what the public log gets from preview-readback: counts and booleans only
+        header = self.text.split('\nname: ')[0]
+        self.assertIn('COUNTS AND BOOLEANS ONLY (control H-16.3: no per-sign-in row, no pick or digest of anybody, no day, no id or', header)
+
+    def test_preview_readback_runs_only_readonly_query(self):
+        options = re.search(r"options: \[(.*)\]", self.text).group(1).replace("'", '').split(', ')
+        apply = self.script(self.steps[4])
+        self.assertEqual(self.text.count('readonly-query.mjs'), 2)   # the header comment and the one command
+        for batch in options:
+            with tempfile.TemporaryDirectory() as d:
+                log = Path(d)/'log'
+                env = {'PATH': self.stubs(d), 'BATCH': batch, 'COMMIT': 'c0ffee05' * 5, 'STUB_LOG': str(log), 'GITHUB_REPOSITORY': 'x/y', 'GH_TOKEN': 't'}
+                r = subprocess.run(['bash', '-c', apply], capture_output=True, text=True, cwd=d, env=env)
+                ran = log.read_text().splitlines()
+            self.assertEqual(r.returncode, 0, (batch, r.stderr))
+            want = 'deploy/supabase/readonly-query.mjs --remote unit.sql' if batch == 'preview-readback' else 'deploy/supabase/apply-simple.mjs --remote unit.sql'
+            self.assertEqual(ran, ['node ' + want], batch)
+        # and what preview-readback renders is the read-only readback, which readonly-query.mjs accepts (and refuses anything else)
+        r = subprocess.run(['node', str(READONLY), '--check', str(PREVIEW_READBACK)], capture_output=True, text=True, cwd=root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_arm_h16_2_refusals(self):
+        # H-16.2: refused, before 107's arm is called, while 107 reads a NULL system identifier or while an unexpired binding exists; the
+        # post-check requires the newest binding to carry a system identifier
+        unit = PREVIEW_ARM.read_text(); call = unit.index('PERFORM foundation.arm_demo_environment(')
+        for key, cond in (('PREVIEW_ARM_NO_SYSTEM_IDENTIFIER', 'IF foundation.demo_system_identifier() IS NULL THEN'),
+                          ('PREVIEW_ARM_UNEXPIRED_BINDING', 'IF EXISTS (SELECT FROM foundation.demo_environment_binding b WHERE b.valid_until > clock_timestamp()) THEN')):
+            self.assertLess(unit.index(cond), call, key); self.assertLess(unit.index("RAISE EXCEPTION 'HELD: " + key), call, key)
+            self.assertLess(unit.index('PREVIEW_ARM_NEEDS_107: migration'), unit.index(cond), key)
+        self.assertIn('IF v_commit IS DISTINCT FROM c_commit OR v_ref IS DISTINCT FROM c_ref OR v_sysid IS NULL THEN', unit)
+        header = unit.split('\nSELECT pg_advisory_xact_lock')[0]
+        self.assertNotIn('appends the NEXT epoch', header); self.assertIn('a repeat neither extends it nor appends an epoch', header)
+
+    def test_arm_template(self):
+        unit = PREVIEW_ARM.read_text()
+        self.assertEqual(unit.count(ARM_PIN), 1)
+        self.assertEqual(unit.count('SELECT pg_advisory_xact_lock(63010, 1);'), 1)
+        self.assertLess(unit.index('SELECT pg_advisory_xact_lock(63010, 1);'), unit.index('PERFORM foundation.arm_demo_environment('))
+        code = '\n'.join(l for l in unit.splitlines() if not l.lstrip().startswith('--'))
+        self.assertEqual(code.count('foundation.arm_demo_environment('), 2)   # the 107-present check and the one call
+        self.assertIn("c_ref     constant text := '%s';" % PROJECT, unit)   # the workflow's PGUSER suffix
+        self.assertIn("v_until := clock_timestamp() + interval '90 days' - interval '5 minutes';", unit)
+        self.assertLess(unit.index('PREVIEW_ARM_NEEDS_107'), unit.index('PERFORM foundation.arm_demo_environment('))
+        self.assertFalse(any(l.lstrip().startswith('\\') for l in unit.splitlines()))
+        self.assertNotIn('api.', code)   # the migration owner has no USAGE on schema api
+        for word in ('BEGIN;', 'COMMIT', 'ROLLBACK', 'END;', 'GRANT', 'REVOKE', 'UPDATE', 'DELETE', 'INSERT', 'TRUNCATE', 'SET ROLE'):
+            self.assertNotRegex(code, r'(?i)\b' + re.escape(word).replace('\\ ', '\\s+') + (r'\b' if word[-1].isalpha() else ''), word)
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('render_preview', RENDER_PREVIEW); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+        sha = 'c0ffee06' * 5
+        self.assertEqual(mod.render_arm(unit, sha), unit.replace(ARM_PIN, sha))
+        for bad in (sha.upper(), sha[:-1], sha + '0', 'g' * 40, '', "'; DROP TABLE x; --" + 'a' * 21):
+            with self.assertRaises(SystemExit): mod.render_arm(unit, bad)
+        for t in ('no placeholder', ARM_PIN + ARM_PIN):
+            with self.assertRaises(SystemExit): mod.render_arm(t, sha)
+        with tempfile.TemporaryDirectory() as d:
+            r = subprocess.run([sys.executable, str(RENDER_PREVIEW), 'arm', sha, str(Path(d)/'a.sql')], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr); data = (Path(d)/'a.sql').read_bytes()
+            self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
+            r = subprocess.run([sys.executable, str(RENDER_PREVIEW), 'arm', 'nothex', str(Path(d)/'b.sql')], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1); self.assertFalse((Path(d)/'b.sql').exists())
 
 class ReleaseRehearsal(unittest.TestCase):
     """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""

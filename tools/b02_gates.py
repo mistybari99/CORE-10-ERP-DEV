@@ -4653,6 +4653,54 @@ def _h135_setup_actions(entry, gate):
 SPEC['h135_setup_actions_postgres'] = {'pass': [], 'other': {}, 'whole': _h135_setup_actions}
 
 
+# H-13.5 preview Owner bootstrap (CORE10 control H-13.5 as cut by the Owner 2026-12-18 19:22; Lead decisions G-15.1): receipt key
+# preview_bootstrap_postgres of tests/postgres.py, fail-closed. Exactly the keys preview_bootstrap_postgres ('pass'), preview_bootstrap_cases
+# and preview_bootstrap_not_run; the case map is pinned exactly from the measured run (a dropped, unlisted, failed or downgraded case fails).
+# The suite's unstatused records (setup, arming) are not cases. Control H-16.1/H-16.3: no units and no c10_definer grant (P4b gone), the
+# sole eligible sign-in (P0, P2/P2b, P3*), the Q9 refusals (Q1..Q6); control H-16.2: A2b refuses arming without a system identifier and A5 refuses a
+# second arm while an epoch is unexpired. Case group A (coordinator part B: the arming unit arm-demo.sql, the
+# batch 105-108 and the bootstrap on the armed database, on a hosted-shape throwaway cluster): every A case PASS (107 and 108 are in this
+# tree; review MUST 1), so preview_bootstrap_not_run must be empty and a run that skips any of them fails.
+PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_signed_in_sees_workspace": "PASS", "E2_catalog_and_reads": "PASS",
+                           "E3_setup_commands": "PASS", "E4_parties_items_units": "PASS", "E5_settings": "PASS", "E6_people_and_access": "PASS",
+                           "E7_excluded_actions_stay_refused": "PASS", "P0_bootstrap_takes_no_input": "PASS", "P1_unarmed_refused": "PASS",
+                           "P2_second_eligible_sign_in_refused": "PASS", "P2b_ban_ended_sign_in_counts_as_eligible": "PASS",
+                           "P3_anonymous_sign_in_refused": "PASS", "P3b_reserved_domain_refused": "PASS", "P3c_deleted_sign_in_refused": "PASS",
+                           "P3d_banned_sign_in_refused": "PASS", "P3e_no_email_sign_in_refused": "PASS",
+                           "P3f_provider_column_missing_banned_until": "PASS", "P3f_provider_column_missing_deleted_at": "PASS",
+                           "P3f_provider_column_missing_email": "PASS", "P3f_provider_column_missing_is_anonymous": "PASS",
+                           "P3g_email_without_at_refused": "PASS", "P3h_reserved_domain_trailing_dot_refused": "PASS",
+                           "P3i_reserved_domain_trailing_dots_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
+                           "P5_sole_eligible_bootstrap_as_hosted_shaped_owner": "PASS", "P6_second_run_writes_nothing": "PASS",
+                           "P7_new_principal_path_and_drift": "PASS", "Q1_first_run_owner_holds_other_membership_refused": "PASS",
+                           "Q2_first_run_owner_holds_any_grant_refused": "PASS", "Q2b_first_run_owner_holds_platform_grant_refused": "PASS",
+                           "Q3_second_run_other_membership_refused": "PASS", "Q4_second_run_grant_outside_refused": "PASS",
+                           "Q5_second_run_approval_grant_in_demo_refused": "PASS", "Q6_second_run_ended_membership_elsewhere_not_counted": "PASS",
+                           "R1_readback_before_read_only": "PASS", "R2_readback_after": "PASS", "A0_arm_refused_without_107": "PASS", "A1_unrendered_arm_template_refused": "PASS",
+                           "A2_batch_105_108_as_hosted_owner": "PASS", "A2b_arm_refused_without_system_identifier": "PASS", "A3_arm_as_hosted_owner": "PASS",
+                           "A4_bootstrap_on_the_armed_database": "PASS", "A5_second_arm_refused_while_unexpired": "PASS"}
+
+
+def _preview_bootstrap(entry, gate):
+    keys = {'preview_bootstrap_postgres', 'preview_bootstrap_cases', 'preview_bootstrap_not_run'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['preview_bootstrap_postgres'] != PASS:
+        raise ValueError(f'{gate}.preview_bootstrap_postgres is not pass: {entry["preview_bootstrap_postgres"]!r}')
+    cases, not_run, pinned = entry['preview_bootstrap_cases'], entry['preview_bootstrap_not_run'], PREVIEW_BOOTSTRAP_CASES
+    if cases != pinned:
+        diff = sorted(k for k in set(cases) | set(pinned) if cases.get(k) != pinned.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.preview_bootstrap_cases differs from the pinned case map: {diff!r}')
+    if not isinstance(not_run, dict) or set(not_run) != {c for c, v in pinned.items() if v == 'NOT_RUN'}:
+        raise ValueError(f'{gate}.preview_bootstrap_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+    for c, r in not_run.items():
+        if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+            raise ValueError(f'{gate}.preview_bootstrap_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+
+
+SPEC['preview_bootstrap_postgres'] = {'pass': [], 'other': {}, 'whole': _preview_bootstrap}
+
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a
