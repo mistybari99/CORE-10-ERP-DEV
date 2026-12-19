@@ -51,7 +51,7 @@ def exercise_settings_flow(directory, node, credentials):
                     page = browser.new_page(viewport={"width": width, "height": 900}, locale="en-US")
                     page.set_default_timeout(8000)
                     page.on("request", lambda r: posts.append(r.url) if r.method == "POST" and "/approval-settings/" in r.url else None)
-                    page.goto(origin)
+                    page.goto(origin + "/?console")
                     return page
 
                 def sign_in(page, who):

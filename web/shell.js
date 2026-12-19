@@ -4,7 +4,7 @@ import { mountApprovalSettings, isWorkspaceList } from './approval-settings.js';
 import { createLanguage, validateBundle, initialProfile, normalizeProfileId, isProfileId, PROFILE_IDS, SAFE_FAILURE, STORAGE_KEY } from './language.js';
 
 const approvalSettings = mountApprovalSettings(document.querySelector('#approval-settings'));
-// Two front ends behind one sign-in (card S1, Center H-21.1, Owner E-117): the Owner's app (web/app.js, the default) and the
+// Two front ends behind one sign-in (card S1, Center H-21.1, Owner E-117): the Owner's app (web/app-main.js, the default) and the
 // old workspace console (web/workspace.js), which opens only in the hidden test mode /?console that the browser suites use.
 // Without a page address (a test double of this module) the console mode is kept, as before. Each loads on its own: if the
 // module cannot load, the access check and sign-in work exactly as before.
@@ -20,7 +20,7 @@ const mountFrontEnd = m => {
   if (profile) void workspaceMount.setProfile(profile);
   if (workspaceSession) workspaceMount.connect(workspaceSession);
 };
-(consoleMode ? import('./workspace.js') : import('./app.js')).then(mountFrontEnd)
+(consoleMode ? import('./workspace.js') : import('./app-main.js')).then(mountFrontEnd)
   .catch(() => { /* screens unavailable: the section stays hidden */ });
 
 const selector = document.querySelector('#language');

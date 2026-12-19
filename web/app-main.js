@@ -268,11 +268,14 @@ export function mountApp(root, options = {}) {
     connect(next) {
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       data = null; failed = null; ++version;
-      if (session && lang) void load(); else draw();
+      if (session && !lang && profile) void this_.setProfile(profile);
+      else if (session && lang) void load(); else draw();
     },
     async setProfile(id) {
       if (!isProfileId(id)) return;
       profile = id;
+      // Texts are fetched only for a signed-in session with workspaces: a visitor who is not signed in loads nothing extra.
+      if (!session) { if (lang && lang.profile !== id) lang = null; return; }
       try { const b = await loadBundles(); if (profile !== id) return; lang = createLanguage(b, id); }
       catch { lang = null; }
       if (session && lang && !data && !loading && !failed) void load(); else draw();

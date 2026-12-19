@@ -11,7 +11,7 @@ with sync_playwright() as engine:
     visibility_page.close()
     for width in (320, 390, 1280):
         page = browser.new_page(viewport={"width":width,"height":740}, locale="en-US")
-        page.goto(sys.argv[1])
+        page.goto(sys.argv[1] + "/?console")
         selector = page.get_by_role("combobox")
         expect(selector).to_be_visible()
         # Three independent profiles (Owner Language System ch. 2): Bengali script for বাংলা and for Eng-Bng sentences.
