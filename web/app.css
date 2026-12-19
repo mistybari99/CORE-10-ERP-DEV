@@ -26,3 +26,7 @@
 .ap-tab{flex:1;max-width:10rem;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:.5rem;color:#e6efeb;text-decoration:none;font-size:.9rem}
 .ap-tab[aria-current=page]{background:#2f7a4f;color:#fff;font-weight:650}
 @media (min-width:768px){.ap-title{font-size:1.35rem}.ap-tiles{grid-template-columns:repeat(auto-fill,minmax(12rem,1fr))}}
+/* Review of #196 (SHOULD 4, NIT 2): undo the console's global section and button rules inside the app. */
+#app.ap{display:block;max-width:64rem;border:0;margin-inline:auto}
+.ap-signout,.ap-info,.ap-button{margin:0}
+.ap-card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}

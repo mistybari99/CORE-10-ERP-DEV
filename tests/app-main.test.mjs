@@ -23,11 +23,12 @@ test('S1-01 routes (H-21.1): #/o, #/b/{id}, #/b/{id}/s/{id}, /{module}, /{module
 });
 
 test('S1-02 states come from the catalog only: LIVE when the server lists the task, BUILT when only explore lists it', () => {
-  const catalog = { ops: { register_item: {} }, screens: { items: { ops: ['register_item'] } },
+  const catalog = { ops: { register_item: { outcome: 'SUPPORTED', reason: null }, register_unit: { outcome: 'HELD', reason: 'X' } }, screens: { items: { ops: ['register_item'] } },
     explore: { ops: { register_item_variant: { outcome: 'HELD', reason: 'X' }, b04_post_journal: { outcome: 'SUPPORTED', reason: null } },
       screens: { items: { ops: ['register_item', 'register_item_variant'] }, b04_ledger: { ops: ['b04_post_journal'] } } } };
   assert.equal(opState(catalog, 'register_item'), 'LIVE');
   assert.equal(opState(catalog, 'register_item_variant'), 'BUILT');
+  assert.equal(opState(catalog, 'register_unit'), 'BUILT'); // listed but HELD: never shown as live (review of #196)
   assert.equal(opState(catalog, 'nothing'), null);
   assert.equal(hubState(catalog, 'BUSINESS'), 'LIVE');
   assert.equal(hubState(catalog, 'MONEY'), 'BUILT');
@@ -66,6 +67,9 @@ test('S1-05 the old console opens only in the hidden test mode; the app never wr
   const shell = WEB('shell.js'), app = WEB('app-main.js'), html = WEB('index.html');
   assert.match(shell, /new URLSearchParams\(globalThis\.location\.search\)\.has\('console'\)/);
   assert.match(shell, /consoleMode \? import\('\.\/workspace\.js'\) : import\('\.\/app-main\.js'\)/);
+  // Review of #196: a hash change must not re-run the access check in app mode, and the hidden settings panel reads nothing there.
+  assert.match(shell, /addEventListener\('popstate',\(\)=>\{ if \(catalogs && consoleMode\) void checkAccess\(\); \}\)/);
+  assert.match(shell, /approvalSettings\.connect\(consoleMode && listed && auth \?/);
   assert.match(html, /<section id="app" class="ap" aria-label="CORE 10" hidden><\/section>/);
   assert.doesNotMatch(app, /idempotency_key|method: 'POST'|\.post\('(?!catalog|hierarchy)/); // reads only: catalog and hierarchy
   assert.doesNotMatch(app, /import[^;]*workspace\.js/); // the app never loads the console

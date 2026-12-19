@@ -50,7 +50,8 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
-  if (catalog?.ops && Object.hasOwn(catalog.ops, op)) return 'LIVE';
+  // LIVE only when the server says the task is SUPPORTED here; a listed task with any other outcome is held (review of #196, SHOULD 2).
+  if (catalog?.ops && Object.hasOwn(catalog.ops, op)) return catalog.ops[op]?.outcome === 'SUPPORTED' ? 'LIVE' : 'BUILT';
   if (catalog?.explore?.ops && Object.hasOwn(catalog.explore.ops, op)) return 'BUILT';
   return null;
 }
@@ -93,8 +94,9 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
+const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
 export function mountApp(root, options = {}) {
-  let session = null, lang = null, bundles = null, profile = null;
+  let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
   let loading = null, failed = null, version = 0;
   const t = (k, p) => lang ? lang.t(k, p) : '';
@@ -102,6 +104,11 @@ export function mountApp(root, options = {}) {
 
   async function loadBundles() {
     if (bundles) return bundles;
+    if (bundlesLoading) return bundlesLoading; // one download even when asked twice at start (review of #196, NIT 3)
+    bundlesLoading = fetchBundles().finally(() => { bundlesLoading = null; });
+    return bundlesLoading;
+  }
+  async function fetchBundles() {
     const get = async path => { const r = await fetch(path, { cache: 'no-store' }); if (!r.ok) throw new Error('locale'); return r.json(); };
     const [app, ws] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json')]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
@@ -122,12 +129,15 @@ export function mountApp(root, options = {}) {
       const results = [], catalogs = new Map();
       let denied = 0;
       for (const ws of roots) {
-        try { catalogs.set(ws.tenant_id, await read(ws, 'catalog')); } catch { /* no catalog: every task shows as not available */ }
+        // A failed catalog read is shown as a read error with Retry, never as invented states (review of #196, SHOULD 3).
+        try { catalogs.set(ws.tenant_id, await read(ws, 'catalog')); }
+        catch (e) { if (e.message === 'noAccess') { denied += 1; continue; } throw e; }
         try { results.push({ workspace: ws, rows: (await read(ws, 'hierarchy')).rows }); }
         catch (e) { if (e.message === 'noAccess') denied += 1; else throw e; }
       }
       if (mine !== version) return;
-      data = { businesses: businessesOf(results), catalogs, denied: roots.length > 0 && denied === roots.length };
+      // No company-level workspace, or none readable: say there is no access, not 'no business yet' (review of #196, NIT 5).
+      data = { businesses: businessesOf(results), catalogs, denied: denied === roots.length };
     } catch { if (mine === version) failed = 'read'; }
     finally { if (mine === version) { loading = false; draw(); } }
   }
@@ -156,7 +166,7 @@ export function mountApp(root, options = {}) {
     const tabs = b ? [
       ['home', { level: 'o' }, r.level === 'o'],
       ['business', { level: 'b', business: b }, r.level === 'b' && !r.hub],
-      ['sites', { level: 'b', business: b }, r.level === 's' && !r.hub, '#ap-sites'],
+      ['sites', { level: 'b', business: b }, r.level === 's' && !r.hub],
       ['menu', { level: r.site ? 's' : 'b', business: b, site: r.site, hub: r.hub ?? 'BUSINESS' }, !!r.hub],
     ] : [['home', { level: 'o' }, true]];
     return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') },
@@ -226,14 +236,15 @@ export function mountApp(root, options = {}) {
     if (state === 'LIVE') box.append(el('p', { text: t('ap.form.live') }));
     else {
       // H-21.6(b): not live -> say so, why, and what unlocks it, in plain words; the code stays behind ⓘ.
-      const meta = catalog.explore.ops[r.op] ?? {};
+      const meta = catalog.ops?.[r.op] ?? catalog.explore?.ops?.[r.op] ?? {};
       const why = meta.outcome === 'HELD' ? label('ws.hold.' + meta.reason, t('ws.holdUnnamed'))
         : meta.outcome === 'REAL_ONLY' ? t('ws.explore.realOnly') : t('ws.explore.notDeployed');
       const unlock = 'ws.explore.unlock.' + (meta.outcome === 'HELD' ? 'HELD' : meta.outcome === 'REAL_ONLY' ? 'REAL_ONLY' : 'NOT_DEPLOYED');
       box.append(el('p', { text: t('ap.form.notLive') }), el('p', {}, el('b', { text: t('ws.explore.why') + ' ' }), why),
         el('p', {}, el('b', { text: t('ws.explore.when') + ' ' }), t(unlock)));
     }
-    box.append(info(r.op + (catalog.explore?.ops?.[r.op]?.reason ? ' · ' + catalog.explore.ops[r.op].reason : '')));
+    const reason = (catalog.ops?.[r.op] ?? catalog.explore?.ops?.[r.op])?.reason;
+    box.append(info(r.op + (reason ? ' · ' + reason : '')));
     return [...page, box];
   }
   function draw() {
@@ -266,7 +277,10 @@ export function mountApp(root, options = {}) {
 
   const this_ = {
     connect(next) {
+      const was = session;
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
+      // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
+      if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }
       data = null; failed = null; ++version;
       if (session && !lang && profile) void this_.setProfile(profile);
       else if (session && lang) void load(); else draw();

@@ -183,7 +183,8 @@ async function checkAccess() {
     // route re-checks current authority on every call; a malformed list keeps the panel in local-check mode.
     const listed = session.authenticated && !showAvailability && isWorkspaceList(session.workspaces) && session.workspaces.length > 0;
     workspaceCount = listed && auth ? session.workspaces.length : 0;
-    approvalSettings.connect(listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
+    // In app mode the settings panel is hidden and must not read anything (review of #196, SHOULD 1); it stays in the console.
+    approvalSettings.connect(consoleMode && listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
     workspaceScreens.connect(listed && auth ? { workspaces: session.workspaces, post: postWorkspace } : null);
     stage=session.authenticated ? 'signedIn' : 'closed';
   } catch { if (version !== checkVersion) return; workspaceCount = 0; approvalSettings.connect(null); workspaceScreens.connect(null); stage='error'; }
@@ -241,7 +242,8 @@ window.addEventListener('pagehide',()=>{
   if (catalogs) render();
 });
 window.addEventListener('pageshow',event=>{ if (event.persisted && catalogs) void checkAccess(); });
-window.addEventListener('popstate',()=>{ if (catalogs) void checkAccess(); });
+// The app navigates by hash; a hash change fires popstate and must not re-run the access check (review of #196, MUST 1).
+window.addEventListener('popstate',()=>{ if (catalogs && consoleMode) void checkAccess(); });
 let refreshWhenVisible = false;
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {
