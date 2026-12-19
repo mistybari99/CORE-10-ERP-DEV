@@ -7274,6 +7274,83 @@
    "EN": "The workspace is suspended",
    "BN": "ওয়ার্কস্পেস সাসপেন্ড করা আছে",
    "ENG_BNG": "Workspace Suspend করা আছে"
+  },
+  "ws.explore.why": {
+   "type": "label",
+   "terms": [],
+   "EN": "Why:",
+   "BN": "কেন:",
+   "ENG_BNG": "কেন:"
+  },
+  "ws.explore.when": {
+   "type": "label",
+   "terms": [],
+   "EN": "When it opens:",
+   "BN": "কবে চালু হবে:",
+   "ENG_BNG": "কবে চালু হবে:"
+  },
+  "ws.explore.notDeployed": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step is built, but its database part is not installed in this preview yet.",
+   "BN": "এই কাজের কোড তৈরি আছে, কিন্তু এর ডেটাবেসের অংশ এই প্রিভিউতে এখনো বসানো হয়নি।",
+   "ENG_BNG": "এই কাজের code তৈরি আছে, কিন্তু এর database-এর অংশ এই preview-তে এখনো বসানো হয়নি।"
+  },
+  "ws.explore.realOnly": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step runs only for a real business. The preview is a demo, so it does not run here.",
+   "BN": "এই কাজ শুধু আসল ব্যবসায় চলে। প্রিভিউ একটা ডেমো, তাই এখানে চলে না।",
+   "ENG_BNG": "এই কাজ শুধু আসল business-এ চলে। Preview একটা demo, তাই এখানে চলে না।"
+  },
+  "ws.explore.unlock.HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "When the rule for this step is decided, and its code passes checks and tests and is installed in the preview.",
+   "BN": "এই ধাপের নিয়ম ঠিক হলে, আর তার কোড যাচাই ও পরীক্ষা পেরিয়ে প্রিভিউতে বসানো হলে।",
+   "ENG_BNG": "এই ধাপের নিয়ম ঠিক হলে, আর তার code যাচাই ও test পেরিয়ে preview-তে বসানো হলে।"
+  },
+  "ws.explore.unlock.NOT_DEPLOYED": {
+   "type": "message",
+   "terms": [],
+   "EN": "When its database part (migration) is installed in this preview.",
+   "BN": "এর ডেটাবেসের অংশ (মাইগ্রেশন) এই প্রিভিউতে বসানো হলে।",
+   "ENG_BNG": "এর database-এর অংশ (migration) এই preview-তে বসানো হলে।"
+  },
+  "ws.explore.unlock.REAL_ONLY": {
+   "type": "message",
+   "terms": [],
+   "EN": "When the real business environment is set up; it runs there.",
+   "BN": "আসল ব্যবসার পরিবেশ তৈরি হলে, সেখানে চলবে।",
+   "ENG_BNG": "আসল business-এর environment তৈরি হলে, সেখানে চলবে।"
+  },
+  "ws.explore.tryIt": {
+   "type": "message",
+   "terms": [],
+   "EN": "You can fill this form and press the button. The server will answer; nothing will be written.",
+   "BN": "ফর্মটা পূরণ করে বোতাম চাপতে পারেন। সার্ভার উত্তর দেবে, কিছুই লেখা হবে না।",
+   "ENG_BNG": "Form-টা পূরণ করে button চাপতে পারেন। Server উত্তর দেবে, কিছুই লেখা হবে না।"
+  },
+  "ws.explore.listNotLive": {
+   "type": "message",
+   "terms": [],
+   "EN": "This list is not open in this preview yet, so it has no rows. The forms of its steps are below.",
+   "BN": "এই তালিকা এই প্রিভিউতে এখনো চালু হয়নি, তাই এতে কোনো সারি নেই। এর কাজগুলোর ফর্ম নিচে আছে।",
+   "ENG_BNG": "এই list এই preview-তে এখনো চালু হয়নি, তাই এতে কোনো row নেই। এর কাজগুলোর form নিচে আছে।"
+  },
+  "ws.explore.rowSample": {
+   "type": "message",
+   "terms": [],
+   "EN": "These steps act on one row of the list. With no row, the server will turn the form back.",
+   "BN": "এই কাজগুলো তালিকার একটা সারির উপর হয়। কোনো সারি না থাকলে সার্ভার ফর্মটা ফিরিয়ে দেবে।",
+   "ENG_BNG": "এই কাজগুলো list-এর একটা row-এর উপর হয়। কোনো row না থাকলে server form-টা ফিরিয়ে দেবে।"
+  },
+  "ws.hold.NOT_RELEASED": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step is not open in this preview yet.",
+   "BN": "এই কাজ এই প্রিভিউতে এখনো চালু হয়নি।",
+   "ENG_BNG": "এই কাজ এই preview-তে এখনো চালু হয়নি।"
   }
  }
 }
