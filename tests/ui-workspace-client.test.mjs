@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {validateBundle,createLanguage,PROFILE_IDS} from '../web/language.js';
-import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment,shownScreens,readsToLoad} from '../web/workspace.js';
+import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment,shownScreens,readsToLoad,menuGroups} from '../web/workspace.js';
 import {CONSOLE_OPS,CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
 
 const bundle=JSON.parse(readFileSync(new URL('../web/workspace-locales.json',import.meta.url),'utf8'));
@@ -557,12 +557,13 @@ test('PV-C09 the valid 2-screen and full catalogs are still drawn in every langu
     const all={visibility:'ALL',configuration_settings:[],ops:Object.fromEntries(Object.entries(CONSOLE_OPS).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}])),
       screens:Object.fromEntries(SCREENS.map(s=>[s.id,{group:s.group,ops:[],lookup:!!s.lookup,authority:s.authority??[]}]))};
     await m.server.answer('catalog',{status:200,body:all});
-    assert.deepEqual(m.options(),SCREENS.map(s=>s.id),p);
+    // UX-1 §5.2: the box lists the screens in the task menu's groups and order (menuGroups), every registry screen exactly once
+    assert.deepEqual(m.options(),menuGroups(SCREENS).flatMap(([,xs])=>xs.map(x=>x.id)),p);assert.deepEqual([...m.options()].sort(),SCREENS.map(s=>s.id).sort(),p);
     // a 23-screen list (the size of the hosted BUILT list reported at 21:14) is drawn whole, in registry order
     m=await mounted(60000,p);
     const ids=['overview','approval',...SCREENS.map(s=>s.id).filter(id=>id!=='overview'&&id!=='approval').slice(0,21)];
     await m.server.answer('catalog',{status:200,body:{...all,visibility:'BUILT',screens:Object.fromEntries(ids.map(id=>[id,all.screens[id]]))}});
-    assert.equal(m.options().length,23,p);assert.deepEqual(m.options(),SCREENS.map(s=>s.id).filter(id=>ids.includes(id)),p);
+    assert.equal(m.options().length,23,p);assert.deepEqual(m.options(),menuGroups(SCREENS.filter(s=>ids.includes(s.id))).flatMap(([,xs])=>xs.map(x=>x.id)),p);
   }
   const m=await mounted(60000,'BN');
   await m.server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens:{overview:[]}}});
@@ -696,7 +697,7 @@ test('PV-C13 every listed screen is a visible button in every language; a tap op
     assert.equal(m.section.all.find(n=>n.tagName==='SELECT'&&n.id==='ws-screen').all.find(n=>n.tagName==='OPTION'&&n.selected)?.value,'parties',p+': the Screen box follows');
     assert.ok(m.section.all.some(n=>n.tagName==='H2'||n.tagName==='H3')&&m.section.text.includes(t('ws.intro.parties')),p+': the parties screen is drawn');
     assert.equal(after.find(x=>x.dataset.screen==='parties').className.split(' ').includes('ws-menu-current'),true,p+': the current button is filled');
-    assert.deepEqual(m.section.all.filter(n=>n.tagName==='SPAN'&&n.className==='ws-menu-label').map(n=>n.text),['B02','B03'].map(g=>t('ws.group.'+g)),p+': each group is labelled');
+    assert.deepEqual(m.section.all.filter(n=>n.tagName==='SPAN'&&n.className==='ws-menu-label').map(n=>n.text),menuGroups(SCREENS.filter(s=>ids.includes(s.id))).map(([g])=>t('ux.group.'+g)),p+': each task group is labelled (UX-1 §5.2)');
     assert.equal(m.section.all.find(n=>n.tagName==='NAV'&&n.id==='ws-menu').getAttribute('aria-label'),t('ws.screenMenu'),p+': the menu has its own name, not the Screen box\'s');
     // review r1 S2: the tapped screen keeps the keyboard focus after the redraw
     const doc=m.section.ownerDocument;
@@ -718,5 +719,53 @@ test('PV-C13 every listed screen is a visible button in every language; a tap op
     const bad=await mounted(60000,p);
     await bad.server.answer('catalog',{status:200,body:{...BUILT_CATALOG,screens:{overview:[]}}});
     assert.equal(menuButtons(bad.section),null,p+': no menu for an unreadable catalog');
+  }
+});
+
+// ---- UX-1 P0 (Owner E-114, Center H-19.1-H-19.3): the new shell and the Items and Stock screens. Presentation only: the same reads and steps
+// are asked as before. Every language: the bottom buttons, a home that says "no data yet" instead of a made-up number, count cards from the
+// screen's own read, one main step with its form in the Master's groups and an info button per field, the rest under "more", and no internal
+// code on the screen outside the info button.
+test('UX1-C01 shell, home, Items and Stock in the new layout in every language; codes only inside the info button',async()=>{
+  const held={kind:'command',outcome:'HELD',action:null,reason:'NOT_RELEASED'};
+  const heldOps=['register_item_variant','register_item_alias','retire_master_identity','b04_reserve_stock','b04_release_reservation','b04_reverse_stock_movement','b04_record_disposition'];
+  const cat={visibility:'BUILT',ops:{status:{kind:'read',outcome:'SUPPORTED'},my_authority:{kind:'read',outcome:'SUPPORTED'},items:{kind:'read',outcome:'SUPPORTED'},
+      register_item:{kind:'command',outcome:'SUPPORTED',action:'RegisterItem',reason:null}},
+    screens:{overview:{...VALID_ENTRY,authority:[]},approval:VALID_ENTRY,items:{group:'B03',ops:['register_item'],lookup:false,authority:[]}},
+    explore:{ops:Object.fromEntries(heldOps.map(o=>[o,held])),screens:{items:{group:'B03',ops:['register_item','register_item_variant','register_item_alias','retire_master_identity'],lookup:false,authority:[]},
+      b04_stock:{group:'B04',ops:heldOps.slice(3),lookup:false,authority:[]}}}};
+  const textOutsideInfo=n=>n.className==='ws-codeinfo'?'':n.textContent+n.children.map(textOutsideInfo).join('');
+  for(const p of PROFILE_IDS){
+    const t=createLanguage(bundle,p).t;
+    const m=await mounted(60000,p);
+    await m.server.answer('catalog',{status:200,body:cat});
+    await m.server.answer('status',{status:200,body:{rows:[{tenant_name:'Demo shop',scope_kind:'TENANT',tenant_state:'ACTIVE'}]}});
+    const bottom=m.section.all.find(n=>n.tagName==='NAV'&&n.id==='ux-bottom');
+    assert.ok(bottom,p+': the bottom buttons are drawn');
+    assert.deepEqual(bottom.all.filter(n=>n.tagName==='BUTTON').map(n=>n.dataset.tab),['today','stock','search','more'],p+': money is not drawn, its screens are not listed');
+    assert.ok(m.section.text.includes(t('ux.home.hello'))&&m.section.text.includes(t('ux.noData')),p+': home says "no data yet", no made-up number');
+    m.ws.show('items');await tick();
+    assert.deepEqual([...m.server.waiting.map(w=>w.op)].sort(),['items','status'],p+': the same reads as before, no command');
+    await m.server.answer('items',{status:200,body:{rows:[{kind:'ITEM',id:'i1',label:'Demo rice',code:'D-1',item_kind:'GOODS',base_unit:'kg',state:'ACTIVE'},
+      {kind:'ITEM',id:'i2',label:'Demo oil',code:'D-2',item_kind:'GOODS',base_unit:'l',state:'RETIRED'},{kind:'UNIT',id:'u1',code:'kg',dimension:'MASS'}]}});
+    await m.server.answer('status',{status:200,body:{rows:[{tenant_name:'Demo shop',scope_kind:'TENANT',tenant_state:'ACTIVE'}]}});
+    const cards=m.section.all.filter(n=>n.className==='ux-card-value').map(n=>n.textContent);
+    assert.deepEqual(cards,['2','1'],p+': counts come from the read (2 items, 1 active)');
+    const main=m.section.all.filter(n=>n.tagName==='DETAILS'&&n.className.split(' ').includes('ws-main'));
+    assert.equal(main.length,1,p+': one main step');assert.equal(main[0].getAttribute('data-op'),'register_item',p);
+    assert.deepEqual(main[0].all.filter(n=>n.tagName==='FIELDSET'&&n.getAttribute('data-group')).map(n=>n.getAttribute('data-group')),['CONTEXT_READBACK','REQUIRED_INPUT','OPTIONAL_DETAILS'],p+': the Master groups in order');
+    assert.equal(main[0].all.filter(n=>n.className==='ws-info').length,3,p+': an info button for every field');
+    assert.ok(main[0].text.includes('Demo shop'),p+': the place is read back');
+    const more=m.section.all.find(n=>n.tagName==='DETAILS'&&n.className==='ux-more');
+    assert.deepEqual(more.all.filter(n=>n.tagName==='DETAILS'&&n.getAttribute('data-op')).map(n=>n.getAttribute('data-op')),['register_item_variant','register_item_alias','retire_master_identity'],p+': every other step under "more"');
+    assert.ok(m.section.text.includes('NOT_RELEASED'),p+': the code is there, for support');
+    assert.ok(!textOutsideInfo(m.section).includes('NOT_RELEASED'),p+': but only inside the info button');
+    m.ws.show('b04_stock');await tick();
+    for(const w of [...m.server.waiting]) await m.server.answer(w.op,{status:200,body:{rows:[]}});
+    const smain=m.section.all.filter(n=>n.tagName==='DETAILS'&&n.className.split(' ').includes('ws-main'));
+    assert.equal(smain.length,1,p);assert.equal(smain[0].getAttribute('data-live'),'false',p+': the main stock step is not live, and says so');
+    assert.ok(m.section.text.includes(t('ux.stockListPending')),p+': the missing stock list is said in plain words');
+    assert.ok(!textOutsideInfo(m.section).includes('NOT_RELEASED'),p+': no code outside the info button');
+    assert.ok(m.server.calls.every(op=>['catalog','status','my_authority','items'].includes(op)),p+': reads only: '+m.server.calls);
   }
 });
