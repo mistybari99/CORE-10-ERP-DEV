@@ -1,0 +1,366 @@
+{
+ "schema": "core10.language-bundle/1",
+ "bundle_version": "app-1",
+ "source": {
+  "navigation": "07E38R 01_TASK_HUB_REGISTRY hubs (titles); UX-SHELL-01, NAV-01 (experience layer, read at S1)"
+ },
+ "review": {
+  "status": "ENGINEERING_DRAFT_NATIVE_DOMAIN_REVIEW_PENDING",
+  "note": "S1 app platform draft. Automated checks only."
+ },
+ "profiles": [
+  {
+   "id": "BN",
+   "name": "বাংলা",
+   "lang": "bn",
+   "formatter": "bn-BD",
+   "numbering": "beng"
+  },
+  {
+   "id": "ENG_BNG",
+   "name": "Eng-Bng",
+   "lang": "bn",
+   "formatter": "bn-BD",
+   "numbering": "latn"
+  },
+  {
+   "id": "EN",
+   "name": "English",
+   "lang": "en",
+   "formatter": "en",
+   "numbering": "latn"
+  }
+ ],
+ "system_default": "BN",
+ "fallback": [
+  "EN",
+  "BN"
+ ],
+ "terms": {},
+ "messages": {
+  "ap.brandHome": {
+   "type": "accessibility",
+   "terms": [],
+   "EN": "Go to the owner board",
+   "BN": "মালিকের বোর্ডে যান",
+   "ENG_BNG": "Owner Board-এ যান"
+  },
+  "ap.board.title": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Owner board",
+   "BN": "মালিকের বোর্ড",
+   "ENG_BNG": "Owner Board"
+  },
+  "ap.board.lead": {
+   "type": "message",
+   "terms": [],
+   "EN": "All your businesses in one place. Tap the one you want to work in.",
+   "BN": "আপনার সব ব্যবসা এক জায়গায়। যেটায় কাজ করবেন সেটায় চাপুন।",
+   "ENG_BNG": "আপনার সব Business এক জায়গায়। যেটায় কাজ করবেন সেটায় চাপুন।"
+  },
+  "ap.board.businesses": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Businesses",
+   "BN": "ব্যবসাগুলো",
+   "ENG_BNG": "Businesses"
+  },
+  "ap.board.none": {
+   "type": "message",
+   "terms": [],
+   "EN": "No business has been added yet.",
+   "BN": "এখনো কোনো ব্যবসা যোগ হয়নি।",
+   "ENG_BNG": "এখনো কোনো Business যোগ হয়নি।"
+  },
+  "ap.board.figures": {
+   "type": "message",
+   "terms": [],
+   "EN": "Sales, money and stock figures will show here once they are live.",
+   "BN": "বিক্রি, টাকা আর স্টকের হিসাব চালু হলে এখানে দেখা যাবে।",
+   "ENG_BNG": "Sales, Money আর Stock-এর হিসাব চালু হলে এখানে দেখা যাবে।"
+  },
+  "ap.count.sites": {
+   "type": "label",
+   "terms": [],
+   "EN": "{n, plural, one {# site} other {# sites}}",
+   "BN": "{n, plural, other {#টি শাখা}}",
+   "ENG_BNG": "{n, plural, one {# Site} other {# Sites}}",
+   "params": {
+    "n": "count"
+   }
+  },
+  "ap.count.tasks": {
+   "type": "label",
+   "terms": [],
+   "EN": "{n, plural, one {# task} other {# tasks}}",
+   "BN": "{n, plural, other {#টি কাজ}}",
+   "ENG_BNG": "{n, plural, one {# Task} other {# Tasks}}",
+   "params": {
+    "n": "count"
+   }
+  },
+  "ap.bstate.ACTIVE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Active",
+   "BN": "চালু",
+   "ENG_BNG": "Active"
+  },
+  "ap.bstate.PAUSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Paused",
+   "BN": "বিরতিতে",
+   "ENG_BNG": "Paused"
+  },
+  "ap.bstate.CLOSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Closed",
+   "BN": "বন্ধ",
+   "ENG_BNG": "Closed"
+  },
+  "ap.bstate.other": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not active yet",
+   "BN": "এখনো চালু হয়নি",
+   "ENG_BNG": "Not Active Yet"
+  },
+  "ap.mstate.LIVE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Live",
+   "BN": "চালু",
+   "ENG_BNG": "Live"
+  },
+  "ap.mstate.BUILT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Built, not open yet",
+   "BN": "তৈরি, এখনো খোলা হয়নি",
+   "ENG_BNG": "Built, এখনো খোলা হয়নি"
+  },
+  "ap.mstate.DESIGN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Designed, being built",
+   "BN": "নকশা আছে, তৈরি হচ্ছে",
+   "ENG_BNG": "Design আছে, তৈরি হচ্ছে"
+  },
+  "ap.hub.BUSINESS": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business & Setup",
+   "BN": "বিজনেস ও সেটআপ",
+   "ENG_BNG": "Business & Setup"
+  },
+  "ap.hub.SALES": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales & Customers",
+   "BN": "সেলস ও কাস্টমার",
+   "ENG_BNG": "Sales & Customers"
+  },
+  "ap.hub.PURCHASE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchase & Suppliers",
+   "BN": "পারচেজ ও সাপ্লায়ার",
+   "ENG_BNG": "Purchase & Suppliers"
+  },
+  "ap.hub.STOCK": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock & Quality",
+   "BN": "স্টক ও কোয়ালিটি",
+   "ENG_BNG": "Stock & Quality"
+  },
+  "ap.hub.OPERATIONS": {
+   "type": "label",
+   "terms": [],
+   "EN": "Production & Operations",
+   "BN": "প্রোডাকশন ও অপারেশন",
+   "ENG_BNG": "Production & Operations"
+  },
+  "ap.hub.MONEY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accounts & Finance",
+   "BN": "অ্যাকাউন্টস ও ফাইন্যান্স",
+   "ENG_BNG": "Accounts & Finance"
+  },
+  "ap.hub.PEOPLE": {
+   "type": "label",
+   "terms": [],
+   "EN": "People & Permissions",
+   "BN": "স্টাফ ও পারমিশন",
+   "ENG_BNG": "People & Permissions"
+  },
+  "ap.hub.INSIGHTS": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reports & Planning",
+   "BN": "রিপোর্ট ও প্ল্যানিং",
+   "ENG_BNG": "Reports & Planning"
+  },
+  "ap.hub.CONTROL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settings & System",
+   "BN": "সেটিংস ও সিস্টেম",
+   "ENG_BNG": "Settings & System"
+  },
+  "ap.menu": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Menu",
+   "BN": "কাজের মেনু",
+   "ENG_BNG": "Menu"
+  },
+  "ap.sites": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Sites",
+   "BN": "শাখাগুলো",
+   "ENG_BNG": "Sites"
+  },
+  "ap.sitesNone": {
+   "type": "message",
+   "terms": [],
+   "EN": "This business has no site yet.",
+   "BN": "এই ব্যবসায় এখনো কোনো শাখা নেই।",
+   "ENG_BNG": "এই Business-এ এখনো কোনো Site নেই।"
+  },
+  "ap.site": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site",
+   "BN": "শাখা",
+   "ENG_BNG": "Site"
+  },
+  "ap.nav.home": {
+   "type": "label",
+   "terms": [],
+   "EN": "Home",
+   "BN": "হোম",
+   "ENG_BNG": "Home"
+  },
+  "ap.nav.business": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Business"
+  },
+  "ap.nav.sites": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sites",
+   "BN": "শাখা",
+   "ENG_BNG": "Sites"
+  },
+  "ap.nav.menu": {
+   "type": "label",
+   "terms": [],
+   "EN": "Menu",
+   "BN": "মেনু",
+   "ENG_BNG": "Menu"
+  },
+  "ap.nav.label": {
+   "type": "accessibility",
+   "terms": [],
+   "EN": "Main menu",
+   "BN": "প্রধান মেনু",
+   "ENG_BNG": "প্রধান Menu"
+  },
+  "ap.back": {
+   "type": "label",
+   "terms": [],
+   "EN": "Back",
+   "BN": "ফিরে যান",
+   "ENG_BNG": "Back"
+  },
+  "ap.signOut": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sign out",
+   "BN": "সাইন আউট",
+   "ENG_BNG": "Sign Out"
+  },
+  "ap.loading": {
+   "type": "status",
+   "terms": [],
+   "EN": "Loading…",
+   "BN": "লোড হচ্ছে…",
+   "ENG_BNG": "Load হচ্ছে…"
+  },
+  "ap.err.read": {
+   "type": "error",
+   "terms": [],
+   "EN": "Could not load this. Try again.",
+   "BN": "তথ্য আনা যায়নি। আবার চেষ্টা করুন।",
+   "ENG_BNG": "তথ্য আনা যায়নি। আবার Try করুন।"
+  },
+  "ap.err.noAccess": {
+   "type": "message",
+   "terms": [],
+   "EN": "You do not have permission to see this yet.",
+   "BN": "এই তথ্য দেখার অনুমতি এখনো আপনার নেই।",
+   "ENG_BNG": "এই তথ্য দেখার Permission এখনো আপনার নেই।"
+  },
+  "ap.err.notFound": {
+   "type": "message",
+   "terms": [],
+   "EN": "This was not found. Choose again from the owner board.",
+   "BN": "এটা খুঁজে পাওয়া যায়নি। মালিকের বোর্ড থেকে আবার বেছে নিন।",
+   "ENG_BNG": "এটা খুঁজে পাওয়া যায়নি। Owner Board থেকে আবার বেছে নিন।"
+  },
+  "ap.retry": {
+   "type": "label",
+   "terms": [],
+   "EN": "Try again",
+   "BN": "আবার চেষ্টা করুন",
+   "ENG_BNG": "Try Again"
+  },
+  "ap.hubEmpty": {
+   "type": "message",
+   "terms": [],
+   "EN": "This part is designed. Its tasks are being built and will show here when ready.",
+   "BN": "এই অংশের নকশা তৈরি আছে। কাজগুলো তৈরি হচ্ছে, তৈরি হলে এখানে দেখা যাবে।",
+   "ENG_BNG": "এই অংশের Design তৈরি আছে। কাজগুলো তৈরি হচ্ছে, তৈরি হলে এখানে দেখা যাবে।"
+  },
+  "ap.form.live": {
+   "type": "message",
+   "terms": [],
+   "EN": "This task is live. Its form fields are being placed here in the next step.",
+   "BN": "এই কাজ চালু আছে। এর ফর্মের ঘরগুলো পরের ধাপে এখানে বসানো হচ্ছে।",
+   "ENG_BNG": "এই কাজ চালু আছে। এর Form-এর Field গুলো পরের ধাপে এখানে বসানো হচ্ছে।"
+  },
+  "ap.form.notLive": {
+   "type": "message",
+   "terms": [],
+   "EN": "This task is not live yet. Nothing is sent from here.",
+   "BN": "এই কাজ এখনো চালু নয়। এখান থেকে কিছু জমা হবে না।",
+   "ENG_BNG": "এই কাজ এখনো চালু নয়। এখান থেকে কিছু Submit হবে না।"
+  },
+  "ap.info": {
+   "type": "accessibility",
+   "terms": [],
+   "EN": "Technical details",
+   "BN": "কারিগরি তথ্য",
+   "ENG_BNG": "Technical তথ্য"
+  },
+  "ap.infoRef": {
+   "type": "message",
+   "terms": [],
+   "EN": "Technical name: {ref}",
+   "BN": "কারিগরি নাম: {ref}",
+   "ENG_BNG": "Technical নাম: {ref}",
+   "params": {
+    "ref": "text"
+   }
+  }
+ }
+}
