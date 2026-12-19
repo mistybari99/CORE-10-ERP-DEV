@@ -20157,9 +20157,9 @@
         "closed_by": [
           "migrations/111_b03_d37_capture_authority.sql",
           "tests/b03-d37-postgres.mjs",
-          "tests/b03-s4-postgres.mjs (SA-038)"
+          "tests/b03-s4-postgres.mjs"
         ],
-        "evidence": "tests/b03-d37-postgres.mjs D37-01..D37-04 PASS (receipt key b03_d37_postgres): authority before the sensitive-value refusal (member without the grant and outsider both 42501, known and unknown form); no supersession of a committed capture by the publish grace, publish and capture serialized on the form lock; ENUM allowed_values; the duplicate lookup index. Sensitive and REFERENCE values stay refused 55000 until their own re-entry (OD-A8 candidate; reference-kind resolution).",
+        "evidence": "tests/b03-d37-postgres.mjs D37-01..D37-04 PASS (receipt key b03_d37_postgres): authority before the sensitive-value refusal (member without the grant and outsider both 42501, known and unknown form); no supersession of a committed capture by the publish grace, publish and capture serialized on the form lock; ENUM allowed_values; the duplicate lookup index. Sensitive and REFERENCE values stay refused 55000 until their own re-entry (OD-A8 candidate; reference-kind resolution). Register: SA-037 (ADD d37), SA-038 (MODIFY s4), SA-039 (MODIFY d37).",
         "disclosed": "Not closed by this item (111 header a-d; pinned in D37-01): (a) an unknown form meets authority at the tenant root (the C21-FF-16 rule of 106), so an actor allowed there tells an unknown form (23503) from a known form at a leaf where it holds no ALLOW (42501); with R-08 inheritance OFF that is every root-only grantee. Whether that root-grantee distinction is acceptable under the D37 ruling is put to control on PR #116. (b) The tenant-state refusal (55000 tenant not ACTIVE) stays before authority, as in every writer since 043, so an outsider tells a non-ACTIVE or unknown tenant id from an ACTIVE one. (c) 42501 DETAIL differs (NOT_A_MEMBER / NO_CURRENT_GRANT) below the route. (d) ENUM forms stored before 111 are not re-validated. D-36 is its own obligation (Q-D-063-D36)."
       }
     ]
