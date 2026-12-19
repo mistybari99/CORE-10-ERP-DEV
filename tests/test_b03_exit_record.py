@@ -2035,7 +2035,7 @@ class B03TrIntegration(unittest.TestCase):
             self.assertEqual([(e['id'], e['sha256_before'], e['required_by']) for e in add], [(sid, None, 'migrations/' + mig)], path)
             self.assertIn('section 3 Q-D D37', add[0]['ruling_section'])
         mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/111_b03_d37_capture_authority.sql' and e['change'] == 'MODIFY']
-        self.assertEqual(mods, [('SA-038', 'tests/b03-s4-postgres.mjs')])
+        self.assertEqual(mods, [('SA-038', 'tests/b03-s4-postgres.mjs'), ('SA-039', 'tests/b03-d37-postgres.mjs')])
         doc = json.loads(head_file('governance/B03.json'))
         bridge = {o['id'] for o in doc['package_gate']['exit_receipt']['predecessor_bridge']['catch_up_obligations']}
         prog = doc['catch_up_progress']['entries']

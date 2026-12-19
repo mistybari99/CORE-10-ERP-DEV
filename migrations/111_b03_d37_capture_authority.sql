@@ -13,8 +13,16 @@
 --      are not re-validated (a disposable synthetic database has none that 063's tests did not make).
 --   4. ops.command_receipt gets the partial index of the CaptureOccurrence duplicate lookup (tenant, form version, identity hash, first by
 --      created_at, id), which 063 / 104 answered by a scan of the tenant's receipts.
--- Disclosed: an actor allowed at the tenant root but refused at a leaf (a DENY grant there) still tells an unknown form (23503) from a
--- known form at that leaf (42501); the request-only refusals reach an outsider before authority, uniformly for every tenant.
+-- Disclosed (not closed here):
+--   a. An unknown form fixes no scope, so it meets authority at the tenant root (the C21-FF-16 rule of 106). An actor allowed there
+--      therefore tells an unknown form (23503) from a known form at a leaf where it holds no ALLOW (42501): with R-08 inheritance OFF that
+--      is every root-only grantee, not only one refused by a DENY. An actor without root authority learns nothing (42501 for both).
+--   b. The tenant-state refusal (55000 tenant not ACTIVE) stays before authority, as in every writer since 043: an outsider tells a tenant
+--      id that is not ACTIVE or does not exist (55000) from an ACTIVE one (42501). It reads nothing of the tenant's forms.
+--   c. 42501 carries _prove_scoped's DETAIL (NOT_A_MEMBER for an outsider, NO_CURRENT_GRANT for a member); the route forwards only the
+--      code and message, so the two refusals match for a user, not for a database-level caller.
+--   d. An ENUM form stored before 111 without allowed_values still accepts any value of the ENUM pattern (ops._form_facts_valid keeps that
+--      branch). The publisher's new check reads every capture of the form's revisions under the form lock (no occurred_at index).
 -- Fail closed if an intervening delivery changed any of the three bodies.
 DO $check$
 BEGIN
@@ -203,6 +211,9 @@ BEGIN
     IF ef < at - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
     PERFORM pg_advisory_xact_lock(hashtextextended('ops.paper_form_version:'||p_tenant::text||':'||sc::text||':'||fk, 0));
+    -- 111: the clock again after the lock, so a publish that waited on a capture neither stretches the 5 s grace nor back-dates created_at
+    at := clock_timestamp();
+    IF ef < at - interval '5 seconds' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     SELECT * INTO last FROM ops.paper_form_version f WHERE f.tenant_id = p_tenant AND f.scope_id = sc AND f.form_key = fk ORDER BY f.revision DESC LIMIT 1;
     IF FOUND AND ef <= last.effective_from THEN RAISE EXCEPTION 'form_effective_from_not_later' USING ERRCODE='23514'; END IF;
     -- 111 (D-37 NIT, the 5 s grace): a later revision never takes effect at or before a capture already made on an earlier revision of this
