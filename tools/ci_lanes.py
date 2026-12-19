@@ -9,7 +9,7 @@ this check, run in the same job, refuses:
      (tools/verify.py); every other lane test must be named in tests/postgres.py or tools/ci_part.py;
   3. a NEW governance file admitted by a lane pattern that no gate or test reads (its file name must appear in tests/, tools/
      or deploy/, outside this tool and its test);
-  4. a change to a file that already existed at the product commit and is admitted only by a lane pattern: the patterns are
+  4. a change (edit, rename or deletion) to a file that already existed at the product commit and is admitted only by a lane pattern: the patterns are
      for new files; an existing file still needs its own exact entry (so an applied migration such as 001-036 stays frozen).
 Nothing here admits a file the workflow's allow-list refuses; it only refuses more. Standard library only; reads git.
 """
@@ -99,12 +99,18 @@ def split_alternatives(pattern):
         else: cur += ch
     return out + [cur]
 
+def diff_paths(git, sha):
+    # Renames are split into a deletion and an addition (--no-renames), so a renamed or deleted file that existed at the
+    # product commit is still seen by existing_errors under its old path (re-review of #193: a rename or a deletion
+    # must not get round the new-files-only rule).
+    lines = lambda *f: [p for p in git('diff', '--name-only', '--no-renames', *f, sha, 'HEAD').splitlines() if p]
+    return lines(), lines('--diff-filter=d'), lines('--diff-filter=A')
+
 def main(argv):
     if len(argv) != 2: raise SystemExit('usage: tools/ci_lanes.py <product-sha>')
     root = Path(__file__).resolve().parent.parent
     git = lambda *a: subprocess.run(['git', *a], cwd=root, check=True, capture_output=True, text=True).stdout
-    changed = [p for p in git('diff', '--name-only', '--diff-filter=d', argv[1], 'HEAD').splitlines() if p]
-    added = [p for p in git('diff', '--name-only', '--diff-filter=A', argv[1], 'HEAD').splitlines() if p]
+    touched, changed, added = diff_paths(git, argv[1])
     existed = lambda p: subprocess.run(['git', 'cat-file', '-e', f'{argv[1]}:{p}'], cwd=root, capture_output=True).returncode == 0
     explicit = explicit_entries((root / '.github/workflows/b01.yml').read_text(encoding='utf-8'))
     names = sorted(p.name for p in (root / 'migrations').iterdir() if p.is_file())
@@ -119,7 +125,7 @@ def main(argv):
                     except UnicodeDecodeError: pass
         return False
     errors = (migration_errors(names) + runner_errors(changed, runner_text) + governance_errors(added, reader_text_of)
-              + existing_errors(changed, existed, explicit))
+              + existing_errors(touched, existed, explicit))
     for e in errors: print('lane rule:', e)
     if errors: return 1
     print(f'lane rules: {len(changed)} changed files, {len(names)} migrations contiguous, every lane test and governance file is run or read')

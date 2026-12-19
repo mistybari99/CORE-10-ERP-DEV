@@ -1,5 +1,5 @@
 # Negative and positive cases for tools/ci_lanes.py (card U4 #147, Center H-21.7). Standard library only.
-import importlib.util, re, unittest
+import importlib.util, re, subprocess, tempfile, unittest
 from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location('ci_lanes', root / 'tools/ci_lanes.py'); L = importlib.util.module_from_spec(spec); spec.loader.exec_module(L)
@@ -70,5 +70,22 @@ class Rules(unittest.TestCase):
     def test_unread_governance_refused(self):
         self.assertEqual(L.governance_errors(['governance/B05.json'], lambda path, stem: True), [])
         self.assertTrue(L.governance_errors(['governance/B05.json'], lambda path, stem: False))
+
+    def test_rename_and_delete_seen_under_old_path(self):
+        # Re-review of #193 (MUST 1, 2): a rename or deletion of a file present at the product commit is refused.
+        with tempfile.TemporaryDirectory() as d:
+            run = lambda *a: subprocess.run(['git', *a], cwd=d, check=True, capture_output=True, text=True).stdout
+            run('init', '-q'); run('config', 'user.email', 't@local.invalid'); run('config', 'user.name', 't')
+            for f, body in [('migrations/001_keys.sql', 'select 1;\n' * 20), ('governance/B02-x.json', '{"a": 1}\n' * 20)]:
+                Path(d, f).parent.mkdir(parents=True, exist_ok=True); Path(d, f).write_text(body)
+            run('add', '-A'); run('commit', '-qm', 'base'); base = run('rev-parse', 'HEAD').strip()
+            run('mv', 'migrations/001_keys.sql', 'migrations/001_keyz.sql'); Path(d, 'migrations/001_keyz.sql').write_text('select 1;\n' * 20 + '-- x\n')
+            run('rm', '-q', 'governance/B02-x.json'); run('commit', '-qm', 'head')
+            touched, changed, added = L.diff_paths(run, base)
+            self.assertIn('migrations/001_keys.sql', touched); self.assertIn('governance/B02-x.json', touched)
+            self.assertNotIn('governance/B02-x.json', changed); self.assertEqual(added, ['migrations/001_keyz.sql'])
+            existed = lambda p: p in {'migrations/001_keys.sql', 'governance/B02-x.json'}
+            errs = L.existing_errors(touched, existed, re.compile('(?:none)'))
+            self.assertEqual(len(errs), 2, errs)
 
 if __name__ == '__main__': unittest.main()
