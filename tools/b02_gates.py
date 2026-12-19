@@ -253,11 +253,11 @@ register('runtime_compose', ['runtime_compose'], {
     'app_role': _eq('42501'), 'lifecycle_routes': _eq({'denied_without_authority': True, 'invalid_rejected': True, 'nothing_effective': True}),
     'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed'),
     # Owner 2026-12-16 ("তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো"; supersedes the M1b P1 preview rule of 2026-12-14): the composed
-    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (71 ops on 23 screens at
-    # this chain; runtime-compose computes the same set independently from pg_proc). Nothing is opened by listing: with no DEMO marker and no
+    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (73 ops on 23 screens at
+    # this chain, after migration 109 adds grant_places and grant_authority_below_root; runtime-compose computes the same set independently from pg_proc). Nothing is opened by listing: with no DEMO marker and no
     # pinned subject key a listed read is refused 'held', a listed command is refused ENVIRONMENT_NOT_DEMO with no receipt, and a step that is
     # not SUPPORTED stays unlisted and refused NOT_RELEASED.
-    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 71, 'screens': 23, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
+    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 73, 'screens': 23, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
 
 # UI-F1 (plan Q02a): the composed runtime binds the caller's token once a subject trust key is pinned; all five cases must pass.
 register('runtime_bound_session', ['ui_f1_runtime_bound_session'], {
