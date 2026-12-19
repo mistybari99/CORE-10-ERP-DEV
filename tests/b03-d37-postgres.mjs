@@ -5,6 +5,8 @@
 //           written; a granted member still meets the sensitive-value hold (55000 CAPTURE_SENSITIVE_FACT_HELD), nothing written. Pinned as
 //           disclosed (111 header a, the C21-FF-16 rule): an actor granted only at the tenant root gets 42501 for a known form at an ENTITY
 //           leaf and 23503 for an unknown form.
+//           That distinction never crosses tenants (control ruling H-16.17): a form version of another tenant answers exactly as an unknown id,
+//           for a grantee of either tenant, and an actor with no grant in the tenant gets the same 42501 for it.
 //   D37-02  the 5 s publish grace cannot supersede a capture already made: a later revision whose effective_from is at or before the
 //           occurred_at of a capture on an earlier revision of the same form is refused 23514 form_effective_from_before_capture, nothing
 //           written; one that starts after it is accepted. Publish and capture serialize on the form's advisory lock: a publish waits for
@@ -72,6 +74,24 @@ await test('D37-01',async(o,ok)=>{
   const unk=await nw(async()=>capture('adm',A,{...await req(L),form_version_id:uuid()},key('leafu')));o.root_grantee_unknown_form=unk.out;
   ok(leaf.out===AUTH&&empty(leaf.changed),'root-only grantee, known form at a leaf: 42501, nothing written');
   ok(unk.out==='23503:form_version_unknown'&&empty(unk.changed),'root-only grantee, unknown form: 23503 (disclosed, the C21-FF-16 rule)');
+  // control ruling H-16.17 (PR #116, 2026-12-19): the distinction never crosses tenants. A form version of ANOTHER tenant answers exactly
+  // as an unknown id, in both directions, and an actor with no grant in the tenant gets 42501 for both.
+  const qB=formReq({scope_id:B.R}),FB=await synth(B.T,qB),fb={id:FB.form_version_id,schema:qB.field_schema};
+  const otherA={...await req(L),form_version_id:fb.id},unkA={...await req(L),form_version_id:uuid()};
+  const xa=await nw(()=>capture('adm',A,otherA,key('xa'))),ua=await nw(()=>capture('adm',A,unkA,key('ua')));
+  o.root_grantee_other_tenant_form=xa.out;o.root_grantee_unknown_form_again=ua.out;
+  ok(xa.out==='23503:form_version_unknown'&&xa.out===ua.out,'tenant A grantee, a form version of tenant B: the same 23503 as an unknown id');
+  ok(empty(xa.changed)&&empty(ua.changed),'tenant A grantee, other tenant or unknown form: nothing written');
+  const reqB=async(x={})=>({...await req(fb),...x});
+  const xb=await nw(async()=>capture('bown',B,await reqB({form_version_id:F.id}),key('xb'))),ub=await nw(async()=>capture('bown',B,await reqB({form_version_id:uuid()}),key('ub')));
+  o.other_side_grantee_tenant_a_form=xb.out;o.other_side_grantee_unknown_form=ub.out;
+  ok(xb.out==='23503:form_version_unknown'&&xb.out===ub.out,'tenant B grantee, a form version of tenant A: the same 23503 as an unknown id');
+  ok(empty(xb.changed)&&empty(ub.changed),'tenant B grantee, other tenant or unknown form: nothing written');
+  const okB=await capture('bown',B,await reqB(),key('okb'));o.other_side_own_form=okB.state;
+  ok(okB.state==='CAPTURED','tenant B grantee, its own form: CAPTURED (the control)');
+  for(const [n,who,q] of [['member_without_grant_other_tenant_form','nob',otherA],['outsider_other_tenant_form','bown',otherA]]){
+    const r=await nw(()=>capture(who,A,q,key(n)));o[n]=r.out;
+    ok(r.out===AUTH&&empty(r.changed),n+': no grant in the tenant, the same 42501 authority held, nothing written');}
 });
 
 await test('D37-02',async(o,ok)=>{
