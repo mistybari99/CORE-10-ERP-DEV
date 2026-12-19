@@ -10,11 +10,13 @@
 // every case checks the owner's c10_definer row is ADMIN only before and after.
 // Proves: the renderer refuses an Owner digest (the unit takes no input); an unarmed database, a second eligible sign-in (also one whose ban
 // has ended), an Owner sign-in that is anonymous, on a reserved domain, deleted, banned, without email or '@', a missing provider column, a
-// non-ACTIVE principal, and (Q9) an Owner principal holding another membership or any grant all refuse and write nothing; with 13 sign-ins
+// non-ACTIVE principal, and (Q9, control H-16.13) an Owner principal holding an approval grant anywhere, a platform or a support grant all
+// refuse and write nothing; with the Owner a non-approver member with a grant in another tenant the unit passes (database C), leaves those
+// rows untouched and runs a verified no-op second time; with 13 sign-ins
 // present (one eligible) the unit writes exactly the trust and identity rows plus the plan and profile rows (no unit, no business row)
 // (existing-principal path in database A, new-principal path in database B); a second run writes nothing, and refuses (Q9) when the Owner
-// then holds a membership or grant outside the demo tenant or an approval grant (ReviewAction/TransitionRequest) inside it, while an ENDED
-// membership elsewhere is not counted; a workspace that no longer verifies is refused; the readback, through the read-only tool, writes
+// then holds an approval grant (ReviewAction/TransitionRequest) inside or outside the demo tenant, a platform or a support grant, while a
+// membership and a non-approval grant elsewhere (or an ENDED membership) are not a refusal; a workspace that no longer verifies is refused; the readback, through the read-only tool, writes
 // nothing and prints counts and booleans only (no id, email, domain, digest or day); without a pinned subject key (compatibility stage) the
 // bound-subject reads and writers stay HELD (E0); then, end to end as the signed-in Owner (a SYNTHETIC ES256 key pinned in
 // iam.subject_trust_key, as ui/tests/lib-ui.mjs does), the real console route over the restricted writer role lists the workspace and runs
@@ -60,15 +62,17 @@ const UNIT = readFileSync(render('bootstrap'), 'utf8');
 // The readback is rendered with the dispatched commit (#107 NIT 1: demo_commit_matches compares the newest binding with it); synthetic.
 const readbackFor = commit => render('readback', commit);
 const READBACK_FILE = readbackFor('c0ffee01'.repeat(5));
-const run = uuid().slice(0, 8), OWNER = `c10_pv_owner_${run}`, W = `c10_pv_w_${run}`, DB_B = `${database}_pvb`;
+const run = uuid().slice(0, 8), OWNER = `c10_pv_owner_${run}`, W = `c10_pv_w_${run}`, DB_B = `${database}_pvb`, DB_C = `${database}_pvc`;
 const fmt = e => e?.code ? `${e.code}:${e.message}` : String(e?.message ?? e);
 const code = async p => { try { await p; return 'OK'; } catch (e) { return fmt(e); } };
 const conn = (db, user = 'postgres', notices) => postgres({host: socketDir, user, database: db, max: 2, onnotice: n => notices?.push(n.message)});
 const ACTIONS = ['GrantAuthority','RevokeAuthority','AddMember','RegisterRoleKey','AssignRoleKey','ProvisionLegalEntity','ProvisionBusiness','CreateSite',
     'ConfigureLocation','RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation'];
 
-// Database B (the "no principal yet" path) is a copy of the fresh database, taken before anything connects to it.
-{ const pg = conn('postgres'); await pg.unsafe(`DROP DATABASE IF EXISTS ${DB_B}`); await pg.unsafe(`CREATE DATABASE ${DB_B} TEMPLATE ${database}`); await pg.end(); }
+// Database B (the "no principal yet" path) and database C (control H-16.13: the first run with the Owner already a non-approver member of
+// another tenant) are copies of the fresh database, taken before anything connects to it.
+{ const pg = conn('postgres'); for (const db of [DB_B, DB_C]) { await pg.unsafe(`DROP DATABASE IF EXISTS ${db}`); await pg.unsafe(`CREATE DATABASE ${db} TEMPLATE ${database}`); }
+  await pg.end(); }
 
 const OUT = {};
 const test = async (id, f) => { const obs = {}, fails = []; const ok = (c, l) => { if (!c) fails.push(l); };
@@ -136,7 +140,7 @@ const isCount = v => typeof v === 'number' || (typeof v === 'string' && /^\d+$/.
 const onlyCountsAndBooleans = (row, nullable = []) => !!row && Object.entries(row).every(([k, v]) => typeof v === 'boolean' || isCount(v) || (v === null && nullable.includes(k)));
 const EXPECTED_WRITE = {'iam.scope_registry': 1, 'sas.tenant': 1, 'iam.membership': 1, 'iam.authority_grant': ACTIONS.length, 'sas.plan_version': 1, 'pro.profile_version': 1};
 const SOLE = ['sole_eligible_has_active_principal','sole_eligible_principal_not_active','sole_eligible_other_memberships','sole_eligible_demo_memberships',
-    'sole_eligible_other_grants','sole_eligible_approval_grants'];
+    'sole_eligible_other_grants','sole_eligible_approval_grants','sole_eligible_platform_grants','sole_eligible_support_grants'];
 // the newest 107 binding, counts and booleans (null without 107 or without a binding; H-16.3: no day either)
 const DEMO = ['demo_binding_epoch','demo_binding_unexpired','demo_binding_days_left','demo_system_identifier_stamped','demo_commit_matches','demo_project_ref_matches'];
 const SUMMARY_KEYS = ['auth_users','active_principals_of_auth_users','subject_key_pinned','plan_versions','ready_profiles','preview_tenants','armed',
@@ -161,9 +165,9 @@ const ELIGIBLE = 1, USERS = 13;
 // Two more sign-ins, each eligible, added only where a case needs a second eligible sign-in (all synthetic)
 const STAFF = uuid(), BACK = uuid();
 const EXTRA = [[STAFF, 'staff@staff.synthetic', false, null], [BACK, 'back@shop.synthetic', false, new Date(Date.now() - 2 * 86400000)]];
-const A = conn(database), B = conn(DB_B);
-const OWNER_SUB = uuid(), OWNER_SUB_B = uuid();
-OUT.setup = {a: await shape(A), b: await shape(B)};
+const A = conn(database), B = conn(DB_B), C = conn(DB_C);
+const OWNER_SUB = uuid(), OWNER_SUB_B = uuid(), OWNER_SUB_C = uuid();
+OUT.setup = {a: await shape(A), b: await shape(B), c: await shape(C)};
 
 // ---- refusals (database A: the Owner's principal already exists, as on Protected DEV) ----
 const SET_A = signIns(OWNER_SUB); await addSignIns(A, SET_A);
@@ -193,7 +197,7 @@ await test('P0_bootstrap_takes_no_input', async (o, ok) => {
     ok(UNIT === TEMPLATE && !/__[A-Z][A-Z0-9_]*__/.test(UNIT), 'the rendered unit is the pinned unit, with no placeholder');
 });
 await refused('P1_unarmed_refused', UNIT, 'PREVIEW_NOT_ARMED');
-OUT.arming = {marker_live: !!(await provisionIsolation(A, database)) && !!(await provisionIsolation(B, DB_B))};
+OUT.arming = {marker_live: !!(await provisionIsolation(A, database)) && !!(await provisionIsolation(B, DB_B)) && !!(await provisionIsolation(C, DB_C))};
 // H-16.3: exactly one eligible sign-in, or the unit refuses; the readback shows users_eligible (and no sole_* values) beforehand
 await refused('P2_second_eligible_sign_in_refused', UNIT, 'PREVIEW_OWNER_NOT_UNIQUE', {before: addExtra([STAFF]), after: dropExtra,
     check: readbackShows({users_eligible: 2, sole_eligible_has_active_principal: null, sole_eligible_other_memberships: null})});
@@ -219,40 +223,60 @@ for (const col of ['email', 'deleted_at', 'banned_until', 'is_anonymous'])
 await refused('P4_owner_principal_not_active_refused', UNIT, 'PREVIEW_OWNER_PRINCIPAL_NOT_ACTIVE',
     {check: readbackShows({users_eligible: 1, sole_eligible_principal_not_active: true}),
      after: async () => { await A`UPDATE iam.principal SET state='ACTIVE' WHERE id=${PRINCIPAL}`; }});
-// ---- Q9 (H-16.1): the Owner's sign-in is never a synthetic or approver sign-in. Another workspace (synthetic, superuser fixture) where the
-// Owner's principal is a member; removed again after each case.
+// ---- Q9 (H-16.1, narrowed by control H-16.13): the Owner's sign-in is never an approver, platform or support sign-in. The unit refuses, on
+// the first and on the second run, only if the Owner's principal holds (1) any grant of ReviewAction or TransitionRequest anywhere, (2) any
+// sas.platform_authority_grant or (3) any sas.support_grant; other memberships and non-approval grants in other tenants are left untouched
+// and still counted by the readback. Another workspace (synthetic, superuser fixture) where the Owner's principal is a member; removed again
+// after each case.
 const OTHER = {plan: uuid(), tenant: uuid(), root: uuid(), membership: uuid(), grant: uuid()};
-const otherWorkspace = ({state = 'ACTIVE', grant = null} = {}) => async () => {
-    await A`INSERT INTO sas.plan_version (id,version,created_at,updated_at,plan_key,monthly_cost,currency,definition,revision,effective_from,term_kind,price_basis,billing_interval,price)
-        VALUES (${OTHER.plan},1,now(),now(),'q9-other-synthetic',0,'BDT',${{family: 'SAAS_PLAN', schema_version: 'q9.v1', artifact_hash: 'a'.repeat(64), effective_from: '2026-01-01T00:00:00Z', parameters: {}}},
+const otherWorkspace = ({state = 'ACTIVE', grant = null, revoked = true, db = A, principal = PRINCIPAL, ids = OTHER} = {}) => async () => {
+    await db`INSERT INTO sas.plan_version (id,version,created_at,updated_at,plan_key,monthly_cost,currency,definition,revision,effective_from,term_kind,price_basis,billing_interval,price)
+        VALUES (${ids.plan},1,now(),now(),'q9-other-synthetic',0,'BDT',${{family: 'SAAS_PLAN', schema_version: 'q9.v1', artifact_hash: 'a'.repeat(64), effective_from: '2026-01-01T00:00:00Z', parameters: {}}},
                 1,now(),'synthetic','synthetic','synthetic',0)`;
-    await A`INSERT INTO sas.tenant (id,version,created_at,updated_at,name,plan_version_id,state,setup_key,bootstrap_principal_id,bootstrap_fingerprint)
-        VALUES (${OTHER.tenant},1,now(),now(),'Q9 other workspace (synthetic)',${OTHER.plan},'RESERVED','q9-other-synthetic',${PRINCIPAL},${'b'.repeat(64)})`;
-    await A`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${OTHER.root},${OTHER.tenant},'TENANT',now())`;
-    await A`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${OTHER.tenant}`;
-    await A`INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,valid_to,state)
-        VALUES (${OTHER.membership},${OTHER.tenant},1,now()-interval '2 days',now(),${PRINCIPAL},${OTHER.root},now()-interval '2 days',
+    await db`INSERT INTO sas.tenant (id,version,created_at,updated_at,name,plan_version_id,state,setup_key,bootstrap_principal_id,bootstrap_fingerprint)
+        VALUES (${ids.tenant},1,now(),now(),'Q9 other workspace (synthetic)',${ids.plan},'RESERVED','q9-other-synthetic',${principal},${'b'.repeat(64)})`;
+    await db`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${ids.root},${ids.tenant},'TENANT',now())`;
+    await db`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${ids.tenant}`;
+    await db`INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,valid_to,state)
+        VALUES (${ids.membership},${ids.tenant},1,now()-interval '2 days',now(),${principal},${ids.root},now()-interval '2 days',
                 ${state === 'ENDED' ? new Date(Date.now() - 86400000) : null},${state})`;
-    if (grant) await A`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-        VALUES (${OTHER.grant},${OTHER.tenant},1,now()-interval '2 days',now(),${OTHER.membership},${grant},${OTHER.root},NULL,NULL,now()-interval '2 days',NULL,now()-interval '1 day','ALLOW')`;
+    if (grant) await db`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+        VALUES (${ids.grant},${ids.tenant},1,now()-interval '2 days',now(),${ids.membership},${grant},${ids.root},NULL,NULL,now()-interval '2 days',NULL,
+                ${revoked ? new Date(Date.now() - 86400000) : null},'ALLOW')`;
 };
 const dropOther = async () => { await A`DELETE FROM iam.authority_grant WHERE id=${OTHER.grant}`; await A`DELETE FROM iam.membership WHERE id=${OTHER.membership}`;
     await A`DELETE FROM iam.scope_registry WHERE id=${OTHER.root}`; await A`DELETE FROM sas.tenant WHERE id=${OTHER.tenant}`; await A`DELETE FROM sas.plan_version WHERE id=${OTHER.plan}`; };
-await refused('Q1_first_run_owner_holds_other_membership_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace(), after: dropOther,
-    check: readbackShows({sole_eligible_other_memberships: 1, sole_eligible_other_grants: 0})});
-// an ENDED membership is not counted, but ANY grant is (here a revoked one, on that ended membership)
-await refused('Q2_first_run_owner_holds_any_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace({state: 'ENDED', grant: 'RegisterParty'}),
-    after: dropOther, check: readbackShows({sole_eligible_other_memberships: 0, sole_eligible_other_grants: 1})});
-// a platform authority grant (here PROPOSED, never active) is a grant anywhere too; the fixture row is removed again with its retention
-// trigger switched off for that one delete (throwaway database)
-const PLATFORM_GRANT = uuid();
-await refused('Q2b_first_run_owner_holds_platform_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {
-    before: async () => { await A`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,tenant_id,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
-        VALUES (${PLATFORM_GRANT},${PRINCIPAL},'synthetic-q9-capability','PLATFORM',NULL,now(),NULL,'PROPOSED',${'c'.repeat(64)},NULL)`; },
-    after: async () => { await A.unsafe(`ALTER TABLE sas.platform_authority_grant DISABLE TRIGGER retain_platform_grant`);
+// (1) an approval grant anywhere: ReviewAction (revoked, on a current membership of another tenant) and TransitionRequest (on an ENDED one)
+await refused('Q1_first_run_approval_grant_elsewhere_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace({grant: 'ReviewAction'}), after: dropOther,
+    check: readbackShows({sole_eligible_approval_grants: 1, sole_eligible_other_memberships: 1, sole_eligible_platform_grants: 0, sole_eligible_support_grants: 0})});
+await refused('Q2_first_run_transition_request_grant_on_ended_membership_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS',
+    {before: otherWorkspace({state: 'ENDED', grant: 'TransitionRequest'}), after: dropOther,
+     check: readbackShows({sole_eligible_approval_grants: 1, sole_eligible_other_memberships: 0, sole_eligible_platform_grants: 0, sole_eligible_support_grants: 0})});
+// (2) a platform authority grant (here PROPOSED, never active); the fixture row is removed again with its retention trigger switched off for
+// that one delete (throwaway database); a fresh id each time (its derived isolation class row, keyed by the grant id, stays)
+let PLATFORM_GRANT;
+const addPlatformGrant = async () => { PLATFORM_GRANT = uuid(); await A`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,tenant_id,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
+        VALUES (${PLATFORM_GRANT},${PRINCIPAL},'synthetic-q9-capability','PLATFORM',NULL,now(),NULL,'PROPOSED',${'c'.repeat(64)},NULL)`; };
+const dropPlatformGrant = async () => { await A.unsafe(`ALTER TABLE sas.platform_authority_grant DISABLE TRIGGER retain_platform_grant`);
         try { await A`DELETE FROM sas.platform_authority_grant WHERE id=${PLATFORM_GRANT}`; }
-        finally { await A.unsafe(`ALTER TABLE sas.platform_authority_grant ENABLE TRIGGER retain_platform_grant`); } },
-    check: readbackShows({sole_eligible_other_grants: 1, sole_eligible_other_memberships: 0})});
+        finally { await A.unsafe(`ALTER TABLE sas.platform_authority_grant ENABLE TRIGGER retain_platform_grant`); } };
+await refused('Q2b_first_run_owner_holds_platform_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: addPlatformGrant, after: dropPlatformGrant,
+    check: readbackShows({sole_eligible_platform_grants: 1, sole_eligible_other_grants: 1, sole_eligible_other_memberships: 0, sole_eligible_approval_grants: 0,
+                          sole_eligible_support_grants: 0})});
+// (3) a support grant naming the Owner's principal as the support principal, in the other workspace. The fixture row only has to exist (its
+// lifecycle, consent and granter rows are not the subject here), so it is written, and removed again, as the superuser with
+// session_replication_role=replica (no FK or trigger checks; CHECK constraints still hold; throwaway database).
+const SUPPORT_GRANT = uuid();
+const addSupportGrant = async () => { await A.begin(async t => { await t`SET LOCAL session_replication_role = replica`;
+    await t`INSERT INTO sas.support_grant (id,tenant_id,version,created_at,updated_at,support_principal_id,scope_id,consent_evidence_ref,expires_at,state,granted_by,
+                granter_authority_grant_id,authority_decision_id,idempotency_key,payload_hash)
+            VALUES (${SUPPORT_GRANT},${OTHER.tenant},1,now(),now(),${PRINCIPAL},${OTHER.root},${uuid()},now()+interval '1 hour','ACTIVE',${uuid()},
+                ${uuid()},${uuid()},${'q9-support-' + run},${'d'.repeat(64)})`; }); };
+const dropSupportGrant = async () => { await A.begin(async t => { await t`SET LOCAL session_replication_role = replica`;
+    await t`DELETE FROM sas.support_grant WHERE id=${SUPPORT_GRANT}`; }); };
+await refused('Q2c_first_run_owner_holds_support_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {
+    before: async () => { await otherWorkspace()(); await addSupportGrant(); }, after: async () => { await dropSupportGrant(); await dropOther(); },
+    check: readbackShows({sole_eligible_support_grants: 1, sole_eligible_approval_grants: 0, sole_eligible_platform_grants: 0, sole_eligible_other_memberships: 1})});
 // ---- readback before, through the read-only tool (writes nothing; counts and booleans only) ----
 let rbBefore;
 await test('R1_readback_before_read_only', async (o, ok) => {
@@ -268,7 +292,8 @@ await test('R1_readback_before_read_only', async (o, ok) => {
     ok(Number(r.summary.users_eligible) === ELIGIBLE && Number(r.summary.users_anonymous) === 1 && Number(r.summary.users_reserved_domain) === 7
         && Number(r.summary.users_no_email) === 2 && Number(r.summary.users_deleted) === 1 && Number(r.summary.users_banned) === 1, 'sign-in counts');
     ok(r.summary.sole_eligible_has_active_principal === true && r.summary.sole_eligible_principal_not_active === false
-        && ['sole_eligible_other_memberships','sole_eligible_demo_memberships','sole_eligible_other_grants','sole_eligible_approval_grants'].every(k => Number(r.summary[k]) === 0),
+        && ['sole_eligible_other_memberships','sole_eligible_demo_memberships','sole_eligible_other_grants','sole_eligible_approval_grants',
+            'sole_eligible_platform_grants','sole_eligible_support_grants'].every(k => Number(r.summary[k]) === 0),
         'the sole eligible sign-in: an ACTIVE principal and no other access (the bootstrap will pass)');
     ok(typeof r.summary.pg_control_system_execute_privilege === 'boolean' && !('pg_control_system_callable' in r.summary), 'the privilege field, named as what it reports');
     ok(o.leaks.length === 0, 'no id, email, domain, sha256(id) or pick of anybody printed');
@@ -310,11 +335,19 @@ await test('P6_second_run_writes_nothing', async (o, ok) => {
     ok(same(o.delta, {}), 'nothing duplicated or written'); ok(r.notices.some(n => n.includes('already bootstrapped')), 'NOTICE already bootstrapped');
     ok(Number(r.row.preview_tenants) === 1 && Number(r.row.owner_memberships) === 1 && r.row.definer_held === false, 'still one workspace');
 });
-// ---- Q9 on the second (verified no-op) run ----
-await refused('Q3_second_run_other_membership_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace(), after: dropOther,
-    check: readbackShows({sole_eligible_other_memberships: 1, sole_eligible_demo_memberships: 1})});
-await refused('Q4_second_run_grant_outside_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace({state: 'ENDED', grant: 'RegisterItem'}),
-    after: dropOther, check: readbackShows({sole_eligible_other_memberships: 0, sole_eligible_other_grants: 1})});
+// ---- Q9 on the second (verified no-op) run (control H-16.13: the same three refusals; other access elsewhere is left untouched) ----
+const noOp = (id, setUp, tearDown, want) => test(id, async (o, ok) => {
+    await setUp();
+    try { const c0 = await census(A); const r = await apply(database, UNIT); o.notices = r.notices; o.delta = delta(c0, await census(A));
+        ok(same(o.delta, {}) && r.notices.some(n => n.includes('already bootstrapped')), 'verified no-op: nothing written, NOTICE already bootstrapped');
+        ok(Number(r.row.preview_tenants) === 1 && Number(r.row.owner_memberships) === 1, 'still one workspace, one Owner membership');
+        if (want) await readbackShows(want)(o, ok); }
+    finally { await tearDown(); }
+});
+await noOp('Q3_second_run_other_membership_and_grant_not_refused', otherWorkspace({grant: 'RegisterItem', revoked: false}), dropOther,
+    {sole_eligible_other_memberships: 1, sole_eligible_other_grants: 1, sole_eligible_demo_memberships: 1, sole_eligible_approval_grants: 0});
+await refused('Q4_second_run_approval_grant_elsewhere_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace({state: 'ENDED', grant: 'TransitionRequest'}),
+    after: dropOther, check: readbackShows({sole_eligible_other_memberships: 0, sole_eligible_approval_grants: 1})});
 const DEMO_APPROVAL = uuid();
 await refused('Q5_second_run_approval_grant_in_demo_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {
     before: async () => { await A`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
@@ -322,6 +355,11 @@ await refused('Q5_second_run_approval_grant_in_demo_refused', UNIT, 'PREVIEW_OWN
           FROM iam.membership m JOIN sas.tenant t ON t.id=m.tenant_id WHERE t.setup_key='demo-preview-owner' AND m.principal_id=${PRINCIPAL}`; },
     after: async () => { await A`DELETE FROM iam.authority_grant WHERE id=${DEMO_APPROVAL}`; },
     check: readbackShows({sole_eligible_approval_grants: 1, sole_eligible_other_grants: 0})});
+await refused('Q5b_second_run_platform_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: addPlatformGrant, after: dropPlatformGrant,
+    check: readbackShows({sole_eligible_platform_grants: 1, sole_eligible_demo_memberships: 1})});
+await refused('Q5c_second_run_support_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {
+    before: async () => { await otherWorkspace()(); await addSupportGrant(); }, after: async () => { await dropSupportGrant(); await dropOther(); },
+    check: readbackShows({sole_eligible_support_grants: 1, sole_eligible_demo_memberships: 1})});
 await test('Q6_second_run_ended_membership_elsewhere_not_counted', async (o, ok) => {
     await otherWorkspace({state: 'ENDED'})();
     try { const c0 = await census(A); const r = await apply(database, UNIT); o.notices = r.notices; o.delta = delta(c0, await census(A));
@@ -335,7 +373,8 @@ await test('R2_readback_after', async (o, ok) => {
         && r.summary.ledger_max === rbBefore.ledger_max, 'after summary');
     ok(Number(r.summary.users_eligible) === 1 && r.summary.sole_eligible_has_active_principal === true && Number(r.summary.sole_eligible_demo_memberships) === 1
         && Number(r.summary.sole_eligible_other_memberships) === 0 && Number(r.summary.sole_eligible_other_grants) === 0
-        && Number(r.summary.sole_eligible_approval_grants) === 0, 'the Owner now holds one current membership in the demo workspace and nothing else');
+        && Number(r.summary.sole_eligible_approval_grants) === 0 && Number(r.summary.sole_eligible_platform_grants) === 0
+        && Number(r.summary.sole_eligible_support_grants) === 0, 'the Owner now holds one current membership in the demo workspace and nothing else');
     ok(Number(r.summary.active_principals_of_auth_users) === 1, 'nobody else');
     ok(o.leaks.length === 0, 'no id, email, domain, sha256(id) or pick of anybody printed');
 });
@@ -354,7 +393,45 @@ await test('P7_new_principal_path_and_drift', async (o, ok) => {
     ok(await definerAdminOnly(B), 'c10_definer ADMIN only');
 });
 await B.end();
-{ const pg = conn('postgres'); await pg.unsafe(`DROP DATABASE IF EXISTS ${DB_B}`); await pg.end(); }
+// ---- database C (control H-16.13): the Owner's ACTIVE principal is already a member of another tenant with a non-approval grant there (the
+// hosted shape: other memberships and grants, no approval, platform or support grant). The first run passes and writes exactly the demo rows,
+// the other tenant's rows are left untouched (no write to them) and still counted by the readback; the second run is a verified no-op.
+const PRINCIPAL_C = uuid(), OTHER_C = {plan: uuid(), tenant: uuid(), root: uuid(), membership: uuid(), grant: uuid()};
+const otherRowsC = async () => JSON.stringify(await C`SELECT 'tenant' AS k, row_to_json(x)::text AS v FROM sas.tenant x WHERE x.id=${OTHER_C.tenant}
+    UNION ALL SELECT 'plan', row_to_json(x)::text FROM sas.plan_version x WHERE x.id=${OTHER_C.plan}
+    UNION ALL SELECT 'scope', row_to_json(x)::text FROM iam.scope_registry x WHERE x.tenant_id=${OTHER_C.tenant}
+    UNION ALL SELECT 'membership', row_to_json(x)::text FROM iam.membership x WHERE x.tenant_id=${OTHER_C.tenant}
+    UNION ALL SELECT 'grant', row_to_json(x)::text FROM iam.authority_grant x WHERE x.tenant_id=${OTHER_C.tenant} ORDER BY 1, 2`);
+let otherBeforeC;
+await test('Q7_first_run_passes_with_other_tenant_membership_and_grant', async (o, ok) => {
+    const SET_C = signIns(OWNER_SUB_C); await addSignIns(C, SET_C);
+    await C`INSERT INTO iam.principal VALUES (${PRINCIPAL_C},1,now(),now(),${OWNER_SUB_C},'ACTIVE')`;
+    await otherWorkspace({grant: 'RegisterParty', revoked: false, db: C, principal: PRINCIPAL_C, ids: OTHER_C})();
+    otherBeforeC = await otherRowsC();
+    const before = readonly(DB_C); o.readback_before = before.summary;
+    ok(before.status === 0 && Number(before.summary?.sole_eligible_other_memberships) === 1 && Number(before.summary?.sole_eligible_other_grants) === 1
+        && Number(before.summary?.sole_eligible_approval_grants) === 0 && Number(before.summary?.sole_eligible_platform_grants) === 0
+        && Number(before.summary?.sole_eligible_support_grants) === 0 && Number(before.summary?.preview_tenants) === 0, 'the readback shows the other access beforehand');
+    const c0 = await census(C); const r = await apply(DB_C, UNIT); o.notices = r.notices; o.delta = delta(c0, await census(C));
+    ok(same(o.delta, EXPECTED_WRITE), 'exactly the expected rows (principal reused; nothing else)');
+    ok(r.notices.some(n => n.includes('workspace written')), 'NOTICE workspace written');
+    ok(Number(r.row?.preview_tenants) === 1 && r.row?.tenant_active && Number(r.row?.owner_memberships) === 1 && Number(r.row?.owner_root_grants) === ACTIONS.length,
+        'read-back values');
+    ok(await otherRowsC() === otherBeforeC, 'the other tenant\'s tenant, plan, scope, membership and grant rows are untouched');
+    const after = readonly(DB_C); o.readback_after = after.summary; o.leaks = leaks(after.stdout + after.stderr, SET_C);
+    ok(after.status === 0 && Number(after.summary?.sole_eligible_other_memberships) === 1 && Number(after.summary?.sole_eligible_other_grants) === 1
+        && Number(after.summary?.sole_eligible_demo_memberships) === 1 && Number(after.summary?.sole_eligible_approval_grants) === 0, 'still counted by the readback');
+    ok(o.leaks.length === 0, 'no id, email, domain, sha256(id) or pick of anybody printed');
+    ok(await definerAdminOnly(C), 'c10_definer ADMIN only');
+});
+await test('Q8_second_run_with_other_tenant_access_verified_no_op', async (o, ok) => {
+    const c0 = await census(C); const r = await apply(DB_C, UNIT); o.notices = r.notices; o.delta = delta(c0, await census(C));
+    ok(same(o.delta, {}) && r.notices.some(n => n.includes('already bootstrapped')), 'verified no-op: nothing written, NOTICE already bootstrapped');
+    ok(await otherRowsC() === otherBeforeC, 'the other tenant\'s rows are untouched');
+    ok(await definerAdminOnly(C), 'c10_definer ADMIN only');
+});
+await C.end();
+{ const pg = conn('postgres'); for (const db of [DB_B, DB_C]) await pg.unsafe(`DROP DATABASE IF EXISTS ${db}`); await pg.end(); }
 
 // ---- end to end as the signed-in Owner (database A) ----
 const ISS = 'https://synthetic-idp.invalid/auth/v1', AUD = 'authenticated', KID = 'pv-' + run;

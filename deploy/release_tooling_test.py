@@ -631,17 +631,20 @@ class PreviewTooling(unittest.TestCase):
         self.assertIn('anyone who signs up to the preview with a non-reserved email becomes a second eligible sign-in', header)
 
     def test_bootstrap_q9_owner_holds_no_other_access(self):
-        # H-16.1 Q9: refused before anything is written, on the first run (anything anywhere) and on the second (outside the demo tenant, or
-        # an approval grant anywhere); platform and support grants always
+        # H-16.1 Q9, narrowed by control H-16.13: refused before anything is written, on the first and on the second run alike, only for an
+        # approval grant (ReviewAction/TransitionRequest) anywhere, a platform grant or a support grant; other memberships and non-approval
+        # grants in other tenants are not a refusal
         unit = PREVIEW_BOOTSTRAP.read_text()
         q9 = unit.index("RAISE EXCEPTION 'HELD: PREVIEW_OWNER_HOLDS_OTHER_ACCESS")
         self.assertLess(q9, unit.index('-- ---- second run: verify, then write nothing'))
         self.assertLess(q9, unit.index('INSERT INTO'))
         self.assertIn("c_approval_actions constant text[] := ARRAY['ReviewAction','TransitionRequest'];", unit)
-        for needle in ("m.tenant_id IS DISTINCT FROM v_tenant AND m.state<>'ENDED' AND (m.valid_to IS NULL OR at<m.valid_to)",
-                       '(g.tenant_id IS DISTINCT FROM v_tenant OR g.action_key=ANY(c_approval_actions))',
+        for needle in ('WHERE p.auth_subject=v_subject AND g.action_key=ANY(c_approval_actions))',
                        'JOIN sas.platform_authority_grant g ON g.principal_id=p.id', 'JOIN sas.support_grant g ON g.support_principal_id=p.id'):
             self.assertIn(needle, unit)
+        q9_block = unit[unit.index('-- ---- Q9 (H-16.1, control H-16.13)'):q9]
+        for gone in ('IS DISTINCT FROM v_tenant', "m.state<>'ENDED'"):   # no refusal for other memberships or non-approval grants
+            self.assertNotIn(gone, q9_block, gone)
         self.assertNotIn("'ReviewAction','TransitionRequest'", unit.split('c_actions constant text[] := ARRAY[')[1].split('];')[0])
 
 class PreviewRemoteApply(unittest.TestCase):
@@ -732,7 +735,8 @@ class PreviewRound2(unittest.TestCase):
         self.assertEqual(len(re.findall(r'(?m)^SELECT ', body)), 1)
         for count in ('users_eligible', 'users_anonymous', 'users_reserved_domain', 'users_no_email', 'users_deleted', 'users_banned', 'preview_tenants'):
             self.assertIn('AS ' + count, rb)
-        for f in ('has_active_principal', 'principal_not_active', 'other_memberships', 'demo_memberships', 'other_grants', 'approval_grants'):
+        for f in ('has_active_principal', 'principal_not_active', 'other_memberships', 'demo_memberships', 'other_grants', 'approval_grants',
+                  'platform_grants', 'support_grants'):   # control H-16.13: the platform and support counts too
             self.assertRegex(body, r'CASE WHEN c\.users_eligible = 1 THEN c\.e_' + f + r' END\s+AS sole_eligible_' + f)
         self.assertIn('anyone who signs up with a non-reserved email', rb.split('\nBEGIN READ ONLY;')[0])
 

@@ -11,9 +11,10 @@
 -- sole_eligible_has_active_principal / sole_eligible_principal_not_active (a non-ACTIVE principal makes the bootstrap refuse);
 -- sole_eligible_other_memberships (memberships not ended outside the demo preview tenant), sole_eligible_demo_memberships (current ACTIVE
 -- memberships in it), sole_eligible_other_grants (authority grants outside the demo preview tenant, revoked or not, plus platform and support
--- grants) and sole_eligible_approval_grants (grants of ReviewAction or TransitionRequest anywhere): the bootstrap's Q9 refusal
--- (PREVIEW_OWNER_HOLDS_OTHER_ACCESS) fires unless other_memberships, other_grants and approval_grants are all 0 (on the first run,
--- preview_tenants 0, "other" means anywhere).
+-- grants), sole_eligible_approval_grants (grants of ReviewAction or TransitionRequest anywhere, revoked or not), sole_eligible_platform_grants
+-- (sas.platform_authority_grant rows) and sole_eligible_support_grants (sas.support_grant rows): control H-16.13, the bootstrap's Q9 refusal
+-- (PREVIEW_OWNER_HOLDS_OTHER_ACCESS) fires, on the first and on the second run, if and only if approval_grants, platform_grants or
+-- support_grants is not 0; other_memberships and other_grants are counted for the operator only (left untouched by the bootstrap).
 -- The newest 107 demo binding (null without 107 or without a binding), as counts and booleans: demo_binding_epoch, demo_binding_unexpired
 -- (valid_until still ahead), demo_binding_days_left (whole days to valid_until, 0 once passed), demo_system_identifier_stamped, whether it
 -- was armed from the commit this readback was rendered with (demo_commit_matches; render_preview.py readback <commit>: the dispatched commit;
@@ -40,6 +41,8 @@ SELECT (SELECT count(*) FROM auth.users)                                        
        CASE WHEN c.users_eligible = 1 THEN c.e_demo_memberships END                                        AS sole_eligible_demo_memberships,
        CASE WHEN c.users_eligible = 1 THEN c.e_other_grants END                                            AS sole_eligible_other_grants,
        CASE WHEN c.users_eligible = 1 THEN c.e_approval_grants END                                         AS sole_eligible_approval_grants,
+       CASE WHEN c.users_eligible = 1 THEN c.e_platform_grants END                                         AS sole_eligible_platform_grants,
+       CASE WHEN c.users_eligible = 1 THEN c.e_support_grants END                                          AS sole_eligible_support_grants,
        (xpath('/row/epoch/text()', d.b))[1]::text::int                                                     AS demo_binding_epoch,
        (xpath('/row/unexpired/text()', d.b))[1]::text::boolean                                             AS demo_binding_unexpired,
        (xpath('/row/days_left/text()', d.b))[1]::text::int                                                 AS demo_binding_days_left,
@@ -69,7 +72,11 @@ SELECT (SELECT count(*) FROM auth.users)                                        
                sum((SELECT count(*) FROM iam.principal p JOIN iam.membership m ON m.principal_id=p.id
                       JOIN iam.authority_grant g ON g.tenant_id=m.tenant_id AND g.membership_id=m.id
                      WHERE p.auth_subject=u.id::text AND g.action_key IN ('ReviewAction','TransitionRequest')))
-                 FILTER (WHERE f.eligible)                                                                AS e_approval_grants
+                 FILTER (WHERE f.eligible)                                                                AS e_approval_grants,
+               sum((SELECT count(*) FROM iam.principal p JOIN sas.platform_authority_grant g ON g.principal_id=p.id WHERE p.auth_subject=u.id::text))
+                 FILTER (WHERE f.eligible)                                                                AS e_platform_grants,
+               sum((SELECT count(*) FROM iam.principal p JOIN sas.support_grant g ON g.support_principal_id=p.id WHERE p.auth_subject=u.id::text))
+                 FILTER (WHERE f.eligible)                                                                AS e_support_grants
           FROM auth.users u
 -- >>> preview owner eligibility (ONE definition, verbatim in bootstrap-owner.sql and readback-preview.sql; deploy/release_tooling_test.py
 -- checks they are identical). Provider columns are read through to_jsonb, so a provider schema without one of them reads it as null (the

@@ -31,11 +31,11 @@
 -- Anonymous, reserved-domain (approver and test sign-ins), deleted, banned and email-less sign-ins are never candidates and never counted.
 -- DISCLOSED (fail closed): anyone who signs up to the preview with a non-reserved email becomes a second eligible sign-in, and the bootstrap
 -- then refuses; readback-preview.sql prints users_eligible (and the sole_eligible_* counts) so the operator sees beforehand whether it passes.
--- Q9 (H-16.1): the Owner's sign-in is never a synthetic or qualified approver. First run: refused (PREVIEW_OWNER_HOLDS_OTHER_ACCESS) if the
--- Owner's existing principal holds any membership not ended (state other than ENDED and valid_to not passed) in any tenant, or any
--- authority grant anywhere (iam.authority_grant of any of his memberships, revoked or not; sas.platform_authority_grant;
--- sas.support_grant). Second run: refused if he holds any membership not ended outside the demo preview tenant, any authority grant outside
--- it, any platform or support grant, or any grant of ReviewAction or TransitionRequest anywhere.
+-- Q9 (H-16.1, narrowed by control H-16.13): the Owner's sign-in is never an approver, platform or support sign-in. First and second run alike:
+-- refused (PREVIEW_OWNER_HOLDS_OTHER_ACCESS) only if the Owner's principal holds (1) any grant of ReviewAction or TransitionRequest anywhere
+-- (iam.authority_grant of any of his memberships in any tenant, revoked or not), (2) any sas.platform_authority_grant or (3) any
+-- sas.support_grant. His other memberships and non-approval grants in other tenants of this Protected DEV database are left untouched (the
+-- unit only reads them; it writes nothing outside the demo preview tenant) and are still counted by readback-preview.sql.
 -- Refusals (SQLSTATE 55000 "HELD: <KEY>: ...", nothing written; the db-apply path prints the SQLSTATE only): not read committed; the
 -- database not armed as demo (foundation.live_synthetic_marker() IS NULL); auth.users absent; auth.users without one of the columns the
 -- eligibility block reads (email, deleted_at, banned_until, is_anonymous: PREVIEW_PROVIDER_COLUMNS_MISSING); not exactly one eligible
@@ -43,7 +43,7 @@
 -- Other auth users (approvers, test sign-ins) are left untouched.
 -- Second run (idempotent, decided): if a tenant with setup_key 'demo-preview-owner' already exists, the unit VERIFIES it (bootstrapped for this
 -- Owner principal, ACTIVE, one current TENANT root, exactly one current membership of the Owner there, every action below a current ROOT ALLOW
--- fact, the Q9 second-run check) and then writes NOTHING (NOTICE "already bootstrapped"); if it does not verify it refuses
+-- fact, the Q9 check above) and then writes NOTHING (NOTICE "already bootstrapped"); if it does not verify it refuses
 -- (HELD: PREVIEW_BOOTSTRAP_DRIFT). Why a verified no-op and not a refusal: the db-apply path can report "OUTCOME UNKNOWN" after a commit
 -- (deploy/supabase/remote-apply.mjs), and a re-dispatch must then be safe and must say whether the workspace is in place; it never duplicates.
 -- The read-back at the end returns only booleans and counts, never ids, names or emails (the apply path does not print rows: read the state
@@ -125,16 +125,15 @@ CROSS JOIN LATERAL (SELECT NOT e.anonymous AND e.domain_class = 'other' AND NOT 
     SELECT count(*) INTO n FROM sas.tenant t WHERE t.setup_key=c_setup_key;
     IF n > 1 THEN RAISE EXCEPTION 'HELD: PREVIEW_BOOTSTRAP_DRIFT: more than one demo preview workspace; nothing written' USING ERRCODE='55000'; END IF;
     SELECT t.id INTO v_tenant FROM sas.tenant t WHERE t.setup_key=c_setup_key;   -- NULL on the first run
-    -- ---- Q9 (H-16.1): the Owner's sign-in holds no other access (first run: none at all; second run: none outside the demo tenant and no
-    -- approval grant anywhere). v_tenant IS NULL on the first run, so "outside the demo tenant" is then "anywhere".
+    -- ---- Q9 (H-16.1, control H-16.13): first and second run alike, the Owner's sign-in holds (1) no grant of ReviewAction or
+    -- TransitionRequest anywhere, (2) no platform authority grant and (3) no support grant. Other memberships and non-approval grants in other
+    -- tenants are not a refusal and are never written.
     IF EXISTS (SELECT FROM iam.principal p JOIN iam.membership m ON m.principal_id=p.id
-                WHERE p.auth_subject=v_subject AND m.tenant_id IS DISTINCT FROM v_tenant AND m.state<>'ENDED' AND (m.valid_to IS NULL OR at<m.valid_to))
-       OR EXISTS (SELECT FROM iam.principal p JOIN iam.membership m ON m.principal_id=p.id
-                    JOIN iam.authority_grant g ON g.tenant_id=m.tenant_id AND g.membership_id=m.id
-                   WHERE p.auth_subject=v_subject AND (g.tenant_id IS DISTINCT FROM v_tenant OR g.action_key=ANY(c_approval_actions)))
+                 JOIN iam.authority_grant g ON g.tenant_id=m.tenant_id AND g.membership_id=m.id
+                WHERE p.auth_subject=v_subject AND g.action_key=ANY(c_approval_actions))
        OR EXISTS (SELECT FROM iam.principal p JOIN sas.platform_authority_grant g ON g.principal_id=p.id WHERE p.auth_subject=v_subject)
        OR EXISTS (SELECT FROM iam.principal p JOIN sas.support_grant g ON g.support_principal_id=p.id WHERE p.auth_subject=v_subject) THEN
-        RAISE EXCEPTION 'HELD: PREVIEW_OWNER_HOLDS_OTHER_ACCESS: the Owner''s sign-in holds another membership or grant (Q9: never a synthetic or approver sign-in); nothing written'
+        RAISE EXCEPTION 'HELD: PREVIEW_OWNER_HOLDS_OTHER_ACCESS: the Owner''s sign-in holds an approval, platform or support grant (Q9: never an approver sign-in); nothing written'
             USING ERRCODE='55000'; END IF;
 
     -- ---- second run: verify, then write nothing
