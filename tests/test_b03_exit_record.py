@@ -2348,6 +2348,38 @@ class B03LegacyExitReceipt(unittest.TestCase):
         for i in ('UI-00', 'DEMO-ENV-r1', 'SYNTHETIC-GENESIS'):
             self.assertIn(i, note, i)
 
+    def test_q04_12_catch_up_closure_118(self):
+        """Card #118 (C10-OWNER-MASTER H-17.3): the closure of B03 catch-up items is recorded in the top-level catch_up_progress, never in
+        package_gate.exit_receipt (its digest is pinned by governance/B04.json). Its ids are bridge ids, the expected seven are present with
+        their state, every closed_by path exists at HEAD, and the bridge still reads OPEN_BUILD_NOW for all 58."""
+        doc = json.loads(head_file('governance/B03.json'))
+        self.assertIn('catch_up_progress', doc)
+        prog = doc['catch_up_progress']
+        bridge = doc['package_gate']['exit_receipt']['predecessor_bridge']['catch_up_obligations']
+        self.assertEqual(len(bridge), 58)
+        self.assertEqual({o['state'] for o in bridge}, {'OPEN_BUILD_NOW'})
+        bridge_ids = {o['id'] for o in bridge}
+        entries = prog['entries']
+        ids = [e['id'] for e in entries]
+        self.assertEqual(len(ids), len(set(ids)), 'duplicate id in catch_up_progress')
+        self.assertTrue(set(ids) <= bridge_ids, sorted(set(ids) - bridge_ids))
+        want = {'E3-19': 'CLOSED', 'WF-IMPORT': 'CLOSED', 'TR-B': 'CLOSED', 'E3-26': 'CLOSED', 'E3-33': 'CLOSED', 'E3-20': 'CLOSED',
+                'E3-15': 'NOT_APPLICABLE'}
+        got = {e['id']: e['state'] for e in entries}
+        for k, v in want.items():
+            self.assertEqual(got.get(k), v, k)
+        for e in entries:
+            self.assertIn('H-17.3', prog['rule'])
+            self.assertTrue(e['card'].endswith('/issues/118'), e['id'])
+            self.assertTrue(e['evidence'] and e['disclosed'], e['id'])
+            if e['state'] == 'CLOSED':
+                self.assertTrue(e['closed_by'], e['id'])
+            for path in e.get('closed_by', []):
+                try:
+                    head_file(path)
+                except Exception:
+                    self.fail('%s closed_by path %s does not exist at HEAD' % (e['id'], path))
+
     def test_gates_pass_at_head(self):
         for gate in ('exit', 'admission'):
             r = subprocess.run([sys.executable, 'tools/package_gate.py', gate, 'B03'], cwd=ROOT, capture_output=True, text=True)
