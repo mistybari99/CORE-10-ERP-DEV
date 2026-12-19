@@ -468,9 +468,16 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
+      const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
+      // Owner 2026-12-19 (E-113, Center H-18.1): in the preview every screen and every action opens, live or not. explore lists, for showing
+      // only, every op that is NOT live here (with its HELD/REAL_ONLY reason, or null when its api.* function is simply not deployed) and every
+      // screen with all its ops. It opens nothing: ops and screens above stay the live set, and an op that is not live is still refused below
+      // before the adapter (code held, reason NOT_RELEASED), so nothing is written.
+      const explore=deps.visibility==='BUILT'?{explore:{ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>!ops.has(k)).map(([k,s])=>[k,meta(s)])),
+        screens:screensOf(new Set(Object.keys(CONSOLE_OPS)))}}:{};
       return {status:200,body:{visibility:all?'ALL':deps.visibility==='BUILT'?'BUILT':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
-        ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k,s])=>[k,{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null}])),
-        screens:screensOf(ops)}};
+        ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k,s])=>[k,meta(s)])),
+        screens:screensOf(ops),...explore}};
     }
     if(!ops.has(op))return refuse(403,'held',{reason:'NOT_RELEASED'});
     const spec=CONSOLE_OPS[op];

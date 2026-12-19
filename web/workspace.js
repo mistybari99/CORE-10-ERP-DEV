@@ -326,14 +326,30 @@ export const isCatalog = catalog => plainObject(catalog) && ['ALL', 'BUILT', 'RE
   && plainObject(catalog.ops) && Object.values(catalog.ops).every(plainObject)
   && plainObject(catalog.screens) && Object.hasOwn(catalog.screens, 'overview') && Object.hasOwn(catalog.screens, 'approval')
   && Object.values(catalog.screens).every(catalogEntry);
+// Owner 2026-12-19 (E-113, Center H-18.1): in the preview (BUILT) the server also sends explore, for showing only: every op that is not live
+// here (with its reason) and every screen with all its ops. Then every screen is listed and every action opens its form; one that is not live
+// says why and what unlocks it, and on submit the server refuses it (nothing is written). Live ops are decided exactly as before. A malformed
+// explore is ignored (the live list alone is shown, as before); locally (ALL) there is no explore and nothing changes.
+export function exploreOf(catalog) {
+  const x = plainObject(catalog) && catalog.visibility === 'BUILT' ? catalog.explore : null;
+  return plainObject(x) && plainObject(x.ops) && Object.values(x.ops).every(plainObject) && plainObject(x.screens) && Object.values(x.screens).every(catalogEntry) ? x : null;
+}
+const liveOp = (catalog, op) => plainObject(catalog?.ops) && Object.hasOwn(catalog.ops, op);
 export function shownScreens(catalog) {
-  const listed = plainObject(catalog) && plainObject(catalog.screens) ? catalog.screens : null;
+  let listed = plainObject(catalog) && plainObject(catalog.screens) ? catalog.screens : null;
   if (!listed) return [];
+  const ex = exploreOf(catalog);
+  if (ex) listed = Object.fromEntries([...new Set([...Object.keys(ex.screens), ...Object.keys(listed)])].map(id => {
+    const a = listed[id], b = ex.screens[id];
+    if (!plainObject(a)) return [id, b];
+    if (!plainObject(b)) return [id, a];
+    return [id, { group: a.group, ops: [...new Set([...a.ops, ...b.ops])], lookup: a.lookup, authority: [...new Set([...a.authority, ...b.authority])] }];
+  }));
   return SCREENS.filter(s => Object.hasOwn(listed, s.id) && listed[s.id] && typeof listed[s.id] === 'object').map(s => {
     const c = listed[s.id], ops = new Set(Array.isArray(c.ops) ? c.ops : []), facts = Array.isArray(c.authority) ? c.authority : [];
     const keep = a => ops.has(a.op);
     const lookup = !!s.lookup && c.lookup === true, authority = (s.authority ?? []).filter(k => facts.includes(k));
-    const view = { ...s, read: s.read && readListed(catalog, s.read) ? s.read : undefined, actions: (s.actions ?? []).filter(keep), lookup: lookup ? s.lookup : undefined, authority,
+    const view = { ...s, read: s.read && readListed(catalog, s.read) ? s.read : undefined, pendingRead: ex && s.read && !readListed(catalog, s.read) ? s.read : undefined, actions: (s.actions ?? []).filter(keep), lookup: lookup ? s.lookup : undefined, authority,
       list: s.list ? { ...s.list, rowActions: (s.list.rowActions ?? []).filter(keep) } : s.list,
       extraLists: s.extraLists?.map(x => ({ ...x, rowActions: (x.rowActions ?? []).filter(keep) })) };
     return { screen: s, view, actions: view.actions, rowActions: view.list?.rowActions ?? [], lookup, authority };
@@ -494,7 +510,7 @@ export function mountWorkspace(section, deps = {}) {
       el('summary', { text: t('ws.op.' + spec.op) }));
     if (!x) { card.append(el('p', { className: 'ws-hold', text: t('ws.err.unavailable') })); return card; }
     card.append(el('p', { text: t('ws.configGuide', { screen: t('ws.screen.workplace') }) }), el('strong', { text: [x.label, value('scope_kind', x.level)].filter(Boolean).join(' · ') }));
-    const enabled = x.allowed && demoNow() && online && !x.pending;
+    const enabled = exploreOf(catalog) ? online && !x.pending : x.allowed && demoNow() && online && !x.pending;
     const form = el('form', { className: 'ws-form' });
     const field = (key, control) => {
       control.disabled = !enabled;
@@ -604,12 +620,12 @@ export function mountWorkspace(section, deps = {}) {
     } catch { if (v !== loadVersion) return; catalogSlow = false; const cur = current(); data.set(cur?.view.read ?? 'catalog', { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
   }
-  async function submit(op, fill, fields, formKey) {
+  async function submit(op, fill, fields, formKey, pending = false) {
     if (busy) return;
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state);
     const { input, missing } = buildInput({ fields }, state.values ?? {});
     Object.assign(input, fill ?? {});
-    if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
+    if (missing.length && !pending) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
     if (!online) { results.set(formKey, { offline: true }); render(); return; }
     const key = attemptKey(state, op, input);
     // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
@@ -731,6 +747,7 @@ export function mountWorkspace(section, deps = {}) {
     return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), input);
   }
   function actionView(a, opts = {}) {
+    if (exploreOf(catalog) && !liveOp(catalog, a.op)) return pendingActionView(a, opts);
     const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
     const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey });
     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
@@ -749,12 +766,40 @@ export function mountWorkspace(section, deps = {}) {
     const form = el('form', { className: 'ws-form', noValidate: true });
     for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
     if (status === 'OK' && !demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
-    const button = el('button', { type: 'submit', disabled: busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    // explore (preview): no button is greyed; a refusal (no authority, not DEMO, offline) comes from the server or the offline note.
+    const button = el('button', { type: 'submit', disabled: exploreOf(catalog) ? busy : busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
     form.append(button);
     form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey); });
     card.append(form);
     const res = resultView(formKey); if (res) card.append(res);
     return card;
+  }
+  // An action that is not live in this preview: its form opens with its fields; it says why it is not live and what unlocks it; on submit the
+  // entries go to the server as typed (nothing is required here), which refuses it before any writer (nothing is written) and says so.
+  function pendingActionView(a, opts = {}) {
+    const op = a.op, formKey = opts.formKey ?? op, ex = exploreOf(catalog), m = ex?.ops?.[op] ?? null;
+    const kind = m?.outcome === 'REAL_ONLY' ? 'REAL_ONLY' : m?.outcome === 'HELD' ? 'HELD' : 'NOT_DEPLOYED';
+    const card = el('details', { className: 'ws-action ws-pending', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey, 'data-live': 'false' });
+    card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
+    card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), el('span', { className: 'ws-chip ws-chip-held', text: t('ws.outcome.HELD') })));
+    const why = kind === 'REAL_ONLY' ? t('ws.explore.realOnly') : kind === 'NOT_DEPLOYED' ? t('ws.explore.notDeployed')
+      : m?.reason && lang.has('ws.hold.' + m.reason) ? t('ws.hold.' + m.reason) : t('ws.holdUnnamed');
+    card.append(el('p', { className: 'ws-hold' }, el('strong', { text: t('ws.explore.why') + ' ' }), el('span', { text: why })),
+      el('p', { className: 'ws-hold' }, el('strong', { text: t('ws.explore.when') + ' ' }), el('span', { text: t('ws.explore.unlock.' + kind) })),
+      m?.reason ? el('p', {}, el('small', { text: t('ws.holdRef', { ref: m.reason }) })) : null,
+      el('p', {}, el('small', { text: t('ws.explore.tryIt') })));
+    const form = el('form', { className: 'ws-form', noValidate: true });
+    for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
+    const button = el('button', { type: 'submit', disabled: busy, text: t('ws.op.' + op) });
+    form.append(button);
+    form.addEventListener('submit', ev => { ev.preventDefault(); if (!busy && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey, true); });
+    card.append(form);
+    const res = resultView(formKey); if (res) card.append(res);
+    return card;
+  }
+  // explore: a list's own actions as forms when there is no row to act on (the list is not live here, or it is empty).
+  function sampleActions(spec) {
+    return (spec?.rowActions ?? []).map(ra => actionView(ra, { formKey: ra.op + ':sample', titleKey: 'ws.op.' + ra.op }));
   }
   function listView(s, spec, resp) {
     const wrap = el('div', { className: 'ws-list' });
@@ -768,7 +813,11 @@ export function mountWorkspace(section, deps = {}) {
     for (const ra of spec.rowActions ?? []) for (const [k, v] of results)
       if (v?.receipt && forms.get(k)?.listKey === listKey && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
         wrap.append(el('article', { className: 'ws-row ws-done' }, el('h4', { text: t('ws.op.' + ra.op) }), resultView(k)));
-    if (!rows.length) { wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') })); return wrap; }
+    if (!rows.length) {
+      wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') }));
+      if (exploreOf(catalog) && spec.rowActions?.length) wrap.append(el('p', {}, el('small', { text: t('ws.explore.rowSample') })), ...sampleActions(spec));
+      return wrap;
+    }
     for (const r of rows) {
       // A title may name an action: its plain name (ws.moneyStep.<action>) when the catalog has one, else the key as the server sent it.
       const step = k => lang?.has('ws.moneyStep.' + k) ? t('ws.moneyStep.' + k) : k;
@@ -873,6 +922,10 @@ export function mountWorkspace(section, deps = {}) {
     if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
     const resp = s.read ? data.get(s.read) : undefined;
     if (s.read) host.append(listView(s, s.list, resp));
+    if (s.pendingRead) {
+      host.append(el('p', { className: 'ws-hold ws-list-pending', role: 'note', text: t('ws.explore.listNotLive') }));
+      for (const x of [s.list, ...(s.extraLists ?? [])]) { const acts = sampleActions(x); if (acts.length) host.append(...acts); }
+    }
     if (s.read && (!resp || resp.status === 200))
       for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }
