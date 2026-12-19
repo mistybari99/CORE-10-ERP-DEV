@@ -107,3 +107,4 @@ body.ux1-on main>section:not(#workspace),body.ux1-on #availability{margin:1rem c
 @media (min-width:768px){#workspace .ux-screen .ws-list{grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))}}
 #workspace .panel .ux-top button,#workspace .panel .ux-top summary{width:auto}
 @media (max-width:600px){#workspace .ux-top{gap:.35rem;padding-block:.35rem}#workspace .ux-top .ux-where{font-size:.85rem;flex-basis:100%}#workspace .ux-top .ux-demo{display:none}#workspace .ux-search{flex:1 1 8rem}}
+#workspace .panel{overflow-wrap:anywhere}#workspace .ws-codeinfo{max-width:100%}
