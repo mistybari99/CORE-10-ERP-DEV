@@ -18,9 +18,15 @@
 -- Fails closed when 107 is absent (PREVIEW_ARM_NEEDS_107: no arm function, no binding table, or no 107 ledger row), when the template is not
 -- rendered (PREVIEW_ARM_NOT_RENDERED), when not read committed, and on every refusal of arm itself (the local 039 provisioner exists, the
 -- caller is not the marker owner, the hosted provisioner shape is wrong, the marker belongs to another provisioner, the marker is not live
--- afterwards). The post-check then requires the marker live and the newest binding to carry exactly this commit and project ref.
--- SECOND RUN (allowed, decided): a re-dispatch appends the NEXT epoch with a new 90-day end date and only the highest epoch counts (107 Q4);
--- this is how the end date is renewed. Nothing is ever updated or deleted (the binding table is append-only).
+-- afterwards). The post-check then requires the marker live and the newest binding to carry exactly this commit and project ref and a
+-- system identifier.
+-- Control H-16.2 (while the seal and A1-A10 are deferred): arming REFUSES
+--   - PREVIEW_ARM_NO_SYSTEM_IDENTIFIER when 107 reads a NULL system identifier (foundation.demo_system_identifier(): the caller, the marker
+--     owner and c10_definer must all be able to execute pg_control_system()), so no binding ever rests on the role OID and valid_until alone
+--     (107's Q2 fallback is never used by this unit);
+--   - PREVIEW_ARM_UNEXPIRED_BINDING when an unexpired epoch already exists (any binding whose valid_until is still ahead): one dispatch gives
+--     one 90-day binding, and a repeat neither extends it nor appends an epoch. A new arm is possible only once every binding has expired.
+-- Nothing is ever updated or deleted (the binding table is append-only).
 -- The read-back at the end returns only booleans, the epoch and the UTC day of valid_until: no id, digest, OID or system identifier (the
 -- apply path does not print rows: read the state with readback-preview.sql through deploy/supabase/readonly-query.mjs). The migration owner
 -- has no USAGE on schema api, so it reads foundation.live_synthetic_marker() and the binding table (it owns it; BYPASSRLS), never
@@ -33,6 +39,7 @@ DECLARE
     v_until   timestamptz;
     v_commit  text;
     v_ref     text;
+    v_sysid   bigint;
 BEGIN
     IF c_commit COLLATE "C" !~ '^[0-9a-f]{40}$' THEN
         RAISE EXCEPTION 'HELD: PREVIEW_ARM_NOT_RENDERED: render this template with render_preview.py; nothing written' USING ERRCODE='55000'; END IF;
@@ -43,14 +50,20 @@ BEGIN
        OR to_regclass('foundation.migration') IS NULL
        OR NOT EXISTS (SELECT FROM foundation.migration WHERE sequence=107 AND name='107_h21_demo_marker.sql') THEN
         RAISE EXCEPTION 'HELD: PREVIEW_ARM_NEEDS_107: migration 107 (hosted demo marker) is not applied here; nothing written' USING ERRCODE='55000'; END IF;
+    -- H-16.2: no arm on the role OID and valid_until alone
+    IF foundation.demo_system_identifier() IS NULL THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_ARM_NO_SYSTEM_IDENTIFIER: 107 reads no system identifier here; nothing written' USING ERRCODE='55000'; END IF;
+    -- H-16.2: one dispatch, one 90-day binding; a repeat does not extend it
+    IF EXISTS (SELECT FROM foundation.demo_environment_binding b WHERE b.valid_until > clock_timestamp()) THEN
+        RAISE EXCEPTION 'HELD: PREVIEW_ARM_UNEXPIRED_BINDING: an unexpired demo binding exists; a repeat does not extend it; nothing written' USING ERRCODE='55000'; END IF;
     v_until := clock_timestamp() + interval '90 days' - interval '5 minutes';
     PERFORM foundation.arm_demo_environment(c_ref, c_commit, v_until);
     -- post-check: live, and the newest binding is this arm
     IF foundation.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: PREVIEW_ARM_POSTCHECK: the marker is not live after arming' USING ERRCODE='55000'; END IF;
-    SELECT b.deployment_commit, b.project_ref_claim INTO v_commit, v_ref
+    SELECT b.deployment_commit, b.project_ref_claim, b.system_identifier INTO v_commit, v_ref, v_sysid
       FROM foundation.demo_environment_binding b ORDER BY b.epoch DESC LIMIT 1;
-    IF v_commit IS DISTINCT FROM c_commit OR v_ref IS DISTINCT FROM c_ref THEN
+    IF v_commit IS DISTINCT FROM c_commit OR v_ref IS DISTINCT FROM c_ref OR v_sysid IS NULL THEN
         RAISE EXCEPTION 'HELD: PREVIEW_ARM_POSTCHECK: the newest binding is not this arm' USING ERRCODE='55000'; END IF;
     PERFORM set_config('core10.preview.arm_commit', c_commit, true);
     RAISE NOTICE 'preview arm: marker live';
