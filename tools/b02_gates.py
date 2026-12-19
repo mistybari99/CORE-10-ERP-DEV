@@ -4432,7 +4432,7 @@ register('guards_postgres', [], {
 # exactly the keys of b03_<slice>_not_run and each names a non-empty re-entry list; the b03_exit restore has the restricted_restore
 # shape plus b03_row_counts (pinned table set, non-negative counts, receipts and occurrences present) and
 # committed_receipts_slots_bindings_consumption '0/0/0/0', with 0 unvalidated foreign keys.
-B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2', 'hw3', 'hw4', 'hw5', 'hw6', 'tr001', 's4w', 'c21ne', 'c21ff')
+B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2', 'hw3', 'hw4', 'hw5', 'hw6', 'tr001', 's4w', 'c21ne', 'c21ff', 'd37')
 B03_CASES = {"s1": {"S1-00": "PASS", "S1-01": "PASS", "S1-02": "PASS", "S1-03": "PASS", "S1-04": "PASS", "S1-05": "PASS", "S1-06": "PASS", "S1-07": "PASS", "S1-08": "PASS", "S1-09": "PASS", "S1-10": "PASS", "S1-11": "PASS", "S1-12": "PASS", "S1-13": "PASS", "S1-14": "PASS", "setup_mode": "PASS"}, "s1r": {"R-00": "PASS", "R-01": "PASS", "R-02": "PASS", "R-03": "PASS", "R-04": "PASS", "R-05": "PASS", "R-06": "PASS", "R-07": "PASS", "R-08": "PASS", "R-NOT-RUN": "NOT_RUN", "setup_mode": "PASS"}, "s2": {"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "PASS", "P-07": "PASS", "P-08": "PASS", "P-09": "PASS", "P-10": "PASS", "P-11": "PASS", "P-12": "PASS"}, "s3a": {"U-01": "PASS", "U-02": "PASS", "U-03": "PASS", "U-04": "PASS", "U-05": "PASS", "U-06": "PASS", "U-07": "PASS", "U-08": "PASS"}, "s3b": {"I-01": "PASS", "I-02": "PASS", "I-03": "PASS", "I-04": "PASS", "I-05": "PASS", "I-06": "PASS", "I-07": "PASS", "I-08": "PASS", "I-09": "PASS", "I-10": "PASS", "I-11": "PASS", "I-12": "PASS", "I-13": "PASS", "I-14": "PASS", "I-15": "PASS"}, "s4": {"O-01": "PASS", "O-02": "PASS", "O-03": "PASS", "O-04": "PASS", "O-05": "PASS", "O-06": "PASS", "O-07": "PASS", "O-08": "PASS", "O-09": "PASS", "O-10": "PASS", "O-11": "PASS", "O-12": "PASS", "O-13": "PASS"}, "s5": {"O5-01": "PASS", "O5-02": "PASS", "O5-03": "PASS", "O5-04": "PASS", "O5-05": "PASS", "O5-06": "PASS", "O5-07": "PASS", "O5-08": "PASS", "O5-09": "PASS", "O5-10": "PASS", "O5-11": "PASS", "O5-12": "PASS", "O5-13": "PASS"}, "exit": {"X-01": "PASS", "X-01N": "NOT_RUN", "X-02": "PASS", "X-03": "PASS", "X-03N": "NOT_RUN", "X-04": "PASS", "X-05": "PASS"}, "hw1": {"HW1-00": "PASS", "HW1-01": "PASS", "HW1-02": "PASS", "HW1-03": "PASS", "HW1-03T": "PASS", "HW1-12": "PASS", "HW1-13": "PASS", "HW1-R00": "PASS", "HW1-R03": "PASS", "HW1-R04": "PASS", "HW1-R05": "PASS", "HW1-R06": "PASS", "HW1-R07": "PASS", "HW1-R07R": "PASS", "HW1-R08": "PASS", "HW1-R09": "PASS", "HW1-R10": "PASS", "HW1-R11": "PASS", "setup_mode": "PASS", "setup_route": "PASS"}, "hw2": {"HW2-01": "PASS", "HW2-02": "PASS", "HW2-03": "PASS", "HW2-04": "PASS", "HW2-05": "PASS", "HW2-06": "PASS", "HW2-07": "PASS", "setup_mode": "PASS"}, "hw3": {"HW3-01": "PASS", "HW3-02": "PASS", "HW3-03": "PASS", "HW3-04": "PASS", "HW3-05": "PASS", "HW3-R01": "PASS", "HW3-R02": "PASS", "HW3-R03": "PASS", "HW3-R04": "PASS", "HW3-R05": "PASS", "setup_mode": "PASS", "setup_route": "PASS"}, "hw4": {"HW4-01": "PASS", "HW4-02": "PASS", "HW4-03": "PASS", "HW4-04": "PASS", "HW4-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "HW4-05": "PASS", "tr02_definition": "PASS", "HW4-06": "PASS", "HW4-07": "PASS"}, "hw5": {"HW5-01": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_sources": "PASS", "HW5-02": "PASS", "HW5-03": "PASS", "HW5-04": "PASS", "HW5-05": "PASS", "HW5-06": "PASS", "HW5-07": "PASS"}, "hw6": {"HW6-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_definition": "PASS", "HW6-01": "PASS", "HW6-02": "PASS", "HW6-03": "PASS", "HW6-04": "PASS", "HW6-05": "PASS", "HW6-06": "PASS"}}
 # TR-001 pins the actual outcomes, including the scoped policy dependency.
 B03_CASES['tr001'] = {
@@ -4511,6 +4511,15 @@ B03_CASES['c21ff'] = {
   "C21-FF-21": "PASS",
   "C21-FF-22": "PASS",
   "setup_mode": "PASS"
+}
+# H-17 B02 / B03 catch-up Q-D-063-D37 (MC04 final 3 Q-D, D37 ACCEPT-MODIFIED; migration 111, card #115): authority before the sensitive-value
+# hold (D37-01), no supersession of a committed capture by the publish grace (D37-02), ENUM allowed_values (D37-03), the duplicate lookup index
+# (D37-04).
+B03_CASES['d37'] = {
+  "D37-01": "PASS",
+  "D37-02": "PASS",
+  "D37-03": "PASS",
+  "D37-04": "PASS"
 }
 B03_ROW_COUNT_TABLES = ["mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant", "mdm.unit", "mdm.conversion", "mdm.barcode_alias", "mdm.attribute_version", "mdm.identity_crosswalk", "mdm.opening_batch", "ops.occurrence", "ops.command_receipt", "ops.dedup_case", "ops.paper_form_version", "ops.offline_envelope", "ops.offline_dependency", "rpt.source_snapshot", "rpt.projection_cursor"]
 
