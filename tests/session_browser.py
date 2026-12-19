@@ -24,7 +24,7 @@ def make_relay(directory, app_post_prefix=None):
         # Relay bytes to either the shipped application or the real provider.
         # Never add an Authorization header; only the browser SDK supplies it.
         def forward(self):
-            app_reads = {"/", "/styles.css", "/shell.js", "/availability.js", "/approval-settings.js", "/provider-fetch.js", "/language.js",
+            app_reads = {"/", "/?console", "/styles.css", "/shell.js", "/availability.js", "/approval-settings.js", "/provider-fetch.js", "/language.js",
                          "/auth-client.js", "/locales.json", "/api/v1/session", "/workspace.js", "/workspace-locales.json", "/app-main.js", "/app.css",
                          "/app-locales.json"}
             provider_posts = {"/auth/v1/token?grant_type=password", "/auth/v1/token?grant_type=refresh_token",
