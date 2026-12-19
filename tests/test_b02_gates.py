@@ -4,6 +4,9 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'tools'))
 import b02_gates
 VALID = json.loads((root / 'tests/fixtures/b02_receipt_valid.json').read_text())
+# card #111: the static temp-schema shadowing gate (tests/test_search_path_pg_temp.py) runs with this module, which tools/verify.py runs
+sys.path.insert(0, str(root / 'tests'))
+from test_search_path_pg_temp import SearchPathPgTemp  # noqa: F401,E402
 
 def mutate(fn):
     r = copy.deepcopy(VALID); fn(r); return r
