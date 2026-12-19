@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "ba799f2945a89116b1addfd489ee03a28db29fce76dae4005e206b92a3be7286",
- "inputs": 150,
+ "source_sha256": "d2dddf8946c9e84dc3024e0956e69044fdf32766d0c9da87ff34dcf535a34499",
+ "inputs": 151,
  "viewports": [
   320,
   360,
@@ -20,9 +20,9 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 172,
-  "covered": 172,
-  "held": 101,
+  "ops": 173,
+  "covered": 173,
+  "held": 100,
   "gap_functions": 137
  },
  "ops": [
@@ -179,6 +179,14 @@
     {
      "screen": "staff",
      "as": "pick list for grant_authority"
+    },
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority_below_root"
+    },
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority_below_root"
     }
    ],
    "fields": [],
@@ -237,6 +245,31 @@
     "EN-23-duplicate-resolved",
     "{lang}-24-openings"
    ],
+   "covered": true
+  },
+  {
+   "op": "grant_places",
+   "route": "POST /api/v1/workspace/grant_places",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority_below_root"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_grant_places",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02a-postgres.mjs"
+   ],
+   "screenshots": [],
    "covered": true
   },
   {
@@ -405,9 +438,9 @@
    "op": "grant_authority_below_root",
    "route": "POST /api/v1/workspace/grant_authority_below_root",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "GrantAuthority",
-   "held_reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -415,9 +448,52 @@
      "as": "action"
     }
    ],
-   "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "fields": [
+    {
+     "name": "place_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "subject_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "action_key",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effect",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "delegable",
+     "type": "bool",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.grant_authority",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
@@ -425,12 +501,35 @@
      "all_profiles": true
     },
     {
-     "message": "ws.hold.SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "message": "ws.field.place_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.subject_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.action_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effect",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_to",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.delegable",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_b02a_browser.py"
    ],
@@ -636,6 +735,8 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02b-postgres.mjs",
     "ui/tests/ui_b02b_browser.py"
    ],
@@ -3512,6 +3613,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -3616,6 +3718,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -3782,6 +3885,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -3860,6 +3964,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b02e_browser.py",
@@ -4708,6 +4813,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui_b02h_browser.py"
    ],

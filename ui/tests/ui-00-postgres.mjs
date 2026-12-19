@@ -40,8 +40,8 @@ try{
     ok(r.status===409&&r.body?.code==='held'&&r.body?.reason==='ENVIRONMENT_NOT_DEMO','command refused HELD ENVIRONMENT_NOT_DEMO');
     o.changed=delta(c0,await census());ok(empty(o.changed),'nothing written');
     const rd=await call('owner','staff',{tenant_id:A.T,scope_id:A.R});o.read=rd.status;ok(rd.status===200,'reads still answer');
-    const h=await call('owner','grant_authority_below_root',{tenant_id:A.T,scope_id:A.R,idempotency_key:'u0-held',input:{}});o.held=h.body;
-    ok(h.body?.reason==='SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED','a HELD op keeps its own reason');
+    const h=await call('owner','suspend_tenant',{tenant_id:A.T,scope_id:A.R,idempotency_key:'u0-held',input:{}});o.held=h.body;
+    ok(h.body?.reason==='TENANT_SUSPEND_ACTION_HELD','a HELD op keeps its own reason');
   });
   const shown=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));
   const showCall=async(who,op,body)=>shown({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body});

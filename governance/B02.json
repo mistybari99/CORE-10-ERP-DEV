@@ -3946,7 +3946,8 @@
         "105": "B03-RD082-R1",
         "106": "B03-S5-R1",
         "107": "B04-H21-DEMO-MARKER",
-        "108": "B04-H135-SETUP-ACTIONS"
+        "108": "B04-H135-SETUP-ACTIONS",
+        "109": "UI-B02A-PLACES"
       },
       "handover": {
         "pol.require_native_request": [

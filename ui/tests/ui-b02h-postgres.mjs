@@ -1,7 +1,7 @@
 // UI slice B02-H (where I work, passing authority on): the UI-12 read and the console route over the REAL 051 SwitchContext, ResolveScope and
 // GrantAuthority (delegation branch) writers. Real PostgreSQL, an ACTUAL restricted LOGIN role (member of c10_app_writer), SYNTHETIC data only.
 // Bootstrap (tenants, memberships, starting grants, evidence) is FIXTURE setup as every merged suite does it; the one grant at a site scope is
-// FIXTURE setup too (the console gives grants at the workspace root only); the company, business, site, selections, checks and delegations
+// FIXTURE setup too (independent of the staff screen's place picker, tested in ui-b02a UA-05); the company, business, site, selections, checks and delegations
 // go through the console route.
 //   UW-01 the read: any current member reads their own place (none yet), the places their SwitchContext grant reaches (none without one) and
 //         the other members; a non-member is refused 42501; nothing is written.
