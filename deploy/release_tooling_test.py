@@ -943,14 +943,15 @@ class PreviewWorkflow(unittest.TestCase):
 LEDGER_READBACK = root/'deploy/supabase/ledger-readback.sql'
 
 def ledger_jsonl(upto, skip=(), edit=(), row_over=None):
-    """The hosted ledger 001..upto as readonly-query.mjs prints ledger-readback.sql: one JSON line {"result": 0, "row": {...}} per row."""
+    """The hosted ledger 001..upto as readonly-query.mjs prints ledger-readback.sql: one JSON line {"result": 1, "row": {...}} per row: the SELECT
+    is statement 1 of the unit (statement 0 is BEGIN READ ONLY, which returns no rows), as a run against local PostgreSQL 16 printed."""
     import json
     rows = []
     for f in MIGRATIONS[:upto]:
         i = int(f.name[:3])
         if i in skip: continue
         row = {'sequence': i, 'name': f.name, 'sha256': sha256(f.read_bytes()).hexdigest() if i not in edit else sha256(b'edited').hexdigest()}
-        rows.append(json.dumps({'result': 0, 'row': {**row, **(row_over or {}).get(i, {})}}))
+        rows.append(json.dumps({'result': 1, 'row': {**row, **(row_over or {}).get(i, {})}}))
     return ''.join(l + '\n' for l in rows)
 
 class GenericBatch(unittest.TestCase):
@@ -958,6 +959,17 @@ class GenericBatch(unittest.TestCase):
     commit's last file) onto the hosted ledger read back first, in one transaction, DEV only. Fail-first: render_increment.py had no 'next' or
     'verify' mode and the workflow had no 'next' batch, so every test here failed on the base."""
     LAST = len(MIGRATIONS)
+
+    def test_readback_rows_must_be_the_select_statement(self):
+        # Review of #194 (SHOULD, confirmed on local PostgreSQL 16): readonly-query.mjs numbers results by statement, so the ledger rows
+        # are result 1 (BEGIN READ ONLY is result 0). A row from any other statement index is refused.
+        import json, tempfile
+        good = ledger_jsonl(3).splitlines()
+        for bad in (json.dumps({**json.loads(good[0]), 'result': 0}), json.dumps({**json.loads(good[0]), 'result': 2})):
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d)/'l.jsonl').write_text('\n'.join([bad] + good[1:]) + '\n')
+                r = subprocess.run([sys.executable, str(RENDER), 'verify', str(Path(d)/'l.jsonl'), '3'], capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0); self.assertIn('row malformed', r.stderr)
 
     def run_mode(self, mode, ledger, arg=None, tree=None):
         with tempfile.TemporaryDirectory() as d:
@@ -1021,17 +1033,17 @@ class GenericBatch(unittest.TestCase):
     def test_ahead_empty_and_malformed_refused(self):
         import json
         self.assertRefused(self.run_mode('next', ledger_jsonl(self.LAST)), 'nothing to apply')
-        extra = ledger_jsonl(self.LAST) + json.dumps({'result': 0, 'row': {'sequence': self.LAST + 1, 'name': 'x.sql', 'sha256': '0' * 64}}) + '\n'
+        extra = ledger_jsonl(self.LAST) + json.dumps({'result': 1, 'row': {'sequence': self.LAST + 1, 'name': 'x.sql', 'sha256': '0' * 64}}) + '\n'
         self.assertRefused(self.run_mode('next', extra), 'ahead of the reviewed commit')
         self.assertRefused(self.run_mode('next', ''), 'expected 37 <= N <= M')
         self.assertRefused(self.run_mode('next', ledger_jsonl(20)), 'expected 37 <= N <= M')   # below the released bundle: not this path
         good = ledger_jsonl(104).splitlines()
-        for bad in ('not json', '[]', json.dumps({'result': 1, 'row': json.loads(good[0])['row']}), json.dumps({'result': False, 'row': json.loads(good[0])['row']}),
-                    json.dumps({'result': 0, 'row': {**json.loads(good[0])['row'], 'sequence': '1'}}),
-                    json.dumps({'result': 0, 'row': {**json.loads(good[0])['row'], 'sequence': True}}),
-                    json.dumps({'result': 0, 'row': {**json.loads(good[0])['row'], 'sha256': 'A' * 64}}),
-                    json.dumps({'result': 0, 'row': {**json.loads(good[0])['row'], 'applied_at': 'x'}}),
-                    json.dumps({'result': 0, 'row': json.loads(good[0])['row'], 'more': 1})):
+        for bad in ('not json', '[]', json.dumps({'result': 0, 'row': json.loads(good[0])['row']}), json.dumps({'result': True, 'row': json.loads(good[0])['row']}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'sequence': '1'}}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'sequence': True}}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'sha256': 'A' * 64}}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'applied_at': 'x'}}),
+                    json.dumps({'result': 1, 'row': json.loads(good[0])['row'], 'more': 1})):
             r = self.run_mode('next', '\n'.join([bad] + good[1:]) + '\n')
             self.assertNotEqual(r.returncode, 0, bad); self.assertIsNone(r.unit, bad)
 

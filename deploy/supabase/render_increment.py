@@ -19,14 +19,15 @@ def refuse(why): sys.exit(f'render_increment: {why}')   # explicit checks (not a
 files = sorted((root/'migrations').glob('*.sql'))
 digest = lambda f: sha256(f.read_bytes()).hexdigest()
 def ledger(path):
-    # the JSON lines readonly-query.mjs prints for ledger-readback.sql: one result, rows {sequence, name, sha256} in sequence order
+    # the JSON lines readonly-query.mjs prints for ledger-readback.sql: rows {sequence, name, sha256} in sequence order, all from result 1
+    # (the SELECT; result 0 is BEGIN READ ONLY and returns no rows; checked against local PostgreSQL 16, review of #194)
     try: lines = Path(path).read_text('utf-8').splitlines()
     except (OSError, UnicodeDecodeError): refuse('ledger read-back cannot be read')
     rows = []
     for line in lines:
         try: r = json.loads(line)
         except ValueError: refuse('ledger read-back is not JSON lines')
-        row = r.get('row') if isinstance(r, dict) and set(r) == {'result', 'row'} and r['result'] == 0 and type(r['result']) is int else None
+        row = r.get('row') if isinstance(r, dict) and set(r) == {'result', 'row'} and r['result'] == 1 and type(r['result']) is int else None
         if not (isinstance(row, dict) and set(row) == {'sequence', 'name', 'sha256'} and type(row['sequence']) is int
                 and isinstance(row['name'], str) and isinstance(row['sha256'], str) and re.fullmatch(r'[0-9a-f]{64}', row['sha256'])):
             refuse('ledger read-back row malformed')
