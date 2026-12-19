@@ -1,0 +1,57 @@
+# Negative and positive cases for tools/ci_lanes.py (card U4 #147, Center H-21.7). Standard library only.
+import importlib.util, re, unittest
+from pathlib import Path
+root = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location('ci_lanes', root / 'tools/ci_lanes.py'); L = importlib.util.module_from_spec(spec); spec.loader.exec_module(L)
+
+def workflow_allowlist():
+    text = (root / '.github/workflows/b01.yml').read_text(encoding='utf-8')
+    m = re.search(r"grep -vxE '([^']+)'", text)
+    return re.compile('(?:' + m.group(1) + ')')
+
+class LanePatterns(unittest.TestCase):
+    def test_lane_files_admitted(self):
+        for p in ['migrations/113_b04_eng_journal_dimension.sql', 'tests/b04-eng-journal-postgres.mjs', 'tests/b04-pur-invoice-postgres.mjs',
+                  'tests/b04-pay-shift-postgres.mjs', 'tests/b05-recipe-postgres.mjs', 'b05/design/B5-0.json', 'tests/app-router.test.mjs',
+                  'ui/tests/app_board_browser.py', 'web/app.js', 'web/app-locales.json', 'web/app-form.js', 'web/preview-registry.json',
+                  'tools/gen-forms.mjs', 'src/ops-inv.ts', 'governance/B05.json']:
+            self.assertTrue(L.lane(p), p)
+
+    def test_outside_patterns_refused(self):
+        for p in ['migrations/113_X.sql', 'migrations/1130_x.sql', 'migrations/../x.sql', 'tests/b04-s13-postgres.mjs', 'tests/b06-x.mjs',
+                  'web/workspace.js', 'web/apps.js', 'web/app.html', 'tools/gen-x.py', '.github/workflows/new.yml', 'deploy2/x.sh',
+                  'src/server.ts', 'governance/b05.json', 'governance/B05.yml', 'tests/app-x.sh', 'ui/tests/app-x.py', 'src/ops.ts']:
+            self.assertFalse(L.lane(p), p)
+
+    def test_workflow_carries_the_same_patterns(self):
+        allow = workflow_allowlist()
+        for pattern in L.LANE_PATTERNS: self.assertIn(pattern, allow.pattern)
+        self.assertTrue(allow.fullmatch('tools/ci_lanes.py') and allow.fullmatch('tests/test_ci_lanes.py'))
+        # The frozen console and L0 files stay exact entries (or refused): no pattern admits a new workflow or a new deploy-free secret path.
+        self.assertIsNone(allow.fullmatch('.github/workflows/new.yml'))
+        self.assertIsNone(allow.fullmatch('web/unknown.js'))
+        self.assertIsNone(allow.fullmatch('tests/b06-anything-postgres.mjs'))
+
+class Rules(unittest.TestCase):
+    def test_migration_gap_and_duplicate_refused(self):
+        self.assertEqual(L.migration_errors(['001_a.sql', '002_b.sql', '003_c.sql']), [])
+        self.assertTrue(L.migration_errors(['001_a.sql', '003_c.sql']))
+        self.assertTrue(L.migration_errors(['001_a.sql', '002_b.sql', '002_c.sql']))
+        self.assertTrue(L.migration_errors(['002_b.sql']))
+
+    def test_repo_migrations_contiguous(self):
+        self.assertEqual(L.migration_errors(sorted(p.name for p in (root / 'migrations').iterdir())), [])
+
+    def test_unrun_lane_test_refused(self):
+        runner = "node tests/b04-eng-journal-postgres.mjs ui/tests/app_board_browser.py"
+        self.assertEqual(L.runner_errors(['tests/b04-eng-journal-postgres.mjs', 'ui/tests/app_board_browser.py', 'tests/app-router.test.mjs'], runner), [])
+        self.assertTrue(L.runner_errors(['tests/b04-eng-stock-postgres.mjs'], runner))
+        self.assertTrue(L.runner_errors(['ui/tests/app_site_browser.py'], runner))
+        self.assertTrue(L.runner_errors(['tests/app-router.mjs'], runner))  # not *.test.mjs and not named by a runner
+        self.assertEqual(L.runner_errors(['tests/b04-s1-postgres.mjs'], ''), [])  # exact-entry file: not this rule's business
+
+    def test_unread_governance_refused(self):
+        self.assertEqual(L.governance_errors(['governance/B05.json'], lambda path, stem: True), [])
+        self.assertTrue(L.governance_errors(['governance/B05.json'], lambda path, stem: False))
+
+if __name__ == '__main__': unittest.main()
