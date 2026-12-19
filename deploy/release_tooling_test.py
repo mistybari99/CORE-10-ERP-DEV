@@ -1001,6 +1001,7 @@ CI_CONFIRM_HEAD = """      - name: Confirm independently tested candidate tree
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
 """
 CI_STEPS = ['Check trigger and runner identity', 'Check out the commit under test', 'Confirm independently tested candidate tree',
+            'Lane rules for pattern-admitted files (card U4 #147, Center H-21.7; refuses only)',
             'Install pinned CI toolchain', 'Preload immutable test images on this VM', 'Install pinned development tools',
             'Package gate self-test and B02 exit / B03 admission / B03 exit report (tools/package_gate.py; a check only, admits nothing)',
             'B03 exit record gate (Owner instruction 2026-12-11 step 1; fails while package_gate.exit of governance/B03.json is incomplete; records only, admits nothing)',
