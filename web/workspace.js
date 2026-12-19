@@ -704,7 +704,11 @@ export function mountWorkspace(section, deps = {}) {
   }
   // UX-1 (H-18, H-19.2 P2): an internal code is never on the screen itself; it sits inside the info button, for support only.
   function codeInfo(ref) {
-    return el('details', { className: 'ws-codeinfo' }, el('summary', { 'aria-label': t('ux.info'), title: t('ux.info'), text: 'ⓘ' }), el('p', {}, el('small', { text: t('ux.infoCode', { ref }) })));
+    // a button, not a nested <details>: an action card keeps exactly one summary (its title), as the screen tests expect (UD-07)
+    const box = el('p', { className: 'ws-infotext', hidden: true }, el('small', { text: t('ux.infoCode', { ref }) }));
+    const b = el('button', { type: 'button', className: 'ws-info', 'aria-label': t('ux.info'), title: t('ux.info'), 'aria-expanded': 'false', text: 'ⓘ' });
+    b.addEventListener('click', ev => { ev.preventDefault?.(); box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); });
+    return el('div', { className: 'ws-codeinfo' }, b, box);
   }
   // One field's info button: purpose and effect in plain words; it opens in place (no redraw, so typing keeps its focus).
   function infoButton(name) {
