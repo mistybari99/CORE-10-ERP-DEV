@@ -1727,7 +1727,8 @@
    "105_b03_rd082_opening_pair.sql",
    "106_b03_stage_opening_r1.sql",
    "107_h21_demo_marker.sql",
-   "108_h135_setup_action_registry.sql"
+   "108_h135_setup_action_registry.sql",
+   "110_search_path_pg_temp.sql"
   ],
   "violations": [],
   "changed": {
@@ -1911,7 +1912,16 @@
     "foundation.live_synthetic_marker()",
     "foundation.stamp_synthetic_marker()"
    ],
-   "108_h135_setup_action_registry.sql": []
+   "108_h135_setup_action_registry.sql": [],
+   "110_search_path_pg_temp.sql": [
+    "aud.check_evidence_subject_kind()",
+    "iam.grantable_action_check(p_tenant uuid, p_action text)",
+    "pol.authority_barrier_exclusive()",
+    "pol.capability_reconciliation(p_action text)",
+    "pol.require_native_publication()",
+    "pol.valid_attribute_definition(p_definition jsonb, p_scope uuid, p_entity_kind text, p_attribute_key text, p_value_type text, p_sensitivity text, p_allowed_values text[], p_precision integer, p_units text, p_rule_handler text, p_effective_from timestamp with time zone)",
+    "sas.require_platform_consent_withdrawal()"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
