@@ -332,3 +332,58 @@ test('PV-10 built visibility fails closed: no probe, a failing probe or a signed
   assert.equal((await post(unauth.route,'catalog',{tenant_id:T,scope_id:S})).status,401);
   assert.equal(calls.length+failing.calls.filter(c=>c[0]!=='built').length+unauth.calls.filter(c=>c[0]!=='built').length,0);
 });
+
+// ---- Owner 2026-12-19 (E-113, Center H-18.1; review N-095 SHOULD 1-2, card #137): in BUILT visibility the catalog also carries `explore`, the
+// ops that are NOT live here (with their HELD/REAL_ONLY reason) and the full screen map, so the preview can open every form. It is for showing
+// only: the live `ops` and `screens` stay exactly the BUILT set, `explore` appears in no other visibility, and an op that is only in `explore`
+// is still refused 403 held NOT_RELEASED before the adapter, whatever its outcome, so nothing is written.
+const EXPLORE_LIVE=[...B02_READS,...B03_READS,'register_party','register_item','grant_authority','stage_opening'];
+test('PV-11 explore is sent only in BUILT visibility; ALL and RELEASED_ONLY catalogs never carry it',async()=>{
+  const local=createWorkspaceConsoleRoute(fakes().deps);
+  const rl=await post(local,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(rl.body.visibility,'ALL');assert.equal(Object.hasOwn(rl.body,'explore'),false,'ALL: no explore');
+  const rel=released(B02_READS);
+  const rr=await post(rel.route,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(rr.body.visibility,'RELEASED_ONLY');assert.equal(Object.hasOwn(rr.body,'explore'),false,'RELEASED_ONLY: no explore');
+  const b=built(EXPLORE_LIVE);
+  const rb=await post(b.route,'catalog',{tenant_id:T,scope_id:S});
+  assert.equal(rb.body.visibility,'BUILT');assert.ok(Object.hasOwn(rb.body,'explore'),'BUILT: explore present');
+  assert.deepEqual(Object.keys(rb.body.explore).sort(),['ops','screens']);
+});
+test('PV-12 explore lists exactly the ops that are not live, with their outcome and reason, and the full screen map; the live set is unchanged',async()=>{
+  const {route}=built(EXPLORE_LIVE);
+  const r=await post(route,'catalog',{tenant_id:T,scope_id:S});
+  const live=Object.keys(r.body.ops),shown=Object.keys(r.body.explore.ops),all=Object.keys(CONSOLE_OPS);
+  // live ops: only SUPPORTED and deployed (stage_opening is HELD, so it stays out of ops even though the probe names it)
+  assert.deepEqual(live.sort(),EXPLORE_LIVE.filter(o=>CONSOLE_OPS[o].outcome==='SUPPORTED').sort());
+  assert.equal(live.filter(o=>shown.includes(o)).length,0,'no op is both live and explore-only');
+  assert.deepEqual([...live,...shown].sort(),[...all].sort(),'live and explore together are every console op');
+  for(const op of shown){
+    const s=CONSOLE_OPS[op];
+    assert.deepEqual(r.body.explore.ops[op],{kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null},op);
+  }
+  assert.equal(r.body.explore.ops.stage_opening.outcome,'HELD');assert.match(r.body.explore.ops.stage_opening.reason,/^[A-Z][A-Z0-9_]{2,80}$/);
+  // the full screen map is the same as the local (ALL) catalog's; the live screen map is still the BUILT one
+  const full=await post(createWorkspaceConsoleRoute(fakes().deps),'catalog',{tenant_id:T,scope_id:S});
+  assert.deepEqual(r.body.explore.screens,full.body.screens);
+  // the live screen map stays the BUILT one: a screen whose read is not deployed here is absent from screens but present in explore.screens
+  assert.ok(r.body.screens.parties&&r.body.screens.staff&&r.body.screens.openings);
+  assert.deepEqual(r.body.screens.parties.ops,['register_party'],'live screen lists live ops only');
+  assert.ok(r.body.explore.screens.parties.ops.includes('register_party_person'),'explore screen lists every op');
+  for(const name of ['b04_treasury','b04_ledger','b04_stock']){
+    assert.equal(r.body.screens[name],undefined,name+' is not live here');assert.ok(r.body.explore.screens[name],name+' opens in explore');
+  }
+});
+test('PV-13 every explore-only op posted in BUILT is refused held NOT_RELEASED before the adapter, whatever its outcome',async()=>{
+  const {route,calls}=built(EXPLORE_LIVE);
+  const r=await post(route,'catalog',{tenant_id:T,scope_id:S});
+  const shown=Object.keys(r.body.explore.ops);
+  const outcomes=new Set(shown.map(o=>CONSOLE_OPS[o].outcome));
+  assert.ok(outcomes.has('SUPPORTED')&&outcomes.has('HELD'),'the set covers a built-but-undeployed op and a HELD op');
+  // every outcome a non-live op can have is covered by the loop below (shown is pinned to all ops minus the live ones by PV-12; REAL_ONLY too, if any)
+  for(const op of shown){
+    const body=CONSOLE_OPS[op].kind==='command'?{tenant_id:T,scope_id:S,input:{},idempotency_key:'pv-13-'+op.replace(/_/g,'-').slice(0,40)}:{tenant_id:T,scope_id:S};
+    assert.deepEqual(await post(route,op,body),{status:403,body:{code:'held',reason:'NOT_RELEASED',effect_refs:[]}},op);
+  }
+  assert.deepEqual(calls.filter(c=>c[0]!=='built'),[],'the adapter is never called for an explore-only op');
+});
