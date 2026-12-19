@@ -20113,6 +20113,44 @@
         "required_by": "migrations/107_h21_demo_marker.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the H-2.1 hosted demo marker accepted by CORE10 control H-13.1..H-13.3 (Q1-Q12, Q12: 107 now), as cut by the Owner's H-13.5, mechanism only, synthetic-only, K-3 slice B04-H21-DEMO-MARKER)",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 107 adds exactly one FK (foundation.demo_environment_binding.marker_id -> foundation.synthetic_isolation_marker), so the pin moves 0/1397 -> 0/1398, the total measured on 001..107 (0/1397 measured on 001..106), with every FK still validated. No other assertion changes."
+      },
+      {
+        "id": "SA-037",
+        "path": "tests/b03-d37-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "b073c2b86c2223d32984ffed6c25d50dfd229b5f07cb4476f4256c13ffcf8222",
+        "required_by": "migrations/111_b03_d37_capture_authority.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D D37 ACCEPT-MODIFIED: authorization before any field / existence-specific refusal, the disclosed member-without-grant leakage fixed now, grace supersession, enums, unindexed lookup and the outstanding 063 NITs with tests, not waiting for OA); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up, Owner 2026-12-19), card #115, K-3 slice B03-D37, synthetic-only",
+        "reason": "New B03 suite (absent at the accepted exit) for Q-D-063-D37, written fail-first: on the chain through 108 all four cases fail (D37-01 a member without the grant met the sensitive-value refusal 55000 while an outsider met 42501; D37-02 a revision inside the 5 s grace superseded a committed capture, and publish and capture did not wait for each other; D37-03 an ENUM field without values, with an empty list or with a value no captured ENUM fact can match, and allowed_values on other kinds, were accepted; D37-04 no index answered the duplicate lookup); with 111 all four pass. The B03 loop of tests/postgres.py runs it after c21ff and tools/b02_gates.py pins its four cases PASS. Synthetic demo values only."
+      },
+      {
+        "id": "SA-038",
+        "path": "tests/b03-s4-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "fd0efa38f296499a12e4b3001b7daf0cd61319c39099e5d5f92304e00b24afd5",
+        "sha256_after": "a8336c8acba98ba0a68e5882b1cf2dbb0ef7f829d095ff889a83e553926a35c6",
+        "required_by": "migrations/111_b03_d37_capture_authority.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D D37 ACCEPT-MODIFIED: authorization before any field / existence-specific refusal, the disclosed member-without-grant leakage fixed now, grace supersession, enums, unindexed lookup and the outstanding 063 NITs with tests, not waiting for OA); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up, Owner 2026-12-19), card #115, K-3 slice B03-D37, synthetic-only",
+        "reason": "O-13 pinned the disclosed D-37 leakage: a tenant member without the CaptureOccurrence grant met the sensitive-value refusal (55000) before authority while an outsider met 42501. 111 moves that refusal after authority, so O-13 now asserts the same 42501 for that member, nothing written; the outsider (known and unknown form) and every granted-actor refusal, O-05 and O-11 included, are unchanged. The header comments of O-05 and O-13 say so. No case id or other assertion changes."
+      }
+    ]
+  },
+  "catch_up_progress": {
+    "rule": "C10-OWNER-MASTER H-17.3: the governance JSON is the record of each catch-up item's state, and the card that closes an item updates its entry here in the same pull request. package_gate.exit_receipt.predecessor_bridge.catch_up_obligations stays as recorded on 11 Dec (its digest is pinned by governance/B04.json package_gate.admission.predecessor_transition); this append-only list names, per obligation id of that bridge, what closed its catch_up_part. Its later_part stays with its package.",
+    "entries": [
+      {
+        "id": "Q-D-063-D37",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/115",
+        "pull_request": "opened with card #115",
+        "closed_by": [
+          "migrations/111_b03_d37_capture_authority.sql",
+          "tests/b03-d37-postgres.mjs",
+          "tests/b03-s4-postgres.mjs (SA-038)"
+        ],
+        "evidence": "tests/b03-d37-postgres.mjs D37-01..D37-04 PASS (receipt key b03_d37_postgres): authority before the sensitive-value refusal (member without the grant and outsider both 42501, known and unknown form); no supersession of a committed capture by the publish grace, publish and capture serialized on the form lock; ENUM allowed_values; the duplicate lookup index. Sensitive and REFERENCE values stay refused 55000 until their own re-entry (OD-A8 candidate; reference-kind resolution).",
+        "disclosed": "An actor allowed at the tenant root and refused at a leaf by a DENY grant still tells an unknown form (23503) from a known form at that leaf (42501). The request-only refusals (shape, evidence_ids, REFERENCE, tenant not ACTIVE) reach an outsider before authority, the same for every tenant. D-36 is its own obligation (Q-D-063-D36)."
       }
     ]
   }

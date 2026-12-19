@@ -3946,7 +3946,8 @@
         "105": "B03-RD082-R1",
         "106": "B03-S5-R1",
         "107": "B04-H21-DEMO-MARKER",
-        "108": "B04-H135-SETUP-ACTIONS"
+        "108": "B04-H135-SETUP-ACTIONS",
+        "111": "B03-D37"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4118,6 +4119,11 @@
           "from": "HW4",
           "to": "B03-RD082-R1",
           "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): HW4 (080) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more C/299 pair, OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (synthetic-only, format c21.opening-source.synthetic.r1, successor key RegisterOpeningSourceEvidence); PARTY_CONSENT_EVIDENCE / PARTY and every other pair keep their exact 080 holds and the RULE_DEFINITION branch is unchanged"
+        },
+        "api.capture_occurrence": {
+          "from": "B03-S4-R1",
+          "to": "B03-D37",
+          "reason": "H-17 B02 / B03 catch-up Q-D-063-D37 (MC04 final ruling 2026-12-11 section 3 Q-D, D37 ACCEPT-MODIFIED; card #115): B03-S4-R1 (104) merged first; migration 111 (slice B03-D37) continues the same function in number order: the sensitive-value hold moves after api._mint_scoped (a tenant member without the grant gets the outsider's 42501) and step 5 holds the form revision lock shared before the supersession check. 111 checks the 104 body by hash first; nothing else of 104's replay re-proof changes."
         }
       },
       "may_replace": {
@@ -4292,6 +4298,11 @@
         "B04-H21-DEMO-MARKER": [
           "foundation.live_synthetic_marker",
           "foundation.stamp_synthetic_marker"
+        ],
+        "B03-D37": [
+          "api.capture_occurrence",
+          "api._publish_synthetic_form_version",
+          "ops._form_schema_valid"
         ]
       },
       "lane_number_map": {

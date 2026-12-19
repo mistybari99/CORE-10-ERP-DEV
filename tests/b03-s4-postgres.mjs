@@ -14,7 +14,8 @@
 //         CONFLICT and one OPEN T/274 case (decision UNRESOLVED, version 1); another identity: no case.
 //   O-05  CaptureOccurrence refused, nothing written: evidence_ids HELD (E-1) before authority; unknown form 23503; schema-version id or
 //         form_hash not agreeing 23514; facts against the typed form 23514; the form not allowing CaptureOccurrence 23514; a REFERENCE value
-//         HELD (no reference registry dispatch); a sensitive value HELD (no privacy / retention rule); time 23514; no grant 42501.
+//         HELD (no reference registry dispatch); a sensitive value HELD (no privacy / retention rule; after authority since 111, D37);
+//         time 23514; no grant 42501.
 //   O-06  ResolveDuplicate (C/83) 0.4: UNRESOLVED 23514 (does not resolve); evidence HELD (E-1); DISTINCT_OCCURRENCE with [] HELD
 //         DEDUP_DECISION_NOT_PROVEN (MC04 19:53: [] never manufactures a resolution); SAME_OCCURRENCE (proved by the typed identity facts) -> RESOLVED,
 //         version 2, occurrence_ids the pair; replay; again 23514; unknown 23503; the definer cannot retarget, the owner cannot update or
@@ -33,8 +34,8 @@
 //   O-12  read committed (C1E03 first) for the writers and the publisher; strict ISO-8601 effective_from and occurred_at with an explicit
 //         offset; caller context restored after a capture and after a refused replay; tenant isolation (B cannot capture on A's form or
 //         resolve A's case); a tenant that is not ACTIVE refused 55000 HELD: tenant not ACTIVE before authority (and by the publisher).
-//   O-13  (review 063 round 1) identity_keys must name required fields (M1); REFERENCE and sensitive values and DISTINCT_OCCURRENCE HELD
-//         before authority (D-37; M2, S1); identity and origin facts normalised (DECIMAL scale, DATETIME offset; S2); a capture on a
+//   O-13  (review 063 round 1) identity_keys must name required fields (M1); REFERENCE values and DISTINCT_OCCURRENCE HELD before
+//         authority (M2, S1); a sensitive value of a member without the grant 42501 like an outsider's (111, MC04 final 3 Q-D D37); identity and origin facts normalised (DECIMAL scale, DATETIME offset; S2); a capture on a
 //         superseded revision refused (S3); a key answered by the origin path is not bound (disclosed, pinned; S4); another actor's origin
 //         refused (N5); DATETIME at most 6 fractional digits (N4); the validators that cast are STABLE (N2).
 //         (round 2) a non-member of the tenant gets 42501 for a known and an unknown form alike (no cross-tenant oracle).
@@ -366,8 +367,8 @@ await test('O-13',async(o,ok)=>{
   const rn=await nw(async()=>capture('nob',A,await cap({},V({ref:['REFERENCE',uuid()]})),key('rn')));o.reference_nob=rn.out;
   ok(rn.out==='55000:'+TX.CAPTURE_REFERENCE&&empty(rn.changed),'REFERENCE HELD before authority');
   const sn=await nw(async()=>capture('nob',A,await cap({},V({secret:['TEXT','synthetic secret']})),key('sn')));o.sensitive_nob=sn.out;
-  ok(sn.out==='55000:'+TX.CAPTURE_SENSITIVE&&empty(sn.changed),'sensitive HELD before authority');
-  // review 063 round 2 M1: a non-member of the tenant learns nothing from the pre-authority sensitive hold (no cross-tenant form oracle)
+  ok(sn.out===AUTH&&empty(sn.changed),'sensitive value of a member without the grant: 42501 (authority first, 111 D37)');
+  // review 063 round 2 M1: a non-member of the tenant learns nothing from the sensitive hold (no cross-tenant form oracle; since 111 the hold follows authority)
   const xs=await nw(async()=>capture('bown',A,await cap({},V({secret:['TEXT','synthetic secret']})),key('xs')));o.sensitive_non_member=xs.out;
   const xu=await nw(async()=>capture('bown',A,await cap({form_version_id:uuid()},V({secret:['TEXT','synthetic secret']})),key('xu')));o.sensitive_non_member_unknown_form=xu.out;
   ok(xs.out===AUTH&&xu.out===AUTH&&empty(xs.changed)&&empty(xu.changed),'non-member: the same 42501 for a known and an unknown form');
