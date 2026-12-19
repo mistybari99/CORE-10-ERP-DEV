@@ -4647,20 +4647,24 @@ SPEC['h135_setup_actions_postgres'] = {'pass': [], 'other': {}, 'whole': _h135_s
 # H-13.5 preview Owner bootstrap (CORE10 control H-13.5 as cut by the Owner 2026-12-18 19:22; Lead decisions G-15.1): receipt key
 # preview_bootstrap_postgres of tests/postgres.py, fail-closed. Exactly the keys preview_bootstrap_postgres ('pass'), preview_bootstrap_cases
 # and preview_bootstrap_not_run; the case map is pinned exactly from the measured run (a dropped, unlisted, failed or downgraded case fails).
-# No case is NOT_RUN, so preview_bootstrap_not_run must be empty. The suite's unstatused records (setup, arming) are not cases.
+# No case is NOT_RUN, so preview_bootstrap_not_run must be empty. The suite's unstatused records (setup, arming) are not cases. Control
+# H-16.1/H-16.3: no units and no c10_definer grant (P4b gone), the sole eligible sign-in (P0, P2/P2b, P3*), the Q9 refusals (Q1..Q6).
 PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_signed_in_sees_workspace": "PASS", "E2_catalog_and_reads": "PASS",
                            "E3_setup_commands": "PASS", "E4_parties_items_units": "PASS", "E5_settings": "PASS", "E6_people_and_access": "PASS",
-                           "E7_excluded_actions_stay_refused": "PASS", "P0_unrendered_template_refused": "PASS", "P1_unarmed_refused": "PASS",
-                           "P2_wrong_digest_refused": "PASS", "P2b_unprefixed_digest_refused": "PASS", "P3_anonymous_sign_in_refused": "PASS",
-                           "P3b_reserved_domain_refused": "PASS", "P3c_deleted_sign_in_refused": "PASS", "P3d_banned_sign_in_refused": "PASS",
-                           "P3e_no_email_sign_in_refused": "PASS",
+                           "E7_excluded_actions_stay_refused": "PASS", "P0_bootstrap_takes_no_input": "PASS", "P1_unarmed_refused": "PASS",
+                           "P2_second_eligible_sign_in_refused": "PASS", "P2b_ban_ended_sign_in_counts_as_eligible": "PASS",
+                           "P3_anonymous_sign_in_refused": "PASS", "P3b_reserved_domain_refused": "PASS", "P3c_deleted_sign_in_refused": "PASS",
+                           "P3d_banned_sign_in_refused": "PASS", "P3e_no_email_sign_in_refused": "PASS",
                            "P3f_provider_column_missing_banned_until": "PASS", "P3f_provider_column_missing_deleted_at": "PASS",
                            "P3f_provider_column_missing_email": "PASS", "P3f_provider_column_missing_is_anonymous": "PASS",
                            "P3g_email_without_at_refused": "PASS", "P3h_reserved_domain_trailing_dot_refused": "PASS",
                            "P3i_reserved_domain_trailing_dots_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
-                           "P4b_definer_already_held_refused": "PASS", "P5_right_digest_bootstrap_as_hosted_shaped_owner": "PASS",
-                           "P6_second_run_writes_nothing": "PASS", "P7_new_principal_path_and_drift": "PASS", "R1_readback_before_read_only": "PASS",
-                           "R2_readback_after": "PASS"}
+                           "P5_sole_eligible_bootstrap_as_hosted_shaped_owner": "PASS", "P6_second_run_writes_nothing": "PASS",
+                           "P7_new_principal_path_and_drift": "PASS", "Q1_first_run_owner_holds_other_membership_refused": "PASS",
+                           "Q2_first_run_owner_holds_any_grant_refused": "PASS", "Q2b_first_run_owner_holds_platform_grant_refused": "PASS",
+                           "Q3_second_run_other_membership_refused": "PASS", "Q4_second_run_grant_outside_refused": "PASS",
+                           "Q5_second_run_approval_grant_in_demo_refused": "PASS", "Q6_second_run_ended_membership_elsewhere_not_counted": "PASS",
+                           "R1_readback_before_read_only": "PASS", "R2_readback_after": "PASS"}
 
 
 def _preview_bootstrap(entry, gate):

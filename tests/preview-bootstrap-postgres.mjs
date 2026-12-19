@@ -1,20 +1,26 @@
-// H-13.5 preview Owner bootstrap (deploy/supabase/preview/bootstrap-owner.sql, a template rendered by render_preview.py with the Owner's
-// subject digest) and its read-only readback (readback-preview.sql, run through deploy/supabase/readonly-query.mjs) on real PostgreSQL.
-// LOCAL disposable databases only; SYNTHETIC data only (the "Owner" and the seven other sign-ins are random local UUIDs with synthetic or
+// H-13.5 preview Owner bootstrap (deploy/supabase/preview/bootstrap-owner.sql: a pinned unit that takes NO input and selects THE SOLE ELIGIBLE
+// sign-in, control H-16.1/H-16.3) and its read-only readback (readback-preview.sql, counts and booleans only, run through
+// deploy/supabase/readonly-query.mjs) on real PostgreSQL.
+// LOCAL disposable databases only; SYNTHETIC data only (the "Owner" and the other sign-ins are random local UUIDs with synthetic or
 // reserved-domain addresses in a local stand-in auth.users shaped like the provider's).
 // The unit is sent the way the db-apply path sends it (deploy/supabase/apply-simple.mjs: one simple-query message, one implicit transaction),
 // connected as a NON-superuser login shaped like the hosted migration owner (NOSUPERUSER CREATEROLE BYPASSRLS, owning the CORE 10 schemas,
 // tables, sequences and plain functions, holding ADMIN on c10_definer without INHERIT/SET as the role's creator does on the hosted project;
-// the c10_definer-owned SECURITY DEFINER functions keep their owner).
-// Proves: the unrendered template, an unarmed database, a wrong digest, an anonymous sign-in, a non-ACTIVE principal and an owner already
-// holding c10_definer INHERIT/SET all refuse and write nothing; with 8 sign-ins present the right digest writes exactly the expected rows
-// (existing-principal path in database A, new-principal path in database B) including the seven standard units, and the temporary
-// c10_definer grant is gone afterwards; a second run writes nothing; a workspace that no longer verifies is refused; the readback, through
-// the read-only tool, writes nothing and prints no id, email or domain; without a pinned subject key (compatibility stage) the bound-subject
-// reads and writers stay HELD (E0); then, end to end as the signed-in Owner (a SYNTHETIC ES256 key pinned in iam.subject_trust_key, as
-// ui/tests/lib-ui.mjs does), the real console route over the restricted writer role lists the workspace and runs the built commands of setup,
-// people and access, items (on the bootstrap's own units), units, parties and settings. After the bootstrap the only fixture write is the
-// other member's principal (a principal has no writer).
+// the c10_definer-owned SECURITY DEFINER functions keep their owner). The unit never takes c10_definer (H-16.1: no units, so no 061 writer):
+// every case checks the owner's c10_definer row is ADMIN only before and after.
+// Proves: the renderer refuses an Owner digest (the unit takes no input); an unarmed database, a second eligible sign-in (also one whose ban
+// has ended), an Owner sign-in that is anonymous, on a reserved domain, deleted, banned, without email or '@', a missing provider column, a
+// non-ACTIVE principal, and (Q9) an Owner principal holding another membership or any grant all refuse and write nothing; with 13 sign-ins
+// present (one eligible) the unit writes exactly the trust and identity rows plus the plan and profile rows (no unit, no business row)
+// (existing-principal path in database A, new-principal path in database B); a second run writes nothing, and refuses (Q9) when the Owner
+// then holds a membership or grant outside the demo tenant or an approval grant (ReviewAction/TransitionRequest) inside it, while an ENDED
+// membership elsewhere is not counted; a workspace that no longer verifies is refused; the readback, through the read-only tool, writes
+// nothing and prints counts and booleans only (no id, email, domain, digest or day); without a pinned subject key (compatibility stage) the
+// bound-subject reads and writers stay HELD (E0); then, end to end as the signed-in Owner (a SYNTHETIC ES256 key pinned in
+// iam.subject_trust_key, as ui/tests/lib-ui.mjs does), the real console route over the restricted writer role lists the workspace and runs
+// the built commands of setup, people and access, items, units, parties and settings. After the bootstrap the fixture writes only the other
+// member's principal (a principal has no writer) and, in E4, three units through the 061 private writer as the test administrator (as
+// ui/tests/ui-live-server.mjs does: units have no screen writer; the bootstrap no longer seeds any, H-16.1).
 // Usage: node tests/preview-bootstrap-postgres.mjs local <unix-socket-dir> <database>   (the database: freshly migrated 001..N, unarmed)
 import {createHash, generateKeyPairSync, randomUUID as uuid} from 'node:crypto';
 import {spawnSync, execFileSync} from 'node:child_process';
@@ -35,18 +41,17 @@ const root = new URL('..', import.meta.url), path = f => fileURLToPath(new URL(f
 const TEMPLATE = readFileSync(path('deploy/supabase/preview/bootstrap-owner.sql'), 'utf8');
 const sha = t => createHash('sha256').update(t, 'utf8').digest('hex');
 const TMP = mkdtempSync(join(tmpdir(), 'c10-preview-'));
-// The units exactly as the db-apply path would receive them: rendered by render_preview.py (the digest validated there).
+// The units exactly as the db-apply path would receive them: from render_preview.py (a verified copy; it takes no Owner input).
 const render = (...args) => { const out = join(TMP, `unit-${uuid().slice(0, 8)}.sql`);
     execFileSync('python3', [path('deploy/supabase/preview/render_preview.py'), ...args, out], {stdio: ['ignore', 'pipe', 'pipe']}); return out; };
-// The Owner pick (S2, G-15.1 round 2): sha256 of a fixed prefix and the provider user id, so the printed digest is not sha256(id) itself.
+// The former Owner pick (sha256 of a fixed prefix and the provider user id): it must never be printed any more (H-16.3).
 const pick = subject => sha('CORE10/preview-owner/v1/' + subject);
-const bootstrapFor = subject => readFileSync(render('bootstrap', pick(subject)), 'utf8');
+const UNIT = readFileSync(render('bootstrap'), 'utf8');
 const READBACK_FILE = render('readback');
 const run = uuid().slice(0, 8), OWNER = `c10_pv_owner_${run}`, W = `c10_pv_w_${run}`, DB_B = `${database}_pvb`;
 const fmt = e => e?.code ? `${e.code}:${e.message}` : String(e?.message ?? e);
 const code = async p => { try { await p; return 'OK'; } catch (e) { return fmt(e); } };
 const conn = (db, user = 'postgres', notices) => postgres({host: socketDir, user, database: db, max: 2, onnotice: n => notices?.push(n.message)});
-const UNITS = ['pc','kg','g','L','mL','box','dozen'];
 const ACTIONS = ['GrantAuthority','RevokeAuthority','AddMember','RegisterRoleKey','AssignRoleKey','ProvisionLegalEntity','ProvisionBusiness','CreateSite',
     'ConfigureLocation','RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','DefineAttribute','ResolveEffectiveConfiguration','ComposeProfile','PreviewActivation'];
 
@@ -103,103 +108,157 @@ async function apply(db, text) {
     try { const r = await s.unsafe(text).simple(); const rows = Array.isArray(r[0]) ? r.filter(x => x.length).at(-1) : r; return {row: rows?.[0] ?? null, notices}; }
     finally { await s.end(); }
 }
-// The readback through the read-only tool (local mode), as the hosted-shaped owner; returns {status, summary, users, stdout, stderr}.
+// The readback through the read-only tool (local mode), as the hosted-shaped owner; returns {status, summary, other, stdout, stderr}.
 function readonly(db, file = READBACK_FILE) {
     const r = spawnSync('node', [path('deploy/supabase/readonly-query.mjs'), socketDir, db, file], {encoding: 'utf8',
         env: {PATH: process.env.PATH, PGPORT: '5432', PGUSER: OWNER}});
-    // result = the statement's index in the unit: 0 BEGIN READ ONLY, 1 the summary, 2 the listed sign-ins, 3 ROLLBACK
+    // result = the statement's index in the unit: 0 BEGIN READ ONLY, 1 the summary, 2 ROLLBACK (H-16.3: one result, no per-sign-in rows)
     const lines = r.stdout.split('\n').filter(Boolean).map(l => JSON.parse(l));
-    return {status: r.status, summary: lines.find(l => l.result === 1)?.row, users: lines.filter(l => l.result === 2).map(l => l.row),
-        other: lines.filter(l => l.result !== 1 && l.result !== 2).length, stdout: r.stdout, stderr: r.stderr};
+    return {status: r.status, summary: lines.find(l => l.result === 1)?.row, rows: lines.filter(l => l.result === 1).length,
+        other: lines.filter(l => l.result !== 1).length, stdout: r.stdout, stderr: r.stderr};
 }
 const definerRows = async a => a`SELECT admin_option, inherit_option, set_option FROM pg_auth_members WHERE roleid='c10_definer'::regrole AND member=${OWNER}::regrole`;
-const onlyCountsAndBooleans = row => !!row && Object.values(row).every(v => typeof v === 'boolean' || typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)));
-const EXPECTED_WRITE = {'iam.scope_registry': 1, 'sas.tenant': 1, 'iam.membership': 1, 'iam.authority_grant': ACTIONS.length, 'sas.plan_version': 1, 'pro.profile_version': 1,
-    'mdm.unit': UNITS.length};
-const USER_KEYS = ['owner_subject_sha256','has_active_principal','current_memberships','last_sign_in_day_utc'];
-// Fifteen sign-ins: the eight of Protected DEV (docs/B02_PROTECTED_DEV_RELEASE.md:483: the Owner, approvers and test sign-ins on reserved
-// domains, one anonymous sign-in, one more sign-in on another domain) and seven that exercise eligibility (S1, round 3 NIT-1): one deleted,
-// one banned until tomorrow, one whose ban has ended (eligible), one without an email, one whose email has no '@' (no domain: 'none') and
-// two on a reserved domain written with one and with two trailing dots. All synthetic. Eligible (listed): the Owner, staff, back.
+const definerAdminOnly = async a => { const d = (await definerRows(a)).map(r => `admin:${r.admin_option} inherit:${r.inherit_option} set:${r.set_option}`);
+    return d.length === 1 && d[0] === 'admin:true inherit:false set:false'; };
+const isCount = v => typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v));
+const onlyCountsAndBooleans = (row, nullable = []) => !!row && Object.entries(row).every(([k, v]) => typeof v === 'boolean' || isCount(v) || (v === null && nullable.includes(k)));
+const EXPECTED_WRITE = {'iam.scope_registry': 1, 'sas.tenant': 1, 'iam.membership': 1, 'iam.authority_grant': ACTIONS.length, 'sas.plan_version': 1, 'pro.profile_version': 1};
+const SOLE = ['sole_eligible_has_active_principal','sole_eligible_principal_not_active','sole_eligible_other_memberships','sole_eligible_demo_memberships',
+    'sole_eligible_other_grants','sole_eligible_approval_grants'];
+const SUMMARY_KEYS = ['auth_users','active_principals_of_auth_users','subject_key_pinned','plan_versions','ready_profiles','preview_tenants','armed',
+    'pg_control_system_execute_privilege','ledger_max','users_eligible','users_anonymous','users_reserved_domain','users_no_email','users_deleted','users_banned', ...SOLE];
+// Thirteen sign-ins: the eight of Protected DEV (docs/B02_PROTECTED_DEV_RELEASE.md:483: the Owner, approvers and test sign-ins on reserved
+// domains, one anonymous sign-in) and five that exercise eligibility (S1, round 3 NIT-1): one deleted, one banned until tomorrow, one without
+// an email, one whose email has no '@' (no domain: 'none') and two on a reserved domain written with one and with two trailing dots. All
+// synthetic. ONE is eligible: the Owner (H-16.3: the bootstrap takes the sole eligible sign-in). A second eligible sign-in (another domain,
+// or a ban that has ended) is added only inside the cases that prove it makes the bootstrap refuse.
 const signIns = owner => { const day = n => new Date(Date.now() - n * 86400000);
     const ids = {anon: uuid(), reserved: uuid(), deleted: uuid(), banned: uuid(), noEmail: uuid(), noAt: uuid(), trailingDot: uuid(), trailingDots: uuid()};
     return {...ids, rows: [[owner, 'owner@shop.synthetic', false, day(30), day(1)], [ids.reserved, 'approver1@core10-demo.test', false, day(20), day(2)],
         [uuid(), 'approver2@core10-demo.test', false, day(19), null], [uuid(), 'reviewer@core10-demo.test', false, day(18), day(3)],
         [uuid(), 'someone@example.com', false, day(17), null], [uuid(), 'x@mail.example', false, day(16), null], [ids.anon, null, true, day(15), day(15)],
-        [uuid(), 'staff@staff.synthetic', false, day(14), day(4)],
         [ids.deleted, 'gone@shop.synthetic', false, day(13), day(5), day(1), null], [ids.banned, 'blocked@shop.synthetic', false, day(12), day(6), null, day(-1)],
-        [uuid(), 'back@shop.synthetic', false, day(11), day(7), null, day(2)], [ids.noEmail, null, false, day(10), day(8)],
+        [ids.noEmail, null, false, day(10), day(8)],
         [ids.noAt, 'owner-without-at.shop.synthetic', false, day(9), day(9)], [ids.trailingDot, 'trailing@Example.COM.', false, day(9), day(10)],
         [ids.trailingDots, 'dots@core10-demo.TEST..', false, day(9), null]]}; };
 const addSignIns = async (a, set) => { for (const [id, email, anonymous, created, last, deleted = null, banned = null] of set.rows)
     await a`INSERT INTO auth.users (id,email,is_anonymous,created_at,last_sign_in_at,deleted_at,banned_until) VALUES (${id},${email},${anonymous},${created},${last},${deleted},${banned})`; };
-const LISTED = 3, USERS = 15;
+const ELIGIBLE = 1, USERS = 13;
+// Two more sign-ins, each eligible, added only where a case needs a second eligible sign-in (all synthetic)
+const STAFF = uuid(), BACK = uuid();
+const EXTRA = [[STAFF, 'staff@staff.synthetic', false, null], [BACK, 'back@shop.synthetic', false, new Date(Date.now() - 2 * 86400000)]];
 const A = conn(database), B = conn(DB_B);
 const OWNER_SUB = uuid(), OWNER_SUB_B = uuid();
 OUT.setup = {a: await shape(A), b: await shape(B)};
 
 // ---- refusals (database A: the Owner's principal already exists, as on Protected DEV) ----
 const SET_A = signIns(OWNER_SUB); await addSignIns(A, SET_A);
-const listedA = [OWNER_SUB, SET_A.rows[7][0], SET_A.rows[10][0]];   // the Owner, staff, back
-const UNIT = bootstrapFor(OWNER_SUB);
 const PRINCIPAL = uuid();
 await A`INSERT INTO iam.principal VALUES (${PRINCIPAL},1,now(),now(),${OWNER_SUB},'SUSPENDED')`;
-const refused = (id, text, key, before = async () => {}, after = async () => {}) => test(id, async (o, ok) => {
-    await before(); const c0 = await census(A); o.result = await code(apply(database, text)); o.delta = delta(c0, await census(A));
-    o.definer = (await definerRows(A)).map(r => `admin:${r.admin_option} inherit:${r.inherit_option} set:${r.set_option}`);
+// Nothing personal in the printed readback (H-16.3): no id, email or domain, no bare sha256(id) and no pick of ANY sign-in (the Owner's too).
+const leaks = (text, set) => [...set.rows, ...EXTRA].flatMap(([id, email]) => [id, sha(id), pick(id), ...(email ? [email, ...email.split('@').slice(1)] : [])])
+    .filter(x => text.includes(x));
+// A refusal case: before() sets the state up, the unit is refused with `key`, nothing is written, the owner's c10_definer row stays ADMIN only;
+// check() reads more (the readback in that state) before after() restores it.
+const refused = (id, text, key, {before = async () => {}, after = async () => {}, check = async () => {}, db = A, dbName = database} = {}) => test(id, async (o, ok) => {
+    await before(); const c0 = await census(db); o.result = await code(apply(dbName, text)); o.delta = delta(c0, await census(db));
     ok(o.result.startsWith('55000:HELD: ' + key), 'refused ' + key); ok(same(o.delta, {}), 'nothing written');
-    ok(o.definer.length === 1 && o.definer[0] === 'admin:true inherit:false set:false', 'no c10_definer INHERIT/SET left'); await after(); });
-await refused('P0_unrendered_template_refused', TEMPLATE, 'PREVIEW_PIN_NOT_RENDERED');
+    ok(await definerAdminOnly(db), 'the c10_definer row stays ADMIN only (never INHERIT/SET)');
+    await check(o, ok); await after(); });
+const setOwner = (sets) => async () => { await A.unsafe(`UPDATE auth.users SET ${sets} WHERE id=$1`, [OWNER_SUB]); };
+const OWNER_ROW = `email='owner@shop.synthetic', is_anonymous=false, deleted_at=NULL, banned_until=NULL`;
+const addExtra = which => async () => { for (const [id, email, anonymous, banned] of EXTRA.filter(x => which.includes(x[0])))
+    await A`INSERT INTO auth.users (id,email,is_anonymous,created_at,last_sign_in_at,banned_until) VALUES (${id},${email},${anonymous},now(),now(),${banned})`; };
+const dropExtra = async () => { await A`DELETE FROM auth.users WHERE id IN ${A([STAFF, BACK])}`; };
+const readbackShows = (want) => async (o, ok) => { const r = readonly(database); o.readback = r.summary;
+    ok(r.status === 0 && Object.entries(want).every(([k, v]) => String(r.summary?.[k]) === String(v)), 'the readback shows it beforehand: ' + JSON.stringify(want)); };
+// H-16.3: the unit takes no input; the renderer refuses an Owner digest (the earlier form) and copies the unit verified
+await test('P0_bootstrap_takes_no_input', async (o, ok) => {
+    let refusedDigest = false; try { render('bootstrap', pick(OWNER_SUB)); } catch { refusedDigest = true; }
+    o.digest_refused = refusedDigest; ok(refusedDigest, 'the renderer refuses an Owner digest');
+    ok(UNIT === TEMPLATE && !/__[A-Z][A-Z0-9_]*__/.test(UNIT), 'the rendered unit is the pinned unit, with no placeholder');
+});
 await refused('P1_unarmed_refused', UNIT, 'PREVIEW_NOT_ARMED');
 OUT.arming = {marker_live: !!(await provisionIsolation(A, database)) && !!(await provisionIsolation(B, DB_B))};
-await refused('P2_wrong_digest_refused', bootstrapFor(uuid()), 'PREVIEW_OWNER_NOT_FOUND');
-await refused('P3_anonymous_sign_in_refused', bootstrapFor(SET_A.anon), 'PREVIEW_OWNER_ANONYMOUS');
-// S1: a sign-in that is not eligible for the Owner pick is refused even when its digest is given (round 2, G-15.1)
-await refused('P3b_reserved_domain_refused', bootstrapFor(SET_A.reserved), 'PREVIEW_OWNER_NOT_ELIGIBLE');
-await refused('P3c_deleted_sign_in_refused', bootstrapFor(SET_A.deleted), 'PREVIEW_OWNER_NOT_ELIGIBLE');
-await refused('P3d_banned_sign_in_refused', bootstrapFor(SET_A.banned), 'PREVIEW_OWNER_NOT_ELIGIBLE');
-await refused('P3e_no_email_sign_in_refused', bootstrapFor(SET_A.noEmail), 'PREVIEW_OWNER_NOT_ELIGIBLE');
-// round 3 NIT-1: an email without '@' has no domain ('none', not 'other'); trailing dots do not hide a reserved domain
-await refused('P3g_email_without_at_refused', bootstrapFor(SET_A.noAt), 'PREVIEW_OWNER_NOT_ELIGIBLE');
-await refused('P3h_reserved_domain_trailing_dot_refused', bootstrapFor(SET_A.trailingDot), 'PREVIEW_OWNER_NOT_ELIGIBLE');
-await refused('P3i_reserved_domain_trailing_dots_refused', bootstrapFor(SET_A.trailingDots), 'PREVIEW_OWNER_NOT_ELIGIBLE');
+// H-16.3: exactly one eligible sign-in, or the unit refuses; the readback shows users_eligible (and no sole_* values) beforehand
+await refused('P2_second_eligible_sign_in_refused', UNIT, 'PREVIEW_OWNER_NOT_UNIQUE', {before: addExtra([STAFF]), after: dropExtra,
+    check: readbackShows({users_eligible: 2, sole_eligible_has_active_principal: null, sole_eligible_other_memberships: null})});
+await refused('P2b_ban_ended_sign_in_counts_as_eligible', UNIT, 'PREVIEW_OWNER_NOT_UNIQUE', {before: addExtra([BACK]), after: dropExtra,
+    check: readbackShows({users_eligible: 2})});
+// S1 and round 3 NIT-1: a sign-in that is anonymous, on a reserved domain (also with trailing dots), deleted, banned now, without an email or
+// without '@' is never eligible: with the Owner's own sign-in made so, nobody is eligible and the unit refuses
+const notEligible = (id, sets) => refused(id, UNIT, 'PREVIEW_OWNER_NOT_UNIQUE', {before: setOwner(sets), after: setOwner(OWNER_ROW), check: readbackShows({users_eligible: 0})});
+await notEligible('P3_anonymous_sign_in_refused', 'is_anonymous=true');
+await notEligible('P3b_reserved_domain_refused', `email='owner@core10-demo.test'`);
+await notEligible('P3c_deleted_sign_in_refused', `deleted_at=now()-interval '1 hour'`);
+await notEligible('P3d_banned_sign_in_refused', `banned_until=now()+interval '1 day'`);
+await notEligible('P3e_no_email_sign_in_refused', 'email=NULL');
+await notEligible('P3g_email_without_at_refused', `email='owner-without-at.shop.synthetic'`);
+await notEligible('P3h_reserved_domain_trailing_dot_refused', `email='owner@Example.COM.'`);
+await notEligible('P3i_reserved_domain_trailing_dots_refused', `email='owner@core10-demo.TEST..'`);
 // round 3 SHOULD-2: the shared block reads provider columns through to_jsonb, where a missing column reads as null; so the bootstrap refuses
-// unless auth.users has every column it reads (each renamed away in turn in this throwaway database, then restored), even for the Owner's pick
+// unless auth.users has every column it reads (each renamed away in turn in this throwaway database, then restored)
 for (const col of ['email', 'deleted_at', 'banned_until', 'is_anonymous'])
     await refused('P3f_provider_column_missing_' + col, UNIT, 'PREVIEW_PROVIDER_COLUMNS_MISSING',
-        async () => { await A.unsafe(`ALTER TABLE auth.users RENAME COLUMN ${col} TO ${col}_gone`); },
-        async () => { await A.unsafe(`ALTER TABLE auth.users RENAME COLUMN ${col}_gone TO ${col}`); });
-// S2: the selection uses the prefixed pick only; the bare sha256 of the id does not select anybody
-await refused('P2b_unprefixed_digest_refused', readFileSync(render('bootstrap', sha(OWNER_SUB)), 'utf8'), 'PREVIEW_OWNER_NOT_FOUND');
-await refused('P4_owner_principal_not_active_refused', UNIT, 'PREVIEW_OWNER_PRINCIPAL_NOT_ACTIVE', async () => {},
-    async () => { await A`UPDATE iam.principal SET state='ACTIVE' WHERE id=${PRINCIPAL}`; });
-await test('P4b_definer_already_held_refused', async (o, ok) => {
-    await A.unsafe(`GRANT c10_definer TO ${OWNER} WITH INHERIT TRUE`);
-    const c0 = await census(A); o.result = await code(apply(database, UNIT)); o.delta = delta(c0, await census(A));
-    ok(o.result.startsWith('55000:HELD: PREVIEW_DEFINER_ALREADY_HELD'), 'refused: already held'); ok(same(o.delta, {}), 'nothing written');
-    await A.unsafe(`REVOKE INHERIT OPTION FOR c10_definer FROM ${OWNER}`);
-    o.definer_after_restore = (await definerRows(A)).map(r => `admin:${r.admin_option} inherit:${r.inherit_option} set:${r.set_option}`);
-});
-// ---- readback before, through the read-only tool (writes nothing; prints no id, email or domain) ----
-// Nothing personal in the printed readback: no id, email or domain, no bare sha256(id) of anybody, and no pick of a sign-in that is not listed.
-const leaks = (text, set, listed = []) => set.rows.flatMap(([id, email]) => [id, sha(id), ...(listed.includes(id) ? [] : [pick(id)]), ...(email ? [email, ...email.split('@').slice(1)] : [])])
-    .filter(x => text.includes(x));
+        {before: async () => { await A.unsafe(`ALTER TABLE auth.users RENAME COLUMN ${col} TO ${col}_gone`); },
+         after: async () => { await A.unsafe(`ALTER TABLE auth.users RENAME COLUMN ${col}_gone TO ${col}`); }});
+await refused('P4_owner_principal_not_active_refused', UNIT, 'PREVIEW_OWNER_PRINCIPAL_NOT_ACTIVE',
+    {check: readbackShows({users_eligible: 1, sole_eligible_principal_not_active: true}),
+     after: async () => { await A`UPDATE iam.principal SET state='ACTIVE' WHERE id=${PRINCIPAL}`; }});
+// ---- Q9 (H-16.1): the Owner's sign-in is never a synthetic or approver sign-in. Another workspace (synthetic, superuser fixture) where the
+// Owner's principal is a member; removed again after each case.
+const OTHER = {plan: uuid(), tenant: uuid(), root: uuid(), membership: uuid(), grant: uuid()};
+const otherWorkspace = ({state = 'ACTIVE', grant = null} = {}) => async () => {
+    await A`INSERT INTO sas.plan_version (id,version,created_at,updated_at,plan_key,monthly_cost,currency,definition,revision,effective_from,term_kind,price_basis,billing_interval,price)
+        VALUES (${OTHER.plan},1,now(),now(),'q9-other-synthetic',0,'BDT',${{family: 'SAAS_PLAN', schema_version: 'q9.v1', artifact_hash: 'a'.repeat(64), effective_from: '2026-01-01T00:00:00Z', parameters: {}}},
+                1,now(),'synthetic','synthetic','synthetic',0)`;
+    await A`INSERT INTO sas.tenant (id,version,created_at,updated_at,name,plan_version_id,state,setup_key,bootstrap_principal_id,bootstrap_fingerprint)
+        VALUES (${OTHER.tenant},1,now(),now(),'Q9 other workspace (synthetic)',${OTHER.plan},'RESERVED','q9-other-synthetic',${PRINCIPAL},${'b'.repeat(64)})`;
+    await A`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${OTHER.root},${OTHER.tenant},'TENANT',now())`;
+    await A`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${OTHER.tenant}`;
+    await A`INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,valid_to,state)
+        VALUES (${OTHER.membership},${OTHER.tenant},1,now()-interval '2 days',now(),${PRINCIPAL},${OTHER.root},now()-interval '2 days',
+                ${state === 'ENDED' ? new Date(Date.now() - 86400000) : null},${state})`;
+    if (grant) await A`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+        VALUES (${OTHER.grant},${OTHER.tenant},1,now()-interval '2 days',now(),${OTHER.membership},${grant},${OTHER.root},NULL,NULL,now()-interval '2 days',NULL,now()-interval '1 day','ALLOW')`;
+};
+const dropOther = async () => { await A`DELETE FROM iam.authority_grant WHERE id=${OTHER.grant}`; await A`DELETE FROM iam.membership WHERE id=${OTHER.membership}`;
+    await A`DELETE FROM iam.scope_registry WHERE id=${OTHER.root}`; await A`DELETE FROM sas.tenant WHERE id=${OTHER.tenant}`; await A`DELETE FROM sas.plan_version WHERE id=${OTHER.plan}`; };
+await refused('Q1_first_run_owner_holds_other_membership_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace(), after: dropOther,
+    check: readbackShows({sole_eligible_other_memberships: 1, sole_eligible_other_grants: 0})});
+// an ENDED membership is not counted, but ANY grant is (here a revoked one, on that ended membership)
+await refused('Q2_first_run_owner_holds_any_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace({state: 'ENDED', grant: 'RegisterParty'}),
+    after: dropOther, check: readbackShows({sole_eligible_other_memberships: 0, sole_eligible_other_grants: 1})});
+// a platform authority grant (here PROPOSED, never active) is a grant anywhere too; the fixture row is removed again with its retention
+// trigger switched off for that one delete (throwaway database)
+const PLATFORM_GRANT = uuid();
+await refused('Q2b_first_run_owner_holds_platform_grant_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {
+    before: async () => { await A`INSERT INTO sas.platform_authority_grant (id,principal_id,capability_key,scope_kind,tenant_id,valid_from,valid_to,state,authority_evidence_digest,root_trust_record_id)
+        VALUES (${PLATFORM_GRANT},${PRINCIPAL},'synthetic-q9-capability','PLATFORM',NULL,now(),NULL,'PROPOSED',${'c'.repeat(64)},NULL)`; },
+    after: async () => { await A.unsafe(`ALTER TABLE sas.platform_authority_grant DISABLE TRIGGER retain_platform_grant`);
+        try { await A`DELETE FROM sas.platform_authority_grant WHERE id=${PLATFORM_GRANT}`; }
+        finally { await A.unsafe(`ALTER TABLE sas.platform_authority_grant ENABLE TRIGGER retain_platform_grant`); } },
+    check: readbackShows({sole_eligible_other_grants: 1, sole_eligible_other_memberships: 0})});
+// ---- readback before, through the read-only tool (writes nothing; counts and booleans only) ----
 let rbBefore;
 await test('R1_readback_before_read_only', async (o, ok) => {
     const c0 = await census(A); const r = readonly(database); o.delta = delta(c0, await census(A)); rbBefore = o.summary = r.summary;
-    o.status = r.status; o.users = r.users.length; o.leaks = leaks(r.stdout + r.stderr, SET_A, listedA);
-    ok(r.status === 0 && r.stderr.includes('DONE (read only, rolled back)') && r.other === 0, 'tool ran read-only'); ok(same(o.delta, {}), 'nothing written');
-    ok(onlyCountsAndBooleans(r.summary), 'summary: counts and booleans only');
+    o.status = r.status; o.leaks = leaks(r.stdout + r.stderr, SET_A);
+    ok(r.status === 0 && r.stderr.includes('DONE (read only, rolled back)') && r.other === 0 && r.rows === 1, 'tool ran read-only: one summary row, nothing else');
+    ok(same(o.delta, {}), 'nothing written');
+    ok(JSON.stringify(Object.keys(r.summary ?? {})) === JSON.stringify(SUMMARY_KEYS), 'exactly the summary fields');
+    ok(onlyCountsAndBooleans(r.summary), 'summary: counts and booleans only (no null: one eligible sign-in)');
     ok(Number(r.summary.auth_users) === USERS && Number(r.summary.active_principals_of_auth_users) === 1 && r.summary.armed === true
-        && r.summary.subject_key_pinned === false && Number(r.summary.plan_versions) === 0 && Number(r.summary.ready_profiles) === 0, 'expected summary before');
-    ok(Number(r.summary.users_listed) === LISTED && Number(r.summary.users_anonymous) === 1 && Number(r.summary.users_reserved_domain) === 7
-        && Number(r.summary.users_no_email) === 2 && Number(r.summary.users_deleted) === 1 && Number(r.summary.users_banned) === 1, 'counts only for the sign-ins not listed');
+        && r.summary.subject_key_pinned === false && Number(r.summary.plan_versions) === 0 && Number(r.summary.ready_profiles) === 0
+        && Number(r.summary.preview_tenants) === 0, 'expected summary before');
+    ok(Number(r.summary.users_eligible) === ELIGIBLE && Number(r.summary.users_anonymous) === 1 && Number(r.summary.users_reserved_domain) === 7
+        && Number(r.summary.users_no_email) === 2 && Number(r.summary.users_deleted) === 1 && Number(r.summary.users_banned) === 1, 'sign-in counts');
+    ok(r.summary.sole_eligible_has_active_principal === true && r.summary.sole_eligible_principal_not_active === false
+        && ['sole_eligible_other_memberships','sole_eligible_demo_memberships','sole_eligible_other_grants','sole_eligible_approval_grants'].every(k => Number(r.summary[k]) === 0),
+        'the sole eligible sign-in: an ACTIVE principal and no other access (the bootstrap will pass)');
     ok(typeof r.summary.pg_control_system_execute_privilege === 'boolean' && !('pg_control_system_callable' in r.summary), 'the privilege field, named as what it reports');
-    ok(r.users.length === LISTED && r.users.every(u => JSON.stringify(Object.keys(u)) === JSON.stringify(USER_KEYS)), 'rows only for the eligible sign-ins, only the allowed columns');
-    ok(o.leaks.length === 0, 'no id, email, domain, bare sha256(id) or unlisted pick printed');
-    const me = r.users.find(u => u.owner_subject_sha256 === pick(OWNER_SUB));
-    ok(!!me && me.has_active_principal === true && Number(me.current_memberships) === 0 && /^\d{4}-\d{2}-\d{2}$/.test(me.last_sign_in_day_utc), 'the Owner row, by the prefixed pick');
-    ok(JSON.stringify(r.users.map(u => u.owner_subject_sha256).sort()) === JSON.stringify(listedA.map(pick).sort()), 'exactly the eligible sign-ins, by pick');
+    ok(o.leaks.length === 0, 'no id, email, domain, sha256(id) or pick of anybody printed');
+    ok(!/"\d{4}-\d{2}-\d{2}/.test(r.stdout), 'no day printed');
     // NIT 2: a server error prints its SQLSTATE (and statement) only, never the server's message
     const errFile = join(TMP, 'err.sql'); writeFileSync(errFile, 'BEGIN READ ONLY;\nSELECT 1;\nSELECT 1/0 AS boom;\nROLLBACK;\n');
     const err = readonly(database, errFile); o.server_error = err.stderr.trim();
@@ -208,55 +267,77 @@ await test('R1_readback_before_read_only', async (o, ok) => {
     const err2 = readonly(database, errFile); o.server_error_with_position = err2.stderr.trim();
     ok(err2.status === 1 && o.server_error_with_position.startsWith('readonly-query: REFUSED BY THE SERVER - SQLSTATE 42703, statement 2;')
         && !(err2.stderr + err2.stdout).includes('secret_column_name'), 'server error with a position: SQLSTATE and statement only');
-    const notRo = readonly(database, render('bootstrap', pick(OWNER_SUB)));
+    const notRo = readonly(database, render('bootstrap'));
     o.bootstrap_through_readonly_tool = notRo.stderr.trim();
     ok(notRo.status === 1 && notRo.stderr.includes('readonly-query: REFUSED') && notRo.stdout === '', 'the tool refuses the bootstrap unit before connecting');
 });
-// ---- the bootstrap, existing ACTIVE principal (database A), 8 sign-ins present ----
-await test('P5_right_digest_bootstrap_as_hosted_shaped_owner', async (o, ok) => {
+// ---- the bootstrap, existing ACTIVE principal (database A), 13 sign-ins present, one eligible ----
+await test('P5_sole_eligible_bootstrap_as_hosted_shaped_owner', async (o, ok) => {
     const c0 = await census(A); const r = await apply(database, UNIT); o.readback = r.row; o.notices = r.notices; o.delta = delta(c0, await census(A));
-    ok(same(o.delta, EXPECTED_WRITE), 'exactly the expected rows (principal reused, seven units, no business rows)');
+    ok(same(o.delta, EXPECTED_WRITE), 'exactly the expected rows (principal reused; no unit, no business row)');
+    ok(!o.delta['mdm.unit'], 'H-16.1: no mdm.unit row');
     ok(onlyCountsAndBooleans(r.row), 'read-back is counts and booleans only');
+    ok(!('units' in (r.row ?? {})), 'H-16.1: no units field in the read-back');
     ok(Number(r.row.preview_tenants) === 1 && r.row.tenant_active && r.row.root_scope_current && Number(r.row.owner_memberships) === 1
-        && Number(r.row.owner_root_grants) === ACTIONS.length && r.row.profile_ready && Number(r.row.units) === UNITS.length && r.row.definer_held === false
-        && r.row.armed, 'read-back values');
+        && Number(r.row.owner_root_grants) === ACTIONS.length && r.row.profile_ready && r.row.definer_held === false && r.row.armed, 'read-back values');
     const [t] = await A`SELECT t.state, t.bootstrap_principal_id=${PRINCIPAL} AS owner_boot, (SELECT count(*)::int FROM iam.current_root_membership(${OWNER_SUB},t.id,s.id)) AS m,
         (SELECT array_agg(x ORDER BY x) FROM unnest(${ACTIONS}::text[]) x WHERE iam.root_grant_fact(${OWNER_SUB},t.id,s.id,x)='ROOT_ALLOW_FACT') AS facts,
-        (SELECT array_agg(u.unit_code||':'||u.dimension||':'||u.precision||':'||(u.synthetic_marker_id=foundation.live_synthetic_marker()) ORDER BY u.unit_code) FROM mdm.unit u WHERE u.tenant_id=t.id) AS units
+        (SELECT count(*)::int FROM mdm.unit u WHERE u.tenant_id=t.id) AS units
         FROM sas.tenant t JOIN iam.scope_registry s ON s.tenant_id=t.id AND s.scope_kind='TENANT' WHERE t.setup_key='demo-preview-owner'`;
     o.tenant_state = t.state; o.root_allow_facts = t.facts?.length; o.units = t.units;
     ok(t.state === 'ACTIVE' && t.owner_boot && t.m === 1 && t.facts?.length === ACTIONS.length, 'tenant, membership and every grant resolve for the Owner');
-    ok(t.units?.length === UNITS.length && t.units.every(u => u.endsWith(':true')), 'seven units, each marked with the live synthetic marker');
-    o.definer = (await definerRows(A)).map(x => `admin:${x.admin_option} inherit:${x.inherit_option} set:${x.set_option}`);
-    ok(o.definer.length === 1 && o.definer[0] === 'admin:true inherit:false set:false', 'the temporary c10_definer grant is revoked (ADMIN only, as before)');
+    ok(t.units === 0, 'no unit in the workspace');
+    ok(await definerAdminOnly(A), 'the owner never took c10_definer INHERIT/SET (ADMIN only, as before)');
     const [others] = await A`SELECT count(*)::int n FROM iam.principal p JOIN auth.users u ON u.id::text=p.auth_subject WHERE u.id<>${OWNER_SUB}`;
     ok(others.n === 0, 'no other sign-in got a principal');
 });
 await test('P6_second_run_writes_nothing', async (o, ok) => {
     const c0 = await census(A); const r = await apply(database, UNIT); o.notices = r.notices; o.delta = delta(c0, await census(A));
     ok(same(o.delta, {}), 'nothing duplicated or written'); ok(r.notices.some(n => n.includes('already bootstrapped')), 'NOTICE already bootstrapped');
-    ok(Number(r.row.preview_tenants) === 1 && Number(r.row.owner_memberships) === 1 && Number(r.row.units) === UNITS.length && r.row.definer_held === false, 'still one workspace');
+    ok(Number(r.row.preview_tenants) === 1 && Number(r.row.owner_memberships) === 1 && r.row.definer_held === false, 'still one workspace');
+});
+// ---- Q9 on the second (verified no-op) run ----
+await refused('Q3_second_run_other_membership_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace(), after: dropOther,
+    check: readbackShows({sole_eligible_other_memberships: 1, sole_eligible_demo_memberships: 1})});
+await refused('Q4_second_run_grant_outside_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {before: otherWorkspace({state: 'ENDED', grant: 'RegisterItem'}),
+    after: dropOther, check: readbackShows({sole_eligible_other_memberships: 0, sole_eligible_other_grants: 1})});
+const DEMO_APPROVAL = uuid();
+await refused('Q5_second_run_approval_grant_in_demo_refused', UNIT, 'PREVIEW_OWNER_HOLDS_OTHER_ACCESS', {
+    before: async () => { await A`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+        SELECT ${DEMO_APPROVAL},m.tenant_id,1,now(),now(),m.id,'ReviewAction',m.scope_id,NULL,NULL,now(),NULL,NULL,'ALLOW'
+          FROM iam.membership m JOIN sas.tenant t ON t.id=m.tenant_id WHERE t.setup_key='demo-preview-owner' AND m.principal_id=${PRINCIPAL}`; },
+    after: async () => { await A`DELETE FROM iam.authority_grant WHERE id=${DEMO_APPROVAL}`; },
+    check: readbackShows({sole_eligible_approval_grants: 1, sole_eligible_other_grants: 0})});
+await test('Q6_second_run_ended_membership_elsewhere_not_counted', async (o, ok) => {
+    await otherWorkspace({state: 'ENDED'})();
+    try { const c0 = await census(A); const r = await apply(database, UNIT); o.notices = r.notices; o.delta = delta(c0, await census(A));
+        ok(same(o.delta, {}) && r.notices.some(n => n.includes('already bootstrapped')), 'verified no-op: an ENDED membership elsewhere is not other access'); }
+    finally { await dropOther(); }
 });
 await test('R2_readback_after', async (o, ok) => {
-    const r = readonly(database); o.summary = r.summary; o.leaks = leaks(r.stdout + r.stderr, SET_A, listedA);
-    const me = r.users.find(u => u.owner_subject_sha256 === pick(OWNER_SUB)); o.owner_row = me;
-    ok(r.status === 0 && Number(r.summary.plan_versions) === 1 && Number(r.summary.ready_profiles) === 1 && r.summary.ledger_max === rbBefore.ledger_max, 'after summary');
-    ok(me?.has_active_principal === true && Number(me?.current_memberships) === 1, 'the Owner now holds one current membership');
-    ok(r.users.filter(u => u !== me).every(u => u.has_active_principal === false && Number(u.current_memberships) === 0), 'nobody else');
-    ok(o.leaks.length === 0, 'no id, email, domain, bare sha256(id) or unlisted pick printed');
+    const r = readonly(database); o.summary = r.summary; o.leaks = leaks(r.stdout + r.stderr, SET_A);
+    ok(r.status === 0 && r.rows === 1 && r.other === 0 && onlyCountsAndBooleans(r.summary), 'one summary row, counts and booleans only');
+    ok(Number(r.summary.plan_versions) === 1 && Number(r.summary.ready_profiles) === 1 && Number(r.summary.preview_tenants) === 1
+        && r.summary.ledger_max === rbBefore.ledger_max, 'after summary');
+    ok(Number(r.summary.users_eligible) === 1 && r.summary.sole_eligible_has_active_principal === true && Number(r.summary.sole_eligible_demo_memberships) === 1
+        && Number(r.summary.sole_eligible_other_memberships) === 0 && Number(r.summary.sole_eligible_other_grants) === 0
+        && Number(r.summary.sole_eligible_approval_grants) === 0, 'the Owner now holds one current membership in the demo workspace and nothing else');
+    ok(Number(r.summary.active_principals_of_auth_users) === 1, 'nobody else');
+    ok(o.leaks.length === 0, 'no id, email, domain, sha256(id) or pick of anybody printed');
 });
-// ---- database B: 8 sign-ins, no principal yet (the unit inserts it); then drift is refused ----
+// ---- database B: 13 sign-ins, no principal yet (the unit inserts it); then drift is refused ----
 await test('P7_new_principal_path_and_drift', async (o, ok) => {
-    const SET_B = signIns(OWNER_SUB_B); await addSignIns(B, SET_B); const UNIT_B = bootstrapFor(OWNER_SUB_B);
-    const c0 = await census(B); const r = await apply(DB_B, UNIT_B); o.delta = delta(c0, await census(B));
+    const SET_B = signIns(OWNER_SUB_B); await addSignIns(B, SET_B);
+    const c0 = await census(B); const r = await apply(DB_B, UNIT); o.delta = delta(c0, await census(B));
     ok(same(o.delta, {...EXPECTED_WRITE, 'iam.principal': 1}), 'exactly the expected rows plus the Owner principal');
     const [p] = await B`SELECT count(*)::int n FROM iam.principal WHERE auth_subject=${OWNER_SUB_B} AND state='ACTIVE'`;
     ok(p.n === 1, 'one ACTIVE principal for the subject');
     ok(Number(r.row.owner_memberships) === 1, 'membership');
-    const again = await census(B); await apply(DB_B, UNIT_B); ok(same(delta(again, await census(B)), {}), 'second run writes nothing');
+    const again = await census(B); await apply(DB_B, UNIT); ok(same(delta(again, await census(B)), {}), 'second run writes nothing');
     await B`UPDATE iam.authority_grant SET revoked_at=now() WHERE action_key='RegisterParty'`;
-    const d0 = await census(B); o.drift = await code(apply(DB_B, UNIT_B)); o.drift_delta = delta(d0, await census(B));
+    const d0 = await census(B); o.drift = await code(apply(DB_B, UNIT)); o.drift_delta = delta(d0, await census(B));
     ok(o.drift.startsWith('55000:HELD: PREVIEW_BOOTSTRAP_DRIFT'), 'a workspace that no longer verifies is refused'); ok(same(o.drift_delta, {}), 'nothing written');
+    ok(await definerAdminOnly(B), 'c10_definer ADMIN only');
 });
 await B.end();
 { const pg = conn('postgres'); await pg.unsafe(`DROP DATABASE IF EXISTS ${DB_B}`); await pg.end(); }
@@ -331,9 +412,14 @@ await test('E3_setup_commands', async (o, ok) => {
 });
 await test('E4_parties_items_units', async (o, ok) => {
     await cmd(o, ok, 'register_party', {party_name: 'Synthetic Wholesale Ltd', role_key: 'supplier'});
-    // the bootstrap's own units, as the Owner's units screen lists them
+    // H-16.1: the bootstrap seeds no unit, so the Owner's units screen starts empty
+    const u0 = await post('units', {}); o.units_after_bootstrap = (u0.body?.rows ?? []).filter(x => x.kind === 'UNIT').length;
+    ok(u0.status === 200 && o.units_after_bootstrap === 0, 'no unit after the bootstrap');
+    // units have no screen writer (publish_unit HELD UNIT_REGISTRY_NOT_ADMITTED): FIXTURE, the 061 private writer as the test administrator,
+    // as ui/tests/ui-live-server.mjs does; on the hosted preview the Owner cannot add a unit yet (disclosed)
+    for (const [c, d, p] of [['pc','COUNT',0],['box','COUNT',0],['L','VOLUME',3]]) await A`SELECT api._publish_synthetic_unit(${T}::uuid,${c},${d},${p}::integer)`;
     const u = await post('units', {}); const U = Object.fromEntries((u.body?.rows ?? []).filter(x => x.kind === 'UNIT').map(x => [x.code, x.id]));
-    o.units_listed = Object.keys(U).sort().join(','); ok(UNITS.every(c => U[c]), 'the seven units are listed on the units screen');
+    o.units_listed = Object.keys(U).sort().join(','); ok(['pc','box','L'].every(c => U[c]), 'the fixture units are listed on the units screen');
     E.item = await cmd(o, ok, 'register_item', {item_name: 'Synthetic Rice 5kg', item_kind: 'GOODS', base_uom_id: U.pc}, 'item_id');
     await cmd(o, ok, 'publish_conversion', {from_uom_id: U.box, to_uom_id: U.pc, numerator: '12', denominator: '1', rounding: 'HALF_EVEN', effective_from: iso(Date.now() + 1000)});
     await cmd(o, ok, 'register_item', {item_name: 'Synthetic Cooking Oil', item_kind: 'GOODS', base_uom_id: U.L});

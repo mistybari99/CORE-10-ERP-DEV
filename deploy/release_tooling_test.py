@@ -479,11 +479,11 @@ READONLY = root/'deploy/supabase/readonly-query.mjs'
 RENDER_PREVIEW = root/'deploy/supabase/preview/render_preview.py'
 PREVIEW_BOOTSTRAP = root/'deploy/supabase/preview/bootstrap-owner.sql'
 PREVIEW_READBACK = root/'deploy/supabase/preview/readback-preview.sql'
-PIN = '__OWNER_SUBJECT_SHA256__'
+OLD_PIN = '__OWNER_SUBJECT_SHA256__'   # the Owner-pick placeholder of earlier rounds: gone (H-16.3)
 
 class PreviewTooling(unittest.TestCase):
-    """H-13.5 / G-15.1 (Lead): the preview units and their tools. render_preview.py renders the Owner bootstrap from its pinned template with
-    exactly one validated digest (the Owner's subject is never in the repository) and copies the readback; readonly-query.mjs runs a unit only
+    """H-13.5 / G-15.1 (Lead); control H-16.1/H-16.3: the preview units and their tools. render_preview.py copies the Owner bootstrap and the
+    readback, verified (no placeholder: the bootstrap takes no input and selects the sole eligible sign-in); readonly-query.mjs runs a unit only
     if it is wrapped BEGIN READ ONLY ... ROLLBACK with nothing but read statements between, prints result rows as JSON lines, and never
     prints connection details. No network, no database: the remote path is refused before any connection is opened."""
     def check(self, text):
@@ -552,44 +552,104 @@ class PreviewTooling(unittest.TestCase):
             return r, (out.read_bytes() if out.exists() else None)
 
     def test_render_preview_bootstrap(self):
+        # H-16.3: the bootstrap takes no input; the renderer copies it verified and refuses an Owner digest (the earlier form)
         template = PREVIEW_BOOTSTRAP.read_text()
-        self.assertEqual(template.count(PIN), 1)
-        digest = sha256(b'synthetic-subject').hexdigest()
-        r, data = self.render_preview('bootstrap', digest)
+        self.assertNotIn(OLD_PIN, template); self.assertNotRegex(template, r'__[A-Z][A-Z0-9_]*__')
+        r, data = self.render_preview('bootstrap')
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(data, template.replace(PIN, digest).encode())
+        self.assertEqual(data, PREVIEW_BOOTSTRAP.read_bytes())
         self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
-        for bad in (digest.upper(), digest[:-1], digest + '0', 'g' * 64, '', "' OR true --" + 'a' * 52):
-            r, data = self.render_preview('bootstrap', bad)
-            self.assertEqual(r.returncode, 1, bad); self.assertIsNone(data, bad); self.assertNotIn(bad or 'x', r.stdout)
+        digest = sha256(b'synthetic-subject').hexdigest()
+        for extra in ([digest], ['x', 'y']):
+            r, data = self.render_preview('bootstrap', *extra)
+            self.assertEqual(r.returncode, 1, extra); self.assertIsNone(data, extra); self.assertNotIn(digest, r.stdout)
         import importlib.util
         spec = importlib.util.spec_from_file_location('render_preview', RENDER_PREVIEW); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-        self.assertEqual(mod.render_bootstrap('a ' + PIN + ' b', digest), 'a ' + digest + ' b')
-        for t in ('no placeholder', PIN + PIN, PIN + ' and ' + PIN):
-            with self.assertRaises(SystemExit): mod.render_bootstrap(t, digest)
+        self.assertEqual(mod.render_bootstrap('SELECT 1;\n'), 'SELECT 1;\n')
+        for t in ('a ' + OLD_PIN + ' b', 'x __DEPLOYMENT_COMMIT__', '\\set x 1\n'):
+            with self.assertRaises(SystemExit): mod.render_bootstrap(t)
 
     def test_render_preview_readback(self):
         r, data = self.render_preview('readback')
         self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(data, PREVIEW_READBACK.read_bytes())
         self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
-        r, _ = self.render_preview('other')
-        self.assertEqual(r.returncode, 1)
+        for args in (('other',), ('readback', 'extra')):
+            r, data = self.render_preview(*args)
+            self.assertEqual(r.returncode, 1, args); self.assertIsNone(data, args)
 
-    def test_bootstrap_template_holds_c10_definer_only_inside(self):
+    def test_bootstrap_takes_no_c10_definer(self):
+        # H-16.1: no units, so no 061 private writer and no temporary c10_definer grant, pre-check or post-check
         unit = PREVIEW_BOOTSTRAP.read_text()
         self.assertFalse(any(l.lstrip().startswith('\\') for l in unit.splitlines()))
         self.assertEqual(unit.count('SELECT pg_advisory_xact_lock(63010, 2);'), 1)
-        grant = unit.index('GRANT c10_definer TO CURRENT_USER WITH INHERIT TRUE, SET TRUE;')
-        revoke = unit.index('REVOKE c10_definer FROM CURRENT_USER;')
-        self.assertEqual((unit.count('GRANT c10_definer'), unit.count('REVOKE c10_definer')), (1, 1))
-        self.assertLess(unit.index('migration owner already holds c10_definer INHERIT/SET'), grant)
-        self.assertLess(grant, unit.index('PERFORM api._publish_synthetic_unit('))
-        self.assertLess(unit.index('PERFORM api._publish_synthetic_unit('), revoke)
-        self.assertLess(revoke, unit.index('temporary c10_definer grant not revoked'))
+        self.assertNotRegex(unit, r'(?im)^\s*(GRANT|REVOKE|SET\s+ROLE|RESET\s+ROLE)\b')
+        code = re.sub(r'--[^\n]*', '', unit)   # the SQL without its comments (the header names what was dropped)
+        for word in ('_publish_synthetic_unit', 'mdm.unit', 'c_unit_codes', 'PREVIEW_DEFINER_ALREADY_HELD', 'temporary c10_definer grant', 'WITH INHERIT'):
+            self.assertNotIn(word, code, word)
         body = unit.split('\n-- Read-back')[0].split('SELECT pg_advisory_xact_lock')[1]
         for word in ('BEGIN;', 'COMMIT', 'ROLLBACK', 'auth.users WHERE email'):
             self.assertNotIn(word, body, word)
         self.assertNotRegex(body, r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]')   # no email address (the shared block has only the '@' of its domain pattern)
+        readback = unit.split('\n-- Read-back')[1]
+        self.assertNotIn(' AS units', readback); self.assertIn('AS definer_held', readback)
+
+    def test_bootstrap_writes_only_trust_identity_and_kept_catalog_rows(self):
+        # H-16.1: tenant, root scope, membership, root grants and the Owner principal; plan and profile KEPT pending a control ruling
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        self.assertEqual(set(re.findall(r'INSERT INTO ([a-z]+\.[a-z_]+)', unit)),
+                         {'iam.principal', 'sas.plan_version', 'sas.tenant', 'iam.scope_registry', 'iam.membership', 'iam.authority_grant', 'pro.profile_version'})
+        self.assertEqual(set(re.findall(r'UPDATE ([a-z]+\.[a-z_]+)', unit)), {'sas.tenant'})
+        self.assertNotRegex(unit, r'(?i)\bDELETE\s+FROM\b|\bPERFORM\s+api\.')
+        header = unit.split('\nSELECT pg_advisory_xact_lock')[0]
+        self.assertEqual(header.count('KEPT, NEEDS CONTROL RULING (H-16.1 question)'), 1)
+        for evidence in ('migrations/001_keys.sql:65', 'migrations/050_business_hierarchy.sql:475'):
+            self.assertIn(evidence, header)
+
+    def test_bootstrap_selects_the_sole_eligible_sign_in(self):
+        # H-16.3: no pick, no input; exactly one eligible sign-in or PREVIEW_OWNER_NOT_UNIQUE; the second-sign-up risk is disclosed
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        for gone in ('c_owner_pin', 'e.pick =', 'PREVIEW_PIN_NOT_RENDERED', 'PREVIEW_OWNER_NOT_FOUND', 'PREVIEW_OWNER_AMBIGUOUS'):
+            self.assertNotIn(gone, unit, gone)
+        self.assertIn('     WHERE f.eligible;\n    IF n <> 1 THEN\n        RAISE EXCEPTION \'HELD: PREVIEW_OWNER_NOT_UNIQUE', unit)
+        header = unit.split('\nSELECT pg_advisory_xact_lock')[0]
+        self.assertIn('anyone who signs up to the preview with a non-reserved email becomes a second eligible sign-in', header)
+
+    def test_bootstrap_q9_owner_holds_no_other_access(self):
+        # H-16.1 Q9: refused before anything is written, on the first run (anything anywhere) and on the second (outside the demo tenant, or
+        # an approval grant anywhere); platform and support grants always
+        unit = PREVIEW_BOOTSTRAP.read_text()
+        q9 = unit.index("RAISE EXCEPTION 'HELD: PREVIEW_OWNER_HOLDS_OTHER_ACCESS")
+        self.assertLess(q9, unit.index('-- ---- second run: verify, then write nothing'))
+        self.assertLess(q9, unit.index('INSERT INTO'))
+        self.assertIn("c_approval_actions constant text[] := ARRAY['ReviewAction','TransitionRequest'];", unit)
+        for needle in ("m.tenant_id IS DISTINCT FROM v_tenant AND m.state<>'ENDED' AND (m.valid_to IS NULL OR at<m.valid_to)",
+                       '(g.tenant_id IS DISTINCT FROM v_tenant OR g.action_key=ANY(c_approval_actions))',
+                       'JOIN sas.platform_authority_grant g ON g.principal_id=p.id', 'JOIN sas.support_grant g ON g.support_principal_id=p.id'):
+            self.assertIn(needle, unit)
+        self.assertNotIn("'ReviewAction','TransitionRequest'", unit.split('c_actions constant text[] := ARRAY[')[1].split('];')[0])
+
+class PreviewRemoteApply(unittest.TestCase):
+    """H-16.3: the db-apply path prints a server refusal as its SQLSTATE only (never the server's message), like readonly-query.mjs."""
+    def describe(self, js_error):
+        prog = ("import postgres from 'postgres'; import {describeError} from './deploy/supabase/remote-apply.mjs';"
+                f" process.stdout.write(describeError({js_error}));")
+        return subprocess.run(['node', '--input-type=module', '-e', prog], capture_output=True, text=True, cwd=root)
+
+    def test_server_error_prints_sqlstate_only(self):
+        r = self.describe("new postgres.PostgresError({message: 'HELD: PREVIEW_X: synthetic-secret-detail', code: '55000', severity: 'ERROR'})")
+        self.assertEqual(r.returncode, 0, r.stderr); self.assertEqual(r.stdout, 'server error, SQLSTATE 55000')
+        r = self.describe("new postgres.PostgresError({message: 'synthetic-secret-detail', code: 'bad code!', severity: 'FATAL'})")
+        self.assertEqual(r.stdout, 'server error, SQLSTATE unknown')
+        # a client-side error keeps its own text (deploy/release-check.py reads the certificate reason from it)
+        r = self.describe("new Error('unable to verify the first certificate')")
+        self.assertEqual(r.stdout, 'unable to verify the first certificate')
+
+    def test_every_error_line_goes_through_describe(self):
+        remote = REMOTE.read_text()
+        self.assertNotIn('console.error(text(e))', remote)
+        self.assertEqual(remote.count('console.error(describeError(e));'), 2)
+        self.assertEqual(remote.count('export function describeError(e)'), 1)
+        self.assertNotRegex(remote, r'console\.\w+\([^)]*e\.message')
 
 ELIGIBILITY_OPEN, ELIGIBILITY_CLOSE = '-- >>> preview owner eligibility', '-- <<< preview owner eligibility'
 
@@ -608,7 +668,7 @@ class PreviewRound2(unittest.TestCase):
 
     def test_one_eligibility_definition(self):
         boot, rb = self.blocks(PREVIEW_BOOTSTRAP.read_text()), self.blocks(PREVIEW_READBACK.read_text())
-        self.assertEqual((len(boot), len(rb)), (1, 2))
+        self.assertEqual((len(boot), len(rb)), (1, 1))   # H-16.3: the readback has one result, so one block
         self.assertTrue(all(b == boot[0] for b in rb), 'the readback and the bootstrap must share the eligibility block verbatim')
         blk = boot[0]
         for needle in ("encode(sha256(convert_to('CORE10/preview-owner/v1/'||u.id::text,'UTF8')),'hex') AS pick",
@@ -639,22 +699,26 @@ class PreviewRound2(unittest.TestCase):
         self.assertIn('pg_control_system_execute_privilege', rb.split('\nBEGIN READ ONLY;')[0])   # the header says what it means
         self.assertIn('pg_control_system_execute_privilege', rp)
 
-    def test_pick_is_prefixed_everywhere(self):
+    def test_no_digest_of_an_id_is_ever_output(self):
+        # H-16.3: the shared block still computes its prefixed pick (kept verbatim), but nothing selects it any more; never the bare sha256(id)
         boot, rb = PREVIEW_BOOTSTRAP.read_text(), PREVIEW_READBACK.read_text()
         for text in (boot, rb):
-            self.assertNotRegex(text, r"sha256\(convert_to\(u\.id::text")   # never the bare sha256(id)
-        self.assertIn('WHERE e.pick = c_owner_pin', boot)
-        self.assertIn('PREVIEW_OWNER_NOT_ELIGIBLE', boot)
-        self.assertLess(boot.index('PREVIEW_OWNER_ANONYMOUS'), boot.index("RAISE EXCEPTION 'HELD: PREVIEW_OWNER_NOT_ELIGIBLE"))
-        self.assertIn("CORE10/preview-owner/v1/", RENDER_PREVIEW.read_text())   # the renderer documents the form
+            self.assertNotRegex(text, r"sha256\(convert_to\(u\.id::text")
+            outside = text.replace(self.blocks(text)[0], '')
+            self.assertNotIn('e.pick', outside); self.assertNotIn('owner_subject_sha256', outside)
+        self.assertNotIn('owner_subject_sha256', RENDER_PREVIEW.read_text())
 
-    def test_readback_lists_only_eligible(self):
-        rb = PREVIEW_READBACK.read_text()
-        self.assertNotIn('created_day', rb); self.assertNotIn('email_domain_class', rb.split('\nBEGIN READ ONLY;')[1])
-        self.assertIn(' WHERE f.eligible\n', rb)
-        self.assertIn('AS last_sign_in_day_utc', rb)
-        for count in ('users_listed', 'users_anonymous', 'users_reserved_domain', 'users_no_email', 'users_deleted', 'users_banned'):
+    def test_readback_prints_counts_and_booleans_only(self):
+        # H-16.3: one summary row; no per-sign-in rows, no pick, no day of a sign-in
+        rb = PREVIEW_READBACK.read_text(); body = rb.split('\nBEGIN READ ONLY;')[1]
+        for gone in ('created_day', 'last_sign_in', 'owner_subject_sha256', 'email_domain_class', ' WHERE f.eligible\n', 'to_char(', 'users_listed'):
+            self.assertNotIn(gone, body, gone)
+        self.assertEqual(len(re.findall(r'(?m)^SELECT ', body)), 1)
+        for count in ('users_eligible', 'users_anonymous', 'users_reserved_domain', 'users_no_email', 'users_deleted', 'users_banned', 'preview_tenants'):
             self.assertIn('AS ' + count, rb)
+        for f in ('has_active_principal', 'principal_not_active', 'other_memberships', 'demo_memberships', 'other_grants', 'approval_grants'):
+            self.assertRegex(body, r'CASE WHEN c\.users_eligible = 1 THEN c\.e_' + f + r' END\s+AS sole_eligible_' + f)
+        self.assertIn('anyone who signs up with a non-reserved email', rb.split('\nBEGIN READ ONLY;')[0])
 
     def check(self, text):
         with tempfile.TemporaryDirectory() as d:
