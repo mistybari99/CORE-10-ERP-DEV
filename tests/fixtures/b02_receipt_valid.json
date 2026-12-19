@@ -10310,12 +10310,14 @@
    "CF-04": "PASS",
    "CF-05": "PASS",
    "CF-06": "PASS",
+   "CF-07": "PASS",
    "CB-01": "PASS",
    "CB-02": "PASS",
    "CB-03": "PASS",
    "CB-04": "PASS",
    "CB-05": "PASS",
-   "CB-06": "PASS"
+   "CB-06": "PASS",
+   "CB-07": "PASS"
   },
   "c045_review_floor_census_postgres": "pass"
  },

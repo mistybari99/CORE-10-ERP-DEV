@@ -4695,12 +4695,11 @@ SPEC['preview_bootstrap_postgres'] = {'pass': [], 'other': {}, 'whole': _preview
 # C045 hard floor of independent review (issue #119; governance/B03.json predecessor_bridge C045, catch-up part "B02 hard floor"): receipt
 # key c045_review_floor_census_postgres of tests/postgres.py, fail-closed. Exactly the keys c045_review_floor_census_postgres ('pass') and
 # c045_review_floor_census_cases; the case map is pinned exactly from the measured run (a dropped, unlisted, failed or downgraded case
-# fails). CF-01..CF-06 census the live catalog of 001..108 (review surface, writers, floor roles, trigger floor, grants, dynamic SQL);
-# CB-01..CB-06 prove the floor on synthetic data (self-review refused on the typed, monetary and trigger paths, database-derived quorum,
-# adoption only after full approval, R-10 observer independence).
-C045_CASES = {"CF-01": "PASS", "CF-02": "PASS", "CF-03": "PASS", "CF-04": "PASS", "CF-05": "PASS", "CF-06": "PASS",
-              "CB-01": "PASS", "CB-02": "PASS", "CB-03": "PASS", "CB-04": "PASS", "CB-05": "PASS", "CB-06": "PASS"}
-
+# fails). CF-01..CF-07 census the live catalog of the whole migration chain (review surface, writers and effect tables, floor roles, trigger
+# floor, grants and views, dynamic SQL, scan integrity); CB-01..CB-07 prove the floor on synthetic data (self-review refused on the typed,
+# monetary and trigger paths, database-derived quorum, adoption only after full approval, R-10 observer independence, DefineFiscalPeriod).
+C045_CASES = {"CF-01": "PASS", "CF-02": "PASS", "CF-03": "PASS", "CF-04": "PASS", "CF-05": "PASS", "CF-06": "PASS", "CF-07": "PASS",
+              "CB-01": "PASS", "CB-02": "PASS", "CB-03": "PASS", "CB-04": "PASS", "CB-05": "PASS", "CB-06": "PASS", "CB-07": "PASS"}
 
 def _c045_review_floor_census(entry, gate):
     keys = {'c045_review_floor_census_postgres', 'c045_review_floor_census_cases'}

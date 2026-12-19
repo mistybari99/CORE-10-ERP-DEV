@@ -726,12 +726,13 @@ def run_suite(socket_dir):
         assert all(isinstance(v, list) and v for v in preview_bootstrap['preview_bootstrap_not_run'].values()), ('NOT_RUN without a named re-entry', preview_bootstrap)
         psql('DROP DATABASE preview_bootstrap WITH (FORCE)')
         # C045 hard floor of independent review (issue #119; governance/B03.json predecessor_bridge C045, catch-up part "B02 hard floor").
-        # Test-only: no migration. The suite's database is migrated through 108 (the same chain as `migration`, as a prefix); the suite reads
-        # the live catalog, enumerates every table and function that records, writes, approves, reviews or adopts a review-bound request, pins
-        # each to its floor role and proves the floor on synthetic data (self-review refused, database-derived quorum, adoption only after full
-        # approval, R-10 observer independence). Receipt key c045_review_floor_census_postgres: every case PASS; the case map is pinned by
-        # tools/b02_gates.py. The suite drops its own login role; the database is dropped once recorded.
-        psql('CREATE DATABASE c045_review_floor_census'); psql(migration_through(108), db='c045_review_floor_census')
+        # Test-only: no migration. The suite's database is migrated through the whole chain (`migration`, as every other suite), so its pins
+        # apply to every later migration; the suite reads the live catalog, enumerates every table and function that records, writes, approves,
+        # reviews or adopts a review-bound request (and the effect tables of the adoption, platform and held paths), pins each to its floor
+        # role and proves the floor on synthetic data (self-review refused, database-derived quorum, adoption only after full approval on the
+        # e_fixture and DefineFiscalPeriod paths, R-10 observer independence). Receipt key c045_review_floor_census_postgres: every case PASS;
+        # the case map is pinned by tools/b02_gates.py. The suite drops its own login role; the database is dropped once recorded.
+        psql('CREATE DATABASE c045_review_floor_census'); psql(migration, db='c045_review_floor_census')
         c045_run = subprocess.run(['node', str(root/'tests/b02-c045-review-floor-census-postgres.mjs'), str(socket_dir), 'c045_review_floor_census'], capture_output=True, text=True, env=fixture_env)
         c045_out = json.loads(c045_run.stdout) if c045_run.stdout.strip().startswith('{') else {}
         assert c045_run.returncode == 0 and c045_out.get('c045_review_floor_census_postgres') == 'pass', (c045_out.get('failed'), {

@@ -1,8 +1,10 @@
 // C045 (governance/B03.json predecessor_bridge, "Hard floor of independent review", catch_up_part "B02 hard floor"), card #119.
-// Test-only census suite. SYNTHETIC ONLY: a throwaway database migrated through 108, synthetic principals, tenant and evidence; nothing here is a
-// deployment value or a secret. No migration: it reads the live catalog and drives the real api.* writers.
+// Test-only census suite. SYNTHETIC ONLY: a throwaway database migrated through the WHOLE migration chain (tests/postgres.py `migration`, as every
+// other suite), synthetic principals, tenant, keys and evidence; nothing here is a deployment value or a secret. No migration: it reads the live
+// catalog and drives the real api.* writers. The pins below therefore apply to every future migration: a migration that adds a review surface,
+// a writer, an approval reader, a view or an overload fails here until a reviewer classifies it (intended).
 //
-// THE FLOOR (as built through 108; what this suite pins):
+// THE FLOOR (what this suite pins; migration numbers name where each piece was built):
 //   F1 quorum (041)      every review stage's reviewer count is derived in the database (pol.require_quorum over pol.policy_quorum /
 //                        pol.rule_change_quorum; 1..20, never stated by the client, never 0); a stage turns APPROVED only with at least that many
 //                        DISTINCT approving reviewers and no rejection (031 pol.require_stage_transition, 044 pol.require_genesis_stage_quorum); a
@@ -18,30 +20,51 @@
 //                        default for every tenant and work kind (aud.effective_independence; triggers aud.check_verification_case and
 //                        aud.check_discrepancy_resolution).
 //   Platform-plane reviews (044-047, 053: sas.platform_command_review, pol.capability_registration_review, sas.resource_policy_*) are reviews too;
-//   they are in the census with their own independence basis (reviewer <> actor at consumption, or reviewer <> requester at review).
+//   they are in the census with their own independence basis (reviewer <> actor at consumption, or reviewer <> requester at review), and so are
+//   the records that consume them (pol.capability, sas.plan_publication, sas.independent_provisioning, ...).
 //
 // CENSUS METHOD (fails when a new bypass appears). Everything below is discovered from the catalog, then compared both ways with the pinned maps
-// in this file, so an unlisted table, writer or approval reader FAILS until a reviewer classifies it here:
-//   CF-01 review surface   every table with a reviewer/approver/adopter/observer column or a foreign key to pol.review_decision /
-//                          pol.action_request (71 at 108), each pinned to a class: CORE, RECEIPT, CONSUMER, AUD, PLATFORM, STORAGE (no writer).
-//   CF-02 write paths      every function in every schema whose body INSERTs/UPDATEs/DELETEs/MERGEs/TRUNCATEs a surface table (ops.command_receipt
-//                          excepted: CF-04 pins its CHECK and adoption trigger) equals the pinned writer map, table for table; STORAGE tables have
-//                          no writer at all.
-//   CF-03 floor per path   every write path, every function that reads pol.review_decision / pol.action_request or a review table, and every
-//                          caller of a review gateway, has a pinned role whose floor is verified in its catalog body: REVIEW (requester refusal +
-//                          distinct-reviewer quorum), OPEN (derived quorum), ADOPT (gate named per path), HELD, AUD, PLATFORM_*, TRANSITION,
-//                          NO_REVIEW_REF, READ (no DML) or TRIGGER (attached and enabled). Private helpers are not executable by an app role
-//                          and every caller of one is itself pinned.
-//   CF-04 trigger floor    the floor triggers (the only floor that also binds a direct writer) exist, are enabled, BEFORE ROW on the pinned events,
-//                          and their bodies carry the floor predicates; no surface trigger is disabled or replica-only; the floor primitives
-//                          (pol.request_fully_approved, pol.quorum_of, pol.require_quorum, aud.effective_independence) keep their bodies.
-//   CF-05 privileges       every surface table is owned by postgres; the only non-owner DML is c10_definer's pinned INSERT (UPDATE on the two
-//                          state tables, column UPDATE on two sas tables); app roles hold none; no role but postgres is superuser/BYPASSRLS; no
-//                          function disables triggers, changes role or alters a table; no rewrite rule or event trigger; SECURITY DEFINER only in
-//                          api (plus three pinned trigger functions).
-//   CF-06 dynamic SQL      every function with dynamic EXECUTE is pinned and read-only (a dynamic write would hide from CF-02).
+// in this file, so an unlisted table, writer or approval reader FAILS until a reviewer classifies it here. Every function body is scanned with
+// its comments removed (outside string literals and dollar quotes), and with quoted identifiers and blanks around a qualifying dot normalised:
+//   CF-01 review surface   every table with a column matching review|approv|adopt|observer|decided_by, or a foreign key into a review table (the
+//                          CORE review and request tables, the platform, resource and inventory review tables, the AUD check and resolution, and
+//                          any table with a word starting 'review' in its name; that set of review tables is itself pinned), each pinned to a class:
+//                          CORE, RECEIPT, CONSUMER, AUD, PLATFORM, STORAGE (no writer), EVIDENCE (review_id is a pinned evidence-artifact FK, not
+//                          a decision) or NAME_ONLY ('preview' columns, pinned exactly, no review FK).
+//   CF-02 write paths      every function whose body INSERTs/UPDATEs/DELETEs/MERGEs/TRUNCATEs a surface or EFFECT table (ops.command_receipt and
+//                          NAME_ONLY excepted: CF-04 pins the receipt's CHECK and adoption trigger) equals the pinned writer map, table for table;
+//                          STORAGE tables have no writer at all. EFFECT is the set of tables the ADOPT, PLATFORM_CONSUMER and HELD paths write
+//                          (directly or through a pinned gateway), discovered and compared with the pinned set (ops.occurrence, the generic
+//                          occurrence log, is the one exclusion), so each effect table's exact writer set is pinned.
+//   CF-03 floor per path   every write path, every function that reads a review table, and every caller of a review gateway or approval primitive
+//                          (pol.effect_approval_valid, pol.request_fully_approved, sas.independent_platform_approval: their callers pinned exactly)
+//                          has a pinned role whose floor is verified in its catalog body: REVIEW (requester refusal + distinct-reviewer quorum),
+//                          OPEN (derived quorum), ADOPT (gate named per path), HELD, AUD, PLATFORM_*, TRANSITION, NO_REVIEW_REF, SYNTHETIC_GENESIS
+//                          (private DEMO fixtures, HELD without the live synthetic marker), RELEASE (returns an unspent reservation only), PLAN (draft
+//                          activation plan only), EVIDENCE_REF, READ (no DML) or TRIGGER (attached and enabled). Private helpers are not executable
+//                          by an app role and every caller of one is itself pinned.
+//   CF-04 trigger floor    the floor triggers (the only floor that also binds a direct writer) exist, are enabled, BEFORE on the pinned events,
+//                          and their bodies carry the floor predicates (sas.require_published_plan_floor's reviewer <> publisher included); no
+//                          surface trigger is disabled or replica-only; the floor primitives keep their bodies.
+//   CF-05 privileges       every surface and effect table is owned by postgres; the only non-owner DML is c10_definer's pinned INSERT / UPDATE /
+//                          column UPDATE; app roles hold none; no role but postgres is superuser/BYPASSRLS; no function disables triggers, changes
+//                          role, alters a table or re-points search_path; no rewrite rule or event trigger; SECURITY DEFINER only in api (plus three
+//                          pinned trigger functions); no view, materialized view or foreign table carries a non-owner write grant or reads a
+//                          surface or effect table (an auto-updatable view would be a write path with no function body).
+//   CF-06 dynamic SQL      every function with dynamic EXECUTE (any form but EXECUTE FUNCTION/PROCEDURE, string literals blanked) is pinned and
+//                          read-only (a dynamic write would hide from CF-02).
+//   CF-07 scan integrity   every plpgsql/sql function runs with search_path exactly pg_catalog or pg_catalog, pg_temp (an unqualified write under a
+//                          widened search_path is invisible to the DML pattern); no two of them share a name and argument count (the census map
+//                          is keyed by name/arity); no function in another procedural language.
 // Regex over function bodies is the census instrument: a harmless rewrite of a floor function fails here on purpose, so that a person re-reads
 // the floor before the pin moves.
+// DISCLOSED RESIDUAL (needs-control): a textual census cannot tell a live gateway call or predicate from one in a dead branch (IF false THEN
+// ... END IF). Behaviour cases cover the review writers (CB-01/02), the review trigger (CB-03), the quorum and state triggers (CB-04), the
+// _adopt_request gateway through a cut-down owning writer (CB-05), R-10 (CB-06) and the gateway call of DefineFiscalPeriod (CB-07). The other
+// adoption, held and platform paths are verified textually only: api.adopt_request, api.publish_chart_of_accounts, api.publish_budget,
+// api.publish_credit_policy, api.reserve_headroom, api.transition_platform_subscription, api.publish_locale_policy (ADOPT); api.activate_profile,
+// api.transition_capability_assignment, api.post_journal (HELD); the PLATFORM_CONSUMER paths; and the trigger predicates not driven by CB-03..05.
+// A dead branch around their gate is not detected here.
 // BEHAVIOUR (representative paths, synthetic data, after the census):
 //   CB-01 the requester cannot review their own TYPED request through api.review_action (42501 reviewer_not_independent), although they hold
 //         ReviewAction; nothing is written; an independent reviewer can.
@@ -54,17 +77,24 @@
 //         the trigger; after the second approval the same writer adopts.
 //   CB-06 R-10: the default mode is ANOTHER_PERSON (DEFAULT); AssignIndependentCheck with the worker as observer is refused (42501); another
 //         member is admitted.
-// FIXTURES. Native wherever a writer exists. NON-NATIVE, disclosed: N-1 grants, memberships and scope decisions inserted by the database owner
-// (as every B02 suite); N-2 the e_fixture owning-domain writer of tests/b02-request-lifecycle-postgres.mjs (created AFTER the census, so it is not
-// part of it); N-3 the CB-03/04/05 direct writes run inside rolled-back transactions.
+//   CB-07 DefineFiscalPeriod (an adoption path whose floor is its gateway call, no trigger on fin.fiscal_period checks the approval): with 1 of 2
+//         approvals the native writer refuses (23514 request_not_approved) and writes no period, receipt or consumption; a fully approved request
+//         is adopted by the same writer (control). Runs last: it arms this throwaway database's synthetic isolation marker and pins a synthetic
+//         ES256 provider key.
+// FIXTURES. Native wherever a writer exists. NON-NATIVE, disclosed: N-1 grants, memberships, scope decisions, the CB-07 legal entity, its ENTITY
+// scope and leaf grant inserted by the database owner (as every B02 suite and tests/b04-s1-postgres.mjs); N-2 e_fixture.adopt_note, a cut-down
+// variant of the owning-domain writer of tests/b02-request-lifecycle-postgres.mjs (not the same writer: it adopts through api._adopt_request and
+// records one row; created AFTER the census, so it is not part of it); N-3 the CB-03/04/05 direct writes run inside rolled-back transactions.
 // CLI: node tests/b02-c045-review-floor-census-postgres.mjs <socket-dir> <database>  -> one receipt JSON {c045_review_floor_census_postgres, failed, tests}
-import {randomUUID as uuid} from 'node:crypto';
+import {randomUUID as uuid,generateKeyPairSync} from 'node:crypto';
+import {SignJWT,importJWK} from 'jose';
 import postgres from 'postgres';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {createApprovalSettingsService} from '../src/approval-settings.ts';
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
 import {seedPlan,world,decideFor,DAY} from './lib-settings-flow.mjs';
 import {supportHarness} from './b02-synthetic-harness.mjs';
+import {provisionIsolation} from './lib-synthetic-root.mjs';
 
 const [socketDir,database]=process.argv.slice(2);
 if(!socketDir||!database)throw new Error('usage: <socket-dir> <database>');
@@ -84,60 +114,99 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const diff=(found,pinned)=>({unpinned:[...found].filter(x=>!pinned.has(x)).sort(),missing:[...pinned].filter(x=>!found.has(x)).sort()});
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
-// ================================================================ pinned census (migrations 001..108) ================================================================
+// ================================================================ pinned census (the whole migration chain) ================================================================
 const CORE=['pol.action_request','pol.approval_stage_assignment','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption','pol.request_transition'];
 const CONSUMER=['fin.account_plan','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
   'pol.settings_adoption','pol.typed_definition_command','pro.capability_assignment_event','pro.capability_transition','sas.entitlement','sas.subscription_term_history',
   'sas.subscription_transition','sas.support_lifecycle_setting','sas.tenant_class_history','tre.credit_policy'];
-const AUD=['aud.discrepancy_resolution','aud.verification_case'];
-const PLATFORM=['pol.capability_registration_review','sas.platform_command_review','sas.resource_degradation_policy','sas.resource_policy_request','sas.resource_policy_review'];
-// tables that reference a review but have no writer function at 108 (held producers; B03/B04/B06 later parts): only the database owner can write them
+const AUD=['aud.discrepancy','aud.discrepancy_correction','aud.discrepancy_resolution','aud.verification_case'];
+// platform-plane reviews and the records that consume them (reviewer <> actor at consumption, or reviewer <> requester at review)
+const PLATFORM=['pol.capability','pol.capability_registration_review','sas.activation_policy_version','sas.independent_provisioning','sas.plan_publication',
+  'sas.platform_command_review','sas.platform_subscription_renewal','sas.resource_degradation_policy','sas.resource_policy_request','sas.resource_policy_review',
+  'sas.synthetic_lane_transition'];
+// tables that reference a review but have no writer function (held producers; B03/B04/B06 later parts): only the database owner can write them
 const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset_source_event_basis','fin.asset_source_member','fin.certified_source_line',
   'fin.consolidation_perimeter','fin.journal','fin.period_allocation_schedule','fin.period_reopen','fin.source_attribution_correction','fin.supplier_claim_recognition_basis',
   'inv.count_adjustment','inv.count_adjustment_line','inv.count_session','inv.fefo_exception','inv.movement_reversal','inv.quality_inspection_review','inv.recall_case',
   'inv.recall_closure_event','inv.recall_disposition_event','inv.recall_scope_revision','mdm.attribute_version','mdm.identity_crosswalk','pay.bank_match_allocation',
-  'pay.payroll_payment_reversal','pay.refund_attribution_correction','pol.configuration_assignment_event','pur.noninvoice_credit_basis','pur.purchase_close',
-  'pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding','sas.owned_portfolio_membership',
-  'sas.platform_activation_review','sas.platform_settlement','tre.commitment_purchase_basis','tre.commitment_restoration_binding','tre.fund_close','tre.funding_plan',
-  'tre.spend_attribution_correction'];
+  'pay.payroll_payment_reversal','pay.refund_attribution_correction','pol.configuration_assignment_event','pur.noninvoice_credit_basis','pur.purchase_advance_case',
+  'pur.purchase_close','pur.purchase_order','pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding',
+  'sas.owned_portfolio_membership','sas.platform_activation_review','sas.platform_configuration_receipt','sas.platform_configuration_source_member',
+  'sas.platform_settlement','tre.commitment_purchase_basis','tre.commitment_restoration_binding','tre.fund_close','tre.funding_plan','tre.spend_attribution_correction'];
+// review_id here is an EVIDENCE ARTIFACT (FK to ops.evidence_artifact), the cited review document of a lifecycle step, not a review decision; pinned
+// column -> referenced table (a change of the FK, or a new matched column, fails CF-01). Their writers are pinned in CF-02 and checked in CF-03.
+const EVIDENCE={'org.business_lifecycle':{review_id:'ops.evidence_artifact'},'org.site_lifecycle':{review_id:'ops.evidence_artifact'},
+  'sas.tenant_lifecycle':{review_id:'ops.evidence_artifact'}};
+// the column pattern matches 'preview': a simulation preview, no review reference (exact matched columns pinned; no FK into a review table)
+const NAME_ONLY={'pol.tracking_version':['preview_id'],'sim.impact_preview':['preview_evidence_id']};
+// EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
+// Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
+// to, no approval meaning) is the only excluded table.
+const EFFECT=['fin.account','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
+  'pro.activation_plan','pro.capability_assignment','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
+const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
-  ...PLATFORM.map(t=>[t,'PLATFORM']),...STORAGE.map(t=>[t,'STORAGE'])]);
+  ...PLATFORM.map(t=>[t,'PLATFORM']),...STORAGE.map(t=>[t,'STORAGE']),...Object.keys(EVIDENCE).map(t=>[t,'EVIDENCE']),...Object.keys(NAME_ONLY).map(t=>[t,'NAME_ONLY']),
+  ...EFFECT.map(t=>[t,'EFFECT'])]);
+const CLASSES=['CORE','RECEIPT','CONSUMER','AUD','PLATFORM','STORAGE','EVIDENCE','NAME_ONLY','EFFECT'];
+// CF-01 column pattern and the review tables a foreign key is followed into (pinned, plus every table whose name has a word starting 'review';
+// 'preview' is not one)
+const REVIEW_COL='(review|approv|adopt|observer|decided_by)';
+const REVIEW_FK=[...CORE,'pol.capability_registration_review','sas.platform_command_review','sas.platform_activation_review','sas.resource_policy_review',
+  'sas.resource_policy_request','inv.quality_inspection_review','aud.verification_case','aud.discrepancy_resolution'];
+const REVIEW_NAMED=['inv.quality_inspection_review','pol.capability_registration_review','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption',
+  'sas.platform_activation_review','sas.platform_command_review','sas.resource_policy_review'];
+// CF-03 discovery: readers of these tables are approval readers
 const REVIEW_TABLES=['pol.review_decision','pol.action_request','sas.platform_command_review','pol.capability_registration_review','sas.resource_policy_review',
-  'sas.resource_policy_request','aud.verification_case','aud.discrepancy_resolution','sas.platform_activation_review'];
+  'sas.resource_policy_request','aud.verification_case','aud.discrepancy_resolution','sas.platform_activation_review','inv.quality_inspection_review'];
 
-// every function that writes a surface table (ops.command_receipt excepted), name/argument-count -> tables
+// every function that writes a surface or effect table (ops.command_receipt and NAME_ONLY excepted), name/argument-count -> tables
 const WRITERS={
   'api._adopt_request/10':['pol.action_request','pol.review_intent_consumption'],
   'api._enforce_native_effect/8':['pol.effect_enforcement'],
   'api._open_request/10':['pol.action_request','pol.approval_stage_assignment','pol.review_intent_binding'],
   'api._provision_business/11':['org.locale_policy'],
   'api._publish_locale/12':['org.locale_policy'],
-  'api.activate_profile/10':['pro.capability_assignment_event','pro.capability_transition'],
+  'api._publish_synthetic_account/5':['fin.account'],
+  'api._publish_synthetic_fiscal_period/4':['fin.fiscal_period'],
+  'api._site_event/14':['org.site_lifecycle'],
+  'api._tenant_transition/15':['sas.tenant_lifecycle'],
+  'api.activate_profile/10':['pro.activation_plan','pro.capability_assignment','pro.capability_assignment_event','pro.capability_transition'],
   'api.adopt_settings/5':['pol.settings_adoption'],
   'api.apply_resource_policy/2':['sas.resource_degradation_policy'],
   'api.apply_support_lifecycle/4':['sas.support_lifecycle_setting'],
   'api.assign_independent_check/8':['aud.verification_case'],
   'api.cast_review/5':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
-  'api.provision_independent_tenant/5':['sas.tenant_class_history'],
-  'api.publish_chart_of_accounts/4':['fin.account_plan'],
+  'api.compose_profile/8':['pro.activation_plan'],
+  'api.define_fiscal_period/4':['fin.fiscal_period'],
+  'api.preview_activation/4':['pro.activation_plan'],
+  'api.provision_independent_tenant/5':['sas.independent_provisioning','sas.tenant_class_history'],
+  'api.publish_budget/4':['tre.budget_envelope'],
+  'api.publish_chart_of_accounts/4':['fin.account','fin.account_plan'],
   'api.publish_credit_policy/4':['tre.credit_policy'],
-  'api.publish_settings/11':['pol.policy_version'],
+  'api.publish_platform_plan/13':['sas.plan_publication','sas.plan_version'],
+  'api.publish_settings/11':['pol.policy_version','pol.settings_publication'],
+  'api.register_capability/9':['pol.capability','pol.capability_dependency'],
   'api.register_definition/7':['pol.registered_definition'],
   'api.register_method_definition/7':['pol.method_definition_command','pol.registered_definition'],
   'api.register_method_definition/8':['pol.registered_definition','pol.typed_definition_command'],
-  'api.renew_platform_subscription/8':['sas.entitlement','sas.subscription_term_history'],
+  'api.release_commitment/4':['ops.committed_effect_slot','ops.effect_binding','tre.commitment_event'],
+  'api.renew_platform_subscription/8':['sas.entitlement','sas.platform_subscription','sas.platform_subscription_renewal','sas.subscription_term_history'],
   'api.request_action/10':['pol.action_request','pol.approval_stage_assignment','pol.review_intent_binding'],
   'api.request_method_definition/11':['pol.method_definition_command'],
   'api.request_method_definition/12':['pol.typed_definition_command'],
   'api.request_resource_policy/8':['sas.resource_policy_request'],
-  'api.resolve_discrepancy/8':['aud.discrepancy_resolution'],
-  'api.retire_pack/6':['pro.capability_assignment_event','pro.capability_transition'],
+  'api.reserve_headroom/4':['ops.committed_effect_slot','ops.effect_binding','tre.commitment_event','tre.spend_commitment'],
+  'api.resolve_discrepancy/8':['aud.discrepancy','aud.discrepancy_correction','aud.discrepancy_resolution'],
+  'api.retire_pack/6':['pro.capability_assignment','pro.capability_assignment_event','pro.capability_transition'],
   'api.review_action/12':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
   'api.review_capability_registration/6':['pol.capability_registration_review'],
   'api.review_platform_command/6':['sas.platform_command_review'],
   'api.review_resource_policy/4':['sas.resource_policy_review'],
-  'api.transition_capability_assignment/11':['pro.capability_assignment_event','pro.capability_transition'],
-  'api.transition_platform_subscription/14':['sas.entitlement','sas.subscription_term_history','sas.subscription_transition'],
+  'api.transition_activation_lane/6':['sas.activation_policy_version','sas.synthetic_lane_transition'],
+  'api.transition_business_lifecycle/11':['org.business_lifecycle'],
+  'api.transition_capability_assignment/11':['pro.capability_assignment','pro.capability_assignment_event','pro.capability_transition'],
+  'api.transition_platform_subscription/14':['sas.entitlement','sas.platform_subscription','sas.subscription_term_history','sas.subscription_transition'],
   'api.transition_request/7':['pol.action_request','pol.approval_stage_assignment','pol.request_transition'],
   'fin._register_chart_definition/8':['pol.registered_definition'],
 };
@@ -152,6 +221,7 @@ const G={
   HELD:/RAISE\s+EXCEPTION\s+'HELD:/,
 };
 const HELD_GATE='api._consume_effect_approval';
+const AUD_TABLE={'api.assign_independent_check/8':'aud.verification_case','api.resolve_discrepancy/8':'aud.discrepancy_resolution'};
 // role -> pinned functions; each role's verifier runs against the catalog
 const ROLE={
   REVIEW:['api.cast_review/5','api.review_action/12'],
@@ -169,10 +239,21 @@ const ROLE={
     'api.register_capability/9'],
   PLATFORM_REVIEW_AHEAD:['api.review_platform_command/6','api.review_capability_registration/6'],
   PLATFORM_RESOURCE:['api.request_resource_policy/8','api.review_resource_policy/4','api.apply_resource_policy/2'],
+  // private DEMO fixtures of the two S1 effects: no app role, no caller, HELD outside a live synthetic isolation marker (b04-s1 F-05/F-10)
+  SYNTHETIC_GENESIS:['api._publish_synthetic_account/5','api._publish_synthetic_fiscal_period/4'],
+  // ReleaseCommitment: returns the unspent remainder of a commitment reserved through the ADOPT-gated ReserveHeadroom (lowers exposure, consumes no
+  // approval); it never writes the commitment or the envelope, and CONSUME (actual spend) is HELD
+  RELEASE:['api.release_commitment/4'],
+  // ComposeProfile / PreviewActivation: draft an activation plan (no capability is assigned); activation itself is ActivateProfile, whose supersede
+  // review is HELD
+  PLAN:['api.compose_profile/8','api.preview_activation/4'],
+  // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
+  EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
   READ:['api.support_lifecycle/3','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_my_requests/3','api.ui_review_queue/3','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   TRIGGER:['aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
-    'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_current_initial_review_membership/0',
+    'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
+    'pol.require_enforcement_current/0',
     'pol.require_genesis_review/0','pol.require_genesis_stage/0','pol.require_genesis_stage_quorum/0','pol.require_initial_owned_review_binding/0',
     'pol.require_live_actor/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_ordinary_review/0','pol.require_ordinary_stage/0',
     'pol.require_request_transition/0','pol.require_request_transition_basis/0','pol.require_settings_publication/0','pol.require_stage_transition/0',
@@ -201,10 +282,20 @@ const ADOPT={
 };
 ROLE.ADOPT=Object.keys(ADOPT);
 const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_effect','api._consume_native_effect_approval','api._consume_effect_approval',
-  'api._require_platform_review','api._publish_locale','api._provision_business','fin._request_chart_definition','fin._register_chart_definition'];
+  'api._require_platform_review','api._publish_locale','api._provision_business','fin._request_chart_definition','fin._register_chart_definition',
+  'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
+// the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
+const PRIMITIVE_CALLERS={
+  'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],
+  'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
+    'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
+    'sas.require_reviewed_support_lifecycle/0'],
+  'sas.independent_platform_approval':['api._require_platform_review/5'],
+};
 // private helpers: never executable by an app role or PUBLIC (only reachable through a pinned caller)
 const PRIVATE=['api._open_request/10','api._adopt_request/10','api._enforce_native_effect/8','api._consume_native_effect_approval/9','api._consume_effect_approval/7',
-  'api._provision_business/11','api._publish_locale/12','fin._request_chart_definition/12','fin._register_chart_definition/8','api._require_platform_review/5'];
+  'api._provision_business/11','api._publish_locale/12','fin._request_chart_definition/12','fin._register_chart_definition/8','api._require_platform_review/5',
+  'api._publish_synthetic_account/5','api._publish_synthetic_fiscal_period/4','api._site_event/14','api._tenant_transition/15'];
 
 // floor triggers: table, trigger, function, BEFORE ROW events (I insert, U update, D delete, T truncate; statement level for D/T), body predicates
 const FLOOR_TRIGGERS=[
@@ -242,6 +333,7 @@ const FLOOR_TRIGGERS=[
     /eff\.mode\s*=\s*'ANOTHER_PERSON'\s+AND\s+e\.origin_actor_id\s+IN\s+\(NEW\.actor_id,\s*c\.worker_id\)/]],
   ['aud.discrepancy_resolution','immutable_discrepancy_resolution','iam.reject_identity_retarget','UDT',[]],
   ['aud.verification_work_kind','guard_separation_floor','aud.guard_separation_floor','UD',[]],
+  ['sas.plan_publication','published_plan_floor','sas.require_published_plan_floor','I',[/rv\.decision\s*<>\s*'APPROVE'\s+OR\s+rv\.reviewer_id\s*=\s*NEW\.publisher_id\s+OR/]],
 ];
 // floor primitives: their bodies are pinned (a weaker primitive weakens every path that calls it)
 const PRIMITIVES={
@@ -258,6 +350,9 @@ const DML_ACL=Object.fromEntries(Object.entries(SURFACE).map(([t,c])=>[t,c==='ST
 for(const t of ['pol.action_request','pol.approval_stage_assignment'])DML_ACL[t]=['c10_definer:INSERT','c10_definer:UPDATE'];
 DML_ACL['sas.entitlement']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
 DML_ACL['sas.subscription_term_history']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(term_end)'];
+for(const t of ['pro.activation_plan','sas.platform_subscription'])DML_ACL[t]=['c10_definer:INSERT','c10_definer:UPDATE'];
+DML_ACL['pro.capability_assignment']=['c10_definer:INSERT','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
+DML_ACL['aud.discrepancy']=['c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // no function opens one (held producer); ResolveDiscrepancy only sets it RESOLVED
 // SECURITY DEFINER outside api (trigger functions that read the settings audit / enforcement history across RLS)
 const DEFINER_OUTSIDE_API=['pol.require_enforcement_current/0','pol.require_settings_audit/0','pol.require_settings_audit_matches/0'];
 // dynamic SQL: read-only existence probes of a registered subject table
@@ -266,22 +361,44 @@ const DYNAMIC={'aud.check_discrepancy/0':/EXECUTE\s+format\('SELECT EXISTS \(SEL
 
 // ================================================================ catalog ================================================================
 const SYS=`n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND n.nspname !~ '^pg_temp' AND n.nspname !~ '^pg_toast'`;
-const FNS=await admin.unsafe(`SELECT n.nspname||'.'||p.proname AS nm, n.nspname||'.'||p.proname||'/'||p.pronargs AS fn, p.prosecdef AS sd, pg_get_userbyid(p.proowner) AS owner,
-    p.prorettype='trigger'::regtype AS trg, l.lanname AS lang, CASE WHEN p.prosqlbody IS NOT NULL THEN pg_get_function_sqlbody(p.oid) ELSE p.prosrc END AS body,
+// Function bodies are scanned AFTER their comments are removed (-- and nested /* */, outside string literals, quoted identifiers and dollar
+// quotes): a commented-out gateway call or predicate does not count. `body` keeps the text (string literals included) for the floor predicates;
+// `norm` also drops the quotes of plain identifiers and the blanks around a qualifying dot (discovery of writes, calls and approval reads);
+// `code` additionally blanks every string literal (the EXECUTE scan, so that a literal 'EXECUTE' is no dynamic SQL).
+const scrub=(src,blank)=>{let o='',i=0;const n=src.length,idc=/[A-Za-z0-9_$]/;
+  while(i<n){const c=src[i],d=src[i+1];
+    if(c==='-'&&d==='-'){const j=src.indexOf('\n',i);i=j<0?n:j;o+=' ';continue;}
+    if(c==='/'&&d==='*'){let depth=1,j=i+2;while(j<n&&depth){if(src[j]==='/'&&src[j+1]==='*'){depth++;j+=2;}else if(src[j]==='*'&&src[j+1]==='/'){depth--;j+=2;}else j++;}i=j;o+=' ';continue;}
+    if(c==="'"){const e=/[eE]/.test(src[i-1]??'')&&!idc.test(src[i-2]??'');let j=i+1;
+      while(j<n){if(e&&src[j]==='\\'){j+=2;continue;}if(src[j]==="'"){if(src[j+1]==="'"){j+=2;continue;}break;}j++;}
+      o+=blank?"''":src.slice(i,j+1);i=j+1;continue;}
+    if(c==='"'){let j=i+1;while(j<n){if(src[j]==='"'){if(src[j+1]==='"'){j+=2;continue;}break;}j++;}o+=src.slice(i,j+1);i=j+1;continue;}
+    if(c==='$'&&!idc.test(src[i-1]??'')){const m=/^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(src.slice(i,i+64));
+      if(m){const e=src.indexOf(m[0],i+m[0].length);const j=e<0?n:e+m[0].length;o+=blank?"''":src.slice(i,j);i=j;continue;}}
+    o+=c;i++;}
+  return o;};
+const normIdent=s=>s.replace(/"([a-z_][a-z0-9_]*)"/g,'$1').replace(/([a-z0-9_])\s*\.\s*([a-z_])/gi,'$1.$2');
+const FNS=await admin.unsafe(`SELECT n.nspname||'.'||p.proname AS nm, n.nspname||'.'||p.proname||'/'||p.pronargs AS fn, p.oid::regprocedure::text AS sig, p.prosecdef AS sd,
+    pg_get_userbyid(p.proowner) AS owner, p.prorettype='trigger'::regtype AS trg, l.lanname AS lang, p.proconfig AS cfg,
+    CASE WHEN p.prosqlbody IS NOT NULL THEN pg_get_function_sqlbody(p.oid) ELSE p.prosrc END AS raw,
     has_function_privilege('c10_app_writer',p.oid,'EXECUTE') AS w_exec, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') AS r_exec,
     (p.proacl IS NULL OR EXISTS (SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0)) AS public_exec
-  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang WHERE ${SYS}`);
+  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang WHERE ${SYS} ORDER BY 2, 3`);
+const SCANNED=new Set(['plpgsql','sql']);
+const DML=/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?("?[a-z_][a-z0-9_]*"?\s*\.\s*"?[a-z_][a-z0-9_]*"?)/gi;
+const CALL=/(?<![a-z0-9_$."])("?[a-z_][a-z0-9_]*"?\s*\.\s*"?[a-z_][a-z0-9_]*"?)\s*\(/gi;
+const qname=s=>s.replace(/["\s]/g,'').toLowerCase();
+for(const f of FNS){f.writes=new Set();f.calls=new Set();
+  const scan=SCANNED.has(f.lang);
+  f.body=scan?scrub(f.raw,false):f.raw;f.norm=scan?normIdent(f.body):'';f.code=scan?normIdent(scrub(f.raw,true)):'';
+  if(!scan)continue;
+  for(const m of f.norm.matchAll(DML))f.writes.add(qname(m[2]));
+  for(const m of f.norm.matchAll(CALL))f.calls.add(qname(m[1]));}
 const BY=new Map(FNS.map(f=>[f.fn,f]));
 const byName=nm=>FNS.filter(f=>f.nm===nm);
-const DML=/(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)/gi;
-const CALL=/\b([a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)\s*\(/gi;
-for(const f of FNS){f.writes=new Set();f.calls=new Set();
-  if(!['plpgsql','sql'].includes(f.lang))continue;
-  for(const m of f.body.matchAll(DML))f.writes.add(m[2].toLowerCase());
-  for(const m of f.body.matchAll(CALL))f.calls.add(m[1].toLowerCase());}
 const callersOf=nm=>FNS.filter(f=>f.calls.has(nm)&&f.nm!==nm).map(f=>f.fn).sort();
 const TRG=await admin.unsafe(`SELECT g.tgrelid::regclass::text AS tbl, g.tgname AS name, n.nspname||'.'||p.proname AS fn, g.tgenabled AS en, g.tgtype AS type
-  FROM pg_trigger g JOIN pg_proc p ON p.oid=g.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace WHERE NOT g.tgisinternal`);
+  FROM pg_trigger g JOIN pg_proc p ON p.oid=g.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace WHERE NOT g.tgisinternal ORDER BY 1, 2`);
 const events=t=>(t&4?'I':'')+(t&16?'U':'')+(t&8?'D':'')+(t&32?'T':'');   // pg_trigger.tgtype bits
 const before=t=>(t&2)===2, rowLevel=t=>(t&1)===1;
 const trigOn=(tbl,name)=>TRG.find(t=>t.tbl===tbl&&t.name===name);
@@ -292,36 +409,70 @@ let ok=false,roleW=null,connW=null;
 try{
 // ================================================================ census ================================================================
 await test('CF-01',async(o,ok)=>{
-  const found=(await admin.unsafe(`SELECT c.oid::regclass::text AS t FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  // a table is on the review surface when a column name matches the pattern or a foreign key leads into a review table: the pinned ones and any
+  // table whose name contains 'review'
+  const rows=await admin.unsafe(`WITH rv AS (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE c.relkind IN ('r','p') AND ${SYS} AND (c.oid::regclass::text = ANY($1) OR c.relname ~ '(^|_)review'))
+    SELECT c.oid::regclass::text AS t,
+      coalesce((SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND a.attname ~ $2),'{}') AS cols,
+      coalesce((SELECT array_agg(DISTINCT k.confrelid::regclass::text ORDER BY k.confrelid::regclass::text) FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f'
+        AND k.confrelid IN (SELECT oid FROM rv)),'{}') AS fks,
+      coalesce((SELECT array_agg(DISTINCT a.attname::text||'>'||k.confrelid::regclass::text ORDER BY a.attname::text||'>'||k.confrelid::regclass::text) FROM pg_constraint k
+        JOIN pg_attribute a ON a.attrelid=k.conrelid AND a.attnum=ANY(k.conkey) WHERE k.conrelid=c.oid AND k.contype='f' AND a.attname ~ $2),'{}') AS col_fks
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE c.relkind IN ('r','p') AND ${SYS} AND (
-      EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND a.attname ~ '(reviewer|approver|approved_by|adopted_by|observer_id)')
-      OR EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f' AND k.confrelid IN ('pol.review_decision'::regclass,'pol.action_request'::regclass))
-      OR c.oid IN ('pol.action_request'::regclass,'pol.review_decision'::regclass,'aud.discrepancy_resolution'::regclass))`)).map(r=>r.t);
-  o.count=found.length;o.classes=Object.fromEntries(['CORE','RECEIPT','CONSUMER','AUD','PLATFORM','STORAGE'].map(c=>[c,Object.values(SURFACE).filter(x=>x===c).length]));
-  const d=diff(new Set(found),new Set(Object.keys(SURFACE)));o.unclassified=d.unpinned;o.vanished=d.missing;
+      EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND a.attname ~ $2)
+      OR EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f' AND k.confrelid IN (SELECT oid FROM rv))
+      OR c.oid IN (SELECT oid FROM rv)) ORDER BY 1`,[REVIEW_FK,REVIEW_COL]);
+  const found=rows.map(r=>r.t);const row=Object.fromEntries(rows.map(r=>[r.t,r]));
+  o.count=found.length;o.classes=Object.fromEntries(CLASSES.map(c=>[c,Object.values(SURFACE).filter(x=>x===c).length]));
+  // EFFECT tables carry no review reference of their own (most are not found here); CF-02 discovers and pins them
+  const expected=new Set(Object.keys(SURFACE).filter(t=>SURFACE[t]!=='EFFECT'));
+  const d=diff(new Set(found),new Set(Object.keys(SURFACE)));o.unclassified=d.unpinned;o.vanished=[...expected].filter(t=>!row[t]).sort();
   ok(d.unpinned.length===0,'every review-surface table is classified (an unlisted table may be a new review or adoption path)');
-  ok(d.missing.length===0,'every pinned surface table still exists');
+  ok(o.vanished.length===0,'every pinned surface table is still on the surface');
+  o.review_named=(await admin.unsafe(`SELECT c.oid::regclass::text AS t FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE c.relkind IN ('r','p') AND ${SYS} AND c.relname ~ '(^|_)review' ORDER BY 1`)).map(r=>r.t);
+  ok(eq(o.review_named,REVIEW_NAMED),'the review tables are exactly the pinned ones (a new review table is classified here first)');
+  o.review_fk_missing=REVIEW_FK.filter(t=>!row[t]);ok(o.review_fk_missing.length===0,'every pinned review table exists');
+  // NAME_ONLY: exactly the pinned matched columns and no foreign key into a review table; EVIDENCE: the matched columns reference exactly the pinned table
+  o.name_only=Object.fromEntries(Object.keys(NAME_ONLY).map(t=>[t,row[t]?{cols:row[t].cols,fks:row[t].fks}:null]));
+  for(const [t,cols] of Object.entries(NAME_ONLY))ok(!!row[t]&&eq(row[t].cols,cols)&&row[t].fks.length===0,t+': a preview column only, no review reference');
+  o.evidence=Object.fromEntries(Object.keys(EVIDENCE).map(t=>[t,row[t]?{cols:row[t].cols,fks:row[t].fks,col_fks:row[t].col_fks}:null]));
+  for(const [t,m] of Object.entries(EVIDENCE))ok(!!row[t]&&eq(row[t].cols,Object.keys(m).sort())&&row[t].fks.length===0
+    &&eq(row[t].col_fks,Object.entries(m).map(([c,r])=>c+'>'+r).sort()),t+': review_id is an evidence artifact, never a review decision');
 });
 
 await test('CF-02',async(o,ok)=>{
+  const pinnedTable=t=>SURFACE[t]&&!['RECEIPT','NAME_ONLY'].includes(SURFACE[t]);
   const found={};
-  for(const f of FNS)for(const t of f.writes)if(SURFACE[t]&&SURFACE[t]!=='RECEIPT')(found[f.fn]??=new Set()).add(t);
+  for(const f of FNS)for(const t of f.writes)if(pinnedTable(t))(found[f.fn]??=new Set()).add(t);
   const got=Object.fromEntries(Object.entries(found).map(([k,v])=>[k,[...v].sort()]));
   o.writers=Object.keys(got).length;
   const d=diff(new Set(Object.keys(got)),new Set(Object.keys(WRITERS)));o.unpinned_writers=d.unpinned.map(k=>k+' -> '+got[k].join(','));o.vanished=d.missing;
-  ok(d.unpinned.length===0,'no write path to a review-surface table outside the pinned census');
+  ok(d.unpinned.length===0,'no write path to a review-surface or effect table outside the pinned census');
   ok(d.missing.length===0,'every pinned writer still exists');
   o.changed_targets=Object.keys(WRITERS).filter(k=>got[k]&&!eq(got[k],[...WRITERS[k]].sort())).map(k=>k+': '+got[k].join(','));
   ok(o.changed_targets.length===0,'each pinned writer writes exactly its pinned tables');
   o.storage_writers=Object.entries(got).filter(([,ts])=>ts.some(t=>SURFACE[t]==='STORAGE')).map(([k])=>k);
   ok(o.storage_writers.length===0,'no function writes a STORAGE table (their producers are held)');
+  // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths, directly or through a pinned gateway they call, are exactly the
+  // surface plus the pinned effect tables (plus the excluded occurrence log); each effect table's writer set is pinned
+  const paths=[...ROLE.ADOPT,...ROLE.PLATFORM_CONSUMER,...ROLE.HELD];
+  const reach=new Set();for(const f of paths){const x=BY.get(f);if(!x)continue;for(const t of x.writes)reach.add(t);
+    for(const g of GATEWAYS)if(x.calls.has(g))for(const y of byName(g))for(const t of y.writes)reach.add(t);}
+  o.effect_reached=[...reach].filter(t=>!SURFACE[t]||SURFACE[t]==='EFFECT').sort();
+  ok(eq(o.effect_reached,[...EFFECT,...EFFECT_EXCLUDED].sort()),'the effect tables of the adoption, platform and held paths are exactly the pinned EFFECT set');
+  const writersOf=t=>Object.entries(got).filter(([,ts])=>ts.includes(t)).map(([k])=>k).sort();
+  o.effect_writers=Object.fromEntries(EFFECT.map(t=>[t,writersOf(t)]));
+  ok(EFFECT.every(t=>o.effect_writers[t].length>0),'every effect table has a pinned writer');
 });
 
 await test('CF-03',async(o,ok)=>{
   // discovery: writers, readers of the review tables and callers of a gateway
   const refRe=new RegExp('\\b('+REVIEW_TABLES.map(esc).join('|')+')\\b','i');
   const found=new Set([...Object.keys(WRITERS).filter(k=>BY.has(k)),
-    ...FNS.filter(f=>['plpgsql','sql'].includes(f.lang)&&(refRe.test(f.body)||GATEWAYS.some(g=>f.calls.has(g)))).map(f=>f.fn)]);
+    ...FNS.filter(f=>SCANNED.has(f.lang)&&(refRe.test(f.norm)||GATEWAYS.some(g=>f.calls.has(g)))).map(f=>f.fn)]);
   // dynamic overloads must not hide: every pinned name/arity must exist exactly once
   const pinned=new Map();for(const [r,fs] of Object.entries(ROLE))for(const f of fs){if(pinned.has(f))throw new Error('pinned twice: '+f);pinned.set(f,r);}
   const d=diff(found,new Set(pinned.keys()));o.discovered=found.size;o.unpinned=d.unpinned;o.vanished=d.missing;
@@ -362,7 +513,7 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ['api.provision_business/11','api.provision_business_hierarchy/4'])chk(calls(f,'api._provision_business')&&![...BY.get(f)?.writes??[]].some(t=>SURFACE[t]&&SURFACE[t]!=='RECEIPT'),f,'writes no review reference itself');
   chk(/'RETIRE_PACK',\s*w\.actor_id,\s*w\.authority_decision_id,\s*NULL,\s*NULL/.test(body('api.retire_pack/6'))&&/'WITHDRAW',\s*p_effective_from,\s*NULL,\s*NULL/.test(body('api.retire_pack/6')),'api.retire_pack/6','review_id NULL');
   chk(privateOk('api._publish_locale/12')&&eq(callersOf('api._publish_locale'),['api.publish_locale_policy/11']),'api._publish_locale/12','private; only publish_locale_policy (ADOPT) calls it');
-  for(const f of ROLE.AUD){const t=WRITERS[f][0];chk(TRG.some(x=>x.tbl===t&&['O','A'].includes(x.en)&&before(x.type)&&rowLevel(x.type)&&(x.type&4)&&/aud\.effective_independence/.test(byName(x.fn)[0]?.body??'')),f,'R-10 trigger on '+t);}
+  for(const f of ROLE.AUD){const t=AUD_TABLE[f];chk(TRG.some(x=>x.tbl===t&&['O','A'].includes(x.en)&&before(x.type)&&rowLevel(x.type)&&(x.type&4)&&/aud\.effective_independence/.test(byName(x.fn)[0]?.body??'')),f,'R-10 trigger on '+t);}
   chk(calls('api._require_platform_review/5','sas.independent_platform_approval'),'api._require_platform_review/5','reviewer <> actor gate');
   for(const f of ROLE.PLATFORM_CONSUMER)chk(f==='api.register_capability/9'?/rv\.reviewer_id\s*=\s*a\.actor_id/.test(body(f)):calls(f,'api._require_platform_review'),f,'consumes a review of another person');
   for(const f of ROLE.PLATFORM_REVIEW_AHEAD)chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'records a review only (independence is checked where it is consumed)');
@@ -374,6 +525,21 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.READ)chk(BY.has(f)&&BY.get(f).writes.size===0&&![...BY.get(f).calls].some(c=>Object.keys(WRITERS).some(w=>w.startsWith(c+'/'))||GATEWAYS.includes(c)),f,'reads only');
   for(const f of ROLE.TRIGGER)chk(TRG.some(t=>t.fn+'/0'===f&&['O','A'].includes(t.en)),f,'attached by an enabled trigger');
   for(const f of PRIVATE)chk(privateOk(f),f,'private (no app role or PUBLIC EXECUTE)');
+  // the approval primitives: every caller pinned exactly
+  for(const [g,cs] of Object.entries(PRIMITIVE_CALLERS)){const got=callersOf(g);o['callers '+g]=got;chk(eq(got,cs),g,'callers are exactly the pinned ones: '+JSON.stringify(diff(new Set(got),new Set(cs))));}
+  // synthetic genesis fixtures: private, uncalled, HELD without a live synthetic isolation marker, the row carries the marker
+  for(const f of ROLE.SYNTHETIC_GENESIS){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');
+    chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f))&&/'(OPEN|ACTIVE)',\s*mk\)/.test(body(f)),f,'HELD outside a live synthetic marker');}
+  // release: only the unspent remainder of an existing reservation, never the commitment or the envelope; CONSUME is HELD
+  const rl=body('api.release_commitment/4');
+  chk(/IF\s+rem\s*<=\s*0\s+THEN\s+RAISE\s+EXCEPTION\s+'commitment_not_reserved'/.test(rl)&&/IF\s+q\s*\?\s*'actual_spend_receipt_id'\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(rl)
+    &&/'RELEASE',\s*rem,\s*sc\.currency,\s*rem,\s*0,\s*NULL\)/.test(rl)&&!callersOf('api.release_commitment').length,'api.release_commitment/4','releases the remainder only; CONSUME HELD');
+  // plans: write the draft plan only, never a capability assignment, and call no writer or gateway
+  for(const f of ROLE.PLAN)chk(!BY.get(f)?.writes.has('pro.capability_assignment')&&![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)||Object.keys(WRITERS).some(w=>w.startsWith(c+'/'))),f,'drafts a plan only');
+  // evidence-cited lifecycle steps: the cited review is a tenant evidence artifact; a resume is never reviewed by its own actor's evidence
+  for(const f of ROLE.EVIDENCE_REF)chk(calls(f,'api._tenant_artifact')&&/api\._tenant_artifact\(p_tenant,\s*p_review\)/.test(body(f)),f,'review_id is a tenant evidence artifact');
+  chk(/RAISE\s+EXCEPTION\s+'tenant_resume_review_not_independent'/.test(body('api._tenant_transition/15')),'api._tenant_transition/15','resume review not the actor\'s own');
+  for(const f of ['api._site_event/14','api._tenant_transition/15'])chk(privateOk(f),f,'private');
   o.violations=bad;ok(bad.length===0,'every path carries its floor');
 });
 
@@ -415,7 +581,8 @@ await test('CF-05',async(o,ok)=>{
   o.app_members=(await admin`SELECT r.rolname||' in '||b.rolname AS m FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member JOIN pg_roles b ON b.oid=m.roleid
     WHERE b.rolname IN ('postgres','c10_definer') ORDER BY 1`).map(x=>x.m);
   if(o.app_members.length)bad.push('members of postgres/c10_definer: '+o.app_members);
-  o.trigger_or_role_changes=FNS.filter(f=>/session_replication_role|DISABLE\s+TRIGGER|ALTER\s+TABLE|SET\s+(LOCAL\s+|SESSION\s+)?ROLE|SET\s+SESSION\s+AUTHORIZATION/i.test(f.body)).map(f=>f.fn);
+  // comments are already gone (scrub), so a commented mention neither counts nor hides; a body that re-points search_path could write unqualified
+  o.trigger_or_role_changes=FNS.filter(f=>/session_replication_role|DISABLE\s+TRIGGER|ALTER\s+TABLE|SET\s+(LOCAL\s+|SESSION\s+)?ROLE|SET\s+SESSION\s+AUTHORIZATION|\bsearch_path\b/i.test(f.norm)).map(f=>f.fn);
   if(o.trigger_or_role_changes.length)bad.push('functions that can switch off the floor: '+o.trigger_or_role_changes);
   o.rules=(await admin.unsafe(`SELECT count(*)::int n FROM pg_rewrite r JOIN pg_class c ON c.oid=r.ev_class JOIN pg_namespace n ON n.oid=c.relnamespace WHERE ${SYS} AND r.ev_type<>'1'`))[0].n;
   o.event_triggers=(await admin`SELECT count(*)::int n FROM pg_event_trigger`)[0].n;
@@ -424,14 +591,47 @@ await test('CF-05',async(o,ok)=>{
   if(!eq(o.definer_outside_api,DEFINER_OUTSIDE_API))bad.push('SECURITY DEFINER outside api: '+o.definer_outside_api);
   o.definer_not_definer_owned=FNS.filter(f=>f.sd&&f.owner!=='c10_definer').map(f=>f.fn);
   if(o.definer_not_definer_owned.length)bad.push('SECURITY DEFINER not owned by c10_definer: '+o.definer_not_definer_owned);
+  // views, materialized views and foreign tables: no non-owner write grant at all, and no view over a surface or effect table (an auto-updatable
+  // view would be a write path that no function body shows)
+  const rel=await admin.unsafe(`SELECT c.oid::regclass::text AS t, c.relkind::text AS k,
+      coalesce((SELECT array_agg(x ORDER BY x) FROM (
+        SELECT pg_get_userbyid(a.grantee)||':'||a.privilege_type AS x FROM aclexplode(c.relacl) a
+         WHERE a.privilege_type IN ('INSERT','UPDATE','DELETE','TRUNCATE') AND a.grantee<>c.relowner
+        UNION SELECT pg_get_userbyid(a.grantee)||':'||a.privilege_type||'('||t.attname||')' FROM pg_attribute t, aclexplode(t.attacl) a
+         WHERE t.attrelid=c.oid AND t.attacl IS NOT NULL AND a.privilege_type IN ('INSERT','UPDATE') AND a.grantee<>c.relowner) s),'{}') AS dml,
+      coalesce((SELECT array_agg(DISTINCT d.refobjid::regclass::text) FROM pg_rewrite r JOIN pg_depend d ON d.classid='pg_rewrite'::regclass AND d.objid=r.oid
+         AND d.refclassid='pg_class'::regclass AND d.refobjid<>c.oid WHERE r.ev_class=c.oid),'{}') AS deps
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('v','m','f') AND ${SYS} ORDER BY 1`);
+  o.views=rel.length;
+  o.writable_views=rel.filter(r=>r.dml.length).map(r=>r.t+' '+r.dml.join(','));
+  if(o.writable_views.length)bad.push('write grants on a view or foreign table: '+o.writable_views);
+  o.views_over_surface=rel.filter(r=>r.deps.some(t=>SURFACE[t])).map(r=>r.t+' over '+r.deps.filter(t=>SURFACE[t]).sort().join(','));
+  if(o.views_over_surface.length)bad.push('views over a surface or effect table: '+o.views_over_surface);
   o.violations=bad;ok(bad.length===0,'only the pinned definer paths can write the surface; nothing can switch the floor off');
 });
 
 await test('CF-06',async(o,ok)=>{
-  const dyn=FNS.filter(f=>f.lang==='plpgsql'&&/\bEXECUTE\s+(?!FUNCTION\b|PROCEDURE\b)/i.test(f.body)).map(f=>f.fn).sort();
+  const EXEC=/\bEXECUTE\b(?!\s+(FUNCTION|PROCEDURE)\b)/gi;   // EXECUTE format(...), EXECUTE(...), EXECUTE 'literal': outside string literals and comments
+  const dyn=FNS.filter(f=>SCANNED.has(f.lang)&&[...f.code.matchAll(EXEC)].length).map(f=>f.fn).sort();
   o.dynamic=dyn;const d=diff(new Set(dyn),new Set(Object.keys(DYNAMIC)));
   ok(d.unpinned.length===0,'no unpinned dynamic SQL (a dynamic write would escape CF-02): '+d.unpinned);
-  for(const [f,re] of Object.entries(DYNAMIC))ok(!BY.has(f)||(re.test(BY.get(f).body)&&[...BY.get(f).body.matchAll(/\bEXECUTE\s+/gi)].length===1),f+' is a read-only existence probe');
+  for(const [f,re] of Object.entries(DYNAMIC))ok(!BY.has(f)||(re.test(BY.get(f).body)&&[...BY.get(f).code.matchAll(EXEC)].length===1),f+' is a read-only existence probe');
+});
+
+await test('CF-07',async(o,ok)=>{
+  // the scan sees what runs: every scanned function resolves names only in pg_catalog (and pg_temp), so a write the DML pattern cannot see as
+  // schema.table (an unqualified name under a widened search_path) cannot reach an application table; and each name/arity is one function, so
+  // the census map never shadows one overload with another
+  const sp=f=>(f.cfg??[]).filter(c=>c.startsWith('search_path=')).map(c=>c.slice(12));
+  o.search_path=Object.entries(FNS.filter(f=>SCANNED.has(f.lang)).reduce((m,f)=>{const k=JSON.stringify(sp(f));m[k]=(m[k]??0)+1;return m;},{})).sort().map(([k,n])=>k+' x'+n);
+  o.bad_search_path=FNS.filter(f=>SCANNED.has(f.lang)&&!(sp(f).length===1&&['pg_catalog','pg_catalog, pg_temp'].includes(sp(f)[0]))).map(f=>f.sig+' '+JSON.stringify(sp(f)));
+  ok(o.bad_search_path.length===0,'every plpgsql/sql function runs with search_path pg_catalog or pg_catalog, pg_temp');
+  const seen={};for(const f of FNS)if(SCANNED.has(f.lang))(seen[f.fn]??=[]).push(f.sig);
+  o.overloads=Object.entries(seen).filter(([,v])=>v.length>1).map(([k,v])=>k+': '+v.join(' | '));
+  ok(o.overloads.length===0,'no two plpgsql/sql functions share a name and argument count');
+  o.other_languages=FNS.filter(f=>!SCANNED.has(f.lang)&&!['internal','c'].includes(f.lang)).map(f=>f.fn+':'+f.lang);
+  ok(o.other_languages.length===0,'no function in another procedural language (its body would not be scanned)');
+  o.scanned=FNS.filter(f=>SCANNED.has(f.lang)).length;
 });
 
 // ================================================================ behaviour ================================================================
@@ -460,7 +660,7 @@ try{
   await H.grant('req','ReviewAction');                       // the requester HOLDS ReviewAction: a refusal below is the independence floor, not missing authority
   await A.grant('asg','AssignIndependentCheck');
   A.seedEvidence=seedEvidence;
-  // N-2: the synthetic owning-domain writer of tests/b02-request-lifecycle-postgres.mjs (created after the census)
+  // N-2: a cut-down variant of the owning-domain writer of tests/b02-request-lifecycle-postgres.mjs (created after the census; not the same writer)
   await admin.unsafe(`CREATE SCHEMA e_fixture;
 CREATE TABLE e_fixture.effect (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, request_id uuid NOT NULL, effect jsonb NOT NULL);
 GRANT USAGE ON SCHEMA e_fixture TO c10_app_writer, c10_definer; GRANT SELECT, INSERT ON e_fixture.effect TO c10_definer;
@@ -481,7 +681,7 @@ GRANT EXECUTE ON FUNCTION e_fixture.adopt_note(text,uuid,uuid,bigint,text,jsonb,
 }catch(e){setupError=(e?.code?e.code+':':'')+(e?.message??e);}
 const needSetup=ok=>ok(!setupError,'setup: '+setupError);
 
-const reqAction=(who,o={})=>w`SELECT * FROM api.request_action(${S(who)},${A.T}::uuid,${A.R}::uuid,${NOTE},${NOTE_PAYLOAD}::jsonb,'synthetic c045 request',
+const reqAction=who=>w`SELECT * FROM api.request_action(${S(who)},${A.T}::uuid,${A.R}::uuid,${NOTE},${NOTE_PAYLOAD}::jsonb,'synthetic c045 request',
   '{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('ra')})`.then(r=>r[0]);
 const info=async id=>(await admin`SELECT r.version::int v, r.payload_hash::text h, r.state, r.requested_by, s.id stage, s.stage_key sk, s.state stage_state,
     s.required_reviewer_count::int q, s.policy_version_id pv, b.route_policy_digest::text rd, coalesce(s.genesis_route_id,s.policy_version_id) route
@@ -573,6 +773,47 @@ await test('CB-06',async(o,ok)=>{needSetup(ok);if(setupError)return;
   o.cases=(await admin`SELECT count(*)::int n FROM aud.verification_case WHERE population_ref=${pop.artifact}`)[0].n;ok(o.cases===0,'nothing written');
   const c=await assign(P.obs);o.independent={independence:c?.independence,mode_source:c?.mode_source};
   ok(c?.independence==='INDEPENDENT'&&c?.mode_source==='DEFAULT','another member is assigned');
+});
+
+// an adoption path whose floor is its gateway call, not a trigger on its table: a dead or removed gateway call is invisible to the census, so the
+// path is driven here. Runs LAST: it arms the synthetic isolation marker of this throwaway database (DefineFiscalPeriod is DEMO-only).
+await test('CB-07',async(o,ok)=>{needSetup(ok);if(setupError)return;
+  const DFP='DefineFiscalPeriod',E=uuid(),ES=uuid();
+  o.marker_live=Boolean(await provisionIsolation(admin,database));
+  // N-1: the legal entity, its ENTITY scope and the leaf grant are inserted by the database owner (as tests/b04-s1-postgres.mjs)
+  await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
+    VALUES (${E},${A.T},1,now(),now(),'Synthetic c045 legal entity',NULL,'XTS','ACTIVE',${'le-c045-'+E.slice(0,8)},'XX',now()-interval '30 days')`;
+  await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${ES},${A.T},'ENTITY',${E},now()-interval '1 day')`;
+  await rt.life.registerActionSubject({authorization:tok('owner'),tenantId:A.T,scopeId:A.R,actionKey:DFP,subjectKind:'NONMONETARY'});
+  await A.grant('req',DFP);
+  await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,valid_to,effect)
+    VALUES (${uuid()},${A.T},1,now(),now(),${A.m.req},${DFP},${ES},now()-interval '1 hour',NULL,'ALLOW')`;
+  // two requests for two periods, both before the provider key is pinned (afterwards every api call must be bound): one with 1 of 2 approvals,
+  // one fully approved (the control)
+  const ask=async pl=>{const r=(await w`SELECT * FROM api.request_action(${S('req')},${A.T}::uuid,${A.R}::uuid,${DFP},${pl}::jsonb,'synthetic c045 fiscal period',
+    '{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('ra')})`)[0];return {pl,id:r.request_id};};
+  const half=await ask({entity_id:E,starts_on:'2031-01-01',ends_on:'2031-01-31'}),full=await ask({entity_id:E,starts_on:'2031-02-01',ends_on:'2031-02-28'});
+  o.quorum=(await info(half.id)).q;ok(o.quorum===2,'DefineFiscalPeriod takes the policy quorum (2)');
+  half.review=(await review('rev1',half.id)).review_id;
+  full.review=(await review('rev1',full.id)).review_id;full.review=(await review('rev2',full.id)).review_id;
+  // DefineFiscalPeriod requires a provider-signed subject: a SYNTHETIC ES256 key pinned here (as tests/lib-b04.mjs), the token bound per transaction
+  const ISS='https://synthetic-idp.invalid/auth/v1',AUD='authenticated',KID='c045-'+uuid().slice(0,8);
+  const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});const j=publicKey.export({format:'jwk'});
+  const signKey=await importJWK({...privateKey.export({format:'jwk'}),alg:'ES256'},'ES256');
+  await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y)
+    VALUES (${ISS},${AUD},${KID},'ES256',${Buffer.from(j.x,'base64url')},${Buffer.from(j.y,'base64url')})`;
+  const token=async k=>new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:KID}).setIssuer(ISS).setAudience(AUD)
+    .setSubject(S(k)).setIssuedAt().setExpirationTime('5m').sign(signKey);
+  const define=async x=>{const t=await token('req');return w.begin(async tx=>{await tx`SELECT * FROM api.bind_subject(${t})`;
+    return (await tx`SELECT * FROM api.define_fiscal_period(${S('req')},${A.T}::uuid,${{...x.pl,review_id:x.review}}::jsonb,${key('dfp')})`)[0];});};
+  const written=async x=>({periods:(await admin`SELECT count(*)::int n FROM fin.fiscal_period WHERE tenant_id=${A.T} AND entity_id=${E} AND starts_on=${x.pl.starts_on}::date`)[0].n,
+    receipts:(await admin`SELECT count(*)::int n FROM ops.command_receipt WHERE request_ref=${x.id}`)[0].n,
+    consumptions:(await admin`SELECT count(*)::int n FROM pol.review_intent_consumption c JOIN pol.review_intent_binding b ON (b.tenant_id,b.id)=(c.tenant_id,c.binding_id)
+      WHERE b.request_id=${x.id}`)[0].n,request:(await admin`SELECT state FROM pol.action_request WHERE id=${x.id}`)[0].state});
+  o.partial=await refusal(()=>define(half));ok(o.partial==='23514:request_not_approved','DefineFiscalPeriod refuses 1 of 2 approvals');
+  o.after_partial=await written(half);ok(eq(o.after_partial,{periods:0,receipts:0,consumptions:0,request:'SUBMITTED'}),'nothing written');
+  const x=await define(full);o.adopted=x?.state;o.after_full=await written(full);
+  ok(x?.state==='OPEN'&&eq(o.after_full,{periods:1,receipts:1,consumptions:1,request:'ADOPTED'}),'the same writer adopts a fully approved request (control)');
 });
 }catch(e){OUT.setup={status:'FAIL',failed:['setup: '+(e?.code?e.code+':':'')+(e?.message??e)]};}
 finally{
