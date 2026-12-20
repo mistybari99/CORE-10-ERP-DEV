@@ -181,7 +181,7 @@ const dev=async(device_key,fp)=>(await call('manager','enroll_device',{principal
 const devices={working:await dev('synthetic-shop-phone','7c'),old:await dev('synthetic-old-tablet','3d')};
 await call('manager','revoke_device',{device_id:devices.old,reason:'Screen broken',effective_at:iso(Date.now()-500)});
 // B02-H: where I work (051). The owner gives the manager a passable "work here" authority through the console; the one grant at the main
-// site's own scope is FIXTURE setup (the console gives grants at the workspace root only, as in ui/tests/ui-b02h-postgres.mjs). The manager
+// site's own scope is FIXTURE setup (set directly so the fixture does not depend on the place picker of the staff screen). The manager
 // then chooses the whole workspace as the place they work, through the console route.
 await call('owner','grant_authority',{subject_id:P.manager,action_key:'SwitchContext',valid_from:iso(Date.now()-1000),valid_to:iso(now+60*D),effect:'ALLOW',delegable:true});
 const [mainScope]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${Demo.T} AND scope_kind='SITE' AND site_id=${main}`;

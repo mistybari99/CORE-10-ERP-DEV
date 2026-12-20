@@ -1952,6 +1952,8 @@ class B03TrIntegration(unittest.TestCase):
     # Control CORE10_Q_BATON_CONTROL_3 C3-08 (D2, D5): the C21 suites of builder PR #97, adapted and extended by Lead 5, are added by their own
     # ADD entries for 106 (K-3 B03-S5-R1, StageOpening r1), after s4w: (migration, suite key, register entry id). Their bytes are the chain.
     C21 = (('106_b03_stage_opening_r1.sql', 'c21ne', 'SA-031'), ('106_b03_stage_opening_r1.sql', 'c21ff', 'SA-032'))
+    # C10-OWNER-MASTER H-17.2 (B02 / B03 catch-up, card #115): Q-D-063-D37 is added by its own ADD entry for 111 (K-3 B03-D37), after c21ff
+    D37 = (('111_b03_d37_capture_authority.sql', 'd37', 'SA-037'),)
 
     def test_q04_01_migrations_byte_identical_and_renumbered(self):
         for new, lane, _, digest in self.TR:
@@ -1964,13 +1966,13 @@ class B03TrIntegration(unittest.TestCase):
                          ['migrations/' + t[0] for t in self.TR])
 
     def test_q04_02_suites_registered_in_order(self):
-        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER] + [t[1] for t in self.C21]
+        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER] + [t[1] for t in self.C21] + [t[1] for t in self.D37]
         self.assertEqual(list(rev_b03_suites('HEAD')), list(rev_b03_suites(EXIT_COMMIT)) + keys)
         problems, view = amendment_view('HEAD')
         self.assertEqual(problems, [])
         self.assertEqual(view['added'], [(k, 'tests/b03-%s-postgres.mjs' % k) for k in keys])
         adds = [e for e in register_entries('HEAD') if e['change'] == 'ADD']
-        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER + self.C21])
+        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER + self.C21 + self.D37])
         self.assertEqual([e['suite'] for e in view['successors']], ['tr001'])
         run_commit = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
         self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
@@ -2017,6 +2019,31 @@ class B03TrIntegration(unittest.TestCase):
         self.assertEqual(mods, [('SA-029', 'tests/b03-s5-postgres.mjs'), ('SA-030', 'tests/b03-exit-postgres.mjs'),
                                 ('SA-033', 'tests/b03-c21ff-postgres.mjs'), ('SA-034', 'tests/b03-c21ff-postgres.mjs'),
                                 ('SA-035', 'tests/b03-c21ff-postgres.mjs')])
+
+    def test_q04_11_d37_suite_and_111(self):
+        # MC04 final 3 Q-D (D37 ACCEPT-MODIFIED), H-17.2: 111 replaces exactly api.capture_occurrence (handed over from B03-S4-R1),
+        # api._publish_synthetic_form_version and ops._form_schema_valid under its own K-3 slice; d37 is added by SA-037 and the frozen s4
+        # suite is amended for 111 by one MODIFY entry; the catch-up record names 111 as what closed Q-D-063-D37
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
+        self.assertEqual((k3['migrations']['111'], k3['may_replace']['B03-D37']),
+                         ('B03-D37', ['api.capture_occurrence', 'api._publish_synthetic_form_version', 'ops._form_schema_valid']))
+        self.assertEqual((k3['handover']['api.capture_occurrence']['from'], k3['handover']['api.capture_occurrence']['to']), ('B03-S4-R1', 'B03-D37'))
+        entries = register_entries('HEAD')
+        for mig, key, sid in self.D37:
+            path = 'tests/b03-%s-postgres.mjs' % key
+            add = [e for e in entries if e['path'] == path and e['change'] == 'ADD']
+            self.assertEqual([(e['id'], e['sha256_before'], e['required_by']) for e in add], [(sid, None, 'migrations/' + mig)], path)
+            self.assertIn('section 3 Q-D D37', add[0]['ruling_section'])
+        mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/111_b03_d37_capture_authority.sql' and e['change'] == 'MODIFY']
+        self.assertEqual(mods, [('SA-038', 'tests/b03-s4-postgres.mjs'), ('SA-039', 'tests/b03-d37-postgres.mjs'), ('SA-040', 'tests/b03-d37-postgres.mjs')])
+        doc = json.loads(head_file('governance/B03.json'))
+        bridge = {o['id'] for o in doc['package_gate']['exit_receipt']['predecessor_bridge']['catch_up_obligations']}
+        prog = doc['catch_up_progress']['entries']
+        self.assertTrue(all(e['id'] in bridge for e in prog), [e['id'] for e in prog])
+        d37 = [e for e in prog if e['id'] == 'Q-D-063-D37']
+        self.assertEqual(len(d37), 1)
+        self.assertEqual(d37[0]['state'], 'CLOSED')
+        self.assertIn('migrations/111_b03_d37_capture_authority.sql', d37[0]['closed_by'])
 
     def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
         """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect
@@ -2113,6 +2140,8 @@ class B03SlicesReceiptGate(unittest.TestCase):
     def test_b03_suite_not_pass(self): self.rejects(lambda r: r['b03_slices_postgres'].__setitem__('b03_exit_postgres', 'fail'))
     def test_b03_s4w_missing(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_s4w_postgres'))  # MC06-INTAKE-0013 (104)
     def test_b03_s4w_entity_case_kept(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s4w_cases'].pop('S4W-ENTITY-SCOPE-REFUSED'))
+    def test_b03_d37_missing(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_d37_postgres'))  # Q-D-063-D37 (111)
+    def test_b03_d37_authority_case_failed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_d37_cases'].__setitem__('D37-01', 'FAIL'))
     def test_b03_s4w_refusal_failed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s4w_cases'].__setitem__('S4W-MEMBERSHIP-REFUSED', 'FAIL'))
     def test_b03_dropped_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_cases'].pop('X-05'))
     def test_b03_unlisted_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1_cases'].__setitem__('S1-99', 'PASS'))
@@ -2347,6 +2376,73 @@ class B03LegacyExitReceipt(unittest.TestCase):
         note = json.loads(head_file('governance/B02.json'))['legacy_exit_successor_2026_12_11']['note']
         for i in ('UI-00', 'DEMO-ENV-r1', 'SYNTHETIC-GENESIS'):
             self.assertIn(i, note, i)
+
+    def _check_catch_up_progress(self, doc):
+        """Generic checks for every catch_up_progress entry (any card that closes a catch-up item) and the exact pins of the card-118 entries."""
+        self.assertIn('catch_up_progress', doc)
+        prog = doc['catch_up_progress']
+        self.assertIn('H-17.3', prog['rule'])
+        bridge = doc['package_gate']['exit_receipt']['predecessor_bridge']['catch_up_obligations']
+        self.assertEqual(len(bridge), 58)
+        self.assertEqual({o['state'] for o in bridge}, {'OPEN_BUILD_NOW'})
+        by_bridge = {o['id']: o for o in bridge}
+        entries = prog['entries']
+        ids = [e['id'] for e in entries]
+        self.assertEqual(len(ids), len(set(ids)), 'duplicate id in catch_up_progress')
+        self.assertTrue(set(ids) <= set(by_bridge), sorted(set(ids) - set(by_bridge)))
+        suites = set(SUITES)
+        for e in entries:
+            self.assertIn(e['state'], ('CLOSED', 'NOT_APPLICABLE'), e['id'])
+            self.assertTrue(e['evidence'] and e['disclosed'], e['id'])
+            if e['state'] == 'CLOSED':
+                self.assertTrue(e['closed_by'], e['id'])
+            for item in e['closed_by']:
+                path = re.sub(r' \([^()]*\)$', '', item)
+                try:
+                    head_file(path)
+                except Exception:
+                    self.fail('%s closed_by path %s does not exist at HEAD' % (e['id'], path))
+                if re.fullmatch(r'tests/b03-[a-z0-9]+-postgres\.mjs', path):
+                    self.assertIn(path, suites, '%s closed_by %s is not a registered B03 suite' % (e['id'], path))
+        # exact pins, only for the entries of card 118
+        mine = [e for e in entries if e['card'].endswith('/issues/118')]
+        want = {'E3-19': 'CLOSED', 'WF-IMPORT': 'CLOSED', 'TR-B': 'CLOSED', 'E3-26': 'CLOSED', 'E3-33': 'CLOSED', 'E3-20': 'CLOSED',
+                'E3-15': 'NOT_APPLICABLE'}
+        self.assertEqual({e['id']: e['state'] for e in mine}, want)
+        c21 = ['migrations/105_b03_rd082_opening_pair.sql', 'migrations/106_b03_stage_opening_r1.sql', 'tests/b03-c21ff-postgres.mjs',
+               'tests/b03-c21ne-postgres.mjs']
+        hw5 = ['migrations/081_b03_hw5_tr_b_rpt.sql', 'tests/b03-hw5-postgres.mjs']
+        pinned = {'E3-19': c21, 'WF-IMPORT': c21, 'TR-B': hw5, 'E3-26': hw5, 'E3-20': hw5,
+                  'E3-33': ['migrations/080_b03_hw4_tr_a_registration.sql', 'tests/b03-hw4-postgres.mjs'], 'E3-15': []}
+        for e in mine:
+            self.assertEqual(e['closed_by'], pinned[e['id']], e['id'])
+            self.assertTrue(e['pull_request'].startswith('https://github.com/mistybari99/CORE-10-ERP-DEV/pull/'), e['id'])
+            if e['state'] == 'NOT_APPLICABLE':
+                self.assertEqual(e['closed_by'], [], e['id'])
+                self.assertTrue(by_bridge[e['id']]['catch_up_part'].startswith('none'), e['id'])
+
+    def test_q04_12_catch_up_closure_118(self):
+        """Card #118 (C10-OWNER-MASTER H-17.3): the closure of B03 catch-up items is recorded in the top-level catch_up_progress, never in
+        package_gate.exit_receipt (its digest is pinned by governance/B04.json). Generic checks hold for every entry (another card's entry may
+        join the list); exact pins apply only to the entries whose card is /issues/118. The bridge still reads OPEN_BUILD_NOW for all 58."""
+        self._check_catch_up_progress(json.loads(head_file('governance/B03.json')))
+
+    def test_q04_13_governance_json_has_no_duplicate_keys(self):
+        """No governance/*.json repeats an object key (json.loads silently keeps the last one, so two branches that each add the same
+        top-level key would merge without a conflict and lose one of them)."""
+        def hook(pairs):
+            keys = [k for k, _ in pairs]
+            dup = sorted({k for k in keys if keys.count(k) > 1})
+            if dup:
+                raise ValueError('duplicate key(s) %s' % dup)
+            return dict(pairs)
+        names = sorted(n for n in git('ls-tree', '--name-only', 'HEAD', 'governance/').split('\n') if n.endswith('.json'))
+        self.assertIn('governance/B03.json', names)
+        for n in names:
+            try:
+                json.loads(head_file(n), object_pairs_hook=hook)
+            except ValueError as ex:
+                self.fail('%s: %s' % (n, ex))
 
     def test_gates_pass_at_head(self):
         for gate in ('exit', 'admission'):

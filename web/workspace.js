@@ -40,6 +40,8 @@ const workAction = { read: 'work_context', rows: r => r.kind === 'ACTION', value
 const workMember = { read: 'work_context', rows: r => r.kind === 'MEMBER', value: r => r.principal_id, label: (r, t) => t('ws.memberLabel', { id: short(r.principal_id) }) };
 const placeIds = r => Object.fromEntries(['entity_id', 'business_id', 'site_id', 'location_id'].filter(f => r[f]).map(f => [f, r[f]]));
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
+// C-001 below the tenant root: the places a root GrantAuthority holder may give authority for (api.ui_grant_places), by name and level.
+const grantPlace = { read: 'grant_places', rows: r => r.kind === 'PLACE', value: r => r.scope_id, label: (r, t) => [r.label, t('ws.value.' + r.scope_kind)].filter(Boolean).join(' · ') };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
 // list.rowActions: commands started from one row (the row fills the id field).
@@ -56,7 +58,9 @@ export const SCREENS = Object.freeze([
       { op: 'grant_authority', fields: [{ name: 'subject_id', type: 'select', source: member }, { name: 'action_key', type: 'select', source: grantable },
         { name: 'effect', type: 'choice', options: ['ALLOW', 'DENY'] }, { name: 'valid_from', type: 'start' }, { name: 'valid_to', type: 'instant' },
         { name: 'delegable', type: 'bool' }] },
-      { op: 'grant_authority_below_root' },
+      { op: 'grant_authority_below_root', fields: [{ name: 'place_id', type: 'select', source: grantPlace }, { name: 'subject_id', type: 'select', source: member },
+        { name: 'action_key', type: 'select', source: grantable }, { name: 'effect', type: 'choice', options: ['ALLOW', 'DENY'] }, { name: 'valid_from', type: 'start' },
+        { name: 'valid_to', type: 'instant' }, { name: 'delegable', type: 'bool' }] },
       // B02-F: AddMember (048). A person is named by id (there is no invitation or person search yet); the writer checks they are active.
       { op: 'add_member', fields: [{ name: 'principal_id', type: 'uuid' }, { name: 'valid_to', type: 'instant', optional: true }] }] },
   { id: 'support', group: 'B02', read: 'support', authority: ['GrantSupport', 'RevokeSupport'],

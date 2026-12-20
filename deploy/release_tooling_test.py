@@ -26,7 +26,10 @@ Run: python3 -m unittest deploy/release_tooling_test.py   (from the repository r
 5. Q-REL-FF (Owner 2026-12-14 08:17; MC06 reviews 6323957893, 6342026201): the two release gates still accept an exact-head
    workflow_dispatch success first; without one, they accept a same-repository pull-request run only when canonical was
    fast-forwarded to exactly its head and one compare response from its tested base, judged whole, lists only product paths
-   (ReleaseGateBehaviour runs each workflow's real gate step against a fake GitHub API)."""
+   (ReleaseGateBehaviour runs each workflow's real gate step against a fake GitHub API).
+6. H-21.7 (Owner yes, E-118; card U5): the generic batch 'next' (GenericBatch) reads the hosted ledger back first, renders N+1..M from it
+   byte-identically to the range N+1-M, refuses a gap, an edited applied migration, a ledger ahead of the commit and an empty batch, reads
+   the ledger back after the commit and refuses a digest mismatch; the apply step refuses any host or user but the DEV project's."""
 import re, subprocess, sys, tempfile, unittest
 from hashlib import sha256
 from pathlib import Path
@@ -374,13 +377,25 @@ APPLY_STEP = """      - name: Apply the batch to Protected DEV in one transactio
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$PGHOST" = %s
+          test "$PGUSER" = postgres.%s
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
           if test "$BATCH" = preview-readback; then
             env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote unit.sql
+          elif test "$BATCH" = next; then
+            env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote deploy/supabase/ledger-readback.sql > ledger-before.jsonl
+            rendered="$(env -u GH_TOKEN -u PGPASSWORD python3 deploy/supabase/render_increment.py next ledger-before.jsonl unit.sql)"
+            read -r unit_sha unit_size range <<< "$rendered"
+            [[ "$unit_sha" =~ ^[0-9a-f]{64}$ && "$range" =~ ^[0-9]+-[0-9]+$ ]]
+            test "$(sha256sum unit.sql | cut -d' ' -f1)" = "$unit_sha"
+            printf 'Batch next = %%s rendered from %%s: sha256 %%s, %%s bytes\\n' "$range" "$COMMIT" "$unit_sha" "$unit_size"
+            env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+            env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote deploy/supabase/ledger-readback.sql > ledger-after.jsonl
+            env -u GH_TOKEN -u PGPASSWORD python3 deploy/supabase/render_increment.py verify ledger-after.jsonl "${range#*-}"
           else
             env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
           fi
-""" % (POOLER_HOST, PROJECT)
+""" % (POOLER_HOST, PROJECT, POOLER_HOST, PROJECT)
 
 class DbApplyWorkflow(DeployWorkflow):
     """Owner 2026-12-10 ("হ্যাঁ, মনে আছে" to the GitHub database path): the batches run from GitHub, nothing else does."""
@@ -397,7 +412,7 @@ class DbApplyWorkflow(DeployWorkflow):
     def test_inputs(self):
         on = self.code.split('\npermissions:', 1)[0] + '\n'
         self.assertIn("      batch:\n        description: the release batch (one transaction)\n        required: true\n        type: choice\n"
-                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104', '105-108', 'preview-readback', 'preview-arm', 'preview-bootstrap']\n", on)
+                      "        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104', '105-108', 'next', 'preview-readback', 'preview-arm', 'preview-bootstrap']\n", on)
         self.assertIn('      commit:\n        description: full SHA of the canonical head, with exact-head b01.yml CI success\n        required: true\n'
                       '        type: string\n', on)
         self.assertEqual(re.findall(r'^      (\w+):', on, re.M), ['batch', 'commit'])   # H-16.3: no Owner input (owner_subject_sha256 removed)
@@ -432,8 +447,11 @@ class DbApplyWorkflow(DeployWorkflow):
             self.assertIn(line, step)
         self.assertEqual(set(re.findall(r'[a-z0-9.-]+\.supabase\.(?:com|co)\b', self.code)), {POOLER_HOST})
         self.assertEqual(set(re.findall(r'postgres\.([a-z]{20})', self.code)), {PROJECT})
+        # H-21.7: the generic batch adds only the read-only ledger read-back (before and after) and the same apply command
+        ledger_read = 'env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote deploy/supabase/ledger-readback.sql > ledger-%s.jsonl'
         self.assertEqual([l.strip() for l in step.splitlines() if 'node ' in l], ['env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote unit.sql',
-                                                                               'env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
+                                                                               ledger_read % 'before', 'env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql',
+                                                                               ledger_read % 'after', 'env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql'])
         for word in ('psql', 'curl', 'wrangler', 'PGPASSWORD=', '$PGPASSWORD', 'toJSON', 'GITHUB_ENV', 'defaults:'):
             self.assertNotIn(word, self.code, word)
         self.assertRegex(self.code, r'permissions:\n  contents: read\n  actions: read\n')
@@ -781,6 +799,39 @@ ARM_PIN = '__DEPLOYMENT_COMMIT__'
 # H-13.5 batch 105-108 (105/106 the B03 C21 opening pair, 107 the hosted demo marker of PR #105 head c399fd2, 108 the setup-action
 # registry of PR #110 head 9855653): rendered by render_increment.py from this tree.
 BATCH_105_108 = ('105-108', 'cfafd4fad82446e48b20547bf424fad540faa550b48cfc30b751b9e3e891c606', 132540)
+# control H-16.14 (card #124): migrations numbered above the pinned 105-108 batch must be listed as pending in governance/B04.json
+PINNED_TOP = int(BATCH_105_108[0].split('-')[1])   # 108, the top of the pinned hosted batch
+
+def migration_names():
+    # every *.sql file, as render_increment.py and release-check.py take them (numbered by name[:3]), not only well-formed names
+    return sorted(f.name for f in (root/'migrations').glob('*.sql'))
+
+def migration_numbers():
+    return [n[:3] for n in migration_names()]
+
+def preview_pending_migrations():
+    import json
+    return json.loads((root/'governance'/'B04.json').read_text())['demo_and_preview'].get('preview_pending_migrations')
+
+def pending_migration_problems(numbers, pending):
+    """Every migration number above PINNED_TOP is in pending; every pending number is above PINNED_TOP and has a file; pending is a sorted
+    list of unique three-digit strings."""
+    bad = []
+    if not (isinstance(pending, list) and all(isinstance(n, str) and len(n) == 3 and n.isdigit() for n in pending)
+            and pending == sorted(set(pending))):
+        return ['preview_pending_migrations is not a sorted list of unique three-digit strings']
+    for n in pending:
+        if int(n) <= PINNED_TOP:
+            bad.append('preview_pending_migrations lists %s, which is not above %d' % (n, PINNED_TOP))
+        elif n not in numbers:
+            bad.append('preview_pending_migrations lists %s but migrations/ has no such file' % n)
+    if len(numbers) != len(set(numbers)):
+        bad.append('duplicate migration number: %s' % sorted({n for n in numbers if numbers.count(n) > 1}))
+    for n in numbers:
+        if n.isdigit() and int(n) > PINNED_TOP and n not in pending:
+            bad.append('migration %s is above %d but not in preview_pending_migrations' % (n, PINNED_TOP))
+    return bad
+
 PREVIEW_TEMPLATES = {'preview-readback': PREVIEW_READBACK, 'preview-arm': PREVIEW_ARM, 'preview-bootstrap': PREVIEW_BOOTSTRAP}
 
 class PreviewWorkflow(unittest.TestCase):
@@ -832,9 +883,45 @@ class PreviewWorkflow(unittest.TestCase):
         arg, digest, size = BATCH_105_108
         self.assertIn(f'            105-108) range={arg}; want={digest}; size={size} ;;\n', self.steps[3])
         self.assertNotIn('105-107', self.text)
-        self.assertEqual(sorted(f.name[:3] for f in (root/'migrations').glob('10[5-9]_*.sql')), ['105', '106', '107', '108'])
+        self.assertEqual(sorted(f.name[:3] for f in (root/'migrations').glob('10[5-8]_*.sql')), ['105', '106', '107', '108'])
         data = render(arg)
         self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size))
+
+    def test_migrations_above_108_are_listed_pending(self):
+        # control H-16.14 (card #124): the tripwire that every migration after 104 is in a pinned hosted batch stays as strict as the old
+        # glob(10[5-9]) line. 105-108 are the pinned batch above; every migration file numbered above 108 must be listed in
+        # governance/B04.json demo_and_preview.preview_pending_migrations (not yet in a pinned hosted batch; the hosted batch for them is
+        # needs-owner NO-3, C-34), and every listed number must have its file. The Integrator removes numbers only in the PR that adds
+        # their pinned batch; each migration PR adds its own number.
+        pending = preview_pending_migrations()
+        self.assertEqual(pending_migration_problems(migration_numbers(), pending), [])
+
+    def test_pending_migration_tripwire_refuses(self):
+        # H-16.14 fail-first cases for the check above, on stand-in lists (no file is touched)
+        on_main = ['103', '104', '105', '106', '107', '108']
+        self.assertEqual(pending_migration_problems(on_main, []), [])
+        self.assertEqual(pending_migration_problems(on_main + ['109'], ['109']), [])
+        self.assertEqual(pending_migration_problems(on_main + ['109', '110'], ['109', '110']), [])
+        self.assertEqual(pending_migration_problems(on_main + ['109'], []), ['migration 109 is above 108 but not in preview_pending_migrations'])
+        self.assertEqual(pending_migration_problems(on_main + ['109', '110'], ['109']),
+                         ['migration 110 is above 108 but not in preview_pending_migrations'])
+        self.assertEqual(pending_migration_problems(on_main, ['109']), ['preview_pending_migrations lists 109 but migrations/ has no such file'])
+        self.assertEqual(pending_migration_problems(on_main + ['109', '109'], ['109']), ["duplicate migration number: ['109']"])
+        for bad in (['108'], ['107'], ['105']):   # a pinned or older number may not be listed as pending
+            self.assertIn('preview_pending_migrations lists %s, which is not above 108' % bad[0], pending_migration_problems(on_main, bad))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings',
+                      pending_migration_problems(on_main + ['109', '110'], ['110', '109']))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings',
+                      pending_migration_problems(on_main + ['109'], ['109', '109']))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings', pending_migration_problems(on_main + ['109'], [109]))
+        self.assertIn('preview_pending_migrations is not a sorted list of unique three-digit strings', pending_migration_problems(on_main, None))
+        # the real files: every *.sql name in migrations/ starts NNN_, and the numbers run 001, 002, ... with no gap or duplicate
+        # (tools/migrate.py refuses a non-contiguous chain too)
+        names = migration_names()
+        self.assertEqual([n for n in names if not re.match(r'^\d{3}_', n)], [])
+        nums = migration_numbers()
+        self.assertEqual(nums, ['%03d' % i for i in range(1, len(nums) + 1)])
+        self.assertTrue({'105', '106', '107', '108'} <= set(nums))
 
     def test_preview_units_rendered_as_pinned(self):
         sha = 'c0ffee04' * 5
@@ -864,11 +951,14 @@ class PreviewWorkflow(unittest.TestCase):
     def test_preview_readback_runs_only_readonly_query(self):
         options = re.search(r"options: \[(.*)\]", self.text).group(1).replace("'", '').split(', ')
         apply = self.script(self.steps[4])
-        self.assertEqual(self.text.count('readonly-query.mjs'), 2)   # the header comment and the one command
-        for batch in options:
+        # the header comments (H-13.5, H-21.7), the one preview command, the generic batch's two ledger read-backs and its render-step --check
+        self.assertEqual(self.text.count('readonly-query.mjs'), 6)
+        self.assertEqual(self.text.count('readonly-query.mjs --remote unit.sql'), 1)
+        for batch in [o for o in options if o != 'next']:   # 'next': GenericBatch.test_apply_step_next
             with tempfile.TemporaryDirectory() as d:
                 log = Path(d)/'log'
-                env = {'PATH': self.stubs(d), 'BATCH': batch, 'COMMIT': 'c0ffee05' * 5, 'STUB_LOG': str(log), 'GITHUB_REPOSITORY': 'x/y', 'GH_TOKEN': 't'}
+                env = {'PATH': self.stubs(d), 'BATCH': batch, 'COMMIT': 'c0ffee05' * 5, 'STUB_LOG': str(log), 'GITHUB_REPOSITORY': 'x/y', 'GH_TOKEN': 't',
+                       'PGHOST': POOLER_HOST, 'PGUSER': 'postgres.' + PROJECT}
                 r = subprocess.run(['bash', '-c', apply], capture_output=True, text=True, cwd=d, env=env)
                 ran = log.read_text().splitlines()
             self.assertEqual(r.returncode, 0, (batch, r.stderr))
@@ -918,6 +1008,212 @@ class PreviewWorkflow(unittest.TestCase):
             self.assertEqual(r.stdout.split(), [sha256(data).hexdigest(), str(len(data))])
             r = subprocess.run([sys.executable, str(RENDER_PREVIEW), 'arm', 'nothex', str(Path(d)/'b.sql')], capture_output=True, text=True)
             self.assertEqual(r.returncode, 1); self.assertFalse((Path(d)/'b.sql').exists())
+
+LEDGER_READBACK = root/'deploy/supabase/ledger-readback.sql'
+
+def ledger_jsonl(upto, skip=(), edit=(), row_over=None):
+    """The hosted ledger 001..upto as readonly-query.mjs prints ledger-readback.sql: one JSON line {"result": 1, "row": {...}} per row: the SELECT
+    is statement 1 of the unit (statement 0 is BEGIN READ ONLY, which returns no rows), as a run against local PostgreSQL 16 printed."""
+    import json
+    rows = []
+    for f in MIGRATIONS[:upto]:
+        i = int(f.name[:3])
+        if i in skip: continue
+        row = {'sequence': i, 'name': f.name, 'sha256': sha256(f.read_bytes()).hexdigest() if i not in edit else sha256(b'edited').hexdigest()}
+        rows.append(json.dumps({'result': 1, 'row': {**row, **(row_over or {}).get(i, {})}}))
+    return ''.join(l + '\n' for l in rows)
+
+class GenericBatch(unittest.TestCase):
+    """H-21.7 (Owner yes, E-118; card U5): db-apply's generic batch 'next' applies the next contiguous unapplied migrations N+1..M (M the reviewed
+    commit's last file) onto the hosted ledger read back first, in one transaction, DEV only. Fail-first: render_increment.py had no 'next' or
+    'verify' mode and the workflow had no 'next' batch, so every test here failed on the base."""
+    LAST = len(MIGRATIONS)
+
+    def test_readback_rows_must_be_the_select_statement(self):
+        # Review of #194 (SHOULD, confirmed on local PostgreSQL 16): readonly-query.mjs numbers results by statement, so the ledger rows
+        # are result 1 (BEGIN READ ONLY is result 0). A row from any other statement index is refused.
+        import json, tempfile
+        good = ledger_jsonl(3).splitlines()
+        for bad in (json.dumps({**json.loads(good[0]), 'result': 0}), json.dumps({**json.loads(good[0]), 'result': 2})):
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d)/'l.jsonl').write_text('\n'.join([bad] + good[1:]) + '\n')
+                r = subprocess.run([sys.executable, str(RENDER), 'verify', str(Path(d)/'l.jsonl'), '3'], capture_output=True, text=True)
+                self.assertNotEqual(r.returncode, 0); self.assertIn('row malformed', r.stderr)
+
+    def run_mode(self, mode, ledger, arg=None, tree=None):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d)/'ledger.jsonl').write_text(ledger)
+            out = Path(d)/'unit.sql'
+            render = RENDER if tree is None else Path(tree)/'deploy/supabase/render_increment.py'
+            r = subprocess.run([sys.executable, str(render), mode, str(Path(d)/'ledger.jsonl'), str(out) if arg is None else arg],
+                               capture_output=True, text=True)
+            r.unit = out.read_bytes() if out.exists() else None
+        return r
+
+    def assertRefused(self, r, why):
+        self.assertNotEqual(r.returncode, 0, r.stdout); self.assertIsNone(r.unit); self.assertIn(why, r.stderr)
+        self.assertEqual(r.stdout, '')
+
+    def test_happy_path_renders_the_next_contiguous_set(self):
+        for applied in (104, 108 - 1, 57, 36):
+            if applied >= self.LAST: continue
+            r = self.run_mode('next', ledger_jsonl(applied))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            want = render(f'{applied+1}-{self.LAST}')   # byte-identical to the explicit range, which the pinned-batch tests check
+            self.assertEqual(r.unit, want, applied)
+            self.assertEqual(r.stdout.split(), [sha256(want).hexdigest(), str(len(want)), f'{applied+1}-{self.LAST}'])
+            # the rollback point: the hosted ledger before the apply, with a digest of its listing
+            self.assertRegex(r.stderr, rf'^rollback point: hosted ledger 001-{applied:03d}, listing sha256 [0-9a-f]{{64}}\n$')
+            unit = r.unit.decode()   # the unit re-asserts the exact ledger 001..N with every checksum inside its one transaction
+            self.assertIn(f"THEN RAISE EXCEPTION 'expected exactly {applied} migrations'", unit)
+            for f in MIGRATIONS[:applied]:
+                self.assertEqual(unit.count(f"name='{f.name}' AND sha256='{sha256(f.read_bytes()).hexdigest()}'"), 1)
+        # on the ledger that ends at 104, 'next' is exactly the pinned 105-108 batch (this tree ends at 108)
+        if self.LAST == 108:
+            self.assertEqual(sha256(self.run_mode('next', ledger_jsonl(104)).unit).hexdigest(), BATCH_105_108[1])
+
+    def test_gap_refused(self):
+        for skip in ((50,), (1,), (103,)):   # 104 present, an earlier one missing
+            self.assertRefused(self.run_mode('next', ledger_jsonl(104, skip=skip)), 'gap in the hosted ledger')
+        dup = ledger_jsonl(104) + ledger_jsonl(104).splitlines(True)[-1]   # a repeated row is not 1..N either
+        self.assertRefused(self.run_mode('next', dup), 'gap in the hosted ledger')
+        out_of_order = ''.join(reversed(ledger_jsonl(104).splitlines(True)))
+        self.assertRefused(self.run_mode('next', out_of_order), 'gap in the hosted ledger')
+
+    def test_gap_in_the_reviewed_tree_refused(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(root/'deploy', Path(d)/'deploy'); shutil.copytree(root/'migrations', Path(d)/'migrations')
+            last = MIGRATIONS[-1]; (Path(d)/'migrations'/last.name).rename(Path(d)/'migrations'/f'{int(last.name[:3])+1:03d}{last.name[3:]}')
+            self.assertRefused(self.run_mode('next', ledger_jsonl(self.LAST - 4), tree=d), 'not contiguous')
+
+    def test_edited_applied_migration_refused(self):
+        for edited in (1, 60, 104):
+            self.assertRefused(self.run_mode('next', ledger_jsonl(104, edit=(edited,))), f'applied migration {edited:03d} edited')
+        renamed = ledger_jsonl(104, row_over={77: {'name': '077_renamed.sql'}})
+        self.assertRefused(self.run_mode('next', renamed), 'applied migration 077 edited')
+        # the reviewed file changed after it was applied (the ledger keeps the applied digest)
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(root/'deploy', Path(d)/'deploy'); shutil.copytree(root/'migrations', Path(d)/'migrations')
+            f = Path(d)/'migrations'/MIGRATIONS[99].name; f.write_text(f.read_text() + '\n-- edited after it was applied\n')
+            self.assertRefused(self.run_mode('next', ledger_jsonl(104), tree=d), 'applied migration 100 edited')
+
+    def test_ahead_empty_and_malformed_refused(self):
+        import json
+        self.assertRefused(self.run_mode('next', ledger_jsonl(self.LAST)), 'nothing to apply')
+        extra = ledger_jsonl(self.LAST) + json.dumps({'result': 1, 'row': {'sequence': self.LAST + 1, 'name': 'x.sql', 'sha256': '0' * 64}}) + '\n'
+        self.assertRefused(self.run_mode('next', extra), 'ahead of the reviewed commit')
+        self.assertRefused(self.run_mode('next', ''), 'expected 37 <= N <= M')
+        self.assertRefused(self.run_mode('next', ledger_jsonl(20)), 'expected 37 <= N <= M')   # below the released bundle: not this path
+        good = ledger_jsonl(104).splitlines()
+        for bad in ('not json', '[]', json.dumps({'result': 0, 'row': json.loads(good[0])['row']}), json.dumps({'result': True, 'row': json.loads(good[0])['row']}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'sequence': '1'}}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'sequence': True}}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'sha256': 'A' * 64}}),
+                    json.dumps({'result': 1, 'row': {**json.loads(good[0])['row'], 'applied_at': 'x'}}),
+                    json.dumps({'result': 1, 'row': json.loads(good[0])['row'], 'more': 1})):
+            r = self.run_mode('next', '\n'.join([bad] + good[1:]) + '\n')
+            self.assertNotEqual(r.returncode, 0, bad); self.assertIsNone(r.unit, bad)
+
+    def test_digest_mismatch_on_read_back_refused(self):
+        r = self.run_mode('verify', ledger_jsonl(self.LAST), str(self.LAST))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stdout, rf'^ledger read back: 001-{self.LAST:03d}, every digest equal to the reviewed file; listing sha256 [0-9a-f]{{64}}\n$')
+        for ledger, why in ((ledger_jsonl(self.LAST, edit=(self.LAST,)), f'applied migration {self.LAST:03d} edited'),
+                            (ledger_jsonl(self.LAST, edit=(1,)), 'applied migration 001 edited'),
+                            (ledger_jsonl(self.LAST - 1), f'ledger read back at {self.LAST-1:03d}, expected {self.LAST:03d}'),
+                            (ledger_jsonl(self.LAST, skip=(self.LAST - 1,)), 'gap in the hosted ledger')):
+            r = self.run_mode('verify', ledger, str(self.LAST))
+            self.assertNotEqual(r.returncode, 0); self.assertIn(why, r.stderr); self.assertEqual(r.stdout, '')
+        for bad in ('0', '-1', 'x', ''):
+            self.assertNotEqual(self.run_mode('verify', ledger_jsonl(self.LAST), bad).returncode, 0, bad)
+
+    def test_pinned_batches_unchanged(self):
+        # the range mode is unchanged: every pinned batch still renders its pinned unit, and the workflow still lists and pins each
+        for arg, digest, size in [*BATCHES.values(), BATCH_105_108]:
+            data = render(arg)
+            self.assertEqual((sha256(data).hexdigest(), len(data)), (digest, size), arg)
+
+    # ---- the workflow's own steps, run against stand-ins (npm, gh and node stubbed; render_increment.py runs for real)
+    def setUp(self):
+        self.pw = PreviewWorkflow('test_arm_template'); self.pw.setUp()
+
+    def test_render_step_pins_the_read_back_unit(self):
+        step = self.pw.steps[3]
+        data = LEDGER_READBACK.read_bytes()
+        self.assertIn(f'            next) ledger_want={sha256(data).hexdigest()}; ledger_size={len(data)} ;;\n', step)
+        r = subprocess.run(['node', str(READONLY), '--check', str(LEDGER_READBACK)], capture_output=True, text=True, cwd=root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('SELECT sequence, name, sha256 FROM foundation.migration ORDER BY sequence;', LEDGER_READBACK.read_text())
+        with tempfile.TemporaryDirectory() as d:
+            r, unit = self.pw.run_render('next', extra_env={'STUB_LOG': str(Path(d)/'log')})
+            self.assertEqual(r.returncode, 0, r.stderr); self.assertIsNone(unit)   # nothing is rendered without the hosted ledger
+            self.assertEqual((Path(d)/'log').read_text(), 'node deploy/supabase/readonly-query.mjs --check deploy/supabase/ledger-readback.sql\n')
+            r, unit = self.pw.run_render('next', tamper='deploy/supabase/ledger-readback.sql', extra_env={'STUB_LOG': str(Path(d)/'log2')})
+            self.assertNotEqual(r.returncode, 0); self.assertFalse((Path(d)/'log2').exists())
+
+    def run_apply(self, batch, before='', after='', **env_over):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            shutil.copytree(root/'deploy', Path(d)/'deploy'); shutil.copytree(root/'migrations', Path(d)/'migrations')
+            (Path(d)/'before.jsonl').write_text(before); (Path(d)/'after.jsonl').write_text(after)
+            # the node stand-in logs each call; a ledger read-back prints the before ledger the first time and the after ledger the second
+            node = ('printf "node %s\\n" "$*" >> "$STUB_LOG"\n'
+                    'if [[ "$*" == *ledger-readback.sql ]]; then if test -e "$STUB_LOG.read"; then cat after.jsonl; else touch "$STUB_LOG.read"; cat before.jsonl; fi; fi')
+            log = Path(d)/'log'
+            env = {'PATH': self.pw.stubs(d, node=node), 'BATCH': batch, 'COMMIT': 'c0ffee07' * 5, 'STUB_LOG': str(log), 'GITHUB_REPOSITORY': 'x/y',
+                   'GH_TOKEN': 't', 'PGHOST': POOLER_HOST, 'PGUSER': 'postgres.' + PROJECT, 'PGPASSWORD': 'stand-in', **env_over}
+            r = subprocess.run(['bash', '-c', self.pw.script(self.pw.steps[4])], capture_output=True, text=True, cwd=d, env=env)
+            r.ran = log.read_text().splitlines() if log.exists() else []
+            r.unit = (Path(d)/'unit.sql').read_bytes() if (Path(d)/'unit.sql').exists() else None
+        return r
+
+    READ = 'node deploy/supabase/readonly-query.mjs --remote deploy/supabase/ledger-readback.sql'
+    APPLY = 'node deploy/supabase/apply-simple.mjs --remote unit.sql'
+
+    def test_apply_step_next(self):
+        r = self.run_apply('next', ledger_jsonl(104), ledger_jsonl(self.LAST))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.ran, [self.READ, self.APPLY, self.READ])
+        self.assertEqual(r.unit, render(f'105-{self.LAST}'))
+        self.assertIn(f'Batch next = 105-{self.LAST} rendered from {"c0ffee07" * 5}: sha256 {sha256(r.unit).hexdigest()}, {len(r.unit)} bytes', r.stdout)
+        self.assertIn('rollback point: hosted ledger 001-104, listing sha256 ', r.stderr)
+        self.assertIn(f'ledger read back: 001-{self.LAST:03d}, every digest equal to the reviewed file', r.stdout)
+
+    def test_apply_step_next_refusals(self):
+        # refused before the apply: nothing is sent (the only call is the read-only read-back)
+        for before in (ledger_jsonl(104, skip=(60,)), ledger_jsonl(104, edit=(60,)), ledger_jsonl(self.LAST), ''):
+            r = self.run_apply('next', before, ledger_jsonl(self.LAST))
+            self.assertNotEqual(r.returncode, 0); self.assertEqual(r.ran, [self.READ]); self.assertIsNone(r.unit)
+        # a digest mismatch (or a short ledger) on the read-back after the commit fails the run
+        for after in (ledger_jsonl(self.LAST, edit=(self.LAST,)), ledger_jsonl(104), ''):
+            r = self.run_apply('next', ledger_jsonl(104), after)
+            self.assertNotEqual(r.returncode, 0); self.assertEqual(r.ran, [self.READ, self.APPLY, self.READ])
+            self.assertNotIn('ledger read back: ', r.stdout)
+
+    def test_non_dev_target_refused(self):
+        # the apply step refuses any host or user other than the DEV project's before it reads or sends anything, for every batch
+        options = re.search(r"options: \[(.*)\]", self.pw.text).group(1).replace("'", '').split(', ')
+        self.assertIn('next', options)
+        for batch in options:
+            for over in ({'PGUSER': 'postgres.abcdefghijklmnopqrst'}, {'PGHOST': 'aws-0-us-east-1.pooler.supabase.com'}, {'PGUSER': 'postgres'},
+                         {'PGHOST': ''}):
+                r = self.run_apply(batch, ledger_jsonl(104), ledger_jsonl(self.LAST), **over)
+                self.assertNotEqual(r.returncode, 0, (batch, over)); self.assertEqual(r.ran, [], (batch, over))
+
+    def test_other_ref_refused(self):
+        # the protected path: the shared gate (pinned verbatim, DbApplyWorkflow.test_gate_first_and_exact) refuses any other ref
+        g = ReleaseGateBehaviour('test_dispatch_positive')
+        data = g.world(dispatch=True)
+        import json
+        for ref, ok in (('refs/heads/ccr-8b686ba2-vitt45', True), ('refs/heads/task/u5-generic-db-batch', False), ('refs/tags/x', False)):
+            with tempfile.TemporaryDirectory() as d:
+                Path(d, 'gh').write_text(FAKE_GH); Path(d, 'gh').chmod(0o755); Path(d, 'data.json').write_text(json.dumps(data))
+                env = {'PATH': d + ':/usr/bin:/bin', 'FAKE_GH_DATA': str(Path(d, 'data.json')), 'COMMIT': g.C, 'GITHUB_SHA': g.C,
+                       'GITHUB_REPOSITORY': g.REPO, 'GITHUB_REPOSITORY_ID': str(g.RID), 'GITHUB_REF': ref, 'RUNNER_ENVIRONMENT': 'github-hosted', 'GH_TOKEN': 'unused'}
+                r = subprocess.run(['bash', '-c', g.gate(DB_WORKFLOW)], env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode == 0, ok, ref)
 
 class ReleaseRehearsal(unittest.TestCase):
     """Q03: what deploy/release-check.py (run by b01.yml) rehearses, and the Worker request matrix (PDP-2)."""
