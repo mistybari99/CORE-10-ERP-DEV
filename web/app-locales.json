@@ -283,6 +283,48 @@
    "BN": "ফিরে যান",
    "ENG_BNG": "Back"
   },
+  "ap.readPending": {
+   "type": "label",
+   "terms": [],
+   "EN": "Could not read this information yet",
+   "BN": "এই তথ্য এখনো আনা যায়নি",
+   "ENG_BNG": "এই তথ্য এখনো আনা যায়নি"
+  },
+  "ap.pending.businesses": {
+   "type": "label",
+   "terms": [],
+   "EN": "The business and site list is pending.",
+   "BN": "ব্যবসা ও শাখার তালিকা আসা বাকি।",
+   "ENG_BNG": "Business ও Site-এর তালিকা আসা বাকি।"
+  },
+  "ap.pending.reviews": {
+   "type": "label",
+   "terms": [],
+   "EN": "The approval list is pending.",
+   "BN": "অনুমোদনের তালিকা আসা বাকি।",
+   "ENG_BNG": "Approval-এর তালিকা আসা বাকি।"
+  },
+  "ap.pending.data": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waiting for the latest records.",
+   "BN": "সর্বশেষ তথ্য আসা বাকি।",
+   "ENG_BNG": "সর্বশেষ তথ্য আসা বাকি।"
+  },
+  "ap.account": {
+   "type": "label",
+   "terms": [],
+   "EN": "Account",
+   "BN": "অ্যাকাউন্ট",
+   "ENG_BNG": "Account"
+  },
+  "ap.moreActions": {
+   "type": "label",
+   "terms": [],
+   "EN": "More actions",
+   "BN": "আরও কাজ",
+   "ENG_BNG": "আরও কাজ"
+  },
   "ap.signOut": {
    "type": "label",
    "terms": [],
@@ -8463,6 +8505,97 @@
    "BN": "বিবরণ লিখুন। শুরুতে বা শেষে ফাঁকা রাখবেন না।",
    "ENG_BNG": "Description লিখুন। শুরুতে বা শেষে space দেবেন না।"
   },
+  "ap.receivePurchase": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchased goods received",
+   "BN": "কেনা পণ্য গ্রহণ",
+   "ENG_BNG": "কেনা পণ্য Receive"
+  },
+  "ap.receiveTransfer": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transfer received",
+   "BN": "অন্য শাখা থেকে মাল গ্রহণ",
+   "ENG_BNG": "শাখা থেকে Transfer গ্রহণ"
+  },
+  "ap.receiveNote": {
+   "type": "label",
+   "terms": [],
+   "EN": "Preview only. Document matching, saving and stock updates are unavailable.",
+   "BN": "এটি শুধু ফর্ম দেখার জন্য। নথির সঙ্গে মিলানো, সংরক্ষণ ও মজুত পরিবর্তন এখনো চালু হয়নি।",
+   "ENG_BNG": "শুধু Preview। নথি যাচাই, Save ও Stock update এখনো চালু হয়নি।"
+  },
+  "ap.receivedQty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity received",
+   "BN": "যতটুকু পেলেন",
+   "ENG_BNG": "Received quantity · পরিমাণ"
+  },
+  "ap.receiptRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Enter zero or a positive quantity.",
+   "BN": "শূন্য বা তার চেয়ে বেশি পরিমাণ লিখুন।",
+   "ENG_BNG": "শূন্য বা positive quantity লিখুন।"
+  },
+  "ap.lotNumber": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lot number (optional)",
+   "BN": "লট নম্বর (ঐচ্ছিক)",
+   "ENG_BNG": "Lot নম্বর (ঐচ্ছিক)"
+  },
+  "ap.expiryDay": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expiry date (optional)",
+   "BN": "মেয়াদ শেষের দিন (ঐচ্ছিক)",
+   "ENG_BNG": "Expiry date (ঐচ্ছিক)"
+  },
+  "ap.dateHint": {
+   "type": "label",
+   "terms": [],
+   "EN": "DD/MM/YYYY",
+   "BN": "দিন/মাস/বছর",
+   "ENG_BNG": "দিন/মাস/বছর"
+  },
+  "ap.badExpiry": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the date and use DD/MM/YYYY.",
+   "BN": "দিন ও মাস দুই অঙ্কে, বছর চার অঙ্কে লিখুন। তারিখটি যাচাই করুন।",
+   "ENG_BNG": "দিন/মাস/বছর যাচাই করুন। DD/MM/YYYY লিখুন।"
+  },
+  "ap.badLot": {
+   "type": "label",
+   "terms": [],
+   "EN": "Use Latin letters, digits or . _ : / -",
+   "BN": "ইংরেজি অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।",
+   "ENG_BNG": "English অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।"
+  },
+  "ap.stockQty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity on hand",
+   "BN": "মজুতের পরিমাণ",
+   "ENG_BNG": "মজুতের Quantity"
+  },
+  "ap.stockWork": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock tasks",
+   "BN": "মজুতের কাজ",
+   "ENG_BNG": "Stock-এর কাজ"
+  },
+  "ap.stockSelect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a site",
+   "BN": "শাখা বেছে নিন",
+   "ENG_BNG": "Site বেছে নিন"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],
@@ -9537,9 +9670,9 @@
   "ap.denied": {
    "type": "label",
    "terms": [],
-   "BN": "এখানে এই কাজের অনুমতি নেই।",
-   "EN": "Not allowed here.",
-   "ENG_BNG": "Not allowed here."
+   "BN": "এখানে এই কাজটি এখন করা যাবে না।",
+   "EN": "This action is unavailable here.",
+   "ENG_BNG": "This action is unavailable here."
   },
   "ap.unknownDecision": {
    "type": "label",

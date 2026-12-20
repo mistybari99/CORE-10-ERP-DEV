@@ -284,7 +284,8 @@ export function actionSheet(ctx) {
     if (!state.done) for (const control of controls) control.disabled = false;
     submit.disabled = !!state.done;
     const code = reply?.body?.code;
-    output.textContent = state.done ? t(state.result) : label('ws.err.' + code, t('ws.err.unavailable'));
+    output.textContent = state.done ? t(state.result) : reply?.status === 403 || code === 'not_authorized'
+      ? t('ap.denied') : label('ws.err.' + code, t('ws.err.unavailable'));
     if (reply?.body?.reason) output.append(info(reply.body.reason));
     output.scrollIntoView({ block:'nearest' });
   });

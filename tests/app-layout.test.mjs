@@ -49,7 +49,7 @@ with sync_playwright() as p:
     for profile in ('BN','ENG_BNG','EN'):
         page.select_option('#language',profile)
         page.evaluate('p=>front.setProfile(p)',profile)
-        page.wait_for_selector('.ap-search')
+        page.wait_for_selector('.ap-tiles')
         for width in (320,360,390,411,768,1280):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.locator('.ap-tabs a').count()==5
@@ -58,7 +58,9 @@ with sync_playwright() as p:
               const r=e.getBoundingClientRect();return r.width>=44 && r.height>=44})"""), (profile,width)
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/{profile}-{width}.png")
+        assert page.locator('.ap-directory').count()==0
         page.click('.ap-find')
+        page.wait_for_selector('.ap-search')
         assert page.evaluate("document.activeElement.classList.contains('ap-search')")
         check_visible(page)
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
@@ -71,7 +73,8 @@ with sync_playwright() as p:
             assert page.evaluate('''()=>{
                 const box = key => document.querySelector(key).getBoundingClientRect()
                 return box("header").bottom <= box(".ap-bar").top &&
-                    box(".ap-bar").bottom <= box(".ap-context").top &&
+                    box("header").bottom >= box(".ap-context").bottom &&
+                    box(".ap-context").right <= box(".ap-find").left &&
                     box(".ap-context").height >= 44 && document.documentElement.scrollWidth <= innerWidth
             }'''), (profile,width)
             if width in (390,1280) and os.getenv('APP_SHOTS'):
@@ -121,7 +124,7 @@ with sync_playwright() as p:
             assert len(page.inner_text('.ap-sheet [role=status]'))>30
             check_visible(page)
             page.goto('https://screen.invalid/#/b/'+business)
-            page.wait_for_selector('.ap-search')
+            page.wait_for_selector('.ap-tiles')
         page.goto('https://screen.invalid/#/b/'+business+'/setup/B02')
         page.wait_for_selector('.ap-type[open]')
         check_visible(page)
@@ -167,7 +170,54 @@ with sync_playwright() as p:
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/record-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/b/'+business)
         page.wait_for_selector('.ap-tiles')
+        for width in (390,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            for code,op,record in [('B06','items','নমুনা রুটি'),('B10','parties','Customer'),('B11','parties','Supplier')]:
+                page.goto('https://screen.invalid/#/b/'+business+'/'+op+'/'+code)
+                page.wait_for_selector('.ap-tools .ap-add')
+                page.get_by_text(record,exact=True).wait_for()
+                assert page.locator('.ap-extra:not([open])').count()==1
+                assert page.locator('.ap-add').get_attribute('href').endswith('/f/register_'+('item' if code=='B06' else 'party'))
+                page.click('.ap-extra summary')
+                assert page.locator('.ap-extra a:visible').count()>0
+                page.click('.ap-extra summary')
+                if code=='B06':
+                    if os.getenv('APP_SHOTS'):
+                        page.screenshot(path=f"{os.environ['APP_SHOTS']}/products-{profile}-{width}.png")
+                    page.click('.ap-page > .ap-rows a')
+                    page.wait_for_selector('.ap-details')
+                    page.click('.ap-back')
+                    page.wait_for_selector('.ap-add')
+                else:
+                    page.fill('.ap-search','absent')
+                    assert messages['ap.empty'][profile] in page.inner_text('.ap-page > .ap-rows')
+                    assert page.locator('.ap-add').is_visible()
+                check_visible(page)
+            page.goto('https://screen.invalid/#/b/'+business)
+            page.wait_for_selector('.ap-tiles')
+    # Keep exercising refusal when the database starts admitting root members.
+    page.goto('https://screen.invalid/#/o')
+    page.evaluate('''([id,catalog])=>{
+      front.connect(null);
+      front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT'}],post:async op=>
+        ['hierarchy','reviews'].includes(op) ? {status:403,body:{code:'not_authorized'}} :
+        {status:200,body:op==='catalog'?catalog:{rows:[]}}});
+    }''',[business,catalog])
+    for profile in ('BN','ENG_BNG','EN'):
+        page.evaluate('p=>front.setProfile(p)',profile)
+        for width in (390,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            for path in ('#/o','#/o/business/O02'):
+                page.goto('https://screen.invalid/'+path)
+                page.get_by_text(messages['ap.pending.businesses'][profile],exact=True).wait_for()
+                if path=='#/o': page.get_by_text(messages['ap.pending.reviews'][profile],exact=True).wait_for()
+                assert messages['ap.readPending'][profile] in page.inner_text('#app')
+                assert 'অনুমতি নেই' not in page.inner_text('#app')
+                check_visible(page)
+    page.evaluate('front.connect(null)')
+    page.goto('https://screen.invalid/#/b/'+business)
     page.evaluate('connectAgain()')
+    page.click('.ap-tile[href$="/items"]')
     page.click('a[href$="/items/B06"]')
     page.wait_for_selector('a[href$="/f/register_item"]')
     page.goto('https://screen.invalid/#/b/'+business+'/s')
@@ -193,6 +243,7 @@ with sync_playwright() as p:
           if(catalog.ops[op]?.kind==='command'){
             writes.push([op,body]);await new Promise(resolve=>window.completeWrite=resolve);return {status:200,body:{status:'COMMITTED',receipt:{}}};
           }
+          if (op==='parties' && window.waitList) await new Promise(resolve=>window.completeList=resolve);
           if (op==='hierarchy' && window.waitPicker) await new Promise(resolve=>window.completePicker=resolve);
           const rows=op==='hierarchy'?[{kind:'BUSINESS',id,label:'Demo',state:'ACTIVE'}]:op==='status'?
             [{...body,synthetic:true,synthetic_scope:true,environment_kind:'DEMO',production_allowed:false,
@@ -204,6 +255,17 @@ with sync_playwright() as p:
     for profile in ('BN','ENG_BNG','EN'):
         page.select_option('#language',profile)
         page.evaluate('p=>front.setProfile(p)',profile)
+        if profile=='BN':
+            page.evaluate('window.waitList=true')
+            page.goto('https://screen.invalid/#/b/'+business+'/parties/B10')
+            page.wait_for_function('!!window.completeList')
+            page.goto('https://screen.invalid/#/b/'+business+'/parties/B11')
+            page.evaluate('completeList()')
+        for width in (390,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            page.goto('https://screen.invalid/#/b/'+business+'/parties/B11')
+            page.get_by_text(messages['ap.empty'][profile],exact=True).first.wait_for()
+            assert page.locator('.ap-add').is_visible()
         page.goto('https://screen.invalid/#/b/'+business+'/business/f/create_site')
         page.wait_for_selector('#ap-input-site_name')
         page.select_option('.ap-sheet select',index=1)

@@ -90,3 +90,21 @@ test('purchase previews require goods and respect unit precision, including zero
   assert.equal(validRequestQuantity('12.5',3),true);
   assert.equal(validRequestQuantity('১২.৫',null),false);
 });
+
+test('receipt quantities allow zero and respect base precision without floating point', async () => {
+  const { validReceiptQuantity: valid } = await import('../web/app-main.js');
+  for (const value of ['০', '12', '0.000000000001', '9'.repeat(26)+'.123456789012'])
+    assert.equal(valid(value,12),true);
+  assert.equal(valid('০.৫',0),false);
+  assert.equal(valid('১২.৫০',2),true);
+  for (const value of ['-1','1e2','', '9'.repeat(27), '1.1234567890123']) assert.equal(valid(value,12),false);
+  assert.equal(valid('1',null),false);
+});
+
+test('receipt lot and calendar dates preserve identifiers and validate both digit scripts', async () => {
+  const { validReceiptLot, validExpiry } = await import('../web/app-main.js');
+  for (const code of ['','০০৭','B-01/03','a'.repeat(160)]) assert.equal(validReceiptLot(code),true);
+  for (const code of ['A B','<x>','a'.repeat(161)]) assert.equal(validReceiptLot(code),false);
+  for (const date of ['','২৯/০২/২০২৮','28/02/2100','29/02/2000']) assert.equal(validExpiry(date),true);
+  for (const date of ['29/02/2100','৩১/০৪/২০২৬','01/13/2027','12/12/0000','2028-02-29','1/2']) assert.equal(validExpiry(date),false);
+});

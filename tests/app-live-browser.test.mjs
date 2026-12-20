@@ -47,6 +47,8 @@ def exercise(info, browser, lang, actor="manager"):
         route.abort()
 
     page.route('**/*',guard)
+    hierarchy_reads = []
+    page.on('response',lambda r: hierarchy_reads.append(r) if r.url.endswith('/workspace/hierarchy') else None)
     hierarchy = info['hierarchy']
     business = '#/b/'+hierarchy['business']
     site = business+'/s/'+hierarchy['main']
@@ -66,6 +68,27 @@ def exercise(info, browser, lang, actor="manager"):
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if actor=='newcomer':
+        # This tenant has only a root membership for this principal. No writer action grants.
+        expect(page.locator('.ap-tiles')).to_be_visible()
+        read = hierarchy_reads[0]
+        assert read.status in (200,403)
+        for path in ('#/o','#/o/business/O02'):
+            page.goto(origin+'/'+path)
+            if read.status==403:
+                expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.readPending'][lang])
+                expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.pending.businesses'][lang])
+                expect(page.locator('.ap-infotext').first).to_be_hidden()
+            else:
+                companies = [r for r in read.json()['rows'] if r['kind']=='BUSINESS']
+                expect(page.locator('.ap-cards .ap-card')).to_have_count(len(companies))
+                if not companies: expect(page.locator('#app')).to_contain_text(labels['ap.board.none'][lang])
+            assert 'not_authorized' not in page.inner_text('#app')
+            assert 'অনুমতি নেই' not in page.inner_text('#app')
+            layout('pending-'+path.split('/')[-1])
+        assert not errors and not denied
+        page.close()
+        return
     if actor=='owner':
         assert catalog['items']['outcome']=='SUPPORTED'
         prefix = '#/o/items/'
@@ -140,13 +163,62 @@ def exercise(info, browser, lang, actor="manager"):
         expect(first.locator('textarea')).to_have_value('ডাল' if lang=='BN' else 'Lentils')
         page.locator('.ap-sheet [type=submit]').click()
         expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        for op in ('b04_confirm_receipt','b04_record_receipt_evidence'):
+            page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/'+op)
+            row = page.locator('.ap-receive .ap-request-line').first
+            row.locator('select').select_option(value=info['items']['rice'])
+            quantity = row.locator('input[inputmode=decimal]')
+            quantity.fill('০')
+            expect(quantity).to_have_attribute('aria-invalid','false')
+            quantity.fill('১২.৫' if lang=='BN' else '12.5')
+            expect(quantity).to_have_attribute('aria-invalid','true')
+            row.locator('select').select_option(value=info['items']['lentil'])
+            expect(quantity).to_have_attribute('aria-invalid','false')
+            expect(row.locator('.ap-unit')).to_have_text('কেজি' if lang=='BN' else 'kg')
+            lot = row.locator('[id$="-lot_code"]')
+            expiry = row.locator('[id$="-expiry_date"]')
+            if op=='b04_record_receipt_evidence':
+                lot.fill('A-007')
+                expect(lot).to_have_value('A-০০৭' if lang=='BN' else 'A-007')
+                expiry.fill('২৯/০২/২০২৭')
+                expect(expiry).to_have_attribute('aria-invalid','true')
+                expiry.fill('29/02/2028')
+                expect(expiry).to_have_attribute('aria-invalid','false')
+                expect(expiry).to_have_value('২৯/০২/২০২৮' if lang=='BN' else '29/02/2028')
+            else:
+                expect(lot).to_have_count(0)
+                expect(expiry).to_have_count(0)
+            page.locator('.ap-line-add').click()
+            expect(page.locator('.ap-request-line')).to_have_count(2)
+            if op=='b04_record_receipt_evidence':
+                second = page.locator('.ap-request-line').last
+                second.locator('select').select_option(value=info['items']['lentil'])
+                expect(second.locator('[id$="-lot_code"]')).to_have_value('')
+            page.locator('.ap-line-remove').last.click()
+            expect(quantity).to_have_value('১২.৫' if lang=='BN' else '12.5')
+            row.evaluate("e => e.scrollIntoView({block:'start'})")
+            layout('receive' if op=='b04_confirm_receipt' else 'evidence')
+            if op=='b04_record_receipt_evidence':
+                row.locator('select').select_option(value=info['items']['rice'])
+                expect(lot).to_have_value('')
+                expect(expiry).to_have_value('')
+            page.locator('.ap-sheet [type=submit]').click()
+            expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
         assert {'items','barcodes','parties'} <= set(posts)
         assert not denied and not errors, (denied,errors)
         page.close()
         return
     expect(link(business)).to_contain_text('Synthetic Corner Shop')
     expect(page.locator('#language')).to_have_value(lang)
+    expect(page.locator('.ap-directory')).to_have_count(0)
+    expect(page.locator('.ap-tiles')).to_be_visible()
+    expect(page.locator('header .brand,header .ap-context,header .ap-find,header #language')).to_have_count(4)
+    expect(page.locator('.ap-signout')).to_have_count(0)
     layout('real-owner')
+    page.locator('[data-tab=more]').click()
+    expect(page.locator('.ap-account .ap-signout')).to_be_visible()
+    layout('account')
+    page.locator('[data-tab=home]').click()
     link(business).click()
     expect(link(business+'/s')).to_be_visible()
     layout('real-business')
@@ -170,6 +242,29 @@ def exercise(info, browser, lang, actor="manager"):
     page.locator('.ap-sheet [type=submit]').click()
     expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
     layout('real-held')
+    stock = business+'/stock/B22'
+    page.goto(origin+stock)
+    expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
+    expect(link(site+'/stock/S06')).to_contain_text('Synthetic Main Branch')
+    expect(link(business+'/s/'+hierarchy['paused']+'/stock/S06')).to_contain_text('Synthetic Lake Road Branch')
+    expect(link(business+'/buying/B18')).to_be_visible()
+    layout('stock-business')
+    link(site+'/stock/S06').click()
+    expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
+    expect(link(stock)).to_be_visible()
+    for code in ('S07','S08','S09','S10','S11'):
+        expect(link(site+'/stock/'+code)).to_be_visible()
+    assert catalog['b04_confirm_receipt']['outcome']=='HELD'
+    expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.BUILT'][lang])
+    layout('stock-site')
+    link(site+'/stock/S07').click()
+    link(site+'/stock/S07/f/b04_confirm_receipt').click()
+    expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
+    if 'items' not in catalog:
+        expect(page.locator('.ap-receive')).to_have_text(labels['ap.noPicker'][lang])
+        assert 'items' not in posts
+    page.locator('.ap-sheet [type=submit]').click()
+    expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
     assert {'catalog','hierarchy','status'} <= set(posts)
     assert set(posts)-{'catalog'} <= {op for op,meta in catalog.items() if meta['kind']=='read'}
     assert not denied and not errors, (denied,errors)
@@ -187,12 +282,15 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                                 env=dict(PATH=os.environ['PATH'],HOME=tmp,PGPASSFILE=os.devnull),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         try:
             info=json.loads(server.stdout.readline())
+            principal=info['users']['newcomer']['principal']
+            assert psql(f"SELECT count(*),count(g.id) FROM iam.membership m JOIN iam.scope_registry s ON s.id=m.scope_id LEFT JOIN iam.authority_grant g ON g.membership_id=m.id WHERE m.principal_id='{principal}' AND s.scope_kind='TENANT'",db=db)=='1|0'
             receipts=psql('SELECT count(*) FROM ops.command_receipt',db=db)
             with sync_playwright() as engine:
                 browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
                 for lang in ('BN','ENG_BNG','EN'):
                     exercise(info,browser,lang)
                     exercise(info,browser,lang,"owner")
+                    exercise(info,browser,lang,"newcomer")
                 browser.close()
             assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
         finally:
