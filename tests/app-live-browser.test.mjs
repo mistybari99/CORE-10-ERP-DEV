@@ -152,12 +152,33 @@ def exercise(info, browser, lang, actor="manager"):
             row.locator('select').select_option(value=info['items']['lentil'])
             expect(quantity).to_have_attribute('aria-invalid','false')
             expect(row.locator('.ap-unit')).to_have_text('কেজি' if lang=='BN' else 'kg')
+            lot = row.locator('[id$="-lot_code"]')
+            expiry = row.locator('[id$="-expiry_date"]')
+            if op=='b04_record_receipt_evidence':
+                lot.fill('A-007')
+                expect(lot).to_have_value('A-০০৭' if lang=='BN' else 'A-007')
+                expiry.fill('২৯/০২/২০২৭')
+                expect(expiry).to_have_attribute('aria-invalid','true')
+                expiry.fill('29/02/2028')
+                expect(expiry).to_have_attribute('aria-invalid','false')
+                expect(expiry).to_have_value('২৯/০২/২০২৮' if lang=='BN' else '29/02/2028')
+            else:
+                expect(lot).to_have_count(0)
+                expect(expiry).to_have_count(0)
             page.locator('.ap-line-add').click()
             expect(page.locator('.ap-request-line')).to_have_count(2)
+            if op=='b04_record_receipt_evidence':
+                second = page.locator('.ap-request-line').last
+                second.locator('select').select_option(value=info['items']['lentil'])
+                expect(second.locator('[id$="-lot_code"]')).to_have_value('')
             page.locator('.ap-line-remove').last.click()
             expect(quantity).to_have_value('১২.৫' if lang=='BN' else '12.5')
             row.evaluate("e => e.scrollIntoView({block:'start'})")
             layout('receive' if op=='b04_confirm_receipt' else 'evidence')
+            if op=='b04_record_receipt_evidence':
+                row.locator('select').select_option(value=info['items']['rice'])
+                expect(lot).to_have_value('')
+                expect(expiry).to_have_value('')
             page.locator('.ap-sheet [type=submit]').click()
             expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
         assert {'items','barcodes','parties'} <= set(posts)

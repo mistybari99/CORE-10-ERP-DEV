@@ -8498,6 +8498,41 @@
    "BN": "শূন্য বা তার চেয়ে বেশি পরিমাণ লিখুন।",
    "ENG_BNG": "শূন্য বা positive quantity লিখুন।"
   },
+  "ap.lotNumber": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lot number (optional)",
+   "BN": "লট নম্বর (ঐচ্ছিক)",
+   "ENG_BNG": "Lot নম্বর (ঐচ্ছিক)"
+  },
+  "ap.expiryDay": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expiry date (optional)",
+   "BN": "মেয়াদ শেষের দিন (ঐচ্ছিক)",
+   "ENG_BNG": "Expiry date (ঐচ্ছিক)"
+  },
+  "ap.dateHint": {
+   "type": "label",
+   "terms": [],
+   "EN": "DD/MM/YYYY",
+   "BN": "দিন/মাস/বছর",
+   "ENG_BNG": "দিন/মাস/বছর"
+  },
+  "ap.badExpiry": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the date and use DD/MM/YYYY.",
+   "BN": "দিন ও মাস দুই অঙ্কে, বছর চার অঙ্কে লিখুন। তারিখটি যাচাই করুন।",
+   "ENG_BNG": "দিন/মাস/বছর যাচাই করুন। DD/MM/YYYY লিখুন।"
+  },
+  "ap.badLot": {
+   "type": "label",
+   "terms": [],
+   "EN": "Use Latin letters, digits or . _ : / -",
+   "BN": "ইংরেজি অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।",
+   "ENG_BNG": "English অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

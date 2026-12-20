@@ -340,6 +340,18 @@ export function requestGoods(rows) {
   return rows.filter(row => row?.kind === 'ITEM' && row.item_kind === 'GOODS' && row.state === 'ACTIVE')
     .map(row => ({...row, precision:units.get(row.base_uom_id) ?? null}));
 }
+// Lot metadata is optional and local to one purchased line (088 and 091).
+export function validReceiptLot(value) {
+  return value === '' || /^[A-Za-z0-9_.:/-]{1,160}$/.test(latinDigits(value));
+}
+export function validExpiry(value) {
+  if (value === '') return true;
+  const parts = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(latinDigits(value));
+  if (!parts) return false;
+  const [,day,month,year] = parts.map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return year > 0 && day > 0 && day <= [0,31,leap ? 29 : 28,31,30,31,30,31,31,30,31,30,31][month];
+}
 // Receipt and transfer storage (089, 091) allows zero, unlike manual demand.
 export function validReceiptQuantity(value, precision) {
   if (typeof value !== 'string' || !Number.isInteger(precision) || precision < 0 || precision > 12) return false;
@@ -1068,6 +1080,31 @@ export function mountApp(root, options = {}) {
       el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
   }
 
+  function lotFields(key, product) {
+    const optional = (name, title, check, message, props) => {
+      const id = key+'-'+name;
+      const warning = el('small',{id:id+'-warning',text:t(message),hidden:true});
+      const input = el('input',{id,type:'text',autocomplete:'off',disabled:true,'aria-describedby':warning.id,...props});
+      input.oninput = () => {
+        const cursor = input.selectionStart;
+        const value = latinDigits(input.value);
+        input.value = profile === 'BN' ? value.replace(/\d/g,n => '০১২৩৪৫৬৭৮৯'[n]) : value;
+        input.setSelectionRange(cursor,cursor);
+        warning.hidden = check(value);
+        input.setAttribute('aria-invalid',String(!warning.hidden));
+      };
+      product.addEventListener('change',() => {
+        input.value = '';
+        input.disabled = !product.value;
+        input.oninput();
+      });
+      return el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},
+        el('label',{for:id,text:t(title)}),info(t(message)+' · '+name)),input,warning);
+    };
+    return [optional('lot_code','ap.lotNumber',validReceiptLot,'ap.badLot',{maxlength:160}),
+      optional('expiry_date','ap.expiryDay',validExpiry,'ap.badExpiry',{maxlength:10,placeholder:t('ap.dateHint')})];
+  }
+
   function purchaseLines(b, id, name) {
     const receiving = name !== 'lines';
     const valid = receiving ? validReceiptQuantity : validRequestQuantity;
@@ -1128,7 +1165,8 @@ export function mountApp(root, options = {}) {
         const remove = el('button',{className:'ap-line-remove',type:'button',text:t('ap.removeItem')});
         const line = el('fieldset',{className:'ap-request-line'},el('legend'),field('item_id',product),
           el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
-          field('qty',qty),warning,receiving ? null : [field('description',description),descWarning],remove);
+          field('qty',qty),warning,receiving ? null : [field('description',description),descWarning],
+          name === 'receipt_lines' ? lotFields(key,product) : null, remove);
         remove.onclick = () => { line.remove(); refresh(); add.focus(); };
         list.append(line);
         refresh();
