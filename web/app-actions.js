@@ -154,6 +154,19 @@ export function paperFields(row) {
   return row.fields.filter(f => f?.sensitive === false && typeof f.key === 'string' &&
     ['TEXT','KEY','ENUM','BOOLEAN','DATE','DATETIME','DECIMAL','INTEGER'].includes(f.kind));
 }
+// Match workspace-console-route's command and paper fact rules. Keep decimals as exact strings.
+export function numericInput(type, raw, paper = false) {
+  const digits = raw.replace(/[০-৯]/g, d => String(d.charCodeAt(0) - 0x09e6));
+  if (type === 'int') {
+    const value = Number(digits);
+    return /^-?\d+$/.test(digits) && Number.isSafeInteger(value) && (paper || value >= 0) ? value : null;
+  }
+  if (type !== 'decimal') return null;
+  const valid = paper ? digits.length <= 40 && /^-?(0|[1-9]\d*)(\.\d{1,12})?$/.test(digits)
+    : /^(0|[1-9]\d{0,23})(\.\d{1,12})?$/.test(digits);
+  return valid ? digits : null;
+}
+
 export function actionSheet(ctx) {
   const { plan, spec, data, route, ws, catalog, el, t, label, info, num, rowTitle, active, post, state, finished } = ctx;
   const op = route.op;
@@ -235,7 +248,9 @@ export function actionSheet(ctx) {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
       else if (type === 'list') control = el('textarea',attrs);
-      else control = el('input', { ...attrs, type:type === 'confirm' ? 'checkbox' :
+      else control = el('input', { ...attrs,
+        inputmode:!fact && type === 'decimal' ? 'decimal' : !fact && type === 'int' ? 'numeric' : undefined,
+        type:type === 'confirm' ? 'checkbox' :
         ['instant','start'].includes(type) ? 'datetime-local' : type === 'date' ? 'date' : 'text' });
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
@@ -261,15 +276,16 @@ export function actionSheet(ctx) {
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
       if (!raw) continue;
-      if (type === 'int' && (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))) {
+      const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
+        : type === 'bool' ? raw === 'yes'
+        : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
+        : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
+      if (value === null) {
         output.hidden = false;
         output.textContent = t('ws.err.invalid_request');
         control.focus();
         return;
       }
-      const value = type === 'bool' ? raw === 'yes' : type === 'int' ? Number(raw)
-        : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (fact) (input.values ??= []).push({ key:fact.key, kind:fact.kind, value });
       else input[name] = value;
     }
