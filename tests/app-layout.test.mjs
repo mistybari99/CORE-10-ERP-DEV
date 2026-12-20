@@ -339,7 +339,8 @@ with sync_playwright() as p:
       demoSession.post=async(op,body)=>{
         if(op==='forms')return {status:200,body:{rows:['BOOLEAN','REFERENCE'].map((kind,i)=>({
           kind:'FORM',id:'paper',form_hash:'hash',can_capture:true,in_force:true,fields:[
-            {key:'title',kind:'TEXT',sensitive:false,required:true},{key:'flag',kind,sensitive:false,required:i===1}]
+            {key:'title',kind:'TEXT',sensitive:false,required:true},{key:'flag',kind,sensitive:false,required:i===1},
+            {key:'quantity',kind:'INTEGER',sensitive:false,required:false},{key:'price',kind:'DECIMAL',sensitive:false,required:false}]
         }))}};
         if(op==='capture_occurrence'){writes.push([op,body]);return {status:200,body:{status:'REPLAYED',receipt:{state:'CONFLICT'}}}}
         if(op==='duplicates')return {status:200,body:{rows:[{id:'case',state:'OPEN',can_resolve:true,
@@ -349,6 +350,30 @@ with sync_playwright() as p:
     }""")
     page.goto('https://screen.invalid/#/b/'+business+'/capture/B13/f/capture_occurrence')
     target='.ap-sheet fieldset >> nth=0 >> select'
+    for profile in ('BN','ENG_BNG','EN'):
+        page.evaluate('p=>front.setProfile(p)',profile)
+        page.select_option(target,index=1)
+        page.fill('#ap-input-origin_id','source')
+        page.fill('#ap-input-occurred_at','2026-06-15T01:00')
+        page.fill('#ap-input-fact0','রুটি ১২')
+        page.fill('#ap-input-fact2','১২')
+        page.fill('#ap-input-fact3','১,৫')
+        before=page.evaluate('writes.length')
+        page.click('.ap-sheet [type=submit]')
+        assert page.evaluate('writes.length')==before and page.evaluate('document.activeElement.id')=='ap-input-fact3'
+        page.fill('#ap-input-fact3','১২.৫০')
+        for width in (390,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            page.locator('#ap-input-fact3').scroll_into_view_if_needed()
+            assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
+            if os.getenv('APP_SHOTS'): page.screenshot(path=f"{os.environ['APP_SHOTS']}/digits-{profile}-{width}.png")
+    page.click('.ap-sheet [type=submit]')
+    page.get_by_text('Possible duplicate.',exact=False).first.wait_for()
+    assert page.evaluate('writes.at(-1)[1].input.values')==[dict(key='title',kind='TEXT',value='রুটি ১২'),
+        dict(key='quantity',kind='INTEGER',value=12),dict(key='price',kind='DECIMAL',value='12.50')]
+    page.click('.ap-sheet .ap-back')
+    page.wait_for_selector('.ap-add')
+    page.click('.ap-add')
     page.select_option(target,index=2)
     assert page.is_disabled('.ap-sheet [type=submit]')
     page.select_option(target,index=1)
