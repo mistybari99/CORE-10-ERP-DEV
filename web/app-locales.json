@@ -283,6 +283,48 @@
    "BN": "ফিরে যান",
    "ENG_BNG": "Back"
   },
+  "ap.readPending": {
+   "type": "label",
+   "terms": [],
+   "EN": "Could not read this information yet",
+   "BN": "এই তথ্য এখনো আনা যায়নি",
+   "ENG_BNG": "এই তথ্য এখনো আনা যায়নি"
+  },
+  "ap.pending.businesses": {
+   "type": "label",
+   "terms": [],
+   "EN": "The business and site list is pending.",
+   "BN": "ব্যবসা ও শাখার তালিকা আসা বাকি।",
+   "ENG_BNG": "Business ও Site-এর তালিকা আসা বাকি।"
+  },
+  "ap.pending.reviews": {
+   "type": "label",
+   "terms": [],
+   "EN": "The approval list is pending.",
+   "BN": "অনুমোদনের তালিকা আসা বাকি।",
+   "ENG_BNG": "Approval-এর তালিকা আসা বাকি।"
+  },
+  "ap.pending.data": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waiting for the latest records.",
+   "BN": "সর্বশেষ তথ্য আসা বাকি।",
+   "ENG_BNG": "সর্বশেষ তথ্য আসা বাকি।"
+  },
+  "ap.account": {
+   "type": "label",
+   "terms": [],
+   "EN": "Account",
+   "BN": "অ্যাকাউন্ট",
+   "ENG_BNG": "Account"
+  },
+  "ap.moreActions": {
+   "type": "label",
+   "terms": [],
+   "EN": "More actions",
+   "BN": "আরও কাজ",
+   "ENG_BNG": "আরও কাজ"
+  },
   "ap.signOut": {
    "type": "label",
    "terms": [],
@@ -9628,9 +9670,9 @@
   "ap.denied": {
    "type": "label",
    "terms": [],
-   "BN": "এখানে এই কাজের অনুমতি নেই।",
-   "EN": "Not allowed here.",
-   "ENG_BNG": "Not allowed here."
+   "BN": "এখানে এই কাজটি এখন করা যাবে না।",
+   "EN": "This action is unavailable here.",
+   "ENG_BNG": "This action is unavailable here."
   },
   "ap.unknownDecision": {
    "type": "label",

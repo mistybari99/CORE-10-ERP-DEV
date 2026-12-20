@@ -66,6 +66,18 @@ def exercise(info, browser, lang, actor="manager"):
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if actor=='newcomer':
+        # This tenant has only a root membership for this principal. No writer action grants.
+        for path in ('#/o','#/o/business/O02'):
+            page.goto(origin+'/'+path)
+            expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.readPending'][lang])
+            expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.pending.businesses'][lang])
+            assert 'not_authorized' not in page.inner_text('#app')
+            assert 'অনুমতি নেই' not in page.inner_text('#app')
+            layout('pending-'+path.split('/')[-1])
+        assert not errors and not denied
+        page.close()
+        return
     if actor=='owner':
         assert catalog['items']['outcome']=='SUPPORTED'
         prefix = '#/o/items/'
@@ -187,7 +199,15 @@ def exercise(info, browser, lang, actor="manager"):
         return
     expect(link(business)).to_contain_text('Synthetic Corner Shop')
     expect(page.locator('#language')).to_have_value(lang)
+    expect(page.locator('.ap-directory')).to_have_count(0)
+    expect(page.locator('.ap-tiles')).to_be_visible()
+    expect(page.locator('header .brand,header .ap-context,header .ap-find,header #language')).to_have_count(4)
+    expect(page.locator('.ap-signout')).to_have_count(0)
     layout('real-owner')
+    page.locator('[data-tab=more]').click()
+    expect(page.locator('.ap-account .ap-signout')).to_be_visible()
+    layout('account')
+    page.locator('[data-tab=home]').click()
     link(business).click()
     expect(link(business+'/s')).to_be_visible()
     layout('real-business')
@@ -251,12 +271,15 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                                 env=dict(PATH=os.environ['PATH'],HOME=tmp,PGPASSFILE=os.devnull),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         try:
             info=json.loads(server.stdout.readline())
+            principal=info['users']['newcomer']['principal']
+            assert psql(f"SELECT count(*),count(g.id) FROM iam.membership m JOIN iam.scope_registry s ON s.id=m.scope_id LEFT JOIN iam.authority_grant g ON g.membership_id=m.id WHERE m.principal_id='{principal}' AND s.scope_kind='TENANT'",db=db)=='1|0'
             receipts=psql('SELECT count(*) FROM ops.command_receipt',db=db)
             with sync_playwright() as engine:
                 browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
                 for lang in ('BN','ENG_BNG','EN'):
                     exercise(info,browser,lang)
                     exercise(info,browser,lang,"owner")
+                    exercise(info,browser,lang,"newcomer")
                 browser.close()
             assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
         finally:

@@ -207,7 +207,8 @@ test('S2-07 (#150 U7) a refused read (409 held, 403) shows "could not read" with
         assert.match(text, /Waiting for your approval\s+Could not read/);
         assert.match(text, /My requests in review\s+Could not read/);
         assert.match(text, /not open for you yet/); // the plain reason for 409 held
-        assert.match(text, /no permission/i);   // the plain reason for 403
+        assert.match(text, /Waiting for the latest records/);
+        assert.doesNotMatch(text, /no permission/i);
       }
       if (id === 'BN') assert.match(text, /পড়া যায়নি/);
       const infos = h.root.all().filter(n => n.className === 'ap-infotext').map(n => n.textContent).join(' ');
