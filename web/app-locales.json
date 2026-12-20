@@ -9134,6 +9134,188 @@
    "EN": "Record dispatch at the factory and receipt at the showroom separately.",
    "ENG_BNG": "Record dispatch at the factory and receipt at the showroom separately."
   },
+  "ap.field.customer_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রেতা",
+   "EN": "Customer",
+   "ENG_BNG": "Customer"
+  },
+  "ap.field.price_version_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "দামের তালিকা",
+   "EN": "Price list",
+   "ENG_BNG": "Price list"
+  },
+  "ap.field.order_lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "অর্ডারের পণ্য ও পরিমাণ",
+   "EN": "Order items and quantities",
+   "ENG_BNG": "Order items and quantities"
+  },
+  "ap.field.channel": {
+   "type": "label",
+   "terms": [],
+   "BN": "অর্ডারের মাধ্যম",
+   "EN": "Order channel",
+   "ENG_BNG": "Order channel"
+  },
+  "ap.field.delivery_method": {
+   "type": "label",
+   "terms": [],
+   "BN": "পৌঁছে দেওয়ার উপায়",
+   "EN": "Delivery method",
+   "ENG_BNG": "Delivery method"
+  },
+  "ap.field.external_order_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "অন্য মাধ্যমের অর্ডার",
+   "EN": "External order",
+   "ENG_BNG": "External order"
+  },
+  "ap.field.subscription_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়মিত অর্ডারের চুক্তি",
+   "EN": "Subscription",
+   "ENG_BNG": "Subscription"
+  },
+  "ap.field.external_namespace_key": {
+   "type": "label",
+   "terms": [],
+   "BN": "অর্ডারের উৎস",
+   "EN": "Order source",
+   "ENG_BNG": "Order source"
+  },
+  "ap.field.accepted_quote_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "গৃহীত দরপত্র",
+   "EN": "Accepted quote",
+   "ENG_BNG": "Accepted quote"
+  },
+  "ap.field.accepted_quote_revision": {
+   "type": "label",
+   "terms": [],
+   "BN": "গৃহীত দরপত্রের সংস্করণ",
+   "EN": "Accepted quote revision",
+   "ENG_BNG": "Accepted quote revision"
+  },
+  "ap.field.quote_acceptance_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "দরপত্র গ্রহণের প্রমাণ",
+   "EN": "Quote acceptance evidence",
+   "ENG_BNG": "Quote acceptance evidence"
+  },
+  "ap.field.discount_review_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "ছাড়ের অনুমোদন",
+   "EN": "Discount approval",
+   "ENG_BNG": "Discount approval"
+  },
+  "ap.field.cash_shift_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্যাশ কাউন্টারের পালা",
+   "EN": "Cash shift",
+   "ENG_BNG": "Cash shift"
+  },
+  "ap.field.order_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "অর্ডার",
+   "EN": "Order",
+   "ENG_BNG": "Order"
+  },
+  "ap.field.delivered_lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "পৌঁছে দেওয়া পণ্য ও পরিমাণ",
+   "EN": "Delivered items and quantities",
+   "ENG_BNG": "Delivered items and quantities"
+  },
+  "ap.field.delivered_at": {
+   "type": "label",
+   "terms": [],
+   "BN": "পৌঁছে দেওয়ার সময়",
+   "EN": "Delivery time",
+   "ENG_BNG": "Delivery time"
+  },
+  "ap.field.recipient_ref": {
+   "type": "label",
+   "terms": [],
+   "BN": "যিনি পেয়েছেন",
+   "EN": "Recipient",
+   "ENG_BNG": "Recipient"
+  },
+  "ap.field.case_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "অভিযোগের নথি",
+   "EN": "Case",
+   "ENG_BNG": "Case"
+  },
+  "ap.field.remedy_kind": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রতিকারের ধরন",
+   "EN": "Remedy type",
+   "ENG_BNG": "Remedy type"
+  },
+  "ap.field.resolution": {
+   "type": "label",
+   "terms": [],
+   "BN": "সমাধান",
+   "EN": "Resolution",
+   "ENG_BNG": "Resolution"
+  },
+  "ap.field.deadline": {
+   "type": "label",
+   "terms": [],
+   "BN": "শেষ সময়",
+   "EN": "Deadline",
+   "ENG_BNG": "Deadline"
+  },
+  "ap.field.trial_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্য পরীক্ষা",
+   "EN": "Product trial",
+   "ENG_BNG": "Product trial"
+  },
+  "ap.field.actual_lot_ids": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষায় ব্যবহৃত লট",
+   "EN": "Trial lots",
+   "ENG_BNG": "Trial lots"
+  },
+  "ap.field.test_evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার প্রমাণ",
+   "EN": "Test evidence",
+   "ENG_BNG": "Test evidence"
+  },
+  "ap.bakery.PB6": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রেতার অর্ডার, ডেলিভারি ও অভিযোগের সমাধান দেখুন।",
+   "EN": "Review customer orders, deliveries and remedies.",
+   "ENG_BNG": "Review customer orders, deliveries and remedies."
+  },
+  "ap.bakery.PB7": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষায় ব্যবহৃত লট, ফলাফল ও খরচের প্রমাণ দিয়ে সিদ্ধান্ত লিখুন।",
+   "EN": "Record the decision with trial lots, test results and costs.",
+   "ENG_BNG": "Record the decision with trial lots, test results and costs."
+  },
   "ap.saved": {
    "type": "label",
    "terms": [],

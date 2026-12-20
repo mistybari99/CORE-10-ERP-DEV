@@ -42,7 +42,8 @@ with sync_playwright() as p:
            {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'},
            {kind:'SITE',id:'33333333-3333-4333-8333-333333333333',parent_id:id,label:'Second shop',state:'ACTIVE'}]:op==='items'?
            [{kind:'ITEM',id:'44444444-4444-4444-8444-444444444444',label:'নমুনা রুটি',state:'ACTIVE',created_at:'2026-10-01T14:00:00Z'},
-            {kind:'UNIT',label:'Unit hidden'}]:[]}}}});
+            {kind:'UNIT',label:'Unit hidden'}]:op==='parties'?
+           [{id,name:'Customer',state:'ACTIVE',roles:['customer']},{id,name:'Supplier',state:'ACTIVE',roles:['supplier']}]:[]}}}});
       connectAgain();
     }""",[business,catalog])
     for profile in ('BN','ENG_BNG','EN'):
@@ -65,11 +66,16 @@ with sync_playwright() as p:
         page.fill('.ap-search','')
         for code,action,shot in [('PB1','PublishRecipeBOM','recipe'),('PB2','ReleaseWorkOrder',None),('PB3','TransformLot',None),
                                  ('PB4','b04_trace_lot_genealogy',None),('PB4','enable_tracking',None),
-                                 ('PB5','b04_dispatch_stock','dispatch'),('PB5','b04_confirm_receipt',None)]:
+                                 ('PB5','b04_dispatch_stock','dispatch'),('PB5','b04_confirm_receipt',None),
+                                 ('PB6','CommitOrder','cake'),('PB6','RecordDelivery',None),('PB6','AuthorizeRemedy',None),
+                                 ('PB7','CompleteTrial',None)]:
             page.goto('https://screen.invalid/#/b/'+business+'/packs/'+code)
             page.click('a[href$="/f/'+action+'"]')
             page.wait_for_selector('.ap-sheet')
             assert page.locator('.ap-sheet fieldset').count()==4
+            if code=='PB6' and action=='CommitOrder':
+                page.select_option('#ap-field-0',label='Customer')
+                assert page.locator('#ap-field-0 option').count()==2
             if action in ('PublishRecipeBOM','ReleaseWorkOrder'):
                 page.select_option('.ap-sheet select:has(option[value^="44444444"])',index=1)
             check_visible(page)

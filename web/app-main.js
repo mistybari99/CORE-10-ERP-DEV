@@ -940,8 +940,10 @@ export function mountApp(root, options = {}) {
 
   function previewField([name, type, group], b, index, site, screen, command) {
     const production = ['PB1','PB2','PB3'].includes(screen);
+    const source = production && name === 'output_item_id' ? 'items'
+      : screen === 'PB6' && name === 'customer_id' ? 'parties' : null;
     const fallback = label('ws.field.' + name,t('ap.task'));
-    const title = production || ['PB4','PB5'].includes(screen) ? label('ap.field.'+name,fallback)
+    const title = production || ['PB4','PB5','PB6','PB7'].includes(screen) ? label('ap.field.'+name,fallback)
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
     const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
@@ -957,16 +959,18 @@ export function mountApp(root, options = {}) {
       control = el('select', { ...attrs, disabled: group === 0 || !options.length },
         el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
         options.map(x => el('option', { value: x.id, text: displayName(x.name) })));
-      if (production && name === 'output_item_id' && b && group !== 0) {
+      if (source && b && group !== 0) {
         const ws = b.workspace;
         const current = data;
         const cat = current.catalogs.get(ws.tenant_id);
-        if (opState(cat,'items') === 'LIVE' && cat.ops.items.kind === 'read') {
-          void readPart(ws,'items').then(answer => {
+        if (opState(cat,source) === 'LIVE' && cat.ops[source].kind === 'read') {
+          void readPart(ws,source).then(answer => {
             if (current !== data || !control.isConnected) return;
-            const items = answer.rows?.filter(row => row.kind === 'ITEM' && row.state === 'ACTIVE' && UUID.test(row.id) && publicName(row.label));
+            const titleOf = row => publicName(source === 'items' ? row.label : row.name);
+            const items = answer.rows?.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) && titleOf(row) &&
+              (source === 'items' ? row.kind === 'ITEM' : Array.isArray(row.roles) && row.roles.includes('customer')));
             control.replaceChildren(el('option',{value:'',text:t(items?.length ? 'ap.choose' : items ? 'ap.empty' : 'ws.err.unavailable')}));
-            for (const row of items ?? []) control.append(el('option',{value:row.id,text:publicName(row.label)}));
+            for (const row of items ?? []) control.append(el('option',{value:row.id,text:titleOf(row)}));
             control.disabled = !items?.length;
           });
         }
@@ -978,7 +982,7 @@ export function mountApp(root, options = {}) {
     }
     return el('div', { className: 'ap-field' }, el('div', { className: 'ap-field-title' },
       el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control,
-      production && name === 'output_item_id' ? el('small',{text:t('ap.sharedList')}) : null);
+      source ? el('small',{text:t('ap.sharedList')}) : null);
   }
 
   function commandForm(r, b, place, plan, spec, catalog, marker, bar) {
