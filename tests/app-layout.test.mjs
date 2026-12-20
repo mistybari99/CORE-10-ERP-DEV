@@ -34,7 +34,9 @@ with sync_playwright() as p:
         post:async op=>{if(catalog.ops[op]?.kind==='command'||catalog.explore.ops[op]) throw Error('unexpected command');return {status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
           [{kind:'BUSINESS',id,label:'নমুনা বেকারি',state:'ACTIVE',subkind:'T01'},
            {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'},
-           {kind:'SITE',id:'33333333-3333-4333-8333-333333333333',parent_id:id,label:'Second shop',state:'ACTIVE'}]:[]}}}});
+           {kind:'SITE',id:'33333333-3333-4333-8333-333333333333',parent_id:id,label:'Second shop',state:'ACTIVE'}]:op==='items'?
+           [{kind:'ITEM',id:'44444444-4444-4444-8444-444444444444',label:'নমুনা রুটি',state:'ACTIVE',created_at:'2026-10-01T14:00:00Z'},
+            {kind:'UNIT',label:'Unit hidden'}]:[]}}}});
       connectAgain();
     }""",[business,catalog])
     for profile in ('BN','ENG_BNG','EN'):
@@ -71,6 +73,20 @@ with sync_playwright() as p:
             assert len(page.inner_text('.ap-sheet [role=status]'))>30
             page.goto('https://screen.invalid/#/b/'+business)
             page.wait_for_selector('.ap-search')
+        page.goto('https://screen.invalid/#/b/'+business+'/items/B06/f/items')
+        page.wait_for_selector('.ap-rows a[href$="/44444444-4444-4444-8444-444444444444"]')
+        assert 'Unit hidden' not in page.inner_text('#app')
+        page.click('.ap-rows a')
+        page.wait_for_selector('.ap-details')
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            assert 'নমুনা রুটি' in page.inner_text('#app')
+            assert '44444444' not in page.inner_text('#app') and '2026-10' not in page.inner_text('#app')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/record-{profile}-{width}.png")
+        page.goto('https://screen.invalid/#/b/'+business)
+        page.wait_for_selector('.ap-tiles')
     page.evaluate('connectAgain()')
     page.click('a[href$="/items/B06"]')
     page.wait_for_selector('a[href$="/f/register_item"]')

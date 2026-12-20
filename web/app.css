@@ -85,3 +85,6 @@ body:has(#app:not([hidden])) .bar{min-height:56px}
 .ap-sheet .ap-button:disabled{background:#52665d;cursor:default}
 body:has(.ap-shade){overflow:hidden}
 body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
+.ap-details{display:grid;gap:.6rem;margin:0}
+.ap-details>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-bottom:1px solid #e2eee8;padding-block:.5rem}
+.ap-details dt{color:#52665d}.ap-details dd{font-weight:600;margin:0;overflow-wrap:anywhere}

@@ -8377,6 +8377,13 @@
    "EN": "Other planned tasks",
    "BN": "অন্য কাজের নকশা",
    "ENG_BNG": "Other planned tasks"
+  },
+  "ap.sharedList": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই তালিকা পুরো প্রতিষ্ঠানের।",
+   "EN": "This list covers the whole company.",
+   "ENG_BNG": "এই তালিকা পুরো Company-এর।"
   }
  }
 }

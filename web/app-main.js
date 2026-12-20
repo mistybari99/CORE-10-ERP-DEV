@@ -247,6 +247,37 @@ export function screenState(catalog, row) {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OP = /^[a-z][a-z0-9_]{0,63}$/;
 
+// Parameterless list contracts only. The server must independently list the operation as a live read.
+const LIST_READS = new Set(['status','hierarchy','reviews','my_requests','staff','grant_places','support','lifecycle',
+  'resource','configuration','profile','parties','items','units','barcodes','forms','duplicates','openings','roles',
+  'devices','work_context','treasury','b04_books']);
+export function listRows(rows, r) {
+  return rows.filter(row => {
+    if (!row || typeof row !== 'object') return false;
+    if (r.op === 'items') return row.kind === 'ITEM';
+    if (r.op === 'units') return ['UNIT','CONVERSION'].includes(row.kind);
+    if (r.op === 'barcodes') return row.kind === 'BARCODE';
+    if (r.op === 'parties' && ['B10','B11'].includes(r.screen))
+      return Array.isArray(row.roles) && row.roles.some(role => String(role).toUpperCase() === (r.screen === 'B10' ? 'CUSTOMER' : 'SUPPLIER'));
+    if (r.op === 'hierarchy') {
+      if (r.site) return row.id === r.site || (row.kind === 'LOCATION' && row.parent_id === r.site);
+      if (r.business) return row.id === r.business || (row.kind === 'SITE' && row.parent_id === r.business);
+      return row.kind !== 'PROFILE';
+    }
+    if (r.op === 'my_requests') return row.kind === 'MINE';
+    return true;
+  });
+}
+// Preserve exact decimals from the database. No coercion to Number, rounding or assumed currency.
+export function amountText(amount, currency, bn) {
+  if (typeof amount !== 'string' || !/^-?\d+(\.\d+)?$/.test(amount) || !/^[A-Z]{3}$/.test(currency ?? '')) return null;
+  const [whole, fraction] = amount.replace(/^-/, '').split('.');
+  const prefix = whole.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  const value = (amount.startsWith('-') ? '−' : '') + (prefix ? prefix + ',' : '') + whole.slice(-3)
+    + (fraction ? '.' + fraction : '');
+  return (currency === 'BDT' ? '৳' : currency + ' ') + (bn ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value);
+}
+
 // Address -> place. Anything that does not parse is the owner board (never an error page for a typed address).
 export function parseRoute(hash) {
   const s = String(hash ?? '').replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -263,13 +294,14 @@ export function parseRoute(hash) {
   if (MENU.some(x => x.id === s[i])) r.screen = s[i++];
   if (r.level === 'o' && UUID.test(s[i] ?? '')) r.tenant = s[i++];
   if (s[i] === 'f' && (OP.test(s[i + 1] ?? '') || designsFor(r.screen).includes(s[i + 1]))) r.op = s[i + 1];
+  if (r.op && UUID.test(s[i + 2] ?? '')) r.record = s[i + 2];
   return r;
 }
 export function routeHash(r) {
   if (!r || (r.level !== 'o' && !r.business)) return '#/o';
   if (r.view === 'sites' && r.level === 'b' && !r.hub) return '#/b/' + r.business + '/s';
   let h = r.level === 'o' ? '#/o' : '#/b/' + r.business + (r.site ? '/s/' + r.site : '');
-  if (r.hub) h += '/' + r.hub.toLowerCase() + (r.screen ? '/' + r.screen : '') + (r.tenant ? '/' + r.tenant : '') + (r.op ? '/f/' + r.op : '');
+  if (r.hub) h += '/' + r.hub.toLowerCase() + (r.screen ? '/' + r.screen : '') + (r.tenant ? '/' + r.tenant : '') + (r.op ? '/f/' + r.op + (r.record ? '/' + r.record : '') : '');
   return h;
 }
 
@@ -433,7 +465,7 @@ export function mountApp(root, options = {}) {
       else {
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
-        data = { asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+        data = { lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
           companies: per.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
             .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
@@ -498,7 +530,7 @@ export function mountApp(root, options = {}) {
     return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
   // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
-  const asOfRow = () => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(data.asOf, prof()) }) }),
+  const asOfRow = (at = data.asOf) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
     el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: refresh }));
   // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
   function kpi(labelKey, fig, { to, noneKey, sub, offKey = 'ap.fig.off', ref } = {}) {
@@ -696,6 +728,76 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
     return page;
   }
+  function recordPage(r, ws, place) {
+    const catalog = data.catalogs.get(ws.tenant_id);
+    const back = r.record ? { ...r, record: undefined } : { ...r, op: undefined, tenant: undefined };
+    const page = [appBar(r, opLabel(r.op), back), el('p', { className: 'ap-lead', text: place })];
+    if (!LIST_READS.has(r.op) || catalog?.ops?.[r.op]?.kind !== 'read' || opState(catalog, r.op) !== 'LIVE')
+      return [...page, el('p', { className: 'ap-note', text: t('ap.fig.off') })];
+    const key = [ws.tenant_id, ws.scope_id, r.op].join('/');
+    const cache = data.lists;
+    const part = cache.get(key);
+    if (!part) {
+      cache.set(key, { loading: true });
+      void readPart(ws, r.op).then(answer => {
+        if (data?.lists !== cache) return;
+        cache.set(key, { ...answer, at: new Date() });
+        const current = parseRoute(location.hash);
+        if (current.op === r.op) draw();
+      });
+    }
+    if (!part || part.loading) return [...page, el('p', { role: 'status', text: t('ap.loading') })];
+    if (part.failed !== undefined) return [...page, failNote(part, true)];
+    if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
+    page.push(asOfRow(part.at));
+    const rows = listRows(part.rows, r);
+    const safe = v => typeof v === 'string' && !/[0-9a-f]{8}-[0-9a-f]{4}-|\d{4}-\d\d-\d\d/i.test(v)
+      && !/\bUTC\b|_|\bT\d\d\b|[a-z][A-Z]/.test(v)
+      ? (profile === 'BN' ? v.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : v) : null;
+    const title = row => {
+      const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
+        || (r.op !== 'profile' && safe(row.label)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
+    };
+    const details = row => {
+      const pairs = [];
+      const add = (field, value) => {
+        if (value && lang.has('ws.field.' + field)) pairs.push(el('div', {}, el('dt', { text: t('ws.field.' + field) }), el('dd', { text: value })));
+      };
+      for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
+        if (row[k]) add(k, label('ws.value.' + row[k], null));
+      for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
+        if (row[k]) add(k, formatDay(row[k], prof()));
+      for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
+      for (const k of ['row_count','revision','accounts','approvals','required'])
+        if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
+      for (const k of ['base_unit','from_unit','to_unit','item_label','form_name']) add(k, safe(row[k]));
+      if (row.kind === 'BARCODE' && /^\d+$/.test(row.code)) add('code', profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code);
+      return el('dl', { className: 'ap-details' }, pairs);
+    };
+    if (r.record) {
+      const row = rows.find(x => x.id === r.record);
+      if (!row) return [...page, el('p', { text: t('ap.err.notFound') })];
+      return [...page, el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row), info(row.id))];
+    }
+    if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t('ap.empty') })];
+    const list = el('ul', { className: 'ap-rows' });
+    const filter = query => {
+      const matches = rows.filter(row => title(row).toLowerCase().includes(query));
+      list.replaceChildren(...matches.map(row => {
+        const name = el('span', { className: 'ap-row-name', text: title(row) });
+        const summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        return el('li', {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
+          summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
+          : el('article', { className: 'ap-card' }, name, details(row)));
+      }));
+      if (!matches.length) list.append(el('li', { text: t('ap.empty') }));
+    };
+    filter('');
+    return [...page, el('input', { type: 'search', className: 'ap-search', placeholder: t('ap.screen.O28'),
+      'aria-label': t('ap.screen.O28'), oninput: e => filter(e.target.value.trim().toLowerCase()) }), list];
+  }
+
   function previewField([name, type, group], b, index, site) {
     const title = label('ws.field.' + name, t('ap.task'));
     const id = 'ap-field-' + index;
@@ -733,7 +835,7 @@ export function mountApp(root, options = {}) {
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    if (!design && meta?.kind === 'read') return [bar, chip(state), el('p', { text: t('ap.empty') })];
+    if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
     // Operation variants are authoritative. A design schema is for inspection only.
     const command = design ? r.op : spec?.action;
     const fields = spec?.fields?.length ? spec.fields : registry?.commands?.[command]?.fields ?? [];

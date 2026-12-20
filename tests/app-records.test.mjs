@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
+
+test('S6 records stay in the selected collection and site', () => {
+  const rows = [{ id: 'a', kind: 'SITE' }, { id: 'b', kind: 'LOCATION', parent_id: 'a' },
+    { id: 'c', kind: 'LOCATION', parent_id: 'x' }, { kind: 'UNIT' }, { kind: 'CONVERSION' }];
+  assert.deepEqual(listRows(rows, { op: 'hierarchy', site: 'a' }), rows.slice(0,2));
+  assert.deepEqual(listRows(rows, { op: 'units' }), rows.slice(3));
+  assert.deepEqual(listRows(rows, { op: 'items' }), []);
+  const url = '#/b/11111111-1111-4111-8111-111111111111/items/B06/f/items/44444444-4444-4444-8444-444444444444';
+  assert.equal(routeHash(parseRoute(url)), url);
+});
+test('S6 exact currency strings preserve lakh grouping and precision', () => {
+  assert.equal(amountText('1200000.0045', 'BDT', true), '৳১২,০০,০০০.০০৪৫');
+  assert.equal(amountText('1234567890123456.78', 'BDT', false), '৳1,23,45,67,89,01,23,456.78');
+  assert.equal(amountText(null, 'BDT', true), null);
+  assert.equal(amountText('35', null, true), null);
+  assert.equal(amountText('0.00', 'BDT', false), '৳0.00');
+});
