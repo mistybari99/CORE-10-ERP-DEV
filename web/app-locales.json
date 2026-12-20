@@ -8412,6 +8412,34 @@
    "BN": "কোনো কাজ এখনো চালু নেই",
    "EN": "No actions available",
    "ENG_BNG": "No actions available"
+  },
+  "ap.btype.IMG": {
+   "type": "label",
+   "terms": [],
+   "BN": "বিশেষ ব্যবসার সীমা",
+   "EN": "Restricted business profile",
+   "ENG_BNG": "Restricted business profile"
+  },
+  "ap.boundary": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই ধরনটি শুধু সীমা নির্ধারণের জন্য।",
+   "EN": "This profile defines a boundary only.",
+   "ENG_BNG": "This profile defines a boundary only."
+  },
+  "ap.current": {
+   "type": "label",
+   "terms": [],
+   "BN": "বর্তমান ধরন",
+   "EN": "Current type",
+   "ENG_BNG": "Current type"
+  },
+  "ap.typeNotice": {
+   "type": "label",
+   "terms": [],
+   "BN": "ধরন অনুযায়ী কাজের নকশা দেখুন। এখানে দেখলে ব্যবসার ধরন বা প্যাক বদলাবে না।",
+   "EN": "Browse tasks by business type. Viewing a design leaves the business and its packs unchanged.",
+   "ENG_BNG": "Browse tasks by business type. Viewing a design leaves the business and its packs unchanged."
   }
  }
 }

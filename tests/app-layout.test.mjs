@@ -73,6 +73,15 @@ with sync_playwright() as p:
             assert len(page.inner_text('.ap-sheet [role=status]'))>30
             page.goto('https://screen.invalid/#/b/'+business)
             page.wait_for_selector('.ap-search')
+        page.goto('https://screen.invalid/#/b/'+business+'/setup/B02')
+        page.wait_for_selector('.ap-type[open]')
+        assert page.locator('.ap-type').count()==12
+        assert page.locator('.ap-type[open] a[href$="/packs/PB1"]').count()==1
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/setup-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/o')
         page.wait_for_selector('.ap-kpi[href$="/system/O19"]')
         for width in (320,360,390,768,1280):

@@ -88,3 +88,7 @@ body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
 .ap-details{display:grid;gap:.6rem;margin:0}
 .ap-details>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-bottom:1px solid #e2eee8;padding-block:.5rem}
 .ap-details dt{color:#52665d}.ap-details dd{font-weight:600;margin:0;overflow-wrap:anywhere}
+.ap-type{border:1px solid #c9d6d0;border-radius:.7rem;background:white;padding:.25rem .9rem}
+.ap-type summary{min-height:48px;line-height:1.6;padding:.7rem 0;cursor:pointer;font-weight:650}
+.ap-type summary .ap-chip{margin-inline-start:.65rem}
+.ap-type[open]{padding-bottom:.85rem}

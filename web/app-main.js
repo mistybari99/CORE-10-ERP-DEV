@@ -238,11 +238,59 @@ export function menuFor(level, type, packs = false) {
   return MENU.filter(x => packs ? level === 'b' && x.id.startsWith('P')
     : x.id[0] === level.toUpperCase() || (level === 'b' && x.profiles.includes(typeOf(type))));
 }
+// The Center currently supplies profile associations. No pack is activated by viewing its design.
+export const PROFILE_TYPES = ['T01','T02','T03','T04','T05','T06','T07','T08','T09','T10','DAIRY','IMG'];
+const PACK_ACTIONS = {
+  PB1: 'PublishRecipeBOM',
+  PB2: 'ReleaseWorkOrder ConsumeInputs RecordYield ReturnInputs',
+  PB3: 'TransformLot',
+  PB4: 'TraceLotGenealogy EnableTracking',
+  PB5: 'DispatchStock ConfirmReceipt',
+  PB6: 'CommitOrder RecordDelivery AuthorizeRemedy',
+  PB7: 'CompleteTrial',
+  PR1: 'PublishMenu',
+  PR2: 'ManageTableSession MergeGuestChecks PartitionGuestCheck',
+  PR3: 'DispatchKitchenTicket TransitionKitchenTicketLine VoidPreparedOrder',
+  PP1: 'PublishRecipeBOM ValidateMaterialCompatibility TransformLot',
+  PP2: 'RecordDealerRebate',
+  PP3: 'RecordWarrantyClaim',
+  PRG: 'IntakeRepair ReturnCustomerProperty RegisterServiceJob AcceptService',
+  PM1: 'PublishRecipeBOM ScheduleOperation',
+  PM2: 'ReleaseWorkOrder RecordOperationProgress RecordDowntime ConsumeInputs RecordYield',
+  PM3: 'RecordSubcontractIssue RecordSubcontractReceipt',
+  PI1: 'RegisterTradeShipment RecordTradeDocument RegisterBankInstrument RecordCustomsStatus',
+  PI2: 'AllocateLandedCost PublishFXRate',
+  PC1: 'RegisterProject RecordProjectDocument CloseProject',
+  PC2: 'PublishBOQ ApproveVariation',
+  PC3: 'CertifyProgress RecordMilestoneEvidence ReleaseRetention',
+  PC4: 'IssueStock ReturnProjectMaterial',
+  PE1: 'PublishChannelPage RollbackChannelPage',
+  PE2: 'CommitOrder ReserveStock RecordDelivery MatchSettlement',
+  PS1: 'RegisterServiceJob PublishQuote ScheduleService RecordWorkTime AcceptService',
+  PS2: 'RecordFieldActivity',
+  PT1: 'GrantCustomerEntitlement RenewCustomerContract AmendCustomerSubscription',
+  PT2: 'OpenSupportCase EscalateSupportCase',
+  PA1: 'BookAsset DispatchRentalAsset AcceptAssetReturn RegisterLeaseTerms',
+  PD1: 'CertifyGrowerDelivery RegisterGrowerContract ReconcileGrowerSettlement',
+};
+export function screenOps(catalog, row) {
+  const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
+  const ops = new Set(row.ops);
+  if (actions.size) {
+    for (const source of [catalog?.ops, catalog?.explore?.ops]) {
+      for (const [op, meta] of Object.entries(source ?? {}))
+        if (meta?.kind === 'command' && actions.has(meta.action)) ops.add(op);
+    }
+  }
+  return [...ops].filter(op => opState(catalog, op));
+}
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
 export function screenState(catalog, row) {
   if (row.id === 'O14') return catalog?.approvalOverview ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
-  return bestState(row.ops.map(op => opState(catalog, op)));
+  const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
+  // A held shared operation alone does not establish that a pack is built.
+  return row.id.startsWith('P') && state !== 'LIVE' ? 'DESIGN' : state;
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OP = /^[a-z][a-z0-9_]{0,63}$/;
@@ -406,7 +454,7 @@ export function formatDay(value, profile) {
   return new Intl.DateTimeFormat(profile.formatter, { numberingSystem: profile.numbering, timeZone: ZONE, day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 }
 // The business type from its profile key (the Master profiles T01-T10 and DAIRY); any other key is 'other type', its key behind the info button.
-const TYPE = /^(T0[1-9]|T10|DAIRY)(?![A-Za-z0-9])/;
+const TYPE = /^(T0[1-9]|T10|DAIRY|IMG)(?![A-Za-z0-9])/;
 export const typeOf = key => key ? (TYPE.exec(key)?.[1] ?? 'other') : 'none';
 
 const el = (tag, props = {}, ...kids) => {
@@ -640,6 +688,26 @@ export function mountApp(root, options = {}) {
       r.level === 'b' && !packs ? link({ ...home, hub: 'PACKS' }, 'ap-button', t('ap.packs')) : null, list);
   }
 
+  function setupTypes(b) {
+    const current = typeOf(b?.type);
+    const items = PROFILE_TYPES.map(type => {
+      const screens = menuFor('b', type).filter(row => row.id.startsWith('P'));
+      const links = screens.map(row => {
+        const name = t('ap.screen.' + row.id);
+        if (!b) return el('li', { text: name });
+        const state = screenState(data.catalogs.get(b.workspace.tenant_id), row);
+        return el('li', {}, link({ level:'b', business:b.id, hub:'PACKS', screen:row.id }, 'ap-row',
+          el('span', { className:'ap-row-name', text:name }), chip(state)));
+      });
+      return el('details', { className:'ap-type', open: current === type },
+        el('summary', {}, t('ap.btype.' + type), current === type ? el('span', { className:'ap-chip ap-chip-active', text:t('ap.current') }) : null),
+        links.length ? el('ul', { className:'ap-rows' }, links) : el('p', { text:t(type === 'IMG' ? 'ap.boundary' : 'ap.empty') }));
+    });
+    return el('div', { className:'ap-browser' }, b ? el('h3', { className:'ap-h', text:typeText(b) }) : null,
+      el('p', { className:'ap-note', text:t('ap.typeNotice') }), items,
+      b ? link({ level:'b', business:b.id, hub:'PACKS' }, 'ap-button', t('ap.packs')) : null);
+  }
+
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -650,12 +718,15 @@ export function mountApp(root, options = {}) {
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
     if (!row) return [...page, directory(r, b)];
     if (row.id === 'O02') return [...page, asOfRow(), ...businessCards()];
+    if (row.id === 'O04' || row.id === 'B02') page.push(setupTypes(b));
     if (row.id === 'O28') return [...page, directory(home)];
+    const bound = new Set();
     for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
       if (!catalog) { page.push(el('p', { text: t('ap.fig.error') })); continue; }
-      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : row.ops;
+      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : screenOps(catalog, row);
       const shown = ops.filter(op => opState(catalog, op));
+      for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
       page.push(el('div', { className: 'ap-company' }, b ? null : ws.name, chip(screenState(catalog, row))));
       if (row.id === 'O14') {
         // Approval settings have their own authenticated route. Read only when opened.
@@ -675,9 +746,9 @@ export function mountApp(root, options = {}) {
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else page.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
-          el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op)))))));
+          el('span', { className: 'ap-row-name', text: label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
     }
-    const designs = designsFor(row.id);
+    const designs = designsFor(row.id).filter(action => !bound.has(action));
     if (designs.length) page.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
       el('ul', { className: 'ap-rows' }, designs.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
         el('span', { className: 'ap-row-name', text: t('ap.design.' + op) }), chip('DESIGN'))))));
@@ -856,14 +927,15 @@ export function mountApp(root, options = {}) {
     const back = r.hub === 'BUSINESS' && !r.screen && r.level !== 'o'
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
-    const title = design ? t('ap.design.' + r.op) : opLabel(r.op);
+    const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    const title = design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
     // Operation variants are authoritative. A design schema is for inspection only.
-    const command = design ? r.op : spec?.action;
+    const command = design ? r.op : spec?.action ?? entry?.action;
     const fields = spec?.fields?.length ? spec.fields : registry?.commands?.[command]?.fields ?? [];
     const result = el('div', { className: 'ap-note', role: 'status', hidden: true });
     const explain = e => {
