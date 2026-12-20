@@ -81,6 +81,8 @@ def exercise(info, browser, lang, actor="manager"):
         layout('find-item')
         page.goto(origin+'/'+barcode)
         expect(page.locator('.ap-rows a')).to_have_count(1)
+        search.fill('200000000001')
+        expect(page.locator('.ap-rows a')).to_have_count(0)
         search.fill('২০০০০০০০০০০১৭')
         expect(page.locator('.ap-rows a')).to_contain_text('২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
         layout('find-barcode')
