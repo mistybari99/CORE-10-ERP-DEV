@@ -12,7 +12,13 @@ test('every fallback field has a readable translation in the three profiles', ()
         assert.ok(msg?.[profile]?.trim(),name);
         assert.doesNotMatch(msg[profile],/_/);
       }
-      if (app.messages['ws.field.' + name]) assert.match(msg.BN,/[অ-হ]/);
+      if (app.messages['ws.field.' + name]) {
+        assert.match(msg.BN,/[অ-হ]/);
+        if (!workspace.messages['ws.field.' + name]) {
+          assert.match(msg.ENG_BNG,/[অ-হ]/);
+          assert.match(msg.ENG_BNG,/[A-Za-z]/);
+        }
+      }
     }
   }
 });

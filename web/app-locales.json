@@ -5120,8 +5120,8 @@
    "type": "label",
    "terms": [],
    "EN": "Export receipt",
-   "BN": "রপ্তানির রসিদ",
-   "ENG_BNG": "Export receipt · রপ্তানির রসিদ"
+   "BN": "তথ্য রপ্তানির প্রমাণ",
+   "ENG_BNG": "Export receipt · তথ্য রপ্তানির প্রমাণ"
   },
   "ws.field.external_namespace_key": {
    "type": "label",
@@ -5148,8 +5148,8 @@
    "type": "label",
    "terms": [],
    "EN": "Family",
-   "BN": "পরিবার",
-   "ENG_BNG": "Family · পরিবার"
+   "BN": "নিয়মের শ্রেণি",
+   "ENG_BNG": "Family · নিয়মের শ্রেণি"
   },
   "ws.field.fault_key": {
    "type": "label",
@@ -5463,8 +5463,8 @@
    "type": "label",
    "terms": [],
    "EN": "Input",
-   "BN": "উপকরণের নথি",
-   "ENG_BNG": "Input · উপকরণের নথি"
+   "BN": "বিশ্লেষণের তথ্যসূত্র",
+   "ENG_BNG": "Input · বিশ্লেষণের তথ্যসূত্র"
   },
   "ws.field.inspection_evidence_ids": {
    "type": "label",
@@ -6947,8 +6947,8 @@
    "type": "label",
    "terms": [],
    "EN": "Release",
-   "BN": "ছাড়ের নথি",
-   "ENG_BNG": "Release · ছাড়ের নথি"
+   "BN": "রিলিজের নথি",
+   "ENG_BNG": "Release · রিলিজের নথি"
   },
   "ws.field.release_identity_id": {
    "type": "label",
