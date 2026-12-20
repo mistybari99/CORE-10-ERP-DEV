@@ -205,6 +205,27 @@ def exercise(info, browser, lang, actor="manager"):
             page.locator('.ap-sheet [type=submit]').click()
             expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
         assert {'items','barcodes','parties'} <= set(posts)
+        units = prefix+'B08/'+info['tenant']+'/f/units'
+        page.goto(origin+'/'+units)
+        equation = '১ বাক্স = ১২ পিস' if lang=='BN' else '1 box = 12 pc'
+        box = 'বাক্স' if lang=='BN' else 'box'
+        for query in ('BOX', box):
+            search.fill(query)
+            expect(page.locator('.ap-rows a')).to_have_count(2)
+            expect(page.locator('.ap-rows .ap-conversion')).to_have_text(equation)
+        search.fill('kg')
+        future = page.locator('.ap-rows a').filter(has_text='১০০০' if lang=='BN' else '1000')
+        expect(future).to_contain_text(labels['ap.notInEffect'][lang])
+        search.fill('')
+        layout('units')
+        search.fill(box)
+        page.locator('.ap-rows a').filter(has_text=equation).click()
+        expect(page.locator('.ap-details')).to_contain_text('হ্যাঁ' if lang=='BN' else 'Yes')
+        page.goto(origin+'/'+units)
+        search.fill(box)
+        page.locator('.ap-rows a').filter(has_not_text=equation).click()
+        expect(page.locator('.ap-details')).to_contain_text('দশমিকের ঘর' if lang=='BN' else 'Decimal')
+        assert {'items','barcodes','units'} <= set(posts)
         assert not denied and not errors, (denied,errors)
         page.close()
         return

@@ -1034,7 +1034,19 @@ export function mountApp(root, options = {}) {
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
     const safe = v => publicName(v);
+    const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
+    const equation = rule => {
+      const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
+      if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) return null;
+      return digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to;
+    };
+    const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
     const title = row => {
+      if (r.op === 'units') {
+        if (row.kind === 'UNIT') return unitName(row.code) || opLabel(r.op);
+        if (row.item_id === null) return t('ap.sharedRule');
+        return safe(row.item_label) || t('ap.itemRule');
+      }
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
         label('ap.design.'+row.action_key,opLabel(action)));
@@ -1060,23 +1072,28 @@ export function mountApp(root, options = {}) {
       for (const k of ['numerator','denominator']) {
         if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
       }
-      if (numericBarcode(row)) add('code', profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code);
+      if (r.op === 'units') {
+        if (row.kind === 'UNIT' && Number.isSafeInteger(row.unit_precision)) add('unit_precision',num(row.unit_precision));
+        if (row.kind === 'CONVERSION' && typeof row.in_effect === 'boolean') add('in_effect',t(row.in_effect ? 'ws.yes' : 'ws.no'));
+      }
+      if (numericBarcode(row)) add('code',digits(row.code));
       return el('dl', { className: 'ap-details' }, pairs);
     };
     if (r.record) {
       const row = rows.find(x => x.id === r.record);
       if (!row) return [...page, el('p', { text: t(limited ? 'ap.fig.cappedUnknown' : 'ap.err.notFound') })];
-      page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row),
+      page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }),
+        r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
+          ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label].filter(Boolean).join(' · '))));
       if (r.op === 'items') {
-        const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
         const codes = itemBarcodes(part.rows).get(row.id);
         const rules = [];
         for (const rule of itemConversions(row, part.rows)) {
-          const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
-          if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) continue;
+          const value = equation(rule);
+          if (!value) continue;
           rules.push(el('div', {}, el('span', { className:'ap-card-note', text:t(rule.item_id ? 'ap.itemRule' : 'ap.sharedRule') }),
-            el('strong', { className:'ap-conversion', text:digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to })));
+            el('strong', { className:'ap-conversion', text:value })));
         }
         const panel = (key, values, cls = '') => el('section', { className:'ap-card '+cls },
           el('h3', { className:'ap-h', text:t(key) }), values.length ? values : el('span', { text:t('ap.empty') }));
@@ -1095,6 +1112,8 @@ export function mountApp(root, options = {}) {
     const filter = query => {
       const needle = latinDigits(query);
       const matches = rows.filter(row => latinDigits(title(row).toLowerCase()).includes(needle)
+        || (r.op === 'units' && unitCodes(row).some(code => safe(code) &&
+          [code,unitName(code)].some(name => latinDigits(name.toLowerCase()).includes(needle))))
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
       list.replaceChildren(...matches.map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
@@ -1102,7 +1121,12 @@ export function mountApp(root, options = {}) {
           const digits = profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code;
           name.append(el('small', { className: 'ap-barcode', text: digits }));
         }
-        const summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        let summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        if (r.op === 'units' && row.kind === 'CONVERSION') {
+          const value = equation(row);
+          if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
+          if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
         return el('li', {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
           summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
           : el('article', { className: 'ap-card' }, name, details(row)));

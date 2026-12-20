@@ -776,6 +776,13 @@
    "BN": "গ্রাম",
    "ENG_BNG": "g"
   },
+  "ap.notInEffect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not in effect",
+   "BN": "এখন চালু নেই",
+   "ENG_BNG": "এখন কার্যকর নয়"
+  },
   "ap.itemRule": {
    "type": "label",
    "terms": [],
