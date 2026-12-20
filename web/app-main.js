@@ -696,16 +696,20 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
     return page;
   }
-  function previewField([name, type, group], b, index) {
+  function previewField([name, type, group], b, index, site) {
     const title = label('ws.field.' + name, t('ap.task'));
     const id = 'ap-field-' + index;
     const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
     let control;
+    if (group === 0 && ['business_id','site_id'].includes(name)) {
+      const current = name === 'business_id' ? b?.name : b?.sites?.find(s => s.id === site)?.name;
+      return el('div', { className: 'ap-field-title' }, el('span', { text: title + ' · ' + (current || t('ap.empty')) }), info(name));
+    }
     const picker = /^(uuid|select|choice|bool|boolean|key|array|list|object|structured|hash|values|confirm)/.test(type)
       || /(_ids?|_refs?|_key|_hash|_digest)$/.test(name);
     if (picker) {
       const options = name === 'business_id' && b?.id ? [b] : name === 'site_id' ? b?.sites ?? [] : [];
-      control = el('select', { ...attrs, disabled: !options.length },
+      control = el('select', { ...attrs, disabled: group === 0 || !options.length },
         el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
         options.map(x => el('option', { value: x.id, text: x.name })));
     } else {
@@ -750,7 +754,7 @@ export function mountApp(root, options = {}) {
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
     for (const [i, key] of (registry?.groups ?? []).entries()) {
-      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j)] : []);
+      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site)] : []);
       form.append(el('fieldset', {}, el('legend', { text: t('ux.formGroup.' + key) }),
         i === 0 ? el('p', { text: place }) : null, inputs.length ? inputs : i ? el('small', { text: t('ap.noneFields') }) : null));
     }

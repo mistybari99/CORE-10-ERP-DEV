@@ -33,7 +33,8 @@ with sync_playwright() as p:
       window.connectAgain = () => front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
         post:async op=>{if(catalog.ops[op]?.kind==='command'||catalog.explore.ops[op]) throw Error('unexpected command');return {status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
           [{kind:'BUSINESS',id,label:'নমুনা বেকারি',state:'ACTIVE',subkind:'T01'},
-           {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'}]:[]}}}});
+           {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'},
+           {kind:'SITE',id:'33333333-3333-4333-8333-333333333333',parent_id:id,label:'Second shop',state:'ACTIVE'}]:[]}}}});
       connectAgain();
     }""",[business,catalog])
     for profile in ('BN','ENG_BNG','EN'):
@@ -79,6 +80,9 @@ with sync_playwright() as p:
     page.wait_for_url('**/s')
     page.click('a[href$="/22222222-2222-4222-8222-222222222222"]')
     page.click('a[href$="/f/pause_site"]')
+    context = page.locator('.ap-sheet fieldset').first
+    assert 'Shop' in context.inner_text() and 'Second shop' not in context.inner_text()
+    assert context.locator('select:enabled').count()==0
     page.click('.ap-back')
     page.wait_for_selector('a[href$="/f/pause_site"]')
     page.goto('https://screen.invalid/#/o')
