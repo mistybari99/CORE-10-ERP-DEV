@@ -4749,6 +4749,31 @@ def _h111_search_path(entry, gate):
 SPEC['h111_search_path_postgres'] = {'pass': [], 'other': {}, 'whole': _h111_search_path}
 
 
+# Center H-21.12 (Owner E-123; migration 114; K-3 slice H2112-OWNER-READS): receipt key h2112_owner_reads_postgres of tests/postgres.py,
+# fail-closed. Exactly the keys h2112_owner_reads_postgres ('pass') and h2112_owner_reads_cases; the case map is pinned exactly (a dropped,
+# unlisted, failed or downgraded case fails). T01 proves the refusal before 114 (the tenant's Owner without grants is refused by the 14
+# reads); T02 applies 114 as tools/migrate.py does (exactly the 14 reads change and the helper is created, owners and ACLs kept, helper not
+# executable by c10_app_writer); T03 the Owner reads all 14 at the root and staff and authority at a SITE and a BUSINESS; T04 staff stay on
+# their own grants; T05 another tenant gets nothing; T06 reading never gives writing; T07 an ended Owner membership is not admitted; T08 the
+# member-gated reads, ui_b04_effect_basis and ui_require_demo_environment are unchanged.
+H2112_CASES = {f"H2112-T0{i}": "PASS" for i in range(1, 9)}
+
+
+def _h2112_owner_reads(entry, gate):
+    keys = {'h2112_owner_reads_postgres', 'h2112_owner_reads_cases'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['h2112_owner_reads_postgres'] != PASS:
+        raise ValueError(f'{gate}.h2112_owner_reads_postgres is not pass: {entry["h2112_owner_reads_postgres"]!r}')
+    cases = entry['h2112_owner_reads_cases']
+    if cases != H2112_CASES:
+        diff = sorted(k for k in set(cases) | set(H2112_CASES) if cases.get(k) != H2112_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.h2112_owner_reads_cases differs from the pinned case map: {diff!r}')
+
+
+SPEC['h2112_owner_reads_postgres'] = {'pass': [], 'other': {}, 'whole': _h2112_owner_reads}
+
+
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).
 # Record and check only: governance/B02.json must keep every Lane C correction row and FE link in its package group, and the
 # stored register snapshot must equal the pinned digest of the Lane C register as read from Drive. Empty list, lost ID or a

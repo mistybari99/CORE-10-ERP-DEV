@@ -1730,7 +1730,8 @@
    "108_h135_setup_action_registry.sql",
    "109_uib02a_grant_places.sql",
    "110_search_path_pg_temp.sql",
-   "111_b03_d37_capture_authority.sql"
+   "111_b03_d37_capture_authority.sql",
+   "114_h2112_owner_reads_all_scopes.sql"
   ],
   "violations": [],
   "changed": {
@@ -1929,6 +1930,22 @@
     "api._publish_synthetic_form_version(p_tenant uuid, p_request jsonb)",
     "api.capture_occurrence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "ops._form_schema_valid(p jsonb)"
+   ],
+   "114_h2112_owner_reads_all_scopes.sql": [
+    "api.ui_attribute_schemas(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_b04_books(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_b04_treasury(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_business_hierarchy(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_devices(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_duplicate_cases(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_grant_places(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_item_master(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_paper_forms(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_parties(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_profile_catalog(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_review_queue(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_reviewer_roles(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_staff_authority(p_subject text, p_tenant uuid, p_scope uuid)"
    ]
   }
  },
@@ -10357,6 +10374,19 @@
    "H111-T06": "PASS"
   },
   "h111_search_path_postgres": "pass"
+ },
+ "h2112_owner_reads_postgres": {
+  "h2112_owner_reads_cases": {
+   "H2112-T01": "PASS",
+   "H2112-T02": "PASS",
+   "H2112-T03": "PASS",
+   "H2112-T04": "PASS",
+   "H2112-T05": "PASS",
+   "H2112-T06": "PASS",
+   "H2112-T07": "PASS",
+   "H2112-T08": "PASS"
+  },
+  "h2112_owner_reads_postgres": "pass"
  },
  "runtime_bound_session": {
   "ui_f1_runtime_bound_session": "pass",
