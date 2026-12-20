@@ -779,7 +779,7 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-card-meta' }, bchip(b.state), el('span', { text: typeText(b) }),
           el('span', { text: b.sites.length ? t('ap.count.sites', { n: b.sites.length }) : t('ap.fig.none.sites') })),
         b.entity ? el('span', { className: 'ap-card-note', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
-        el('span', { className: 'ap-card-note', text: t('ap.board.figures') }))))));
+        b.sites.length ? el('span', { className: 'ap-card-note', text:b.sites.map(s => displayName(s.name,'ap.site')).join(' · ') }) : null)))));
     return page;
   }
   function directory(r, b) {
@@ -1006,7 +1006,8 @@ export function mountApp(root, options = {}) {
   }
   function recordPage(r, ws, place, inline = false) {
     const catalog = data.catalogs.get(ws.tenant_id);
-    const back = r.record ? { ...r, record: undefined } : { ...r, op: undefined, tenant: undefined };
+    const fromModule = MENU.some(row => row.id === r.screen && row.ops[0] === r.op && row.id[0] === r.level.toUpperCase());
+    const back = r.record && !fromModule ? { ...r, record: undefined } : { ...r, record:undefined, op: undefined, tenant: undefined };
     const page = inline ? [] : [appBar(r, opLabel(r.op), back), el('p', { className: 'ap-lead', text: place })];
     if ((!LIST_READS.has(r.op) && r.op !== 'my_authority') || catalog?.ops?.[r.op]?.kind !== 'read' || opState(catalog, r.op) !== 'LIVE')
       return [...page, el('p', { className: 'ap-note', text: t('ap.fig.off') })];
@@ -1019,7 +1020,9 @@ export function mountApp(root, options = {}) {
         if (data?.lists !== cache) return;
         cache.set(key, { ...answer, at: new Date() });
         const current = parseRoute(location.hash);
-        if (current.op === r.op || (inline && !current.op && current.screen === r.screen)) draw();
+        // B10 and B11 (and B06/B07) share a pending read across navigation.
+        const activeRead = current.op ?? MENU.find(row => row.id === current.screen)?.ops[0];
+        if (activeRead === r.op) draw();
       });
     }
     if (!part || part.loading) return [...page, el('p', { role: 'status', text: t('ap.loading') })];
@@ -1381,6 +1384,7 @@ export function mountApp(root, options = {}) {
     const ask = async (op,scope_id,input = {}) => {
       if (opState(catalog,op) !== 'LIVE' || catalog.ops[op].kind !== 'read') throw Error();
       const reply = await client.post(op,{tenant_id:ws.tenant_id,scope_id,input});
+      if (reply?.status === 403) throw Object.assign(new Error('read'),{failure:{failed:403,code:reply.body?.code}});
       if (!live() || reply?.status !== 200 || !Array.isArray(reply.body?.rows)) throw Error();
       return reply;
     };
@@ -1421,7 +1425,7 @@ export function mountApp(root, options = {}) {
         label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · '+formatAsOf(new Date(stamp),prof()),info([scope,current?.label].filter(Boolean).join(' · ')));
       const auth = await ask('my_authority',scope,{actions:['ResolveEffectiveConfiguration']});
       if (!auth.body.rows.some(x => x.action_key === 'ResolveEffectiveConfiguration' && x.allowed === true)) {
-        result.textContent = t('ws.configDenied');
+        result.replaceChildren(readMessage({status:403}));
         return;
       }
       const list = await ask('configuration',ws.scope_id).catch(() => null);
@@ -1429,7 +1433,7 @@ export function mountApp(root, options = {}) {
       attrs = (list?.body.rows ?? []).filter(a => a.scope_id === scope && UUID.test(a.id));
       ready = true;
       select();
-    })().catch(() => { result.textContent = t('ws.err.unavailable'); });
+    })().catch(e => { result.replaceChildren(e.failure ? failNote(e.failure) : t('ws.err.unavailable')); });
     form.onsubmit = async event => {
       event.preventDefault();
       if (!live() || submit.disabled || !ready || !keys.includes(key.value) || !form.reportValidity()) return;
@@ -1446,7 +1450,7 @@ export function mountApp(root, options = {}) {
         result.replaceChildren(label('ws.value.'+row.state,t('ap.empty')),
           ...(row.reason_keys ?? []).map(reason => el('p',{text:label('ws.value.'+reason,t('ap.empty'))})),
           info(JSON.stringify(row)));
-      } catch { if (serial === request) result.textContent = t('ws.err.unavailable'); }
+      } catch (e) { if (serial === request) result.replaceChildren(e.failure ? failNote(e.failure) : t('ws.err.unavailable')); }
       finally { if (serial === request) submit.disabled = false; }
     };
     return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];

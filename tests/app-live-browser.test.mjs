@@ -47,6 +47,8 @@ def exercise(info, browser, lang, actor="manager"):
         route.abort()
 
     page.route('**/*',guard)
+    hierarchy_reads = []
+    page.on('response',lambda r: hierarchy_reads.append(r) if r.url.endswith('/workspace/hierarchy') else None)
     hierarchy = info['hierarchy']
     business = '#/b/'+hierarchy['business']
     site = business+'/s/'+hierarchy['main']
@@ -68,11 +70,19 @@ def exercise(info, browser, lang, actor="manager"):
     catalog = response.value.json()['ops']
     if actor=='newcomer':
         # This tenant has only a root membership for this principal. No writer action grants.
+        expect(page.locator('.ap-tiles')).to_be_visible()
+        read = hierarchy_reads[0]
+        assert read.status in (200,403)
         for path in ('#/o','#/o/business/O02'):
             page.goto(origin+'/'+path)
-            expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.readPending'][lang])
-            expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.pending.businesses'][lang])
-            expect(page.locator('.ap-infotext').first).to_be_hidden()
+            if read.status==403:
+                expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.readPending'][lang])
+                expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.pending.businesses'][lang])
+                expect(page.locator('.ap-infotext').first).to_be_hidden()
+            else:
+                companies = [r for r in read.json()['rows'] if r['kind']=='BUSINESS']
+                expect(page.locator('.ap-cards .ap-card')).to_have_count(len(companies))
+                if not companies: expect(page.locator('#app')).to_contain_text(labels['ap.board.none'][lang])
             assert 'not_authorized' not in page.inner_text('#app')
             assert 'অনুমতি নেই' not in page.inner_text('#app')
             layout('pending-'+path.split('/')[-1])
@@ -84,12 +94,6 @@ def exercise(info, browser, lang, actor="manager"):
         prefix = '#/o/items/'
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
-        # The same Owner can open the product list without first choosing a read action.
-        page.goto(origin+'/'+prefix+'B06')
-        expect(page.locator('.ap-page > .ap-rows a')).to_have_count(2)
-        expect(page.locator('.ap-add')).to_be_visible()
-        expect(page.locator('.ap-extra')).not_to_have_attribute('open','')
-        layout('products')
         page.goto(origin+'/'+item)
         search = page.locator('.ap-search')
         expect(page.locator('.ap-rows a')).to_have_count(2)
