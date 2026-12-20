@@ -8533,6 +8533,27 @@
    "BN": "ইংরেজি অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।",
    "ENG_BNG": "English অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।"
   },
+  "ap.stockQty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity on hand",
+   "BN": "মজুতের পরিমাণ",
+   "ENG_BNG": "মজুতের Quantity"
+  },
+  "ap.stockWork": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock tasks",
+   "BN": "মজুতের কাজ",
+   "ENG_BNG": "Stock-এর কাজ"
+  },
+  "ap.stockSelect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a site",
+   "BN": "শাখা বেছে নিন",
+   "ENG_BNG": "Site বেছে নিন"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

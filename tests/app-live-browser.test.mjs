@@ -211,6 +211,29 @@ def exercise(info, browser, lang, actor="manager"):
     page.locator('.ap-sheet [type=submit]').click()
     expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
     layout('real-held')
+    stock = business+'/stock/B22'
+    page.goto(origin+stock)
+    expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
+    expect(link(site+'/stock/S06')).to_contain_text('Synthetic Main Branch')
+    expect(link(business+'/s/'+hierarchy['paused']+'/stock/S06')).to_contain_text('Synthetic Lake Road Branch')
+    expect(link(business+'/buying/B18')).to_be_visible()
+    layout('stock-business')
+    link(site+'/stock/S06').click()
+    expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
+    expect(link(stock)).to_be_visible()
+    for code in ('S07','S08','S09','S10','S11'):
+        expect(link(site+'/stock/'+code)).to_be_visible()
+    assert catalog['b04_confirm_receipt']['outcome']=='HELD'
+    expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.BUILT'][lang])
+    layout('stock-site')
+    link(site+'/stock/S07').click()
+    link(site+'/stock/S07/f/b04_confirm_receipt').click()
+    expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
+    if 'items' not in catalog:
+        expect(page.locator('.ap-receive')).to_have_text(labels['ap.noPicker'][lang])
+        assert 'items' not in posts
+    page.locator('.ap-sheet [type=submit]').click()
+    expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
     assert {'catalog','hierarchy','status'} <= set(posts)
     assert set(posts)-{'catalog'} <= {op for op,meta in catalog.items() if meta['kind']=='read'}
     assert not denied and not errors, (denied,errors)

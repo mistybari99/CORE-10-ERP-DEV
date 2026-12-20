@@ -820,6 +820,29 @@ export function mountApp(root, options = {}) {
       b ? link({ level:'b', business:b.id, hub:'PACKS' }, 'ap-button', t('ap.packs')) : null);
   }
 
+  function stockHome(r,b,catalog,rows) {
+    // Hierarchy supplies site names and states only. Never infer stock from location or item counts.
+    const sections = [el('section',{className:'ap-card'},
+      el('h3',{className:'ap-h',text:t('ap.stockQty')}),
+      el('span',{className:'ap-stock-balance',text:t('ap.empty')}))];
+    if (r.site) {
+      sections.push(link({level:'b',business:b.id,hub:'STOCK',screen:'B22'},'ap-row',t('ap.screen.B22')));
+    } else {
+      sections.push(el('h3',{className:'ap-h',text:t('ap.stockSelect')}),asOfRow());
+      sections.push(b.sites.length ? el('ul',{className:'ap-cards'},b.sites.map(site =>
+        el('li',{},link({level:'s',business:b.id,site:site.id,hub:'STOCK',screen:'S06'},'ap-row',
+          el('span',{className:'ap-row-name',text:displayName(site.name,'ap.site')}),bchip(site.state)))))
+        : el('p',{className:'ap-note',text:t('ap.sitesNone')}));
+    }
+    const targets = r.site ? ['S07','S08','S09','S10','S11'] : ['B18','B23','B24','B25','B26','B29'];
+    const tasks = targets.map(id => rows.find(row => row.id === id)).filter(Boolean);
+    sections.push(el('h3',{className:'ap-h',text:t('ap.stockWork')}),
+      el('ul',{className:'ap-cards'},tasks.map(task => el('li',{},
+        link({...r,hub:task.group.toUpperCase(),screen:task.id},'ap-row',
+          el('span',{className:'ap-row-name',text:t('ap.screen.'+task.id)}),chip(screenState(catalog,task)))))));
+    return sections;
+  }
+
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -841,7 +864,9 @@ export function mountApp(root, options = {}) {
       const shown = ops.filter(op => opState(catalog, op));
       for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
       page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(screenState(catalog, row))));
-      if (row.id === 'O14') {
+      if (b && ['B22','S06'].includes(row.id) && !shown.length) {
+        page.push(...stockHome(r,b,catalog,rows));
+      } else if (row.id === 'O14') {
         // Approval settings have their own authenticated route. Read only when opened.
         if (options.overview && !catalog.approvalRequested) {
           catalog.approvalRequested = true;
