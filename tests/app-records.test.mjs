@@ -73,3 +73,9 @@ test('only active current suppliers can be picked for purchasing', () => {
   assert.deepEqual(activeSuppliers([s, {...s,roles:['customer'],roles_ended:['supplier']},
     {...s,roles:[],roles_later:['supplier']}, {...s,state:'INACTIVE'}, {...s,id:null}, null]), [s]);
 });
+
+test('purchase quantity preserves the exact positive decimal contract in either script', async () => {
+  const { validRequestQuantity } = await import('../web/app-main.js');
+  for (const q of ['১','0.000000000001','১২.৫','9'.repeat(26)]) assert.equal(validRequestQuantity(q),true);
+  for (const q of ['০','1.0','-2','01','১e২','9'.repeat(27),'0.0000000000001','']) assert.equal(validRequestQuantity(q),false);
+});

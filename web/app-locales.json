@@ -8413,6 +8413,34 @@
    "BN": "তালিকায় সব তথ্য নাও থাকতে পারে।",
    "ENG_BNG": "List অসম্পূর্ণ হতে পারে।"
   },
+  "ap.requestItems": {
+   "type": "label",
+   "terms": [],
+   "EN": "Products to buy",
+   "BN": "যে পণ্য কিনতে হবে",
+   "ENG_BNG": "যে Product কিনতে হবে"
+  },
+  "ap.addItem": {
+   "type": "label",
+   "terms": [],
+   "EN": "Add another product",
+   "BN": "আরও পণ্য যোগ করুন",
+   "ENG_BNG": "আরও Product যোগ করুন"
+  },
+  "ap.removeItem": {
+   "type": "label",
+   "terms": [],
+   "EN": "Remove this product",
+   "BN": "এই পণ্য বাদ দিন",
+   "ENG_BNG": "এই Product বাদ দিন"
+  },
+  "ap.qtyRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Use a positive quantity without trailing decimal zeros.",
+   "BN": "শূন্যের বেশি পরিমাণ লিখুন। দশমিকের শেষে বাড়তি শূন্য দেবেন না।",
+   "ENG_BNG": "Positive quantity দিন। দশমিকের শেষে বাড়তি শূন্য দেবেন না।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

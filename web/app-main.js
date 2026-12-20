@@ -333,6 +333,12 @@ export function itemConversions(item, rows) {
     (row.item_id === null || row.item_id === item.id) && item.base_uom_id &&
     (row.from_uom_id === item.base_uom_id || row.to_uom_id === item.base_uom_id));
 }
+// Migration 103 accepts canonical positive decimal strings, never binary floats.
+export function validRequestQuantity(value) {
+  if (typeof value !== 'string') return false;
+  const text = latinDigits(value);
+  return text !== '0' && /^(0|[1-9][0-9]{0,25})(\.[0-9]{0,11}[1-9])?$/.test(text);
+}
 export function activeSuppliers(rows) {
   return rows.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) &&
     Array.isArray(row.roles) && row.roles.includes('supplier'));
@@ -639,6 +645,8 @@ export function mountApp(root, options = {}) {
   };
   const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
   const num = n => lang.formatCount(n);
+  const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
+    ? t('ap.unit.'+unit) : publicName(unit);
   const publicName = name => readableName(name,profile === 'BN',actionNames);
   const displayName = (name, fallback = 'ap.task') => publicName(name) || t(fallback);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
@@ -929,8 +937,6 @@ export function mountApp(root, options = {}) {
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
     const safe = v => publicName(v);
-    const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
-      ? t('ap.unit.'+unit) : safe(unit);
     const title = row => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
@@ -1049,6 +1055,63 @@ export function mountApp(root, options = {}) {
       el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
   }
 
+  function purchaseLines(b, id) {
+    const host = el('div',{className:'ap-field ap-request'});
+    previewChoices(b,'items',host,rows => {
+      const items = rows.filter(item => item?.kind === 'ITEM' && item.state === 'ACTIVE' &&
+        UUID.test(item.id) && UUID.test(item.base_uom_id) && publicName(item.label) && unitName(item.base_unit));
+      if (!items.length) return null;
+      const list = el('div');
+      const add = el('button',{className:'ap-button ap-line-add',type:'button',text:t('ap.addItem')});
+      let serial = 0;
+      const refresh = () => {
+        add.disabled = list.children.length >= 1000;
+        Array.from(list.children).forEach((line,index) => {
+          line.querySelector('legend').textContent = t('ws.field.item_id')+' '+num(index+1);
+          line.querySelector('.ap-line-remove').disabled = list.children.length === 1;
+        });
+      };
+      const appendLine = () => {
+        const key = id+'-'+(++serial);
+        const field = (name,input) => {
+          input.id = key+'-'+name;
+          input.setAttribute('aria-required','true');
+          return el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},
+            el('label',{for:input.id,text:t('ws.field.'+name)}),info(label('ws.hint.'+name,t('ws.field.'+name))+' · '+name)),input);
+        };
+        const unit = el('strong',{className:'ap-unit'});
+        const product = el('select',{},el('option',{text:t('ap.choose'),value:''}),
+          items.map(item => el('option',{text:publicName(item.label),value:item.id})));
+        product.onchange = () => {
+          unit.textContent = unitName(items.find(item => item.id === product.value)?.base_unit) ?? '';
+        };
+        const warning = el('small',{id:key+'-warning',hidden:true,text:t('ap.qtyRule')});
+        const qty = el('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-describedby':warning.id});
+        qty.oninput = () => {
+          if (profile === 'BN' && /[0-9]/.test(qty.value)) {
+            const cursor = qty.selectionStart;
+            qty.value = qty.value.replace(/[0-9]/g,n => '০১২৩৪৫৬৭৮৯'[n]);
+            qty.setSelectionRange(cursor,cursor);
+          }
+          warning.hidden = !qty.value || validRequestQuantity(qty.value);
+          qty.setAttribute('aria-invalid',String(!warning.hidden));
+        };
+        const remove = el('button',{className:'ap-line-remove',type:'button',text:t('ap.removeItem')});
+        const line = el('fieldset',{className:'ap-request-line'},el('legend'),field('item_id',product),
+          el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
+          field('qty',qty),warning,field('description',el('textarea',{maxlength:1000})),remove);
+        remove.onclick = () => { line.remove(); refresh(); add.focus(); };
+        list.append(line);
+        refresh();
+        if (serial > 1) product.focus();
+      };
+      add.onclick = appendLine;
+      appendLine();
+      return el('div',{},el('div',{className:'ap-field-title'},el('strong',{text:t('ap.requestItems')}),info('lines')),list,add);
+    });
+    return host;
+  }
+
   function previewField([name, type, group], b, index, site, screen, command) {
     const production = ['PB1','PB2','PB3'].includes(screen);
     const source = production && name === 'output_item_id' ? 'items'
@@ -1057,6 +1120,8 @@ export function mountApp(root, options = {}) {
     const title = production || ['PB4','PB5','PB6','PB7'].includes(screen) ? label('ap.field.'+name,fallback)
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
+    if (command === 'RecordPurchaseRequest' && name === 'lines' && type === 'array' && group === 1)
+      return purchaseLines(b,id);
     if (['supplier_id','supplier_ids'].includes(name) && group === 1 &&
       ['ApproveSupplierQualification','RecordSupplierQuote','PublishRFQ','AuthorizePurchase','MatchSupplierInvoice'].includes(command))
       return supplierField(b,name,title,id);

@@ -110,3 +110,10 @@ body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
 .ap-supplier-list{max-height:35vh;overflow:auto}
 .ap-supplier-list label{display:flex;align-items:center;gap:.6rem;min-height:48px;overflow-wrap:anywhere}
 .ap-supplier-list input[type=checkbox]{flex:none;accent-color:#175940}
+.ap-sheet .ap-request-line{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin-block:.6rem;scroll-margin-top:7rem}
+.ap-request-line textarea{border:1px solid #90aba0;padding:.5rem;border-radius:.55rem;resize:vertical}
+.ap-request-line input[aria-invalid=true]{border-color:#a32a24}
+.ap-request-line small:not([hidden]){color:#8b261c}
+.ap-line-remove{min-height:44px;font:inherit;color:#8b261c;background:white;border:1px solid;border-radius:.55rem}
+.ap-line-remove:disabled{display:none}
+.ap-sheet .ap-line-add{width:100%;margin-bottom:.5rem}
