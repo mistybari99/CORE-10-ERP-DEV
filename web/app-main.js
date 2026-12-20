@@ -247,6 +247,12 @@ export function screenState(catalog, row) {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OP = /^[a-z][a-z0-9_]{0,63}$/;
 
+// Some SQL labels contain a location, account or chart code rather than a name.
+export function humanLabel(op, row) {
+  const kinds = { hierarchy: ['BUSINESS','ENTITY','SITE'], items: ['ITEM'], treasury: ['ENTITY','CREDIT'], b04_books: ['ENTITY'] };
+  return kinds[op]?.includes(row.kind) ? row.label : null;
+}
+
 // Parameterless list contracts only. The server must independently list the operation as a live read.
 const LIST_READS = new Set(['status','hierarchy','reviews','my_requests','staff','grant_places','support','lifecycle',
   'resource','configuration','profile','parties','items','units','barcodes','forms','duplicates','openings','roles',
@@ -757,7 +763,7 @@ export function mountApp(root, options = {}) {
     const title = row => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
-        || (r.op !== 'profile' && safe(row.label)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
+        || safe(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
     };
     const details = row => {
       const pairs = [];
@@ -772,13 +778,16 @@ export function mountApp(root, options = {}) {
       for (const k of ['row_count','revision','accounts','approvals','required'])
         if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
       for (const k of ['base_unit','from_unit','to_unit','item_label','form_name']) add(k, safe(row[k]));
+      for (const k of ['numerator','denominator']) {
+        if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
+      }
       if (row.kind === 'BARCODE' && /^\d+$/.test(row.code)) add('code', profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code);
       return el('dl', { className: 'ap-details' }, pairs);
     };
     if (r.record) {
       const row = rows.find(x => x.id === r.record);
       if (!row) return [...page, el('p', { text: t('ap.err.notFound') })];
-      return [...page, el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row), info(row.id))];
+      return [...page, el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row), info([row.id, row.label].filter(Boolean).join(' · ')))];
     }
     if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t('ap.empty') })];
     const list = el('ul', { className: 'ap-rows' });

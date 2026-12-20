@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
+import { humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
 
 test('S6 records stay in the selected collection and site', () => {
   const rows = [{ id: 'a', kind: 'SITE' }, { id: 'b', kind: 'LOCATION', parent_id: 'a' },
@@ -17,4 +17,10 @@ test('S6 exact currency strings preserve lakh grouping and precision', () => {
   assert.equal(amountText(null, 'BDT', true), null);
   assert.equal(amountText('35', null, true), null);
   assert.equal(amountText('0.00', 'BDT', false), '৳0.00');
+});
+test('S6 machine labels stay behind info even when they look like words', () => {
+  for (const [op, kind, label] of [['hierarchy','LOCATION','WH-01'],['grant_places','SITE','Shop · S-1'],
+    ['work_context','SITE','Shop · S-1'],['treasury','BUDGET','purpose.test'],['b04_books','CHART','chart.v1'],
+    ['b04_books','ACCOUNT','Company · acc-1']]) assert.equal(humanLabel(op, { kind, label }), null);
+  assert.equal(humanLabel('items', { kind:'ITEM', label:'Bread' }), 'Bread');
 });

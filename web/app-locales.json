@@ -8384,6 +8384,20 @@
    "BN": "এই তালিকা পুরো প্রতিষ্ঠানের।",
    "EN": "This list covers the whole company.",
    "ENG_BNG": "এই তালিকা পুরো Company-এর।"
+  },
+  "ws.field.from_unit": {
+   "type": "label",
+   "terms": [],
+   "BN": "মূল একক",
+   "EN": "From unit",
+   "ENG_BNG": "From unit"
+  },
+  "ws.field.to_unit": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন একক",
+   "EN": "To unit",
+   "ENG_BNG": "To unit"
   }
  }
 }
