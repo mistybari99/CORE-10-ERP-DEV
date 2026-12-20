@@ -94,6 +94,8 @@ export function eligibleRows(plan, data, route) {
 export function actionResult(op, reply) {
   if (reply?.status !== 200 || !['COMMITTED','REPLAYED'].includes(reply.body?.status) ||
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
+  if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
+  if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
   if (op !== 'check_scope') return 'ap.saved';
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
@@ -154,6 +156,7 @@ export function actionSheet(ctx) {
     return details;
   };
   const fields = [];
+  const comparison = el('div');
   let bound = {};
   function renderFields() {
     const selected = targets[target.value];
@@ -161,6 +164,21 @@ export function actionSheet(ctx) {
     fields.length = 0;
     for (const [i,box] of groups.entries()) if (i) box.replaceChildren(el('legend', { text:t('ux.formGroup.' + ctx.groups[i]) }));
     const facts = op === 'capture_occurrence' ? paperFields(selected) : [];
+    comparison.replaceChildren();
+    submit.disabled = false;
+    if (selected && op === 'capture_occurrence' && (!facts.length || selected.fields.some(f => f.required && !facts.includes(f)))) {
+      submit.disabled = true;
+      comparison.append(t('ap.needed'));
+    }
+    if (selected && op === 'resolve_duplicate') {
+      for (const [i,key] of ['first','second'].entries()) {
+        const stamp = selected[key+'_at'] && ctx.localTime(selected[key+'_at']);
+        if (!stamp) submit.disabled = true;
+        comparison.append(el('p', {}, num(i+1)+' · '+(stamp || t('ap.needed')),
+          info([selected[key+'_origin'],selected[key+'_occurrence_id'],JSON.stringify(selected.identity)].filter(Boolean).join(' · '))));
+      }
+      comparison.append(t('ap.same'));
+    }
     const types = { BOOLEAN:'bool', DATE:'date', DATETIME:'instant', DECIMAL:'decimal', INTEGER:'int', ENUM:'enum' };
     const dynamic = facts.map((fact,i) => ['fact'+i, types[fact.kind] ?? 'text', fact.required ? 1 : 3, fact]);
     for (const [name,type,group,fact] of [...plan.fields,...dynamic]) {
@@ -188,7 +206,7 @@ export function actionSheet(ctx) {
         control = picker([['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]],false,false,title);
       } else if (type === 'choice') {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
-      } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,false,title);
+      } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
       else if (type === 'list') control = el('textarea',attrs);
       else control = el('input', { ...attrs, type:type === 'confirm' ? 'checkbox' :
         ['instant','start'].includes(type) ? 'datetime-local' : type === 'date' ? 'date' : 'text' });
@@ -202,13 +220,14 @@ export function actionSheet(ctx) {
   }
   if (plan.context) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
+    context.append(comparison);
     target.addEventListener('change', renderFields);
   }
   renderFields();
   form.append(...groups, submit, output);
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
+    if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
       if (type === 'confirm') continue;

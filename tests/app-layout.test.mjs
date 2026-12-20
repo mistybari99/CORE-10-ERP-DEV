@@ -208,6 +208,35 @@ with sync_playwright() as p:
     page.wait_for_function('typeof window.completeWrite === "function"')
     page.evaluate('completeWrite()')
     assert page.evaluate('writes.at(-1)[1].input')==dict(item_name='Synthetic flour',item_kind='GOODS',base_uom_id='55555555-5555-4555-8555-555555555555')
+    page.evaluate("""()=>{
+      const old=demoSession.post;
+      demoSession.post=async(op,body)=>{
+        if(op==='forms')return {status:200,body:{rows:['BOOLEAN','REFERENCE'].map((kind,i)=>({
+          kind:'FORM',id:'paper',form_hash:'hash',can_capture:true,in_force:true,fields:[
+            {key:'title',kind:'TEXT',sensitive:false,required:true},{key:'flag',kind,sensitive:false,required:i===1}]
+        }))}};
+        if(op==='capture_occurrence'){writes.push([op,body]);return {status:200,body:{status:'REPLAYED',receipt:{state:'CONFLICT'}}}}
+        if(op==='duplicates')return {status:200,body:{rows:[{id:'case',state:'OPEN',can_resolve:true,
+          first_at:'2026-06-15T01:00:00Z',second_at:'2026-06-16T03:00:00Z',first_origin:'ORIGIN_CODE'}]}};
+        return old(op,body);
+      }
+    }""")
+    page.goto('https://screen.invalid/#/b/'+business+'/capture/B13/f/capture_occurrence')
+    target='.ap-sheet fieldset >> nth=0 >> select'
+    page.select_option(target,index=2)
+    assert page.is_disabled('.ap-sheet [type=submit]')
+    page.select_option(target,index=1)
+    page.fill('#ap-input-origin_id','source')
+    page.fill('#ap-input-occurred_at','2026-06-15T01:00')
+    page.fill('#ap-input-fact0','Bread')
+    page.click('.ap-sheet [type=submit]')
+    page.get_by_text('Possible duplicate.',exact=False).first.wait_for()
+    assert page.evaluate('writes.at(-1)[1].input.values')==[dict(key='title',kind='TEXT',value='Bread')]
+    page.goto('https://screen.invalid/#/b/'+business+'/capture/B14/f/resolve_duplicate')
+    page.wait_for_selector('#ap-input-confirm')
+    page.select_option(target,index=1)
+    summary=page.inner_text('.ap-sheet')
+    assert '15' in summary and '16' in summary and 'ORIGIN_CODE' not in summary and 'permanent' in summary,summary
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });

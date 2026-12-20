@@ -60,3 +60,11 @@ test('S9b capture binds the selected active form hash and excludes private and r
   assert.deepEqual(paperFields({ ...row,can_capture:false }),[]);
   assert.deepEqual(actionPlan('register_item',registry.operations.register_item,catalog,marker,ws).reads,['items']);
 });
+
+import { actionResult } from '../web/app-actions.js';
+test('capture conflict and pending receipts never announce completion', () => {
+  for (const status of ['COMMITTED','REPLAYED']) {
+    for (const [state,result] of [['CAPTURED','ap.saved'],['CONFLICT','ap.conflict'],['HELD','ap.waiting']])
+      assert.equal(actionResult('capture_occurrence',{status:200,body:{status,receipt:{state}}}),result);
+  }
+});

@@ -8448,6 +8448,34 @@
    "EN": "Select a record",
    "ENG_BNG": "Select a record"
   },
+  "ap.conflict": {
+   "type": "label",
+   "terms": [],
+   "BN": "একই ঘটনার আরেকটি এন্ট্রি পাওয়া গেছে। দুটো এন্ট্রি মিলিয়ে দেখুন।",
+   "EN": "Possible duplicate. Review both entries.",
+   "ENG_BNG": "Possible duplicate. Review both entries."
+  },
+  "ap.needed": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রয়োজনীয় সব তথ্য এই ফর্মে নিরাপদে নেওয়া যাচ্ছে না। তাই পাঠানো বন্ধ আছে।",
+   "EN": "Some required details cannot be collected safely here. Submission is unavailable.",
+   "ENG_BNG": "Some required details cannot be collected safely here. Submission is unavailable."
+  },
+  "ap.same": {
+   "type": "label",
+   "terms": [],
+   "BN": "দুটো এন্ট্রি একই ঘটনার বলে নিশ্চিত করছেন। এই সিদ্ধান্ত পরে বদলানো যাবে না।",
+   "EN": "Confirm both entries describe the same event. This decision is permanent.",
+   "ENG_BNG": "Confirm both entries describe the same event. This decision is permanent."
+  },
+  "ap.waiting": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুরোধটি অপেক্ষায় আছে। কাজটি এখনো শেষ হয়নি।",
+   "EN": "Request on hold. The action has not completed.",
+   "ENG_BNG": "Request on hold. The action has not completed."
+  },
   "ap.saved": {
    "type": "label",
    "terms": [],

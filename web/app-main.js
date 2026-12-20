@@ -962,7 +962,7 @@ export function mountApp(root, options = {}) {
         formatDay(row.created_at ?? row.effective_from,prof())].filter(Boolean).join(' · ');
     };
     return wrap(actionSheet({ badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
-      active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
+      localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
         if (!entry.attempt.done) {
