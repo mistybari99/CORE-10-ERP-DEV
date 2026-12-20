@@ -63,7 +63,9 @@ with sync_playwright() as p:
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
-        for code,action,shot in [('PB1','PublishRecipeBOM','recipe'),('PB2','ReleaseWorkOrder',None),('PB3','TransformLot',None)]:
+        for code,action,shot in [('PB1','PublishRecipeBOM','recipe'),('PB2','ReleaseWorkOrder',None),('PB3','TransformLot',None),
+                                 ('PB4','b04_trace_lot_genealogy',None),('PB4','enable_tracking',None),
+                                 ('PB5','b04_dispatch_stock','dispatch'),('PB5','b04_confirm_receipt',None)]:
             page.goto('https://screen.invalid/#/b/'+business+'/packs/'+code)
             page.click('a[href$="/f/'+action+'"]')
             page.wait_for_selector('.ap-sheet')

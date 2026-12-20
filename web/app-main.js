@@ -290,6 +290,9 @@ export function screenState(catalog, row) {
   if (row.id === 'O14') return catalog?.approvalOverview ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
   const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
+  // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.
+  if (['PB4','PB5'].includes(row.id) && state === 'BUILT' &&
+      screenOps(catalog,row).some(op => Object.hasOwn(catalog?.explore?.ops ?? {},op))) return 'BUILT';
   // A held shared operation alone does not establish that a pack is built.
   return row.id.startsWith('P') && state !== 'LIVE' ? 'DESIGN' : state;
 }
@@ -938,7 +941,7 @@ export function mountApp(root, options = {}) {
   function previewField([name, type, group], b, index, site, screen, command) {
     const production = ['PB1','PB2','PB3'].includes(screen);
     const fallback = label('ws.field.' + name,t('ap.task'));
-    const title = production ? label('ap.field.'+name,fallback)
+    const title = production || ['PB4','PB5'].includes(screen) ? label('ap.field.'+name,fallback)
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
     const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };

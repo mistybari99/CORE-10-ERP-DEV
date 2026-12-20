@@ -9057,6 +9057,83 @@
    "EN": "Debit and credit entries",
    "ENG_BNG": "Debit and credit entries"
   },
+  "ap.field.lot_ids": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্যের লট",
+   "EN": "Product lots",
+   "ENG_BNG": "Product lots"
+  },
+  "ap.field.depth_limit": {
+   "type": "label",
+   "terms": [],
+   "BN": "কত ধাপ পর্যন্ত দেখবেন",
+   "EN": "Trace depth",
+   "ENG_BNG": "Trace depth"
+  },
+  "ap.field.mode": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুসরণের নিয়ম",
+   "EN": "Tracking mode",
+   "ENG_BNG": "Tracking mode"
+  },
+  "ap.field.transfer_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "স্থানান্তরের নথি",
+   "EN": "Transfer",
+   "ENG_BNG": "Transfer"
+  },
+  "ap.field.from_location_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "যেখান থেকে পাঠাবেন",
+   "EN": "Dispatch location",
+   "ENG_BNG": "Dispatch location"
+  },
+  "ap.field.to_location_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "যেখানে পৌঁছাবে",
+   "EN": "Destination",
+   "ENG_BNG": "Destination"
+  },
+  "ap.field.dispatched_at": {
+   "type": "label",
+   "terms": [],
+   "BN": "পাঠানোর সময়",
+   "EN": "Dispatch time",
+   "ENG_BNG": "Dispatch time"
+  },
+  "ap.field.received_lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "পাওয়া পণ্য ও পরিমাণ",
+   "EN": "Received items and quantities",
+   "ENG_BNG": "Received items and quantities"
+  },
+  "ap.field.received_at": {
+   "type": "label",
+   "terms": [],
+   "BN": "পাওয়ার সময়",
+   "EN": "Receipt time",
+   "ENG_BNG": "Receipt time"
+  },
+  "ap.bakery.PB4": {
+   "type": "label",
+   "terms": [],
+   "BN": "লটের উৎস অনুসরণ করুন। মেয়াদ আগে শেষ হলে সেই লট আগে ছাড়ার জন্য মেয়াদের তথ্য লাগবে।",
+   "EN": "Trace a lot to its source. Issuing the earliest expiry first requires expiry records.",
+   "ENG_BNG": "Trace a lot to its source. Issuing the earliest expiry first requires expiry records."
+  },
+  "ap.bakery.PB5": {
+   "type": "label",
+   "terms": [],
+   "BN": "কারখানায় পাঠানোর হিসাব ও শোরুমে পাওয়ার হিসাব আলাদা রাখুন।",
+   "EN": "Record dispatch at the factory and receipt at the showroom separately.",
+   "ENG_BNG": "Record dispatch at the factory and receipt at the showroom separately."
+  },
   "ap.saved": {
    "type": "label",
    "terms": [],

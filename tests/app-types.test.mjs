@@ -18,3 +18,13 @@ test('S8 a new server command switches its screen on without a UI release', () =
     assert.deepEqual(screenOps({ ops }, row), ['future_operation']);
   }
 });
+
+test('S12b lot and dispatch screens follow the server preview inventory', () => {
+  for (const [id,action] of [['PB4','TraceLotGenealogy'],['PB5','DispatchStock']]) {
+    const row = MENU.find(x => x.id === id);
+    const op = {kind:'command',action,outcome:'HELD'};
+    assert.equal(screenState({},row),'DESIGN');
+    assert.equal(screenState({explore:{ops:{held:op}}},row),'BUILT');
+    assert.equal(screenState({ops:{released:{...op,outcome:'SUPPORTED'}}},row),'LIVE');
+  }
+});
