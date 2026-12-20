@@ -1730,7 +1730,8 @@
    "108_h135_setup_action_registry.sql",
    "109_uib02a_grant_places.sql",
    "110_search_path_pg_temp.sql",
-   "111_b03_d37_capture_authority.sql"
+   "111_b03_d37_capture_authority.sql",
+   "112_b03_c168_publish_master_attribute.sql"
   ],
   "violations": [],
   "changed": {
@@ -1929,6 +1930,10 @@
     "api._publish_synthetic_form_version(p_tenant uuid, p_request jsonb)",
     "api.capture_occurrence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "ops._form_schema_valid(p jsonb)"
+   ],
+   "112_b03_c168_publish_master_attribute.sql": [
+    "api.publish_master_attribute(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "mdm.guard_b03_mdm_insert()"
    ]
   }
  },
