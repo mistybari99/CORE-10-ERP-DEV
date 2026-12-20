@@ -935,8 +935,11 @@ export function mountApp(root, options = {}) {
       'aria-label': t('ap.screen.O28'), oninput: e => filter(e.target.value.trim().toLowerCase()) }), list];
   }
 
-  function previewField([name, type, group], b, index, site) {
-    const title = label('ap.field.'+name,label('ws.field.' + name, t('ap.task')));
+  function previewField([name, type, group], b, index, site, screen, command) {
+    const production = ['PB1','PB2','PB3'].includes(screen);
+    const fallback = label('ws.field.' + name,t('ap.task'));
+    const title = production ? label('ap.field.'+name,fallback)
+      : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
     const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
     let control;
@@ -951,7 +954,7 @@ export function mountApp(root, options = {}) {
       control = el('select', { ...attrs, disabled: group === 0 || !options.length },
         el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
         options.map(x => el('option', { value: x.id, text: displayName(x.name) })));
-      if (name === 'output_item_id' && b && group !== 0) {
+      if (production && name === 'output_item_id' && b && group !== 0) {
         const ws = b.workspace;
         const current = data;
         const cat = current.catalogs.get(ws.tenant_id);
@@ -971,7 +974,8 @@ export function mountApp(root, options = {}) {
         readOnly: group === 0 });
     }
     return el('div', { className: 'ap-field' }, el('div', { className: 'ap-field-title' },
-      el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control);
+      el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control,
+      production && name === 'output_item_id' ? el('small',{text:t('ap.sharedList')}) : null);
   }
 
   function commandForm(r, b, place, plan, spec, catalog, marker, bar) {
@@ -1162,7 +1166,7 @@ export function mountApp(root, options = {}) {
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
     for (const [i, key] of (registry?.groups ?? []).entries()) {
-      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site)] : []);
+      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command)] : []);
       form.append(el('fieldset', {}, el('legend', { text: t('ux.formGroup.' + key) }),
         i === 0 ? el('p', { text: place }) : null, inputs.length ? inputs : i ? el('small', { text: t('ap.noneFields') }) : null));
     }

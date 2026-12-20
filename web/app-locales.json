@@ -9050,6 +9050,13 @@
    "EN": "Record how inputs became finished goods, including any loss.",
    "ENG_BNG": "Record how inputs became finished goods, including any loss."
   },
+  "ap.journalLines": {
+   "type": "label",
+   "terms": [],
+   "BN": "ডেবিট ও ক্রেডিটের বিবরণ",
+   "EN": "Debit and credit entries",
+   "ENG_BNG": "Debit and credit entries"
+  },
   "ap.saved": {
    "type": "label",
    "terms": [],

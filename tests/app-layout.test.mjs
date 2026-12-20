@@ -79,6 +79,9 @@ with sync_playwright() as p:
             page.click('.ap-sheet [type=submit]')
             page.wait_for_selector('.ap-sheet [role=status]')
             check_visible(page)
+        page.goto('https://screen.invalid/#/b/'+business+'/money/B42/f/b04_post_journal')
+        page.wait_for_selector('.ap-sheet')
+        assert ('ডেবিট ও ক্রেডিটের বিবরণ' if profile=='BN' else 'Debit and credit entries') in page.inner_text('.ap-sheet')
         for task in ('buying/B15/f/b04_record_purchase_request','sales/B31/f/CommitOrder'):
             page.goto('https://screen.invalid/#/b/'+business+'/'+task)
             page.wait_for_selector('.ap-sheet')
