@@ -8582,6 +8582,55 @@
    "BN": "ইংরেজি অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।",
    "ENG_BNG": "English অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।"
   },
+  "ap.report.receipts": {
+   "type": "label",
+   "terms": [],
+   "EN": "Goods received",
+   "BN": "গৃহীত মাল",
+   "ENG_BNG": "মাল গ্রহণের তালিকা"
+  },
+  "ap.report.stock_on_hand": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity on hand",
+   "BN": "বর্তমান মজুত",
+   "ENG_BNG": "বর্তমান Stock"
+  },
+  "ap.report.journals": {
+   "type": "label",
+   "terms": [],
+   "EN": "Journal entries",
+   "BN": "জাবেদার হিসাব",
+   "ENG_BNG": "Journal এন্ট্রি"
+  },
+  "ap.report.trial_balance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Trial balance",
+   "BN": "ট্রায়াল ব্যালান্স",
+   "ENG_BNG": "Trial Balance"
+  },
+  "ap.report.debit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Debit",
+   "BN": "ডেবিট",
+   "ENG_BNG": "Debit"
+  },
+  "ap.report.credit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Credit",
+   "BN": "ক্রেডিট",
+   "ENG_BNG": "Credit"
+  },
+  "ap.report.wait": {
+   "type": "label",
+   "terms": [],
+   "EN": "Figures will appear when the server provides this report.",
+   "BN": "সার্ভার থেকে হিসাব পাওয়া গেলে এখানে দেখা যাবে।",
+   "ENG_BNG": "Server থেকে হিসাব এলে এখানে দেখা যাবে।"
+  },
   "ap.stockQty": {
    "type": "label",
    "terms": [],

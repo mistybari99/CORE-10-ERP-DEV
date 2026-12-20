@@ -484,6 +484,59 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/ux-{profile}-{width}.png")
+    # Proposed #237 contracts. Only these synthetic replies supply numbers in this test.
+    page.evaluate("""([id,catalog])=>{
+      front.connect(null);
+      const site='22222222-2222-4222-8222-222222222222';
+      const reports=['receipts','stock_on_hand','journals','trial_balance'];
+      for(const op of reports)catalog.ops[op]={kind:'read',outcome:'SUPPORTED'};
+      window.reportCalls=[];
+      front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],post:async(op,body)=>{
+        if(reports.includes(op)){
+          reportCalls.push([op,body.input]);
+          if(window.refuse)return {status:403,body:{code:'not_authorized'}};
+          return {status:200,body:{as_of:'2026-12-21T09:10:00Z',complete:!window.partial,rows:[{
+            business_id:window.wrong ? site : id,site_id:site,item_label:'Rice',site_label:'North',unit:'kg',quantity:'120.50',
+            document_label:'Receipt 42',account_label:'Cash',received_on:'2026-12-21',posted_on:'2026-12-21',
+            debit:'9007199254740993.50',credit:'0.00',currency:'BDT'}]}};
+        }
+        if(op!='catalog' && catalog.ops[op]?.kind!=='read')throw Error('unexpected operation');
+        return {status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
+          [{kind:'BUSINESS',id,label:'Demo',state:'ACTIVE'},{kind:'SITE',id:site,parent_id:id,label:'North',state:'ACTIVE'}]:[]}};
+      }});
+    }""",[business,catalog])
+    site='22222222-2222-4222-8222-222222222222'
+    root='https://screen.invalid/#/b/'+business+'/'
+    for profile in ('BN','ENG_BNG','EN'):
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        for path,op in [('buying/B18','receipts'),('stock/B22','stock_on_hand'),('money/B42','journals'),
+                        ('reports/B46','trial_balance'),('s/'+site+'/stock/S06','stock_on_hand'),('s/'+site+'/stock/S07','receipts')]:
+            page.goto(root+path)
+            page.wait_for_selector('.ap-report-row')
+            assert page.evaluate('reportCalls.at(-1)')==[op,{'business_id':business,**({'site_id':site} if path.startswith('s/') else {})}]
+            visible=page.inner_text('.ap-report')
+            assert messages['ap.mstate.LIVE'][profile] in page.inner_text('.ap-company')
+            rendered=visible.translate(str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')).replace(',','')
+            assert ('9007199254740993.50' if op in ('journals','trial_balance') else '120.50') in rendered
+            check_visible(page)
+            for width in (390,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if os.getenv('APP_SHOTS'):
+                    page.screenshot(path=f"{os.environ['APP_SHOTS']}/{path.split('/')[-1]}-{profile}-{width}.png")
+    page.evaluate('window.wrong=true')
+    page.goto(root+'stock/B22')
+    page.wait_for_selector('.ap-report [role=alert]')
+    assert 'Rice' not in page.inner_text('#app')
+    page.evaluate('window.wrong=false;window.partial=true')
+    page.goto(root+'buying/B18')
+    page.wait_for_selector('.ap-report-row')
+    assert messages['ap.list.bound']['EN'] in page.inner_text('.ap-report')
+    page.evaluate('window.refuse=true')
+    page.goto(root+'stock/B22')
+    page.wait_for_selector('.ap-report .ap-pending')
+    assert 'Rice' not in page.inner_text('#app')
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
