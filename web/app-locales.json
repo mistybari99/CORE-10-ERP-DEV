@@ -8476,6 +8476,426 @@
    "EN": "Request on hold. The action has not completed.",
    "ENG_BNG": "Request on hold. The action has not completed."
   },
+  "ap.setting.accounting.chart": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের তালিকা",
+   "EN": "Chart of accounts",
+   "ENG_BNG": "Chart of accounts"
+  },
+  "ap.setting.accounting.consolidation": {
+   "type": "label",
+   "terms": [],
+   "BN": "সমন্বিত হিসাব",
+   "EN": "Consolidated accounts",
+   "ENG_BNG": "Consolidated accounts"
+  },
+  "ap.setting.accounting.fx": {
+   "type": "label",
+   "terms": [],
+   "BN": "মুদ্রা বিনিময়",
+   "EN": "Exchange rates",
+   "ENG_BNG": "Exchange rates"
+  },
+  "ap.setting.accounting.tax": {
+   "type": "label",
+   "terms": [],
+   "BN": "কর",
+   "EN": "Tax",
+   "ENG_BNG": "Tax"
+  },
+  "ap.setting.agreement.marketing_contribution": {
+   "type": "label",
+   "terms": [],
+   "BN": "বিপণনে চুক্তিভিত্তিক অবদান",
+   "EN": "Marketing contributions",
+   "ENG_BNG": "Marketing contributions"
+  },
+  "ap.setting.agreement.rebate": {
+   "type": "label",
+   "terms": [],
+   "BN": "চুক্তির ছাড়",
+   "EN": "Rebates",
+   "ENG_BNG": "Rebates"
+  },
+  "ap.setting.agreement.royalty": {
+   "type": "label",
+   "terms": [],
+   "BN": "রয়্যালটি",
+   "EN": "Royalties",
+   "ENG_BNG": "Royalties"
+  },
+  "ap.setting.agriculture.method": {
+   "type": "label",
+   "terms": [],
+   "BN": "কৃষি পদ্ধতি",
+   "EN": "Farming methods",
+   "ENG_BNG": "Farming methods"
+  },
+  "ap.setting.ai.cost": {
+   "type": "label",
+   "terms": [],
+   "BN": "কৃত্রিম বুদ্ধিমত্তার খরচ",
+   "EN": "AI costs",
+   "ENG_BNG": "AI costs"
+  },
+  "ap.setting.approval.threshold": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের সীমা",
+   "EN": "Approval limits",
+   "ENG_BNG": "Approval limits"
+  },
+  "ap.setting.asset.warranty_terms": {
+   "type": "label",
+   "terms": [],
+   "BN": "ওয়ারেন্টির শর্ত",
+   "EN": "Warranty terms",
+   "ENG_BNG": "Warranty terms"
+  },
+  "ap.setting.assets.maintenance": {
+   "type": "label",
+   "terms": [],
+   "BN": "সম্পদের রক্ষণাবেক্ষণ",
+   "EN": "Asset maintenance",
+   "ENG_BNG": "Asset maintenance"
+  },
+  "ap.setting.attribute.schema": {
+   "type": "label",
+   "terms": [],
+   "BN": "তথ্যের ঘর",
+   "EN": "Attribute definitions",
+   "ENG_BNG": "Attribute definitions"
+  },
+  "ap.setting.audit.evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিরীক্ষার প্রমাণ",
+   "EN": "Audit evidence",
+   "ENG_BNG": "Audit evidence"
+  },
+  "ap.setting.authority.action_grant": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজের অনুমতি",
+   "EN": "Action permissions",
+   "ENG_BNG": "Action permissions"
+  },
+  "ap.setting.business.timezone": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসার সময় অঞ্চল",
+   "EN": "Business time zone",
+   "ENG_BNG": "Business time zone"
+  },
+  "ap.setting.cash.custody_policy": {
+   "type": "label",
+   "terms": [],
+   "BN": "নগদ রাখার নিয়ম",
+   "EN": "Cash custody",
+   "ENG_BNG": "Cash custody"
+  },
+  "ap.setting.commerce.remedy": {
+   "type": "label",
+   "terms": [],
+   "BN": "বেচাকেনার প্রতিকার",
+   "EN": "Commerce remedies",
+   "ENG_BNG": "Commerce remedies"
+  },
+  "ap.setting.customer.consent": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রেতার সম্মতি",
+   "EN": "Customer consent",
+   "ENG_BNG": "Customer consent"
+  },
+  "ap.setting.customer.subscription_terms": {
+   "type": "label",
+   "terms": [],
+   "BN": "গ্রাহক চুক্তির শর্ত",
+   "EN": "Subscription terms",
+   "ENG_BNG": "Subscription terms"
+  },
+  "ap.setting.entity.currency": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রতিষ্ঠানের মুদ্রা",
+   "EN": "Company currency",
+   "ENG_BNG": "Company currency"
+  },
+  "ap.setting.entity.jurisdiction": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রযোজ্য আইন এলাকা",
+   "EN": "Legal jurisdiction",
+   "ENG_BNG": "Legal jurisdiction"
+  },
+  "ap.setting.finance.period_control": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের সময়সীমা",
+   "EN": "Period controls",
+   "ENG_BNG": "Period controls"
+  },
+  "ap.setting.hr.competency_policy": {
+   "type": "label",
+   "terms": [],
+   "BN": "দক্ষতার নিয়ম",
+   "EN": "Competency policy",
+   "ENG_BNG": "Competency policy"
+  },
+  "ap.setting.hr.exit_clearance": {
+   "type": "label",
+   "terms": [],
+   "BN": "চাকরি শেষে ছাড়পত্র",
+   "EN": "Exit clearance",
+   "ENG_BNG": "Exit clearance"
+  },
+  "ap.setting.hr.recruitment_policy": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়োগের নিয়ম",
+   "EN": "Hiring policy",
+   "ENG_BNG": "Hiring policy"
+  },
+  "ap.setting.inventory.count_tolerance": {
+   "type": "label",
+   "terms": [],
+   "BN": "মজুত গণনার গ্রহণযোগ্য ব্যবধান",
+   "EN": "Count tolerance",
+   "ENG_BNG": "Count tolerance"
+  },
+  "ap.setting.inventory.eligibility": {
+   "type": "label",
+   "terms": [],
+   "BN": "মজুত ব্যবহারের যোগ্যতা",
+   "EN": "Stock eligibility",
+   "ENG_BNG": "Stock eligibility"
+  },
+  "ap.setting.inventory.fefo": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে মেয়াদ শেষ হলে আগে বিতরণ",
+   "EN": "Earliest expiry first",
+   "ENG_BNG": "Earliest expiry first"
+  },
+  "ap.setting.inventory.replenishment": {
+   "type": "label",
+   "terms": [],
+   "BN": "মজুত পুনরায় পূরণ",
+   "EN": "Replenishment",
+   "ENG_BNG": "Replenishment"
+  },
+  "ap.setting.inventory.valuation": {
+   "type": "label",
+   "terms": [],
+   "BN": "মজুতের মূল্যায়ন",
+   "EN": "Stock valuation",
+   "ENG_BNG": "Stock valuation"
+  },
+  "ap.setting.item.uom_conversion": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্যের একক রূপান্তর",
+   "EN": "Unit conversion",
+   "ENG_BNG": "Unit conversion"
+  },
+  "ap.setting.locale.display": {
+   "type": "label",
+   "terms": [],
+   "BN": "ভাষা ও প্রদর্শন",
+   "EN": "Language and display",
+   "ENG_BNG": "Language and display"
+  },
+  "ap.setting.offline.form": {
+   "type": "label",
+   "terms": [],
+   "BN": "ইন্টারনেট ছাড়া ফর্ম",
+   "EN": "Offline forms",
+   "ENG_BNG": "Offline forms"
+  },
+  "ap.setting.production.recipe": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদনের রেসিপি",
+   "EN": "Recipes",
+   "ENG_BNG": "Recipes"
+  },
+  "ap.setting.profile.capabilities": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসার ধরন অনুযায়ী সুবিধা",
+   "EN": "Business capabilities",
+   "ENG_BNG": "Business capabilities"
+  },
+  "ap.setting.project.boq": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকল্পের পরিমাণ ও ব্যয়",
+   "EN": "Bill of quantities",
+   "ENG_BNG": "Bill of quantities"
+  },
+  "ap.setting.project.retention": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকল্পে আটকে রাখা টাকা",
+   "EN": "Project retention",
+   "ENG_BNG": "Project retention"
+  },
+  "ap.setting.provider.connection": {
+   "type": "label",
+   "terms": [],
+   "BN": "সেবাদাতার সংযোগ",
+   "EN": "Provider connection",
+   "ENG_BNG": "Provider connection"
+  },
+  "ap.setting.quality.inspection_method": {
+   "type": "label",
+   "terms": [],
+   "BN": "মান পরীক্ষার পদ্ধতি",
+   "EN": "Inspection methods",
+   "ENG_BNG": "Inspection methods"
+  },
+  "ap.setting.recovery.retention": {
+   "type": "label",
+   "terms": [],
+   "BN": "পুনরুদ্ধারের তথ্য সংরক্ষণ",
+   "EN": "Recovery retention",
+   "ENG_BNG": "Recovery retention"
+  },
+  "ap.setting.report.metric": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের সূচক",
+   "EN": "Report metrics",
+   "ENG_BNG": "Report metrics"
+  },
+  "ap.setting.sales.channel": {
+   "type": "label",
+   "terms": [],
+   "BN": "বিক্রির মাধ্যম",
+   "EN": "Sales channels",
+   "ENG_BNG": "Sales channels"
+  },
+  "ap.setting.sales.credit": {
+   "type": "label",
+   "terms": [],
+   "BN": "বাকিতে বিক্রি",
+   "EN": "Sales credit",
+   "ENG_BNG": "Sales credit"
+  },
+  "ap.setting.sales.discount": {
+   "type": "label",
+   "terms": [],
+   "BN": "বিক্রির ছাড়",
+   "EN": "Discounts",
+   "ENG_BNG": "Discounts"
+  },
+  "ap.setting.sales.menu": {
+   "type": "label",
+   "terms": [],
+   "BN": "বিক্রির মেনু",
+   "EN": "Sales menu",
+   "ENG_BNG": "Sales menu"
+  },
+  "ap.setting.sales.price": {
+   "type": "label",
+   "terms": [],
+   "BN": "বিক্রয়মূল্য",
+   "EN": "Selling prices",
+   "ENG_BNG": "Selling prices"
+  },
+  "ap.setting.simulation.assumptions": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষামূলক হিসাবের অনুমান",
+   "EN": "Scenario assumptions",
+   "ENG_BNG": "Scenario assumptions"
+  },
+  "ap.setting.supplier.qualification": {
+   "type": "label",
+   "terms": [],
+   "BN": "সরবরাহকারীর যোগ্যতা",
+   "EN": "Supplier qualification",
+   "ENG_BNG": "Supplier qualification"
+  },
+  "ap.setting.support.sla": {
+   "type": "label",
+   "terms": [],
+   "BN": "সহায়তার সময়সীমা",
+   "EN": "Support commitments",
+   "ENG_BNG": "Support commitments"
+  },
+  "ap.setting.tender.methods": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরিশোধের উপায়",
+   "EN": "Payment methods",
+   "ENG_BNG": "Payment methods"
+  },
+  "ap.setting.tracking.dimension": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুসরণের ধরন",
+   "EN": "Tracking dimensions",
+   "ENG_BNG": "Tracking dimensions"
+  },
+  "ap.setting.treasury.budget": {
+   "type": "label",
+   "terms": [],
+   "BN": "বাজেট",
+   "EN": "Budget",
+   "ENG_BNG": "Budget"
+  },
+  "ap.setting.workforce.calendar": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজের দিনপঞ্জি",
+   "EN": "Work calendar",
+   "ENG_BNG": "Work calendar"
+  },
+  "ap.setting.workforce.compensation": {
+   "type": "label",
+   "terms": [],
+   "BN": "বেতন ও ভাতা",
+   "EN": "Compensation",
+   "ENG_BNG": "Compensation"
+  },
+  "ap.setting.workforce.leave": {
+   "type": "label",
+   "terms": [],
+   "BN": "ছুটি",
+   "EN": "Leave",
+   "ENG_BNG": "Leave"
+  },
+  "ap.setting.workforce.overtime": {
+   "type": "label",
+   "terms": [],
+   "BN": "অতিরিক্ত কাজ",
+   "EN": "Overtime",
+   "ENG_BNG": "Overtime"
+  },
+  "ap.setting.workforce.shift": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজের পালা",
+   "EN": "Shifts",
+   "ENG_BNG": "Shifts"
+  },
+  "ap.setting.workspace.presentation": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজের পর্দা",
+   "EN": "Workspace display",
+   "ENG_BNG": "Workspace display"
+  },
+  "ap.currentScope": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখন নির্বাচিত কাজের ক্ষেত্র",
+   "EN": "Current workspace selection",
+   "ENG_BNG": "Current workspace selection"
+  },
   "ap.saved": {
    "type": "label",
    "terms": [],

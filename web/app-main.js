@@ -7,7 +7,7 @@
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
-import { actionPlan, actionSheet } from './app-actions.js';
+import { actionPlan, actionSheet, synthetic } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -984,6 +984,91 @@ export function mountApp(root, options = {}) {
       } }));
   }
 
+  function settingsPage(r, ws, catalog, bar) {
+    const form = el('form',{ className:'ap-form' });
+    const result = el('div',{ className:'ap-note',role:'status',text:t('ap.loading') });
+    const keys = catalog.configuration_settings ?? [];
+    const key = el('select',{ id:'ap-setting',required:true },el('option',{value:'',text:t('ap.choose')}),
+      keys.map((k,i) => el('option',{ value:k,text:label('ap.setting.'+k,t('ws.field.setting_key')+' '+num(i+1)) })));
+    const context = el('p');
+    const extras = el('div');
+    const submit = el('button',{ type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op) });
+    form.append(context,el('label',{ className:'ap-field',for:key.id },t('ws.field.setting_key'),key),extras,submit,result);
+    const mine = data;
+    const client = session;
+    const live = () => form.isConnected && data === mine && client === session;
+    const ask = async (op,scope_id,input = {}) => {
+      if (opState(catalog,op) !== 'LIVE' || catalog.ops[op].kind !== 'read') throw Error();
+      const reply = await client.post(op,{tenant_id:ws.tenant_id,scope_id,input});
+      if (!live() || reply?.status !== 200 || !Array.isArray(reply.body?.rows)) throw Error();
+      return reply;
+    };
+    let ready = false, attrs = [], scope, ref, pair, stamp, serial = 0;
+    function select() {
+      serial++;
+      extras.replaceChildren();
+      ref = pair = null;
+      if (ready) result.replaceChildren();
+      submit.disabled = !ready || !key.value;
+      if (!key.value) return;
+      extras.append(info(key.value));
+      if (key.value === 'tracking.dimension' || (key.value === 'attribute.schema' && !attrs.length)) {
+        extras.append(el('p',{ text:t('ap.noPicker') }));
+        submit.disabled = true;
+      } else if (key.value === 'attribute.schema') {
+        ref = el('select',{ id:'ap-attribute',required:true },el('option',{value:'',text:t('ap.choose')}),
+          attrs.map((a,i) => el('option',{ value:a.id,text:[num(i+1),label('ws.value.'+a.entity_kind,t('ws.configAttribute')),
+            t('ws.field.version'),num(Number(a.version))].join(' · ') })));
+        pair = el('input',{type:'checkbox'});
+        const details = el('div');
+        ref.onchange = () => details.replaceChildren(...(ref.value ? [info(attrs[ref.selectedIndex-1].attribute_key)] : []));
+        extras.append(el('label',{className:'ap-field'},t('ws.configAttribute'),ref),details,
+          el('label',{className:'ap-field'},pair,t('ws.configPair')));
+      }
+    }
+    key.onchange = select;
+    extras.onchange = () => { serial++; if (ready) { result.replaceChildren(); submit.disabled = false; } };
+    void (async () => {
+      if (!synthetic(data.markers.get(ws.tenant_id),ws)) throw Error();
+      const ctx = await ask('work_context',ws.scope_id);
+      const current = ctx.body.rows.find(x => x.kind === 'CURRENT');
+      scope = current?.scope_id ?? ws.scope_id;
+      stamp = new Date(ctx.date).toISOString();
+      const display = current?.label?.split(' · ')[0];
+      context.append(t('ap.currentScope')+' · '+(display && !/_|[a-f0-9]{8}-/i.test(display) ? display :
+        label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · '+formatAsOf(new Date(stamp),prof()),info(scope));
+      const auth = await ask('my_authority',scope,{actions:['ResolveEffectiveConfiguration']});
+      if (!auth.body.rows.some(x => x.action_key === 'ResolveEffectiveConfiguration' && x.allowed === true)) {
+        result.textContent = t('ws.configDenied');
+        return;
+      }
+      const list = await ask('configuration',ws.scope_id).catch(() => null);
+      attrs = (list?.body.rows ?? []).filter(a => a.scope_id === scope && UUID.test(a.id));
+      ready = true;
+      select();
+    })().catch(() => { result.textContent = t('ws.err.unavailable'); });
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!live() || submit.disabled || !ready || !keys.includes(key.value) || !form.reportValidity()) return;
+      const request = ++serial;
+      const kinds = !ref ? [] : pair.checked ? ['attribute_key','entity_kind'] : ['attribute_key'];
+      const input = {setting_key:key.value,selectors:kinds.map(kind => ({kind,record_ref:ref.value})),as_of:stamp};
+      submit.disabled = true;
+      result.textContent = t('ap.loading');
+      try {
+        const {body} = await ask(r.op,scope,input);
+        if (serial !== request) return;
+        const [row] = body.rows;
+        if (body.rows.length !== 1 || row.setting_key !== input.setting_key) throw Error();
+        result.replaceChildren(label('ws.value.'+row.state,t('ap.empty')),
+          ...(row.reason_keys ?? []).map(reason => el('p',{text:label('ws.value.'+reason,t('ap.empty'))})),
+          info(JSON.stringify(row)));
+      } catch { if (serial === request) result.textContent = t('ws.err.unavailable'); }
+      finally { if (serial === request) submit.disabled = false; }
+    };
+    return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];
+  }
+
   function formPage(r, b, place) {
     const catalog = b && data.catalogs.get(b.workspace.tenant_id);
     const design = designsFor(r.screen).includes(r.op);
@@ -997,6 +1082,7 @@ export function mountApp(root, options = {}) {
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
     if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {
       const marker = data.markers.get(b.workspace.tenant_id);

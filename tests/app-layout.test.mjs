@@ -9,7 +9,7 @@ import os, sys, json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ops = json.loads(sys.argv[1])
-catalog = dict(ops={k:v for k,v in ops.items() if v['outcome']=='SUPPORTED'}, explore=dict(ops={k:v for k,v in ops.items() if v['outcome']!='SUPPORTED'}))
+catalog = dict(configuration_settings=ops['resolve_effective_configuration']['fields']['setting_key'],ops={k:v for k,v in ops.items() if v['outcome']=='SUPPORTED'}, explore=dict(ops={k:v for k,v in ops.items() if v['outcome']!='SUPPORTED'}))
 business = '11111111-1111-4111-8111-111111111111'
 def serve(route):
     name = route.request.url.split('/')[-1]
@@ -271,6 +271,47 @@ with sync_playwright() as p:
     page.wait_for_selector('#ap-input-confirm')
     values=page.locator('.ap-sheet select option').all_text_contents()
     assert '৳201.25' in values[1] and '400' not in values[1],values
+    page.evaluate("""()=>{
+      const old=demoSession.post;
+      demoSession.post=async(op,body)=>{
+        const reply = rows => ({status:200,body:{rows},date:'2026-12-20T04:00:00Z'});
+        if(op==='work_context')return reply([{kind:'CURRENT',scope_id:'selected',label:'Example Bakery'}]);
+        if(op==='my_authority')return reply([{action_key:'ResolveEffectiveConfiguration',allowed:!window.denied}]);
+        if(op==='configuration')return reply(['other','selected'].map(scope_id=>({scope_id,id:body.tenant_id,attribute_key:'private_ref',version:2})));
+        if(op==='resolve_effective_configuration'){
+          window.lookupBody=body;
+          return reply([{state:'ACTIVE',setting_key:body.input.setting_key,reason_keys:[]}])
+        }
+        return old(op,body)
+      }
+    }""")
+    for profile in ('BN','ENG_BNG','EN'):
+        page.goto('https://screen.invalid/#/o')
+        page.wait_for_selector('#language')
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        page.goto('https://screen.invalid/#/b/'+business+'/settings/B58/f/resolve_effective_configuration')
+        page.select_option('#ap-setting','attribute.schema')
+        page.select_option('#ap-attribute',index=1)
+        assert page.locator('#ap-attribute option').count()==2
+        page.check('.ap-sheet input[type=checkbox]')
+        page.click('.ap-sheet button[type=submit]')
+        assert page.evaluate('lookupBody.scope_id')=='selected'
+        assert page.evaluate('lookupBody.input.selectors')==[dict(kind=k,record_ref=business) for k in ('attribute_key','entity_kind')]
+        for width in (320,360,390,411,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
+            visible=page.inner_text('.ap-sheet')
+            assert all(x not in visible for x in ('attribute.schema','private_ref','2026-12-20T','ResolveEffectiveConfiguration'))
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/settings-{profile}-{width}.png")
+        page.select_option('#ap-setting','tracking.dimension')
+        assert page.is_disabled('.ap-sheet [type=submit]')
+    page.evaluate('window.denied=true')
+    page.goto('https://screen.invalid/#/o/settings/O15/'+business+'/f/resolve_effective_configuration')
+    page.wait_for_selector('#ap-setting')
+    page.select_option('#ap-setting','accounting.chart')
+    assert page.is_disabled('.ap-sheet [type=submit]')
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
