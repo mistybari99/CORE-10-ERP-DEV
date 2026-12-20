@@ -461,14 +461,14 @@
    "type": "status",
    "terms": [],
    "EN": "Will show here once it is live.",
-   "BN": "চালু হলে দেখা যাবে।",
+   "BN": "এখনো তথ্য নেই",
    "ENG_BNG": "Live হলে দেখা যাবে।"
   },
   "ap.fig.moneyOff": {
    "type": "status",
    "terms": [],
    "EN": "These figures will show here once they are live.",
-   "BN": "এই হিসাবগুলো চালু হলে এখানে দেখা যাবে।",
+   "BN": "এখনো তথ্য নেই",
    "ENG_BNG": "এই হিসাবগুলো Live হলে এখানে দেখা যাবে।"
   },
   "ap.fig.partial": {
@@ -8398,6 +8398,20 @@
    "BN": "নতুন একক",
    "EN": "To unit",
    "ENG_BNG": "To unit"
+  },
+  "ap.available": {
+   "type": "label",
+   "terms": [],
+   "BN": "চালু কাজ",
+   "EN": "Available actions",
+   "ENG_BNG": "Available actions"
+  },
+  "ap.noneAvailable": {
+   "type": "label",
+   "terms": [],
+   "BN": "কোনো কাজ এখনো চালু নেই",
+   "EN": "No actions available",
+   "ENG_BNG": "No actions available"
   }
  }
 }

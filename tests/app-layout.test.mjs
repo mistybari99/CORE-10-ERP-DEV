@@ -73,6 +73,13 @@ with sync_playwright() as p:
             assert len(page.inner_text('.ap-sheet [role=status]'))>30
             page.goto('https://screen.invalid/#/b/'+business)
             page.wait_for_selector('.ap-search')
+        page.goto('https://screen.invalid/#/o')
+        page.wait_for_selector('.ap-kpi[href$="/system/O19"]')
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/board-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/b/'+business+'/items/B06/f/items')
         page.wait_for_selector('.ap-rows a[href$="/44444444-4444-4444-8444-444444444444"]')
         assert 'Unit hidden' not in page.inner_text('#app')

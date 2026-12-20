@@ -266,7 +266,7 @@ export function listRows(rows, r) {
     if (r.op === 'parties' && ['B10','B11'].includes(r.screen))
       return Array.isArray(row.roles) && row.roles.some(role => String(role).toUpperCase() === (r.screen === 'B10' ? 'CUSTOMER' : 'SUPPLIER'));
     if (r.op === 'hierarchy') {
-      if (r.site) return row.id === r.site || (row.kind === 'LOCATION' && row.parent_id === r.site);
+      if (r.site) return (r.screen !== 'S03' && row.id === r.site) || (row.kind === 'LOCATION' && row.parent_id === r.site);
       if (r.business) return row.id === r.business || (row.kind === 'SITE' && row.parent_id === r.business);
       return row.kind !== 'PROFILE';
     }
@@ -353,6 +353,16 @@ export function businessesOf(results) {
             since: str(s.effective_from), locations: locations.get(s.id) ?? 0 })) });
   }
   return list;
+}
+// Distinct command routes across company catalogs. Reads and explore-only entries never count.
+export function availableCommands(catalogs) {
+  const names = new Set();
+  for (const catalog of catalogs) {
+    if (!catalog?.ops) return { kind: 'off' };
+    for (const [op, meta] of Object.entries(catalog.ops))
+      if (meta.kind === 'command' && opState(catalog, op) === 'LIVE') names.add(op);
+  }
+  return names.size ? { kind: 'count', n: names.size } : { kind: 'none' };
 }
 const SITE_STATES = ['ACTIVE', 'PAUSED', 'CLOSED'];
 export function siteCounts(b) {
@@ -477,6 +487,7 @@ export function mountApp(root, options = {}) {
             .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
           figures: {
             hierarchy: countFigure(hier),
+            available: availableCommands(per.map(p => p.catalog)),
             businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
             sites: countFigure(hier, r => r?.kind === 'SITE'),
             company: countFigure(per.map(p => p.parts.status)),
@@ -563,13 +574,19 @@ export function mountApp(root, options = {}) {
       c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
     page.push(asOfRow());
     const f = data.figures;
+    const owner = (hub, screen) => ({ level: 'o', hub, screen });
     page.push(el('div', { className: 'ap-kpis' },
-      kpi('ap.kpi.businesses', f.businesses, { noneKey: 'ap.board.none' }),
-      kpi('ap.kpi.sites', f.sites, { noneKey: 'ap.fig.none.sites' }),
-      kpi('ap.kpi.reviews', f.reviews, { noneKey: 'ap.fig.none.reviews' }),
-      kpi('ap.kpi.requests', f.requests, { noneKey: 'ap.fig.none.requests' }),
+      kpi('ap.kpi.businesses', f.businesses, { to: owner('BUSINESS','O02'), noneKey: 'ap.board.none' }),
+      kpi('ap.kpi.sites', f.sites, { to: owner('BUSINESS','O02'), noneKey: 'ap.fig.none.sites' }),
+      kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
+      kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' }),
+      kpi('ap.available', f.available, { to: owner('SYSTEM','O19'), noneKey: 'ap.noneAvailable' }),
       kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
-    page.push(el('h3', { className: 'ap-h', text: t('ap.board.businesses') }));
+    return [...page, ...businessCards()];
+  }
+  function businessCards() {
+    const f = data.figures;
+    const page = [el('h3', { className: 'ap-h', text: t('ap.board.businesses') })];
     if (f.hierarchy.kind === 'error') return [...page, failNote(f.hierarchy)];
     if (f.hierarchy.kind === 'off') return [...page, el('p', { className: 'ap-note', text: t('ap.fig.off') })];
     const list = data.businesses;
@@ -632,7 +649,7 @@ export function mountApp(root, options = {}) {
     const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home), link(home, 'ap-context', place)];
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
     if (!row) return [...page, directory(r, b)];
-    if (row.id === 'O02') return [...page, ...ownerBoard(r).slice(1)];
+    if (row.id === 'O02') return [...page, asOfRow(), ...businessCards()];
     if (row.id === 'O28') return [...page, directory(home)];
     for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
@@ -684,7 +701,7 @@ export function mountApp(root, options = {}) {
       asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
-        kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { noneKey: 'ap.fig.none.places' }),
+        kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
         kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' })),
       el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b)];
   }
@@ -719,7 +736,7 @@ export function mountApp(root, options = {}) {
       asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.today', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_site_board' }),
-        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { noneKey: 'ap.fig.none.places' })),
+        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { to: { ...r, hub: 'SETUP', screen: 'S03', op: 'hierarchy' }, noneKey: 'ap.fig.none.places' })),
       tasks ? el('h3', { className: 'ap-h', text: t('ap.siteTasks') }) : null, tasks,
       el('h3', { className: 'ap-h', text: t('ap.menu') }), directory(r, b)];
   }
