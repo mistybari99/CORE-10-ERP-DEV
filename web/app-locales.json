@@ -8463,6 +8463,41 @@
    "BN": "বিবরণ লিখুন। শুরুতে বা শেষে ফাঁকা রাখবেন না।",
    "ENG_BNG": "Description লিখুন। শুরুতে বা শেষে space দেবেন না।"
   },
+  "ap.receivePurchase": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchased goods received",
+   "BN": "কেনা পণ্য গ্রহণ",
+   "ENG_BNG": "কেনা পণ্য Receive"
+  },
+  "ap.receiveTransfer": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transfer received",
+   "BN": "অন্য শাখা থেকে মাল গ্রহণ",
+   "ENG_BNG": "শাখা থেকে Transfer গ্রহণ"
+  },
+  "ap.receiveNote": {
+   "type": "label",
+   "terms": [],
+   "EN": "Preview only. Document matching, saving and stock updates are unavailable.",
+   "BN": "এটি শুধু ফর্ম দেখার জন্য। নথির সঙ্গে মিলানো, সংরক্ষণ ও মজুত পরিবর্তন এখনো চালু হয়নি।",
+   "ENG_BNG": "শুধু Preview। নথি যাচাই, Save ও Stock update এখনো চালু হয়নি।"
+  },
+  "ap.receivedQty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity received",
+   "BN": "যতটুকু পেলেন",
+   "ENG_BNG": "Received quantity · পরিমাণ"
+  },
+  "ap.receiptRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Enter zero or a positive quantity.",
+   "BN": "শূন্য বা তার চেয়ে বেশি পরিমাণ লিখুন।",
+   "ENG_BNG": "শূন্য বা positive quantity লিখুন।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

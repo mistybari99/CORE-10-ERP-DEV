@@ -90,3 +90,13 @@ test('purchase previews require goods and respect unit precision, including zero
   assert.equal(validRequestQuantity('12.5',3),true);
   assert.equal(validRequestQuantity('১২.৫',null),false);
 });
+
+test('receipt quantities allow zero and respect base precision without floating point', async () => {
+  const { validReceiptQuantity: valid } = await import('../web/app-main.js');
+  for (const value of ['০', '12', '0.000000000001', '9'.repeat(26)+'.123456789012'])
+    assert.equal(valid(value,12),true);
+  assert.equal(valid('০.৫',0),false);
+  assert.equal(valid('১২.৫০',2),true);
+  for (const value of ['-1','1e2','', '9'.repeat(27), '1.1234567890123']) assert.equal(valid(value,12),false);
+  assert.equal(valid('1',null),false);
+});

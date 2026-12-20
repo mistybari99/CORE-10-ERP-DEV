@@ -340,6 +340,12 @@ export function requestGoods(rows) {
   return rows.filter(row => row?.kind === 'ITEM' && row.item_kind === 'GOODS' && row.state === 'ACTIVE')
     .map(row => ({...row, precision:units.get(row.base_uom_id) ?? null}));
 }
+// Receipt and transfer storage (089, 091) allows zero, unlike manual demand.
+export function validReceiptQuantity(value, precision) {
+  if (typeof value !== 'string' || !Number.isInteger(precision) || precision < 0 || precision > 12) return false;
+  const text = latinDigits(value);
+  return /^\d{1,26}(\.\d{1,12})?$/.test(text) && (text.split('.')[1]?.length ?? 0) <= precision;
+}
 export function validRequestQuantity(value, precision = 12) {
   if (typeof value !== 'string') return false;
   const text = latinDigits(value);
@@ -1062,8 +1068,11 @@ export function mountApp(root, options = {}) {
       el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
   }
 
-  function purchaseLines(b, id) {
-    const host = el('div',{className:'ap-field ap-request'});
+  function purchaseLines(b, id, name) {
+    const receiving = name !== 'lines';
+    const valid = receiving ? validReceiptQuantity : validRequestQuantity;
+    const title = !receiving ? 'ap.requestItems' : name === 'receipt_lines' ? 'ap.receivePurchase' : 'ap.receiveTransfer';
+    const host = el('div',{className:receiving ? 'ap-field ap-receive' : 'ap-field ap-request'});
     previewChoices(b,'items',host,rows => {
       const items = requestGoods(rows).filter(item =>
         UUID.test(item.id) && UUID.test(item.base_uom_id) && publicName(item.label) && unitName(item.base_unit));
@@ -1084,7 +1093,7 @@ export function mountApp(root, options = {}) {
           input.id = key+'-'+name;
           input.setAttribute('aria-required','true');
           return el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},
-            el('label',{for:input.id,text:t('ws.field.'+name)}),info(label('ws.hint.'+name,t('ws.field.'+name))+' · '+name)),input);
+            el('label',{for:input.id,text:t(receiving && name === 'qty' ? 'ap.receivedQty' : 'ws.field.'+name)}),info(label('ws.hint.'+name,t('ws.field.'+name))+' · '+name)),input);
         };
         const unit = el('strong',{className:'ap-unit'});
         const product = el('select',{},el('option',{text:t('ap.choose'),value:''}),
@@ -1106,8 +1115,8 @@ export function mountApp(root, options = {}) {
             qty.setSelectionRange(cursor,cursor);
           }
           warning.textContent = precision === null ? t('ap.noPrecision') :
-            validRequestQuantity(qty.value) ? t('ap.unitScale',{n:precision}) : t('ap.qtyRule');
-          warning.hidden = !product.value || (precision !== null && (!qty.value || validRequestQuantity(qty.value,precision)));
+            valid(qty.value,12) ? t('ap.unitScale',{n:precision}) : t(receiving ? 'ap.receiptRule' : 'ap.qtyRule');
+          warning.hidden = !product.value || (precision !== null && (!qty.value || valid(qty.value,precision)));
           qty.setAttribute('aria-invalid',String(!warning.hidden));
         };
         const descWarning = el('small',{id:key+'-desc',hidden:true,text:t('ap.descRule')});
@@ -1119,7 +1128,7 @@ export function mountApp(root, options = {}) {
         const remove = el('button',{className:'ap-line-remove',type:'button',text:t('ap.removeItem')});
         const line = el('fieldset',{className:'ap-request-line'},el('legend'),field('item_id',product),
           el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
-          field('qty',qty),warning,field('description',description),descWarning,remove);
+          field('qty',qty),warning,receiving ? null : [field('description',description),descWarning],remove);
         remove.onclick = () => { line.remove(); refresh(); add.focus(); };
         list.append(line);
         refresh();
@@ -1127,7 +1136,7 @@ export function mountApp(root, options = {}) {
       };
       add.onclick = appendLine;
       appendLine();
-      return el('div',{},el('div',{className:'ap-field-title'},el('strong',{text:t('ap.requestItems')}),info('lines')),list,add);
+      return el('div',{},el('div',{className:'ap-field-title'},el('strong',{text:t(title)}),info(name)),list,add);
     });
     return host;
   }
@@ -1140,8 +1149,12 @@ export function mountApp(root, options = {}) {
     const title = production || ['PB4','PB5','PB6','PB7'].includes(screen) ? label('ap.field.'+name,fallback)
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
-    if (command === 'RecordPurchaseRequest' && name === 'lines' && type === 'array' && group === 1)
-      return purchaseLines(b,id);
+    if (type === 'array' && group === 1) {
+      if (command === 'RecordPurchaseRequest' && name === 'lines') return purchaseLines(b,id,name);
+      if ((command === 'RecordReceiptEvidence' && name === 'receipt_lines') ||
+          (command === 'ConfirmReceipt' && name === 'received_lines'))
+        return el('div',{className:'ap-field'},el('p',{className:'ap-note',text:t('ap.receiveNote')}),purchaseLines(b,id,name));
+    }
     if (['supplier_id','supplier_ids'].includes(name) && group === 1 &&
       ['ApproveSupplierQualification','RecordSupplierQuote','PublishRFQ','AuthorizePurchase','MatchSupplierInvoice'].includes(command))
       return supplierField(b,name,title,id);
