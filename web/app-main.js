@@ -298,10 +298,10 @@ const OP = /^[a-z][a-z0-9_]{0,63}$/;
 
 // Some SQL labels contain a location, account or chart code rather than a name.
 // Display server-supplied names only. Raw identifiers stay in the information disclosure.
-export function readableName(value, bangla = false) {
+export function readableName(value, bangla = false, actions = new Set()) {
   if (typeof value !== 'string' || !value.trim() ||
-    /[\da-f]{8}-[\da-f]{4}-|\d{4}-\d\d-\d\d|\bUTC\b|\b[A-Z]{1,6}-?\d+\b|\bapi\.|_/i.test(value) ||
-    /[a-z][A-Z]/.test(value)) return null;
+    /[\da-f]{8}-[\da-f]{4}-|\d{4}-\d\d-\d\d|\bUTC\b|\b(?:WH-|FAC-|T)\d+\b|\bapi\.|_/i.test(value) ||
+    value.split(/[^a-zA-Z0-9]+/).some(word => actions.has(word))) return null;
   return bangla ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value;
 }
 export function humanLabel(op, row) {
@@ -480,6 +480,7 @@ const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.s
 export function mountApp(root, options = {}) {
   let attempts = new Map();
   let registry = null;
+  let actionNames = new Set();
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
   let loading = null, failed = null, version = 0;
@@ -497,6 +498,7 @@ export function mountApp(root, options = {}) {
     const [app, ws, preview] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json'),
       get('/preview-registry.json').catch(() => null)]);
     registry = preview;
+    actionNames = new Set([...Object.keys(preview?.commands ?? {}), ...Object.values(preview?.operations ?? {}).map(x => x.action)]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
     // One bundle: the app's own texts and profiles, plus the reviewed screen and task names of the workspace bundle.
     bundles = { ...app, terms: { ...ws.terms, ...app.terms }, messages: { ...ws.messages, ...app.messages } };
@@ -593,7 +595,8 @@ export function mountApp(root, options = {}) {
   };
   const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
   const num = n => lang.formatCount(n);
-  const displayName = (name, fallback = 'ap.task') => readableName(name,profile === 'BN') || t(fallback);
+  const publicName = name => readableName(name,profile === 'BN',actionNames);
+  const displayName = (name, fallback = 'ap.task') => publicName(name) || t(fallback);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
   const why = f => t('ap.why.' + ([401, 403, 409].includes(f.status ?? f.failed) ? (f.status ?? f.failed) : 'other'));
   const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
@@ -877,9 +880,11 @@ export function mountApp(root, options = {}) {
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
     const rows = listRows(part.rows, r);
-    const safe = v => readableName(v,profile === 'BN');
+    const safe = v => publicName(v);
     const title = row => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
+        label('ap.design.'+row.action_key,opLabel(action)));
       return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
         || safe(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
     };
@@ -986,10 +991,10 @@ export function mountApp(root, options = {}) {
         ? row.label?.split(' · ')[0] : null;
       const company = row.kind === 'APPROVAL' && entry.rows.b04_books?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
       const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
-      return [num(index+1),readableName(name,profile === 'BN'),readableName(place,profile === 'BN'),
+      return [num(index+1),publicName(name),publicName(place),
         label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
         label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.kind === 'COMMITMENT' ? row.remaining : row.amount,row.currency,profile === 'BN'),
-        company && readableName(humanLabel('b04_books',company),profile === 'BN'), row.revision != null ? t('ws.field.version')+' '+num(Number(row.revision)) : null,
+        company && publicName(humanLabel('b04_books',company)), row.revision != null ? t('ws.field.version')+' '+num(Number(row.revision)) : null,
         formatDay(row.starts_on ?? row.effective_from ?? row.created_at,prof()), formatDay(row.ends_on,prof()),
         row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label)
           ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');
@@ -1065,7 +1070,7 @@ export function mountApp(root, options = {}) {
       if (typeof ctx.date !== 'string' || !Number.isFinite(Date.parse(ctx.date))) throw Error();
       stamp = new Date(ctx.date).toISOString();
       const display = current?.scope_kind !== 'LOCATION' && current?.label?.split(' · ')[0];
-      context.append(t('ap.currentScope')+' · '+(readableName(display,profile === 'BN') ||
+      context.append(t('ap.currentScope')+' · '+(publicName(display) ||
         label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · '+formatAsOf(new Date(stamp),prof()),info([scope,current?.label].filter(Boolean).join(' · ')));
       const auth = await ask('my_authority',scope,{actions:['ResolveEffectiveConfiguration']});
       if (!auth.body.rows.some(x => x.action_key === 'ResolveEffectiveConfiguration' && x.allowed === true)) {

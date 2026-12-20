@@ -29,7 +29,8 @@ test('UX navigation and design labels contain no internal action names, UUIDs or
 });
 test('UX data labels reject technical references and preserve Bangla numbers', () => {
   for (const raw of [id,'WH-01','2026-12-20T10:05:01Z','12:01 UTC','api.ui_owner_board','APPROVED_BY','T01',...commands])
-    assert.equal(readableName(raw),null,raw);
+    assert.equal(readableName(raw,false,commands),null,raw);
+  for (const name of ['BakeHouse','McDonalds','Shop-2','East Branch-1']) assert.equal(readableName(name,false,commands),name);
   assert.equal(readableName('দোকান 12',true),'দোকান ১২');
   assert.equal(amountText('123456.75','BDT',true),'৳১,২৩,৪৫৬.৭৫');
 });
