@@ -971,7 +971,10 @@ export function mountApp(root, options = {}) {
         }
         current.dirty = true;
         current.lists.clear();
-        for (const k of cache.keys()) if (k !== key && !cache.get(k)?.attempt?.busy) cache.delete(k);
+        // A second route may still be waiting on a picker. Its completion must retain the pending entry.
+        for (const [other, value] of cache) {
+          if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
+        }
         if (active()) { if (!attached) draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));

@@ -129,6 +129,7 @@ with sync_playwright() as p:
           if(catalog.ops[op]?.kind==='command'){
             writes.push([op,body]);await new Promise(resolve=>window.completeWrite=resolve);return {status:200,body:{status:'COMMITTED',receipt:{}}};
           }
+          if (op==='hierarchy' && window.waitPicker) await new Promise(resolve=>window.completePicker=resolve);
           const rows=op==='hierarchy'?[{kind:'BUSINESS',id,label:'Demo',state:'ACTIVE'}]:op==='status'?
             [{...body,synthetic:true,synthetic_scope:true,environment_kind:'DEMO',production_allowed:false,
               outbound_allowed:false,operational_activation:false}]:[];
@@ -162,6 +163,23 @@ with sync_playwright() as p:
     writes = page.evaluate('writes')
     assert len(writes)==1 and writes[0][0]=='create_site'
     assert writes[0][1]['input']['business_id']==business
+    # A successful submission must not strand a second form waiting on its picker.
+    page.click('.ap-back')
+    page.wait_for_selector('a[href$="/f/create_site"]')
+    page.click('a[href$="/f/create_site"]')
+    page.wait_for_selector('#ap-input-site_name')
+    page.select_option('.ap-sheet select',index=1)
+    for field,value in [('site_name','Another branch'),('site_kind','SHOP'),('site_code','second'),('effective_from','2026-12-21T10:30')]:
+        page.fill('#ap-input-'+field,value)
+    page.evaluate('window.completeWrite=null')
+    page.click('.ap-sheet [type=submit]')
+    page.wait_for_function('typeof window.completeWrite === "function"')
+    page.evaluate('window.waitPicker=true')
+    page.goto('https://screen.invalid/#/b/'+business+'/setup/B03/f/create_site')
+    page.wait_for_function('typeof window.completePicker === "function"')
+    page.evaluate('completeWrite()')
+    page.evaluate('completePicker()')
+    page.wait_for_selector('#ap-input-site_name')
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
