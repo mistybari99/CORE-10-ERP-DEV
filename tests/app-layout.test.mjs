@@ -275,7 +275,8 @@ with sync_playwright() as p:
       const old=demoSession.post;
       demoSession.post=async(op,body)=>{
         const reply = rows => ({status:200,body:{rows},date:'2026-12-20T04:00:00Z'});
-        if(op==='work_context')return reply([{kind:'CURRENT',scope_id:'selected',label:'Example Bakery'}]);
+        if(op==='work_context')return {...reply([{kind:'CURRENT',scope_kind:'LOCATION',scope_id:'selected',label:'WH-01'}]),
+          date:window.missingDate?null:'2026-12-20T04:00:00Z'};
         if(op==='my_authority')return reply([{action_key:'ResolveEffectiveConfiguration',allowed:!window.denied}]);
         if(op==='configuration')return reply(['other','selected'].map(scope_id=>({scope_id,id:body.tenant_id,attribute_key:'private_ref',version:2})));
         if(op==='resolve_effective_configuration'){
@@ -302,7 +303,7 @@ with sync_playwright() as p:
             page.set_viewport_size(dict(width=width,height=844))
             assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
             visible=page.inner_text('.ap-sheet')
-            assert all(x not in visible for x in ('attribute.schema','private_ref','2026-12-20T','ResolveEffectiveConfiguration'))
+            assert all(x not in visible for x in ('WH-01','attribute.schema','private_ref','2026-12-20T','ResolveEffectiveConfiguration'))
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/settings-{profile}-{width}.png")
         page.select_option('#ap-setting','tracking.dimension')
@@ -312,6 +313,11 @@ with sync_playwright() as p:
     page.wait_for_selector('#ap-setting')
     page.select_option('#ap-setting','accounting.chart')
     assert page.is_disabled('.ap-sheet [type=submit]')
+    page.evaluate('window.denied=false;window.missingDate=true')
+    page.goto('https://screen.invalid/#/b/'+business+'/settings/B58/f/resolve_effective_configuration')
+    page.select_option('#ap-setting','accounting.chart')
+    assert page.is_disabled('.ap-sheet [type=submit]')
+    assert '1970' not in page.inner_text('.ap-sheet')
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });

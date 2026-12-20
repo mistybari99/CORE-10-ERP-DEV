@@ -1003,7 +1003,7 @@ export function mountApp(root, options = {}) {
       if (!live() || reply?.status !== 200 || !Array.isArray(reply.body?.rows)) throw Error();
       return reply;
     };
-    let ready = false, attrs = [], scope, ref, pair, stamp, serial = 0;
+    let ready = false, unavailable = false, attrs = [], scope, ref, pair, stamp, serial = 0;
     function select() {
       serial++;
       extras.replaceChildren();
@@ -1013,7 +1013,7 @@ export function mountApp(root, options = {}) {
       if (!key.value) return;
       extras.append(info(key.value));
       if (key.value === 'tracking.dimension' || (key.value === 'attribute.schema' && !attrs.length)) {
-        extras.append(el('p',{ text:t('ap.noPicker') }));
+        extras.append(el('p',{ text:t(key.value === 'attribute.schema' && unavailable ? 'ws.err.unavailable' : 'ap.noPicker') }));
         submit.disabled = true;
       } else if (key.value === 'attribute.schema') {
         ref = el('select',{ id:'ap-attribute',required:true },el('option',{value:'',text:t('ap.choose')}),
@@ -1033,16 +1033,18 @@ export function mountApp(root, options = {}) {
       const ctx = await ask('work_context',ws.scope_id);
       const current = ctx.body.rows.find(x => x.kind === 'CURRENT');
       scope = current?.scope_id ?? ws.scope_id;
+      if (typeof ctx.date !== 'string' || !Number.isFinite(Date.parse(ctx.date))) throw Error();
       stamp = new Date(ctx.date).toISOString();
-      const display = current?.label?.split(' · ')[0];
+      const display = current?.scope_kind !== 'LOCATION' && current?.label?.split(' · ')[0];
       context.append(t('ap.currentScope')+' · '+(display && !/_|[a-f0-9]{8}-/i.test(display) ? display :
-        label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · '+formatAsOf(new Date(stamp),prof()),info(scope));
+        label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · '+formatAsOf(new Date(stamp),prof()),info([scope,current?.label].filter(Boolean).join(' · ')));
       const auth = await ask('my_authority',scope,{actions:['ResolveEffectiveConfiguration']});
       if (!auth.body.rows.some(x => x.action_key === 'ResolveEffectiveConfiguration' && x.allowed === true)) {
         result.textContent = t('ws.configDenied');
         return;
       }
       const list = await ask('configuration',ws.scope_id).catch(() => null);
+      unavailable = !list;
       attrs = (list?.body.rows ?? []).filter(a => a.scope_id === scope && UUID.test(a.id));
       ready = true;
       select();
