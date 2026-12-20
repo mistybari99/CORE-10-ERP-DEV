@@ -27,9 +27,21 @@ test('S6 machine labels stay behind info even when they look like words', () => 
 
 test('only warn at documented raw read bounds, before category filtering', () => {
   for (const [op, limit] of Object.entries({ lifecycle:200, configuration:500, profile:1000,
-    parties:500, items:2000, units:2000, barcodes:2000, reviews:200, my_requests:200 })) {
+    duplicates:200, openings:200, parties:500, items:2000, units:2000, barcodes:2000, reviews:200, my_requests:200 })) {
     assert.equal(possiblyLimited(op, Array(limit-1)), false);
     assert.equal(possiblyLimited(op, Array(limit)), true);
   }
   assert.equal(possiblyLimited('hierarchy', Array(2000)), false);
+});
+
+test('mixed lists apply each SQL bound only to the applicable row kind', () => {
+  for (const [op, kind, cap] of [['staff','MEMBER',500], ['staff','GRANT',500],
+    ['forms','CAPTURE',200], ['treasury','APPROVAL',200], ['b04_books','APPROVAL',200], ['hierarchy','EVIDENCE',200]]) {
+    const rows = Array(cap-1).fill({ kind });
+    rows.push({ kind: kind === 'MEMBER' ? 'GRANT' : 'MEMBER' });
+    assert.equal(possiblyLimited(op, rows), false);
+    rows.push({ kind });
+    assert.equal(possiblyLimited(op, rows), true);
+    if (op === 'hierarchy') assert.equal(possiblyLimited(op, rows, { business:'shop' }), false);
+  }
 });

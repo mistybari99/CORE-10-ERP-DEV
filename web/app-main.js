@@ -440,14 +440,22 @@ export const READS = Object.freeze(['hierarchy', 'status', 'reviews', 'my_reques
 // A zero where some part is not live is not a real zero: 'unknown' (review of #202, SHOULD 2). A read the server caps (ui_review_queue and
 // ui_my_requests return at most 200 rows) that comes back full gives a floor, shown as 'n+', never an exact number (SHOULD 4).
 export const ROW_CAP = 200;
-// SQL limits in 068–070, 073 and 078 apply before role, kind or text filtering.
+// SQL limits in 068–071, 073 and 078 apply before role, kind or text filtering.
 // A full response may be complete, so never claim more rows definitely exist.
 const listLimits = new Map(Object.entries({
-  lifecycle: 200, configuration: 500, profile: 1000, parties: 500,
+  duplicates: 200, openings: 200, lifecycle: 200, configuration: 500, profile: 1000, parties: 500,
   items: 2000, units: 2000, barcodes: 2000, reviews: ROW_CAP, my_requests: ROW_CAP
 }));
-export function possiblyLimited(op, rows) {
-  return rows.length >= (listLimits.get(op) ?? Infinity);
+// 067, 071, 074, 101 and 102 bound individual kinds within a mixed response.
+const kindLimits = new Map([
+  ['staff', { MEMBER: 500, GRANT: 500 }], ['forms', { CAPTURE: 200 }],
+  ['treasury', { APPROVAL: 200 }], ['b04_books', { APPROVAL: 200 }], ['hierarchy', { EVIDENCE: 200 }]
+]);
+export function possiblyLimited(op, rows, route = {}) {
+  if (op === 'hierarchy' && (route.business || route.site)) return false;
+  if (listLimits.has(op)) return rows.length >= listLimits.get(op);
+  return Object.entries(kindLimits.get(op) ?? {}).some(([kind, cap]) =>
+    rows.filter(row => row?.kind === kind).length >= cap);
 }
 export function countFigure(parts, keep = () => true, cap = Infinity) {
   if (!parts.length || parts.every(p => p === 'off')) return { kind: 'off' };
@@ -895,7 +903,7 @@ export function mountApp(root, options = {}) {
     if (part.failed !== undefined) return [...page, failNote(part, true)];
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
-    const limited = possiblyLimited(r.op, part.rows);
+    const limited = possiblyLimited(r.op, part.rows, r);
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
