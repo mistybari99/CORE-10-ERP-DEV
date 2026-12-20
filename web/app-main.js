@@ -316,6 +316,17 @@ export function humanLabel(op, row) {
 const LIST_READS = new Set(['status','hierarchy','reviews','my_requests','staff','grant_places','support','lifecycle',
   'resource','configuration','profile','parties','items','units','barcodes','forms','duplicates','openings','roles',
   'devices','work_context','treasury','b04_books']);
+const latinDigits = text => text.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+const numericBarcode = row => row?.kind === 'BARCODE' && typeof row.code === 'string' && /^\d{1,160}$/.test(row.code);
+export function itemBarcodes(rows) {
+  const byItem = new Map();
+  for (const row of rows) {
+    if (!numericBarcode(row) || row.state !== 'ACTIVE' || !UUID.test(row.item_id)) continue;
+    if (!byItem.has(row.item_id)) byItem.set(row.item_id, new Set());
+    byItem.get(row.item_id).add(row.code);
+  }
+  return byItem;
+}
 export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
@@ -933,7 +944,7 @@ export function mountApp(root, options = {}) {
       for (const k of ['numerator','denominator']) {
         if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
       }
-      if (row.kind === 'BARCODE' && /^\d+$/.test(row.code)) add('code', profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code);
+      if (numericBarcode(row)) add('code', profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code);
       return el('dl', { className: 'ap-details' }, pairs);
     };
     if (r.record) {
@@ -943,10 +954,18 @@ export function mountApp(root, options = {}) {
     }
     if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
     const list = el('ul', { className: 'ap-rows' });
+    const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;
+    const hint = t(codes || r.op === 'barcodes' ? 'ap.findBarcode' : 'ap.screen.O28');
     const filter = query => {
-      const matches = rows.filter(row => title(row).toLowerCase().includes(query));
+      const needle = latinDigits(query);
+      const matches = rows.filter(row => latinDigits(title(row).toLowerCase()).includes(needle)
+        || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
       list.replaceChildren(...matches.map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
+        if (r.op === 'barcodes' && numericBarcode(row)) {
+          const digits = profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code;
+          name.append(el('small', { className: 'ap-barcode', text: digits }));
+        }
         const summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
         return el('li', {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
           summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
@@ -955,8 +974,8 @@ export function mountApp(root, options = {}) {
       if (!matches.length) list.append(el('li', { text: t(empty) }));
     };
     filter('');
-    return [...page, el('input', { type: 'search', className: 'ap-search', placeholder: t('ap.screen.O28'),
-      'aria-label': t('ap.screen.O28'), oninput: e => filter(e.target.value.trim().toLowerCase()) }), list];
+    return [...page, el('input', { type: 'search', className: 'ap-search', placeholder: hint,
+      'aria-label': hint, oninput: e => filter(e.target.value.trim().toLowerCase()) }), list];
   }
 
   function previewField([name, type, group], b, index, site, screen, command) {

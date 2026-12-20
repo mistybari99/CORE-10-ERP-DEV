@@ -706,6 +706,13 @@
    "BN": "অন্য ধরন",
    "ENG_BNG": "অন্য Type"
   },
+  "ap.findBarcode": {
+   "type": "label",
+   "terms": [],
+   "EN": "Product name or full numeric barcode",
+   "BN": "পণ্যের নাম বা বারকোডের সব অঙ্ক",
+   "ENG_BNG": "Product name বা পুরো numeric barcode"
+  },
   "ap.list.bound": {
    "type": "status",
    "terms": [],

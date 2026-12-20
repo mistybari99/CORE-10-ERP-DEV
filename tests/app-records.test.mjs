@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { possiblyLimited, humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
+import { itemBarcodes, possiblyLimited, humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
 
 test('S6 records stay in the selected collection and site', () => {
   const rows = [{ id: 'a', kind: 'SITE' }, { id: 'b', kind: 'LOCATION', parent_id: 'a' },
@@ -44,4 +44,14 @@ test('mixed lists apply each SQL bound only to the applicable row kind', () => {
     assert.equal(possiblyLimited(op, rows), true);
     if (op === 'hierarchy') assert.equal(possiblyLimited(op, rows, { business:'shop' }), false);
   }
+});
+
+test('item lookup preserves leading zeroes and accepts only active numeric aliases for the same item', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const alias = { kind:'BARCODE', state:'ACTIVE', item_id:id, code:'001234567890123456789' };
+  const codes = itemBarcodes([alias, alias, {...alias, code:'123', state:'INACTIVE'},
+    {...alias, code:'internal_key'}, {...alias, code:123}, {...alias, item_id:null},
+    {...alias, kind:'ITEM', code:'777'}, {...alias, code:'002'}]);
+  assert.deepEqual([...codes.keys()], [id]);
+  assert.deepEqual([...codes.get(id)], [alias.code, '002']);
 });

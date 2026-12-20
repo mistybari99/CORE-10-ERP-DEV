@@ -19,9 +19,9 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang):
+def exercise(info, browser, lang, actor="manager"):
     origin = info['origin']
-    user = info['users']['manager']
+    user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
                 refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
                 app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
@@ -66,6 +66,28 @@ def exercise(info, browser, lang):
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if actor=='owner':
+        assert catalog['items']['outcome']=='SUPPORTED'
+        prefix = '#/o/items/'
+        item = prefix+'B06/'+info['tenant']+'/f/items'
+        barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
+        page.goto(origin+'/'+item)
+        search = page.locator('.ap-search')
+        expect(page.locator('.ap-rows a')).to_have_count(2)
+        for digits in ('২০০০০০০০০০০১৭','2000000000017'):
+            search.fill(digits)
+            expect(page.locator('.ap-rows a')).to_have_count(1)
+            expect(link(item+'/'+info['items']['rice'])).to_be_visible()
+        layout('find-item')
+        page.goto(origin+'/'+barcode)
+        expect(page.locator('.ap-rows a')).to_have_count(1)
+        search.fill('২০০০০০০০০০০১৭')
+        expect(page.locator('.ap-rows a')).to_contain_text('২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
+        layout('find-barcode')
+        assert {'items','barcodes'} <= set(posts)
+        assert not denied and not errors, (denied,errors)
+        page.close()
+        return
     expect(link(business)).to_contain_text('Synthetic Corner Shop')
     expect(page.locator('#language')).to_have_value(lang)
     layout('real-owner')
@@ -114,6 +136,7 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                 browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
                 for lang in ('BN','ENG_BNG','EN'):
                     exercise(info,browser,lang)
+                    exercise(info,browser,lang,"owner")
                 browser.close()
             assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
         finally:
