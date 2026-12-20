@@ -86,7 +86,9 @@ RUN_INPUTS = ('migrations', 'tests/postgres.py', 'tests/lib-b03.mjs', *B03_HARNE
 # existing receipt history stays immutable, successors are appended; section 3 TR-08: evidence manifest of old and new source). The exit
 # evidence manifest stays the record of EXIT_COMMIT. After it a B03 suite may change, a B03 held-work suite may be added, the B03 suite
 # loop of tests/postgres.py may grow and statements may follow it directly ONLY as entries of governance/B03.json successor_amendments.
-SUITE_PATH = re.compile(r'tests/b03-([a-z0-9]+)-postgres\.mjs')
+# a suite key may hold hyphens (control ruling K-130: tests/b03-cmd-publish-master-attribute-postgres.mjs keeps the name governance/B03.json
+# command_tests gave it before it existed); the receipt keys stay b03_<key>_postgres / _not_run / _cases
+SUITE_PATH = re.compile(r'tests/b03-([a-z0-9]+(?:-[a-z0-9]+)*)-postgres\.mjs')
 FORWARD_MIGRATION = re.compile(r'migrations/(\d{3})_[a-z0-9_]+\.sql')
 SHA256 = re.compile(r'[0-9a-f]{64}')
 AMENDMENT_RULING_ID = 'MC04-FINAL-B03EXIT-B04-20261211'
@@ -882,8 +884,11 @@ SUPPORT_IDENTITY = ('migration', 'line', 'package')
 M103 = 'migrations/103_b04_manual_purchase_demand.sql'
 # H-2.1 hosted demo marker (CORE10 control H-13.1..H-13.3, cut by H-13.5; K-3 slice B04-H21-DEMO-MARKER): the binding table of 107
 M107 = 'migrations/107_h21_demo_marker.sql'
+# control ruling K-130 (card #117; K-3 slice B03-C168): the append-only history of the standard HELD -> SUPPORTED registry path
+M112 = 'migrations/112_b03_c168_publish_master_attribute.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
-                      M107: ('B04', ('foundation.demo_environment_binding',))}
+                      M107: ('B04', ('foundation.demo_environment_binding',)),
+                      M112: ('B03', ('iam.grantable_action_history',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):
@@ -1307,7 +1312,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertEqual(SUPPORT_SUCCESSORS[M103], ('B04', ('pur.manual_demand', 'pur.purchase_request_line')))
         self.assertEqual((now['count'], len(now['tables'])), (62 + sum(len(ts) for _, ts in SUPPORT_SUCCESSORS.values()),) * 2)
         self.assertEqual(SUPPORT_SUCCESSORS[M107], ('B04', ('foundation.demo_environment_binding',)))
-        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['foundation.demo_environment_binding', 'pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['foundation.demo_environment_binding', 'iam.grantable_action_history', 'pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M103), ['pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M107), ['foundation.demo_environment_binding'])
         self.assertTrue(_gates.check_support_tables(*self.support))
@@ -1954,6 +1959,9 @@ class B03TrIntegration(unittest.TestCase):
     C21 = (('106_b03_stage_opening_r1.sql', 'c21ne', 'SA-031'), ('106_b03_stage_opening_r1.sql', 'c21ff', 'SA-032'))
     # C10-OWNER-MASTER H-17.2 (B02 / B03 catch-up, card #115): Q-D-063-D37 is added by its own ADD entry for 111 (K-3 B03-D37), after c21ff
     D37 = (('111_b03_d37_capture_authority.sql', 'd37', 'SA-037'),)
+    # C10-OWNER-MASTER H-17.2 (card #117) and control ruling K-130: Q-D-060-C168 is added by its own ADD entry for 112 (K-3 B03-C168), after d37;
+    # the suite keeps the name governance/B03.json command_tests gave it before it existed
+    C168 = (('112_b03_c168_publish_master_attribute.sql', 'cmd-publish-master-attribute', 'SA-041'),)
 
     def test_q04_01_migrations_byte_identical_and_renumbered(self):
         for new, lane, _, digest in self.TR:
@@ -1966,13 +1974,13 @@ class B03TrIntegration(unittest.TestCase):
                          ['migrations/' + t[0] for t in self.TR])
 
     def test_q04_02_suites_registered_in_order(self):
-        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER] + [t[1] for t in self.C21] + [t[1] for t in self.D37]
+        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER] + [t[1] for t in self.C21] + [t[1] for t in self.D37] + [t[1] for t in self.C168]
         self.assertEqual(list(rev_b03_suites('HEAD')), list(rev_b03_suites(EXIT_COMMIT)) + keys)
         problems, view = amendment_view('HEAD')
         self.assertEqual(problems, [])
         self.assertEqual(view['added'], [(k, 'tests/b03-%s-postgres.mjs' % k) for k in keys])
         adds = [e for e in register_entries('HEAD') if e['change'] == 'ADD']
-        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER + self.C21 + self.D37])
+        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER + self.C21 + self.D37 + self.C168])
         self.assertEqual([e['suite'] for e in view['successors']], ['tr001'])
         run_commit = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
         self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
@@ -2044,6 +2052,35 @@ class B03TrIntegration(unittest.TestCase):
         self.assertEqual(len(d37), 1)
         self.assertEqual(d37[0]['state'], 'CLOSED')
         self.assertIn('migrations/111_b03_d37_capture_authority.sql', d37[0]['closed_by'])
+
+    def test_q04_12_c168_suite_and_112(self):
+        # MC04 final 3 Q-D (C/168 ACCEPT-MODIFIED), H-17.2, K-130: 112 replaces exactly api.publish_master_attribute and
+        # mdm.guard_b03_mdm_insert (both 060) under its own K-3 slice; the suite is added by SA-041 and the frozen s2 and s3b suites are amended
+        # for 112 by one MODIFY entry each; the catch-up record names 112 as what closed Q-D-060-C168
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
+        self.assertEqual((k3['migrations']['112'], k3['may_replace']['B03-C168']),
+                         ('B03-C168', ['api.publish_master_attribute', 'mdm.guard_b03_mdm_insert']))
+        entries = register_entries('HEAD')
+        for mig, key, sid in self.C168:
+            path = 'tests/b03-%s-postgres.mjs' % key
+            add = [e for e in entries if e['path'] == path and e['change'] == 'ADD']
+            self.assertEqual([(e['id'], e['sha256_before'], e['required_by']) for e in add], [(sid, None, 'migrations/' + mig)], path)
+            self.assertIn('section 3 Q-D C/168', add[0]['ruling_section'])
+            self.assertIn('K-130', add[0]['ruling_section'])
+        mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/112_b03_c168_publish_master_attribute.sql' and e['change'] == 'MODIFY']
+        self.assertEqual(mods, [('SA-042', 'tests/b03-s2-postgres.mjs'), ('SA-043', 'tests/b03-s3b-postgres.mjs')])
+        doc = json.loads(head_file('governance/B03.json'))
+        prog = [e for e in doc['catch_up_progress']['entries'] if e['id'] == 'Q-D-060-C168']
+        self.assertEqual(len(prog), 1)
+        self.assertEqual(prog[0]['state'], 'CLOSED')
+        self.assertIn('migrations/112_b03_c168_publish_master_attribute.sql', prog[0]['closed_by'])
+        # K-130: the one standard HELD -> SUPPORTED path; no migration disables the registry guard directly
+        mig = rev_file('HEAD', 'migrations/112_b03_c168_publish_master_attribute.sql').decode()
+        self.assertIn('CREATE FUNCTION iam._promote_grantable_action(', mig)
+        self.assertIn("SELECT iam._promote_grantable_action('PublishMasterAttribute', 'publish_master_attribute', '060', '112');", mig)
+        later = [n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if n[len('migrations/'):][:3] > '112']
+        for n in later:
+            self.assertNotIn('DISABLE TRIGGER preserve_grantable_action', rev_file('HEAD', n).decode(), n)
 
     def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
         """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect
@@ -2142,6 +2179,8 @@ class B03SlicesReceiptGate(unittest.TestCase):
     def test_b03_s4w_entity_case_kept(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s4w_cases'].pop('S4W-ENTITY-SCOPE-REFUSED'))
     def test_b03_d37_missing(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_d37_postgres'))  # Q-D-063-D37 (111)
     def test_b03_d37_authority_case_failed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_d37_cases'].__setitem__('D37-01', 'FAIL'))
+    def test_b03_c168_missing(self): self.rejects(lambda r: r['b03_slices_postgres'].pop('b03_cmd-publish-master-attribute_postgres'))  # Q-D-060-C168 (112)
+    def test_b03_c168_promotion_case_failed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_cmd-publish-master-attribute_cases'].__setitem__('C-06', 'FAIL'))
     def test_b03_s4w_refusal_failed(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s4w_cases'].__setitem__('S4W-MEMBERSHIP-REFUSED', 'FAIL'))
     def test_b03_dropped_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_exit_cases'].pop('X-05'))
     def test_b03_unlisted_case(self): self.rejects(lambda r: r['b03_slices_postgres']['b03_s1_cases'].__setitem__('S1-99', 'PASS'))
@@ -2402,7 +2441,7 @@ class B03LegacyExitReceipt(unittest.TestCase):
                     head_file(path)
                 except Exception:
                     self.fail('%s closed_by path %s does not exist at HEAD' % (e['id'], path))
-                if re.fullmatch(r'tests/b03-[a-z0-9]+-postgres\.mjs', path):
+                if SUITE_PATH.fullmatch(path):
                     self.assertIn(path, suites, '%s closed_by %s is not a registered B03 suite' % (e['id'], path))
         # exact pins, only for the entries of card 118
         mine = [e for e in entries if e['card'].endswith('/issues/118')]

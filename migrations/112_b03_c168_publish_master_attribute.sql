@@ -20,8 +20,14 @@
 --   * 060's physical hold CHECK attribute_version_unadmitted is dropped; the producer guard now admits mdm.attribute_version only for
 --     c10_definer under the live marker (direct owner inserts stay 55000).
 --   * Registry: K-1 PublishMasterAttribute HELD (060) -> SUPPORTED (handler_migration 112), K-5 MANDATORY. iam.grantable_action is append-only
---     (048 preserve_grantable_action); the one UPDATE of this one row runs with that statement trigger disabled for that statement only,
---     inside this migration's transaction, and the row count is checked (exactly 1).
+--     (048 preserve_grantable_action). Control ruling K-130 (2026-12-20, D-04): this first migration that needs the move adds the ONE
+--     standard path every later engine migration (E1-E8, W1-W4) calls; no migration disables the trigger directly:
+--       iam._promote_grantable_action(action, expected handler, from migration, to migration) moves exactly one row from HELD to SUPPORTED
+--       (never back, never a handler or subject_kind change), checks the row count is 1, disables preserve_grantable_action only around
+--       that one UPDATE and enables it again in the same transaction, and appends one row to iam.grantable_action_history. SECURITY
+--       INVOKER, owned by the migration owner, EXECUTE revoked from PUBLIC and every app role (only the table owner can run its ALTER).
+--       iam.grantable_action_history is append-only (its own preserve trigger), REVOKE ALL FROM PUBLIC, SELECT to c10_definer; forced row
+--       security with one definer read policy (tests/database.sql: every data table; K-130 said RLS-free, this is the stricter form).
 --   * Not built here (disclosed): the e21r changed branch keyed by attribute key (060 re-entry text) stays with its package; no reader of
 --     mdm.attribute_version is added.
 -- Replaces api.publish_master_attribute (060; CREATE OR REPLACE, same signature, owner and grants) and mdm.guard_b03_mdm_insert (060), each from
@@ -151,14 +157,52 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- ---------------------------------------------------------------- 5. registry (K-1 HELD -> SUPPORTED, K-5 MANDATORY)
-DO $$ DECLARE n integer; BEGIN
+-- ---------------------------------------------------------------- 5. registry: the standard HELD -> SUPPORTED path (K-130), then K-1 and K-5
+CREATE TABLE iam.grantable_action_history (
+    action_key text PRIMARY KEY REFERENCES iam.grantable_action(action_key) ON DELETE RESTRICT,
+    from_state text NOT NULL CHECK (from_state = 'HELD'),
+    to_state text NOT NULL CHECK (to_state = 'SUPPORTED'),
+    from_migration text NOT NULL CHECK (from_migration COLLATE "C" ~ '^[0-9]{3}$'),
+    to_migration text NOT NULL CHECK (to_migration COLLATE "C" ~ '^[0-9]{3}$'),
+    promoted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    CHECK (to_migration > from_migration)
+);
+REVOKE ALL ON iam.grantable_action_history FROM PUBLIC;
+GRANT SELECT ON iam.grantable_action_history TO c10_definer;
+-- tests/database.sql: every data table has forced row security; the history is tenant-free, so the definer reads every row
+ALTER TABLE iam.grantable_action_history ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
+CREATE POLICY c10_definer_select ON iam.grantable_action_history FOR SELECT TO c10_definer USING (true);
+CREATE TRIGGER preserve_grantable_action_history BEFORE UPDATE OR DELETE OR TRUNCATE ON iam.grantable_action_history
+    FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
+
+CREATE FUNCTION iam._promote_grantable_action(p_action text, p_expected_handler text, p_from_migration text, p_to_migration text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE n integer;
+BEGIN
+    IF p_action IS NULL OR p_expected_handler IS NULL OR p_from_migration IS NULL OR p_to_migration IS NULL
+       OR p_from_migration COLLATE "C" !~ '^[0-9]{3}$' OR p_to_migration COLLATE "C" !~ '^[0-9]{3}$' OR p_to_migration <= p_from_migration THEN
+        RAISE EXCEPTION 'grantable_action_promotion_invalid' USING ERRCODE='23514'; END IF;
+    IF NOT EXISTS (SELECT FROM pg_catalog.pg_trigger t WHERE t.tgrelid='iam.grantable_action'::regclass AND t.tgname='preserve_grantable_action' AND t.tgenabled='O') THEN
+        RAISE EXCEPTION 'grantable_action_guard_not_enabled' USING ERRCODE='55000'; END IF;
+    IF NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key=p_action AND g.state='HELD' AND g.handler=p_expected_handler
+                   AND g.handler_migration=p_from_migration) THEN
+        RAISE EXCEPTION 'grantable_action_not_held: %', p_action USING ERRCODE='55000'; END IF;
     ALTER TABLE iam.grantable_action DISABLE TRIGGER preserve_grantable_action;
-    UPDATE iam.grantable_action SET state='SUPPORTED', handler_migration='112'
-     WHERE action_key='PublishMasterAttribute' AND state='HELD' AND handler_migration='060' AND handler='publish_master_attribute';
+    UPDATE iam.grantable_action SET state='SUPPORTED', handler_migration=p_to_migration
+     WHERE action_key=p_action AND state='HELD' AND handler=p_expected_handler AND handler_migration=p_from_migration;
     GET DIAGNOSTICS n = ROW_COUNT;
     ALTER TABLE iam.grantable_action ENABLE TRIGGER preserve_grantable_action;
-    IF n <> 1 THEN RAISE EXCEPTION '112: expected to move exactly one K-1 row, moved %', n USING ERRCODE='55000'; END IF;
+    IF n <> 1 THEN RAISE EXCEPTION 'grantable_action_promotion_count: expected 1, moved %', n USING ERRCODE='55000'; END IF;
+    INSERT INTO iam.grantable_action_history (action_key, from_state, to_state, from_migration, to_migration)
+         VALUES (p_action, 'HELD', 'SUPPORTED', p_from_migration, p_to_migration);
 END $$;
+REVOKE ALL ON FUNCTION iam._promote_grantable_action(text,text,text,text) FROM PUBLIC;
+DO $$ DECLARE r text; BEGIN
+    FOR r IN SELECT rolname FROM pg_roles WHERE rolname LIKE 'c10\_%' LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION iam._promote_grantable_action(text,text,text,text) FROM %I', r);
+    END LOOP;
+END $$;
+
+SELECT iam._promote_grantable_action('PublishMasterAttribute', 'publish_master_attribute', '060', '112');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
     ('PublishMasterAttribute','MANDATORY','{publish_master_attribute}','112','B03 catch-up C/168: an adopted typed NONMONETARY request (052), DEMO (live synthetic marker) only (MC04 final ruling 2026-12-11 Q-D)');

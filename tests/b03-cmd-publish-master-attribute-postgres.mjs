@@ -1,5 +1,5 @@
 // B03 catch-up Q-D-060-C168 (migration 112, card #117): C/168 PublishMasterAttribute through the ACTUAL native 052 review-bound request
-// (receipt key b03_cmd_publish_master_attribute_postgres). Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only, a throwaway
+// (receipt key b03_cmd-publish-master-attribute_postgres). Real PostgreSQL, an ACTUAL restricted LOGIN role, SYNTHETIC data only, a throwaway
 // database. Source: MC04 final ruling 2026-12-11 section 3 Q-D (060 C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168); governance/B03.json
 // predecessor_bridge Q-D-060-C168 and command_tests.PublishMasterAttribute.
 //   C-01  structure and registry: mdm.attribute_version has no attribute_version_unadmitted CHECK, carries synthetic_marker_id NOT NULL (FK
@@ -19,6 +19,12 @@
 //   C-05  negative, each with nothing written: unauthorized (no PublishMasterAttribute grant) 42501, another member adopting the request
 //         42501 adopter_not_requester, cross-tenant (the review of tenant A called for tenant B) 42501, unbound 42501, invalid payload 23514
 //         (extra key, bad kind, an instant without an offset, a non-string field); a direct owner insert 55000 ATTRIBUTE_VERSION_PRODUCER_ONLY.
+//   C-06  the standard HELD -> SUPPORTED path (control ruling K-130): iam._promote_grantable_action is SECURITY INVOKER, owned by the
+//         migration owner, not executable by PUBLIC or any c10_* role; the registry guard preserve_grantable_action is enabled afterwards
+//         and a plain UPDATE of the registry is still refused; iam.grantable_action_history holds exactly the 112 row for
+//         PublishMasterAttribute (HELD 060 -> SUPPORTED 112) and is itself append-only, forced row security, no PUBLIC, SELECT to c10_definer;
+//         promoting a non-HELD key, an unknown key, a wrong handler or a wrong from-migration refuses 55000 with nothing written and the
+//         guard still enabled.
 // Usage: node tests/b03-cmd-publish-master-attribute-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,one,refusal,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
@@ -33,7 +39,9 @@ const until=()=>new Date(Date.now()+86_400_000);
 const SYNTH_ONLY='55000:HELD: ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY: PublishMasterAttribute writes mdm.attribute_version only under a live synthetic isolation context (DEMO, 112; no consumer of mdm.attribute_version exists outside the synthetic context, 060 re-entry); a real attribute publication is Operational Activation';
 const PRODUCER_ONLY='55000:HELD: ATTRIBUTE_VERSION_PRODUCER_ONLY: mdm.attribute_version is produced only by the native PublishMasterAttribute writer (api.publish_master_attribute, an adopted 052 typed request) under the live synthetic marker (112, MC04 final ruling 2026-12-11 Q-D)';
 
-const worlds=await setup({a:[...ROUTE_MEMBERS,'curator','cur2','nogrant'],b:[...ROUTE_MEMBERS,'curator']});
+// a typed request needs the tenant root's published review route (036 pol.review_route): the B02 restricted policy pipeline publishes
+// and adopts it at A's root BEFORE the key pin (as tests/b04-s1-postgres.mjs does)
+const worlds=await setup({a:[...ROUTE_MEMBERS,'curator','cur2','nogrant'],b:[...ROUTE_MEMBERS,'curator']},{beforePin:async o=>({route:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b;
 for(const a of ['PublishMasterAttribute','DefineAttribute','DefineFiscalPeriod'])await A.grant('curator',a);
 await A.grant('cur2','PublishMasterAttribute');await B.grant('curator','PublishMasterAttribute');
@@ -151,4 +159,46 @@ await test('C-05',async(o,ok)=>{
   o.owner_insert=ins.out;ok(ins.out===PRODUCER_ONLY&&empty(ins.changed),'a direct owner insert: 55000 ATTRIBUTE_VERSION_PRODUCER_ONLY');
 });
 
-await finish('b03_cmd_publish_master_attribute_postgres');
+// ======================================================================== C-06 the K-130 standard promotion path
+await test('C-06',async(o,ok)=>{
+  const [f]=await admin`SELECT prosecdef d, pg_get_userbyid(proowner) o, has_function_privilege('public',oid,'EXECUTE') pub,
+      (SELECT coalesce(array_agg(r.rolname ORDER BY r.rolname),'{}') FROM pg_roles r WHERE r.rolname LIKE 'c10\\_%' AND has_function_privilege(r.oid,p.oid,'EXECUTE')) app
+    FROM pg_proc p WHERE oid='iam._promote_grantable_action(text,text,text,text)'::regprocedure`;o.fn=f;
+  const [tbl]=await admin`SELECT pg_get_userbyid(relowner) o FROM pg_class WHERE oid='iam.grantable_action'::regclass`;
+  ok(f&&!f.d&&f.o===tbl.o&&!f.pub&&f.app.length===0,'promotion function: invoker, owned by the migration owner, no PUBLIC or c10_* execute');
+  const guard=async()=>(await admin`SELECT tgenabled e FROM pg_trigger WHERE tgrelid='iam.grantable_action'::regclass AND tgname='preserve_grantable_action'`)[0]?.e;
+  o.guard=await guard();ok(o.guard==='O','registry guard enabled after 112');
+  o.plain_update=await refusal(()=>admin`UPDATE iam.grantable_action SET state='SUPPORTED' WHERE action_key='PublishMasterAttribute'`);
+  ok(o.plain_update==='23514:grantable_action identity is immutable','a plain UPDATE of the registry is still refused');
+  o.history=(await admin`SELECT action_key||':'||from_state||':'||from_migration||'->'||to_state||':'||to_migration r FROM iam.grantable_action_history ORDER BY action_key`).map(r=>r.r);
+  ok(JSON.stringify(o.history)===JSON.stringify(['PublishMasterAttribute:HELD:060->SUPPORTED:112']),'history: exactly the 112 promotion');
+  const [h]=await admin`SELECT c.relrowsecurity AND c.relforcerowsecurity rls, has_table_privilege('public',c.oid,'SELECT') pub, has_table_privilege('c10_definer',c.oid,'SELECT') def,
+      has_table_privilege('c10_definer',c.oid,'INSERT,UPDATE,DELETE,TRUNCATE') defw,
+      EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname='preserve_grantable_action_history' AND g.tgenabled='O' AND g.tgfoid='iam.reject_identity_retarget'::regproc) keep
+    FROM pg_class c WHERE c.oid='iam.grantable_action_history'::regclass`;o.history_table=h;
+  ok(h&&h.rls&&!h.pub&&h.def&&!h.defw&&h.keep,'history: forced row security, no PUBLIC, SELECT to c10_definer only, preserve trigger enabled');
+  o.history_delete=await refusal(()=>admin`DELETE FROM iam.grantable_action_history`);
+  ok(o.history_delete==='23514:grantable_action_history identity is immutable','history is append-only');
+  const snap=async()=>(await admin`SELECT md5(string_agg(row_to_json(g)::text,'|' ORDER BY action_key)) m FROM iam.grantable_action g`)[0].m+
+    (await admin`SELECT count(*)::int n FROM iam.grantable_action_history`)[0].n;
+  const before=await snap();
+  const [{k:held}]=await admin`SELECT action_key k FROM iam.grantable_action WHERE state='HELD' ORDER BY action_key LIMIT 1`;
+  const [hr]=await admin`SELECT handler h, handler_migration m FROM iam.grantable_action WHERE action_key=${held}`;
+  const promote=(a,h,f,t)=>refusal(()=>admin.begin(tx=>tx`SELECT iam._promote_grantable_action(${a},${h},${f},${t})`));
+  o.refused={
+    supported:await promote('PublishMasterAttribute','publish_master_attribute','112','113'),
+    unknown:await promote('NoSuchAction','no_such_action','060','113'),
+    wrong_handler:await promote(held,'not_its_handler',hr.m,'999'),
+    wrong_from:await promote(held,hr.h,hr.m==='001'?'002':'001','999'),
+    backwards:await promote(held,hr.h,hr.m,hr.m)};
+  ok(o.refused.supported==='55000:grantable_action_not_held: PublishMasterAttribute','a SUPPORTED key is never promoted again (or moved back)');
+  ok(o.refused.unknown==='55000:grantable_action_not_held: NoSuchAction','an unknown key refuses');
+  ok(o.refused.wrong_handler.startsWith('55000:grantable_action_not_held')&&o.refused.wrong_from.startsWith('55000:grantable_action_not_held'),'a wrong handler or from-migration refuses');
+  ok(o.refused.backwards==='23514:grantable_action_promotion_invalid','the target migration must be later');
+  ok(await snap()===before,'nothing written by any refusal');
+  o.guard_after=await guard();ok(o.guard_after==='O','guard still enabled after the refusals');
+  o.app_call=await refusal(()=>as('curator',tx=>tx`SELECT iam._promote_grantable_action(${held},${hr.h},${hr.m},'999')`));
+  ok(o.app_call.startsWith('42501:'),'the app role cannot execute it');
+});
+
+await finish('b03_cmd-publish-master-attribute_postgres');

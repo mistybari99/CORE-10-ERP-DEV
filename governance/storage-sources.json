@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 65,
+    "count": 66,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1445,6 +1445,24 @@
         "synthetic_note": "Exists only to make the synthetic marker live in a hosted demo database; written only by the migration owner inside a release unit, never by a runtime role.",
         "tests": [
           "tests/h21-demo-marker-postgres.mjs"
+        ]
+      },
+      "iam.grantable_action_history": {
+        "migration": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "line": 160,
+        "purpose": "Append-only record of each K-1 registry move from hold to SUPPORTED (action, from/to state, from/to migration, when), written only by the standard promotion path every engine migration calls",
+        "master_basis": [
+          "Control ruling K-130 (C10-OWNER-MASTER K_Corrections, 2026-12-20, D-04): one standard HELD -> SUPPORTED path with an append-only history",
+          "K-1 iam.grantable_action registry (048 staff authority, preserve_grantable_action)"
+        ],
+        "package": "B03",
+        "writers": [
+          "iam._promote_grantable_action"
+        ],
+        "sole_writer": "iam._promote_grantable_action",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b03-cmd-publish-master-attribute-postgres.mjs"
         ]
       }
     }

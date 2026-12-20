@@ -9969,6 +9969,16 @@
    "D37-03": "PASS",
    "D37-04": "PASS"
   },
+  "b03_cmd-publish-master-attribute_postgres": "pass",
+  "b03_cmd-publish-master-attribute_not_run": {},
+  "b03_cmd-publish-master-attribute_cases": {
+   "C-01": "PASS",
+   "C-02": "PASS",
+   "C-03": "PASS",
+   "C-04": "PASS",
+   "C-05": "PASS",
+   "C-06": "PASS"
+  },
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
