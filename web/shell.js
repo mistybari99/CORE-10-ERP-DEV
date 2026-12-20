@@ -4,18 +4,24 @@ import { mountApprovalSettings, isWorkspaceList } from './approval-settings.js';
 import { createLanguage, validateBundle, initialProfile, normalizeProfileId, isProfileId, PROFILE_IDS, SAFE_FAILURE, STORAGE_KEY } from './language.js';
 
 const approvalSettings = mountApprovalSettings(document.querySelector('#approval-settings'));
-// Workspace screens (web/workspace.js): own catalog, same profile; every list and action goes through /api/v1/workspace/<op>.
-// Loaded on its own: if the module cannot load, the access check, sign-in and approval settings work exactly as before.
+// Two front ends behind one sign-in (card S1, Center H-21.1, Owner E-117): the Owner's app (web/app-main.js, the default) and the
+// old workspace console (web/workspace.js), which opens only in the hidden test mode /?console that the browser suites use.
+// Without a page address (a test double of this module) the console mode is kept, as before. Each loads on its own: if the
+// module cannot load, the access check and sign-in work exactly as before.
+const consoleMode = !globalThis.location || new URLSearchParams(globalThis.location.search).has('console');
 let workspaceMount = null, workspaceSession = null;
 const workspaceScreens = {
   connect(next) { workspaceSession = next; workspaceMount?.connect(next); },
   setProfile(id) { return workspaceMount?.setProfile(id); },
 };
-import('./workspace.js').then(m => {
-  workspaceMount = m.mountWorkspace(document.querySelector('#workspace'));
+const mountFrontEnd = m => {
+  workspaceMount = consoleMode ? m.mountWorkspace(document.querySelector('#workspace'))
+    : m.mountApp(document.querySelector('#app'), { signOut: () => document.querySelector('#sign-out')?.click() });
   if (profile) void workspaceMount.setProfile(profile);
   if (workspaceSession) workspaceMount.connect(workspaceSession);
-}).catch(() => { /* screens unavailable: the section stays hidden */ });
+};
+(consoleMode ? import('./workspace.js') : import('./app-main.js')).then(mountFrontEnd)
+  .catch(() => { /* screens unavailable: the section stays hidden */ });
 
 const selector = document.querySelector('#language');
 const retry = document.querySelector('#retry');
@@ -96,7 +102,13 @@ function render() {
   signOut.hidden=!auth || !providerSignedIn || stage==='loading' || authActionPending;
   retry.hidden=stage!=='error' && stage!=='signedIn';
   retry.textContent=stage==='signedIn' ? t('recheck') : t('retry');
-  document.querySelector('#approval-settings').hidden=false; // shown only once a language is resolved: no assumed-language placeholders
+  // shown only once a language is resolved: no assumed-language placeholders. The app has its own pages: the console's settings
+  // panel stays hidden there, and the access panel steps aside once the app has the signed-in session's workspaces.
+  document.querySelector('#approval-settings').hidden=!consoleMode;
+  if (!consoleMode) {
+    const inApp = stage==='signedIn' && workspaceCount > 0;
+    for (const node of [document.querySelector('main > h1'), document.querySelector('section[aria-labelledby="access"]')]) if (node) node.hidden = inApp;
+  }
   approvalSettings.render(lang);
   void workspaceScreens.setProfile(profile);
   availability.hidden = !showAvailability;
@@ -171,7 +183,8 @@ async function checkAccess() {
     // route re-checks current authority on every call; a malformed list keeps the panel in local-check mode.
     const listed = session.authenticated && !showAvailability && isWorkspaceList(session.workspaces) && session.workspaces.length > 0;
     workspaceCount = listed && auth ? session.workspaces.length : 0;
-    approvalSettings.connect(listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
+    // In app mode the settings panel is hidden and must not read anything (review of #196, SHOULD 1); it stays in the console.
+    approvalSettings.connect(consoleMode && listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
     workspaceScreens.connect(listed && auth ? { workspaces: session.workspaces, post: postWorkspace } : null);
     stage=session.authenticated ? 'signedIn' : 'closed';
   } catch { if (version !== checkVersion) return; workspaceCount = 0; approvalSettings.connect(null); workspaceScreens.connect(null); stage='error'; }
@@ -229,7 +242,8 @@ window.addEventListener('pagehide',()=>{
   if (catalogs) render();
 });
 window.addEventListener('pageshow',event=>{ if (event.persisted && catalogs) void checkAccess(); });
-window.addEventListener('popstate',()=>{ if (catalogs) void checkAccess(); });
+// The app navigates by hash; a hash change fires popstate and must not re-run the access check (review of #196, MUST 1).
+window.addEventListener('popstate',()=>{ if (catalogs && consoleMode) void checkAccess(); });
 let refreshWhenVisible = false;
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden) {

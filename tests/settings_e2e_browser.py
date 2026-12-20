@@ -51,7 +51,7 @@ def exercise_settings_flow(directory, node, credentials):
                     page = browser.new_page(viewport={"width": width, "height": 900}, locale="en-US")
                     page.set_default_timeout(8000)
                     page.on("request", lambda r: posts.append(r.url) if r.method == "POST" and "/approval-settings/" in r.url else None)
-                    page.goto(origin)
+                    page.goto(origin + "/?console")
                     return page
 
                 def sign_in(page, who):
@@ -294,7 +294,8 @@ def exercise_settings_flow(directory, node, credentials):
                 assert [page.locator("#lifecycle-events li").nth(n).get_attribute("data-kind") for n in range(3)] == ["SUSPEND", "RESUME", "REVOKE"]
                 evidence["lifecycle"] = ["SUSPEND", "RESUME", "REVOKE"]
                 # Nothing is persisted in the browser; layout holds at three widths.
-                assert page.evaluate("document.cookie === '' && !location.search && !location.hash")
+                # The only query is the console's own test switch (S1 #152); nothing else is kept in the address.
+                assert page.evaluate("document.cookie === '' && location.search === '?console' && !location.hash")
                 for width in (320, 390, 1280):
                     page.set_viewport_size({"width": width, "height": 900})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width

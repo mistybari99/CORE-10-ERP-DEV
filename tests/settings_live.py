@@ -19,7 +19,7 @@ try:
             page = browser.new_page(viewport={"width": width, "height": 900}, locale="en-US")
             page.set_default_timeout(8000)
             page.add_init_script(f"try{{localStorage.setItem('core10.auth.{origin}/auth/v1', {json.dumps(session_for(token, subject))})}}catch(e){{}}")
-            page.goto(origin)
+            page.goto(origin + "/?console")
             return page
         page = open_page(info["owner_token"], info["owner_subject"])
         panel = page.locator("#approval-settings")
@@ -103,7 +103,7 @@ try:
         # No session: no live controls and no settings request is ever sent.
         anon = browser.new_page(viewport={"width": 390, "height": 900}); sent = []
         anon.on("request", lambda r: sent.append(r.url) if "/approval-settings/" in r.url else None)
-        anon.goto(origin)
+        anon.goto(origin + "/?console")
         expect(anon.locator("#settings-load")).to_be_hidden(); expect(anon.locator("#settings-workspace")).to_be_hidden()
         assert sent == [], sent
         browser.close()
