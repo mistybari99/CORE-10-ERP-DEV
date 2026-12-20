@@ -447,6 +447,7 @@ export function countFigure(parts, keep = () => true, cap = Infinity) {
   const read = parts.filter(p => p && Array.isArray(p.rows));
   const n = read.reduce((a, p) => a + p.rows.filter(keep).length, 0);
   const partial = parts.some(p => p === 'off'), capped = read.some(p => p.rows.length >= cap);
+  if (!n && capped) return { kind: 'unknown', partial, capped: true };
   if (!n && partial) return { kind: 'unknown', partial: true };
   return { kind: n ? 'count' : 'none', n, partial, ...(capped ? { capped: true } : {}) };
 }
@@ -642,7 +643,7 @@ export function mountApp(root, options = {}) {
     const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
     if (fig.kind === 'error') return el('div', { className: 'ap-kpi ap-kpi-error' }, name,
       el('span', { className: 'ap-kpi-note' }, el('b', { text: t('ap.fig.error') }), ' — ' + why(fig)), info(failRef(fig)));
-    if (fig.kind === 'unknown') return el('div', { className: 'ap-kpi' }, name, el('span', { className: 'ap-kpi-note', text: t('ap.fig.partialNone') }));
+    if (fig.kind === 'unknown') return el('div', { className: 'ap-kpi' }, name, el('span', { className: 'ap-kpi-note', text: t(fig.capped ? 'ap.fig.cappedUnknown' : 'ap.fig.partialNone') }));
     const value = fig.kind === 'count' ? [el('span', { className: 'ap-kpi-n', text: num(fig.n) + (fig.capped ? '+' : '') }), sub ? el('span', { className: 'ap-kpi-note', text: sub }) : null,
       fig.partial ? el('span', { className: 'ap-kpi-note', text: t('ap.fig.partial') }) : null]
       : [el('span', { className: 'ap-kpi-note', text: t(fig.kind === 'none' ? noneKey : offKey) })];

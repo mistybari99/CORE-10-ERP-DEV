@@ -706,6 +706,13 @@
    "BN": "অন্য ধরন",
    "ENG_BNG": "অন্য Type"
   },
+  "ap.fig.cappedUnknown": {
+   "type": "status",
+   "terms": [],
+   "EN": "No match in the records shown. There may be more records.",
+   "BN": "যতটুকু দেখা গেছে তাতে মিল নেই। আরও তথ্য থাকতে পারে।",
+   "ENG_BNG": "দেখানো Records-এ মিল নেই। আরও তথ্য থাকতে পারে।"
+  },
   "ap.fig.partialNone": {
    "type": "status",
    "terms": [],
