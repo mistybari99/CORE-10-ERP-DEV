@@ -79,3 +79,14 @@ test('purchase quantity preserves the exact positive decimal contract in either 
   for (const q of ['১','0.000000000001','১২.৫','9'.repeat(26)]) assert.equal(validRequestQuantity(q),true);
   for (const q of ['০','1.0','-2','01','১e২','9'.repeat(27),'0.0000000000001','']) assert.equal(validRequestQuantity(q),false);
 });
+
+test('purchase previews require goods and respect unit precision, including zero', async () => {
+  const { requestGoods, validRequestQuantity } = await import('../web/app-main.js');
+  const item = { kind:'ITEM', state:'ACTIVE', item_kind:'GOODS', base_uom_id:'u' };
+  const unit = { kind:'UNIT', id:'u', unit_precision:0 };
+  assert.deepEqual(requestGoods([item,unit,{...item,item_kind:'SERVICE'},{...item,state:'INACTIVE'}]), [{...item,precision:0}]);
+  assert.equal(requestGoods([item])[0].precision,null);
+  assert.equal(validRequestQuantity('12.5',0),false);
+  assert.equal(validRequestQuantity('12.5',3),true);
+  assert.equal(validRequestQuantity('১২.৫',null),false);
+});

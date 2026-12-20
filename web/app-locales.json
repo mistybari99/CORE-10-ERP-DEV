@@ -8441,6 +8441,28 @@
    "BN": "শূন্যের বেশি পরিমাণ লিখুন। দশমিকের শেষে বাড়তি শূন্য দেবেন না।",
    "ENG_BNG": "Positive quantity দিন। দশমিকের শেষে বাড়তি শূন্য দেবেন না।"
   },
+  "ap.noPrecision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decimal precision is unavailable for this unit.",
+   "BN": "এই এককে কত ঘর দশমিক লেখা যাবে, সেই তথ্য নেই।",
+   "ENG_BNG": "এই Unit-এর decimal precision পাওয়া যায়নি।"
+  },
+  "ap.unitScale": {
+   "params": {"n": "count"},
+   "type": "label",
+   "terms": [],
+   "EN": "This unit allows up to {n} decimal places.",
+   "BN": "এই এককে দশমিকের পর সর্বোচ্চ {n} ঘর লেখা যাবে।",
+   "ENG_BNG": "এই Unit-এ সর্বোচ্চ {n} decimal places চলবে।"
+  },
+  "ap.descRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Enter a description without leading or trailing spaces.",
+   "BN": "বিবরণ লিখুন। শুরুতে বা শেষে ফাঁকা রাখবেন না।",
+   "ENG_BNG": "Description লিখুন। শুরুতে বা শেষে space দেবেন না।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

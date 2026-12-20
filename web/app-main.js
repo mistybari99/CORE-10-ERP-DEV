@@ -334,10 +334,17 @@ export function itemConversions(item, rows) {
     (row.from_uom_id === item.base_uom_id || row.to_uom_id === item.base_uom_id));
 }
 // Migration 103 accepts canonical positive decimal strings, never binary floats.
-export function validRequestQuantity(value) {
+export function requestGoods(rows) {
+  const units = new Map(rows.filter(row => row?.kind === 'UNIT' && Number.isInteger(row.unit_precision) &&
+    row.unit_precision >= 0 && row.unit_precision <= 12).map(row => [row.id,row.unit_precision]));
+  return rows.filter(row => row?.kind === 'ITEM' && row.item_kind === 'GOODS' && row.state === 'ACTIVE')
+    .map(row => ({...row, precision:units.get(row.base_uom_id) ?? null}));
+}
+export function validRequestQuantity(value, precision = 12) {
   if (typeof value !== 'string') return false;
   const text = latinDigits(value);
-  return text !== '0' && /^(0|[1-9][0-9]{0,25})(\.[0-9]{0,11}[1-9])?$/.test(text);
+  return Number.isInteger(precision) && (text.split('.')[1]?.length ?? 0) <= precision &&
+    text !== '0' && /^(0|[1-9][0-9]{0,25})(\.[0-9]{0,11}[1-9])?$/.test(text);
 }
 export function activeSuppliers(rows) {
   return rows.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) &&
@@ -1058,7 +1065,7 @@ export function mountApp(root, options = {}) {
   function purchaseLines(b, id) {
     const host = el('div',{className:'ap-field ap-request'});
     previewChoices(b,'items',host,rows => {
-      const items = rows.filter(item => item?.kind === 'ITEM' && item.state === 'ACTIVE' &&
+      const items = requestGoods(rows).filter(item =>
         UUID.test(item.id) && UUID.test(item.base_uom_id) && publicName(item.label) && unitName(item.base_unit));
       if (!items.length) return null;
       const list = el('div');
@@ -1082,24 +1089,37 @@ export function mountApp(root, options = {}) {
         const unit = el('strong',{className:'ap-unit'});
         const product = el('select',{},el('option',{text:t('ap.choose'),value:''}),
           items.map(item => el('option',{text:publicName(item.label),value:item.id})));
+        let precision = null;
         product.onchange = () => {
-          unit.textContent = unitName(items.find(item => item.id === product.value)?.base_unit) ?? '';
+          const item = items.find(item => item.id === product.value);
+          unit.textContent = unitName(item?.base_unit) ?? '';
+          precision = item?.precision ?? null;
+          qty.disabled = precision === null;
+          qty.oninput();
         };
         const warning = el('small',{id:key+'-warning',hidden:true,text:t('ap.qtyRule')});
-        const qty = el('input',{type:'text',inputmode:'decimal',autocomplete:'off','aria-describedby':warning.id});
+        const qty = el('input',{disabled:true,type:'text',inputmode:'decimal',autocomplete:'off','aria-describedby':warning.id});
         qty.oninput = () => {
           if (profile === 'BN' && /[0-9]/.test(qty.value)) {
             const cursor = qty.selectionStart;
             qty.value = qty.value.replace(/[0-9]/g,n => '০১২৩৪৫৬৭৮৯'[n]);
             qty.setSelectionRange(cursor,cursor);
           }
-          warning.hidden = !qty.value || validRequestQuantity(qty.value);
+          warning.textContent = precision === null ? t('ap.noPrecision') :
+            validRequestQuantity(qty.value) ? t('ap.unitScale',{n:precision}) : t('ap.qtyRule');
+          warning.hidden = !product.value || (precision !== null && (!qty.value || validRequestQuantity(qty.value,precision)));
           qty.setAttribute('aria-invalid',String(!warning.hidden));
+        };
+        const descWarning = el('small',{id:key+'-desc',hidden:true,text:t('ap.descRule')});
+        const description = el('textarea',{maxlength:1000,'aria-describedby':descWarning.id});
+        description.oninput = description.onblur = () => {
+          descWarning.hidden = !!description.value && description.value.trim() === description.value;
+          description.setAttribute('aria-invalid',String(!descWarning.hidden));
         };
         const remove = el('button',{className:'ap-line-remove',type:'button',text:t('ap.removeItem')});
         const line = el('fieldset',{className:'ap-request-line'},el('legend'),field('item_id',product),
           el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
-          field('qty',qty),warning,field('description',el('textarea',{maxlength:1000})),remove);
+          field('qty',qty),warning,field('description',description),descWarning,remove);
         remove.onclick = () => { line.remove(); refresh(); add.focus(); };
         list.append(line);
         refresh();
