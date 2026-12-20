@@ -1086,6 +1086,16 @@ export function mountApp(root, options = {}) {
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label].filter(Boolean).join(' · '))));
+      if (r.op === 'units' && row.kind === 'UNIT') {
+        const related = rows.filter(rule => rule.kind === 'CONVERSION' && UUID.test(rule.id) &&
+          (rule.from_uom_id === row.id || rule.to_uom_id === row.id));
+        if (limited) page.push(el('p',{className:'ap-note ap-bound',text:t('ap.list.bound')}));
+        if (related.length) page.push(el('ul',{className:'ap-rows ap-unit-rules'},related.map(rule =>
+          el('li',{},link({...r,record:rule.id},'ap-row',
+            el('span',{className:'ap-row-name'},title(rule),el('strong',{className:'ap-conversion',text:equation(rule) ?? t('ap.empty')})),
+            typeof rule.in_effect === 'boolean' ? el('span',{className:'ap-chip ap-chip-other',
+              text:t(rule.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect')}) : null)))));
+      }
       if (r.op === 'items') {
         const codes = itemBarcodes(part.rows).get(row.id);
         const rules = [];
