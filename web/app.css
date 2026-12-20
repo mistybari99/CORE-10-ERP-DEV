@@ -92,3 +92,6 @@ body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
 .ap-type summary{min-height:48px;line-height:1.6;padding:.7rem 0;cursor:pointer;font-weight:650}
 .ap-type summary .ap-chip{margin-inline-start:.65rem}
 .ap-type[open]{padding-bottom:.85rem}
+.ap-sheet textarea{font:inherit;width:100%;min-height:5rem}
+.ap-sheet input[type=checkbox]{width:44px;height:44px;accent-color:#175940}
+.ap-sheet .ap-field+.ap-field{margin-top:.6rem}

@@ -1,0 +1,200 @@
+// Synthetic preview actions. The catalog, selected workspace, available rows and writer are server controlled.
+// Bind record context independently of editable fields. No UUID entry and no default selection.
+const site = (state, version) => ['hierarchy', r => r.kind === 'SITE' && (state ? r.state === state : r.state !== 'CLOSED'),
+  r => ({ site_id:r.id, ...(version ? { expected_version:Number(r.version) } : {}) })];
+const review = ['reviews', r => r.kind === 'REQUEST', r => ({
+  request_id:r.id, expected_request_version:Number(r.request_version), review_stage_key:r.stage_key,
+  request_payload_hash:r.request_payload_hash, route_version_id:r.route_version_id, stage_assignment_id:r.stage_assignment_id
+})];
+const request = r => ({ request_id:r.id, expected_version:Number(r.version) });
+const role = r => ({ principal_id:r.principal_id, reviewer_role:r.reviewer_role, expected_version:Number(r.version) });
+const place = r => r.kind === 'PLACE';
+const bindings = {
+  grant_authority:null, grant_authority_below_root:null, define_attribute:null, compose_profile:null,
+  provision_business:null, provision_legal_entity:null, register_role_key:null,
+  revoke_authority:['staff', r => r.kind === 'GRANT' && ['CURRENT','FUTURE'].includes(r.state), r => ({ grant_id:r.id })],
+  revoke_support:['support', r => r.kind === 'GRANT' && r.state === 'ACTIVE', r => ({ support_grant_id:r.id })],
+  preview_activation:['profile', r => r.kind === 'PLAN' && ['COMPATIBLE','PREVIEWED'].includes(r.state), r => ({ activation_plan_id:r.id })],
+  review_approve:review, review_reject:review, review_return:review, review_acknowledge:review,
+  withdraw_request:['my_requests', r => r.kind === 'MINE' && r.can_withdraw === true, request],
+  expire_request:['my_requests', r => r.window_passed === true && (r.kind === 'LAPSED' || r.can_withdraw === true), request],
+  create_site:['hierarchy', r => r.kind === 'BUSINESS' && r.state === 'ACTIVE', r => ({ business_id:r.id })],
+  transition_business_lifecycle:['hierarchy', r => r.kind === 'BUSINESS' && ['ACTIVE','PAUSED'].includes(r.state),
+    r => ({ business_id:r.id, expected_version:Number(r.version) })],
+  configure_location:site('ACTIVE'), pause_site:site('ACTIVE'), resume_site:site('PAUSED', true), close_site:site(null, true),
+  assign_role:['roles', r => r.kind === 'ROLE' || (r.kind === 'ASSIGNMENT' && r.holds_role === false),
+    r => r.kind === 'ROLE' ? { reviewer_role:r.reviewer_role, expected_version:0 } : role(r)],
+  revoke_role:['roles', r => r.kind === 'ASSIGNMENT' && r.holds_role === true, role],
+  enroll_device:['devices', r => r.kind === 'SELF', r => ({ principal_id:r.principal_id })],
+  revoke_device:['devices', r => r.kind === 'DEVICE' && r.state === 'ACTIVE', r => ({ device_id:r.id })],
+  switch_context:['work_context', place, r => Object.fromEntries(['entity_id','business_id','site_id','location_id'].filter(k => r[k]).map(k => [k,r[k]]))],
+  check_scope:['work_context', place, r => ({ place_id:r.scope_id })],
+  delegate_authority:['work_context', r => r.kind === 'MYGRANT', r => ({ parent_grant_id:r.id, action_key:r.action_key, place_id:r.scope_id })],
+};
+const choices = {
+  effect:['ALLOW','DENY'], transition:['PAUSE','RESUME','ARCHIVE'], locale:['BN','ENG_BNG','EN'],
+  entity_kind:['mdm.party','mdm.item_variant'], value_type:['TEXT','DECIMAL','INTEGER','BOOLEAN','DATE','ENUM'], role_kind:['REVIEWER']
+};
+function sourceFor(name, op) {
+  const work = ['delegate_authority','check_scope'].includes(op);
+  switch (name) {
+    case 'subject_id': return [work ? 'work_context' : 'staff','MEMBER','principal_id'];
+    case 'principal_id': return ['roles','MEMBER','principal_id'];
+    case 'action_key': return [work ? 'work_context' : 'staff','ACTION','action_key'];
+    case 'place_id': return ['grant_places','PLACE','scope_id'];
+    case 'business_id': return ['profile','BUSINESS'];
+    case 'profile_version_id': return [op === 'compose_profile' ? 'profile' : 'hierarchy','PROFILE'];
+    case 'pack_version_ids': return ['profile','PACK'];
+    case 'method_version_ids': return ['profile','METHOD'];
+    case 'entity_id': return ['hierarchy','ENTITY'];
+    case 'parent_location_id': return ['hierarchy','LOCATION'];
+    case 'evidence_id': case 'review_evidence_id': case 'disposition_plan_id': case 'reconciliation_ids': return ['hierarchy','EVIDENCE'];
+    default: return null;
+  }
+}
+export function synthetic(row, ws) {
+  return row?.tenant_id === ws.tenant_id && row.scope_id === ws.scope_id && row.synthetic === true &&
+    row.environment_kind === 'DEMO' && row.synthetic_scope === true && row.production_allowed === false &&
+    row.outbound_allowed === false && row.operational_activation === false;
+}
+export function actionPlan(op, spec, catalog, marker, ws) {
+  const entry = catalog?.ops?.[op];
+  if (!Object.hasOwn(bindings, op) || !spec || entry?.kind !== 'command' || entry.outcome !== 'SUPPORTED' ||
+      entry.action !== spec.action || !synthetic(marker, ws)) return null;
+  const context = bindings[op];
+  const fields = spec.fields.filter(([, ,group]) => group !== 0);
+  const reads = new Set(context ? [context[0]] : []);
+  for (const [name,type] of fields) {
+    if (!['select','multi','uuid'].includes(type)) continue;
+    const source = sourceFor(name,op);
+    if (source) reads.add(source[0]);
+  }
+  return { context, fields, reads:[...reads] };
+}
+export function eligibleRows(plan, data, route) {
+  if (!plan.context) return [];
+  const [read, accept] = plan.context;
+  return (data[read] ?? []).filter(row => {
+    if (!accept(row)) return false;
+    if (read === 'hierarchy' && row.kind === 'SITE')
+      return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
+    if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
+    if (read === 'profile' && route.business) return row.business_id === route.business;
+    return true;
+  });
+}
+export async function sendAttempt(state, post, op, ws, input) {
+  if (state.busy || state.done) return null;
+  const body = { tenant_id:ws.tenant_id, scope_id:ws.scope_id, input };
+  const signature = JSON.stringify([op,body]);
+  if (signature !== state.signature) {
+    state.key = 'ui-' + crypto.randomUUID();
+    state.signature = signature;
+  }
+  state.busy = true;
+  try {
+    const reply = await post(op, { ...body, idempotency_key:state.key });
+    if (reply?.status === 200 && ['COMMITTED','REPLAYED'].includes(reply.body?.status) && reply.body.receipt) state.done = true;
+    return reply;
+  } catch { return null; }
+  finally { state.busy = false; }
+}
+
+export function actionSheet(ctx) {
+  const { plan, spec, data, route, ws, catalog, el, t, label, info, num, rowTitle, active, post, state, finished } = ctx;
+  const op = route.op;
+  const targets = eligibleRows(plan, data, route);
+  const form = el('form', { className:'ap-form', autocomplete:'off' });
+  const output = el('div', { className:'ap-note', role:'status', hidden:true });
+  const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
+  const groups = ctx.groups.map(k => el('fieldset', {}, el('legend', { text:t('ux.formGroup.' + k) })));
+  const context = groups[0];
+  form.append(ctx.badge,info(op));
+  context.append(el('p', { text:ctx.place }), el('p', { text:t('ap.demo') }));
+  const picker = (entries, multiple, optional, title) => el('select', { multiple, required:!optional && !multiple, 'aria-label':title },
+    multiple ? null : el('option', { value:'', text:t(entries.length ? 'ap.choose' : 'ap.noPicker') }),
+    entries.map(([v,name]) => el('option', { value:v, text:name })));
+  const target = picker(targets.map((row,i) => [String(i),rowTitle(row,i)]),false,false,t('ap.selectRecord'));
+  const selectedInfo = (control, rows) => {
+    const details = el('div');
+    control.addEventListener('change', () => {
+      const row = rows[control.selectedIndex-1];
+      const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.action_key,row.reviewer_role,row.device_key,row.stage_key].filter(Boolean);
+      details.replaceChildren(...(refs?.length ? [info(refs.join(' · '))] : []));
+    });
+    return details;
+  };
+  const fields = [];
+  let bound = {};
+  function renderFields() {
+    const selected = targets[target.value];
+    bound = selected ? plan.context[2](selected) : {};
+    fields.length = 0;
+    for (const [i,box] of groups.entries()) if (i) box.replaceChildren(el('legend', { text:t('ux.formGroup.' + ctx.groups[i]) }));
+    for (const [name,type,group] of plan.fields) {
+      if (Object.hasOwn(bound,name)) continue;
+      const optional = group === 3;
+      const title = label('ws.field.' + name,t('ap.task'));
+      const attrs = { required:!optional, 'aria-label':title };
+      let control, extra;
+      const source = sourceFor(name,op);
+      if (['select','multi','uuid'].includes(type)) {
+        const [read,kind,key='id'] = source ?? [];
+        const entries = (data[read] ?? []).filter(row => row.kind === kind && row[key] &&
+          !(read === 'staff' && (kind === 'ACTION' ? row.state !== 'SUPPORTED' : row.state !== 'ACTIVE')) &&
+          !(kind === 'ENTITY' && row.state !== 'ACTIVE') &&
+          !(kind === 'BUSINESS' && route.business && row.id !== route.business) &&
+          !(kind === 'LOCATION' && row.parent_id !== selected?.id) &&
+          !(read === 'grant_places' && route.site && row.site_id !== route.site));
+        control = picker(entries.map((row,i) => [row[key],rowTitle(row,i)]),type === 'multi',optional,title);
+        if (type !== 'multi') extra = selectedInfo(control,entries);
+      } else if (type === 'choice') {
+        control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
+      } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,false,title);
+      else if (type === 'list') control = el('textarea',attrs);
+      else control = el('input', { ...attrs, type:type === 'confirm' ? 'checkbox' :
+        ['instant','start'].includes(type) ? 'datetime-local' : type === 'date' ? 'date' : 'text' });
+      const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
+        el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + name)), control, extra);
+      control.id = 'ap-input-' + name;
+      fields.push({ name, type, control });
+      groups[group].append(box);
+    }
+    for (const box of groups.slice(1)) if (box.childElementCount === 1) box.append(el('small', { text:t('ap.noneFields') }));
+  }
+  if (plan.context) {
+    context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
+    target.addEventListener('change', renderFields);
+  }
+  renderFields();
+  form.append(...groups, submit, output);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!active() || !form.reportValidity() || state.busy || state.done) return;
+    const input = { ...bound };
+    for (const { name, type, control } of fields) {
+      if (type === 'confirm') continue;
+      if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
+      const raw = control.value.trim();
+      if (!raw) continue;
+      input[name] = type === 'bool' ? raw === 'yes' : type === 'int' ? Number(raw)
+        : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
+        : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
+    }
+    if (!actionPlan(op,spec,catalog,ctx.marker,ws)) return;
+    submit.disabled = true;
+    const controls = [...form.elements].filter(node => !node.disabled);
+    for (const control of controls) control.disabled = true;
+    const reply = await sendAttempt(state,post,op,ws,input);
+    if (state.done) finished();
+    if (!active()) return;
+    output.hidden = false;
+    if (!state.done) for (const control of controls) control.disabled = false;
+    submit.disabled = !!state.done;
+    const code = reply?.body?.code;
+    output.textContent = state.done ? t('ap.saved') : label('ws.err.' + code, t('ws.err.unavailable'));
+    if (reply?.body?.reason) output.append(info(reply.body.reason));
+    output.scrollIntoView({ block:'nearest' });
+  });
+  return form;
+}

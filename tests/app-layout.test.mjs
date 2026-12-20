@@ -120,6 +120,45 @@ with sync_playwright() as p:
     page.goto('https://screen.invalid/#/o')
     page.click('[data-tab=approvals]')
     page.wait_for_selector('a[href$="/approvals/O06"]')
+    page.evaluate("""async ([id,catalog])=>{
+      front.connect(null);
+      window.writes=[];
+      window.demoSession={workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
+        post:async (op,body)=>{
+          if(op==='catalog')return {status:200,body:catalog};
+          if(catalog.ops[op]?.kind==='command'){
+            writes.push([op,body]);return {status:200,body:{status:'COMMITTED',receipt:{}}};
+          }
+          const rows=op==='hierarchy'?[{kind:'BUSINESS',id,label:'Demo',state:'ACTIVE'}]:op==='status'?
+            [{...body,synthetic:true,synthetic_scope:true,environment_kind:'DEMO',production_allowed:false,
+              outbound_allowed:false,operational_activation:false}]:[];
+          return {status:200,body:{rows}};
+        }};
+      front.connect(demoSession);
+    }""",[business,catalog])
+    for profile in ('BN','ENG_BNG','EN'):
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        page.goto('https://screen.invalid/#/b/'+business+'/business/f/create_site')
+        page.wait_for_selector('#ap-input-site_name')
+        page.select_option('.ap-sheet select',index=1)
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/site-{profile}-{width}.png")
+        if profile!='EN':
+            page.click('.ap-back')
+            page.wait_for_selector('#language')
+    page.fill('#ap-input-site_name','Test branch')
+    page.fill('#ap-input-site_kind','SHOP')
+    page.fill('#ap-input-site_code','test')
+    page.fill('#ap-input-effective_from','2026-12-20T12:30')
+    page.click('.ap-sheet [type=submit]')
+    page.wait_for_selector('.ap-sheet [role=status]')
+    writes = page.evaluate('writes')
+    assert len(writes)==1 and writes[0][0]=='create_site'
+    assert writes[0][1]['input']['business_id']==business
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });

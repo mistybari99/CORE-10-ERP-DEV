@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { actionPlan, eligibleRows, sendAttempt } from '../web/app-actions.js';
+import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
+import registry from '../web/preview-registry.json' with { type:'json' };
+const ws = { tenant_id:'company', scope_id:'root' };
+const marker = { ...ws, synthetic:true, environment_kind:'DEMO', synthetic_scope:true, production_allowed:false,
+  outbound_allowed:false, operational_activation:false };
+const catalog = { ops:CONSOLE_OPS };
+test('S9a writes need a listed command and a complete synthetic marker for that exact workspace', () => {
+  const op = 'pause_site', spec = registry.operations[op];
+  for (const key of Object.keys(marker)) assert.equal(actionPlan(op,spec,catalog,{ ...marker,[key]:undefined },ws),null);
+  assert.equal(actionPlan(op,spec,{ explore:catalog },marker,ws),null);
+  assert.equal(actionPlan(op,{ ...spec,action:'Other' },catalog,marker,ws),null);
+  const plan = actionPlan(op,spec,catalog,marker,ws);
+  const a = { id:'a', parent_id:'one', kind:'SITE', state:'ACTIVE' };
+  const data = { hierarchy:[a,{ ...a,id:'b' },{ ...a,parent_id:'two' },{ ...a,state:'CLOSED' }] };
+  assert.deepEqual(eligibleRows(plan,data,{ business:'one',site:'a' }),[a]);
+});
+test('S9a double taps are ignored and uncertain outcomes reuse the original key', async () => {
+  const calls = [], state = {};
+  const post = async (op,body) => {
+    calls.push(body);
+    if (calls.length===1) throw Error('offline');
+    return { status:200,body:{ status:'REPLAYED',receipt:{} } };
+  };
+  const run = () => sendAttempt(state,post,'create_site',ws,{ site_name:'Test' });
+  await Promise.all([run(),run()]);
+  assert.equal(calls.length,1);
+  await run(); await run();
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].idempotency_key,calls[1].idempotency_key);
+  assert.equal(state.done,true);
+});

@@ -8440,6 +8440,76 @@
    "BN": "ধরন অনুযায়ী কাজের নকশা দেখুন। এখানে দেখলে ব্যবসার ধরন বা প্যাক বদলাবে না।",
    "EN": "Browse tasks by business type. Viewing a design leaves the business and its packs unchanged.",
    "ENG_BNG": "Browse tasks by business type. Viewing a design leaves the business and its packs unchanged."
+  },
+  "ap.selectRecord": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে তথ্যের জন্য কাজটি করবেন",
+   "EN": "Select a record",
+   "ENG_BNG": "Select a record"
+  },
+  "ap.saved": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজটি সার্ভারে সংরক্ষিত হয়েছে।",
+   "EN": "Recorded by the server.",
+   "ENG_BNG": "Recorded by the server."
+  },
+  "ap.choice.mdm.party": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যক্তি বা প্রতিষ্ঠান",
+   "EN": "Person or company",
+   "ENG_BNG": "Person or company"
+  },
+  "ap.choice.mdm.item_variant": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্যের ধরন",
+   "EN": "Item variant",
+   "ENG_BNG": "Item variant"
+  },
+  "ap.choice.TEXT": {
+   "type": "label",
+   "terms": [],
+   "BN": "লেখা",
+   "EN": "Text",
+   "ENG_BNG": "Text"
+  },
+  "ap.choice.DECIMAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "দশমিক",
+   "EN": "Decimal",
+   "ENG_BNG": "Decimal"
+  },
+  "ap.choice.INTEGER": {
+   "type": "label",
+   "terms": [],
+   "BN": "পূর্ণসংখ্যা",
+   "EN": "Integer",
+   "ENG_BNG": "Integer"
+  },
+  "ap.choice.BOOLEAN": {
+   "type": "label",
+   "terms": [],
+   "BN": "হ্যাঁ বা না",
+   "EN": "Yes or no",
+   "ENG_BNG": "Yes or no"
+  },
+  "ap.choice.DATE": {
+   "type": "label",
+   "terms": [],
+   "BN": "তারিখ",
+   "EN": "Date",
+   "ENG_BNG": "Date"
+  },
+  "ap.choice.ENUM": {
+   "type": "label",
+   "terms": [],
+   "BN": "বিকল্প",
+   "EN": "Choice",
+   "ENG_BNG": "Choice"
   }
  }
 }

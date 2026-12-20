@@ -6,7 +6,8 @@
 // Rules kept here: every list and state comes from the server (the session's workspaces, the 'hierarchy' read and the
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
-// (H-21.6 c): this file only reads, through the same /api/v1/workspace/<op> route the console uses.
+// (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
+import { actionPlan, actionSheet } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -529,7 +530,7 @@ export function mountApp(root, options = {}) {
       else {
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
-        data = { lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+        data = { actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
           companies: per.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
             .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
@@ -920,6 +921,51 @@ export function mountApp(root, options = {}) {
       el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control);
   }
 
+  function commandForm(r, b, place, plan, spec, catalog, marker, bar) {
+    const ws = b.workspace;
+    const current = data;
+    const route = routeHash(r);
+    const key = [ws.tenant_id,ws.scope_id,route].join('/');
+    const active = () => current === data && routeHash(parseRoute(location.hash)) === route;
+    const cache = data.actions;
+    const entry = cache.get(key);
+    if (!entry) {
+      const pending = { loading:true };
+      cache.set(key,pending);
+      void Promise.all(plan.reads.map(async op => {
+        if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
+          return [op,{ failed:403 }];
+        return [op,await readPart(ws,op)];
+      })).then(parts => {
+        if (current !== data || cache.get(key) !== pending) return;
+        const failure = parts.find(([,answer]) => 'failed' in answer);
+        cache.set(key,{ error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
+        if (active()) draw();
+      });
+    }
+    const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
+    if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
+    if (entry.error) return wrap(failNote(entry.error,true));
+    if (entry.attempt.done) return wrap(el('p', { role:'status', text:t('ap.saved') }));
+    const rowTitle = (row,index) => {
+      const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      const name = ['ENTITY','SITE','BUSINESS','ITEM'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+        : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
+      const safe = name && !/[0-9a-f]{8}-[0-9a-f]{4}-|_|\bUTC\b/i.test(name);
+      return [num(index+1),safe ? name : null,action ? opLabel(action) : null,
+        label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.amount,row.currency,profile === 'BN'),
+        formatDay(row.created_at ?? row.effective_from,prof())].filter(Boolean).join(' · ');
+    };
+    return wrap(actionSheet({ badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+      active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
+      finished:() => {
+        if (current !== data) return;
+        current.dirty = true;
+        current.lists.clear();
+        for (const k of cache.keys()) if (k !== key && !cache.get(k)?.attempt?.busy) cache.delete(k);
+      } }));
+  }
+
   function formPage(r, b, place) {
     const catalog = b && data.catalogs.get(b.workspace.tenant_id);
     const design = designsFor(r.screen).includes(r.op);
@@ -934,6 +980,11 @@ export function mountApp(root, options = {}) {
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
+    if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {
+      const marker = data.markers.get(b.workspace.tenant_id);
+      const plan = actionPlan(r.op,spec,catalog,marker,b.workspace);
+      if (plan) return commandForm(r,b,place,plan,spec,catalog,marker,bar);
+    }
     // Operation variants are authoritative. A design schema is for inspection only.
     const command = design ? r.op : spec?.action ?? entry?.action;
     const fields = spec?.fields?.length ? spec.fields : registry?.commands?.[command]?.fields ?? [];
@@ -1003,7 +1054,7 @@ export function mountApp(root, options = {}) {
     root.lang = lang.lang;
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
-  globalThis.addEventListener?.('hashchange', () => { draw(); globalThis.scrollTo?.(0, 0); });
+  globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
 
   const this_ = {
     connect(next) {
