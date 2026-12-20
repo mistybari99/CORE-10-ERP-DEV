@@ -14,7 +14,7 @@
   "depends_on": ["B04"],
   "workflows": ["WF-ASSET", "WF-ORDER-RECOVERY", "WF-PRICE", "WF-PRODUCE", "WF-RETAIL-REPAIR", "WF-TRIAL"]
  },
- "states": {"DESIGN": "Nothing built: no migration may create the card's tables or api functions (DESIGN guard).", "BUILT": "Every owned table, forward FK, api function and the registered postgres suite with every integrity case id exist (BUILT checker)."},
+ "states": {"DESIGN": "Nothing built: no migration may create, rename or move into place the card's tables (or a view / foreign table of that name) or api functions, and no migration may create schema mfg or com while every card owning a table there is DESIGN (DESIGN guard).", "BUILT": "Every owned table, forward FK, api function (every overload) and the registered postgres suite with every integrity case id exist (BUILT checker)."},
  "integrity_catalog": [
   {"item": "I-01", "text": "balanced journal of two lines or more"},
   {"item": "I-02", "text": "idempotent replay"},
@@ -35,7 +35,7 @@
   {"item": "I-17", "text": "read: cross-tenant returns nothing"},
   {"item": "I-18", "text": "read: totals equal ledger rows"}
  ],
- "registration": "A BUILT card adds its suite as tests/b05-<name>-postgres.mjs (never *.test.mjs: npm test has no database) and names that file literally in a code line of tests/postgres.py (a comment does not count), run on its own throwaway database migrated through the whole chain, with receipt key <receipt_key> = pass and every integrity case id PASS.",
+ "registration": "A BUILT card adds its suite as tests/b05-<name>-postgres.mjs (never *.test.mjs: npm test has no database). It names that file and its receipt key <receipt_key> literally in tests/postgres.py, on lines that are not whole-line comments (the tools/ci_lanes.py code_lines rule, so the two checks never disagree; an f-string that builds the name or key does not count). The runner runs the suite on its own throwaway database migrated through the whole chain and requires <receipt_key> = pass with every integrity case id PASS.",
  "cards": [
   {
    "card": "B5-1",

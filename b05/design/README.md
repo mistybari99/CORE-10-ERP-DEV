@@ -37,33 +37,44 @@ tracked for B5-2. Case ids are stable: never renumber them.
 
 | State  | Meaning | Checked by |
 |--------|---------|------------|
-| DESIGN | Nothing is built. No migration may create the card's tables or `api.*` functions. | DESIGN guard (B5-0-13) |
+| DESIGN | Nothing is built. No migration may create the card's tables or `api.*` functions. | DESIGN guard (B5-0-13, B5-0-19) |
 | BUILT  | The card is built and meets its contract. | BUILT checker (B5-0-14) |
 
 A card that lands code while it is still DESIGN fails the check. So does a card marked BUILT that
-misses part of its contract.
+misses part of its contract. The DESIGN guard also catches a view, materialized view, foreign table
+or `SELECT ... INTO` of an owned name, and a `RENAME TO` or `SET SCHEMA` that lands one. It treats an
+unqualified name as any schema. It refuses `CREATE SCHEMA mfg` or `com` while every card owning a
+table there is DESIGN. It reads `EXECUTE` strings in DO blocks, but not a name built at run time.
 
 ## How a card moves from DESIGN to BUILT
 
 The card's own PR changes its `state` to `BUILT`. The BUILT checker then needs all of the following:
 
 1. Every owned table is created by a migration, with a `tenant_id` column. Its row level security is
-   enabled and forced, and stays so after every later migration.
+   enabled and forced, and stays so after every later migration. A DO loop counts as well:
+   `EXECUTE format('ALTER TABLE mfg.%I ...', t)` or `format('ALTER TABLE %s ...', t)`, over the
+   `ARRAY[...]` the loop walks (the migration 060-064 and 084 form).
 2. Every pinned FK column exists and is a foreign key to its Master target. A same-tenant composite
-   key such as `(tenant_id, col)` counts.
+   key such as `(tenant_id, col)` counts. A later `DROP CONSTRAINT` or `DROP COLUMN` removes it.
 3. Every forward edge the card closes is a real foreign key on the earlier-package table.
-4. Every `api.*` function is `SECURITY DEFINER` with `SET search_path = pg_catalog, pg_temp`. Its
-   EXECUTE is revoked from PUBLIC after its last definition, either directly or with the migration
-   092 loop pattern.
-5. The suite file exists. Its code (not a comment) contains every integrity case id of the card.
-6. The suite is named in a code line of `tests/postgres.py`, not in a comment. It is never a
-   `*.test.mjs` file, because `npm test` has no database.
+4. Every overload of every `api.*` function is `SECURITY DEFINER` with `search_path` exactly
+   `pg_catalog, pg_temp`. Each name may be quoted on its own, as in `'pg_catalog', 'pg_temp'`.
+   One quoted string such as `'pg_catalog, pg_temp'` is a single schema in PostgreSQL, so it fails.
+   EXECUTE is revoked from PUBLIC after the overload is created. A direct
+   `REVOKE ... ON FUNCTION|ROUTINE` counts, and so does `... ON ALL FUNCTIONS IN SCHEMA api`. The
+   migration 092 loop also counts, if its query keeps `nspname = 'api'` and the function name with
+   `=` or `IN`; `NOT IN` and `<>` do not count. A `CREATE OR REPLACE` with a new argument list is a
+   new overload that needs its own revoke.
+5. The suite file exists. Its code contains every integrity case id of the card. Block comments,
+   whole-line comments and trailing `//` comments do not count.
+6. The suite file name and its `receipt_key` are both named literally in `tests/postgres.py`.
+   A whole-line `#` or `//` comment does not count; this is the same `code_lines` rule as
+   `tools/ci_lanes.py`, so the two checks never disagree. The suite is never a `*.test.mjs` file,
+   because `npm test` has no database.
 
 The postgres runner (`tests/postgres.py`) then runs the suite on its own throwaway database,
 migrated through the whole chain. It needs `<receipt_key> = pass`, and every case id must be
 PASS. A NOT_RUN case means the card is not done, so it stays DESIGN.
-
-## Running
 
 `npm test` runs `tests/b05-contracts.test.mjs`. It is static and fast: it reads files only. B5-0
 itself registers nothing in `tests/postgres.py`.

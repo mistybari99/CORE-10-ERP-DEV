@@ -55,7 +55,13 @@ export const snake = action => 'api.' + action.replace(/([a-z0-9])([A-Z])/g, '$1
 // ---------------------------------------------------------------- SQL reading (comments removed; strings, identifiers and bodies kept)
 const IDENT = String.raw`(?:"(?:[^"]|"")+"|[A-Za-z_][A-Za-z0-9_$]*)`;
 const QNAME = String.raw`${IDENT}\s*\.\s*${IDENT}`;
-export const normName = q => q.split(/\s*\.\s*(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(p => p.trim().replace(/^"|"$/g, '').replace(/""/g, '"').toLowerCase()).join('.');
+const ONAME = String.raw`(?:${IDENT}\s*\.\s*)?${IDENT}`;   // optionally schema-qualified
+const STR = String.raw`'(?:[^']|'')*'`;
+// One identifier as PostgreSQL folds it: a quoted name keeps its case, an unquoted one is lower-cased.
+export const ident = p => { p = p.trim(); return p[0] === '"' ? p.slice(1, -1).replace(/""/g, '"') : p.toLowerCase(); };
+// schema.name; an unqualified name becomes *.name (its schema depends on search_path, so the guard treats it as any schema).
+export const normName = q => { const parts = [...q.matchAll(new RegExp(IDENT, 'g'))].map(m => ident(m[0])); return parts.length === 1 ? '*.' + parts[0] : parts.slice(-2).join('.'); };
+const unquote = s => s.slice(1, -1).replace(/''/g, "'");
 const DOLLAR = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/;
 
 // Splits SQL into top-level statements with comments removed. Dollar-quoted bodies are kept (their own comments removed too),
@@ -78,30 +84,79 @@ export function sqlStatements(sql, nested = false) {
   }
   if (nested) return [cur]; push(); return out;
 }
-// statements of every migration, in file order
+
+// The SQL a DO block runs through EXECUTE: a plain string, or format('...%I...' / '...%s...', t) over the ARRAY[...] its loop
+// walks (the 060-064 and 084 patterns). A dynamic string the check cannot read is left out (it then counts as not done).
+export function executedSql(doSql) {
+  const out = [];
+  const re = new RegExp(String.raw`\bexecute\s+(?:format\s*\(\s*(${STR})((?:\s*,\s*${STR})*\s*\))?|(${STR}(?:\s*\|\|\s*${STR})*)(?=\s*(?:;|$|using\b|into\b)))`, 'gi');
+  for (const m of doSql.matchAll(re)) {
+    if (m[3]) { out.push([...m[3].matchAll(new RegExp(STR, 'g'))].map(x => unquote(x[0])).join('')); continue; }   // 'a' || 'b'
+    const tpl = unquote(m[1]);
+    if (!/%(?:\d+\$)?[Is]/.test(tpl)) { out.push(tpl.replace(/%%/g, '%')); continue; }
+    if (m[2]) {   // format('%I.%I', 'mfg', 'bom'): every argument a literal
+      const args = [...m[2].matchAll(new RegExp(STR, 'g'))].map(x => unquote(x[0]));
+      let k = 0; out.push(tpl.replace(/%(?:\d+\$)?[Is]/g, () => args[k++] ?? '').replace(/%%/g, '%')); continue;
+    }
+    const arrays = [...doSql.slice(0, m.index).matchAll(/\barray\s*\[([^\]]*)\]/gi)];
+    if (!arrays.length) continue;
+    for (const [e] of arrays.at(-1)[1].matchAll(new RegExp(STR, 'g'))) {
+      const v = unquote(e), asIdent = /^[a-z_][a-z0-9_$]*$/.test(v) ? v : '"' + v.replace(/"/g, '""') + '"';
+      out.push(tpl.replace(/%(?:\d+\$)?I/g, () => asIdent).replace(/%(?:\d+\$)?s/g, () => v).replace(/%%/g, '%'));
+    }
+  }
+  return out;
+}
+// statements of every migration, in file order; what a DO block executes follows it as virtual statements
 export function migrationStatements(reader) {
   const all = [];
-  for (const file of reader.migrations()) for (const s of sqlStatements(reader.read(file) ?? '')) all.push({ file, sql: s });
+  for (const file of reader.migrations()) for (const sql of sqlStatements(reader.read(file) ?? '')) {
+    all.push({ file, sql });
+    if (/^do\b/i.test(sql)) for (const x of executedSql(sql)) for (const v of sqlStatements(x)) all.push({ file, sql: v, virtual: true });
+  }
   return all;
 }
-const createdTableRe = () => new RegExp(String.raw`\bcreate\s+(?:(?:global|local)\s+)?(?:(?:temporary|temp|unlogged)\s+)?table\s+(?:if\s+not\s+exists\s+)?(${QNAME})`, 'gi');
-const createdFunctionRe = () => new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(${QNAME})\s*\(`, 'gi');
-// Every schema-qualified table / function any migration creates, anywhere in its code (top level, DO body, EXECUTE string).
+
+const RELATION = String.raw`(?:(?:or\s+replace\s+)?(?:(?:global|local)\s+)?(?:(?:temporary|temp|unlogged|recursive)\s+)?(?:materialized\s+)?(?:foreign\s+)?(?:table|view))`;
+const createdRelationRe = () => new RegExp(String.raw`\bcreate\s+${RELATION}\s+(?:if\s+not\s+exists\s+)?(${ONAME})`, 'gi');
+const createdFunctionRe = () => new RegExp(String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(${ONAME})\s*\(`, 'gi');
+const movedRe = () => new RegExp(String.raw`\balter\s+(table|view|materialized\s+view|foreign\s+table|function|procedure|routine)\s+(?:if\s+exists\s+)?(?:only\s+)?(${ONAME})\s*(?:\([^()]*\))?\s*(rename\s+to|set\s+schema)\s+(${IDENT})`, 'gi');
+const schemaOf = n => n.split('.')[0], bareOf = n => n.split('.')[1];
+// Every table-like relation, function and schema any migration creates or moves into place, anywhere in its code (top level,
+// DO body, EXECUTE string): CREATE TABLE / VIEW / MATERIALIZED VIEW / FOREIGN TABLE, SELECT ... INTO, RENAME TO, SET SCHEMA.
 export function createdNames(stmts) {
-  const tables = new Map(), functions = new Map();
+  const tables = new Map(), functions = new Map(), schemas = new Map();
+  const add = (map, k, file) => { if (!map.has(k)) map.set(k, file); };
   for (const { file, sql } of stmts) {
-    for (const m of sql.matchAll(createdTableRe())) { const k = normName(m[1]); if (!tables.has(k)) tables.set(k, file); }
-    for (const m of sql.matchAll(createdFunctionRe())) { const k = normName(m[1]); if (!functions.has(k)) functions.set(k, file); }
+    for (const m of sql.matchAll(createdRelationRe())) add(tables, normName(m[1]), file);
+    for (const m of sql.matchAll(createdFunctionRe())) add(functions, normName(m[1]), file);
+    const into = new RegExp(String.raw`^select\b[\s\S]*?\binto\s+(?:(?:temporary|temp|unlogged)\s+)?(?:table\s+)?(${ONAME})`, 'i').exec(sql);
+    if (into) add(tables, normName(into[1]), file);
+    for (const m of sql.matchAll(movedRe())) {
+      const src = normName(m[2]), to = ident(m[4]);
+      const landed = /^rename/i.test(m[3]) ? `${schemaOf(src)}.${to}` : `${to}.${bareOf(src)}`;
+      add(/^(function|procedure|routine)$/i.test(m[1]) ? functions : tables, landed, file);
+    }
+    for (const m of sql.matchAll(new RegExp(String.raw`\bcreate\s+schema\s+(?:if\s+not\s+exists\s+)?(${IDENT})`, 'gi')))
+      if (!/^authorization$/i.test(m[1])) add(schemas, ident(m[1]), file);
   }
-  return { tables, functions };
+  return { tables, functions, schemas };
 }
-// DESIGN guard: a DESIGN card must have nothing built early.
+// DESIGN guard: a DESIGN card must have nothing built early (an unqualified name counts as any schema).
 export function designViolations(card, stmts) {
   const { tables, functions } = createdNames(stmts);
   const out = [];
-  for (const t of Object.keys(card.tables)) if (tables.has(t)) out.push(`early-table:${t} in ${tables.get(t)}`);
-  for (const f of card.functions) if (functions.has(f)) out.push(`early-function:${f} in ${functions.get(f)}`);
+  const hit = (map, n) => map.get(n) ?? map.get('*.' + bareOf(n));
+  for (const t of Object.keys(card.tables)) { const f = hit(tables, t); if (f) out.push(`early-table:${t} in ${f}`); }
+  for (const fn of card.functions) { const f = hit(functions, fn); if (f) out.push(`early-function:${fn} in ${f}`); }
   return out;
+}
+// Backstop: no migration creates the schema of B05 tables (mfg, com) while every card owning a table there is DESIGN.
+export function schemaViolations(cards, stmts) {
+  const { schemas } = createdNames(stmts);
+  const owners = new Map();
+  for (const c of cards) for (const t of Object.keys(c.tables)) owners.set(schemaOf(t), [...(owners.get(schemaOf(t)) ?? []), c]);
+  return [...owners].filter(([s, cs]) => cs.every(c => c.state === 'DESIGN') && schemas.has(s)).map(([s]) => `early-schema:${s} in ${schemas.get(s)}`);
 }
 
 // balanced (...) starting at open, skipping quoted text
@@ -127,95 +182,165 @@ function topLevelItems(body) {
   return items;
 }
 const CONSTRAINT_START = /^(constraint|primary|unique|foreign|check|exclude|like)\b/i;
-const firstIdent = s => { const m = new RegExp('^' + IDENT).exec(s); return m ? normName(m[0]) : null; };
-const fkRe = () => new RegExp(String.raw`\bforeign\s+key\s*\(([^)]*)\)\s*references\s+(${QNAME})`, 'gi');
-const refRe = new RegExp(String.raw`\breferences\s+(${QNAME})`, 'i');
+const firstIdent = s => { const m = new RegExp('^' + IDENT).exec(s); return m ? ident(m[0]) : null; };
+const fkRe = () => new RegExp(String.raw`(?:\bconstraint\s+(${IDENT})\s+)?\bforeign\s+key\s*\(([^)]*)\)\s*references\s+(${QNAME})`, 'gi');
+const refRe = new RegExp(String.raw`(?:\bconstraint\s+(${IDENT})\s+)?\breferences\s+(${QNAME})`, 'i');
 const alterTableRe = new RegExp(String.raw`^alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(${QNAME})\s*\*?([\s\S]*)$`, 'i');
 const dropTableRe = /^drop\s+table\s+(?:if\s+exists\s+)?([\s\S]*?)(?:\s+(?:cascade|restrict))?$/i;
+// PostgreSQL's default constraint name: <table>_<columns>_fkey
+const fkName = (table, cols) => `${bareOf(table)}_${cols.join('_')}_fkey`;
+const tableFks = (text, table) => [...text.matchAll(fkRe())].map(m => { const cols = m[2].split(',').map(ident); return { name: m[1] ? ident(m[1]) : fkName(table, cols), cols, target: normName(m[3]) }; });
+const columnFk = (item, table, col) => { const r = refRe.exec(item); return r ? [{ name: r[1] ? ident(r[1]) : fkName(table, [col]), cols: [col], target: normName(r[2]) }] : []; };
 
 // The facts a BUILT check needs about one table, from the statements in order (last state wins; a later DROP removes it).
+// ALTER TABLE run through a DO EXECUTE counts like a top-level one (migrationStatements expands it).
 export function tableFacts(table, stmts) {
-  const f = { created: false, columns: new Set(), fks: [], rlsEnabled: false, rlsForced: false };
+  const fresh = () => ({ created: false, columns: new Set(), fks: [], rlsEnabled: false, rlsForced: false });
+  let f = fresh();
   for (const { sql } of stmts) {
     const head = sql.replace(/^\s+/, '');
     const ct = new RegExp(String.raw`^create\s+(?:(?:global|local)\s+)?(?:(?:temporary|temp|unlogged)\s+)?table\s+(?:if\s+not\s+exists\s+)?(${QNAME})\s*\(`, 'i').exec(head);
     if (ct && normName(ct[1]) === table) {
       const open = ct[0].length - 1, close = closeParen(head, open);
-      Object.assign(f, { created: true, columns: new Set(), fks: [], rlsEnabled: false, rlsForced: false });
+      f = { ...fresh(), created: true };
       for (const item of topLevelItems(head.slice(open + 1, close))) {
-        if (CONSTRAINT_START.test(item)) { for (const m of item.matchAll(fkRe())) f.fks.push({ cols: m[1].split(',').map(normName), target: normName(m[2]) }); continue; }
+        if (CONSTRAINT_START.test(item)) { f.fks.push(...tableFks(item, table)); continue; }
         const col = firstIdent(item); if (!col) continue;
-        f.columns.add(col);
-        const r = refRe.exec(item); if (r) f.fks.push({ cols: [col], target: normName(r[1]) });
-        for (const m of item.matchAll(fkRe())) f.fks.push({ cols: m[1].split(',').map(normName), target: normName(m[2]) });
+        f.columns.add(col); f.fks.push(...columnFk(item, table, col));
       }
       continue;
     }
     const dt = dropTableRe.exec(head);
-    if (dt && dt[1].split(',').map(normName).includes(table)) { Object.assign(f, { created: false, columns: new Set(), fks: [], rlsEnabled: false, rlsForced: false }); continue; }
+    if (dt && dt[1].split(',').map(normName).includes(table)) { f = fresh(); continue; }
     const at = alterTableRe.exec(head);
     if (!at || normName(at[1]) !== table) continue;
-    const rest = at[2];
-    for (const part of topLevelItems(rest)) {
+    for (const part of topLevelItems(at[2])) {
       const add = /^add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?([\s\S]*)$/i.exec(part);
-      if (add && !CONSTRAINT_START.test(add[1])) { const col = firstIdent(add[1]); if (col) { f.columns.add(col); const r = refRe.exec(add[1]); if (r) f.fks.push({ cols: [col], target: normName(r[1]) }); } }
-      const drop = /^drop\s+(?:column\s+)?(?:if\s+exists\s+)?(\S+)/i.exec(part);
-      if (drop && !/^constraint$/i.test(drop[1])) f.columns.delete(normName(drop[1]));
+      if (add) {
+        if (CONSTRAINT_START.test(add[1])) f.fks.push(...tableFks(add[1], table));
+        else { const col = firstIdent(add[1]); if (col) { f.columns.add(col); f.fks.push(...columnFk(add[1], table, col)); } }
+        continue;
+      }
+      const dc = new RegExp(String.raw`^drop\s+constraint\s+(?:if\s+exists\s+)?(${IDENT})`, 'i').exec(part);
+      if (dc) { const n = ident(dc[1]); f.fks = f.fks.filter(k => k.name !== n); continue; }
+      const drop = new RegExp(String.raw`^drop\s+(?:column\s+)?(?:if\s+exists\s+)?(${IDENT})`, 'i').exec(part);
+      if (drop) { const c = ident(drop[1]); f.columns.delete(c); f.fks = f.fks.filter(k => !k.cols.includes(c)); continue; }
       if (/^disable\s+row\s+level\s+security$/i.test(part)) f.rlsEnabled = false;
       if (/^enable\s+row\s+level\s+security$/i.test(part)) f.rlsEnabled = true;
       if (/^no\s+force\s+row\s+level\s+security$/i.test(part)) f.rlsForced = false;
       else if (/^force\s+row\s+level\s+security$/i.test(part)) f.rlsForced = true;
     }
-    for (const m of rest.matchAll(fkRe())) f.fks.push({ cols: m[1].split(',').map(normName), target: normName(m[2]) });
   }
   return f;
 }
 const hasFk = (facts, col, target) => facts.fks.some(k => k.target === target && k.cols.includes(col));
 
-const searchPathRe = /\bset\s+search_path\s*(?:=|to)\s*((?:'[^']*'|"[^"]*"|[A-Za-z_][\w$]*)(?:\s*,\s*(?:'[^']*'|"[^"]*"|[A-Za-z_][\w$]*))*)/i;
-const pathList = v => v.split(',').map(x => x.trim().replace(/^['"]|['"]$/g, '').toLowerCase());
+// search_path: a quoted element is ONE schema name with its case kept ('pg_catalog, pg_temp' is a single schema in PostgreSQL);
+// only unquoted elements are lower-cased.
+const SP_ELEM = String.raw`(?:'(?:[^']|'')*'|"(?:[^"]|"")*"|[A-Za-z_][\w$]*)`;
+const searchPathRe = new RegExp(String.raw`\bset\s+search_path\s*(?:=|to)\s*(${SP_ELEM}(?:\s*,\s*${SP_ELEM})*)`, 'i');
+export const pathList = v => [...v.matchAll(new RegExp(SP_ELEM, 'g'))].map(([e]) => e[0] === "'" ? unquote(e) : e[0] === '"' ? e.slice(1, -1).replace(/""/g, '"') : e.toLowerCase());
 const withoutBodies = sql => sql.replace(/\$([A-Za-z_][A-Za-z0-9_]*)?\$[\s\S]*?\$\1\$/g, ' $body$ ');
-const nameIn = (list, fn) => [...list.matchAll(new RegExp(QNAME, 'g'))].some(m => normName(m[0]) === fn);
 
-// The facts a BUILT check needs about one api function: its last definition, and the ACL / ALTER statements after it.
+// Identity signature of an argument list (input types only, names and defaults dropped), so overloads are told apart.
+const TYPE_ALIAS = { int: 'integer', int4: 'integer', int8: 'bigint', int2: 'smallint', bool: 'boolean', varchar: 'character varying', timestamptz: 'timestamp with time zone', float8: 'double precision', float4: 'real', decimal: 'numeric' };
+const MULTI_WORD_TYPE = /^(double|character|char|national|timestamp|time|bit|interval)$/i;
+export function argSignature(list) {
+  const out = [];
+  for (let a of topLevelItems(list)) {
+    a = a.replace(/\s+(?:default\b|=)[\s\S]*$/i, '').trim(); if (!a) continue;
+    let toks = a.split(/\s+/), mode = 'in';
+    if (/^(in|out|inout|variadic)$/i.test(toks[0])) { mode = toks[0].toLowerCase(); toks = toks.slice(1); }
+    if (mode === 'out') continue;
+    if (toks.length > 1 && !MULTI_WORD_TYPE.test(toks[0])) toks = toks.slice(1);
+    const t = toks.join(' ').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s*\[\s*\]/g, '[]').replace(/"/g, '').replace(/\s+/g, ' ');
+    out.push(TYPE_ALIAS[t] ?? t);
+  }
+  return out.join(',');
+}
+// function references in a GRANT / REVOKE / ALTER / DROP object list: [{name, sig}] (sig null when no argument list is given)
+function functionRefs(list) {
+  const refs = [], re = new RegExp(String.raw`(${ONAME})\s*(\()?`, 'g');
+  let m;
+  while ((m = re.exec(list))) {
+    let sig = null;
+    if (m[2]) { const open = m.index + m[0].length - 1, close = closeParen(list, open); sig = argSignature(list.slice(open + 1, close)); re.lastIndex = close + 1; }
+    refs.push({ name: normName(m[1]), sig });
+  }
+  return refs;
+}
+const PUBLIC_GRANTEE = g => topLevelItems(g).some(x => /^(group\s+)?public$/i.test(x.trim()));
+
+// The facts a BUILT check needs about one api function, per overload (identity signature): each overload's last definition,
+// and the ALTER / GRANT / REVOKE / DROP statements after it. A CREATE OR REPLACE with the same signature keeps its ACL; a
+// different argument list is a new overload with PUBLIC EXECUTE until revoked.
 export function functionFacts(fn, stmts) {
-  const f = { created: false, definer: false, searchPath: null, publicRevoked: false };
-  const bare = fn.split('.')[1];
+  const sigs = new Map();
+  const [schema, bare] = fn.split('.');
+  const targets = refs => [...new Set(refs.filter(r => r.name === fn).flatMap(r => r.sig === null ? [...sigs.keys()] : sigs.has(r.sig) ? [r.sig] : []))];
+  const inSchemaList = list => topLevelItems(list).map(ident).includes(schema);
   for (const { sql } of stmts) {
     const head = sql.replace(/^\s+/, '');
-    const cf = new RegExp(String.raw`^create\s+(?:or\s+replace\s+)?(?:function|procedure)\s+(${QNAME})\s*\(`, 'i').exec(head);
-    if (cf && normName(cf[1]) === fn) {
-      const attrs = withoutBodies(head);
-      const sp = searchPathRe.exec(attrs);
-      Object.assign(f, { created: true, definer: /\bsecurity\s+definer\b/i.test(attrs), searchPath: sp ? pathList(sp[1]) : null, publicRevoked: f.created && /^create\s+or\s+replace\b/i.test(head) ? f.publicRevoked : false });
+    const cf = new RegExp(String.raw`^create\s+(or\s+replace\s+)?(?:function|procedure)\s+(${ONAME})\s*\(`, 'i').exec(head);
+    if (cf && normName(cf[2]) === fn) {
+      const open = cf[0].length - 1, sig = argSignature(head.slice(open + 1, closeParen(head, open)));
+      const attrs = withoutBodies(head), sp = searchPathRe.exec(attrs), before = sigs.get(sig);
+      sigs.set(sig, { definer: /\bsecurity\s+definer\b/i.test(attrs), searchPath: sp ? pathList(sp[1]) : null, publicRevoked: cf[1] && before ? before.publicRevoked : false });
       continue;
     }
-    if (!f.created) continue;
-    const df = new RegExp(String.raw`^drop\s+(?:function|procedure)\s+(?:if\s+exists\s+)?([\s\S]*)$`, 'i').exec(head);
-    if (df && nameIn(df[1], fn)) { Object.assign(f, { created: false, definer: false, searchPath: null, publicRevoked: false }); continue; }
-    const af = new RegExp(String.raw`^alter\s+(?:function|procedure)\s+(${QNAME})\s*\(`, 'i').exec(head);
-    if (af && normName(af[1]) === fn) {
-      if (/\bsecurity\s+definer\b/i.test(head)) f.definer = true;
-      if (/\bsecurity\s+invoker\b/i.test(head)) f.definer = false;
-      const sp = searchPathRe.exec(head); if (sp) f.searchPath = pathList(sp[1]);
-      if (/\breset\s+(?:search_path|all)\b/i.test(head)) f.searchPath = null;
+    if (!sigs.size) continue;
+    const df = /^drop\s+(?:function|procedure|routine)\s+(?:if\s+exists\s+)?([\s\S]*?)(?:\s+(?:cascade|restrict))?$/i.exec(head);
+    if (df) { for (const s of targets(functionRefs(df[1]))) sigs.delete(s); continue; }
+    const af = new RegExp(String.raw`^alter\s+(?:function|procedure|routine)\s+(${ONAME}\s*(?:\([^()]*(?:\([^()]*\)[^()]*)*\))?)([\s\S]*)$`, 'i').exec(head);
+    if (af) {
+      for (const s of targets(functionRefs(af[1]))) {
+        const x = sigs.get(s), rest = af[2];
+        if (/^\s*(rename\s+to|set\s+schema)\b/i.test(rest)) { sigs.delete(s); continue; }
+        if (/\bsecurity\s+definer\b/i.test(rest)) x.definer = true;
+        if (/\bsecurity\s+invoker\b/i.test(rest)) x.definer = false;
+        const sp = searchPathRe.exec(rest); if (sp) x.searchPath = pathList(sp[1]);
+        if (/\breset\s+(?:search_path|all)\b/i.test(rest)) x.searchPath = null;
+      }
       continue;
     }
-    const rv = /^revoke\s+(?:grant\s+option\s+for\s+)?(all(?:\s+privileges)?|execute)\s+on\s+(functions?\s+[\s\S]*?|all\s+functions\s+in\s+schema\s+[\s\S]*?)\s+from\s+([\s\S]*?)(?:\s+(?:cascade|restrict))?$/i.exec(head);
-    if (rv && /\bpublic\b/i.test(rv[3]) && (nameIn(rv[2], fn) || new RegExp(String.raw`^all\s+functions\s+in\s+schema\s+[\s\S]*\b${fn.split('.')[0]}\b`, 'i').test(rv[2]))) { f.publicRevoked = true; continue; }
-    const gr = /^grant\s+(all(?:\s+privileges)?|execute)\s+on\s+(functions?\s+[\s\S]*?|all\s+functions\s+in\s+schema\s+[\s\S]*?)\s+to\s+([\s\S]*)$/i.exec(head);
-    if (gr && /\bpublic\b/i.test(gr[3]) && (nameIn(gr[2], fn) || /^all\s+functions/i.test(gr[2]))) { f.publicRevoked = false; continue; }
-    // A loop that revokes by name (the 092 pattern): REVOKE ... ON FUNCTION %s FROM PUBLIC inside a DO block that names 'fn' in schema api.
-    if (/^do\b/i.test(head) && /revoke\s+(?:all|execute)\s+on\s+function\s+%s\s+from\s+public/i.test(head)
-        && new RegExp(String.raw`'${bare}'`).test(head) && new RegExp(String.raw`nspname\s*=\s*'${fn.split('.')[0]}'`, 'i').test(head)) f.publicRevoked = true;
+    const acl = /^(revoke|grant)\s+(grant\s+option\s+for\s+)?(?:all(?:\s+privileges)?|execute)\s+on\s+([\s\S]*?)\s+(from|to)\s+([\s\S]*?)(?:\s+with\s+grant\s+option)?(?:\s+granted\s+by\s+\S+)?(?:\s+(?:cascade|restrict))?$/i.exec(head);
+    if (acl && !acl[2] && PUBLIC_GRANTEE(acl[5])) {
+      const on = acl[3];
+      const all = /^all\s+(?:functions|procedures|routines)\s+in\s+schema\s+([\s\S]*)$/i.exec(on);
+      const hit = all ? (inSchemaList(all[1]) ? [...sigs.keys()] : []) : /^(?:function|procedure|routine)s?\s/i.test(on) ? targets(functionRefs(on.replace(/^\S+\s+/, ''))) : [];
+      for (const s of hit) sigs.get(s).publicRevoked = /^revoke$/i.test(acl[1]);
+      continue;
+    }
+    // A loop that revokes by name (the 092 pattern): REVOKE ... ON FUNCTION %s FROM PUBLIC in a DO block whose pg_proc query keeps
+    // nspname = '<schema>' and proname = '<name>' or proname IN (..., '<name>', ...). NOT IN, <> and != never count.
+    if (/^do\b/i.test(head) && /revoke\s+(?:all(?:\s+privileges)?|execute)\s+on\s+(?:function|procedure|routine)\s+%s\s+from\s+public\b/i.test(head)
+        && new RegExp(String.raw`\bnspname\s*(?:=\s*'${schema}'|in\s*\([^)]*'${schema}'[^)]*\))`, 'i').test(head)
+        && (new RegExp(String.raw`\bproname\s*=\s*'${bare}'`, 'i').test(head) || [...head.matchAll(/\bproname\s+in\s*\(([^)]*)\)/gi)].some(m => new RegExp(String.raw`'${bare}'`).test(m[1]))))
+      for (const x of sigs.values()) x.publicRevoked = true;
   }
-  return f;
+  const all = [...sigs.values()];
+  return { created: all.length > 0, overloads: sigs, definer: all.length > 0 && all.every(x => x.definer),
+    searchPath: all.length > 0 && all.every(x => JSON.stringify(x.searchPath) === JSON.stringify(all[0].searchPath)) ? all[0].searchPath : null,
+    searchPathOk: all.length > 0 && all.every(x => JSON.stringify(x.searchPath) === '["pg_catalog","pg_temp"]'),
+    publicRevoked: all.length > 0 && all.every(x => x.publicRevoked) };
 }
 
-// Python / shell runner code lines only (the tools/ci_lanes.py rule): comment lines never register a suite.
+// Runner registration uses the tools/ci_lanes.py rule exactly (code_lines drops whole-line # and // comments; named matches the
+// whole file name), so this check and the CI lane check never disagree. A suite's case ids must be in code: block comments,
+// whole-line and trailing // comments are left out.
 const codeLines = text => text.split('\n').filter(l => !/^\s*(#|\/\/)/.test(l)).join('\n');
 const namedToken = (name, text) => new RegExp(String.raw`(?<![\w.-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\w.-])`).test(text);
-const jsCode = text => text.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+function stripLineComment(line) {
+  let q = null;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) { if (c === '\\') i++; else if (c === q) q = null; }
+    else if (c === '"' || c === "'" || c === '`') q = c;
+    else if (c === '/' && line[i + 1] === '/') return line.slice(0, i);
+  }
+  return line;
+}
+const jsCode = text => text.replace(/\/\*[\s\S]*?\*\//g, ' ').split('\n').map(stripLineComment).join('\n');
 
 // BUILT checker: [] when the card meets its contract on what the reader sees, else one reason per gap.
 export function builtViolations(card, reader, stmts = migrationStatements(reader)) {
@@ -239,7 +364,7 @@ export function builtViolations(card, reader, stmts = migrationStatements(reader
     const f = functionFacts(fn, stmts);
     if (!f.created) { out.push(`function-missing:${fn}`); continue; }
     if (!f.definer) out.push(`not-security-definer:${fn}`);
-    if (!f.searchPath || f.searchPath.join(',') !== 'pg_catalog,pg_temp') out.push(`search-path:${fn}`);
+    if (!f.searchPathOk) out.push(`search-path:${fn}`);
     if (!f.publicRevoked) out.push(`public-not-revoked:${fn}`);
   }
   const suite = reader.read(card.suite);
@@ -248,8 +373,9 @@ export function builtViolations(card, reader, stmts = migrationStatements(reader
     const code = jsCode(suite);
     for (const c of card.integrity_cases) if (!new RegExp(String.raw`(?<![\w-])${c.id}(?![\w-])`).test(code)) out.push(`case-missing:${c.id}`);
   }
-  const runner = reader.read(RUNNER) ?? '';
-  if (!namedToken(path.basename(card.suite), codeLines(runner))) out.push(`suite-not-registered:${card.suite}`);
+  const runner = codeLines(reader.read(RUNNER) ?? '');
+  if (!namedToken(path.basename(card.suite), runner)) out.push(`suite-not-registered:${card.suite}`);
+  if (!new RegExp(String.raw`(?<![\w])${card.receipt_key}(?![\w])`).test(runner)) out.push(`receipt-key-not-registered:${card.receipt_key}`);
   return out;
 }
 
@@ -271,7 +397,7 @@ export function fixtureFor(card) {
     `CREATE FUNCTION ${fn}(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)\nRETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)\nLANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$\nBEGIN\n    -- synthetic body; a comment ; with a semicolon\n    RAISE EXCEPTION 'synthetic' USING ERRCODE='55000';\nEND $$;`,
     `REVOKE ALL ON FUNCTION ${fn}(text, uuid, jsonb, text) FROM PUBLIC;`);
   const suite = `// synthetic suite for ${card.card}\nconst cases = {\n${card.integrity_cases.map(c => `  '${c.id}': async () => {},`).join('\n')}\n};\nexport default cases;\n`;
-  const runner = `# synthetic runner\nfor slice, suite in (('x', '${card.suite}'),):\n    run(suite)\n`;
+  const runner = `# synthetic runner\nfor key, suite in (('${card.receipt_key}', '${card.suite}'),):\n    run(key, suite)\n`;
   return { 'migrations/900_synthetic_b05.sql': sql.join('\n\n') + '\n', [card.suite]: suite, [RUNNER]: runner };
 }
 
@@ -426,7 +552,7 @@ test('B5-0-12 exit gate: the Master text, every clause served by a card or recor
 
 test('B5-0-13 DESIGN guard: no migration creates a DESIGN card\'s tables or api functions (no early or silent build)', () => {
   const v = cards().filter(c => c.state === 'DESIGN').flatMap(card => designViolations(card, stmts).map(x => `${card.card} ${x}`));
-  assert.deepEqual(v, [], 'a DESIGN card is built early: land it with its suite and flip it to BUILT');
+  assert.deepEqual([...v, ...schemaViolations(cards(), stmts)], [], 'a DESIGN card is built early: land it with its suite and flip it to BUILT');
 });
 
 test('B5-0-14 BUILT cards meet their contract on the repo', () => {
@@ -485,13 +611,27 @@ test('B5-0-17 BUILT checker self-test: each broken synthetic fixture fails with 
     ['suite named only as a longer file name', f => { f[RUNNER] = `run('${card.suite}.bak')\n`; }, `suite-not-registered:${card.suite}`],
     ['forward FK missing', f => { f[mig] = f[mig].split('\n').filter(l => !l.includes(`${card.forward_edges[0]?.fe.toLowerCase().replace('-', '_')}_fkey`)).join('\n'); },
       card.forward_edges.length ? `forward-fk-missing:${card.forward_edges[0].fe}:${card.forward_edges[0].table}.${card.forward_edges[0].column}->${card.forward_edges[0].target}` : null],
+    ['RLS disabled later through a DO EXECUTE', f => { f[mig] += `\nDO $$ BEGIN EXECUTE 'ALTER TABLE ${t} DISABLE ROW LEVEL SECURITY'; END $$;\n`; }, `rls-not-enabled:${t}`],
+    ['NO FORCE later through a DO loop', f => { f[mig] += `\nDO $$ DECLARE x text; BEGIN FOREACH x IN ARRAY ARRAY['${t.split('.')[1]}'] LOOP EXECUTE format('ALTER TABLE ${t.split('.')[0]}.%I NO FORCE ROW LEVEL SECURITY', x); END LOOP; END $$;\n`; }, `rls-not-forced:${t}`],
+    ['search_path as one quoted string (one schema in PostgreSQL)', f => { f[mig] = f[mig].replace('search_path=pg_catalog, pg_temp', "search_path='pg_catalog, pg_temp'"); }, `search-path:${fn}`],
+    ['search_path with a quoted upper-case name', f => { f[mig] = f[mig].replace('search_path=pg_catalog, pg_temp', 'search_path="PG_CATALOG", pg_temp'); }, `search-path:${fn}`],
+    ['a new overload through CREATE OR REPLACE is not revoked', f => { f[mig] += `\nCREATE OR REPLACE FUNCTION ${fn}(p text) RETURNS int LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$ SELECT 1 $$;\n`; }, `public-not-revoked:${fn}`],
+    ['DO revoke loop that excludes the function (NOT IN)', f => { f[mig] = f[mig].replace(`REVOKE ALL ON FUNCTION ${fn}(text, uuid, jsonb, text) FROM PUBLIC;`, () => `DO $$ DECLARE r record; BEGIN FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname NOT IN ('${fn.split('.')[1]}') LOOP EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig); END LOOP; END $$;`); }, `public-not-revoked:${fn}`],
+    ['DO revoke loop over another schema (<>)', f => { f[mig] = f[mig].replace(`REVOKE ALL ON FUNCTION ${fn}(text, uuid, jsonb, text) FROM PUBLIC;`, () => `DO $$ DECLARE r record; BEGIN FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname<>'api' AND p.proname <> '${fn.split('.')[1]}' LOOP EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig); END LOOP; END $$;`); }, `public-not-revoked:${fn}`],
+    ['GRANT on all functions in schema api to PUBLIC later', f => { f[mig] += `\nGRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA api TO PUBLIC;\n`; }, `public-not-revoked:${fn}`],
+    ['case id only in a trailing // comment', f => { f[card.suite] = f[card.suite].replace(`  '${c0.id}': async () => {},`, `  run(); // ${c0.id} later`); }, `case-missing:${c0.id}`],
+    ['receipt key not in the runner', f => { f[RUNNER] = `run('${card.suite}')\n`; }, `receipt-key-not-registered:${card.receipt_key}`],
+    ['receipt key only in a comment line', f => { f[RUNNER] = `# ${card.receipt_key}\nrun('${card.suite}')\n`; }, `receipt-key-not-registered:${card.receipt_key}`],
   ].filter(c => c[2]);
+  if (fkCol) cases.push(['pinned FK constraint dropped later', f => { f[mig] += `\nALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_${fkCol[0]}_fkey;\n`; }, `fk-missing:${t}.${fkCol[0]}->${fkCol[1]}`]);
   if (fkCol) cases.push(['pinned FK missing', f => { f[mig] = f[mig].replace(new RegExp(`,\\n    CONSTRAINT ${t.split('.')[1]}_${fkCol[0]}_fkey [^\\n]*?(?=,\\n|\\n\\))`), ''); }, `fk-missing:${t}.${fkCol[0]}->${fkCol[1]}`]);
+  const missed = [];
   for (const [name, breakIt, reason] of cases) {
     const f = base(); breakIt(f);
     const v = builtViolations(card, memoryReader(f));
-    assert.ok(v.includes(reason), `${name}: expected ${reason}, got ${JSON.stringify(v)}`);
+    if (!v.includes(reason)) missed.push(`${name}: expected ${reason}, got ${JSON.stringify(v)}`);
   }
+  assert.deepEqual(missed, [], 'broken fixtures the checker did not refuse');
   // the 092 pattern (REVOKE in a DO loop over the api function names) counts as revoked
   const f = base();
   f[mig] = f[mig].replace(`REVOKE ALL ON FUNCTION ${fn}(text, uuid, jsonb, text) FROM PUBLIC;`, () =>
@@ -507,7 +647,86 @@ test('B5-0-18 DESIGN guard self-test: quoted, spaced and mixed-case creations ar
   assert.ok(seen(`create  table "${s}" . "${b}" (id uuid);`).length);
   assert.ok(seen(`CREATE UNLOGGED TABLE IF NOT EXISTS ${s.toUpperCase()}.${b.toUpperCase()} (id uuid);`).length);
   assert.ok(seen(`DO $$ BEGIN EXECUTE 'CREATE TABLE ${t} (id uuid)'; END $$;`).length);
+  assert.ok(seen(`DO $x$ BEGIN EXECUTE format('CREATE TABLE %I.%I (id uuid)', '${s}', '${b}'); END $x$;`).length);
+  assert.ok(seen(`DO $$ BEGIN EXECUTE 'CREATE TABLE ${s}.' || '${b} (id uuid)'; END $$;`).length);
   assert.ok(seen(`CREATE OR REPLACE FUNCTION ${fs_.toUpperCase()} . "${fb}" (x int) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;`).length);
   assert.deepEqual(seen(`-- CREATE TABLE ${t} (id uuid);\n/* CREATE FUNCTION ${fn}() */ SELECT 1;`), []);
   assert.deepEqual(seen(`CREATE TABLE ${t}_history (id uuid); CREATE FUNCTION ${fn}_read() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;`), []);
+});
+
+test('B5-0-19 DESIGN guard backstop: schema creation, renames, schema moves, views, foreign tables, SELECT INTO and unqualified names', () => {
+  const card = cards().find(c => Object.keys(c.tables).length && c.functions.length);
+  const [t] = Object.keys(card.tables), [fn] = card.functions;
+  const [s, b] = t.split('.'), fb = fn.split('.')[1];
+  const read = sql => migrationStatements(memoryReader({ 'migrations/900_x.sql': sql }));
+  const seen = sql => designViolations(card, read(sql));
+  const missed = [];
+  for (const sql of [
+    `CREATE TABLE ${s}.tmp (id uuid); ALTER TABLE ${s}.tmp RENAME TO ${b};`,
+    `CREATE TABLE public.${b} (id uuid); ALTER TABLE public.${b} SET SCHEMA ${s};`,
+    `CREATE VIEW ${t} AS SELECT 1 AS id;`,
+    `CREATE OR REPLACE MATERIALIZED VIEW ${t} AS SELECT 1 AS id;`.replace('OR REPLACE ', ''),
+    `CREATE FOREIGN TABLE ${t} (id uuid) SERVER s;`,
+    `SELECT 1 AS id INTO ${t};`,
+    `SET search_path=${s}; CREATE TABLE ${b} (id uuid);`,
+    `CREATE FUNCTION api.x(x int) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$; ALTER FUNCTION api.x(int) RENAME TO ${fb};`,
+    `CREATE FUNCTION public.${fb}(x int) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$; ALTER FUNCTION public.${fb}(int) SET SCHEMA api;`,
+    `SET search_path=api; CREATE FUNCTION ${fb}(x int) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;`,
+  ]) missed.push(...(seen(sql).length ? [] : [`not seen: ${sql}`]));
+  assert.deepEqual(missed, [], 'early builds the DESIGN guard did not see');
+  for (const sql of [`CREATE TABLE ${s}."${b.toUpperCase()}" (id uuid);`, `CREATE FUNCTION api.x(x int) RETURNS int LANGUAGE sql AS $$ SELECT 1 $$; ALTER FUNCTION api.x(int) SET SCHEMA api;`])
+    assert.deepEqual(seen(sql), [], `false alarm: ${sql}`);
+  // CREATE SCHEMA of a schema whose every owning card is DESIGN
+  const design = cards().map(c => ({ ...c, state: 'DESIGN' }));
+  for (const sql of [`CREATE SCHEMA ${s};`, `create schema if not exists "${s}";`, `CREATE SCHEMA ${s.toUpperCase()} CREATE TABLE ${b} (id uuid);`])
+    assert.ok(schemaViolations(design, read(sql)).length, `not seen: ${sql}`);
+  assert.deepEqual(schemaViolations(design, read('CREATE SCHEMA other;')), []);
+  assert.deepEqual(schemaViolations(design.map(c => c.card === card.card ? { ...c, state: 'BUILT' } : c).filter(c => c.card === card.card || !Object.keys(c.tables).some(x => x.startsWith(s + '.'))), read(`CREATE SCHEMA ${s};`)), []);
+});
+
+test('B5-0-20 BUILT checker self-test: the forms the repo really uses are accepted', () => {
+  const card = cards().find(c => Object.keys(c.tables).length && c.functions.length);
+  const tables = Object.keys(card.tables), [fn] = card.functions, [c0] = card.integrity_cases;
+  const [sch] = tables[0].split('.');
+  const mig = 'migrations/900_synthetic_b05.sql', SP = 'SET search_path=pg_catalog, pg_temp';
+  const noRls = f => { for (const t of tables) f[mig] = f[mig].replace(`ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;`, ''); };
+  const variants = [
+    ['RLS through the 084 loop (schema.%I over bare names)', f => { noRls(f); f[mig] += `\nDO $$ DECLARE t text; BEGIN\n    FOREACH t IN ARRAY ARRAY[${tables.map(t => `'${t.split('.')[1]}'`).join(',')}] LOOP\n        EXECUTE format('ALTER TABLE ${sch}.%I ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY', t);\n    END LOOP;\nEND $$;\n`; }],
+    ['RLS through the 060 loop (%s over qualified names)', f => { noRls(f); f[mig] += `\nDO $$ DECLARE t text; BEGIN\n    FOREACH t IN ARRAY ARRAY[${tables.map(t => `'${t}'`).join(',')}] LOOP\n        EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY', t);\n    END LOOP;\nEND $$;\n`; }],
+    ['RLS in two statements, one with ONLY', f => { noRls(f); for (const t of tables) f[mig] += `\nALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;\nALTER TABLE ONLY ${t} FORCE ROW LEVEL SECURITY;\n`; }],
+    ['SET search_path TO pg_catalog, pg_temp', f => { f[mig] = f[mig].replace(SP, 'SET search_path TO pg_catalog, pg_temp'); }],
+    ["SET search_path TO 'pg_catalog', 'pg_temp' (migrations 040, 042, 047)", f => { f[mig] = f[mig].replace(SP, "SET search_path TO 'pg_catalog', 'pg_temp'"); }],
+    ['SET search_path=pg_catalog,pg_temp', f => { f[mig] = f[mig].replace(SP, 'SET search_path=pg_catalog,pg_temp'); }],
+    ['attributes after the body', f => { f[mig] = f[mig].replace(`SECURITY DEFINER ${SP} AS $$`, () => 'AS $$').replace('END $$;', () => `END $$ SECURITY DEFINER ${SP};`); }],
+    ['REVOKE ON ROUTINE', f => { f[mig] = f[mig].replace('REVOKE ALL ON FUNCTION', 'REVOKE ALL ON ROUTINE'); }],
+    ['REVOKE EXECUTE on a list of functions from PUBLIC and a role', f => { f[mig] = f[mig].replace(`REVOKE ALL ON FUNCTION ${fn}(text, uuid, jsonb, text) FROM PUBLIC;`, `REVOKE EXECUTE ON FUNCTION api.other(int), ${fn}(text,uuid,jsonb,text) FROM PUBLIC, c10_app;`); }],
+    ['REVOKE ALL ON ALL FUNCTIONS IN SCHEMA api', f => { f[mig] = f[mig].replace(`REVOKE ALL ON FUNCTION ${fn}(text, uuid, jsonb, text) FROM PUBLIC;`, 'REVOKE ALL ON ALL FUNCTIONS IN SCHEMA api FROM PUBLIC;'); }],
+    ['an unrelated GRANT on all functions in another schema', f => { f[mig] += '\nGRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA ui TO PUBLIC;\n'; }],
+    ['CREATE OR REPLACE with the same signature keeps the revoke', f => { f[mig] += `\nCREATE OR REPLACE FUNCTION ${fn}(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text) RETURNS TABLE (result_id uuid) LANGUAGE plpgsql VOLATILE SECURITY DEFINER ${SP} AS $$ BEGIN RETURN; END $$;\n`; }],
+    ['table created through a DO EXECUTE string', f => { f[mig] = f[mig].replace(new RegExp(`CREATE TABLE ${tables[0].replace('.', '\\.')} \\(([^;]*)\\);`), (m, body) => `DO $x$ BEGIN EXECUTE '${m.slice(0, -1).replace(/--[^\n]*/g, '').replace(/'/g, "''")}'; END $x$;`); }],
+    ['case id with a trailing comment after the code', f => { f[card.suite] = f[card.suite].replace(`  '${c0.id}': async () => {},`, `  '${c0.id}': async () => {}, // first case`); }],
+    ['runner line with a trailing # comment (the tools/ci_lanes.py code_lines rule)', f => { f[RUNNER] = `run('${card.receipt_key}', '${card.suite}')  # B05\n`; }],
+  ];
+  const refused = [];
+  for (const [name, change] of variants) {
+    const f = completeFixture(card); change(f);
+    const v = builtViolations(card, memoryReader(f));
+    if (v.length) refused.push(`${name}: ${JSON.stringify(v)}`);
+  }
+  assert.deepEqual(refused, [], 'accepted forms the checker refused');
+});
+
+test('B5-0-21 independent positive control: real B03/B04 objects pass the RLS, definer, search_path and revoke rules', () => {
+  const real = {
+    'fin.journal': '084 loop over bare names (fin.%I)', 'fin.journal_line': '084 loop', 'mdm.party': '060 loop over qualified names (%s)',
+    'mdm.item': '062 loop', 'pay.cash_shift': '092 direct ALTER TABLE', 'inv.stock_lot': '088',
+  };
+  const fns = ['api.record_cash_tender', 'api.manage_cash_shift', 'api.post_journal', 'api.capture_occurrence'];
+  const { tables, functions } = createdNames(stmts);
+  for (const t of Object.keys(real)) assert.ok(tables.has(t), `${t} is not created at this commit`);
+  for (const f of fns) assert.ok(functions.has(f), `${f} is not created at this commit`);
+  const probe = { card: 'B5-X', tables: Object.fromEntries(Object.keys(real).map(t => [t, { fk_columns: [] }])), forward_edges: [], functions: fns,
+    suite: 'tests/b05-contracts.test.mjs', receipt_key: 'unused', integrity_cases: [] };
+  const v = builtViolations(probe, diskReader, stmts).filter(x => !/^(suite|receipt-key)-/.test(x));
+  assert.deepEqual(v, [], 'a real, correctly secured object is reported as broken');
 });
