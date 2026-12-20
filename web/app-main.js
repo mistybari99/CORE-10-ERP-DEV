@@ -168,6 +168,7 @@ export function menuFor(level, type, packs = false) {
 }
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
 export function screenState(catalog, row) {
+  if (row.id === 'O14') return catalog?.approvalOverview ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
   return bestState(row.ops.map(op => opState(catalog, op)));
 }
@@ -520,13 +521,28 @@ export function mountApp(root, options = {}) {
     if (!row) return [...page, directory(r, b)];
     if (row.id === 'O02') return [...page, ...ownerBoard(r).slice(1)];
     if (row.id === 'O28') return [...page, directory(home)];
-    for (const ws of session.workspaces.filter(w => b ? w === b.workspace : w.scope_kind === 'TENANT')) {
+    for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
       if (!catalog) { page.push(el('p', { text: t('ap.fig.error') })); continue; }
       const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : row.ops;
       const shown = ops.filter(op => opState(catalog, op));
       page.push(el('div', { className: 'ap-company' }, b ? null : ws.name, chip(screenState(catalog, row))));
-      if (!shown.length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
+      if (row.id === 'O14') {
+        // Approval settings have their own authenticated route. Read only when opened.
+        if (options.overview && !catalog.approvalRequested) {
+          catalog.approvalRequested = true;
+          const mine = version;
+          void options.overview(ws).then(reply => {
+            if (mine !== version) return;
+            if (reply?.status === 200 && Array.isArray(reply.body?.actions)) catalog.approvalOverview = reply.body.actions;
+            else catalog.approvalFailed = true;
+            draw();
+          }).catch(() => { if (mine === version) { catalog.approvalFailed = true; draw(); } });
+        }
+        if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
+          ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
+        else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
+      } else if (!shown.length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else page.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
           el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op)))))));
@@ -604,7 +620,9 @@ export function mountApp(root, options = {}) {
   function formPage(r, b, place) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
     const state = opState(catalog, r.op);
-    const back = { ...r, op: undefined, tenant: undefined };
+    const back = r.hub === 'BUSINESS' && !r.screen && r.level !== 'o'
+      ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
+      : { ...r, op: undefined, tenant: undefined };
     const page = [appBar(r, opLabel(r.op), back), el('p', { className: 'ap-lead', text: place })];
     if (!state) return [...page, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     const box = el('div', { className: 'ap-form' }, el('p', {}, chip(state)));

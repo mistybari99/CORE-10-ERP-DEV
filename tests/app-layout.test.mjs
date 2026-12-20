@@ -23,15 +23,18 @@ with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
     page = browser.new_page()
     page.set_default_timeout(10000)
-    page.on('pageerror', lambda e:print(e,file=sys.stderr))
+    errors = []
+    page.on('pageerror', lambda e: errors.append(e))
     page.route('**/*',serve)
     page.goto('https://screen.invalid/#/b/'+business)
     page.evaluate("""async ([id,catalog]) => {
       const {mountApp} = await import('/app-main.js');
       window.front = mountApp(document.querySelector('#app'));
-      front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
+      window.connectAgain = () => front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
         post:async op=>({status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
-          [{kind:'BUSINESS',id,label:'নমুনা বেকারি',state:'ACTIVE',subkind:'T01'}]:[]}})});
+          [{kind:'BUSINESS',id,label:'নমুনা বেকারি',state:'ACTIVE',subkind:'T01'},
+           {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'}]:[]}})});
+      connectAgain();
     }""",[business,catalog])
     for profile in ('BN','ENG_BNG','EN'):
         page.select_option('#language',profile)
@@ -48,6 +51,21 @@ with sync_playwright() as p:
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
+    page.evaluate('connectAgain()')
+    page.click('a[href$="/items/B06"]')
+    page.wait_for_selector('a[href$="/f/register_item"]')
+    page.goto('https://screen.invalid/#/b/'+business+'/s')
+    page.click('a[href$="/f/create_site"]')
+    page.click('.ap-back')
+    page.wait_for_url('**/s')
+    page.click('a[href$="/22222222-2222-4222-8222-222222222222"]')
+    page.click('a[href$="/f/pause_site"]')
+    page.click('.ap-back')
+    page.wait_for_selector('a[href$="/f/pause_site"]')
+    page.goto('https://screen.invalid/#/o')
+    page.click('[data-tab=approvals]')
+    page.wait_for_selector('a[href$="/approvals/O06"]')
+    assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
 });
