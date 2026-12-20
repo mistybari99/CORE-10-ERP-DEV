@@ -1687,6 +1687,10 @@ export function mountApp(root, options = {}) {
     }
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
+  // Only update the attached sheet. Redrawing would discard unsent inputs.
+  const connectivity = () => root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
+  globalThis.addEventListener?.('online', connectivity);
+  globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
 
   const this_ = {

@@ -119,6 +119,28 @@ def exercise(info, browser, lang, actor="manager"):
         search.fill('২০০০০০০০০০০১৭')
         expect(page.locator('.ap-rows a')).to_contain_text('২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
         layout('find-barcode')
+        # S13 U0B-04. Use the real signed session and keep the no-write guard above.
+        page.goto(origin+'/#/o/parties/B11/'+info['tenant']+'/f/register_party')
+        name=page.locator('#ap-input-party_name')
+        name.fill('Synthetic offline supplier')
+        page.select_option('#ap-input-role_key','supplier')
+        submit=page.locator('.ap-sheet button[type=submit]')
+        expect(submit).to_be_enabled()
+        before=list(posts)
+        page.context.set_offline(True)
+        warning=page.locator('.ap-offline')
+        expect(warning).to_be_visible()
+        expect(warning).to_contain_text({'EN':'You are offline','BN':'অফলাইনে','ENG_BNG':'Offline'}[lang])
+        expect(submit).to_be_disabled()
+        page.locator('.ap-sheet form').evaluate('form=>form.requestSubmit()')
+        layout('offline')
+        expect(name).to_have_value('Synthetic offline supplier')
+        page.context.set_offline(False)
+        expect(warning).to_be_hidden()
+        expect(submit).to_be_enabled()
+        expect(name).to_have_value('Synthetic offline supplier')
+        expect(page.locator('#ap-input-role_key')).to_have_value('supplier')
+        assert posts==before and not denied
         for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
                         ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
                         ('buying/B16','b04_publish_rfq')]:

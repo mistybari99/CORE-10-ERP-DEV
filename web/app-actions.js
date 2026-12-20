@@ -174,9 +174,16 @@ export function actionSheet(ctx) {
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
+  const warning = el('p', { className:'ap-note ap-offline', role:'alert', text:t('ws.offline') });
+  let incomplete = false;
+  function connectivity() {
+    warning.hidden = globalThis.navigator?.onLine !== false;
+    submit.disabled = !warning.hidden || incomplete || !!state.busy || !!state.done;
+  }
+  form.addEventListener('connectivity',connectivity);
   const groups = ctx.groups.map(k => el('fieldset', {}, el('legend', { text:t('ux.formGroup.' + k) })));
   const context = groups[0];
-  form.append(ctx.badge,info(op));
+  form.append(ctx.badge,info(op),warning);
   context.append(el('p', { text:ctx.place }), el('p', { text:t('ap.demo') }));
   const picker = (entries, multiple, optional, title) => el('select', { multiple, required:!optional && !multiple, 'aria-label':title },
     multiple ? null : el('option', { value:'', text:t(entries.length ? 'ap.choose' : 'ap.noPicker') }),
@@ -201,15 +208,15 @@ export function actionSheet(ctx) {
     for (const [i,box] of groups.entries()) if (i) box.replaceChildren(el('legend', { text:t('ux.formGroup.' + ctx.groups[i]) }));
     const facts = op === 'capture_occurrence' ? paperFields(selected) : [];
     comparison.replaceChildren();
-    submit.disabled = false;
+    incomplete = false;
     if (selected && op === 'capture_occurrence' && (!facts.length || selected.fields.some(f => f.required && !facts.includes(f)))) {
-      submit.disabled = true;
+      incomplete = true;
       comparison.append(t('ap.needed'));
     }
     if (selected && op === 'resolve_duplicate') {
       for (const [i,key] of ['first','second'].entries()) {
         const stamp = selected[key+'_at'] && ctx.localTime(selected[key+'_at']);
-        if (!stamp) submit.disabled = true;
+        if (!stamp) incomplete = true;
         comparison.append(el('p', {}, num(i+1)+' · '+(stamp || t('ap.needed')),
           info([selected[key+'_origin'],selected[key+'_occurrence_id'],JSON.stringify(selected.identity)].filter(Boolean).join(' · '))));
       }
@@ -258,6 +265,7 @@ export function actionSheet(ctx) {
       fields.push({ name, type, control, fact });
       groups[group].append(box);
     }
+    connectivity();
     for (const box of groups.slice(1)) if (box.childElementCount === 1) box.append(el('small', { text:t('ap.noneFields') }));
   }
   if (plan.context) {
@@ -269,6 +277,7 @@ export function actionSheet(ctx) {
   form.append(...groups, submit, output);
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    connectivity();
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
@@ -298,7 +307,7 @@ export function actionSheet(ctx) {
     if (!active()) return;
     output.hidden = false;
     if (!state.done) for (const control of controls) control.disabled = false;
-    submit.disabled = !!state.done;
+    connectivity();
     const code = reply?.body?.code;
     output.textContent = state.done ? t(state.result) : reply?.status === 403 || code === 'not_authorized'
       ? t('ap.denied') : label('ws.err.' + code, t('ws.err.unavailable'));
