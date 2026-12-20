@@ -1,6 +1,6 @@
 {
  "schema": "core10.language-bundle/1",
- "bundle_version": "app-2",
+ "bundle_version": "app-3",
  "source": {
   "navigation": "07E38R 01_TASK_HUB_REGISTRY hubs (titles); UX-SHELL-01, NAV-01 (experience layer, read at S1)",
   "owner_board": "S_Screen_map O01, O02, B01, B03, S01 (Center, read 2026-12-20); card S2 #153"
@@ -705,6 +705,20 @@
    "EN": "Other type",
    "BN": "অন্য ধরন",
    "ENG_BNG": "অন্য Type"
+  },
+  "ap.fig.partialNone": {
+   "type": "status",
+   "terms": [],
+   "EN": "Nothing in the parts that are live; some parts are not live yet.",
+   "BN": "চালু অংশে কিছু নেই; কিছু অংশ এখনো চালু হয়নি।",
+   "ENG_BNG": "Live অংশে কিছু নেই; কিছু অংশ এখনো Live হয়নি।"
+  },
+  "ap.companyInfo": {
+   "type": "label",
+   "terms": [],
+   "EN": "Company details",
+   "BN": "প্রতিষ্ঠানের তথ্য",
+   "ENG_BNG": "Company-র তথ্য"
   }
  }
 }

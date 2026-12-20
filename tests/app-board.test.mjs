@@ -68,6 +68,9 @@ test('S2-04 the as-of time is human, in Dhaka time and the profile digits; never
   const en = app.formatAsOf(at, { formatter: 'en', numbering: 'latn' });
   for (const s of [bn, en]) { assert.doesNotMatch(s, /UTC|GMT|Z\b|\d{4}-\d{2}-\d{2}|T\d{2}:/); assert.ok(s.length > 4); }
   assert.match(bn, /[০-৯]/);
+  assert.doesNotMatch(bn, /AM|PM|[A-Za-z]/); // no Latin day-period in Bangla (review of #202, NIT 5): 24-hour clock
+  assert.match(bn, /১৫:০৫/);
+  assert.doesNotMatch(app.formatAsOf(at, { formatter: 'bn-BD', numbering: 'latn' }), /AM|PM/); // Eng-Bng uses the bn-BD formatter too
   assert.match(en, /3:05/);
   assert.match(en, /Dec/);
   assert.equal(app.formatAsOf(null, { formatter: 'en', numbering: 'latn' }), '');
@@ -116,7 +119,9 @@ const standard = (over = {}) => (op) => {
   if (op === 'hierarchy') return ok({ rows: ROWS });
   if (op === 'status') return ok({ rows: [{ tenant_id: T, scope_id: R, tenant_name: 'Synthetic Co', tenant_state: 'ACTIVE', synthetic: true }] });
   if (op === 'reviews') return ok({ rows: [{ kind: 'REQUEST', id: T, state: 'PENDING' }, { kind: 'REQUEST', id: R, state: 'PENDING' }] });
-  if (op === 'my_requests') return ok({ rows: [{ id: T, state: 'SUBMITTED' }, { id: R, state: 'REJECTED' }] });
+  // ui_my_requests also returns other people's lapsed requests (kind LAPSED) for expiry; only MINE count as 'my requests' (review of #202, MUST 1).
+  if (op === 'my_requests') return ok({ rows: [{ kind: 'MINE', id: T, state: 'SUBMITTED' }, { kind: 'MINE', id: R, state: 'REJECTED' },
+    { kind: 'LAPSED', id: E, state: 'PENDING' }, { kind: 'LAPSED', id: B1, state: 'SUBMITTED' }] });
   return { status: 403, body: { code: 'held' } };
 };
 const FORBIDDEN_ON_SCREEN = [/[0-9a-f]{8}-[0-9a-f]{4}-/i, /\bUTC\b|GMT|\d{4}-\d{2}-\d{2}/, /\b(hierarchy|my_requests|ui_[a-z_]+|api\.[a-z_]+|create_site|pause_site|SITE_KIND_HELD|AUTHORITY_HELD|FACTORY|FAC-01|T01|SUPPORTED|HELD)\b/,
@@ -270,9 +275,50 @@ test('S2-11 the brand link and every app control are 44 px targets; nothing forc
   assert.match(css, /\.ap-again/);
   assert.match(css, /overflow-wrap:anywhere/);
   assert.doesNotMatch(css, /[{;]\s*min-width:\s*(3[3-9]\d|[4-9]\d\d|\d{4,})px/); // a fixed width over the phone's 320 px (media queries aside)
+  assert.doesNotMatch(css, /[{;]\s*width:\s*(3[3-9]\d|[4-9]\d\d|\d{4,})px/); // nor a fixed width: (review of #202, NIT 6)
 });
 
 test('S2-12 the shared browser relay entry for /?console carries its note', () => {
   const py = readFileSync(new URL('./session_browser.py', import.meta.url), 'utf8');
   assert.match(py, /#[^\n]*"\/\?console"[^\n]*\n(\s*#[^\n]*\n)*\s*app_reads = \{"\/", "\/\?console"/);
+});
+
+test('S2-13 (review of #202) a "none" with a part not live is not a real zero; a 200-row capped read is shown as "200+", never an exact 200', () => {
+  assert.deepEqual(app.countFigure([{ rows: [] }, 'off']), { kind: 'unknown', partial: true });
+  assert.deepEqual(app.countFigure([{ rows: [] }, { rows: [] }]), { kind: 'none', n: 0, partial: false });
+  const full = Array.from({ length: 200 }, () => ({ kind: 'MINE', state: 'PENDING' }));
+  assert.deepEqual(app.countFigure([{ rows: full }], () => true, 200), { kind: 'count', n: 200, partial: false, capped: true });
+  assert.deepEqual(app.countFigure([{ rows: full.slice(1) }], () => true, 200), { kind: 'count', n: 199, partial: false });
+  // A capped read with a filter: the filtered count is a floor too.
+  assert.equal(app.countFigure([{ rows: [...full.slice(0, 150), ...full.slice(0, 50).map(r => ({ ...r, kind: 'LAPSED' }))] }], r => r.kind === 'MINE', 200).capped, true);
+});
+
+test('S2-14 (review of #202) the board: only MINE requests count; capped reads say 200+; a partial none and a failed status read say so', async () => {
+  const many = Array.from({ length: 200 }, (_, i) => ({ kind: 'REQUEST', state: 'PENDING', id: T }));
+  const h = harness(standard({ reviews: ok({ rows: many }) }));
+  try {
+    const a = app.mountApp(h.root, {});
+    a.connect(h.session); await a.setProfile('EN'); await settle();
+    let text = visible(h.root);
+    assert.match(text, /My requests in review\s+1\b/); // 1 MINE SUBMITTED; the 2 LAPSED rows of other people are not counted
+    assert.match(text, /Waiting for your approval\s+200\+/);
+    await a.setProfile('BN'); await settle();
+    assert.match(visible(h.root), /আপনার অনুমোদনের অপেক্ষায়\s+২০০\+/);
+  } finally { h.restore(); }
+  const WS2 = { tenant_id: B2, scope_id: S2, scope_kind: 'TENANT' };
+  const cat2 = { ...CATALOG, ops: { hierarchy: LIVE, status: LIVE, my_requests: LIVE } }; // reviews not live in the second company
+  const h2 = harness((op, body) => body.tenant_id === B2 ? (op === 'catalog' ? ok(cat2) : op === 'hierarchy' ? ok({ rows: [] }) : standard()(op))
+    : op === 'reviews' ? ok({ rows: [] }) : op === 'status' ? held409 : standard()(op));
+  h2.session.workspaces.push(WS2);
+  try {
+    const a = app.mountApp(h2.root, {});
+    a.connect(h2.session); await a.setProfile('EN'); await settle();
+    const text = visible(h2.root);
+    assert.doesNotMatch(text, /Nothing is waiting for you now/); // one company was never read: not a real zero
+    assert.match(text, /Waiting for your approval\s+Nothing in the parts that are live/);
+    // The failed status read (company name) says it could not be read, with the reason; the code is behind the info button.
+    assert.match(text, /Company details\s+Could not read — This is not open for you yet/);
+    await a.setProfile('BN'); await settle();
+    assert.match(visible(h2.root), /প্রতিষ্ঠানের তথ্য\s+পড়া যায়নি/);
+  } finally { h2.restore(); }
 });

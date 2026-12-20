@@ -107,19 +107,27 @@ export const READS = Object.freeze(['hierarchy', 'status', 'reviews', 'my_reques
 // One board figure from the parts read for each company workspace: 'off' (the read is not live here), { rows } (answered), or
 // { failed: status, code?, reason? } (refused or failed). A count is shown only when every live part answered: a refused part is never
 // read as zero (#150, U7). 'none' is a real, answered zero; the card then says so in words.
-export function countFigure(parts, keep = () => true) {
+// A zero where some part is not live is not a real zero: 'unknown' (review of #202, SHOULD 2). A read the server caps (ui_review_queue and
+// ui_my_requests return at most 200 rows) that comes back full gives a floor, shown as 'n+', never an exact number (SHOULD 4).
+export const ROW_CAP = 200;
+export function countFigure(parts, keep = () => true, cap = Infinity) {
   if (!parts.length || parts.every(p => p === 'off')) return { kind: 'off' };
   const bad = parts.find(p => p && typeof p === 'object' && 'failed' in p);
   if (bad) return { kind: 'error', status: bad.failed, ...(bad.code ? { code: bad.code } : {}), ...(bad.reason ? { reason: bad.reason } : {}) };
-  const n = parts.filter(p => p && Array.isArray(p.rows)).reduce((a, p) => a + p.rows.filter(keep).length, 0);
-  return { kind: n ? 'count' : 'none', n, partial: parts.some(p => p === 'off') };
+  const read = parts.filter(p => p && Array.isArray(p.rows));
+  const n = read.reduce((a, p) => a + p.rows.filter(keep).length, 0);
+  const partial = parts.some(p => p === 'off'), capped = read.some(p => p.rows.length >= cap);
+  if (!n && partial) return { kind: 'unknown', partial: true };
+  return { kind: n ? 'count' : 'none', n, partial, ...(capped ? { capped: true } : {}) };
 }
 // Times on screen: Dhaka time, the profile's own digits, never UTC or an ISO stamp.
 const ZONE = 'Asia/Dhaka';
 export function formatAsOf(at, profile) {
   if (!(at instanceof Date) || Number.isNaN(at.getTime())) return '';
+  // Bangla profiles use the 24-hour clock: no Latin 'AM'/'PM' in Bangla text (review of #202, NIT 5).
+  const bn = /^bn\b/i.test(profile.formatter);
   return new Intl.DateTimeFormat(profile.formatter, { numberingSystem: profile.numbering, timeZone: ZONE, day: 'numeric', month: 'short',
-    hour: 'numeric', minute: '2-digit' }).format(at);
+    hour: bn ? '2-digit' : 'numeric', minute: '2-digit', ...(bn ? { hourCycle: 'h23' } : {}) }).format(at);
 }
 export function formatDay(value, profile) {
   const d = value ? new Date(value) : null;
@@ -207,8 +215,10 @@ export function mountApp(root, options = {}) {
             hierarchy: countFigure(hier),
             businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
             sites: countFigure(hier, r => r?.kind === 'SITE'),
-            reviews: countFigure(per.map(p => p.parts.reviews)),
-            requests: countFigure(per.map(p => p.parts.my_requests), r => r?.state === 'SUBMITTED' || r?.state === 'PENDING'),
+            company: countFigure(per.map(p => p.parts.status)),
+            reviews: countFigure(per.map(p => p.parts.reviews), undefined, ROW_CAP),
+            // Only the person's own requests (kind MINE); LAPSED rows are other people's expired requests shown for expiry (review of #202, MUST 1).
+            requests: countFigure(per.map(p => p.parts.my_requests), r => r?.kind === 'MINE' && (r.state === 'SUBMITTED' || r.state === 'PENDING'), ROW_CAP),
           } };
       }
     } catch (e) { if (mine === version) failed = failureOf(e); }
@@ -266,7 +276,8 @@ export function mountApp(root, options = {}) {
     const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
     if (fig.kind === 'error') return el('div', { className: 'ap-kpi ap-kpi-error' }, name,
       el('span', { className: 'ap-kpi-note' }, el('b', { text: t('ap.fig.error') }), ' — ' + why(fig)), info(failRef(fig)));
-    const value = fig.kind === 'count' ? [el('span', { className: 'ap-kpi-n', text: num(fig.n) }), sub ? el('span', { className: 'ap-kpi-note', text: sub }) : null,
+    if (fig.kind === 'unknown') return el('div', { className: 'ap-kpi' }, name, el('span', { className: 'ap-kpi-note', text: t('ap.fig.partialNone') }));
+    const value = fig.kind === 'count' ? [el('span', { className: 'ap-kpi-n', text: num(fig.n) + (fig.capped ? '+' : '') }), sub ? el('span', { className: 'ap-kpi-note', text: sub }) : null,
       fig.partial ? el('span', { className: 'ap-kpi-note', text: t('ap.fig.partial') }) : null]
       : [el('span', { className: 'ap-kpi-note', text: t(fig.kind === 'none' ? noneKey : offKey) })];
     if (to && fig.kind !== 'off') return link(to, 'ap-kpi', name, value);
@@ -277,6 +288,9 @@ export function mountApp(root, options = {}) {
   function ownerBoard(r) {
     const page = [appBar(r, t('ap.board.title')), el('p', { className: 'ap-lead', text: t('ap.board.lead') })];
     if (!data) return [...page, stateBlock()];
+    // The status read (company name, state, test-data mark) failed: say so with the reason, like every figure (review of #202, SHOULD 3).
+    if (data.figures.company.kind === 'error') { const cf = data.figures.company;
+      page.push(el('p', { className: 'ap-company' }, el('b', { text: t('ap.companyInfo') }), ' ', el('span', { text: t('ap.fig.error') + ' — ' + why(cf) }), info(failRef(cf)))); }
     for (const c of data.companies) page.push(el('p', { className: 'ap-company' }, el('b', { text: c.name }), ' ',
       el('span', { className: 'ap-chip ap-chip-' + (c.state === 'ACTIVE' ? 'active' : 'paused'), text: t('ap.tstate.' + (c.state === 'ACTIVE' ? 'ACTIVE' : 'other')) }),
       c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
