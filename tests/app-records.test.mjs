@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { itemBarcodes, possiblyLimited, humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
+import { activeSuppliers, itemBarcodes, possiblyLimited, humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
 
 test('S6 records stay in the selected collection and site', () => {
   const rows = [{ id: 'a', kind: 'SITE' }, { id: 'b', kind: 'LOCATION', parent_id: 'a' },
@@ -66,4 +66,10 @@ test('unit rules keep current item and shared conversions separate and preserve 
     {...shared,to_uom_id:'kg'}, {...shared,kind:'ITEM'}, {...shared,item_id:undefined}];
   assert.deepEqual(itemConversions(item, rows), [shared,special]);
   assert.deepEqual(itemConversions(item, [{...special,from_uom_id:'pc',to_uom_id:'pack'}]).length, 1);
+});
+
+test('only active current suppliers can be picked for purchasing', () => {
+  const s = { id:'11111111-1111-4111-8111-111111111111', state:'ACTIVE', roles:['customer','supplier'] };
+  assert.deepEqual(activeSuppliers([s, {...s,roles:['customer'],roles_ended:['supplier']},
+    {...s,roles:[],roles_later:['supplier']}, {...s,state:'INACTIVE'}, {...s,id:null}, null]), [s]);
 });

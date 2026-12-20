@@ -96,7 +96,22 @@ def exercise(info, browser, lang, actor="manager"):
         search.fill('২০০০০০০০০০০১৭')
         expect(page.locator('.ap-rows a')).to_contain_text('২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
         layout('find-barcode')
-        assert {'items','barcodes'} <= set(posts)
+        for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
+                        ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
+                        ('buying/B16','b04_publish_rfq')]:
+            page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
+            picker = page.locator('.ap-suppliers')
+            expect(picker).to_contain_text('Synthetic Wholesale Ltd')
+            expect(picker).not_to_contain_text('Synthetic Corner Shop')
+            if op=='b04_publish_rfq':
+                picker.get_by_role('checkbox').check()
+                expect(picker.get_by_role('checkbox')).to_be_checked()
+                layout('suppliers')
+            else:
+                picker.locator('select').select_option(label='Synthetic Wholesale Ltd')
+            page.locator('.ap-sheet [type=submit]').click()
+            expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        assert {'items','barcodes','parties'} <= set(posts)
         assert not denied and not errors, (denied,errors)
         page.close()
         return

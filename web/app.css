@@ -106,3 +106,7 @@ body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
 #app.ap{overflow:visible}
 .ap-barcode{display:block;margin-top:.25rem;font-variant-numeric:tabular-nums;color:#425c56;font-weight:500}
 .ap-item-codes strong,.ap-conversion{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#154c40}.ap-item-data .ap-card{align-content:start;min-width:0}
+.ap-suppliers{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}
+.ap-supplier-list{max-height:35vh;overflow:auto}
+.ap-supplier-list label{display:flex;align-items:center;gap:.6rem;min-height:48px;overflow-wrap:anywhere}
+.ap-supplier-list input[type=checkbox]{flex:none;accent-color:#175940}

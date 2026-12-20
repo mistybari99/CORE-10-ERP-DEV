@@ -8406,6 +8406,13 @@
    "BN": "তালিকা থেকে বাছুন",
    "ENG_BNG": "Choose from the list"
   },
+  "ap.pickerLimited": {
+   "type": "status",
+   "terms": [],
+   "EN": "This list may be incomplete.",
+   "BN": "তালিকায় সব তথ্য নাও থাকতে পারে।",
+   "ENG_BNG": "List অসম্পূর্ণ হতে পারে।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

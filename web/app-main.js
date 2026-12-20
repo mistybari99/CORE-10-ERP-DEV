@@ -333,6 +333,10 @@ export function itemConversions(item, rows) {
     (row.item_id === null || row.item_id === item.id) && item.base_uom_id &&
     (row.from_uom_id === item.base_uom_id || row.to_uom_id === item.base_uom_id));
 }
+export function activeSuppliers(rows) {
+  return rows.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) &&
+    Array.isArray(row.roles) && row.roles.includes('supplier'));
+}
 export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
@@ -1007,6 +1011,44 @@ export function mountApp(root, options = {}) {
       'aria-label': hint, oninput: e => filter(e.target.value.trim().toLowerCase()) }), list];
   }
 
+  // Held forms can inspect only the reads listed for this workspace.
+  function previewChoices(b, source, host, render) {
+    const current = data;
+    const ws = b?.workspace;
+    const catalog = ws && current.catalogs.get(ws.tenant_id);
+    if (opState(catalog,source) !== 'LIVE' || catalog.ops[source].kind !== 'read') {
+      host.textContent = t('ap.noPicker');
+      return;
+    }
+    host.textContent = t('ap.loading');
+    void readPart(ws,source).then(answer => {
+      if (current !== data || !host.isConnected) return;
+      if (!answer.rows) { host.textContent = t('ws.err.unavailable'); return; }
+      const limited = possiblyLimited(source, answer.rows);
+      const controls = render(answer.rows);
+      host.replaceChildren(controls ?? el('span', { text:t(limited ? 'ap.fig.cappedUnknown' : 'ap.empty') }));
+      host.append(el('small', { text:t('ap.sharedList') }));
+      if (controls && limited) host.append(el('small', { text:t('ap.pickerLimited') }));
+    });
+  }
+
+  function supplierField(b, name, title, id) {
+    const host = el('div', { className:'ap-suppliers' });
+    previewChoices(b, 'parties', host, rows => {
+      const suppliers = activeSuppliers(rows).filter(row => publicName(row.name));
+      if (!suppliers.length) return null;
+      if (name === 'supplier_ids') {
+        return el('div', { className:'ap-supplier-list', role:'group', 'aria-labelledby':id },
+          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id}), publicName(row.name))));
+      }
+      return el('select', { 'aria-labelledby':id, 'aria-required':'true' },
+        el('option',{value:'',text:t('ap.choose')}),
+        suppliers.map(row => el('option', {value:row.id,text:publicName(row.name)})));
+    });
+    return el('div', { className:'ap-field' }, el('div',{className:'ap-field-title'},
+      el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
+  }
+
   function previewField([name, type, group], b, index, site, screen, command) {
     const production = ['PB1','PB2','PB3'].includes(screen);
     const source = production && name === 'output_item_id' ? 'items'
@@ -1015,6 +1057,9 @@ export function mountApp(root, options = {}) {
     const title = production || ['PB4','PB5','PB6','PB7'].includes(screen) ? label('ap.field.'+name,fallback)
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
+    if (['supplier_id','supplier_ids'].includes(name) && group === 1 &&
+      ['ApproveSupplierQualification','RecordSupplierQuote','PublishRFQ','AuthorizePurchase','MatchSupplierInvoice'].includes(command))
+      return supplierField(b,name,title,id);
     const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
     let control;
     if (group === 0 && ['business_id','site_id'].includes(name)) {
