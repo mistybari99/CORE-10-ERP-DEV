@@ -8910,6 +8910,146 @@
    "EN": "Places for granting permissions",
    "ENG_BNG": "Places for granting permissions"
   },
+  "ap.field.output_item_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "তৈরি পণ্য",
+   "EN": "Finished item",
+   "ENG_BNG": "Finished item"
+  },
+  "ap.field.input_lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "উপকরণ ও পরিমাণ",
+   "EN": "Ingredients and quantities",
+   "ENG_BNG": "Ingredients and quantities"
+  },
+  "ap.field.planned_yield": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রত্যাশিত উৎপাদন",
+   "EN": "Expected yield",
+   "ENG_BNG": "Expected yield"
+  },
+  "ap.field.routing_ref": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদনের ধাপ",
+   "EN": "Production route",
+   "ENG_BNG": "Production route"
+  },
+  "ap.field.bom_version_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "রেসিপির সংস্করণ",
+   "EN": "Recipe version",
+   "ENG_BNG": "Recipe version"
+  },
+  "ap.field.planned_qty": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরিকল্পিত পরিমাণ",
+   "EN": "Planned quantity",
+   "ENG_BNG": "Planned quantity"
+  },
+  "ap.field.planned_start": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর সময়",
+   "EN": "Planned start",
+   "ENG_BNG": "Planned start"
+  },
+  "ap.field.work_order_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদনের আদেশ",
+   "EN": "Production order",
+   "ENG_BNG": "Production order"
+  },
+  "ap.field.output_lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদিত পণ্য ও পরিমাণ",
+   "EN": "Outputs and quantities",
+   "ENG_BNG": "Outputs and quantities"
+  },
+  "ap.field.waste_lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "অপচয়ের বিবরণ",
+   "EN": "Waste details",
+   "ENG_BNG": "Waste details"
+  },
+  "ap.field.cost_evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "BN": "খরচের প্রমাণ",
+   "EN": "Cost evidence",
+   "ENG_BNG": "Cost evidence"
+  },
+  "ap.field.final": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদন সম্পূর্ণ",
+   "EN": "Production complete",
+   "ENG_BNG": "Production complete"
+  },
+  "ap.field.issue_ref": {
+   "type": "label",
+   "terms": [],
+   "BN": "উপকরণ ছাড়ের নথি",
+   "EN": "Material issue",
+   "ENG_BNG": "Material issue"
+  },
+  "ap.field.lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্য ও পরিমাণ",
+   "EN": "Items and quantities",
+   "ENG_BNG": "Items and quantities"
+  },
+  "ap.field.actual_at": {
+   "type": "label",
+   "terms": [],
+   "BN": "ঘটনার সময়",
+   "EN": "Time of event",
+   "ENG_BNG": "Time of event"
+  },
+  "ap.field.method_version_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "রূপান্তরের পদ্ধতি",
+   "EN": "Transformation method",
+   "ENG_BNG": "Transformation method"
+  },
+  "ap.field.loss_lines": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্ষতির বিবরণ",
+   "EN": "Loss details",
+   "ENG_BNG": "Loss details"
+  },
+  "ap.bakery.PB1": {
+   "type": "label",
+   "terms": [],
+   "BN": "তৈরি পণ্য, উপকরণ ও প্রত্যাশিত উৎপাদন দিয়ে রেসিপির সংস্করণ নির্ধারণ করুন।",
+   "EN": "Choose the finished item, ingredients and expected yield for this recipe version.",
+   "ENG_BNG": "Choose the finished item, ingredients and expected yield for this recipe version."
+  },
+  "ap.bakery.PB2": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদনের আদেশ থেকে উপকরণ ব্যবহার, উৎপাদন ও ফেরতের হিসাব দেখুন।",
+   "EN": "Follow an order through consumption, yield and returns.",
+   "ENG_BNG": "Follow an order through consumption, yield and returns."
+  },
+  "ap.bakery.PB3": {
+   "type": "label",
+   "terms": [],
+   "BN": "কোন পদ্ধতিতে কত উপকরণ থেকে কত পণ্য তৈরি হলো ও কত ক্ষতি হলো তা লিখুন।",
+   "EN": "Record how inputs became finished goods, including any loss.",
+   "ENG_BNG": "Record how inputs became finished goods, including any loss."
+  },
   "ap.saved": {
    "type": "label",
    "terms": [],

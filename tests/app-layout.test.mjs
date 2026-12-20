@@ -63,6 +63,22 @@ with sync_playwright() as p:
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
+        for code,action,shot in [('PB1','PublishRecipeBOM','recipe'),('PB2','ReleaseWorkOrder',None),('PB3','TransformLot',None)]:
+            page.goto('https://screen.invalid/#/b/'+business+'/packs/'+code)
+            page.click('a[href$="/f/'+action+'"]')
+            page.wait_for_selector('.ap-sheet')
+            assert page.locator('.ap-sheet fieldset').count()==4
+            if action in ('PublishRecipeBOM','ReleaseWorkOrder'):
+                page.select_option('.ap-sheet select:has(option[value^="44444444"])',index=1)
+            check_visible(page)
+            for width in (320,360,390,411,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
+                if shot and width in (390,1280) and os.getenv('APP_SHOTS'):
+                    page.screenshot(path=f"{os.environ['APP_SHOTS']}/{shot}-{profile}-{width}.png")
+            page.click('.ap-sheet [type=submit]')
+            page.wait_for_selector('.ap-sheet [role=status]')
+            check_visible(page)
         for task in ('buying/B15/f/b04_record_purchase_request','sales/B31/f/CommitOrder'):
             page.goto('https://screen.invalid/#/b/'+business+'/'+task)
             page.wait_for_selector('.ap-sheet')

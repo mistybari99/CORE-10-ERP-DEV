@@ -553,6 +553,8 @@ export function mountApp(root, options = {}) {
       if (!roots.length) failed = { failed: 403 };
       else if (per.every(p => p.catFail)) failed = per[0].catFail;
       else {
+        for (const {catalog} of per) for (const meta of Object.values(catalog?.ops ?? {}))
+          if (meta.action) actionNames.add(meta.action);
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
         data = { actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
@@ -752,6 +754,7 @@ export function mountApp(root, options = {}) {
     const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home), link(home, 'ap-context', place)];
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
     if (!row) return [...page, directory(r, b)];
+    if (lang.has('ap.bakery.'+row.id)) page.push(el('p',{className:'ap-lead',text:t('ap.bakery.'+row.id)}));
     if (row.id === 'O02') return [...page, asOfRow(), ...businessCards()];
     if (row.id === 'O04' || row.id === 'B02') page.push(setupTypes(b));
     if (row.id === 'O28') return [...page, directory(home)];
@@ -933,7 +936,7 @@ export function mountApp(root, options = {}) {
   }
 
   function previewField([name, type, group], b, index, site) {
-    const title = label('ws.field.' + name, t('ap.task'));
+    const title = label('ap.field.'+name,label('ws.field.' + name, t('ap.task')));
     const id = 'ap-field-' + index;
     const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
     let control;
@@ -944,10 +947,24 @@ export function mountApp(root, options = {}) {
     const picker = /^(uuid|select|choice|bool|boolean|key|array|list|object|structured|hash|values|confirm)/.test(type)
       || /(_ids?|_refs?|_key|_hash|_digest)$/.test(name);
     if (picker) {
-      const options = name === 'business_id' && b?.id ? [b] : name === 'site_id' ? b?.sites ?? [] : [];
+      const options = type === 'boolean' ? [{id:'yes',name:t('ws.yes')},{id:'no',name:t('ws.no')}] : name === 'business_id' && b?.id ? [b] : name === 'site_id' ? b?.sites ?? [] : [];
       control = el('select', { ...attrs, disabled: group === 0 || !options.length },
         el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
         options.map(x => el('option', { value: x.id, text: displayName(x.name) })));
+      if (name === 'output_item_id' && b && group !== 0) {
+        const ws = b.workspace;
+        const current = data;
+        const cat = current.catalogs.get(ws.tenant_id);
+        if (opState(cat,'items') === 'LIVE' && cat.ops.items.kind === 'read') {
+          void readPart(ws,'items').then(answer => {
+            if (current !== data || !control.isConnected) return;
+            const items = answer.rows?.filter(row => row.kind === 'ITEM' && row.state === 'ACTIVE' && UUID.test(row.id) && publicName(row.label));
+            control.replaceChildren(el('option',{value:'',text:t(items?.length ? 'ap.choose' : items ? 'ap.empty' : 'ws.err.unavailable')}));
+            for (const row of items ?? []) control.append(el('option',{value:row.id,text:publicName(row.label)}));
+            control.disabled = !items?.length;
+          });
+        }
+      }
     } else {
       const kind = profile === 'BN' ? 'text' : type === 'date' ? 'date' : ['instant','date-time','start'].includes(type) ? 'datetime-local' : 'text';
       control = el('input', { ...attrs, type: kind, inputmode: ['int','integer','decimal'].includes(type) ? 'decimal' : 'text',
