@@ -16,7 +16,9 @@ const workspaceScreens = {
 };
 const mountFrontEnd = m => {
   workspaceMount = consoleMode ? m.mountWorkspace(document.querySelector('#workspace'))
-    : m.mountApp(document.querySelector('#app'), { signOut: () => document.querySelector('#sign-out')?.click() });
+    : m.mountApp(document.querySelector('#app'), {
+      overview: ({tenant_id, scope_id}) => postSettings('overview', {tenant_id, scope_id}),
+      signOut: () => document.querySelector('#sign-out')?.click() });
   if (profile) void workspaceMount.setProfile(profile);
   if (workspaceSession) workspaceMount.connect(workspaceSession);
 };

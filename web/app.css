@@ -43,3 +43,77 @@ a.ap-kpi:hover{border-color:#2f7a4f}a.ap-kpi:focus-visible,.ap-again:focus-visib
 .ap-lead{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;max-width:none;overflow-wrap:anywhere}
 .ap-note p{max-width:none;margin:0 0 .4rem}
 @media (max-width:360px){.ap-kpis{grid-template-columns:1fr 1fr}.ap-kpi{padding:.7rem}.ap-kpi-n{font-size:1.35rem}}
+/* S3. Keep the signed-in app above the access panel on small screens. */
+body:has(#app:not([hidden])) main{max-width:none;padding:0}
+body:has(#app:not([hidden])) main>h1,body:has(#app:not([hidden])) section[aria-labelledby=access]{display:none}
+body:has(#app:not([hidden])) .bar{min-height:56px}
+#app .ap-tab{min-width:44px;font-size:clamp(.76rem,3.4vw,1rem);text-align:center;overflow-wrap:anywhere}
+.ap-crumbs{display:flex;background:#102c29;border-radius:.6rem}
+.ap-page,.ap-browser,.ap-directory,.ap-group{min-width:0;grid-template-columns:minmax(0,1fr)}
+.ap-browser,.ap-directory{display:grid;gap:1rem}
+.ap-browser .ap-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ap-browser .ap-tile{height:100%;align-content:space-between;padding:.7rem}
+.ap-browser .ap-row{align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.ap-browser .ap-chip{overflow-wrap:anywhere}
+.ap-context{display:flex;align-items:center;min-height:44px;width:fit-content;max-width:100%;padding:.4rem .85rem;background:#e2eee8;color:#154b3d;border-radius:1.5rem;overflow-wrap:anywhere}
+#app .ap-search{min-height:46px;width:100%;max-width:none;border-radius:.7rem;background:white;border:1px solid #8ba69c;padding-inline:1rem;font-size:1rem}
+@media(min-width:768px){
+ .ap-browser .ap-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ap-directory{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+@media(min-width:1150px){
+ body:has(#app:not([hidden])) main,body:has(#app:not([hidden])) header{padding-left:13rem}
+ #app .ap-tabs{inset:0 auto 0 0;width:13rem;flex-direction:column;justify-content:flex-start;padding:2rem 1rem}
+ #app .ap-tab{flex:0 0 auto;max-width:none;justify-content:flex-start;padding-inline:1rem}
+ .ap-browser .ap-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.ap-browser:has(.ap-search:not(:placeholder-shown)) .ap-tiles{display:none}
+#app .ap-bar{top:56px}
+#app.ap{background:#f6f7f4}
+/* S5. The sheet owns the scroll area while a task is open. */
+.ap-shade{position:fixed;inset:0;z-index:9;background:rgba(9,32,30,.52);display:grid;align-items:end;justify-items:center}
+.ap-sheet{display:block;background:#f6f7f4;width:min(100%,40rem);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:1.25rem 1.25rem 0 0;padding:0 .75rem calc(1rem + env(safe-area-inset-bottom))}
+#app .ap-sheet .ap-bar{top:0;padding-block:.6rem}
+#app .ap-sheet .ap-form{grid-template-columns:minmax(0,1fr);border:0;background:transparent;padding:.5rem 0}
+.ap-sheet fieldset{margin:0;min-inline-size:0;background:white;border:1px solid #c9d6d0;border-radius:.9rem;padding:.8rem}
+.ap-sheet legend{color:#205e47;font-weight:700;padding:0 .35rem}
+.ap-field-title{display:flex;align-items:center;justify-content:space-between;gap:.45rem;overflow-wrap:anywhere;flex-wrap:wrap}
+.ap-field-title label{font-weight:600;flex:1}
+.ap-field input,.ap-field select{font:inherit;font-size:1rem;min-height:46px;padding:.5rem;border-radius:.55rem;border:1px solid #90aba0;width:100%;min-width:0;background:#fff;color:#173a32}
+.ap-field select:disabled{background:#f2f4f3;color:#455952;opacity:1}
+.ap-sheet .ap-button{background:#175940;color:white;min-height:48px}
+.ap-sheet .ap-button:disabled{background:#52665d;cursor:default}
+body:has(.ap-shade){overflow:hidden}
+body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
+.ap-details{display:grid;gap:.6rem;margin:0}
+.ap-details>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-bottom:1px solid #e2eee8;padding-block:.5rem}
+.ap-details dt{color:#52665d}.ap-details dd{font-weight:600;margin:0;overflow-wrap:anywhere}
+.ap-type{border:1px solid #c9d6d0;border-radius:.7rem;background:white;padding:.25rem .9rem}
+.ap-type summary{min-height:48px;line-height:1.6;padding:.7rem 0;cursor:pointer;font-weight:650}
+.ap-type summary .ap-chip{margin-inline-start:.65rem}
+.ap-type[open]{padding-bottom:.85rem}
+.ap-sheet textarea{font:inherit;width:100%;min-height:5rem}
+.ap-sheet input[type=checkbox]{width:44px;height:44px;accent-color:#175940}
+.ap-sheet .ap-field+.ap-field{margin-top:.6rem}
+#app .ap-find{position:relative;flex:none;width:44px;height:44px;min-height:44px;background:#e2eee8;color:#154b3d;border:none;border-radius:50%;cursor:pointer}
+.ap-find::before,.ap-find::after{content:"";position:absolute}
+.ap-find::before{inset:11px auto auto 11px;border:2px solid;width:14px;height:14px;border-radius:50%}
+.ap-find::after{width:9px;height:2px;background:currentColor;transform:rotate(45deg);top:28px;left:25px}
+#app .ap-find:focus-visible{outline:3px solid #bd8515}
+#app .ap-search{scroll-margin-top:9rem}
+/* The page scrolls with the document. A nested scroll container would apply
+   the 56px header offset a second time, covering the context chip. */
+#app.ap{overflow:visible}
+.ap-barcode{display:block;margin-top:.25rem;font-variant-numeric:tabular-nums;color:#425c56;font-weight:500}
+.ap-item-codes strong,.ap-conversion{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#154c40}.ap-item-data .ap-card{align-content:start;min-width:0}
+.ap-suppliers{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}
+.ap-supplier-list{max-height:35vh;overflow:auto}
+.ap-supplier-list label{display:flex;align-items:center;gap:.6rem;min-height:48px;overflow-wrap:anywhere}
+.ap-supplier-list input[type=checkbox]{flex:none;accent-color:#175940}
+.ap-sheet .ap-request-line{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin-block:.6rem;scroll-margin-top:7rem}
+.ap-request-line textarea{border:1px solid #90aba0;padding:.5rem;border-radius:.55rem;resize:vertical}
+.ap-request-line input[aria-invalid=true]{border-color:#a32a24}
+.ap-request-line small:not([hidden]){color:#8b261c}
+.ap-line-remove{min-height:44px;font:inherit;color:#8b261c;background:white;border:1px solid;border-radius:.55rem}
+.ap-line-remove:disabled{display:none}
+.ap-sheet .ap-line-add{width:100%;margin-bottom:.5rem}

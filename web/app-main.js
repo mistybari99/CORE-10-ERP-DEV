@@ -6,7 +6,8 @@
 // Rules kept here: every list and state comes from the server (the session's workspaces, the 'hierarchy' read and the
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
-// (H-21.6 c): this file only reads, through the same /api/v1/workspace/<op> route the console uses.
+// (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
+import { actionPlan, actionSheet, synthetic } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -22,31 +23,384 @@ export const HUBS = Object.freeze([
   { id: 'INSIGHTS', screens: [] },
   { id: 'CONTROL', screens: ['overview', 'approval', 'reviews', 'requests', 'suspension', 'resource'] },
 ].map(h => Object.freeze({ ...h, screens: Object.freeze(h.screens) })));
-const HUB_IDS = new Set(HUBS.map(h => h.id));
+// Center S_Screen_map. The last column records the profile hints in the sheet.
+// Unassigned designs remain browsable under All pack designs, never inferred from a company name.
+export const MENU = [
+  ['O01', 'Home', 'status hierarchy reviews my_requests', ''],
+  ['O02', 'Business', 'hierarchy', ''],
+  ['O03', 'Setup', 'provision_business compose_profile preview_activation provision_legal_entity create_site configure_location', ''],
+  ['O04', 'Setup', 'profile compose_profile preview_activation activate_profile', ''],
+  ['O05', 'Setup', 'hierarchy provision_legal_entity', ''],
+  ['O06', 'Approvals', 'reviews review_approve review_reject review_return review_acknowledge', ''],
+  ['O07', 'Approvals', 'my_requests withdraw_request expire_request return_request adopt_request', ''],
+  ['O08', 'People', 'staff grant_places grant_authority revoke_authority grant_authority_below_root add_member delegate_authority', ''],
+  ['O09', 'People', 'roles register_role_key assign_role revoke_role', ''],
+  ['O10', 'People', 'work_context my_authority grant_authority grant_authority_below_root check_scope delegate_authority', ''],
+  ['O11', 'Shell', 'work_context switch_context', ''],
+  ['O12', 'Devices', 'devices enroll_device revoke_device', ''],
+  ['O13', 'Security', 'support grant_support revoke_support', ''],
+  ['O14', 'Settings', '', ''],
+  ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
+  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units', ''],
+  ['O17', 'Settings', '', ''],
+  ['O18', 'System', 'resource lifecycle', ''],
+  ['O19', 'System', '', ''],
+  ['O20', 'Reports', 'b04_define_consolidation_perimeter b04_generate_consolidated_close', ''],
+  ['O21', 'Group', 'b04_match_intercompany', ''],
+  ['O22', 'Money', 'treasury request_budget_approval publish_budget request_reserve_approval reserve_headroom release_commitment b04_consume_commitment', ''],
+  ['O23', 'Money', 'b04_books b04_request_period_approval b04_define_fiscal_period b04_request_chart_approval b04_publish_chart_of_accounts b04_register_chart_definition b04_publish_fx_rate', ''],
+  ['O24', 'Money', 'b04_approve_funding_plan b04_assign_restricted_fund', ''],
+  ['O25', 'Audit', '', ''],
+  ['O26', 'Backup', '', ''],
+  ['O27', 'Insight', '', ''],
+  ['O28', 'Shell', '', ''],
+  ['O29', 'Shell', '', ''],
+  ['B01', 'Home', 'hierarchy', ''],
+  ['B02', 'Setup', 'profile compose_profile preview_activation activate_profile', ''],
+  ['B03', 'Setup', 'hierarchy create_site pause_site resume_site close_site', ''],
+  ['B04', 'Setup', 'hierarchy transition_business_lifecycle', ''],
+  ['B05', 'Setup', '', ''],
+  ['B06', 'Items', 'items register_item register_item_variant register_item_alias', ''],
+  ['B07', 'Items', 'items register_item register_item_variant register_item_alias retire_master_identity', ''],
+  ['B08', 'Items', 'units publish_conversion publish_unit', ''],
+  ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
+  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact', ''],
+  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias b04_approve_supplier_qualification', ''],
+  ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
+  ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
+  ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
+  ['B15', 'Buying', 'b04_record_purchase_request', ''],
+  ['B16', 'Buying', 'b04_publish_rfq b04_record_supplier_quote', ''],
+  ['B17', 'Buying', 'b04_authorize_purchase b04_close_purchase_order', ''],
+  ['B18', 'Buying', 'b04_confirm_receipt b04_record_receipt_evidence', ''],
+  ['B19', 'Buying', 'b04_match_supplier_invoice', ''],
+  ['B20', 'Buying', 'b04_return_supplier_goods', ''],
+  ['B21', 'Buying', 'b04_resolve_advance', ''],
+  ['B22', 'Stock', '', ''],
+  ['B23', 'Stock', 'b04_confirm_receipt b04_dispatch_stock', ''],
+  ['B24', 'Stock', 'b04_approve_count_adjustment b04_record_count', ''],
+  ['B25', 'Stock', 'b04_reserve_stock b04_release_reservation', ''],
+  ['B26', 'Stock', 'b04_open_recall b04_place_quality_hold b04_record_inspection b04_release_quality', ''],
+  ['B27', 'Stock', 'b04_record_disposition', ''],
+  ['B28', 'Stock', 'b04_pack_stock', ''],
+  ['B29', 'Stock', 'b04_approve_fefo_exception', ''],
+  ['B30', 'Stock', 'b04_reverse_stock_movement', ''],
+  ['B31', 'Sales', '', ''],
+  ['B32', 'Sales', '', ''],
+  ['B33', 'Sales', '', ''],
+  ['B34', 'Sales', '', ''],
+  ['B35', 'Sales', 'b04_authorize_refund b04_record_verified_refund', ''],
+  ['B36', 'Sales', 'treasury request_credit_approval publish_credit_policy', ''],
+  ['B37', 'Sales', 'b04_recognize_receivable b04_allocate_open_item', ''],
+  ['B38', 'Sales', '', ''],
+  ['B39', 'Sales', '', ''],
+  ['B40', 'Money', 'b04_record_cash_tender b04_split_tender', ''],
+  ['B41', 'Money', 'b04_record_manual_bank_tender b04_import_bank_statement b04_match_bank_statement', ''],
+  ['B42', 'Money', 'b04_post_journal b04_reverse_journal', ''],
+  ['B43', 'Money', 'b04_close_period b04_reopen_period', ''],
+  ['B44', 'Money', 'b04_allocate_cost b04_publish_period_allocation_schedule', ''],
+  ['B45', 'Money', '', ''],
+  ['B46', 'Reports', '', ''],
+  ['B47', 'HR', '', ''],
+  ['B48', 'HR', '', ''],
+  ['B49', 'HR', '', ''],
+  ['B50', 'HR', '', ''],
+  ['B51', 'HR', '', ''],
+  ['B52', 'HR', 'b04_record_payroll_payment', ''],
+  ['B53', 'HR', '', ''],
+  ['B54', 'HR', '', ''],
+  ['B55', 'Assets', 'b04_publish_asset_book_version', ''],
+  ['B56', 'Assets', '', ''],
+  ['B57', 'Agreements', '', ''],
+  ['B58', 'Settings', 'resolve_effective_configuration', ''],
+  ['B59', 'Guide', '', ''],
+  ['S01', 'Home', 'hierarchy', ''],
+  ['S02', 'Home', 'my_requests', ''],
+  ['S03', 'Setup', 'hierarchy configure_location', ''],
+  ['S04', 'Setup', 'hierarchy pause_site resume_site close_site', ''],
+  ['S05', 'People', 'grant_authority_below_root', ''],
+  ['S06', 'Stock', '', ''],
+  ['S07', 'Stock', 'b04_confirm_receipt', ''],
+  ['S08', 'Stock', 'b04_dispatch_stock', ''],
+  ['S09', 'Stock', 'b04_move_stock_within_site', ''],
+  ['S10', 'Stock', 'b04_issue_stock', ''],
+  ['S11', 'Stock', 'b04_record_count', ''],
+  ['S12', 'Sales', 'b04_record_cash_tender b04_split_tender', ''],
+  ['S13', 'Money', 'b04_record_cash_handover b04_resolve_diversion b04_manage_cash_shift', ''],
+  ['S14', 'Devices', '', ''],
+  ['S15', 'Offline', 'offline_replay', ''],
+  ['S16', 'Settings', 'resolve_effective_configuration publish_form_version', ''],
+  ['PB1', 'Production', '', 'T01 T02 T05'],
+  ['PB2', 'Production', '', 'T01 T02 T05'],
+  ['PB3', 'Production', '', 'T01 T02 T05'],
+  ['PB4', 'Stock', '', 'T01 T02 T05'],
+  ['PB5', 'Stock', '', 'T01 T02 T05'],
+  ['PB6', 'Sales', '', 'T01 T02 T05'],
+  ['PB7', 'Production', '', 'T01 T02 T05'],
+  ['PR1', 'Sales', '', 'T02'],
+  ['PR2', 'Sales', '', 'T02'],
+  ['PR3', 'Kitchen', '', 'T02'],
+  ['PP1', 'Production', '', 'T04'],
+  ['PP2', 'Sales', '', 'T04'],
+  ['PP3', 'Stock', '', 'T03 T04'],
+  ['PRG', 'Service', '', 'T03 T04 T09'],
+  ['PM1', 'Production', '', 'T05'],
+  ['PM2', 'Production', '', 'T05'],
+  ['PM3', 'Production', '', 'T05'],
+  ['PI1', 'Import', '', 'T07'],
+  ['PI2', 'Import', '', 'T07'],
+  ['PC1', 'Project', '', 'T06'],
+  ['PC2', 'Project', '', 'T06'],
+  ['PC3', 'Project', '', 'T06'],
+  ['PC4', 'Project', '', 'T06'],
+  ['PE1', 'Online', '', 'T08'],
+  ['PE2', 'Online', '', 'T08'],
+  ['PS1', 'Service', '', 'T09'],
+  ['PS2', 'Service', '', 'T09'],
+  ['PT1', 'Tech', '', 'T10'],
+  ['PT2', 'Tech', '', 'T10'],
+  ['PA1', 'Rental', '', '-'],
+  ['PD1', 'Collection', '', 'DAIRY'],
+].map(([id, group, ops, profiles]) => ({ id, group, ops: ops.split(' ').filter(Boolean), profiles: profiles.split(' ').filter(Boolean) }));
+// Unbound designs from Center. A design can never acquire a command handler through this index.
+const DESIGN_TASKS = {
+  O03: 'ProvisionBusinessHierarchy',
+  O14: 'PublishPolicy RegisterRuleDefinition',
+  O17: 'PublishLocalePolicy',
+  O18: 'SetResourceMode EvaluateResourceBudget',
+  O20: 'ReadScopedProjection PublishReport',
+  O21: 'ChangeGroup',
+  O24: 'RegisterAgreement ApproveDistributionBasis',
+  O25: 'RecordEvidence AssignIndependentCheck ResolveDiscrepancy',
+  O26: 'CreateBackupManifest RequestExport VerifyRestore ApproveRestore PlaceLegalHold',
+  O27: 'RunScenario CreateImpactPreview PublishForecast',
+  B02: 'RetirePack',
+  B05: 'PublishBrand PublishWorkspaceLayout',
+  B19: 'RecognizeSupplierCreditNote',
+  B26: 'CloseRecall',
+  B31: 'CommitOrder CancelOrder',
+  B32: 'ApprovePrice',
+  B33: 'PublishBenefit',
+  B34: 'RecordDelivery',
+  B35: 'AcceptReturn AuthorizeRemedy',
+  B38: 'RecordLead AdvanceOpportunity BuildAudience DispatchCampaign',
+  B39: 'OpenSupportCase EscalateSupportCase',
+  B45: 'CalculateTax ClassifyTaxLine PrepareTaxWorkpaper',
+  B46: 'PublishMetricDefinition PublishReport RefreshProjection',
+  B47: 'RegisterWorker LinkWorkerIdentity PublishEmploymentVersion',
+  B48: 'RecordPunch DeriveAttendance RecordWorkTime',
+  B49: 'PublishShift PublishWorkCalendar AssignCoverage',
+  B50: 'PublishLeavePolicy ApproveLeave AccrueLeave',
+  B51: 'ApproveOvertime ApproveWorkforceAdvance',
+  B52: 'PublishCompensationVersion CalculatePayRun FreezePayRun',
+  B53: 'OpenRecruitment RecordTrainingEvidence RecordPerformanceReview',
+  B54: 'StartExitClearance ProposeFinalSettlement',
+  B55: 'RegisterAsset AssignAsset RetireAsset',
+  B56: 'PublishMaintenancePlan RecordMaintenance RecordWarrantyClaim',
+  B57: 'RegisterAgreement CalculateRoyalty BindFranchiseOutlet',
+  B59: 'GenerateGuide',
+  S05: 'AssignWorkerSite',
+  S12: 'CommitOrder',
+  S14: 'IngestDeviceReading',
+  S16: 'PublishLocalePolicy',
+  PB1: 'PublishRecipeBOM',
+  PB2: 'ReleaseWorkOrder ConsumeInputs RecordYield ReturnInputs',
+  PB3: 'TransformLot',
+  PB6: 'CommitOrder RecordDelivery AuthorizeRemedy',
+  PB7: 'CompleteTrial',
+  PR1: 'PublishMenu',
+  PR2: 'ManageTableSession MergeGuestChecks PartitionGuestCheck',
+  PR3: 'DispatchKitchenTicket TransitionKitchenTicketLine VoidPreparedOrder',
+  PP1: 'PublishRecipeBOM TransformLot',
+  PP2: 'RecordDealerRebate',
+  PP3: 'RecordWarrantyClaim',
+  PRG: 'IntakeRepair ReturnCustomerProperty RegisterServiceJob AcceptService',
+  PM1: 'PublishRecipeBOM ScheduleOperation',
+  PM2: 'ReleaseWorkOrder RecordOperationProgress RecordDowntime ConsumeInputs RecordYield',
+  PM3: 'RecordSubcontractIssue RecordSubcontractReceipt',
+  PI1: 'RecordCustomsStatus',
+  PC1: 'RegisterProject RecordProjectDocument CloseProject',
+  PC2: 'PublishBOQ ApproveVariation',
+  PC3: 'CertifyProgress RecordMilestoneEvidence ReleaseRetention',
+  PC4: 'ReturnProjectMaterial',
+  PE1: 'PublishChannelPage RollbackChannelPage',
+  PE2: 'CommitOrder RecordDelivery',
+  PS1: 'RegisterServiceJob PublishQuote ScheduleService RecordWorkTime AcceptService',
+  PS2: 'RecordFieldActivity',
+  PT1: 'GrantCustomerEntitlement RenewCustomerContract AmendCustomerSubscription',
+  PT2: 'OpenSupportCase EscalateSupportCase',
+  PA1: 'BookAsset DispatchRentalAsset AcceptAssetReturn RegisterLeaseTerms',
+  PD1: 'RegisterGrowerContract ReconcileGrowerSettlement',
+  O19: 'AccrueIncentive AdoptWorkshopRelease AmendPayRun ApproveEligiblePurge AuthorizeDriveScope CancelLeave CarryLeaveBalance ChangeEntitlement ConfigureProviderConnection DispatchProviderIntent EvaluateObligation EvaluateReleaseGate ExportAndOffboard ExportDocumentRevision ExtendRecallScope IssuePlatformInvoice ManageRoomFolio OpenEvidenceIntent PrepareMarketingContributionBasis PreviewPurge ProposeBridge ProposeDecision ProposeRegulatedPack ProposeReplenishment ProposeRetentionPolicy ProvisionTenant PublishCropPlan PublishDonorReport PublishFranchiseTerms PublishPlatformPlan PublishProjectBillingBasis PublishVerifiedRule ReconcileAmbiguousUpload ReconcileFranchiseSettlement ReconcileProviderAttempt RecordAssetDowntime RecordAssetMeterReading RecordCandidateDecision RecordComplianceEvidence RecordConsent RecordDonation RecordMarketingContribution RecordMigrationReceipt RecordParityEvidence RecordPartnerEvidence RecordPlatformSettlement RecordRecallDisposition RecordRegulatoryCertification RecordScenarioReviewAndMonitor RecordVehicleService RegisterAdapterVersion RegisterBaselineEvidence RegisterCapability RegisterCapabilityBlueprint RegisterEvidenceArtifact RegisterFixture ReleaseLegalHold RequestAIAnalysis RequestAction RequestPartialDayLeave RequestUpgradeApproval ResetFixture RevokeCustomerEntitlement RevokeWorkerIdentity SubmitFilingIntent TransitionActivationLane TransitionCapabilityAssignment TransitionFranchiseOutlet TransitionPayRun TransitionPlatformSubscription VerifyCallback VerifyExchangeAdapter',
+};
+const designsFor = screen => (DESIGN_TASKS[screen] ?? '').split(' ').filter(Boolean);
+const HUB_IDS = new Set(['MORE', 'PACKS', ...HUBS.map(h => h.id), ...MENU.map(x => x.group.toUpperCase())]);
+export function menuFor(level, type, packs = false) {
+  return MENU.filter(x => packs ? level === 'b' && x.id.startsWith('P')
+    : x.id[0] === level.toUpperCase() || (level === 'b' && x.profiles.includes(typeOf(type))));
+}
+// The Center currently supplies profile associations. No pack is activated by viewing its design.
+export const PROFILE_TYPES = ['T01','T02','T03','T04','T05','T06','T07','T08','T09','T10','DAIRY','IMG'];
+const PACK_ACTIONS = {
+  PB1: 'PublishRecipeBOM',
+  PB2: 'ReleaseWorkOrder ConsumeInputs RecordYield ReturnInputs',
+  PB3: 'TransformLot',
+  PB4: 'TraceLotGenealogy EnableTracking',
+  PB5: 'DispatchStock ConfirmReceipt',
+  PB6: 'CommitOrder RecordDelivery AuthorizeRemedy',
+  PB7: 'CompleteTrial',
+  PR1: 'PublishMenu',
+  PR2: 'ManageTableSession MergeGuestChecks PartitionGuestCheck',
+  PR3: 'DispatchKitchenTicket TransitionKitchenTicketLine VoidPreparedOrder',
+  PP1: 'PublishRecipeBOM ValidateMaterialCompatibility TransformLot',
+  PP2: 'RecordDealerRebate',
+  PP3: 'RecordWarrantyClaim',
+  PRG: 'IntakeRepair ReturnCustomerProperty RegisterServiceJob AcceptService',
+  PM1: 'PublishRecipeBOM ScheduleOperation',
+  PM2: 'ReleaseWorkOrder RecordOperationProgress RecordDowntime ConsumeInputs RecordYield',
+  PM3: 'RecordSubcontractIssue RecordSubcontractReceipt',
+  PI1: 'RegisterTradeShipment RecordTradeDocument RegisterBankInstrument RecordCustomsStatus',
+  PI2: 'AllocateLandedCost PublishFXRate',
+  PC1: 'RegisterProject RecordProjectDocument CloseProject',
+  PC2: 'PublishBOQ ApproveVariation',
+  PC3: 'CertifyProgress RecordMilestoneEvidence ReleaseRetention',
+  PC4: 'IssueStock ReturnProjectMaterial',
+  PE1: 'PublishChannelPage RollbackChannelPage',
+  PE2: 'CommitOrder ReserveStock RecordDelivery MatchSettlement',
+  PS1: 'RegisterServiceJob PublishQuote ScheduleService RecordWorkTime AcceptService',
+  PS2: 'RecordFieldActivity',
+  PT1: 'GrantCustomerEntitlement RenewCustomerContract AmendCustomerSubscription',
+  PT2: 'OpenSupportCase EscalateSupportCase',
+  PA1: 'BookAsset DispatchRentalAsset AcceptAssetReturn RegisterLeaseTerms',
+  PD1: 'CertifyGrowerDelivery RegisterGrowerContract ReconcileGrowerSettlement',
+};
+export function screenOps(catalog, row) {
+  const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
+  const ops = new Set(row.ops);
+  if (actions.size) {
+    for (const source of [catalog?.ops, catalog?.explore?.ops]) {
+      for (const [op, meta] of Object.entries(source ?? {}))
+        if (meta?.kind === 'command' && actions.has(meta.action)) ops.add(op);
+    }
+  }
+  return [...ops].filter(op => opState(catalog, op));
+}
+const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
+export function screenState(catalog, row) {
+  if (row.id === 'O14') return catalog?.approvalOverview ? 'LIVE' : 'BUILT';
+  if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
+  const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
+  // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.
+  if (['PB4','PB5'].includes(row.id) && state === 'BUILT' &&
+      screenOps(catalog,row).some(op => Object.hasOwn(catalog?.explore?.ops ?? {},op))) return 'BUILT';
+  // A held shared operation alone does not establish that a pack is built.
+  return row.id.startsWith('P') && state !== 'LIVE' ? 'DESIGN' : state;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OP = /^[a-z][a-z0-9_]{0,63}$/;
+
+// Some SQL labels contain a location, account or chart code rather than a name.
+// Display server-supplied names only. Raw identifiers stay in the information disclosure.
+export function readableName(value, bangla = false, actions = new Set()) {
+  if (typeof value !== 'string' || !value.trim() ||
+    /[\da-f]{8}-[\da-f]{4}-|\d{4}-\d\d-\d\d|\bUTC\b|\b(?:WH-|FAC-|T)\d+\b|\bapi\.|_/i.test(value) ||
+    value.split(/[^a-zA-Z0-9]+/).some(word => actions.has(word))) return null;
+  return bangla ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value;
+}
+export function humanLabel(op, row) {
+  const kinds = { hierarchy: ['BUSINESS','ENTITY','SITE'], items: ['ITEM'], treasury: ['ENTITY','CREDIT'], b04_books: ['ENTITY'] };
+  return kinds[op]?.includes(row.kind) ? row.label : null;
+}
+
+// Parameterless list contracts only. The server must independently list the operation as a live read.
+const LIST_READS = new Set(['status','hierarchy','reviews','my_requests','staff','grant_places','support','lifecycle',
+  'resource','configuration','profile','parties','items','units','barcodes','forms','duplicates','openings','roles',
+  'devices','work_context','treasury','b04_books']);
+const latinDigits = text => text.replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+const numericBarcode = row => row?.kind === 'BARCODE' && typeof row.code === 'string' && /^\d{1,160}$/.test(row.code);
+export function itemBarcodes(rows) {
+  const byItem = new Map();
+  for (const row of rows) {
+    if (!numericBarcode(row) || row.state !== 'ACTIVE' || !UUID.test(row.item_id)) continue;
+    if (!byItem.has(row.item_id)) byItem.set(row.item_id, new Set());
+    byItem.get(row.item_id).add(row.code);
+  }
+  return byItem;
+}
+// ui_item_master marks current rules in each scope. Do not infer precedence or inverse rates.
+export function itemConversions(item, rows) {
+  return rows.filter(row => row?.kind === 'CONVERSION' && row.in_effect === true &&
+    (row.item_id === null || row.item_id === item.id) && item.base_uom_id &&
+    (row.from_uom_id === item.base_uom_id || row.to_uom_id === item.base_uom_id));
+}
+// Migration 103 accepts canonical positive decimal strings, never binary floats.
+export function requestGoods(rows) {
+  const units = new Map(rows.filter(row => row?.kind === 'UNIT' && Number.isInteger(row.unit_precision) &&
+    row.unit_precision >= 0 && row.unit_precision <= 12).map(row => [row.id,row.unit_precision]));
+  return rows.filter(row => row?.kind === 'ITEM' && row.item_kind === 'GOODS' && row.state === 'ACTIVE')
+    .map(row => ({...row, precision:units.get(row.base_uom_id) ?? null}));
+}
+export function validRequestQuantity(value, precision = 12) {
+  if (typeof value !== 'string') return false;
+  const text = latinDigits(value);
+  return Number.isInteger(precision) && (text.split('.')[1]?.length ?? 0) <= precision &&
+    text !== '0' && /^(0|[1-9][0-9]{0,25})(\.[0-9]{0,11}[1-9])?$/.test(text);
+}
+export function activeSuppliers(rows) {
+  return rows.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) &&
+    Array.isArray(row.roles) && row.roles.includes('supplier'));
+}
+export function listRows(rows, r) {
+  return rows.filter(row => {
+    if (!row || typeof row !== 'object') return false;
+    if (r.op === 'items') return row.kind === 'ITEM';
+    if (r.op === 'units') return ['UNIT','CONVERSION'].includes(row.kind);
+    if (r.op === 'barcodes') return row.kind === 'BARCODE';
+    if (r.op === 'parties' && ['B10','B11'].includes(r.screen))
+      return Array.isArray(row.roles) && row.roles.some(role => String(role).toUpperCase() === (r.screen === 'B10' ? 'CUSTOMER' : 'SUPPLIER'));
+    if (r.op === 'hierarchy') {
+      if (r.site) return (r.screen !== 'S03' && row.id === r.site) || (row.kind === 'LOCATION' && row.parent_id === r.site);
+      if (r.business) return row.id === r.business || (row.kind === 'SITE' && row.parent_id === r.business);
+      return row.kind !== 'PROFILE';
+    }
+    if (r.op === 'my_requests') return row.kind === 'MINE';
+    return true;
+  });
+}
+// Preserve exact decimals from the database. No coercion to Number, rounding or assumed currency.
+export function amountText(amount, currency, bn) {
+  if (typeof amount !== 'string' || !/^-?\d+(\.\d+)?$/.test(amount) || !/^[A-Z]{3}$/.test(currency ?? '')) return null;
+  const [whole, fraction] = amount.replace(/^-/, '').split('.');
+  const prefix = whole.slice(0,-3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  const value = (amount.startsWith('-') ? '−' : '') + (prefix ? prefix + ',' : '') + whole.slice(-3)
+    + (fraction ? '.' + fraction : '');
+  return (currency === 'BDT' ? '৳' : currency + ' ') + (bn ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value);
+}
 
 // Address -> place. Anything that does not parse is the owner board (never an error page for a typed address).
 export function parseRoute(hash) {
   const s = String(hash ?? '').replace(/^#\/?/, '').split('/').filter(Boolean);
   const home = { level: 'o' };
-  if (s[0] !== 'b' || !UUID.test(s[1] ?? '')) return home;
-  const r = { level: 'b', business: s[1] };
-  let i = 2;
+  if (s[0] !== 'o' && (s[0] !== 'b' || !UUID.test(s[1] ?? ''))) return home;
+  const r = s[0] === 'o' ? home : { level: 'b', business: s[1] };
+  let i = r.level === 'o' ? 1 : 2;
   // #/b/{id}/s alone is the Sites tab (B03): the business's own site list, not a copy of the business board (S1 NIT).
-  if (s[i] === 's' && s.length === i + 1) return { ...r, view: 'sites' };
-  if (s[i] === 's') { if (!UUID.test(s[i + 1] ?? '')) return r; r.level = 's'; r.site = s[i + 1]; i += 2; }
+  if (r.level === 'b' && s[i] === 's' && s.length === i + 1) return { ...r, view: 'sites' };
+  if (r.level === 'b' && s[i] === 's') { if (!UUID.test(s[i + 1] ?? '')) return r; r.level = 's'; r.site = s[i + 1]; i += 2; }
   const hub = (s[i] ?? '').toUpperCase();
   if (!HUB_IDS.has(hub)) return r;
   r.hub = hub; i += 1;
-  if (s[i] === 'f' && OP.test(s[i + 1] ?? '')) r.op = s[i + 1];
+  if (MENU.some(x => x.id === s[i])) r.screen = s[i++];
+  if (r.level === 'o' && UUID.test(s[i] ?? '')) r.tenant = s[i++];
+  if (s[i] === 'f' && (OP.test(s[i + 1] ?? '') || designsFor(r.screen).includes(s[i + 1]))) r.op = s[i + 1];
+  if (r.op && UUID.test(s[i + 2] ?? '')) r.record = s[i + 2];
   return r;
 }
 export function routeHash(r) {
-  if (!r || r.level === 'o' || !r.business) return '#/o';
+  if (!r || (r.level !== 'o' && !r.business)) return '#/o';
   if (r.view === 'sites' && r.level === 'b' && !r.hub) return '#/b/' + r.business + '/s';
-  let h = '#/b/' + r.business + (r.site ? '/s/' + r.site : '');
-  if (r.hub) h += '/' + r.hub.toLowerCase() + (r.op ? '/f/' + r.op : '');
+  let h = r.level === 'o' ? '#/o' : '#/b/' + r.business + (r.site ? '/s/' + r.site : '');
+  if (r.hub) h += '/' + r.hub.toLowerCase() + (r.screen ? '/' + r.screen : '') + (r.tenant ? '/' + r.tenant : '') + (r.op ? '/f/' + r.op + (r.record ? '/' + r.record : '') : '');
   return h;
 }
 
@@ -93,6 +447,16 @@ export function businessesOf(results) {
   }
   return list;
 }
+// Distinct command routes across company catalogs. Reads and explore-only entries never count.
+export function availableCommands(catalogs) {
+  const names = new Set();
+  for (const catalog of catalogs) {
+    if (!catalog?.ops) return { kind: 'off' };
+    for (const [op, meta] of Object.entries(catalog.ops))
+      if (meta.kind === 'command' && opState(catalog, op) === 'LIVE') names.add(op);
+  }
+  return names.size ? { kind: 'count', n: names.size } : { kind: 'none' };
+}
 const SITE_STATES = ['ACTIVE', 'PAUSED', 'CLOSED'];
 export function siteCounts(b) {
   const c = { total: b.sites.length, ACTIVE: 0, PAUSED: 0, CLOSED: 0, other: 0 };
@@ -110,6 +474,23 @@ export const READS = Object.freeze(['hierarchy', 'status', 'reviews', 'my_reques
 // A zero where some part is not live is not a real zero: 'unknown' (review of #202, SHOULD 2). A read the server caps (ui_review_queue and
 // ui_my_requests return at most 200 rows) that comes back full gives a floor, shown as 'n+', never an exact number (SHOULD 4).
 export const ROW_CAP = 200;
+// SQL limits in 068–071, 073 and 078 apply before role, kind or text filtering.
+// A full response may be complete, so never claim more rows definitely exist.
+const listLimits = new Map(Object.entries({
+  duplicates: 200, openings: 200, lifecycle: 200, configuration: 500, profile: 1000, parties: 500,
+  items: 2000, units: 2000, barcodes: 2000, reviews: ROW_CAP, my_requests: ROW_CAP
+}));
+// 067, 071, 074, 101 and 102 bound individual kinds within a mixed response.
+const kindLimits = new Map([
+  ['staff', { MEMBER: 500, GRANT: 500 }], ['forms', { CAPTURE: 200 }],
+  ['treasury', { APPROVAL: 200 }], ['b04_books', { APPROVAL: 200 }], ['hierarchy', { EVIDENCE: 200 }]
+]);
+export function possiblyLimited(op, rows, route = {}) {
+  if (op === 'hierarchy' && (route.business || route.site)) return false;
+  if (listLimits.has(op)) return rows.length >= listLimits.get(op);
+  return Object.entries(kindLimits.get(op) ?? {}).some(([kind, cap]) =>
+    rows.filter(row => row?.kind === kind).length >= cap);
+}
 export function countFigure(parts, keep = () => true, cap = Infinity) {
   if (!parts.length || parts.every(p => p === 'off')) return { kind: 'off' };
   const bad = parts.find(p => p && typeof p === 'object' && 'failed' in p);
@@ -117,6 +498,7 @@ export function countFigure(parts, keep = () => true, cap = Infinity) {
   const read = parts.filter(p => p && Array.isArray(p.rows));
   const n = read.reduce((a, p) => a + p.rows.filter(keep).length, 0);
   const partial = parts.some(p => p === 'off'), capped = read.some(p => p.rows.length >= cap);
+  if (!n && capped) return { kind: 'unknown', partial, capped: true };
   if (!n && partial) return { kind: 'unknown', partial: true };
   return { kind: n ? 'count' : 'none', n, partial, ...(capped ? { capped: true } : {}) };
 }
@@ -135,7 +517,7 @@ export function formatDay(value, profile) {
   return new Intl.DateTimeFormat(profile.formatter, { numberingSystem: profile.numbering, timeZone: ZONE, day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 }
 // The business type from its profile key (the Master profiles T01-T10 and DAIRY); any other key is 'other type', its key behind the info button.
-const TYPE = /^(T0[1-9]|T10|DAIRY)(?![A-Za-z0-9])/;
+const TYPE = /^(T0[1-9]|T10|DAIRY|IMG)(?![A-Za-z0-9])/;
 export const typeOf = key => key ? (TYPE.exec(key)?.[1] ?? 'other') : 'none';
 
 const el = (tag, props = {}, ...kids) => {
@@ -151,6 +533,9 @@ const el = (tag, props = {}, ...kids) => {
 
 const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
 export function mountApp(root, options = {}) {
+  let attempts = new Map();
+  let registry = null;
+  let actionNames = new Set();
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
   let loading = null, failed = null, version = 0;
@@ -165,7 +550,10 @@ export function mountApp(root, options = {}) {
   }
   async function fetchBundles() {
     const get = async path => { const r = await fetch(path, { cache: 'no-store' }); if (!r.ok) throw new Error('locale'); return r.json(); };
-    const [app, ws] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json')]);
+    const [app, ws, preview] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json'),
+      get('/preview-registry.json').catch(() => null)]);
+    registry = preview;
+    actionNames = new Set([...Object.keys(preview?.commands ?? {}), ...Object.values(preview?.operations ?? {}).map(x => x.action)]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
     // One bundle: the app's own texts and profiles, plus the reviewed screen and task names of the workspace bundle.
     bundles = { ...app, terms: { ...ws.terms, ...app.terms }, messages: { ...ws.messages, ...app.messages } };
@@ -173,9 +561,9 @@ export function mountApp(root, options = {}) {
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
-  async function read(ws, op) {
+  async function read(ws, op, input = {}) {
     let r;
-    try { r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input: {} }) }); }
+    try { r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input }) }); }
     catch { r = { status: 0, body: null }; }
     if (r?.status === 200 && r.body && typeof r.body === 'object') return r.body;
     const b = r?.body && typeof r.body === 'object' ? r.body : {};
@@ -185,6 +573,21 @@ export function mountApp(root, options = {}) {
   async function readPart(ws, op) {
     try { const body = await read(ws, op); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
     catch (e) { return failureOf(e); }
+  }
+  async function authorityRows(ws,catalog) {
+    const client = session;
+    const actions = [...new Set(Object.values(catalog.screens ?? {}).flatMap(s => s.authority ?? []))];
+    const rows = [];
+    try {
+      for (let i=0; i<actions.length; i+=64) {
+        if (session !== client) return {failed:0};
+        const requested = actions.slice(i,i+64);
+        const answer = await read(ws,'my_authority',{actions:requested});
+        if (!Array.isArray(answer.rows)) return {failed:200,code:'shape'};
+        rows.push(...answer.rows.filter(row => requested.includes(row.action_key)));
+      }
+    } catch (e) { return failureOf(e); }
+    return { rows };
   }
   async function load() {
     const mine = ++version;
@@ -205,14 +608,17 @@ export function mountApp(root, options = {}) {
       if (!roots.length) failed = { failed: 403 };
       else if (per.every(p => p.catFail)) failed = per[0].catFail;
       else {
+        for (const {catalog} of per) for (const meta of Object.values(catalog?.ops ?? {}))
+          if (meta.action) actionNames.add(meta.action);
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
-        data = { asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+        data = { actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
           companies: per.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
             .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
           figures: {
             hierarchy: countFigure(hier),
+            available: availableCommands(per.map(p => p.catalog)),
             businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
             sites: countFigure(hier, r => r?.kind === 'SITE'),
             company: countFigure(per.map(p => p.parts.status)),
@@ -238,8 +644,18 @@ export function mountApp(root, options = {}) {
     return el('span', { className: 'ap-infobox' }, b, box);
   };
   const label = (key, fallback) => lang?.has(key) ? t(key) : fallback;
+  const opLabel = op => {
+    if (lang.has('ap.read.'+op)) return t('ap.read.'+op);
+    const read = { status: 'overview', my_authority: 'staff', grant_places: 'staff', lifecycle: 'suspension',
+      my_requests: 'requests', hierarchy: 'business', work_context: 'workplace', treasury: 'b04_treasury', b04_books: 'b04_ledger' };
+    return label('ws.op.' + op, label('ws.screen.' + (read[op] ?? op), t('ap.task')));
+  };
   const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
   const num = n => lang.formatCount(n);
+  const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
+    ? t('ap.unit.'+unit) : publicName(unit);
+  const publicName = name => readableName(name,profile === 'BN',actionNames);
+  const displayName = (name, fallback = 'ap.task') => publicName(name) || t(fallback);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
   const why = f => t('ap.why.' + ([401, 403, 409].includes(f.status ?? f.failed) ? (f.status ?? f.failed) : 'other'));
   const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
@@ -251,32 +667,36 @@ export function mountApp(root, options = {}) {
     return el('div', { className: 'ap-bar' },
       back ? link(back, 'ap-back', el('span', { 'aria-hidden': 'true', text: '‹' }), el('span', { className: 'ap-sr', text: t('ap.back') })) : null,
       el('h2', { className: 'ap-title', text: title }),
+      !r.op && data ? el('button', { type:'button',className:'ap-find','aria-label':t('ap.screen.O28'),
+        onclick:() => {
+          const search = root.querySelector?.('.ap-search');
+          if (search) { search.scrollIntoView({block:'center'}); search.focus(); }
+          else go({level:r.level,business:r.business,site:r.site,hub:'MORE'});
+        } }) : null,
       el('button', { type: 'button', className: 'ap-signout', text: t('ap.signOut'), onclick: () => options.signOut?.() }));
   }
   function bottomBar(r) {
-    const b = r.business;
-    const tabs = b ? [
-      ['home', { level: 'o' }, r.level === 'o'],
-      ['business', { level: 'b', business: b }, r.level === 'b' && !r.hub && r.view !== 'sites'],
-      ['sites', { level: 'b', business: b, view: 'sites' }, (r.view === 'sites' || r.level === 's') && !r.hub],
-      ['menu', { level: r.site ? 's' : 'b', business: b, site: r.site, hub: r.hub ?? 'BUSINESS' }, !!r.hub],
-    ] : [['home', { level: 'o' }, true]];
-    return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') },
-      tabs.map(([k, to, on]) => el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash(to), 'aria-current': on ? 'page' : null, text: t('ap.nav.' + k) })));
+    const home = { level: r.level, business: r.business, site: r.site };
+    const tabs = r.level === 'o' ? ['home','business','approvals','reports','more'] : ['home','sales','stock','money','more'];
+    return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') }, tabs.map(k => {
+      const hub = k === 'home' ? undefined : k.toUpperCase();
+      return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
+        'aria-current': r.hub === hub && !r.view ? 'page' : null, text: t('ap.nav.' + k) });
+    }));
   }
   function stateBlock() {
     if (failed) return failNote(failed, true);
     return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
   // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
-  const asOfRow = () => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(data.asOf, prof()) }) }),
+  const asOfRow = (at = data.asOf) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
     el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: refresh }));
   // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
   function kpi(labelKey, fig, { to, noneKey, sub, offKey = 'ap.fig.off', ref } = {}) {
     const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
     if (fig.kind === 'error') return el('div', { className: 'ap-kpi ap-kpi-error' }, name,
       el('span', { className: 'ap-kpi-note' }, el('b', { text: t('ap.fig.error') }), ' — ' + why(fig)), info(failRef(fig)));
-    if (fig.kind === 'unknown') return el('div', { className: 'ap-kpi' }, name, el('span', { className: 'ap-kpi-note', text: t('ap.fig.partialNone') }));
+    if (fig.kind === 'unknown') return el('div', { className: 'ap-kpi' }, name, el('span', { className: 'ap-kpi-note', text: t(fig.capped ? 'ap.fig.cappedUnknown' : 'ap.fig.partialNone') }));
     const value = fig.kind === 'count' ? [el('span', { className: 'ap-kpi-n', text: num(fig.n) + (fig.capped ? '+' : '') }), sub ? el('span', { className: 'ap-kpi-note', text: sub }) : null,
       fig.partial ? el('span', { className: 'ap-kpi-note', text: t('ap.fig.partial') }) : null]
       : [el('span', { className: 'ap-kpi-note', text: t(fig.kind === 'none' ? noneKey : offKey) })];
@@ -291,71 +711,179 @@ export function mountApp(root, options = {}) {
     // The status read (company name, state, test-data mark) failed: say so with the reason, like every figure (review of #202, SHOULD 3).
     if (data.figures.company.kind === 'error') { const cf = data.figures.company;
       page.push(el('p', { className: 'ap-company' }, el('b', { text: t('ap.companyInfo') }), ' ', el('span', { text: t('ap.fig.error') + ' — ' + why(cf) }), info(failRef(cf)))); }
-    for (const c of data.companies) page.push(el('p', { className: 'ap-company' }, el('b', { text: c.name }), ' ',
+    for (const c of data.companies) page.push(el('p', { className: 'ap-company' }, el('b', { text: displayName(c.name,'ap.companyInfo') }), ' ',
       el('span', { className: 'ap-chip ap-chip-' + (c.state === 'ACTIVE' ? 'active' : 'paused'), text: t('ap.tstate.' + (c.state === 'ACTIVE' ? 'ACTIVE' : 'other')) }),
       c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
     page.push(asOfRow());
     const f = data.figures;
+    const owner = (hub, screen) => ({ level: 'o', hub, screen });
     page.push(el('div', { className: 'ap-kpis' },
-      kpi('ap.kpi.businesses', f.businesses, { noneKey: 'ap.board.none' }),
-      kpi('ap.kpi.sites', f.sites, { noneKey: 'ap.fig.none.sites' }),
-      kpi('ap.kpi.reviews', f.reviews, { noneKey: 'ap.fig.none.reviews' }),
-      kpi('ap.kpi.requests', f.requests, { noneKey: 'ap.fig.none.requests' }),
+      kpi('ap.kpi.businesses', f.businesses, { to: owner('BUSINESS','O02'), noneKey: 'ap.board.none' }),
+      kpi('ap.kpi.sites', f.sites, { to: owner('BUSINESS','O02'), noneKey: 'ap.fig.none.sites' }),
+      kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
+      kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' }),
+      kpi('ap.available', f.available, { to: owner('SYSTEM','O19'), noneKey: 'ap.noneAvailable' }),
       kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
-    page.push(el('h3', { className: 'ap-h', text: t('ap.board.businesses') }));
+    return [...page, ...businessCards()];
+  }
+  function businessCards() {
+    const f = data.figures;
+    const page = [el('h3', { className: 'ap-h', text: t('ap.board.businesses') })];
     if (f.hierarchy.kind === 'error') return [...page, failNote(f.hierarchy)];
     if (f.hierarchy.kind === 'off') return [...page, el('p', { className: 'ap-note', text: t('ap.fig.off') })];
     const list = data.businesses;
     if (!list.length) page.push(el('p', { className: 'ap-note', text: t('ap.board.none') }));
     page.push(el('ul', { className: 'ap-cards' }, list.map(b => el('li', {},
       link({ level: 'b', business: b.id }, 'ap-card',
-        el('span', { className: 'ap-card-name', text: b.name }),
+        el('span', { className: 'ap-card-name', text: displayName(b.name,'ap.screen.B01') }),
         el('span', { className: 'ap-card-meta' }, bchip(b.state), el('span', { text: typeText(b) }),
           el('span', { text: b.sites.length ? t('ap.count.sites', { n: b.sites.length }) : t('ap.fig.none.sites') })),
-        b.entity ? el('span', { className: 'ap-card-note', text: t('ap.entity', { name: b.entity }) }) : null,
+        b.entity ? el('span', { className: 'ap-card-note', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
         el('span', { className: 'ap-card-note', text: t('ap.board.figures') }))))));
     return page;
   }
-  function hubTiles(r, catalog) {
-    return el('ul', { className: 'ap-tiles' }, HUBS.map(h => {
-      const state = hubState(catalog, h.id);
-      const n = hubOps(catalog, h.id).reduce((a, g) => a + g.ops.length, 0);
-      return el('li', {}, link({ ...r, hub: h.id, op: undefined }, 'ap-tile', el('span', { className: 'ap-tile-name', text: t('ap.hub.' + h.id) }),
-        el('span', { className: 'ap-card-meta' }, chip(state), n ? el('span', { text: t('ap.count.tasks', { n }) }) : null)));
-    }));
+  function directory(r, b) {
+    const home = { level: r.level, business: r.business, site: r.site };
+    const packs = r.hub === 'PACKS';
+    const screens = menuFor(r.level, b?.type, packs);
+    const groups = new Map();
+    for (const row of screens) {
+      if (!groups.has(row.group)) groups.set(row.group, []);
+      groups.get(row.group).push(row);
+    }
+    const catalogs = b ? [data.catalogs.get(b.workspace.tenant_id)] : [...data.catalogs.values()];
+    const state = rows => bestState(rows.flatMap(row => catalogs.map(cat => screenState(cat, row))));
+    const list = el('div', { className: 'ap-directory' });
+    const search = el('input', { className: 'ap-search', type: 'search', placeholder: t('ap.screen.O28'),
+      'aria-label': t('ap.screen.O28'), oninput: e => render(e.target.value.trim().toLowerCase()) });
+    function render(query) {
+      const sections = [];
+      for (const [group, rows] of groups) {
+        const hub = group.toUpperCase();
+        if (!query && r.hub && !['MORE','PACKS'].includes(r.hub) && r.hub !== hub) continue;
+        const title = t('ap.group.' + group);
+        const matches = rows.filter(row => (title + ' ' + t('ap.screen.' + row.id)).toLowerCase().includes(query));
+        if (!matches.length) continue;
+        const links = matches.map(row => {
+          const target = ['O01','B01','S01'].includes(row.id) ? home : row.id === 'B03' ? { ...home, view: 'sites' }
+            : { ...home, hub: packs ? 'PACKS' : hub, screen: row.id };
+          return el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), chip(state([row]))));
+        });
+        sections.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: title }),
+          el('ul', { className: 'ap-rows' }, links)));
+      }
+      list.replaceChildren(...(sections.length ? sections : [el('p', { text: t('ap.empty') })]));
+    }
+    render('');
+    const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
+      el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), chip(state(rows)))));
+    return el('div', { className: 'ap-browser' }, search,
+      !r.hub ? el('ul', { className: 'ap-tiles' }, entries) : null,
+      r.level === 'b' && !packs ? link({ ...home, hub: 'PACKS' }, 'ap-button', t('ap.packs')) : null, list);
+  }
+
+  function setupTypes(b) {
+    const current = typeOf(b?.type);
+    const items = PROFILE_TYPES.map(type => {
+      const screens = menuFor('b', type).filter(row => row.id.startsWith('P'));
+      const links = screens.map(row => {
+        const name = t('ap.screen.' + row.id);
+        if (!b) return el('li', { text: name });
+        const state = screenState(data.catalogs.get(b.workspace.tenant_id), row);
+        return el('li', {}, link({ level:'b', business:b.id, hub:'PACKS', screen:row.id }, 'ap-row',
+          el('span', { className:'ap-row-name', text:name }), chip(state)));
+      });
+      return el('details', { className:'ap-type', open: current === type },
+        el('summary', {}, t('ap.btype.' + type), current === type ? el('span', { className:'ap-chip ap-chip-active', text:t('ap.current') }) : null),
+        links.length ? el('ul', { className:'ap-rows' }, links) : el('p', { text:t(type === 'IMG' ? 'ap.boundary' : 'ap.empty') }));
+    });
+    return el('div', { className:'ap-browser' }, b ? el('h3', { className:'ap-h', text:typeText(b) }) : null,
+      el('p', { className:'ap-note', text:t('ap.typeNotice') }), items,
+      b ? link({ level:'b', business:b.id, hub:'PACKS' }, 'ap-button', t('ap.packs')) : null);
+  }
+
+  function modulePage(r, b, place) {
+    const home = { level: r.level, business: r.business, site: r.site };
+    const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
+    const group = rows.find(x => x.group.toUpperCase() === r.hub)?.group;
+    const row = rows.find(x => x.id === r.screen && (x.group === group || r.hub === 'PACKS'));
+    const title = row ? t('ap.screen.' + row.id) : r.hub === 'PACKS' ? t('ap.packs') : group ? t('ap.group.' + group) : t('ap.menu');
+    const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home), link(home, 'ap-context', place)];
+    if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
+    if (!row) return [...page, directory(r, b)];
+    if (lang.has('ap.bakery.'+row.id)) page.push(el('p',{className:'ap-lead',text:t('ap.bakery.'+row.id)}));
+    if (row.id === 'O02') return [...page, asOfRow(), ...businessCards()];
+    if (row.id === 'O04' || row.id === 'B02') page.push(setupTypes(b));
+    if (row.id === 'O28') return [...page, directory(home)];
+    const bound = new Set();
+    for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
+      const catalog = data.catalogs.get(ws.tenant_id);
+      if (!catalog) { page.push(el('p', { text: t('ap.fig.error') })); continue; }
+      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : screenOps(catalog, row);
+      const shown = ops.filter(op => opState(catalog, op));
+      for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
+      page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(screenState(catalog, row))));
+      if (row.id === 'O14') {
+        // Approval settings have their own authenticated route. Read only when opened.
+        if (options.overview && !catalog.approvalRequested) {
+          catalog.approvalRequested = true;
+          const mine = version;
+          void options.overview(ws).then(reply => {
+            if (mine !== version) return;
+            if (reply?.status === 200 && Array.isArray(reply.body?.actions)) catalog.approvalOverview = reply.body.actions;
+            else catalog.approvalFailed = true;
+            draw();
+          }).catch(() => { if (mine === version) { catalog.approvalFailed = true; draw(); } });
+        }
+        if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
+          ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
+        else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
+      } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
+      else page.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
+        link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
+          el('span', { className: 'ap-row-name', text: label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
+    }
+    const designs = designsFor(row.id).filter(action => !bound.has(action));
+    if (designs.length) page.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
+      el('ul', { className: 'ap-rows' }, designs.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
+        el('span', { className: 'ap-row-name', text: t('ap.design.' + op) }), chip('DESIGN'))))));
+    return page;
   }
   // Site tasks (B03, S04) open their own form; the server's catalog decides each one's state (live, built but held, or not listed).
   function taskRows(catalog, base, ops) {
     const shown = ops.filter(op => opState(catalog, op));
     if (!shown.length) return null;
     return el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {}, link({ ...base, hub: 'BUSINESS', op }, 'ap-row',
-      el('span', { className: 'ap-row-name', text: label('ws.op.' + op, t('ap.task')) }), chip(opState(catalog, op))))));
+      el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))));
   }
   function findBusiness(r) { return data?.businesses.find(b => b.id === r.business) ?? null; }
   function businessBoard(r, b) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
     const counts = siteCounts(b), places = b.sites.reduce((a, s) => a + s.locations, 0);
-    return [appBar(r, b.name, { level: 'o' }),
+    return [appBar(r, displayName(b.name,'ap.screen.B01'), { level: 'o' }),
       el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
-      b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: b.entity }) }) : null,
+      b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
       b.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(b.since, prof()) }) }) : null,
       asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
-        kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { noneKey: 'ap.fig.none.places' }),
+        kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
         kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' })),
-      el('h3', { className: 'ap-h', text: t('ap.menu') }), hubTiles({ level: 'b', business: b.id }, catalog)];
+      el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b)];
   }
   function sitesPage(r, b) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
-    const page = [appBar(r, t('ap.sites'), { level: 'b', business: b.id }), el('p', { className: 'ap-lead', text: b.name }), asOfRow()];
+    const page = [el('nav', { className: 'ap-crumbs' },
+      el('a', { className: 'ap-tab', 'data-tab': 'business', href: '#/b/' + b.id, text: displayName(b.name,'ap.screen.B01') }),
+      el('a', { className: 'ap-tab', 'data-tab': 'sites', 'aria-current': 'page', href: routeHash(r), text: t('ap.sites') })),
+      appBar(r, t('ap.sites'), { level: 'b', business: b.id }), el('p', { className: 'ap-lead', text: displayName(b.name,'ap.screen.B01') }), asOfRow()];
     if (!b.sites.length) page.push(el('p', { className: 'ap-note', text: t('ap.sitesNone') }));
     for (const st of [...SITE_STATES, 'other']) {
       const group = b.sites.filter(s => (SITE_STATES.includes(s.state) ? s.state : 'other') === st);
       if (!group.length) continue;
       page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: t('ap.bstate.' + st) + ' · ' + num(group.length) }),
         el('ul', { className: 'ap-cards' }, group.map(s => el('li', {}, link({ level: 's', business: b.id, site: s.id }, 'ap-card',
-          el('span', { className: 'ap-card-name', text: s.name }),
+          el('span', { className: 'ap-card-name', text: displayName(s.name,'ap.site') }),
           el('span', { className: 'ap-card-meta' }, bchip(s.state), el('span', { text: s.locations ? t('ap.count.places', { n: s.locations }) : t('ap.fig.none.places') })),
           s.since ? el('span', { className: 'ap-card-note', text: t('ap.since', { date: formatDay(s.since, prof()) }) }) : null))))));
     }
@@ -368,15 +896,15 @@ export function mountApp(root, options = {}) {
     const ref = [s.kind, s.code].filter(Boolean).join(' · ');
     const ops = s.state === 'ACTIVE' ? ['pause_site', 'close_site'] : s.state === 'PAUSED' ? ['resume_site', 'close_site'] : [];
     const tasks = taskRows(catalog, { level: 's', business: b.id, site: s.id }, ops);
-    return [appBar(r, s.name, { level: 'b', business: b.id, view: 'sites' }),
-      el('p', { className: 'ap-lead' }, el('span', { text: b.name + ' · ' + t('ap.site') }), ' ', bchip(s.state), ref ? info(ref) : null),
+    return [appBar(r, displayName(s.name,'ap.site'), { level: 'b', business: b.id, view: 'sites' }),
+      el('p', { className: 'ap-lead' }, el('span', { text: displayName(b.name,'ap.screen.B01') + ' · ' + t('ap.site') }), ' ', bchip(s.state), ref ? info(ref) : null),
       s.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(s.since, prof()) }) }) : null,
       asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.today', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_site_board' }),
-        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { noneKey: 'ap.fig.none.places' })),
+        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { to: { ...r, hub: 'SETUP', screen: 'S03', op: 'hierarchy' }, noneKey: 'ap.fig.none.places' })),
       tasks ? el('h3', { className: 'ap-h', text: t('ap.siteTasks') }) : null, tasks,
-      el('h3', { className: 'ap-h', text: t('ap.menu') }), hubTiles({ level: 's', business: b.id, site: s.id }, catalog)];
+      el('h3', { className: 'ap-h', text: t('ap.menu') }), directory(r, b)];
   }
   function hubPage(r, b, place) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
@@ -384,31 +912,475 @@ export function mountApp(root, options = {}) {
     const back = { level: r.site ? 's' : 'b', business: b.id, site: r.site };
     const page = [appBar(r, t('ap.hub.' + r.hub), back), el('p', { className: 'ap-lead', text: place })];
     if (!groups.length) return [...page, el('p', { className: 'ap-note' }, chip('DESIGN'), ' ', t('ap.hubEmpty'))];
-    for (const g of groups) page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: label('ws.screen.' + g.screen, g.screen) }),
+    for (const g of groups) page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: label('ws.screen.' + g.screen, t('ap.task')) }),
       el('ul', { className: 'ap-rows' }, g.ops.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
-        el('span', { className: 'ap-row-name', text: label('ws.op.' + op, op) }), chip(opState(catalog, op))))))));
+        el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
     return page;
   }
-  function formPage(r, b, place) {
-    const catalog = data.catalogs.get(b.workspace.tenant_id);
-    const state = opState(catalog, r.op);
-    const back = { level: r.site ? 's' : 'b', business: b.id, site: r.site, hub: r.hub };
-    const page = [appBar(r, label('ws.op.' + r.op, r.op), back), el('p', { className: 'ap-lead', text: place })];
-    if (!state) return [...page, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
-    const box = el('div', { className: 'ap-form' }, el('p', {}, chip(state)));
-    if (state === 'LIVE') box.append(el('p', { text: t('ap.form.live') }));
-    else {
-      // H-21.6(b): not live -> say so, why, and what unlocks it, in plain words; the code stays behind ⓘ.
-      const meta = catalog.ops?.[r.op] ?? catalog.explore?.ops?.[r.op] ?? {};
-      const why = meta.outcome === 'HELD' ? label('ws.hold.' + meta.reason, t('ws.holdUnnamed'))
-        : meta.outcome === 'REAL_ONLY' ? t('ws.explore.realOnly') : t('ws.explore.notDeployed');
-      const unlock = 'ws.explore.unlock.' + (meta.outcome === 'HELD' ? 'HELD' : meta.outcome === 'REAL_ONLY' ? 'REAL_ONLY' : 'NOT_DEPLOYED');
-      box.append(el('p', { text: t('ap.form.notLive') }), el('p', {}, el('b', { text: t('ws.explore.why') + ' ' }), why),
-        el('p', {}, el('b', { text: t('ws.explore.when') + ' ' }), t(unlock)));
+  function recordPage(r, ws, place) {
+    const catalog = data.catalogs.get(ws.tenant_id);
+    const back = r.record ? { ...r, record: undefined } : { ...r, op: undefined, tenant: undefined };
+    const page = [appBar(r, opLabel(r.op), back), el('p', { className: 'ap-lead', text: place })];
+    if ((!LIST_READS.has(r.op) && r.op !== 'my_authority') || catalog?.ops?.[r.op]?.kind !== 'read' || opState(catalog, r.op) !== 'LIVE')
+      return [...page, el('p', { className: 'ap-note', text: t('ap.fig.off') })];
+    const key = [ws.tenant_id, ws.scope_id, r.op].join('/');
+    const cache = data.lists;
+    const part = cache.get(key);
+    if (!part) {
+      cache.set(key, { loading: true });
+      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
+        if (data?.lists !== cache) return;
+        cache.set(key, { ...answer, at: new Date() });
+        const current = parseRoute(location.hash);
+        if (current.op === r.op) draw();
+      });
     }
-    const reason = (catalog.ops?.[r.op] ?? catalog.explore?.ops?.[r.op])?.reason;
-    box.append(info(r.op + (reason ? ' · ' + reason : '')));
-    return [...page, box];
+    if (!part || part.loading) return [...page, el('p', { role: 'status', text: t('ap.loading') })];
+    if (part.failed !== undefined) return [...page, failNote(part, true)];
+    if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
+    page.push(asOfRow(part.at));
+    const limited = possiblyLimited(r.op, part.rows, r);
+    const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
+    if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
+    const rows = listRows(part.rows, r);
+    const safe = v => publicName(v);
+    const title = row => {
+      const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
+        label('ap.design.'+row.action_key,opLabel(action)));
+      return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
+        || safe(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
+    };
+    const details = row => {
+      const pairs = [];
+      const add = (field, value) => {
+        if (value && lang.has('ws.field.' + field)) pairs.push(el('div', {}, el('dt', { text: t('ws.field.' + field) }), el('dd', { text: value })));
+      };
+      if (r.op === 'my_authority' && typeof row.allowed === 'boolean')
+        pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
+      for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
+        if (row[k]) add(k, label('ws.value.' + row[k], null));
+      for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
+        if (row[k]) add(k, formatDay(row[k], prof()));
+      for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
+      for (const k of ['row_count','revision','accounts','approvals','required'])
+        if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
+      for (const k of ['base_unit','from_unit','to_unit']) add(k, unitName(row[k]));
+      for (const k of ['item_label','form_name']) add(k, safe(row[k]));
+      for (const k of ['numerator','denominator']) {
+        if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
+      }
+      if (numericBarcode(row)) add('code', profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code);
+      return el('dl', { className: 'ap-details' }, pairs);
+    };
+    if (r.record) {
+      const row = rows.find(x => x.id === r.record);
+      if (!row) return [...page, el('p', { text: t(limited ? 'ap.fig.cappedUnknown' : 'ap.err.notFound') })];
+      page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row),
+        info([row.id, row.label].filter(Boolean).join(' · '))));
+      if (r.op === 'items') {
+        const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
+        const codes = itemBarcodes(part.rows).get(row.id);
+        const rules = [];
+        for (const rule of itemConversions(row, part.rows)) {
+          const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
+          if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) continue;
+          rules.push(el('div', {}, el('span', { className:'ap-card-note', text:t(rule.item_id ? 'ap.itemRule' : 'ap.sharedRule') }),
+            el('strong', { className:'ap-conversion', text:digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to })));
+        }
+        const panel = (key, values, cls = '') => el('section', { className:'ap-card '+cls },
+          el('h3', { className:'ap-h', text:t(key) }), values.length ? values : el('span', { text:t('ap.empty') }));
+        if (limited) page.push(el('p', { className:'ap-note', text:t('ap.itemLimited') }));
+        page.push(el('div', { className:'ap-cards ap-item-data' },
+          panel('ap.screen.B08',rules), panel('ap.screen.B09',
+            [...(codes ?? [])].map(code => el('strong', { text:digits(code) })), 'ap-item-codes'),
+          panel('ap.nav.stock',[])));
+      }
+      return page;
+    }
+    if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
+    const list = el('ul', { className: 'ap-rows' });
+    const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;
+    const hint = t(codes || r.op === 'barcodes' ? 'ap.findBarcode' : 'ap.screen.O28');
+    const filter = query => {
+      const needle = latinDigits(query);
+      const matches = rows.filter(row => latinDigits(title(row).toLowerCase()).includes(needle)
+        || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
+      list.replaceChildren(...matches.map(row => {
+        const name = el('span', { className: 'ap-row-name', text: title(row) });
+        if (r.op === 'barcodes' && numericBarcode(row)) {
+          const digits = profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code;
+          name.append(el('small', { className: 'ap-barcode', text: digits }));
+        }
+        const summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        return el('li', {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
+          summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
+          : el('article', { className: 'ap-card' }, name, details(row)));
+      }));
+      if (!matches.length) list.append(el('li', { text: t(empty) }));
+    };
+    filter('');
+    return [...page, el('input', { type: 'search', className: 'ap-search', placeholder: hint,
+      'aria-label': hint, oninput: e => filter(e.target.value.trim().toLowerCase()) }), list];
+  }
+
+  // Held forms can inspect only the reads listed for this workspace.
+  function previewChoices(b, source, host, render) {
+    const current = data;
+    const ws = b?.workspace;
+    const catalog = ws && current.catalogs.get(ws.tenant_id);
+    if (opState(catalog,source) !== 'LIVE' || catalog.ops[source].kind !== 'read') {
+      host.textContent = t('ap.noPicker');
+      return;
+    }
+    host.textContent = t('ap.loading');
+    void readPart(ws,source).then(answer => {
+      if (current !== data || !host.isConnected) return;
+      if (!answer.rows) { host.textContent = t('ws.err.unavailable'); return; }
+      const limited = possiblyLimited(source, answer.rows);
+      const controls = render(answer.rows);
+      host.replaceChildren(controls ?? el('span', { text:t(limited ? 'ap.fig.cappedUnknown' : 'ap.empty') }));
+      host.append(el('small', { text:t('ap.sharedList') }));
+      if (controls && limited) host.append(el('small', { text:t('ap.pickerLimited') }));
+    });
+  }
+
+  function supplierField(b, name, title, id) {
+    const host = el('div', { className:'ap-suppliers' });
+    previewChoices(b, 'parties', host, rows => {
+      const suppliers = activeSuppliers(rows).filter(row => publicName(row.name));
+      if (!suppliers.length) return null;
+      if (name === 'supplier_ids') {
+        return el('div', { className:'ap-supplier-list', role:'group', 'aria-labelledby':id },
+          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id}), publicName(row.name))));
+      }
+      return el('select', { 'aria-labelledby':id, 'aria-required':'true' },
+        el('option',{value:'',text:t('ap.choose')}),
+        suppliers.map(row => el('option', {value:row.id,text:publicName(row.name)})));
+    });
+    return el('div', { className:'ap-field' }, el('div',{className:'ap-field-title'},
+      el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
+  }
+
+  function purchaseLines(b, id) {
+    const host = el('div',{className:'ap-field ap-request'});
+    previewChoices(b,'items',host,rows => {
+      const items = requestGoods(rows).filter(item =>
+        UUID.test(item.id) && UUID.test(item.base_uom_id) && publicName(item.label) && unitName(item.base_unit));
+      if (!items.length) return null;
+      const list = el('div');
+      const add = el('button',{className:'ap-button ap-line-add',type:'button',text:t('ap.addItem')});
+      let serial = 0;
+      const refresh = () => {
+        add.disabled = list.children.length >= 1000;
+        Array.from(list.children).forEach((line,index) => {
+          line.querySelector('legend').textContent = t('ws.field.item_id')+' '+num(index+1);
+          line.querySelector('.ap-line-remove').disabled = list.children.length === 1;
+        });
+      };
+      const appendLine = () => {
+        const key = id+'-'+(++serial);
+        const field = (name,input) => {
+          input.id = key+'-'+name;
+          input.setAttribute('aria-required','true');
+          return el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},
+            el('label',{for:input.id,text:t('ws.field.'+name)}),info(label('ws.hint.'+name,t('ws.field.'+name))+' · '+name)),input);
+        };
+        const unit = el('strong',{className:'ap-unit'});
+        const product = el('select',{},el('option',{text:t('ap.choose'),value:''}),
+          items.map(item => el('option',{text:publicName(item.label),value:item.id})));
+        let precision = null;
+        product.onchange = () => {
+          const item = items.find(item => item.id === product.value);
+          unit.textContent = unitName(item?.base_unit) ?? '';
+          precision = item?.precision ?? null;
+          qty.disabled = precision === null;
+          qty.oninput();
+        };
+        const warning = el('small',{id:key+'-warning',hidden:true,text:t('ap.qtyRule')});
+        const qty = el('input',{disabled:true,type:'text',inputmode:'decimal',autocomplete:'off','aria-describedby':warning.id});
+        qty.oninput = () => {
+          if (profile === 'BN' && /[0-9]/.test(qty.value)) {
+            const cursor = qty.selectionStart;
+            qty.value = qty.value.replace(/[0-9]/g,n => '০১২৩৪৫৬৭৮৯'[n]);
+            qty.setSelectionRange(cursor,cursor);
+          }
+          warning.textContent = precision === null ? t('ap.noPrecision') :
+            validRequestQuantity(qty.value) ? t('ap.unitScale',{n:precision}) : t('ap.qtyRule');
+          warning.hidden = !product.value || (precision !== null && (!qty.value || validRequestQuantity(qty.value,precision)));
+          qty.setAttribute('aria-invalid',String(!warning.hidden));
+        };
+        const descWarning = el('small',{id:key+'-desc',hidden:true,text:t('ap.descRule')});
+        const description = el('textarea',{maxlength:1000,'aria-describedby':descWarning.id});
+        description.oninput = description.onblur = () => {
+          descWarning.hidden = !!description.value && description.value.trim() === description.value;
+          description.setAttribute('aria-invalid',String(!descWarning.hidden));
+        };
+        const remove = el('button',{className:'ap-line-remove',type:'button',text:t('ap.removeItem')});
+        const line = el('fieldset',{className:'ap-request-line'},el('legend'),field('item_id',product),
+          el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
+          field('qty',qty),warning,field('description',description),descWarning,remove);
+        remove.onclick = () => { line.remove(); refresh(); add.focus(); };
+        list.append(line);
+        refresh();
+        if (serial > 1) product.focus();
+      };
+      add.onclick = appendLine;
+      appendLine();
+      return el('div',{},el('div',{className:'ap-field-title'},el('strong',{text:t('ap.requestItems')}),info('lines')),list,add);
+    });
+    return host;
+  }
+
+  function previewField([name, type, group], b, index, site, screen, command) {
+    const production = ['PB1','PB2','PB3'].includes(screen);
+    const source = production && name === 'output_item_id' ? 'items'
+      : screen === 'PB6' && name === 'customer_id' ? 'parties' : null;
+    const fallback = label('ws.field.' + name,t('ap.task'));
+    const title = production || ['PB4','PB5','PB6','PB7'].includes(screen) ? label('ap.field.'+name,fallback)
+      : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
+    const id = 'ap-field-' + index;
+    if (command === 'RecordPurchaseRequest' && name === 'lines' && type === 'array' && group === 1)
+      return purchaseLines(b,id);
+    if (['supplier_id','supplier_ids'].includes(name) && group === 1 &&
+      ['ApproveSupplierQualification','RecordSupplierQuote','PublishRFQ','AuthorizePurchase','MatchSupplierInvoice'].includes(command))
+      return supplierField(b,name,title,id);
+    const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
+    let control;
+    if (group === 0 && ['business_id','site_id'].includes(name)) {
+      const current = name === 'business_id' ? b?.name : b?.sites?.find(s => s.id === site)?.name;
+      return el('div', { className: 'ap-field-title' }, el('span', { text: title + ' · ' + displayName(current,'ap.empty') }), info(name));
+    }
+    const picker = /^(uuid|select|choice|bool|boolean|key|array|list|object|structured|hash|values|confirm)/.test(type)
+      || /(_ids?|_refs?|_key|_hash|_digest)$/.test(name);
+    if (picker) {
+      const options = type === 'boolean' ? [{id:'yes',name:t('ws.yes')},{id:'no',name:t('ws.no')}] : name === 'business_id' && b?.id ? [b] : name === 'site_id' ? b?.sites ?? [] : [];
+      control = el('select', { ...attrs, disabled: group === 0 || !options.length },
+        el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
+        options.map(x => el('option', { value: x.id, text: displayName(x.name) })));
+      if (source && b && group !== 0) {
+        const ws = b.workspace;
+        const current = data;
+        const cat = current.catalogs.get(ws.tenant_id);
+        if (opState(cat,source) === 'LIVE' && cat.ops[source].kind === 'read') {
+          void readPart(ws,source).then(answer => {
+            if (current !== data || !control.isConnected) return;
+            const titleOf = row => publicName(source === 'items' ? row.label : row.name);
+            const items = answer.rows?.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) && titleOf(row) &&
+              (source === 'items' ? row.kind === 'ITEM' : Array.isArray(row.roles) && row.roles.includes('customer')));
+            control.replaceChildren(el('option',{value:'',text:t(items?.length ? 'ap.choose' : items ? 'ap.empty' : 'ws.err.unavailable')}));
+            for (const row of items ?? []) control.append(el('option',{value:row.id,text:titleOf(row)}));
+            control.disabled = !items?.length;
+          });
+        }
+      }
+    } else {
+      const kind = profile === 'BN' ? 'text' : type === 'date' ? 'date' : ['instant','date-time','start'].includes(type) ? 'datetime-local' : 'text';
+      control = el('input', { ...attrs, type: kind, inputmode: ['int','integer','decimal'].includes(type) ? 'decimal' : 'text',
+        readOnly: group === 0 });
+    }
+    return el('div', { className: 'ap-field' }, el('div', { className: 'ap-field-title' },
+      el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control,
+      source ? el('small',{text:t('ap.sharedList')}) : null);
+  }
+
+  function commandForm(r, b, place, plan, spec, catalog, marker, bar) {
+    const ws = b.workspace;
+    const current = data;
+    const route = routeHash(r);
+    const key = [ws.tenant_id,ws.scope_id,route].join('/');
+    const active = () => current === data && routeHash(parseRoute(location.hash)) === route;
+    const cache = data.actions;
+    const entry = cache.get(key);
+    if (!entry) {
+      const pending = { loading:true };
+      cache.set(key,pending);
+      void Promise.all(plan.reads.map(async op => {
+        if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
+          return [op,{ failed:403 }];
+        return [op,await readPart(ws,op)];
+      })).then(parts => {
+        if (current !== data || cache.get(key) !== pending) return;
+        const failure = parts.find(([,answer]) => 'failed' in answer);
+        cache.set(key,{ error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
+        if (active()) draw();
+      });
+    }
+    const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
+    if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
+    if (entry.error) return wrap(failNote(entry.error,true));
+    if (entry.attempt.done) return wrap(el('p', { role:'status', text:t(entry.attempt.result) }));
+    const rowTitle = (row,index) => {
+      const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      const name = ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+        : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
+      const place = row.kind === 'PLACE' && ['BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
+        ? row.label?.split(' · ')[0] : null;
+      const company = row.kind === 'APPROVAL' && entry.rows.b04_books?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
+      const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
+      return [num(index+1),publicName(name),publicName(place),
+        label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
+        label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.kind === 'COMMITMENT' ? row.remaining : row.amount,row.currency,profile === 'BN'),
+        company && publicName(humanLabel('b04_books',company)), row.revision != null ? t('ws.field.version')+' '+num(Number(row.revision)) : null,
+        formatDay(row.starts_on ?? row.effective_from ?? row.created_at,prof()), formatDay(row.ends_on,prof()),
+        row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label)
+          ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');
+    };
+    return wrap(actionSheet({ badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+      localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
+      attempts, finished:attached => {
+        if (current !== data) return;
+        if (!entry.attempt.done) {
+          if (active() && !attached) draw();
+          return;
+        }
+        current.dirty = true;
+        current.lists.clear();
+        // A second route may still be waiting on a picker. Its completion must retain the pending entry.
+        for (const [other, value] of cache) {
+          if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
+        }
+        if (active()) { if (!attached) draw(); }
+        else if (!parseRoute(location.hash).op) refresh();
+      } }));
+  }
+
+  function settingsPage(r, ws, catalog, bar) {
+    const form = el('form',{ className:'ap-form' });
+    const result = el('div',{ className:'ap-note',role:'status',text:t('ap.loading') });
+    const keys = catalog.configuration_settings ?? [];
+    const key = el('select',{ id:'ap-setting',required:true },el('option',{value:'',text:t('ap.choose')}),
+      keys.map((k,i) => el('option',{ value:k,text:label('ap.setting.'+k,t('ws.field.setting_key')+' '+num(i+1)) })));
+    const context = el('p');
+    const extras = el('div');
+    const submit = el('button',{ type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op) });
+    form.append(context,el('label',{ className:'ap-field',for:key.id },t('ws.field.setting_key'),key),extras,submit,result);
+    const mine = data;
+    const client = session;
+    const live = () => form.isConnected && data === mine && client === session;
+    const ask = async (op,scope_id,input = {}) => {
+      if (opState(catalog,op) !== 'LIVE' || catalog.ops[op].kind !== 'read') throw Error();
+      const reply = await client.post(op,{tenant_id:ws.tenant_id,scope_id,input});
+      if (!live() || reply?.status !== 200 || !Array.isArray(reply.body?.rows)) throw Error();
+      return reply;
+    };
+    let ready = false, unavailable = false, attrs = [], scope, ref, pair, stamp, serial = 0;
+    function select() {
+      serial++;
+      extras.replaceChildren();
+      ref = pair = null;
+      if (ready) result.replaceChildren();
+      submit.disabled = !ready || !key.value;
+      if (!key.value) return;
+      extras.append(info(key.value));
+      if (key.value === 'tracking.dimension' || (key.value === 'attribute.schema' && !attrs.length)) {
+        extras.append(el('p',{ text:t(key.value === 'attribute.schema' && unavailable ? 'ws.err.unavailable' : 'ap.noPicker') }));
+        submit.disabled = true;
+      } else if (key.value === 'attribute.schema') {
+        ref = el('select',{ id:'ap-attribute',required:true },el('option',{value:'',text:t('ap.choose')}),
+          attrs.map((a,i) => el('option',{ value:a.id,text:[num(i+1),label('ws.value.'+a.entity_kind,t('ws.configAttribute')),
+            t('ws.field.version'),num(Number(a.version))].join(' · ') })));
+        pair = el('input',{type:'checkbox'});
+        const details = el('div');
+        ref.onchange = () => details.replaceChildren(...(ref.value ? [info(attrs[ref.selectedIndex-1].attribute_key)] : []));
+        extras.append(el('label',{className:'ap-field'},t('ws.configAttribute'),ref),details,
+          el('label',{className:'ap-field'},pair,t('ws.configPair')));
+      }
+    }
+    key.onchange = select;
+    extras.onchange = () => { serial++; if (ready) { result.replaceChildren(); submit.disabled = false; } };
+    void (async () => {
+      if (!synthetic(data.markers.get(ws.tenant_id),ws)) throw Error();
+      const ctx = await ask('work_context',ws.scope_id);
+      const current = ctx.body.rows.find(x => x.kind === 'CURRENT');
+      scope = current?.scope_id ?? ws.scope_id;
+      if (typeof ctx.date !== 'string' || !Number.isFinite(Date.parse(ctx.date))) throw Error();
+      stamp = new Date(ctx.date).toISOString();
+      const display = current?.scope_kind !== 'LOCATION' && current?.label?.split(' · ')[0];
+      context.append(t('ap.currentScope')+' · '+(publicName(display) ||
+        label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · '+formatAsOf(new Date(stamp),prof()),info([scope,current?.label].filter(Boolean).join(' · ')));
+      const auth = await ask('my_authority',scope,{actions:['ResolveEffectiveConfiguration']});
+      if (!auth.body.rows.some(x => x.action_key === 'ResolveEffectiveConfiguration' && x.allowed === true)) {
+        result.textContent = t('ws.configDenied');
+        return;
+      }
+      const list = await ask('configuration',ws.scope_id).catch(() => null);
+      unavailable = !list;
+      attrs = (list?.body.rows ?? []).filter(a => a.scope_id === scope && UUID.test(a.id));
+      ready = true;
+      select();
+    })().catch(() => { result.textContent = t('ws.err.unavailable'); });
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!live() || submit.disabled || !ready || !keys.includes(key.value) || !form.reportValidity()) return;
+      const request = ++serial;
+      const kinds = !ref ? [] : pair.checked ? ['attribute_key','entity_kind'] : ['attribute_key'];
+      const input = {setting_key:key.value,selectors:kinds.map(kind => ({kind,record_ref:ref.value})),as_of:stamp};
+      submit.disabled = true;
+      result.textContent = t('ap.loading');
+      try {
+        const {body} = await ask(r.op,scope,input);
+        if (serial !== request) return;
+        const [row] = body.rows;
+        if (body.rows.length !== 1 || row.setting_key !== input.setting_key) throw Error();
+        result.replaceChildren(label('ws.value.'+row.state,t('ap.empty')),
+          ...(row.reason_keys ?? []).map(reason => el('p',{text:label('ws.value.'+reason,t('ap.empty'))})),
+          info(JSON.stringify(row)));
+      } catch { if (serial === request) result.textContent = t('ws.err.unavailable'); }
+      finally { if (serial === request) submit.disabled = false; }
+    };
+    return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];
+  }
+
+  function formPage(r, b, place) {
+    const catalog = b && data.catalogs.get(b.workspace.tenant_id);
+    const design = designsFor(r.screen).includes(r.op);
+    const state = design ? 'DESIGN' : opState(catalog, r.op);
+    const back = r.hub === 'BUSINESS' && !r.screen && r.level !== 'o'
+      ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
+      : { ...r, op: undefined, tenant: undefined };
+    const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    const title = design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
+    const bar = appBar(r, title, back);
+    if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
+    const spec = registry?.operations?.[r.op];
+    const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
+    if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
+    if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {
+      const marker = data.markers.get(b.workspace.tenant_id);
+      const plan = actionPlan(r.op,spec,catalog,marker,b.workspace);
+      if (plan) return commandForm(r,b,place,plan,spec,catalog,marker,bar);
+    }
+    // Operation variants are authoritative. A design schema is for inspection only.
+    const command = design ? r.op : spec?.action ?? entry?.action;
+    const fields = spec?.fields?.length ? spec.fields : registry?.commands?.[command]?.fields ?? [];
+    const result = el('div', { className: 'ap-note', role: 'status', hidden: true });
+    const explain = e => {
+      e.preventDefault();
+      result.hidden = false;
+      if (design) result.textContent = t('ap.designWhy');
+      else {
+        const reason = meta?.outcome === 'HELD' ? 'HELD' : meta?.outcome === 'REAL_ONLY' ? 'REAL_ONLY' : 'NOT_DEPLOYED';
+        const why = reason === 'HELD' ? label('ws.hold.' + meta.reason, t('ws.holdUnnamed'))
+          : reason === 'REAL_ONLY' ? t('ws.explore.realOnly') : t('ws.explore.notDeployed');
+        result.textContent = [t('ap.form.notLive'), why, t('ws.explore.unlock.' + reason)].join(' ');
+      }
+      result.scrollIntoView?.({ block: 'nearest' });
+    };
+    const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
+      el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
+      fields.length ? null : el('p', { text: t('ap.noLayout') }));
+    for (const [i, key] of (registry?.groups ?? []).entries()) {
+      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command)] : []);
+      form.append(el('fieldset', {}, el('legend', { text: t('ux.formGroup.' + key) }),
+        i === 0 ? el('p', { text: place }) : null, inputs.length ? inputs : i ? el('small', { text: t('ap.noneFields') }) : null));
+    }
+    if (state === 'LIVE') form.append(el('p', { className: 'ap-note', text: t('ap.pending') }));
+    form.append(
+      el('button', { className: 'ap-button', type: 'submit', disabled: state === 'LIVE', text: t('ap.check') }), result);
+    return [el('div', { className: 'ap-shade' }, el('section', { className: 'ap-sheet', 'aria-label': title,
+      onkeydown: e => { if (e.key === 'Escape') go(back); } }, bar, form))];
   }
   function draw() {
     if (!root) return;
@@ -424,7 +1396,14 @@ export function mountApp(root, options = {}) {
     root.hidden = false;
     const r = parseRoute(location.hash);
     let page;
-    if (r.level === 'o') page = ownerBoard(r);
+    if (r.level === 'o') {
+      const ws = session.workspaces.find(w => w.scope_kind === 'TENANT' && w.tenant_id === r.tenant);
+      if (!data) page = ownerBoard(r);
+      else if (r.op && designsFor(r.screen).includes(r.op)) page = formPage(r, null, t('ap.board.title'));
+      else if (r.op && ws) page = formPage(r, { workspace: ws }, displayName(ws.name));
+      else if (r.hub) page = modulePage(r, null, t('ap.board.title'));
+      else page = [...ownerBoard(r), directory(r)];
+    }
     else if (!data) page = [appBar(r, t('ap.board.title'), { level: 'o' }), stateBlock()];
     else if (data.figures.hierarchy.kind !== 'count') {
       // The business list could not be read (or is not live): say so with the reason, never 'not found' and never an empty board.
@@ -434,18 +1413,21 @@ export function mountApp(root, options = {}) {
       const b = findBusiness(r), s = b && r.site ? b.sites.find(x => x.id === r.site) : null;
       if (!b || (r.site && !s)) page = [appBar(r, t('ap.board.title'), { level: 'o' }), el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
       else {
-        const place = s ? b.name + ' · ' + s.name : b.name;
-        page = r.op ? formPage(r, b, place) : r.hub ? hubPage(r, b, place) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
+        const place = [displayName(b.name,'ap.screen.B01'),s && displayName(s.name,'ap.site')].filter(Boolean).join(' · ');
+        page = r.op ? formPage(r, b, place) : r.hub ? (MENU.some(x => x.group.toUpperCase() === r.hub) || ['PACKS','MORE'].includes(r.hub) ? modulePage(r, b, place) : hubPage(r, b, place)) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
       }
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
     root.lang = lang.lang;
+    if (r.hub === 'MORE' && !r.screen) root.querySelector?.('.ap-search')?.focus();
+    if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
-  globalThis.addEventListener?.('hashchange', () => { draw(); globalThis.scrollTo?.(0, 0); });
+  globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
 
   const this_ = {
     connect(next) {
       const was = session;
+      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) attempts = new Map();
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
       if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }

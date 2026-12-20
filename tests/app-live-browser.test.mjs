@@ -1,0 +1,204 @@
+// S2b. Use the same isolated PostgreSQL image and signed synthetic session as
+// the console acceptance suites. No provider, hosted database or HTTP stubs.
+// ui/tools/coverage.mjs pins every .py under ui/tests, so this lives with the app tests.
+import { execFileSync } from 'node:child_process';
+import test from 'node:test';
+import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
+
+test('real app: owner, business and site follow the catalog without issuing commands', () => {
+  const reads = Object.keys(CONSOLE_OPS).filter(k => CONSOLE_OPS[k].kind === 'read');
+  execFileSync('python3', ['-c', String.raw`
+import json, os, subprocess, sys, tempfile
+from pathlib import Path
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+sys.path.insert(0, 'ui/tests')
+import run_pg
+
+reads = set(json.loads(sys.argv[1]))
+labels = json.loads(Path('web/app-locales.json').read_text())['messages']
+shots = os.getenv('APP_SHOTS')
+
+def exercise(info, browser, lang, actor="manager"):
+    origin = info['origin']
+    user = info['users'][actor]
+    auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
+                refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
+                app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
+    page = browser.new_page(viewport=dict(width=390,height=844))
+    page.set_default_timeout(10000)
+    page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
+                         "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
+    errors, posts, denied = [], [], []
+    page.on('pageerror',lambda e: errors.append(str(e)))
+
+    def guard(route):
+        request = route.request
+        path = urlsplit(request.url).path
+        if request.url.startswith(origin+'/'):
+            if request.method == 'GET':
+                return route.continue_()
+            if request.method == 'POST' and path.startswith('/api/v1/workspace/'):
+                op = path.split('/')[-1]
+                posts.append(op)
+                if path == '/api/v1/workspace/'+op and op in reads | {'catalog'} and 'idempotency_key' not in request.post_data_json:
+                    return route.continue_()
+        denied.append((request.method,path))
+        route.abort()
+
+    page.route('**/*',guard)
+    hierarchy = info['hierarchy']
+    business = '#/b/'+hierarchy['business']
+    site = business+'/s/'+hierarchy['main']
+    def link(href):
+        return page.locator('#app a[href="'+href+'"]').first
+
+    def layout(name):
+        for width in (320,360,390,411,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (lang,width,name)
+            visible = page.inner_text('#app')
+            assert not any(x in visible for x in (hierarchy['business'],hierarchy['main'],'PauseSite','pause_site','UTC'))
+            if shots and width in (390,1280):
+                page.screenshot(path=str(Path(shots)/f'{name}-{lang}-{width}.png'))
+
+    with page.expect_response(lambda r:r.url==origin+'/api/v1/workspace/catalog') as response:
+        page.goto(origin+'/#/o')
+    assert response.value.status==200
+    catalog = response.value.json()['ops']
+    if actor=='owner':
+        assert catalog['items']['outcome']=='SUPPORTED'
+        prefix = '#/o/items/'
+        item = prefix+'B06/'+info['tenant']+'/f/items'
+        barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
+        page.goto(origin+'/'+item)
+        search = page.locator('.ap-search')
+        expect(page.locator('.ap-rows a')).to_have_count(2)
+        for digits in ('২০০০০০০০০০০১৭','2000000000017'):
+            search.fill(digits)
+            expect(page.locator('.ap-rows a')).to_have_count(1)
+            expect(link(item+'/'+info['items']['rice'])).to_be_visible()
+        layout('find-item')
+        link(item+'/'+info['items']['rice']).click()
+        expect(page.locator('.ap-details')).to_contain_text('পিস' if lang=='BN' else 'pc')
+        expect(page.locator('.ap-item-codes')).to_contain_text('২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
+        expect(page.locator('.ap-conversion')).to_have_text('১ বাক্স = ১২ পিস' if lang=='BN' else '1 box = 12 pc')
+        layout('item-detail')
+        page.goto(origin+'/'+item+'/'+info['items']['lentil'])
+        expect(page.locator('.ap-details')).to_contain_text('কেজি' if lang=='BN' else 'kg')
+        expect(page.locator('.ap-conversion')).to_have_count(0)
+        expect(page.locator('.ap-item-codes')).not_to_contain_text('2000000000017')
+        expect(page.locator('.ap-item-codes')).not_to_contain_text('২০০০০০০০০০০১৭')
+        page.goto(origin+'/'+barcode)
+        expect(page.locator('.ap-rows a')).to_have_count(1)
+        search.fill('200000000001')
+        expect(page.locator('.ap-rows a')).to_have_count(0)
+        search.fill('২০০০০০০০০০০১৭')
+        expect(page.locator('.ap-rows a')).to_contain_text('২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
+        layout('find-barcode')
+        for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
+                        ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
+                        ('buying/B16','b04_publish_rfq')]:
+            page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
+            picker = page.locator('.ap-suppliers')
+            expect(picker).to_contain_text('Synthetic Wholesale Ltd')
+            expect(picker).not_to_contain_text('Synthetic Corner Shop')
+            if op=='b04_publish_rfq':
+                picker.get_by_role('checkbox').check()
+                expect(picker.get_by_role('checkbox')).to_be_checked()
+                layout('suppliers')
+            else:
+                picker.locator('select').select_option(label='Synthetic Wholesale Ltd')
+            page.locator('.ap-sheet [type=submit]').click()
+            expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        page.goto(origin+'/#/o/buying/B15/'+info['tenant']+'/f/b04_record_purchase_request')
+        lines = page.locator('.ap-request-line')
+        expect(lines).to_have_count(1)
+        first = lines.first
+        first.locator('select').select_option(value=info['items']['rice'])
+        expect(first.locator('.ap-unit')).to_have_text('পিস' if lang=='BN' else 'pc')
+        qty = first.locator('input')
+        qty.fill('০')
+        expect(qty).to_have_attribute('aria-invalid','true')
+        qty.fill('১২.৫' if lang=='BN' else '12.5')
+        expect(qty).to_have_attribute('aria-invalid','true')
+        first.locator('select').select_option(value=info['items']['lentil'])
+        expect(qty).to_have_attribute('aria-invalid','false')
+        first.locator('textarea').fill(' ')
+        expect(first.locator('textarea')).to_have_attribute('aria-invalid','true')
+        first.locator('textarea').fill('ডাল' if lang=='BN' else 'Lentils')
+        expect(first.locator('textarea')).to_have_attribute('aria-invalid','false')
+        page.locator('.ap-line-add').click()
+        expect(lines).to_have_count(2)
+        lines.last.locator('select').select_option(value=info['items']['rice'])
+        expect(lines.last.locator('.ap-unit')).to_have_text('পিস' if lang=='BN' else 'pc')
+        first.evaluate("e => e.scrollIntoView({block:'start'})")
+        layout('request-lines')
+        lines.last.locator('.ap-line-remove').click()
+        expect(lines).to_have_count(1)
+        expect(qty).to_have_value('১২.৫' if lang=='BN' else '12.5')
+        expect(first.locator('textarea')).to_have_value('ডাল' if lang=='BN' else 'Lentils')
+        page.locator('.ap-sheet [type=submit]').click()
+        expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        assert {'items','barcodes','parties'} <= set(posts)
+        assert not denied and not errors, (denied,errors)
+        page.close()
+        return
+    expect(link(business)).to_contain_text('Synthetic Corner Shop')
+    expect(page.locator('#language')).to_have_value(lang)
+    layout('real-owner')
+    link(business).click()
+    expect(link(business+'/s')).to_be_visible()
+    layout('real-business')
+    link(business+'/s').click()
+    expect(link(site)).to_contain_text('Synthetic Main Branch')
+    expect(link(business+'/s/'+hierarchy['paused'])).to_contain_text('Synthetic Lake Road Branch')
+    layout('real-sites')
+    link(site).click()
+    pause = link(site+'/business/f/pause_site')
+    assert catalog['pause_site']['outcome']=='SUPPORTED'
+    expect(pause.locator('.ap-chip')).to_have_text(labels['ap.mstate.LIVE'][lang])
+    layout('real-site')
+    pause.click()
+    expect(page.locator('.ap-sheet fieldset')).to_have_count(4)
+    layout('real-pause')
+    page.goto(origin+business+'/buying/B15')
+    held = link(business+'/buying/B15/f/b04_record_purchase_request')
+    assert catalog['b04_record_purchase_request']['outcome']=='HELD'
+    expect(held.locator('.ap-chip')).to_have_text(labels['ap.mstate.BUILT'][lang])
+    held.click()
+    page.locator('.ap-sheet [type=submit]').click()
+    expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+    layout('real-held')
+    assert {'catalog','hierarchy','status'} <= set(posts)
+    assert set(posts)-{'catalog'} <= {op for op,meta in catalog.items() if meta['kind']=='read'}
+    assert not denied and not errors, (denied,errors)
+    page.close()
+
+with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        db='app_board'
+        psql('CREATE DATABASE '+db)
+        psql(run_pg.migration_sql(Path('migrations')),db=db)
+        server=subprocess.Popen(['node','ui/tests/ui-live-server.mjs',str(sock),db],
+                                env=dict(PATH=os.environ['PATH'],HOME=tmp,PGPASSFILE=os.devnull),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        try:
+            info=json.loads(server.stdout.readline())
+            receipts=psql('SELECT count(*) FROM ops.command_receipt',db=db)
+            with sync_playwright() as engine:
+                browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
+                for lang in ('BN','ENG_BNG','EN'):
+                    exercise(info,browser,lang)
+                    exercise(info,browser,lang,"owner")
+                browser.close()
+            assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
+        finally:
+            server.stdin.close()
+            server.wait(timeout=20)
+    finally:
+        subprocess.run([*run_pg.docker,'stop','--time','20',cid],env=run_pg.env,capture_output=True,check=True)
+`, JSON.stringify(reads)], {stdio:['ignore','ignore','inherit']});
+});
