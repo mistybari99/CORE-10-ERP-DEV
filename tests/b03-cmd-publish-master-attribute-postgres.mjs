@@ -26,8 +26,81 @@
 //         promoting a non-HELD key, an unknown key, a wrong handler or a wrong from-migration refuses 55000 with nothing written and the
 //         guard still enabled.
 // Usage: node tests/b03-cmd-publish-master-attribute-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,one,refusal,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
+// The harness below is the B03 harness flow with setup(worlds,{beforePin}) and routePolicy(A,action), written out in this B03 suite
+// (not imported from tests/lib-b04.mjs, so a B03 suite reads only frozen B03 run inputs and src/: the test_b03_exit_record closure rule).
+// routePolicy is the B02 restricted policy pipeline (tests/b02-synthetic-harness.mjs supportHarness) for the world's genesis route only.
+import {generateKeyPairSync,randomUUID as uuid} from 'node:crypto';
+import postgres from 'postgres';
+import {SignJWT,importJWK} from 'jose';
+import {seedPlan,world} from './lib-settings-flow.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
+import {makeFixtures} from './lib-pg-fixtures.mjs';
+import {supportHarness} from './b02-synthetic-harness.mjs';
+import {createApprovalSettingsService} from '../src/approval-settings.ts';
+import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../src/restricted-runtime-postgres.ts';
+
+const fmt=e=>e?.code?`${e.code}:${e.message}`:String(e?.message??e);
+const refusal=async f=>{try{const r=await f();return typeof r==='string'?r:'OK';}catch(e){return fmt(e);}};
+const one=r=>r[0];
+const UNBOUND='42501:subject is not verified in this transaction',AUTH='42501:authority held';
+const ROUTE_MEMBERS=['owner','req','sign','publisher','adopter','rev1','rev2'];
+
+async function harness(tag,names){
+  const [mode,socketDir,database]=process.argv.slice(2);
+  if(mode!=='local'||!socketDir||!database)throw new Error('usage: local <socket-dir> <database>');
+  const admin=postgres({host:socketDir,user:'postgres',database,max:4,onnotice:()=>{}});
+  const run=uuid().slice(0,8),W=`c10_${tag}_w_${run}`;
+  await admin.unsafe(`CREATE ROLE ${W} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE IN ROLE c10_app_writer`);
+  const w=postgres({host:socketDir,user:W,database,max:4,onnotice:()=>{}});
+  const base=['maker','cfg','rev1','rev2','evaluator','setter','owner','req','sign','publisher','adopter'];
+  const P=Object.fromEntries([...new Set([...base,...names])].map(n=>[n,uuid()]));const PLAN=uuid();
+  const S=k=>'synthetic-'+k;
+  let nk=0;const key=t=>`${tag}-${t}-${run}-${++nk}`;
+  // H1 binding with a SYNTHETIC ES256 key
+  const ISS='https://synthetic-idp.invalid/auth/v1',AUD='authenticated',KID=`${tag}-${run}`;
+  const {privateKey,publicKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});const j=publicKey.export({format:'jwk'});
+  const signKey=await importJWK({...privateKey.export({format:'jwk'}),alg:'ES256'},'ES256');
+  const token=async k=>new SignJWT({session_id:uuid()}).setProtectedHeader({alg:'ES256',kid:KID}).setIssuer(ISS).setAudience(AUD)
+    .setSubject(S(k)).setIssuedAt().setExpirationTime('5m').sign(signKey);
+  const as=(k,f,conn=w)=>conn.begin(async tx=>{await tx`SELECT * FROM api.bind_subject(${await token(k)})`;return f(tx);});
+  const unbound=(f,conn=w)=>conn.begin(tx=>f(tx));
+  const census=async()=>{const rows=await admin`SELECT n.nspname||'.'||c.relname AS t,
+      (xpath('/row/c/text()',query_to_xml(format('SELECT count(*) AS c FROM %I.%I',n.nspname,c.relname),false,true,'')))[1]::text::bigint AS n
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')`;
+    return Object.fromEntries(rows.map(r=>[r.t,Number(r.n)]));};
+  const delta=(a,b)=>{const d={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(k==='iam.subject_binding')continue;
+    const x=(b[k]??0)-(a[k]??0);if(x)d[k]=x;}return d;};
+  const nw=async f=>{const a=await census();const out=await refusal(f);const b=await census();return {out,changed:delta(a,b)};};
+  const OUT={};
+  const test=async(id,f)=>{const obs={},fails=[];const ok=(c,l)=>{if(!c)fails.push(l);};
+    try{await f(obs,ok);}catch(e){fails.push('exception: '+fmt(e));}
+    OUT[id]={status:fails.length?'FAIL':'PASS',observed:obs,...(fails.length?{failed:fails}:{})};};
+  // the B02 restricted pipeline, unbound (only valid before the key is pinned: afterwards every api call must be bound)
+  const verify=async a=>typeof a==='string'&&a.startsWith('sub:')?a.slice(4):null;
+  const tok=k=>'sub:synthetic-'+k;
+  const rt={store:createRestrictedSettingsStore(w,verify),authority:createRestrictedSettingsAuthority(w,verify),life:createRestrictedLifecycle(w,verify)};
+  const service=createApprovalSettingsService(rt.store,rt.authority);
+  const {seedEvidence}=makeFixtures(admin,P.maker);
+  let pinned=false;
+  // one support harness per world, so a second routed action in the same world reuses its grants (its own de-duplication)
+  const harnesses=new Map();
+  const routePolicy=async(A,action)=>{if(pinned)throw new Error('routePolicy runs only before the provider key is pinned (beforePin)');
+    if(!harnesses.has(A.T)){harnesses.set(A.T,supportHarness({admin,rt,service,seedEvidence,tok,P,A}));return harnesses.get(A.T).routePolicy({action});}
+    throw new Error('one routed action per world in this suite');};
+  const setup=async(worlds,{beforePin}={})=>{
+    await seedPlan(admin,P,PLAN);
+    const out={};for(const [wname,members] of Object.entries(worlds))out[wname]=await world(admin,P,PLAN,`${tag}-${wname}`,members);
+    const extra=beforePin?await beforePin(out):undefined;
+    await admin`INSERT INTO iam.subject_trust_key (issuer,audience,kid,algorithm,public_x,public_y)
+      VALUES (${ISS},${AUD},${KID},'ES256',${Buffer.from(j.x,'base64url')},${Buffer.from(j.y,'base64url')})`;
+    pinned=true;
+    return {...out,extra};};
+  const finish=async(receiptKey)=>{await w.end();await admin.end();
+    const failed=Object.entries(OUT).filter(([,v])=>v.status!=='PASS').map(([k])=>k);
+    console.log(JSON.stringify({[receiptKey]:failed.length?'fail':'pass',failed,tests:OUT},null,1));
+    process.exit(failed.length?1:0);};
+  return {admin,w,P,PLAN,S,key,as,unbound,census,delta,nw,test,setup,finish,routePolicy,OUT,run};
+}
 
 const H=await harness('b03c168',['curator','cur2','nogrant']);
 const {admin,S,key,as,unbound,census,delta,nw,test,setup,finish}=H;
