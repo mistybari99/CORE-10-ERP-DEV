@@ -24,6 +24,8 @@ def make_relay(directory, app_post_prefix=None):
         # Relay bytes to either the shipped application or the real provider.
         # Never add an Authorization header; only the browser SDK supplies it.
         def forward(self):
+            # "/?console" is shared on purpose: the app (card S1/S2) and the old console share one page, and the console
+            # opens only in this hidden test mode, so the relay must admit both addresses (GET only, no writes).
             app_reads = {"/", "/?console", "/styles.css", "/shell.js", "/availability.js", "/approval-settings.js", "/provider-fetch.js", "/language.js",
                          "/auth-client.js", "/locales.json", "/api/v1/session", "/workspace.js", "/workspace-locales.json", "/app-main.js", "/app.css",
                          "/app-locales.json"}

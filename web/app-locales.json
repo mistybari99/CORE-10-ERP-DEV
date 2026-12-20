@@ -1,8 +1,9 @@
 {
  "schema": "core10.language-bundle/1",
- "bundle_version": "app-1",
+ "bundle_version": "app-2",
  "source": {
-  "navigation": "07E38R 01_TASK_HUB_REGISTRY hubs (titles); UX-SHELL-01, NAV-01 (experience layer, read at S1)"
+  "navigation": "07E38R 01_TASK_HUB_REGISTRY hubs (titles); UX-SHELL-01, NAV-01 (experience layer, read at S1)",
+  "owner_board": "S_Screen_map O01, O02, B01, B03, S01 (Center, read 2026-12-20); card S2 #153"
  },
  "review": {
   "status": "ENGINEERING_DRAFT_NATIVE_DOMAIN_REVIEW_PENDING",
@@ -361,6 +362,349 @@
    "params": {
     "ref": "text"
    }
+  },
+  "ap.asOf": {
+   "type": "status",
+   "terms": [],
+   "EN": "As of {time}",
+   "BN": "সর্বশেষ দেখা: {time}",
+   "ENG_BNG": "সর্বশেষ দেখা: {time}",
+   "params": {
+    "time": "text"
+   }
+  },
+  "ap.again": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check again",
+   "BN": "আবার দেখুন",
+   "ENG_BNG": "আবার Check করুন"
+  },
+  "ap.demo": {
+   "type": "label",
+   "terms": [],
+   "EN": "Test data",
+   "BN": "পরীক্ষার ডেটা",
+   "ENG_BNG": "Test Data"
+  },
+  "ap.tstate.ACTIVE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Active",
+   "BN": "চালু",
+   "ENG_BNG": "Active"
+  },
+  "ap.tstate.other": {
+   "type": "label",
+   "terms": [],
+   "EN": "Limited",
+   "BN": "সীমিত",
+   "ENG_BNG": "Limited"
+  },
+  "ap.kpi.businesses": {
+   "type": "label",
+   "terms": [],
+   "EN": "Businesses",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Business"
+  },
+  "ap.kpi.sites": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sites",
+   "BN": "শাখা",
+   "ENG_BNG": "Sites"
+  },
+  "ap.kpi.reviews": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waiting for your approval",
+   "BN": "আপনার অনুমোদনের অপেক্ষায়",
+   "ENG_BNG": "আপনার Approval-এর অপেক্ষায়"
+  },
+  "ap.kpi.requests": {
+   "type": "label",
+   "terms": [],
+   "EN": "My requests in review",
+   "BN": "আমার অনুরোধ, বিবেচনায়",
+   "ENG_BNG": "আমার Request, Review-তে"
+  },
+  "ap.kpi.money": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales, money and stock",
+   "BN": "বিক্রি, টাকা ও স্টক",
+   "ENG_BNG": "Sales, Money ও Stock"
+  },
+  "ap.kpi.locations": {
+   "type": "label",
+   "terms": [],
+   "EN": "Places in sites",
+   "BN": "শাখার ভেতরের জায়গা",
+   "ENG_BNG": "Site-এর ভেতরের Location"
+  },
+  "ap.kpi.places": {
+   "type": "label",
+   "terms": [],
+   "EN": "Places",
+   "BN": "জায়গা (স্টোর, তাক)",
+   "ENG_BNG": "Location (Store, তাক)"
+  },
+  "ap.kpi.today": {
+   "type": "label",
+   "terms": [],
+   "EN": "Today at this site",
+   "BN": "আজ এই শাখায়",
+   "ENG_BNG": "আজ এই Site-এ"
+  },
+  "ap.fig.off": {
+   "type": "status",
+   "terms": [],
+   "EN": "Will show here once it is live.",
+   "BN": "চালু হলে দেখা যাবে।",
+   "ENG_BNG": "Live হলে দেখা যাবে।"
+  },
+  "ap.fig.moneyOff": {
+   "type": "status",
+   "terms": [],
+   "EN": "These figures will show here once they are live.",
+   "BN": "এই হিসাবগুলো চালু হলে এখানে দেখা যাবে।",
+   "ENG_BNG": "এই হিসাবগুলো Live হলে এখানে দেখা যাবে।"
+  },
+  "ap.fig.partial": {
+   "type": "status",
+   "terms": [],
+   "EN": "Some parts are not live yet.",
+   "BN": "কিছু অংশ এখনো চালু হয়নি।",
+   "ENG_BNG": "কিছু অংশ এখনো Live হয়নি।"
+  },
+  "ap.fig.none.sites": {
+   "type": "status",
+   "terms": [],
+   "EN": "No site yet",
+   "BN": "এখনো কোনো শাখা নেই",
+   "ENG_BNG": "এখনো কোনো Site নেই"
+  },
+  "ap.fig.none.places": {
+   "type": "status",
+   "terms": [],
+   "EN": "No place added yet",
+   "BN": "এখনো কোনো জায়গা যোগ হয়নি",
+   "ENG_BNG": "এখনো কোনো Location যোগ হয়নি"
+  },
+  "ap.fig.none.reviews": {
+   "type": "status",
+   "terms": [],
+   "EN": "Nothing is waiting for you now.",
+   "BN": "এখন কিছু অপেক্ষায় নেই।",
+   "ENG_BNG": "এখন কিছু অপেক্ষায় নেই।"
+  },
+  "ap.fig.none.requests": {
+   "type": "status",
+   "terms": [],
+   "EN": "None of your requests is in review now.",
+   "BN": "আপনার কোনো অনুরোধ এখন বিবেচনায় নেই।",
+   "ENG_BNG": "আপনার কোনো Request এখন Review-তে নেই।"
+  },
+  "ap.fig.error": {
+   "type": "status",
+   "terms": [],
+   "EN": "Could not read",
+   "BN": "পড়া যায়নি",
+   "ENG_BNG": "Read করা যায়নি"
+  },
+  "ap.why.401": {
+   "type": "error",
+   "terms": [],
+   "EN": "Your sign-in has ended. Sign in again.",
+   "BN": "আপনার সাইন-ইন শেষ হয়েছে। আবার সাইন ইন করুন।",
+   "ENG_BNG": "আপনার Sign-in শেষ হয়েছে। আবার Sign in করুন।"
+  },
+  "ap.why.403": {
+   "type": "error",
+   "terms": [],
+   "EN": "You have no permission to see this yet.",
+   "BN": "এই তথ্য দেখার অনুমতি এখনো আপনার নেই।",
+   "ENG_BNG": "এই তথ্য দেখার Permission এখনো আপনার নেই।"
+  },
+  "ap.why.409": {
+   "type": "error",
+   "terms": [],
+   "EN": "This is not open for you yet. It opens once your authority for it is set up.",
+   "BN": "এই তথ্য এখনো আপনার জন্য খোলা হয়নি। আপনার অনুমতি ঠিক করা হলে খুলবে।",
+   "ENG_BNG": "এই তথ্য এখনো আপনার জন্য খোলা হয়নি। আপনার Authority ঠিক করা হলে খুলবে।"
+  },
+  "ap.why.other": {
+   "type": "error",
+   "terms": [],
+   "EN": "The server did not answer properly. Check again in a little while.",
+   "BN": "সার্ভার থেকে ঠিক উত্তর আসেনি। একটু পরে আবার দেখুন।",
+   "ENG_BNG": "Server থেকে ঠিক উত্তর আসেনি। একটু পরে আবার Check করুন।"
+  },
+  "ap.sub.ACTIVE": {
+   "type": "label",
+   "terms": [],
+   "EN": "{n, plural, other {# active}}",
+   "BN": "{n, plural, other {#টি চালু}}",
+   "ENG_BNG": "{n, plural, other {#টি Active}}",
+   "params": {
+    "n": "count"
+   }
+  },
+  "ap.sub.PAUSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "{n, plural, other {# paused}}",
+   "BN": "{n, plural, other {#টি বিরতিতে}}",
+   "ENG_BNG": "{n, plural, other {#টি Pause-এ}}",
+   "params": {
+    "n": "count"
+   }
+  },
+  "ap.sub.CLOSED": {
+   "type": "label",
+   "terms": [],
+   "EN": "{n, plural, other {# closed}}",
+   "BN": "{n, plural, other {#টি বন্ধ}}",
+   "ENG_BNG": "{n, plural, other {#টি বন্ধ}}",
+   "params": {
+    "n": "count"
+   }
+  },
+  "ap.count.places": {
+   "type": "label",
+   "terms": [],
+   "EN": "{n, plural, one {# place} other {# places}}",
+   "BN": "{n, plural, other {#টি জায়গা}}",
+   "ENG_BNG": "{n, plural, other {#টি Location}}",
+   "params": {
+    "n": "count"
+   }
+  },
+  "ap.since": {
+   "type": "status",
+   "terms": [],
+   "EN": "Since {date}",
+   "BN": "চালু হয়েছে {date}",
+   "ENG_BNG": "শুরু হয়েছে {date}",
+   "params": {
+    "date": "text"
+   }
+  },
+  "ap.entity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Company: {name}",
+   "BN": "প্রতিষ্ঠান: {name}",
+   "ENG_BNG": "Company: {name}",
+   "params": {
+    "name": "text"
+   }
+  },
+  "ap.siteTasks": {
+   "type": "heading",
+   "terms": [],
+   "EN": "Site tasks",
+   "BN": "শাখার কাজ",
+   "ENG_BNG": "Site-এর কাজ"
+  },
+  "ap.task": {
+   "type": "label",
+   "terms": [],
+   "EN": "Task",
+   "BN": "কাজ",
+   "ENG_BNG": "Task"
+  },
+  "ap.btype.T01": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bakery",
+   "BN": "বেকারি",
+   "ENG_BNG": "Bakery"
+  },
+  "ap.btype.T02": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restaurant",
+   "BN": "রেস্টুরেন্ট",
+   "ENG_BNG": "Restaurant"
+  },
+  "ap.btype.T03": {
+   "type": "label",
+   "terms": [],
+   "EN": "Retail shop",
+   "BN": "খুচরা দোকান",
+   "ENG_BNG": "Retail Shop"
+  },
+  "ap.btype.T04": {
+   "type": "label",
+   "terms": [],
+   "EN": "Paint shop",
+   "BN": "রঙের দোকান",
+   "ENG_BNG": "Paint Shop"
+  },
+  "ap.btype.T05": {
+   "type": "label",
+   "terms": [],
+   "EN": "Manufacturing",
+   "BN": "কারখানা (উৎপাদন)",
+   "ENG_BNG": "Manufacturing"
+  },
+  "ap.btype.T06": {
+   "type": "label",
+   "terms": [],
+   "EN": "Construction",
+   "BN": "নির্মাণ",
+   "ENG_BNG": "Construction"
+  },
+  "ap.btype.T07": {
+   "type": "label",
+   "terms": [],
+   "EN": "Import",
+   "BN": "আমদানি",
+   "ENG_BNG": "Import"
+  },
+  "ap.btype.T08": {
+   "type": "label",
+   "terms": [],
+   "EN": "Online shop",
+   "BN": "অনলাইন দোকান",
+   "ENG_BNG": "Online Shop"
+  },
+  "ap.btype.T09": {
+   "type": "label",
+   "terms": [],
+   "EN": "Services",
+   "BN": "সেবা",
+   "ENG_BNG": "Services"
+  },
+  "ap.btype.T10": {
+   "type": "label",
+   "terms": [],
+   "EN": "Technology",
+   "BN": "প্রযুক্তি",
+   "ENG_BNG": "Technology"
+  },
+  "ap.btype.DAIRY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dairy collection",
+   "BN": "দুধ সংগ্রহ",
+   "ENG_BNG": "Dairy Collection"
+  },
+  "ap.btype.none": {
+   "type": "label",
+   "terms": [],
+   "EN": "Type not chosen yet",
+   "BN": "ধরন এখনো ঠিক করা হয়নি",
+   "ENG_BNG": "Type এখনো ঠিক করা হয়নি"
+  },
+  "ap.btype.other": {
+   "type": "label",
+   "terms": [],
+   "EN": "Other type",
+   "BN": "অন্য ধরন",
+   "ENG_BNG": "অন্য Type"
   }
  }
 }

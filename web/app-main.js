@@ -33,6 +33,8 @@ export function parseRoute(hash) {
   if (s[0] !== 'b' || !UUID.test(s[1] ?? '')) return home;
   const r = { level: 'b', business: s[1] };
   let i = 2;
+  // #/b/{id}/s alone is the Sites tab (B03): the business's own site list, not a copy of the business board (S1 NIT).
+  if (s[i] === 's' && s.length === i + 1) return { ...r, view: 'sites' };
   if (s[i] === 's') { if (!UUID.test(s[i + 1] ?? '')) return r; r.level = 's'; r.site = s[i + 1]; i += 2; }
   const hub = (s[i] ?? '').toUpperCase();
   if (!HUB_IDS.has(hub)) return r;
@@ -42,6 +44,7 @@ export function parseRoute(hash) {
 }
 export function routeHash(r) {
   if (!r || r.level === 'o' || !r.business) return '#/o';
+  if (r.view === 'sites' && r.level === 'b' && !r.hub) return '#/b/' + r.business + '/s';
   let h = '#/b/' + r.business + (r.site ? '/s/' + r.site : '');
   if (r.hub) h += '/' + r.hub.toLowerCase() + (r.op ? '/f/' + r.op : '');
   return h;
@@ -70,18 +73,62 @@ export function hubState(catalog, hub) {
   if (!groups.length) return 'DESIGN';
   return groups.some(g => g.ops.some(op => opState(catalog, op) === 'LIVE')) ? 'LIVE' : 'BUILT';
 }
-// Businesses and their sites from the 'hierarchy' read rows (kind BUSINESS / SITE), with the workspace each came from.
+// Businesses and their sites from the 'hierarchy' read rows (api.ui_business_hierarchy: kind ENTITY / BUSINESS / SITE / LOCATION), with
+// the workspace each came from. Card S2 adds what the same rows already carry: the business type key (subkind = profile key), the legal
+// entity's name, the start date, and per site its kind and code (shown only behind the info button), start date and number of locations.
+const str = v => typeof v === 'string' && v.length ? v : null;
 export function businessesOf(results) {
   const list = [];
   for (const { workspace, rows } of results) {
     const all = Array.isArray(rows) ? rows : [];
+    const entities = new Map(all.filter(r => r?.kind === 'ENTITY').map(e => [e.id, String(e.label ?? '')]));
+    const locations = new Map();
+    for (const l of all.filter(r => r?.kind === 'LOCATION')) locations.set(l.parent_id, (locations.get(l.parent_id) ?? 0) + 1);
     for (const b of all.filter(r => r?.kind === 'BUSINESS' && UUID.test(r.id ?? '')))
-      list.push({ id: b.id, name: String(b.label ?? ''), state: String(b.state ?? ''), workspace,
+      list.push({ id: b.id, name: String(b.label ?? ''), state: String(b.state ?? ''), workspace, type: str(b.subkind),
+        entity: entities.get(b.parent_id) || null, since: str(b.effective_from),
         sites: all.filter(r => r?.kind === 'SITE' && r.parent_id === b.id && UUID.test(r.id ?? ''))
-          .map(s => ({ id: s.id, name: String(s.label ?? ''), state: String(s.state ?? '') })) });
+          .map(s => ({ id: s.id, name: String(s.label ?? ''), state: String(s.state ?? ''), kind: str(s.subkind), code: str(s.code),
+            since: str(s.effective_from), locations: locations.get(s.id) ?? 0 })) });
   }
   return list;
 }
+const SITE_STATES = ['ACTIVE', 'PAUSED', 'CLOSED'];
+export function siteCounts(b) {
+  const c = { total: b.sites.length, ACTIVE: 0, PAUSED: 0, CLOSED: 0, other: 0 };
+  for (const s of b.sites) c[SITE_STATES.includes(s.state) ? s.state : 'other'] += 1;
+  return c;
+}
+
+// The reads the boards use (card S2). Each is a read on the server (kind 'read' in CONSOLE_OPS) and is called only when the catalog
+// lists it as live here. There is no owner, business or site board read yet (api.ui_owner_board, ui_business_board, ui_site_board):
+// the figures those would carry say 'shown once live', never a number.
+export const READS = Object.freeze(['hierarchy', 'status', 'reviews', 'my_requests']);
+// One board figure from the parts read for each company workspace: 'off' (the read is not live here), { rows } (answered), or
+// { failed: status, code?, reason? } (refused or failed). A count is shown only when every live part answered: a refused part is never
+// read as zero (#150, U7). 'none' is a real, answered zero; the card then says so in words.
+export function countFigure(parts, keep = () => true) {
+  if (!parts.length || parts.every(p => p === 'off')) return { kind: 'off' };
+  const bad = parts.find(p => p && typeof p === 'object' && 'failed' in p);
+  if (bad) return { kind: 'error', status: bad.failed, ...(bad.code ? { code: bad.code } : {}), ...(bad.reason ? { reason: bad.reason } : {}) };
+  const n = parts.filter(p => p && Array.isArray(p.rows)).reduce((a, p) => a + p.rows.filter(keep).length, 0);
+  return { kind: n ? 'count' : 'none', n, partial: parts.some(p => p === 'off') };
+}
+// Times on screen: Dhaka time, the profile's own digits, never UTC or an ISO stamp.
+const ZONE = 'Asia/Dhaka';
+export function formatAsOf(at, profile) {
+  if (!(at instanceof Date) || Number.isNaN(at.getTime())) return '';
+  return new Intl.DateTimeFormat(profile.formatter, { numberingSystem: profile.numbering, timeZone: ZONE, day: 'numeric', month: 'short',
+    hour: 'numeric', minute: '2-digit' }).format(at);
+}
+export function formatDay(value, profile) {
+  const d = value ? new Date(value) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat(profile.formatter, { numberingSystem: profile.numbering, timeZone: ZONE, day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+}
+// The business type from its profile key (the Master profiles T01-T10 and DAIRY); any other key is 'other type', its key behind the info button.
+const TYPE = /^(T0[1-9]|T10|DAIRY)(?![A-Za-z0-9])/;
+export const typeOf = key => key ? (TYPE.exec(key)?.[1] ?? 'other') : 'none';
 
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -116,36 +163,63 @@ export function mountApp(root, options = {}) {
     bundles = { ...app, terms: { ...ws.terms, ...app.terms }, messages: { ...ws.messages, ...app.messages } };
     return bundles;
   }
+  // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
+  // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
   async function read(ws, op) {
-    const r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input: {} }) });
-    if (r.status === 200 && r.body && typeof r.body === 'object') return r.body;
-    const e = new Error(r.status === 401 || r.status === 403 ? 'noAccess' : 'read'); throw e;
+    let r;
+    try { r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input: {} }) }); }
+    catch { r = { status: 0, body: null }; }
+    if (r?.status === 200 && r.body && typeof r.body === 'object') return r.body;
+    const b = r?.body && typeof r.body === 'object' ? r.body : {};
+    throw Object.assign(new Error('read'), { failure: { failed: Number(r?.status) || 0, ...(str(b.code) ? { code: b.code } : {}), ...(str(b.reason) ? { reason: b.reason } : {}) } });
+  }
+  const failureOf = e => e?.failure ?? { failed: 0 };
+  async function readPart(ws, op) {
+    try { const body = await read(ws, op); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
+    catch (e) { return failureOf(e); }
   }
   async function load() {
     const mine = ++version;
-    loading = true; failed = null; draw();
+    // 'Check again' starts from nothing: what was read before is dropped first, so a failed re-read never shows old figures (S1 NIT).
+    loading = true; failed = null; data = null; draw();
     try {
       const roots = session.workspaces.filter(w => w.scope_kind === 'TENANT');
-      const results = [], catalogs = new Map();
-      let denied = 0;
+      const per = [];
       for (const ws of roots) {
-        // A failed catalog read is shown as a read error with Retry, never as invented states (review of #196, SHOULD 3).
-        try { catalogs.set(ws.tenant_id, await read(ws, 'catalog')); }
-        catch (e) { if (e.message === 'noAccess') { denied += 1; continue; } throw e; }
-        try { results.push({ workspace: ws, rows: (await read(ws, 'hierarchy')).rows }); }
-        catch (e) { if (e.message === 'noAccess') denied += 1; else throw e; }
+        let catalog = null, catFail = null;
+        try { catalog = await read(ws, 'catalog'); } catch (e) { catFail = failureOf(e); }
+        const parts = {};
+        for (const op of READS) parts[op] = catFail ? catFail : opState(catalog, op) === 'LIVE' ? await readPart(ws, op) : 'off';
+        per.push({ ws, catalog, catFail, parts });
       }
       if (mine !== version) return;
-      // No company-level workspace, or none readable: say there is no access, not 'no business yet' (review of #196, NIT 5).
-      data = { businesses: businessesOf(results), catalogs, denied: denied === roots.length };
-    } catch { if (mine === version) failed = 'read'; }
+      // No company-level workspace: there is no access (review of #196, NIT 5). No catalog readable: the whole page could not be read.
+      if (!roots.length) failed = { failed: 403 };
+      else if (per.every(p => p.catFail)) failed = per[0].catFail;
+      else {
+        const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
+        const hier = per.map(p => p.parts.hierarchy);
+        data = { asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+          catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
+          companies: per.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
+            .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
+          figures: {
+            hierarchy: countFigure(hier),
+            businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
+            sites: countFigure(hier, r => r?.kind === 'SITE'),
+            reviews: countFigure(per.map(p => p.parts.reviews)),
+            requests: countFigure(per.map(p => p.parts.my_requests), r => r?.state === 'SUBMITTED' || r?.state === 'PENDING'),
+          } };
+      }
+    } catch (e) { if (mine === version) failed = failureOf(e); }
     finally { if (mine === version) { loading = false; draw(); } }
   }
+  const refresh = () => { if (session) void load(); };
 
   // ---- drawing ----
   const chip = state => el('span', { className: 'ap-chip ap-chip-' + state.toLowerCase(), text: t('ap.mstate.' + state) });
-  const bchip = state => el('span', { className: 'ap-chip ap-chip-' + (['ACTIVE', 'PAUSED', 'CLOSED'].includes(state) ? state.toLowerCase() : 'other'),
-    text: t('ap.bstate.' + (['ACTIVE', 'PAUSED', 'CLOSED'].includes(state) ? state : 'other')) });
+  const bchip = state => el('span', { className: 'ap-chip ap-chip-' + (SITE_STATES.includes(state) ? state.toLowerCase() : 'other'),
+    text: t('ap.bstate.' + (SITE_STATES.includes(state) ? state : 'other')) });
   const link = (r, cls, ...kids) => el('a', { className: cls, href: routeHash(r) }, ...kids);
   const info = ref => {
     const box = el('p', { className: 'ap-infotext', hidden: true }, el('small', { text: t('ap.infoRef', { ref }) }));
@@ -154,6 +228,14 @@ export function mountApp(root, options = {}) {
     return el('span', { className: 'ap-infobox' }, b, box);
   };
   const label = (key, fallback) => lang?.has(key) ? t(key) : fallback;
+  const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
+  const num = n => lang.formatCount(n);
+  // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
+  const why = f => t('ap.why.' + ([401, 403, 409].includes(f.status ?? f.failed) ? (f.status ?? f.failed) : 'other'));
+  const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
+  const failNote = (f, retry) => el('div', { className: 'ap-note', role: 'alert' },
+    el('p', {}, el('b', { text: t('ap.fig.error') }), ' — ' + why(f)), info(failRef(f)),
+    retry ? el('button', { type: 'button', className: 'ap-button', text: t('ap.retry'), onclick: refresh }) : null);
 
   function appBar(r, title, back) {
     return el('div', { className: 'ap-bar' },
@@ -165,30 +247,58 @@ export function mountApp(root, options = {}) {
     const b = r.business;
     const tabs = b ? [
       ['home', { level: 'o' }, r.level === 'o'],
-      ['business', { level: 'b', business: b }, r.level === 'b' && !r.hub],
-      ['sites', { level: 'b', business: b }, r.level === 's' && !r.hub],
+      ['business', { level: 'b', business: b }, r.level === 'b' && !r.hub && r.view !== 'sites'],
+      ['sites', { level: 'b', business: b, view: 'sites' }, (r.view === 'sites' || r.level === 's') && !r.hub],
       ['menu', { level: r.site ? 's' : 'b', business: b, site: r.site, hub: r.hub ?? 'BUSINESS' }, !!r.hub],
     ] : [['home', { level: 'o' }, true]];
     return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') },
       tabs.map(([k, to, on]) => el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash(to), 'aria-current': on ? 'page' : null, text: t('ap.nav.' + k) })));
   }
   function stateBlock() {
-    if (loading && !data) return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
-    if (failed) return el('div', { className: 'ap-note', role: 'alert' }, el('p', { text: t('ap.err.read') }),
-      el('button', { type: 'button', className: 'ap-button', text: t('ap.retry'), onclick: () => void load() }));
-    return null;
+    if (failed) return failNote(failed, true);
+    return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
+  // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
+  const asOfRow = () => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(data.asOf, prof()) }) }),
+    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: refresh }));
+  // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
+  function kpi(labelKey, fig, { to, noneKey, sub, offKey = 'ap.fig.off', ref } = {}) {
+    const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
+    if (fig.kind === 'error') return el('div', { className: 'ap-kpi ap-kpi-error' }, name,
+      el('span', { className: 'ap-kpi-note' }, el('b', { text: t('ap.fig.error') }), ' — ' + why(fig)), info(failRef(fig)));
+    const value = fig.kind === 'count' ? [el('span', { className: 'ap-kpi-n', text: num(fig.n) }), sub ? el('span', { className: 'ap-kpi-note', text: sub }) : null,
+      fig.partial ? el('span', { className: 'ap-kpi-note', text: t('ap.fig.partial') }) : null]
+      : [el('span', { className: 'ap-kpi-note', text: t(fig.kind === 'none' ? noneKey : offKey) })];
+    if (to && fig.kind !== 'off') return link(to, 'ap-kpi', name, value);
+    return el('div', { className: 'ap-kpi' }, name, value, ref ? info(ref) : null);
+  }
+  const typeText = b => t('ap.btype.' + typeOf(b.type));
+  const stateLine = counts => SITE_STATES.filter(k => counts[k]).map(k => t('ap.sub.' + k, { n: counts[k] })).join(' · ');
   function ownerBoard(r) {
     const page = [appBar(r, t('ap.board.title')), el('p', { className: 'ap-lead', text: t('ap.board.lead') })];
-    const s = stateBlock(); if (s) return [...page, s];
-    const list = data.businesses;
+    if (!data) return [...page, stateBlock()];
+    for (const c of data.companies) page.push(el('p', { className: 'ap-company' }, el('b', { text: c.name }), ' ',
+      el('span', { className: 'ap-chip ap-chip-' + (c.state === 'ACTIVE' ? 'active' : 'paused'), text: t('ap.tstate.' + (c.state === 'ACTIVE' ? 'ACTIVE' : 'other')) }),
+      c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
+    page.push(asOfRow());
+    const f = data.figures;
+    page.push(el('div', { className: 'ap-kpis' },
+      kpi('ap.kpi.businesses', f.businesses, { noneKey: 'ap.board.none' }),
+      kpi('ap.kpi.sites', f.sites, { noneKey: 'ap.fig.none.sites' }),
+      kpi('ap.kpi.reviews', f.reviews, { noneKey: 'ap.fig.none.reviews' }),
+      kpi('ap.kpi.requests', f.requests, { noneKey: 'ap.fig.none.requests' }),
+      kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
     page.push(el('h3', { className: 'ap-h', text: t('ap.board.businesses') }));
-    if (data.denied) page.push(el('p', { className: 'ap-note', text: t('ap.err.noAccess') }));
-    else if (!list.length) page.push(el('p', { className: 'ap-note', text: t('ap.board.none') }));
+    if (f.hierarchy.kind === 'error') return [...page, failNote(f.hierarchy)];
+    if (f.hierarchy.kind === 'off') return [...page, el('p', { className: 'ap-note', text: t('ap.fig.off') })];
+    const list = data.businesses;
+    if (!list.length) page.push(el('p', { className: 'ap-note', text: t('ap.board.none') }));
     page.push(el('ul', { className: 'ap-cards' }, list.map(b => el('li', {},
       link({ level: 'b', business: b.id }, 'ap-card',
         el('span', { className: 'ap-card-name', text: b.name }),
-        el('span', { className: 'ap-card-meta' }, bchip(b.state), el('span', { text: t('ap.count.sites', { n: b.sites.length }) })),
+        el('span', { className: 'ap-card-meta' }, bchip(b.state), el('span', { text: typeText(b) }),
+          el('span', { text: b.sites.length ? t('ap.count.sites', { n: b.sites.length }) : t('ap.fig.none.sites') })),
+        b.entity ? el('span', { className: 'ap-card-note', text: t('ap.entity', { name: b.entity }) }) : null,
         el('span', { className: 'ap-card-note', text: t('ap.board.figures') }))))));
     return page;
   }
@@ -200,19 +310,58 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-card-meta' }, chip(state), n ? el('span', { text: t('ap.count.tasks', { n }) }) : null)));
     }));
   }
+  // Site tasks (B03, S04) open their own form; the server's catalog decides each one's state (live, built but held, or not listed).
+  function taskRows(catalog, base, ops) {
+    const shown = ops.filter(op => opState(catalog, op));
+    if (!shown.length) return null;
+    return el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {}, link({ ...base, hub: 'BUSINESS', op }, 'ap-row',
+      el('span', { className: 'ap-row-name', text: label('ws.op.' + op, t('ap.task')) }), chip(opState(catalog, op))))));
+  }
   function findBusiness(r) { return data?.businesses.find(b => b.id === r.business) ?? null; }
   function businessBoard(r, b) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
-    return [appBar(r, b.name, { level: 'o' }), el('p', { className: 'ap-lead' }, bchip(b.state)),
-      el('h3', { className: 'ap-h', id: 'ap-sites', text: t('ap.sites') }),
-      b.sites.length ? el('ul', { className: 'ap-cards' }, b.sites.map(s => el('li', {}, link({ level: 's', business: b.id, site: s.id }, 'ap-card',
-        el('span', { className: 'ap-card-name', text: s.name }), el('span', { className: 'ap-card-meta' }, bchip(s.state))))))
-        : el('p', { className: 'ap-note', text: t('ap.sitesNone') }),
+    const counts = siteCounts(b), places = b.sites.reduce((a, s) => a + s.locations, 0);
+    return [appBar(r, b.name, { level: 'o' }),
+      el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
+      b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: b.entity }) }) : null,
+      b.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(b.since, prof()) }) }) : null,
+      asOfRow(),
+      el('div', { className: 'ap-kpis' },
+        kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
+        kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { noneKey: 'ap.fig.none.places' }),
+        kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' })),
       el('h3', { className: 'ap-h', text: t('ap.menu') }), hubTiles({ level: 'b', business: b.id }, catalog)];
+  }
+  function sitesPage(r, b) {
+    const catalog = data.catalogs.get(b.workspace.tenant_id);
+    const page = [appBar(r, t('ap.sites'), { level: 'b', business: b.id }), el('p', { className: 'ap-lead', text: b.name }), asOfRow()];
+    if (!b.sites.length) page.push(el('p', { className: 'ap-note', text: t('ap.sitesNone') }));
+    for (const st of [...SITE_STATES, 'other']) {
+      const group = b.sites.filter(s => (SITE_STATES.includes(s.state) ? s.state : 'other') === st);
+      if (!group.length) continue;
+      page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: t('ap.bstate.' + st) + ' · ' + num(group.length) }),
+        el('ul', { className: 'ap-cards' }, group.map(s => el('li', {}, link({ level: 's', business: b.id, site: s.id }, 'ap-card',
+          el('span', { className: 'ap-card-name', text: s.name }),
+          el('span', { className: 'ap-card-meta' }, bchip(s.state), el('span', { text: s.locations ? t('ap.count.places', { n: s.locations }) : t('ap.fig.none.places') })),
+          s.since ? el('span', { className: 'ap-card-note', text: t('ap.since', { date: formatDay(s.since, prof()) }) }) : null))))));
+    }
+    const tasks = taskRows(catalog, { level: 'b', business: b.id }, ['create_site']);
+    if (tasks) page.push(el('h3', { className: 'ap-h', text: t('ap.siteTasks') }), tasks);
+    return page;
   }
   function siteBoard(r, b, s) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
-    return [appBar(r, s.name, { level: 'b', business: b.id }), el('p', { className: 'ap-lead' }, el('span', { text: b.name + ' · ' + t('ap.site') }), ' ', bchip(s.state)),
+    const ref = [s.kind, s.code].filter(Boolean).join(' · ');
+    const ops = s.state === 'ACTIVE' ? ['pause_site', 'close_site'] : s.state === 'PAUSED' ? ['resume_site', 'close_site'] : [];
+    const tasks = taskRows(catalog, { level: 's', business: b.id, site: s.id }, ops);
+    return [appBar(r, s.name, { level: 'b', business: b.id, view: 'sites' }),
+      el('p', { className: 'ap-lead' }, el('span', { text: b.name + ' · ' + t('ap.site') }), ' ', bchip(s.state), ref ? info(ref) : null),
+      s.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(s.since, prof()) }) }) : null,
+      asOfRow(),
+      el('div', { className: 'ap-kpis' },
+        kpi('ap.kpi.today', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_site_board' }),
+        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { noneKey: 'ap.fig.none.places' })),
+      tasks ? el('h3', { className: 'ap-h', text: t('ap.siteTasks') }) : null, tasks,
       el('h3', { className: 'ap-h', text: t('ap.menu') }), hubTiles({ level: 's', business: b.id, site: s.id }, catalog)];
   }
   function hubPage(r, b, place) {
@@ -261,13 +410,18 @@ export function mountApp(root, options = {}) {
     root.hidden = false;
     const r = parseRoute(location.hash);
     let page;
-    if (r.level === 'o' || !data) page = ownerBoard(r);
-    else {
+    if (r.level === 'o') page = ownerBoard(r);
+    else if (!data) page = [appBar(r, t('ap.board.title'), { level: 'o' }), stateBlock()];
+    else if (data.figures.hierarchy.kind !== 'count') {
+      // The business list could not be read (or is not live): say so with the reason, never 'not found' and never an empty board.
+      const f = data.figures.hierarchy;
+      page = [appBar(r, t('ap.board.title'), { level: 'o' }), f.kind === 'error' ? failNote(f, true) : el('p', { className: 'ap-note', text: t(f.kind === 'off' ? 'ap.fig.off' : 'ap.err.notFound') })];
+    } else {
       const b = findBusiness(r), s = b && r.site ? b.sites.find(x => x.id === r.site) : null;
       if (!b || (r.site && !s)) page = [appBar(r, t('ap.board.title'), { level: 'o' }), el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
       else {
         const place = s ? b.name + ' · ' + s.name : b.name;
-        page = r.op ? formPage(r, b, place) : r.hub ? hubPage(r, b, place) : s ? siteBoard(r, b, s) : businessBoard(r, b);
+        page = r.op ? formPage(r, b, place) : r.hub ? hubPage(r, b, place) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
       }
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));

@@ -30,3 +30,16 @@
 #app.ap{display:block;max-width:64rem;border:0;margin-inline:auto}
 .ap-signout,.ap-info,.ap-button{margin:0}
 .ap-card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+/* Card S2 (#153): owner, business and site boards. The header brand link is a 44 px target too (S1 NIT). */
+.brand{min-height:44px;min-width:44px}
+.ap-company{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:0;max-width:none;overflow-wrap:anywhere}
+.ap-demo{color:#6a4a00;background:#fff3cc}
+.ap-asof{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;font-size:.9rem;color:#3f5550}
+.ap-kpis{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
+.ap-kpi{display:grid;align-content:start;gap:.25rem;min-height:44px;padding:.8rem .9rem;border:1px solid #c9d6d0;border-radius:.6rem;background:#fff;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+a.ap-kpi:hover{border-color:#2f7a4f}a.ap-kpi:focus-visible,.ap-again:focus-visible{outline:3px solid #bd8515;outline-offset:2px}
+.ap-kpi-label{font-size:.9rem;color:#36504a;font-weight:600}.ap-kpi-n{font-size:1.6rem;font-weight:700;line-height:1.2}
+.ap-kpi-note{font-size:.9rem;color:#5b6b66}.ap-kpi-error{border-color:#c98b2b;background:#fffaf0}
+.ap-lead{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;max-width:none;overflow-wrap:anywhere}
+.ap-note p{max-width:none;margin:0 0 .4rem}
+@media (max-width:360px){.ap-kpis{grid-template-columns:1fr 1fr}.ap-kpi{padding:.7rem}.ap-kpi-n{font-size:1.35rem}}
