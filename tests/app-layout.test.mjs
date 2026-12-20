@@ -64,6 +64,18 @@ with sync_playwright() as p:
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
+        page.goto('https://screen.invalid/#/b/'+business+'/packs/PB4')
+        page.wait_for_selector('.ap-context')
+        for width in (320,360,390,411,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('''()=>{
+                const box = key => document.querySelector(key).getBoundingClientRect()
+                return box("header").bottom <= box(".ap-bar").top &&
+                    box(".ap-bar").bottom <= box(".ap-context").top &&
+                    box(".ap-context").height >= 44 && document.documentElement.scrollWidth <= innerWidth
+            }'''), (profile,width)
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/header-{profile}-{width}.png")
         for code,action,shot in [('PB1','PublishRecipeBOM','recipe'),('PB2','ReleaseWorkOrder',None),('PB3','TransformLot',None),
                                  ('PB4','b04_trace_lot_genealogy',None),('PB4','enable_tracking',None),
                                  ('PB5','b04_dispatch_stock','dispatch'),('PB5','b04_confirm_receipt',None),

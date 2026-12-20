@@ -101,3 +101,6 @@ body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
 .ap-find::after{width:9px;height:2px;background:currentColor;transform:rotate(45deg);top:28px;left:25px}
 #app .ap-find:focus-visible{outline:3px solid #bd8515}
 #app .ap-search{scroll-margin-top:9rem}
+/* The page scrolls with the document. A nested scroll container would apply
+   the 56px header offset a second time, covering the context chip. */
+#app.ap{overflow:visible}
