@@ -5,12 +5,18 @@ import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 
 test('S3 Chromium menu across phone, tablet and desktop in each language', () => {
   execFileSync('python3', ['-c', String.raw`
-import os, sys, json
+import os, sys, json, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ops = json.loads(sys.argv[1])
-catalog = dict(configuration_settings=ops['resolve_effective_configuration']['fields']['setting_key'],ops={k:v for k,v in ops.items() if v['outcome']=='SUPPORTED'}, explore=dict(ops={k:v for k,v in ops.items() if v['outcome']!='SUPPORTED'}))
+catalog = dict(screens=dict(configuration=dict(authority=['ResolveEffectiveConfiguration'])),configuration_settings=ops['resolve_effective_configuration']['fields']['setting_key'],ops={k:v for k,v in ops.items() if v['outcome']=='SUPPORTED'}, explore=dict(ops={k:v for k,v in ops.items() if v['outcome']!='SUPPORTED'}))
 business = '11111111-1111-4111-8111-111111111111'
+internal = re.compile(r'\b(?:'+ '|'.join(json.loads(Path('web/preview-registry.json').read_text())['commands']) +
+                      r')\b|[a-f0-9]{8}-[a-f0-9]{4}-|\bUTC\b|\w+_\w+|\d{4}-\d{2}-\d{2}T')
+def check_visible(page):
+    visible = page.inner_text('#app')
+    match = internal.search(visible)
+    assert not match,(page.url,match.group(),visible[:240])
 def serve(route):
     name = route.request.url.split('/')[-1]
     if not name:
@@ -51,6 +57,9 @@ with sync_playwright() as p:
               const r=e.getBoundingClientRect();return r.width>=44 && r.height>=44})"""), (profile,width)
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/{profile}-{width}.png")
+        page.click('.ap-find')
+        assert page.evaluate("document.activeElement.classList.contains('ap-search')")
+        check_visible(page)
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
@@ -71,10 +80,12 @@ with sync_playwright() as p:
             page.click('.ap-sheet [type=submit]')
             page.wait_for_selector('.ap-sheet [role=status]')
             assert len(page.inner_text('.ap-sheet [role=status]'))>30
+            check_visible(page)
             page.goto('https://screen.invalid/#/b/'+business)
             page.wait_for_selector('.ap-search')
         page.goto('https://screen.invalid/#/b/'+business+'/setup/B02')
         page.wait_for_selector('.ap-type[open]')
+        check_visible(page)
         assert page.locator('.ap-type').count()==12
         assert page.locator('.ap-type[open] a[href$="/packs/PB1"]').count()==1
         for width in (320,360,390,768,1280):
@@ -84,6 +95,7 @@ with sync_playwright() as p:
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/setup-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/o')
         page.wait_for_selector('.ap-kpi[href$="/system/O19"]')
+        check_visible(page)
         for width in (320,360,390,768,1280):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -318,6 +330,21 @@ with sync_playwright() as p:
     page.select_option('#ap-setting','accounting.chart')
     assert page.is_disabled('.ap-sheet [type=submit]')
     assert '1970' not in page.inner_text('.ap-sheet')
+    page.goto('https://screen.invalid/#/o/people/O10/'+business+'/f/my_authority')
+    page.wait_for_selector('.ap-rows .ap-card')
+    check_visible(page)
+    page.goto('https://screen.invalid/#/o/system/O19')
+    page.wait_for_selector('.ap-rows')
+    check_visible(page)
+    for profile in ('BN','ENG_BNG','EN'):
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        check_visible(page)
+        for width in (320,360,390,411,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/ux-{profile}-{width}.png")
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });

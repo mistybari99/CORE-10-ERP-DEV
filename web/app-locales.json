@@ -8896,6 +8896,20 @@
    "EN": "Current workspace selection",
    "ENG_BNG": "Current workspace selection"
   },
+  "ap.read.my_authority": {
+   "type": "label",
+   "terms": [],
+   "BN": "আমার কাজের অনুমতি",
+   "EN": "My permissions",
+   "ENG_BNG": "My permissions"
+  },
+  "ap.read.grant_places": {
+   "type": "label",
+   "terms": [],
+   "BN": "যেসব জায়গায় অনুমতি দেওয়া যায়",
+   "EN": "Places for granting permissions",
+   "ENG_BNG": "Places for granting permissions"
+  },
   "ap.saved": {
    "type": "label",
    "terms": [],
