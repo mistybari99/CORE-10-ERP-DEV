@@ -706,6 +706,55 @@
    "BN": "অন্য ধরন",
    "ENG_BNG": "অন্য Type"
   },
+  "ap.unit.pc": {
+   "type": "label",
+   "terms": [],
+   "EN": "pc",
+   "BN": "পিস",
+   "ENG_BNG": "pc"
+  },
+  "ap.unit.box": {
+   "type": "label",
+   "terms": [],
+   "EN": "box",
+   "BN": "বাক্স",
+   "ENG_BNG": "box"
+  },
+  "ap.unit.kg": {
+   "type": "label",
+   "terms": [],
+   "EN": "kg",
+   "BN": "কেজি",
+   "ENG_BNG": "kg"
+  },
+  "ap.unit.g": {
+   "type": "label",
+   "terms": [],
+   "EN": "g",
+   "BN": "গ্রাম",
+   "ENG_BNG": "g"
+  },
+  "ap.itemRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "For this product",
+   "BN": "এই পণ্যের জন্য",
+   "ENG_BNG": "এই Product-এর জন্য"
+  },
+  "ap.sharedRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "General conversion",
+   "BN": "সাধারণ নিয়ম",
+   "ENG_BNG": "General conversion"
+  },
+  "ap.itemLimited": {
+   "type": "status",
+   "terms": [],
+   "EN": "Some barcodes or unit conversions may be missing.",
+   "BN": "সব বারকোড বা একক বদলের নিয়ম এখানে নাও থাকতে পারে।",
+   "ENG_BNG": "সব Barcode বা Unit conversion এখানে নাও থাকতে পারে।"
+  },
   "ap.findBarcode": {
    "type": "label",
    "terms": [],

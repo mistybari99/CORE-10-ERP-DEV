@@ -55,3 +55,15 @@ test('item lookup preserves leading zeroes and accepts only active numeric alias
   assert.deepEqual([...codes.keys()], [id]);
   assert.deepEqual([...codes.get(id)], [alias.code, '002']);
 });
+
+test('unit rules keep current item and shared conversions separate and preserve exact factors', async () => {
+  const { itemConversions } = await import('../web/app-main.js');
+  const item = { id:'rice', base_uom_id:'pc' };
+  const shared = { kind:'CONVERSION', item_id:null, from_uom_id:'box', to_uom_id:'pc',
+    in_effect:true, numerator:'12', denominator:'1' };
+  const special = {...shared, item_id:'rice', numerator:'123456789012345678.123456789012'};
+  const rows = [shared, special, {...shared,item_id:'beans'}, {...shared,in_effect:false},
+    {...shared,to_uom_id:'kg'}, {...shared,kind:'ITEM'}, {...shared,item_id:undefined}];
+  assert.deepEqual(itemConversions(item, rows), [shared,special]);
+  assert.deepEqual(itemConversions(item, [{...special,from_uom_id:'pc',to_uom_id:'pack'}]).length, 1);
+});

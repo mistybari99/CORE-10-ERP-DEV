@@ -105,3 +105,4 @@ body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
    the 56px header offset a second time, covering the context chip. */
 #app.ap{overflow:visible}
 .ap-barcode{display:block;margin-top:.25rem;font-variant-numeric:tabular-nums;color:#425c56;font-weight:500}
+.ap-item-codes strong,.ap-conversion{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#154c40}.ap-item-data .ap-card{align-content:start;min-width:0}

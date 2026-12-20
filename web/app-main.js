@@ -327,6 +327,12 @@ export function itemBarcodes(rows) {
   }
   return byItem;
 }
+// ui_item_master marks current rules in each scope. Do not infer precedence or inverse rates.
+export function itemConversions(item, rows) {
+  return rows.filter(row => row?.kind === 'CONVERSION' && row.in_effect === true &&
+    (row.item_id === null || row.item_id === item.id) && item.base_uom_id &&
+    (row.from_uom_id === item.base_uom_id || row.to_uom_id === item.base_uom_id));
+}
 export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
@@ -919,6 +925,8 @@ export function mountApp(root, options = {}) {
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
     const safe = v => publicName(v);
+    const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
+      ? t('ap.unit.'+unit) : safe(unit);
     const title = row => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
@@ -940,7 +948,8 @@ export function mountApp(root, options = {}) {
       for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
       for (const k of ['row_count','revision','accounts','approvals','required'])
         if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
-      for (const k of ['base_unit','from_unit','to_unit','item_label','form_name']) add(k, safe(row[k]));
+      for (const k of ['base_unit','from_unit','to_unit']) add(k, unitName(row[k]));
+      for (const k of ['item_label','form_name']) add(k, safe(row[k]));
       for (const k of ['numerator','denominator']) {
         if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
       }
@@ -950,7 +959,27 @@ export function mountApp(root, options = {}) {
     if (r.record) {
       const row = rows.find(x => x.id === r.record);
       if (!row) return [...page, el('p', { text: t(limited ? 'ap.fig.cappedUnknown' : 'ap.err.notFound') })];
-      return [...page, el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row), info([row.id, row.label].filter(Boolean).join(' · ')))];
+      page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row),
+        info([row.id, row.label].filter(Boolean).join(' · '))));
+      if (r.op === 'items') {
+        const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
+        const codes = itemBarcodes(part.rows).get(row.id);
+        const rules = [];
+        for (const rule of itemConversions(row, part.rows)) {
+          const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
+          if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) continue;
+          rules.push(el('div', {}, el('span', { className:'ap-card-note', text:t(rule.item_id ? 'ap.itemRule' : 'ap.sharedRule') }),
+            el('strong', { className:'ap-conversion', text:digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to })));
+        }
+        const panel = (key, values, cls = '') => el('section', { className:'ap-card '+cls },
+          el('h3', { className:'ap-h', text:t(key) }), values.length ? values : el('span', { text:t('ap.empty') }));
+        if (limited) page.push(el('p', { className:'ap-note', text:t('ap.itemLimited') }));
+        page.push(el('div', { className:'ap-cards ap-item-data' },
+          panel('ap.screen.B08',rules), panel('ap.screen.B09',
+            [...(codes ?? [])].map(code => el('strong', { text:digits(code) })), 'ap-item-codes'),
+          panel('ap.nav.stock',[])));
+      }
+      return page;
     }
     if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
     const list = el('ul', { className: 'ap-rows' });
