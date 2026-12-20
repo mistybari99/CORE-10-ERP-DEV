@@ -43,3 +43,30 @@ a.ap-kpi:hover{border-color:#2f7a4f}a.ap-kpi:focus-visible,.ap-again:focus-visib
 .ap-lead{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;max-width:none;overflow-wrap:anywhere}
 .ap-note p{max-width:none;margin:0 0 .4rem}
 @media (max-width:360px){.ap-kpis{grid-template-columns:1fr 1fr}.ap-kpi{padding:.7rem}.ap-kpi-n{font-size:1.35rem}}
+/* S3. Keep the signed-in app above the access panel on small screens. */
+body:has(#app:not([hidden])) main{max-width:none;padding:0}
+body:has(#app:not([hidden])) main>h1,body:has(#app:not([hidden])) section[aria-labelledby=access]{display:none}
+body:has(#app:not([hidden])) .bar{min-height:56px}
+#app .ap-tab{min-width:44px;font-size:clamp(.76rem,3.4vw,1rem);text-align:center;overflow-wrap:anywhere}
+.ap-crumbs{display:flex;background:#102c29;border-radius:.6rem}
+.ap-page,.ap-browser,.ap-directory,.ap-group{min-width:0;grid-template-columns:minmax(0,1fr)}
+.ap-browser,.ap-directory{display:grid;gap:1rem}
+.ap-browser .ap-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ap-browser .ap-tile{height:100%;align-content:space-between;padding:.7rem}
+.ap-browser .ap-row{align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.ap-browser .ap-chip{overflow-wrap:anywhere}
+.ap-context{display:flex;align-items:center;min-height:44px;width:fit-content;max-width:100%;padding:.4rem .85rem;background:#e2eee8;color:#154b3d;border-radius:1.5rem;overflow-wrap:anywhere}
+#app .ap-search{min-height:46px;width:100%;max-width:none;border-radius:.7rem;background:white;border:1px solid #8ba69c;padding-inline:1rem;font-size:1rem}
+@media(min-width:768px){
+ .ap-browser .ap-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ap-directory{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+@media(min-width:1150px){
+ body:has(#app:not([hidden])) main,body:has(#app:not([hidden])) header{padding-left:13rem}
+ #app .ap-tabs{inset:0 auto 0 0;width:13rem;flex-direction:column;justify-content:flex-start;padding:2rem 1rem}
+ #app .ap-tab{flex:0 0 auto;max-width:none;justify-content:flex-start;padding-inline:1rem}
+ .ap-browser .ap-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.ap-browser:has(.ap-search:not(:placeholder-shown)) .ap-tiles{display:none}
+#app .ap-bar{top:56px}
+#app.ap{background:#f6f7f4}

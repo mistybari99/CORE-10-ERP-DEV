@@ -1,0 +1,53 @@
+// Exercise the actual app module with synthetic workspace replies. No network or signed-in account.
+import { execFileSync } from 'node:child_process';
+import test from 'node:test';
+import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
+
+test('S3 Chromium menu across phone, tablet and desktop in each language', () => {
+  execFileSync('python3', ['-c', String.raw`
+import os, sys, json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ops = json.loads(sys.argv[1])
+catalog = dict(ops={k:v for k,v in ops.items() if v['outcome']=='SUPPORTED'}, explore=dict(ops={k:v for k,v in ops.items() if v['outcome']!='SUPPORTED'}))
+business = '11111111-1111-4111-8111-111111111111'
+def serve(route):
+    name = route.request.url.split('/')[-1]
+    if not name:
+        html = Path('web/index.html').read_text().replace('src="/shell.js"', '')
+        return route.fulfill(content_type='text/html',body=html)
+    if name.endswith(('.css','.js','.json')):
+        return route.fulfill(path='web/'+name)
+    route.abort()
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page = browser.new_page()
+    page.set_default_timeout(10000)
+    page.on('pageerror', lambda e:print(e,file=sys.stderr))
+    page.route('**/*',serve)
+    page.goto('https://screen.invalid/#/b/'+business)
+    page.evaluate("""async ([id,catalog]) => {
+      const {mountApp} = await import('/app-main.js');
+      window.front = mountApp(document.querySelector('#app'));
+      front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
+        post:async op=>({status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
+          [{kind:'BUSINESS',id,label:'নমুনা বেকারি',state:'ACTIVE',subkind:'T01'}]:[]}})});
+    }""",[business,catalog])
+    for profile in ('BN','ENG_BNG','EN'):
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        page.wait_for_selector('.ap-search')
+        for width in (320,360,390,411,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.locator('.ap-tabs a').count()==5
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (profile,width)
+            assert page.evaluate("""[...document.querySelectorAll('#app a,#app button,#app input')].every(e=>{
+              const r=e.getBoundingClientRect();return r.width>=44 && r.height>=44})"""), (profile,width)
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/{profile}-{width}.png")
+        page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
+        assert page.locator('.ap-directory .ap-row').count()==1
+        page.fill('.ap-search','')
+    browser.close()
+`, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
+});

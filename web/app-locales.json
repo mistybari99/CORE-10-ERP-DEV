@@ -139,16 +139,16 @@
   "ap.mstate.BUILT": {
    "type": "label",
    "terms": [],
-   "EN": "Built, not open yet",
-   "BN": "তৈরি, এখনো খোলা হয়নি",
-   "ENG_BNG": "Built, এখনো খোলা হয়নি"
+   "EN": "Built, not live yet",
+   "BN": "তৈরি, এখনো চালু নয়",
+   "ENG_BNG": "Built, not live yet"
   },
   "ap.mstate.DESIGN": {
    "type": "label",
    "terms": [],
-   "EN": "Designed, being built",
-   "BN": "নকশা আছে, তৈরি হচ্ছে",
-   "ENG_BNG": "Design আছে, তৈরি হচ্ছে"
+   "EN": "Designed, package pending",
+   "BN": "নকশা আছে, প্যাকেজ বাকি",
+   "ENG_BNG": "Designed, package pending"
   },
   "ap.hub.BUSINESS": {
    "type": "label",
@@ -251,9 +251,9 @@
   "ap.nav.business": {
    "type": "label",
    "terms": [],
-   "EN": "Business",
+   "EN": "Businesses",
    "BN": "ব্যবসা",
-   "ENG_BNG": "Business"
+   "ENG_BNG": "Businesses"
   },
   "ap.nav.sites": {
    "type": "label",
@@ -719,6 +719,1273 @@
    "EN": "Company details",
    "BN": "প্রতিষ্ঠানের তথ্য",
    "ENG_BNG": "Company-র তথ্য"
+  },
+  "ap.nav.approvals": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approvals",
+   "BN": "অনুমোদন",
+   "ENG_BNG": "Approvals"
+  },
+  "ap.nav.reports": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reports",
+   "BN": "রিপোর্ট",
+   "ENG_BNG": "Reports"
+  },
+  "ap.nav.more": {
+   "type": "label",
+   "terms": [],
+   "EN": "More",
+   "BN": "আরও",
+   "ENG_BNG": "More"
+  },
+  "ap.nav.sales": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales",
+   "BN": "বিক্রি",
+   "ENG_BNG": "Sales"
+  },
+  "ap.nav.stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock",
+   "BN": "মজুত",
+   "ENG_BNG": "Stock"
+  },
+  "ap.nav.money": {
+   "type": "label",
+   "terms": [],
+   "EN": "Money",
+   "BN": "টাকা",
+   "ENG_BNG": "Money"
+  },
+  "ap.empty": {
+   "type": "label",
+   "terms": [],
+   "EN": "No data yet",
+   "BN": "এখনো তথ্য নেই",
+   "ENG_BNG": "No data yet"
+  },
+  "ap.all": {
+   "type": "label",
+   "terms": [],
+   "EN": "All tasks",
+   "BN": "সব কাজ",
+   "ENG_BNG": "All tasks"
+  },
+  "ap.packs": {
+   "type": "label",
+   "terms": [],
+   "EN": "All pack designs",
+   "BN": "সব প্যাকের নকশা",
+   "ENG_BNG": "All pack designs"
+  },
+  "ap.group.Home": {
+   "type": "label",
+   "terms": [],
+   "EN": "Home",
+   "BN": "হোম",
+   "ENG_BNG": "Home"
+  },
+  "ap.group.Setup": {
+   "type": "label",
+   "terms": [],
+   "EN": "Setup",
+   "BN": "সেটআপ",
+   "ENG_BNG": "Setup"
+  },
+  "ap.group.Approvals": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approvals",
+   "BN": "অনুমোদন",
+   "ENG_BNG": "Approvals"
+  },
+  "ap.group.People": {
+   "type": "label",
+   "terms": [],
+   "EN": "People",
+   "BN": "কর্মী",
+   "ENG_BNG": "People"
+  },
+  "ap.group.Shell": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shell",
+   "BN": "খোঁজ ও বার্তা",
+   "ENG_BNG": "Shell"
+  },
+  "ap.group.Devices": {
+   "type": "label",
+   "terms": [],
+   "EN": "Devices",
+   "BN": "ডিভাইস",
+   "ENG_BNG": "Devices"
+  },
+  "ap.group.Security": {
+   "type": "label",
+   "terms": [],
+   "EN": "Security",
+   "BN": "নিরাপত্তা",
+   "ENG_BNG": "Security"
+  },
+  "ap.group.Settings": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settings",
+   "BN": "সেটিংস",
+   "ENG_BNG": "Settings"
+  },
+  "ap.group.System": {
+   "type": "label",
+   "terms": [],
+   "EN": "System",
+   "BN": "সিস্টেম",
+   "ENG_BNG": "System"
+  },
+  "ap.group.Reports": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reports",
+   "BN": "রিপোর্ট",
+   "ENG_BNG": "Reports"
+  },
+  "ap.group.Group": {
+   "type": "label",
+   "terms": [],
+   "EN": "Group",
+   "BN": "গ্রুপ",
+   "ENG_BNG": "Group"
+  },
+  "ap.group.Money": {
+   "type": "label",
+   "terms": [],
+   "EN": "Money",
+   "BN": "টাকা",
+   "ENG_BNG": "Money"
+  },
+  "ap.group.Audit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Audit",
+   "BN": "যাচাই",
+   "ENG_BNG": "Audit"
+  },
+  "ap.group.Backup": {
+   "type": "label",
+   "terms": [],
+   "EN": "Backup",
+   "BN": "ব্যাকআপ",
+   "ENG_BNG": "Backup"
+  },
+  "ap.group.Insight": {
+   "type": "label",
+   "terms": [],
+   "EN": "Insight",
+   "BN": "পূর্বাভাস",
+   "ENG_BNG": "Insight"
+  },
+  "ap.group.Items": {
+   "type": "label",
+   "terms": [],
+   "EN": "Items",
+   "BN": "পণ্য",
+   "ENG_BNG": "Items"
+  },
+  "ap.group.Parties": {
+   "type": "label",
+   "terms": [],
+   "EN": "Parties",
+   "BN": "ক্রেতা ও সরবরাহকারী",
+   "ENG_BNG": "Parties"
+  },
+  "ap.group.Capture": {
+   "type": "label",
+   "terms": [],
+   "EN": "Capture",
+   "BN": "কাগজের ফর্ম",
+   "ENG_BNG": "Capture"
+  },
+  "ap.group.Buying": {
+   "type": "label",
+   "terms": [],
+   "EN": "Buying",
+   "BN": "কেনা",
+   "ENG_BNG": "Buying"
+  },
+  "ap.group.Stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock",
+   "BN": "মজুত",
+   "ENG_BNG": "Stock"
+  },
+  "ap.group.Sales": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales",
+   "BN": "বিক্রি",
+   "ENG_BNG": "Sales"
+  },
+  "ap.group.HR": {
+   "type": "label",
+   "terms": [],
+   "EN": "HR",
+   "BN": "মানবসম্পদ",
+   "ENG_BNG": "HR"
+  },
+  "ap.group.Assets": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assets",
+   "BN": "সম্পদ",
+   "ENG_BNG": "Assets"
+  },
+  "ap.group.Agreements": {
+   "type": "label",
+   "terms": [],
+   "EN": "Agreements",
+   "BN": "চুক্তি",
+   "ENG_BNG": "Agreements"
+  },
+  "ap.group.Guide": {
+   "type": "label",
+   "terms": [],
+   "EN": "Guide",
+   "BN": "নির্দেশিকা",
+   "ENG_BNG": "Guide"
+  },
+  "ap.group.Offline": {
+   "type": "label",
+   "terms": [],
+   "EN": "Offline",
+   "BN": "অফলাইন",
+   "ENG_BNG": "Offline"
+  },
+  "ap.group.Production": {
+   "type": "label",
+   "terms": [],
+   "EN": "Production",
+   "BN": "উৎপাদন",
+   "ENG_BNG": "Production"
+  },
+  "ap.group.Kitchen": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kitchen",
+   "BN": "রান্নাঘর",
+   "ENG_BNG": "Kitchen"
+  },
+  "ap.group.Service": {
+   "type": "label",
+   "terms": [],
+   "EN": "Service",
+   "BN": "সেবা",
+   "ENG_BNG": "Service"
+  },
+  "ap.group.Import": {
+   "type": "label",
+   "terms": [],
+   "EN": "Import",
+   "BN": "আমদানি",
+   "ENG_BNG": "Import"
+  },
+  "ap.group.Project": {
+   "type": "label",
+   "terms": [],
+   "EN": "Project",
+   "BN": "প্রকল্প",
+   "ENG_BNG": "Project"
+  },
+  "ap.group.Online": {
+   "type": "label",
+   "terms": [],
+   "EN": "Online",
+   "BN": "অনলাইন",
+   "ENG_BNG": "Online"
+  },
+  "ap.group.Tech": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tech",
+   "BN": "প্রযুক্তি",
+   "ENG_BNG": "Tech"
+  },
+  "ap.group.Rental": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rental",
+   "BN": "ভাড়া",
+   "ENG_BNG": "Rental"
+  },
+  "ap.group.Collection": {
+   "type": "label",
+   "terms": [],
+   "EN": "Collection",
+   "BN": "সংগ্রহ",
+   "ENG_BNG": "Collection"
+  },
+  "ap.group.Opening": {
+   "type": "label",
+   "terms": [],
+   "EN": "Opening",
+   "BN": "শুরুর জের",
+   "ENG_BNG": "Opening"
+  },
+  "ap.screen.O01": {
+   "type": "label",
+   "terms": [],
+   "EN": "Owner board",
+   "BN": "ওনার বোর্ড",
+   "ENG_BNG": "Owner board"
+  },
+  "ap.screen.O02": {
+   "type": "label",
+   "terms": [],
+   "EN": "My businesses",
+   "BN": "আমার ব্যবসাসমূহ",
+   "ENG_BNG": "My businesses"
+  },
+  "ap.screen.O03": {
+   "type": "label",
+   "terms": [],
+   "EN": "Start a business",
+   "BN": "নতুন ব্যবসা খুলুন (টেমপ্লেট দিয়ে)",
+   "ENG_BNG": "Start a business"
+  },
+  "ap.screen.O04": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business types and packs",
+   "BN": "ব্যবসার ধরন ও প্যাক",
+   "ENG_BNG": "Business types and packs"
+  },
+  "ap.screen.O05": {
+   "type": "label",
+   "terms": [],
+   "EN": "Legal entities",
+   "BN": "প্রতিষ্ঠান (আইনি সত্তা)",
+   "ENG_BNG": "Legal entities"
+  },
+  "ap.screen.O06": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approval inbox",
+   "BN": "অনুমোদন ইনবক্স",
+   "ENG_BNG": "Approval inbox"
+  },
+  "ap.screen.O07": {
+   "type": "label",
+   "terms": [],
+   "EN": "My requests",
+   "BN": "আমার অনুরোধ",
+   "ENG_BNG": "My requests"
+  },
+  "ap.screen.O08": {
+   "type": "label",
+   "terms": [],
+   "EN": "Staff and access",
+   "BN": "কর্মী ও অনুমতি",
+   "ENG_BNG": "Staff and access"
+  },
+  "ap.screen.O09": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reviewer roles",
+   "BN": "দায়িত্ব (রিভিউয়ার)",
+   "ENG_BNG": "Reviewer roles"
+  },
+  "ap.screen.O10": {
+   "type": "label",
+   "terms": [],
+   "EN": "My permissions and delegation",
+   "BN": "আমি কী পারি / হস্তান্তর",
+   "ENG_BNG": "My permissions and delegation"
+  },
+  "ap.screen.O11": {
+   "type": "label",
+   "terms": [],
+   "EN": "Work context",
+   "BN": "কোথায় কাজ করছি",
+   "ENG_BNG": "Work context"
+  },
+  "ap.screen.O12": {
+   "type": "label",
+   "terms": [],
+   "EN": "Devices",
+   "BN": "ডিভাইস",
+   "ENG_BNG": "Devices"
+  },
+  "ap.screen.O13": {
+   "type": "label",
+   "terms": [],
+   "EN": "Support access",
+   "BN": "সাপোর্ট অনুমতি",
+   "ENG_BNG": "Support access"
+  },
+  "ap.screen.O14": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approval rules",
+   "BN": "অনুমোদনের নিয়ম",
+   "ENG_BNG": "Approval rules"
+  },
+  "ap.screen.O15": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settings centre",
+   "BN": "সেটিংস কেন্দ্র",
+   "ENG_BNG": "Settings centre"
+  },
+  "ap.screen.O16": {
+   "type": "label",
+   "terms": [],
+   "EN": "Custom fields",
+   "BN": "অতিরিক্ত ঘর",
+   "ENG_BNG": "Custom fields"
+  },
+  "ap.screen.O17": {
+   "type": "label",
+   "terms": [],
+   "EN": "Language and time",
+   "BN": "ভাষা ও সময়",
+   "ENG_BNG": "Language and time"
+  },
+  "ap.screen.O18": {
+   "type": "label",
+   "terms": [],
+   "EN": "System usage",
+   "BN": "সিস্টেম ব্যবহার",
+   "ENG_BNG": "System usage"
+  },
+  "ap.screen.O19": {
+   "type": "label",
+   "terms": [],
+   "EN": "Available actions",
+   "BN": "কী কী চালু (প্রজেক্ট অবস্থা)",
+   "ENG_BNG": "Available actions"
+  },
+  "ap.screen.O20": {
+   "type": "label",
+   "terms": [],
+   "EN": "Group reports",
+   "BN": "সব ব্যবসার রিপোর্ট",
+   "ENG_BNG": "Group reports"
+  },
+  "ap.screen.O21": {
+   "type": "label",
+   "terms": [],
+   "EN": "Intercompany trade",
+   "BN": "গ্রুপ ও আন্তঃব্যবসা লেনদেন",
+   "ENG_BNG": "Intercompany trade"
+  },
+  "ap.screen.O22": {
+   "type": "label",
+   "terms": [],
+   "EN": "Budgets and commitments",
+   "BN": "বাজেট ও প্রতিশ্রুতি",
+   "ENG_BNG": "Budgets and commitments"
+  },
+  "ap.screen.O23": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accounts and fiscal year",
+   "BN": "হিসাবের খাতা ও অর্থবছর",
+   "ENG_BNG": "Accounts and fiscal year"
+  },
+  "ap.screen.O24": {
+   "type": "label",
+   "terms": [],
+   "EN": "Funds and investors",
+   "BN": "তহবিল ও বিনিয়োগকারী",
+   "ENG_BNG": "Funds and investors"
+  },
+  "ap.screen.O25": {
+   "type": "label",
+   "terms": [],
+   "EN": "Evidence and verification",
+   "BN": "প্রমাণ ও স্বাধীন যাচাই",
+   "ENG_BNG": "Evidence and verification"
+  },
+  "ap.screen.O26": {
+   "type": "label",
+   "terms": [],
+   "EN": "Backups and exports",
+   "BN": "ব্যাকআপ ও রপ্তানি",
+   "ENG_BNG": "Backups and exports"
+  },
+  "ap.screen.O27": {
+   "type": "label",
+   "terms": [],
+   "EN": "Forecasts",
+   "BN": "হিসাব অনুমান (সিমুলেশন)",
+   "ENG_BNG": "Forecasts"
+  },
+  "ap.screen.O28": {
+   "type": "label",
+   "terms": [],
+   "EN": "Search",
+   "BN": "খুঁজুন",
+   "ENG_BNG": "Search"
+  },
+  "ap.screen.O29": {
+   "type": "label",
+   "terms": [],
+   "EN": "Notifications",
+   "BN": "নোটিফিকেশন",
+   "ENG_BNG": "Notifications"
+  },
+  "ap.screen.B01": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business board",
+   "BN": "ব্যবসার বোর্ড",
+   "ENG_BNG": "Business board"
+  },
+  "ap.screen.B02": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business type and packs",
+   "BN": "ধরন ও প্যাক (এই ব্যবসা)",
+   "ENG_BNG": "Business type and packs"
+  },
+  "ap.screen.B03": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sites",
+   "BN": "শাখা / সাইট তালিকা",
+   "ENG_BNG": "Sites"
+  },
+  "ap.screen.B04": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pause, resume or archive",
+   "BN": "ব্যবসা স্থগিত / চালু / আর্কাইভ",
+   "ENG_BNG": "Pause, resume or archive"
+  },
+  "ap.screen.B05": {
+   "type": "label",
+   "terms": [],
+   "EN": "Brand and layout",
+   "BN": "ব্র্যান্ড ও লেআউট",
+   "ENG_BNG": "Brand and layout"
+  },
+  "ap.screen.B06": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item catalogue",
+   "BN": "পণ্য তালিকা",
+   "ENG_BNG": "Item catalogue"
+  },
+  "ap.screen.B07": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item details",
+   "BN": "পণ্যের বিবরণ",
+   "ENG_BNG": "Item details"
+  },
+  "ap.screen.B08": {
+   "type": "label",
+   "terms": [],
+   "EN": "Units and conversions",
+   "BN": "একক ও রূপান্তর",
+   "ENG_BNG": "Units and conversions"
+  },
+  "ap.screen.B09": {
+   "type": "label",
+   "terms": [],
+   "EN": "Barcodes",
+   "BN": "বারকোড",
+   "ENG_BNG": "Barcodes"
+  },
+  "ap.screen.B10": {
+   "type": "label",
+   "terms": [],
+   "EN": "Customers",
+   "BN": "ক্রেতা",
+   "ENG_BNG": "Customers"
+  },
+  "ap.screen.B11": {
+   "type": "label",
+   "terms": [],
+   "EN": "Suppliers",
+   "BN": "সরবরাহকারী",
+   "ENG_BNG": "Suppliers"
+  },
+  "ap.screen.B12": {
+   "type": "label",
+   "terms": [],
+   "EN": "Opening balances",
+   "BN": "শুরুর জের",
+   "ENG_BNG": "Opening balances"
+  },
+  "ap.screen.B13": {
+   "type": "label",
+   "terms": [],
+   "EN": "Paper forms and entries",
+   "BN": "কাগজের ফর্ম ও এন্ট্রি",
+   "ENG_BNG": "Paper forms and entries"
+  },
+  "ap.screen.B14": {
+   "type": "label",
+   "terms": [],
+   "EN": "Duplicate entries",
+   "BN": "দ্বৈত এন্ট্রি মিলানো",
+   "ENG_BNG": "Duplicate entries"
+  },
+  "ap.screen.B15": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchase requests",
+   "BN": "কেনার অনুরোধ",
+   "ENG_BNG": "Purchase requests"
+  },
+  "ap.screen.B16": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quotes",
+   "BN": "দর চাওয়া ও কোটেশন",
+   "ENG_BNG": "Quotes"
+  },
+  "ap.screen.B17": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchase orders",
+   "BN": "ক্রয় আদেশ",
+   "ENG_BNG": "Purchase orders"
+  },
+  "ap.screen.B18": {
+   "type": "label",
+   "terms": [],
+   "EN": "Goods receipts",
+   "BN": "মাল গ্রহণ (জিআরএন)",
+   "ENG_BNG": "Goods receipts"
+  },
+  "ap.screen.B19": {
+   "type": "label",
+   "terms": [],
+   "EN": "Supplier bills and credit",
+   "BN": "সরবরাহকারীর বিল ও ক্রেডিট",
+   "ENG_BNG": "Supplier bills and credit"
+  },
+  "ap.screen.B20": {
+   "type": "label",
+   "terms": [],
+   "EN": "Supplier returns",
+   "BN": "সরবরাহকারীকে ফেরত",
+   "ENG_BNG": "Supplier returns"
+  },
+  "ap.screen.B21": {
+   "type": "label",
+   "terms": [],
+   "EN": "Advances and urgent purchases",
+   "BN": "অগ্রিম ও জরুরি কেনা",
+   "ENG_BNG": "Advances and urgent purchases"
+  },
+  "ap.screen.B22": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock on hand",
+   "BN": "মজুত (সব শাখা)",
+   "ENG_BNG": "Stock on hand"
+  },
+  "ap.screen.B23": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site transfers",
+   "BN": "শাখা থেকে শাখায় মাল",
+   "ENG_BNG": "Site transfers"
+  },
+  "ap.screen.B24": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock counts",
+   "BN": "মজুত গণনা",
+   "ENG_BNG": "Stock counts"
+  },
+  "ap.screen.B25": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reservations",
+   "BN": "সংরক্ষণ (রিজার্ভ)",
+   "ENG_BNG": "Reservations"
+  },
+  "ap.screen.B26": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quality and recalls",
+   "BN": "মান যাচাই ও রিকল",
+   "ENG_BNG": "Quality and recalls"
+  },
+  "ap.screen.B27": {
+   "type": "label",
+   "terms": [],
+   "EN": "Samples, donations and own use",
+   "BN": "নমুনা / দান / নিজ ব্যবহার",
+   "ENG_BNG": "Samples, donations and own use"
+  },
+  "ap.screen.B28": {
+   "type": "label",
+   "terms": [],
+   "EN": "Packing and conversion",
+   "BN": "প্যাকিং ও একক রূপান্তর",
+   "ENG_BNG": "Packing and conversion"
+  },
+  "ap.screen.B29": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expiry exceptions",
+   "BN": "মেয়াদ ব্যতিক্রম (FEFO)",
+   "ENG_BNG": "Expiry exceptions"
+  },
+  "ap.screen.B30": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reverse movement",
+   "BN": "এন্ট্রি বাতিল (রিভার্স)",
+   "ENG_BNG": "Reverse movement"
+  },
+  "ap.screen.B31": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales orders",
+   "BN": "বিক্রয় আদেশ",
+   "ENG_BNG": "Sales orders"
+  },
+  "ap.screen.B32": {
+   "type": "label",
+   "terms": [],
+   "EN": "Price lists",
+   "BN": "দাম তালিকা",
+   "ENG_BNG": "Price lists"
+  },
+  "ap.screen.B33": {
+   "type": "label",
+   "terms": [],
+   "EN": "Discounts and offers",
+   "BN": "ছাড় ও অফার",
+   "ENG_BNG": "Discounts and offers"
+  },
+  "ap.screen.B34": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivery",
+   "BN": "ডেলিভারি",
+   "ENG_BNG": "Delivery"
+  },
+  "ap.screen.B35": {
+   "type": "label",
+   "terms": [],
+   "EN": "Returns and refunds",
+   "BN": "ফেরত ও টাকা ফেরত",
+   "ENG_BNG": "Returns and refunds"
+  },
+  "ap.screen.B36": {
+   "type": "label",
+   "terms": [],
+   "EN": "Credit limits",
+   "BN": "বাকি সীমা",
+   "ENG_BNG": "Credit limits"
+  },
+  "ap.screen.B37": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receivables",
+   "BN": "পাওনা (রিসিভেবল)",
+   "ENG_BNG": "Receivables"
+  },
+  "ap.screen.B38": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leads and campaigns",
+   "BN": "সম্ভাব্য ক্রেতা ও প্রচার",
+   "ENG_BNG": "Leads and campaigns"
+  },
+  "ap.screen.B39": {
+   "type": "label",
+   "terms": [],
+   "EN": "Customer support",
+   "BN": "অভিযোগ / সাপোর্ট",
+   "ENG_BNG": "Customer support"
+  },
+  "ap.screen.B40": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cash receipts",
+   "BN": "নগদ গ্রহণ",
+   "ENG_BNG": "Cash receipts"
+  },
+  "ap.screen.B41": {
+   "type": "label",
+   "terms": [],
+   "EN": "Banking",
+   "BN": "ব্যাংক",
+   "ENG_BNG": "Banking"
+  },
+  "ap.screen.B42": {
+   "type": "label",
+   "terms": [],
+   "EN": "Journal entries",
+   "BN": "জাবেদা (জার্নাল)",
+   "ENG_BNG": "Journal entries"
+  },
+  "ap.screen.B43": {
+   "type": "label",
+   "terms": [],
+   "EN": "Period close",
+   "BN": "দিন / মাস শেষ",
+   "ENG_BNG": "Period close"
+  },
+  "ap.screen.B44": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cost allocation",
+   "BN": "খরচ বণ্টন",
+   "ENG_BNG": "Cost allocation"
+  },
+  "ap.screen.B45": {
+   "type": "label",
+   "terms": [],
+   "EN": "VAT and tax",
+   "BN": "ভ্যাট ও কর",
+   "ENG_BNG": "VAT and tax"
+  },
+  "ap.screen.B46": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business reports",
+   "BN": "ব্যবসার রিপোর্ট",
+   "ENG_BNG": "Business reports"
+  },
+  "ap.screen.B47": {
+   "type": "label",
+   "terms": [],
+   "EN": "Workers",
+   "BN": "কর্মী তালিকা",
+   "ENG_BNG": "Workers"
+  },
+  "ap.screen.B48": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attendance",
+   "BN": "হাজিরা",
+   "ENG_BNG": "Attendance"
+  },
+  "ap.screen.B49": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shifts and calendar",
+   "BN": "শিফট ও কর্মদিবস",
+   "ENG_BNG": "Shifts and calendar"
+  },
+  "ap.screen.B50": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leave",
+   "BN": "ছুটি",
+   "ENG_BNG": "Leave"
+  },
+  "ap.screen.B51": {
+   "type": "label",
+   "terms": [],
+   "EN": "Overtime and advances",
+   "BN": "ওভারটাইম ও কর্মী অগ্রিম",
+   "ENG_BNG": "Overtime and advances"
+  },
+  "ap.screen.B52": {
+   "type": "label",
+   "terms": [],
+   "EN": "Payroll",
+   "BN": "বেতন",
+   "ENG_BNG": "Payroll"
+  },
+  "ap.screen.B53": {
+   "type": "label",
+   "terms": [],
+   "EN": "Hiring, training and reviews",
+   "BN": "নিয়োগ, প্রশিক্ষণ, মূল্যায়ন",
+   "ENG_BNG": "Hiring, training and reviews"
+  },
+  "ap.screen.B54": {
+   "type": "label",
+   "terms": [],
+   "EN": "Exit clearance",
+   "BN": "কর্মী বিদায়",
+   "ENG_BNG": "Exit clearance"
+  },
+  "ap.screen.B55": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assets",
+   "BN": "সম্পদ তালিকা",
+   "ENG_BNG": "Assets"
+  },
+  "ap.screen.B56": {
+   "type": "label",
+   "terms": [],
+   "EN": "Maintenance and warranty",
+   "BN": "রক্ষণাবেক্ষণ ও ওয়ারেন্টি",
+   "ENG_BNG": "Maintenance and warranty"
+  },
+  "ap.screen.B57": {
+   "type": "label",
+   "terms": [],
+   "EN": "Agreements and partners",
+   "BN": "চুক্তি ও অংশীদার",
+   "ENG_BNG": "Agreements and partners"
+  },
+  "ap.screen.B58": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business settings",
+   "BN": "ব্যবসার সেটিংস",
+   "ENG_BNG": "Business settings"
+  },
+  "ap.screen.B59": {
+   "type": "label",
+   "terms": [],
+   "EN": "Daily procedures",
+   "BN": "দৈনিক নির্দেশিকা / SOP",
+   "ENG_BNG": "Daily procedures"
+  },
+  "ap.screen.S01": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site board",
+   "BN": "শাখার বোর্ড",
+   "ENG_BNG": "Site board"
+  },
+  "ap.screen.S02": {
+   "type": "label",
+   "terms": [],
+   "EN": "Today’s tasks",
+   "BN": "আজকের কাজ (কর্মী)",
+   "ENG_BNG": "Today’s tasks"
+  },
+  "ap.screen.S03": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stores and shelves",
+   "BN": "স্টোর / তাক / লোকেশন",
+   "ENG_BNG": "Stores and shelves"
+  },
+  "ap.screen.S04": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pause, resume or close",
+   "BN": "শাখা স্থগিত / চালু / বন্ধ",
+   "ENG_BNG": "Pause, resume or close"
+  },
+  "ap.screen.S05": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site staff and access",
+   "BN": "শাখার কর্মী ও অনুমতি",
+   "ENG_BNG": "Site staff and access"
+  },
+  "ap.screen.S06": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site stock",
+   "BN": "শাখার মজুত",
+   "ENG_BNG": "Site stock"
+  },
+  "ap.screen.S07": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receive",
+   "BN": "মাল গ্রহণ",
+   "ENG_BNG": "Receive"
+  },
+  "ap.screen.S08": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatch",
+   "BN": "মাল পাঠানো",
+   "ENG_BNG": "Dispatch"
+  },
+  "ap.screen.S09": {
+   "type": "label",
+   "terms": [],
+   "EN": "Move within site",
+   "BN": "শাখার ভিতরে সরানো",
+   "ENG_BNG": "Move within site"
+  },
+  "ap.screen.S10": {
+   "type": "label",
+   "terms": [],
+   "EN": "Issue materials",
+   "BN": "মাল ছাড় (উৎপাদন/প্রজেক্টে)",
+   "ENG_BNG": "Issue materials"
+  },
+  "ap.screen.S11": {
+   "type": "label",
+   "terms": [],
+   "EN": "Count stock",
+   "BN": "গণনা",
+   "ENG_BNG": "Count stock"
+  },
+  "ap.screen.S12": {
+   "type": "label",
+   "terms": [],
+   "EN": "Point of sale",
+   "BN": "বিক্রয় কাউন্টার (POS)",
+   "ENG_BNG": "Point of sale"
+  },
+  "ap.screen.S13": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cash drawer and shift close",
+   "BN": "ক্যাশ ড্রয়ার ও শিফট শেষ",
+   "ENG_BNG": "Cash drawer and shift close"
+  },
+  "ap.screen.S14": {
+   "type": "label",
+   "terms": [],
+   "EN": "Scales and printers",
+   "BN": "স্কেল / প্রিন্টার",
+   "ENG_BNG": "Scales and printers"
+  },
+  "ap.screen.S15": {
+   "type": "label",
+   "terms": [],
+   "EN": "Offline queue",
+   "BN": "অফলাইন সারি",
+   "ENG_BNG": "Offline queue"
+  },
+  "ap.screen.S16": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site settings",
+   "BN": "শাখার সেটিংস",
+   "ENG_BNG": "Site settings"
+  },
+  "ap.screen.PB1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recipes",
+   "BN": "রেসিপি",
+   "ENG_BNG": "Recipes"
+  },
+  "ap.screen.PB2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Production batches",
+   "BN": "উৎপাদন ব্যাচ",
+   "ENG_BNG": "Production batches"
+  },
+  "ap.screen.PB3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transformation",
+   "BN": "রূপান্তর",
+   "ENG_BNG": "Transformation"
+  },
+  "ap.screen.PB4": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lots and expiry",
+   "BN": "লট ও মেয়াদ",
+   "ENG_BNG": "Lots and expiry"
+  },
+  "ap.screen.PB5": {
+   "type": "label",
+   "terms": [],
+   "EN": "Factory to showroom",
+   "BN": "কারখানা থেকে শোরুম",
+   "ENG_BNG": "Factory to showroom"
+  },
+  "ap.screen.PB6": {
+   "type": "label",
+   "terms": [],
+   "EN": "Custom cake orders",
+   "BN": "কাস্টম অর্ডার (কেক)",
+   "ENG_BNG": "Custom cake orders"
+  },
+  "ap.screen.PB7": {
+   "type": "label",
+   "terms": [],
+   "EN": "Product trials",
+   "BN": "নতুন পণ্য ট্রায়াল",
+   "ENG_BNG": "Product trials"
+  },
+  "ap.screen.PR1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Menu",
+   "BN": "মেনু",
+   "ENG_BNG": "Menu"
+  },
+  "ap.screen.PR2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tables and bills",
+   "BN": "টেবিল ও বিল",
+   "ENG_BNG": "Tables and bills"
+  },
+  "ap.screen.PR3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kitchen tickets",
+   "BN": "কিচেন টিকিট (KOT)",
+   "ENG_BNG": "Kitchen tickets"
+  },
+  "ap.screen.PP1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tint formulas",
+   "BN": "রং মেশানোর ফর্মুলা",
+   "ENG_BNG": "Tint formulas"
+  },
+  "ap.screen.PP2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dealer rebates",
+   "BN": "ডিলার রিবেট",
+   "ENG_BNG": "Dealer rebates"
+  },
+  "ap.screen.PP3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Serials and warranty",
+   "BN": "সিরিয়াল ও ওয়ারেন্টি",
+   "ENG_BNG": "Serials and warranty"
+  },
+  "ap.screen.PRG": {
+   "type": "label",
+   "terms": [],
+   "EN": "Repair intake and return",
+   "BN": "মেরামত গ্রহণ ও ফেরত",
+   "ENG_BNG": "Repair intake and return"
+  },
+  "ap.screen.PM1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Materials and routing",
+   "BN": "বিওএম ও রুট",
+   "ENG_BNG": "Materials and routing"
+  },
+  "ap.screen.PM2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Work orders and work in progress",
+   "BN": "কাজের আদেশ ও WIP",
+   "ENG_BNG": "Work orders and work in progress"
+  },
+  "ap.screen.PM3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Subcontracting",
+   "BN": "সাবকন্ট্রাক্ট",
+   "ENG_BNG": "Subcontracting"
+  },
+  "ap.screen.PI1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shipments and letters of credit",
+   "BN": "শিপমেন্ট ও এলসি",
+   "ENG_BNG": "Shipments and letters of credit"
+  },
+  "ap.screen.PI2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Landed costs and exchange rates",
+   "BN": "ল্যান্ডেড কস্ট ও এক্সচেঞ্জ রেট",
+   "ENG_BNG": "Landed costs and exchange rates"
+  },
+  "ap.screen.PC1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Projects",
+   "BN": "প্রজেক্ট",
+   "ENG_BNG": "Projects"
+  },
+  "ap.screen.PC2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantities and variations",
+   "BN": "বিওকিউ ও ভ্যারিয়েশন",
+   "ENG_BNG": "Quantities and variations"
+  },
+  "ap.screen.PC3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Progress bills and retention",
+   "BN": "চলতি বিল ও রিটেনশন",
+   "ENG_BNG": "Progress bills and retention"
+  },
+  "ap.screen.PC4": {
+   "type": "label",
+   "terms": [],
+   "EN": "Project materials",
+   "BN": "প্রজেক্টের মাল",
+   "ENG_BNG": "Project materials"
+  },
+  "ap.screen.PE1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Online store",
+   "BN": "অনলাইন দোকান",
+   "ENG_BNG": "Online store"
+  },
+  "ap.screen.PE2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Online orders and cash on delivery",
+   "BN": "অনলাইন অর্ডার ও COD",
+   "ENG_BNG": "Online orders and cash on delivery"
+  },
+  "ap.screen.PS1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Service jobs",
+   "BN": "সেবা কাজ",
+   "ENG_BNG": "Service jobs"
+  },
+  "ap.screen.PS2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field work",
+   "BN": "মাঠের কাজ",
+   "ENG_BNG": "Field work"
+  },
+  "ap.screen.PT1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Subscriptions and licences",
+   "BN": "সাবস্ক্রিপশন ও লাইসেন্স",
+   "ENG_BNG": "Subscriptions and licences"
+  },
+  "ap.screen.PT2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Support desk",
+   "BN": "সাপোর্ট ডেস্ক",
+   "ENG_BNG": "Support desk"
+  },
+  "ap.screen.PA1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rentals",
+   "BN": "ভাড়া",
+   "ENG_BNG": "Rentals"
+  },
+  "ap.screen.PD1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Milk collection and settlement",
+   "BN": "দুধ সংগ্রহ ও নিষ্পত্তি",
+   "ENG_BNG": "Milk collection and settlement"
+  },
+  "ap.group.Business": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Business"
   }
  }
 }

@@ -22,7 +22,155 @@ export const HUBS = Object.freeze([
   { id: 'INSIGHTS', screens: [] },
   { id: 'CONTROL', screens: ['overview', 'approval', 'reviews', 'requests', 'suspension', 'resource'] },
 ].map(h => Object.freeze({ ...h, screens: Object.freeze(h.screens) })));
-const HUB_IDS = new Set(HUBS.map(h => h.id));
+// Center S_Screen_map. The last column records the profile hints in the sheet.
+// Unassigned designs remain browsable under All pack designs, never inferred from a company name.
+export const MENU = [
+  ['O01', 'Home', 'status hierarchy reviews my_requests', ''],
+  ['O02', 'Business', 'hierarchy', ''],
+  ['O03', 'Setup', 'provision_business compose_profile preview_activation provision_legal_entity create_site configure_location', ''],
+  ['O04', 'Setup', 'profile compose_profile preview_activation activate_profile', ''],
+  ['O05', 'Setup', 'hierarchy provision_legal_entity', ''],
+  ['O06', 'Approvals', 'reviews review_approve review_reject review_return review_acknowledge', ''],
+  ['O07', 'Approvals', 'my_requests withdraw_request expire_request return_request adopt_request', ''],
+  ['O08', 'People', 'staff grant_places grant_authority revoke_authority grant_authority_below_root add_member delegate_authority', ''],
+  ['O09', 'People', 'roles register_role_key assign_role revoke_role', ''],
+  ['O10', 'People', 'work_context my_authority grant_authority grant_authority_below_root check_scope delegate_authority', ''],
+  ['O11', 'Shell', 'work_context switch_context', ''],
+  ['O12', 'Devices', 'devices enroll_device revoke_device', ''],
+  ['O13', 'Security', 'support grant_support revoke_support', ''],
+  ['O14', 'Settings', '', ''],
+  ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
+  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units', ''],
+  ['O17', 'Settings', '', ''],
+  ['O18', 'System', 'resource lifecycle', ''],
+  ['O19', 'System', '', ''],
+  ['O20', 'Reports', 'b04_define_consolidation_perimeter b04_generate_consolidated_close', ''],
+  ['O21', 'Group', 'b04_match_intercompany', ''],
+  ['O22', 'Money', 'treasury request_budget_approval publish_budget request_reserve_approval reserve_headroom release_commitment b04_consume_commitment', ''],
+  ['O23', 'Money', 'b04_books b04_request_period_approval b04_define_fiscal_period b04_request_chart_approval b04_publish_chart_of_accounts b04_register_chart_definition b04_publish_fx_rate', ''],
+  ['O24', 'Money', 'b04_approve_funding_plan b04_assign_restricted_fund', ''],
+  ['O25', 'Audit', '', ''],
+  ['O26', 'Backup', '', ''],
+  ['O27', 'Insight', '', ''],
+  ['O28', 'Shell', '', ''],
+  ['O29', 'Shell', '', ''],
+  ['B01', 'Home', 'hierarchy', ''],
+  ['B02', 'Setup', 'profile compose_profile preview_activation activate_profile', ''],
+  ['B03', 'Setup', 'hierarchy create_site pause_site resume_site close_site', ''],
+  ['B04', 'Setup', 'hierarchy transition_business_lifecycle', ''],
+  ['B05', 'Setup', '', ''],
+  ['B06', 'Items', 'items register_item register_item_variant register_item_alias', ''],
+  ['B07', 'Items', 'items register_item register_item_variant register_item_alias retire_master_identity', ''],
+  ['B08', 'Items', 'units publish_conversion publish_unit', ''],
+  ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
+  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact', ''],
+  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias b04_approve_supplier_qualification', ''],
+  ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
+  ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
+  ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
+  ['B15', 'Buying', 'b04_record_purchase_request', ''],
+  ['B16', 'Buying', 'b04_publish_rfq b04_record_supplier_quote', ''],
+  ['B17', 'Buying', 'b04_authorize_purchase b04_close_purchase_order', ''],
+  ['B18', 'Buying', 'b04_confirm_receipt b04_record_receipt_evidence', ''],
+  ['B19', 'Buying', 'b04_match_supplier_invoice', ''],
+  ['B20', 'Buying', 'b04_return_supplier_goods', ''],
+  ['B21', 'Buying', 'b04_resolve_advance', ''],
+  ['B22', 'Stock', '', ''],
+  ['B23', 'Stock', 'b04_confirm_receipt b04_dispatch_stock', ''],
+  ['B24', 'Stock', 'b04_approve_count_adjustment b04_record_count', ''],
+  ['B25', 'Stock', 'b04_reserve_stock b04_release_reservation', ''],
+  ['B26', 'Stock', 'b04_open_recall b04_place_quality_hold b04_record_inspection b04_release_quality', ''],
+  ['B27', 'Stock', 'b04_record_disposition', ''],
+  ['B28', 'Stock', 'b04_pack_stock', ''],
+  ['B29', 'Stock', 'b04_approve_fefo_exception', ''],
+  ['B30', 'Stock', 'b04_reverse_stock_movement', ''],
+  ['B31', 'Sales', '', ''],
+  ['B32', 'Sales', '', ''],
+  ['B33', 'Sales', '', ''],
+  ['B34', 'Sales', '', ''],
+  ['B35', 'Sales', 'b04_authorize_refund b04_record_verified_refund', ''],
+  ['B36', 'Sales', 'treasury request_credit_approval publish_credit_policy', ''],
+  ['B37', 'Sales', 'b04_recognize_receivable b04_allocate_open_item', ''],
+  ['B38', 'Sales', '', ''],
+  ['B39', 'Sales', '', ''],
+  ['B40', 'Money', 'b04_record_cash_tender b04_split_tender', ''],
+  ['B41', 'Money', 'b04_record_manual_bank_tender b04_import_bank_statement b04_match_bank_statement', ''],
+  ['B42', 'Money', 'b04_post_journal b04_reverse_journal', ''],
+  ['B43', 'Money', 'b04_close_period b04_reopen_period', ''],
+  ['B44', 'Money', 'b04_allocate_cost b04_publish_period_allocation_schedule', ''],
+  ['B45', 'Money', '', ''],
+  ['B46', 'Reports', '', ''],
+  ['B47', 'HR', '', ''],
+  ['B48', 'HR', '', ''],
+  ['B49', 'HR', '', ''],
+  ['B50', 'HR', '', ''],
+  ['B51', 'HR', '', ''],
+  ['B52', 'HR', 'b04_record_payroll_payment', ''],
+  ['B53', 'HR', '', ''],
+  ['B54', 'HR', '', ''],
+  ['B55', 'Assets', 'b04_publish_asset_book_version', ''],
+  ['B56', 'Assets', '', ''],
+  ['B57', 'Agreements', '', ''],
+  ['B58', 'Settings', 'resolve_effective_configuration', ''],
+  ['B59', 'Guide', '', ''],
+  ['S01', 'Home', 'hierarchy', ''],
+  ['S02', 'Home', 'my_requests', ''],
+  ['S03', 'Setup', 'hierarchy configure_location', ''],
+  ['S04', 'Setup', 'hierarchy pause_site resume_site close_site', ''],
+  ['S05', 'People', 'grant_authority_below_root', ''],
+  ['S06', 'Stock', '', ''],
+  ['S07', 'Stock', 'b04_confirm_receipt', ''],
+  ['S08', 'Stock', 'b04_dispatch_stock', ''],
+  ['S09', 'Stock', 'b04_move_stock_within_site', ''],
+  ['S10', 'Stock', 'b04_issue_stock', ''],
+  ['S11', 'Stock', 'b04_record_count', ''],
+  ['S12', 'Sales', 'b04_record_cash_tender b04_split_tender', ''],
+  ['S13', 'Money', 'b04_record_cash_handover b04_resolve_diversion b04_manage_cash_shift', ''],
+  ['S14', 'Devices', '', ''],
+  ['S15', 'Offline', 'offline_replay', ''],
+  ['S16', 'Settings', 'resolve_effective_configuration publish_form_version', ''],
+  ['PB1', 'Production', '', 'T01 T02 T05'],
+  ['PB2', 'Production', '', 'T01 T02 T05'],
+  ['PB3', 'Production', '', 'T01 T02 T05'],
+  ['PB4', 'Stock', '', 'T01 T02 T05'],
+  ['PB5', 'Stock', '', 'T01 T02 T05'],
+  ['PB6', 'Sales', '', 'T01 T02 T05'],
+  ['PB7', 'Production', '', 'T01 T02 T05'],
+  ['PR1', 'Sales', '', 'T02'],
+  ['PR2', 'Sales', '', 'T02'],
+  ['PR3', 'Kitchen', '', 'T02'],
+  ['PP1', 'Production', '', 'T04'],
+  ['PP2', 'Sales', '', 'T04'],
+  ['PP3', 'Stock', '', 'T03 T04'],
+  ['PRG', 'Service', '', 'T03 T04 T09'],
+  ['PM1', 'Production', '', 'T05'],
+  ['PM2', 'Production', '', 'T05'],
+  ['PM3', 'Production', '', 'T05'],
+  ['PI1', 'Import', '', 'T07'],
+  ['PI2', 'Import', '', 'T07'],
+  ['PC1', 'Project', '', 'T06'],
+  ['PC2', 'Project', '', 'T06'],
+  ['PC3', 'Project', '', 'T06'],
+  ['PC4', 'Project', '', 'T06'],
+  ['PE1', 'Online', '', 'T08'],
+  ['PE2', 'Online', '', 'T08'],
+  ['PS1', 'Service', '', 'T09'],
+  ['PS2', 'Service', '', 'T09'],
+  ['PT1', 'Tech', '', 'T10'],
+  ['PT2', 'Tech', '', 'T10'],
+  ['PA1', 'Rental', '', '-'],
+  ['PD1', 'Collection', '', 'DAIRY'],
+].map(([id, group, ops, profiles]) => ({ id, group, ops: ops.split(' ').filter(Boolean), profiles: profiles.split(' ').filter(Boolean) }));
+const HUB_IDS = new Set(['MORE', 'PACKS', ...HUBS.map(h => h.id), ...MENU.map(x => x.group.toUpperCase())]);
+export function menuFor(level, type, packs = false) {
+  return MENU.filter(x => packs ? level === 'b' && x.id.startsWith('P')
+    : x.id[0] === level.toUpperCase() || (level === 'b' && x.profiles.includes(typeOf(type))));
+}
+const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
+export function screenState(catalog, row) {
+  if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
+  return bestState(row.ops.map(op => opState(catalog, op)));
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OP = /^[a-z][a-z0-9_]{0,63}$/;
 
@@ -30,23 +178,25 @@ const OP = /^[a-z][a-z0-9_]{0,63}$/;
 export function parseRoute(hash) {
   const s = String(hash ?? '').replace(/^#\/?/, '').split('/').filter(Boolean);
   const home = { level: 'o' };
-  if (s[0] !== 'b' || !UUID.test(s[1] ?? '')) return home;
-  const r = { level: 'b', business: s[1] };
-  let i = 2;
+  if (s[0] !== 'o' && (s[0] !== 'b' || !UUID.test(s[1] ?? ''))) return home;
+  const r = s[0] === 'o' ? home : { level: 'b', business: s[1] };
+  let i = r.level === 'o' ? 1 : 2;
   // #/b/{id}/s alone is the Sites tab (B03): the business's own site list, not a copy of the business board (S1 NIT).
-  if (s[i] === 's' && s.length === i + 1) return { ...r, view: 'sites' };
-  if (s[i] === 's') { if (!UUID.test(s[i + 1] ?? '')) return r; r.level = 's'; r.site = s[i + 1]; i += 2; }
+  if (r.level === 'b' && s[i] === 's' && s.length === i + 1) return { ...r, view: 'sites' };
+  if (r.level === 'b' && s[i] === 's') { if (!UUID.test(s[i + 1] ?? '')) return r; r.level = 's'; r.site = s[i + 1]; i += 2; }
   const hub = (s[i] ?? '').toUpperCase();
   if (!HUB_IDS.has(hub)) return r;
   r.hub = hub; i += 1;
+  if (MENU.some(x => x.id === s[i])) r.screen = s[i++];
+  if (r.level === 'o' && UUID.test(s[i] ?? '')) r.tenant = s[i++];
   if (s[i] === 'f' && OP.test(s[i + 1] ?? '')) r.op = s[i + 1];
   return r;
 }
 export function routeHash(r) {
-  if (!r || r.level === 'o' || !r.business) return '#/o';
+  if (!r || (r.level !== 'o' && !r.business)) return '#/o';
   if (r.view === 'sites' && r.level === 'b' && !r.hub) return '#/b/' + r.business + '/s';
-  let h = '#/b/' + r.business + (r.site ? '/s/' + r.site : '');
-  if (r.hub) h += '/' + r.hub.toLowerCase() + (r.op ? '/f/' + r.op : '');
+  let h = r.level === 'o' ? '#/o' : '#/b/' + r.business + (r.site ? '/s/' + r.site : '');
+  if (r.hub) h += '/' + r.hub.toLowerCase() + (r.screen ? '/' + r.screen : '') + (r.tenant ? '/' + r.tenant : '') + (r.op ? '/f/' + r.op : '');
   return h;
 }
 
@@ -238,6 +388,11 @@ export function mountApp(root, options = {}) {
     return el('span', { className: 'ap-infobox' }, b, box);
   };
   const label = (key, fallback) => lang?.has(key) ? t(key) : fallback;
+  const opLabel = op => {
+    const read = { status: 'overview', my_authority: 'staff', grant_places: 'staff', lifecycle: 'suspension',
+      my_requests: 'requests', hierarchy: 'business', work_context: 'workplace', treasury: 'b04_treasury', b04_books: 'b04_ledger' };
+    return label('ws.op.' + op, label('ws.screen.' + (read[op] ?? op), t('ap.task')));
+  };
   const prof = () => bundles?.profiles?.find(p => p.id === profile) ?? { formatter: 'en', numbering: 'latn' };
   const num = n => lang.formatCount(n);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
@@ -254,15 +409,13 @@ export function mountApp(root, options = {}) {
       el('button', { type: 'button', className: 'ap-signout', text: t('ap.signOut'), onclick: () => options.signOut?.() }));
   }
   function bottomBar(r) {
-    const b = r.business;
-    const tabs = b ? [
-      ['home', { level: 'o' }, r.level === 'o'],
-      ['business', { level: 'b', business: b }, r.level === 'b' && !r.hub && r.view !== 'sites'],
-      ['sites', { level: 'b', business: b, view: 'sites' }, (r.view === 'sites' || r.level === 's') && !r.hub],
-      ['menu', { level: r.site ? 's' : 'b', business: b, site: r.site, hub: r.hub ?? 'BUSINESS' }, !!r.hub],
-    ] : [['home', { level: 'o' }, true]];
-    return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') },
-      tabs.map(([k, to, on]) => el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash(to), 'aria-current': on ? 'page' : null, text: t('ap.nav.' + k) })));
+    const home = { level: r.level, business: r.business, site: r.site };
+    const tabs = r.level === 'o' ? ['home','business','approvals','reports','more'] : ['home','sales','stock','money','more'];
+    return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') }, tabs.map(k => {
+      const hub = k === 'home' ? undefined : k.toUpperCase();
+      return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
+        'aria-current': r.hub === hub && !r.view ? 'page' : null, text: t('ap.nav.' + k) });
+    }));
   }
   function stateBlock() {
     if (failed) return failNote(failed, true);
@@ -316,20 +469,76 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-card-note', text: t('ap.board.figures') }))))));
     return page;
   }
-  function hubTiles(r, catalog) {
-    return el('ul', { className: 'ap-tiles' }, HUBS.map(h => {
-      const state = hubState(catalog, h.id);
-      const n = hubOps(catalog, h.id).reduce((a, g) => a + g.ops.length, 0);
-      return el('li', {}, link({ ...r, hub: h.id, op: undefined }, 'ap-tile', el('span', { className: 'ap-tile-name', text: t('ap.hub.' + h.id) }),
-        el('span', { className: 'ap-card-meta' }, chip(state), n ? el('span', { text: t('ap.count.tasks', { n }) }) : null)));
-    }));
+  function directory(r, b) {
+    const home = { level: r.level, business: r.business, site: r.site };
+    const packs = r.hub === 'PACKS';
+    const screens = menuFor(r.level, b?.type, packs);
+    const groups = new Map();
+    for (const row of screens) {
+      if (!groups.has(row.group)) groups.set(row.group, []);
+      groups.get(row.group).push(row);
+    }
+    const catalogs = b ? [data.catalogs.get(b.workspace.tenant_id)] : [...data.catalogs.values()];
+    const state = rows => bestState(rows.flatMap(row => catalogs.map(cat => screenState(cat, row))));
+    const list = el('div', { className: 'ap-directory' });
+    const search = el('input', { className: 'ap-search', type: 'search', placeholder: t('ap.screen.O28'),
+      'aria-label': t('ap.screen.O28'), oninput: e => render(e.target.value.trim().toLowerCase()) });
+    function render(query) {
+      const sections = [];
+      for (const [group, rows] of groups) {
+        const hub = group.toUpperCase();
+        if (!query && r.hub && !['MORE','PACKS'].includes(r.hub) && r.hub !== hub) continue;
+        const title = t('ap.group.' + group);
+        const matches = rows.filter(row => (title + ' ' + t('ap.screen.' + row.id)).toLowerCase().includes(query));
+        if (!matches.length) continue;
+        const links = matches.map(row => {
+          const target = ['O01','B01','S01'].includes(row.id) ? home : row.id === 'B03' ? { ...home, view: 'sites' }
+            : { ...home, hub: packs ? 'PACKS' : hub, screen: row.id };
+          return el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), chip(state([row]))));
+        });
+        sections.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: title }),
+          el('ul', { className: 'ap-rows' }, links)));
+      }
+      list.replaceChildren(...(sections.length ? sections : [el('p', { text: t('ap.empty') })]));
+    }
+    render('');
+    const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
+      el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), chip(state(rows)))));
+    return el('div', { className: 'ap-browser' }, search,
+      !r.hub ? el('ul', { className: 'ap-tiles' }, entries) : null,
+      r.level === 'b' && !packs ? link({ ...home, hub: 'PACKS' }, 'ap-button', t('ap.packs')) : null, list);
+  }
+
+  function modulePage(r, b, place) {
+    const home = { level: r.level, business: r.business, site: r.site };
+    const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
+    const group = rows.find(x => x.group.toUpperCase() === r.hub)?.group;
+    const row = rows.find(x => x.id === r.screen && (x.group === group || r.hub === 'PACKS'));
+    const title = row ? t('ap.screen.' + row.id) : r.hub === 'PACKS' ? t('ap.packs') : group ? t('ap.group.' + group) : t('ap.menu');
+    const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home), link(home, 'ap-context', place)];
+    if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
+    if (!row) return [...page, directory(r, b)];
+    if (row.id === 'O02') return [...page, ...ownerBoard(r).slice(1)];
+    if (row.id === 'O28') return [...page, directory(home)];
+    for (const ws of session.workspaces.filter(w => b ? w === b.workspace : w.scope_kind === 'TENANT')) {
+      const catalog = data.catalogs.get(ws.tenant_id);
+      if (!catalog) { page.push(el('p', { text: t('ap.fig.error') })); continue; }
+      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : row.ops;
+      const shown = ops.filter(op => opState(catalog, op));
+      page.push(el('div', { className: 'ap-company' }, b ? null : ws.name, chip(screenState(catalog, row))));
+      if (!shown.length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
+      else page.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
+        link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
+          el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op)))))));
+    }
+    return page;
   }
   // Site tasks (B03, S04) open their own form; the server's catalog decides each one's state (live, built but held, or not listed).
   function taskRows(catalog, base, ops) {
     const shown = ops.filter(op => opState(catalog, op));
     if (!shown.length) return null;
     return el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {}, link({ ...base, hub: 'BUSINESS', op }, 'ap-row',
-      el('span', { className: 'ap-row-name', text: label('ws.op.' + op, t('ap.task')) }), chip(opState(catalog, op))))));
+      el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))));
   }
   function findBusiness(r) { return data?.businesses.find(b => b.id === r.business) ?? null; }
   function businessBoard(r, b) {
@@ -344,11 +553,14 @@ export function mountApp(root, options = {}) {
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
         kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { noneKey: 'ap.fig.none.places' }),
         kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' })),
-      el('h3', { className: 'ap-h', text: t('ap.menu') }), hubTiles({ level: 'b', business: b.id }, catalog)];
+      el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b)];
   }
   function sitesPage(r, b) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
-    const page = [appBar(r, t('ap.sites'), { level: 'b', business: b.id }), el('p', { className: 'ap-lead', text: b.name }), asOfRow()];
+    const page = [el('nav', { className: 'ap-crumbs' },
+      el('a', { className: 'ap-tab', 'data-tab': 'business', href: '#/b/' + b.id, text: b.name }),
+      el('a', { className: 'ap-tab', 'data-tab': 'sites', 'aria-current': 'page', href: routeHash(r), text: t('ap.sites') })),
+      appBar(r, t('ap.sites'), { level: 'b', business: b.id }), el('p', { className: 'ap-lead', text: b.name }), asOfRow()];
     if (!b.sites.length) page.push(el('p', { className: 'ap-note', text: t('ap.sitesNone') }));
     for (const st of [...SITE_STATES, 'other']) {
       const group = b.sites.filter(s => (SITE_STATES.includes(s.state) ? s.state : 'other') === st);
@@ -376,7 +588,7 @@ export function mountApp(root, options = {}) {
         kpi('ap.kpi.today', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_site_board' }),
         kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { noneKey: 'ap.fig.none.places' })),
       tasks ? el('h3', { className: 'ap-h', text: t('ap.siteTasks') }) : null, tasks,
-      el('h3', { className: 'ap-h', text: t('ap.menu') }), hubTiles({ level: 's', business: b.id, site: s.id }, catalog)];
+      el('h3', { className: 'ap-h', text: t('ap.menu') }), directory(r, b)];
   }
   function hubPage(r, b, place) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
@@ -384,16 +596,16 @@ export function mountApp(root, options = {}) {
     const back = { level: r.site ? 's' : 'b', business: b.id, site: r.site };
     const page = [appBar(r, t('ap.hub.' + r.hub), back), el('p', { className: 'ap-lead', text: place })];
     if (!groups.length) return [...page, el('p', { className: 'ap-note' }, chip('DESIGN'), ' ', t('ap.hubEmpty'))];
-    for (const g of groups) page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: label('ws.screen.' + g.screen, g.screen) }),
+    for (const g of groups) page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: label('ws.screen.' + g.screen, t('ap.task')) }),
       el('ul', { className: 'ap-rows' }, g.ops.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
-        el('span', { className: 'ap-row-name', text: label('ws.op.' + op, op) }), chip(opState(catalog, op))))))));
+        el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
     return page;
   }
   function formPage(r, b, place) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
     const state = opState(catalog, r.op);
-    const back = { level: r.site ? 's' : 'b', business: b.id, site: r.site, hub: r.hub };
-    const page = [appBar(r, label('ws.op.' + r.op, r.op), back), el('p', { className: 'ap-lead', text: place })];
+    const back = { ...r, op: undefined, tenant: undefined };
+    const page = [appBar(r, opLabel(r.op), back), el('p', { className: 'ap-lead', text: place })];
     if (!state) return [...page, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     const box = el('div', { className: 'ap-form' }, el('p', {}, chip(state)));
     if (state === 'LIVE') box.append(el('p', { text: t('ap.form.live') }));
@@ -424,7 +636,13 @@ export function mountApp(root, options = {}) {
     root.hidden = false;
     const r = parseRoute(location.hash);
     let page;
-    if (r.level === 'o') page = ownerBoard(r);
+    if (r.level === 'o') {
+      const ws = session.workspaces.find(w => w.scope_kind === 'TENANT' && w.tenant_id === r.tenant);
+      if (!data) page = ownerBoard(r);
+      else if (r.op && ws) page = formPage(r, { workspace: ws }, ws.name);
+      else if (r.hub) page = modulePage(r, null, t('ap.board.title'));
+      else page = [...ownerBoard(r), directory(r)];
+    }
     else if (!data) page = [appBar(r, t('ap.board.title'), { level: 'o' }), stateBlock()];
     else if (data.figures.hierarchy.kind !== 'count') {
       // The business list could not be read (or is not live): say so with the reason, never 'not found' and never an empty board.
@@ -435,7 +653,7 @@ export function mountApp(root, options = {}) {
       if (!b || (r.site && !s)) page = [appBar(r, t('ap.board.title'), { level: 'o' }), el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
       else {
         const place = s ? b.name + ' · ' + s.name : b.name;
-        page = r.op ? formPage(r, b, place) : r.hub ? hubPage(r, b, place) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
+        page = r.op ? formPage(r, b, place) : r.hub ? (MENU.some(x => x.group.toUpperCase() === r.hub) || ['PACKS','MORE'].includes(r.hub) ? modulePage(r, b, place) : hubPage(r, b, place)) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
       }
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
