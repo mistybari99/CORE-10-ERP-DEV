@@ -955,10 +955,12 @@ export function mountApp(root, options = {}) {
       const safe = name && !/[0-9a-f]{8}-[0-9a-f]{4}-|_|\bUTC\b/i.test(name);
       const place = row.kind === 'PLACE' && ['BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
+      const company = row.kind === 'APPROVAL' && entry.rows.b04_books?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
       const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
       return [num(index+1),safe ? name : null,place && !/[0-9a-f]{8}-[0-9a-f]{4}-|_/i.test(place) ? place : null,
         label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
-        label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.amount,row.currency,profile === 'BN'),
+        label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.kind === 'COMMITMENT' ? row.remaining : row.amount,row.currency,profile === 'BN'),
+        company && humanLabel('b04_books',company), row.revision != null ? t('ws.field.version')+' '+num(Number(row.revision)) : null,
         formatDay(row.starts_on ?? row.effective_from ?? row.created_at,prof()), formatDay(row.ends_on,prof()),
         row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label)
           ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');

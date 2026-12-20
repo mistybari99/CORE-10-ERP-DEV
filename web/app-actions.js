@@ -17,7 +17,7 @@ const bindings = {
   publish_budget:approved('PublishBudget',r => ({ review_id:r.review_id, approved_amount:r.amount })),
   reserve_headroom:approved('ReserveHeadroom',r => ({ amount:r.amount })),
   publish_credit_policy:approved('PublishCreditPolicy',r => ({ review_id:r.review_id, credit_limit:r.amount, currency:r.currency })),
-  release_commitment:['treasury',r => r.kind === 'COMMITMENT' && r.state === 'RESERVED' && Number(r.remaining) > 0,
+  release_commitment:['treasury',r => r.kind === 'COMMITMENT' && r.state === 'RESERVED' && /^\d+(\.\d+)?$/.test(r.remaining) && /[1-9]/.test(r.remaining),
     r => ({ commitment_id:r.id })],
   b04_request_chart_approval:['b04_books',r => r.kind === 'ENTITY' && r.state === 'ACTIVE',
     r => ({ entity_id:r.id, revision:Number(r.revision) })],

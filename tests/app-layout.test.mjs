@@ -239,10 +239,12 @@ with sync_playwright() as p:
     assert '15' in summary and '16' in summary and 'ORIGIN_CODE' not in summary and 'permanent' in summary,summary
     page.evaluate("""()=>{
       const old=demoSession.post;
-      demoSession.post=async(op,body)=>op==='b04_books'?{status:200,body:{rows:[true,false].map(mine=>({
+      demoSession.post=async(op,body)=>op==='treasury'?{status:200,body:{rows:[
+        {kind:'COMMITMENT',id:'private',state:'RESERVED',amount:'400',remaining:'201.25',currency:'BDT'}
+      ]}}:op==='b04_books'?{status:200,body:{rows:[{kind:'ENTITY',id:'private_company',label:'Example Bakery'},...[true,false].map(mine=>({
         kind:'APPROVAL',action_key:'DefineFiscalPeriod',state:'APPROVED',used:false,mine,review_id:'private_review',
         entity_id:'private_company',starts_on:'2026-04-01',ends_on:'2027-03-31'
-      }))}}:old(op,body)
+      }))]}}:old(op,body)
     }""")
     for profile in ('BN','ENG_BNG','EN'):
         page.goto('https://screen.invalid/#/o')
@@ -251,6 +253,7 @@ with sync_playwright() as p:
         page.evaluate('p=>front.setProfile(p)',profile)
         page.goto('https://screen.invalid/#/o/money/O23/'+business+'/f/b04_define_fiscal_period')
         page.wait_for_selector('.ap-sheet select')
+        assert 'Example Bakery' in page.locator('.ap-sheet select option').nth(1).text_content()
         assert page.locator('.ap-sheet select option').count()==2
         page.select_option('.ap-sheet select',index=1)
         for width in (320,360,390,411,768,1280):
@@ -264,6 +267,10 @@ with sync_playwright() as p:
     page.wait_for_function('typeof window.completeWrite === "function"')
     page.evaluate('completeWrite()')
     assert page.evaluate('writes.at(-1)[1].input')==dict(review_id='private_review',entity_id='private_company',starts_on='2026-04-01',ends_on='2027-03-31')
+    page.goto('https://screen.invalid/#/o/money/O22/'+business+'/f/release_commitment')
+    page.wait_for_selector('#ap-input-confirm')
+    values=page.locator('.ap-sheet select option').all_text_contents()
+    assert '৳201.25' in values[1] and '400' not in values[1],values
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
