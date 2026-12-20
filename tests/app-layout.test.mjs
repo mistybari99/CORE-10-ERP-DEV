@@ -31,9 +31,9 @@ with sync_playwright() as p:
       const {mountApp} = await import('/app-main.js');
       window.front = mountApp(document.querySelector('#app'));
       window.connectAgain = () => front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
-        post:async op=>({status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
+        post:async op=>{if(catalog.ops[op]?.kind==='command'||catalog.explore.ops[op]) throw Error('unexpected command');return {status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
           [{kind:'BUSINESS',id,label:'নমুনা বেকারি',state:'ACTIVE',subkind:'T01'},
-           {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'}]:[]}})});
+           {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'}]:[]}}}});
       connectAgain();
     }""",[business,catalog])
     for profile in ('BN','ENG_BNG','EN'):
@@ -51,6 +51,25 @@ with sync_playwright() as p:
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
+        for task in ('buying/B15/f/b04_record_purchase_request','sales/B31/f/CommitOrder'):
+            page.goto('https://screen.invalid/#/b/'+business+'/'+task)
+            page.wait_for_selector('.ap-sheet')
+            assert page.locator('.ap-sheet fieldset').count()==4
+            for width in (320,360,390,411,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth'), (profile,width,task)
+                assert page.eval_on_selector('.ap-sheet','s=>s.querySelector("form").clientWidth >= s.clientWidth-40')
+                assert page.evaluate('''[...document.querySelectorAll('.ap-sheet input,.ap-sheet select,.ap-sheet button,.ap-sheet a')].every(e=>{
+                  const r=e.getBoundingClientRect();return r.width>=44 && r.height>=44})''')
+                if width in (390,1280) and os.getenv('APP_SHOTS') and 'buying' in task:
+                    page.screenshot(path=f"{os.environ['APP_SHOTS']}/form-{profile}-{width}.png")
+            visible = page.inner_text('.ap-sheet')
+            assert task.split('/')[-1] not in visible and business not in visible and 'UTC' not in visible
+            page.click('.ap-sheet [type=submit]')
+            page.wait_for_selector('.ap-sheet [role=status]')
+            assert len(page.inner_text('.ap-sheet [role=status]'))>30
+            page.goto('https://screen.invalid/#/b/'+business)
+            page.wait_for_selector('.ap-search')
     page.evaluate('connectAgain()')
     page.click('a[href$="/items/B06"]')
     page.wait_for_selector('a[href$="/f/register_item"]')

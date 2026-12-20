@@ -1986,6 +1986,6397 @@
    "EN": "Business",
    "BN": "ব্যবসা",
    "ENG_BNG": "Business"
+  },
+  "ap.design.PublishPolicy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish policy",
+   "BN": "নীতি প্রকাশ",
+   "ENG_BNG": "Publish policy"
+  },
+  "ap.design.RequestAction": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request action",
+   "BN": "কাজের অনুরোধ",
+   "ENG_BNG": "Request action"
+  },
+  "ap.design.RegisterCapability": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register capability",
+   "BN": "সুবিধা নিবন্ধন",
+   "ENG_BNG": "Register capability"
+  },
+  "ap.design.AdoptWorkshopRelease": {
+   "type": "label",
+   "terms": [],
+   "EN": "Adopt workshop release",
+   "BN": "নতুন সংস্করণ গ্রহণ",
+   "ENG_BNG": "Adopt workshop release"
+  },
+  "ap.design.ChangeGroup": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change group",
+   "BN": "গ্রুপ বদল",
+   "ENG_BNG": "Change group"
+  },
+  "ap.design.PublishBrand": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish brand",
+   "BN": "ব্র্যান্ড প্রকাশ",
+   "ENG_BNG": "Publish brand"
+  },
+  "ap.design.PublishWorkspaceLayout": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish workspace layout",
+   "BN": "কাজের পাতার বিন্যাস প্রকাশ",
+   "ENG_BNG": "Publish workspace layout"
+  },
+  "ap.design.ReleaseWorkOrder": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release work order",
+   "BN": "কাজের আদেশ ছাড়া",
+   "ENG_BNG": "Release work order"
+  },
+  "ap.design.ConsumeInputs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Consume inputs",
+   "BN": "উপকরণ ব্যবহার",
+   "ENG_BNG": "Consume inputs"
+  },
+  "ap.design.RecordYield": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record yield",
+   "BN": "উৎপাদনের পরিমাণ লেখা",
+   "ENG_BNG": "Record yield"
+  },
+  "ap.design.TransformLot": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transform lot",
+   "BN": "লট রূপান্তর",
+   "ENG_BNG": "Transform lot"
+  },
+  "ap.design.CompleteTrial": {
+   "type": "label",
+   "terms": [],
+   "EN": "Complete trial",
+   "BN": "পরীক্ষা শেষ",
+   "ENG_BNG": "Complete trial"
+  },
+  "ap.design.CommitOrder": {
+   "type": "label",
+   "terms": [],
+   "EN": "Commit order",
+   "BN": "অর্ডার নিশ্চিত",
+   "ENG_BNG": "Commit order"
+  },
+  "ap.design.ApprovePrice": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve price",
+   "BN": "দাম অনুমোদন",
+   "ENG_BNG": "Approve price"
+  },
+  "ap.design.RecordDelivery": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record delivery",
+   "BN": "ডেলিভারি লেখা",
+   "ENG_BNG": "Record delivery"
+  },
+  "ap.design.AcceptReturn": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accept return",
+   "BN": "ফেরত গ্রহণ",
+   "ENG_BNG": "Accept return"
+  },
+  "ap.design.AuthorizeRemedy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Authorize remedy",
+   "BN": "প্রতিকার অনুমোদন",
+   "ENG_BNG": "Authorize remedy"
+  },
+  "ap.design.RenewCustomerContract": {
+   "type": "label",
+   "terms": [],
+   "EN": "Renew customer contract",
+   "BN": "ক্রেতার চুক্তি নবায়ন",
+   "ENG_BNG": "Renew customer contract"
+  },
+  "ap.design.PublishBenefit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish benefit",
+   "BN": "সুবিধা প্রকাশ",
+   "ENG_BNG": "Publish benefit"
+  },
+  "ap.design.AssignCoverage": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assign coverage",
+   "BN": "দায়িত্বের এলাকা নির্ধারণ",
+   "ENG_BNG": "Assign coverage"
+  },
+  "ap.design.RecordPunch": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record punch",
+   "BN": "হাজিরা লেখা",
+   "ENG_BNG": "Record punch"
+  },
+  "ap.design.ApproveLeave": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve leave",
+   "BN": "ছুটি অনুমোদন",
+   "ENG_BNG": "Approve leave"
+  },
+  "ap.design.FreezePayRun": {
+   "type": "label",
+   "terms": [],
+   "EN": "Freeze pay run",
+   "BN": "বেতন হিসাব স্থির করা",
+   "ENG_BNG": "Freeze pay run"
+  },
+  "ap.design.AmendPayRun": {
+   "type": "label",
+   "terms": [],
+   "EN": "Amend pay run",
+   "BN": "বেতন সংশোধন",
+   "ENG_BNG": "Amend pay run"
+  },
+  "ap.design.AccrueIncentive": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accrue incentive",
+   "BN": "প্রণোদনা জমা",
+   "ENG_BNG": "Accrue incentive"
+  },
+  "ap.design.AssignAsset": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assign asset",
+   "BN": "সম্পদ বরাদ্দ",
+   "ENG_BNG": "Assign asset"
+  },
+  "ap.design.RecordMaintenance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record maintenance",
+   "BN": "রক্ষণাবেক্ষণ লেখা",
+   "ENG_BNG": "Record maintenance"
+  },
+  "ap.design.BookAsset": {
+   "type": "label",
+   "terms": [],
+   "EN": "Book asset",
+   "BN": "সম্পদ বুকিং",
+   "ENG_BNG": "Book asset"
+  },
+  "ap.design.AcceptAssetReturn": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accept asset return",
+   "BN": "সম্পদ ফেরত গ্রহণ",
+   "ENG_BNG": "Accept asset return"
+  },
+  "ap.design.ApproveVariation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve variation",
+   "BN": "পরিবর্তন অনুমোদন",
+   "ENG_BNG": "Approve variation"
+  },
+  "ap.design.CertifyProgress": {
+   "type": "label",
+   "terms": [],
+   "EN": "Certify progress",
+   "BN": "অগ্রগতি প্রত্যয়ন",
+   "ENG_BNG": "Certify progress"
+  },
+  "ap.design.AcceptService": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accept service",
+   "BN": "সেবা গ্রহণ",
+   "ENG_BNG": "Accept service"
+  },
+  "ap.design.IntakeRepair": {
+   "type": "label",
+   "terms": [],
+   "EN": "Intake repair",
+   "BN": "মেরামতের জন্য গ্রহণ",
+   "ENG_BNG": "Intake repair"
+  },
+  "ap.design.ReturnCustomerProperty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return customer property",
+   "BN": "ক্রেতার জিনিস ফেরত",
+   "ENG_BNG": "Return customer property"
+  },
+  "ap.design.RefreshProjection": {
+   "type": "label",
+   "terms": [],
+   "EN": "Refresh projection",
+   "BN": "হিসাব হালনাগাদ",
+   "ENG_BNG": "Refresh projection"
+  },
+  "ap.design.PublishReport": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish report",
+   "BN": "রিপোর্ট প্রকাশ",
+   "ENG_BNG": "Publish report"
+  },
+  "ap.design.ProposeReplenishment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Propose replenishment",
+   "BN": "মজুত পূরণের প্রস্তাব",
+   "ENG_BNG": "Propose replenishment"
+  },
+  "ap.design.GenerateGuide": {
+   "type": "label",
+   "terms": [],
+   "EN": "Generate guide",
+   "BN": "নির্দেশিকা তৈরি",
+   "ENG_BNG": "Generate guide"
+  },
+  "ap.design.RunScenario": {
+   "type": "label",
+   "terms": [],
+   "EN": "Run scenario",
+   "BN": "সম্ভাব্য হিসাব দেখা",
+   "ENG_BNG": "Run scenario"
+  },
+  "ap.design.PublishForecast": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish forecast",
+   "BN": "পূর্বাভাস প্রকাশ",
+   "ENG_BNG": "Publish forecast"
+  },
+  "ap.design.ProposeDecision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Propose decision",
+   "BN": "সিদ্ধান্তের প্রস্তাব",
+   "ENG_BNG": "Propose decision"
+  },
+  "ap.design.VerifyCallback": {
+   "type": "label",
+   "terms": [],
+   "EN": "Verify callback",
+   "BN": "ফিরতি বার্তা যাচাই",
+   "ENG_BNG": "Verify callback"
+  },
+  "ap.design.DispatchProviderIntent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatch provider intent",
+   "BN": "সেবাদাতাকে অনুরোধ",
+   "ENG_BNG": "Dispatch provider intent"
+  },
+  "ap.design.IngestDeviceReading": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ingest device reading",
+   "BN": "যন্ত্রের পাঠ নেওয়া",
+   "ENG_BNG": "Ingest device reading"
+  },
+  "ap.design.RequestAIAnalysis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request aianalysis",
+   "BN": "বিশ্লেষণের অনুরোধ",
+   "ENG_BNG": "Request aianalysis"
+  },
+  "ap.design.RequestExport": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request export",
+   "BN": "রপ্তানির অনুরোধ",
+   "ENG_BNG": "Request export"
+  },
+  "ap.design.CreateBackupManifest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Create backup manifest",
+   "BN": "ব্যাকআপ তালিকা তৈরি",
+   "ENG_BNG": "Create backup manifest"
+  },
+  "ap.design.ApproveRestore": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve restore",
+   "BN": "পুনরুদ্ধার অনুমোদন",
+   "ENG_BNG": "Approve restore"
+  },
+  "ap.design.VerifyRestore": {
+   "type": "label",
+   "terms": [],
+   "EN": "Verify restore",
+   "BN": "পুনরুদ্ধার যাচাই",
+   "ENG_BNG": "Verify restore"
+  },
+  "ap.design.PublishVerifiedRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish verified rule",
+   "BN": "যাচাই করা নিয়ম প্রকাশ",
+   "ENG_BNG": "Publish verified rule"
+  },
+  "ap.design.EvaluateObligation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Evaluate obligation",
+   "BN": "বাধ্যবাধকতা যাচাই",
+   "ENG_BNG": "Evaluate obligation"
+  },
+  "ap.design.RecordComplianceEvidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record compliance evidence",
+   "BN": "নিয়ম মানার প্রমাণ",
+   "ENG_BNG": "Record compliance evidence"
+  },
+  "ap.design.RegisterAgreement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register agreement",
+   "BN": "চুক্তি নিবন্ধন",
+   "ENG_BNG": "Register agreement"
+  },
+  "ap.design.ApproveDistributionBasis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve distribution basis",
+   "BN": "বণ্টনের ভিত্তি অনুমোদন",
+   "ENG_BNG": "Approve distribution basis"
+  },
+  "ap.design.RecordPartnerEvidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record partner evidence",
+   "BN": "অংশীদারের প্রমাণ",
+   "ENG_BNG": "Record partner evidence"
+  },
+  "ap.design.ProvisionTenant": {
+   "type": "label",
+   "terms": [],
+   "EN": "Provision tenant",
+   "BN": "প্রতিষ্ঠান খোলা",
+   "ENG_BNG": "Provision tenant"
+  },
+  "ap.design.ChangeEntitlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change entitlement",
+   "BN": "অধিকার বদল",
+   "ENG_BNG": "Change entitlement"
+  },
+  "ap.design.ExportAndOffboard": {
+   "type": "label",
+   "terms": [],
+   "EN": "Export and offboard",
+   "BN": "রপ্তানি ও বিদায়",
+   "ENG_BNG": "Export and offboard"
+  },
+  "ap.design.RetirePack": {
+   "type": "label",
+   "terms": [],
+   "EN": "Retire pack",
+   "BN": "প্যাক বন্ধ",
+   "ENG_BNG": "Retire pack"
+  },
+  "ap.design.RegisterBaselineEvidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register baseline evidence",
+   "BN": "প্রাথমিক প্রমাণ",
+   "ENG_BNG": "Register baseline evidence"
+  },
+  "ap.design.ProposeBridge": {
+   "type": "label",
+   "terms": [],
+   "EN": "Propose bridge",
+   "BN": "সংযোগের প্রস্তাব",
+   "ENG_BNG": "Propose bridge"
+  },
+  "ap.design.RecordParityEvidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record parity evidence",
+   "BN": "সমতার প্রমাণ",
+   "ENG_BNG": "Record parity evidence"
+  },
+  "ap.design.RecordEvidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record evidence",
+   "BN": "প্রমাণ রাখা",
+   "ENG_BNG": "Record evidence"
+  },
+  "ap.design.AssignIndependentCheck": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assign independent check",
+   "BN": "স্বাধীন যাচাইয়ের দায়িত্ব",
+   "ENG_BNG": "Assign independent check"
+  },
+  "ap.design.ResolveDiscrepancy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resolve discrepancy",
+   "BN": "অমিল সমাধান",
+   "ENG_BNG": "Resolve discrepancy"
+  },
+  "ap.design.EvaluateReleaseGate": {
+   "type": "label",
+   "terms": [],
+   "EN": "Evaluate release gate",
+   "BN": "প্রকাশের শর্ত যাচাই",
+   "ENG_BNG": "Evaluate release gate"
+  },
+  "ap.design.EvaluateResourceBudget": {
+   "type": "label",
+   "terms": [],
+   "EN": "Evaluate resource budget",
+   "BN": "ব্যবহারসীমা যাচাই",
+   "ENG_BNG": "Evaluate resource budget"
+  },
+  "ap.design.SetResourceMode": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set resource mode",
+   "BN": "ব্যবহারের ধরন নির্ধারণ",
+   "ENG_BNG": "Set resource mode"
+  },
+  "ap.design.RequestUpgradeApproval": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request upgrade approval",
+   "BN": "উন্নয়ন অনুমোদনের অনুরোধ",
+   "ENG_BNG": "Request upgrade approval"
+  },
+  "ap.design.RecordMigrationReceipt": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record migration receipt",
+   "BN": "স্থানান্তরের রসিদ",
+   "ENG_BNG": "Record migration receipt"
+  },
+  "ap.design.RecordLead": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record lead",
+   "BN": "সম্ভাব্য ক্রেতা লেখা",
+   "ENG_BNG": "Record lead"
+  },
+  "ap.design.AdvanceOpportunity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Advance opportunity",
+   "BN": "বিক্রির ধাপ বদল",
+   "ENG_BNG": "Advance opportunity"
+  },
+  "ap.design.OpenSupportCase": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open support case",
+   "BN": "সহায়তার অনুরোধ",
+   "ENG_BNG": "Open support case"
+  },
+  "ap.design.EscalateSupportCase": {
+   "type": "label",
+   "terms": [],
+   "EN": "Escalate support case",
+   "BN": "ঊর্ধ্বতনকে জানানো",
+   "ENG_BNG": "Escalate support case"
+  },
+  "ap.design.PublishChannelPage": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish channel page",
+   "BN": "অনলাইন পাতা প্রকাশ",
+   "ENG_BNG": "Publish channel page"
+  },
+  "ap.design.RollbackChannelPage": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rollback channel page",
+   "BN": "আগের পাতা ফিরিয়ে আনা",
+   "ENG_BNG": "Rollback channel page"
+  },
+  "ap.design.RecordConsent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record consent",
+   "BN": "সম্মতি রাখা",
+   "ENG_BNG": "Record consent"
+  },
+  "ap.design.BuildAudience": {
+   "type": "label",
+   "terms": [],
+   "EN": "Build audience",
+   "BN": "দর্শক বাছাই",
+   "ENG_BNG": "Build audience"
+  },
+  "ap.design.DispatchCampaign": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatch campaign",
+   "BN": "প্রচার পাঠানো",
+   "ENG_BNG": "Dispatch campaign"
+  },
+  "ap.design.PublishFranchiseTerms": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish franchise terms",
+   "BN": "ফ্র্যাঞ্চাইজির শর্ত প্রকাশ",
+   "ENG_BNG": "Publish franchise terms"
+  },
+  "ap.design.CalculateRoyalty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calculate royalty",
+   "BN": "রয়্যালটি হিসাব",
+   "ENG_BNG": "Calculate royalty"
+  },
+  "ap.design.RecordMarketingContribution": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record marketing contribution",
+   "BN": "বিপণন অবদান",
+   "ENG_BNG": "Record marketing contribution"
+  },
+  "ap.design.ReconcileFranchiseSettlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconcile franchise settlement",
+   "BN": "ফ্র্যাঞ্চাইজি হিসাব মিল",
+   "ENG_BNG": "Reconcile franchise settlement"
+  },
+  "ap.design.RecordRecallDisposition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record recall disposition",
+   "BN": "প্রত্যাহার করা পণ্যের ব্যবস্থা",
+   "ENG_BNG": "Record recall disposition"
+  },
+  "ap.design.ScheduleOperation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Schedule operation",
+   "BN": "কাজের সময় নির্ধারণ",
+   "ENG_BNG": "Schedule operation"
+  },
+  "ap.design.RecordSubcontractIssue": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record subcontract issue",
+   "BN": "সাবকন্ট্রাক্টে মাল ছাড়া",
+   "ENG_BNG": "Record subcontract issue"
+  },
+  "ap.design.RecordSubcontractReceipt": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record subcontract receipt",
+   "BN": "সাবকন্ট্রাক্টের মাল গ্রহণ",
+   "ENG_BNG": "Record subcontract receipt"
+  },
+  "ap.design.RecordDowntime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record downtime",
+   "BN": "বন্ধ থাকার সময়",
+   "ENG_BNG": "Record downtime"
+  },
+  "ap.design.RecordCustomsStatus": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record customs status",
+   "BN": "শুল্কের অবস্থা",
+   "ENG_BNG": "Record customs status"
+  },
+  "ap.design.ClassifyTaxLine": {
+   "type": "label",
+   "terms": [],
+   "EN": "Classify tax line",
+   "BN": "করের শ্রেণি নির্ধারণ",
+   "ENG_BNG": "Classify tax line"
+  },
+  "ap.design.CalculateTax": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calculate tax",
+   "BN": "কর হিসাব",
+   "ENG_BNG": "Calculate tax"
+  },
+  "ap.design.PrepareTaxWorkpaper": {
+   "type": "label",
+   "terms": [],
+   "EN": "Prepare tax workpaper",
+   "BN": "করের কার্যপত্র",
+   "ENG_BNG": "Prepare tax workpaper"
+  },
+  "ap.design.SubmitFilingIntent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Submit filing intent",
+   "BN": "দাখিলের আবেদন",
+   "ENG_BNG": "Submit filing intent"
+  },
+  "ap.design.OpenRecruitment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open recruitment",
+   "BN": "নিয়োগ শুরু",
+   "ENG_BNG": "Open recruitment"
+  },
+  "ap.design.RecordCandidateDecision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record candidate decision",
+   "BN": "প্রার্থীর সিদ্ধান্ত",
+   "ENG_BNG": "Record candidate decision"
+  },
+  "ap.design.PublishCompensationVersion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish compensation version",
+   "BN": "পারিশ্রমিক প্রকাশ",
+   "ENG_BNG": "Publish compensation version"
+  },
+  "ap.design.RecordTrainingEvidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record training evidence",
+   "BN": "প্রশিক্ষণের প্রমাণ",
+   "ENG_BNG": "Record training evidence"
+  },
+  "ap.design.StartExitClearance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Start exit clearance",
+   "BN": "বিদায়ের ছাড়পত্র শুরু",
+   "ENG_BNG": "Start exit clearance"
+  },
+  "ap.design.ProposeFinalSettlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Propose final settlement",
+   "BN": "চূড়ান্ত নিষ্পত্তির প্রস্তাব",
+   "ENG_BNG": "Propose final settlement"
+  },
+  "ap.design.ProposeRetentionPolicy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Propose retention policy",
+   "BN": "সংরক্ষণনীতির প্রস্তাব",
+   "ENG_BNG": "Propose retention policy"
+  },
+  "ap.design.PlaceLegalHold": {
+   "type": "label",
+   "terms": [],
+   "EN": "Place legal hold",
+   "BN": "আইনি স্থগিতাদেশ",
+   "ENG_BNG": "Place legal hold"
+  },
+  "ap.design.PreviewPurge": {
+   "type": "label",
+   "terms": [],
+   "EN": "Preview purge",
+   "BN": "মোছার আগে দেখা",
+   "ENG_BNG": "Preview purge"
+  },
+  "ap.design.ApproveEligiblePurge": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve eligible purge",
+   "BN": "যোগ্য তথ্য মোছার অনুমোদন",
+   "ENG_BNG": "Approve eligible purge"
+  },
+  "ap.design.PublishLocalePolicy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish locale policy",
+   "BN": "ভাষার নীতি প্রকাশ",
+   "ENG_BNG": "Publish locale policy"
+  },
+  "ap.design.RegisterLeaseTerms": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register lease terms",
+   "BN": "ইজারার শর্ত",
+   "ENG_BNG": "Register lease terms"
+  },
+  "ap.design.RecordVehicleService": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record vehicle service",
+   "BN": "গাড়ির সার্ভিস",
+   "ENG_BNG": "Record vehicle service"
+  },
+  "ap.design.AuthorizeDriveScope": {
+   "type": "label",
+   "terms": [],
+   "EN": "Authorize drive scope",
+   "BN": "ড্রাইভের অনুমতি",
+   "ENG_BNG": "Authorize drive scope"
+  },
+  "ap.design.ExportDocumentRevision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Export document revision",
+   "BN": "নথির সংস্করণ রপ্তানি",
+   "ENG_BNG": "Export document revision"
+  },
+  "ap.design.ReconcileAmbiguousUpload": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconcile ambiguous upload",
+   "BN": "আপলোডের অমিল সমাধান",
+   "ENG_BNG": "Reconcile ambiguous upload"
+  },
+  "ap.design.RegisterGrowerContract": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register grower contract",
+   "BN": "উৎপাদকের চুক্তি",
+   "ENG_BNG": "Register grower contract"
+  },
+  "ap.design.ReconcileGrowerSettlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconcile grower settlement",
+   "BN": "উৎপাদকের হিসাব মিল",
+   "ENG_BNG": "Reconcile grower settlement"
+  },
+  "ap.design.PublishDonorReport": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish donor report",
+   "BN": "দাতার রিপোর্ট প্রকাশ",
+   "ENG_BNG": "Publish donor report"
+  },
+  "ap.design.ProposeRegulatedPack": {
+   "type": "label",
+   "terms": [],
+   "EN": "Propose regulated pack",
+   "BN": "নিয়ন্ত্রিত প্যাকের প্রস্তাব",
+   "ENG_BNG": "Propose regulated pack"
+  },
+  "ap.design.RecordRegulatoryCertification": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record regulatory certification",
+   "BN": "নিয়ন্ত্রকের সনদ",
+   "ENG_BNG": "Record regulatory certification"
+  },
+  "ap.design.VerifyExchangeAdapter": {
+   "type": "label",
+   "terms": [],
+   "EN": "Verify exchange adapter",
+   "BN": "তথ্য বিনিময় যাচাই",
+   "ENG_BNG": "Verify exchange adapter"
+  },
+  "ap.design.ReadScopedProjection": {
+   "type": "label",
+   "terms": [],
+   "EN": "Read scoped projection",
+   "BN": "অনুমোদিত হিসাব দেখা",
+   "ENG_BNG": "Read scoped projection"
+  },
+  "ap.design.PublishMetricDefinition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish metric definition",
+   "BN": "সূচকের সংজ্ঞা প্রকাশ",
+   "ENG_BNG": "Publish metric definition"
+  },
+  "ap.design.RegisterAdapterVersion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register adapter version",
+   "BN": "সংযোগ সংস্করণ নিবন্ধন",
+   "ENG_BNG": "Register adapter version"
+  },
+  "ap.design.ConfigureProviderConnection": {
+   "type": "label",
+   "terms": [],
+   "EN": "Configure provider connection",
+   "BN": "সেবাদাতার সংযোগ",
+   "ENG_BNG": "Configure provider connection"
+  },
+  "ap.design.ReconcileProviderAttempt": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconcile provider attempt",
+   "BN": "সেবাদাতার হিসাব মিল",
+   "ENG_BNG": "Reconcile provider attempt"
+  },
+  "ap.design.RegisterFixture": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register fixture",
+   "BN": "পরীক্ষার তথ্য নিবন্ধন",
+   "ENG_BNG": "Register fixture"
+  },
+  "ap.design.ResetFixture": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reset fixture",
+   "BN": "পরীক্ষার তথ্য পুনর্নির্ধারণ",
+   "ENG_BNG": "Reset fixture"
+  },
+  "ap.design.PublishQuote": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish quote",
+   "BN": "দর প্রকাশ",
+   "ENG_BNG": "Publish quote"
+  },
+  "ap.design.ScheduleService": {
+   "type": "label",
+   "terms": [],
+   "EN": "Schedule service",
+   "BN": "সেবার সময় নির্ধারণ",
+   "ENG_BNG": "Schedule service"
+  },
+  "ap.design.PublishRecipeBOM": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish recipe bom",
+   "BN": "রেসিপি ও উপকরণ প্রকাশ",
+   "ENG_BNG": "Publish recipe bom"
+  },
+  "ap.design.ReturnInputs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return inputs",
+   "BN": "উপকরণ ফেরত",
+   "ENG_BNG": "Return inputs"
+  },
+  "ap.design.RecordOperationProgress": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record operation progress",
+   "BN": "কাজের অগ্রগতি",
+   "ENG_BNG": "Record operation progress"
+  },
+  "ap.design.PublishMenu": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish menu",
+   "BN": "মেনু প্রকাশ",
+   "ENG_BNG": "Publish menu"
+  },
+  "ap.design.ManageTableSession": {
+   "type": "label",
+   "terms": [],
+   "EN": "Manage table session",
+   "BN": "টেবিল ব্যবস্থাপনা",
+   "ENG_BNG": "Manage table session"
+  },
+  "ap.design.DispatchKitchenTicket": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatch kitchen ticket",
+   "BN": "রান্নাঘরে টিকিট পাঠানো",
+   "ENG_BNG": "Dispatch kitchen ticket"
+  },
+  "ap.design.VoidPreparedOrder": {
+   "type": "label",
+   "terms": [],
+   "EN": "Void prepared order",
+   "BN": "প্রস্তুত অর্ডার বাতিল",
+   "ENG_BNG": "Void prepared order"
+  },
+  "ap.design.RegisterProject": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register project",
+   "BN": "প্রকল্প নিবন্ধন",
+   "ENG_BNG": "Register project"
+  },
+  "ap.design.PublishBOQ": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish boq",
+   "BN": "পরিমাণতালিকা প্রকাশ",
+   "ENG_BNG": "Publish boq"
+  },
+  "ap.design.RecordProjectDocument": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record project document",
+   "BN": "প্রকল্পের নথি",
+   "ENG_BNG": "Record project document"
+  },
+  "ap.design.RecordWorkTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record work time",
+   "BN": "কাজের সময়",
+   "ENG_BNG": "Record work time"
+  },
+  "ap.design.ReleaseRetention": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release retention",
+   "BN": "আটকানো টাকা ছাড়া",
+   "ENG_BNG": "Release retention"
+  },
+  "ap.design.CloseProject": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close project",
+   "BN": "প্রকল্প বন্ধ",
+   "ENG_BNG": "Close project"
+  },
+  "ap.design.RegisterAsset": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register asset",
+   "BN": "সম্পদ নিবন্ধন",
+   "ENG_BNG": "Register asset"
+  },
+  "ap.design.RetireAsset": {
+   "type": "label",
+   "terms": [],
+   "EN": "Retire asset",
+   "BN": "সম্পদ অবসান",
+   "ENG_BNG": "Retire asset"
+  },
+  "ap.design.RecordWarrantyClaim": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record warranty claim",
+   "BN": "ওয়ারেন্টি দাবি",
+   "ENG_BNG": "Record warranty claim"
+  },
+  "ap.design.PublishMaintenancePlan": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish maintenance plan",
+   "BN": "রক্ষণাবেক্ষণ পরিকল্পনা প্রকাশ",
+   "ENG_BNG": "Publish maintenance plan"
+  },
+  "ap.design.DispatchRentalAsset": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatch rental asset",
+   "BN": "ভাড়ার সম্পদ পাঠানো",
+   "ENG_BNG": "Dispatch rental asset"
+  },
+  "ap.design.ManageRoomFolio": {
+   "type": "label",
+   "terms": [],
+   "EN": "Manage room folio",
+   "BN": "কক্ষের হিসাব",
+   "ENG_BNG": "Manage room folio"
+  },
+  "ap.design.PublishCropPlan": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish crop plan",
+   "BN": "ফসলের পরিকল্পনা প্রকাশ",
+   "ENG_BNG": "Publish crop plan"
+  },
+  "ap.design.RecordFieldActivity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record field activity",
+   "BN": "মাঠের কাজ",
+   "ENG_BNG": "Record field activity"
+  },
+  "ap.design.RecordDonation": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record donation",
+   "BN": "দান লেখা",
+   "ENG_BNG": "Record donation"
+  },
+  "ap.design.RecordMilestoneEvidence": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record milestone evidence",
+   "BN": "ধাপ শেষের প্রমাণ",
+   "ENG_BNG": "Record milestone evidence"
+  },
+  "ap.design.RegisterWorker": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register worker",
+   "BN": "কর্মী নিবন্ধন",
+   "ENG_BNG": "Register worker"
+  },
+  "ap.design.PublishEmploymentVersion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish employment version",
+   "BN": "চাকরির শর্ত প্রকাশ",
+   "ENG_BNG": "Publish employment version"
+  },
+  "ap.design.AssignWorkerSite": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assign worker site",
+   "BN": "কর্মীর শাখা নির্ধারণ",
+   "ENG_BNG": "Assign worker site"
+  },
+  "ap.design.LinkWorkerIdentity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Link worker identity",
+   "BN": "কর্মীর পরিচয় যুক্ত করা",
+   "ENG_BNG": "Link worker identity"
+  },
+  "ap.design.RevokeWorkerIdentity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Revoke worker identity",
+   "BN": "কর্মীর পরিচয় বিচ্ছিন্ন করা",
+   "ENG_BNG": "Revoke worker identity"
+  },
+  "ap.design.PublishShift": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish shift",
+   "BN": "শিফট প্রকাশ",
+   "ENG_BNG": "Publish shift"
+  },
+  "ap.design.PublishWorkCalendar": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish work calendar",
+   "BN": "কর্মদিবস প্রকাশ",
+   "ENG_BNG": "Publish work calendar"
+  },
+  "ap.design.DeriveAttendance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Derive attendance",
+   "BN": "হাজিরা হিসাব",
+   "ENG_BNG": "Derive attendance"
+  },
+  "ap.design.ApproveOvertime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve overtime",
+   "BN": "ওভারটাইম অনুমোদন",
+   "ENG_BNG": "Approve overtime"
+  },
+  "ap.design.PublishLeavePolicy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish leave policy",
+   "BN": "ছুটির নীতি প্রকাশ",
+   "ENG_BNG": "Publish leave policy"
+  },
+  "ap.design.AccrueLeave": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accrue leave",
+   "BN": "ছুটি জমা",
+   "ENG_BNG": "Accrue leave"
+  },
+  "ap.design.CarryLeaveBalance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Carry leave balance",
+   "BN": "ছুটির জের স্থানান্তর",
+   "ENG_BNG": "Carry leave balance"
+  },
+  "ap.design.CancelLeave": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cancel leave",
+   "BN": "ছুটি বাতিল",
+   "ENG_BNG": "Cancel leave"
+  },
+  "ap.design.CalculatePayRun": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calculate pay run",
+   "BN": "বেতন হিসাব",
+   "ENG_BNG": "Calculate pay run"
+  },
+  "ap.design.ApproveWorkforceAdvance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve workforce advance",
+   "BN": "কর্মীর অগ্রিম অনুমোদন",
+   "ENG_BNG": "Approve workforce advance"
+  },
+  "ap.design.TransitionPayRun": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transition pay run",
+   "BN": "বেতন প্রক্রিয়ার ধাপ বদল",
+   "ENG_BNG": "Transition pay run"
+  },
+  "ap.design.RegisterServiceJob": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register service job",
+   "BN": "সেবার কাজ নিবন্ধন",
+   "ENG_BNG": "Register service job"
+  },
+  "ap.design.GrantCustomerEntitlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Grant customer entitlement",
+   "BN": "ক্রেতাকে সুবিধা দেওয়া",
+   "ENG_BNG": "Grant customer entitlement"
+  },
+  "ap.design.RevokeCustomerEntitlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Revoke customer entitlement",
+   "BN": "ক্রেতার সুবিধা বাতিল",
+   "ENG_BNG": "Revoke customer entitlement"
+  },
+  "ap.design.AmendCustomerSubscription": {
+   "type": "label",
+   "terms": [],
+   "EN": "Amend customer subscription",
+   "BN": "সদস্যতা সংশোধন",
+   "ENG_BNG": "Amend customer subscription"
+  },
+  "ap.design.CancelOrder": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cancel order",
+   "BN": "অর্ডার বাতিল",
+   "ENG_BNG": "Cancel order"
+  },
+  "ap.design.BindFranchiseOutlet": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bind franchise outlet",
+   "BN": "ফ্র্যাঞ্চাইজি শাখা যুক্ত করা",
+   "ENG_BNG": "Bind franchise outlet"
+  },
+  "ap.design.TransitionFranchiseOutlet": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transition franchise outlet",
+   "BN": "ফ্র্যাঞ্চাইজি শাখার অবস্থা বদল",
+   "ENG_BNG": "Transition franchise outlet"
+  },
+  "ap.design.ReturnProjectMaterial": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return project material",
+   "BN": "প্রকল্পের মাল ফেরত",
+   "ENG_BNG": "Return project material"
+  },
+  "ap.design.RecordDealerRebate": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record dealer rebate",
+   "BN": "ডিলার রিবেট",
+   "ENG_BNG": "Record dealer rebate"
+  },
+  "ap.design.PublishPlatformPlan": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish platform plan",
+   "BN": "সেবা পরিকল্পনা প্রকাশ",
+   "ENG_BNG": "Publish platform plan"
+  },
+  "ap.design.TransitionPlatformSubscription": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transition platform subscription",
+   "BN": "সদস্যতার ধাপ বদল",
+   "ENG_BNG": "Transition platform subscription"
+  },
+  "ap.design.IssuePlatformInvoice": {
+   "type": "label",
+   "terms": [],
+   "EN": "Issue platform invoice",
+   "BN": "সেবার বিল দেওয়া",
+   "ENG_BNG": "Issue platform invoice"
+  },
+  "ap.design.RecordPlatformSettlement": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record platform settlement",
+   "BN": "সেবার হিসাব নিষ্পত্তি",
+   "ENG_BNG": "Record platform settlement"
+  },
+  "ap.design.RegisterRuleDefinition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register rule definition",
+   "BN": "নিয়ম নিবন্ধন",
+   "ENG_BNG": "Register rule definition"
+  },
+  "ap.design.TransitionActivationLane": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transition activation lane",
+   "BN": "চালুর ধাপ বদল",
+   "ENG_BNG": "Transition activation lane"
+  },
+  "ap.design.RecordAssetMeterReading": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record asset meter reading",
+   "BN": "সম্পদের মিটার পাঠ",
+   "ENG_BNG": "Record asset meter reading"
+  },
+  "ap.design.RecordAssetDowntime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record asset downtime",
+   "BN": "সম্পদ বন্ধ থাকার সময়",
+   "ENG_BNG": "Record asset downtime"
+  },
+  "ap.design.RequestPartialDayLeave": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request partial day leave",
+   "BN": "আংশিক ছুটির আবেদন",
+   "ENG_BNG": "Request partial day leave"
+  },
+  "ap.design.ReleaseLegalHold": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release legal hold",
+   "BN": "আইনি স্থগিতাদেশ প্রত্যাহার",
+   "ENG_BNG": "Release legal hold"
+  },
+  "ap.design.RecordPerformanceReview": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record performance review",
+   "BN": "কর্মমূল্যায়ন",
+   "ENG_BNG": "Record performance review"
+  },
+  "ap.design.ProvisionBusinessHierarchy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Provision business hierarchy",
+   "BN": "ব্যবসার কাঠামো তৈরি",
+   "ENG_BNG": "Provision business hierarchy"
+  },
+  "ap.design.RegisterCapabilityBlueprint": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register capability blueprint",
+   "BN": "সুবিধার নকশা নিবন্ধন",
+   "ENG_BNG": "Register capability blueprint"
+  },
+  "ap.design.TransitionCapabilityAssignment": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transition capability assignment",
+   "BN": "সুবিধা বরাদ্দ বদল",
+   "ENG_BNG": "Transition capability assignment"
+  },
+  "ap.design.RecordScenarioReviewAndMonitor": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record scenario review and monitor",
+   "BN": "সম্ভাব্য হিসাব পর্যালোচনা",
+   "ENG_BNG": "Record scenario review and monitor"
+  },
+  "ap.design.TransitionKitchenTicketLine": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transition kitchen ticket line",
+   "BN": "রান্নাঘরের কাজের ধাপ বদল",
+   "ENG_BNG": "Transition kitchen ticket line"
+  },
+  "ap.design.PartitionGuestCheck": {
+   "type": "label",
+   "terms": [],
+   "EN": "Partition guest check",
+   "BN": "বিল ভাগ",
+   "ENG_BNG": "Partition guest check"
+  },
+  "ap.design.RecognizeSupplierCreditNote": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recognize supplier credit note",
+   "BN": "সরবরাহকারীর ক্রেডিট নোট",
+   "ENG_BNG": "Recognize supplier credit note"
+  },
+  "ap.design.MergeGuestChecks": {
+   "type": "label",
+   "terms": [],
+   "EN": "Merge guest checks",
+   "BN": "বিল একত্র করা",
+   "ENG_BNG": "Merge guest checks"
+  },
+  "ap.design.RegisterEvidenceArtifact": {
+   "type": "label",
+   "terms": [],
+   "EN": "Register evidence artifact",
+   "BN": "প্রমাণের নথি রাখা",
+   "ENG_BNG": "Register evidence artifact"
+  },
+  "ap.design.CreateImpactPreview": {
+   "type": "label",
+   "terms": [],
+   "EN": "Create impact preview",
+   "BN": "প্রভাব আগে দেখা",
+   "ENG_BNG": "Create impact preview"
+  },
+  "ap.design.OpenEvidenceIntent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open evidence intent",
+   "BN": "প্রমাণ দেওয়ার অনুরোধ",
+   "ENG_BNG": "Open evidence intent"
+  },
+  "ap.design.PublishProjectBillingBasis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish project billing basis",
+   "BN": "প্রকল্পের বিলের ভিত্তি প্রকাশ",
+   "ENG_BNG": "Publish project billing basis"
+  },
+  "ap.design.PrepareMarketingContributionBasis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Prepare marketing contribution basis",
+   "BN": "বিপণন অবদানের ভিত্তি",
+   "ENG_BNG": "Prepare marketing contribution basis"
+  },
+  "ap.design.ExtendRecallScope": {
+   "type": "label",
+   "terms": [],
+   "EN": "Extend recall scope",
+   "BN": "প্রত্যাহারের পরিসর বাড়ানো",
+   "ENG_BNG": "Extend recall scope"
+  },
+  "ap.design.CloseRecall": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close recall",
+   "BN": "প্রত্যাহার শেষ",
+   "ENG_BNG": "Close recall"
+  },
+  "ws.field.acceptance_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Acceptance evidence",
+   "BN": "গ্রহণ প্রমাণ",
+   "ENG_BNG": "Acceptance evidence"
+  },
+  "ws.field.accepted_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accepted at",
+   "BN": "গৃহীত সময়",
+   "ENG_BNG": "Accepted at"
+  },
+  "ws.field.accepted_offer_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accepted offer",
+   "BN": "গৃহীত অফার",
+   "ENG_BNG": "Accepted offer"
+  },
+  "ws.field.accepted_quote_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accepted quote",
+   "BN": "গৃহীত দর",
+   "ENG_BNG": "Accepted quote"
+  },
+  "ws.field.accepted_quote_revision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accepted quote revision",
+   "BN": "গৃহীত দর সংশোধন",
+   "ENG_BNG": "Accepted quote revision"
+  },
+  "ws.field.accrual_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Accrual rule",
+   "BN": "উপার্জন নিয়ম",
+   "ENG_BNG": "Accrual rule"
+  },
+  "ws.field.acquisition_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Acquisition",
+   "BN": "অধিগ্রহণ",
+   "ENG_BNG": "Acquisition"
+  },
+  "ws.field.action": {
+   "type": "label",
+   "terms": [],
+   "EN": "Action",
+   "BN": "কাজ",
+   "ENG_BNG": "Action"
+  },
+  "ws.field.activation_review_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Activation review",
+   "BN": "সক্রিয়করণ পর্যালোচনা",
+   "ENG_BNG": "Activation review"
+  },
+  "ws.field.activity_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Activity kind",
+   "BN": "কার্যক্রম ধরন",
+   "ENG_BNG": "Activity kind"
+  },
+  "ws.field.activity_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Activity",
+   "BN": "কার্যক্রম",
+   "ENG_BNG": "Activity"
+  },
+  "ws.field.actual_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actual at",
+   "BN": "প্রকৃত সময়",
+   "ENG_BNG": "Actual at"
+  },
+  "ws.field.actual_facts": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actual facts",
+   "BN": "প্রকৃত তথ্য",
+   "ENG_BNG": "Actual facts"
+  },
+  "ws.field.actual_lot_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actual lot",
+   "BN": "প্রকৃত লট",
+   "ENG_BNG": "Actual lot"
+  },
+  "ws.field.actual_qty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actual qty",
+   "BN": "প্রকৃত পরিমাণ",
+   "ENG_BNG": "Actual qty"
+  },
+  "ws.field.actual_snapshot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actual snapshot",
+   "BN": "প্রকৃত চিত্র",
+   "ENG_BNG": "Actual snapshot"
+  },
+  "ws.field.actual_spend_allocations": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actual spend allocations",
+   "BN": "প্রকৃত ব্যয় বণ্টন",
+   "ENG_BNG": "Actual spend allocations"
+  },
+  "ws.field.actual_spend_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actual spend receipt",
+   "BN": "প্রকৃত ব্যয় রসিদ",
+   "ENG_BNG": "Actual spend receipt"
+  },
+  "ws.field.adapter_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Adapter",
+   "BN": "সংযোগ",
+   "ENG_BNG": "Adapter"
+  },
+  "ws.field.adapter_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Adapter version",
+   "BN": "সংযোগ সংস্করণ",
+   "ENG_BNG": "Adapter version"
+  },
+  "ws.field.adjustment_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Adjustment lines",
+   "BN": "সমন্বয় সারি",
+   "ENG_BNG": "Adjustment lines"
+  },
+  "ws.field.advance_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Advance",
+   "BN": "অগ্রিম",
+   "ENG_BNG": "Advance"
+  },
+  "ws.field.agreement_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Agreement",
+   "BN": "চুক্তি",
+   "ENG_BNG": "Agreement"
+  },
+  "ws.field.agreement_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Agreement kind",
+   "BN": "চুক্তি ধরন",
+   "ENG_BNG": "Agreement kind"
+  },
+  "ws.field.agreement_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Agreement version",
+   "BN": "চুক্তি সংস্করণ",
+   "ENG_BNG": "Agreement version"
+  },
+  "ws.field.alias_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Alias",
+   "BN": "বিকল্প নাম",
+   "ENG_BNG": "Alias"
+  },
+  "ws.field.allocation_basis_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allocation basis",
+   "BN": "বণ্টন ভিত্তি",
+   "ENG_BNG": "Allocation basis"
+  },
+  "ws.field.allocation_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allocation",
+   "BN": "বণ্টন",
+   "ENG_BNG": "Allocation"
+  },
+  "ws.field.allocation_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allocation kind",
+   "BN": "বণ্টন ধরন",
+   "ENG_BNG": "Allocation kind"
+  },
+  "ws.field.allocation_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allocation lines",
+   "BN": "বণ্টন সারি",
+   "ENG_BNG": "Allocation lines"
+  },
+  "ws.field.allocations": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allocations",
+   "BN": "বণ্টন",
+   "ENG_BNG": "Allocations"
+  },
+  "ws.field.allowed_field_paths": {
+   "type": "label",
+   "terms": [],
+   "EN": "Allowed field paths",
+   "BN": "অনুমোদিত ঘর পথ",
+   "ENG_BNG": "Allowed field paths"
+  },
+  "ws.field.alternative_lot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Alternative lot",
+   "BN": "বিকল্প লট",
+   "ENG_BNG": "Alternative lot"
+  },
+  "ws.field.amendment_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Amendment kind",
+   "BN": "সংশোধন ধরন",
+   "ENG_BNG": "Amendment kind"
+  },
+  "ws.field.amount_cap": {
+   "type": "label",
+   "terms": [],
+   "EN": "Amount cap",
+   "BN": "পরিমাণ সীমা",
+   "ENG_BNG": "Amount cap"
+  },
+  "ws.field.annual_units": {
+   "type": "label",
+   "terms": [],
+   "EN": "Annual units",
+   "BN": "বার্ষিক একক",
+   "ENG_BNG": "Annual units"
+  },
+  "ws.field.applicant_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Applicant",
+   "BN": "আবেদনকারী",
+   "ENG_BNG": "Applicant"
+  },
+  "ws.field.approval_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approval evidence",
+   "BN": "অনুমোদন প্রমাণ",
+   "ENG_BNG": "Approval evidence"
+  },
+  "ws.field.approval_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approval",
+   "BN": "অনুমোদন",
+   "ENG_BNG": "Approval"
+  },
+  "ws.field.approval_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approval",
+   "BN": "অনুমোদন",
+   "ENG_BNG": "Approval"
+  },
+  "ws.field.approved_limit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approved limit",
+   "BN": "অনুমোদিত সীমা",
+   "ENG_BNG": "Approved limit"
+  },
+  "ws.field.approved_minutes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approved minutes",
+   "BN": "অনুমোদিত মিনিট",
+   "ENG_BNG": "Approved minutes"
+  },
+  "ws.field.approved_scope_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approved scope digest",
+   "BN": "অনুমোদিত পরিসর যাচাইচিহ্ন",
+   "ENG_BNG": "Approved scope digest"
+  },
+  "ws.field.artifact_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Artifact hash",
+   "BN": "নথি যাচাইচিহ্ন",
+   "ENG_BNG": "Artifact hash"
+  },
+  "ws.field.artifact_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Artifact",
+   "BN": "নথি",
+   "ENG_BNG": "Artifact"
+  },
+  "ws.field.artifact_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Artifact",
+   "BN": "নথি",
+   "ENG_BNG": "Artifact"
+  },
+  "ws.field.asset_book_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Asset book version",
+   "BN": "সম্পদ খাতা সংস্করণ",
+   "ENG_BNG": "Asset book version"
+  },
+  "ws.field.asset_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Asset code",
+   "BN": "সম্পদ সংকেত",
+   "ENG_BNG": "Asset code"
+  },
+  "ws.field.asset_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Asset",
+   "BN": "সম্পদ",
+   "ENG_BNG": "Asset"
+  },
+  "ws.field.asset_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Asset kind",
+   "BN": "সম্পদ ধরন",
+   "ENG_BNG": "Asset kind"
+  },
+  "ws.field.assignee_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assignee",
+   "BN": "দায়িত্বপ্রাপ্ত",
+   "ENG_BNG": "Assignee"
+  },
+  "ws.field.assumption_set_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Assumption set",
+   "BN": "অনুমান সেট",
+   "ENG_BNG": "Assumption set"
+  },
+  "ws.field.at": {
+   "type": "label",
+   "terms": [],
+   "EN": "At",
+   "BN": "সময়",
+   "ENG_BNG": "At"
+  },
+  "ws.field.attempt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attempt",
+   "BN": "চেষ্টা",
+   "ENG_BNG": "Attempt"
+  },
+  "ws.field.attendance_cutoff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attendance cutoff",
+   "BN": "হাজিরা শেষসীমা",
+   "ENG_BNG": "Attendance cutoff"
+  },
+  "ws.field.attendance_day_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attendance day",
+   "BN": "হাজিরা দিন",
+   "ENG_BNG": "Attendance day"
+  },
+  "ws.field.attribute_values": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attribute values",
+   "BN": "বৈশিষ্ট্য মান",
+   "ENG_BNG": "Attribute values"
+  },
+  "ws.field.audience_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Audience",
+   "BN": "দর্শক",
+   "ENG_BNG": "Audience"
+  },
+  "ws.field.authority_reconciliation_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Authority reconciliation",
+   "BN": "ক্ষমতা মিল",
+   "ENG_BNG": "Authority reconciliation"
+  },
+  "ws.field.authority_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Authority",
+   "BN": "ক্ষমতা",
+   "ENG_BNG": "Authority"
+  },
+  "ws.field.backup_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Backup",
+   "BN": "ব্যাকআপ",
+   "ENG_BNG": "Backup"
+  },
+  "ws.field.bank_account_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bank account",
+   "BN": "ব্যাংক হিসাব",
+   "ENG_BNG": "Bank account"
+  },
+  "ws.field.bank_account_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bank account",
+   "BN": "ব্যাংক হিসাব",
+   "ENG_BNG": "Bank account"
+  },
+  "ws.field.bank_line_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bank line",
+   "BN": "ব্যাংক সারি",
+   "ENG_BNG": "Bank line"
+  },
+  "ws.field.base_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Base amount",
+   "BN": "মূল পরিমাণ",
+   "ENG_BNG": "Base amount"
+  },
+  "ws.field.baseline_cutoff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Baseline cutoff",
+   "BN": "ভিত্তি শেষসীমা",
+   "ENG_BNG": "Baseline cutoff"
+  },
+  "ws.field.baseline_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Baseline hash",
+   "BN": "ভিত্তি যাচাইচিহ্ন",
+   "ENG_BNG": "Baseline hash"
+  },
+  "ws.field.baseline_manifest_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Baseline manifest",
+   "BN": "ভিত্তি বিবরণী",
+   "ENG_BNG": "Baseline manifest"
+  },
+  "ws.field.baseline_snapshot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Baseline snapshot",
+   "BN": "ভিত্তি চিত্র",
+   "ENG_BNG": "Baseline snapshot"
+  },
+  "ws.field.basis_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Basis digest",
+   "BN": "ভিত্তি যাচাইচিহ্ন",
+   "ENG_BNG": "Basis digest"
+  },
+  "ws.field.basis_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Basis evidence",
+   "BN": "ভিত্তি প্রমাণ",
+   "ENG_BNG": "Basis evidence"
+  },
+  "ws.field.basis_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Basis",
+   "BN": "ভিত্তি",
+   "ENG_BNG": "Basis"
+  },
+  "ws.field.basis_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Basis kind",
+   "BN": "ভিত্তি ধরন",
+   "ENG_BNG": "Basis kind"
+  },
+  "ws.field.batch_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Batch",
+   "BN": "ব্যাচ",
+   "ENG_BNG": "Batch"
+  },
+  "ws.field.benefit_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Benefit",
+   "BN": "সুবিধা",
+   "ENG_BNG": "Benefit"
+  },
+  "ws.field.billing_interval": {
+   "type": "label",
+   "terms": [],
+   "EN": "Billing interval",
+   "BN": "বিল বিরতি",
+   "ENG_BNG": "Billing interval"
+  },
+  "ws.field.blueprint_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Blueprint",
+   "BN": "নকশা",
+   "ENG_BNG": "Blueprint"
+  },
+  "ws.field.bom_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Bom version",
+   "BN": "উপকরণ সংস্করণ",
+   "ENG_BNG": "Bom version"
+  },
+  "ws.field.book_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Book",
+   "BN": "খাতা",
+   "ENG_BNG": "Book"
+  },
+  "ws.field.booking_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Booking",
+   "BN": "বুকিং",
+   "ENG_BNG": "Booking"
+  },
+  "ws.field.boq_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Boq version",
+   "BN": "পরিমাণতালিকা সংস্করণ",
+   "ENG_BNG": "Boq version"
+  },
+  "ws.field.brand_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Brand",
+   "BN": "ব্র্যান্ড",
+   "ENG_BNG": "Brand"
+  },
+  "ws.field.break_minutes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Break minutes",
+   "BN": "বিরতি মিনিট",
+   "ENG_BNG": "Break minutes"
+  },
+  "ws.field.budget_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Budget receipt",
+   "BN": "বাজেট রসিদ",
+   "ENG_BNG": "Budget receipt"
+  },
+  "ws.field.budget_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Budget",
+   "BN": "বাজেট",
+   "ENG_BNG": "Budget"
+  },
+  "ws.field.businesses": {
+   "type": "label",
+   "terms": [],
+   "EN": "Businesses",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Businesses"
+  },
+  "ws.field.buyer_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Buyer",
+   "BN": "ক্রেতা",
+   "ENG_BNG": "Buyer"
+  },
+  "ws.field.calculation_basis_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calculation basis",
+   "BN": "গণনা ভিত্তি",
+   "ENG_BNG": "Calculation basis"
+  },
+  "ws.field.calculation_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calculation evidence",
+   "BN": "গণনা প্রমাণ",
+   "ENG_BNG": "Calculation evidence"
+  },
+  "ws.field.calculation_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calculation",
+   "BN": "গণনা",
+   "ENG_BNG": "Calculation"
+  },
+  "ws.field.calculation_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calculation",
+   "BN": "গণনা",
+   "ENG_BNG": "Calculation"
+  },
+  "ws.field.calendar_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calendar version",
+   "BN": "ক্যালেন্ডার সংস্করণ",
+   "ENG_BNG": "Calendar version"
+  },
+  "ws.field.calibration_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Calibration evidence",
+   "BN": "ক্রমাঙ্কন প্রমাণ",
+   "ENG_BNG": "Calibration evidence"
+  },
+  "ws.field.campaign_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Campaign",
+   "BN": "প্রচার",
+   "ENG_BNG": "Campaign"
+  },
+  "ws.field.canonical_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Canonical",
+   "BN": "মূল",
+   "ENG_BNG": "Canonical"
+  },
+  "ws.field.canonical_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Canonical scope",
+   "BN": "মূল পরিসর",
+   "ENG_BNG": "Canonical scope"
+  },
+  "ws.field.capability_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Capability",
+   "BN": "সক্ষমতা",
+   "ENG_BNG": "Capability"
+  },
+  "ws.field.capability_keys": {
+   "type": "label",
+   "terms": [],
+   "EN": "Capability keys",
+   "BN": "সক্ষমতা পরিচিতি",
+   "ENG_BNG": "Capability keys"
+  },
+  "ws.field.captured_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Captured at",
+   "BN": "সংগৃহীত সময়",
+   "ENG_BNG": "Captured at"
+  },
+  "ws.field.carry_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Carry rule",
+   "BN": "বহন নিয়ম",
+   "ENG_BNG": "Carry rule"
+  },
+  "ws.field.carryover_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Carryover rule",
+   "BN": "পরবর্তী জের নিয়ম",
+   "ENG_BNG": "Carryover rule"
+  },
+  "ws.field.case_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Case",
+   "BN": "ঘটনা",
+   "ENG_BNG": "Case"
+  },
+  "ws.field.cash_shift_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cash shift",
+   "BN": "নগদ শিফট",
+   "ENG_BNG": "Cash shift"
+  },
+  "ws.field.catalog_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Catalog scope",
+   "BN": "তালিকা পরিসর",
+   "ENG_BNG": "Catalog scope"
+  },
+  "ws.field.category": {
+   "type": "label",
+   "terms": [],
+   "EN": "Category",
+   "BN": "বিভাগ",
+   "ENG_BNG": "Category"
+  },
+  "ws.field.certificate_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Certificate digest",
+   "BN": "সনদ যাচাইচিহ্ন",
+   "ENG_BNG": "Certificate digest"
+  },
+  "ws.field.certification_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Certification evidence",
+   "BN": "প্রত্যয়ন প্রমাণ",
+   "ENG_BNG": "Certification evidence"
+  },
+  "ws.field.certified_close_snapshot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Certified close snapshot",
+   "BN": "প্রত্যয়িত সমাপ্তি চিত্র",
+   "ENG_BNG": "Certified close snapshot"
+  },
+  "ws.field.certified_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Certified lines",
+   "BN": "প্রত্যয়িত সারি",
+   "ENG_BNG": "Certified lines"
+  },
+  "ws.field.change_effective_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Change effective at",
+   "BN": "পরিবর্তন কার্যকর সময়",
+   "ENG_BNG": "Change effective at"
+  },
+  "ws.field.channel": {
+   "type": "label",
+   "terms": [],
+   "EN": "Channel",
+   "BN": "মাধ্যম",
+   "ENG_BNG": "Channel"
+  },
+  "ws.field.charge_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Charge",
+   "BN": "মাশুল",
+   "ENG_BNG": "Charge"
+  },
+  "ws.field.charge_source_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Charge source",
+   "BN": "মাশুল উৎস",
+   "ENG_BNG": "Charge source"
+  },
+  "ws.field.checked_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Checked at",
+   "BN": "যাচাইকৃত সময়",
+   "ENG_BNG": "Checked at"
+  },
+  "ws.field.claim_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Claim",
+   "BN": "দাবি",
+   "ENG_BNG": "Claim"
+  },
+  "ws.field.claim_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Claim kind",
+   "BN": "দাবি ধরন",
+   "ENG_BNG": "Claim kind"
+  },
+  "ws.field.classification_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Classification",
+   "BN": "শ্রেণিবিভাগ",
+   "ENG_BNG": "Classification"
+  },
+  "ws.field.clearing_item_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Clearing item",
+   "BN": "নিষ্পত্তি পণ্য",
+   "ENG_BNG": "Clearing item"
+  },
+  "ws.field.close_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close at",
+   "BN": "সমাপ্তি সময়",
+   "ENG_BNG": "Close at"
+  },
+  "ws.field.close_cutoff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close cutoff",
+   "BN": "সমাপ্তি শেষসীমা",
+   "ENG_BNG": "Close cutoff"
+  },
+  "ws.field.close_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close date",
+   "BN": "সমাপ্তি তারিখ",
+   "ENG_BNG": "Close date"
+  },
+  "ws.field.close_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close kind",
+   "BN": "সমাপ্তি ধরন",
+   "ENG_BNG": "Close kind"
+  },
+  "ws.field.close_snapshot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close snapshot",
+   "BN": "সমাপ্তি চিত্র",
+   "ENG_BNG": "Close snapshot"
+  },
+  "ws.field.close_snapshot_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close snapshot",
+   "BN": "সমাপ্তি চিত্র",
+   "ENG_BNG": "Close snapshot"
+  },
+  "ws.field.commercial_activation_review_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Commercial activation review",
+   "BN": "বাণিজ্যিক সক্রিয়করণ পর্যালোচনা",
+   "ENG_BNG": "Commercial activation review"
+  },
+  "ws.field.competency_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Competency",
+   "BN": "দক্ষতা",
+   "ENG_BNG": "Competency"
+  },
+  "ws.field.competency_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Competency",
+   "BN": "দক্ষতা",
+   "ENG_BNG": "Competency"
+  },
+  "ws.field.competency_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Competency",
+   "BN": "দক্ষতা",
+   "ENG_BNG": "Competency"
+  },
+  "ws.field.completed_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Completed at",
+   "BN": "সম্পন্ন সময়",
+   "ENG_BNG": "Completed at"
+  },
+  "ws.field.condition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Condition",
+   "BN": "শর্ত",
+   "ENG_BNG": "Condition"
+  },
+  "ws.field.condition_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Condition",
+   "BN": "শর্ত",
+   "ENG_BNG": "Condition"
+  },
+  "ws.field.connection_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Connection",
+   "BN": "সংযোগ",
+   "ENG_BNG": "Connection"
+  },
+  "ws.field.connection_mode": {
+   "type": "label",
+   "terms": [],
+   "EN": "Connection mode",
+   "BN": "সংযোগ ধরন",
+   "ENG_BNG": "Connection mode"
+  },
+  "ws.field.consent_purpose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Consent purpose",
+   "BN": "সম্মতি উদ্দেশ্য",
+   "ENG_BNG": "Consent purpose"
+  },
+  "ws.field.consent_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Consent",
+   "BN": "সম্মতি",
+   "ENG_BNG": "Consent"
+  },
+  "ws.field.consent_required": {
+   "type": "label",
+   "terms": [],
+   "EN": "Consent required",
+   "BN": "সম্মতি প্রয়োজনীয়",
+   "ENG_BNG": "Consent required"
+  },
+  "ws.field.contact_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contact kind",
+   "BN": "যোগাযোগ ধরন",
+   "ENG_BNG": "Contact kind"
+  },
+  "ws.field.contact_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contact",
+   "BN": "যোগাযোগ",
+   "ENG_BNG": "Contact"
+  },
+  "ws.field.contact_value": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contact value",
+   "BN": "যোগাযোগ মান",
+   "ENG_BNG": "Contact value"
+  },
+  "ws.field.content_artifact_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Content artifact",
+   "BN": "বিষয় নথি",
+   "ENG_BNG": "Content artifact"
+  },
+  "ws.field.content_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Content hash",
+   "BN": "বিষয় যাচাইচিহ্ন",
+   "ENG_BNG": "Content hash"
+  },
+  "ws.field.content_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Content version",
+   "BN": "বিষয় সংস্করণ",
+   "ENG_BNG": "Content version"
+  },
+  "ws.field.context_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Context",
+   "BN": "প্রসঙ্গ",
+   "ENG_BNG": "Context"
+  },
+  "ws.field.context_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Context rule",
+   "BN": "প্রসঙ্গ নিয়ম",
+   "ENG_BNG": "Context rule"
+  },
+  "ws.field.contract_artifact_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contract artifact",
+   "BN": "চুক্তি নথি",
+   "ENG_BNG": "Contract artifact"
+  },
+  "ws.field.contract_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contract hash",
+   "BN": "চুক্তি যাচাইচিহ্ন",
+   "ENG_BNG": "Contract hash"
+  },
+  "ws.field.contract_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contract",
+   "BN": "চুক্তি",
+   "ENG_BNG": "Contract"
+  },
+  "ws.field.contract_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contract kind",
+   "BN": "চুক্তি ধরন",
+   "ENG_BNG": "Contract kind"
+  },
+  "ws.field.contract_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contract",
+   "BN": "চুক্তি",
+   "ENG_BNG": "Contract"
+  },
+  "ws.field.contract_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Contract version",
+   "BN": "চুক্তি সংস্করণ",
+   "ENG_BNG": "Contract version"
+  },
+  "ws.field.correction_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Correction",
+   "BN": "সংশোধন",
+   "ENG_BNG": "Correction"
+  },
+  "ws.field.correction_period_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Correction period",
+   "BN": "সংশোধন সময়কাল",
+   "ENG_BNG": "Correction period"
+  },
+  "ws.field.correction_receipt_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Correction receipt",
+   "BN": "সংশোধন রসিদ",
+   "ENG_BNG": "Correction receipt"
+  },
+  "ws.field.cost_basis_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cost basis amount",
+   "BN": "খরচ ভিত্তি পরিমাণ",
+   "ENG_BNG": "Cost basis amount"
+  },
+  "ws.field.cost_cap": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cost cap",
+   "BN": "খরচ সীমা",
+   "ENG_BNG": "Cost cap"
+  },
+  "ws.field.cost_evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cost evidence",
+   "BN": "খরচ প্রমাণ",
+   "ENG_BNG": "Cost evidence"
+  },
+  "ws.field.cost_source_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cost source",
+   "BN": "খরচ উৎস",
+   "ENG_BNG": "Cost source"
+  },
+  "ws.field.count_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Count",
+   "BN": "গণনা",
+   "ENG_BNG": "Count"
+  },
+  "ws.field.counted_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Counted amount",
+   "BN": "গণনাকৃত পরিমাণ",
+   "ENG_BNG": "Counted amount"
+  },
+  "ws.field.coverage_from": {
+   "type": "label",
+   "terms": [],
+   "EN": "Coverage from",
+   "BN": "আওতা উৎস",
+   "ENG_BNG": "Coverage from"
+  },
+  "ws.field.coverage_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Coverage rule",
+   "BN": "আওতা নিয়ম",
+   "ENG_BNG": "Coverage rule"
+  },
+  "ws.field.coverage_to": {
+   "type": "label",
+   "terms": [],
+   "EN": "Coverage to",
+   "BN": "আওতা গন্তব্য",
+   "ENG_BNG": "Coverage to"
+  },
+  "ws.field.credit_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Credit lines",
+   "BN": "বাকিতে সারি",
+   "ENG_BNG": "Credit lines"
+  },
+  "ws.field.crop_item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Crop item",
+   "BN": "ফসল পণ্য",
+   "ENG_BNG": "Crop item"
+  },
+  "ws.field.crop_plan_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Crop plan",
+   "BN": "ফসল পরিকল্পনা",
+   "ENG_BNG": "Crop plan"
+  },
+  "ws.field.cursor": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cursor",
+   "BN": "অবস্থান",
+   "ENG_BNG": "Cursor"
+  },
+  "ws.field.custodian_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Custodian",
+   "BN": "জিম্মাদার",
+   "ENG_BNG": "Custodian"
+  },
+  "ws.field.custodian_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Custodian",
+   "BN": "জিম্মাদার",
+   "ENG_BNG": "Custodian"
+  },
+  "ws.field.custody_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Custody",
+   "BN": "জিম্মা",
+   "ENG_BNG": "Custody"
+  },
+  "ws.field.customer_asset_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Customer asset",
+   "BN": "ক্রেতা সম্পদ",
+   "ENG_BNG": "Customer asset"
+  },
+  "ws.field.customer_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Customer evidence",
+   "BN": "ক্রেতা প্রমাণ",
+   "ENG_BNG": "Customer evidence"
+  },
+  "ws.field.customer_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Customer",
+   "BN": "ক্রেতা",
+   "ENG_BNG": "Customer"
+  },
+  "ws.field.cutoff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cutoff",
+   "BN": "শেষসীমা",
+   "ENG_BNG": "Cutoff"
+  },
+  "ws.field.data_class": {
+   "type": "label",
+   "terms": [],
+   "EN": "Data class",
+   "BN": "তথ্য শ্রেণি",
+   "ENG_BNG": "Data class"
+  },
+  "ws.field.deadline": {
+   "type": "label",
+   "terms": [],
+   "EN": "Deadline",
+   "BN": "শেষসময়",
+   "ENG_BNG": "Deadline"
+  },
+  "ws.field.decision_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decision version",
+   "BN": "সিদ্ধান্ত সংস্করণ",
+   "ENG_BNG": "Decision version"
+  },
+  "ws.field.deduction_rule_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Deduction rule",
+   "BN": "কর্তন নিয়ম",
+   "ENG_BNG": "Deduction rule"
+  },
+  "ws.field.definition_artifact_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Definition artifact",
+   "BN": "সংজ্ঞা নথি",
+   "ENG_BNG": "Definition artifact"
+  },
+  "ws.field.definition_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Definition version",
+   "BN": "সংজ্ঞা সংস্করণ",
+   "ENG_BNG": "Definition version"
+  },
+  "ws.field.delivered_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivered at",
+   "BN": "সরবরাহকৃত সময়",
+   "ENG_BNG": "Delivered at"
+  },
+  "ws.field.delivered_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivered lines",
+   "BN": "সরবরাহকৃত সারি",
+   "ENG_BNG": "Delivered lines"
+  },
+  "ws.field.delivery_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivery at",
+   "BN": "সরবরাহ সময়",
+   "ENG_BNG": "Delivery at"
+  },
+  "ws.field.delivery_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivery evidence",
+   "BN": "সরবরাহ প্রমাণ",
+   "ENG_BNG": "Delivery evidence"
+  },
+  "ws.field.delivery_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivery",
+   "BN": "সরবরাহ",
+   "ENG_BNG": "Delivery"
+  },
+  "ws.field.delivery_member_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivery member",
+   "BN": "সরবরাহ সদস্য",
+   "ENG_BNG": "Delivery member"
+  },
+  "ws.field.delivery_method": {
+   "type": "label",
+   "terms": [],
+   "EN": "Delivery method",
+   "BN": "সরবরাহ পদ্ধতি",
+   "ENG_BNG": "Delivery method"
+  },
+  "ws.field.demand_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Demand",
+   "BN": "চাহিদা",
+   "ENG_BNG": "Demand"
+  },
+  "ws.field.demand_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Demand version",
+   "BN": "চাহিদা সংস্করণ",
+   "ENG_BNG": "Demand version"
+  },
+  "ws.field.denied_field_paths": {
+   "type": "label",
+   "terms": [],
+   "EN": "Denied field paths",
+   "BN": "প্রত্যাখ্যাত ঘর পথ",
+   "ENG_BNG": "Denied field paths"
+  },
+  "ws.field.department_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Department",
+   "BN": "বিভাগ",
+   "ENG_BNG": "Department"
+  },
+  "ws.field.dependency_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dependency",
+   "BN": "নির্ভরতা",
+   "ENG_BNG": "Dependency"
+  },
+  "ws.field.dependency_keys": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dependency keys",
+   "BN": "নির্ভরতা পরিচিতি",
+   "ENG_BNG": "Dependency keys"
+  },
+  "ws.field.depends_on_receipt_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Depends on receipt",
+   "BN": "নির্ভরশীল চালু রসিদ",
+   "ENG_BNG": "Depends on receipt"
+  },
+  "ws.field.depth_limit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Depth limit",
+   "BN": "গভীরতা সীমা",
+   "ENG_BNG": "Depth limit"
+  },
+  "ws.field.description": {
+   "type": "label",
+   "terms": [],
+   "EN": "Description",
+   "BN": "বিবরণ",
+   "ENG_BNG": "Description"
+  },
+  "ws.field.destination_location_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Destination location",
+   "BN": "গন্তব্য স্থান",
+   "ENG_BNG": "Destination location"
+  },
+  "ws.field.device_binding_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Device binding",
+   "BN": "যন্ত্র সংযোগ",
+   "ENG_BNG": "Device binding"
+  },
+  "ws.field.device_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Device",
+   "BN": "যন্ত্র",
+   "ENG_BNG": "Device"
+  },
+  "ws.field.direction": {
+   "type": "label",
+   "terms": [],
+   "EN": "Direction",
+   "BN": "দিক",
+   "ENG_BNG": "Direction"
+  },
+  "ws.field.discount_cap": {
+   "type": "label",
+   "terms": [],
+   "EN": "Discount cap",
+   "BN": "ছাড় সীমা",
+   "ENG_BNG": "Discount cap"
+  },
+  "ws.field.discount_review_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Discount review",
+   "BN": "ছাড় পর্যালোচনা",
+   "ENG_BNG": "Discount review"
+  },
+  "ws.field.discrepancy_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Discrepancy",
+   "BN": "অমিল",
+   "ENG_BNG": "Discrepancy"
+  },
+  "ws.field.discrepancy_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Discrepancy",
+   "BN": "অমিল",
+   "ENG_BNG": "Discrepancy"
+  },
+  "ws.field.dispatched_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatched at",
+   "BN": "প্রেরিত সময়",
+   "ENG_BNG": "Dispatched at"
+  },
+  "ws.field.display_name": {
+   "type": "label",
+   "terms": [],
+   "EN": "Display name",
+   "BN": "প্রদর্শন নাম",
+   "ENG_BNG": "Display name"
+  },
+  "ws.field.disposable_target_proof_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Disposable target proof",
+   "BN": "ব্যবহারযোগ্য লক্ষ্য প্রমাণ",
+   "ENG_BNG": "Disposable target proof"
+  },
+  "ws.field.disposition_evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Disposition evidence",
+   "BN": "ব্যবহার প্রমাণ",
+   "ENG_BNG": "Disposition evidence"
+  },
+  "ws.field.dispute_reason": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispute reason",
+   "BN": "বিরোধ কারণ",
+   "ENG_BNG": "Dispute reason"
+  },
+  "ws.field.distribution_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Distribution digest",
+   "BN": "বিতরণ যাচাইচিহ্ন",
+   "ENG_BNG": "Distribution digest"
+  },
+  "ws.field.document_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Document digest",
+   "BN": "নথি যাচাইচিহ্ন",
+   "ENG_BNG": "Document digest"
+  },
+  "ws.field.document_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Document hash",
+   "BN": "নথি যাচাইচিহ্ন",
+   "ENG_BNG": "Document hash"
+  },
+  "ws.field.document_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Document kind",
+   "BN": "নথি ধরন",
+   "ENG_BNG": "Document kind"
+  },
+  "ws.field.document_number": {
+   "type": "label",
+   "terms": [],
+   "EN": "Document number",
+   "BN": "নথি নম্বর",
+   "ENG_BNG": "Document number"
+  },
+  "ws.field.document_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Document",
+   "BN": "নথি",
+   "ENG_BNG": "Document"
+  },
+  "ws.field.donation_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Donation kind",
+   "BN": "দান ধরন",
+   "ENG_BNG": "Donation kind"
+  },
+  "ws.field.donor_party_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Donor party",
+   "BN": "দাতা পক্ষ",
+   "ENG_BNG": "Donor party"
+  },
+  "ws.field.due_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Due date",
+   "BN": "নির্ধারিত তারিখ",
+   "ENG_BNG": "Due date"
+  },
+  "ws.field.due_slot": {
+   "type": "label",
+   "terms": [],
+   "EN": "Due slot",
+   "BN": "নির্ধারিত সময়",
+   "ENG_BNG": "Due slot"
+  },
+  "ws.field.duration_days": {
+   "type": "label",
+   "terms": [],
+   "EN": "Duration days",
+   "BN": "মেয়াদ দিন",
+   "ENG_BNG": "Duration days"
+  },
+  "ws.field.earning_source_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Earning source",
+   "BN": "আয় উৎস",
+   "ENG_BNG": "Earning source"
+  },
+  "ws.field.effect_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Effect kind",
+   "BN": "প্রভাব ধরন",
+   "ENG_BNG": "Effect kind"
+  },
+  "ws.field.effective_to": {
+   "type": "label",
+   "terms": [],
+   "EN": "Effective to",
+   "BN": "কার্যকর গন্তব্য",
+   "ENG_BNG": "Effective to"
+  },
+  "ws.field.eligible_minutes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Eligible minutes",
+   "BN": "যোগ্য মিনিট",
+   "ENG_BNG": "Eligible minutes"
+  },
+  "ws.field.employment_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Employment",
+   "BN": "চাকরি",
+   "ENG_BNG": "Employment"
+  },
+  "ws.field.employment_status": {
+   "type": "label",
+   "terms": [],
+   "EN": "Employment status",
+   "BN": "চাকরি অবস্থা",
+   "ENG_BNG": "Employment status"
+  },
+  "ws.field.end_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "End at",
+   "BN": "শেষ সময়",
+   "ENG_BNG": "End at"
+  },
+  "ws.field.end_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "End date",
+   "BN": "শেষ তারিখ",
+   "ENG_BNG": "End date"
+  },
+  "ws.field.end_local": {
+   "type": "label",
+   "terms": [],
+   "EN": "End local",
+   "BN": "শেষ স্থানীয়",
+   "ENG_BNG": "End local"
+  },
+  "ws.field.ends_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ends at",
+   "BN": "শেষ সময়",
+   "ENG_BNG": "Ends at"
+  },
+  "ws.field.entitlement_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Entitlement",
+   "BN": "অধিকার",
+   "ENG_BNG": "Entitlement"
+  },
+  "ws.field.entitlement_period": {
+   "type": "label",
+   "terms": [],
+   "EN": "Entitlement period",
+   "BN": "অধিকার সময়কাল",
+   "ENG_BNG": "Entitlement period"
+  },
+  "ws.field.entity_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Entity",
+   "BN": "প্রতিষ্ঠান",
+   "ENG_BNG": "Entity"
+  },
+  "ws.field.entity_selector": {
+   "type": "label",
+   "terms": [],
+   "EN": "Entity selector",
+   "BN": "প্রতিষ্ঠান নির্বাচন",
+   "ENG_BNG": "Entity selector"
+  },
+  "ws.field.escalation_rule_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Escalation rule",
+   "BN": "ঊর্ধ্বতন পর্যায় নিয়ম",
+   "ENG_BNG": "Escalation rule"
+  },
+  "ws.field.evidence_intent_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Evidence intent",
+   "BN": "প্রমাণ উদ্দেশ্য",
+   "ENG_BNG": "Evidence intent"
+  },
+  "ws.field.evidence_receipt_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Evidence receipt",
+   "BN": "প্রমাণ রসিদ",
+   "ENG_BNG": "Evidence receipt"
+  },
+  "ws.field.exception_assignment_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Exception assignment",
+   "BN": "ব্যতিক্রম দায়িত্ব",
+   "ENG_BNG": "Exception assignment"
+  },
+  "ws.field.exit_case_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Exit case",
+   "BN": "বিদায় ঘটনা",
+   "ENG_BNG": "Exit case"
+  },
+  "ws.field.exit_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Exit date",
+   "BN": "বিদায় তারিখ",
+   "ENG_BNG": "Exit date"
+  },
+  "ws.field.expected_artifact_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected artifact",
+   "BN": "প্রত্যাশিত নথি",
+   "ENG_BNG": "Expected artifact"
+  },
+  "ws.field.expected_closure_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected closure digest",
+   "BN": "প্রত্যাশিত সমাপ্তি যাচাইচিহ্ন",
+   "ENG_BNG": "Expected closure digest"
+  },
+  "ws.field.expected_content_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected content hash",
+   "BN": "প্রত্যাশিত বিষয় যাচাইচিহ্ন",
+   "ENG_BNG": "Expected content hash"
+  },
+  "ws.field.expected_current_graph_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected current graph digest",
+   "BN": "প্রত্যাশিত বর্তমান সম্পর্ক যাচাইচিহ্ন",
+   "ENG_BNG": "Expected current graph digest"
+  },
+  "ws.field.expected_folio_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected folio version",
+   "BN": "প্রত্যাশিত পাতা সংস্করণ",
+   "ENG_BNG": "Expected folio version"
+  },
+  "ws.field.expected_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected hash",
+   "BN": "প্রত্যাশিত যাচাইচিহ্ন",
+   "ENG_BNG": "Expected hash"
+  },
+  "ws.field.expected_request_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected request version",
+   "BN": "প্রত্যাশিত অনুরোধ সংস্করণ",
+   "ENG_BNG": "Expected request version"
+  },
+  "ws.field.expected_run_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected run hash",
+   "BN": "প্রত্যাশিত প্রয়োগ যাচাইচিহ্ন",
+   "ENG_BNG": "Expected run hash"
+  },
+  "ws.field.expected_scope_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expected scope digest",
+   "BN": "প্রত্যাশিত পরিসর যাচাইচিহ্ন",
+   "ENG_BNG": "Expected scope digest"
+  },
+  "ws.field.expense_evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expense evidence",
+   "BN": "ব্যয় প্রমাণ",
+   "ENG_BNG": "Expense evidence"
+  },
+  "ws.field.export_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Export receipt",
+   "BN": "রপ্তানি রসিদ",
+   "ENG_BNG": "Export receipt"
+  },
+  "ws.field.external_namespace_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "External namespace",
+   "BN": "বাইরের ক্ষেত্র",
+   "ENG_BNG": "External namespace"
+  },
+  "ws.field.external_order_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "External order",
+   "BN": "বাইরের অর্ডার",
+   "ENG_BNG": "External order"
+  },
+  "ws.field.external_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "External",
+   "BN": "বাইরের",
+   "ENG_BNG": "External"
+  },
+  "ws.field.family_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Family",
+   "BN": "পরিবার",
+   "ENG_BNG": "Family"
+  },
+  "ws.field.fault_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fault",
+   "BN": "ত্রুটি",
+   "ENG_BNG": "Fault"
+  },
+  "ws.field.fee": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fee",
+   "BN": "মাশুল",
+   "ENG_BNG": "Fee"
+  },
+  "ws.field.field_mode": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field mode",
+   "BN": "ঘর ধরন",
+   "ENG_BNG": "Field mode"
+  },
+  "ws.field.field_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field",
+   "BN": "ঘর",
+   "ENG_BNG": "Field"
+  },
+  "ws.field.field_schema": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field schema",
+   "BN": "ঘর কাঠামো",
+   "ENG_BNG": "Field schema"
+  },
+  "ws.field.filter_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Filter version",
+   "BN": "বাছাই সংস্করণ",
+   "ENG_BNG": "Filter version"
+  },
+  "ws.field.filters": {
+   "type": "label",
+   "terms": [],
+   "EN": "Filters",
+   "BN": "বাছাই",
+   "ENG_BNG": "Filters"
+  },
+  "ws.field.final": {
+   "type": "label",
+   "terms": [],
+   "EN": "Final",
+   "BN": "চূড়ান্ত",
+   "ENG_BNG": "Final"
+  },
+  "ws.field.fixture_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fixture",
+   "BN": "নমুনা",
+   "ENG_BNG": "Fixture"
+  },
+  "ws.field.fixture_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fixture",
+   "BN": "নমুনা",
+   "ENG_BNG": "Fixture"
+  },
+  "ws.field.folder_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Folder",
+   "BN": "ফোল্ডার",
+   "ENG_BNG": "Folder"
+  },
+  "ws.field.folder_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Folder scope",
+   "BN": "ফোল্ডার পরিসর",
+   "ENG_BNG": "Folder scope"
+  },
+  "ws.field.folio_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Folio",
+   "BN": "পাতা",
+   "ENG_BNG": "Folio"
+  },
+  "ws.field.forecast_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Forecast",
+   "BN": "পূর্বাভাস",
+   "ENG_BNG": "Forecast"
+  },
+  "ws.field.form_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Form",
+   "BN": "ফর্ম",
+   "ENG_BNG": "Form"
+  },
+  "ws.field.format": {
+   "type": "label",
+   "terms": [],
+   "EN": "Format",
+   "BN": "ধরন",
+   "ENG_BNG": "Format"
+  },
+  "ws.field.formula_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Formula",
+   "BN": "সূত্র",
+   "ENG_BNG": "Formula"
+  },
+  "ws.field.formula_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Formula version",
+   "BN": "সূত্র সংস্করণ",
+   "ENG_BNG": "Formula version"
+  },
+  "ws.field.from_custodian_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "From custodian",
+   "BN": "উৎস জিম্মাদার",
+   "ENG_BNG": "From custodian"
+  },
+  "ws.field.from_location_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "From location",
+   "BN": "উৎস স্থান",
+   "ENG_BNG": "From location"
+  },
+  "ws.field.from_year": {
+   "type": "label",
+   "terms": [],
+   "EN": "From year",
+   "BN": "উৎস বছর",
+   "ENG_BNG": "From year"
+  },
+  "ws.field.fund_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fund",
+   "BN": "তহবিল",
+   "ENG_BNG": "Fund"
+  },
+  "ws.field.fx_rate_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fx rate",
+   "BN": "বিনিময় হার",
+   "ENG_BNG": "Fx rate"
+  },
+  "ws.field.fx_rate_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Fx rate",
+   "BN": "বিনিময় হার",
+   "ENG_BNG": "Fx rate"
+  },
+  "ws.field.gate_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Gate",
+   "BN": "যাচাই",
+   "ENG_BNG": "Gate"
+  },
+  "ws.field.goal_version_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Goal version",
+   "BN": "লক্ষ্য সংস্করণ",
+   "ENG_BNG": "Goal version"
+  },
+  "ws.field.grace_minutes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Grace minutes",
+   "BN": "ছাড় মিনিট",
+   "ENG_BNG": "Grace minutes"
+  },
+  "ws.field.grade": {
+   "type": "label",
+   "terms": [],
+   "EN": "Grade",
+   "BN": "শ্রেণি",
+   "ENG_BNG": "Grade"
+  },
+  "ws.field.gross": {
+   "type": "label",
+   "terms": [],
+   "EN": "Gross",
+   "BN": "মোট",
+   "ENG_BNG": "Gross"
+  },
+  "ws.field.group_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Group",
+   "BN": "দল",
+   "ENG_BNG": "Group"
+  },
+  "ws.field.grower_party_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Grower party",
+   "BN": "উৎপাদক পক্ষ",
+   "ENG_BNG": "Grower party"
+  },
+  "ws.field.guest_count": {
+   "type": "label",
+   "terms": [],
+   "EN": "Guest count",
+   "BN": "অতিথি গণনা",
+   "ENG_BNG": "Guest count"
+  },
+  "ws.field.guide_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Guide version",
+   "BN": "নির্দেশিকা সংস্করণ",
+   "ENG_BNG": "Guide version"
+  },
+  "ws.field.handler_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Handler",
+   "BN": "প্রক্রিয়া",
+   "ENG_BNG": "Handler"
+  },
+  "ws.field.headcount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Headcount",
+   "BN": "কর্মীসংখ্যা",
+   "ENG_BNG": "Headcount"
+  },
+  "ws.field.hold_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Hold",
+   "BN": "স্থগিত",
+   "ENG_BNG": "Hold"
+  },
+  "ws.field.hold_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Hold kind",
+   "BN": "স্থগিত ধরন",
+   "ENG_BNG": "Hold kind"
+  },
+  "ws.field.holiday_dates_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Holiday dates",
+   "BN": "ছুটি তারিখ",
+   "ENG_BNG": "Holiday dates"
+  },
+  "ws.field.idempotency_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Idempotency",
+   "BN": "পুনরাবৃত্তি রোধ",
+   "ENG_BNG": "Idempotency"
+  },
+  "ws.field.impact_preview_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Impact preview",
+   "BN": "প্রভাব প্রিভিউ",
+   "ENG_BNG": "Impact preview"
+  },
+  "ws.field.incoterm": {
+   "type": "label",
+   "terms": [],
+   "EN": "Incoterm",
+   "BN": "বাণিজ্যশর্ত",
+   "ENG_BNG": "Incoterm"
+  },
+  "ws.field.input_cutoff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Input cutoff",
+   "BN": "উপকরণ শেষসীমা",
+   "ENG_BNG": "Input cutoff"
+  },
+  "ws.field.input_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Input lines",
+   "BN": "উপকরণ সারি",
+   "ENG_BNG": "Input lines"
+  },
+  "ws.field.input_movement_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Input movement",
+   "BN": "উপকরণ চলাচল",
+   "ENG_BNG": "Input movement"
+  },
+  "ws.field.input_refs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Input",
+   "BN": "উপকরণ",
+   "ENG_BNG": "Input"
+  },
+  "ws.field.inspection_evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Inspection evidence",
+   "BN": "পরিদর্শন প্রমাণ",
+   "ENG_BNG": "Inspection evidence"
+  },
+  "ws.field.inspection_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Inspection",
+   "BN": "পরিদর্শন",
+   "ENG_BNG": "Inspection"
+  },
+  "ws.field.instrument_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Instrument kind",
+   "BN": "মাধ্যম ধরন",
+   "ENG_BNG": "Instrument kind"
+  },
+  "ws.field.intent_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Intent",
+   "BN": "উদ্দেশ্য",
+   "ENG_BNG": "Intent"
+  },
+  "ws.field.intent_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Intent",
+   "BN": "উদ্দেশ্য",
+   "ENG_BNG": "Intent"
+  },
+  "ws.field.intent_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Intent kind",
+   "BN": "উদ্দেশ্য ধরন",
+   "ENG_BNG": "Intent kind"
+  },
+  "ws.field.interval_end": {
+   "type": "label",
+   "terms": [],
+   "EN": "Interval end",
+   "BN": "বিরতি শেষ",
+   "ENG_BNG": "Interval end"
+  },
+  "ws.field.interval_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Interval",
+   "BN": "বিরতি",
+   "ENG_BNG": "Interval"
+  },
+  "ws.field.interval_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Interval rule",
+   "BN": "বিরতি নিয়ম",
+   "ENG_BNG": "Interval rule"
+  },
+  "ws.field.interval_start": {
+   "type": "label",
+   "terms": [],
+   "EN": "Interval start",
+   "BN": "বিরতি শুরু",
+   "ENG_BNG": "Interval start"
+  },
+  "ws.field.invoice_basis_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Invoice basis version",
+   "BN": "চালান ভিত্তি সংস্করণ",
+   "ENG_BNG": "Invoice basis version"
+  },
+  "ws.field.invoice_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Invoice date",
+   "BN": "চালান তারিখ",
+   "ENG_BNG": "Invoice date"
+  },
+  "ws.field.invoice_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Invoice",
+   "BN": "চালান",
+   "ENG_BNG": "Invoice"
+  },
+  "ws.field.invoice_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Invoice lines",
+   "BN": "চালান সারি",
+   "ENG_BNG": "Invoice lines"
+  },
+  "ws.field.invoice_number": {
+   "type": "label",
+   "terms": [],
+   "EN": "Invoice number",
+   "BN": "চালান নম্বর",
+   "ENG_BNG": "Invoice number"
+  },
+  "ws.field.invoice_reconciliation_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Invoice reconciliation",
+   "BN": "চালান মিল",
+   "ENG_BNG": "Invoice reconciliation"
+  },
+  "ws.field.isolated_target_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Isolated target evidence",
+   "BN": "আলাদা লক্ষ্য প্রমাণ",
+   "ENG_BNG": "Isolated target evidence"
+  },
+  "ws.field.issue_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Issue",
+   "BN": "ইস্যু",
+   "ENG_BNG": "Issue"
+  },
+  "ws.field.issue_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Issue",
+   "BN": "ইস্যু",
+   "ENG_BNG": "Issue"
+  },
+  "ws.field.issued_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Issued at",
+   "BN": "জারি সময়",
+   "ENG_BNG": "Issued at"
+  },
+  "ws.field.issuer_entity_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Issuer entity",
+   "BN": "ইস্যুকারী প্রতিষ্ঠান",
+   "ENG_BNG": "Issuer entity"
+  },
+  "ws.field.issuer_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Issuer",
+   "BN": "ইস্যুকারী",
+   "ENG_BNG": "Issuer"
+  },
+  "ws.field.item_bindings": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item bindings",
+   "BN": "পণ্য সংযোগ",
+   "ENG_BNG": "Item bindings"
+  },
+  "ws.field.item_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item",
+   "BN": "পণ্য",
+   "ENG_BNG": "Item"
+  },
+  "ws.field.job_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Job code",
+   "BN": "কাজ সংকেত",
+   "ENG_BNG": "Job code"
+  },
+  "ws.field.job_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Job",
+   "BN": "কাজ",
+   "ENG_BNG": "Job"
+  },
+  "ws.field.join_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Join date",
+   "BN": "যোগদান তারিখ",
+   "ENG_BNG": "Join date"
+  },
+  "ws.field.join_date_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Join date evidence",
+   "BN": "যোগদান তারিখ প্রমাণ",
+   "ENG_BNG": "Join date evidence"
+  },
+  "ws.field.journal_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Journal",
+   "BN": "জাবেদা",
+   "ENG_BNG": "Journal"
+  },
+  "ws.field.jurisdiction": {
+   "type": "label",
+   "terms": [],
+   "EN": "Jurisdiction",
+   "BN": "এখতিয়ার",
+   "ENG_BNG": "Jurisdiction"
+  },
+  "ws.field.key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Key",
+   "BN": "পরিচিতি",
+   "ENG_BNG": "Key"
+  },
+  "ws.field.key_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Key",
+   "BN": "পরিচিতি",
+   "ENG_BNG": "Key"
+  },
+  "ws.field.kitchen_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Kitchen scope",
+   "BN": "রান্নাঘর পরিসর",
+   "ENG_BNG": "Kitchen scope"
+  },
+  "ws.field.lane_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lane",
+   "BN": "ধারা",
+   "ENG_BNG": "Lane"
+  },
+  "ws.field.latest_trace_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Latest trace receipt",
+   "BN": "সর্বশেষ অনুসরণ রসিদ",
+   "ENG_BNG": "Latest trace receipt"
+  },
+  "ws.field.layout_definition": {
+   "type": "label",
+   "terms": [],
+   "EN": "Layout definition",
+   "BN": "বিন্যাস সংজ্ঞা",
+   "ENG_BNG": "Layout definition"
+  },
+  "ws.field.lead_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lead",
+   "BN": "সম্ভাব্য ক্রেতা",
+   "ENG_BNG": "Lead"
+  },
+  "ws.field.leave_balance_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leave balance",
+   "BN": "ছুটি জের",
+   "ENG_BNG": "Leave balance"
+  },
+  "ws.field.leave_entry_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leave entry",
+   "BN": "ছুটি এন্ট্রি",
+   "ENG_BNG": "Leave entry"
+  },
+  "ws.field.leave_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leave kind",
+   "BN": "ছুটি ধরন",
+   "ENG_BNG": "Leave kind"
+  },
+  "ws.field.leave_policy_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leave policy version",
+   "BN": "ছুটি নীতি সংস্করণ",
+   "ENG_BNG": "Leave policy version"
+  },
+  "ws.field.leave_type": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leave type",
+   "BN": "ছুটি ধরন",
+   "ENG_BNG": "Leave type"
+  },
+  "ws.field.leave_type_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Leave type",
+   "BN": "ছুটি ধরন",
+   "ENG_BNG": "Leave type"
+  },
+  "ws.field.left_open_item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Left open item",
+   "BN": "বাম খোলা পণ্য",
+   "ENG_BNG": "Left open item"
+  },
+  "ws.field.legacy_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Legacy",
+   "BN": "পুরোনো",
+   "ENG_BNG": "Legacy"
+  },
+  "ws.field.legacy_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Legacy",
+   "BN": "পুরোনো",
+   "ENG_BNG": "Legacy"
+  },
+  "ws.field.legacy_namespace": {
+   "type": "label",
+   "terms": [],
+   "EN": "Legacy namespace",
+   "BN": "পুরোনো ক্ষেত্র",
+   "ENG_BNG": "Legacy namespace"
+  },
+  "ws.field.liability_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Liability",
+   "BN": "দায়",
+   "ENG_BNG": "Liability"
+  },
+  "ws.field.lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lines",
+   "BN": "সারি",
+   "ENG_BNG": "Lines"
+  },
+  "ws.field.link_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Link",
+   "BN": "সংযোগ",
+   "ENG_BNG": "Link"
+  },
+  "ws.field.logo_object_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Logo object",
+   "BN": "লোগো বিষয়",
+   "ENG_BNG": "Logo object"
+  },
+  "ws.field.loss_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Loss lines",
+   "BN": "ক্ষতি সারি",
+   "ENG_BNG": "Loss lines"
+  },
+  "ws.field.lot_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lot",
+   "BN": "লট",
+   "ENG_BNG": "Lot"
+  },
+  "ws.field.maintenance_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Maintenance kind",
+   "BN": "রক্ষণাবেক্ষণ ধরন",
+   "ENG_BNG": "Maintenance kind"
+  },
+  "ws.field.maintenance_order_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Maintenance order",
+   "BN": "রক্ষণাবেক্ষণ অর্ডার",
+   "ENG_BNG": "Maintenance order"
+  },
+  "ws.field.maintenance_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Maintenance",
+   "BN": "রক্ষণাবেক্ষণ",
+   "ENG_BNG": "Maintenance"
+  },
+  "ws.field.manifest_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Manifest hash",
+   "BN": "বিবরণী যাচাইচিহ্ন",
+   "ENG_BNG": "Manifest hash"
+  },
+  "ws.field.mapping_artifact_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Mapping artifact",
+   "BN": "মিল নথি",
+   "ENG_BNG": "Mapping artifact"
+  },
+  "ws.field.marketing_rule_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Marketing rule",
+   "BN": "বিপণন নিয়ম",
+   "ENG_BNG": "Marketing rule"
+  },
+  "ws.field.marketing_rule_version_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Marketing rule version",
+   "BN": "বিপণন নিয়ম সংস্করণ",
+   "ENG_BNG": "Marketing rule version"
+  },
+  "ws.field.match_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match",
+   "BN": "মিল",
+   "ENG_BNG": "Match"
+  },
+  "ws.field.maturity_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Maturity date",
+   "BN": "মেয়াদপূর্তি তারিখ",
+   "ENG_BNG": "Maturity date"
+  },
+  "ws.field.measured_qty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Measured qty",
+   "BN": "পরিমাপকৃত পরিমাণ",
+   "ENG_BNG": "Measured qty"
+  },
+  "ws.field.measurement_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Measurement evidence",
+   "BN": "পরিমাপ প্রমাণ",
+   "ENG_BNG": "Measurement evidence"
+  },
+  "ws.field.menu_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Menu",
+   "BN": "মেনু",
+   "ENG_BNG": "Menu"
+  },
+  "ws.field.meter_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Meter",
+   "BN": "মিটার",
+   "ENG_BNG": "Meter"
+  },
+  "ws.field.method_definition_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Method definition",
+   "BN": "পদ্ধতি সংজ্ঞা",
+   "ENG_BNG": "Method definition"
+  },
+  "ws.field.method_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Method version",
+   "BN": "পদ্ধতি সংস্করণ",
+   "ENG_BNG": "Method version"
+  },
+  "ws.field.metric_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Metric",
+   "BN": "সূচক",
+   "ENG_BNG": "Metric"
+  },
+  "ws.field.metric_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Metric version",
+   "BN": "সূচক সংস্করণ",
+   "ENG_BNG": "Metric version"
+  },
+  "ws.field.migration_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Migration version",
+   "BN": "স্থানান্তর সংস্করণ",
+   "ENG_BNG": "Migration version"
+  },
+  "ws.field.milestone_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Milestone",
+   "BN": "ধাপ",
+   "ENG_BNG": "Milestone"
+  },
+  "ws.field.milestone_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Milestone",
+   "BN": "ধাপ",
+   "ENG_BNG": "Milestone"
+  },
+  "ws.field.minutes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Minutes",
+   "BN": "মিনিট",
+   "ENG_BNG": "Minutes"
+  },
+  "ws.field.missing_handler_keys": {
+   "type": "label",
+   "terms": [],
+   "EN": "Missing handler keys",
+   "BN": "অনুপস্থিত প্রক্রিয়া পরিচিতি",
+   "ENG_BNG": "Missing handler keys"
+  },
+  "ws.field.mode": {
+   "type": "label",
+   "terms": [],
+   "EN": "Mode",
+   "BN": "ধরন",
+   "ENG_BNG": "Mode"
+  },
+  "ws.field.modifier_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Modifier",
+   "BN": "পরিবর্তনকারী",
+   "ENG_BNG": "Modifier"
+  },
+  "ws.field.modifier_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Modifier version",
+   "BN": "পরিবর্তনকারী সংস্করণ",
+   "ENG_BNG": "Modifier version"
+  },
+  "ws.field.monitor_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Monitor at",
+   "BN": "নজরদারি সময়",
+   "ENG_BNG": "Monitor at"
+  },
+  "ws.field.monthly_cost": {
+   "type": "label",
+   "terms": [],
+   "EN": "Monthly cost",
+   "BN": "মাসিক খরচ",
+   "ENG_BNG": "Monthly cost"
+  },
+  "ws.field.needed_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Needed at",
+   "BN": "প্রয়োজনীয় সময়",
+   "ENG_BNG": "Needed at"
+  },
+  "ws.field.net": {
+   "type": "label",
+   "terms": [],
+   "EN": "Net",
+   "BN": "নিট",
+   "ENG_BNG": "Net"
+  },
+  "ws.field.note_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Note",
+   "BN": "নোট",
+   "ENG_BNG": "Note"
+  },
+  "ws.field.object_refs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Object",
+   "BN": "বিষয়",
+   "ENG_BNG": "Object"
+  },
+  "ws.field.obligation_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Obligation",
+   "BN": "বাধ্যবাধকতা",
+   "ENG_BNG": "Obligation"
+  },
+  "ws.field.observations": {
+   "type": "label",
+   "terms": [],
+   "EN": "Observations",
+   "BN": "পর্যবেক্ষণ",
+   "ENG_BNG": "Observations"
+  },
+  "ws.field.observer_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Observer",
+   "BN": "পর্যবেক্ষক",
+   "ENG_BNG": "Observer"
+  },
+  "ws.field.odometer": {
+   "type": "label",
+   "terms": [],
+   "EN": "Odometer",
+   "BN": "দূরত্ব",
+   "ENG_BNG": "Odometer"
+  },
+  "ws.field.offer_terms_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Offer terms digest",
+   "BN": "অফার শর্ত যাচাইচিহ্ন",
+   "ENG_BNG": "Offer terms digest"
+  },
+  "ws.field.offer_terms_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Offer terms evidence",
+   "BN": "অফার শর্ত প্রমাণ",
+   "ENG_BNG": "Offer terms evidence"
+  },
+  "ws.field.open_item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open item",
+   "BN": "খোলা পণ্য",
+   "ENG_BNG": "Open item"
+  },
+  "ws.field.operation_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Operation",
+   "BN": "কাজ",
+   "ENG_BNG": "Operation"
+  },
+  "ws.field.operator_party_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Operator party",
+   "BN": "পরিচালনাকারী পক্ষ",
+   "ENG_BNG": "Operator party"
+  },
+  "ws.field.order_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Order",
+   "BN": "অর্ডার",
+   "ENG_BNG": "Order"
+  },
+  "ws.field.order_line_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Order line",
+   "BN": "অর্ডার সারি",
+   "ENG_BNG": "Order line"
+  },
+  "ws.field.order_line_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Order line",
+   "BN": "অর্ডার সারি",
+   "ENG_BNG": "Order line"
+  },
+  "ws.field.order_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Order lines",
+   "BN": "অর্ডার সারি",
+   "ENG_BNG": "Order lines"
+  },
+  "ws.field.original_document_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original document evidence",
+   "BN": "আসল নথি প্রমাণ",
+   "ENG_BNG": "Original document evidence"
+  },
+  "ws.field.original_document_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original document kind",
+   "BN": "আসল নথি ধরন",
+   "ENG_BNG": "Original document kind"
+  },
+  "ws.field.original_document_number": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original document number",
+   "BN": "আসল নথি নম্বর",
+   "ENG_BNG": "Original document number"
+  },
+  "ws.field.original_issue_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original issue",
+   "BN": "আসল ইস্যু",
+   "ENG_BNG": "Original issue"
+  },
+  "ws.field.original_offer_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original offer",
+   "BN": "আসল অফার",
+   "ENG_BNG": "Original offer"
+  },
+  "ws.field.original_settlement_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original settlement",
+   "BN": "আসল নিষ্পত্তি",
+   "ENG_BNG": "Original settlement"
+  },
+  "ws.field.original_supplier_document_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original supplier document",
+   "BN": "আসল সরবরাহকারী নথি",
+   "ENG_BNG": "Original supplier document"
+  },
+  "ws.field.original_tender_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Original tender",
+   "BN": "আসল পরিশোধ",
+   "ENG_BNG": "Original tender"
+  },
+  "ws.field.outlet_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Outlet",
+   "BN": "বিক্রয়কেন্দ্র",
+   "ENG_BNG": "Outlet"
+  },
+  "ws.field.output_item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Output item",
+   "BN": "ফল পণ্য",
+   "ENG_BNG": "Output item"
+  },
+  "ws.field.output_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Output lines",
+   "BN": "ফল সারি",
+   "ENG_BNG": "Output lines"
+  },
+  "ws.field.output_qty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Output qty",
+   "BN": "ফল পরিমাণ",
+   "ENG_BNG": "Output qty"
+  },
+  "ws.field.owner_approval_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Owner approval",
+   "BN": "মালিক অনুমোদন",
+   "ENG_BNG": "Owner approval"
+  },
+  "ws.field.owner_live_approval_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Owner live approval",
+   "BN": "মালিক চালু অনুমোদন",
+   "ENG_BNG": "Owner live approval"
+  },
+  "ws.field.owner_principal_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Owner principal",
+   "BN": "মালিক ব্যক্তি",
+   "ENG_BNG": "Owner principal"
+  },
+  "ws.field.pack_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Pack version",
+   "BN": "প্যাক সংস্করণ",
+   "ENG_BNG": "Pack version"
+  },
+  "ws.field.page_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Page",
+   "BN": "পৃষ্ঠা",
+   "ENG_BNG": "Page"
+  },
+  "ws.field.page_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Page",
+   "BN": "পৃষ্ঠা",
+   "ENG_BNG": "Page"
+  },
+  "ws.field.page_size": {
+   "type": "label",
+   "terms": [],
+   "EN": "Page size",
+   "BN": "পৃষ্ঠা আকার",
+   "ENG_BNG": "Page size"
+  },
+  "ws.field.paid_basis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Paid basis",
+   "BN": "পরিশোধিত ভিত্তি",
+   "ENG_BNG": "Paid basis"
+  },
+  "ws.field.parent_asset_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Parent asset",
+   "BN": "প্রধান সম্পদ",
+   "ENG_BNG": "Parent asset"
+  },
+  "ws.field.parity_case_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Parity case",
+   "BN": "সমতা ঘটনা",
+   "ENG_BNG": "Parity case"
+  },
+  "ws.field.parity_case_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Parity case",
+   "BN": "সমতা ঘটনা",
+   "ENG_BNG": "Parity case"
+  },
+  "ws.field.partial_request_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Partial request",
+   "BN": "আংশিক অনুরোধ",
+   "ENG_BNG": "Partial request"
+  },
+  "ws.field.partitions": {
+   "type": "label",
+   "terms": [],
+   "EN": "Partitions",
+   "BN": "ভাগ",
+   "ENG_BNG": "Partitions"
+  },
+  "ws.field.partner_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Partner",
+   "BN": "অংশীদার",
+   "ENG_BNG": "Partner"
+  },
+  "ws.field.party_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Party",
+   "BN": "পক্ষ",
+   "ENG_BNG": "Party"
+  },
+  "ws.field.payable_open_item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Payable open item",
+   "BN": "দেনা খোলা পণ্য",
+   "ENG_BNG": "Payable open item"
+  },
+  "ws.field.payload_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Payload hash",
+   "BN": "তথ্য যাচাইচিহ্ন",
+   "ENG_BNG": "Payload hash"
+  },
+  "ws.field.payment_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Payment",
+   "BN": "পরিশোধ",
+   "ENG_BNG": "Payment"
+  },
+  "ws.field.payout_source_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Payout source",
+   "BN": "বিতরণ উৎস",
+   "ENG_BNG": "Payout source"
+  },
+  "ws.field.payrun_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Payrun",
+   "BN": "বেতন",
+   "ENG_BNG": "Payrun"
+  },
+  "ws.field.perimeter_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Perimeter",
+   "BN": "আওতা",
+   "ENG_BNG": "Perimeter"
+  },
+  "ws.field.period_end": {
+   "type": "label",
+   "terms": [],
+   "EN": "Period end",
+   "BN": "সময়কাল শেষ",
+   "ENG_BNG": "Period end"
+  },
+  "ws.field.period_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Period kind",
+   "BN": "সময়কাল ধরন",
+   "ENG_BNG": "Period kind"
+  },
+  "ws.field.period_start": {
+   "type": "label",
+   "terms": [],
+   "EN": "Period start",
+   "BN": "সময়কাল শুরু",
+   "ENG_BNG": "Period start"
+  },
+  "ws.field.permission_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Permission kind",
+   "BN": "অনুমতি ধরন",
+   "ENG_BNG": "Permission kind"
+  },
+  "ws.field.plan_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan",
+   "BN": "পরিকল্পনা",
+   "ENG_BNG": "Plan"
+  },
+  "ws.field.plan_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan",
+   "BN": "পরিকল্পনা",
+   "ENG_BNG": "Plan"
+  },
+  "ws.field.plan_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan version",
+   "BN": "পরিকল্পনা সংস্করণ",
+   "ENG_BNG": "Plan version"
+  },
+  "ws.field.planned_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Planned at",
+   "BN": "পরিকল্পিত সময়",
+   "ENG_BNG": "Planned at"
+  },
+  "ws.field.planned_qty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Planned qty",
+   "BN": "পরিকল্পিত পরিমাণ",
+   "ENG_BNG": "Planned qty"
+  },
+  "ws.field.planned_start": {
+   "type": "label",
+   "terms": [],
+   "EN": "Planned start",
+   "BN": "পরিকল্পিত শুরু",
+   "ENG_BNG": "Planned start"
+  },
+  "ws.field.planned_yield": {
+   "type": "label",
+   "terms": [],
+   "EN": "Planned yield",
+   "BN": "পরিকল্পিত ফলন",
+   "ENG_BNG": "Planned yield"
+  },
+  "ws.field.platform_invoice_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Platform invoice",
+   "BN": "প্ল্যাটফর্ম চালান",
+   "ENG_BNG": "Platform invoice"
+  },
+  "ws.field.po_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Po",
+   "BN": "ক্রয়াদেশ",
+   "ENG_BNG": "Po"
+  },
+  "ws.field.policy_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Policy kind",
+   "BN": "নীতি ধরন",
+   "ENG_BNG": "Policy kind"
+  },
+  "ws.field.population_cutoff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Population cutoff",
+   "BN": "সমষ্টি শেষসীমা",
+   "ENG_BNG": "Population cutoff"
+  },
+  "ws.field.population_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Population",
+   "BN": "সমষ্টি",
+   "ENG_BNG": "Population"
+  },
+  "ws.field.position_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Position",
+   "BN": "পদ",
+   "ENG_BNG": "Position"
+  },
+  "ws.field.posting_basis_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Posting basis digest",
+   "BN": "এন্ট্রি ভিত্তি যাচাইচিহ্ন",
+   "ENG_BNG": "Posting basis digest"
+  },
+  "ws.field.posting_basis_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Posting basis",
+   "BN": "এন্ট্রি ভিত্তি",
+   "ENG_BNG": "Posting basis"
+  },
+  "ws.field.predicate_version_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Predicate version",
+   "BN": "শর্ত সংস্করণ",
+   "ENG_BNG": "Predicate version"
+  },
+  "ws.field.preflight_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Preflight digest",
+   "BN": "প্রাথমিক যাচাই যাচাইচিহ্ন",
+   "ENG_BNG": "Preflight digest"
+  },
+  "ws.field.preview_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Preview",
+   "BN": "প্রিভিউ",
+   "ENG_BNG": "Preview"
+  },
+  "ws.field.previous_quote_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Previous quote",
+   "BN": "আগের দর",
+   "ENG_BNG": "Previous quote"
+  },
+  "ws.field.previous_reading_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Previous reading",
+   "BN": "আগের পাঠ",
+   "ENG_BNG": "Previous reading"
+  },
+  "ws.field.price": {
+   "type": "label",
+   "terms": [],
+   "EN": "Price",
+   "BN": "দাম",
+   "ENG_BNG": "Price"
+  },
+  "ws.field.price_basis": {
+   "type": "label",
+   "terms": [],
+   "EN": "Price basis",
+   "BN": "দাম ভিত্তি",
+   "ENG_BNG": "Price basis"
+  },
+  "ws.field.price_rule_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Price rule",
+   "BN": "দাম নিয়ম",
+   "ENG_BNG": "Price rule"
+  },
+  "ws.field.price_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Price version",
+   "BN": "দাম সংস্করণ",
+   "ENG_BNG": "Price version"
+  },
+  "ws.field.private_profile_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Private profile",
+   "BN": "ব্যক্তিগত ধরন",
+   "ENG_BNG": "Private profile"
+  },
+  "ws.field.project_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Project code",
+   "BN": "প্রকল্প সংকেত",
+   "ENG_BNG": "Project code"
+  },
+  "ws.field.project_document_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Project document",
+   "BN": "প্রকল্প নথি",
+   "ENG_BNG": "Project document"
+  },
+  "ws.field.project_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Project",
+   "BN": "প্রকল্প",
+   "ENG_BNG": "Project"
+  },
+  "ws.field.project_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Project",
+   "BN": "প্রকল্প",
+   "ENG_BNG": "Project"
+  },
+  "ws.field.projection_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Projection",
+   "BN": "প্রক্ষেপণ",
+   "ENG_BNG": "Projection"
+  },
+  "ws.field.proof_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Proof",
+   "BN": "প্রমাণ",
+   "ENG_BNG": "Proof"
+  },
+  "ws.field.proof_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Proof",
+   "BN": "প্রমাণ",
+   "ENG_BNG": "Proof"
+  },
+  "ws.field.proof_tenant_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Proof tenant",
+   "BN": "প্রমাণ প্রতিষ্ঠান",
+   "ENG_BNG": "Proof tenant"
+  },
+  "ws.field.proposal_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Proposal",
+   "BN": "প্রস্তাব",
+   "ENG_BNG": "Proposal"
+  },
+  "ws.field.proposal_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Proposal",
+   "BN": "প্রস্তাব",
+   "ENG_BNG": "Proposal"
+  },
+  "ws.field.proposed_compensation_version_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Proposed compensation version",
+   "BN": "প্রস্তাবিত পারিশ্রমিক সংস্করণ",
+   "ENG_BNG": "Proposed compensation version"
+  },
+  "ws.field.proposed_payload": {
+   "type": "label",
+   "terms": [],
+   "EN": "Proposed payload",
+   "BN": "প্রস্তাবিত তথ্য",
+   "ENG_BNG": "Proposed payload"
+  },
+  "ws.field.provider": {
+   "type": "label",
+   "terms": [],
+   "EN": "Provider",
+   "BN": "প্রদানকারী",
+   "ENG_BNG": "Provider"
+  },
+  "ws.field.provider_idempotency_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Provider idempotency",
+   "BN": "প্রদানকারী পুনরাবৃত্তি রোধ",
+   "ENG_BNG": "Provider idempotency"
+  },
+  "ws.field.provider_message_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Provider message",
+   "BN": "প্রদানকারী বার্তা",
+   "ENG_BNG": "Provider message"
+  },
+  "ws.field.provider_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Provider",
+   "BN": "প্রদানকারী",
+   "ENG_BNG": "Provider"
+  },
+  "ws.field.public_origin": {
+   "type": "label",
+   "terms": [],
+   "EN": "Public origin",
+   "BN": "সর্বজনীন উৎস",
+   "ENG_BNG": "Public origin"
+  },
+  "ws.field.punch_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Punch",
+   "BN": "হাজিরা",
+   "ENG_BNG": "Punch"
+  },
+  "ws.field.punch_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Punch kind",
+   "BN": "হাজিরা ধরন",
+   "ENG_BNG": "Punch kind"
+  },
+  "ws.field.purchase_request_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchase request",
+   "BN": "কেনা অনুরোধ",
+   "ENG_BNG": "Purchase request"
+  },
+  "ws.field.purpose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purpose",
+   "BN": "উদ্দেশ্য",
+   "ENG_BNG": "Purpose"
+  },
+  "ws.field.qty_base": {
+   "type": "label",
+   "terms": [],
+   "EN": "Qty base",
+   "BN": "পরিমাণ মূল",
+   "ENG_BNG": "Qty base"
+  },
+  "ws.field.qualification": {
+   "type": "label",
+   "terms": [],
+   "EN": "Qualification",
+   "BN": "যোগ্যতা",
+   "ENG_BNG": "Qualification"
+  },
+  "ws.field.quantity": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity",
+   "BN": "পরিমাণ",
+   "ENG_BNG": "Quantity"
+  },
+  "ws.field.quarantined_object_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quarantined object",
+   "BN": "পৃথক বিষয়",
+   "ENG_BNG": "Quarantined object"
+  },
+  "ws.field.quote_acceptance_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quote acceptance evidence",
+   "BN": "দর গ্রহণ প্রমাণ",
+   "ENG_BNG": "Quote acceptance evidence"
+  },
+  "ws.field.quote_currency": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quote currency",
+   "BN": "দর মুদ্রা",
+   "ENG_BNG": "Quote currency"
+  },
+  "ws.field.quote_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quote",
+   "BN": "দর",
+   "ENG_BNG": "Quote"
+  },
+  "ws.field.rate": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rate",
+   "BN": "হার",
+   "ENG_BNG": "Rate"
+  },
+  "ws.field.rate_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rate kind",
+   "BN": "হার ধরন",
+   "ENG_BNG": "Rate kind"
+  },
+  "ws.field.rate_rule_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rate rule",
+   "BN": "হার নিয়ম",
+   "ENG_BNG": "Rate rule"
+  },
+  "ws.field.raw_message_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Raw message",
+   "BN": "কাঁচা বার্তা",
+   "ENG_BNG": "Raw message"
+  },
+  "ws.field.reading": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reading",
+   "BN": "পাঠ",
+   "ENG_BNG": "Reading"
+  },
+  "ws.field.recall_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recall",
+   "BN": "প্রত্যাহার",
+   "ENG_BNG": "Recall"
+  },
+  "ws.field.receipt_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receipt",
+   "BN": "রসিদ",
+   "ENG_BNG": "Receipt"
+  },
+  "ws.field.receipt_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receipt lines",
+   "BN": "রসিদ সারি",
+   "ENG_BNG": "Receipt lines"
+  },
+  "ws.field.receipt_reconciliation_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receipt reconciliation",
+   "BN": "রসিদ মিল",
+   "ENG_BNG": "Receipt reconciliation"
+  },
+  "ws.field.received_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Received at",
+   "BN": "গৃহীত সময়",
+   "ENG_BNG": "Received at"
+  },
+  "ws.field.received_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Received lines",
+   "BN": "গৃহীত সারি",
+   "ENG_BNG": "Received lines"
+  },
+  "ws.field.recipe_version_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recipe version",
+   "BN": "রেসিপি সংস্করণ",
+   "ENG_BNG": "Recipe version"
+  },
+  "ws.field.recipient_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recipient",
+   "BN": "প্রাপক",
+   "ENG_BNG": "Recipient"
+  },
+  "ws.field.recognition_basis_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recognition basis",
+   "BN": "স্বীকৃতি ভিত্তি",
+   "ENG_BNG": "Recognition basis"
+  },
+  "ws.field.reconciliation_receipt_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconciliation receipt",
+   "BN": "মিল রসিদ",
+   "ENG_BNG": "Reconciliation receipt"
+  },
+  "ws.field.reconciliation_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconciliation",
+   "BN": "মিল",
+   "ENG_BNG": "Reconciliation"
+  },
+  "ws.field.record_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record",
+   "BN": "রেকর্ড",
+   "ENG_BNG": "Record"
+  },
+  "ws.field.record_refs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record",
+   "BN": "রেকর্ড",
+   "ENG_BNG": "Record"
+  },
+  "ws.field.record_selector_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record selector kind",
+   "BN": "রেকর্ড নির্বাচন ধরন",
+   "ENG_BNG": "Record selector kind"
+  },
+  "ws.field.recovery_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recovery rule",
+   "BN": "পুনরুদ্ধার নিয়ম",
+   "ENG_BNG": "Recovery rule"
+  },
+  "ws.field.reference_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reference",
+   "BN": "উল্লেখ",
+   "ENG_BNG": "Reference"
+  },
+  "ws.field.refund_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Refund",
+   "BN": "ফেরত",
+   "ENG_BNG": "Refund"
+  },
+  "ws.field.registration_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Registration",
+   "BN": "নিবন্ধন",
+   "ENG_BNG": "Registration"
+  },
+  "ws.field.release_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release amount",
+   "BN": "ছাড় পরিমাণ",
+   "ENG_BNG": "Release amount"
+  },
+  "ws.field.release_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release",
+   "BN": "ছাড়",
+   "ENG_BNG": "Release"
+  },
+  "ws.field.release_identity_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release identity",
+   "BN": "ছাড় পরিচয়",
+   "ENG_BNG": "Release identity"
+  },
+  "ws.field.release_manifest_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Release manifest hash",
+   "BN": "ছাড় বিবরণী যাচাইচিহ্ন",
+   "ENG_BNG": "Release manifest hash"
+  },
+  "ws.field.remedy_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Remedy kind",
+   "BN": "প্রতিকার ধরন",
+   "ENG_BNG": "Remedy kind"
+  },
+  "ws.field.repair_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Repair",
+   "BN": "মেরামত",
+   "ENG_BNG": "Repair"
+  },
+  "ws.field.report_currency": {
+   "type": "label",
+   "terms": [],
+   "EN": "Report currency",
+   "BN": "রিপোর্ট মুদ্রা",
+   "ENG_BNG": "Report currency"
+  },
+  "ws.field.report_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Report",
+   "BN": "রিপোর্ট",
+   "ENG_BNG": "Report"
+  },
+  "ws.field.request_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request digest",
+   "BN": "অনুরোধ যাচাইচিহ্ন",
+   "ENG_BNG": "Request digest"
+  },
+  "ws.field.request_payload_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request payload hash",
+   "BN": "অনুরোধ তথ্য যাচাইচিহ্ন",
+   "ENG_BNG": "Request payload hash"
+  },
+  "ws.field.requested_field_paths": {
+   "type": "label",
+   "terms": [],
+   "EN": "Requested field paths",
+   "BN": "অনুরোধকৃত ঘর পথ",
+   "ENG_BNG": "Requested field paths"
+  },
+  "ws.field.requested_payload": {
+   "type": "label",
+   "terms": [],
+   "EN": "Requested payload",
+   "BN": "অনুরোধকৃত তথ্য",
+   "ENG_BNG": "Requested payload"
+  },
+  "ws.field.required_certification_refs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Required certification",
+   "BN": "প্রয়োজনীয় প্রত্যয়ন",
+   "ENG_BNG": "Required certification"
+  },
+  "ws.field.reset_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reset scope",
+   "BN": "পুনর্নির্ধারণ পরিসর",
+   "ENG_BNG": "Reset scope"
+  },
+  "ws.field.residual_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Residual amount",
+   "BN": "অবশিষ্ট পরিমাণ",
+   "ENG_BNG": "Residual amount"
+  },
+  "ws.field.residual_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Residual lines",
+   "BN": "অবশিষ্ট সারি",
+   "ENG_BNG": "Residual lines"
+  },
+  "ws.field.resolution": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resolution",
+   "BN": "সমাধান",
+   "ENG_BNG": "Resolution"
+  },
+  "ws.field.resolution_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resolution kind",
+   "BN": "সমাধান ধরন",
+   "ENG_BNG": "Resolution kind"
+  },
+  "ws.field.resource_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resource",
+   "BN": "সম্পদ",
+   "ENG_BNG": "Resource"
+  },
+  "ws.field.resource_mode": {
+   "type": "label",
+   "terms": [],
+   "EN": "Resource mode",
+   "BN": "সম্পদ ধরন",
+   "ENG_BNG": "Resource mode"
+  },
+  "ws.field.restore_plan_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restore plan",
+   "BN": "পুনরুদ্ধার পরিকল্পনা",
+   "ENG_BNG": "Restore plan"
+  },
+  "ws.field.restore_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restore receipt",
+   "BN": "পুনরুদ্ধার রসিদ",
+   "ENG_BNG": "Restore receipt"
+  },
+  "ws.field.restore_target": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restore target",
+   "BN": "পুনরুদ্ধার লক্ষ্য",
+   "ENG_BNG": "Restore target"
+  },
+  "ws.field.restore_tenant_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restore tenant",
+   "BN": "পুনরুদ্ধার প্রতিষ্ঠান",
+   "ENG_BNG": "Restore tenant"
+  },
+  "ws.field.restricted_fund_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restricted fund",
+   "BN": "সীমিত তহবিল",
+   "ENG_BNG": "Restricted fund"
+  },
+  "ws.field.restriction_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Restriction version",
+   "BN": "বিধিনিষেধ সংস্করণ",
+   "ENG_BNG": "Restriction version"
+  },
+  "ws.field.result_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Result hash",
+   "BN": "ফল যাচাইচিহ্ন",
+   "ENG_BNG": "Result hash"
+  },
+  "ws.field.retention_claim_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Retention claim",
+   "BN": "সংরক্ষণ দাবি",
+   "ENG_BNG": "Retention claim"
+  },
+  "ws.field.retention_policy_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Retention policy",
+   "BN": "সংরক্ষণ নীতি",
+   "ENG_BNG": "Retention policy"
+  },
+  "ws.field.return_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return",
+   "BN": "ফেরত",
+   "ENG_BNG": "Return"
+  },
+  "ws.field.return_line_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return line",
+   "BN": "ফেরত সারি",
+   "ENG_BNG": "Return line"
+  },
+  "ws.field.return_line_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return line",
+   "BN": "ফেরত সারি",
+   "ENG_BNG": "Return line"
+  },
+  "ws.field.return_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return lines",
+   "BN": "ফেরত সারি",
+   "ENG_BNG": "Return lines"
+  },
+  "ws.field.return_source_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return source",
+   "BN": "ফেরত উৎস",
+   "ENG_BNG": "Return source"
+  },
+  "ws.field.returned_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Returned at",
+   "BN": "ফেরত সময়",
+   "ENG_BNG": "Returned at"
+  },
+  "ws.field.returned_tender_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Returned tender",
+   "BN": "ফেরত পরিশোধ",
+   "ENG_BNG": "Returned tender"
+  },
+  "ws.field.reversal_amount": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reversal amount",
+   "BN": "বাতিল পরিমাণ",
+   "ENG_BNG": "Reversal amount"
+  },
+  "ws.field.reversal_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reversal kind",
+   "BN": "বাতিল ধরন",
+   "ENG_BNG": "Reversal kind"
+  },
+  "ws.field.review_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review kind",
+   "BN": "পর্যালোচনা ধরন",
+   "ENG_BNG": "Review kind"
+  },
+  "ws.field.review_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review receipt",
+   "BN": "পর্যালোচনা রসিদ",
+   "ENG_BNG": "Review receipt"
+  },
+  "ws.field.review_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review",
+   "BN": "পর্যালোচনা",
+   "ENG_BNG": "Review"
+  },
+  "ws.field.review_stage_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review stage",
+   "BN": "পর্যালোচনা ধাপ",
+   "ENG_BNG": "Review stage"
+  },
+  "ws.field.rfq_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rfq",
+   "BN": "দরপত্র",
+   "ENG_BNG": "Rfq"
+  },
+  "ws.field.right_open_item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Right open item",
+   "BN": "ডান খোলা পণ্য",
+   "ENG_BNG": "Right open item"
+  },
+  "ws.field.role_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Role",
+   "BN": "দায়িত্ব",
+   "ENG_BNG": "Role"
+  },
+  "ws.field.rollback_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rollback",
+   "BN": "পূর্বাবস্থা",
+   "ENG_BNG": "Rollback"
+  },
+  "ws.field.room_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Room",
+   "BN": "কক্ষ",
+   "ENG_BNG": "Room"
+  },
+  "ws.field.root_lot_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Root lot",
+   "BN": "মূল লট",
+   "ENG_BNG": "Root lot"
+  },
+  "ws.field.rounding_rule_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rounding rule",
+   "BN": "পূর্ণকরণ নিয়ম",
+   "ENG_BNG": "Rounding rule"
+  },
+  "ws.field.route_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Route version",
+   "BN": "পথ সংস্করণ",
+   "ENG_BNG": "Route version"
+  },
+  "ws.field.routing_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Routing",
+   "BN": "পথ",
+   "ENG_BNG": "Routing"
+  },
+  "ws.field.row_mapping": {
+   "type": "label",
+   "terms": [],
+   "EN": "Row mapping",
+   "BN": "সারি মিল",
+   "ENG_BNG": "Row mapping"
+  },
+  "ws.field.royalty_rule_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Royalty rule",
+   "BN": "রয়্যালটি নিয়ম",
+   "ENG_BNG": "Royalty rule"
+  },
+  "ws.field.rule_handler": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule handler",
+   "BN": "নিয়ম প্রক্রিয়া",
+   "ENG_BNG": "Rule handler"
+  },
+  "ws.field.rule_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule kind",
+   "BN": "নিয়ম ধরন",
+   "ENG_BNG": "Rule kind"
+  },
+  "ws.field.rule_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule version",
+   "BN": "নিয়ম সংস্করণ",
+   "ENG_BNG": "Rule version"
+  },
+  "ws.field.run_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Run",
+   "BN": "প্রয়োগ",
+   "ENG_BNG": "Run"
+  },
+  "ws.field.sales_source_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales source",
+   "BN": "বিক্রি উৎস",
+   "ENG_BNG": "Sales source"
+  },
+  "ws.field.sample_count": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sample count",
+   "BN": "নমুনা গণনা",
+   "ENG_BNG": "Sample count"
+  },
+  "ws.field.sample_rule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sample rule",
+   "BN": "নমুনা নিয়ম",
+   "ENG_BNG": "Sample rule"
+  },
+  "ws.field.sample_unit_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sample unit",
+   "BN": "নমুনা একক",
+   "ENG_BNG": "Sample unit"
+  },
+  "ws.field.sampling_plan_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sampling plan version",
+   "BN": "নমুনা সংগ্রহ পরিকল্পনা সংস্করণ",
+   "ENG_BNG": "Sampling plan version"
+  },
+  "ws.field.scenario_decision_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Scenario decision version",
+   "BN": "পরিস্থিতি সিদ্ধান্ত সংস্করণ",
+   "ENG_BNG": "Scenario decision version"
+  },
+  "ws.field.scenario_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Scenario",
+   "BN": "পরিস্থিতি",
+   "ENG_BNG": "Scenario"
+  },
+  "ws.field.scenario_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Scenario",
+   "BN": "পরিস্থিতি",
+   "ENG_BNG": "Scenario"
+  },
+  "ws.field.scenario_refs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Scenario",
+   "BN": "পরিস্থিতি",
+   "ENG_BNG": "Scenario"
+  },
+  "ws.field.schedule_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Schedule version",
+   "BN": "সময়সূচি সংস্করণ",
+   "ENG_BNG": "Schedule version"
+  },
+  "ws.field.scheduled_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Scheduled at",
+   "BN": "নির্ধারিত সময়",
+   "ENG_BNG": "Scheduled at"
+  },
+  "ws.field.schema_artifact_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Schema artifact",
+   "BN": "কাঠামো নথি",
+   "ENG_BNG": "Schema artifact"
+  },
+  "ws.field.schema_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Schema version",
+   "BN": "কাঠামো সংস্করণ",
+   "ENG_BNG": "Schema version"
+  },
+  "ws.field.scope_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Scope",
+   "BN": "পরিসর",
+   "ENG_BNG": "Scope"
+  },
+  "ws.field.season_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Season",
+   "BN": "মৌসুম",
+   "ENG_BNG": "Season"
+  },
+  "ws.field.secret_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Secret",
+   "BN": "গোপন",
+   "ENG_BNG": "Secret"
+  },
+  "ws.field.sector": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sector",
+   "BN": "খাত",
+   "ENG_BNG": "Sector"
+  },
+  "ws.field.seed_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Seed hash",
+   "BN": "বীজ যাচাইচিহ্ন",
+   "ENG_BNG": "Seed hash"
+  },
+  "ws.field.service_item_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Service item",
+   "BN": "সেবা পণ্য",
+   "ENG_BNG": "Service item"
+  },
+  "ws.field.settled_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settled at",
+   "BN": "নিষ্পন্ন সময়",
+   "ENG_BNG": "Settled at"
+  },
+  "ws.field.settlement_channel": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settlement channel",
+   "BN": "নিষ্পত্তি মাধ্যম",
+   "ENG_BNG": "Settlement channel"
+  },
+  "ws.field.settlement_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settlement kind",
+   "BN": "নিষ্পত্তি ধরন",
+   "ENG_BNG": "Settlement kind"
+  },
+  "ws.field.setup_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Setup",
+   "BN": "সেটআপ",
+   "ENG_BNG": "Setup"
+  },
+  "ws.field.shift_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shift",
+   "BN": "শিফট",
+   "ENG_BNG": "Shift"
+  },
+  "ws.field.shift_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shift",
+   "BN": "শিফট",
+   "ENG_BNG": "Shift"
+  },
+  "ws.field.shift_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shift version",
+   "BN": "শিফট সংস্করণ",
+   "ENG_BNG": "Shift version"
+  },
+  "ws.field.shipment_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shipment",
+   "BN": "চালান",
+   "ENG_BNG": "Shipment"
+  },
+  "ws.field.shipment_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shipment",
+   "BN": "চালান",
+   "ENG_BNG": "Shipment"
+  },
+  "ws.field.signature_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Signature",
+   "BN": "স্বাক্ষর",
+   "ENG_BNG": "Signature"
+  },
+  "ws.field.signed_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Signed evidence",
+   "BN": "স্বাক্ষরিত প্রমাণ",
+   "ENG_BNG": "Signed evidence"
+  },
+  "ws.field.simulation_run_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Simulation run",
+   "BN": "অনুমান প্রয়োগ",
+   "ENG_BNG": "Simulation run"
+  },
+  "ws.field.site_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Site",
+   "BN": "শাখা",
+   "ENG_BNG": "Site"
+  },
+  "ws.field.sla_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sla version",
+   "BN": "সেবাশর্ত সংস্করণ",
+   "ENG_BNG": "Sla version"
+  },
+  "ws.field.snapshot_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Snapshot at",
+   "BN": "চিত্র সময়",
+   "ENG_BNG": "Snapshot at"
+  },
+  "ws.field.snapshot_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Snapshot evidence",
+   "BN": "চিত্র প্রমাণ",
+   "ENG_BNG": "Snapshot evidence"
+  },
+  "ws.field.snapshot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Snapshot",
+   "BN": "চিত্র",
+   "ENG_BNG": "Snapshot"
+  },
+  "ws.field.source_balance_snapshot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source balance snapshot",
+   "BN": "উৎস জের চিত্র",
+   "ENG_BNG": "Source balance snapshot"
+  },
+  "ws.field.source_basis_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source basis",
+   "BN": "উৎস ভিত্তি",
+   "ENG_BNG": "Source basis"
+  },
+  "ws.field.source_charge_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source charge",
+   "BN": "উৎস মাশুল",
+   "ENG_BNG": "Source charge"
+  },
+  "ws.field.source_check_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source check",
+   "BN": "উৎস যাচাই",
+   "ENG_BNG": "Source check"
+  },
+  "ws.field.source_cost_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source cost",
+   "BN": "উৎস খরচ",
+   "ENG_BNG": "Source cost"
+  },
+  "ws.field.source_cursor": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source cursor",
+   "BN": "উৎস অবস্থান",
+   "ENG_BNG": "Source cursor"
+  },
+  "ws.field.source_description": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source description",
+   "BN": "উৎস বিবরণ",
+   "ENG_BNG": "Source description"
+  },
+  "ws.field.source_event_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source event",
+   "BN": "উৎস ঘটনা",
+   "ENG_BNG": "Source event"
+  },
+  "ws.field.source_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source evidence",
+   "BN": "উৎস প্রমাণ",
+   "ENG_BNG": "Source evidence"
+  },
+  "ws.field.source_expected_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source expected version",
+   "BN": "উৎস প্রত্যাশিত সংস্করণ",
+   "ENG_BNG": "Source expected version"
+  },
+  "ws.field.source_hash": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source hash",
+   "BN": "উৎস যাচাইচিহ্ন",
+   "ENG_BNG": "Source hash"
+  },
+  "ws.field.source_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source",
+   "BN": "উৎস",
+   "ENG_BNG": "Source"
+  },
+  "ws.field.source_line_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source line",
+   "BN": "উৎস সারি",
+   "ENG_BNG": "Source line"
+  },
+  "ws.field.source_line_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source line",
+   "BN": "উৎস সারি",
+   "ENG_BNG": "Source line"
+  },
+  "ws.field.source_occurrence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source occurrence",
+   "BN": "উৎস ঘটনা",
+   "ENG_BNG": "Source occurrence"
+  },
+  "ws.field.source_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source",
+   "BN": "উৎস",
+   "ENG_BNG": "Source"
+  },
+  "ws.field.source_refs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source",
+   "BN": "উৎস",
+   "ENG_BNG": "Source"
+  },
+  "ws.field.source_sha": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source sha",
+   "BN": "উৎস যাচাইচিহ্ন",
+   "ENG_BNG": "Source sha"
+  },
+  "ws.field.source_snapshot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Source snapshot",
+   "BN": "উৎস চিত্র",
+   "ENG_BNG": "Source snapshot"
+  },
+  "ws.field.sources": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sources",
+   "BN": "উৎস",
+   "ENG_BNG": "Sources"
+  },
+  "ws.field.stage": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stage",
+   "BN": "ধাপ",
+   "ENG_BNG": "Stage"
+  },
+  "ws.field.stage_assignment_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stage assignment",
+   "BN": "ধাপ দায়িত্ব",
+   "ENG_BNG": "Stage assignment"
+  },
+  "ws.field.standard_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Standard",
+   "BN": "মান",
+   "ENG_BNG": "Standard"
+  },
+  "ws.field.standard_minutes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Standard minutes",
+   "BN": "মান মিনিট",
+   "ENG_BNG": "Standard minutes"
+  },
+  "ws.field.standard_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Standard version",
+   "BN": "মান সংস্করণ",
+   "ENG_BNG": "Standard version"
+  },
+  "ws.field.start_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Start at",
+   "BN": "শুরু সময়",
+   "ENG_BNG": "Start at"
+  },
+  "ws.field.start_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Start date",
+   "BN": "শুরু তারিখ",
+   "ENG_BNG": "Start date"
+  },
+  "ws.field.start_local": {
+   "type": "label",
+   "terms": [],
+   "EN": "Start local",
+   "BN": "শুরু স্থানীয়",
+   "ENG_BNG": "Start local"
+  },
+  "ws.field.started_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Started at",
+   "BN": "শুরু সময়",
+   "ENG_BNG": "Started at"
+  },
+  "ws.field.starts_at": {
+   "type": "label",
+   "terms": [],
+   "EN": "Starts at",
+   "BN": "শুরু সময়",
+   "ENG_BNG": "Starts at"
+  },
+  "ws.field.statement_line_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Statement line",
+   "BN": "বিবরণী সারি",
+   "ENG_BNG": "Statement line"
+  },
+  "ws.field.status": {
+   "type": "label",
+   "terms": [],
+   "EN": "Status",
+   "BN": "অবস্থা",
+   "ENG_BNG": "Status"
+  },
+  "ws.field.stock_member_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock member",
+   "BN": "মজুত সদস্য",
+   "ENG_BNG": "Stock member"
+  },
+  "ws.field.subscription_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Subscription",
+   "BN": "সদস্যতা",
+   "ENG_BNG": "Subscription"
+  },
+  "ws.field.supplier_credit_number": {
+   "type": "label",
+   "terms": [],
+   "EN": "Supplier credit number",
+   "BN": "সরবরাহকারী বাকিতে নম্বর",
+   "ENG_BNG": "Supplier credit number"
+  },
+  "ws.field.supplier_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Supplier",
+   "BN": "সরবরাহকারী",
+   "ENG_BNG": "Supplier"
+  },
+  "ws.field.supplier_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Supplier",
+   "BN": "সরবরাহকারী",
+   "ENG_BNG": "Supplier"
+  },
+  "ws.field.supplier_return_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Supplier return",
+   "BN": "সরবরাহকারী ফেরত",
+   "ENG_BNG": "Supplier return"
+  },
+  "ws.field.table_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Table",
+   "BN": "টেবিল",
+   "ENG_BNG": "Table"
+  },
+  "ws.field.target_action": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target action",
+   "BN": "লক্ষ্য কাজ",
+   "ENG_BNG": "Target action"
+  },
+  "ws.field.target_action_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target action",
+   "BN": "লক্ষ্য কাজ",
+   "ENG_BNG": "Target action"
+  },
+  "ws.field.target_check_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target check",
+   "BN": "লক্ষ্য যাচাই",
+   "ENG_BNG": "Target check"
+  },
+  "ws.field.target_cursor": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target cursor",
+   "BN": "লক্ষ্য অবস্থান",
+   "ENG_BNG": "Target cursor"
+  },
+  "ws.field.target_digest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target digest",
+   "BN": "লক্ষ্য যাচাইচিহ্ন",
+   "ENG_BNG": "Target digest"
+  },
+  "ws.field.target_expected_version": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target expected version",
+   "BN": "লক্ষ্য প্রত্যাশিত সংস্করণ",
+   "ENG_BNG": "Target expected version"
+  },
+  "ws.field.target_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target",
+   "BN": "লক্ষ্য",
+   "ENG_BNG": "Target"
+  },
+  "ws.field.target_payload": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target payload",
+   "BN": "লক্ষ্য তথ্য",
+   "ENG_BNG": "Target payload"
+  },
+  "ws.field.target_revision": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target revision",
+   "BN": "লক্ষ্য সংশোধন",
+   "ENG_BNG": "Target revision"
+  },
+  "ws.field.target_room_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target room",
+   "BN": "লক্ষ্য কক্ষ",
+   "ENG_BNG": "Target room"
+  },
+  "ws.field.target_scope_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Target scope",
+   "BN": "লক্ষ্য পরিসর",
+   "ENG_BNG": "Target scope"
+  },
+  "ws.field.task_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Task kind",
+   "BN": "কাজ ধরন",
+   "ENG_BNG": "Task kind"
+  },
+  "ws.field.task_template_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Task template",
+   "BN": "কাজ টেমপ্লেট",
+   "ENG_BNG": "Task template"
+  },
+  "ws.field.tax_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tax",
+   "BN": "কর",
+   "ENG_BNG": "Tax"
+  },
+  "ws.field.tax_point": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tax point",
+   "BN": "কর স্থান",
+   "ENG_BNG": "Tax point"
+  },
+  "ws.field.tenant_class": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tenant class",
+   "BN": "প্রতিষ্ঠান শ্রেণি",
+   "ENG_BNG": "Tenant class"
+  },
+  "ws.field.tender_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tender",
+   "BN": "পরিশোধ",
+   "ENG_BNG": "Tender"
+  },
+  "ws.field.tender_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tender",
+   "BN": "পরিশোধ",
+   "ENG_BNG": "Tender"
+  },
+  "ws.field.term_end": {
+   "type": "label",
+   "terms": [],
+   "EN": "Term end",
+   "BN": "মেয়াদ শেষ",
+   "ENG_BNG": "Term end"
+  },
+  "ws.field.term_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "Term kind",
+   "BN": "মেয়াদ ধরন",
+   "ENG_BNG": "Term kind"
+  },
+  "ws.field.term_start": {
+   "type": "label",
+   "terms": [],
+   "EN": "Term start",
+   "BN": "মেয়াদ শুরু",
+   "ENG_BNG": "Term start"
+  },
+  "ws.field.terms_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Terms",
+   "BN": "শর্ত",
+   "ENG_BNG": "Terms"
+  },
+  "ws.field.terms_version_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Terms version",
+   "BN": "শর্ত সংস্করণ",
+   "ENG_BNG": "Terms version"
+  },
+  "ws.field.territory_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Territory",
+   "BN": "এলাকা",
+   "ENG_BNG": "Territory"
+  },
+  "ws.field.test_evidence_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Test evidence",
+   "BN": "পরীক্ষা প্রমাণ",
+   "ENG_BNG": "Test evidence"
+  },
+  "ws.field.test_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Test",
+   "BN": "পরীক্ষা",
+   "ENG_BNG": "Test"
+  },
+  "ws.field.test_plan_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Test plan",
+   "BN": "পরীক্ষা পরিকল্পনা",
+   "ENG_BNG": "Test plan"
+  },
+  "ws.field.test_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Test receipt",
+   "BN": "পরীক্ষা রসিদ",
+   "ENG_BNG": "Test receipt"
+  },
+  "ws.field.test_receipt_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Test receipt",
+   "BN": "পরীক্ষা রসিদ",
+   "ENG_BNG": "Test receipt"
+  },
+  "ws.field.ticket_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Ticket",
+   "BN": "টিকিট",
+   "ENG_BNG": "Ticket"
+  },
+  "ws.field.title_rule_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Title rule",
+   "BN": "শিরোনাম নিয়ম",
+   "ENG_BNG": "Title rule"
+  },
+  "ws.field.to_custodian_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "To custodian",
+   "BN": "গন্তব্য জিম্মাদার",
+   "ENG_BNG": "To custodian"
+  },
+  "ws.field.to_location_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "To location",
+   "BN": "গন্তব্য স্থান",
+   "ENG_BNG": "To location"
+  },
+  "ws.field.to_year": {
+   "type": "label",
+   "terms": [],
+   "EN": "To year",
+   "BN": "গন্তব্য বছর",
+   "ENG_BNG": "To year"
+  },
+  "ws.field.trace_receipt_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Trace receipt",
+   "BN": "অনুসরণ রসিদ",
+   "ENG_BNG": "Trace receipt"
+  },
+  "ws.field.transfer_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transfer",
+   "BN": "স্থানান্তর",
+   "ENG_BNG": "Transfer"
+  },
+  "ws.field.trial_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Trial",
+   "BN": "পরীক্ষা",
+   "ENG_BNG": "Trial"
+  },
+  "ws.field.uncertainty_bounds": {
+   "type": "label",
+   "terms": [],
+   "EN": "Uncertainty bounds",
+   "BN": "অনিশ্চয়তা সীমা",
+   "ENG_BNG": "Uncertainty bounds"
+  },
+  "ws.field.unit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Unit",
+   "BN": "একক",
+   "ENG_BNG": "Unit"
+  },
+  "ws.field.unit_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Unit",
+   "BN": "একক",
+   "ENG_BNG": "Unit"
+  },
+  "ws.field.units": {
+   "type": "label",
+   "terms": [],
+   "EN": "Units",
+   "BN": "একক",
+   "ENG_BNG": "Units"
+  },
+  "ws.field.unused_units": {
+   "type": "label",
+   "terms": [],
+   "EN": "Unused units",
+   "BN": "অব্যবহৃত একক",
+   "ENG_BNG": "Unused units"
+  },
+  "ws.field.uom_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Uom",
+   "BN": "একক",
+   "ENG_BNG": "Uom"
+  },
+  "ws.field.usage_metrics": {
+   "type": "label",
+   "terms": [],
+   "EN": "Usage metrics",
+   "BN": "ব্যবহার সূচক",
+   "ENG_BNG": "Usage metrics"
+  },
+  "ws.field.useful_life_units": {
+   "type": "label",
+   "terms": [],
+   "EN": "Useful life units",
+   "BN": "কার্যকর আয়ু একক",
+   "ENG_BNG": "Useful life units"
+  },
+  "ws.field.valuation_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Valuation",
+   "BN": "মূল্যায়ন",
+   "ENG_BNG": "Valuation"
+  },
+  "ws.field.value": {
+   "type": "label",
+   "terms": [],
+   "EN": "Value",
+   "BN": "মান",
+   "ENG_BNG": "Value"
+  },
+  "ws.field.values": {
+   "type": "label",
+   "terms": [],
+   "EN": "Values",
+   "BN": "মান",
+   "ENG_BNG": "Values"
+  },
+  "ws.field.variation_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Variation lines",
+   "BN": "পরিবর্তন সারি",
+   "ENG_BNG": "Variation lines"
+  },
+  "ws.field.verified_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Verified evidence",
+   "BN": "যাচাইকৃত প্রমাণ",
+   "ENG_BNG": "Verified evidence"
+  },
+  "ws.field.verified_message_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Verified message",
+   "BN": "যাচাইকৃত বার্তা",
+   "ENG_BNG": "Verified message"
+  },
+  "ws.field.verified_tender_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Verified tender",
+   "BN": "যাচাইকৃত পরিশোধ",
+   "ENG_BNG": "Verified tender"
+  },
+  "ws.field.version_key": {
+   "type": "label",
+   "terms": [],
+   "EN": "Version",
+   "BN": "সংস্করণ",
+   "ENG_BNG": "Version"
+  },
+  "ws.field.warranty_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Warranty",
+   "BN": "ওয়ারেন্টি",
+   "ENG_BNG": "Warranty"
+  },
+  "ws.field.waste_evidence_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waste evidence",
+   "BN": "অপচয় প্রমাণ",
+   "ENG_BNG": "Waste evidence"
+  },
+  "ws.field.waste_lines": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waste lines",
+   "BN": "অপচয় সারি",
+   "ENG_BNG": "Waste lines"
+  },
+  "ws.field.weekly_off_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Weekly off",
+   "BN": "সাপ্তাহিক বন্ধ",
+   "ENG_BNG": "Weekly off"
+  },
+  "ws.field.window_end": {
+   "type": "label",
+   "terms": [],
+   "EN": "Window end",
+   "BN": "সময় শেষ",
+   "ENG_BNG": "Window end"
+  },
+  "ws.field.window_start": {
+   "type": "label",
+   "terms": [],
+   "EN": "Window start",
+   "BN": "সময় শুরু",
+   "ENG_BNG": "Window start"
+  },
+  "ws.field.work_date": {
+   "type": "label",
+   "terms": [],
+   "EN": "Work date",
+   "BN": "কাজ তারিখ",
+   "ENG_BNG": "Work date"
+  },
+  "ws.field.work_order_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Work order",
+   "BN": "কাজ অর্ডার",
+   "ENG_BNG": "Work order"
+  },
+  "ws.field.worker_code": {
+   "type": "label",
+   "terms": [],
+   "EN": "Worker code",
+   "BN": "কর্মী সংকেত",
+   "ENG_BNG": "Worker code"
+  },
+  "ws.field.worker_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Worker",
+   "BN": "কর্মী",
+   "ENG_BNG": "Worker"
+  },
+  "ws.field.worker_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Worker",
+   "BN": "কর্মী",
+   "ENG_BNG": "Worker"
+  },
+  "ws.field.workpaper_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Workpaper",
+   "BN": "কার্যপত্র",
+   "ENG_BNG": "Workpaper"
+  },
+  "ap.check": {
+   "type": "label",
+   "terms": [],
+   "EN": "Submit",
+   "BN": "জমা দিন",
+   "ENG_BNG": "Submit"
+  },
+  "ap.designWhy": {
+   "type": "label",
+   "terms": [],
+   "EN": "This package is still pending. Submission opens once it is built, tested and enabled here.",
+   "BN": "এই কাজের প্যাকেজ এখনো তৈরি হয়নি। প্যাকেজ তৈরি ও পরীক্ষা শেষে এখানে চালু হলে জমা দিতে পারবেন।",
+   "ENG_BNG": "This package is still pending. Submission opens once it is built, tested and enabled here."
+  },
+  "ap.choose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose from the list",
+   "BN": "তালিকা থেকে বাছুন",
+   "ENG_BNG": "Choose from the list"
+  },
+  "ap.noPicker": {
+   "type": "label",
+   "terms": [],
+   "EN": "List unavailable",
+   "BN": "তালিকা এখনো পাওয়া যায়নি",
+   "ENG_BNG": "List unavailable"
+  },
+  "ap.noLayout": {
+   "type": "label",
+   "terms": [],
+   "EN": "Field definitions are unavailable.",
+   "BN": "এই কাজের ঘরগুলো এখনো পাওয়া যায়নি।",
+   "ENG_BNG": "Field definitions are unavailable."
+  },
+  "ap.pending": {
+   "type": "label",
+   "terms": [],
+   "EN": "The operation is live. Submission from this form is pending.",
+   "BN": "এই কাজটি চালু আছে। এই ফর্ম থেকে জমা দেওয়ার সুবিধা এখনো যুক্ত হয়নি।",
+   "ENG_BNG": "The operation is live. Submission from this form is pending."
+  },
+  "ap.noneFields": {
+   "type": "label",
+   "terms": [],
+   "EN": "No fields in this section",
+   "BN": "এই অংশে কোনো ঘর নেই",
+   "ENG_BNG": "No fields in this section"
+  },
+  "ap.previewOnly": {
+   "type": "label",
+   "terms": [],
+   "EN": "Nothing was submitted.",
+   "BN": "কিছুই জমা হয়নি।",
+   "ENG_BNG": "Nothing was submitted."
+  },
+  "ap.designs": {
+   "type": "label",
+   "terms": [],
+   "EN": "Other planned tasks",
+   "BN": "অন্য কাজের নকশা",
+   "ENG_BNG": "Other planned tasks"
   }
  }
 }

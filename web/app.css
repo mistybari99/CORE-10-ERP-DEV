@@ -70,3 +70,18 @@ body:has(#app:not([hidden])) .bar{min-height:56px}
 .ap-browser:has(.ap-search:not(:placeholder-shown)) .ap-tiles{display:none}
 #app .ap-bar{top:56px}
 #app.ap{background:#f6f7f4}
+/* S5. The sheet owns the scroll area while a task is open. */
+.ap-shade{position:fixed;inset:0;z-index:9;background:rgba(9,32,30,.52);display:grid;align-items:end;justify-items:center}
+.ap-sheet{display:block;background:#f6f7f4;width:min(100%,40rem);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:1.25rem 1.25rem 0 0;padding:0 .75rem calc(1rem + env(safe-area-inset-bottom))}
+#app .ap-sheet .ap-bar{top:0;padding-block:.6rem}
+#app .ap-sheet .ap-form{grid-template-columns:minmax(0,1fr);border:0;background:transparent;padding:.5rem 0}
+.ap-sheet fieldset{margin:0;min-inline-size:0;background:white;border:1px solid #c9d6d0;border-radius:.9rem;padding:.8rem}
+.ap-sheet legend{color:#205e47;font-weight:700;padding:0 .35rem}
+.ap-field-title{display:flex;align-items:center;justify-content:space-between;gap:.45rem;overflow-wrap:anywhere;flex-wrap:wrap}
+.ap-field-title label{font-weight:600;flex:1}
+.ap-field input,.ap-field select{font:inherit;font-size:1rem;min-height:46px;padding:.5rem;border-radius:.55rem;border:1px solid #90aba0;width:100%;min-width:0;background:#fff;color:#173a32}
+.ap-field select:disabled{background:#f2f4f3;color:#455952;opacity:1}
+.ap-sheet .ap-button{background:#175940;color:white;min-height:48px}
+.ap-sheet .ap-button:disabled{background:#52665d;cursor:default}
+body:has(.ap-shade){overflow:hidden}
+body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}

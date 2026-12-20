@@ -21,6 +21,7 @@ const resources = new Map([
   ['/workspace.js', ['workspace.js','text/javascript; charset=utf-8']],
   ['/workspace-locales.json', ['workspace-locales.json','application/json']],
   ['/app-main.js', ['app-main.js','text/javascript; charset=utf-8']], ['/app-locales.json', ['app-locales.json','application/json']],
+  ['/preview-registry.json', ['preview-registry.json','application/json']],
   ['/app.css', ['app.css','text/css']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
   ['/shell.js',['shell.js','text/javascript']], ['/locales.json',['locales.json','application/json']]

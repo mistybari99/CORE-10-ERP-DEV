@@ -161,6 +161,78 @@ export const MENU = [
   ['PA1', 'Rental', '', '-'],
   ['PD1', 'Collection', '', 'DAIRY'],
 ].map(([id, group, ops, profiles]) => ({ id, group, ops: ops.split(' ').filter(Boolean), profiles: profiles.split(' ').filter(Boolean) }));
+// Unbound designs from Center. A design can never acquire a command handler through this index.
+const DESIGN_TASKS = {
+  O03: 'ProvisionBusinessHierarchy',
+  O14: 'PublishPolicy RegisterRuleDefinition',
+  O17: 'PublishLocalePolicy',
+  O18: 'SetResourceMode EvaluateResourceBudget',
+  O20: 'ReadScopedProjection PublishReport',
+  O21: 'ChangeGroup',
+  O24: 'RegisterAgreement ApproveDistributionBasis',
+  O25: 'RecordEvidence AssignIndependentCheck ResolveDiscrepancy',
+  O26: 'CreateBackupManifest RequestExport VerifyRestore ApproveRestore PlaceLegalHold',
+  O27: 'RunScenario CreateImpactPreview PublishForecast',
+  B02: 'RetirePack',
+  B05: 'PublishBrand PublishWorkspaceLayout',
+  B19: 'RecognizeSupplierCreditNote',
+  B26: 'CloseRecall',
+  B31: 'CommitOrder CancelOrder',
+  B32: 'ApprovePrice',
+  B33: 'PublishBenefit',
+  B34: 'RecordDelivery',
+  B35: 'AcceptReturn AuthorizeRemedy',
+  B38: 'RecordLead AdvanceOpportunity BuildAudience DispatchCampaign',
+  B39: 'OpenSupportCase EscalateSupportCase',
+  B45: 'CalculateTax ClassifyTaxLine PrepareTaxWorkpaper',
+  B46: 'PublishMetricDefinition PublishReport RefreshProjection',
+  B47: 'RegisterWorker LinkWorkerIdentity PublishEmploymentVersion',
+  B48: 'RecordPunch DeriveAttendance RecordWorkTime',
+  B49: 'PublishShift PublishWorkCalendar AssignCoverage',
+  B50: 'PublishLeavePolicy ApproveLeave AccrueLeave',
+  B51: 'ApproveOvertime ApproveWorkforceAdvance',
+  B52: 'PublishCompensationVersion CalculatePayRun FreezePayRun',
+  B53: 'OpenRecruitment RecordTrainingEvidence RecordPerformanceReview',
+  B54: 'StartExitClearance ProposeFinalSettlement',
+  B55: 'RegisterAsset AssignAsset RetireAsset',
+  B56: 'PublishMaintenancePlan RecordMaintenance RecordWarrantyClaim',
+  B57: 'RegisterAgreement CalculateRoyalty BindFranchiseOutlet',
+  B59: 'GenerateGuide',
+  S05: 'AssignWorkerSite',
+  S12: 'CommitOrder',
+  S14: 'IngestDeviceReading',
+  S16: 'PublishLocalePolicy',
+  PB1: 'PublishRecipeBOM',
+  PB2: 'ReleaseWorkOrder ConsumeInputs RecordYield ReturnInputs',
+  PB3: 'TransformLot',
+  PB6: 'CommitOrder RecordDelivery AuthorizeRemedy',
+  PB7: 'CompleteTrial',
+  PR1: 'PublishMenu',
+  PR2: 'ManageTableSession MergeGuestChecks PartitionGuestCheck',
+  PR3: 'DispatchKitchenTicket TransitionKitchenTicketLine VoidPreparedOrder',
+  PP1: 'PublishRecipeBOM TransformLot',
+  PP2: 'RecordDealerRebate',
+  PP3: 'RecordWarrantyClaim',
+  PRG: 'IntakeRepair ReturnCustomerProperty RegisterServiceJob AcceptService',
+  PM1: 'PublishRecipeBOM ScheduleOperation',
+  PM2: 'ReleaseWorkOrder RecordOperationProgress RecordDowntime ConsumeInputs RecordYield',
+  PM3: 'RecordSubcontractIssue RecordSubcontractReceipt',
+  PI1: 'RecordCustomsStatus',
+  PC1: 'RegisterProject RecordProjectDocument CloseProject',
+  PC2: 'PublishBOQ ApproveVariation',
+  PC3: 'CertifyProgress RecordMilestoneEvidence ReleaseRetention',
+  PC4: 'ReturnProjectMaterial',
+  PE1: 'PublishChannelPage RollbackChannelPage',
+  PE2: 'CommitOrder RecordDelivery',
+  PS1: 'RegisterServiceJob PublishQuote ScheduleService RecordWorkTime AcceptService',
+  PS2: 'RecordFieldActivity',
+  PT1: 'GrantCustomerEntitlement RenewCustomerContract AmendCustomerSubscription',
+  PT2: 'OpenSupportCase EscalateSupportCase',
+  PA1: 'BookAsset DispatchRentalAsset AcceptAssetReturn RegisterLeaseTerms',
+  PD1: 'RegisterGrowerContract ReconcileGrowerSettlement',
+  O19: 'AccrueIncentive AdoptWorkshopRelease AmendPayRun ApproveEligiblePurge AuthorizeDriveScope CancelLeave CarryLeaveBalance ChangeEntitlement ConfigureProviderConnection DispatchProviderIntent EvaluateObligation EvaluateReleaseGate ExportAndOffboard ExportDocumentRevision ExtendRecallScope IssuePlatformInvoice ManageRoomFolio OpenEvidenceIntent PrepareMarketingContributionBasis PreviewPurge ProposeBridge ProposeDecision ProposeRegulatedPack ProposeReplenishment ProposeRetentionPolicy ProvisionTenant PublishCropPlan PublishDonorReport PublishFranchiseTerms PublishPlatformPlan PublishProjectBillingBasis PublishVerifiedRule ReconcileAmbiguousUpload ReconcileFranchiseSettlement ReconcileProviderAttempt RecordAssetDowntime RecordAssetMeterReading RecordCandidateDecision RecordComplianceEvidence RecordConsent RecordDonation RecordMarketingContribution RecordMigrationReceipt RecordParityEvidence RecordPartnerEvidence RecordPlatformSettlement RecordRecallDisposition RecordRegulatoryCertification RecordScenarioReviewAndMonitor RecordVehicleService RegisterAdapterVersion RegisterBaselineEvidence RegisterCapability RegisterCapabilityBlueprint RegisterEvidenceArtifact RegisterFixture ReleaseLegalHold RequestAIAnalysis RequestAction RequestPartialDayLeave RequestUpgradeApproval ResetFixture RevokeCustomerEntitlement RevokeWorkerIdentity SubmitFilingIntent TransitionActivationLane TransitionCapabilityAssignment TransitionFranchiseOutlet TransitionPayRun TransitionPlatformSubscription VerifyCallback VerifyExchangeAdapter',
+};
+const designsFor = screen => (DESIGN_TASKS[screen] ?? '').split(' ').filter(Boolean);
 const HUB_IDS = new Set(['MORE', 'PACKS', ...HUBS.map(h => h.id), ...MENU.map(x => x.group.toUpperCase())]);
 export function menuFor(level, type, packs = false) {
   return MENU.filter(x => packs ? level === 'b' && x.id.startsWith('P')
@@ -190,7 +262,7 @@ export function parseRoute(hash) {
   r.hub = hub; i += 1;
   if (MENU.some(x => x.id === s[i])) r.screen = s[i++];
   if (r.level === 'o' && UUID.test(s[i] ?? '')) r.tenant = s[i++];
-  if (s[i] === 'f' && OP.test(s[i + 1] ?? '')) r.op = s[i + 1];
+  if (s[i] === 'f' && (OP.test(s[i + 1] ?? '') || designsFor(r.screen).includes(s[i + 1]))) r.op = s[i + 1];
   return r;
 }
 export function routeHash(r) {
@@ -302,6 +374,7 @@ const el = (tag, props = {}, ...kids) => {
 
 const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
 export function mountApp(root, options = {}) {
+  let registry = null;
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
   let loading = null, failed = null, version = 0;
@@ -316,7 +389,9 @@ export function mountApp(root, options = {}) {
   }
   async function fetchBundles() {
     const get = async path => { const r = await fetch(path, { cache: 'no-store' }); if (!r.ok) throw new Error('locale'); return r.json(); };
-    const [app, ws] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json')]);
+    const [app, ws, preview] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json'),
+      get('/preview-registry.json').catch(() => null)]);
+    registry = preview;
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
     // One bundle: the app's own texts and profiles, plus the reviewed screen and task names of the workspace bundle.
     bundles = { ...app, terms: { ...ws.terms, ...app.terms }, messages: { ...ws.messages, ...app.messages } };
@@ -542,11 +617,15 @@ export function mountApp(root, options = {}) {
         if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
           ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
         else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
-      } else if (!shown.length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
+      } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else page.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
           el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op)))))));
     }
+    const designs = designsFor(row.id);
+    if (designs.length) page.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
+      el('ul', { className: 'ap-rows' }, designs.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
+        el('span', { className: 'ap-row-name', text: t('ap.design.' + op) }), chip('DESIGN'))))));
     return page;
   }
   // Site tasks (B03, S04) open their own form; the server's catalog decides each one's state (live, built but held, or not listed).
@@ -617,28 +696,69 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
     return page;
   }
+  function previewField([name, type, group], b, index) {
+    const title = label('ws.field.' + name, t('ap.task'));
+    const id = 'ap-field-' + index;
+    const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
+    let control;
+    const picker = /^(uuid|select|choice|bool|boolean|key|array|list|object|structured|hash|values|confirm)/.test(type)
+      || /(_ids?|_refs?|_key|_hash|_digest)$/.test(name);
+    if (picker) {
+      const options = name === 'business_id' && b?.id ? [b] : name === 'site_id' ? b?.sites ?? [] : [];
+      control = el('select', { ...attrs, disabled: !options.length },
+        el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
+        options.map(x => el('option', { value: x.id, text: x.name })));
+    } else {
+      const kind = profile === 'BN' ? 'text' : type === 'date' ? 'date' : ['instant','date-time','start'].includes(type) ? 'datetime-local' : 'text';
+      control = el('input', { ...attrs, type: kind, inputmode: ['int','integer','decimal'].includes(type) ? 'decimal' : 'text',
+        readOnly: group === 0 });
+    }
+    return el('div', { className: 'ap-field' }, el('div', { className: 'ap-field-title' },
+      el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control);
+  }
+
   function formPage(r, b, place) {
-    const catalog = data.catalogs.get(b.workspace.tenant_id);
-    const state = opState(catalog, r.op);
+    const catalog = b && data.catalogs.get(b.workspace.tenant_id);
+    const design = designsFor(r.screen).includes(r.op);
+    const state = design ? 'DESIGN' : opState(catalog, r.op);
     const back = r.hub === 'BUSINESS' && !r.screen && r.level !== 'o'
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
-    const page = [appBar(r, opLabel(r.op), back), el('p', { className: 'ap-lead', text: place })];
-    if (!state) return [...page, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
-    const box = el('div', { className: 'ap-form' }, el('p', {}, chip(state)));
-    if (state === 'LIVE') box.append(el('p', { text: t('ap.form.live') }));
-    else {
-      // H-21.6(b): not live -> say so, why, and what unlocks it, in plain words; the code stays behind ⓘ.
-      const meta = catalog.ops?.[r.op] ?? catalog.explore?.ops?.[r.op] ?? {};
-      const why = meta.outcome === 'HELD' ? label('ws.hold.' + meta.reason, t('ws.holdUnnamed'))
-        : meta.outcome === 'REAL_ONLY' ? t('ws.explore.realOnly') : t('ws.explore.notDeployed');
-      const unlock = 'ws.explore.unlock.' + (meta.outcome === 'HELD' ? 'HELD' : meta.outcome === 'REAL_ONLY' ? 'REAL_ONLY' : 'NOT_DEPLOYED');
-      box.append(el('p', { text: t('ap.form.notLive') }), el('p', {}, el('b', { text: t('ws.explore.why') + ' ' }), why),
-        el('p', {}, el('b', { text: t('ws.explore.when') + ' ' }), t(unlock)));
+    const title = design ? t('ap.design.' + r.op) : opLabel(r.op);
+    const bar = appBar(r, title, back);
+    if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
+    const spec = registry?.operations?.[r.op];
+    const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    if (!design && meta?.kind === 'read') return [bar, chip(state), el('p', { text: t('ap.empty') })];
+    // Operation variants are authoritative. A design schema is for inspection only.
+    const command = design ? r.op : spec?.action;
+    const fields = spec?.fields?.length ? spec.fields : registry?.commands?.[command]?.fields ?? [];
+    const result = el('div', { className: 'ap-note', role: 'status', hidden: true });
+    const explain = e => {
+      e.preventDefault();
+      result.hidden = false;
+      if (design) result.textContent = t('ap.designWhy');
+      else {
+        const reason = meta?.outcome === 'HELD' ? 'HELD' : meta?.outcome === 'REAL_ONLY' ? 'REAL_ONLY' : 'NOT_DEPLOYED';
+        const why = reason === 'HELD' ? label('ws.hold.' + meta.reason, t('ws.holdUnnamed'))
+          : reason === 'REAL_ONLY' ? t('ws.explore.realOnly') : t('ws.explore.notDeployed');
+        result.textContent = [t('ap.form.notLive'), why, t('ws.explore.unlock.' + reason)].join(' ');
+      }
+      result.scrollIntoView?.({ block: 'nearest' });
+    };
+    const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
+      el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
+      fields.length ? null : el('p', { text: t('ap.noLayout') }));
+    for (const [i, key] of (registry?.groups ?? []).entries()) {
+      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j)] : []);
+      form.append(el('fieldset', {}, el('legend', { text: t('ux.formGroup.' + key) }),
+        i === 0 ? el('p', { text: place }) : null, inputs.length ? inputs : i ? el('small', { text: t('ap.noneFields') }) : null));
     }
-    const reason = (catalog.ops?.[r.op] ?? catalog.explore?.ops?.[r.op])?.reason;
-    box.append(info(r.op + (reason ? ' · ' + reason : '')));
-    return [...page, box];
+    if (state === 'LIVE') form.append(el('p', { className: 'ap-note', text: t('ap.pending') }));
+    form.append(
+      el('button', { className: 'ap-button', type: 'submit', disabled: state === 'LIVE', text: t('ap.check') }), result);
+    return [el('div', { className: 'ap-shade' }, el('section', { className: 'ap-sheet', 'aria-label': title,
+      onkeydown: e => { if (e.key === 'Escape') go(back); } }, bar, form))];
   }
   function draw() {
     if (!root) return;
@@ -657,6 +777,7 @@ export function mountApp(root, options = {}) {
     if (r.level === 'o') {
       const ws = session.workspaces.find(w => w.scope_kind === 'TENANT' && w.tenant_id === r.tenant);
       if (!data) page = ownerBoard(r);
+      else if (r.op && designsFor(r.screen).includes(r.op)) page = formPage(r, null, t('ap.board.title'));
       else if (r.op && ws) page = formPage(r, { workspace: ws }, ws.name);
       else if (r.hub) page = modulePage(r, null, t('ap.board.title'));
       else page = [...ownerBoard(r), directory(r)];
@@ -676,6 +797,7 @@ export function mountApp(root, options = {}) {
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
     root.lang = lang.lang;
+    if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
   globalThis.addEventListener?.('hashchange', () => { draw(); globalThis.scrollTo?.(0, 0); });
 
