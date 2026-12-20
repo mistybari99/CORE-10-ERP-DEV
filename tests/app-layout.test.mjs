@@ -127,7 +127,7 @@ with sync_playwright() as p:
         post:async (op,body)=>{
           if(op==='catalog')return {status:200,body:catalog};
           if(catalog.ops[op]?.kind==='command'){
-            writes.push([op,body]);return {status:200,body:{status:'COMMITTED',receipt:{}}};
+            writes.push([op,body]);await new Promise(resolve=>window.completeWrite=resolve);return {status:200,body:{status:'COMMITTED',receipt:{}}};
           }
           const rows=op==='hierarchy'?[{kind:'BUSINESS',id,label:'Demo',state:'ACTIVE'}]:op==='status'?
             [{...body,synthetic:true,synthetic_scope:true,environment_kind:'DEMO',production_allowed:false,
@@ -155,6 +155,9 @@ with sync_playwright() as p:
     page.fill('#ap-input-site_code','test')
     page.fill('#ap-input-effective_from','2026-12-20T12:30')
     page.click('.ap-sheet [type=submit]')
+    page.wait_for_function('typeof window.completeWrite === "function"')
+    page.evaluate('front.connect(demoSession)')
+    page.evaluate('completeWrite()')
     page.wait_for_selector('.ap-sheet [role=status]')
     writes = page.evaluate('writes')
     assert len(writes)==1 and writes[0][0]=='create_site'

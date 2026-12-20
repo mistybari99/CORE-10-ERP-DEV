@@ -32,3 +32,20 @@ test('S9a double taps are ignored and uncertain outcomes reuse the original key'
   assert.equal(calls[0].idempotency_key,calls[1].idempotency_key);
   assert.equal(state.done,true);
 });
+test('S9a aliases share the same pending send and uncertain retry even with reordered input', async () => {
+  const attempts = new Map(), keys = [];
+  const post = async (_, body) => { keys.push(body.idempotency_key); throw Error('offline'); };
+  const send = input => sendAttempt({},post,'create_site',ws,input,attempts);
+  await Promise.all([send({ name:'A', code:'B' }),send({ code:'B', name:'A' })]);
+  assert.equal(keys.length,1);
+  await send({ name:'A', code:'B' });
+  assert.equal(keys.length,2);
+  assert.equal(keys[0],keys[1]);
+});
+test('S9a permission denial and unknown response cannot look like permission granted', async () => {
+  for (const [allowed,expected] of [[false,'ap.denied'],[true,'ap.permitted'],[null,'ap.unknownDecision']]) {
+    const state = {};
+    await sendAttempt(state,async () => ({ status:200,body:{ status:'COMMITTED',receipt:{ allowed } } }),'check_scope',ws,{});
+    assert.equal(state.result,expected);
+  }
+});

@@ -83,21 +83,36 @@ export function eligibleRows(plan, data, route) {
     return true;
   });
 }
-export async function sendAttempt(state, post, op, ws, input) {
+export function actionResult(op, reply) {
+  if (reply?.status !== 200 || !['COMMITTED','REPLAYED'].includes(reply.body?.status) ||
+      !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
+  if (op !== 'check_scope') return 'ap.saved';
+  const allowed = reply.body.receipt.allowed;
+  return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
+}
+// One session-wide attempt per payload, even across different screen links to the same command.
+// A transport failure retains the key. A successful response retires it.
+export async function sendAttempt(state, post, op, ws, input, attempts = state.attempts ??= new Map()) {
   if (state.busy || state.done) return null;
   const body = { tenant_id:ws.tenant_id, scope_id:ws.scope_id, input };
-  const signature = JSON.stringify([op,body]);
-  if (signature !== state.signature) {
-    state.key = 'ui-' + crypto.randomUUID();
-    state.signature = signature;
-  }
+  const signature = JSON.stringify([op,body], (_, v) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map(k => [k,v[k]])) : v);
+  const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
+  attempts.set(signature,attempt);
   state.busy = true;
   try {
-    const reply = await post(op, { ...body, idempotency_key:state.key });
-    if (reply?.status === 200 && ['COMMITTED','REPLAYED'].includes(reply.body?.status) && reply.body.receipt) state.done = true;
+    attempt.pending ??= Promise.resolve().then(() => post(op,{ ...body, idempotency_key:attempt.key })).catch(() => null);
+    const reply = await attempt.pending;
+    state.result = actionResult(op,reply);
+    if (state.result) {
+      state.done = true;
+      attempts.delete(signature);
+    }
     return reply;
-  } catch { return null; }
-  finally { state.busy = false; }
+  } finally {
+    state.busy = false;
+    attempt.pending = null;
+  }
 }
 
 export function actionSheet(ctx) {
@@ -170,7 +185,7 @@ export function actionSheet(ctx) {
   form.append(...groups, submit, output);
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!active() || !form.reportValidity() || state.busy || state.done) return;
+    if (!active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control } of fields) {
       if (type === 'confirm') continue;
@@ -185,14 +200,14 @@ export function actionSheet(ctx) {
     submit.disabled = true;
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
-    const reply = await sendAttempt(state,post,op,ws,input);
-    if (state.done) finished();
+    const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts);
+    finished(form.isConnected);
     if (!active()) return;
     output.hidden = false;
     if (!state.done) for (const control of controls) control.disabled = false;
     submit.disabled = !!state.done;
     const code = reply?.body?.code;
-    output.textContent = state.done ? t('ap.saved') : label('ws.err.' + code, t('ws.err.unavailable'));
+    output.textContent = state.done ? t(state.result) : label('ws.err.' + code, t('ws.err.unavailable'));
     if (reply?.body?.reason) output.append(info(reply.body.reason));
     output.scrollIntoView({ block:'nearest' });
   });

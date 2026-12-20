@@ -8510,6 +8510,34 @@
    "BN": "বিকল্প",
    "EN": "Choice",
    "ENG_BNG": "Choice"
+  },
+  "ap.permitted": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে এই কাজের অনুমতি আছে।",
+   "EN": "Allowed here.",
+   "ENG_BNG": "Allowed here."
+  },
+  "ap.denied": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে এই কাজের অনুমতি নেই।",
+   "EN": "Not allowed here.",
+   "ENG_BNG": "Not allowed here."
+  },
+  "ap.unknownDecision": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমতি যাচাই করা যায়নি।",
+   "EN": "No permission decision returned.",
+   "ENG_BNG": "No permission decision returned."
+  },
+  "ap.evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রমাণ",
+   "EN": "Evidence",
+   "ENG_BNG": "Evidence"
   }
  }
 }

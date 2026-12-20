@@ -471,6 +471,7 @@ const el = (tag, props = {}, ...kids) => {
 
 const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
 export function mountApp(root, options = {}) {
+  let attempts = new Map();
   let registry = null;
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
@@ -946,23 +947,33 @@ export function mountApp(root, options = {}) {
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
-    if (entry.attempt.done) return wrap(el('p', { role:'status', text:t('ap.saved') }));
+    if (entry.attempt.done) return wrap(el('p', { role:'status', text:t(entry.attempt.result) }));
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       const name = ['ENTITY','SITE','BUSINESS','ITEM'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const safe = name && !/[0-9a-f]{8}-[0-9a-f]{4}-|_|\bUTC\b/i.test(name);
-      return [num(index+1),safe ? name : null,action ? opLabel(action) : null,
+      const place = row.kind === 'PLACE' && ['BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
+        ? row.label?.split(' · ')[0] : null;
+      const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
+      return [num(index+1),safe ? name : null,place && !/[0-9a-f]{8}-[0-9a-f]{4}-|_/i.test(place) ? place : null,
+        label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
         label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.amount,row.currency,profile === 'BN'),
         formatDay(row.created_at ?? row.effective_from,prof())].filter(Boolean).join(' · ');
     };
     return wrap(actionSheet({ badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
-      finished:() => {
+      attempts, finished:attached => {
         if (current !== data) return;
+        if (!entry.attempt.done) {
+          if (active() && !attached) draw();
+          return;
+        }
         current.dirty = true;
         current.lists.clear();
         for (const k of cache.keys()) if (k !== key && !cache.get(k)?.attempt?.busy) cache.delete(k);
+        if (active()) { if (!attached) draw(); }
+        else if (!parseRoute(location.hash).op) refresh();
       } }));
   }
 
@@ -1059,6 +1070,7 @@ export function mountApp(root, options = {}) {
   const this_ = {
     connect(next) {
       const was = session;
+      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) attempts = new Map();
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
       if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }
