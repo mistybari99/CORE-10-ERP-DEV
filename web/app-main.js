@@ -950,7 +950,7 @@ export function mountApp(root, options = {}) {
     if (entry.attempt.done) return wrap(el('p', { role:'status', text:t(entry.attempt.result) }));
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = ['ENTITY','SITE','BUSINESS','ITEM'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+      const name = ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const safe = name && !/[0-9a-f]{8}-[0-9a-f]{4}-|_|\bUTC\b/i.test(name);
       const place = row.kind === 'PLACE' && ['BUSINESS','SITE','ENTITY'].includes(row.scope_kind)

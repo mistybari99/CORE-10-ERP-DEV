@@ -49,3 +49,14 @@ test('S9a permission denial and unknown response cannot look like permission gra
     assert.equal(state.result,expected);
   }
 });
+test('S9b capture binds the selected active form hash and excludes private and reference inputs', async () => {
+  const { paperFields } = await import('../web/app-actions.js');
+  const row = { kind:'FORM', id:'form-one', can_capture:true,in_force:true,form_hash:'hash',
+    fields:[{ key:'qty', kind:'DECIMAL', sensitive:false },{ key:'hidden', kind:'TEXT', sensitive:true },
+      { key:'ref', kind:'REFERENCE', sensitive:false },{ key:'other', kind:'TEXT' }] };
+  const plan = actionPlan('capture_occurrence',registry.operations.capture_occurrence,catalog,marker,ws);
+  assert.deepEqual(plan.context[2](row),{ form_version_id:row.id,form_hash:'hash' });
+  assert.deepEqual(paperFields(row),[row.fields[0]]);
+  assert.deepEqual(paperFields({ ...row,can_capture:false }),[]);
+  assert.deepEqual(actionPlan('register_item',registry.operations.register_item,catalog,marker,ws).reads,['items']);
+});

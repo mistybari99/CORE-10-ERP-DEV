@@ -10,6 +10,11 @@ const request = r => ({ request_id:r.id, expected_version:Number(r.version) });
 const role = r => ({ principal_id:r.principal_id, reviewer_role:r.reviewer_role, expected_version:Number(r.version) });
 const place = r => r.kind === 'PLACE';
 const bindings = {
+  register_party:null, register_item:null, publish_conversion:null, register_barcode:null,
+  capture_occurrence:['forms', r => r.kind === 'FORM' && r.can_capture === true && r.in_force === true && Array.isArray(r.fields),
+    r => ({ form_version_id:r.id, form_hash:r.form_hash })],
+  resolve_duplicate:['duplicates', r => r.state === 'OPEN' && r.can_resolve === true,
+    r => ({ dedup_case_id:r.id, decision:'SAME_OCCURRENCE' })],
   grant_authority:null, grant_authority_below_root:null, define_attribute:null, compose_profile:null,
   provision_business:null, provision_legal_entity:null, register_role_key:null,
   revoke_authority:['staff', r => r.kind === 'GRANT' && ['CURRENT','FUTURE'].includes(r.state), r => ({ grant_id:r.id })],
@@ -38,6 +43,9 @@ const choices = {
 function sourceFor(name, op) {
   const work = ['delegate_authority','check_scope'].includes(op);
   switch (name) {
+    case 'base_uom_id': return ['items','UNIT'];
+    case 'from_uom_id': case 'to_uom_id': return ['units','UNIT'];
+    case 'item_id': return [op === 'register_barcode' ? 'barcodes' : 'units','ITEM'];
     case 'subject_id': return [work ? 'work_context' : 'staff','MEMBER','principal_id'];
     case 'principal_id': return ['roles','MEMBER','principal_id'];
     case 'action_key': return [work ? 'work_context' : 'staff','ACTION','action_key'];
@@ -115,6 +123,12 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   }
 }
 
+// Paper entries use the server's published schema and exact version hash. Never collect sensitive or reference facts.
+export function paperFields(row) {
+  if (row?.kind !== 'FORM' || row.can_capture !== true || row.in_force !== true || !Array.isArray(row.fields)) return [];
+  return row.fields.filter(f => f?.sensitive === false && typeof f.key === 'string' &&
+    ['TEXT','KEY','ENUM','BOOLEAN','DATE','DATETIME','DECIMAL','INTEGER'].includes(f.kind));
+}
 export function actionSheet(ctx) {
   const { plan, spec, data, route, ws, catalog, el, t, label, info, num, rowTitle, active, post, state, finished } = ctx;
   const op = route.op;
@@ -146,10 +160,14 @@ export function actionSheet(ctx) {
     bound = selected ? plan.context[2](selected) : {};
     fields.length = 0;
     for (const [i,box] of groups.entries()) if (i) box.replaceChildren(el('legend', { text:t('ux.formGroup.' + ctx.groups[i]) }));
-    for (const [name,type,group] of plan.fields) {
+    const facts = op === 'capture_occurrence' ? paperFields(selected) : [];
+    const types = { BOOLEAN:'bool', DATE:'date', DATETIME:'instant', DECIMAL:'decimal', INTEGER:'int', ENUM:'enum' };
+    const dynamic = facts.map((fact,i) => ['fact'+i, types[fact.kind] ?? 'text', fact.required ? 1 : 3, fact]);
+    for (const [name,type,group,fact] of [...plan.fields,...dynamic]) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
-      const title = label('ws.field.' + name,t('ap.task'));
+      const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
+        : label('ws.field.' + name,t('ap.task'));
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -157,12 +175,17 @@ export function actionSheet(ctx) {
         const [read,kind,key='id'] = source ?? [];
         const entries = (data[read] ?? []).filter(row => row.kind === kind && row[key] &&
           !(read === 'staff' && (kind === 'ACTION' ? row.state !== 'SUPPORTED' : row.state !== 'ACTIVE')) &&
+          !(kind === 'ITEM' && row.state !== 'ACTIVE') &&
           !(kind === 'ENTITY' && row.state !== 'ACTIVE') &&
           !(kind === 'BUSINESS' && route.business && row.id !== route.business) &&
           !(kind === 'LOCATION' && row.parent_id !== selected?.id) &&
           !(read === 'grant_places' && route.site && row.site_id !== route.site));
         control = picker(entries.map((row,i) => [row[key],rowTitle(row,i)]),type === 'multi',optional,title);
         if (type !== 'multi') extra = selectedInfo(control,entries);
+      } else if (type === 'enum') {
+        control = picker((fact.allowed_values ?? []).map((v,i) => [v,label('ws.value.'+v,t('ap.choice.ENUM') + ' ' + num(i+1))]),false,optional,title);
+      } else if (name === 'role_key' && op === 'register_party') {
+        control = picker([['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]],false,false,title);
       } else if (type === 'choice') {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,false,title);
@@ -170,9 +193,9 @@ export function actionSheet(ctx) {
       else control = el('input', { ...attrs, type:type === 'confirm' ? 'checkbox' :
         ['instant','start'].includes(type) ? 'datetime-local' : type === 'date' ? 'date' : 'text' });
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
-        el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + name)), control, extra);
+        el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
-      fields.push({ name, type, control });
+      fields.push({ name, type, control, fact });
       groups[group].append(box);
     }
     for (const box of groups.slice(1)) if (box.childElementCount === 1) box.append(el('small', { text:t('ap.noneFields') }));
@@ -187,14 +210,22 @@ export function actionSheet(ctx) {
     event.preventDefault();
     if (!active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
-    for (const { name, type, control } of fields) {
+    for (const { name, type, control, fact } of fields) {
       if (type === 'confirm') continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
       if (!raw) continue;
-      input[name] = type === 'bool' ? raw === 'yes' : type === 'int' ? Number(raw)
+      if (type === 'int' && (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))) {
+        output.hidden = false;
+        output.textContent = t('ws.err.invalid_request');
+        control.focus();
+        return;
+      }
+      const value = type === 'bool' ? raw === 'yes' : type === 'int' ? Number(raw)
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
+      if (fact) (input.values ??= []).push({ key:fact.key, kind:fact.kind, value });
+      else input[name] = value;
     }
     if (!actionPlan(op,spec,catalog,ctx.marker,ws)) return;
     submit.disabled = true;

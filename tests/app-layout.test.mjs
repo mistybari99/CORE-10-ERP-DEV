@@ -180,6 +180,34 @@ with sync_playwright() as p:
     page.evaluate('completeWrite()')
     page.evaluate('completePicker()')
     page.wait_for_selector('#ap-input-site_name')
+    page.evaluate("""()=>{
+      window.waitPicker=false;
+      const old=demoSession.post;
+      demoSession.post=(op,body)=>op==='items'?
+        Promise.resolve({status:200,body:{rows:[{kind:'UNIT',id:'55555555-5555-4555-8555-555555555555',label:'Kilogram'}]}}):
+        old(op,body);
+    }""")
+    for profile in ('BN','ENG_BNG','EN'):
+        page.goto('https://screen.invalid/#/b/'+business)
+        page.wait_for_selector('.ap-tiles')
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        page.goto('https://screen.invalid/#/b/'+business+'/items/B06/f/register_item')
+        page.wait_for_selector('#ap-input-base_uom_id')
+        page.select_option('#ap-input-base_uom_id',index=1)
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
+            assert '55555555' not in page.inner_text('.ap-sheet')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/item-{profile}-{width}.png")
+    page.fill('#ap-input-item_name','Synthetic flour')
+    page.fill('#ap-input-item_kind','GOODS')
+    page.evaluate('window.completeWrite=null')
+    page.click('.ap-sheet [type=submit]')
+    page.wait_for_function('typeof window.completeWrite === "function"')
+    page.evaluate('completeWrite()')
+    assert page.evaluate('writes.at(-1)[1].input')==dict(item_name='Synthetic flour',item_kind='GOODS',base_uom_id='55555555-5555-4555-8555-555555555555')
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
