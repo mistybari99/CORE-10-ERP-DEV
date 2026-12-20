@@ -20,6 +20,8 @@ for(const [screen,op] of Object.entries({B18:'receipts',S07:'receipts',B22:'stoc
     assert.ok(validReport({...envelope,rows:[],complete:false},route,'tenant'));
     assert.ok(!validReport({...envelope,as_of:'2026-02-30T16:50:30Z'},route,'tenant'));
     assert.ok(!validReport({...envelope,complete:undefined},route,'tenant'));
+    for (const scope of [{tenant_id:'other'},{business_id:site},{site_id:business}])
+      for (const rows of [[],[data]]) assert.equal(validReport({...envelope,...scope,rows},route,'tenant'),false);
     for (const change of [{business_id:site},{tenant_id:'other'}, {quantity:4,debit:3}, {quantity:'1e3',credit:'1e3'},
       ...(route.site ? [{site_id:business},{site_id:null}] : [])])
       assert.equal(validReport({...envelope,rows:[data,{...data,...change}]},route,'tenant'),false);

@@ -497,7 +497,7 @@ with sync_playwright() as p:
           if(window.refuse)return {status:403,body:{code:'not_authorized'}};
           return {status:200,body:{as_of:'2026-12-21T09:10:00Z',complete:!window.partial,rows:[{
             business_id:window.wrong ? site : id,site_id:site,item_label:'Rice',site_label:'North',unit:'kg',quantity:'120.50',
-            document_label:'Receipt 42',account_label:'Cash',received_on:'2026-12-21',posted_on:'2026-12-21',
+            document_label:'Receipt 42',account_label:'Cash',received_on:'2024-12-21',posted_on:'2025-12-21',
             debit:'9007199254740993.50',credit:'0.00',currency:'BDT'}]}};
         }
         if(op!='catalog' && catalog.ops[op]?.kind!=='read')throw Error('unexpected operation');
@@ -518,6 +518,8 @@ with sync_playwright() as p:
             visible=page.inner_text('.ap-report')
             assert messages['ap.mstate.LIVE'][profile] in page.inner_text('.ap-company')
             rendered=visible.translate(str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')).replace(',','')
+            assert ('2024' in rendered)==(op=='receipts')
+            assert ('2025' in rendered)==(op=='journals')
             assert ('9007199254740993.50' if op in ('journals','trial_balance') else '120.50') in rendered
             check_visible(page)
             for width in (390,1280):

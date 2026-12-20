@@ -297,7 +297,11 @@ const calendarDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.te
 export function validReport(body, route, tenant) {
   const op = REPORTS[route.screen];
   if (!op || !UUID.test(route.business) || (route.level === 's' && !UUID.test(route.site)) ||
-      !Array.isArray(body?.rows) || typeof body.complete !== 'boolean' ||
+      !Array.isArray(body?.rows) ||
+      (body.tenant_id !== undefined && body.tenant_id !== tenant) ||
+      (body.business_id !== undefined && body.business_id !== route.business) ||
+      (body.site_id !== undefined && body.site_id !== (route.site ?? null)) ||
+      typeof body.complete !== 'boolean' ||
       typeof body.as_of !== 'string' || !calendarDay(body.as_of.slice(0,10)) ||
       !/T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(body.as_of) || !Number.isFinite(Date.parse(body.as_of))) return false;
   const exact = v => typeof v === 'string' && /^-?\d+(?:\.\d+)?$/.test(v);
@@ -894,7 +898,7 @@ export function mountApp(root, options = {}) {
         for (const row of body.rows) {
           const name = publicName(money ? row.account_label : row.item_label);
           const details = [publicName(row.document_label),publicName(row.site_label),publicName(row.lot_label),
-            formatDay(row.received_on ?? row.posted_on,prof())].filter(Boolean).join(' · ');
+            formatDay(op === 'receipts' ? row.received_on : op === 'journals' ? row.posted_on : null,prof())].filter(Boolean).join(' · ');
           if (query && !latinDigits(name+' '+details).toLowerCase().includes(query)) continue;
           const amount = n => amountText(n,row.currency,profile === 'BN');
           const qty = money ? '' : profile === 'BN' ? row.quantity.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]) : row.quantity;
