@@ -20183,6 +20183,16 @@
         "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
         "reason": "S3b listed mdm.attribute_version among the tables on hold by a CHECK (false); 112 drops that physical hold (the table is produced only by the 112 writer under the live marker), so the expected list loses that one entry. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-044",
+        "path": "tests/b03-cmd-publish-master-attribute-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "763074ba768f451088cb8e168b9f992ef9b95c7c2fdd6145f456261611ec4051",
+        "sha256_after": "29b5fc939f601a0882d3fea81bbd938ff6798a7d9cbf496f6eeb2171c379dddc",
+        "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
+        "reason": "The SA-041 suite imported tests/lib-b04.mjs, which is neither a frozen run input nor under src/ (this register's import rule). The suite now writes the B03 harness flow out itself (setup with beforePin, the genesis routePolicy of tests/b02-synthetic-harness.mjs, census, nothing-written, finish) and imports only frozen run inputs and src/. No case id, assertion or expected refusal changes; C-01..C-06 still pass with 112."
       }
     ]
   },

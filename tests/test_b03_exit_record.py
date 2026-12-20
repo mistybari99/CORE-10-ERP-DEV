@@ -2068,7 +2068,8 @@ class B03TrIntegration(unittest.TestCase):
             self.assertIn('section 3 Q-D C/168', add[0]['ruling_section'])
             self.assertIn('K-130', add[0]['ruling_section'])
         mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/112_b03_c168_publish_master_attribute.sql' and e['change'] == 'MODIFY']
-        self.assertEqual(mods, [('SA-042', 'tests/b03-s2-postgres.mjs'), ('SA-043', 'tests/b03-s3b-postgres.mjs')])
+        self.assertEqual(mods, [('SA-042', 'tests/b03-s2-postgres.mjs'), ('SA-043', 'tests/b03-s3b-postgres.mjs'),
+                                ('SA-044', 'tests/b03-cmd-publish-master-attribute-postgres.mjs')])
         doc = json.loads(head_file('governance/B03.json'))
         prog = [e for e in doc['catch_up_progress']['entries'] if e['id'] == 'Q-D-060-C168']
         self.assertEqual(len(prog), 1)
