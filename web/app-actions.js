@@ -9,7 +9,25 @@ const review = ['reviews', r => r.kind === 'REQUEST', r => ({
 const request = r => ({ request_id:r.id, expected_version:Number(r.version) });
 const role = r => ({ principal_id:r.principal_id, reviewer_role:r.reviewer_role, expected_version:Number(r.version) });
 const place = r => r.kind === 'PLACE';
+const approved = (action, fill, books = false) => [books ? 'b04_books' : 'treasury',
+  r => r.kind === 'APPROVAL' && r.action_key === action && r.state === 'APPROVED' && r.used === false &&
+    !!r.review_id && (!books || r.mine === true), fill];
 const bindings = {
+  request_budget_approval:null, request_reserve_approval:null, request_credit_approval:null, b04_request_period_approval:null,
+  publish_budget:approved('PublishBudget',r => ({ review_id:r.review_id, approved_amount:r.amount })),
+  reserve_headroom:approved('ReserveHeadroom',r => ({ amount:r.amount })),
+  publish_credit_policy:approved('PublishCreditPolicy',r => ({ review_id:r.review_id, credit_limit:r.amount, currency:r.currency })),
+  release_commitment:['treasury',r => r.kind === 'COMMITMENT' && r.state === 'RESERVED' && Number(r.remaining) > 0,
+    r => ({ commitment_id:r.id })],
+  b04_request_chart_approval:['b04_books',r => r.kind === 'ENTITY' && r.state === 'ACTIVE',
+    r => ({ entity_id:r.id, revision:Number(r.revision) })],
+  b04_define_fiscal_period:approved('DefineFiscalPeriod',r => ({
+    entity_id:r.entity_id, starts_on:r.starts_on, ends_on:r.ends_on, review_id:r.review_id
+  }),true),
+  b04_publish_chart_of_accounts:approved('PublishChartOfAccounts',r => ({
+    entity_id:r.entity_id, revision:Number(r.revision), account_definition_ref:r.definition_id,
+    effective_from:r.effective_from, review_id:r.review_id
+  }),true),
   register_party:null, register_item:null, publish_conversion:null, register_barcode:null,
   capture_occurrence:['forms', r => r.kind === 'FORM' && r.can_capture === true && r.in_force === true && Array.isArray(r.fields),
     r => ({ form_version_id:r.id, form_hash:r.form_hash })],
@@ -54,7 +72,12 @@ function sourceFor(name, op) {
     case 'profile_version_id': return [op === 'compose_profile' ? 'profile' : 'hierarchy','PROFILE'];
     case 'pack_version_ids': return ['profile','PACK'];
     case 'method_version_ids': return ['profile','METHOD'];
-    case 'entity_id': return ['hierarchy','ENTITY'];
+    case 'entity_id': return [op === 'b04_request_period_approval' ? 'b04_books'
+      : ['request_budget_approval','publish_budget'].includes(op) ? 'treasury' : 'hierarchy','ENTITY'];
+    case 'period_id': return ['treasury','PERIOD'];
+    case 'budget_envelope_id': case 'purpose_ref': return ['treasury','BUDGET'];
+    case 'party_id': return ['parties',null];
+    case 'account_definition_ref': return ['b04_books','CHART'];
     case 'parent_location_id': return ['hierarchy','LOCATION'];
     case 'evidence_id': case 'review_evidence_id': case 'disposition_plan_id': case 'reconciliation_ids': return ['hierarchy','EVIDENCE'];
     default: return null;
@@ -150,7 +173,7 @@ export function actionSheet(ctx) {
     const details = el('div');
     control.addEventListener('change', () => {
       const row = rows[control.selectedIndex-1];
-      const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.action_key,row.reviewer_role,row.device_key,row.stage_key].filter(Boolean);
+      const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.action_key,row.reviewer_role,row.device_key,row.stage_key,row.review_id,row.entity_id,row.definition_id,row.purpose_key].filter(Boolean);
       details.replaceChildren(...(refs?.length ? [info(refs.join(' · '))] : []));
     });
     return details;
@@ -191,7 +214,11 @@ export function actionSheet(ctx) {
       const source = sourceFor(name,op);
       if (['select','multi','uuid'].includes(type)) {
         const [read,kind,key='id'] = source ?? [];
-        const entries = (data[read] ?? []).filter(row => row.kind === kind && row[key] &&
+        const entries = (data[read] ?? []).filter(row => (!kind || row.kind === kind) && row[key] &&
+          !(read === 'parties' && row.state !== 'ACTIVE') &&
+          !(kind === 'PERIOD' && row.state !== 'OPEN') &&
+          !(kind === 'CHART' && row.state !== 'CURRENT') &&
+          !(kind === 'BUDGET' && (row.is_current !== true || row.state !== 'ACTIVE')) &&
           !(read === 'staff' && (kind === 'ACTION' ? row.state !== 'SUPPORTED' : row.state !== 'ACTIVE')) &&
           !(kind === 'ITEM' && row.state !== 'ACTIVE') &&
           !(kind === 'ENTITY' && row.state !== 'ACTIVE') &&

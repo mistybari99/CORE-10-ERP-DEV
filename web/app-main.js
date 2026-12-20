@@ -959,7 +959,9 @@ export function mountApp(root, options = {}) {
       return [num(index+1),safe ? name : null,place && !/[0-9a-f]{8}-[0-9a-f]{4}-|_/i.test(place) ? place : null,
         label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
         label('ws.value.'+row.kind,''),label('ws.value.'+row.state,''),amountText(row.amount,row.currency,profile === 'BN'),
-        formatDay(row.created_at ?? row.effective_from,prof())].filter(Boolean).join(' · ');
+        formatDay(row.starts_on ?? row.effective_from ?? row.created_at,prof()), formatDay(row.ends_on,prof()),
+        row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label)
+          ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');
     };
     return wrap(actionSheet({ badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,

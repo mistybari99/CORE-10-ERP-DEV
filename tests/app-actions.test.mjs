@@ -68,3 +68,18 @@ test('capture conflict and pending receipts never announce completion', () => {
       assert.equal(actionResult('capture_occurrence',{status:200,body:{status,receipt:{state}}}),result);
   }
 });
+
+test('S9c approved terms come from the matching unused row, books require own approval', () => {
+  for (const op of ['publish_budget','reserve_headroom','publish_credit_policy','b04_define_fiscal_period','b04_publish_chart_of_accounts']) {
+    const spec = registry.operations[op];
+    const plan = actionPlan(op,spec,catalog,marker,ws);
+    const [read,,fill] = plan.context;
+    const row = { kind:'APPROVAL', action_key:spec.action, used:false, mine:true, review_id:'review', state:'APPROVED',
+      amount:'78901234567891234.12', currency:'BDT', revision:'4', entity_id:'entity', definition_id:'chart', effective_from:'2026-05-05' };
+    const list = [row,...[{ used:true },{ review_id:null },{ action_key:'Other' },{ state:'PENDING' },
+      ...(read === 'b04_books' ? [{ mine:false }] : [])].map(change => ({ ...row,...change }))];
+    assert.deepEqual(eligibleRows(plan,{ [read]:list },{}),[row]);
+    assert.deepEqual(Object.keys(fill(row)).sort(),spec.fields.filter(f => !f[2]).map(f => f[0]).sort());
+    if (read === 'treasury') assert.ok(Object.values(fill(row)).includes(row.amount));
+  }
+});

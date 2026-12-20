@@ -237,6 +237,33 @@ with sync_playwright() as p:
     page.select_option(target,index=1)
     summary=page.inner_text('.ap-sheet')
     assert '15' in summary and '16' in summary and 'ORIGIN_CODE' not in summary and 'permanent' in summary,summary
+    page.evaluate("""()=>{
+      const old=demoSession.post;
+      demoSession.post=async(op,body)=>op==='b04_books'?{status:200,body:{rows:[true,false].map(mine=>({
+        kind:'APPROVAL',action_key:'DefineFiscalPeriod',state:'APPROVED',used:false,mine,review_id:'private_review',
+        entity_id:'private_company',starts_on:'2026-04-01',ends_on:'2027-03-31'
+      }))}}:old(op,body)
+    }""")
+    for profile in ('BN','ENG_BNG','EN'):
+        page.goto('https://screen.invalid/#/o')
+        page.wait_for_selector('#language')
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        page.goto('https://screen.invalid/#/o/money/O23/'+business+'/f/b04_define_fiscal_period')
+        page.wait_for_selector('.ap-sheet select')
+        assert page.locator('.ap-sheet select option').count()==2
+        page.select_option('.ap-sheet select',index=1)
+        for width in (320,360,390,411,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
+            assert 'private_' not in page.inner_text('.ap-sheet')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/period-{profile}-{width}.png")
+    page.evaluate('window.completeWrite=null')
+    page.click('.ap-sheet [type=submit]')
+    page.wait_for_function('typeof window.completeWrite === "function"')
+    page.evaluate('completeWrite()')
+    assert page.evaluate('writes.at(-1)[1].input')==dict(review_id='private_review',entity_id='private_company',starts_on='2026-04-01',ends_on='2027-03-31')
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });
