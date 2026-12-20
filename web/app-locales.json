@@ -3377,4817 +3377,4817 @@
    "type": "label",
    "terms": [],
    "EN": "Acceptance evidence",
-   "BN": "গ্রহণ প্রমাণ",
-   "ENG_BNG": "Acceptance evidence"
+   "BN": "গ্রহণের প্রমাণ",
+   "ENG_BNG": "Acceptance evidence · গ্রহণের প্রমাণ"
   },
   "ws.field.accepted_at": {
    "type": "label",
    "terms": [],
    "EN": "Accepted at",
-   "BN": "গৃহীত সময়",
-   "ENG_BNG": "Accepted at"
+   "BN": "গ্রহণের সময়",
+   "ENG_BNG": "Accepted at · গ্রহণের সময়"
   },
   "ws.field.accepted_offer_id": {
    "type": "label",
    "terms": [],
    "EN": "Accepted offer",
-   "BN": "গৃহীত অফার",
-   "ENG_BNG": "Accepted offer"
+   "BN": "গৃহীত প্রস্তাব",
+   "ENG_BNG": "Accepted offer · গৃহীত প্রস্তাব"
   },
   "ws.field.accepted_quote_id": {
    "type": "label",
    "terms": [],
    "EN": "Accepted quote",
-   "BN": "গৃহীত দর",
-   "ENG_BNG": "Accepted quote"
+   "BN": "গৃহীত দরপত্র",
+   "ENG_BNG": "Accepted quote · গৃহীত দরপত্র"
   },
   "ws.field.accepted_quote_revision": {
    "type": "label",
    "terms": [],
    "EN": "Accepted quote revision",
-   "BN": "গৃহীত দর সংশোধন",
-   "ENG_BNG": "Accepted quote revision"
+   "BN": "গৃহীত দরপত্রের সংস্করণ",
+   "ENG_BNG": "Accepted quote revision · গৃহীত দরপত্রের সংস্করণ"
   },
   "ws.field.accrual_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Accrual rule",
-   "BN": "উপার্জন নিয়ম",
-   "ENG_BNG": "Accrual rule"
+   "BN": "প্রাপ্য জমার নিয়ম",
+   "ENG_BNG": "Accrual rule · প্রাপ্য জমার নিয়ম"
   },
   "ws.field.acquisition_ref": {
    "type": "label",
    "terms": [],
    "EN": "Acquisition",
-   "BN": "অধিগ্রহণ",
-   "ENG_BNG": "Acquisition"
+   "BN": "অধিগ্রহণের নথি",
+   "ENG_BNG": "Acquisition · অধিগ্রহণের নথি"
   },
   "ws.field.action": {
    "type": "label",
    "terms": [],
    "EN": "Action",
    "BN": "কাজ",
-   "ENG_BNG": "Action"
+   "ENG_BNG": "Action · কাজ"
   },
   "ws.field.activation_review_id": {
    "type": "label",
    "terms": [],
    "EN": "Activation review",
-   "BN": "সক্রিয়করণ পর্যালোচনা",
-   "ENG_BNG": "Activation review"
+   "BN": "চালুর অনুমোদন",
+   "ENG_BNG": "Activation review · চালুর অনুমোদন"
   },
   "ws.field.activity_kind": {
    "type": "label",
    "terms": [],
    "EN": "Activity kind",
-   "BN": "কার্যক্রম ধরন",
-   "ENG_BNG": "Activity kind"
+   "BN": "কাজের ধরন",
+   "ENG_BNG": "Activity kind · কাজের ধরন"
   },
   "ws.field.activity_ref": {
    "type": "label",
    "terms": [],
    "EN": "Activity",
-   "BN": "কার্যক্রম",
-   "ENG_BNG": "Activity"
+   "BN": "কাজের নথি",
+   "ENG_BNG": "Activity · কাজের নথি"
   },
   "ws.field.actual_at": {
    "type": "label",
    "terms": [],
    "EN": "Actual at",
-   "BN": "প্রকৃত সময়",
-   "ENG_BNG": "Actual at"
+   "BN": "ঘটনার সময়",
+   "ENG_BNG": "Actual at · ঘটনার সময়"
   },
   "ws.field.actual_facts": {
    "type": "label",
    "terms": [],
    "EN": "Actual facts",
-   "BN": "প্রকৃত তথ্য",
-   "ENG_BNG": "Actual facts"
+   "BN": "ঘটনার তথ্য",
+   "ENG_BNG": "Actual facts · ঘটনার তথ্য"
   },
   "ws.field.actual_lot_ids": {
    "type": "label",
    "terms": [],
    "EN": "Actual lot",
-   "BN": "প্রকৃত লট",
-   "ENG_BNG": "Actual lot"
+   "BN": "ব্যবহৃত লট",
+   "ENG_BNG": "Actual lot · ব্যবহৃত লট"
   },
   "ws.field.actual_qty": {
    "type": "label",
    "terms": [],
    "EN": "Actual qty",
    "BN": "প্রকৃত পরিমাণ",
-   "ENG_BNG": "Actual qty"
+   "ENG_BNG": "Actual qty · প্রকৃত পরিমাণ"
   },
   "ws.field.actual_snapshot_id": {
    "type": "label",
    "terms": [],
    "EN": "Actual snapshot",
-   "BN": "প্রকৃত চিত্র",
-   "ENG_BNG": "Actual snapshot"
+   "BN": "প্রকৃত অবস্থার অনুলিপি",
+   "ENG_BNG": "Actual snapshot · প্রকৃত অবস্থার অনুলিপি"
   },
   "ws.field.actual_spend_allocations": {
    "type": "label",
    "terms": [],
    "EN": "Actual spend allocations",
-   "BN": "প্রকৃত ব্যয় বণ্টন",
-   "ENG_BNG": "Actual spend allocations"
+   "BN": "প্রকৃত খরচের বণ্টন",
+   "ENG_BNG": "Actual spend allocations · প্রকৃত খরচের বণ্টন"
   },
   "ws.field.actual_spend_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Actual spend receipt",
-   "BN": "প্রকৃত ব্যয় রসিদ",
-   "ENG_BNG": "Actual spend receipt"
+   "BN": "প্রকৃত খরচের রসিদ",
+   "ENG_BNG": "Actual spend receipt · প্রকৃত খরচের রসিদ"
   },
   "ws.field.adapter_key": {
    "type": "label",
    "terms": [],
    "EN": "Adapter",
-   "BN": "সংযোগ",
-   "ENG_BNG": "Adapter"
+   "BN": "সংযোগকারী",
+   "ENG_BNG": "Adapter · সংযোগকারী"
   },
   "ws.field.adapter_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Adapter version",
-   "BN": "সংযোগ সংস্করণ",
-   "ENG_BNG": "Adapter version"
+   "BN": "সংযোগকারীর সংস্করণ",
+   "ENG_BNG": "Adapter version · সংযোগকারীর সংস্করণ"
   },
   "ws.field.adjustment_lines": {
    "type": "label",
    "terms": [],
    "EN": "Adjustment lines",
-   "BN": "সমন্বয় সারি",
-   "ENG_BNG": "Adjustment lines"
+   "BN": "সমন্বয়ের বিবরণ",
+   "ENG_BNG": "Adjustment lines · সমন্বয়ের বিবরণ"
   },
   "ws.field.advance_ids": {
    "type": "label",
    "terms": [],
    "EN": "Advance",
-   "BN": "অগ্রিম",
-   "ENG_BNG": "Advance"
+   "BN": "অগ্রিমের নথি",
+   "ENG_BNG": "Advance · অগ্রিমের নথি"
   },
   "ws.field.agreement_id": {
    "type": "label",
    "terms": [],
    "EN": "Agreement",
    "BN": "চুক্তি",
-   "ENG_BNG": "Agreement"
+   "ENG_BNG": "Agreement · চুক্তি"
   },
   "ws.field.agreement_kind": {
    "type": "label",
    "terms": [],
    "EN": "Agreement kind",
-   "BN": "চুক্তি ধরন",
-   "ENG_BNG": "Agreement kind"
+   "BN": "চুক্তির ধরন",
+   "ENG_BNG": "Agreement kind · চুক্তির ধরন"
   },
   "ws.field.agreement_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Agreement version",
-   "BN": "চুক্তি সংস্করণ",
-   "ENG_BNG": "Agreement version"
+   "BN": "চুক্তির সংস্করণ",
+   "ENG_BNG": "Agreement version · চুক্তির সংস্করণ"
   },
   "ws.field.alias_ref": {
    "type": "label",
    "terms": [],
    "EN": "Alias",
    "BN": "বিকল্প নাম",
-   "ENG_BNG": "Alias"
+   "ENG_BNG": "Alias · বিকল্প নাম"
   },
   "ws.field.allocation_basis_id": {
    "type": "label",
    "terms": [],
    "EN": "Allocation basis",
-   "BN": "বণ্টন ভিত্তি",
-   "ENG_BNG": "Allocation basis"
+   "BN": "বরাদ্দের ভিত্তি",
+   "ENG_BNG": "Allocation basis · বরাদ্দের ভিত্তি"
   },
   "ws.field.allocation_id": {
    "type": "label",
    "terms": [],
    "EN": "Allocation",
-   "BN": "বণ্টন",
-   "ENG_BNG": "Allocation"
+   "BN": "বরাদ্দ",
+   "ENG_BNG": "Allocation · বরাদ্দ"
   },
   "ws.field.allocation_kind": {
    "type": "label",
    "terms": [],
    "EN": "Allocation kind",
-   "BN": "বণ্টন ধরন",
-   "ENG_BNG": "Allocation kind"
+   "BN": "বরাদ্দের ধরন",
+   "ENG_BNG": "Allocation kind · বরাদ্দের ধরন"
   },
   "ws.field.allocation_lines": {
    "type": "label",
    "terms": [],
    "EN": "Allocation lines",
-   "BN": "বণ্টন সারি",
-   "ENG_BNG": "Allocation lines"
+   "BN": "বরাদ্দের বিবরণ",
+   "ENG_BNG": "Allocation lines · বরাদ্দের বিবরণ"
   },
   "ws.field.allocations": {
    "type": "label",
    "terms": [],
    "EN": "Allocations",
-   "BN": "বণ্টন",
-   "ENG_BNG": "Allocations"
+   "BN": "বরাদ্দসমূহ",
+   "ENG_BNG": "Allocations · বরাদ্দসমূহ"
   },
   "ws.field.allowed_field_paths": {
    "type": "label",
    "terms": [],
    "EN": "Allowed field paths",
-   "BN": "অনুমোদিত ঘর পথ",
-   "ENG_BNG": "Allowed field paths"
+   "BN": "যেসব তথ্য দেখা যাবে",
+   "ENG_BNG": "Allowed field paths · যেসব তথ্য দেখা যাবে"
   },
   "ws.field.alternative_lot_id": {
    "type": "label",
    "terms": [],
    "EN": "Alternative lot",
    "BN": "বিকল্প লট",
-   "ENG_BNG": "Alternative lot"
+   "ENG_BNG": "Alternative lot · বিকল্প লট"
   },
   "ws.field.amendment_kind": {
    "type": "label",
    "terms": [],
    "EN": "Amendment kind",
-   "BN": "সংশোধন ধরন",
-   "ENG_BNG": "Amendment kind"
+   "BN": "সংশোধনের ধরন",
+   "ENG_BNG": "Amendment kind · সংশোধনের ধরন"
   },
   "ws.field.amount_cap": {
    "type": "label",
    "terms": [],
    "EN": "Amount cap",
-   "BN": "পরিমাণ সীমা",
-   "ENG_BNG": "Amount cap"
+   "BN": "সর্বোচ্চ পরিমাণ",
+   "ENG_BNG": "Amount cap · সর্বোচ্চ পরিমাণ"
   },
   "ws.field.annual_units": {
    "type": "label",
    "terms": [],
    "EN": "Annual units",
    "BN": "বার্ষিক একক",
-   "ENG_BNG": "Annual units"
+   "ENG_BNG": "Annual units · বার্ষিক একক"
   },
   "ws.field.applicant_ref": {
    "type": "label",
    "terms": [],
    "EN": "Applicant",
    "BN": "আবেদনকারী",
-   "ENG_BNG": "Applicant"
+   "ENG_BNG": "Applicant · আবেদনকারী"
   },
   "ws.field.approval_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Approval evidence",
-   "BN": "অনুমোদন প্রমাণ",
-   "ENG_BNG": "Approval evidence"
+   "BN": "অনুমোদনের প্রমাণ",
+   "ENG_BNG": "Approval evidence · অনুমোদনের প্রমাণ"
   },
   "ws.field.approval_id": {
    "type": "label",
    "terms": [],
    "EN": "Approval",
    "BN": "অনুমোদন",
-   "ENG_BNG": "Approval"
+   "ENG_BNG": "Approval · অনুমোদন"
   },
   "ws.field.approval_ref": {
    "type": "label",
    "terms": [],
    "EN": "Approval",
-   "BN": "অনুমোদন",
-   "ENG_BNG": "Approval"
+   "BN": "অনুমোদনের নথি",
+   "ENG_BNG": "Approval · অনুমোদনের নথি"
   },
   "ws.field.approved_limit": {
    "type": "label",
    "terms": [],
    "EN": "Approved limit",
    "BN": "অনুমোদিত সীমা",
-   "ENG_BNG": "Approved limit"
+   "ENG_BNG": "Approved limit · অনুমোদিত সীমা"
   },
   "ws.field.approved_minutes": {
    "type": "label",
    "terms": [],
    "EN": "Approved minutes",
    "BN": "অনুমোদিত মিনিট",
-   "ENG_BNG": "Approved minutes"
+   "ENG_BNG": "Approved minutes · অনুমোদিত মিনিট"
   },
   "ws.field.approved_scope_digest": {
    "type": "label",
    "terms": [],
    "EN": "Approved scope digest",
-   "BN": "অনুমোদিত পরিসর যাচাইচিহ্ন",
-   "ENG_BNG": "Approved scope digest"
+   "BN": "অনুমোদিত পরিধির যাচাইচিহ্ন",
+   "ENG_BNG": "Approved scope digest · অনুমোদিত পরিধির যাচাইচিহ্ন"
   },
   "ws.field.artifact_hash": {
    "type": "label",
    "terms": [],
    "EN": "Artifact hash",
-   "BN": "নথি যাচাইচিহ্ন",
-   "ENG_BNG": "Artifact hash"
+   "BN": "নথির যাচাইচিহ্ন",
+   "ENG_BNG": "Artifact hash · নথির যাচাইচিহ্ন"
   },
   "ws.field.artifact_id": {
    "type": "label",
    "terms": [],
    "EN": "Artifact",
    "BN": "নথি",
-   "ENG_BNG": "Artifact"
+   "ENG_BNG": "Artifact · নথি"
   },
   "ws.field.artifact_ref": {
    "type": "label",
    "terms": [],
    "EN": "Artifact",
-   "BN": "নথি",
-   "ENG_BNG": "Artifact"
+   "BN": "সংশ্লিষ্ট নথি",
+   "ENG_BNG": "Artifact · সংশ্লিষ্ট নথি"
   },
   "ws.field.asset_book_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Asset book version",
-   "BN": "সম্পদ খাতা সংস্করণ",
-   "ENG_BNG": "Asset book version"
+   "BN": "সম্পদের খাতার সংস্করণ",
+   "ENG_BNG": "Asset book version · সম্পদের খাতার সংস্করণ"
   },
   "ws.field.asset_code": {
    "type": "label",
    "terms": [],
    "EN": "Asset code",
-   "BN": "সম্পদ সংকেত",
-   "ENG_BNG": "Asset code"
+   "BN": "সম্পদের সংকেত",
+   "ENG_BNG": "Asset code · সম্পদের সংকেত"
   },
   "ws.field.asset_id": {
    "type": "label",
    "terms": [],
    "EN": "Asset",
    "BN": "সম্পদ",
-   "ENG_BNG": "Asset"
+   "ENG_BNG": "Asset · সম্পদ"
   },
   "ws.field.asset_kind": {
    "type": "label",
    "terms": [],
    "EN": "Asset kind",
-   "BN": "সম্পদ ধরন",
-   "ENG_BNG": "Asset kind"
+   "BN": "সম্পদের ধরন",
+   "ENG_BNG": "Asset kind · সম্পদের ধরন"
   },
   "ws.field.assignee_id": {
    "type": "label",
    "terms": [],
    "EN": "Assignee",
-   "BN": "দায়িত্বপ্রাপ্ত",
-   "ENG_BNG": "Assignee"
+   "BN": "দায়িত্বপ্রাপ্ত ব্যক্তি",
+   "ENG_BNG": "Assignee · দায়িত্বপ্রাপ্ত ব্যক্তি"
   },
   "ws.field.assumption_set_id": {
    "type": "label",
    "terms": [],
    "EN": "Assumption set",
-   "BN": "অনুমান সেট",
-   "ENG_BNG": "Assumption set"
+   "BN": "অনুমানের তালিকা",
+   "ENG_BNG": "Assumption set · অনুমানের তালিকা"
   },
   "ws.field.at": {
    "type": "label",
    "terms": [],
    "EN": "At",
    "BN": "সময়",
-   "ENG_BNG": "At"
+   "ENG_BNG": "At · সময়"
   },
   "ws.field.attempt_id": {
    "type": "label",
    "terms": [],
    "EN": "Attempt",
-   "BN": "চেষ্টা",
-   "ENG_BNG": "Attempt"
+   "BN": "প্রচেষ্টা",
+   "ENG_BNG": "Attempt · প্রচেষ্টা"
   },
   "ws.field.attendance_cutoff": {
    "type": "label",
    "terms": [],
    "EN": "Attendance cutoff",
-   "BN": "হাজিরা শেষসীমা",
-   "ENG_BNG": "Attendance cutoff"
+   "BN": "হাজিরার শেষ সময়",
+   "ENG_BNG": "Attendance cutoff · হাজিরার শেষ সময়"
   },
   "ws.field.attendance_day_id": {
    "type": "label",
    "terms": [],
    "EN": "Attendance day",
-   "BN": "হাজিরা দিন",
-   "ENG_BNG": "Attendance day"
+   "BN": "হাজিরার দিন",
+   "ENG_BNG": "Attendance day · হাজিরার দিন"
   },
   "ws.field.attribute_values": {
    "type": "label",
    "terms": [],
    "EN": "Attribute values",
-   "BN": "বৈশিষ্ট্য মান",
-   "ENG_BNG": "Attribute values"
+   "BN": "বৈশিষ্ট্যের মান",
+   "ENG_BNG": "Attribute values · বৈশিষ্ট্যের মান"
   },
   "ws.field.audience_id": {
    "type": "label",
    "terms": [],
    "EN": "Audience",
-   "BN": "দর্শক",
-   "ENG_BNG": "Audience"
+   "BN": "যাঁদের জন্য",
+   "ENG_BNG": "Audience · যাঁদের জন্য"
   },
   "ws.field.authority_reconciliation_id": {
    "type": "label",
    "terms": [],
    "EN": "Authority reconciliation",
-   "BN": "ক্ষমতা মিল",
-   "ENG_BNG": "Authority reconciliation"
+   "BN": "অনুমতি মেলানোর নথি",
+   "ENG_BNG": "Authority reconciliation · অনুমতি মেলানোর নথি"
   },
   "ws.field.authority_ref": {
    "type": "label",
    "terms": [],
    "EN": "Authority",
-   "BN": "ক্ষমতা",
-   "ENG_BNG": "Authority"
+   "BN": "অনুমতির নথি",
+   "ENG_BNG": "Authority · অনুমতির নথি"
   },
   "ws.field.backup_id": {
    "type": "label",
    "terms": [],
    "EN": "Backup",
-   "BN": "ব্যাকআপ",
-   "ENG_BNG": "Backup"
+   "BN": "সংরক্ষিত অনুলিপি",
+   "ENG_BNG": "Backup · সংরক্ষিত অনুলিপি"
   },
   "ws.field.bank_account_id": {
    "type": "label",
    "terms": [],
    "EN": "Bank account",
    "BN": "ব্যাংক হিসাব",
-   "ENG_BNG": "Bank account"
+   "ENG_BNG": "Bank account · ব্যাংক হিসাব"
   },
   "ws.field.bank_account_ref": {
    "type": "label",
    "terms": [],
    "EN": "Bank account",
-   "BN": "ব্যাংক হিসাব",
-   "ENG_BNG": "Bank account"
+   "BN": "ব্যাংক হিসাবের নথি",
+   "ENG_BNG": "Bank account · ব্যাংক হিসাবের নথি"
   },
   "ws.field.bank_line_id": {
    "type": "label",
    "terms": [],
    "EN": "Bank line",
-   "BN": "ব্যাংক সারি",
-   "ENG_BNG": "Bank line"
+   "BN": "ব্যাংক বিবরণীর লেনদেন",
+   "ENG_BNG": "Bank line · ব্যাংক বিবরণীর লেনদেন"
   },
   "ws.field.base_amount": {
    "type": "label",
    "terms": [],
    "EN": "Base amount",
    "BN": "মূল পরিমাণ",
-   "ENG_BNG": "Base amount"
+   "ENG_BNG": "Base amount · মূল পরিমাণ"
   },
   "ws.field.baseline_cutoff": {
    "type": "label",
    "terms": [],
    "EN": "Baseline cutoff",
-   "BN": "ভিত্তি শেষসীমা",
-   "ENG_BNG": "Baseline cutoff"
+   "BN": "প্রাথমিক হিসাবের শেষ সময়",
+   "ENG_BNG": "Baseline cutoff · প্রাথমিক হিসাবের শেষ সময়"
   },
   "ws.field.baseline_hash": {
    "type": "label",
    "terms": [],
    "EN": "Baseline hash",
-   "BN": "ভিত্তি যাচাইচিহ্ন",
-   "ENG_BNG": "Baseline hash"
+   "BN": "প্রাথমিক হিসাবের যাচাইচিহ্ন",
+   "ENG_BNG": "Baseline hash · প্রাথমিক হিসাবের যাচাইচিহ্ন"
   },
   "ws.field.baseline_manifest_id": {
    "type": "label",
    "terms": [],
    "EN": "Baseline manifest",
-   "BN": "ভিত্তি বিবরণী",
-   "ENG_BNG": "Baseline manifest"
+   "BN": "প্রাথমিক নথির তালিকা",
+   "ENG_BNG": "Baseline manifest · প্রাথমিক নথির তালিকা"
   },
   "ws.field.baseline_snapshot_id": {
    "type": "label",
    "terms": [],
    "EN": "Baseline snapshot",
-   "BN": "ভিত্তি চিত্র",
-   "ENG_BNG": "Baseline snapshot"
+   "BN": "প্রাথমিক অবস্থার অনুলিপি",
+   "ENG_BNG": "Baseline snapshot · প্রাথমিক অবস্থার অনুলিপি"
   },
   "ws.field.basis_digest": {
    "type": "label",
    "terms": [],
    "EN": "Basis digest",
-   "BN": "ভিত্তি যাচাইচিহ্ন",
-   "ENG_BNG": "Basis digest"
+   "BN": "ভিত্তির যাচাইচিহ্ন",
+   "ENG_BNG": "Basis digest · ভিত্তির যাচাইচিহ্ন"
   },
   "ws.field.basis_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Basis evidence",
-   "BN": "ভিত্তি প্রমাণ",
-   "ENG_BNG": "Basis evidence"
+   "BN": "ভিত্তির প্রমাণ",
+   "ENG_BNG": "Basis evidence · ভিত্তির প্রমাণ"
   },
   "ws.field.basis_id": {
    "type": "label",
    "terms": [],
    "EN": "Basis",
    "BN": "ভিত্তি",
-   "ENG_BNG": "Basis"
+   "ENG_BNG": "Basis · ভিত্তি"
   },
   "ws.field.basis_kind": {
    "type": "label",
    "terms": [],
    "EN": "Basis kind",
-   "BN": "ভিত্তি ধরন",
-   "ENG_BNG": "Basis kind"
+   "BN": "ভিত্তির ধরন",
+   "ENG_BNG": "Basis kind · ভিত্তির ধরন"
   },
   "ws.field.batch_id": {
    "type": "label",
    "terms": [],
    "EN": "Batch",
    "BN": "ব্যাচ",
-   "ENG_BNG": "Batch"
+   "ENG_BNG": "Batch · ব্যাচ"
   },
   "ws.field.benefit_id": {
    "type": "label",
    "terms": [],
    "EN": "Benefit",
    "BN": "সুবিধা",
-   "ENG_BNG": "Benefit"
+   "ENG_BNG": "Benefit · সুবিধা"
   },
   "ws.field.billing_interval": {
    "type": "label",
    "terms": [],
    "EN": "Billing interval",
-   "BN": "বিল বিরতি",
-   "ENG_BNG": "Billing interval"
+   "BN": "বিলের ব্যবধান",
+   "ENG_BNG": "Billing interval · বিলের ব্যবধান"
   },
   "ws.field.blueprint_key": {
    "type": "label",
    "terms": [],
    "EN": "Blueprint",
    "BN": "নকশা",
-   "ENG_BNG": "Blueprint"
+   "ENG_BNG": "Blueprint · নকশা"
   },
   "ws.field.bom_version_id": {
    "type": "label",
    "terms": [],
-   "EN": "Bom version",
-   "BN": "উপকরণ সংস্করণ",
-   "ENG_BNG": "Bom version"
+   "EN": "Bill of materials version",
+   "BN": "উপকরণ তালিকার সংস্করণ",
+   "ENG_BNG": "Bill of materials version · উপকরণ তালিকার সংস্করণ"
   },
   "ws.field.book_key": {
    "type": "label",
    "terms": [],
    "EN": "Book",
    "BN": "খাতা",
-   "ENG_BNG": "Book"
+   "ENG_BNG": "Book · খাতা"
   },
   "ws.field.booking_id": {
    "type": "label",
    "terms": [],
    "EN": "Booking",
    "BN": "বুকিং",
-   "ENG_BNG": "Booking"
+   "ENG_BNG": "Booking · বুকিং"
   },
   "ws.field.boq_version_id": {
    "type": "label",
    "terms": [],
-   "EN": "Boq version",
-   "BN": "পরিমাণতালিকা সংস্করণ",
-   "ENG_BNG": "Boq version"
+   "EN": "Bill of quantities version",
+   "BN": "কাজের পরিমাণ তালিকার সংস্করণ",
+   "ENG_BNG": "Bill of quantities version · কাজের পরিমাণ তালিকার সংস্করণ"
   },
   "ws.field.brand_id": {
    "type": "label",
    "terms": [],
    "EN": "Brand",
    "BN": "ব্র্যান্ড",
-   "ENG_BNG": "Brand"
+   "ENG_BNG": "Brand · ব্র্যান্ড"
   },
   "ws.field.break_minutes": {
    "type": "label",
    "terms": [],
    "EN": "Break minutes",
-   "BN": "বিরতি মিনিট",
-   "ENG_BNG": "Break minutes"
+   "BN": "বিরতির মিনিট",
+   "ENG_BNG": "Break minutes · বিরতির মিনিট"
   },
   "ws.field.budget_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Budget receipt",
-   "BN": "বাজেট রসিদ",
-   "ENG_BNG": "Budget receipt"
+   "BN": "বাজেটের রসিদ",
+   "ENG_BNG": "Budget receipt · বাজেটের রসিদ"
   },
   "ws.field.budget_ref": {
    "type": "label",
    "terms": [],
    "EN": "Budget",
    "BN": "বাজেট",
-   "ENG_BNG": "Budget"
+   "ENG_BNG": "Budget · বাজেট"
   },
   "ws.field.businesses": {
    "type": "label",
    "terms": [],
    "EN": "Businesses",
-   "BN": "ব্যবসা",
-   "ENG_BNG": "Businesses"
+   "BN": "ব্যবসাগুলো",
+   "ENG_BNG": "Businesses · ব্যবসাগুলো"
   },
   "ws.field.buyer_id": {
    "type": "label",
    "terms": [],
    "EN": "Buyer",
    "BN": "ক্রেতা",
-   "ENG_BNG": "Buyer"
+   "ENG_BNG": "Buyer · ক্রেতা"
   },
   "ws.field.calculation_basis_ref": {
    "type": "label",
    "terms": [],
    "EN": "Calculation basis",
-   "BN": "গণনা ভিত্তি",
-   "ENG_BNG": "Calculation basis"
+   "BN": "গণনার ভিত্তি",
+   "ENG_BNG": "Calculation basis · গণনার ভিত্তি"
   },
   "ws.field.calculation_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Calculation evidence",
-   "BN": "গণনা প্রমাণ",
-   "ENG_BNG": "Calculation evidence"
+   "BN": "গণনার প্রমাণ",
+   "ENG_BNG": "Calculation evidence · গণনার প্রমাণ"
   },
   "ws.field.calculation_id": {
    "type": "label",
    "terms": [],
    "EN": "Calculation",
-   "BN": "গণনা",
-   "ENG_BNG": "Calculation"
+   "BN": "হিসাব",
+   "ENG_BNG": "Calculation · হিসাব"
   },
   "ws.field.calculation_ids": {
    "type": "label",
    "terms": [],
    "EN": "Calculation",
-   "BN": "গণনা",
-   "ENG_BNG": "Calculation"
+   "BN": "হিসাবগুলো",
+   "ENG_BNG": "Calculation · হিসাবগুলো"
   },
   "ws.field.calendar_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Calendar version",
-   "BN": "ক্যালেন্ডার সংস্করণ",
-   "ENG_BNG": "Calendar version"
+   "BN": "দিনপঞ্জির সংস্করণ",
+   "ENG_BNG": "Calendar version · দিনপঞ্জির সংস্করণ"
   },
   "ws.field.calibration_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Calibration evidence",
-   "BN": "ক্রমাঙ্কন প্রমাণ",
-   "ENG_BNG": "Calibration evidence"
+   "BN": "যন্ত্রের নির্ভুলতার প্রমাণ",
+   "ENG_BNG": "Calibration evidence · যন্ত্রের নির্ভুলতার প্রমাণ"
   },
   "ws.field.campaign_id": {
    "type": "label",
    "terms": [],
    "EN": "Campaign",
-   "BN": "প্রচার",
-   "ENG_BNG": "Campaign"
+   "BN": "প্রচারাভিযান",
+   "ENG_BNG": "Campaign · প্রচারাভিযান"
   },
   "ws.field.canonical_ref": {
    "type": "label",
    "terms": [],
    "EN": "Canonical",
-   "BN": "মূল",
-   "ENG_BNG": "Canonical"
+   "BN": "মূল নথি",
+   "ENG_BNG": "Canonical · মূল নথি"
   },
   "ws.field.canonical_scope_id": {
    "type": "label",
    "terms": [],
    "EN": "Canonical scope",
-   "BN": "মূল পরিসর",
-   "ENG_BNG": "Canonical scope"
+   "BN": "মূল পরিধি",
+   "ENG_BNG": "Canonical scope · মূল পরিধি"
   },
   "ws.field.capability_key": {
    "type": "label",
    "terms": [],
    "EN": "Capability",
-   "BN": "সক্ষমতা",
-   "ENG_BNG": "Capability"
+   "BN": "সুবিধা",
+   "ENG_BNG": "Capability · সুবিধা"
   },
   "ws.field.capability_keys": {
    "type": "label",
    "terms": [],
    "EN": "Capability keys",
-   "BN": "সক্ষমতা পরিচিতি",
-   "ENG_BNG": "Capability keys"
+   "BN": "সুবিধাগুলো",
+   "ENG_BNG": "Capability keys · সুবিধাগুলো"
   },
   "ws.field.captured_at": {
    "type": "label",
    "terms": [],
    "EN": "Captured at",
-   "BN": "সংগৃহীত সময়",
-   "ENG_BNG": "Captured at"
+   "BN": "তথ্য নেওয়ার সময়",
+   "ENG_BNG": "Captured at · তথ্য নেওয়ার সময়"
   },
   "ws.field.carry_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Carry rule",
-   "BN": "বহন নিয়ম",
-   "ENG_BNG": "Carry rule"
+   "BN": "পরের মেয়াদে নেওয়ার নিয়ম",
+   "ENG_BNG": "Carry rule · পরের মেয়াদে নেওয়ার নিয়ম"
   },
   "ws.field.carryover_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Carryover rule",
-   "BN": "পরবর্তী জের নিয়ম",
-   "ENG_BNG": "Carryover rule"
+   "BN": "অবশিষ্ট অংশ নেওয়ার নিয়ম",
+   "ENG_BNG": "Carryover rule · অবশিষ্ট অংশ নেওয়ার নিয়ম"
   },
   "ws.field.case_id": {
    "type": "label",
    "terms": [],
    "EN": "Case",
-   "BN": "ঘটনা",
-   "ENG_BNG": "Case"
+   "BN": "ঘটনার নথি",
+   "ENG_BNG": "Case · ঘটনার নথি"
   },
   "ws.field.cash_shift_id": {
    "type": "label",
    "terms": [],
    "EN": "Cash shift",
-   "BN": "নগদ শিফট",
-   "ENG_BNG": "Cash shift"
+   "BN": "ক্যাশ কাউন্টারের পালা",
+   "ENG_BNG": "Cash shift · ক্যাশ কাউন্টারের পালা"
   },
   "ws.field.catalog_scope_id": {
    "type": "label",
    "terms": [],
    "EN": "Catalog scope",
-   "BN": "তালিকা পরিসর",
-   "ENG_BNG": "Catalog scope"
+   "BN": "তালিকার পরিধি",
+   "ENG_BNG": "Catalog scope · তালিকার পরিধি"
   },
   "ws.field.category": {
    "type": "label",
    "terms": [],
    "EN": "Category",
    "BN": "বিভাগ",
-   "ENG_BNG": "Category"
+   "ENG_BNG": "Category · বিভাগ"
   },
   "ws.field.certificate_digest": {
    "type": "label",
    "terms": [],
    "EN": "Certificate digest",
-   "BN": "সনদ যাচাইচিহ্ন",
-   "ENG_BNG": "Certificate digest"
+   "BN": "সনদের যাচাইচিহ্ন",
+   "ENG_BNG": "Certificate digest · সনদের যাচাইচিহ্ন"
   },
   "ws.field.certification_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Certification evidence",
-   "BN": "প্রত্যয়ন প্রমাণ",
-   "ENG_BNG": "Certification evidence"
+   "BN": "সনদের প্রমাণ",
+   "ENG_BNG": "Certification evidence · সনদের প্রমাণ"
   },
   "ws.field.certified_close_snapshot_id": {
    "type": "label",
    "terms": [],
    "EN": "Certified close snapshot",
-   "BN": "প্রত্যয়িত সমাপ্তি চিত্র",
-   "ENG_BNG": "Certified close snapshot"
+   "BN": "অনুমোদিত চূড়ান্ত হিসাব",
+   "ENG_BNG": "Certified close snapshot · অনুমোদিত চূড়ান্ত হিসাব"
   },
   "ws.field.certified_lines": {
    "type": "label",
    "terms": [],
    "EN": "Certified lines",
-   "BN": "প্রত্যয়িত সারি",
-   "ENG_BNG": "Certified lines"
+   "BN": "প্রত্যয়িত বিবরণ",
+   "ENG_BNG": "Certified lines · প্রত্যয়িত বিবরণ"
   },
   "ws.field.change_effective_at": {
    "type": "label",
    "terms": [],
    "EN": "Change effective at",
-   "BN": "পরিবর্তন কার্যকর সময়",
-   "ENG_BNG": "Change effective at"
+   "BN": "পরিবর্তন কার্যকর হওয়ার সময়",
+   "ENG_BNG": "Change effective at · পরিবর্তন কার্যকর হওয়ার সময়"
   },
   "ws.field.channel": {
    "type": "label",
    "terms": [],
    "EN": "Channel",
    "BN": "মাধ্যম",
-   "ENG_BNG": "Channel"
+   "ENG_BNG": "Channel · মাধ্যম"
   },
   "ws.field.charge_key": {
    "type": "label",
    "terms": [],
    "EN": "Charge",
    "BN": "মাশুল",
-   "ENG_BNG": "Charge"
+   "ENG_BNG": "Charge · মাশুল"
   },
   "ws.field.charge_source_ids": {
    "type": "label",
    "terms": [],
    "EN": "Charge source",
-   "BN": "মাশুল উৎস",
-   "ENG_BNG": "Charge source"
+   "BN": "মাশুলের উৎস",
+   "ENG_BNG": "Charge source · মাশুলের উৎস"
   },
   "ws.field.checked_at": {
    "type": "label",
    "terms": [],
    "EN": "Checked at",
-   "BN": "যাচাইকৃত সময়",
-   "ENG_BNG": "Checked at"
+   "BN": "যাচাইয়ের সময়",
+   "ENG_BNG": "Checked at · যাচাইয়ের সময়"
   },
   "ws.field.claim_ids": {
    "type": "label",
    "terms": [],
    "EN": "Claim",
-   "BN": "দাবি",
-   "ENG_BNG": "Claim"
+   "BN": "দাবিগুলো",
+   "ENG_BNG": "Claim · দাবিগুলো"
   },
   "ws.field.claim_kind": {
    "type": "label",
    "terms": [],
    "EN": "Claim kind",
-   "BN": "দাবি ধরন",
-   "ENG_BNG": "Claim kind"
+   "BN": "দাবির ধরন",
+   "ENG_BNG": "Claim kind · দাবির ধরন"
   },
   "ws.field.classification_id": {
    "type": "label",
    "terms": [],
    "EN": "Classification",
-   "BN": "শ্রেণিবিভাগ",
-   "ENG_BNG": "Classification"
+   "BN": "শ্রেণি",
+   "ENG_BNG": "Classification · শ্রেণি"
   },
   "ws.field.clearing_item_ids": {
    "type": "label",
    "terms": [],
    "EN": "Clearing item",
-   "BN": "নিষ্পত্তি পণ্য",
-   "ENG_BNG": "Clearing item"
+   "BN": "নিষ্পত্তির অপেক্ষায় থাকা লেনদেন",
+   "ENG_BNG": "Clearing item · নিষ্পত্তির অপেক্ষায় থাকা লেনদেন"
   },
   "ws.field.close_at": {
    "type": "label",
    "terms": [],
    "EN": "Close at",
-   "BN": "সমাপ্তি সময়",
-   "ENG_BNG": "Close at"
+   "BN": "বন্ধের সময়",
+   "ENG_BNG": "Close at · বন্ধের সময়"
   },
   "ws.field.close_cutoff": {
    "type": "label",
    "terms": [],
    "EN": "Close cutoff",
-   "BN": "সমাপ্তি শেষসীমা",
-   "ENG_BNG": "Close cutoff"
+   "BN": "হিসাব বন্ধের শেষ সময়",
+   "ENG_BNG": "Close cutoff · হিসাব বন্ধের শেষ সময়"
   },
   "ws.field.close_date": {
    "type": "label",
    "terms": [],
    "EN": "Close date",
-   "BN": "সমাপ্তি তারিখ",
-   "ENG_BNG": "Close date"
+   "BN": "বন্ধের তারিখ",
+   "ENG_BNG": "Close date · বন্ধের তারিখ"
   },
   "ws.field.close_kind": {
    "type": "label",
    "terms": [],
    "EN": "Close kind",
-   "BN": "সমাপ্তি ধরন",
-   "ENG_BNG": "Close kind"
+   "BN": "বন্ধের ধরন",
+   "ENG_BNG": "Close kind · বন্ধের ধরন"
   },
   "ws.field.close_snapshot_id": {
    "type": "label",
    "terms": [],
    "EN": "Close snapshot",
-   "BN": "সমাপ্তি চিত্র",
-   "ENG_BNG": "Close snapshot"
+   "BN": "বন্ধের সময়ের হিসাব",
+   "ENG_BNG": "Close snapshot · বন্ধের সময়ের হিসাব"
   },
   "ws.field.close_snapshot_ids": {
    "type": "label",
    "terms": [],
    "EN": "Close snapshot",
-   "BN": "সমাপ্তি চিত্র",
-   "ENG_BNG": "Close snapshot"
+   "BN": "বন্ধের সময়ের হিসাবগুলো",
+   "ENG_BNG": "Close snapshot · বন্ধের সময়ের হিসাবগুলো"
   },
   "ws.field.commercial_activation_review_id": {
    "type": "label",
    "terms": [],
    "EN": "Commercial activation review",
-   "BN": "বাণিজ্যিক সক্রিয়করণ পর্যালোচনা",
-   "ENG_BNG": "Commercial activation review"
+   "BN": "বাণিজ্যিকভাবে চালুর অনুমোদন",
+   "ENG_BNG": "Commercial activation review · বাণিজ্যিকভাবে চালুর অনুমোদন"
   },
   "ws.field.competency_id": {
    "type": "label",
    "terms": [],
    "EN": "Competency",
    "BN": "দক্ষতা",
-   "ENG_BNG": "Competency"
+   "ENG_BNG": "Competency · দক্ষতা"
   },
   "ws.field.competency_key": {
    "type": "label",
    "terms": [],
    "EN": "Competency",
-   "BN": "দক্ষতা",
-   "ENG_BNG": "Competency"
+   "BN": "দক্ষতার নাম",
+   "ENG_BNG": "Competency · দক্ষতার নাম"
   },
   "ws.field.competency_ref": {
    "type": "label",
    "terms": [],
    "EN": "Competency",
-   "BN": "দক্ষতা",
-   "ENG_BNG": "Competency"
+   "BN": "দক্ষতার নথি",
+   "ENG_BNG": "Competency · দক্ষতার নথি"
   },
   "ws.field.completed_at": {
    "type": "label",
    "terms": [],
    "EN": "Completed at",
-   "BN": "সম্পন্ন সময়",
-   "ENG_BNG": "Completed at"
+   "BN": "শেষ করার সময়",
+   "ENG_BNG": "Completed at · শেষ করার সময়"
   },
   "ws.field.condition": {
    "type": "label",
    "terms": [],
    "EN": "Condition",
    "BN": "শর্ত",
-   "ENG_BNG": "Condition"
+   "ENG_BNG": "Condition · শর্ত"
   },
   "ws.field.condition_ref": {
    "type": "label",
    "terms": [],
    "EN": "Condition",
-   "BN": "শর্ত",
-   "ENG_BNG": "Condition"
+   "BN": "শর্তের নথি",
+   "ENG_BNG": "Condition · শর্তের নথি"
   },
   "ws.field.connection_id": {
    "type": "label",
    "terms": [],
    "EN": "Connection",
    "BN": "সংযোগ",
-   "ENG_BNG": "Connection"
+   "ENG_BNG": "Connection · সংযোগ"
   },
   "ws.field.connection_mode": {
    "type": "label",
    "terms": [],
    "EN": "Connection mode",
-   "BN": "সংযোগ ধরন",
-   "ENG_BNG": "Connection mode"
+   "BN": "সংযোগের ধরন",
+   "ENG_BNG": "Connection mode · সংযোগের ধরন"
   },
   "ws.field.consent_purpose": {
    "type": "label",
    "terms": [],
    "EN": "Consent purpose",
-   "BN": "সম্মতি উদ্দেশ্য",
-   "ENG_BNG": "Consent purpose"
+   "BN": "সম্মতির উদ্দেশ্য",
+   "ENG_BNG": "Consent purpose · সম্মতির উদ্দেশ্য"
   },
   "ws.field.consent_ref": {
    "type": "label",
    "terms": [],
    "EN": "Consent",
-   "BN": "সম্মতি",
-   "ENG_BNG": "Consent"
+   "BN": "সম্মতির নথি",
+   "ENG_BNG": "Consent · সম্মতির নথি"
   },
   "ws.field.consent_required": {
    "type": "label",
    "terms": [],
    "EN": "Consent required",
-   "BN": "সম্মতি প্রয়োজনীয়",
-   "ENG_BNG": "Consent required"
+   "BN": "সম্মতি লাগবে কি না",
+   "ENG_BNG": "Consent required · সম্মতি লাগবে কি না"
   },
   "ws.field.contact_kind": {
    "type": "label",
    "terms": [],
    "EN": "Contact kind",
-   "BN": "যোগাযোগ ধরন",
-   "ENG_BNG": "Contact kind"
+   "BN": "যোগাযোগের ধরন",
+   "ENG_BNG": "Contact kind · যোগাযোগের ধরন"
   },
   "ws.field.contact_ref": {
    "type": "label",
    "terms": [],
    "EN": "Contact",
-   "BN": "যোগাযোগ",
-   "ENG_BNG": "Contact"
+   "BN": "যোগাযোগের নথি",
+   "ENG_BNG": "Contact · যোগাযোগের নথি"
   },
   "ws.field.contact_value": {
    "type": "label",
    "terms": [],
    "EN": "Contact value",
-   "BN": "যোগাযোগ মান",
-   "ENG_BNG": "Contact value"
+   "BN": "যোগাযোগের তথ্য",
+   "ENG_BNG": "Contact value · যোগাযোগের তথ্য"
   },
   "ws.field.content_artifact_id": {
    "type": "label",
    "terms": [],
    "EN": "Content artifact",
-   "BN": "বিষয় নথি",
-   "ENG_BNG": "Content artifact"
+   "BN": "বিষয়বস্তুর নথি",
+   "ENG_BNG": "Content artifact · বিষয়বস্তুর নথি"
   },
   "ws.field.content_hash": {
    "type": "label",
    "terms": [],
    "EN": "Content hash",
-   "BN": "বিষয় যাচাইচিহ্ন",
-   "ENG_BNG": "Content hash"
+   "BN": "বিষয়বস্তুর যাচাইচিহ্ন",
+   "ENG_BNG": "Content hash · বিষয়বস্তুর যাচাইচিহ্ন"
   },
   "ws.field.content_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Content version",
-   "BN": "বিষয় সংস্করণ",
-   "ENG_BNG": "Content version"
+   "BN": "বিষয়বস্তুর সংস্করণ",
+   "ENG_BNG": "Content version · বিষয়বস্তুর সংস্করণ"
   },
   "ws.field.context_ref": {
    "type": "label",
    "terms": [],
    "EN": "Context",
-   "BN": "প্রসঙ্গ",
-   "ENG_BNG": "Context"
+   "BN": "প্রাসঙ্গিক নথি",
+   "ENG_BNG": "Context · প্রাসঙ্গিক নথি"
   },
   "ws.field.context_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Context rule",
-   "BN": "প্রসঙ্গ নিয়ম",
-   "ENG_BNG": "Context rule"
+   "BN": "প্রযোজ্য নিয়ম",
+   "ENG_BNG": "Context rule · প্রযোজ্য নিয়ম"
   },
   "ws.field.contract_artifact_id": {
    "type": "label",
    "terms": [],
    "EN": "Contract artifact",
-   "BN": "চুক্তি নথি",
-   "ENG_BNG": "Contract artifact"
+   "BN": "চুক্তির দলিল",
+   "ENG_BNG": "Contract artifact · চুক্তির দলিল"
   },
   "ws.field.contract_hash": {
    "type": "label",
    "terms": [],
    "EN": "Contract hash",
-   "BN": "চুক্তি যাচাইচিহ্ন",
-   "ENG_BNG": "Contract hash"
+   "BN": "চুক্তির যাচাইচিহ্ন",
+   "ENG_BNG": "Contract hash · চুক্তির যাচাইচিহ্ন"
   },
   "ws.field.contract_id": {
    "type": "label",
    "terms": [],
    "EN": "Contract",
    "BN": "চুক্তি",
-   "ENG_BNG": "Contract"
+   "ENG_BNG": "Contract · চুক্তি"
   },
   "ws.field.contract_kind": {
    "type": "label",
    "terms": [],
    "EN": "Contract kind",
-   "BN": "চুক্তি ধরন",
-   "ENG_BNG": "Contract kind"
+   "BN": "চুক্তির ধরন",
+   "ENG_BNG": "Contract kind · চুক্তির ধরন"
   },
   "ws.field.contract_ref": {
    "type": "label",
    "terms": [],
    "EN": "Contract",
-   "BN": "চুক্তি",
-   "ENG_BNG": "Contract"
+   "BN": "চুক্তির নথি",
+   "ENG_BNG": "Contract · চুক্তির নথি"
   },
   "ws.field.contract_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Contract version",
-   "BN": "চুক্তি সংস্করণ",
-   "ENG_BNG": "Contract version"
+   "BN": "চুক্তির সংস্করণ",
+   "ENG_BNG": "Contract version · চুক্তির সংস্করণ"
   },
   "ws.field.correction_ids": {
    "type": "label",
    "terms": [],
    "EN": "Correction",
-   "BN": "সংশোধন",
-   "ENG_BNG": "Correction"
+   "BN": "সংশোধনগুলো",
+   "ENG_BNG": "Correction · সংশোধনগুলো"
   },
   "ws.field.correction_period_id": {
    "type": "label",
    "terms": [],
    "EN": "Correction period",
-   "BN": "সংশোধন সময়কাল",
-   "ENG_BNG": "Correction period"
+   "BN": "সংশোধনের হিসাবকাল",
+   "ENG_BNG": "Correction period · সংশোধনের হিসাবকাল"
   },
   "ws.field.correction_receipt_ids": {
    "type": "label",
    "terms": [],
    "EN": "Correction receipt",
-   "BN": "সংশোধন রসিদ",
-   "ENG_BNG": "Correction receipt"
+   "BN": "সংশোধনের রসিদ",
+   "ENG_BNG": "Correction receipt · সংশোধনের রসিদ"
   },
   "ws.field.cost_basis_amount": {
    "type": "label",
    "terms": [],
    "EN": "Cost basis amount",
-   "BN": "খরচ ভিত্তি পরিমাণ",
-   "ENG_BNG": "Cost basis amount"
+   "BN": "মূল খরচ",
+   "ENG_BNG": "Cost basis amount · মূল খরচ"
   },
   "ws.field.cost_cap": {
    "type": "label",
    "terms": [],
    "EN": "Cost cap",
-   "BN": "খরচ সীমা",
-   "ENG_BNG": "Cost cap"
+   "BN": "সর্বোচ্চ খরচ",
+   "ENG_BNG": "Cost cap · সর্বোচ্চ খরচ"
   },
   "ws.field.cost_evidence_ids": {
    "type": "label",
    "terms": [],
    "EN": "Cost evidence",
-   "BN": "খরচ প্রমাণ",
-   "ENG_BNG": "Cost evidence"
+   "BN": "খরচের প্রমাণ",
+   "ENG_BNG": "Cost evidence · খরচের প্রমাণ"
   },
   "ws.field.cost_source_ids": {
    "type": "label",
    "terms": [],
    "EN": "Cost source",
-   "BN": "খরচ উৎস",
-   "ENG_BNG": "Cost source"
+   "BN": "খরচের উৎস",
+   "ENG_BNG": "Cost source · খরচের উৎস"
   },
   "ws.field.count_id": {
    "type": "label",
    "terms": [],
    "EN": "Count",
    "BN": "গণনা",
-   "ENG_BNG": "Count"
+   "ENG_BNG": "Count · গণনা"
   },
   "ws.field.counted_amount": {
    "type": "label",
    "terms": [],
    "EN": "Counted amount",
-   "BN": "গণনাকৃত পরিমাণ",
-   "ENG_BNG": "Counted amount"
+   "BN": "গণনায় পাওয়া পরিমাণ",
+   "ENG_BNG": "Counted amount · গণনায় পাওয়া পরিমাণ"
   },
   "ws.field.coverage_from": {
    "type": "label",
    "terms": [],
    "EN": "Coverage from",
-   "BN": "আওতা উৎস",
-   "ENG_BNG": "Coverage from"
+   "BN": "সুবিধা শুরুর সময়",
+   "ENG_BNG": "Coverage from · সুবিধা শুরুর সময়"
   },
   "ws.field.coverage_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Coverage rule",
-   "BN": "আওতা নিয়ম",
-   "ENG_BNG": "Coverage rule"
+   "BN": "সুবিধার নিয়ম",
+   "ENG_BNG": "Coverage rule · সুবিধার নিয়ম"
   },
   "ws.field.coverage_to": {
    "type": "label",
    "terms": [],
    "EN": "Coverage to",
-   "BN": "আওতা গন্তব্য",
-   "ENG_BNG": "Coverage to"
+   "BN": "সুবিধা শেষের সময়",
+   "ENG_BNG": "Coverage to · সুবিধা শেষের সময়"
   },
   "ws.field.credit_lines": {
    "type": "label",
    "terms": [],
    "EN": "Credit lines",
-   "BN": "বাকিতে সারি",
-   "ENG_BNG": "Credit lines"
+   "BN": "জমার বিবরণ",
+   "ENG_BNG": "Credit lines · জমার বিবরণ"
   },
   "ws.field.crop_item_id": {
    "type": "label",
    "terms": [],
    "EN": "Crop item",
-   "BN": "ফসল পণ্য",
-   "ENG_BNG": "Crop item"
+   "BN": "ফসল",
+   "ENG_BNG": "Crop item · ফসল"
   },
   "ws.field.crop_plan_id": {
    "type": "label",
    "terms": [],
    "EN": "Crop plan",
-   "BN": "ফসল পরিকল্পনা",
-   "ENG_BNG": "Crop plan"
+   "BN": "ফসলের পরিকল্পনা",
+   "ENG_BNG": "Crop plan · ফসলের পরিকল্পনা"
   },
   "ws.field.cursor": {
    "type": "label",
    "terms": [],
    "EN": "Cursor",
-   "BN": "অবস্থান",
-   "ENG_BNG": "Cursor"
+   "BN": "তালিকায় অবস্থান",
+   "ENG_BNG": "Cursor · তালিকায় অবস্থান"
   },
   "ws.field.custodian_id": {
    "type": "label",
    "terms": [],
    "EN": "Custodian",
    "BN": "জিম্মাদার",
-   "ENG_BNG": "Custodian"
+   "ENG_BNG": "Custodian · জিম্মাদার"
   },
   "ws.field.custodian_ref": {
    "type": "label",
    "terms": [],
    "EN": "Custodian",
-   "BN": "জিম্মাদার",
-   "ENG_BNG": "Custodian"
+   "BN": "জিম্মাদারের নথি",
+   "ENG_BNG": "Custodian · জিম্মাদারের নথি"
   },
   "ws.field.custody_id": {
    "type": "label",
    "terms": [],
    "EN": "Custody",
-   "BN": "জিম্মা",
-   "ENG_BNG": "Custody"
+   "BN": "জিম্মার নথি",
+   "ENG_BNG": "Custody · জিম্মার নথি"
   },
   "ws.field.customer_asset_ref": {
    "type": "label",
    "terms": [],
    "EN": "Customer asset",
-   "BN": "ক্রেতা সম্পদ",
-   "ENG_BNG": "Customer asset"
+   "BN": "ক্রেতার সম্পদ",
+   "ENG_BNG": "Customer asset · ক্রেতার সম্পদ"
   },
   "ws.field.customer_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Customer evidence",
-   "BN": "ক্রেতা প্রমাণ",
-   "ENG_BNG": "Customer evidence"
+   "BN": "ক্রেতার প্রমাণ",
+   "ENG_BNG": "Customer evidence · ক্রেতার প্রমাণ"
   },
   "ws.field.customer_id": {
    "type": "label",
    "terms": [],
    "EN": "Customer",
    "BN": "ক্রেতা",
-   "ENG_BNG": "Customer"
+   "ENG_BNG": "Customer · ক্রেতা"
   },
   "ws.field.cutoff": {
    "type": "label",
    "terms": [],
    "EN": "Cutoff",
-   "BN": "শেষসীমা",
-   "ENG_BNG": "Cutoff"
+   "BN": "শেষ সময়",
+   "ENG_BNG": "Cutoff · শেষ সময়"
   },
   "ws.field.data_class": {
    "type": "label",
    "terms": [],
    "EN": "Data class",
-   "BN": "তথ্য শ্রেণি",
-   "ENG_BNG": "Data class"
+   "BN": "তথ্যের শ্রেণি",
+   "ENG_BNG": "Data class · তথ্যের শ্রেণি"
   },
   "ws.field.deadline": {
    "type": "label",
    "terms": [],
    "EN": "Deadline",
-   "BN": "শেষসময়",
-   "ENG_BNG": "Deadline"
+   "BN": "সময়সীমা",
+   "ENG_BNG": "Deadline · সময়সীমা"
   },
   "ws.field.decision_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Decision version",
-   "BN": "সিদ্ধান্ত সংস্করণ",
-   "ENG_BNG": "Decision version"
+   "BN": "সিদ্ধান্তের সংস্করণ",
+   "ENG_BNG": "Decision version · সিদ্ধান্তের সংস্করণ"
   },
   "ws.field.deduction_rule_id": {
    "type": "label",
    "terms": [],
    "EN": "Deduction rule",
-   "BN": "কর্তন নিয়ম",
-   "ENG_BNG": "Deduction rule"
+   "BN": "কর্তনের নিয়ম",
+   "ENG_BNG": "Deduction rule · কর্তনের নিয়ম"
   },
   "ws.field.definition_artifact_id": {
    "type": "label",
    "terms": [],
    "EN": "Definition artifact",
-   "BN": "সংজ্ঞা নথি",
-   "ENG_BNG": "Definition artifact"
+   "BN": "সংজ্ঞার নথি",
+   "ENG_BNG": "Definition artifact · সংজ্ঞার নথি"
   },
   "ws.field.definition_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Definition version",
-   "BN": "সংজ্ঞা সংস্করণ",
-   "ENG_BNG": "Definition version"
+   "BN": "সংজ্ঞার সংস্করণ",
+   "ENG_BNG": "Definition version · সংজ্ঞার সংস্করণ"
   },
   "ws.field.delivered_at": {
    "type": "label",
    "terms": [],
    "EN": "Delivered at",
-   "BN": "সরবরাহকৃত সময়",
-   "ENG_BNG": "Delivered at"
+   "BN": "পৌঁছে দেওয়ার সময়",
+   "ENG_BNG": "Delivered at · পৌঁছে দেওয়ার সময়"
   },
   "ws.field.delivered_lines": {
    "type": "label",
    "terms": [],
    "EN": "Delivered lines",
-   "BN": "সরবরাহকৃত সারি",
-   "ENG_BNG": "Delivered lines"
+   "BN": "পৌঁছে দেওয়া পণ্য",
+   "ENG_BNG": "Delivered lines · পৌঁছে দেওয়া পণ্য"
   },
   "ws.field.delivery_at": {
    "type": "label",
    "terms": [],
    "EN": "Delivery at",
-   "BN": "সরবরাহ সময়",
-   "ENG_BNG": "Delivery at"
+   "BN": "ডেলিভারির সময়",
+   "ENG_BNG": "Delivery at · ডেলিভারির সময়"
   },
   "ws.field.delivery_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Delivery evidence",
-   "BN": "সরবরাহ প্রমাণ",
-   "ENG_BNG": "Delivery evidence"
+   "BN": "ডেলিভারির প্রমাণ",
+   "ENG_BNG": "Delivery evidence · ডেলিভারির প্রমাণ"
   },
   "ws.field.delivery_ids": {
    "type": "label",
    "terms": [],
    "EN": "Delivery",
-   "BN": "সরবরাহ",
-   "ENG_BNG": "Delivery"
+   "BN": "ডেলিভারিগুলো",
+   "ENG_BNG": "Delivery · ডেলিভারিগুলো"
   },
   "ws.field.delivery_member_id": {
    "type": "label",
    "terms": [],
    "EN": "Delivery member",
-   "BN": "সরবরাহ সদস্য",
-   "ENG_BNG": "Delivery member"
+   "BN": "ডেলিভারির দায়িত্বে",
+   "ENG_BNG": "Delivery member · ডেলিভারির দায়িত্বে"
   },
   "ws.field.delivery_method": {
    "type": "label",
    "terms": [],
    "EN": "Delivery method",
-   "BN": "সরবরাহ পদ্ধতি",
-   "ENG_BNG": "Delivery method"
+   "BN": "ডেলিভারির উপায়",
+   "ENG_BNG": "Delivery method · ডেলিভারির উপায়"
   },
   "ws.field.demand_ref": {
    "type": "label",
    "terms": [],
    "EN": "Demand",
-   "BN": "চাহিদা",
-   "ENG_BNG": "Demand"
+   "BN": "চাহিদার নথি",
+   "ENG_BNG": "Demand · চাহিদার নথি"
   },
   "ws.field.demand_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Demand version",
-   "BN": "চাহিদা সংস্করণ",
-   "ENG_BNG": "Demand version"
+   "BN": "চাহিদার সংস্করণ",
+   "ENG_BNG": "Demand version · চাহিদার সংস্করণ"
   },
   "ws.field.denied_field_paths": {
    "type": "label",
    "terms": [],
    "EN": "Denied field paths",
-   "BN": "প্রত্যাখ্যাত ঘর পথ",
-   "ENG_BNG": "Denied field paths"
+   "BN": "যেসব তথ্য দেখা যাবে না",
+   "ENG_BNG": "Denied field paths · যেসব তথ্য দেখা যাবে না"
   },
   "ws.field.department_ref": {
    "type": "label",
    "terms": [],
    "EN": "Department",
    "BN": "বিভাগ",
-   "ENG_BNG": "Department"
+   "ENG_BNG": "Department · বিভাগ"
   },
   "ws.field.dependency_ids": {
    "type": "label",
    "terms": [],
    "EN": "Dependency",
-   "BN": "নির্ভরতা",
-   "ENG_BNG": "Dependency"
+   "BN": "প্রয়োজনীয় নথিগুলো",
+   "ENG_BNG": "Dependency · প্রয়োজনীয় নথিগুলো"
   },
   "ws.field.dependency_keys": {
    "type": "label",
    "terms": [],
    "EN": "Dependency keys",
-   "BN": "নির্ভরতা পরিচিতি",
-   "ENG_BNG": "Dependency keys"
+   "BN": "প্রয়োজনীয় বিষয়গুলো",
+   "ENG_BNG": "Dependency keys · প্রয়োজনীয় বিষয়গুলো"
   },
   "ws.field.depends_on_receipt_ids": {
    "type": "label",
    "terms": [],
    "EN": "Depends on receipt",
-   "BN": "নির্ভরশীল চালু রসিদ",
-   "ENG_BNG": "Depends on receipt"
+   "BN": "আগের প্রয়োজনীয় রসিদ",
+   "ENG_BNG": "Depends on receipt · আগের প্রয়োজনীয় রসিদ"
   },
   "ws.field.depth_limit": {
    "type": "label",
    "terms": [],
    "EN": "Depth limit",
-   "BN": "গভীরতা সীমা",
-   "ENG_BNG": "Depth limit"
+   "BN": "কত ধাপ পর্যন্ত দেখবেন",
+   "ENG_BNG": "Depth limit · কত ধাপ পর্যন্ত দেখবেন"
   },
   "ws.field.description": {
    "type": "label",
    "terms": [],
    "EN": "Description",
    "BN": "বিবরণ",
-   "ENG_BNG": "Description"
+   "ENG_BNG": "Description · বিবরণ"
   },
   "ws.field.destination_location_id": {
    "type": "label",
    "terms": [],
    "EN": "Destination location",
-   "BN": "গন্তব্য স্থান",
-   "ENG_BNG": "Destination location"
+   "BN": "গন্তব্য",
+   "ENG_BNG": "Destination location · গন্তব্য"
   },
   "ws.field.device_binding_id": {
    "type": "label",
    "terms": [],
    "EN": "Device binding",
-   "BN": "যন্ত্র সংযোগ",
-   "ENG_BNG": "Device binding"
+   "BN": "যন্ত্র সংযোগের নথি",
+   "ENG_BNG": "Device binding · যন্ত্র সংযোগের নথি"
   },
   "ws.field.device_ref": {
    "type": "label",
    "terms": [],
    "EN": "Device",
    "BN": "যন্ত্র",
-   "ENG_BNG": "Device"
+   "ENG_BNG": "Device · যন্ত্র"
   },
   "ws.field.direction": {
    "type": "label",
    "terms": [],
    "EN": "Direction",
    "BN": "দিক",
-   "ENG_BNG": "Direction"
+   "ENG_BNG": "Direction · দিক"
   },
   "ws.field.discount_cap": {
    "type": "label",
    "terms": [],
    "EN": "Discount cap",
-   "BN": "ছাড় সীমা",
-   "ENG_BNG": "Discount cap"
+   "BN": "সর্বোচ্চ ছাড়",
+   "ENG_BNG": "Discount cap · সর্বোচ্চ ছাড়"
   },
   "ws.field.discount_review_id": {
    "type": "label",
    "terms": [],
    "EN": "Discount review",
-   "BN": "ছাড় পর্যালোচনা",
-   "ENG_BNG": "Discount review"
+   "BN": "ছাড়ের অনুমোদন",
+   "ENG_BNG": "Discount review · ছাড়ের অনুমোদন"
   },
   "ws.field.discrepancy_id": {
    "type": "label",
    "terms": [],
    "EN": "Discrepancy",
    "BN": "অমিল",
-   "ENG_BNG": "Discrepancy"
+   "ENG_BNG": "Discrepancy · অমিল"
   },
   "ws.field.discrepancy_ids": {
    "type": "label",
    "terms": [],
    "EN": "Discrepancy",
-   "BN": "অমিল",
-   "ENG_BNG": "Discrepancy"
+   "BN": "অমিলগুলো",
+   "ENG_BNG": "Discrepancy · অমিলগুলো"
   },
   "ws.field.dispatched_at": {
    "type": "label",
    "terms": [],
    "EN": "Dispatched at",
-   "BN": "প্রেরিত সময়",
-   "ENG_BNG": "Dispatched at"
+   "BN": "পাঠানোর সময়",
+   "ENG_BNG": "Dispatched at · পাঠানোর সময়"
   },
   "ws.field.display_name": {
    "type": "label",
    "terms": [],
    "EN": "Display name",
-   "BN": "প্রদর্শন নাম",
-   "ENG_BNG": "Display name"
+   "BN": "প্রদর্শিত নাম",
+   "ENG_BNG": "Display name · প্রদর্শিত নাম"
   },
   "ws.field.disposable_target_proof_id": {
    "type": "label",
    "terms": [],
    "EN": "Disposable target proof",
-   "BN": "ব্যবহারযোগ্য লক্ষ্য প্রমাণ",
-   "ENG_BNG": "Disposable target proof"
+   "BN": "অস্থায়ী গন্তব্যের প্রমাণ",
+   "ENG_BNG": "Disposable target proof · অস্থায়ী গন্তব্যের প্রমাণ"
   },
   "ws.field.disposition_evidence_ids": {
    "type": "label",
    "terms": [],
    "EN": "Disposition evidence",
-   "BN": "ব্যবহার প্রমাণ",
-   "ENG_BNG": "Disposition evidence"
+   "BN": "নিষ্পত্তির প্রমাণ",
+   "ENG_BNG": "Disposition evidence · নিষ্পত্তির প্রমাণ"
   },
   "ws.field.dispute_reason": {
    "type": "label",
    "terms": [],
    "EN": "Dispute reason",
-   "BN": "বিরোধ কারণ",
-   "ENG_BNG": "Dispute reason"
+   "BN": "বিরোধের কারণ",
+   "ENG_BNG": "Dispute reason · বিরোধের কারণ"
   },
   "ws.field.distribution_digest": {
    "type": "label",
    "terms": [],
    "EN": "Distribution digest",
-   "BN": "বিতরণ যাচাইচিহ্ন",
-   "ENG_BNG": "Distribution digest"
+   "BN": "বণ্টনের যাচাইচিহ্ন",
+   "ENG_BNG": "Distribution digest · বণ্টনের যাচাইচিহ্ন"
   },
   "ws.field.document_digest": {
    "type": "label",
    "terms": [],
    "EN": "Document digest",
-   "BN": "নথি যাচাইচিহ্ন",
-   "ENG_BNG": "Document digest"
+   "BN": "নথির যাচাইচিহ্ন",
+   "ENG_BNG": "Document digest · নথির যাচাইচিহ্ন"
   },
   "ws.field.document_hash": {
    "type": "label",
    "terms": [],
    "EN": "Document hash",
-   "BN": "নথি যাচাইচিহ্ন",
-   "ENG_BNG": "Document hash"
+   "BN": "নথির যাচাইচিহ্ন",
+   "ENG_BNG": "Document hash · নথির যাচাইচিহ্ন"
   },
   "ws.field.document_kind": {
    "type": "label",
    "terms": [],
    "EN": "Document kind",
-   "BN": "নথি ধরন",
-   "ENG_BNG": "Document kind"
+   "BN": "নথির ধরন",
+   "ENG_BNG": "Document kind · নথির ধরন"
   },
   "ws.field.document_number": {
    "type": "label",
    "terms": [],
    "EN": "Document number",
    "BN": "নথি নম্বর",
-   "ENG_BNG": "Document number"
+   "ENG_BNG": "Document number · নথি নম্বর"
   },
   "ws.field.document_ref": {
    "type": "label",
    "terms": [],
    "EN": "Document",
    "BN": "নথি",
-   "ENG_BNG": "Document"
+   "ENG_BNG": "Document · নথি"
   },
   "ws.field.donation_kind": {
    "type": "label",
    "terms": [],
    "EN": "Donation kind",
-   "BN": "দান ধরন",
-   "ENG_BNG": "Donation kind"
+   "BN": "অনুদানের ধরন",
+   "ENG_BNG": "Donation kind · অনুদানের ধরন"
   },
   "ws.field.donor_party_id": {
    "type": "label",
    "terms": [],
    "EN": "Donor party",
-   "BN": "দাতা পক্ষ",
-   "ENG_BNG": "Donor party"
+   "BN": "দাতা",
+   "ENG_BNG": "Donor party · দাতা"
   },
   "ws.field.due_date": {
    "type": "label",
    "terms": [],
    "EN": "Due date",
-   "BN": "নির্ধারিত তারিখ",
-   "ENG_BNG": "Due date"
+   "BN": "পরিশোধের তারিখ",
+   "ENG_BNG": "Due date · পরিশোধের তারিখ"
   },
   "ws.field.due_slot": {
    "type": "label",
    "terms": [],
    "EN": "Due slot",
    "BN": "নির্ধারিত সময়",
-   "ENG_BNG": "Due slot"
+   "ENG_BNG": "Due slot · নির্ধারিত সময়"
   },
   "ws.field.duration_days": {
    "type": "label",
    "terms": [],
    "EN": "Duration days",
-   "BN": "মেয়াদ দিন",
-   "ENG_BNG": "Duration days"
+   "BN": "মেয়াদ কত দিন",
+   "ENG_BNG": "Duration days · মেয়াদ কত দিন"
   },
   "ws.field.earning_source_ids": {
    "type": "label",
    "terms": [],
    "EN": "Earning source",
-   "BN": "আয় উৎস",
-   "ENG_BNG": "Earning source"
+   "BN": "আয়ের উৎস",
+   "ENG_BNG": "Earning source · আয়ের উৎস"
   },
   "ws.field.effect_kind": {
    "type": "label",
    "terms": [],
    "EN": "Effect kind",
-   "BN": "প্রভাব ধরন",
-   "ENG_BNG": "Effect kind"
+   "BN": "প্রভাবের ধরন",
+   "ENG_BNG": "Effect kind · প্রভাবের ধরন"
   },
   "ws.field.effective_to": {
    "type": "label",
    "terms": [],
    "EN": "Effective to",
-   "BN": "কার্যকর গন্তব্য",
-   "ENG_BNG": "Effective to"
+   "BN": "কার্যকারিতা শেষ",
+   "ENG_BNG": "Effective to · কার্যকারিতা শেষ"
   },
   "ws.field.eligible_minutes": {
    "type": "label",
    "terms": [],
    "EN": "Eligible minutes",
-   "BN": "যোগ্য মিনিট",
-   "ENG_BNG": "Eligible minutes"
+   "BN": "প্রাপ্য মিনিট",
+   "ENG_BNG": "Eligible minutes · প্রাপ্য মিনিট"
   },
   "ws.field.employment_ref": {
    "type": "label",
    "terms": [],
    "EN": "Employment",
-   "BN": "চাকরি",
-   "ENG_BNG": "Employment"
+   "BN": "চাকরির নথি",
+   "ENG_BNG": "Employment · চাকরির নথি"
   },
   "ws.field.employment_status": {
    "type": "label",
    "terms": [],
    "EN": "Employment status",
-   "BN": "চাকরি অবস্থা",
-   "ENG_BNG": "Employment status"
+   "BN": "চাকরির অবস্থা",
+   "ENG_BNG": "Employment status · চাকরির অবস্থা"
   },
   "ws.field.end_at": {
    "type": "label",
    "terms": [],
    "EN": "End at",
    "BN": "শেষ সময়",
-   "ENG_BNG": "End at"
+   "ENG_BNG": "End at · শেষ সময়"
   },
   "ws.field.end_date": {
    "type": "label",
    "terms": [],
    "EN": "End date",
    "BN": "শেষ তারিখ",
-   "ENG_BNG": "End date"
+   "ENG_BNG": "End date · শেষ তারিখ"
   },
   "ws.field.end_local": {
    "type": "label",
    "terms": [],
    "EN": "End local",
-   "BN": "শেষ স্থানীয়",
-   "ENG_BNG": "End local"
+   "BN": "স্থানীয় শেষ সময়",
+   "ENG_BNG": "End local · স্থানীয় শেষ সময়"
   },
   "ws.field.ends_at": {
    "type": "label",
    "terms": [],
    "EN": "Ends at",
-   "BN": "শেষ সময়",
-   "ENG_BNG": "Ends at"
+   "BN": "শেষ হবে",
+   "ENG_BNG": "Ends at · শেষ হবে"
   },
   "ws.field.entitlement_id": {
    "type": "label",
    "terms": [],
    "EN": "Entitlement",
-   "BN": "অধিকার",
-   "ENG_BNG": "Entitlement"
+   "BN": "প্রাপ্য সুবিধা",
+   "ENG_BNG": "Entitlement · প্রাপ্য সুবিধা"
   },
   "ws.field.entitlement_period": {
    "type": "label",
    "terms": [],
    "EN": "Entitlement period",
-   "BN": "অধিকার সময়কাল",
-   "ENG_BNG": "Entitlement period"
+   "BN": "সুবিধার মেয়াদ",
+   "ENG_BNG": "Entitlement period · সুবিধার মেয়াদ"
   },
   "ws.field.entity_ids": {
    "type": "label",
    "terms": [],
    "EN": "Entity",
-   "BN": "প্রতিষ্ঠান",
-   "ENG_BNG": "Entity"
+   "BN": "প্রতিষ্ঠানগুলো",
+   "ENG_BNG": "Entity · প্রতিষ্ঠানগুলো"
   },
   "ws.field.entity_selector": {
    "type": "label",
    "terms": [],
    "EN": "Entity selector",
    "BN": "প্রতিষ্ঠান নির্বাচন",
-   "ENG_BNG": "Entity selector"
+   "ENG_BNG": "Entity selector · প্রতিষ্ঠান নির্বাচন"
   },
   "ws.field.escalation_rule_id": {
    "type": "label",
    "terms": [],
    "EN": "Escalation rule",
-   "BN": "ঊর্ধ্বতন পর্যায় নিয়ম",
-   "ENG_BNG": "Escalation rule"
+   "BN": "ঊর্ধ্বতনকে জানানোর নিয়ম",
+   "ENG_BNG": "Escalation rule · ঊর্ধ্বতনকে জানানোর নিয়ম"
   },
   "ws.field.evidence_intent_id": {
    "type": "label",
    "terms": [],
    "EN": "Evidence intent",
-   "BN": "প্রমাণ উদ্দেশ্য",
-   "ENG_BNG": "Evidence intent"
+   "BN": "প্রমাণের উদ্দেশ্য",
+   "ENG_BNG": "Evidence intent · প্রমাণের উদ্দেশ্য"
   },
   "ws.field.evidence_receipt_ids": {
    "type": "label",
    "terms": [],
    "EN": "Evidence receipt",
-   "BN": "প্রমাণ রসিদ",
-   "ENG_BNG": "Evidence receipt"
+   "BN": "প্রমাণের রসিদ",
+   "ENG_BNG": "Evidence receipt · প্রমাণের রসিদ"
   },
   "ws.field.exception_assignment_id": {
    "type": "label",
    "terms": [],
    "EN": "Exception assignment",
-   "BN": "ব্যতিক্রম দায়িত্ব",
-   "ENG_BNG": "Exception assignment"
+   "BN": "ব্যতিক্রমের দায়িত্ব",
+   "ENG_BNG": "Exception assignment · ব্যতিক্রমের দায়িত্ব"
   },
   "ws.field.exit_case_id": {
    "type": "label",
    "terms": [],
    "EN": "Exit case",
-   "BN": "বিদায় ঘটনা",
-   "ENG_BNG": "Exit case"
+   "BN": "চাকরি ছাড়ার নথি",
+   "ENG_BNG": "Exit case · চাকরি ছাড়ার নথি"
   },
   "ws.field.exit_date": {
    "type": "label",
    "terms": [],
    "EN": "Exit date",
-   "BN": "বিদায় তারিখ",
-   "ENG_BNG": "Exit date"
+   "BN": "চাকরি ছাড়ার তারিখ",
+   "ENG_BNG": "Exit date · চাকরি ছাড়ার তারিখ"
   },
   "ws.field.expected_artifact_id": {
    "type": "label",
    "terms": [],
    "EN": "Expected artifact",
    "BN": "প্রত্যাশিত নথি",
-   "ENG_BNG": "Expected artifact"
+   "ENG_BNG": "Expected artifact · প্রত্যাশিত নথি"
   },
   "ws.field.expected_closure_digest": {
    "type": "label",
    "terms": [],
    "EN": "Expected closure digest",
-   "BN": "প্রত্যাশিত সমাপ্তি যাচাইচিহ্ন",
-   "ENG_BNG": "Expected closure digest"
+   "BN": "বন্ধের যাচাইচিহ্ন",
+   "ENG_BNG": "Expected closure digest · বন্ধের যাচাইচিহ্ন"
   },
   "ws.field.expected_content_hash": {
    "type": "label",
    "terms": [],
    "EN": "Expected content hash",
-   "BN": "প্রত্যাশিত বিষয় যাচাইচিহ্ন",
-   "ENG_BNG": "Expected content hash"
+   "BN": "প্রত্যাশিত বিষয়বস্তুর যাচাইচিহ্ন",
+   "ENG_BNG": "Expected content hash · প্রত্যাশিত বিষয়বস্তুর যাচাইচিহ্ন"
   },
   "ws.field.expected_current_graph_digest": {
    "type": "label",
    "terms": [],
    "EN": "Expected current graph digest",
-   "BN": "প্রত্যাশিত বর্তমান সম্পর্ক যাচাইচিহ্ন",
-   "ENG_BNG": "Expected current graph digest"
+   "BN": "বর্তমান সংযোগের যাচাইচিহ্ন",
+   "ENG_BNG": "Expected current graph digest · বর্তমান সংযোগের যাচাইচিহ্ন"
   },
   "ws.field.expected_folio_version": {
    "type": "label",
    "terms": [],
    "EN": "Expected folio version",
-   "BN": "প্রত্যাশিত পাতা সংস্করণ",
-   "ENG_BNG": "Expected folio version"
+   "BN": "প্রত্যাশিত খাতার সংস্করণ",
+   "ENG_BNG": "Expected folio version · প্রত্যাশিত খাতার সংস্করণ"
   },
   "ws.field.expected_hash": {
    "type": "label",
    "terms": [],
    "EN": "Expected hash",
    "BN": "প্রত্যাশিত যাচাইচিহ্ন",
-   "ENG_BNG": "Expected hash"
+   "ENG_BNG": "Expected hash · প্রত্যাশিত যাচাইচিহ্ন"
   },
   "ws.field.expected_request_version": {
    "type": "label",
    "terms": [],
    "EN": "Expected request version",
-   "BN": "প্রত্যাশিত অনুরোধ সংস্করণ",
-   "ENG_BNG": "Expected request version"
+   "BN": "অনুরোধের প্রত্যাশিত সংস্করণ",
+   "ENG_BNG": "Expected request version · অনুরোধের প্রত্যাশিত সংস্করণ"
   },
   "ws.field.expected_run_hash": {
    "type": "label",
    "terms": [],
    "EN": "Expected run hash",
-   "BN": "প্রত্যাশিত প্রয়োগ যাচাইচিহ্ন",
-   "ENG_BNG": "Expected run hash"
+   "BN": "প্রত্যাশিত ফলের যাচাইচিহ্ন",
+   "ENG_BNG": "Expected run hash · প্রত্যাশিত ফলের যাচাইচিহ্ন"
   },
   "ws.field.expected_scope_digest": {
    "type": "label",
    "terms": [],
    "EN": "Expected scope digest",
-   "BN": "প্রত্যাশিত পরিসর যাচাইচিহ্ন",
-   "ENG_BNG": "Expected scope digest"
+   "BN": "প্রত্যাশিত পরিধির যাচাইচিহ্ন",
+   "ENG_BNG": "Expected scope digest · প্রত্যাশিত পরিধির যাচাইচিহ্ন"
   },
   "ws.field.expense_evidence_ids": {
    "type": "label",
    "terms": [],
    "EN": "Expense evidence",
-   "BN": "ব্যয় প্রমাণ",
-   "ENG_BNG": "Expense evidence"
+   "BN": "ব্যয়ের প্রমাণ",
+   "ENG_BNG": "Expense evidence · ব্যয়ের প্রমাণ"
   },
   "ws.field.export_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Export receipt",
-   "BN": "রপ্তানি রসিদ",
-   "ENG_BNG": "Export receipt"
+   "BN": "রপ্তানির রসিদ",
+   "ENG_BNG": "Export receipt · রপ্তানির রসিদ"
   },
   "ws.field.external_namespace_key": {
    "type": "label",
    "terms": [],
    "EN": "External namespace",
-   "BN": "বাইরের ক্ষেত্র",
-   "ENG_BNG": "External namespace"
+   "BN": "বাইরের উৎস",
+   "ENG_BNG": "External namespace · বাইরের উৎস"
   },
   "ws.field.external_order_id": {
    "type": "label",
    "terms": [],
    "EN": "External order",
    "BN": "বাইরের অর্ডার",
-   "ENG_BNG": "External order"
+   "ENG_BNG": "External order · বাইরের অর্ডার"
   },
   "ws.field.external_ref": {
    "type": "label",
    "terms": [],
    "EN": "External",
-   "BN": "বাইরের",
-   "ENG_BNG": "External"
+   "BN": "বাইরের নথি",
+   "ENG_BNG": "External · বাইরের নথি"
   },
   "ws.field.family_key": {
    "type": "label",
    "terms": [],
    "EN": "Family",
    "BN": "পরিবার",
-   "ENG_BNG": "Family"
+   "ENG_BNG": "Family · পরিবার"
   },
   "ws.field.fault_key": {
    "type": "label",
    "terms": [],
    "EN": "Fault",
    "BN": "ত্রুটি",
-   "ENG_BNG": "Fault"
+   "ENG_BNG": "Fault · ত্রুটি"
   },
   "ws.field.fee": {
    "type": "label",
    "terms": [],
    "EN": "Fee",
    "BN": "মাশুল",
-   "ENG_BNG": "Fee"
+   "ENG_BNG": "Fee · মাশুল"
   },
   "ws.field.field_mode": {
    "type": "label",
    "terms": [],
    "EN": "Field mode",
-   "BN": "ঘর ধরন",
-   "ENG_BNG": "Field mode"
+   "BN": "তথ্যের ঘরের ধরন",
+   "ENG_BNG": "Field mode · তথ্যের ঘরের ধরন"
   },
   "ws.field.field_ref": {
    "type": "label",
    "terms": [],
    "EN": "Field",
-   "BN": "ঘর",
-   "ENG_BNG": "Field"
+   "BN": "তথ্যের ঘর",
+   "ENG_BNG": "Field · তথ্যের ঘর"
   },
   "ws.field.field_schema": {
    "type": "label",
    "terms": [],
    "EN": "Field schema",
-   "BN": "ঘর কাঠামো",
-   "ENG_BNG": "Field schema"
+   "BN": "ঘরের কাঠামো",
+   "ENG_BNG": "Field schema · ঘরের কাঠামো"
   },
   "ws.field.filter_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Filter version",
-   "BN": "বাছাই সংস্করণ",
-   "ENG_BNG": "Filter version"
+   "BN": "বাছাইয়ের নিয়মের সংস্করণ",
+   "ENG_BNG": "Filter version · বাছাইয়ের নিয়মের সংস্করণ"
   },
   "ws.field.filters": {
    "type": "label",
    "terms": [],
    "EN": "Filters",
-   "BN": "বাছাই",
-   "ENG_BNG": "Filters"
+   "BN": "বাছাইয়ের শর্ত",
+   "ENG_BNG": "Filters · বাছাইয়ের শর্ত"
   },
   "ws.field.final": {
    "type": "label",
    "terms": [],
    "EN": "Final",
-   "BN": "চূড়ান্ত",
-   "ENG_BNG": "Final"
+   "BN": "চূড়ান্ত কি না",
+   "ENG_BNG": "Final · চূড়ান্ত কি না"
   },
   "ws.field.fixture_id": {
    "type": "label",
    "terms": [],
    "EN": "Fixture",
-   "BN": "নমুনা",
-   "ENG_BNG": "Fixture"
+   "BN": "পরীক্ষার উপকরণ",
+   "ENG_BNG": "Fixture · পরীক্ষার উপকরণ"
   },
   "ws.field.fixture_key": {
    "type": "label",
    "terms": [],
    "EN": "Fixture",
-   "BN": "নমুনা",
-   "ENG_BNG": "Fixture"
+   "BN": "পরীক্ষার উপকরণের নাম",
+   "ENG_BNG": "Fixture · পরীক্ষার উপকরণের নাম"
   },
   "ws.field.folder_ref": {
    "type": "label",
    "terms": [],
    "EN": "Folder",
    "BN": "ফোল্ডার",
-   "ENG_BNG": "Folder"
+   "ENG_BNG": "Folder · ফোল্ডার"
   },
   "ws.field.folder_scope_id": {
    "type": "label",
    "terms": [],
    "EN": "Folder scope",
-   "BN": "ফোল্ডার পরিসর",
-   "ENG_BNG": "Folder scope"
+   "BN": "ফোল্ডারের পরিধি",
+   "ENG_BNG": "Folder scope · ফোল্ডারের পরিধি"
   },
   "ws.field.folio_id": {
    "type": "label",
    "terms": [],
    "EN": "Folio",
-   "BN": "পাতা",
-   "ENG_BNG": "Folio"
+   "BN": "খাতার পাতা",
+   "ENG_BNG": "Folio · খাতার পাতা"
   },
   "ws.field.forecast_id": {
    "type": "label",
    "terms": [],
    "EN": "Forecast",
    "BN": "পূর্বাভাস",
-   "ENG_BNG": "Forecast"
+   "ENG_BNG": "Forecast · পূর্বাভাস"
   },
   "ws.field.form_id": {
    "type": "label",
    "terms": [],
    "EN": "Form",
    "BN": "ফর্ম",
-   "ENG_BNG": "Form"
+   "ENG_BNG": "Form · ফর্ম"
   },
   "ws.field.format": {
    "type": "label",
    "terms": [],
    "EN": "Format",
-   "BN": "ধরন",
-   "ENG_BNG": "Format"
+   "BN": "বিন্যাস",
+   "ENG_BNG": "Format · বিন্যাস"
   },
   "ws.field.formula_ref": {
    "type": "label",
    "terms": [],
    "EN": "Formula",
    "BN": "সূত্র",
-   "ENG_BNG": "Formula"
+   "ENG_BNG": "Formula · সূত্র"
   },
   "ws.field.formula_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Formula version",
-   "BN": "সূত্র সংস্করণ",
-   "ENG_BNG": "Formula version"
+   "BN": "সূত্রের সংস্করণ",
+   "ENG_BNG": "Formula version · সূত্রের সংস্করণ"
   },
   "ws.field.from_custodian_id": {
    "type": "label",
    "terms": [],
    "EN": "From custodian",
-   "BN": "উৎস জিম্মাদার",
-   "ENG_BNG": "From custodian"
+   "BN": "যাঁর জিম্মা থেকে",
+   "ENG_BNG": "From custodian · যাঁর জিম্মা থেকে"
   },
   "ws.field.from_location_id": {
    "type": "label",
    "terms": [],
    "EN": "From location",
-   "BN": "উৎস স্থান",
-   "ENG_BNG": "From location"
+   "BN": "যেখান থেকে",
+   "ENG_BNG": "From location · যেখান থেকে"
   },
   "ws.field.from_year": {
    "type": "label",
    "terms": [],
    "EN": "From year",
-   "BN": "উৎস বছর",
-   "ENG_BNG": "From year"
+   "BN": "শুরুর বছর",
+   "ENG_BNG": "From year · শুরুর বছর"
   },
   "ws.field.fund_id": {
    "type": "label",
    "terms": [],
    "EN": "Fund",
    "BN": "তহবিল",
-   "ENG_BNG": "Fund"
+   "ENG_BNG": "Fund · তহবিল"
   },
   "ws.field.fx_rate_id": {
    "type": "label",
    "terms": [],
    "EN": "Fx rate",
-   "BN": "বিনিময় হার",
-   "ENG_BNG": "Fx rate"
+   "BN": "মুদ্রা বিনিময় হার",
+   "ENG_BNG": "Fx rate · মুদ্রা বিনিময় হার"
   },
   "ws.field.fx_rate_ids": {
    "type": "label",
    "terms": [],
    "EN": "Fx rate",
-   "BN": "বিনিময় হার",
-   "ENG_BNG": "Fx rate"
+   "BN": "মুদ্রা বিনিময় হারগুলো",
+   "ENG_BNG": "Fx rate · মুদ্রা বিনিময় হারগুলো"
   },
   "ws.field.gate_ids": {
    "type": "label",
    "terms": [],
    "EN": "Gate",
-   "BN": "যাচাই",
-   "ENG_BNG": "Gate"
+   "BN": "যাচাইয়ের ধাপ",
+   "ENG_BNG": "Gate · যাচাইয়ের ধাপ"
   },
   "ws.field.goal_version_ref": {
    "type": "label",
    "terms": [],
    "EN": "Goal version",
-   "BN": "লক্ষ্য সংস্করণ",
-   "ENG_BNG": "Goal version"
+   "BN": "লক্ষ্যের সংস্করণ",
+   "ENG_BNG": "Goal version · লক্ষ্যের সংস্করণ"
   },
   "ws.field.grace_minutes": {
    "type": "label",
    "terms": [],
    "EN": "Grace minutes",
-   "BN": "ছাড় মিনিট",
-   "ENG_BNG": "Grace minutes"
+   "BN": "বাড়তি সময় মিনিটে",
+   "ENG_BNG": "Grace minutes · বাড়তি সময় মিনিটে"
   },
   "ws.field.grade": {
    "type": "label",
    "terms": [],
    "EN": "Grade",
-   "BN": "শ্রেণি",
-   "ENG_BNG": "Grade"
+   "BN": "মান",
+   "ENG_BNG": "Grade · মান"
   },
   "ws.field.gross": {
    "type": "label",
    "terms": [],
    "EN": "Gross",
    "BN": "মোট",
-   "ENG_BNG": "Gross"
+   "ENG_BNG": "Gross · মোট"
   },
   "ws.field.group_id": {
    "type": "label",
    "terms": [],
    "EN": "Group",
    "BN": "দল",
-   "ENG_BNG": "Group"
+   "ENG_BNG": "Group · দল"
   },
   "ws.field.grower_party_id": {
    "type": "label",
    "terms": [],
    "EN": "Grower party",
-   "BN": "উৎপাদক পক্ষ",
-   "ENG_BNG": "Grower party"
+   "BN": "চাষি",
+   "ENG_BNG": "Grower party · চাষি"
   },
   "ws.field.guest_count": {
    "type": "label",
    "terms": [],
    "EN": "Guest count",
-   "BN": "অতিথি গণনা",
-   "ENG_BNG": "Guest count"
+   "BN": "অতিথি সংখ্যা",
+   "ENG_BNG": "Guest count · অতিথি সংখ্যা"
   },
   "ws.field.guide_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Guide version",
-   "BN": "নির্দেশিকা সংস্করণ",
-   "ENG_BNG": "Guide version"
+   "BN": "নির্দেশিকার সংস্করণ",
+   "ENG_BNG": "Guide version · নির্দেশিকার সংস্করণ"
   },
   "ws.field.handler_key": {
    "type": "label",
    "terms": [],
    "EN": "Handler",
-   "BN": "প্রক্রিয়া",
-   "ENG_BNG": "Handler"
+   "BN": "কাজ পরিচালনার নিয়ম",
+   "ENG_BNG": "Handler · কাজ পরিচালনার নিয়ম"
   },
   "ws.field.headcount": {
    "type": "label",
    "terms": [],
    "EN": "Headcount",
-   "BN": "কর্মীসংখ্যা",
-   "ENG_BNG": "Headcount"
+   "BN": "লোকসংখ্যা",
+   "ENG_BNG": "Headcount · লোকসংখ্যা"
   },
   "ws.field.hold_id": {
    "type": "label",
    "terms": [],
    "EN": "Hold",
-   "BN": "স্থগিত",
-   "ENG_BNG": "Hold"
+   "BN": "স্থগিতের নথি",
+   "ENG_BNG": "Hold · স্থগিতের নথি"
   },
   "ws.field.hold_kind": {
    "type": "label",
    "terms": [],
    "EN": "Hold kind",
-   "BN": "স্থগিত ধরন",
-   "ENG_BNG": "Hold kind"
+   "BN": "স্থগিতের ধরন",
+   "ENG_BNG": "Hold kind · স্থগিতের ধরন"
   },
   "ws.field.holiday_dates_ref": {
    "type": "label",
    "terms": [],
    "EN": "Holiday dates",
-   "BN": "ছুটি তারিখ",
-   "ENG_BNG": "Holiday dates"
+   "BN": "ছুটির তারিখের তালিকা",
+   "ENG_BNG": "Holiday dates · ছুটির তারিখের তালিকা"
   },
   "ws.field.idempotency_key": {
    "type": "label",
    "terms": [],
-   "EN": "Idempotency",
-   "BN": "পুনরাবৃত্তি রোধ",
-   "ENG_BNG": "Idempotency"
+   "EN": "Duplicate prevention reference",
+   "BN": "একই কাজ দুবার ঠেকানোর সংকেত",
+   "ENG_BNG": "Duplicate prevention reference · একই কাজ দুবার ঠেকানোর সংকেত"
   },
   "ws.field.impact_preview_id": {
    "type": "label",
    "terms": [],
    "EN": "Impact preview",
-   "BN": "প্রভাব প্রিভিউ",
-   "ENG_BNG": "Impact preview"
+   "BN": "প্রভাবের পূর্বরূপ",
+   "ENG_BNG": "Impact preview · প্রভাবের পূর্বরূপ"
   },
   "ws.field.incoterm": {
    "type": "label",
    "terms": [],
    "EN": "Incoterm",
-   "BN": "বাণিজ্যশর্ত",
-   "ENG_BNG": "Incoterm"
+   "BN": "আন্তর্জাতিক বাণিজ্যের শর্ত",
+   "ENG_BNG": "Incoterm · আন্তর্জাতিক বাণিজ্যের শর্ত"
   },
   "ws.field.input_cutoff": {
    "type": "label",
    "terms": [],
    "EN": "Input cutoff",
-   "BN": "উপকরণ শেষসীমা",
-   "ENG_BNG": "Input cutoff"
+   "BN": "তথ্য নেওয়ার শেষ সময়",
+   "ENG_BNG": "Input cutoff · তথ্য নেওয়ার শেষ সময়"
   },
   "ws.field.input_lines": {
    "type": "label",
    "terms": [],
    "EN": "Input lines",
-   "BN": "উপকরণ সারি",
-   "ENG_BNG": "Input lines"
+   "BN": "উপকরণের বিবরণ",
+   "ENG_BNG": "Input lines · উপকরণের বিবরণ"
   },
   "ws.field.input_movement_ids": {
    "type": "label",
    "terms": [],
    "EN": "Input movement",
-   "BN": "উপকরণ চলাচল",
-   "ENG_BNG": "Input movement"
+   "BN": "উপকরণ স্থানান্তরের নথি",
+   "ENG_BNG": "Input movement · উপকরণ স্থানান্তরের নথি"
   },
   "ws.field.input_refs": {
    "type": "label",
    "terms": [],
    "EN": "Input",
-   "BN": "উপকরণ",
-   "ENG_BNG": "Input"
+   "BN": "উপকরণের নথি",
+   "ENG_BNG": "Input · উপকরণের নথি"
   },
   "ws.field.inspection_evidence_ids": {
    "type": "label",
    "terms": [],
    "EN": "Inspection evidence",
-   "BN": "পরিদর্শন প্রমাণ",
-   "ENG_BNG": "Inspection evidence"
+   "BN": "পরিদর্শনের প্রমাণ",
+   "ENG_BNG": "Inspection evidence · পরিদর্শনের প্রমাণ"
   },
   "ws.field.inspection_id": {
    "type": "label",
    "terms": [],
    "EN": "Inspection",
    "BN": "পরিদর্শন",
-   "ENG_BNG": "Inspection"
+   "ENG_BNG": "Inspection · পরিদর্শন"
   },
   "ws.field.instrument_kind": {
    "type": "label",
    "terms": [],
    "EN": "Instrument kind",
-   "BN": "মাধ্যম ধরন",
-   "ENG_BNG": "Instrument kind"
+   "BN": "লেনদেনের মাধ্যম",
+   "ENG_BNG": "Instrument kind · লেনদেনের মাধ্যম"
   },
   "ws.field.intent_id": {
    "type": "label",
    "terms": [],
    "EN": "Intent",
    "BN": "উদ্দেশ্য",
-   "ENG_BNG": "Intent"
+   "ENG_BNG": "Intent · উদ্দেশ্য"
   },
   "ws.field.intent_key": {
    "type": "label",
    "terms": [],
    "EN": "Intent",
-   "BN": "উদ্দেশ্য",
-   "ENG_BNG": "Intent"
+   "BN": "উদ্দেশ্যের নাম",
+   "ENG_BNG": "Intent · উদ্দেশ্যের নাম"
   },
   "ws.field.intent_kind": {
    "type": "label",
    "terms": [],
    "EN": "Intent kind",
-   "BN": "উদ্দেশ্য ধরন",
-   "ENG_BNG": "Intent kind"
+   "BN": "উদ্দেশ্যের ধরন",
+   "ENG_BNG": "Intent kind · উদ্দেশ্যের ধরন"
   },
   "ws.field.interval_end": {
    "type": "label",
    "terms": [],
    "EN": "Interval end",
-   "BN": "বিরতি শেষ",
-   "ENG_BNG": "Interval end"
+   "BN": "সময়সীমার শেষ",
+   "ENG_BNG": "Interval end · সময়সীমার শেষ"
   },
   "ws.field.interval_id": {
    "type": "label",
    "terms": [],
    "EN": "Interval",
-   "BN": "বিরতি",
-   "ENG_BNG": "Interval"
+   "BN": "সময়সীমা",
+   "ENG_BNG": "Interval · সময়সীমা"
   },
   "ws.field.interval_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Interval rule",
-   "BN": "বিরতি নিয়ম",
-   "ENG_BNG": "Interval rule"
+   "BN": "ব্যবধানের নিয়ম",
+   "ENG_BNG": "Interval rule · ব্যবধানের নিয়ম"
   },
   "ws.field.interval_start": {
    "type": "label",
    "terms": [],
    "EN": "Interval start",
-   "BN": "বিরতি শুরু",
-   "ENG_BNG": "Interval start"
+   "BN": "সময়সীমার শুরু",
+   "ENG_BNG": "Interval start · সময়সীমার শুরু"
   },
   "ws.field.invoice_basis_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Invoice basis version",
-   "BN": "চালান ভিত্তি সংস্করণ",
-   "ENG_BNG": "Invoice basis version"
+   "BN": "বিলের ভিত্তির সংস্করণ",
+   "ENG_BNG": "Invoice basis version · বিলের ভিত্তির সংস্করণ"
   },
   "ws.field.invoice_date": {
    "type": "label",
    "terms": [],
    "EN": "Invoice date",
-   "BN": "চালান তারিখ",
-   "ENG_BNG": "Invoice date"
+   "BN": "বিলের তারিখ",
+   "ENG_BNG": "Invoice date · বিলের তারিখ"
   },
   "ws.field.invoice_key": {
    "type": "label",
    "terms": [],
    "EN": "Invoice",
-   "BN": "চালান",
-   "ENG_BNG": "Invoice"
+   "BN": "বিলের পরিচয়",
+   "ENG_BNG": "Invoice · বিলের পরিচয়"
   },
   "ws.field.invoice_lines": {
    "type": "label",
    "terms": [],
    "EN": "Invoice lines",
-   "BN": "চালান সারি",
-   "ENG_BNG": "Invoice lines"
+   "BN": "বিলের বিবরণ",
+   "ENG_BNG": "Invoice lines · বিলের বিবরণ"
   },
   "ws.field.invoice_number": {
    "type": "label",
    "terms": [],
    "EN": "Invoice number",
-   "BN": "চালান নম্বর",
-   "ENG_BNG": "Invoice number"
+   "BN": "বিল নম্বর",
+   "ENG_BNG": "Invoice number · বিল নম্বর"
   },
   "ws.field.invoice_reconciliation_id": {
    "type": "label",
    "terms": [],
    "EN": "Invoice reconciliation",
-   "BN": "চালান মিল",
-   "ENG_BNG": "Invoice reconciliation"
+   "BN": "বিল মেলানোর নথি",
+   "ENG_BNG": "Invoice reconciliation · বিল মেলানোর নথি"
   },
   "ws.field.isolated_target_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Isolated target evidence",
-   "BN": "আলাদা লক্ষ্য প্রমাণ",
-   "ENG_BNG": "Isolated target evidence"
+   "BN": "আলাদা গন্তব্যের প্রমাণ",
+   "ENG_BNG": "Isolated target evidence · আলাদা গন্তব্যের প্রমাণ"
   },
   "ws.field.issue_id": {
    "type": "label",
    "terms": [],
    "EN": "Issue",
-   "BN": "ইস্যু",
-   "ENG_BNG": "Issue"
+   "BN": "ছাড়ের নথি",
+   "ENG_BNG": "Issue · ছাড়ের নথি"
   },
   "ws.field.issue_ref": {
    "type": "label",
    "terms": [],
    "EN": "Issue",
-   "BN": "ইস্যু",
-   "ENG_BNG": "Issue"
+   "BN": "পণ্য ছাড়ের নথি",
+   "ENG_BNG": "Issue · পণ্য ছাড়ের নথি"
   },
   "ws.field.issued_at": {
    "type": "label",
    "terms": [],
    "EN": "Issued at",
-   "BN": "জারি সময়",
-   "ENG_BNG": "Issued at"
+   "BN": "ইস্যুর সময়",
+   "ENG_BNG": "Issued at · ইস্যুর সময়"
   },
   "ws.field.issuer_entity_id": {
    "type": "label",
    "terms": [],
    "EN": "Issuer entity",
-   "BN": "ইস্যুকারী প্রতিষ্ঠান",
-   "ENG_BNG": "Issuer entity"
+   "BN": "প্রদানকারী প্রতিষ্ঠান",
+   "ENG_BNG": "Issuer entity · প্রদানকারী প্রতিষ্ঠান"
   },
   "ws.field.issuer_ref": {
    "type": "label",
    "terms": [],
    "EN": "Issuer",
-   "BN": "ইস্যুকারী",
-   "ENG_BNG": "Issuer"
+   "BN": "প্রদানকারী",
+   "ENG_BNG": "Issuer · প্রদানকারী"
   },
   "ws.field.item_bindings": {
    "type": "label",
    "terms": [],
    "EN": "Item bindings",
-   "BN": "পণ্য সংযোগ",
-   "ENG_BNG": "Item bindings"
+   "BN": "সংশ্লিষ্ট পণ্য",
+   "ENG_BNG": "Item bindings · সংশ্লিষ্ট পণ্য"
   },
   "ws.field.item_ids": {
    "type": "label",
    "terms": [],
    "EN": "Item",
-   "BN": "পণ্য",
-   "ENG_BNG": "Item"
+   "BN": "পণ্যগুলো",
+   "ENG_BNG": "Item · পণ্যগুলো"
   },
   "ws.field.job_code": {
    "type": "label",
    "terms": [],
    "EN": "Job code",
-   "BN": "কাজ সংকেত",
-   "ENG_BNG": "Job code"
+   "BN": "কাজের সংকেত",
+   "ENG_BNG": "Job code · কাজের সংকেত"
   },
   "ws.field.job_id": {
    "type": "label",
    "terms": [],
    "EN": "Job",
    "BN": "কাজ",
-   "ENG_BNG": "Job"
+   "ENG_BNG": "Job · কাজ"
   },
   "ws.field.join_date": {
    "type": "label",
    "terms": [],
    "EN": "Join date",
-   "BN": "যোগদান তারিখ",
-   "ENG_BNG": "Join date"
+   "BN": "যোগদানের তারিখ",
+   "ENG_BNG": "Join date · যোগদানের তারিখ"
   },
   "ws.field.join_date_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Join date evidence",
-   "BN": "যোগদান তারিখ প্রমাণ",
-   "ENG_BNG": "Join date evidence"
+   "BN": "যোগদানের প্রমাণ",
+   "ENG_BNG": "Join date evidence · যোগদানের প্রমাণ"
   },
   "ws.field.journal_id": {
    "type": "label",
    "terms": [],
    "EN": "Journal",
    "BN": "জাবেদা",
-   "ENG_BNG": "Journal"
+   "ENG_BNG": "Journal · জাবেদা"
   },
   "ws.field.jurisdiction": {
    "type": "label",
    "terms": [],
    "EN": "Jurisdiction",
-   "BN": "এখতিয়ার",
-   "ENG_BNG": "Jurisdiction"
+   "BN": "আইনি এলাকা",
+   "ENG_BNG": "Jurisdiction · আইনি এলাকা"
   },
   "ws.field.key": {
    "type": "label",
    "terms": [],
    "EN": "Key",
-   "BN": "পরিচিতি",
-   "ENG_BNG": "Key"
+   "BN": "পরিচয়",
+   "ENG_BNG": "Key · পরিচয়"
   },
   "ws.field.key_ref": {
    "type": "label",
    "terms": [],
    "EN": "Key",
-   "BN": "পরিচিতি",
-   "ENG_BNG": "Key"
+   "BN": "পরিচয়ের নথি",
+   "ENG_BNG": "Key · পরিচয়ের নথি"
   },
   "ws.field.kitchen_scope_id": {
    "type": "label",
    "terms": [],
    "EN": "Kitchen scope",
-   "BN": "রান্নাঘর পরিসর",
-   "ENG_BNG": "Kitchen scope"
+   "BN": "রান্নাঘরের পরিধি",
+   "ENG_BNG": "Kitchen scope · রান্নাঘরের পরিধি"
   },
   "ws.field.lane_key": {
    "type": "label",
    "terms": [],
    "EN": "Lane",
-   "BN": "ধারা",
-   "ENG_BNG": "Lane"
+   "BN": "কাজের বিভাগ",
+   "ENG_BNG": "Lane · কাজের বিভাগ"
   },
   "ws.field.latest_trace_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Latest trace receipt",
-   "BN": "সর্বশেষ অনুসরণ রসিদ",
-   "ENG_BNG": "Latest trace receipt"
+   "BN": "সর্বশেষ অনুসন্ধানের রসিদ",
+   "ENG_BNG": "Latest trace receipt · সর্বশেষ অনুসন্ধানের রসিদ"
   },
   "ws.field.layout_definition": {
    "type": "label",
    "terms": [],
    "EN": "Layout definition",
-   "BN": "বিন্যাস সংজ্ঞা",
-   "ENG_BNG": "Layout definition"
+   "BN": "বিন্যাসের বিবরণ",
+   "ENG_BNG": "Layout definition · বিন্যাসের বিবরণ"
   },
   "ws.field.lead_id": {
    "type": "label",
    "terms": [],
    "EN": "Lead",
    "BN": "সম্ভাব্য ক্রেতা",
-   "ENG_BNG": "Lead"
+   "ENG_BNG": "Lead · সম্ভাব্য ক্রেতা"
   },
   "ws.field.leave_balance_ref": {
    "type": "label",
    "terms": [],
    "EN": "Leave balance",
-   "BN": "ছুটি জের",
-   "ENG_BNG": "Leave balance"
+   "BN": "ছুটির জের",
+   "ENG_BNG": "Leave balance · ছুটির জের"
   },
   "ws.field.leave_entry_id": {
    "type": "label",
    "terms": [],
    "EN": "Leave entry",
-   "BN": "ছুটি এন্ট্রি",
-   "ENG_BNG": "Leave entry"
+   "BN": "ছুটির নথি",
+   "ENG_BNG": "Leave entry · ছুটির নথি"
   },
   "ws.field.leave_kind": {
    "type": "label",
    "terms": [],
    "EN": "Leave kind",
-   "BN": "ছুটি ধরন",
-   "ENG_BNG": "Leave kind"
+   "BN": "ছুটির ধরন",
+   "ENG_BNG": "Leave kind · ছুটির ধরন"
   },
   "ws.field.leave_policy_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Leave policy version",
-   "BN": "ছুটি নীতি সংস্করণ",
-   "ENG_BNG": "Leave policy version"
+   "BN": "ছুটির নীতির সংস্করণ",
+   "ENG_BNG": "Leave policy version · ছুটির নীতির সংস্করণ"
   },
   "ws.field.leave_type": {
    "type": "label",
    "terms": [],
    "EN": "Leave type",
-   "BN": "ছুটি ধরন",
-   "ENG_BNG": "Leave type"
+   "BN": "ছুটির ধরন",
+   "ENG_BNG": "Leave type · ছুটির ধরন"
   },
   "ws.field.leave_type_id": {
    "type": "label",
    "terms": [],
    "EN": "Leave type",
-   "BN": "ছুটি ধরন",
-   "ENG_BNG": "Leave type"
+   "BN": "ছুটির শ্রেণি",
+   "ENG_BNG": "Leave type · ছুটির শ্রেণি"
   },
   "ws.field.left_open_item_id": {
    "type": "label",
    "terms": [],
    "EN": "Left open item",
-   "BN": "বাম খোলা পণ্য",
-   "ENG_BNG": "Left open item"
+   "BN": "বাম পাশের বকেয়া",
+   "ENG_BNG": "Left open item · বাম পাশের বকেয়া"
   },
   "ws.field.legacy_id": {
    "type": "label",
    "terms": [],
    "EN": "Legacy",
-   "BN": "পুরোনো",
-   "ENG_BNG": "Legacy"
+   "BN": "আগের ব্যবস্থার পরিচয়",
+   "ENG_BNG": "Legacy · আগের ব্যবস্থার পরিচয়"
   },
   "ws.field.legacy_key": {
    "type": "label",
    "terms": [],
    "EN": "Legacy",
-   "BN": "পুরোনো",
-   "ENG_BNG": "Legacy"
+   "BN": "আগের সংকেত",
+   "ENG_BNG": "Legacy · আগের সংকেত"
   },
   "ws.field.legacy_namespace": {
    "type": "label",
    "terms": [],
    "EN": "Legacy namespace",
-   "BN": "পুরোনো ক্ষেত্র",
-   "ENG_BNG": "Legacy namespace"
+   "BN": "আগের উৎস",
+   "ENG_BNG": "Legacy namespace · আগের উৎস"
   },
   "ws.field.liability_ids": {
    "type": "label",
    "terms": [],
    "EN": "Liability",
-   "BN": "দায়",
-   "ENG_BNG": "Liability"
+   "BN": "দায়গুলো",
+   "ENG_BNG": "Liability · দায়গুলো"
   },
   "ws.field.lines": {
    "type": "label",
    "terms": [],
    "EN": "Lines",
-   "BN": "সারি",
-   "ENG_BNG": "Lines"
+   "BN": "বিবরণ",
+   "ENG_BNG": "Lines · বিবরণ"
   },
   "ws.field.link_id": {
    "type": "label",
    "terms": [],
    "EN": "Link",
    "BN": "সংযোগ",
-   "ENG_BNG": "Link"
+   "ENG_BNG": "Link · সংযোগ"
   },
   "ws.field.logo_object_id": {
    "type": "label",
    "terms": [],
    "EN": "Logo object",
-   "BN": "লোগো বিষয়",
-   "ENG_BNG": "Logo object"
+   "BN": "লোগো",
+   "ENG_BNG": "Logo object · লোগো"
   },
   "ws.field.loss_lines": {
    "type": "label",
    "terms": [],
    "EN": "Loss lines",
-   "BN": "ক্ষতি সারি",
-   "ENG_BNG": "Loss lines"
+   "BN": "ক্ষতির বিবরণ",
+   "ENG_BNG": "Loss lines · ক্ষতির বিবরণ"
   },
   "ws.field.lot_ids": {
    "type": "label",
    "terms": [],
    "EN": "Lot",
-   "BN": "লট",
-   "ENG_BNG": "Lot"
+   "BN": "লটগুলো",
+   "ENG_BNG": "Lot · লটগুলো"
   },
   "ws.field.maintenance_kind": {
    "type": "label",
    "terms": [],
    "EN": "Maintenance kind",
-   "BN": "রক্ষণাবেক্ষণ ধরন",
-   "ENG_BNG": "Maintenance kind"
+   "BN": "রক্ষণাবেক্ষণের ধরন",
+   "ENG_BNG": "Maintenance kind · রক্ষণাবেক্ষণের ধরন"
   },
   "ws.field.maintenance_order_id": {
    "type": "label",
    "terms": [],
    "EN": "Maintenance order",
-   "BN": "রক্ষণাবেক্ষণ অর্ডার",
-   "ENG_BNG": "Maintenance order"
+   "BN": "রক্ষণাবেক্ষণের আদেশ",
+   "ENG_BNG": "Maintenance order · রক্ষণাবেক্ষণের আদেশ"
   },
   "ws.field.maintenance_ref": {
    "type": "label",
    "terms": [],
    "EN": "Maintenance",
-   "BN": "রক্ষণাবেক্ষণ",
-   "ENG_BNG": "Maintenance"
+   "BN": "রক্ষণাবেক্ষণের নথি",
+   "ENG_BNG": "Maintenance · রক্ষণাবেক্ষণের নথি"
   },
   "ws.field.manifest_hash": {
    "type": "label",
    "terms": [],
    "EN": "Manifest hash",
-   "BN": "বিবরণী যাচাইচিহ্ন",
-   "ENG_BNG": "Manifest hash"
+   "BN": "তালিকার যাচাইচিহ্ন",
+   "ENG_BNG": "Manifest hash · তালিকার যাচাইচিহ্ন"
   },
   "ws.field.mapping_artifact_id": {
    "type": "label",
    "terms": [],
    "EN": "Mapping artifact",
-   "BN": "মিল নথি",
-   "ENG_BNG": "Mapping artifact"
+   "BN": "তথ্য মেলানোর নথি",
+   "ENG_BNG": "Mapping artifact · তথ্য মেলানোর নথি"
   },
   "ws.field.marketing_rule_id": {
    "type": "label",
    "terms": [],
    "EN": "Marketing rule",
-   "BN": "বিপণন নিয়ম",
-   "ENG_BNG": "Marketing rule"
+   "BN": "বিপণনের নিয়ম",
+   "ENG_BNG": "Marketing rule · বিপণনের নিয়ম"
   },
   "ws.field.marketing_rule_version_ref": {
    "type": "label",
    "terms": [],
    "EN": "Marketing rule version",
-   "BN": "বিপণন নিয়ম সংস্করণ",
-   "ENG_BNG": "Marketing rule version"
+   "BN": "বিপণনের নিয়মের সংস্করণ",
+   "ENG_BNG": "Marketing rule version · বিপণনের নিয়মের সংস্করণ"
   },
   "ws.field.match_ids": {
    "type": "label",
    "terms": [],
    "EN": "Match",
-   "BN": "মিল",
-   "ENG_BNG": "Match"
+   "BN": "মেলানো নথি",
+   "ENG_BNG": "Match · মেলানো নথি"
   },
   "ws.field.maturity_date": {
    "type": "label",
    "terms": [],
    "EN": "Maturity date",
-   "BN": "মেয়াদপূর্তি তারিখ",
-   "ENG_BNG": "Maturity date"
+   "BN": "মেয়াদপূর্তির তারিখ",
+   "ENG_BNG": "Maturity date · মেয়াদপূর্তির তারিখ"
   },
   "ws.field.measured_qty": {
    "type": "label",
    "terms": [],
    "EN": "Measured qty",
-   "BN": "পরিমাপকৃত পরিমাণ",
-   "ENG_BNG": "Measured qty"
+   "BN": "মাপা পরিমাণ",
+   "ENG_BNG": "Measured qty · মাপা পরিমাণ"
   },
   "ws.field.measurement_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Measurement evidence",
-   "BN": "পরিমাপ প্রমাণ",
-   "ENG_BNG": "Measurement evidence"
+   "BN": "পরিমাপের প্রমাণ",
+   "ENG_BNG": "Measurement evidence · পরিমাপের প্রমাণ"
   },
   "ws.field.menu_key": {
    "type": "label",
    "terms": [],
    "EN": "Menu",
    "BN": "মেনু",
-   "ENG_BNG": "Menu"
+   "ENG_BNG": "Menu · মেনু"
   },
   "ws.field.meter_key": {
    "type": "label",
    "terms": [],
    "EN": "Meter",
    "BN": "মিটার",
-   "ENG_BNG": "Meter"
+   "ENG_BNG": "Meter · মিটার"
   },
   "ws.field.method_definition_id": {
    "type": "label",
    "terms": [],
    "EN": "Method definition",
-   "BN": "পদ্ধতি সংজ্ঞা",
-   "ENG_BNG": "Method definition"
+   "BN": "পদ্ধতির বিবরণ",
+   "ENG_BNG": "Method definition · পদ্ধতির বিবরণ"
   },
   "ws.field.method_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Method version",
-   "BN": "পদ্ধতি সংস্করণ",
-   "ENG_BNG": "Method version"
+   "BN": "পদ্ধতির সংস্করণ",
+   "ENG_BNG": "Method version · পদ্ধতির সংস্করণ"
   },
   "ws.field.metric_key": {
    "type": "label",
    "terms": [],
    "EN": "Metric",
    "BN": "সূচক",
-   "ENG_BNG": "Metric"
+   "ENG_BNG": "Metric · সূচক"
   },
   "ws.field.metric_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Metric version",
-   "BN": "সূচক সংস্করণ",
-   "ENG_BNG": "Metric version"
+   "BN": "সূচকের সংস্করণ",
+   "ENG_BNG": "Metric version · সূচকের সংস্করণ"
   },
   "ws.field.migration_version": {
    "type": "label",
    "terms": [],
    "EN": "Migration version",
-   "BN": "স্থানান্তর সংস্করণ",
-   "ENG_BNG": "Migration version"
+   "BN": "তথ্য স্থানান্তরের সংস্করণ",
+   "ENG_BNG": "Migration version · তথ্য স্থানান্তরের সংস্করণ"
   },
   "ws.field.milestone_id": {
    "type": "label",
    "terms": [],
    "EN": "Milestone",
-   "BN": "ধাপ",
-   "ENG_BNG": "Milestone"
+   "BN": "প্রকল্পের ধাপ",
+   "ENG_BNG": "Milestone · প্রকল্পের ধাপ"
   },
   "ws.field.milestone_ref": {
    "type": "label",
    "terms": [],
    "EN": "Milestone",
-   "BN": "ধাপ",
-   "ENG_BNG": "Milestone"
+   "BN": "ধাপের নথি",
+   "ENG_BNG": "Milestone · ধাপের নথি"
   },
   "ws.field.minutes": {
    "type": "label",
    "terms": [],
    "EN": "Minutes",
    "BN": "মিনিট",
-   "ENG_BNG": "Minutes"
+   "ENG_BNG": "Minutes · মিনিট"
   },
   "ws.field.missing_handler_keys": {
    "type": "label",
    "terms": [],
    "EN": "Missing handler keys",
-   "BN": "অনুপস্থিত প্রক্রিয়া পরিচিতি",
-   "ENG_BNG": "Missing handler keys"
+   "BN": "অনুপস্থিত পরিচালনার নিয়ম",
+   "ENG_BNG": "Missing handler keys · অনুপস্থিত পরিচালনার নিয়ম"
   },
   "ws.field.mode": {
    "type": "label",
    "terms": [],
    "EN": "Mode",
-   "BN": "ধরন",
-   "ENG_BNG": "Mode"
+   "BN": "পদ্ধতি",
+   "ENG_BNG": "Mode · পদ্ধতি"
   },
   "ws.field.modifier_ref": {
    "type": "label",
    "terms": [],
    "EN": "Modifier",
-   "BN": "পরিবর্তনকারী",
-   "ENG_BNG": "Modifier"
+   "BN": "পরিবর্তনের নথি",
+   "ENG_BNG": "Modifier · পরিবর্তনের নথি"
   },
   "ws.field.modifier_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Modifier version",
-   "BN": "পরিবর্তনকারী সংস্করণ",
-   "ENG_BNG": "Modifier version"
+   "BN": "পরিবর্তনের সংস্করণ",
+   "ENG_BNG": "Modifier version · পরিবর্তনের সংস্করণ"
   },
   "ws.field.monitor_at": {
    "type": "label",
    "terms": [],
    "EN": "Monitor at",
-   "BN": "নজরদারি সময়",
-   "ENG_BNG": "Monitor at"
+   "BN": "পর্যবেক্ষণের সময়",
+   "ENG_BNG": "Monitor at · পর্যবেক্ষণের সময়"
   },
   "ws.field.monthly_cost": {
    "type": "label",
    "terms": [],
    "EN": "Monthly cost",
    "BN": "মাসিক খরচ",
-   "ENG_BNG": "Monthly cost"
+   "ENG_BNG": "Monthly cost · মাসিক খরচ"
   },
   "ws.field.needed_at": {
    "type": "label",
    "terms": [],
    "EN": "Needed at",
-   "BN": "প্রয়োজনীয় সময়",
-   "ENG_BNG": "Needed at"
+   "BN": "কখন প্রয়োজন",
+   "ENG_BNG": "Needed at · কখন প্রয়োজন"
   },
   "ws.field.net": {
    "type": "label",
    "terms": [],
    "EN": "Net",
-   "BN": "নিট",
-   "ENG_BNG": "Net"
+   "BN": "নিট পরিমাণ",
+   "ENG_BNG": "Net · নিট পরিমাণ"
   },
   "ws.field.note_ref": {
    "type": "label",
    "terms": [],
    "EN": "Note",
-   "BN": "নোট",
-   "ENG_BNG": "Note"
+   "BN": "মন্তব্যের নথি",
+   "ENG_BNG": "Note · মন্তব্যের নথি"
   },
   "ws.field.object_refs": {
    "type": "label",
    "terms": [],
    "EN": "Object",
-   "BN": "বিষয়",
-   "ENG_BNG": "Object"
+   "BN": "সংশ্লিষ্ট বস্তু",
+   "ENG_BNG": "Object · সংশ্লিষ্ট বস্তু"
   },
   "ws.field.obligation_id": {
    "type": "label",
    "terms": [],
    "EN": "Obligation",
-   "BN": "বাধ্যবাধকতা",
-   "ENG_BNG": "Obligation"
+   "BN": "দায়বদ্ধতা",
+   "ENG_BNG": "Obligation · দায়বদ্ধতা"
   },
   "ws.field.observations": {
    "type": "label",
    "terms": [],
    "EN": "Observations",
    "BN": "পর্যবেক্ষণ",
-   "ENG_BNG": "Observations"
+   "ENG_BNG": "Observations · পর্যবেক্ষণ"
   },
   "ws.field.observer_id": {
    "type": "label",
    "terms": [],
    "EN": "Observer",
    "BN": "পর্যবেক্ষক",
-   "ENG_BNG": "Observer"
+   "ENG_BNG": "Observer · পর্যবেক্ষক"
   },
   "ws.field.odometer": {
    "type": "label",
    "terms": [],
    "EN": "Odometer",
-   "BN": "দূরত্ব",
-   "ENG_BNG": "Odometer"
+   "BN": "চলা দূরত্ব",
+   "ENG_BNG": "Odometer · চলা দূরত্ব"
   },
   "ws.field.offer_terms_digest": {
    "type": "label",
    "terms": [],
    "EN": "Offer terms digest",
-   "BN": "অফার শর্ত যাচাইচিহ্ন",
-   "ENG_BNG": "Offer terms digest"
+   "BN": "প্রস্তাবের শর্তের যাচাইচিহ্ন",
+   "ENG_BNG": "Offer terms digest · প্রস্তাবের শর্তের যাচাইচিহ্ন"
   },
   "ws.field.offer_terms_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Offer terms evidence",
-   "BN": "অফার শর্ত প্রমাণ",
-   "ENG_BNG": "Offer terms evidence"
+   "BN": "প্রস্তাবের শর্তের প্রমাণ",
+   "ENG_BNG": "Offer terms evidence · প্রস্তাবের শর্তের প্রমাণ"
   },
   "ws.field.open_item_id": {
    "type": "label",
    "terms": [],
    "EN": "Open item",
-   "BN": "খোলা পণ্য",
-   "ENG_BNG": "Open item"
+   "BN": "বকেয়া",
+   "ENG_BNG": "Open item · বকেয়া"
   },
   "ws.field.operation_ref": {
    "type": "label",
    "terms": [],
    "EN": "Operation",
-   "BN": "কাজ",
-   "ENG_BNG": "Operation"
+   "BN": "কাজের নথি",
+   "ENG_BNG": "Operation · কাজের নথি"
   },
   "ws.field.operator_party_id": {
    "type": "label",
    "terms": [],
    "EN": "Operator party",
    "BN": "পরিচালনাকারী পক্ষ",
-   "ENG_BNG": "Operator party"
+   "ENG_BNG": "Operator party · পরিচালনাকারী পক্ষ"
   },
   "ws.field.order_id": {
    "type": "label",
    "terms": [],
    "EN": "Order",
    "BN": "অর্ডার",
-   "ENG_BNG": "Order"
+   "ENG_BNG": "Order · অর্ডার"
   },
   "ws.field.order_line_id": {
    "type": "label",
    "terms": [],
    "EN": "Order line",
-   "BN": "অর্ডার সারি",
-   "ENG_BNG": "Order line"
+   "BN": "অর্ডারের পণ্য",
+   "ENG_BNG": "Order line · অর্ডারের পণ্য"
   },
   "ws.field.order_line_ids": {
    "type": "label",
    "terms": [],
    "EN": "Order line",
-   "BN": "অর্ডার সারি",
-   "ENG_BNG": "Order line"
+   "BN": "অর্ডারের পণ্যগুলো",
+   "ENG_BNG": "Order line · অর্ডারের পণ্যগুলো"
   },
   "ws.field.order_lines": {
    "type": "label",
    "terms": [],
    "EN": "Order lines",
-   "BN": "অর্ডার সারি",
-   "ENG_BNG": "Order lines"
+   "BN": "অর্ডারের বিবরণ",
+   "ENG_BNG": "Order lines · অর্ডারের বিবরণ"
   },
   "ws.field.original_document_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Original document evidence",
-   "BN": "আসল নথি প্রমাণ",
-   "ENG_BNG": "Original document evidence"
+   "BN": "মূল নথির প্রমাণ",
+   "ENG_BNG": "Original document evidence · মূল নথির প্রমাণ"
   },
   "ws.field.original_document_kind": {
    "type": "label",
    "terms": [],
    "EN": "Original document kind",
-   "BN": "আসল নথি ধরন",
-   "ENG_BNG": "Original document kind"
+   "BN": "মূল নথির ধরন",
+   "ENG_BNG": "Original document kind · মূল নথির ধরন"
   },
   "ws.field.original_document_number": {
    "type": "label",
    "terms": [],
    "EN": "Original document number",
-   "BN": "আসল নথি নম্বর",
-   "ENG_BNG": "Original document number"
+   "BN": "মূল নথির নম্বর",
+   "ENG_BNG": "Original document number · মূল নথির নম্বর"
   },
   "ws.field.original_issue_id": {
    "type": "label",
    "terms": [],
    "EN": "Original issue",
-   "BN": "আসল ইস্যু",
-   "ENG_BNG": "Original issue"
+   "BN": "মূল ছাড়ের নথি",
+   "ENG_BNG": "Original issue · মূল ছাড়ের নথি"
   },
   "ws.field.original_offer_id": {
    "type": "label",
    "terms": [],
    "EN": "Original offer",
-   "BN": "আসল অফার",
-   "ENG_BNG": "Original offer"
+   "BN": "মূল প্রস্তাব",
+   "ENG_BNG": "Original offer · মূল প্রস্তাব"
   },
   "ws.field.original_settlement_id": {
    "type": "label",
    "terms": [],
    "EN": "Original settlement",
-   "BN": "আসল নিষ্পত্তি",
-   "ENG_BNG": "Original settlement"
+   "BN": "মূল নিষ্পত্তি",
+   "ENG_BNG": "Original settlement · মূল নিষ্পত্তি"
   },
   "ws.field.original_supplier_document_id": {
    "type": "label",
    "terms": [],
    "EN": "Original supplier document",
-   "BN": "আসল সরবরাহকারী নথি",
-   "ENG_BNG": "Original supplier document"
+   "BN": "সরবরাহকারীর মূল নথি",
+   "ENG_BNG": "Original supplier document · সরবরাহকারীর মূল নথি"
   },
   "ws.field.original_tender_id": {
    "type": "label",
    "terms": [],
    "EN": "Original tender",
-   "BN": "আসল পরিশোধ",
-   "ENG_BNG": "Original tender"
+   "BN": "মূল পরিশোধ",
+   "ENG_BNG": "Original tender · মূল পরিশোধ"
   },
   "ws.field.outlet_id": {
    "type": "label",
    "terms": [],
    "EN": "Outlet",
    "BN": "বিক্রয়কেন্দ্র",
-   "ENG_BNG": "Outlet"
+   "ENG_BNG": "Outlet · বিক্রয়কেন্দ্র"
   },
   "ws.field.output_item_id": {
    "type": "label",
    "terms": [],
    "EN": "Output item",
-   "BN": "ফল পণ্য",
-   "ENG_BNG": "Output item"
+   "BN": "তৈরি পণ্য",
+   "ENG_BNG": "Output item · তৈরি পণ্য"
   },
   "ws.field.output_lines": {
    "type": "label",
    "terms": [],
    "EN": "Output lines",
-   "BN": "ফল সারি",
-   "ENG_BNG": "Output lines"
+   "BN": "উৎপাদনের বিবরণ",
+   "ENG_BNG": "Output lines · উৎপাদনের বিবরণ"
   },
   "ws.field.output_qty": {
    "type": "label",
    "terms": [],
    "EN": "Output qty",
-   "BN": "ফল পরিমাণ",
-   "ENG_BNG": "Output qty"
+   "BN": "উৎপাদিত পরিমাণ",
+   "ENG_BNG": "Output qty · উৎপাদিত পরিমাণ"
   },
   "ws.field.owner_approval_id": {
    "type": "label",
    "terms": [],
    "EN": "Owner approval",
-   "BN": "মালিক অনুমোদন",
-   "ENG_BNG": "Owner approval"
+   "BN": "মালিকের অনুমোদন",
+   "ENG_BNG": "Owner approval · মালিকের অনুমোদন"
   },
   "ws.field.owner_live_approval_id": {
    "type": "label",
    "terms": [],
    "EN": "Owner live approval",
-   "BN": "মালিক চালু অনুমোদন",
-   "ENG_BNG": "Owner live approval"
+   "BN": "চালুর জন্য মালিকের অনুমোদন",
+   "ENG_BNG": "Owner live approval · চালুর জন্য মালিকের অনুমোদন"
   },
   "ws.field.owner_principal_id": {
    "type": "label",
    "terms": [],
    "EN": "Owner principal",
-   "BN": "মালিক ব্যক্তি",
-   "ENG_BNG": "Owner principal"
+   "BN": "মালিক",
+   "ENG_BNG": "Owner principal · মালিক"
   },
   "ws.field.pack_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Pack version",
-   "BN": "প্যাক সংস্করণ",
-   "ENG_BNG": "Pack version"
+   "BN": "প্যাকেজের সংস্করণ",
+   "ENG_BNG": "Pack version · প্যাকেজের সংস্করণ"
   },
   "ws.field.page_id": {
    "type": "label",
    "terms": [],
    "EN": "Page",
-   "BN": "পৃষ্ঠা",
-   "ENG_BNG": "Page"
+   "BN": "পাতা",
+   "ENG_BNG": "Page · পাতা"
   },
   "ws.field.page_key": {
    "type": "label",
    "terms": [],
    "EN": "Page",
-   "BN": "পৃষ্ঠা",
-   "ENG_BNG": "Page"
+   "BN": "পাতার নাম",
+   "ENG_BNG": "Page · পাতার নাম"
   },
   "ws.field.page_size": {
    "type": "label",
    "terms": [],
    "EN": "Page size",
-   "BN": "পৃষ্ঠা আকার",
-   "ENG_BNG": "Page size"
+   "BN": "প্রতি পাতায় সংখ্যা",
+   "ENG_BNG": "Page size · প্রতি পাতায় সংখ্যা"
   },
   "ws.field.paid_basis": {
    "type": "label",
    "terms": [],
    "EN": "Paid basis",
-   "BN": "পরিশোধিত ভিত্তি",
-   "ENG_BNG": "Paid basis"
+   "BN": "পরিশোধের ভিত্তি",
+   "ENG_BNG": "Paid basis · পরিশোধের ভিত্তি"
   },
   "ws.field.parent_asset_id": {
    "type": "label",
    "terms": [],
    "EN": "Parent asset",
-   "BN": "প্রধান সম্পদ",
-   "ENG_BNG": "Parent asset"
+   "BN": "মূল সম্পদ",
+   "ENG_BNG": "Parent asset · মূল সম্পদ"
   },
   "ws.field.parity_case_id": {
    "type": "label",
    "terms": [],
    "EN": "Parity case",
-   "BN": "সমতা ঘটনা",
-   "ENG_BNG": "Parity case"
+   "BN": "সমতা যাচাইয়ের নথি",
+   "ENG_BNG": "Parity case · সমতা যাচাইয়ের নথি"
   },
   "ws.field.parity_case_ids": {
    "type": "label",
    "terms": [],
    "EN": "Parity case",
-   "BN": "সমতা ঘটনা",
-   "ENG_BNG": "Parity case"
+   "BN": "সমতা যাচাইয়ের নথিগুলো",
+   "ENG_BNG": "Parity case · সমতা যাচাইয়ের নথিগুলো"
   },
   "ws.field.partial_request_id": {
    "type": "label",
    "terms": [],
    "EN": "Partial request",
    "BN": "আংশিক অনুরোধ",
-   "ENG_BNG": "Partial request"
+   "ENG_BNG": "Partial request · আংশিক অনুরোধ"
   },
   "ws.field.partitions": {
    "type": "label",
    "terms": [],
    "EN": "Partitions",
-   "BN": "ভাগ",
-   "ENG_BNG": "Partitions"
+   "BN": "অংশগুলো",
+   "ENG_BNG": "Partitions · অংশগুলো"
   },
   "ws.field.partner_id": {
    "type": "label",
    "terms": [],
    "EN": "Partner",
    "BN": "অংশীদার",
-   "ENG_BNG": "Partner"
+   "ENG_BNG": "Partner · অংশীদার"
   },
   "ws.field.party_ids": {
    "type": "label",
    "terms": [],
    "EN": "Party",
-   "BN": "পক্ষ",
-   "ENG_BNG": "Party"
+   "BN": "পক্ষগুলো",
+   "ENG_BNG": "Party · পক্ষগুলো"
   },
   "ws.field.payable_open_item_id": {
    "type": "label",
    "terms": [],
    "EN": "Payable open item",
-   "BN": "দেনা খোলা পণ্য",
-   "ENG_BNG": "Payable open item"
+   "BN": "পরিশোধযোগ্য বকেয়া",
+   "ENG_BNG": "Payable open item · পরিশোধযোগ্য বকেয়া"
   },
   "ws.field.payload_hash": {
    "type": "label",
    "terms": [],
    "EN": "Payload hash",
-   "BN": "তথ্য যাচাইচিহ্ন",
-   "ENG_BNG": "Payload hash"
+   "BN": "পাঠানো তথ্যের যাচাইচিহ্ন",
+   "ENG_BNG": "Payload hash · পাঠানো তথ্যের যাচাইচিহ্ন"
   },
   "ws.field.payment_id": {
    "type": "label",
    "terms": [],
    "EN": "Payment",
    "BN": "পরিশোধ",
-   "ENG_BNG": "Payment"
+   "ENG_BNG": "Payment · পরিশোধ"
   },
   "ws.field.payout_source_key": {
    "type": "label",
    "terms": [],
    "EN": "Payout source",
-   "BN": "বিতরণ উৎস",
-   "ENG_BNG": "Payout source"
+   "BN": "পরিশোধের উৎস",
+   "ENG_BNG": "Payout source · পরিশোধের উৎস"
   },
   "ws.field.payrun_id": {
    "type": "label",
    "terms": [],
    "EN": "Payrun",
-   "BN": "বেতন",
-   "ENG_BNG": "Payrun"
+   "BN": "বেতনের হিসাব",
+   "ENG_BNG": "Payrun · বেতনের হিসাব"
   },
   "ws.field.perimeter_id": {
    "type": "label",
    "terms": [],
    "EN": "Perimeter",
-   "BN": "আওতা",
-   "ENG_BNG": "Perimeter"
+   "BN": "সীমানা",
+   "ENG_BNG": "Perimeter · সীমানা"
   },
   "ws.field.period_end": {
    "type": "label",
    "terms": [],
    "EN": "Period end",
-   "BN": "সময়কাল শেষ",
-   "ENG_BNG": "Period end"
+   "BN": "মেয়াদ শেষ",
+   "ENG_BNG": "Period end · মেয়াদ শেষ"
   },
   "ws.field.period_kind": {
    "type": "label",
    "terms": [],
    "EN": "Period kind",
-   "BN": "সময়কাল ধরন",
-   "ENG_BNG": "Period kind"
+   "BN": "মেয়াদের ধরন",
+   "ENG_BNG": "Period kind · মেয়াদের ধরন"
   },
   "ws.field.period_start": {
    "type": "label",
    "terms": [],
    "EN": "Period start",
-   "BN": "সময়কাল শুরু",
-   "ENG_BNG": "Period start"
+   "BN": "মেয়াদ শুরু",
+   "ENG_BNG": "Period start · মেয়াদ শুরু"
   },
   "ws.field.permission_kind": {
    "type": "label",
    "terms": [],
    "EN": "Permission kind",
-   "BN": "অনুমতি ধরন",
-   "ENG_BNG": "Permission kind"
+   "BN": "অনুমতির ধরন",
+   "ENG_BNG": "Permission kind · অনুমতির ধরন"
   },
   "ws.field.plan_id": {
    "type": "label",
    "terms": [],
    "EN": "Plan",
    "BN": "পরিকল্পনা",
-   "ENG_BNG": "Plan"
+   "ENG_BNG": "Plan · পরিকল্পনা"
   },
   "ws.field.plan_key": {
    "type": "label",
    "terms": [],
    "EN": "Plan",
-   "BN": "পরিকল্পনা",
-   "ENG_BNG": "Plan"
+   "BN": "পরিকল্পনার নাম",
+   "ENG_BNG": "Plan · পরিকল্পনার নাম"
   },
   "ws.field.plan_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Plan version",
-   "BN": "পরিকল্পনা সংস্করণ",
-   "ENG_BNG": "Plan version"
+   "BN": "পরিকল্পনার সংস্করণ",
+   "ENG_BNG": "Plan version · পরিকল্পনার সংস্করণ"
   },
   "ws.field.planned_at": {
    "type": "label",
    "terms": [],
    "EN": "Planned at",
    "BN": "পরিকল্পিত সময়",
-   "ENG_BNG": "Planned at"
+   "ENG_BNG": "Planned at · পরিকল্পিত সময়"
   },
   "ws.field.planned_qty": {
    "type": "label",
    "terms": [],
    "EN": "Planned qty",
    "BN": "পরিকল্পিত পরিমাণ",
-   "ENG_BNG": "Planned qty"
+   "ENG_BNG": "Planned qty · পরিকল্পিত পরিমাণ"
   },
   "ws.field.planned_start": {
    "type": "label",
    "terms": [],
    "EN": "Planned start",
    "BN": "পরিকল্পিত শুরু",
-   "ENG_BNG": "Planned start"
+   "ENG_BNG": "Planned start · পরিকল্পিত শুরু"
   },
   "ws.field.planned_yield": {
    "type": "label",
    "terms": [],
    "EN": "Planned yield",
-   "BN": "পরিকল্পিত ফলন",
-   "ENG_BNG": "Planned yield"
+   "BN": "প্রত্যাশিত উৎপাদন",
+   "ENG_BNG": "Planned yield · প্রত্যাশিত উৎপাদন"
   },
   "ws.field.platform_invoice_id": {
    "type": "label",
    "terms": [],
    "EN": "Platform invoice",
-   "BN": "প্ল্যাটফর্ম চালান",
-   "ENG_BNG": "Platform invoice"
+   "BN": "প্ল্যাটফর্মের বিল",
+   "ENG_BNG": "Platform invoice · প্ল্যাটফর্মের বিল"
   },
   "ws.field.po_id": {
    "type": "label",
    "terms": [],
-   "EN": "Po",
+   "EN": "Purchase order",
    "BN": "ক্রয়াদেশ",
-   "ENG_BNG": "Po"
+   "ENG_BNG": "Purchase order · ক্রয়াদেশ"
   },
   "ws.field.policy_kind": {
    "type": "label",
    "terms": [],
    "EN": "Policy kind",
-   "BN": "নীতি ধরন",
-   "ENG_BNG": "Policy kind"
+   "BN": "নীতির ধরন",
+   "ENG_BNG": "Policy kind · নীতির ধরন"
   },
   "ws.field.population_cutoff": {
    "type": "label",
    "terms": [],
    "EN": "Population cutoff",
-   "BN": "সমষ্টি শেষসীমা",
-   "ENG_BNG": "Population cutoff"
+   "BN": "তালিকা নেওয়ার শেষ সময়",
+   "ENG_BNG": "Population cutoff · তালিকা নেওয়ার শেষ সময়"
   },
   "ws.field.population_ref": {
    "type": "label",
    "terms": [],
    "EN": "Population",
-   "BN": "সমষ্টি",
-   "ENG_BNG": "Population"
+   "BN": "অন্তর্ভুক্তদের তালিকা",
+   "ENG_BNG": "Population · অন্তর্ভুক্তদের তালিকা"
   },
   "ws.field.position_id": {
    "type": "label",
    "terms": [],
    "EN": "Position",
    "BN": "পদ",
-   "ENG_BNG": "Position"
+   "ENG_BNG": "Position · পদ"
   },
   "ws.field.posting_basis_digest": {
    "type": "label",
    "terms": [],
    "EN": "Posting basis digest",
-   "BN": "এন্ট্রি ভিত্তি যাচাইচিহ্ন",
-   "ENG_BNG": "Posting basis digest"
+   "BN": "হিসাবে তোলার ভিত্তির যাচাইচিহ্ন",
+   "ENG_BNG": "Posting basis digest · হিসাবে তোলার ভিত্তির যাচাইচিহ্ন"
   },
   "ws.field.posting_basis_id": {
    "type": "label",
    "terms": [],
    "EN": "Posting basis",
-   "BN": "এন্ট্রি ভিত্তি",
-   "ENG_BNG": "Posting basis"
+   "BN": "হিসাবে তোলার ভিত্তি",
+   "ENG_BNG": "Posting basis · হিসাবে তোলার ভিত্তি"
   },
   "ws.field.predicate_version_ref": {
    "type": "label",
    "terms": [],
    "EN": "Predicate version",
-   "BN": "শর্ত সংস্করণ",
-   "ENG_BNG": "Predicate version"
+   "BN": "শর্তের সংস্করণ",
+   "ENG_BNG": "Predicate version · শর্তের সংস্করণ"
   },
   "ws.field.preflight_digest": {
    "type": "label",
    "terms": [],
    "EN": "Preflight digest",
-   "BN": "প্রাথমিক যাচাই যাচাইচিহ্ন",
-   "ENG_BNG": "Preflight digest"
+   "BN": "প্রাথমিক যাচাইয়ের চিহ্ন",
+   "ENG_BNG": "Preflight digest · প্রাথমিক যাচাইয়ের চিহ্ন"
   },
   "ws.field.preview_id": {
    "type": "label",
    "terms": [],
    "EN": "Preview",
-   "BN": "প্রিভিউ",
-   "ENG_BNG": "Preview"
+   "BN": "পূর্বরূপ",
+   "ENG_BNG": "Preview · পূর্বরূপ"
   },
   "ws.field.previous_quote_id": {
    "type": "label",
    "terms": [],
    "EN": "Previous quote",
-   "BN": "আগের দর",
-   "ENG_BNG": "Previous quote"
+   "BN": "আগের দরপত্র",
+   "ENG_BNG": "Previous quote · আগের দরপত্র"
   },
   "ws.field.previous_reading_id": {
    "type": "label",
    "terms": [],
    "EN": "Previous reading",
-   "BN": "আগের পাঠ",
-   "ENG_BNG": "Previous reading"
+   "BN": "আগের মাপ",
+   "ENG_BNG": "Previous reading · আগের মাপ"
   },
   "ws.field.price": {
    "type": "label",
    "terms": [],
    "EN": "Price",
    "BN": "দাম",
-   "ENG_BNG": "Price"
+   "ENG_BNG": "Price · দাম"
   },
   "ws.field.price_basis": {
    "type": "label",
    "terms": [],
    "EN": "Price basis",
-   "BN": "দাম ভিত্তি",
-   "ENG_BNG": "Price basis"
+   "BN": "দামের ভিত্তি",
+   "ENG_BNG": "Price basis · দামের ভিত্তি"
   },
   "ws.field.price_rule_id": {
    "type": "label",
    "terms": [],
    "EN": "Price rule",
-   "BN": "দাম নিয়ম",
-   "ENG_BNG": "Price rule"
+   "BN": "দামের নিয়ম",
+   "ENG_BNG": "Price rule · দামের নিয়ম"
   },
   "ws.field.price_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Price version",
-   "BN": "দাম সংস্করণ",
-   "ENG_BNG": "Price version"
+   "BN": "দামের সংস্করণ",
+   "ENG_BNG": "Price version · দামের সংস্করণ"
   },
   "ws.field.private_profile_ref": {
    "type": "label",
    "terms": [],
    "EN": "Private profile",
-   "BN": "ব্যক্তিগত ধরন",
-   "ENG_BNG": "Private profile"
+   "BN": "ব্যক্তিগত তথ্যের নথি",
+   "ENG_BNG": "Private profile · ব্যক্তিগত তথ্যের নথি"
   },
   "ws.field.project_code": {
    "type": "label",
    "terms": [],
    "EN": "Project code",
-   "BN": "প্রকল্প সংকেত",
-   "ENG_BNG": "Project code"
+   "BN": "প্রকল্পের সংকেত",
+   "ENG_BNG": "Project code · প্রকল্পের সংকেত"
   },
   "ws.field.project_document_id": {
    "type": "label",
    "terms": [],
    "EN": "Project document",
-   "BN": "প্রকল্প নথি",
-   "ENG_BNG": "Project document"
+   "BN": "প্রকল্পের নথি",
+   "ENG_BNG": "Project document · প্রকল্পের নথি"
   },
   "ws.field.project_id": {
    "type": "label",
    "terms": [],
    "EN": "Project",
    "BN": "প্রকল্প",
-   "ENG_BNG": "Project"
+   "ENG_BNG": "Project · প্রকল্প"
   },
   "ws.field.project_ref": {
    "type": "label",
    "terms": [],
    "EN": "Project",
-   "BN": "প্রকল্প",
-   "ENG_BNG": "Project"
+   "BN": "প্রকল্পের নথি",
+   "ENG_BNG": "Project · প্রকল্পের নথি"
   },
   "ws.field.projection_key": {
    "type": "label",
    "terms": [],
    "EN": "Projection",
-   "BN": "প্রক্ষেপণ",
-   "ENG_BNG": "Projection"
+   "BN": "হিসাবের পূর্বানুমান",
+   "ENG_BNG": "Projection · হিসাবের পূর্বানুমান"
   },
   "ws.field.proof_id": {
    "type": "label",
    "terms": [],
    "EN": "Proof",
    "BN": "প্রমাণ",
-   "ENG_BNG": "Proof"
+   "ENG_BNG": "Proof · প্রমাণ"
   },
   "ws.field.proof_ids": {
    "type": "label",
    "terms": [],
    "EN": "Proof",
-   "BN": "প্রমাণ",
-   "ENG_BNG": "Proof"
+   "BN": "প্রমাণগুলো",
+   "ENG_BNG": "Proof · প্রমাণগুলো"
   },
   "ws.field.proof_tenant_id": {
    "type": "label",
    "terms": [],
    "EN": "Proof tenant",
-   "BN": "প্রমাণ প্রতিষ্ঠান",
-   "ENG_BNG": "Proof tenant"
+   "BN": "প্রমাণের প্রতিষ্ঠান",
+   "ENG_BNG": "Proof tenant · প্রমাণের প্রতিষ্ঠান"
   },
   "ws.field.proposal_id": {
    "type": "label",
    "terms": [],
    "EN": "Proposal",
    "BN": "প্রস্তাব",
-   "ENG_BNG": "Proposal"
+   "ENG_BNG": "Proposal · প্রস্তাব"
   },
   "ws.field.proposal_ref": {
    "type": "label",
    "terms": [],
    "EN": "Proposal",
-   "BN": "প্রস্তাব",
-   "ENG_BNG": "Proposal"
+   "BN": "প্রস্তাবের নথি",
+   "ENG_BNG": "Proposal · প্রস্তাবের নথি"
   },
   "ws.field.proposed_compensation_version_ref": {
    "type": "label",
    "terms": [],
    "EN": "Proposed compensation version",
-   "BN": "প্রস্তাবিত পারিশ্রমিক সংস্করণ",
-   "ENG_BNG": "Proposed compensation version"
+   "BN": "প্রস্তাবিত পারিশ্রমিকের সংস্করণ",
+   "ENG_BNG": "Proposed compensation version · প্রস্তাবিত পারিশ্রমিকের সংস্করণ"
   },
   "ws.field.proposed_payload": {
    "type": "label",
    "terms": [],
    "EN": "Proposed payload",
    "BN": "প্রস্তাবিত তথ্য",
-   "ENG_BNG": "Proposed payload"
+   "ENG_BNG": "Proposed payload · প্রস্তাবিত তথ্য"
   },
   "ws.field.provider": {
    "type": "label",
    "terms": [],
    "EN": "Provider",
-   "BN": "প্রদানকারী",
-   "ENG_BNG": "Provider"
+   "BN": "সেবাদাতা",
+   "ENG_BNG": "Provider · সেবাদাতা"
   },
   "ws.field.provider_idempotency_key": {
    "type": "label",
    "terms": [],
    "EN": "Provider idempotency",
-   "BN": "প্রদানকারী পুনরাবৃত্তি রোধ",
-   "ENG_BNG": "Provider idempotency"
+   "BN": "পুনরাবৃত্তি ঠেকাতে সেবাদাতার সংকেত",
+   "ENG_BNG": "Provider idempotency · পুনরাবৃত্তি ঠেকাতে সেবাদাতার সংকেত"
   },
   "ws.field.provider_message_id": {
    "type": "label",
    "terms": [],
    "EN": "Provider message",
-   "BN": "প্রদানকারী বার্তা",
-   "ENG_BNG": "Provider message"
+   "BN": "সেবাদাতার বার্তা",
+   "ENG_BNG": "Provider message · সেবাদাতার বার্তা"
   },
   "ws.field.provider_ref": {
    "type": "label",
    "terms": [],
    "EN": "Provider",
-   "BN": "প্রদানকারী",
-   "ENG_BNG": "Provider"
+   "BN": "সেবাদাতার নথি",
+   "ENG_BNG": "Provider · সেবাদাতার নথি"
   },
   "ws.field.public_origin": {
    "type": "label",
    "terms": [],
    "EN": "Public origin",
-   "BN": "সর্বজনীন উৎস",
-   "ENG_BNG": "Public origin"
+   "BN": "প্রকাশ্য উৎস",
+   "ENG_BNG": "Public origin · প্রকাশ্য উৎস"
   },
   "ws.field.punch_ids": {
    "type": "label",
    "terms": [],
    "EN": "Punch",
-   "BN": "হাজিরা",
-   "ENG_BNG": "Punch"
+   "BN": "হাজিরার সময়গুলো",
+   "ENG_BNG": "Punch · হাজিরার সময়গুলো"
   },
   "ws.field.punch_kind": {
    "type": "label",
    "terms": [],
    "EN": "Punch kind",
-   "BN": "হাজিরা ধরন",
-   "ENG_BNG": "Punch kind"
+   "BN": "হাজিরার ধরন",
+   "ENG_BNG": "Punch kind · হাজিরার ধরন"
   },
   "ws.field.purchase_request_id": {
    "type": "label",
    "terms": [],
    "EN": "Purchase request",
-   "BN": "কেনা অনুরোধ",
-   "ENG_BNG": "Purchase request"
+   "BN": "ক্রয়ের অনুরোধ",
+   "ENG_BNG": "Purchase request · ক্রয়ের অনুরোধ"
   },
   "ws.field.purpose": {
    "type": "label",
    "terms": [],
    "EN": "Purpose",
    "BN": "উদ্দেশ্য",
-   "ENG_BNG": "Purpose"
+   "ENG_BNG": "Purpose · উদ্দেশ্য"
   },
   "ws.field.qty_base": {
    "type": "label",
    "terms": [],
-   "EN": "Qty base",
-   "BN": "পরিমাণ মূল",
-   "ENG_BNG": "Qty base"
+   "EN": "Quantity in base units",
+   "BN": "মূল এককে পরিমাণ",
+   "ENG_BNG": "Quantity in base units · মূল এককে পরিমাণ"
   },
   "ws.field.qualification": {
    "type": "label",
    "terms": [],
    "EN": "Qualification",
    "BN": "যোগ্যতা",
-   "ENG_BNG": "Qualification"
+   "ENG_BNG": "Qualification · যোগ্যতা"
   },
   "ws.field.quantity": {
    "type": "label",
    "terms": [],
    "EN": "Quantity",
    "BN": "পরিমাণ",
-   "ENG_BNG": "Quantity"
+   "ENG_BNG": "Quantity · পরিমাণ"
   },
   "ws.field.quarantined_object_ref": {
    "type": "label",
    "terms": [],
    "EN": "Quarantined object",
-   "BN": "পৃথক বিষয়",
-   "ENG_BNG": "Quarantined object"
+   "BN": "আলাদা করে রাখা বস্তু",
+   "ENG_BNG": "Quarantined object · আলাদা করে রাখা বস্তু"
   },
   "ws.field.quote_acceptance_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Quote acceptance evidence",
-   "BN": "দর গ্রহণ প্রমাণ",
-   "ENG_BNG": "Quote acceptance evidence"
+   "BN": "দরপত্র গ্রহণের প্রমাণ",
+   "ENG_BNG": "Quote acceptance evidence · দরপত্র গ্রহণের প্রমাণ"
   },
   "ws.field.quote_currency": {
    "type": "label",
    "terms": [],
    "EN": "Quote currency",
-   "BN": "দর মুদ্রা",
-   "ENG_BNG": "Quote currency"
+   "BN": "দরপত্রের মুদ্রা",
+   "ENG_BNG": "Quote currency · দরপত্রের মুদ্রা"
   },
   "ws.field.quote_id": {
    "type": "label",
    "terms": [],
    "EN": "Quote",
-   "BN": "দর",
-   "ENG_BNG": "Quote"
+   "BN": "দরপত্র",
+   "ENG_BNG": "Quote · দরপত্র"
   },
   "ws.field.rate": {
    "type": "label",
    "terms": [],
    "EN": "Rate",
    "BN": "হার",
-   "ENG_BNG": "Rate"
+   "ENG_BNG": "Rate · হার"
   },
   "ws.field.rate_kind": {
    "type": "label",
    "terms": [],
    "EN": "Rate kind",
-   "BN": "হার ধরন",
-   "ENG_BNG": "Rate kind"
+   "BN": "হারের ধরন",
+   "ENG_BNG": "Rate kind · হারের ধরন"
   },
   "ws.field.rate_rule_id": {
    "type": "label",
    "terms": [],
    "EN": "Rate rule",
-   "BN": "হার নিয়ম",
-   "ENG_BNG": "Rate rule"
+   "BN": "হারের নিয়ম",
+   "ENG_BNG": "Rate rule · হারের নিয়ম"
   },
   "ws.field.raw_message_ref": {
    "type": "label",
    "terms": [],
    "EN": "Raw message",
-   "BN": "কাঁচা বার্তা",
-   "ENG_BNG": "Raw message"
+   "BN": "মূল বার্তার নথি",
+   "ENG_BNG": "Raw message · মূল বার্তার নথি"
   },
   "ws.field.reading": {
    "type": "label",
    "terms": [],
    "EN": "Reading",
-   "BN": "পাঠ",
-   "ENG_BNG": "Reading"
+   "BN": "মাপ",
+   "ENG_BNG": "Reading · মাপ"
   },
   "ws.field.recall_id": {
    "type": "label",
    "terms": [],
    "EN": "Recall",
-   "BN": "প্রত্যাহার",
-   "ENG_BNG": "Recall"
+   "BN": "পণ্য ফিরিয়ে নেওয়ার নথি",
+   "ENG_BNG": "Recall · পণ্য ফিরিয়ে নেওয়ার নথি"
   },
   "ws.field.receipt_ids": {
    "type": "label",
    "terms": [],
    "EN": "Receipt",
-   "BN": "রসিদ",
-   "ENG_BNG": "Receipt"
+   "BN": "রসিদগুলো",
+   "ENG_BNG": "Receipt · রসিদগুলো"
   },
   "ws.field.receipt_lines": {
    "type": "label",
    "terms": [],
    "EN": "Receipt lines",
-   "BN": "রসিদ সারি",
-   "ENG_BNG": "Receipt lines"
+   "BN": "রসিদের বিবরণ",
+   "ENG_BNG": "Receipt lines · রসিদের বিবরণ"
   },
   "ws.field.receipt_reconciliation_id": {
    "type": "label",
    "terms": [],
    "EN": "Receipt reconciliation",
-   "BN": "রসিদ মিল",
-   "ENG_BNG": "Receipt reconciliation"
+   "BN": "রসিদ মেলানোর নথি",
+   "ENG_BNG": "Receipt reconciliation · রসিদ মেলানোর নথি"
   },
   "ws.field.received_at": {
    "type": "label",
    "terms": [],
    "EN": "Received at",
-   "BN": "গৃহীত সময়",
-   "ENG_BNG": "Received at"
+   "BN": "পাওয়ার সময়",
+   "ENG_BNG": "Received at · পাওয়ার সময়"
   },
   "ws.field.received_lines": {
    "type": "label",
    "terms": [],
    "EN": "Received lines",
-   "BN": "গৃহীত সারি",
-   "ENG_BNG": "Received lines"
+   "BN": "পাওয়া পণ্যের বিবরণ",
+   "ENG_BNG": "Received lines · পাওয়া পণ্যের বিবরণ"
   },
   "ws.field.recipe_version_ids": {
    "type": "label",
    "terms": [],
    "EN": "Recipe version",
-   "BN": "রেসিপি সংস্করণ",
-   "ENG_BNG": "Recipe version"
+   "BN": "রেসিপির সংস্করণগুলো",
+   "ENG_BNG": "Recipe version · রেসিপির সংস্করণগুলো"
   },
   "ws.field.recipient_ref": {
    "type": "label",
    "terms": [],
    "EN": "Recipient",
    "BN": "প্রাপক",
-   "ENG_BNG": "Recipient"
+   "ENG_BNG": "Recipient · প্রাপক"
   },
   "ws.field.recognition_basis_id": {
    "type": "label",
    "terms": [],
    "EN": "Recognition basis",
-   "BN": "স্বীকৃতি ভিত্তি",
-   "ENG_BNG": "Recognition basis"
+   "BN": "হিসাবে স্বীকৃতির ভিত্তি",
+   "ENG_BNG": "Recognition basis · হিসাবে স্বীকৃতির ভিত্তি"
   },
   "ws.field.reconciliation_receipt_ids": {
    "type": "label",
    "terms": [],
    "EN": "Reconciliation receipt",
-   "BN": "মিল রসিদ",
-   "ENG_BNG": "Reconciliation receipt"
+   "BN": "মেলানোর রসিদগুলো",
+   "ENG_BNG": "Reconciliation receipt · মেলানোর রসিদগুলো"
   },
   "ws.field.reconciliation_ref": {
    "type": "label",
    "terms": [],
    "EN": "Reconciliation",
-   "BN": "মিল",
-   "ENG_BNG": "Reconciliation"
+   "BN": "মেলানোর নথি",
+   "ENG_BNG": "Reconciliation · মেলানোর নথি"
   },
   "ws.field.record_ref": {
    "type": "label",
    "terms": [],
    "EN": "Record",
    "BN": "রেকর্ড",
-   "ENG_BNG": "Record"
+   "ENG_BNG": "Record · রেকর্ড"
   },
   "ws.field.record_refs": {
    "type": "label",
    "terms": [],
    "EN": "Record",
-   "BN": "রেকর্ড",
-   "ENG_BNG": "Record"
+   "BN": "রেকর্ডগুলো",
+   "ENG_BNG": "Record · রেকর্ডগুলো"
   },
   "ws.field.record_selector_kind": {
    "type": "label",
    "terms": [],
    "EN": "Record selector kind",
-   "BN": "রেকর্ড নির্বাচন ধরন",
-   "ENG_BNG": "Record selector kind"
+   "BN": "বাছাইয়ের ধরন",
+   "ENG_BNG": "Record selector kind · বাছাইয়ের ধরন"
   },
   "ws.field.recovery_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Recovery rule",
-   "BN": "পুনরুদ্ধার নিয়ম",
-   "ENG_BNG": "Recovery rule"
+   "BN": "পুনরুদ্ধারের নিয়ম",
+   "ENG_BNG": "Recovery rule · পুনরুদ্ধারের নিয়ম"
   },
   "ws.field.reference_key": {
    "type": "label",
    "terms": [],
    "EN": "Reference",
-   "BN": "উল্লেখ",
-   "ENG_BNG": "Reference"
+   "BN": "তথ্যসূত্র",
+   "ENG_BNG": "Reference · তথ্যসূত্র"
   },
   "ws.field.refund_id": {
    "type": "label",
    "terms": [],
    "EN": "Refund",
-   "BN": "ফেরত",
-   "ENG_BNG": "Refund"
+   "BN": "টাকা ফেরত",
+   "ENG_BNG": "Refund · টাকা ফেরত"
   },
   "ws.field.registration_ref": {
    "type": "label",
    "terms": [],
    "EN": "Registration",
-   "BN": "নিবন্ধন",
-   "ENG_BNG": "Registration"
+   "BN": "নিবন্ধনের নথি",
+   "ENG_BNG": "Registration · নিবন্ধনের নথি"
   },
   "ws.field.release_amount": {
    "type": "label",
    "terms": [],
    "EN": "Release amount",
-   "BN": "ছাড় পরিমাণ",
-   "ENG_BNG": "Release amount"
+   "BN": "ছাড়ের পরিমাণ",
+   "ENG_BNG": "Release amount · ছাড়ের পরিমাণ"
   },
   "ws.field.release_id": {
    "type": "label",
    "terms": [],
    "EN": "Release",
-   "BN": "ছাড়",
-   "ENG_BNG": "Release"
+   "BN": "ছাড়ের নথি",
+   "ENG_BNG": "Release · ছাড়ের নথি"
   },
   "ws.field.release_identity_id": {
    "type": "label",
    "terms": [],
    "EN": "Release identity",
-   "BN": "ছাড় পরিচয়",
-   "ENG_BNG": "Release identity"
+   "BN": "প্রকাশের পরিচয়",
+   "ENG_BNG": "Release identity · প্রকাশের পরিচয়"
   },
   "ws.field.release_manifest_hash": {
    "type": "label",
    "terms": [],
    "EN": "Release manifest hash",
-   "BN": "ছাড় বিবরণী যাচাইচিহ্ন",
-   "ENG_BNG": "Release manifest hash"
+   "BN": "প্রকাশ তালিকার যাচাইচিহ্ন",
+   "ENG_BNG": "Release manifest hash · প্রকাশ তালিকার যাচাইচিহ্ন"
   },
   "ws.field.remedy_kind": {
    "type": "label",
    "terms": [],
    "EN": "Remedy kind",
-   "BN": "প্রতিকার ধরন",
-   "ENG_BNG": "Remedy kind"
+   "BN": "প্রতিকারের ধরন",
+   "ENG_BNG": "Remedy kind · প্রতিকারের ধরন"
   },
   "ws.field.repair_id": {
    "type": "label",
    "terms": [],
    "EN": "Repair",
    "BN": "মেরামত",
-   "ENG_BNG": "Repair"
+   "ENG_BNG": "Repair · মেরামত"
   },
   "ws.field.report_currency": {
    "type": "label",
    "terms": [],
    "EN": "Report currency",
-   "BN": "রিপোর্ট মুদ্রা",
-   "ENG_BNG": "Report currency"
+   "BN": "রিপোর্টের মুদ্রা",
+   "ENG_BNG": "Report currency · রিপোর্টের মুদ্রা"
   },
   "ws.field.report_id": {
    "type": "label",
    "terms": [],
    "EN": "Report",
    "BN": "রিপোর্ট",
-   "ENG_BNG": "Report"
+   "ENG_BNG": "Report · রিপোর্ট"
   },
   "ws.field.request_digest": {
    "type": "label",
    "terms": [],
    "EN": "Request digest",
-   "BN": "অনুরোধ যাচাইচিহ্ন",
-   "ENG_BNG": "Request digest"
+   "BN": "অনুরোধের যাচাইচিহ্ন",
+   "ENG_BNG": "Request digest · অনুরোধের যাচাইচিহ্ন"
   },
   "ws.field.request_payload_hash": {
    "type": "label",
    "terms": [],
    "EN": "Request payload hash",
-   "BN": "অনুরোধ তথ্য যাচাইচিহ্ন",
-   "ENG_BNG": "Request payload hash"
+   "BN": "অনুরোধের তথ্যের যাচাইচিহ্ন",
+   "ENG_BNG": "Request payload hash · অনুরোধের তথ্যের যাচাইচিহ্ন"
   },
   "ws.field.requested_field_paths": {
    "type": "label",
    "terms": [],
    "EN": "Requested field paths",
-   "BN": "অনুরোধকৃত ঘর পথ",
-   "ENG_BNG": "Requested field paths"
+   "BN": "অনুরোধ করা ঘরগুলো",
+   "ENG_BNG": "Requested field paths · অনুরোধ করা ঘরগুলো"
   },
   "ws.field.requested_payload": {
    "type": "label",
    "terms": [],
    "EN": "Requested payload",
-   "BN": "অনুরোধকৃত তথ্য",
-   "ENG_BNG": "Requested payload"
+   "BN": "অনুরোধের তথ্য",
+   "ENG_BNG": "Requested payload · অনুরোধের তথ্য"
   },
   "ws.field.required_certification_refs": {
    "type": "label",
    "terms": [],
    "EN": "Required certification",
-   "BN": "প্রয়োজনীয় প্রত্যয়ন",
-   "ENG_BNG": "Required certification"
+   "BN": "প্রয়োজনীয় সনদ",
+   "ENG_BNG": "Required certification · প্রয়োজনীয় সনদ"
   },
   "ws.field.reset_scope_id": {
    "type": "label",
    "terms": [],
    "EN": "Reset scope",
-   "BN": "পুনর্নির্ধারণ পরিসর",
-   "ENG_BNG": "Reset scope"
+   "BN": "পুনর্নির্ধারণের পরিধি",
+   "ENG_BNG": "Reset scope · পুনর্নির্ধারণের পরিধি"
   },
   "ws.field.residual_amount": {
    "type": "label",
    "terms": [],
    "EN": "Residual amount",
    "BN": "অবশিষ্ট পরিমাণ",
-   "ENG_BNG": "Residual amount"
+   "ENG_BNG": "Residual amount · অবশিষ্ট পরিমাণ"
   },
   "ws.field.residual_lines": {
    "type": "label",
    "terms": [],
    "EN": "Residual lines",
-   "BN": "অবশিষ্ট সারি",
-   "ENG_BNG": "Residual lines"
+   "BN": "অবশিষ্ট অংশের বিবরণ",
+   "ENG_BNG": "Residual lines · অবশিষ্ট অংশের বিবরণ"
   },
   "ws.field.resolution": {
    "type": "label",
    "terms": [],
    "EN": "Resolution",
    "BN": "সমাধান",
-   "ENG_BNG": "Resolution"
+   "ENG_BNG": "Resolution · সমাধান"
   },
   "ws.field.resolution_kind": {
    "type": "label",
    "terms": [],
    "EN": "Resolution kind",
-   "BN": "সমাধান ধরন",
-   "ENG_BNG": "Resolution kind"
+   "BN": "সমাধানের ধরন",
+   "ENG_BNG": "Resolution kind · সমাধানের ধরন"
   },
   "ws.field.resource_id": {
    "type": "label",
    "terms": [],
    "EN": "Resource",
    "BN": "সম্পদ",
-   "ENG_BNG": "Resource"
+   "ENG_BNG": "Resource · সম্পদ"
   },
   "ws.field.resource_mode": {
    "type": "label",
    "terms": [],
    "EN": "Resource mode",
-   "BN": "সম্পদ ধরন",
-   "ENG_BNG": "Resource mode"
+   "BN": "সম্পদ ব্যবহারের ধরন",
+   "ENG_BNG": "Resource mode · সম্পদ ব্যবহারের ধরন"
   },
   "ws.field.restore_plan_id": {
    "type": "label",
    "terms": [],
    "EN": "Restore plan",
    "BN": "পুনরুদ্ধার পরিকল্পনা",
-   "ENG_BNG": "Restore plan"
+   "ENG_BNG": "Restore plan · পুনরুদ্ধার পরিকল্পনা"
   },
   "ws.field.restore_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Restore receipt",
-   "BN": "পুনরুদ্ধার রসিদ",
-   "ENG_BNG": "Restore receipt"
+   "BN": "পুনরুদ্ধারের রসিদ",
+   "ENG_BNG": "Restore receipt · পুনরুদ্ধারের রসিদ"
   },
   "ws.field.restore_target": {
    "type": "label",
    "terms": [],
    "EN": "Restore target",
-   "BN": "পুনরুদ্ধার লক্ষ্য",
-   "ENG_BNG": "Restore target"
+   "BN": "পুনরুদ্ধারের গন্তব্য",
+   "ENG_BNG": "Restore target · পুনরুদ্ধারের গন্তব্য"
   },
   "ws.field.restore_tenant_id": {
    "type": "label",
    "terms": [],
    "EN": "Restore tenant",
-   "BN": "পুনরুদ্ধার প্রতিষ্ঠান",
-   "ENG_BNG": "Restore tenant"
+   "BN": "যে প্রতিষ্ঠানে পুনরুদ্ধার হবে",
+   "ENG_BNG": "Restore tenant · যে প্রতিষ্ঠানে পুনরুদ্ধার হবে"
   },
   "ws.field.restricted_fund_id": {
    "type": "label",
    "terms": [],
    "EN": "Restricted fund",
-   "BN": "সীমিত তহবিল",
-   "ENG_BNG": "Restricted fund"
+   "BN": "নির্দিষ্ট খাতের তহবিল",
+   "ENG_BNG": "Restricted fund · নির্দিষ্ট খাতের তহবিল"
   },
   "ws.field.restriction_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Restriction version",
-   "BN": "বিধিনিষেধ সংস্করণ",
-   "ENG_BNG": "Restriction version"
+   "BN": "বিধিনিষেধের সংস্করণ",
+   "ENG_BNG": "Restriction version · বিধিনিষেধের সংস্করণ"
   },
   "ws.field.result_hash": {
    "type": "label",
    "terms": [],
    "EN": "Result hash",
-   "BN": "ফল যাচাইচিহ্ন",
-   "ENG_BNG": "Result hash"
+   "BN": "ফলাফলের যাচাইচিহ্ন",
+   "ENG_BNG": "Result hash · ফলাফলের যাচাইচিহ্ন"
   },
   "ws.field.retention_claim_id": {
    "type": "label",
    "terms": [],
    "EN": "Retention claim",
-   "BN": "সংরক্ষণ দাবি",
-   "ENG_BNG": "Retention claim"
+   "BN": "আটকানো টাকা ফেরতের দাবি",
+   "ENG_BNG": "Retention claim · আটকানো টাকা ফেরতের দাবি"
   },
   "ws.field.retention_policy_id": {
    "type": "label",
    "terms": [],
    "EN": "Retention policy",
-   "BN": "সংরক্ষণ নীতি",
-   "ENG_BNG": "Retention policy"
+   "BN": "সংরক্ষণের নীতি",
+   "ENG_BNG": "Retention policy · সংরক্ষণের নীতি"
   },
   "ws.field.return_id": {
    "type": "label",
    "terms": [],
    "EN": "Return",
    "BN": "ফেরত",
-   "ENG_BNG": "Return"
+   "ENG_BNG": "Return · ফেরত"
   },
   "ws.field.return_line_id": {
    "type": "label",
    "terms": [],
    "EN": "Return line",
-   "BN": "ফেরত সারি",
-   "ENG_BNG": "Return line"
+   "BN": "ফেরত পণ্য",
+   "ENG_BNG": "Return line · ফেরত পণ্য"
   },
   "ws.field.return_line_ids": {
    "type": "label",
    "terms": [],
    "EN": "Return line",
-   "BN": "ফেরত সারি",
-   "ENG_BNG": "Return line"
+   "BN": "ফেরত পণ্যগুলো",
+   "ENG_BNG": "Return line · ফেরত পণ্যগুলো"
   },
   "ws.field.return_lines": {
    "type": "label",
    "terms": [],
    "EN": "Return lines",
-   "BN": "ফেরত সারি",
-   "ENG_BNG": "Return lines"
+   "BN": "ফেরতের বিবরণ",
+   "ENG_BNG": "Return lines · ফেরতের বিবরণ"
   },
   "ws.field.return_source_ids": {
    "type": "label",
    "terms": [],
    "EN": "Return source",
-   "BN": "ফেরত উৎস",
-   "ENG_BNG": "Return source"
+   "BN": "ফেরতের উৎস",
+   "ENG_BNG": "Return source · ফেরতের উৎস"
   },
   "ws.field.returned_at": {
    "type": "label",
    "terms": [],
    "EN": "Returned at",
-   "BN": "ফেরত সময়",
-   "ENG_BNG": "Returned at"
+   "BN": "ফেরতের সময়",
+   "ENG_BNG": "Returned at · ফেরতের সময়"
   },
   "ws.field.returned_tender_ids": {
    "type": "label",
    "terms": [],
    "EN": "Returned tender",
-   "BN": "ফেরত পরিশোধ",
-   "ENG_BNG": "Returned tender"
+   "BN": "ফেরত দেওয়া অর্থের নথি",
+   "ENG_BNG": "Returned tender · ফেরত দেওয়া অর্থের নথি"
   },
   "ws.field.reversal_amount": {
    "type": "label",
    "terms": [],
    "EN": "Reversal amount",
-   "BN": "বাতিল পরিমাণ",
-   "ENG_BNG": "Reversal amount"
+   "BN": "উল্টো হিসাবের পরিমাণ",
+   "ENG_BNG": "Reversal amount · উল্টো হিসাবের পরিমাণ"
   },
   "ws.field.reversal_kind": {
    "type": "label",
    "terms": [],
    "EN": "Reversal kind",
-   "BN": "বাতিল ধরন",
-   "ENG_BNG": "Reversal kind"
+   "BN": "উল্টো হিসাবের ধরন",
+   "ENG_BNG": "Reversal kind · উল্টো হিসাবের ধরন"
   },
   "ws.field.review_kind": {
    "type": "label",
    "terms": [],
    "EN": "Review kind",
-   "BN": "পর্যালোচনা ধরন",
-   "ENG_BNG": "Review kind"
+   "BN": "পর্যালোচনার ধরন",
+   "ENG_BNG": "Review kind · পর্যালোচনার ধরন"
   },
   "ws.field.review_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Review receipt",
-   "BN": "পর্যালোচনা রসিদ",
-   "ENG_BNG": "Review receipt"
+   "BN": "পর্যালোচনার রসিদ",
+   "ENG_BNG": "Review receipt · পর্যালোচনার রসিদ"
   },
   "ws.field.review_ref": {
    "type": "label",
    "terms": [],
    "EN": "Review",
-   "BN": "পর্যালোচনা",
-   "ENG_BNG": "Review"
+   "BN": "পর্যালোচনার নথি",
+   "ENG_BNG": "Review · পর্যালোচনার নথি"
   },
   "ws.field.review_stage_key": {
    "type": "label",
    "terms": [],
    "EN": "Review stage",
-   "BN": "পর্যালোচনা ধাপ",
-   "ENG_BNG": "Review stage"
+   "BN": "পর্যালোচনার ধাপ",
+   "ENG_BNG": "Review stage · পর্যালোচনার ধাপ"
   },
   "ws.field.rfq_id": {
    "type": "label",
    "terms": [],
-   "EN": "Rfq",
-   "BN": "দরপত্র",
-   "ENG_BNG": "Rfq"
+   "EN": "Request for quotes",
+   "BN": "দর চাওয়ার নথি",
+   "ENG_BNG": "Request for quotes · দর চাওয়ার নথি"
   },
   "ws.field.right_open_item_id": {
    "type": "label",
    "terms": [],
    "EN": "Right open item",
-   "BN": "ডান খোলা পণ্য",
-   "ENG_BNG": "Right open item"
+   "BN": "ডান পাশের বকেয়া",
+   "ENG_BNG": "Right open item · ডান পাশের বকেয়া"
   },
   "ws.field.role_id": {
    "type": "label",
    "terms": [],
    "EN": "Role",
-   "BN": "দায়িত্ব",
-   "ENG_BNG": "Role"
+   "BN": "ভূমিকা",
+   "ENG_BNG": "Role · ভূমিকা"
   },
   "ws.field.rollback_ref": {
    "type": "label",
    "terms": [],
    "EN": "Rollback",
-   "BN": "পূর্বাবস্থা",
-   "ENG_BNG": "Rollback"
+   "BN": "আগের অবস্থায় ফেরার নথি",
+   "ENG_BNG": "Rollback · আগের অবস্থায় ফেরার নথি"
   },
   "ws.field.room_id": {
    "type": "label",
    "terms": [],
    "EN": "Room",
    "BN": "কক্ষ",
-   "ENG_BNG": "Room"
+   "ENG_BNG": "Room · কক্ষ"
   },
   "ws.field.root_lot_ids": {
    "type": "label",
    "terms": [],
    "EN": "Root lot",
-   "BN": "মূল লট",
-   "ENG_BNG": "Root lot"
+   "BN": "প্রথম লটগুলো",
+   "ENG_BNG": "Root lot · প্রথম লটগুলো"
   },
   "ws.field.rounding_rule_id": {
    "type": "label",
    "terms": [],
    "EN": "Rounding rule",
-   "BN": "পূর্ণকরণ নিয়ম",
-   "ENG_BNG": "Rounding rule"
+   "BN": "সংখ্যা পূর্ণ করার নিয়ম",
+   "ENG_BNG": "Rounding rule · সংখ্যা পূর্ণ করার নিয়ম"
   },
   "ws.field.route_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Route version",
-   "BN": "পথ সংস্করণ",
-   "ENG_BNG": "Route version"
+   "BN": "অনুমোদন পথের সংস্করণ",
+   "ENG_BNG": "Route version · অনুমোদন পথের সংস্করণ"
   },
   "ws.field.routing_ref": {
    "type": "label",
    "terms": [],
    "EN": "Routing",
-   "BN": "পথ",
-   "ENG_BNG": "Routing"
+   "BN": "কাজের ধাপ",
+   "ENG_BNG": "Routing · কাজের ধাপ"
   },
   "ws.field.row_mapping": {
    "type": "label",
    "terms": [],
    "EN": "Row mapping",
-   "BN": "সারি মিল",
-   "ENG_BNG": "Row mapping"
+   "BN": "সারি মেলানোর নিয়ম",
+   "ENG_BNG": "Row mapping · সারি মেলানোর নিয়ম"
   },
   "ws.field.royalty_rule_id": {
    "type": "label",
    "terms": [],
    "EN": "Royalty rule",
-   "BN": "রয়্যালটি নিয়ম",
-   "ENG_BNG": "Royalty rule"
+   "BN": "রয়্যালটির নিয়ম",
+   "ENG_BNG": "Royalty rule · রয়্যালটির নিয়ম"
   },
   "ws.field.rule_handler": {
    "type": "label",
    "terms": [],
    "EN": "Rule handler",
-   "BN": "নিয়ম প্রক্রিয়া",
-   "ENG_BNG": "Rule handler"
+   "BN": "নিয়ম প্রয়োগের পদ্ধতি",
+   "ENG_BNG": "Rule handler · নিয়ম প্রয়োগের পদ্ধতি"
   },
   "ws.field.rule_kind": {
    "type": "label",
    "terms": [],
    "EN": "Rule kind",
-   "BN": "নিয়ম ধরন",
-   "ENG_BNG": "Rule kind"
+   "BN": "নিয়মের ধরন",
+   "ENG_BNG": "Rule kind · নিয়মের ধরন"
   },
   "ws.field.rule_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Rule version",
-   "BN": "নিয়ম সংস্করণ",
-   "ENG_BNG": "Rule version"
+   "BN": "নিয়মের সংস্করণ",
+   "ENG_BNG": "Rule version · নিয়মের সংস্করণ"
   },
   "ws.field.run_id": {
    "type": "label",
    "terms": [],
    "EN": "Run",
-   "BN": "প্রয়োগ",
-   "ENG_BNG": "Run"
+   "BN": "সম্পাদনার নথি",
+   "ENG_BNG": "Run · সম্পাদনার নথি"
   },
   "ws.field.sales_source_ids": {
    "type": "label",
    "terms": [],
    "EN": "Sales source",
-   "BN": "বিক্রি উৎস",
-   "ENG_BNG": "Sales source"
+   "BN": "বিক্রির উৎস",
+   "ENG_BNG": "Sales source · বিক্রির উৎস"
   },
   "ws.field.sample_count": {
    "type": "label",
    "terms": [],
    "EN": "Sample count",
-   "BN": "নমুনা গণনা",
-   "ENG_BNG": "Sample count"
+   "BN": "নমুনার সংখ্যা",
+   "ENG_BNG": "Sample count · নমুনার সংখ্যা"
   },
   "ws.field.sample_rule": {
    "type": "label",
    "terms": [],
    "EN": "Sample rule",
-   "BN": "নমুনা নিয়ম",
-   "ENG_BNG": "Sample rule"
+   "BN": "নমুনার নিয়ম",
+   "ENG_BNG": "Sample rule · নমুনার নিয়ম"
   },
   "ws.field.sample_unit_id": {
    "type": "label",
    "terms": [],
    "EN": "Sample unit",
-   "BN": "নমুনা একক",
-   "ENG_BNG": "Sample unit"
+   "BN": "নমুনার একক",
+   "ENG_BNG": "Sample unit · নমুনার একক"
   },
   "ws.field.sampling_plan_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Sampling plan version",
-   "BN": "নমুনা সংগ্রহ পরিকল্পনা সংস্করণ",
-   "ENG_BNG": "Sampling plan version"
+   "BN": "নমুনা পরিকল্পনার সংস্করণ",
+   "ENG_BNG": "Sampling plan version · নমুনা পরিকল্পনার সংস্করণ"
   },
   "ws.field.scenario_decision_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Scenario decision version",
-   "BN": "পরিস্থিতি সিদ্ধান্ত সংস্করণ",
-   "ENG_BNG": "Scenario decision version"
+   "BN": "পরিস্থিতিভিত্তিক সিদ্ধান্তের সংস্করণ",
+   "ENG_BNG": "Scenario decision version · পরিস্থিতিভিত্তিক সিদ্ধান্তের সংস্করণ"
   },
   "ws.field.scenario_id": {
    "type": "label",
    "terms": [],
    "EN": "Scenario",
    "BN": "পরিস্থিতি",
-   "ENG_BNG": "Scenario"
+   "ENG_BNG": "Scenario · পরিস্থিতি"
   },
   "ws.field.scenario_ids": {
    "type": "label",
    "terms": [],
    "EN": "Scenario",
-   "BN": "পরিস্থিতি",
-   "ENG_BNG": "Scenario"
+   "BN": "পরিস্থিতিগুলো",
+   "ENG_BNG": "Scenario · পরিস্থিতিগুলো"
   },
   "ws.field.scenario_refs": {
    "type": "label",
    "terms": [],
    "EN": "Scenario",
-   "BN": "পরিস্থিতি",
-   "ENG_BNG": "Scenario"
+   "BN": "পরিস্থিতির নথি",
+   "ENG_BNG": "Scenario · পরিস্থিতির নথি"
   },
   "ws.field.schedule_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Schedule version",
-   "BN": "সময়সূচি সংস্করণ",
-   "ENG_BNG": "Schedule version"
+   "BN": "সময়সূচির সংস্করণ",
+   "ENG_BNG": "Schedule version · সময়সূচির সংস্করণ"
   },
   "ws.field.scheduled_at": {
    "type": "label",
    "terms": [],
    "EN": "Scheduled at",
    "BN": "নির্ধারিত সময়",
-   "ENG_BNG": "Scheduled at"
+   "ENG_BNG": "Scheduled at · নির্ধারিত সময়"
   },
   "ws.field.schema_artifact_ref": {
    "type": "label",
    "terms": [],
    "EN": "Schema artifact",
-   "BN": "কাঠামো নথি",
-   "ENG_BNG": "Schema artifact"
+   "BN": "তথ্যকাঠামোর নথি",
+   "ENG_BNG": "Schema artifact · তথ্যকাঠামোর নথি"
   },
   "ws.field.schema_version": {
    "type": "label",
    "terms": [],
    "EN": "Schema version",
-   "BN": "কাঠামো সংস্করণ",
-   "ENG_BNG": "Schema version"
+   "BN": "তথ্যকাঠামোর সংস্করণ",
+   "ENG_BNG": "Schema version · তথ্যকাঠামোর সংস্করণ"
   },
   "ws.field.scope_ref": {
    "type": "label",
    "terms": [],
    "EN": "Scope",
-   "BN": "পরিসর",
-   "ENG_BNG": "Scope"
+   "BN": "কাজের পরিধি",
+   "ENG_BNG": "Scope · কাজের পরিধি"
   },
   "ws.field.season_key": {
    "type": "label",
    "terms": [],
    "EN": "Season",
    "BN": "মৌসুম",
-   "ENG_BNG": "Season"
+   "ENG_BNG": "Season · মৌসুম"
   },
   "ws.field.secret_ref": {
    "type": "label",
    "terms": [],
-   "EN": "Secret",
-   "BN": "গোপন",
-   "ENG_BNG": "Secret"
+   "EN": "Protected record reference",
+   "BN": "সুরক্ষিত নথির উল্লেখ",
+   "ENG_BNG": "Protected record reference · সুরক্ষিত নথির উল্লেখ"
   },
   "ws.field.sector": {
    "type": "label",
    "terms": [],
    "EN": "Sector",
    "BN": "খাত",
-   "ENG_BNG": "Sector"
+   "ENG_BNG": "Sector · খাত"
   },
   "ws.field.seed_hash": {
    "type": "label",
    "terms": [],
    "EN": "Seed hash",
-   "BN": "বীজ যাচাইচিহ্ন",
-   "ENG_BNG": "Seed hash"
+   "BN": "প্রাথমিক তথ্যের যাচাইচিহ্ন",
+   "ENG_BNG": "Seed hash · প্রাথমিক তথ্যের যাচাইচিহ্ন"
   },
   "ws.field.service_item_id": {
    "type": "label",
    "terms": [],
    "EN": "Service item",
-   "BN": "সেবা পণ্য",
-   "ENG_BNG": "Service item"
+   "BN": "সেবা",
+   "ENG_BNG": "Service item · সেবা"
   },
   "ws.field.settled_at": {
    "type": "label",
    "terms": [],
    "EN": "Settled at",
-   "BN": "নিষ্পন্ন সময়",
-   "ENG_BNG": "Settled at"
+   "BN": "নিষ্পত্তির সময়",
+   "ENG_BNG": "Settled at · নিষ্পত্তির সময়"
   },
   "ws.field.settlement_channel": {
    "type": "label",
    "terms": [],
    "EN": "Settlement channel",
-   "BN": "নিষ্পত্তি মাধ্যম",
-   "ENG_BNG": "Settlement channel"
+   "BN": "নিষ্পত্তির মাধ্যম",
+   "ENG_BNG": "Settlement channel · নিষ্পত্তির মাধ্যম"
   },
   "ws.field.settlement_kind": {
    "type": "label",
    "terms": [],
    "EN": "Settlement kind",
-   "BN": "নিষ্পত্তি ধরন",
-   "ENG_BNG": "Settlement kind"
+   "BN": "নিষ্পত্তির ধরন",
+   "ENG_BNG": "Settlement kind · নিষ্পত্তির ধরন"
   },
   "ws.field.setup_key": {
    "type": "label",
    "terms": [],
    "EN": "Setup",
-   "BN": "সেটআপ",
-   "ENG_BNG": "Setup"
+   "BN": "প্রাথমিক ব্যবস্থা",
+   "ENG_BNG": "Setup · প্রাথমিক ব্যবস্থা"
   },
   "ws.field.shift_id": {
    "type": "label",
    "terms": [],
    "EN": "Shift",
-   "BN": "শিফট",
-   "ENG_BNG": "Shift"
+   "BN": "কাজের পালা",
+   "ENG_BNG": "Shift · কাজের পালা"
   },
   "ws.field.shift_key": {
    "type": "label",
    "terms": [],
    "EN": "Shift",
-   "BN": "শিফট",
-   "ENG_BNG": "Shift"
+   "BN": "পালার নাম",
+   "ENG_BNG": "Shift · পালার নাম"
   },
   "ws.field.shift_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Shift version",
-   "BN": "শিফট সংস্করণ",
-   "ENG_BNG": "Shift version"
+   "BN": "পালার সংস্করণ",
+   "ENG_BNG": "Shift version · পালার সংস্করণ"
   },
   "ws.field.shipment_id": {
    "type": "label",
    "terms": [],
    "EN": "Shipment",
    "BN": "চালান",
-   "ENG_BNG": "Shipment"
+   "ENG_BNG": "Shipment · চালান"
   },
   "ws.field.shipment_key": {
    "type": "label",
    "terms": [],
    "EN": "Shipment",
-   "BN": "চালান",
-   "ENG_BNG": "Shipment"
+   "BN": "চালানের পরিচয়",
+   "ENG_BNG": "Shipment · চালানের পরিচয়"
   },
   "ws.field.signature_ref": {
    "type": "label",
    "terms": [],
    "EN": "Signature",
-   "BN": "স্বাক্ষর",
-   "ENG_BNG": "Signature"
+   "BN": "স্বাক্ষরের নথি",
+   "ENG_BNG": "Signature · স্বাক্ষরের নথি"
   },
   "ws.field.signed_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Signed evidence",
    "BN": "স্বাক্ষরিত প্রমাণ",
-   "ENG_BNG": "Signed evidence"
+   "ENG_BNG": "Signed evidence · স্বাক্ষরিত প্রমাণ"
   },
   "ws.field.simulation_run_id": {
    "type": "label",
    "terms": [],
    "EN": "Simulation run",
-   "BN": "অনুমান প্রয়োগ",
-   "ENG_BNG": "Simulation run"
+   "BN": "পরীক্ষামূলক হিসাব",
+   "ENG_BNG": "Simulation run · পরীক্ষামূলক হিসাব"
   },
   "ws.field.site_ids": {
    "type": "label",
    "terms": [],
    "EN": "Site",
-   "BN": "শাখা",
-   "ENG_BNG": "Site"
+   "BN": "শাখাগুলো",
+   "ENG_BNG": "Site · শাখাগুলো"
   },
   "ws.field.sla_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Sla version",
-   "BN": "সেবাশর্ত সংস্করণ",
-   "ENG_BNG": "Sla version"
+   "BN": "সেবার শর্তের সংস্করণ",
+   "ENG_BNG": "Sla version · সেবার শর্তের সংস্করণ"
   },
   "ws.field.snapshot_at": {
    "type": "label",
    "terms": [],
    "EN": "Snapshot at",
-   "BN": "চিত্র সময়",
-   "ENG_BNG": "Snapshot at"
+   "BN": "অবস্থা সংরক্ষণের সময়",
+   "ENG_BNG": "Snapshot at · অবস্থা সংরক্ষণের সময়"
   },
   "ws.field.snapshot_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Snapshot evidence",
-   "BN": "চিত্র প্রমাণ",
-   "ENG_BNG": "Snapshot evidence"
+   "BN": "সংরক্ষিত অবস্থার প্রমাণ",
+   "ENG_BNG": "Snapshot evidence · সংরক্ষিত অবস্থার প্রমাণ"
   },
   "ws.field.snapshot_id": {
    "type": "label",
    "terms": [],
    "EN": "Snapshot",
-   "BN": "চিত্র",
-   "ENG_BNG": "Snapshot"
+   "BN": "সংরক্ষিত অবস্থা",
+   "ENG_BNG": "Snapshot · সংরক্ষিত অবস্থা"
   },
   "ws.field.source_balance_snapshot_id": {
    "type": "label",
    "terms": [],
    "EN": "Source balance snapshot",
-   "BN": "উৎস জের চিত্র",
-   "ENG_BNG": "Source balance snapshot"
+   "BN": "উৎসের জের",
+   "ENG_BNG": "Source balance snapshot · উৎসের জের"
   },
   "ws.field.source_basis_id": {
    "type": "label",
    "terms": [],
    "EN": "Source basis",
-   "BN": "উৎস ভিত্তি",
-   "ENG_BNG": "Source basis"
+   "BN": "উৎসের ভিত্তি",
+   "ENG_BNG": "Source basis · উৎসের ভিত্তি"
   },
   "ws.field.source_charge_ref": {
    "type": "label",
    "terms": [],
    "EN": "Source charge",
-   "BN": "উৎস মাশুল",
-   "ENG_BNG": "Source charge"
+   "BN": "মূল মাশুলের নথি",
+   "ENG_BNG": "Source charge · মূল মাশুলের নথি"
   },
   "ws.field.source_check_id": {
    "type": "label",
    "terms": [],
    "EN": "Source check",
    "BN": "উৎস যাচাই",
-   "ENG_BNG": "Source check"
+   "ENG_BNG": "Source check · উৎস যাচাই"
   },
   "ws.field.source_cost_ids": {
    "type": "label",
    "terms": [],
    "EN": "Source cost",
-   "BN": "উৎস খরচ",
-   "ENG_BNG": "Source cost"
+   "BN": "মূল খরচগুলো",
+   "ENG_BNG": "Source cost · মূল খরচগুলো"
   },
   "ws.field.source_cursor": {
    "type": "label",
    "terms": [],
    "EN": "Source cursor",
-   "BN": "উৎস অবস্থান",
-   "ENG_BNG": "Source cursor"
+   "BN": "উৎসে অবস্থান",
+   "ENG_BNG": "Source cursor · উৎসে অবস্থান"
   },
   "ws.field.source_description": {
    "type": "label",
    "terms": [],
    "EN": "Source description",
-   "BN": "উৎস বিবরণ",
-   "ENG_BNG": "Source description"
+   "BN": "উৎসের বিবরণ",
+   "ENG_BNG": "Source description · উৎসের বিবরণ"
   },
   "ws.field.source_event_id": {
    "type": "label",
    "terms": [],
    "EN": "Source event",
-   "BN": "উৎস ঘটনা",
-   "ENG_BNG": "Source event"
+   "BN": "মূল ঘটনা",
+   "ENG_BNG": "Source event · মূল ঘটনা"
   },
   "ws.field.source_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Source evidence",
-   "BN": "উৎস প্রমাণ",
-   "ENG_BNG": "Source evidence"
+   "BN": "উৎসের প্রমাণ",
+   "ENG_BNG": "Source evidence · উৎসের প্রমাণ"
   },
   "ws.field.source_expected_version": {
    "type": "label",
    "terms": [],
    "EN": "Source expected version",
-   "BN": "উৎস প্রত্যাশিত সংস্করণ",
-   "ENG_BNG": "Source expected version"
+   "BN": "উৎসের প্রত্যাশিত সংস্করণ",
+   "ENG_BNG": "Source expected version · উৎসের প্রত্যাশিত সংস্করণ"
   },
   "ws.field.source_hash": {
    "type": "label",
    "terms": [],
    "EN": "Source hash",
-   "BN": "উৎস যাচাইচিহ্ন",
-   "ENG_BNG": "Source hash"
+   "BN": "উৎসের যাচাইচিহ্ন",
+   "ENG_BNG": "Source hash · উৎসের যাচাইচিহ্ন"
   },
   "ws.field.source_key": {
    "type": "label",
    "terms": [],
    "EN": "Source",
-   "BN": "উৎস",
-   "ENG_BNG": "Source"
+   "BN": "উৎসের পরিচয়",
+   "ENG_BNG": "Source · উৎসের পরিচয়"
   },
   "ws.field.source_line_ids": {
    "type": "label",
    "terms": [],
    "EN": "Source line",
-   "BN": "উৎস সারি",
-   "ENG_BNG": "Source line"
+   "BN": "মূল বিবরণীর সারি",
+   "ENG_BNG": "Source line · মূল বিবরণীর সারি"
   },
   "ws.field.source_line_ref": {
    "type": "label",
    "terms": [],
    "EN": "Source line",
-   "BN": "উৎস সারি",
-   "ENG_BNG": "Source line"
+   "BN": "মূল সারির নথি",
+   "ENG_BNG": "Source line · মূল সারির নথি"
   },
   "ws.field.source_occurrence_id": {
    "type": "label",
    "terms": [],
    "EN": "Source occurrence",
-   "BN": "উৎস ঘটনা",
-   "ENG_BNG": "Source occurrence"
+   "BN": "মূল ঘটনার নথি",
+   "ENG_BNG": "Source occurrence · মূল ঘটনার নথি"
   },
   "ws.field.source_ref": {
    "type": "label",
    "terms": [],
    "EN": "Source",
-   "BN": "উৎস",
-   "ENG_BNG": "Source"
+   "BN": "উৎসের নথি",
+   "ENG_BNG": "Source · উৎসের নথি"
   },
   "ws.field.source_refs": {
    "type": "label",
    "terms": [],
    "EN": "Source",
-   "BN": "উৎস",
-   "ENG_BNG": "Source"
+   "BN": "উৎসের নথিগুলো",
+   "ENG_BNG": "Source · উৎসের নথিগুলো"
   },
   "ws.field.source_sha": {
    "type": "label",
    "terms": [],
    "EN": "Source sha",
-   "BN": "উৎস যাচাইচিহ্ন",
-   "ENG_BNG": "Source sha"
+   "BN": "উৎসের যাচাইচিহ্ন",
+   "ENG_BNG": "Source sha · উৎসের যাচাইচিহ্ন"
   },
   "ws.field.source_snapshot_id": {
    "type": "label",
    "terms": [],
    "EN": "Source snapshot",
-   "BN": "উৎস চিত্র",
-   "ENG_BNG": "Source snapshot"
+   "BN": "উৎসের সংরক্ষিত অবস্থা",
+   "ENG_BNG": "Source snapshot · উৎসের সংরক্ষিত অবস্থা"
   },
   "ws.field.sources": {
    "type": "label",
    "terms": [],
    "EN": "Sources",
-   "BN": "উৎস",
-   "ENG_BNG": "Sources"
+   "BN": "উৎসগুলো",
+   "ENG_BNG": "Sources · উৎসগুলো"
   },
   "ws.field.stage": {
    "type": "label",
    "terms": [],
    "EN": "Stage",
    "BN": "ধাপ",
-   "ENG_BNG": "Stage"
+   "ENG_BNG": "Stage · ধাপ"
   },
   "ws.field.stage_assignment_id": {
    "type": "label",
    "terms": [],
    "EN": "Stage assignment",
-   "BN": "ধাপ দায়িত্ব",
-   "ENG_BNG": "Stage assignment"
+   "BN": "ধাপের দায়িত্ব",
+   "ENG_BNG": "Stage assignment · ধাপের দায়িত্ব"
   },
   "ws.field.standard_key": {
    "type": "label",
    "terms": [],
    "EN": "Standard",
-   "BN": "মান",
-   "ENG_BNG": "Standard"
+   "BN": "মানদণ্ড",
+   "ENG_BNG": "Standard · মানদণ্ড"
   },
   "ws.field.standard_minutes": {
    "type": "label",
    "terms": [],
    "EN": "Standard minutes",
-   "BN": "মান মিনিট",
-   "ENG_BNG": "Standard minutes"
+   "BN": "নির্ধারিত মিনিট",
+   "ENG_BNG": "Standard minutes · নির্ধারিত মিনিট"
   },
   "ws.field.standard_version": {
    "type": "label",
    "terms": [],
    "EN": "Standard version",
-   "BN": "মান সংস্করণ",
-   "ENG_BNG": "Standard version"
+   "BN": "মানদণ্ডের সংস্করণ",
+   "ENG_BNG": "Standard version · মানদণ্ডের সংস্করণ"
   },
   "ws.field.start_at": {
    "type": "label",
    "terms": [],
    "EN": "Start at",
-   "BN": "শুরু সময়",
-   "ENG_BNG": "Start at"
+   "BN": "শুরুর সময়",
+   "ENG_BNG": "Start at · শুরুর সময়"
   },
   "ws.field.start_date": {
    "type": "label",
    "terms": [],
    "EN": "Start date",
-   "BN": "শুরু তারিখ",
-   "ENG_BNG": "Start date"
+   "BN": "শুরুর তারিখ",
+   "ENG_BNG": "Start date · শুরুর তারিখ"
   },
   "ws.field.start_local": {
    "type": "label",
    "terms": [],
    "EN": "Start local",
-   "BN": "শুরু স্থানীয়",
-   "ENG_BNG": "Start local"
+   "BN": "স্থানীয় শুরুর সময়",
+   "ENG_BNG": "Start local · স্থানীয় শুরুর সময়"
   },
   "ws.field.started_at": {
    "type": "label",
    "terms": [],
    "EN": "Started at",
-   "BN": "শুরু সময়",
-   "ENG_BNG": "Started at"
+   "BN": "কখন শুরু হয়েছে",
+   "ENG_BNG": "Started at · কখন শুরু হয়েছে"
   },
   "ws.field.starts_at": {
    "type": "label",
    "terms": [],
    "EN": "Starts at",
-   "BN": "শুরু সময়",
-   "ENG_BNG": "Starts at"
+   "BN": "শুরু হবে",
+   "ENG_BNG": "Starts at · শুরু হবে"
   },
   "ws.field.statement_line_ref": {
    "type": "label",
    "terms": [],
    "EN": "Statement line",
-   "BN": "বিবরণী সারি",
-   "ENG_BNG": "Statement line"
+   "BN": "বিবরণীর সারি",
+   "ENG_BNG": "Statement line · বিবরণীর সারি"
   },
   "ws.field.status": {
    "type": "label",
    "terms": [],
    "EN": "Status",
    "BN": "অবস্থা",
-   "ENG_BNG": "Status"
+   "ENG_BNG": "Status · অবস্থা"
   },
   "ws.field.stock_member_id": {
    "type": "label",
    "terms": [],
    "EN": "Stock member",
-   "BN": "মজুত সদস্য",
-   "ENG_BNG": "Stock member"
+   "BN": "মজুতের সদস্য",
+   "ENG_BNG": "Stock member · মজুতের সদস্য"
   },
   "ws.field.subscription_id": {
    "type": "label",
    "terms": [],
    "EN": "Subscription",
-   "BN": "সদস্যতা",
-   "ENG_BNG": "Subscription"
+   "BN": "নিয়মিত সেবার চুক্তি",
+   "ENG_BNG": "Subscription · নিয়মিত সেবার চুক্তি"
   },
   "ws.field.supplier_credit_number": {
    "type": "label",
    "terms": [],
    "EN": "Supplier credit number",
-   "BN": "সরবরাহকারী বাকিতে নম্বর",
-   "ENG_BNG": "Supplier credit number"
+   "BN": "সরবরাহকারীর জমা নোট নম্বর",
+   "ENG_BNG": "Supplier credit number · সরবরাহকারীর জমা নোট নম্বর"
   },
   "ws.field.supplier_id": {
    "type": "label",
    "terms": [],
    "EN": "Supplier",
    "BN": "সরবরাহকারী",
-   "ENG_BNG": "Supplier"
+   "ENG_BNG": "Supplier · সরবরাহকারী"
   },
   "ws.field.supplier_ids": {
    "type": "label",
    "terms": [],
    "EN": "Supplier",
-   "BN": "সরবরাহকারী",
-   "ENG_BNG": "Supplier"
+   "BN": "সরবরাহকারীরা",
+   "ENG_BNG": "Supplier · সরবরাহকারীরা"
   },
   "ws.field.supplier_return_id": {
    "type": "label",
    "terms": [],
    "EN": "Supplier return",
-   "BN": "সরবরাহকারী ফেরত",
-   "ENG_BNG": "Supplier return"
+   "BN": "সরবরাহকারীকে ফেরত",
+   "ENG_BNG": "Supplier return · সরবরাহকারীকে ফেরত"
   },
   "ws.field.table_ref": {
    "type": "label",
    "terms": [],
    "EN": "Table",
    "BN": "টেবিল",
-   "ENG_BNG": "Table"
+   "ENG_BNG": "Table · টেবিল"
   },
   "ws.field.target_action": {
    "type": "label",
    "terms": [],
    "EN": "Target action",
-   "BN": "লক্ষ্য কাজ",
-   "ENG_BNG": "Target action"
+   "BN": "নির্ধারিত কাজ",
+   "ENG_BNG": "Target action · নির্ধারিত কাজ"
   },
   "ws.field.target_action_key": {
    "type": "label",
    "terms": [],
    "EN": "Target action",
-   "BN": "লক্ষ্য কাজ",
-   "ENG_BNG": "Target action"
+   "BN": "নির্ধারিত কাজের নাম",
+   "ENG_BNG": "Target action · নির্ধারিত কাজের নাম"
   },
   "ws.field.target_check_key": {
    "type": "label",
    "terms": [],
    "EN": "Target check",
-   "BN": "লক্ষ্য যাচাই",
-   "ENG_BNG": "Target check"
+   "BN": "নির্ধারিত যাচাই",
+   "ENG_BNG": "Target check · নির্ধারিত যাচাই"
   },
   "ws.field.target_cursor": {
    "type": "label",
    "terms": [],
    "EN": "Target cursor",
-   "BN": "লক্ষ্য অবস্থান",
-   "ENG_BNG": "Target cursor"
+   "BN": "গন্তব্যে অবস্থান",
+   "ENG_BNG": "Target cursor · গন্তব্যে অবস্থান"
   },
   "ws.field.target_digest": {
    "type": "label",
    "terms": [],
    "EN": "Target digest",
-   "BN": "লক্ষ্য যাচাইচিহ্ন",
-   "ENG_BNG": "Target digest"
+   "BN": "গন্তব্যের যাচাইচিহ্ন",
+   "ENG_BNG": "Target digest · গন্তব্যের যাচাইচিহ্ন"
   },
   "ws.field.target_expected_version": {
    "type": "label",
    "terms": [],
    "EN": "Target expected version",
-   "BN": "লক্ষ্য প্রত্যাশিত সংস্করণ",
-   "ENG_BNG": "Target expected version"
+   "BN": "গন্তব্যের প্রত্যাশিত সংস্করণ",
+   "ENG_BNG": "Target expected version · গন্তব্যের প্রত্যাশিত সংস্করণ"
   },
   "ws.field.target_key": {
    "type": "label",
    "terms": [],
    "EN": "Target",
-   "BN": "লক্ষ্য",
-   "ENG_BNG": "Target"
+   "BN": "গন্তব্য",
+   "ENG_BNG": "Target · গন্তব্য"
   },
   "ws.field.target_payload": {
    "type": "label",
    "terms": [],
    "EN": "Target payload",
-   "BN": "লক্ষ্য তথ্য",
-   "ENG_BNG": "Target payload"
+   "BN": "গন্তব্যে পাঠানো তথ্য",
+   "ENG_BNG": "Target payload · গন্তব্যে পাঠানো তথ্য"
   },
   "ws.field.target_revision": {
    "type": "label",
    "terms": [],
    "EN": "Target revision",
-   "BN": "লক্ষ্য সংশোধন",
-   "ENG_BNG": "Target revision"
+   "BN": "গন্তব্যের সংশোধনী",
+   "ENG_BNG": "Target revision · গন্তব্যের সংশোধনী"
   },
   "ws.field.target_room_id": {
    "type": "label",
    "terms": [],
    "EN": "Target room",
-   "BN": "লক্ষ্য কক্ষ",
-   "ENG_BNG": "Target room"
+   "BN": "গন্তব্য কক্ষ",
+   "ENG_BNG": "Target room · গন্তব্য কক্ষ"
   },
   "ws.field.target_scope_id": {
    "type": "label",
    "terms": [],
    "EN": "Target scope",
-   "BN": "লক্ষ্য পরিসর",
-   "ENG_BNG": "Target scope"
+   "BN": "প্রযোজ্য পরিধি",
+   "ENG_BNG": "Target scope · প্রযোজ্য পরিধি"
   },
   "ws.field.task_kind": {
    "type": "label",
    "terms": [],
    "EN": "Task kind",
-   "BN": "কাজ ধরন",
-   "ENG_BNG": "Task kind"
+   "BN": "কাজের ধরন",
+   "ENG_BNG": "Task kind · কাজের ধরন"
   },
   "ws.field.task_template_ref": {
    "type": "label",
    "terms": [],
    "EN": "Task template",
-   "BN": "কাজ টেমপ্লেট",
-   "ENG_BNG": "Task template"
+   "BN": "কাজের নমুনা",
+   "ENG_BNG": "Task template · কাজের নমুনা"
   },
   "ws.field.tax_id": {
    "type": "label",
    "terms": [],
    "EN": "Tax",
    "BN": "কর",
-   "ENG_BNG": "Tax"
+   "ENG_BNG": "Tax · কর"
   },
   "ws.field.tax_point": {
    "type": "label",
    "terms": [],
    "EN": "Tax point",
-   "BN": "কর স্থান",
-   "ENG_BNG": "Tax point"
+   "BN": "কর প্রযোজ্য হওয়ার সময়",
+   "ENG_BNG": "Tax point · কর প্রযোজ্য হওয়ার সময়"
   },
   "ws.field.tenant_class": {
    "type": "label",
    "terms": [],
    "EN": "Tenant class",
-   "BN": "প্রতিষ্ঠান শ্রেণি",
-   "ENG_BNG": "Tenant class"
+   "BN": "প্রতিষ্ঠানের শ্রেণি",
+   "ENG_BNG": "Tenant class · প্রতিষ্ঠানের শ্রেণি"
   },
   "ws.field.tender_id": {
    "type": "label",
    "terms": [],
    "EN": "Tender",
-   "BN": "পরিশোধ",
-   "ENG_BNG": "Tender"
+   "BN": "পরিশোধের নথি",
+   "ENG_BNG": "Tender · পরিশোধের নথি"
   },
   "ws.field.tender_ids": {
    "type": "label",
    "terms": [],
    "EN": "Tender",
-   "BN": "পরিশোধ",
-   "ENG_BNG": "Tender"
+   "BN": "পরিশোধের নথিগুলো",
+   "ENG_BNG": "Tender · পরিশোধের নথিগুলো"
   },
   "ws.field.term_end": {
    "type": "label",
    "terms": [],
    "EN": "Term end",
    "BN": "মেয়াদ শেষ",
-   "ENG_BNG": "Term end"
+   "ENG_BNG": "Term end · মেয়াদ শেষ"
   },
   "ws.field.term_kind": {
    "type": "label",
    "terms": [],
    "EN": "Term kind",
-   "BN": "মেয়াদ ধরন",
-   "ENG_BNG": "Term kind"
+   "BN": "মেয়াদের ধরন",
+   "ENG_BNG": "Term kind · মেয়াদের ধরন"
   },
   "ws.field.term_start": {
    "type": "label",
    "terms": [],
    "EN": "Term start",
    "BN": "মেয়াদ শুরু",
-   "ENG_BNG": "Term start"
+   "ENG_BNG": "Term start · মেয়াদ শুরু"
   },
   "ws.field.terms_id": {
    "type": "label",
    "terms": [],
    "EN": "Terms",
-   "BN": "শর্ত",
-   "ENG_BNG": "Terms"
+   "BN": "শর্তাবলি",
+   "ENG_BNG": "Terms · শর্তাবলি"
   },
   "ws.field.terms_version_id": {
    "type": "label",
    "terms": [],
    "EN": "Terms version",
-   "BN": "শর্ত সংস্করণ",
-   "ENG_BNG": "Terms version"
+   "BN": "শর্তের সংস্করণ",
+   "ENG_BNG": "Terms version · শর্তের সংস্করণ"
   },
   "ws.field.territory_ref": {
    "type": "label",
    "terms": [],
    "EN": "Territory",
-   "BN": "এলাকা",
-   "ENG_BNG": "Territory"
+   "BN": "অঞ্চল",
+   "ENG_BNG": "Territory · অঞ্চল"
   },
   "ws.field.test_evidence_ids": {
    "type": "label",
    "terms": [],
    "EN": "Test evidence",
-   "BN": "পরীক্ষা প্রমাণ",
-   "ENG_BNG": "Test evidence"
+   "BN": "পরীক্ষার প্রমাণ",
+   "ENG_BNG": "Test evidence · পরীক্ষার প্রমাণ"
   },
   "ws.field.test_id": {
    "type": "label",
    "terms": [],
    "EN": "Test",
    "BN": "পরীক্ষা",
-   "ENG_BNG": "Test"
+   "ENG_BNG": "Test · পরীক্ষা"
   },
   "ws.field.test_plan_ref": {
    "type": "label",
    "terms": [],
    "EN": "Test plan",
-   "BN": "পরীক্ষা পরিকল্পনা",
-   "ENG_BNG": "Test plan"
+   "BN": "পরীক্ষার পরিকল্পনা",
+   "ENG_BNG": "Test plan · পরীক্ষার পরিকল্পনা"
   },
   "ws.field.test_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Test receipt",
-   "BN": "পরীক্ষা রসিদ",
-   "ENG_BNG": "Test receipt"
+   "BN": "পরীক্ষার রসিদ",
+   "ENG_BNG": "Test receipt · পরীক্ষার রসিদ"
   },
   "ws.field.test_receipt_ids": {
    "type": "label",
    "terms": [],
    "EN": "Test receipt",
-   "BN": "পরীক্ষা রসিদ",
-   "ENG_BNG": "Test receipt"
+   "BN": "পরীক্ষার রসিদগুলো",
+   "ENG_BNG": "Test receipt · পরীক্ষার রসিদগুলো"
   },
   "ws.field.ticket_id": {
    "type": "label",
    "terms": [],
    "EN": "Ticket",
-   "BN": "টিকিট",
-   "ENG_BNG": "Ticket"
+   "BN": "সহায়তার টিকিট",
+   "ENG_BNG": "Ticket · সহায়তার টিকিট"
   },
   "ws.field.title_rule_ref": {
    "type": "label",
    "terms": [],
    "EN": "Title rule",
-   "BN": "শিরোনাম নিয়ম",
-   "ENG_BNG": "Title rule"
+   "BN": "মালিকানার নিয়ম",
+   "ENG_BNG": "Title rule · মালিকানার নিয়ম"
   },
   "ws.field.to_custodian_id": {
    "type": "label",
    "terms": [],
    "EN": "To custodian",
-   "BN": "গন্তব্য জিম্মাদার",
-   "ENG_BNG": "To custodian"
+   "BN": "যাঁর জিম্মায় যাবে",
+   "ENG_BNG": "To custodian · যাঁর জিম্মায় যাবে"
   },
   "ws.field.to_location_id": {
    "type": "label",
    "terms": [],
    "EN": "To location",
-   "BN": "গন্তব্য স্থান",
-   "ENG_BNG": "To location"
+   "BN": "গন্তব্য",
+   "ENG_BNG": "To location · গন্তব্য"
   },
   "ws.field.to_year": {
    "type": "label",
    "terms": [],
    "EN": "To year",
-   "BN": "গন্তব্য বছর",
-   "ENG_BNG": "To year"
+   "BN": "শেষ বছর",
+   "ENG_BNG": "To year · শেষ বছর"
   },
   "ws.field.trace_receipt_id": {
    "type": "label",
    "terms": [],
    "EN": "Trace receipt",
-   "BN": "অনুসরণ রসিদ",
-   "ENG_BNG": "Trace receipt"
+   "BN": "অনুসন্ধানের রসিদ",
+   "ENG_BNG": "Trace receipt · অনুসন্ধানের রসিদ"
   },
   "ws.field.transfer_id": {
    "type": "label",
    "terms": [],
    "EN": "Transfer",
    "BN": "স্থানান্তর",
-   "ENG_BNG": "Transfer"
+   "ENG_BNG": "Transfer · স্থানান্তর"
   },
   "ws.field.trial_id": {
    "type": "label",
    "terms": [],
    "EN": "Trial",
-   "BN": "পরীক্ষা",
-   "ENG_BNG": "Trial"
+   "BN": "পণ্য পরীক্ষা",
+   "ENG_BNG": "Trial · পণ্য পরীক্ষা"
   },
   "ws.field.uncertainty_bounds": {
    "type": "label",
    "terms": [],
    "EN": "Uncertainty bounds",
-   "BN": "অনিশ্চয়তা সীমা",
-   "ENG_BNG": "Uncertainty bounds"
+   "BN": "অনিশ্চয়তার সীমা",
+   "ENG_BNG": "Uncertainty bounds · অনিশ্চয়তার সীমা"
   },
   "ws.field.unit": {
    "type": "label",
    "terms": [],
    "EN": "Unit",
    "BN": "একক",
-   "ENG_BNG": "Unit"
+   "ENG_BNG": "Unit · একক"
   },
   "ws.field.unit_id": {
    "type": "label",
    "terms": [],
    "EN": "Unit",
-   "BN": "একক",
-   "ENG_BNG": "Unit"
+   "BN": "পরিমাপের একক",
+   "ENG_BNG": "Unit · পরিমাপের একক"
   },
   "ws.field.units": {
    "type": "label",
    "terms": [],
    "EN": "Units",
-   "BN": "একক",
-   "ENG_BNG": "Units"
+   "BN": "এককগুলো",
+   "ENG_BNG": "Units · এককগুলো"
   },
   "ws.field.unused_units": {
    "type": "label",
    "terms": [],
    "EN": "Unused units",
    "BN": "অব্যবহৃত একক",
-   "ENG_BNG": "Unused units"
+   "ENG_BNG": "Unused units · অব্যবহৃত একক"
   },
   "ws.field.uom_id": {
    "type": "label",
    "terms": [],
-   "EN": "Uom",
-   "BN": "একক",
-   "ENG_BNG": "Uom"
+   "EN": "Unit of measure",
+   "BN": "মাপের একক",
+   "ENG_BNG": "Unit of measure · মাপের একক"
   },
   "ws.field.usage_metrics": {
    "type": "label",
    "terms": [],
    "EN": "Usage metrics",
-   "BN": "ব্যবহার সূচক",
-   "ENG_BNG": "Usage metrics"
+   "BN": "ব্যবহারের সূচক",
+   "ENG_BNG": "Usage metrics · ব্যবহারের সূচক"
   },
   "ws.field.useful_life_units": {
    "type": "label",
    "terms": [],
    "EN": "Useful life units",
-   "BN": "কার্যকর আয়ু একক",
-   "ENG_BNG": "Useful life units"
+   "BN": "ব্যবহারযোগ্য আয়ু",
+   "ENG_BNG": "Useful life units · ব্যবহারযোগ্য আয়ু"
   },
   "ws.field.valuation_ref": {
    "type": "label",
    "terms": [],
    "EN": "Valuation",
-   "BN": "মূল্যায়ন",
-   "ENG_BNG": "Valuation"
+   "BN": "মূল্যায়নের নথি",
+   "ENG_BNG": "Valuation · মূল্যায়নের নথি"
   },
   "ws.field.value": {
    "type": "label",
    "terms": [],
    "EN": "Value",
    "BN": "মান",
-   "ENG_BNG": "Value"
+   "ENG_BNG": "Value · মান"
   },
   "ws.field.values": {
    "type": "label",
@@ -8200,120 +8200,120 @@
    "type": "label",
    "terms": [],
    "EN": "Variation lines",
-   "BN": "পরিবর্তন সারি",
-   "ENG_BNG": "Variation lines"
+   "BN": "পরিবর্তনের বিবরণ",
+   "ENG_BNG": "Variation lines · পরিবর্তনের বিবরণ"
   },
   "ws.field.verified_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Verified evidence",
-   "BN": "যাচাইকৃত প্রমাণ",
-   "ENG_BNG": "Verified evidence"
+   "BN": "যাচাই করা প্রমাণ",
+   "ENG_BNG": "Verified evidence · যাচাই করা প্রমাণ"
   },
   "ws.field.verified_message_id": {
    "type": "label",
    "terms": [],
    "EN": "Verified message",
-   "BN": "যাচাইকৃত বার্তা",
-   "ENG_BNG": "Verified message"
+   "BN": "যাচাই করা বার্তা",
+   "ENG_BNG": "Verified message · যাচাই করা বার্তা"
   },
   "ws.field.verified_tender_id": {
    "type": "label",
    "terms": [],
    "EN": "Verified tender",
-   "BN": "যাচাইকৃত পরিশোধ",
-   "ENG_BNG": "Verified tender"
+   "BN": "যাচাই করা পরিশোধ",
+   "ENG_BNG": "Verified tender · যাচাই করা পরিশোধ"
   },
   "ws.field.version_key": {
    "type": "label",
    "terms": [],
    "EN": "Version",
    "BN": "সংস্করণ",
-   "ENG_BNG": "Version"
+   "ENG_BNG": "Version · সংস্করণ"
   },
   "ws.field.warranty_ref": {
    "type": "label",
    "terms": [],
    "EN": "Warranty",
-   "BN": "ওয়ারেন্টি",
-   "ENG_BNG": "Warranty"
+   "BN": "ওয়ারেন্টির নথি",
+   "ENG_BNG": "Warranty · ওয়ারেন্টির নথি"
   },
   "ws.field.waste_evidence_id": {
    "type": "label",
    "terms": [],
    "EN": "Waste evidence",
-   "BN": "অপচয় প্রমাণ",
-   "ENG_BNG": "Waste evidence"
+   "BN": "অপচয়ের প্রমাণ",
+   "ENG_BNG": "Waste evidence · অপচয়ের প্রমাণ"
   },
   "ws.field.waste_lines": {
    "type": "label",
    "terms": [],
    "EN": "Waste lines",
-   "BN": "অপচয় সারি",
-   "ENG_BNG": "Waste lines"
+   "BN": "অপচয়ের বিবরণ",
+   "ENG_BNG": "Waste lines · অপচয়ের বিবরণ"
   },
   "ws.field.weekly_off_ref": {
    "type": "label",
    "terms": [],
    "EN": "Weekly off",
-   "BN": "সাপ্তাহিক বন্ধ",
-   "ENG_BNG": "Weekly off"
+   "BN": "সাপ্তাহিক ছুটি",
+   "ENG_BNG": "Weekly off · সাপ্তাহিক ছুটি"
   },
   "ws.field.window_end": {
    "type": "label",
    "terms": [],
    "EN": "Window end",
-   "BN": "সময় শেষ",
-   "ENG_BNG": "Window end"
+   "BN": "শেষ সময়",
+   "ENG_BNG": "Window end · শেষ সময়"
   },
   "ws.field.window_start": {
    "type": "label",
    "terms": [],
    "EN": "Window start",
-   "BN": "সময় শুরু",
-   "ENG_BNG": "Window start"
+   "BN": "শুরুর সময়",
+   "ENG_BNG": "Window start · শুরুর সময়"
   },
   "ws.field.work_date": {
    "type": "label",
    "terms": [],
    "EN": "Work date",
-   "BN": "কাজ তারিখ",
-   "ENG_BNG": "Work date"
+   "BN": "কাজের তারিখ",
+   "ENG_BNG": "Work date · কাজের তারিখ"
   },
   "ws.field.work_order_id": {
    "type": "label",
    "terms": [],
    "EN": "Work order",
-   "BN": "কাজ অর্ডার",
-   "ENG_BNG": "Work order"
+   "BN": "কাজের আদেশ",
+   "ENG_BNG": "Work order · কাজের আদেশ"
   },
   "ws.field.worker_code": {
    "type": "label",
    "terms": [],
    "EN": "Worker code",
-   "BN": "কর্মী সংকেত",
-   "ENG_BNG": "Worker code"
+   "BN": "কর্মীর সংকেত",
+   "ENG_BNG": "Worker code · কর্মীর সংকেত"
   },
   "ws.field.worker_id": {
    "type": "label",
    "terms": [],
    "EN": "Worker",
    "BN": "কর্মী",
-   "ENG_BNG": "Worker"
+   "ENG_BNG": "Worker · কর্মী"
   },
   "ws.field.worker_ids": {
    "type": "label",
    "terms": [],
    "EN": "Worker",
-   "BN": "কর্মী",
-   "ENG_BNG": "Worker"
+   "BN": "কর্মীরা",
+   "ENG_BNG": "Worker · কর্মীরা"
   },
   "ws.field.workpaper_id": {
    "type": "label",
    "terms": [],
    "EN": "Workpaper",
-   "BN": "কার্যপত্র",
-   "ENG_BNG": "Workpaper"
+   "BN": "কাজের নথি",
+   "ENG_BNG": "Workpaper · কাজের নথি"
   },
   "ap.check": {
    "type": "label",
@@ -9315,6 +9315,27 @@
    "BN": "পরীক্ষায় ব্যবহৃত লট, ফলাফল ও খরচের প্রমাণ দিয়ে সিদ্ধান্ত লিখুন।",
    "EN": "Record the decision with trial lots, test results and costs.",
    "ENG_BNG": "Record the decision with trial lots, test results and costs."
+  },
+  "ws.field.attribute_key": {
+   "type": "label",
+   "terms": [],
+   "BN": "বৈশিষ্ট্যের নাম",
+   "EN": "Attribute name",
+   "ENG_BNG": "Attribute name"
+  },
+  "ws.field.purpose_key": {
+   "type": "label",
+   "terms": [],
+   "BN": "উদ্দেশ্য",
+   "EN": "Purpose",
+   "ENG_BNG": "Purpose"
+  },
+  "ws.field.sensitivity": {
+   "type": "label",
+   "terms": [],
+   "BN": "গোপনীয়তার মাত্রা",
+   "EN": "Sensitivity",
+   "ENG_BNG": "Sensitivity"
   },
   "ap.saved": {
    "type": "label",
