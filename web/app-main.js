@@ -558,6 +558,7 @@ export function mountApp(root, options = {}) {
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
   let loading = null, failed = null, version = 0;
   const t = (k, p) => lang ? lang.t(k, p) : '';
+  let focusSearch = false;
   const go = r => { const h = routeHash(r); if (location.hash !== h) location.hash = h; else draw(); };
 
   async function loadBundles() {
@@ -707,8 +708,8 @@ export function mountApp(root, options = {}) {
         const search = root.querySelector('.ap-search');
         if (search) { search.scrollIntoView({block:'center'}); search.focus(); }
         else {
+          focusSearch = true;
           go({...home,hub:'MORE'});
-          root.querySelector('.ap-search')?.focus();
         }
       } }));
   }
@@ -745,7 +746,7 @@ export function mountApp(root, options = {}) {
   const typeText = b => t('ap.btype.' + typeOf(b.type));
   const stateLine = counts => SITE_STATES.filter(k => counts[k]).map(k => t('ap.sub.' + k, { n: counts[k] })).join(' · ');
   function ownerBoard(r) {
-    const page = [appBar(r, t('ap.board.title')), el('p', { className: 'ap-lead', text: t('ap.board.lead') })];
+    const page = [el('h2',{className:'ap-sr',text:t('ap.board.title')})];
     if (!data) return [...page, stateBlock()];
     // The status read (company name, state, test-data mark) failed: say so with the reason, like every figure (review of #202, SHOULD 3).
     if (data.figures.company.kind === 'error') { const cf = data.figures.company;
@@ -758,12 +759,12 @@ export function mountApp(root, options = {}) {
     const owner = (hub, screen) => ({ level: 'o', hub, screen });
     page.push(el('div', { className: 'ap-kpis' },
       kpi('ap.kpi.businesses', f.businesses, { to: owner('BUSINESS','O02'), noneKey: 'ap.board.none' }),
-      kpi('ap.kpi.sites', f.sites, { to: owner('BUSINESS','O02'), noneKey: 'ap.fig.none.sites' }),
+      f.hierarchy.status === 403 ? null : kpi('ap.kpi.sites', f.sites, { to: owner('BUSINESS','O02'), noneKey: 'ap.fig.none.sites' }),
       kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
       kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' }),
       kpi('ap.available', f.available, { to: owner('SYSTEM','O19'), noneKey: 'ap.noneAvailable' }),
       kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
-    return [...page, ...businessCards()];
+    return f.hierarchy.kind === 'error' ? page : [...page, ...businessCards()];
   }
   function businessCards() {
     const f = data.figures;
@@ -882,7 +883,7 @@ export function mountApp(root, options = {}) {
     const addOp = { B06:'register_item', B07:'register_item', B08:'publish_conversion', B09:'register_barcode',
       B10:'register_party', B11:'register_party', B12:'stage_opening', B13:'capture_occurrence',
       O08:'add_member', O09:'register_role_key', O12:'enroll_device', S03:'configure_location' }[row.id];
-    let recordsFirst = false;
+    let firstToolbar;
     for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
       if (!catalog) { page.push(el('p', { text: t('ap.fig.error') })); continue; }
@@ -894,9 +895,9 @@ export function mountApp(root, options = {}) {
       const inline = row.id !== 'O04' && LIST_READS.has(readOp) && catalog.ops?.[readOp]?.kind === 'read' && opState(catalog,readOp) === 'LIVE';
       const destination = inline ? actions : page;
       if (inline) {
-        recordsFirst = true;
         const primary = addOp && shown.includes(addOp) ? addOp : null;
         const toolbar = el('div',{className:'ap-tools'}, b ? null : el('strong',{text:displayName(ws.name)}));
+        firstToolbar ??= toolbar;
         if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
         const extras = shown.filter(op => op !== readOp && op !== primary);
@@ -930,9 +931,8 @@ export function mountApp(root, options = {}) {
     if (designs.length) actions.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
       el('ul', { className: 'ap-rows' }, designs.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
         el('span', { className: 'ap-row-name', text: t('ap.design.' + op) }), chip('DESIGN'))))));
-    if (recordsFirst && actions.length) {
-      const tools = page.find(node => node?.className === 'ap-tools');
-      tools.append(el('details',{className:'ap-extra'},el('summary',{text:t('ap.moreActions')}),actions));
+    if (firstToolbar && actions.length) {
+      firstToolbar.append(el('details',{className:'ap-extra'},el('summary',{text:t('ap.moreActions')}),actions));
     } else page.push(...actions);
     return page;
   }
@@ -1544,8 +1544,10 @@ export function mountApp(root, options = {}) {
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
     root.lang = lang.lang;
-
-    if (r.hub === 'MORE' && !r.screen) root.querySelector?.('.ap-search')?.focus({preventScroll:true});
+    if (focusSearch) {
+      focusSearch = false;
+      root.querySelector?.('.ap-search')?.focus();
+    }
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
   globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });

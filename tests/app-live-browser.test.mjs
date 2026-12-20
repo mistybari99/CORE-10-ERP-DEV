@@ -72,6 +72,7 @@ def exercise(info, browser, lang, actor="manager"):
             page.goto(origin+'/'+path)
             expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.readPending'][lang])
             expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.pending.businesses'][lang])
+            expect(page.locator('.ap-infotext').first).to_be_hidden()
             assert 'not_authorized' not in page.inner_text('#app')
             assert 'অনুমতি নেই' not in page.inner_text('#app')
             layout('pending-'+path.split('/')[-1])
@@ -83,6 +84,12 @@ def exercise(info, browser, lang, actor="manager"):
         prefix = '#/o/items/'
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
+        # The same Owner can open the product list without first choosing a read action.
+        page.goto(origin+'/'+prefix+'B06')
+        expect(page.locator('.ap-page > .ap-rows a')).to_have_count(2)
+        expect(page.locator('.ap-add')).to_be_visible()
+        expect(page.locator('.ap-extra')).not_to_have_attribute('open','')
+        layout('products')
         page.goto(origin+'/'+item)
         search = page.locator('.ap-search')
         expect(page.locator('.ap-rows a')).to_have_count(2)
