@@ -940,6 +940,15 @@ export function mountApp(root, options = {}) {
     return sections;
   }
 
+  function plannedTask(base, op, command, state) {
+    const fields = registry?.operations?.[op]?.fields ?? registry?.commands?.[command]?.fields ?? [];
+    const names = fields.filter(([, , group]) => group === 1).map(([name]) =>
+      label('ap.field.'+name, label('ws.field.'+name, ''))).filter(Boolean);
+    return el('li', {}, link({ ...base, op }, 'ap-row ap-plan-task',
+      el('strong',{text:label('ap.design.'+command,opLabel(op))}),
+      names.length ? el('small',{text:[...new Set(names)].slice(0,4).join(' · ')}) : null,
+      state === 'DESIGN' ? null : chip(state)));
+  }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -950,6 +959,15 @@ export function mountApp(root, options = {}) {
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
     if (!row) return [...page, r.hub === 'MORE' ? account() : null, directory(r, b)];
     if (lang.has('ap.bakery.'+row.id)) page.push(el('p',{className:'ap-lead',text:t('ap.bakery.'+row.id)}));
+    const planned = (lang.has('ap.plan.'+row.id) || designsFor(row.id).length && row.id.startsWith('P')) &&
+      ![...data.catalogs.values()].some(c => screenState(c,row) !== 'DESIGN');
+    if (planned) {
+      page.push(el('section',{className:'ap-plan'},chip('DESIGN'),
+        lang.has('ap.plan.'+row.id) ? el('p',{text:t('ap.plan.'+row.id)}) : null,
+        row.id === 'O29' ? null : el('small',{text:t('ap.plan.preview')})));
+      if (row.id === 'O29') return [...page,el('ul',{className:'ap-rows'},['O06','O07'].map(screen =>
+        el('li',{},link({level:'o',hub:'APPROVALS',screen},'ap-row',t('ap.screen.'+screen)))))];
+    }
     if (row.id === 'O02') return [...page, asOfRow(), ...businessCards()];
     if (row.id === 'O04' || row.id === 'B02') page.push(setupTypes(b));
     if (row.id === 'O28') return [...page, directory({...home, hub:'MORE'})];
@@ -979,7 +997,7 @@ export function mountApp(root, options = {}) {
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
-      } else page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(screenState(catalog, row))));
+      } else if (!planned) page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(screenState(catalog, row))));
       if (b && REPORTS[row.id]) page.push(reportPanel(r,ws,catalog));
       if (b && ['B22','S06'].includes(row.id) && !shown.length) {
         page.push(...stockHome(r,b,catalog,rows));
@@ -998,13 +1016,18 @@ export function mountApp(root, options = {}) {
         if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
           ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
         else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
+      } else if (planned) {
+        if (shown.length) page.push(el('ul',{className:'ap-rows'},shown.map(op =>
+          plannedTask(base,op,(catalog.ops?.[op] ?? catalog.explore?.ops?.[op]).action,opState(catalog,op)))));
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else destination.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
           el('span', { className: 'ap-row-name', text: label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
     }
     const designs = designsFor(row.id).filter(action => !bound.has(action));
-    if (designs.length) actions.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
+    if (planned && designs.length) page.push(el('ul',{className:'ap-rows'},
+      designs.map(op => plannedTask(r,op,op,'DESIGN'))));
+    else if (designs.length) actions.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
       el('ul', { className: 'ap-rows' }, designs.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
         el('span', { className: 'ap-row-name', text: t('ap.design.' + op) }), chip('DESIGN'))))));
     if (firstToolbar && actions.length) {

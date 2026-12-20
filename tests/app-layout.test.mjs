@@ -66,6 +66,28 @@ with sync_playwright() as p:
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
+        plans=page.evaluate("""async ids => (await import('/app-main.js')).MENU.filter(row=>ids.includes(row.id))
+          .map(row=>[row.id,row.group.toLowerCase()])""", 'O17 O25 O26 O27 O29 B05 B31 B32 B33 B34 B38 B39 B45 B47 B48 B49 B50 B51 B53 B54 B56 B57 B59 S14 PB1 PB2 PB3 PB6 PB7 PR1 PR2 PR3 PP1 PP2 PP3 PRG PM1 PM2 PM3 PI1 PI2 PC1 PC2 PC3 PC4 PE1 PE2 PS1 PS2 PT1 PT2 PA1 PD1'.split())
+        assert len(plans)==53
+        for key,group in plans:
+            base='o/' if key.startswith('O') else 'b/'+business+'/'
+            if key.startswith('S'): base+='s/22222222-2222-4222-8222-222222222222/'
+            if key.startswith('P'): group='packs'
+            page.goto('https://screen.invalid/#/'+base+group+'/'+key)
+            page.wait_for_function("key=>document.querySelector('.ap-plan') && document.querySelector('.ap-bar').innerText.includes(key)",
+                arg=json.loads(Path('web/app-locales.json').read_text())['messages']['ap.screen.'+key][profile])
+            check_visible(page)
+            assert not page.locator('.ap-page form').count()
+            if key=='O29':
+                for target in ('O06','O07'): assert page.locator('a[href$="/approvals/'+target+'"]').count()==1
+            else:
+                links=page.locator('.ap-plan-task')
+                assert links.count()>0 and links.evaluate_all("els=>els.every(e=>e.href.includes('/f/') && e.innerText.trim())")
+            for width in (390,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(profile,key,width)
+                if os.getenv('APP_SHOTS') and key in ('O29','B31','S14','PM2','PD1','PI2'):
+                    page.screenshot(path=f"{os.environ['APP_SHOTS']}/{key}-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/b/'+business+'/packs/PB4')
         page.wait_for_selector('.ap-context')
         for width in (320,360,390,411,768,1280):
