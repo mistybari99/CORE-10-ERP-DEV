@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
+import { possiblyLimited, humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
 
 test('S6 records stay in the selected collection and site', () => {
   const rows = [{ id: 'a', kind: 'SITE' }, { id: 'b', kind: 'LOCATION', parent_id: 'a' },
@@ -23,4 +23,13 @@ test('S6 machine labels stay behind info even when they look like words', () => 
     ['work_context','SITE','Shop · S-1'],['treasury','BUDGET','purpose.test'],['b04_books','CHART','chart.v1'],
     ['b04_books','ACCOUNT','Company · acc-1']]) assert.equal(humanLabel(op, { kind, label }), null);
   assert.equal(humanLabel('items', { kind:'ITEM', label:'Bread' }), 'Bread');
+});
+
+test('only warn at documented raw read bounds, before category filtering', () => {
+  for (const [op, limit] of Object.entries({ lifecycle:200, configuration:500, profile:1000,
+    parties:500, items:2000, units:2000, barcodes:2000, reviews:200, my_requests:200 })) {
+    assert.equal(possiblyLimited(op, Array(limit-1)), false);
+    assert.equal(possiblyLimited(op, Array(limit)), true);
+  }
+  assert.equal(possiblyLimited('hierarchy', Array(2000)), false);
 });

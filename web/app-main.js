@@ -440,6 +440,15 @@ export const READS = Object.freeze(['hierarchy', 'status', 'reviews', 'my_reques
 // A zero where some part is not live is not a real zero: 'unknown' (review of #202, SHOULD 2). A read the server caps (ui_review_queue and
 // ui_my_requests return at most 200 rows) that comes back full gives a floor, shown as 'n+', never an exact number (SHOULD 4).
 export const ROW_CAP = 200;
+// SQL limits in 068–070, 073 and 078 apply before role, kind or text filtering.
+// A full response may be complete, so never claim more rows definitely exist.
+const listLimits = new Map(Object.entries({
+  lifecycle: 200, configuration: 500, profile: 1000, parties: 500,
+  items: 2000, units: 2000, barcodes: 2000, reviews: ROW_CAP, my_requests: ROW_CAP
+}));
+export function possiblyLimited(op, rows) {
+  return rows.length >= (listLimits.get(op) ?? Infinity);
+}
 export function countFigure(parts, keep = () => true, cap = Infinity) {
   if (!parts.length || parts.every(p => p === 'off')) return { kind: 'off' };
   const bad = parts.find(p => p && typeof p === 'object' && 'failed' in p);
@@ -886,6 +895,9 @@ export function mountApp(root, options = {}) {
     if (part.failed !== undefined) return [...page, failNote(part, true)];
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
+    const limited = possiblyLimited(r.op, part.rows);
+    const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
+    if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
     const safe = v => publicName(v);
     const title = row => {
@@ -918,10 +930,10 @@ export function mountApp(root, options = {}) {
     };
     if (r.record) {
       const row = rows.find(x => x.id === r.record);
-      if (!row) return [...page, el('p', { text: t('ap.err.notFound') })];
+      if (!row) return [...page, el('p', { text: t(limited ? 'ap.fig.cappedUnknown' : 'ap.err.notFound') })];
       return [...page, el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row), info([row.id, row.label].filter(Boolean).join(' · ')))];
     }
-    if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t('ap.empty') })];
+    if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
     const list = el('ul', { className: 'ap-rows' });
     const filter = query => {
       const matches = rows.filter(row => title(row).toLowerCase().includes(query));
@@ -932,7 +944,7 @@ export function mountApp(root, options = {}) {
           summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
           : el('article', { className: 'ap-card' }, name, details(row)));
       }));
-      if (!matches.length) list.append(el('li', { text: t('ap.empty') }));
+      if (!matches.length) list.append(el('li', { text: t(empty) }));
     };
     filter('');
     return [...page, el('input', { type: 'search', className: 'ap-search', placeholder: t('ap.screen.O28'),

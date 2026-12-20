@@ -706,6 +706,13 @@
    "BN": "অন্য ধরন",
    "ENG_BNG": "অন্য Type"
   },
+  "ap.list.bound": {
+   "type": "status",
+   "terms": [],
+   "EN": "This list may be incomplete. Search only checks the records loaded here.",
+   "BN": "তালিকায় সব তথ্য নাও থাকতে পারে। খুঁজলে শুধু এখানে পাওয়া তথ্যের মধ্যেই মিল দেখা হবে।",
+   "ENG_BNG": "List অসম্পূর্ণ হতে পারে। Search শুধু এখানে আসা তথ্যের মধ্যে হবে।"
+  },
   "ap.fig.cappedUnknown": {
    "type": "status",
    "terms": [],

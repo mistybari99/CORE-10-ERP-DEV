@@ -42,7 +42,7 @@ with sync_playwright() as p:
            {kind:'SITE',id:'22222222-2222-4222-8222-222222222222',parent_id:id,label:'Shop',state:'ACTIVE'},
            {kind:'SITE',id:'33333333-3333-4333-8333-333333333333',parent_id:id,label:'Second shop',state:'ACTIVE'}]:op==='items'?
            [{kind:'ITEM',id:'44444444-4444-4444-8444-444444444444',label:'নমুনা রুটি',state:'ACTIVE',created_at:'2026-10-01T14:00:00Z'},
-            {kind:'UNIT',label:'Unit hidden'}]:op==='parties'?
+            {kind:'UNIT',label:'Unit hidden'},...Array(1998).fill({kind:'BARCODE'})]:op==='parties'?
            [{id,name:'Customer',state:'ACTIVE',roles:['customer']},{id,name:'Supplier',state:'ACTIVE',roles:['supplier']}]:[]}}}});
       connectAgain();
     }""",[business,catalog])
@@ -143,6 +143,19 @@ with sync_playwright() as p:
         page.goto('https://screen.invalid/#/b/'+business+'/items/B06/f/items')
         page.wait_for_selector('.ap-rows a[href$="/44444444-4444-4444-8444-444444444444"]')
         assert 'Unit hidden' not in page.inner_text('#app')
+        messages = json.loads(Path('web/app-locales.json').read_text())['messages']
+        assert page.locator('.ap-bound').count()==1
+        assert messages['ap.list.bound'][profile] in page.inner_text('#app')
+        page.fill('.ap-search','no such match')
+        assert messages['ap.fig.cappedUnknown'][profile] in page.inner_text('.ap-rows')
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            if width in (390,1280) and os.getenv('APP_SHOTS'):
+                page.screenshot(path=f"{os.environ['APP_SHOTS']}/limit-{profile}-{width}.png")
+        page.goto('https://screen.invalid/#/b/'+business+'/items/B06/f/items/55555555-5555-4555-8555-555555555555')
+        page.get_by_text(messages['ap.fig.cappedUnknown'][profile],exact=True).wait_for()
+        page.goto('https://screen.invalid/#/b/'+business+'/items/B06/f/items')
         page.click('.ap-rows a')
         page.wait_for_selector('.ap-details')
         for width in (320,360,390,768,1280):
