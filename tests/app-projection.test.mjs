@@ -10,6 +10,18 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) {
+  test('The writer alone cannot expose or execute refresh_projection',async()=>{
+    const writerOnly=async()=>new Set(['refresh_projection']);
+    const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
+    for(const visibility of ['BUILT','RELEASED_ONLY']){
+      const handle=createWorkspaceConsoleRoute({visibility,built:writerOnly,released:writerOnly});
+      const post=op=>handle({method:'POST',path:'/api/v1/workspace/'+op,authorization:'synthetic',body:place});
+      const catalog=await post('catalog');
+      assert.equal(catalog.status,200);
+      assert.equal(catalog.body.ops.refresh_projection,undefined);
+      assert.equal((await post('refresh_projection')).body.reason,'NOT_RELEASED');
+    }
+  });
   test('Signed projection returns the native snapshot or explicit UNKNOWN',()=>{
     const result=JSON.parse(execFileSync('python3',['-c',String.raw`
 import sys, subprocess, tempfile
@@ -81,6 +93,34 @@ async function exercise(socketDir,database){
     assert.equal(denied.body.screens.projection,undefined);
     assert.equal((await submit('nob',query)).status,403);
     assert.equal((await submit('op',query,{tenant_id:randomUUID()})).status,403);
+    const write='refresh_projection';
+    assert.ok(catalog.body.screens.projection.ops.includes(write));
+    assert.equal(opState(catalog.body,write),'LIVE');
+    assert.equal(denied.body.ops[write],undefined);
+    const refresh=async(who,input,extra={})=>route({method:'POST',authorization:await signed(who),
+      path:'/api/v1/workspace/'+write,body:{...place,idempotency_key:'refresh-test',input,...extra}});
+    const snapshots=async()=>admin`SELECT id FROM rpt.source_snapshot
+      WHERE tenant_id=${place.tenant_id} AND scope_id=${place.scope_id} AND projection_key=${query.projection_key}`;
+    const before=await snapshots();
+    assert.equal((await refresh('nob',query)).status,403);
+    assert.equal((await refresh('op',query,{tenant_id:randomUUID()})).status,403);
+    assert.equal((await refresh('op',{...query,output:{}})).status,400);
+    const recorded=await refresh('op',query,upper);
+    assert.equal(recorded.body.status,'COMMITTED',JSON.stringify(recorded.body));
+    const replay=await refresh('op',query);
+    assert.equal(replay.body.status,'REPLAYED');
+    assert.deepEqual(replay.body.receipt,recorded.body.receipt);
+    const after=await snapshots();
+    const id=recorded.body.receipt.snapshot_id;
+    assert.equal(after.length,before.length+1);
+    assert.ok(after.some(r=>r.id===id)&&!before.some(r=>r.id===id));
+    const latest=await submit('op',query);
+    assert.equal(latest.body.snapshot_id,id);
+    assert.equal(latest.body.coverage_state,recorded.body.receipt.coverage_state);
+    const [manifest]=await admin`SELECT a.content_hash FROM rpt.source_snapshot s
+      JOIN ops.evidence_artifact a ON a.tenant_id=s.tenant_id AND a.id=s.source_manifest_ref
+      WHERE s.id=${id} AND a.producer_receipt_id=${recorded.body.receipt.command_receipt_id}`;
+    assert.equal(latest.body.rows[0].manifest_digest,manifest.content_hash);
     console.log(JSON.stringify({projection:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

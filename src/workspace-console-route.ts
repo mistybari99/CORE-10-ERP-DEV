@@ -10,7 +10,7 @@ import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
 type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|readonly string[];
-export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
+export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly requiresRead?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
 // A HELD command is listed so the screen can show it (disabled, with the plain reason); its key is the writer's own hold key.
@@ -286,7 +286,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
-  projection:{group:'B03',read:'read_scoped_projection',authority:['ReadScopedProjection'],ops:{}},
+  projection:{group:'B03',read:'read_scoped_projection',authority:['ReadScopedProjection','RefreshProjection'],ops:{refresh_projection:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
@@ -328,14 +328,19 @@ export interface WorkspaceConsoleDeps{
 async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>{
   const all=Object.keys(CONSOLE_OPS);
   if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
+  // A form requiring a read cannot run with just its writer deployed.
+  const available=(ops:ReadonlySet<string>)=>new Set(all.filter(op=>{
+    const spec=CONSOLE_OPS[op];
+    return spec.outcome==='SUPPORTED'&&ops.has(op)&&(!spec.requiresRead||ops.has(spec.requiresRead));
+  }));
   if(deps.visibility==='BUILT'){
     if(typeof deps.built!=='function')throw new Error('unavailable');
     const b=await deps.built(authorization);
-    return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&b.has(op)));
+    return available(b);
   }
   if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
   const r=await (place===undefined?deps.released(authorization):deps.released(authorization,place));
-  return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&r.has(op)));
+  return available(r);
 }
 // Screens shown (M1b P1 rework, Owner 2026-12-14 02:00): the Workspace overview and the link screen (approval settings, its own route) are
 // always listed; any other screen with a list needs that read (listed only when it answers here); a screen without a list needs one shown
