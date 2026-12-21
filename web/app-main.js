@@ -400,7 +400,7 @@ export function activeSuppliers(rows) {
     Array.isArray(row.roles) && row.roles.includes('supplier'));
 }
 export function partyRoleName(role) {
-  return typeof role==='string' && /^[a-z][a-z_]*$/.test(role) ? role.replace(/_+/g,' ').trim() : null;
+  return typeof role==='string' && /^[a-z][a-z0-9_]{0,63}$/.test(role) ? role.replace(/_+/g,' ').trim() : null;
 }
 const partyReferences = row => ['roles','roles_later','roles_ended'].flatMap(k=>Array.isArray(row[k]) ? row[k] : []);
 export function roleStatus(row) {
@@ -1840,7 +1840,7 @@ export function mountApp(root, options = {}) {
       });
     }
     const deciding = ['reviews','my_requests'].includes(plan.context?.[0]);
-    if ((deciding || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
+    if ((deciding || r.op==='register_party' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
@@ -1872,6 +1872,8 @@ export function mountApp(root, options = {}) {
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
       }
+      if (entry.attempt.partyId) return wrap(el('section',{className:'ap-card ap-party-result'},saved,
+        info(entry.attempt.partyId),link({...r,op:'parties',screen:undefined,record:undefined},'ap-button',opLabel('parties'))));
       if (entry.attempt.workReceipt) {
         const {reason} = entry.attempt.workReceipt;
         return wrap(el('section',{className:'ap-card ap-work-result'},saved,
@@ -1942,7 +1944,7 @@ export function mountApp(root, options = {}) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

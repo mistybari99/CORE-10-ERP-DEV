@@ -8918,6 +8918,13 @@
    "BN": "নগদ যাচাইকারী",
    "ENG_BNG": "Cash যাচাইকারী"
   },
+  "ap.otherRole": {
+   "type": "label",
+   "terms": [],
+   "EN": "Other role",
+   "BN": "অন্য ভূমিকা",
+   "ENG_BNG": "অন্য Role"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

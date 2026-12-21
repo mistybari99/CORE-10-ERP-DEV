@@ -126,5 +126,6 @@ test('a past assignment is not current just because the last operation was to as
 test('custom organization roles stay readable without showing underscore keys', () => {
   assert.equal(partyRoleName('delivery_partner'),'delivery partner');
   assert.equal(partyRoleName('carrier'),'carrier');
+  assert.equal(partyRoleName('carrier_2'),'carrier 2');
   assert.equal(partyRoleName('invalid.42'),null);
 });

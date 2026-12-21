@@ -39,6 +39,12 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','parties'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if op=='register_party' and actor=='owner' and p.allow:
+                    data=req.post_data_json['input']
+                    assert data['party_name']=='Synthetic Transport Co' and data['role_key']==p.allow
+                    assert data['valid_to']==day+'T12:00:00.000Z'
+                    p.allow=None
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'parties')
@@ -75,6 +81,38 @@ def exercise(info,browser,count):
         assert not p.writes
         p.close()
     assert count()==before
+
+    p=open_page('owner','EN')
+    p.goto(base+'register_party')
+    p.fill('#ap-input-party_name','Synthetic Transport Co')
+    p.select_option('#ap-input-role_key','*')
+    p.fill('#ap-role-other','Carrier')
+    p.fill('#ap-input-valid_to',day+'T18:00')
+    submit=p.locator('.ap-sheet button[type=submit]')
+    p.allow='Carrier'
+    submit.click()
+    expect(p.locator('.ap-sheet form [role=status]')).to_contain_text('A role uses small letters and _ only')
+    assert count()==before
+    p.select_option('#ap-form-language','BN')
+    expect(p.locator('#ap-role-other')).to_have_value('Carrier')
+    expect(p.locator('#ap-input-party_name')).to_have_value('Synthetic Transport Co')
+    assert p.writes==['register_party']
+    p.fill('#ap-role-other','carrier')
+    p.allow='carrier'
+    submit.click()
+    done=p.locator('.ap-party-result')
+    expect(done).to_contain_text('হয়ে গেছে')
+    assert p.posts.count('register_party')==2 and count()==before+1
+    done.locator('a').click()
+    expect(p.locator('.ap-party',has_text='Synthetic Transport Co')).to_contain_text('carrier',use_inner_text=True)
+    p.close()
+    for lang in ('BN','ENG_BNG','EN'):
+        p=open_page('owner',lang)
+        row=p.locator('.ap-party',has_text='Synthetic Transport Co')
+        expect(row).to_contain_text('carrier',use_inner_text=True)
+        row.evaluate("el=>el.scrollIntoView({block:'center'})")
+        layout(p,lang,'carrier')
+        p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'

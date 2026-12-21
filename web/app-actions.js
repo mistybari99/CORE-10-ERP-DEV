@@ -182,7 +182,8 @@ export function actionSheet(ctx) {
   const timed = grant || op === 'define_attribute';
   const siteTime = op==='create_site' || op==='resume_site';
   const deviceAction = plan.context?.[0]==='devices';
-  const useClock = timed || siteTime || deviceAction || op==='delegate_authority';
+  const party = op==='register_party';
+  const useClock = party || timed || siteTime || deviceAction || op==='delegate_authority';
   const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
@@ -268,7 +269,16 @@ export function actionSheet(ctx) {
       } else if (type === 'enum') {
         control = picker((fact.allowed_values ?? []).map((v,i) => [v,label('ws.value.'+v,t('ap.choice.ENUM') + ' ' + num(i+1))]),false,optional,title);
       } else if (name === 'role_key' && op === 'register_party') {
-        control = picker([['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]],false,false,title);
+        control = picker([['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')],['*',t('ap.otherRole')]],false,false,title);
+        const custom = el('input',{id:'ap-role-other',type:'text','aria-label':t('ap.otherRole'),autocapitalize:'none'});
+        extra = el('label',{},t('ap.otherRole'),custom);
+        const toggle = () => {
+          extra.hidden = custom.disabled = control.value!=='*';
+          custom.required = !custom.disabled;
+        };
+        control.addEventListener('change',toggle);
+        toggle();
+        fields.push({name:'otherRole',type:'otherRole',control:custom});
       } else if (type === 'choice') {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
@@ -327,7 +337,7 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed || pinnedReview) {
+  if (timed || pinnedReview || party) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (state.draft) {
       for (const {name,control,type} of fields) {
@@ -370,6 +380,13 @@ export function actionSheet(ctx) {
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
+      if (type==='otherRole') continue;
+      if (party && name==='role_key' && control.value==='*') {
+        const custom = fields.find(f=>f.type==='otherRole').control;
+        if (!custom.value.trim()) { custom.value=''; custom.reportValidity(); return; }
+        input.role_key = custom.value.trim();
+        continue;
+      }
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
@@ -402,7 +419,7 @@ export function actionSheet(ctx) {
       const count = reply.body.receipt.open_obligations;
       if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
     }
-    if (state.done && (timed || pinnedReview)) delete state.draft;
+    if (state.done && (timed || pinnedReview || party)) delete state.draft;
     if (state.done && plan.context===review && state.result==='ap.saved') {
       const {decision,request_status,stage_state} = reply.body.receipt;
       if (decision && request_status) {
@@ -424,6 +441,10 @@ export function actionSheet(ctx) {
     if (state.done && plan.context?.[0]==='work_context') {
       if (state.result==='ap.saved') state.result = 'ws.value.COMMITTED';
       state.workReceipt = {reason:reply.body.receipt.reason_code};
+    }
+    if (party && state.result==='ap.saved' && reply.body.receipt.party_id) {
+      state.result='ws.value.COMMITTED';
+      state.partyId=reply.body.receipt.party_id;
     }
     if (deviceAction && state.result==='ap.saved' && reply.body.receipt.state) {
       const {state:status,queue_disposition,remote_wipe} = reply.body.receipt;
