@@ -85,6 +85,19 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'{name}-{lang}-{width}.png'))
 
+    def expanded_sheet(group,screen,op):
+        page.goto(origin+'/#/o/'+group+'/'+screen+'/'+info['tenant']+'/f/'+op)
+        sheet=page.locator('.ap-sheet')
+        expect(sheet).to_be_visible()
+        page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+        page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),(op,lang,width)
+            assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth'),(op,lang,width)
+        assert op not in posts
+        return sheet
+
     with page.expect_response(lambda r:r.url==origin+'/api/v1/workspace/catalog') as response:
         page.goto(origin+'/#/o')
     assert response.value.status==200
@@ -408,6 +421,11 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                     page.screenshot(path=str(Path(shots)/f'support-history-{lang}-{width}.png'),full_page=True)
                 if shots and op=='items' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
+        # UB2-10: each expanded action now occupies its own sheet.
+        for op in ('grant_support','revoke_support'):
+            expanded_sheet('security','O13',op)
+        for op in ('suspend_tenant','resume_tenant'):
+            expanded_sheet('system','O18',op)
         prefix = '#/o/items/'
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
