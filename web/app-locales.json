@@ -8904,6 +8904,139 @@
    "BN": "একটি প্যাকের এখনো পাস করা প্রমাণ নেই।",
    "ENG_BNG": "একটি Pack-এর এখনো Pass করা Proof নেই।"
   },
+  "ap.masterPublish": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish approved attribute",
+   "BN": "অনুমোদিত বৈশিষ্ট্য প্রকাশ করুন",
+   "ENG_BNG": "Approved বৈশিষ্ট্য প্রকাশ করুন"
+  },
+  "ap.masterSelect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a publication approval",
+   "BN": "প্রকাশের অনুমোদন বাছুন",
+   "ENG_BNG": "Publication approval বাছুন"
+  },
+  "ap.masterParty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Customer or supplier",
+   "BN": "ক্রেতা বা সরবরাহকারী",
+   "ENG_BNG": "Customer বা Supplier"
+  },
+  "ap.masterItem": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item variant",
+   "BN": "পণ্যের ধরন",
+   "ENG_BNG": "Item-এর ধরন"
+  },
+  "ap.masterWhen": {
+   "type": "label",
+   "terms": [],
+   "EN": "Effective from",
+   "BN": "কার্যকর হওয়ার সময়",
+   "ENG_BNG": "কার্যকর হওয়ার সময়"
+  },
+  "ap.masterNone": {
+   "type": "label",
+   "terms": [],
+   "EN": "You have no unused publication approvals.",
+   "BN": "প্রকাশের জন্য আপনার কোনো অব্যবহৃত অনুমোদন নেই।",
+   "ENG_BNG": "প্রকাশের জন্য আপনার কোনো unused approval নেই।"
+  },
+  "ap.masterOff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publication requires a test workspace, access to approvals and permission to publish.",
+   "BN": "প্রকাশ এখন বন্ধ। অনুমোদনের তালিকা ও প্রকাশের অনুমতি পেলে পরীক্ষার পরিবেশে কাজটি করা যাবে।",
+   "ENG_BNG": "Test workspace-এ approval list ও প্রকাশের অনুমতি লাগবে।"
+  },
+  "ap.masterWait": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receipt received. Refresh to check the version and effective time.",
+   "BN": "প্রকাশের রসিদ পাওয়া গেছে। সংস্করণ ও সময় দেখতে আবার তথ্য নিন।",
+   "ENG_BNG": "Receipt পাওয়া গেছে। Version ও সময় দেখতে আবার তথ্য নিন।"
+  },
+  "ap.masterResults": {
+   "type": "label",
+   "terms": [],
+   "EN": "Published attributes",
+   "BN": "প্রকাশিত বৈশিষ্ট্য",
+   "ENG_BNG": "Published বৈশিষ্ট্য"
+  },
+  "ap.masterField": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attribute",
+   "BN": "বৈশিষ্ট্য",
+   "ENG_BNG": "বৈশিষ্ট্য"
+  },
+  "ap.masterReview": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the approved details. They cannot be edited.",
+   "BN": "অনুমোদিত তথ্য মিলিয়ে নিন। এগুলো বদলানো যাবে না।",
+   "ENG_BNG": "Approved তথ্য মিলিয়ে নিন। এগুলো বদলানো যাবে না।"
+  },
+  "ap.masterPage": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attribute publications",
+   "BN": "বৈশিষ্ট্য প্রকাশ",
+   "ENG_BNG": "বৈশিষ্ট্য Publication"
+  },
+  "ap.masterRequest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request publication approval",
+   "BN": "প্রকাশের অনুমোদন চান",
+   "ENG_BNG": "Publication approval চান"
+  },
+  "ap.masterChoose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose an attribute",
+   "BN": "বৈশিষ্ট্য বাছুন",
+   "ENG_BNG": "Attribute বাছুন"
+  },
+  "ap.masterBounds": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a future start at or after the attribute start and a future review deadline.",
+   "BN": "কার্যকর হওয়ার সময় ভবিষ্যতের এবং বৈশিষ্ট্য শুরুর সময়ের পরে হতে হবে। অনুমোদনের সময়সীমাও ভবিষ্যতের দিন।",
+   "ENG_BNG": "ভবিষ্যতের Start ও Review deadline দিন। Start বৈশিষ্ট্যের শুরুর আগে হতে পারবে না।"
+  },
+  "ap.masterSoon": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return here to publish after two reviewers approve.",
+   "BN": "দুজন অনুমোদন দিলে এখানে প্রকাশ করতে পারবেন।",
+   "ENG_BNG": "দুজনের Approval পেলে এখানে প্রকাশ করতে পারবেন।"
+  },
+  "ap.masterNoSchema": {
+   "type": "label",
+   "terms": [],
+   "EN": "No active attributes available for a request.",
+   "BN": "অনুমোদন চাওয়ার মতো সক্রিয় বৈশিষ্ট্য পাওয়া যায়নি।",
+   "ENG_BNG": "Request করার মতো সক্রিয় বৈশিষ্ট্য নেই।"
+  },
+  "ap.masterExpired": {
+   "type": "label",
+   "terms": [],
+   "EN": "Time has passed. Refresh the list.",
+   "BN": "সময় পেরিয়েছে। আবার তালিকা দেখুন।",
+   "ENG_BNG": "সময় পেরিয়েছে। আবার List দেখুন।"
+  },
+  "ap.masterScope": {
+   "type": "label",
+   "terms": [],
+   "EN": "Workspace",
+   "BN": "প্রযোজ্য কর্মক্ষেত্র",
+   "ENG_BNG": "কর্মক্ষেত্র"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

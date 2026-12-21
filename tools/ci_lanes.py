@@ -18,6 +18,7 @@ from pathlib import Path
 
 LANE_PATTERNS = (
     r'migrations/[0-9]{3}_[a-z0-9_]+\.sql',
+    r'tests/b03-[a-z0-9-]+((\.test)?\.mjs|\.py)',
     r'tests/b04-(eng|pur|pay)-[a-z0-9-]+((\.test)?\.mjs|\.py)',
     r'tests/b05-[a-z0-9-]+((\.test)?\.mjs|\.py)',
     r'b05/design/[A-Za-z0-9_-]+\.(json|md)',
@@ -32,7 +33,7 @@ LANE_PATTERNS = (
     r'governance/B[0-9]{2}(-[A-Za-z0-9-]+)?\.json',
 )
 LANE = re.compile('(?:' + '|'.join(LANE_PATTERNS) + ')')
-TEST = re.compile(r'(tests/(b04-(eng|pur|pay)|b05|app)-[a-z0-9-]+((\.test)?\.mjs|\.py)|ui/tests/app_[a-z0-9_]+\.py)')
+TEST = re.compile(r'(tests/(b03|b04-(eng|pur|pay)|b05|app)-[a-z0-9-]+((\.test)?\.mjs|\.py)|ui/tests/app_[a-z0-9_]+\.py)')
 RUNNERS = ('tests/postgres.py', 'tools/ci_part.py')
 READERS = ('tests', 'tools', 'deploy')
 MIGRATION = re.compile(r'([0-9]{3})_[a-z0-9_]+\.sql')
