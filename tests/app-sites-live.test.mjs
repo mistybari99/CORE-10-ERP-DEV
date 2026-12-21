@@ -29,6 +29,7 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
+        p.allow=None
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -38,6 +39,16 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if actor=='manager' and op==p.allow:
+                    p.allow=None
+                    data=req.post_data_json['input']
+                    if op=='create_site':
+                        assert data['business_id']==hierarchy['business'] and data['effective_from']
+                        assert data['site_kind']=='SHOP' and data['site_code']=='STATION'
+                    else:
+                        assert op=='resume_site' and data['site_id']==hierarchy['paused'] and data['effective_at']
+                        assert data['review_evidence_id'] and len(data['reconciliation_ids'])==1
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base)
@@ -89,6 +100,50 @@ def exercise(info,browser,count):
     expect(p.locator('.ap-hierarchy')).to_have_count(0)
     p.close()
     assert count()==before
+
+    p=open_page('manager','EN')
+    row('Synthetic Corner Shop').locator('a[href$="/create_site"]').click()
+    form=p.locator('.ap-sheet form')
+    submit=form.locator('button[type=submit]')
+    form.locator('#ap-input-site_name').fill('Synthetic Station Road Branch')
+    submit.click()
+    expect(form.locator('[role=alert]:visible')).to_be_visible()
+    assert not p.writes
+    form.locator('#ap-input-site_code').fill('STATION')
+    form.locator('#ap-input-site_kind').fill('SHOP')
+    form.locator('#ap-start-now').check()
+    p.allow='create_site'
+    submit.click()
+    done=p.locator('.ap-site-result')
+    expect(done).to_contain_text('Done')
+    expect(done).to_contain_text('Synthetic Station Road Branch · STATION')
+    expect(done).to_contain_text('Active',use_inner_text=True)
+    p.goto(base)
+    expect(row('Synthetic Station Road Branch · STATION')).to_contain_text('Active')
+    row('Synthetic Lake Road Branch · LAKE').locator('a[href$="/resume_site"]').click()
+    form.locator('#ap-start-now').check()
+    form.locator('#ap-input-review_evidence_id').select_option(index=1)
+    form.locator('#ap-input-reconciliation_ids').select_option(index=0)
+    p.allow='resume_site'
+    submit.click()
+    expect(done).to_contain_text('Synthetic Lake Road Branch · LAKE')
+    expect(done).to_contain_text('Active',use_inner_text=True)
+    p.goto(base)
+    expect(row('Synthetic Lake Road Branch · LAKE')).to_contain_text('Active')
+    assert p.writes==['create_site','resume_site']
+    p.close()
+    assert count()==before+2
+    for lang in ('EN','BN','ENG_BNG'):
+        p=open_page('manager',lang)
+        lake=row('Synthetic Lake Road Branch · LAKE')
+        expect(lake).to_contain_text(words['ws.value.ACTIVE'][lang])
+        expect(lake.locator('a[href$="/resume_site"]')).to_have_count(0)
+        if os.getenv('APP_SHOTS'):
+            for width in (390,1280):
+                p.set_viewport_size(dict(width=width,height=860))
+                lake.evaluate("el=>el.scrollIntoView({block:'center'})")
+                p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'reopened-{lang}-{width}.png'),scale='css')
+        p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'

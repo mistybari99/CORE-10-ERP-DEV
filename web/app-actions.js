@@ -135,7 +135,7 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
   if (startNow) {
     attempt.start ??= startNow();
-    body.input = {...input,[op==='define_attribute'?'effective_from':'valid_from']:attempt.start};
+    body.input = {...input,[op==='resume_site'?'effective_at':['define_attribute','create_site'].includes(op)?'effective_from':'valid_from']:attempt.start};
   }
   attempts.set(signature,attempt);
   state.busy = true;
@@ -178,7 +178,8 @@ export function actionSheet(ctx) {
   const op = route.op;
   const grant = op === 'grant_authority' || op === 'grant_authority_below_root';
   const timed = grant || op === 'define_attribute';
-  const now = timed && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const siteTime = op==='create_site' || op==='resume_site';
+  const now = (timed || siteTime) && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const targets = eligibleRows(plan, data, route);
   const pinnedReview = plan.context===review && route.record && targets.length===1;
   const form = el('form', { className:'ap-form', autocomplete:'off' });
@@ -238,7 +239,7 @@ export function actionSheet(ctx) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
       const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task')) + (timed && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+        : label('ws.field.' + name,t('ap.task')) + ((timed || siteTime) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -272,6 +273,7 @@ export function actionSheet(ctx) {
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
+      if (type==='multi' && siteTime) control.required = !optional;
       if (type === 'confirm') {
         const notice = el('p',{className:'ap-note ap-confirm-warning',role:'alert',text:title});
         notice.id = control.id+'-warning';
@@ -307,9 +309,10 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
-    if ((op==='preview_activation' || plan.context===review) && route.record && targets.length===1) {
+    const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
+    if (targets.length===1 && (fixedSite || ((op==='preview_activation' || plan.context===review) && route.record))) {
       target.value = '0';
-      if (pinnedReview) target.disabled = true;
+      if (pinnedReview || fixedSite) target.disabled = true;
       target.dispatchEvent(new Event('change'));
     }
   }
@@ -331,8 +334,10 @@ export function actionSheet(ctx) {
     };
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
+  }
+  if (timed || pinnedReview || siteTime) {
     // Native validation stops submit before it fires. Collect only localized labels.
-    const missing = () => fields.filter(f=>f.control.validity.valueMissing)
+    const missing = () => [...fields,{control:target}].filter(f=>f.control.isConnected && f.control.validity.valueMissing)
       .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
     const message = el('p',{className:'ap-note',role:'alert',hidden:true,tabindex:'-1'});
     groups[1].before(message);
@@ -368,7 +373,7 @@ export function actionSheet(ctx) {
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : timed && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
+        : (timed || siteTime) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;
@@ -395,6 +400,10 @@ export function actionSheet(ctx) {
         state.result = 'ws.value.COMMITTED';
         state.review = {decision,request_status,stage_state};
       }
+    }
+    if (siteTime && state.result==='ap.saved' && reply.body.receipt.site_id) {
+      state.siteId = reply.body.receipt.site_id;
+      state.result = 'ws.value.COMMITTED';
     }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,

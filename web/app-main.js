@@ -1712,7 +1712,7 @@ export function mountApp(root, options = {}) {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
-          if (!['staff','status'].includes(op) || !Number.isFinite(Date.parse(date))) return;
+          if (!['staff','status','hierarchy'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
         })];
@@ -1740,6 +1740,14 @@ export function mountApp(root, options = {}) {
         saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
+      }
+      if (entry.attempt.siteId) {
+        const row = entry.siteRead?.rows?.find(x=>x.kind==='SITE' && x.id===entry.attempt.siteId &&
+          (!r.business || x.parent_id===r.business) && (!r.site || x.id===r.site));
+        return wrap(el('section',{className:'ap-card ap-site-result'},saved,
+          !entry.siteRead ? t('ap.loading') : entry.siteRead.failed!==undefined ? failNote(entry.siteRead,true,'hierarchy')
+            : row ? el('article',{},el('strong',{text:displayName(row.label,'ap.site')}),bchip(row.state),
+              info([row.label,row.code,row.id].filter(Boolean).join(' · ')),asOfRow(entry.siteRead.at)) : t('ap.empty')));
       }
       if (entry.attempt.review) {
         const {decision,request_status,stage_state} = entry.attempt.review;
@@ -1787,7 +1795,14 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (active()) { if (!attached || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (entry.attempt.siteId) {
+          void readPart(ws,'hierarchy').then(answer=>{
+            if (current!==data || cache.get(key)!==entry) return;
+            entry.siteRead = {...answer,at:new Date()};
+            if (active()) draw();
+          });
+        }
+        if (active()) { if (!attached || entry.attempt.siteId || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }
