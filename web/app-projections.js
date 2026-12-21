@@ -1,5 +1,5 @@
 import {sendAttempt,synthetic} from './app-actions.js';
-export const projectionRead='read_scoped_projection',projectionWrite='refresh_projection';
+export const projectionRead='read_scoped_projection',projectionWrite='refresh_projection',reportWrite='publish_report';
 
 export function projectionConfirmed(receipt,reply) {
   return !!receipt?.snapshot_id && !!receipt.command_receipt_id &&
@@ -45,8 +45,8 @@ export function currentReport(list,scope,x) {
 
 export function projectionPage(ctx) {
   const {ws,bar,place,el,info,chip,read,active,cache,marker,options,draw,asOfRow,t,num,uuid,publicName,stamp}=ctx;
-  const {writing,business,post,attempts}=ctx;
-  const key=[ws.tenant_id,business,writing].join('/');
+  const {writing,publishing,business,post,attempts}=ctx;
+  const key=[ws.tenant_id,business,publishing?'publish':writing].join('/');
   const state=cache.get(key)??{};
   cache.set(key,state);
   const here=()=>active() && cache.get(key)===state;
@@ -73,17 +73,19 @@ export function projectionPage(ctx) {
       const target={...ws,scope_id:scope};
       const cat=await read(target,'catalog');
       const op=cat.ops?.[projectionRead];
-      if (op?.kind!=='read' || op.action!=='ReadScopedProjection' || op.outcome!=='SUPPORTED') {
+      if (!publishing && (op?.kind!=='read' || op.action!=='ReadScopedProjection' || op.outcome!=='SUPPORTED')) {
         state.failed='ap.denied';return;
       }
-      if (writing) {
-        const action=cat.ops?.[projectionWrite];
-        if (action?.kind!=='command' || action.action!=='RefreshProjection' || action.outcome!=='SUPPORTED' ||
-            !cat.screens?.projection?.ops?.includes(projectionWrite) || cat.ops?.my_authority?.outcome!=='SUPPORTED') {
+      if (writing || publishing) {
+        const write=publishing?reportWrite:projectionWrite;
+        const grant=publishing?'PublishReport':'RefreshProjection';
+        const action=cat.ops?.[write];
+        if (action?.kind!=='command' || action.action!==grant || action.outcome!=='SUPPORTED' ||
+            !cat.screens?.[publishing?'report_publication':'projection']?.ops?.includes(write) || cat.ops?.my_authority?.outcome!=='SUPPORTED') {
           state.failed='ap.projOff';return;
         }
-        const grants=await read(target,'my_authority',{actions:['RefreshProjection']});
-        if (!grants.rows.some(g=>g.action_key==='RefreshProjection' && g.allowed===true)) {
+        const grants=await read(target,'my_authority',{actions:[grant]});
+        if (!grants.rows.some(g=>g.action_key===grant && g.allowed===true)) {
           state.failed='ap.denied';return;
         }
       }
@@ -156,13 +158,15 @@ export function projectionPage(ctx) {
   if (state.live) head.push(chip('LIVE'));
   if (!state.choices) return sheet(...head,alert(state.failed),button('ap.retry',refresh));
   head.push(asOfRow(new Date(state.list.as_of),refresh),state.list.complete?null:t('ap.list.bound'));
-  if (!state.choices.length) return sheet(...head,t('ap.empty'));
+
   const title=x=>{
     // The published metric, never the user-defined report key, identifies the dimension.
     const key=state.list.metrics?.find(m=>m.metric_version_id===x.metric_version_id)?.metric_key;
     return t(key==='METRIC_COVERAGE:LOT'?'ap.projLot':key==='METRIC_COVERAGE:EXPIRY'?'ap.projExpiry':
       key==='METRIC_COVERAGE:SERIAL'?'ap.projSerial':'ap.projReport');
   };
+  if (publishing) return publishPage({ctx,state,here,sheet,head,title,button,refresh,alert});
+  if (!state.choices.length) return sheet(...head,t('ap.empty'));
   const pick=el('select',{id:'projection-report'},el('option',{value:'',text:t('ap.choose')}),
     state.choices.map((x,i)=>el('option',{value:x.report_definition_id,
       text:num(i+1)+' · '+title(x)+' · '+stamp(x.published_at)+' · '+t('ap.projVersion')+' '+num(x.revision)})));
@@ -190,4 +194,82 @@ export function projectionPage(ctx) {
       e.preventDefault();
       if (e.currentTarget.isConnected) void lookup(state.selected,true);
     }},el('button',{type:'submit',className:'ap-button',disabled:!!options.offline?.(),text:t('ap.design.RefreshProjection')})):null);
+}
+
+export function publishedReport(list,receipt,input,scope) {
+  return list?.rows?.find(x=>x.scope_id===scope && x.report_key===input.report_key &&
+    x.report_definition_id===receipt?.report_definition_id && x.metric_version_id===input.metric_version_id &&
+    x.revision===input.expected_revision+1 && x.revision===Number(receipt.revision) && Number.isFinite(Date.parse(x.published_at)));
+}
+
+function publishPage({ctx,state,here,sheet,head,title,button,refresh,alert}) {
+  const {ws,post,attempts,read,el,info,t,num,uuid,stamp,draw,options}=ctx;
+  const target={...ws,scope_id:state.scope};
+  async function submit() {
+    if (!here() || !state.publication || state.loading || options.offline?.()) return;
+    const pending=state.publication;
+    state.loading=true;
+    draw();
+    try {
+      if (!pending.receipt) {
+        const attempt={};
+        const reply=await sendAttempt(attempt,post,reportWrite,target,pending.input,attempts);
+        if (attempt.result!=='ap.saved') {
+          pending.error=reply?.status===403?'ap.denied':reply?.status===409?'ap.projChanged':
+            !reply?.status || reply.status>=500 || reply.status===200?'ap.projRetry':'ap.projOff';
+          return;
+        }
+        pending.receipt=reply.body.receipt;
+        for (const [key,view] of ctx.cache) {
+          if (key.startsWith(ws.tenant_id+'/') && !key.endsWith('/publish') && !view.loading && !view.uncertain)
+            ctx.cache.delete(key);
+        }
+        if (!here() && ctx.readOpen()) draw();
+      }
+      const list=await read(target,'report_definitions');
+      pending.row=publishedReport(list,pending.receipt,pending.input,state.scope);
+      if (!pending.row) pending.error='ap.reportWait';
+    } catch {pending.error=pending.receipt?'ap.reportWait':'ap.projRetry';}
+    finally {state.loading=false;if (here()) draw();}
+  }
+  if (state.publication) {
+    const {row,receipt,error}=state.publication;
+    const reset=()=>{delete state.publication;refresh();};
+    const done=button('ap.projReport',reset);
+    if (!row) return sheet(alert(error),receipt?info(receipt.report_definition_id):null,
+      receipt || error==='ap.projRetry'?button('ap.retry',submit):null,error==='ap.projRetry'?null:done);
+    return sheet(el('article',{className:'ap-card ap-report-result'},el('strong',{text:t('ap.reportPublished')}),
+      el('span',{text:state.places.get(state.scope)}),el('span',{text:title(row)}),
+      el('span',{text:t('ap.projVersion')+' '+num(row.revision)+' · '+stamp(row.published_at)}),
+      info([row.report_key,row.report_definition_id,receipt.command_receipt_id].join(' · '))),done);
+  }
+  const metrics=(state.list.metrics??[]).filter(m=>m.compatible===true && uuid.test(m.metric_version_id) &&
+    Number.isSafeInteger(m.revision) && m.revision>0);
+  if (!metrics.length) return sheet(...head,t('ap.metricNeed'));
+  const pick=el('select',{id:'report-version',required:true},
+    el('option',{value:'',text:t('ap.choose')}),el('option',{value:'new',text:t('ap.reportNew')}),
+    state.choices.map((x,i)=>el('option',{value:x.report_definition_id,
+      text:num(i+1)+' · '+title(x)+' · '+t('ap.projVersion')+' '+num(x.revision)+' · '+stamp(x.published_at)})));
+  const metric=el('select',{id:'report-metric',required:true},el('option',{value:'',text:t('ap.choose')}),
+    metrics.map((m,i)=>el('option',{value:m.metric_version_id,
+      text:num(i+1)+' · '+title(m)+' · '+t('ap.projVersion')+' '+num(m.revision)})));
+  const detail=el('div',{'aria-live':'polite'});
+  const prior=()=>state.choices.find(x=>x.report_definition_id===pick.value);
+  pick.onchange=()=>detail.replaceChildren(...(prior()?[info(prior().report_key)]:[]));
+  const form=el('form',{className:'ap-form ap-publish-report'},
+    el('label',{className:'ap-field'},t('ap.projReport'),pick),detail,
+    el('label',{className:'ap-field'},t('ap.metricSelect'),metric),
+    el('p',{text:t('ap.reportNotice')}),
+    el('button',{className:'ap-button',type:'submit',text:t('ap.design.PublishReport'),disabled:!!options.offline?.()}));
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if (!here() || !form.isConnected || state.publication || state.loading || options.offline?.()) return;
+    const old=prior();
+    if ((!old && pick.value!=='new') || !metrics.some(m=>m.metric_version_id===metric.value)) return;
+    // 081 takes a stable key, not a display name. Allocate it once per new report.
+    state.publication={input:{report_key:old?.report_key??crypto.randomUUID(),
+      metric_version_id:metric.value,expected_revision:old?.revision??0}};
+    void submit();
+  };
+  return sheet(...head,form);
 }

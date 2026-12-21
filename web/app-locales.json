@@ -10619,6 +10619,48 @@
    "BN": "অনুরোধ জমা হয়েছে। সর্বশেষ ফলটি এই অনুরোধের কি না নিশ্চিত হয়নি।",
    "EN": "Request recorded. The latest result could not be matched to this request.",
    "ENG_BNG": "Request recorded. The latest result could not be matched to this request."
+  },
+  "ap.reportWait": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকাশের রসিদ পাওয়া গেছে। তালিকায় সংস্করণটি আবার খুঁজুন।",
+   "EN": "Receipt received. Check the list again for the published version.",
+   "ENG_BNG": "Receipt received. Check the list again for the published version."
+  },
+  "ap.reportPublished": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের নিয়ম প্রকাশিত হয়েছে",
+   "EN": "Report definition published",
+   "ENG_BNG": "Report definition published"
+  },
+  "ap.metricNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গার জন্য উপযুক্ত প্রকাশিত হিসাবের নিয়ম পাওয়া যায়নি।",
+   "EN": "No compatible published metric is available here.",
+   "ENG_BNG": "No compatible published metric is available here."
+  },
+  "ap.reportNew": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন রিপোর্ট",
+   "EN": "New report",
+   "ENG_BNG": "New report"
+  },
+  "ap.metricSelect": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের নিয়ম",
+   "EN": "Metric",
+   "ENG_BNG": "Metric"
+  },
+  "ap.reportNotice": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকাশ করলে নিয়মটি সংরক্ষিত হবে। ফল পেতে রিপোর্ট হালনাগাদ করুন।",
+   "EN": "Publishing saves the definition. Refresh the report to calculate a result.",
+   "ENG_BNG": "Publishing saves the definition. Refresh the report to calculate a result."
   }
  }
 }

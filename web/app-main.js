@@ -1,4 +1,4 @@
-import {projectionPage,projectionRead,projectionWrite} from './app-projections.js';
+import {projectionPage,projectionRead,projectionWrite,reportWrite} from './app-projections.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -2106,9 +2106,9 @@ export function mountApp(root, options = {}) {
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    if (b && [projectionRead,projectionWrite].includes(r.op)) {
+    if (b && [projectionRead,projectionWrite,reportWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
-      return projectionPage({ws,bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,
+      return projectionPage({ws,bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,publishing:r.op===reportWrite,
         post:(op,body)=>session.post(op,body),attempts,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         readOpen:()=>owner===data && parseRoute(location.hash).op===projectionRead,

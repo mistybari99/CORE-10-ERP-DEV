@@ -162,6 +162,55 @@ def exercise(browser, info, psql):
     expect(staff.locator('.ap-projections [role=alert]')).to_be_visible()
     expect(staff.locator('#projection-report')).to_have_count(0)
     staff.close()
+    if info['publish']:
+        pub=open_page('publisher')
+        pub.goto(origin+'/#/o/reports/O20')
+        pub.locator('a[href$="/f/publish_report"]').click()
+        pub.select_option('#projection-place',value=info['scope'])
+        write=endpoint+'publish_report'
+        sent=[]
+        def lost_result(route):
+            reply=route.fetch()
+            assert reply.status==200
+            sent.append(route.request.post_data_json)
+            route.fulfill(status=503,json={})
+        pub.route(write,lost_result,times=1)
+        def capture(prefix):
+            for lang in ['BN','ENG_BNG','EN']:
+                pub.select_option('#ap-form-language',lang)
+                if prefix=='publish':
+                    pub.select_option('#report-version',value='new')
+                    pub.select_option('#report-metric',index=1)
+                for width in [320,360,390,768,1280]:
+                    pub.set_viewport_size(dict(width=width,height=850))
+                    sheet=pub.locator('.ap-sheet')
+                    assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                    assert all(x not in sheet.inner_text() for x in [info['scope'],'tracking-coverage','PublishReport','UTC','METRIC_COVERAGE'])
+                    if os.getenv('APP_SHOTS') and width in (390,1280):
+                        pub.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{prefix}-{lang}-{width}.png'))
+        capture('publish')
+        pub.locator('.ap-publish-report button[type=submit]').click()
+        expect(pub.locator('.ap-projections [role=alert]')).to_contain_text('same request')
+        with pub.expect_response(write) as retry:
+            pub.locator('.ap-projections button.ap-button').click()
+        assert retry.value.status==200 and retry.value.json()['status']=='REPLAYED'
+        assert retry.value.request.post_data_json==sent[0] and sent[0]['input']['expected_revision']==0
+        first=retry.value.json()['receipt']['report_definition_id']
+        result=pub.locator('.ap-report-result')
+        expect(result).to_contain_text('Version 1')
+        capture('published')
+        pub.locator('.ap-projections button.ap-button').click()
+        pub.select_option('#report-version',value=first)
+        pub.select_option('#report-metric',index=2)
+        with pub.expect_response(write) as updated:
+            pub.locator('.ap-publish-report button[type=submit]').click()
+        assert updated.value.status==200
+        change=updated.value.request.post_data_json['input']
+        assert change['report_key']==sent[0]['input']['report_key']
+        assert change['expected_revision']==1 and change['metric_version_id']!=sent[0]['input']['metric_version_id']
+        expect(result).to_contain_text('Version 2')
+        assert change['report_key'] not in result.inner_text()
+        pub.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-pscr-') as tmp:
     sock = Path(tmp) / 'socket'
@@ -196,7 +245,7 @@ async function serve(socketDir) {
   const database='app_report';
   const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-hw5-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
   assert.equal(hw.b03_hw5_postgres,'pass');
-  const H=await uiHarness('pscr',['author','staff'],{socketDir,database});
+  const H=await uiHarness('pscr',['author','staff','publisher'],{socketDir,database});
   const {admin,w,trust}=H;
   try {
     const jwk=trust.publicKeys.keys[0];
@@ -207,11 +256,12 @@ async function serve(socketDir) {
     const [root]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${tenant} AND scope_kind='TENANT'`;
     const rows=await admin`SELECT id,report_key FROM rpt.report_definition WHERE tenant_id=${tenant} AND scope_id=${scope}`;
     const reports=Object.fromEntries(rows.map(x=>[x.report_key.split('-').at(-1),x.id]));
-    for (const role of ['author','staff']) {
+    for (const role of ['author','staff','publisher']) {
       const mid=randomUUID();
       await admin`INSERT INTO iam.principal VALUES (${H.P[role]},1,now(),now(),${H.S(role)},'ACTIVE')`;
       await admin`INSERT INTO iam.membership VALUES (${mid},${tenant},1,now(),now(),${H.P[role]},${root.id},now(),NULL,'ACTIVE')`;
-      for (const action of role==='author'?['SwitchContext','ReadScopedProjection','PublishReport','RefreshProjection']:['SwitchContext'])
+      for (const action of role==='author'?['SwitchContext','ReadScopedProjection','PublishReport','RefreshProjection']:
+        role==='publisher'?['SwitchContext','PublishReport']:['SwitchContext'])
         await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
           parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
           VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${scope},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
@@ -225,8 +275,8 @@ async function serve(socketDir) {
     server=runtime.app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users,refresh:!!CONSOLE_OPS.refresh_projection}));
+    for(const k of ['author','staff','publisher']) users[k]={token:await H.token(k),subject:H.S(k)};
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users,publish:!!CONSOLE_OPS.publish_report,refresh:!!CONSOLE_OPS.refresh_projection}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();
