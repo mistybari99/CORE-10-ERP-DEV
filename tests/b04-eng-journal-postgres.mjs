@@ -9,7 +9,8 @@
 //          caller's tenant context and the engine flag are restored, so a direct insert later in the same transaction is still refused.
 //   EJ-04  balanced at commit with two lines or more and exact conversion: unbalanced and one-line requests refused, a three-line journal and a
 //          foreign-currency line (base = round(amount * rate, 8), the rounded pair balancing) accepted; an inexact base is refused by its CHECK.
-//   EJ-05  idempotent replay: the same request returns the same journal and writes nothing (also two concurrent callers); a changed basis for the
+//   EJ-05  idempotent replay: the same request returns the same journal and writes nothing (also two concurrent callers and a caller in another
+//          session time zone: the digest carries posted_at in UTC); a changed basis for the
 //          same effect slot is 23505 journal_effect_slot_conflict; the same lines in another slot are another journal.
 //   EJ-06  one writer per effect: the owner, the definer without the engine flag and the app role cannot insert a journal or a line; posted
 //          journals and lines cannot be updated or deleted.
@@ -23,7 +24,8 @@
 //          is refused; with the marker dead (provisioner changes shape) or in a copied database (marker attested for another database) the
 //          engine refuses 55000 and no journal or line is visible to the definer.
 //   EJ-11  rollback: a posting inside a transaction that fails later leaves nothing; REPEATABLE READ is refused before any write.
-//   EJ-12  request shape: malformed effect kind or slot, side, currency, amount or rate, a non-array or short line list: 23514, nothing written.
+//   EJ-12  request shape: malformed effect kind or slot, side, currency, uuid, amount or rate (more than 26 digits or 12 places), a non-array or
+//          short line list: 23514, nothing written.
 //   EJ-13  NOT_RUN with re-entry: the H-21.5 items that need a public writer of a subledger effect (one audit row per command, authorization before
 //          field refusal, movement and journal in one transaction, no negative stock without a setting, FEFO, the moving-average worked example).
 // Usage: node tests/b04-eng-journal-postgres.mjs local <unix-socket-dir> <database>
@@ -175,6 +177,9 @@ await test('EJ-04',async(o,ok)=>{
 await test('EJ-05',async(o,ok)=>{
   const a=await nw(()=>post({o:O1,lines:pair(ACASH,AREV,'100.50')}));o.replay=a.out;ok(a.out===J1&&empty(a.changed),'replay: the same journal, nothing written');
   const a2=await nw(()=>post({o:O1,lines:pair(ACASH,AREV,'100.5')}));ok(a2.out===J1&&empty(a2.changed),'replay: the same amount in another decimal spelling is the same basis');
+  // the basis digest carries posted_at in UTC, so a caller in another session time zone replays the same journal
+  const tz=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL TimeZone='Asia/Dhaka'`;return post({o:O1,lines:pair(ACASH,AREV,'100.50')},tx);}));
+  o.replay_other_timezone=tz.out;ok(tz.out===J1&&empty(tz.changed),'replay from a session in Asia/Dhaka: the same journal, nothing written');
   const b=await nw(()=>post({o:O1,lines:pair(ACASH,AREV,'100.51')}));o.changed_lines=b.out;ok(b.out==='23505:journal_effect_slot_conflict'&&empty(b.changed),'changed lines, same slot: 23505');
   const c=await nw(()=>post({o:O1,at:'2026-01-11T10:00:00Z',lines:pair(ACASH,AREV,'100.50')}));ok(c.out==='23505:journal_effect_slot_conflict'&&empty(c.changed),'changed posted_at, same slot: 23505');
   const d=await nw(()=>post({o:O1,lines:pair(ACASH,AREV,'100.50',{s:SA2})}));ok(d.out==='23505:journal_effect_slot_conflict'&&empty(d.changed),'changed site, same slot: 23505');
@@ -192,7 +197,7 @@ await test('EJ-06',async(o,ok)=>{
     VALUES (${uuid()},${A.T},1,now(),now(),${EA},${PJAN},${O1},'FIN_JOURNAL','own',${POLICY},'2026-01-10T10:00:00Z','SUBLEDGER',${'a'.repeat(64)},${MK})`);
   o.owner_journal=jx.out;ok(jx.out===R.guard&&empty(jx.changed),'owner insert into fin.journal: 55000 JOURNAL_ENGINE_ONLY');
   // the definer without the engine flag; then a journal written as the engine and a line appended by the owner in the same transaction
-  let noflag,ownerLine;
+  let noflag,noflagLine,ownerLine;
   await rolledBack(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SET LOCAL ROLE c10_definer`;
     noflag=await refusal(()=>tx.savepoint(s=>s`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest,synthetic_marker_id)
       VALUES (${uuid()},${A.T},1,now(),now(),${EA},${PJAN},${O1},'FIN_JOURNAL','nf',${POLICY},'2026-01-10T10:00:00Z','SUBLEDGER',${'a'.repeat(64)},${MK})`));
@@ -200,9 +205,15 @@ await test('EJ-06',async(o,ok)=>{
     await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest,synthetic_marker_id)
       VALUES (${id},${A.T},1,now(),now(),${EA},${PJAN},${O1},'FIN_JOURNAL','own2',${POLICY},'2026-01-10T10:00:00Z','SUBLEDGER',${'a'.repeat(64)},${MK})`;
     await tx`RESET ROLE`;
+    // the definer with the flag cleared again cannot add a line to that journal either
+    await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.e1_native_journal','',true)`;
+    noflagLine=await refusal(()=>tx.savepoint(s=>s`INSERT INTO fin.journal_line (id,tenant_id,version,created_at,updated_at,journal_id,line_no,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate,business_id,site_id)
+      VALUES (${uuid()},${A.T},1,now(),now(),${id},1,${ACASH},1,0,1,'XTS',1,${BA},${SA})`));
+    await tx`RESET ROLE`;await tx`SELECT set_config('c10.e1_native_journal','1',true)`;
     ownerLine=await refusal(()=>tx`INSERT INTO fin.journal_line (id,tenant_id,version,created_at,updated_at,journal_id,line_no,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate,business_id,site_id)
       VALUES (${uuid()},${A.T},1,now(),now(),${id},1,${ACASH},1,0,1,'XTS',1,${BA},${SA})`);});
   o.definer_without_flag=noflag;ok(noflag===R.guard,'the definer without the engine flag: 55000 JOURNAL_ENGINE_ONLY');
+  o.definer_line_without_flag=noflagLine;ok(noflagLine===R.guard_line,'the definer without the engine flag cannot add a line: 55000 JOURNAL_ENGINE_ONLY');
   o.owner_line=ownerLine;ok(ownerLine===R.guard_line,'owner insert into fin.journal_line: 55000 JOURNAL_ENGINE_ONLY');
   for(const t of ['fin.journal','fin.journal_line']){const r=await refusal(()=>w`INSERT INTO ${w.unsafe(t)} (id) VALUES (${uuid()})`);o['app_'+t]=r;ok(r.startsWith('42501:'),t+': app role 42501');}
   const u=await refusal(()=>admin`UPDATE fin.journal SET effect_slot='x' WHERE id=${J1}`),dl=await refusal(()=>admin`DELETE FROM fin.journal_line WHERE journal_id=${J1}`);
@@ -216,9 +227,9 @@ await test('EJ-07',async(o,ok)=>{
   const b=await nw(async()=>post({o:await occ(),slot:'oe',lines:pair(AEA2,AREV,'1')}));o.other_entity_account=b.out;
   ok(b.out==='23514:journal_line_account_not_in_journal_entity'&&same(b.changed,{'ops.occurrence':1}),'account of another entity: 23514');
   const c=await nw(async()=>post({o:await occ(),slot:'ua',lines:pair(uuid(),AREV,'1')}));o.unknown_account=c.out;
-  ok(c.out.startsWith('23503:')&&same(c.changed,{'ops.occurrence':1}),'unknown account: 23503');
+  ok(c.out.startsWith('23503:')&&c.out.includes('journal_line_tenant_id_account_id_fkey')&&same(c.changed,{'ops.occurrence':1}),'unknown account: 23503 by the account FK');
   const d=await nw(async()=>post({o:await occ(),slot:'xa',lines:pair(ABX,AREV,'1')}));o.cross_tenant_account=d.out;
-  ok(d.out.startsWith('23503:')&&same(d.changed,{'ops.occurrence':1}),"another tenant's account: 23503");
+  ok(d.out.startsWith('23503:')&&d.out.includes('journal_line_tenant_id_account_id_fkey')&&same(d.changed,{'ops.occurrence':1}),"another tenant's account: 23503 by the tenant-composite account FK");
   // a CLOSED period and an inactive account, written by the definer under the live marker only inside a rolled-back transaction
   let closed,inactive;
   await rolledBack(async tx=>{const cp=uuid(),ia=uuid();
@@ -325,13 +336,18 @@ await test('EJ-12',async(o,ok)=>{
     exponent:[{lines:[L(ACASH,'DEBIT','1e2'),L(AREV,'CREDIT','100')]},R.line],
     rate:[{lines:[L(ACASH,'DEBIT','1',{fx:'abc'}),L(AREV,'CREDIT','1')]},R.line],
     not_object:[{lines:[1,2]},R.line],not_array:[{lines:{a:1}},R.two],short:[{lines:[]},R.two],
+    bad_uuid:[{lines:[{...L(ACASH,'DEBIT','1'),account_id:'not-a-uuid'},L(AREV,'CREDIT','1')]},R.line],
+    too_many_places:[{lines:[L(ACASH,'DEBIT','1.0000000000004'),L(AREV,'CREDIT','1.0000000000004')]},R.line],
+    too_many_digits:[{lines:[L(ACASH,'DEBIT','1'.repeat(27)),L(AREV,'CREDIT','1'.repeat(27))]},R.line],
+    rate_places:[{lines:[L(ACASH,'DEBIT','1',{fx:'1.0000000000001'}),L(AREV,'CREDIT','1')]},R.line],
     zero_amount:[{lines:[L(ACASH,'DEBIT','0'),L(AREV,'CREDIT','0')]},'23514:'],
   };
   for(const [k,[q,want]] of Object.entries(cases)){const r=await nw(()=>post({o:o4,slot:'q-'+k,...q}));o[k]=r.out;
     ok(want.endsWith(':')?r.out.startsWith(want):r.out===want,k+': '+want+' (got '+r.out+')');ok(empty(r.changed),k+': nothing written');}
+  ok(o.zero_amount?.includes('"journal_line_one_side"'),'zero amounts: refused by journal_line_one_side');
 });
 
-notRun('EJ-13','The engine is private (no command, no K-1 / K-5 row, no FIN_JOURNAL effect kind yet), so the H-21.5 items that belong to the public writer that calls it are proven with that writer: one audit row per command, authorization before field refusal, stock movement and journal in one transaction through one writer per effect, no negative stock without a setting, FEFO when tracked and the moving-average worked example.',
+notRun('EJ-13','The engine is private (no command, no K-1 / K-5 row, no FIN_JOURNAL effect kind yet), so the H-21.5 items that belong to the public writer that calls it are proven with that writer: one audit row per command, authorization before field refusal, stock movement and journal in one transaction through one writer per effect, no negative stock without a setting, FEFO when tracked and the moving-average worked example. Known for that writer (review of #337, S1): 084 check_b04_journal_balanced is a SECURITY INVOKER deferred constraint trigger, so it runs at COMMIT as the session role; a writer called by an app role needs a K-3 handover of that check to a definer checker (the 098 / 103 api._check_* precedent) before its first commit; every EJ case here commits as the cluster owner.',
   ['E2 stock movement writer (card #170) calling api._post_native_journal in the same transaction','E4 ConfirmReceipt Dr Inventory / Cr GRNI (card #172) with its K-1 / K-5 rows and the FIN_JOURNAL effect kind','E7 TR-D lot / expiry with FEFO (card #175)']);
 
 await finish('b04_ej_postgres');

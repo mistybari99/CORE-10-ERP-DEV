@@ -144,11 +144,12 @@ await test('P-05',async(o,ok)=>{
     const closed=uuid();
     await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
     await tx`INSERT INTO fin.fiscal_period (id,tenant_id,version,created_at,updated_at,entity_id,starts_on,ends_on,state,synthetic_marker_id) VALUES (${closed},${A.T},1,now(),now(),${EA},'2025-12-01','2025-12-31','CLOSED',${MK})`;
-    await tx`RESET ROLE`;   // 113: no physical journal hold left to drop; 084's period check fires before the engine-only guard
+    await tx`RESET ROLE`;   // 113: no physical journal hold left to drop; the journal is written as the engine (definer + its flag), below
     const occ=uuid();await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
       VALUES (${occ},${A.T},1,now(),now(),'fin.journal',${occ},${'0'.repeat(64)},${P.closer},now(),now(),'RECORDED')`;
-    r.post_to_closed_period=await probe(tx,()=>tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)
-      VALUES (${uuid()},${A.T},1,now(),now(),${EA},${closed},${occ},'FIN_JOURNAL','s',${POLICY},'2025-12-10T00:00:00Z','SUBLEDGER',${'d'.repeat(64)})`);
+    r.post_to_closed_period=await probe(tx,async()=>{await tx`SELECT set_config('c10.e1_native_journal','1',true)`;await tx`SET LOCAL ROLE c10_definer`;
+      await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest,synthetic_marker_id)
+      VALUES (${uuid()},${A.T},1,now(),now(),${EA},${closed},${occ},'FIN_JOURNAL','s',${POLICY},'2025-12-10T00:00:00Z','SUBLEDGER',${'d'.repeat(64)},${MK})`;});
     throw ROLL;});}catch(e){if(e!==ROLL)throw e;}
   o.r=r;
   const want={snapshot:'OK',snapshot_other_entity_period:'23514:close_snapshot_period_not_in_entity',snapshot_other_kind:'23514:',snapshot_bad_hash:'23514:',

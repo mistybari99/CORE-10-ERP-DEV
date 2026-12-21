@@ -10,8 +10,8 @@
 // tests/b04-eng-journal-postgres.mjs (receipt key b04_ej_postgres).
 //   F-01  structure: schema fin, six tables, FORCE RLS, append-only history trigger, no client privilege, every foreign key led by an index;
 //         the Master invariants as exact constraints (one positive side, FX > 0, base >= 0, period start <= end, no period overlap by exclusion,
-//         distinct FX currencies, effect slot unique, one reversal per journal, no self-reversal); the four HELD tables carry their physical
-//         `<table>_unadmitted CHECK (false)`; journal.review_id NULL-only (no Master target, D-10). Q-2 shape: posting_route SUBLEDGER | MANUAL,
+//         distinct FX currencies, effect slot unique, one reversal per journal, no self-reversal); the HELD table (since 113 only
+//         fin.fx_rate_version) carries its physical `<table>_unadmitted CHECK (false)`; journal.review_id NULL-only (no Master target, D-10). Q-2 shape: posting_route SUBLEDGER | MANUAL,
 //         posting_basis_request_id -> pol.action_request (MANUAL only, indexed), basis digest required. Q-3: journal_line.dimension_ref uuid,
 //         NULL-only (journal_line_dimension_ref_closed), no FK (CLOSED_OPTIONAL_LINK, C037); fin.journal has no dimension_ref.
 //   F-02  fiscal_period and account: bound to the live synthetic marker (NOT NULL + FK + both RLS predicates, the 061 precedent), producer guard.
@@ -23,9 +23,10 @@
 //         code 23505, unknown tenant / entity / another tenant's entity 23503, tenant or entity not ACTIVE 55000, REPEATABLE READ C1E03; each
 //         refusal writes nothing; the caller's c10.aud_tenant is restored.
 //   F-07  history and direct writes: owner insert into period / account 55000 (producer guard); UPDATE / DELETE / TRUNCATE refused on every fin
-//         table; the app role cannot insert into any fin table (42501); a HELD table refuses even the owner (23514 *_unadmitted).
+//         table; the app role cannot insert into any fin table (42501); a HELD table refuses even the owner (23514 *_unadmitted); since 113 an
+//         owner insert into the journal is 55000 JOURNAL_ENGINE_ONLY.
 //   F-08  hold_lifted_preview (acceptance:false, the B02 effect-basis precedent): inside ONE transaction that is always rolled back, ONLY the
-//         journal_unadmitted and journal_line_unadmitted CHECKs are dropped; the journal names the REAL PostJournal policy version (B02
+//         113 journal_manual_route_held CHECK is dropped and journals and lines are written as the engine (before 113: the two *_unadmitted CHECKs); the journal names the REAL PostJournal policy version (B02
 //         restricted pipeline, published and adopted) and a real occurrence. G1 balanced journal at commit time (SET CONSTRAINTS ALL IMMEDIATE),
 //         unbalanced / one line / no line refused, one positive side, FX <= 0, account of another entity, inactive account, period of another
 //         entity, closed period, posted_at outside the period, duplicate effect slot (G5), lines appended in a later transaction, reversal link
@@ -217,12 +218,12 @@ await test('F-02',async(o,ok)=>{
   // 113 (E1): the engine tables are written by the definer only, under the live marker the journal carries, and read the same way
   const jbind='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))';
   const lbind='((tenant_id = aud.rls_tenant()) AND (EXISTS ( SELECT\n   FROM fin.journal j\n  WHERE ((j.tenant_id = journal_line.tenant_id) AND (j.id = journal_line.journal_id)))))';
-  for(const [t,b,g] of [['journal',jbind,['check_b04_journal:7:fin.check_b04_journal_insert','guard_e1_journal_engine:7:fin.guard_e1_native_journal_insert']],
-                        ['journal_line',lbind,['check_b04_journal_line:7:fin.check_b04_journal_line_insert','check_e1_journal_line_dimension:7:fin.check_e1_journal_line_dimension','guard_e1_journal_line_engine:7:fin.guard_e1_native_journal_insert']]]){
+  for(const [t,b,g] of [['journal',jbind,['a_guard_e1_journal_engine:7:fin.guard_e1_native_journal_insert','check_b04_journal:7:fin.check_b04_journal_insert']],
+                        ['journal_line',lbind,['a_guard_e1_journal_line_engine:7:fin.guard_e1_native_journal_insert','check_b04_journal_line:7:fin.check_b04_journal_line_insert','check_e1_journal_line_dimension:7:fin.check_e1_journal_line_dimension']]]){
     o[t+'_policies']=(await admin`SELECT policyname||':'||cmd||':'||roles::text||':'||coalesce(qual,'')||':'||coalesce(with_check,'') AS p FROM pg_policies WHERE schemaname='fin' AND tablename=${t} ORDER BY 1`).map(r=>r.p);
     ok(JSON.stringify(o[t+'_policies'])===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+b,'c10_definer_select:SELECT:{c10_definer}:'+b+':']),t+': exact definer policies (113, live marker)');
     o[t+'_triggers']=(await admin`SELECT tgname||':'||tgtype||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid=to_regclass(${'fin.'+t}) AND NOT tgisinternal AND tgtype=7 ORDER BY 1`).map(r=>r.t);
-    ok(JSON.stringify(o[t+'_triggers'])===JSON.stringify(g),t+': BEFORE INSERT ROW checks and the engine-only guard');
+    ok(JSON.stringify(o[t+'_triggers'])===JSON.stringify(g),t+': BEFORE INSERT ROW: the engine-only guard first (a_*), then the checks');
     const [x]=await admin`SELECT has_table_privilege('c10_definer',${'fin.'+t},'INSERT') AS ins, has_table_privilege('c10_definer',${'fin.'+t},'UPDATE,DELETE,TRUNCATE') AS other`;
     ok(x.ins&&!x.other,t+': definer INSERT only');}
   // HELD tables: no policy and no INSERT grant at all (the physical CHECK is the hold; a producer adds both with its own K-3 handover)
@@ -392,8 +393,9 @@ await test('F-08',async(o,ok)=>{
     r.both_sides=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','5');});
     // 113: the transaction amount follows the zero base (exact conversion), so the one-positive-side CHECK is what refuses it
     r.zero_sides=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'0','0',{amt:0});});
-    r.fx_zero=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','0',{fx:0});});
-    r.fx_negative=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','0',{fx:-1});});
+    // 113: a zero base and a zero amount keep journal_line_exact_conversion true, so the rate CHECK is what refuses these two
+    r.fx_zero=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'0','0',{fx:0,amt:0});});
+    r.fx_negative=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'0','0',{fx:-1,amt:0});});
     r.amount_negative=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','0',{amt:-5});});
     r.other_entity_account=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,AEA2,'5','0');});
     r.cross_tenant_account=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ABX,'5','0');});
@@ -455,6 +457,10 @@ await test('F-08',async(o,ok)=>{
   ok(r.self_reversal?.includes('"journal_no_self_reversal"'),'self-reversal refused by journal_no_self_reversal');
   ok(r.review_id?.includes('"journal_review_unadmitted"'),'review_id refused by journal_review_unadmitted');
   ok(['both_sides','zero_sides'].every(k=>r[k]?.includes('"journal_line_one_side"')),'one positive side: journal_line_one_side');
+  ok(['fx_zero','fx_negative'].every(k=>r[k]?.includes('"journal_line_fx_rate_check"')),'FX <= 0 refused by journal_line_fx_rate_check');
+  // a negative amount can never equal a non-negative base at a positive rate, so 113's exact conversion refuses it first (transaction_amount > 0
+  // stays pinned by F-01)
+  ok(r.amount_negative?.includes('"journal_line_exact_conversion"'),'negative amount refused (113 exact conversion)');
   ok(['manual_without_request','subledger_with_request'].every(k=>r[k]?.includes('"journal_manual_names_request"')),'Q-2: route and request agree (journal_manual_names_request)');
   ok(r.unknown_route?.includes('"journal_posting_route_known"'),'Q-2: unknown route refused (journal_posting_route_known)');
   ok(r.no_digest?.includes('"journal_basis_digest_present"'),'Q-2: no basis digest refused (journal_basis_digest_present)');

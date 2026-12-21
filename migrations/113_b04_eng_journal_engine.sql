@@ -62,8 +62,9 @@ BEGIN
             USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
-CREATE TRIGGER guard_e1_journal_engine BEFORE INSERT ON fin.journal FOR EACH ROW EXECUTE FUNCTION fin.guard_e1_native_journal_insert();
-CREATE TRIGGER guard_e1_journal_line_engine BEFORE INSERT ON fin.journal_line FOR EACH ROW EXECUTE FUNCTION fin.guard_e1_native_journal_insert();
+-- named a_* so that it fires first among the BEFORE INSERT triggers (they fire in name order): a non-engine writer is refused before 084's checks
+CREATE TRIGGER a_guard_e1_journal_engine BEFORE INSERT ON fin.journal FOR EACH ROW EXECUTE FUNCTION fin.guard_e1_native_journal_insert();
+CREATE TRIGGER a_guard_e1_journal_line_engine BEFORE INSERT ON fin.journal_line FOR EACH ROW EXECUTE FUNCTION fin.guard_e1_native_journal_insert();
 
 CREATE FUNCTION fin.check_e1_journal_line_dimension() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
@@ -135,10 +136,11 @@ BEGIN
         lines := '[]'::jsonb;
         FOR l IN SELECT e FROM jsonb_array_elements(p_lines) e LOOP
             IF jsonb_typeof(l) <> 'object' OR l->>'side' IS NULL OR l->>'side' NOT IN ('DEBIT','CREDIT')
-               OR l->>'account_id' IS NULL OR l->>'business_id' IS NULL OR l->>'site_id' IS NULL
+               OR coalesce(l->>'account_id', '') COLLATE "C" !~ '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$' OR coalesce(l->>'business_id', '') COLLATE "C" !~ '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'
+               OR coalesce(l->>'site_id', '') COLLATE "C" !~ '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$'
                OR l->>'currency' IS NULL OR (l->>'currency') COLLATE "C" !~ '^[A-Z]{3}$'
                OR l->>'transaction_amount' IS NULL OR l->>'fx_rate' IS NULL
-               OR (l->>'transaction_amount') !~ '^[0-9]+(\.[0-9]+)?$' OR (l->>'fx_rate') !~ '^[0-9]+(\.[0-9]+)?$' THEN
+               OR (l->>'transaction_amount') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,12})?$' OR (l->>'fx_rate') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,12})?$' THEN
                 RAISE EXCEPTION 'journal_line_invalid' USING ERRCODE='23514'; END IF;
             lines := lines || jsonb_build_array(jsonb_build_object('account_id', (l->>'account_id')::uuid, 'business_id', (l->>'business_id')::uuid,
                      'site_id', (l->>'site_id')::uuid, 'side', l->>'side', 'transaction_amount', trim_scale((l->>'transaction_amount')::numeric)::text,
@@ -146,7 +148,8 @@ BEGIN
         END LOOP;
     END IF;
     digest := encode(sha256(convert_to(jsonb_build_object('entity_id', p_entity, 'occurrence_id', p_occurrence, 'effect_kind', p_effect_kind,
-                     'effect_slot', p_effect_slot, 'policy_version_id', p_policy_version, 'posted_at', p_posted_at,
+                     'effect_slot', p_effect_slot, 'policy_version_id', p_policy_version,
+                     'posted_at', to_char(p_posted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
                      'original_journal_id', p_original_journal, 'lines', lines)::text, 'UTF8')), 'hex');
 
     -- idempotent replay on the effect slot

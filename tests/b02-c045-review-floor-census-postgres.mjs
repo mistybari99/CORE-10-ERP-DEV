@@ -31,7 +31,7 @@
 //                          any table with a word starting 'review' in its name; that set of review tables is itself pinned), each pinned to a class:
 //                          CORE, RECEIPT, CONSUMER, AUD, PLATFORM, STORAGE (no writer), EVIDENCE (review_id is a pinned evidence-artifact FK, not
 //                          a decision), NAME_ONLY ('preview' columns, pinned exactly, no review FK) or NULL_REVIEW (113: a review_id pinned
-//                          NULL by a named CHECK with no FK, written only by a pinned private writer).
+//                          NULL by a named CHECK with no FK, any other review FK pinned with the CHECK that holds it NULL, one pinned writer).
 //   CF-02 write paths      every function whose body INSERTs/UPDATEs/DELETEs/MERGEs/TRUNCATEs a surface or EFFECT table (ops.command_receipt and
 //                          NAME_ONLY excepted: CF-04 pins the receipt's CHECK and adoption trigger) equals the pinned writer map, table for table;
 //                          STORAGE tables have no writer at all. EFFECT is the set of tables the ADOPT, PLATFORM_CONSUMER and HELD paths write
@@ -141,10 +141,11 @@ const EVIDENCE={'org.business_lifecycle':{review_id:'ops.evidence_artifact'},'or
   'sas.tenant_lifecycle':{review_id:'ops.evidence_artifact'}};
 // the column pattern matches 'preview': a simulation preview, no review reference (exact matched columns pinned; no FK into a review table)
 const NAME_ONLY={'pol.tracking_version':['preview_id'],'sim.impact_preview':['preview_evidence_id']};
-// 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key, so the
-// table carries no review reference; it is no longer STORAGE because the private journal engine writes it (its writer and floor role are pinned
-// in CF-02 / CF-03: SYNTHETIC_ENGINE). Pinned: table -> the NULL-only CHECK's name.
-const NULL_REVIEW={'fin.journal':'journal_review_unadmitted'};
+// 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key. The
+// table's one FK into a review table, posting_basis_request_id -> pol.action_request (the Q-2 MANUAL route), is NULL on every row while the MANUAL
+// route is held by journal_manual_route_held (with journal_manual_names_request: a SUBLEDGER journal names no request). It is no longer STORAGE
+// because the private journal engine writes it (writer and floor role pinned in CF-02 / CF-03: SYNTHETIC_ENGINE).
+const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.action_request'],held:['journal_manual_route_held',"CHECK ((posting_route = 'SUBLEDGER'::text))"]}};
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
@@ -454,9 +455,11 @@ await test('CF-01',async(o,ok)=>{
   for(const [t,cols] of Object.entries(NAME_ONLY))ok(!!row[t]&&eq(row[t].cols,cols)&&row[t].fks.length===0,t+': a preview column only, no review reference');
   // NULL_REVIEW: exactly one matched column, review_id, with no foreign key at all and the pinned CHECK (review_id IS NULL)
   o.null_review={};
-  for(const [t,c] of Object.entries(NULL_REVIEW)){const [k]=await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass(${t}) AND conname=${c}`;
-    o.null_review[t]=row[t]?{cols:row[t].cols,fks:row[t].fks,col_fks:row[t].col_fks,check:k?.d??null}:null;
-    ok(!!row[t]&&eq(row[t].cols,['review_id'])&&row[t].fks.length===0&&row[t].col_fks.length===0&&k?.d==='CHECK ((review_id IS NULL))',t+': review_id is NULL-only by CHECK, never a review reference');}
+  for(const [t,m] of Object.entries(NULL_REVIEW)){const con=async n=>(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass(${t}) AND conname=${n}`)[0]?.d??null;
+    const k=await con(m.check),h=await con(m.held[0]);
+    o.null_review[t]=row[t]?{cols:row[t].cols,fks:row[t].fks,col_fks:row[t].col_fks,check:k,held:h}:null;
+    ok(!!row[t]&&eq(row[t].cols,['review_id'])&&row[t].col_fks.length===0&&k==='CHECK ((review_id IS NULL))',t+': review_id is NULL-only by CHECK, never a review reference');
+    ok(!!row[t]&&eq(row[t].fks,m.fks)&&h===m.held[1],t+': its only review-table FK is the held MANUAL route request (pinned CHECK '+m.held[0]+')');}
   o.evidence=Object.fromEntries(Object.keys(EVIDENCE).map(t=>[t,row[t]?{cols:row[t].cols,fks:row[t].fks,col_fks:row[t].col_fks}:null]));
   for(const [t,m] of Object.entries(EVIDENCE))ok(!!row[t]&&eq(row[t].cols,Object.keys(m).sort())&&row[t].fks.length===0
     &&eq(row[t].col_fks,Object.entries(m).map(([c,r])=>c+'>'+r).sort()),t+': review_id is an evidence artifact, never a review decision');
