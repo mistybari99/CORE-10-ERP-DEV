@@ -1,0 +1,151 @@
+# Center H-21.14 (Owner yes E-124, G-8.2 named yes): read-only live audit of the Protected DEV preview
+# https://core10-erp-dev-owner-preview.mistybari99.workers.dev after every successful "Protected DEV Worker deploy" run (workflow_run)
+# and on manual dispatch. It signs in as the synthetic audit Owner (DEV project only, root member of the synthetic demo tenant only,
+# created through the existing provisioning path, not here) and walks every S_Screen_map screen at 390 and 1280 px in BN, ENG_BNG and
+# EN with tools/preview_live_audit.py, which aborts and fails every request that is not a proven read. Output: screenshots and
+# result.json as the run artifact, and a short pass/fail comment on the one issue titled "[preview-live-audit] results".
+# The audit Owner's email and password are secrets of the GitHub Environment preview-audit only (deployment branch
+# ccr-8b686ba2-vitt45); they reach the audit step alone. Without them the job fails closed. A failed audit never rolls back or
+# deploys anything: it reports to Codex and the Owner; Codex fixes and releases. Public-repository runners only; no spending.
+# Self-test: tests/test_preview_live_audit.py (static shape of this file, the driver's checks and its offline self-test).
+name: Preview live audit
+on:
+  workflow_run:
+    workflows: ["Protected DEV Worker deploy"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  issues: write
+concurrency:
+  group: preview-live-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_branch == 'ccr-8b686ba2-vitt45' && github.event.workflow_run.repository.id == 1482333914)
+    runs-on: ubuntu-24.04
+    environment: preview-audit
+    timeout-minutes: 40
+    steps:
+      - name: Check trigger, identity and the deployed commit
+        id: gate
+        env:
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_REPO_ID: ${{ github.event.workflow_run.repository.id }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_PATH: ${{ github.event.workflow_run.path }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = 1482333914
+          test "$GITHUB_REF" = refs/heads/ccr-8b686ba2-vitt45
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)"
+          case "$GITHUB_EVENT_NAME" in
+            workflow_run)
+              # the job-level condition, checked again here: a successful dispatched deploy run of canonical in this repository
+              test "$RUN_CONCLUSION" = success
+              test "$RUN_EVENT" = workflow_dispatch
+              test "$RUN_HEAD_BRANCH" = ccr-8b686ba2-vitt45
+              test "$RUN_REPO_ID" = 1482333914
+              test "$RUN_PATH" = .github/workflows/protected-dev-worker-deploy.yml
+              [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+              commit="$RUN_HEAD_SHA"
+              ;;
+            workflow_dispatch)
+              commit="$head"
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          # Only canonical code runs here: the audited commit is canonical's head or an ancestor of it, never a pull request's code.
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$head" --jq .status)"
+          [[ "$status" == identical || "$status" == ahead ]]
+          # The Worker reports no commit, so the deployed commit is the one the deploy job printed ("Deployed commit <sha>").
+          # Newest successful run first, from the triggering run on for workflow_run: a deploy gives its commit, a rollback makes it
+          # unknown (the audit's commit check then fails), preview-off changes no version and is passed over.
+          runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/protected-dev-worker-deploy.yml/runs?branch=ccr-8b686ba2-vitt45&event=workflow_dispatch&status=success&per_page=50" \
+            --jq '[.workflow_runs[] | select(.repository.id == 1482333914 and .head_branch == "ccr-8b686ba2-vitt45" and .conclusion == "success") | .id] | join(" ")')"
+          deployed=unknown
+          started=false
+          if test "$GITHUB_EVENT_NAME" = workflow_dispatch; then started=true; fi
+          for run in $runs; do
+            if test "$started" = false; then
+              if test "$run" != "$RUN_ID"; then continue; fi
+              started=true
+            fi
+            job="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+              --jq '[.jobs[] | select(.conclusion == "success" and (.name == "deploy" or .name == "rollback")) | "\(.name) \(.id)"] | if length == 1 then .[0] else "" end')"
+            case "$job" in
+              "deploy "*)
+                deployed="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/${job#deploy }/logs" \
+                  | sed -nE 's/^[0-9TZ:.-]+ Deployed commit ([0-9a-f]{40})\r?$/\1/p' | sort -u)"
+                break
+                ;;
+              "rollback "*)
+                deployed=unknown
+                break
+                ;;
+            esac
+          done
+          test "$started" = true
+          [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] || deployed=unknown
+          printf 'Audited commit %s (canonical head %s); deployed commit from the deploy log: %s\n' "$commit" "$head" "$deployed"
+          printf 'commit=%s\ndeployed=%s\n' "$commit" "$deployed" >> "$GITHUB_OUTPUT"
+      - name: Check out the deployed canonical commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ steps.gate.outputs.commit }}
+          persist-credentials: false
+      - name: Install pinned CI toolchain
+        env:
+          COMMIT: ${{ steps.gate.outputs.commit }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          bash .github/ci/b01-tools.sh
+      - name: Audit the live preview (read-only)
+        env:
+          PREVIEW_AUDIT_EMAIL: ${{ secrets.PREVIEW_AUDIT_EMAIL }}
+          PREVIEW_AUDIT_PASSWORD: ${{ secrets.PREVIEW_AUDIT_PASSWORD }}
+          COMMIT: ${{ steps.gate.outputs.commit }}
+          DEPLOYED: ${{ steps.gate.outputs.deployed }}
+        run: |
+          set -euo pipefail
+          if test -z "${PREVIEW_AUDIT_EMAIL:-}" || test -z "${PREVIEW_AUDIT_PASSWORD:-}"; then
+            echo 'preview-audit environment secrets missing'
+            exit 1
+          fi
+          python3 tools/preview_live_audit.py live --expected-commit "$COMMIT" --deployed-commit "$DEPLOYED" --out out/preview-audit
+      - name: Upload screenshots and result
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-live-audit
+          path: out/preview-audit/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Post the summary on the audit issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title='[preview-live-audit] results'
+          # The one issue with exactly this title, opened by this workflow (github-actions[bot]) or the repository owner; created once.
+          issue="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            | jq -rs --arg title "$title" '[.[][] | select(.title == $title and .pull_request == null and (.user.login == "github-actions[bot]" or .author_association == "OWNER")) | .number] | sort | if length > 0 then .[0] else "" end')"
+          if test -z "$issue"; then
+            issue="$(gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" \
+              -f body='Results of .github/workflows/preview-live-audit.yml (Center H-21.14), one comment per run. A failed audit rolls nothing back.' --jq .number)"
+          fi
+          [[ "$issue" =~ ^[0-9]+$ ]]
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$issue/comments" -F body=@out/preview-audit/summary.md --jq .html_url
+      - name: Fail the job unless the audit passed
+        run: |
+          set -euo pipefail
+          python3 tools/preview_live_audit.py verdict out/preview-audit/result.json

@@ -108,7 +108,7 @@ class WorkflowShape(unittest.TestCase):
         step = self.step(STEPS[1])
         self.assertIn('        uses: ' + CHECKOUT + '\n        with:\n          ref: ${{ steps.gate.outputs.commit }}\n'
                       '          persist-credentials: false\n', step)
-        self.assertNotRegex(self.code, r'pull_request|head_ref|github\.event\.workflow_run\.head_branch\s*}}\s*\n\s*persist')
+        self.assertNotRegex(self.code, r'github\.event\.pull_request|head_ref|github\.head_ref')
         tools = self.run_block(self.step(STEPS[2]))
         self.assertEqual(tools, '          set -euo pipefail\n          test "$(git rev-parse HEAD)" = "$COMMIT"\n'
                                 '          bash .github/ci/b01-tools.sh\n')
@@ -123,7 +123,7 @@ class WorkflowShape(unittest.TestCase):
             self.assertNotIn('${{', self.run_block(step), step[:80])
 
     def test_secrets_only_in_the_audit_step(self):
-        self.assertEqual(len(re.findall(r'\bsecrets\b', self.code)), 2)
+        self.assertEqual(re.findall(r'secrets\.(\w+)', self.code), ['PREVIEW_AUDIT_EMAIL', 'PREVIEW_AUDIT_PASSWORD'])
         audit = self.step(STEPS[3])
         self.assertIn('          PREVIEW_AUDIT_EMAIL: ${{ secrets.PREVIEW_AUDIT_EMAIL }}\n', audit)
         self.assertIn('          PREVIEW_AUDIT_PASSWORD: ${{ secrets.PREVIEW_AUDIT_PASSWORD }}\n', audit)
@@ -132,6 +132,7 @@ class WorkflowShape(unittest.TestCase):
                 self.assertNotIn('secrets', step, step[:80])
                 self.assertNotIn('PREVIEW_AUDIT_', step, step[:80])
         self.assertNotIn('toJSON', self.code)
+        self.assertNotRegex(self.code, r'secrets\s*\[')
         self.assertNotIn('GH_TOKEN', audit)   # the audit step holds no GitHub token
 
     def test_fails_closed_without_secrets(self):
@@ -147,7 +148,7 @@ class WorkflowShape(unittest.TestCase):
         for step in self.steps():
             if 'run: |' in step:
                 self.assertTrue(self.run_block(step).startswith('          set -euo pipefail\n'), step[:80])
-            self.assertNotRegex(step, r'^        if:', step[:80])   # no step is skipped by a condition
+            self.assertNotRegex(step, r'(?m)^        if:', step[:80])   # no step is skipped by a condition
 
     def test_artifact_holds_only_the_audit_output(self):
         step = self.step(STEPS[4])
@@ -171,10 +172,99 @@ class WorkflowShape(unittest.TestCase):
         self.assertEqual(load_driver().ISSUE_TITLE, '[preview-live-audit] results')
 
     def test_never_deploys_rolls_back_or_dispatches(self):
-        for word in ('CLOUDFLARE', 'wrangler', 'rollback', 'dispatches', 'gh workflow', 'api.cloudflare.com', 'SUPABASE', 'merge', 'git push'):
+        for word in ('CLOUDFLARE', 'wrangler', 'rollback_version_id', '/deployments', 'dispatches', 'gh workflow', 'api.cloudflare.com',
+                     'SUPABASE', '/merges', 'git push', '/pulls'):
             self.assertNotIn(word, self.code, word)
+        # the only GitHub writes: create the one audit issue (once) and comment on it; nothing is edited, closed or deleted
+        self.assertEqual(re.findall(r'-X (\w+) "([^"]+)"', self.code),
+                         [('POST', 'repos/$GITHUB_REPOSITORY/issues'), ('POST', 'repos/$GITHUB_REPOSITORY/issues/$issue/comments')])
+        self.assertNotRegex(self.code, r'-X (PATCH|PUT|DELETE)|--method')
         self.assertEqual(self.run_block(self.step(STEPS[6])),
                          '          set -euo pipefail\n          python3 tools/preview_live_audit.py verdict out/preview-audit/result.json\n')
+
+
+FAKE_GH = r"""#!/usr/bin/env python3
+import json, os, subprocess, sys
+args = sys.argv[1:]
+if args[:1] != ['api']: sys.exit(2)
+data = json.load(open(os.environ['FAKE_GH_DATA']))
+if args[1] not in data: sys.exit(1)
+jq = args[args.index('--jq') + 1] if '--jq' in args else '.'
+sys.stdout.buffer.write(subprocess.run(['jq', '-r', jq], input=json.dumps(data[args[1]]).encode(), capture_output=True, check=True).stdout)
+"""
+
+
+class GateBehaviour(unittest.TestCase):
+    """The workflow's real gate step against a fake GitHub API: what it checks out and which deployed commit it reads."""
+    REPO, H, C, D = 'mistybari99/CORE-10-ERP-DEV', 'a' * 40, 'c' * 40, 'd' * 40
+
+    def gate(self):
+        block = WORKFLOW.read_text().split('      - name: ' + STEPS[0] + '\n', 1)[1].split('\n      - name: ', 1)[0]
+        return '\n'.join(l[10:] for l in block.split('        run: |\n', 1)[1].splitlines()) + '\n'
+
+    def world(self, runs, jobs, logs, compare='ahead', audited=None):
+        r = f'repos/{self.REPO}'
+        data = {f'{r}/git/ref/heads/{CANONICAL}': {'object': {'sha': self.H}},
+                f'{r}/compare/{audited or self.C}...{self.H}': {'status': compare},
+                f'{r}/actions/workflows/protected-dev-worker-deploy.yml/runs?branch={CANONICAL}&event=workflow_dispatch&status=success&per_page=50':
+                    {'workflow_runs': [{'id': i, 'repository': {'id': 1482333914}, 'head_branch': CANONICAL, 'conclusion': 'success'} for i in runs]}}
+        for run, named in jobs.items():
+            data[f'{r}/actions/runs/{run}/jobs?per_page=100'] = {'jobs': [{'name': n, 'id': run * 10 + k, 'conclusion': c}
+                                                                         for k, (n, c) in enumerate(named)]}
+        for job, text in logs.items():
+            data[f'{r}/actions/jobs/{job}/logs'] = text
+        return data
+
+    def run_gate(self, data, event='workflow_run', **over):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'gh').write_text(FAKE_GH); Path(d, 'gh').chmod(0o755)
+            Path(d, 'data.json').write_text(json.dumps(data))
+            env = {'PATH': d + ':/usr/bin:/bin', 'FAKE_GH_DATA': str(Path(d, 'data.json')), 'GITHUB_OUTPUT': str(Path(d, 'out')),
+                   'GITHUB_REPOSITORY': self.REPO, 'GITHUB_REPOSITORY_ID': '1482333914', 'GITHUB_REF': 'refs/heads/' + CANONICAL,
+                   'RUNNER_ENVIRONMENT': 'github-hosted', 'GH_TOKEN': 'unused', 'GITHUB_EVENT_NAME': event}
+            if event == 'workflow_run':
+                env.update(RUN_CONCLUSION='success', RUN_EVENT='workflow_dispatch', RUN_HEAD_BRANCH=CANONICAL, RUN_HEAD_SHA=self.C,
+                           RUN_REPO_ID='1482333914', RUN_ID='50', RUN_PATH='.github/workflows/protected-dev-worker-deploy.yml')
+            env.update(over)
+            r = subprocess.run(['bash', '-c', self.gate()], env=env, capture_output=True, text=True)
+            out = Path(d, 'out')
+            r.outputs = dict(l.split('=', 1) for l in out.read_text().splitlines()) if out.exists() else {}
+            return r
+
+    def log(self, *shas):
+        return ''.join(f'2026-12-21T10:00:0{i}.0000000Z Deployed commit {s}\n' for i, s in enumerate(shas)) + '2026-12-21T10:00:09.0Z done\n'
+
+    def test_after_a_deploy_run_it_audits_that_runs_commit(self):
+        data = self.world([60, 50, 40], {50: [('deploy', 'success'), ('rollback', 'skipped')]}, {500: self.log(self.C)})
+        r = self.run_gate(data)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.outputs, {'commit': self.C, 'deployed': self.C})
+
+    def test_dispatch_audits_canonical_head_and_skips_preview_off(self):
+        data = self.world([70, 60], {70: [('preview-off', 'success')], 60: [('deploy', 'success')]}, {600: self.log(self.D)}, audited=self.H,
+                          compare='identical')
+        r = self.run_gate(data, event='workflow_dispatch')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.outputs, {'commit': self.H, 'deployed': self.D})
+
+    def test_a_rollback_or_an_unclear_log_leaves_the_deployed_commit_unknown(self):
+        data = self.world([70, 60], {70: [('rollback', 'success')], 60: [('deploy', 'success')]}, {600: self.log(self.D)}, audited=self.H,
+                          compare='identical')
+        self.assertEqual(self.run_gate(data, event='workflow_dispatch').outputs, {'commit': self.H, 'deployed': 'unknown'})
+        data = self.world([50], {50: [('deploy', 'success')]}, {500: self.log(self.C, self.D)})
+        self.assertEqual(self.run_gate(data).outputs, {'commit': self.C, 'deployed': 'unknown'})
+
+    def test_refusals(self):
+        ok = self.world([50], {50: [('deploy', 'success')]}, {500: self.log(self.C)})
+        for over in ({'RUN_CONCLUSION': 'failure'}, {'RUN_EVENT': 'push'}, {'RUN_HEAD_BRANCH': 'card/x'}, {'RUN_REPO_ID': '1'},
+                     {'RUN_PATH': '.github/workflows/b01.yml'}, {'RUN_HEAD_SHA': 'c' * 39}, {'GITHUB_REPOSITORY_ID': '1'},
+                     {'GITHUB_REF': 'refs/heads/card/x'}, {'RUNNER_ENVIRONMENT': 'self-hosted'}, {'RUN_ID': '51'}):
+            r = self.run_gate(ok, **over)
+            self.assertNotEqual(r.returncode, 0, over)
+            self.assertEqual(r.outputs, {}, over)
+        self.assertNotEqual(self.run_gate(ok, event='push').returncode, 0)
+        diverged = self.world([50], {50: [('deploy', 'success')]}, {500: self.log(self.C)}, compare='diverged')
+        self.assertNotEqual(self.run_gate(diverged).returncode, 0)   # a commit that is not on canonical is never checked out
 
 
 class DriverStatic(unittest.TestCase):
@@ -205,6 +295,9 @@ class DriverStatic(unittest.TestCase):
     def test_redaction(self):
         self.assertEqual(self.d.redact('x s3cr3t-pass y audit@example.invalid', ['s3cr3t-pass', 'audit@example.invalid']), 'x [redacted] y [redacted]')
         self.assertEqual(self.d.redact('nothing', ['']), 'nothing')
+        tree = self.d.redact_tree({'a': ['pa"ss\\word here'], 'n': 3}, ['pa"ss\\word'])
+        self.assertEqual(tree, {'a': ['[redacted] here'], 'n': 3})
+        self.assertNotIn('ss', json.dumps(tree))
 
     def test_verdict(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -379,16 +472,23 @@ class SelfTest(unittest.TestCase):
         self.assertLess(len(summary), 4000)
 
     def test_a_write_attempt_fails_the_audit(self):
-        out, result, _ = self.run_self_test('--fault', 'write')
+        out, result, _ = self.run_self_test('--fault', 'write', '--only', 'EN/390')
         self.assertEqual(out.returncode, 1)
         self.assertEqual(result['summary']['verdict'], 'FAIL')
         self.assertGreater(result['summary']['writes_attempted'], 0)
 
     def test_a_served_file_from_another_commit_fails_the_commit_check(self):
-        out, result, _ = self.run_self_test('--fault', 'commit')
+        out, result, _ = self.run_self_test('--fault', 'commit', '--only', 'EN/390')
         self.assertEqual(out.returncode, 1)
         self.assertEqual(result['summary']['commit']['result'], 'FAIL')
         self.assertEqual(result['summary']['verdict'], 'FAIL')
+
+    def test_the_cloudflare_access_login_stops_the_audit(self):
+        out, result, tmp = self.run_self_test('--fault', 'access', '--only', 'EN/390')
+        self.assertEqual(out.returncode, 1)
+        self.assertEqual(result['summary']['verdict'], 'ERROR')
+        self.assertIn('Cloudflare Access login', result['summary']['fatal'])
+        self.assertFalse((tmp / 'screenshots').exists())
 
 
 if __name__ == '__main__':
