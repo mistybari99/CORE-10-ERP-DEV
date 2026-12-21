@@ -123,7 +123,16 @@ def exercise(info,browser,count):
     assert now.timestamp()*1000>=info['form_from']
     p.stamp=now.strftime('%Y-%m-%dT%H:%M:%S.000Z')
     p.fill('#ap-input-origin_id','paper-0009')
-    p.fill('#ap-input-occurred_at',(now+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M:%S'))
+    # Chromium normalizes datetime-local to minutes when seconds are zero.
+    # Playwright fill requires the same spelling as the normalized value.
+    def wall_time(instant):
+        return (instant+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M:%S' if instant.second else '%Y-%m-%dT%H:%M')
+    field=p.locator('#ap-input-occurred_at')
+    for second in (0, 37):
+        sample=wall_time(now.replace(second=second))
+        field.fill(sample)
+        expect(field).to_have_value(sample)
+    field.fill(wall_time(now))
     p.fill('#ap-input-fact0','LOT-C')
     p.fill('#ap-input-fact1','3.1255')
     submit=p.locator('.ap-sheet button[type=submit]')
