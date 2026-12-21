@@ -20193,6 +20193,16 @@
         "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
         "reason": "The SA-041 suite imported tests/lib-b04.mjs, which is neither a frozen run input nor under src/ (this register's import rule). The suite now writes the B03 harness flow out itself (setup with beforePin, the genesis routePolicy of tests/b02-synthetic-harness.mjs, census, nothing-written, finish) and imports only frozen run inputs and src/. No case id, assertion or expected refusal changes; C-01..C-06 still pass with 112."
+      },
+      {
+        "id": "SA-045",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "71e39826bb331d01cf6cdb318bee8c2802aced600bc9982b25d4ce8ac3a4cf8f",
+        "sha256_after": "d5e73e8988d3a135639f4e66223842a06c30689a1d0e6bb9680b3bde41e8c76a",
+        "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 112 adds exactly two FKs (mdm.attribute_version.synthetic_marker_id -> foundation.synthetic_isolation_marker, iam.grantable_action_history.action_key -> iam.grantable_action, K-130), so the pin moves 0/1398 -> 0/1400, the total measured on 001..112 on PostgreSQL 17.12, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
