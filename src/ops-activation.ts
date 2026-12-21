@@ -7,7 +7,7 @@ export const ACTIVATION_OPS={
     reason:'EFFECT_BASIS_NOT_NATIVE',fields:{assignment_id:'uuid',transition:['PAUSE','RESUME','WITHDRAW'],
     expected_version:'int',policy_version_id:'uuid',review_id:'uuid',effective_at:'instant',disposition_plan_id:'uuid'}},
   pack_assignments:{kind:'read',outcome:'SUPPORTED',fields:{}},
-  retire_pack:{kind:'command',outcome:'SUPPORTED',action:'RetirePack',requiresRead:'pack_assignments',
+  retire_pack:{kind:'command',outcome:'HELD',reason:'ASSIGNMENT_ISSUANCE_BLOCKED',action:'RetirePack',requiresRead:'pack_assignments',
     fields:{assignment_id:'uuid',effective_from:'instant',disposition_plan_id:'uuid'}},
   activation_status:{kind:'read',outcome:'SUPPORTED',fields:{activation_plan_id:'uuid?'}},
   activate_profile_verified:{kind:'command',outcome:'SUPPORTED',action:'ActivateProfile',requiresRead:'activation_status',
