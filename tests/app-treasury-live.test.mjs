@@ -78,6 +78,15 @@ def exercise(info,browser,count):
         expect(credit).to_contain_text('১,৫০০' if lang=='BN' else '1,500')
         reserved=p.locator('li[data-kind=COMMITMENT] article',has_text='ops.repairs · v1')
         expect(reserved).to_contain_text('২৫০' if lang=='BN' else '250')
+        expect(budget.locator('a')).to_contain_text('ops purchasing',use_inner_text=True)
+        expect(reserved.locator('a')).to_contain_text('ops repairs · v১' if lang=='BN' else 'ops repairs · v1',use_inner_text=True)
+        for kind in ('APPROVAL','CREDIT','COMMITMENT','BUDGET'):
+            link=p.locator(f'li[data-kind={kind}] article a').first
+            name=link.inner_text()
+            link.click()
+            expect(p.locator('.ap-card h3')).to_have_text(name,use_inner_text=True)
+            p.go_back()
+            expect(link).to_be_visible()
         layout(p,lang,'treasury')
         p.goto(base+'b04_consume_commitment')
         held=p.locator('.ap-held-control')

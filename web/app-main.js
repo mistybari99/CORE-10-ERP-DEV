@@ -1424,7 +1424,7 @@ export function mountApp(root, options = {}) {
         for (const k of ['created_at','expires_at','ended_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
       }
       for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
-        if (!['support','devices'].includes(r.op) && row[k]) add(k, formatDay(row[k], prof()));
+        if (!['support','devices','treasury'].includes(r.op) && row[k]) add(k, formatDay(row[k], prof()));
       if (r.op==='treasury') {
         add('headroom',amountText(row.headroom,row.currency,profile==='BN'));
         if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
@@ -1551,7 +1551,8 @@ export function mountApp(root, options = {}) {
           const group = matches.filter(row=>row.kind===kind);
           if (needle && !group.length) continue;
           list.append(el('li',{'data-kind':kind},el('h4',{text:t(heading)}),
-            group.length ? group.map(row=>el('article',{className:'ap-card'},el('strong',{text:title(row)}),
+            group.length ? group.map(row=>el('article',{className:'ap-card'},
+              UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',title(row)) : el('strong',{text:title(row)}),
               details(row),info([row.label,row.action_key,row.id].filter(Boolean).join(' · ')))) : el('p',{text:t(empty)})));
         }
         if (!matches.length) list.append(el('li',{text:t(empty)}));
