@@ -402,6 +402,7 @@ export function activeSuppliers(rows) {
 export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
+    if (r.op === 'roles') return row.kind !== 'MEMBER';
     if (r.op === 'items') return row.kind === 'ITEM';
     if (r.op === 'units') return ['UNIT','CONVERSION'].includes(row.kind);
     if (r.op === 'barcodes') return row.kind === 'BARCODE';
@@ -1290,6 +1291,7 @@ export function mountApp(root, options = {}) {
       }
       if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
+      if (r.op==='roles' && row.reviewer_role) return label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role'));
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
       if (r.op === 'units') {
@@ -1441,6 +1443,15 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='roles' && row.reviewer_role) {
+          const op = row.kind==='ROLE' || row.holds_role===false ? 'assign_role' : row.holds_role===true ? 'revoke_role' : null;
+          const ref = [row.reviewer_role,row.principal_id?.slice(0,8),row.id,row.principal_id].filter(Boolean);
+          return el('li',{className:'ap-role'},el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            row.operation ? el('p',{className:'ap-chip',text:label('ws.value.'+row.operation,t('ap.empty'))}) : null,
+            info(ref.join(' · ')),
+            op && UUID.test(row.id ?? '') && opState(catalog,op) ? link({...r,op,record:row.id},'ap-button',opLabel(op)) : null));
         }
         if (r.op==='hierarchy' && ['ENTITY','BUSINESS','SITE','LOCATION'].includes(row.kind)) {
           const site = row.kind==='SITE';
@@ -1778,7 +1789,7 @@ export function mountApp(root, options = {}) {
     }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+      const name = row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const place = row.kind === 'PLACE' && ['BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;

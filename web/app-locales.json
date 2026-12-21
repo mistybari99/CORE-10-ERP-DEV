@@ -8904,6 +8904,20 @@
    "BN": "একটি প্যাকের এখনো পাস করা প্রমাণ নেই।",
    "ENG_BNG": "একটি Pack-এর এখনো Pass করা Proof নেই।"
   },
+  "ap.role.stock_checker": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock reviewer",
+   "BN": "মজুত যাচাইকারী",
+   "ENG_BNG": "Stock যাচাইকারী"
+  },
+  "ap.role.cash_checker": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cash reviewer",
+   "BN": "নগদ যাচাইকারী",
+   "ENG_BNG": "Cash যাচাইকারী"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],
