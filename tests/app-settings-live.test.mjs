@@ -47,6 +47,9 @@ def exercise(info,browser):
         assert row['definition_version'] not in result.inner_text()
         result.locator('.ap-info').click()
         expect(result).to_contain_text(row['definition_version'])
+        for key in ['policy_epoch','effective_value_ref','origin_scope_ref']:
+            if row.get(key) is not None:
+                expect(result).to_contain_text(str(row[key]))
         result.locator('.ap-info').click()
         expect(result.locator('..').locator('.ws-good')).to_have_count(0)
         assert result.evaluate('el=>el.querySelector("h4").getBoundingClientRect().bottom <= el.querySelector("dl").getBoundingClientRect().top')

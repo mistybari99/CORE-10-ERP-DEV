@@ -553,6 +553,22 @@ export function countFigure(parts, keep = () => true, cap = Infinity) {
 }
 // Times on screen: Dhaka time, the profile's own digits, never UTC or an ISO stamp.
 const ZONE = 'Asia/Dhaka';
+// A date picker supplies wall time without an offset. Check the offsets on both
+// sides of a transition and refuse gaps or repeated wall times rather than guess.
+export function dhakaInstant(value) {
+  const wall = Date.parse(value+'Z');
+  if (!Number.isFinite(wall)) return null;
+  const clock = new Intl.DateTimeFormat('en-GB',{timeZone:ZONE,hourCycle:'h23',year:'numeric',
+    month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
+  function offset(ms) {
+    const date = new Date(ms);
+    const p = Object.fromEntries(clock.formatToParts(date).map(x=>[x.type,Number(x.value)]));
+    return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second,date.getUTCMilliseconds())-ms;
+  }
+  const offsets = new Set([offset(wall-86400000),offset(wall+86400000)]);
+  const matches = [...offsets].filter(delta=>offset(wall-delta)===delta);
+  return matches.length===1 ? new Date(wall-matches[0]) : null;
+}
 export function formatAsOf(at, profile, year = undefined) {
   if (!(at instanceof Date) || Number.isNaN(at.getTime())) return '';
   // Bangla profiles use the 24-hour clock: no Latin 'AM'/'PM' in Bangla text (review of #202, NIT 5).
@@ -687,10 +703,10 @@ export function mountApp(root, options = {}) {
   const bchip = state => el('span', { className: 'ap-chip ap-chip-' + (SITE_STATES.includes(state) ? state.toLowerCase() : 'other'),
     text: t('ap.bstate.' + (SITE_STATES.includes(state) ? state : 'other')) });
   const link = (r, cls, ...kids) => el('a', { className: cls, href: routeHash(r) }, ...kids);
-  const info = ref => {
-    const box = el('p', { className: 'ap-infotext', hidden: true }, el('small', { text: t('ap.infoRef', { ref }) }));
+  const info = (ref, lazy = false) => {
+    const box = el('p', { className: 'ap-infotext', hidden: true }, el('small', { text: lazy ? '' : t('ap.infoRef', { ref }) }));
     const b = el('button', { type: 'button', className: 'ap-info', 'aria-label': t('ap.info'), title: t('ap.info'), 'aria-expanded': 'false', text: 'ⓘ',
-      onclick: () => { box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); } });
+      onclick: () => { box.hidden = !box.hidden; if (lazy) box.firstChild.textContent = box.hidden ? '' : t('ap.infoRef',{ref}); b.setAttribute('aria-expanded', String(!box.hidden)); } });
     return el('span', { className: 'ap-infobox' }, b, box);
   };
   const label = (key, fallback) => lang?.has(key) ? t(key) : fallback;
@@ -1022,8 +1038,8 @@ export function mountApp(root, options = {}) {
       const choice = el('select',{name:'suspension_mode'},['','REVERSIBLE','TERMINAL'].map(m=>option(m,mode(m)||'—')));
       const until = el('input',{name:'review_until',type:'datetime-local'});
       panel.append(field('ap.supportRule',choice),field('ap.supportTime',until),button('ap.supportRequest',()=>{
-        const deadline = new Date(until.value+'+06:00');
-        if (!mode(choice.value) || !(deadline.getTime()>Date.now())) return held();
+        const deadline = dhakaInstant(until.value);
+        if (!mode(choice.value) || !(deadline?.getTime()>Date.now())) return held();
         void update('support-lifecycle-request',{suspension_mode:choice.value,review_until:deadline.toISOString()},'ap.supportSent');
       }));
     }
@@ -1709,8 +1725,8 @@ export function mountApp(root, options = {}) {
     form.onsubmit = async event => {
       event.preventDefault();
       if (!live() || submit.disabled || !ready || !keys.includes(key.value) || !form.reportValidity()) return;
-      const instant = at.value ? new Date(at.value+'+06:00') : new Date(stamp);
-      if (!Number.isFinite(instant.getTime())) return;
+      const instant = at.value ? dhakaInstant(at.value) : new Date(stamp);
+      if (!instant) { result.textContent = t('ap.ambiguousTime'); return; }
       const request = ++serial;
       busy = true;
       const kinds = !ref ? [] : pair.checked ? ['attribute_key','entity_kind'] : ['attribute_key'];
@@ -1728,7 +1744,7 @@ export function mountApp(root, options = {}) {
           el('dl',{},el('dt',{text:t('ws.field.as_of')}),
             el('dd',{},el('time',{datetime:input.as_of,text:formatAsOf(instant,prof(),'numeric')})),
             reasons.length ? [el('dt',{text:t('ws.field.reason_keys')}),el('dd',{text:reasons.join(' · ')})] : null,
-            row.definition_version ? [el('dt',{text:t('ws.field.definition_version')}),el('dd',{},info(row.definition_version))] : null)));
+            row.definition_version ? [el('dt',{text:t('ws.field.definition_version')}),el('dd',{},info(JSON.stringify(row),true))] : null)));
       } catch (e) { if (serial === request) result.replaceChildren(e.failure ? failNote(e.failure) : t('ws.err.unavailable')); }
       finally { if (serial === request) { busy = false; enable(); } }
     };
