@@ -567,12 +567,26 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             expanded_sheet('security','O13',op)
         for op in ('suspend_tenant','resume_tenant'):
             expanded_sheet('system','O18',op)
+        # UD-07 and UD-09: check each held variant on its own sheet.
+        for screen,ops in [('B07',['register_item_variant','register_item_alias','retire_master_identity']),
+                           ('B08',['publish_unit']),
+                           ('B09',['register_barcode_scheme','register_barcode_pack','register_barcode_variant'])]:
+            for op in ops:
+                sheet=expanded_sheet('items',screen,op)
+                expect(sheet.locator('.ap-held-control')).to_be_disabled()
+                expect(sheet.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+                expect(sheet).to_contain_text(words['ws.hold.'+catalog[op]['reason']][lang])
         prefix = '#/o/items/'
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
         page.goto(origin+'/'+item)
         search = page.locator('.ap-search')
         expect(page.locator('.ap-rows a')).to_have_count(2)
+        rice=link(item+'/'+info['items']['rice'])
+        expect(rice).to_have_count(1)
+        expect(rice).to_contain_text('Synthetic Rice ৫kg' if lang=='BN' else 'Synthetic Rice 5kg')
+        expect(rice.locator('.ap-unit-name')).to_have_text('পিস' if lang=='BN' else 'pc')
+        layout('catalog')
         for digits in ('২০০০০০০০০০০১৭','2000000000017'):
             search.fill(digits)
             expect(page.locator('.ap-rows a')).to_have_count(1)
@@ -590,6 +604,8 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         expect(page.locator('.ap-item-codes')).not_to_contain_text('২০০০০০০০০০০১৭')
         page.goto(origin+'/'+barcode)
         expect(page.locator('.ap-rows a')).to_have_count(1)
+        barcode_row=page.locator('.ap-rows a',has_text='২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
+        expect(barcode_row).to_contain_text('Synthetic Rice ৫kg' if lang=='BN' else 'Synthetic Rice 5kg')
         search.fill('200000000001')
         expect(page.locator('.ap-rows a')).to_have_count(0)
         search.fill('২০০০০০০০০০০১৭')
@@ -714,8 +730,14 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         search.fill('kg')
         future = page.locator('.ap-rows a').filter(has_text='১০০০' if lang=='BN' else '1000')
         expect(future).to_contain_text(labels['ap.notInEffect'][lang])
+        expect(future.locator('.ap-conversion')).to_have_text('১ কেজি = ১০০০ গ্রাম' if lang=='BN' else '1 kg = 1000 g')
         search.fill('')
+        assert '12.000000000000' not in page.locator('#app').inner_text()
+        assert '১২.০০০০০০০০০০০০' not in page.locator('#app').inner_text()
         layout('units')
+        future.click()
+        expect(page.locator('.ap-details')).to_contain_text('না' if lang=='BN' else 'No')
+        page.goto(origin+'/'+units)
         search.fill(box)
         page.locator('.ap-rows a').filter(has_text=equation).click()
         expect(page.locator('.ap-details')).to_contain_text('হ্যাঁ' if lang=='BN' else 'Yes')
