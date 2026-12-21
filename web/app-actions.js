@@ -355,7 +355,7 @@ export function actionSheet(ctx) {
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : grant && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
+        : timed && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;

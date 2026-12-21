@@ -37,7 +37,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
                 refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
                 app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
-    page = browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if overview or grant or actor in ('staff','outsider') else 1)
+    page = browser.new_page(viewport=dict(width=390,height=844),timezone_id='America/New_York' if attribute else None,device_scale_factor=2 if overview or grant or actor in ('staff','outsider') else 1)
     page.set_default_timeout(10000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
@@ -287,8 +287,14 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         assert 'define_attribute' not in posts[len(before):]
         form.locator('#ap-input-allowed_values').fill('')
         form.locator('#ap-input-precision').fill('1')
+        # Manual Dhaka time must not shift to the device zone.
+        from datetime import datetime,timedelta,timezone
+        scheduled=datetime.now(timezone(timedelta(hours=6)))+timedelta(days=1)
+        form.locator('#ap-start-now').uncheck()
+        form.locator('#ap-input-effective_from').fill(scheduled.strftime('%Y-%m-%dT%H:%M'))
         with page.expect_response('**/workspace/define_attribute') as accepted:
             form.locator('[type=submit]').click()
+        assert accepted.value.request.post_data_json['input']['effective_from']==scheduled.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:00.000Z')
         assert accepted.value.status==200 and accepted.value.json()['status']=='COMMITTED'
         expect(result).to_contain_text('হয়ে গেছে')
         assert posts.count('define_attribute')==2
