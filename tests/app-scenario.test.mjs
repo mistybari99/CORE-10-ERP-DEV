@@ -22,6 +22,14 @@ if (process.argv.length===2) {
       assert.equal((await post('run_scenario')).body.reason,'NOT_RELEASED');
     }
   });
+  test('Impact preview requires both deployed reads',async()=>{
+    for(const read of ['impact_previews','scenario_runs']){
+      const route=createWorkspaceConsoleRoute({visibility:'BUILT',built:async()=>new Set([read,'create_impact_preview'])});
+      const catalog=await route({method:'POST',path:'/api/v1/workspace/catalog',authorization:'synthetic',
+        body:{tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'}});
+      assert.equal(catalog.body.ops.create_impact_preview,undefined);
+    }
+  });
   test('Scenario submission preserves the model input and reads aggregate counts',()=>{
     const result=JSON.parse(execFileSync('python3',['-c',String.raw`
 import sys, subprocess, tempfile
@@ -65,8 +73,9 @@ async function exercise(socketDir,database){
     // Synthetic fixture grants only. Each actual call still proves its own bound subject.
     await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
         parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'RunScenario',m.scope_id,NULL,NULL,now(),NULL,NULL,'ALLOW'
+      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,grant_key,m.scope_id,NULL,NULL,now(),NULL,NULL,'ALLOW'
       FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id
+      CROSS JOIN unnest(ARRAY['RunScenario','CreateImpactPreview']) grant_key
       WHERE m.tenant_id=${place.tenant_id} AND m.scope_id=${place.scope_id} AND p.auth_subject IN ('synthetic-req','synthetic-op')`;
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));
     const read='scenario_runs',write='run_scenario';
@@ -130,6 +139,38 @@ async function exercise(socketDir,database){
     const owner=await call('maker',read,{});
     assert.ok(owner.body.rows.some(r=>r.run_id===row.run_id));
     assert.equal((await call('maker',write,input,id)).status,403);
+    const preview='create_impact_preview',history='impact_previews';
+    assert.ok(catalog.body.screens.impact.ops.includes(preview));
+    assert.equal(opState(catalog.body,preview),'LIVE');
+    const options=await call('req',history,{});
+    assert.equal(options.body.rows.length,0);
+    const policy=options.body.policies[0];
+    const target={run_id:row.run_id,policy_version_id:policy.policy_version_id,dimension,mode:'REQUIRED',
+      effective_from:new Date(Date.now()+300000).toISOString()};
+    const key={idempotency_key:'preview-one'};
+    const tracking=async()=>admin`SELECT id FROM pol.tracking_version WHERE tenant_id=${place.tenant_id} ORDER BY id`;
+    const before=await tracking();
+    assert.equal((await call('req',preview,{...target,target_action_key:'EnableTracking'},key)).status,400);
+    assert.equal((await call('nob',preview,target,key)).status,403);
+    assert.equal((await call('req',preview,{...target,mode:'OPTIONAL'},key)).status,422);
+    const made=await call('req',preview,target,key);
+    assert.equal(made.status,200,JSON.stringify(made.body));
+    const previewId=made.body.receipt.preview_id;
+    assert.equal((await call('req',preview,target,key)).body.receipt.preview_id,previewId);
+    assert.equal((await call('req',preview,{...target,mode:'OPTIONAL'},key)).status,409);
+    const recorded=await admin`SELECT id FROM sim.impact_preview WHERE tenant_id=${place.tenant_id} AND run_id=${row.run_id}`;
+    assert.equal(recorded.length,1);
+    assert.equal(recorded[0].id,previewId);
+    const advisory=await call('req',history,{});
+    const [entry]=advisory.body.rows;
+    assert.equal(entry.preview_id,previewId);
+    assert.equal(entry.coverage_state,'COMPLETE');
+    assert.equal(entry.expired,false);
+    assert.ok(!JSON.stringify(advisory.body).includes('private-case'));
+    assert.deepEqual((await call('op',history,{})).body.rows,[]);
+    assert.equal((await call('maker',history,{})).body.rows[0].preview_id,previewId);
+    assert.equal((await call('req',history,{},{tenant_id:randomUUID()})).status,403);
+    assert.deepEqual(await tracking(),before);
     console.log(JSON.stringify({scenario:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

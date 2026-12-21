@@ -96,6 +96,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-05 readers: CaptureOccurrence; ResolveDuplicate or CaptureOccurrence; current root membership.
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
+  impact_previews:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_impact_previews(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   scenario_runs:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_scenario_runs(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
@@ -115,6 +117,15 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  create_impact_preview:async({q,s,t,sc,i,k})=>{
+    const scope_id=sc.toLowerCase();
+    const target_payload={scope_id,policy_version_id:(i.policy_version_id as string|undefined)?.toLowerCase(),
+      dimension:i.dimension,mode:i.mode,effective_from:i.effective_from};
+    const request={scope_id,run_id:(i.run_id as string|undefined)?.toLowerCase(),target_action_key:'EnableTracking',target_payload};
+    // 083 returns the same preview_id on retry and provides no replay flag.
+    return one(await q<Record<string,unknown>[]>`
+      SELECT preview_id FROM api.create_impact_preview(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+  },
   run_scenario:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`
     SELECT run_id,scenario_id,assumption_set_id,command_receipt_id,replayed,
            outcome#>>'{result,state}' AS coverage,
@@ -256,6 +267,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
+  impact_previews:['api.ui_impact_previews'],create_impact_preview:['api.create_impact_preview'],
   scenario_runs:['api.ui_scenario_runs'],run_scenario:['api.run_scenario'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
