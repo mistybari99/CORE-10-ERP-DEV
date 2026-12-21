@@ -64,8 +64,8 @@ export const MENU = [
   ['B07', 'Items', 'items register_item register_item_variant register_item_alias retire_master_identity', ''],
   ['B08', 'Items', 'units publish_conversion publish_unit', ''],
   ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
-  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact', ''],
-  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias b04_approve_supplier_qualification', ''],
+  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute', ''],
+  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute b04_approve_supplier_qualification', ''],
   ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
   ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
   ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
@@ -1122,6 +1122,7 @@ export function mountApp(root, options = {}) {
         const toolbar = el('div',{className:'ap-tools'}, b ? null : el('strong',{text:displayName(ws.name)}));
         firstToolbar ??= toolbar;
         if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
+        if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
         const extras = shown.filter(op => op !== readOp && op !== primary);
         if (!extras.length) continue;
@@ -1390,6 +1391,15 @@ export function mountApp(root, options = {}) {
         if (row.kind === 'UNIT' && Number.isSafeInteger(row.unit_precision)) add('unit_precision',num(row.unit_precision));
         if (row.kind === 'CONVERSION' && typeof row.in_effect === 'boolean') add('in_effect',t(row.in_effect ? 'ws.yes' : 'ws.no'));
       }
+      if (r.op==='parties') {
+        for (const field of ['roles','roles_later','roles_ended']) {
+          if (!Array.isArray(row[field])) continue;
+          const labels = row[field].map(role=>role==='customer' ? t('ap.screen.B10') :
+            role==='supplier' ? t('ap.screen.B11') : safe(role)).filter(Boolean);
+          if (labels.length) add(field,labels.join(' · '));
+        }
+        if (row.role_until) add('role_until',formatAsOf(new Date(row.role_until),prof(),'numeric'));
+      }
       if (r.op==='my_requests') {
         if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
         if (typeof row.window_passed==='boolean') add('window_passed',t(row.window_passed ? 'ws.yes' : 'ws.no'));
@@ -1489,6 +1499,9 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
+        if (r.op==='parties') return el('li',{className:'ap-party'},el('article',{className:'ap-card'},
+          UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+          details(row),info([row.party_code,row.id,...(Array.isArray(row.roles)?row.roles:[])].filter(Boolean).join(' · '))));
         if (r.op==='work_context') {
           const grant = row.kind==='MYGRANT';
           const ops = grant ? ['delegate_authority'] : row.kind==='PLACE' ? ['switch_context','check_scope'] : [];
@@ -2074,7 +2087,8 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
+    const heldControl = meta?.outcome === 'HELD' && ['register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
+      'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
       'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
