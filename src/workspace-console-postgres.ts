@@ -87,6 +87,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     return {rows:[row]};
   },
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
+  activation_status:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_activation_status(${s},${t}::uuid,${sc}::uuid,${i.activation_plan_id as string??null}::uuid) AS report`).report,
   profile:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_profile_catalog(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-04 readers: RegisterParty; RegisterItem, PublishConversion or RegisterBarcode (one read serves the item, unit and barcode screens).
   parties:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_parties(${s},${t}::uuid,${sc}::uuid)`}),
@@ -175,6 +177,11 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.entity_kind as string},${i.attribute_key as string},${i.value_type as string},${i.sensitivity as string},${(i.allowed_values as string[]|undefined)??null}::text[],
     NULL::text,${(i.precision as number|undefined)??null}::integer,NULL::text,${i.effective_from as string}::timestamptz,${(i.expected_version as number|undefined)??null}::bigint,${k})`),
   // ComposeProfile (043): the plan for the workspace's root scope; the result and the writer's reasons as plain strings.
+  // Native replay compares plan, actor, hash, proofs and effective instant. No supersede authority is supplied here.
+  activate_profile_verified:async({q,s,t,sc,i})=>one(await q<Record<string,unknown>[]>`
+    SELECT activation_plan_id,state,replayed FROM api.activate_profile(${s},${t}::uuid,${sc}::uuid,
+      ${i.activation_plan_id as string}::uuid,${i.preview_hash as string},${i.proof_ids as string[]}::uuid[],
+      ${i.effective_from as string}::timestamptz,NULL::uuid,NULL::uuid,NULL::uuid)`),
   compose_profile:async({q,s,t,sc,i,k})=>{const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.compose_profile(${s},${t}::uuid,${sc}::uuid,
     ${i.business_id as string}::uuid,${i.profile_version_id as string}::uuid,${i.pack_version_ids as string[]}::uuid[],${i.method_version_ids as string[]}::uuid[],${k})`);
     return {activation_plan_id:r.activation_plan_id,result:r.result,reasons:strings(r.reasons),replayed:r.replayed};},
@@ -252,6 +259,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   provision_legal_entity:['api.provision_legal_entity'],provision_business:['api.provision_business'],transition_business_lifecycle:['api.transition_business_lifecycle'],
   create_site:['api.command_create_site'],configure_location:['api.configure_location'],pause_site:['api.command_pause_site'],resume_site:['api.command_resume_site'],
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
+  activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
   register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
   capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],

@@ -1,3 +1,4 @@
+import {ACTIVATION_OPS} from './ops-activation.ts';
 // Workspace console route (UI thread, ui/workspace; LOCAL CANDIDATE, unreviewed): POST /api/v1/workspace/<op>.
 // It exists only when a server wires in trusted dependencies (createApp(..., {workspaceConsole})); the default server keeps every /api/v1
 // path denied. The route decides NOTHING about business or authority: it checks the request SHAPE, refuses commands whose server outcome is
@@ -9,7 +10,7 @@ import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
 type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|readonly string[];
-export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
+export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly requiresRead?:string|readonly string[];readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
 // A HELD command is listed so the screen can show it (disabled, with the plain reason); its key is the writer's own hold key.
@@ -60,11 +61,12 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   enable_tracking:H('EnableTracking','PREVIEW_CHAIN_HELD'),
   publish_configuration_assignment:H('PublishConfigurationAssignment','PUBLISH_SET_SOURCE_MEMBER_HELD'),
   reset_configuration_assignment:H('ResetConfigurationAssignment','PREVIEW_CHAIN_HELD'),
+  ...ACTIVATION_OPS,
   profile:R(),
   compose_profile:C('ComposeProfile',{business_id:'uuid',profile_version_id:'uuid',pack_version_ids:'uuid[]',method_version_ids:'uuid[]'}),
   // PreviewActivation records the preview on the plan (state PREVIEWED, preview hash): a command; repeating it recomputes the same preview.
   preview_activation:C('PreviewActivation',{activation_plan_id:'uuid'}),
-  // 043 kept hold B-15: no evidence receipt can PASS, so ActivateProfile cannot complete; the key is the console's name for that hold.
+  // The proof-free legacy form stays held. Only the separate verified form supplies 049 release evidence.
   activate_profile:H('ActivateProfile','PROFILE_ACTIVATION_PROOF_HELD'),
   // ---- B03 master data (slice B03-A; reads UI-04). The adapter adds only the writers' sole admitted options: an ORGANIZATION party with
   // one role at the workspace root, a barcode at the workspace root on the plain (unselected-scheme) branch.
@@ -270,6 +272,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   suspension:{group:'B02',read:'lifecycle',authority:['SuspendTenant','ResumeTenant'],ops:{suspend_tenant:[],resume_tenant:[]}},
   resource:{group:'B02',read:'resource',ops:{}},
   configuration:{group:'B02',read:'configuration',lookup:'resolve_effective_configuration',authority:['ResolveEffectiveConfiguration','DefineAttribute','EnableTracking'],ops:{define_attribute:[],define_attribute_reference:[],define_attribute_units:[],enable_tracking:[],publish_configuration_assignment:[],reset_configuration_assignment:[]}},
+  verified_profile:{group:'B02',read:'activation_status',authority:['ActivateProfile'],ops:{activate_profile_verified:[]}},
   profile:{group:'B02',read:'profile',authority:['ComposeProfile','PreviewActivation','ActivateProfile'],ops:{compose_profile:['profile'],activate_profile:[],preview_activation:[]}},
   approval:{group:'B02',link:true,ops:{}},
   reviews:{group:'B02',read:'reviews',authority:['ReviewAction'],ops:{review_approve:[],review_reject:[],review_return:[],review_acknowledge:[]}},
@@ -325,14 +328,20 @@ export interface WorkspaceConsoleDeps{
 async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>{
   const all=Object.keys(CONSOLE_OPS);
   if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
+  // A form requiring a read cannot run with just its writer deployed.
+  const available=(ops:ReadonlySet<string>)=>new Set(all.filter(op=>{
+    const spec=CONSOLE_OPS[op];
+    const reads=typeof spec.requiresRead==='string'?[spec.requiresRead]:spec.requiresRead??[];
+    return spec.outcome==='SUPPORTED'&&ops.has(op)&&reads.every(read=>ops.has(read));
+  }));
   if(deps.visibility==='BUILT'){
     if(typeof deps.built!=='function')throw new Error('unavailable');
     const b=await deps.built(authorization);
-    return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&b.has(op)));
+    return available(b);
   }
   if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
   const r=await (place===undefined?deps.released(authorization):deps.released(authorization,place));
-  return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&r.has(op)));
+  return available(r);
 }
 // Screens shown (M1b P1 rework, Owner 2026-12-14 02:00): the Workspace overview and the link screen (approval settings, its own route) are
 // always listed; any other screen with a list needs that read (listed only when it answers here); a screen without a list needs one shown
