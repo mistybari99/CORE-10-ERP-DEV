@@ -735,9 +735,9 @@ export function mountApp(root, options = {}) {
     }
     return el('span', {text:t('ap.fig.error') + ' — ' + t('ap.why.' + ([401,409].includes(status) ? status : 'other'))});
   }
-  const failNote = (f, retry, op) => el('div', { className: 'ap-note', role: 'alert' },
+  const failNote = (f, retry, op, again = refresh) => el('div', { className: 'ap-note', role: 'alert' },
     readMessage(f,op), info(failRef(f)),
-    retry ? el('button', { type: 'button', className: 'ap-button', text: t('ap.retry'), onclick: refresh }) : null);
+    retry ? el('button', { type: 'button', className: 'ap-button', text: t('ap.retry'), onclick: again }) : null);
 
   function appBar(r, title, back) {
     return el('div', { className: 'ap-bar' },
@@ -777,8 +777,8 @@ export function mountApp(root, options = {}) {
     return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
   // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
-  const asOfRow = (at = data.asOf) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
-    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: refresh }));
+  const asOfRow = (at = data.asOf, again = refresh) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
+    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: again }));
   // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
   function kpi(labelKey, fig, { to, noneKey, sub, offKey = 'ap.fig.off', ref } = {}) {
     const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
@@ -1734,6 +1734,17 @@ export function mountApp(root, options = {}) {
       el('h3',{text:t('ws.outcome.NOT_ALLOWED')}),
       el('p',{role:'alert',text:permission.allowed ? t('ap.rootRequired') : label('ws.fact.'+permission.fact,t('ap.denied'))}),
       el('button',{type:'submit',disabled:true,className:'ap-button',text:opLabel(r.op)})));
+    async function reloadSite() {
+      if (current!==data || cache.get(key)!==entry || entry.readingSite) return;
+      entry.readingSite = true;
+      entry.siteRead = null;
+      if (active()) draw();
+      const answer = await readPart(ws,'hierarchy');
+      if (current!==data || cache.get(key)!==entry) return;
+      entry.readingSite = false;
+      entry.siteRead = {...answer,at:new Date()};
+      if (active()) draw();
+    }
     if (entry.attempt.done) {
       const saved = el('p',{role:'status',text:t(entry.attempt.result)});
       if (r.op==='preview_activation' && entry.attempt.result==='ws.value.COMMITTED') {
@@ -1745,9 +1756,9 @@ export function mountApp(root, options = {}) {
         const row = entry.siteRead?.rows?.find(x=>x.kind==='SITE' && x.id===entry.attempt.siteId &&
           (!r.business || x.parent_id===r.business) && (!r.site || x.id===r.site));
         return wrap(el('section',{className:'ap-card ap-site-result'},saved,
-          !entry.siteRead ? t('ap.loading') : entry.siteRead.failed!==undefined ? failNote(entry.siteRead,true,'hierarchy')
+          !entry.siteRead ? t('ap.loading') : entry.siteRead.failed!==undefined ? failNote(entry.siteRead,true,'hierarchy',reloadSite)
             : row ? el('article',{},el('strong',{text:displayName(row.label,'ap.site')}),bchip(row.state),
-              info([row.label,row.code,row.id].filter(Boolean).join(' · ')),asOfRow(entry.siteRead.at)) : t('ap.empty')));
+              info([row.label,row.code,row.id].filter(Boolean).join(' · ')),asOfRow(entry.siteRead.at,reloadSite)) : t('ap.empty')));
       }
       if (entry.attempt.review) {
         const {decision,request_status,stage_state} = entry.attempt.review;
@@ -1795,14 +1806,8 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (entry.attempt.siteId) {
-          void readPart(ws,'hierarchy').then(answer=>{
-            if (current!==data || cache.get(key)!==entry) return;
-            entry.siteRead = {...answer,at:new Date()};
-            if (active()) draw();
-          });
-        }
-        if (active()) { if (!attached || entry.attempt.siteId || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (entry.attempt.siteId) void reloadSite();
+        if (active()) { if (!attached || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

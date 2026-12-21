@@ -30,12 +30,16 @@ def exercise(info,browser,count):
         p.posts=[]
         p.writes=[]
         p.allow=None
+        p.fail_read=False
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
                 p.posts.append(op)
+                if op=='hierarchy' and p.fail_read:
+                    p.fail_read=False
+                    return route.fulfill(status=503,json={'code':'unavailable'})
                 if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
@@ -118,6 +122,14 @@ def exercise(info,browser,count):
     expect(done).to_contain_text('Done')
     expect(done).to_contain_text('Synthetic Station Road Branch · STATION')
     expect(done).to_contain_text('Active',use_inner_text=True)
+    p.fail_read=True
+    done.locator('.ap-again').click()
+    expect(done.locator('[role=alert]')).to_be_visible()
+    expect(done).to_contain_text('Done')
+    done.locator('[role=alert] button.ap-button').click()
+    expect(done).to_contain_text('Synthetic Station Road Branch · STATION')
+    expect(done).to_contain_text('Done')
+    assert p.writes==['create_site']
     p.goto(base)
     expect(row('Synthetic Station Road Branch · STATION')).to_contain_text('Active')
     row('Synthetic Lake Road Branch · LAKE').locator('a[href$="/resume_site"]').click()

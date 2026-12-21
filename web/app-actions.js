@@ -312,7 +312,7 @@ export function actionSheet(ctx) {
     const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
     if (targets.length===1 && (fixedSite || ((op==='preview_activation' || plan.context===review) && route.record))) {
       target.value = '0';
-      if (pinnedReview || fixedSite) target.disabled = true;
+      if (pinnedReview) target.disabled = true;
       target.dispatchEvent(new Event('change'));
     }
   }
