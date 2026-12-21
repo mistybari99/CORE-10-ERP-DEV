@@ -1,4 +1,5 @@
 import {projectionPage,projectionRead,projectionWrite,reportWrite} from './app-projections.js';
+import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -8,6 +9,9 @@ import {projectionPage,projectionRead,projectionWrite,reportWrite} from './app-p
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
+import {activationPage,activationRead,activationWrite,activationReady} from './app-activation.js';
+import {placesRead,stageRead,stageWrite,stageReady,artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
+import {purchasePage,purchaseReady,requestOp,optionsOp,resultsOp} from './app-buying.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -65,10 +69,10 @@ export const MENU = [
   ['B07', 'Items', 'items register_item register_item_variant register_item_alias retire_master_identity', ''],
   ['B08', 'Items', 'units publish_conversion publish_unit', ''],
   ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
-  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact', ''],
-  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias b04_approve_supplier_qualification', ''],
+  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute', ''],
+  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute b04_approve_supplier_qualification', ''],
   ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
-  ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
+  ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence offline_replay', ''],
   ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
   ['B15', 'Buying', 'b04_record_purchase_request', ''],
   ['B16', 'Buying', 'b04_publish_rfq b04_record_supplier_quote', ''],
@@ -281,6 +285,18 @@ export function screenOps(catalog, row) {
   if (['O16','B06','B10','B11'].includes(row.id))
     ops.add(opState(catalog,'master_attributes')==='LIVE' ? 'master_attributes' : 'publish_master_attribute');
   if (row.id==='O20') {ops.add(projectionRead);ops.add(projectionWrite);}
+  if (row.id==='O14') {ops.add(subjectRead);ops.add(subjectWrite);}
+  if (['O04','B02'].includes(row.id)) {ops.add(activationRead);ops.add(activationWrite);}
+  if (['O25','B12'].includes(row.id)) {ops.add(stageRead);ops.add(stageWrite);}
+  if (row.id==='O25') {
+    ops.add(intentRead); ops.add(intentWrite); ops.add(placesRead);
+    for (const pair of evidencePairs) { ops.add(pair.list);ops.add(pair.write); }
+  }
+  if (row.id==='B15') { ops.add(requestOp); ops.add(resultsOp); }
+  // A treasurer without the business hierarchy can still inspect journal holds.
+  if (row.id==='O23') for (const op of ['b04_post_journal','b04_reverse_journal']) {
+    if ((catalog?.ops?.[op] ?? catalog?.explore?.ops?.[op])?.outcome==='HELD') ops.add(op);
+  }
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
@@ -322,7 +338,8 @@ export function validReport(body, route, tenant) {
 }
 export function screenState(catalog, row) {
   if (REPORTS[row.id]) return reportState(catalog, REPORTS[row.id]);
-  if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ? 'LIVE' : 'BUILT';
+  if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ||
+    [subjectRead,subjectWrite].some(op=>opState(catalog,op)==='LIVE') ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
   const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
   // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.
@@ -403,9 +420,20 @@ export function activeSuppliers(rows) {
   return rows.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) &&
     Array.isArray(row.roles) && row.roles.includes('supplier'));
 }
+export function partyRoleName(role) {
+  return typeof role==='string' && /^[a-z][a-z0-9_]{0,63}$/.test(role) ? role.replace(/_+/g,' ').trim() : null;
+}
+const partyReferences = row => ['roles','roles_later','roles_ended'].flatMap(k=>Array.isArray(row[k]) ? row[k] : []);
+export function roleStatus(row) {
+  if (row.kind!=='ASSIGNMENT' || typeof row.holds_role!=='boolean') return null;
+  return row.holds_role ? 'ws.field.in_effect' : 'ap.notInEffect';
+}
 export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
+    if (r.op === 'work_context') return ['CURRENT','PLACE','MYGRANT'].includes(row.kind);
+    if (r.op === 'treasury') return ['BUDGET','APPROVAL','COMMITMENT','CREDIT'].includes(row.kind);
+    if (r.op === 'roles') return row.kind !== 'MEMBER';
     if (r.op === 'items') return row.kind === 'ITEM';
     if (r.op === 'units') return ['UNIT','CONVERSION'].includes(row.kind);
     if (r.op === 'barcodes') return row.kind === 'BARCODE';
@@ -416,7 +444,7 @@ export function listRows(rows, r) {
       if (r.business) return row.id === r.business || (row.kind === 'SITE' && row.parent_id === r.business);
       return row.kind !== 'PROFILE' && row.kind !== 'EVIDENCE';
     }
-    if (r.op === 'my_requests') return row.kind === 'MINE';
+    if (r.op === 'my_requests') return row.kind === 'MINE' || (r.screen==='O07' && row.kind==='LAPSED' && row.window_passed===true);
     return true;
   });
 }
@@ -460,6 +488,15 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
+  if (op===subjectWrite && catalog?.ops?.[op] && !subjectReady(catalog)) return 'BUILT';
+  if (op===activationWrite && catalog?.ops?.[op] && !activationReady(catalog)) return 'BUILT';
+  if (op===stageWrite && catalog?.ops?.[op] && !stageReady(catalog)) return 'BUILT';
+  const pair=evidencePair(op);
+  if (pair && op===pair.write && catalog?.ops?.[op] && !artifactReady(catalog,pair)) return 'BUILT';
+  if (op===intentWrite && catalog?.ops?.[op] && !intentReady(catalog)) return 'BUILT';
+  if ([resultsOp,optionsOp].includes(op) && catalog?.ops?.[op] &&
+      ![resultsOp,optionsOp].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED')) return 'BUILT';
+  if (op===requestOp && catalog?.ops?.[op] && !purchaseReady(catalog)) return 'BUILT';
   if (['request_attribute_publication','publish_master_attribute'].includes(op) && catalog?.ops?.[op] &&
       (catalog.ops[op].kind!=='command' || catalog.ops[op].action!=='PublishMasterAttribute' ||
        catalog.ops.master_attributes?.kind!=='read' || catalog.ops.master_attributes.outcome!=='SUPPORTED' ||
@@ -615,6 +652,9 @@ function publicationInstant(value) {
 
 export function mountApp(root, options = {}) {
   let attempts = new Map();
+  const decisions = new Map();
+  const resolutions = new Map();
+  const bookReceipts = new Map();
   let registry = null;
   let actionNames = new Set();
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
@@ -695,6 +735,8 @@ export function mountApp(root, options = {}) {
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
         data = { actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+          parents:new Map(read.flatMap(p=>p.parts.hierarchy.rows.filter(x=>x?.kind==='BUSINESS')
+            .map(x=>[p.ws.tenant_id+'/'+x.id,x.parent_id]))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
           companies: per.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
             .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
@@ -740,6 +782,8 @@ export function mountApp(root, options = {}) {
   const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
     ? t('ap.unit.'+unit) : publicName(unit);
   const publicName = name => readableName(name,profile === 'BN',actionNames);
+  const paperName = row => row.form_name==='synthetic-goods-received-v1' ? t('ap.goodsForm')
+    : publicName(row.form_name)?.replaceAll('-',' ') || t('ws.screen.forms');
   const displayName = (name, fallback = 'ap.task') => publicName(name) || t(fallback);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
   // A workspace has no reliable role flag. A refused read cannot establish missing membership.
@@ -1134,6 +1178,7 @@ export function mountApp(root, options = {}) {
         const toolbar = el('div',{className:'ap-tools'}, b ? null : el('strong',{text:displayName(ws.name)}));
         firstToolbar ??= toolbar;
         if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
+        if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
         const extras = shown.filter(op => op !== readOp && op !== primary);
         if (!extras.length) continue;
@@ -1148,6 +1193,8 @@ export function mountApp(root, options = {}) {
         const host = el('div');
         const company = page.at(-1);
         page.push(host);
+        for (const op of shown.filter(op=>[subjectRead,subjectWrite].includes(op)))
+          page.push(link({...base,op},'ap-row',el('span',{className:'ap-row-name',text:opLabel(op)}),chip(opState(catalog,op))));
         catalog.renderApproval = () => {
           if (!host.isConnected) return;
           company.querySelector('.ap-chip')?.replaceWith(chip(screenState(catalog,row)));
@@ -1183,7 +1230,7 @@ export function mountApp(root, options = {}) {
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else destination.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
-          el('span', { className: 'ap-row-name', text: label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
+          el('span', { className: 'ap-row-name', text: op===activationWrite ? opLabel(op) : label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
     }
     const designs = designsFor(row.id).filter(action => !bound.has(action));
     if (planned && designs.length) page.push(el('ul',{className:'ap-rows'},
@@ -1264,6 +1311,19 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
     return page;
   }
+  async function workplaceRows(ws,catalog) {
+    const part = await readPart(ws,'work_context');
+    const keys = catalog.screens?.workplace?.authority;
+    if (!part.rows || !keys?.length || opState(catalog,'my_authority')!=='LIVE') return part;
+    try {
+      const answer = await read(ws,'my_authority',{actions:keys});
+      const facts = answer?.rows;
+      if (Array.isArray(facts) && facts.length===keys.length &&
+          keys.every(key=>facts.filter(f=>f.action_key===key && typeof f.allowed==='boolean').length===1))
+        return {...part,allowed:facts.filter(f=>f.allowed).length};
+    } catch { /* A failed authority read does not establish zero access. */ }
+    return part;
+  }
   function recordPage(r, ws, place, inline = false) {
     const catalog = data.catalogs.get(ws.tenant_id);
     const fromModule = MENU.some(row => row.id === r.screen && row.ops[0] === r.op && row.id[0] === r.level.toUpperCase());
@@ -1274,9 +1334,24 @@ export function mountApp(root, options = {}) {
     const key = [ws.tenant_id, ws.scope_id, r.op].join('/');
     const cache = data.lists;
     const part = cache.get(key);
+    const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
+    const receipts = new Map();
+    const fallback = el('div',{className:'ap-receipts'});
+    if (r.op==='duplicates') {
+      for (const [id,saved] of resolutions) {
+        if (!id.startsWith(key+'/')) continue;
+        receipts.set(saved.dedup_case_id,el('section',{className:'ap-resolution',role:'status','data-form':'resolve_duplicate:'+saved.dedup_case_id},
+              el('strong',{text:t('ws.value.COMMITTED')}),
+              el('dl',{className:'ap-details'},['version','audit_seq'].map(k=>el('div',{},
+                el('dt',{text:t('ws.field.'+k)}),el('dd',{text:digits(String(saved[k]))})))),
+              info(['dedup_case_id','receipt_id'].map(k=>t('ws.field.'+k)+' · '+saved[k]).join(' · '))));
+      }
+      fallback.append(...receipts.values());
+      page.push(fallback);
+    }
     if (!part) {
       cache.set(key, { loading: true });
-      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
+      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
         if (data?.lists !== cache) return;
         cache.set(key, { ...answer, at: new Date() });
         const current = parseRoute(location.hash);
@@ -1285,23 +1360,43 @@ export function mountApp(root, options = {}) {
         if (activeRead === r.op) draw();
       });
     }
+    const committed = bookReceipts.get(key);
+    if (committed && (!r.record || r.record===committed.id || r.record===committed.approval) && synthetic(data.markers.get(ws.tenant_id),ws)) {
+      page.push(el('section',{role:'status',className:'ap-card ap-book-receipt','data-form':committed.op+':'+committed.id},
+        el('strong',{text:opLabel(committed.op)+' · '+t('ws.value.COMMITTED')}),
+        committed.status ? el('p',{text:label('ws.value.'+committed.status,t('ws.value.UNKNOWN'))}) : null,
+        info([committed.approval,committed.id,committed.receipt].filter(Boolean).join(' · '))));
+    }
     if (!part || part.loading) return [...page, el('p', { role: 'status', text: t('ap.loading') })];
+    if (['treasury','b04_books'].includes(r.op)) page.push(el('p',{className:'ap-note',role:'note'},
+      el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')));
     if (part.failed !== undefined) return [...page, failNote(part, true, r.op)];
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
     const rows = listRows(part.rows, r);
+    const recent = decisions.get(key);
+    if (recent && (!r.record || r.record===recent.request.id) && synthetic(data.markers.get(ws.tenant_id),ws)) page.push(decisionReceipt(recent));
     const limited = possiblyLimited(r.op, r.op==='hierarchy' ? rows : part.rows, r);
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
     const safe = v => publicName(v);
-    const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
     const equation = rule => {
       const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
       if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) return null;
       return digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to;
     };
     const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
+    const factList = facts => el('ul',{className:'ap-facts'},(Array.isArray(facts) ? facts : []).flatMap(f=>{
+      if (!f || f.sensitive || f.kind==='REFERENCE') return [];
+      const title = label('ws.formLabel.'+f.label_key,label('ws.factKind.'+f.kind,t('ap.task')));
+      const value = f.kind==='BOOLEAN' ? (f.value==='true' ? t('ws.yes') : f.value==='false' ? t('ws.no') : null)
+        : f.kind==='DATETIME' && Number.isFinite(Date.parse(f.value)) ? formatAsOf(new Date(f.value),prof(),'numeric')
+        : f.kind==='DATE' ? formatDay(f.value,prof()) : safe(f.value);
+      if (!value && typeof f.value==='string' && f.value.length)
+        return [el('li',{},title+' · ',info(f.value,true))];
+      return [el('li',{text:title+': '+(value || t('ap.empty'))})];
+    }));
     const title = row => {
       if (r.op === 'profile' && row.kind==='PLAN') {
         const business = part.rows.find(x=>x.kind==='BUSINESS' && x.id===row.business_id);
@@ -1309,6 +1404,13 @@ export function mountApp(root, options = {}) {
       }
       if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
+      if (r.op==='duplicates') return [safe(row.first_origin),safe(row.second_origin)].filter(Boolean).join(' / ') || opLabel(r.op);
+      if (r.op==='forms') return row.kind==='FORM' ? paperName(row) : safe(row.origin_id) || t('ws.captureList');
+      if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
+        label('ws.value.'+row.scope_kind,t('ws.places'));
+      if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') :
+        safe(row.device_key)?.replaceAll('-',' ') || t('ws.field.device_key');
+      if (r.op==='roles' && row.reviewer_role) return label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role'));
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
       if (r.op === 'units') {
@@ -1317,6 +1419,22 @@ export function mountApp(root, options = {}) {
         return safe(row.item_label) || t('ap.itemRule');
       }
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      if (r.op==='b04_books') {
+        if (row.kind==='APPROVAL') return label('ws.moneyStep.'+row.action_key,t('ws.approvals'));
+        if (row.kind==='PERIOD') return safe(row.label?.split(' · ')[0]) || opLabel(r.op);
+        if (row.kind==='ACCOUNT') return label('ws.value.'+row.account_kind,t('ws.moneyStep.PublishChartOfAccounts'));
+        if (['CHART','PLAN'].includes(row.kind)) return t('ws.moneyStep.PublishChartOfAccounts');
+      }
+      if (r.op==='treasury') {
+        if (row.kind==='BUDGET') {
+          const [company,period] = (row.label ?? '').split(' · ');
+          const dates = period?.split(' – ').filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).map(d=>formatDay(d,prof()));
+          return [safe(company),dates?.join(' – '),safe(row.purpose_key?.replace(/[._]/g,' '))]
+            .filter(Boolean).join(' · ') || t('ws.moneyStep.PublishBudget');
+        }
+        if (row.kind==='COMMITMENT') return safe(row.label?.replace(/[._]/g,' ')) || t('ws.commitments');
+        if (row.kind==='APPROVAL') return label('ws.moneyStep.'+row.action_key,t('ws.approvals'));
+      }
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
         label('ap.design.'+row.action_key,opLabel(action)));
       return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
@@ -1331,7 +1449,7 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
-      if (r.op === 'reviews' && row.valid_until)
+      if (['reviews','my_requests'].includes(r.op) && row.valid_until)
         add('valid_until',formatAsOf(new Date(row.valid_until),prof(),'numeric'));
       if (r.op === 'profile' && row.kind==='PLAN') {
         const profileRow = part.rows.find(x=>x.kind==='PROFILE' && x.id===row.profile_version_id);
@@ -1369,12 +1487,27 @@ export function mountApp(root, options = {}) {
         for (const k of ['created_at','expires_at','ended_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
       }
       for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
-        if (r.op !== 'support' && row[k]) add(k, formatDay(row[k], prof()));
+        if (!['support','devices','treasury'].includes(r.op) && row[k]) add(k, digits(formatDay(row[k], prof())));
+      if (r.op==='b04_books') {
+        if (['ACCOUNT','APPROVAL','PLAN'].includes(row.kind)) {
+          const company = part.rows.find(x=>x.kind==='ENTITY' && x.id===row.entity_id);
+          add('entity_id',safe(company?.label) || t('ap.empty'));
+        }
+        for (const k of ['used','mine']) if (typeof row[k]==='boolean') add(k,t(row[k]?'ws.yes':'ws.no'));
+        if (/^[A-Z]{3}$/.test(row.currency ?? '')) add('currency',row.currency);
+        if (typeof row.revision==='string' && /^\d+$/.test(row.revision)) add('revision',digits(row.revision));
+      }
+      if (r.op==='treasury') {
+        add('headroom',amountText(row.headroom,row.currency,profile==='BN'));
+        if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
+        for (const k of ['used','mine','is_current']) if (typeof row[k]==='boolean') add(k,t(row[k]?'ws.yes':'ws.no'));
+        for (const k of ['created_at','valid_from','valid_to','expires_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
+      }
       for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
       for (const k of ['row_count','revision','accounts','approvals','required'])
         if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
       for (const k of ['base_unit','from_unit','to_unit']) add(k, unitName(row[k]));
-      for (const k of ['item_label','form_name']) add(k, safe(row[k]));
+      for (const k of ['item_label','form_name']) add(k, k==='form_name' && row[k] ? paperName(row) : safe(row[k]));
       for (const k of ['numerator','denominator']) {
         if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
       }
@@ -1382,6 +1515,35 @@ export function mountApp(root, options = {}) {
         if (row.kind === 'UNIT' && Number.isSafeInteger(row.unit_precision)) add('unit_precision',num(row.unit_precision));
         if (row.kind === 'CONVERSION' && typeof row.in_effect === 'boolean') add('in_effect',t(row.in_effect ? 'ws.yes' : 'ws.no'));
       }
+      if (r.op==='parties') {
+        for (const field of ['roles','roles_later','roles_ended']) {
+          if (!Array.isArray(row[field])) continue;
+          const labels = row[field].map(role=>role==='customer' ? t('ap.screen.B10') :
+            role==='supplier' ? t('ap.screen.B11') : safe(partyRoleName(role)) || t('ws.field.role_key'));
+          if (labels.length) add(field,labels.join(' · '));
+        }
+        if (row.role_until) add('role_until',formatAsOf(new Date(row.role_until),prof(),'numeric'));
+      }
+      if (r.op==='duplicates') {
+        add('reason',safe(row.reason));
+        for (const field of ['first_at','second_at']) if (row[field]) add(field,formatAsOf(new Date(row[field]),prof(),'numeric'));
+      }
+      if (r.op==='my_requests') {
+        if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
+        if (typeof row.window_passed==='boolean') add('window_passed',t(row.window_passed ? 'ws.yes' : 'ws.no'));
+        for (const k of ['reason','decision_reason']) add(k,safe(row[k]));
+      }
+      if (r.op==='work_context') {
+        add('scope_kind',label('ws.value.'+row.scope_kind,null));
+        if (row.kind==='CURRENT' && Number.isSafeInteger(row.version)) add('version',num(row.version));
+      }
+      if (r.op==='devices' && row.kind==='DEVICE') {
+        if (typeof row.own_device==='boolean') add('own_device',t(row.own_device ? 'ws.yes' : 'ws.no'));
+        for (const k of ['created_at','valid_from','valid_to','revoked_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
+        add('reason',safe(row.reason));
+        for (const k of ['queue_disposition','remote_wipe']) if (row[k]) add(k,label('ws.value.'+row[k],null));
+      }
+      if (r.op==='roles' && roleStatus(row)) add('in_effect',t(row.holds_role ? 'ws.yes' : 'ws.no'));
       if (numericBarcode(row)) add('code',digits(row.code));
       return el('dl', { className: 'ap-details' }, pairs);
     };
@@ -1392,6 +1554,9 @@ export function mountApp(root, options = {}) {
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
+          ...(r.op==='parties' ? partyReferences(row) : []),
+          ...(r.op==='devices' ? [row.device_key,row.principal_id,row.fingerprint_prefix?.slice(0,12)] : []),
+          ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
         ].filter(Boolean).join(' · '))));
       if (r.op === 'units' && row.kind === 'UNIT') {
@@ -1439,6 +1604,8 @@ export function mountApp(root, options = {}) {
               : label('ws.fact.'+f.fact,t('ap.denied'))}),info(f.action_key))))));
       } else if (overview.size) page.push(el('p',{className:'ap-note',text:t('ap.fig.error')}));
     }
+    if (r.op==='work_context' && Number.isSafeInteger(part.allowed))
+      page.push(el('p',{className:'ap-work-rights',text:t('ws.yourAuthority',{n:part.allowed})}));
     if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
     const list = el('ul', { className: 'ap-rows' });
     const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;
@@ -1449,8 +1616,28 @@ export function mountApp(root, options = {}) {
         || (r.op === 'units' && unitCodes(row).some(code => safe(code) &&
           [code,unitName(code)].some(name => latinDigits(name.toLowerCase()).includes(needle))))
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
+      if (r.op==='treasury') {
+        list.replaceChildren();
+        const publish = r.screen==='O22' && actionPlan('publish_budget',registry?.operations?.publish_budget,catalog,data.markers.get(ws.tenant_id),ws);
+        for (const [kind,heading] of [['BUDGET','ws.moneyStep.PublishBudget'],['APPROVAL','ws.approvals'],
+            ['COMMITMENT','ws.commitments'],['CREDIT','ws.creditPolicies']]) {
+          const group = matches.filter(row=>row.kind===kind);
+          if (needle && !group.length) continue;
+          list.append(el('li',{'data-kind':kind},el('h4',{text:t(heading)}),
+            group.length ? group.map(row=>el('article',{className:'ap-card'},
+              UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',title(row)) : el('strong',{text:title(row)}),
+              details(row),info([row.label,row.action_key,row.id].filter(Boolean).join(' · ')),
+              publish && UUID.test(row.id ?? '') && publish.context[1](row)
+                ? link({...r,op:'publish_budget',record:row.id},'ap-button',opLabel('publish_budget')) : null)) : el('p',{text:t(empty)})));
+        }
+        if (!matches.length) list.append(el('li',{text:t(empty)}));
+        return;
+      }
+      if (receipts.size) fallback.append(...receipts.values());
       list.replaceChildren(...matches.map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
+        if (r.op==='items' && row.base_unit && unitName(row.base_unit))
+          name.append(el('small',{className:'ap-unit-name',text:unitName(row.base_unit)}));
         if (r.op === 'barcodes' && numericBarcode(row)) {
           const digits = profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code;
           name.append(el('small', { className: 'ap-barcode', text: digits }));
@@ -1460,6 +1647,74 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='b04_books') {
+          const ops = ['b04_request_chart_approval','b04_define_fiscal_period','b04_publish_chart_of_accounts'].filter(op=>
+            UUID.test(row.id ?? '') && actionPlan(op,registry?.operations?.[op],catalog,data.markers.get(ws.tenant_id),ws)?.context?.[1](row));
+          return el('li',{'data-kind':row.kind},el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.label,row.id,row.action_key,row.starts_on,row.ends_on].filter(Boolean).join(' · ')),
+            ops.map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op)))));
+        }
+        if (r.op==='duplicates') {
+          const saved = receipts.get(row.id);
+          const canResolve = !saved && row.state==='OPEN' && row.can_resolve===true && UUID.test(row.id ?? '') && opState(catalog,'resolve_duplicate');
+          return el('li',{},el('article',{className:'ap-card ap-case','data-state':row.state},
+            el('strong',{text:title(row)}),details(row),factList(row.identity),
+            info([row.first_origin,row.second_origin,row.id,!safe(row.reason) && row.reason].filter(Boolean).join(' · ')),
+            canResolve ? link({...r,op:'resolve_duplicate',record:row.id},'ap-button',opLabel('resolve_duplicate')) : null,
+            saved ?? null));
+        }
+        if (r.op==='forms') {
+          const form = row.kind==='FORM';
+          const fields = form && Array.isArray(row.fields) ? row.fields : [];
+          const ref = form ? row.form_name+' · r'+row.revision : row.origin_id;
+          return el('li',{className:'ap-paper'},el('article',{className:'ap-card'},
+            el('strong',{text:title(row)}),
+            el('small',{text:[!form && paperName(row),Number.isSafeInteger(row.revision) && t('ws.field.version')+' '+num(row.revision)].filter(Boolean).join(' · ')}),
+            form && row.effective_from ? el('p',{text:t('ws.field.effective_from')+' '+formatAsOf(new Date(row.effective_from),prof(),'numeric')}) : null,
+            form ? ['in_force','can_capture'].filter(k=>typeof row[k]==='boolean').map(k=>
+              el('p',{text:t('ws.field.'+k)+' · '+t(row[k] ? 'ws.yes' : 'ws.no')})) : null,
+            form ? el('ul',{className:'ap-facts'},fields.map(f=>el('li',{text:f.sensitive!==false ? t('ws.factSensitive') :
+              label('ws.formLabel.'+f.label_key,label('ws.factKind.'+f.kind,t('ap.task'))) + (f.required ? '' : ' · '+t('ws.optional'))})))
+              : factList(row.facts),
+            row.capture_state ? el('p',{text:label('ws.value.'+row.capture_state,t('ap.empty'))}) : null,
+            row.occurred_at ? el('p',{text:formatAsOf(new Date(row.occurred_at),prof(),'numeric')}) : null,
+            info([ref,row.id].filter(Boolean).join(' · ')),
+            form && row.can_capture===true && row.in_force===true && UUID.test(row.id ?? '') && opState(catalog,'capture_occurrence')
+              ? link({...r,op:'capture_occurrence',record:row.id},'ap-button',opLabel('capture_occurrence')) : null));
+        }
+        if (r.op==='parties') return el('li',{className:'ap-party'},el('article',{className:'ap-card'},
+          UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+          details(row),info([row.party_code,row.id,...partyReferences(row)].filter(Boolean).join(' · '))));
+        if (r.op==='work_context') {
+          const grant = row.kind==='MYGRANT';
+          const ops = grant ? ['delegate_authority'] : row.kind==='PLACE' ? ['switch_context','check_scope'] : [];
+          const task = grant && Object.keys(catalog.ops).find(op=>catalog.ops[op].action===row.action_key);
+          return el('li',{className:'ap-workplace','data-kind':row.kind},el('article',{className:'ap-card'},
+            el('small',{text:t(grant ? 'ws.myGrants' : row.kind==='PLACE' ? 'ws.places' : 'ws.value.CURRENT')}),
+            name,task ? el('strong',{text:opLabel(task)}) : null,details(row),
+            info([row.action_key,row.label,row.id,row.scope_id].filter(Boolean).join(' · ')),
+            el('div',{className:'ap-review-actions'},ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
+              .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
+        }
+        if (r.op==='devices') {
+          const self = row.kind==='SELF';
+          const op = self ? 'enroll_device' : row.kind==='DEVICE' && row.state==='ACTIVE' && UUID.test(row.id ?? '') ? 'revoke_device' : null;
+          return el('li',{className:'ap-device'},el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.device_key,row.id,row.principal_id,row.fingerprint_prefix?.slice(0,12)].filter(Boolean).join(' · ')),
+            op && opState(catalog,op) ? link({...r,op,record:self ? undefined : row.id},'ap-button',opLabel(op)) : null));
+        }
+        if (r.op==='roles' && row.reviewer_role) {
+          const op = row.kind==='ROLE' || row.holds_role===false ? 'assign_role' : row.holds_role===true ? 'revoke_role' : null;
+          const ref = [row.reviewer_role,row.principal_id?.slice(0,8),row.id,row.principal_id].filter(Boolean);
+          return el('li',{className:'ap-role'},el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            row.operation ? el('p',{className:'ap-chip',text:label('ws.value.'+row.operation,t('ap.empty'))}) : null,
+            roleStatus(row) ? el('strong',{text:t(roleStatus(row))}) : null,
+            info(ref.join(' · ')),
+            op && UUID.test(row.id ?? '') && opState(catalog,op) ? link({...r,op,record:row.id},'ap-button',opLabel(op)) : null));
         }
         if (r.op==='hierarchy' && ['ENTITY','BUSINESS','SITE','LOCATION'].includes(row.kind)) {
           const site = row.kind==='SITE';
@@ -1473,6 +1728,18 @@ export function mountApp(root, options = {}) {
             row.kind==='ENTITY' && /^[A-Z]{3}$/.test(row.currency ?? '') ? el('strong',{text:row.currency}) : null,
             info([row.label,site && row.code,row.id].filter(Boolean).join(' · ')),
             ops.length && UUID.test(base.business ?? '') && (!site || UUID.test(row.id ?? '')) ? taskRows(catalog,base,ops) : null));
+        }
+        if (r.op==='my_requests') {
+          const ops = [];
+          if (row.kind==='MINE' && row.can_withdraw===true) ops.push('withdraw_request');
+          if (row.window_passed===true && (row.kind==='LAPSED' || row.can_withdraw===true)) ops.push('expire_request');
+          const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
+          return el('li',{className:'ap-request','data-kind':row.kind},el('article',{className:'ap-card'},
+            row.kind==='LAPSED' ? el('p',{className:'ap-note',text:t('ws.lapsedRequests')}) : null,
+            el('strong',{text:task ? opLabel(task) : t(row.kind==='LAPSED' ? 'ws.op.expire_request' : 'ws.screen.requests')}),
+            details(row),info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
+            el('div',{className:'ap-review-actions'},ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
+              .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op==='reviews' && row.kind==='REQUEST') {
           const actions = ['review_approve','review_reject','review_return','review_acknowledge']
@@ -1703,6 +1970,16 @@ export function mountApp(root, options = {}) {
       source ? el('small',{text:t('ap.sharedList')}) : null);
   }
 
+  function decisionReceipt({decision,request_status,stage_state,request}) {
+    return el('section',{className:'ap-card ap-decision',role:'status'},
+      el('p',{text:t('ws.value.COMMITTED')}),
+      el('strong',{text:label('ws.value.'+decision,t('ap.saved'))}),
+      el('p',{text:[amountText(request.amount,request.currency,profile==='BN'),
+        request.until && t('ws.field.valid_until')+' '+formatAsOf(new Date(request.until),prof(),'numeric')].filter(Boolean).join(' · ')}),
+      info(request.id),
+      el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
+      stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null);
+  }
   function commandForm(r, b, place, plan, spec, catalog, marker, bar) {
     const ws = b.workspace;
     const current = data;
@@ -1731,7 +2008,7 @@ export function mountApp(root, options = {}) {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
-          if (!['staff','status','hierarchy'].includes(op) || !Number.isFinite(Date.parse(date))) return;
+          if (!['staff','status','hierarchy','devices','work_context','units'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
         })];
@@ -1742,9 +2019,13 @@ export function mountApp(root, options = {}) {
         if (active()) draw();
       });
     }
-    if ((plan.context?.[0]==='reviews' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
+    const deciding = ['reviews','my_requests'].includes(plan.context?.[0]);
+    if ((deciding || r.op==='capture_occurrence' || r.op==='register_party' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
+    if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
+      el('p',{'aria-live':'polite',text:t('ap.loading')}),
+      el('button',{type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op)})));
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
     if (r.op==='define_attribute' && !synthetic(entry.rows.status?.[0],ws)) return wrap(el('p',{text:t('ap.denied')}));
@@ -1771,6 +2052,32 @@ export function mountApp(root, options = {}) {
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
       }
+      if (entry.attempt.captureId) return wrap(el('section',{className:'ap-card ap-capture-result'},saved,
+        info(entry.attempt.captureId),link({...r,op:'forms',record:undefined},'ap-button',opLabel('forms'))));
+      if (entry.attempt.conversionId) return wrap(el('section',{className:'ap-card ap-conversion-result'},saved,
+        info(entry.attempt.conversionId),link({...r,op:'units',record:undefined},'ap-button',opLabel('units'))));
+      if (entry.attempt.partyId) return wrap(el('section',{className:'ap-card ap-party-result'},saved,
+        info(entry.attempt.partyId),link({...r,op:'parties',screen:undefined,record:undefined},'ap-button',opLabel('parties'))));
+      if (entry.attempt.workReceipt) {
+        const {reason} = entry.attempt.workReceipt;
+        return wrap(el('section',{className:'ap-card ap-work-result'},saved,
+          reason ? el('p',{text:label('ws.value.reason_code.'+reason,t('ap.reasonUnknown'))}) : null,
+          link({...r,op:'work_context',record:undefined},'ap-button',opLabel('work_context'))));
+      }
+      if (entry.attempt.deviceReceipt) {
+        const {status,queue_disposition,remote_wipe} = entry.attempt.deviceReceipt;
+        return wrap(el('section',{className:'ap-card ap-device-result'},saved,
+          [status,queue_disposition,remote_wipe].filter(Boolean).map(value=>el('p',{text:label('ws.value.'+value,t('ap.empty'))})),
+          link({...r,op:'devices',record:undefined},'ap-button',opLabel('devices'))));
+      }
+      if (entry.attempt.roleReceipt) {
+        const {id,operation,key,person} = entry.attempt.roleReceipt;
+        return wrap(el('section',{className:'ap-card ap-role-result'},saved,
+          el('strong',{text:label('ap.role.'+key,t('ws.field.reviewer_role'))}),
+          el('p',{text:label('ws.value.'+operation,t('ap.empty'))}),
+          info([key,person,id].join(' · ')),
+          link({...r,op:'roles',record:undefined},'ap-button',opLabel('roles'))));
+      }
       if (entry.attempt.siteId) {
         const row = entry.siteRead?.rows?.find(x=>x.kind==='SITE' && x.id===entry.attempt.siteId &&
           (!r.business || x.parent_id===r.business) && (!r.site || x.id===r.site));
@@ -1779,13 +2086,7 @@ export function mountApp(root, options = {}) {
             : row ? el('article',{},el('strong',{text:displayName(row.label,'ap.site')}),bchip(row.state),
               info([row.label,row.code,row.id].filter(Boolean).join(' · ')),asOfRow(entry.siteRead.at,reloadSite)) : t('ap.empty')));
       }
-      if (entry.attempt.review) {
-        const {decision,request_status,stage_state} = entry.attempt.review;
-        return wrap(el('section',{className:'ap-card ap-decision'},saved,
-          el('strong',{text:label('ws.value.'+decision,opLabel(r.op))}),
-          el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
-          stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null));
-      }
+      if (entry.attempt.review) return wrap(decisionReceipt(entry.attempt.review));
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
       const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
@@ -1797,11 +2098,12 @@ export function mountApp(root, options = {}) {
     }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+      const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
-      const place = row.kind === 'PLACE' && ['BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
+      const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
-      const company = row.kind === 'APPROVAL' && entry.rows.b04_books?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
+      const companies = row.kind==='PERIOD' ? entry.rows.treasury : row.kind==='APPROVAL' ? entry.rows.b04_books : null;
+      const company = companies?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
       const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
       return [num(index+1),publicName(name),publicName(place),
         label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
@@ -1819,14 +2121,24 @@ export function mountApp(root, options = {}) {
           if (active() && !attached) draw();
           return;
         }
+        if (entry.attempt.review) decisions.set([ws.tenant_id,ws.scope_id,plan.context[0]].join('/'),entry.attempt.review);
         current.dirty = true;
         current.lists.clear();
         // A second route may still be waiting on a picker. Its completion must retain the pending entry.
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
+        if (entry.attempt.bookReceipt) {
+          bookReceipts.set([ws.tenant_id,ws.scope_id,'b04_books'].join('/'),entry.attempt.bookReceipt);
+          if (active()) { go({...r,op:'b04_books',record:undefined}); return; }
+        }
+        if (entry.attempt.resolution) {
+          const saved = entry.attempt.resolution;
+          resolutions.set([ws.tenant_id,ws.scope_id,'duplicates',saved.dedup_case_id].join('/'),saved);
+          if (active()) { go({...r,op:'duplicates',record:undefined}); return; }
+        }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.captureId || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }
@@ -1955,7 +2267,7 @@ export function mountApp(root, options = {}) {
     const wrap = (...kids) => [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
       el('div',{className:'ap-form'},el('strong',{text:place}),...kids)))];
     if (!ready()) return wrap(chip('BUILT'),el('p',{className:'ap-note',text:t('ap.masterOff')}),
-      el('button',{type:'button',className:'ap-button ap-held-control',disabled:true,text:title}));
+      el('button',{type:'button',className:'ap-button ap-held-control',disabled:true,text:title+' · '+t('ws.outcome.HELD')}));
     const cache = current.publications ??= new Map();
     const state = cache.get(key) ?? {};
     cache.set(key,state);
@@ -2100,9 +2412,36 @@ export function mountApp(root, options = {}) {
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
     const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    const title = ['master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
+    const title = [activationWrite,'master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
+    if (b && [activationRead,activationWrite].includes(r.op)) {
+      const ws=b.workspace, owner=data;
+      return activationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+        active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
+        activationOpen:()=>owner===data && [activationRead,activationWrite].includes(parseRoute(location.hash).op),
+        clearLists:()=>owner.lists.clear(),cache:data.activations ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
+        options,draw,asOfRow,t,label,num,uuid:UUID,stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
+        publicName,profileName:key=>t('ap.btype.'+typeOf(key)),attempts});
+    }
+    if (b && ([placesRead,intentRead,intentWrite,stageRead,stageWrite].includes(r.op) || evidencePair(r.op))) {
+      const ws=b.workspace, owner=data;
+      return evidencePage({el,t,info,ws,r,place,bar,entity:data.parents.get(ws.tenant_id+'/'+r.business),historyOpen:(op=intentRead)=>data===owner && parseRoute(location.hash).op===op,cache:data.evidence ??= new Map(),read,
+        post:(op,body)=>session.post(op,body),draw,active:()=>data===owner && routeHash(parseRoute(location.hash))===routeHash(r),
+        chip,marker:data.markers.get(ws.tenant_id),catalog,options,asOfRow,uuid:UUID,displayName,
+        stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),groups:registry.groups,attempts,dhakaInstant,num});
+    }
+    if (b && [requestOp,optionsOp,resultsOp].includes(r.op)) {
+      const ws=b.workspace, owner=data;
+      const current=()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r);
+      return purchasePage({el,t,info,num,ws,r,bar,place,catalog,marker:data.markers.get(ws.tenant_id),
+        read,post:(op,body)=>session.post(op,body),current,draw,chip,asOfRow,uuid:UUID,
+        displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,
+        stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
+        digits:value=>profile==='BN'?value.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):value,
+        purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
+        attempts,groups:registry.groups,options,cache:data.purchases ??= new Map()});
+    }
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
@@ -2114,6 +2453,14 @@ export function mountApp(root, options = {}) {
         readOpen:()=>owner===data && [projectionRead,projectionWrite].includes(parseRoute(location.hash).op),
         cache:data.projections ??= new Map(),marker:data.markers.get(ws.tenant_id),
         options,draw,asOfRow,t,num,uuid:UUID,publicName,stamp:value=>formatAsOf(new Date(value),prof(),'numeric')});
+    }
+    if (b && [subjectRead,subjectWrite].includes(r.op)) {
+      const ws=b.workspace, owner=data;
+      return subjectPage({ws,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+        active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
+        listOpen:()=>owner===data && parseRoute(location.hash).op===subjectRead,
+        cache:data.subjects ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
+        options,draw,asOfRow,t,label,attempts,registry,writing:r.op===subjectWrite});
     }
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
@@ -2138,10 +2485,15 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['suspend_tenant','resume_tenant','define_attribute_reference',
+    const heldBooks = meta?.outcome==='HELD' && ['b04_post_journal','b04_reverse_journal','b04_register_chart_definition','b04_publish_fx_rate'].includes(r.op);
+    const heldControl = heldBooks || meta?.outcome === 'HELD' && ['b04_consume_commitment','stage_opening','approve_opening','register_identity_crosswalk',
+      'resolve_duplicate_distinct','publish_form_version','capture_with_evidence','offline_replay','register_item_variant','register_item_alias','retire_master_identity',
+      'publish_unit','register_barcode_scheme','register_barcode_pack','register_barcode_variant','register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
+      'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
       'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
+      heldBooks ? el('p',{className:'ap-note',role:'note'},el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')) : null,
       heldControl ? el('div',{className:'ap-note'},
         el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title+' · '+t('ws.outcome.HELD')}),
         el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
@@ -2153,7 +2505,7 @@ export function mountApp(root, options = {}) {
     }
     if (state === 'LIVE') form.append(el('p', { className: 'ap-note', text: t('ap.pending') }));
     form.append(
-      el('button', { className: 'ap-button', type: 'submit', disabled: state === 'LIVE', text: t('ap.check') }), result);
+      el('button', { className: 'ap-button', type: heldBooks ? 'button' : 'submit', ...(heldBooks ? { onclick:explain } : {}), disabled: state === 'LIVE', text: t('ap.check') }), result);
     return [el('div', { className: 'ap-shade' }, el('section', { className: 'ap-sheet', 'aria-label': title,
       onkeydown: e => { if (e.key === 'Escape') go(back); } }, bar, form))];
   }
@@ -2210,6 +2562,9 @@ export function mountApp(root, options = {}) {
       const bar = surface.querySelector('.ap-bar');
       if (bar) bar.after(banner); else surface.prepend(banner);
     }
+    if (data && renderedWorkspace && r.screen==='O07' && !synthetic(data.markers.get(renderedWorkspace.tenant_id),renderedWorkspace))
+      (root.querySelector('.ap-sheet') ?? root.querySelector('.ap-page')).prepend(
+        el('strong',{className:'ap-env',role:'note','data-environment':'UNVERIFIED',text:t('ws.envUnverified')}));
     root.lang = lang.lang;
     if (focusSearch) {
       focusSearch = false;
@@ -2235,7 +2590,7 @@ export function mountApp(root, options = {}) {
   const this_ = {
     connect(next) {
       const was = session;
-      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) attempts = new Map();
+      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); bookReceipts.clear(); }
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
       if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }
