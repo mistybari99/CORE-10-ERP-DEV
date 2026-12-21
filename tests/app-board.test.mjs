@@ -142,6 +142,9 @@ test('S2-05 the real screens: owner board (O01, O02), business board (B01), site
     assert.match(text, /As of \S/); assert.match(text, /Check again/);
     assert.match(text, /Test Bakery A/); assert.match(text, /Bakery/); assert.match(text, /Synthetic Holdings Ltd/);
     assert.match(text, /Type not chosen yet/);
+    assert.match(text, /Factory One/); assert.match(text, /Showroom Two/);
+    h.nav('#/o/business/O02');
+    assert.match(visible(h.root), /Factory One/); assert.match(visible(h.root), /Showroom Two/);
     // B01: the business board.
     h.nav('#/b/' + B1); text = visible(h.root); clean(text, 'business EN');
     assert.match(text, /Test Bakery A/); assert.match(text, /Since 1 Dec(ember)? 2026|Since Dec(ember)? 1, 2026/);
@@ -207,7 +210,8 @@ test('S2-07 (#150 U7) a refused read (409 held, 403) shows "could not read" with
         assert.match(text, /Waiting for your approval\s+Could not read/);
         assert.match(text, /My requests in review\s+Could not read/);
         assert.match(text, /not open for you yet/); // the plain reason for 409 held
-        assert.match(text, /no permission/i);   // the plain reason for 403
+        assert.match(text, /Waiting for the latest records/);
+        assert.doesNotMatch(text, /no permission/i);
       }
       if (id === 'BN') assert.match(text, /পড়া যায়নি/);
       const infos = h.root.all().filter(n => n.className === 'ap-infotext').map(n => n.textContent).join(' ');

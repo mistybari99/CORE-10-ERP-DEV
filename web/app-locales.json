@@ -283,6 +283,48 @@
    "BN": "ফিরে যান",
    "ENG_BNG": "Back"
   },
+  "ap.readPending": {
+   "type": "label",
+   "terms": [],
+   "EN": "Could not read this information yet",
+   "BN": "এই তথ্য এখনো আনা যায়নি",
+   "ENG_BNG": "এই তথ্য এখনো আনা যায়নি"
+  },
+  "ap.pending.businesses": {
+   "type": "label",
+   "terms": [],
+   "EN": "The business and site list is pending.",
+   "BN": "ব্যবসা ও শাখার তালিকা আসা বাকি।",
+   "ENG_BNG": "Business ও Site-এর তালিকা আসা বাকি।"
+  },
+  "ap.pending.reviews": {
+   "type": "label",
+   "terms": [],
+   "EN": "The approval list is pending.",
+   "BN": "অনুমোদনের তালিকা আসা বাকি।",
+   "ENG_BNG": "Approval-এর তালিকা আসা বাকি।"
+  },
+  "ap.pending.data": {
+   "type": "label",
+   "terms": [],
+   "EN": "Waiting for the latest records.",
+   "BN": "সর্বশেষ তথ্য আসা বাকি।",
+   "ENG_BNG": "সর্বশেষ তথ্য আসা বাকি।"
+  },
+  "ap.account": {
+   "type": "label",
+   "terms": [],
+   "EN": "Account",
+   "BN": "অ্যাকাউন্ট",
+   "ENG_BNG": "Account"
+  },
+  "ap.moreActions": {
+   "type": "label",
+   "terms": [],
+   "EN": "More actions",
+   "BN": "আরও কাজ",
+   "ENG_BNG": "আরও কাজ"
+  },
   "ap.signOut": {
    "type": "label",
    "terms": [],
@@ -733,6 +775,13 @@
    "EN": "g",
    "BN": "গ্রাম",
    "ENG_BNG": "g"
+  },
+  "ap.notInEffect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not in effect",
+   "BN": "এখন চালু নেই",
+   "ENG_BNG": "এখন কার্যকর নয়"
   },
   "ap.itemRule": {
    "type": "label",
@@ -8463,6 +8512,328 @@
    "BN": "বিবরণ লিখুন। শুরুতে বা শেষে ফাঁকা রাখবেন না।",
    "ENG_BNG": "Description লিখুন। শুরুতে বা শেষে space দেবেন না।"
   },
+  "ap.receivePurchase": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchased goods received",
+   "BN": "কেনা পণ্য গ্রহণ",
+   "ENG_BNG": "কেনা পণ্য Receive"
+  },
+  "ap.receiveTransfer": {
+   "type": "label",
+   "terms": [],
+   "EN": "Transfer received",
+   "BN": "অন্য শাখা থেকে মাল গ্রহণ",
+   "ENG_BNG": "শাখা থেকে Transfer গ্রহণ"
+  },
+  "ap.receiveNote": {
+   "type": "label",
+   "terms": [],
+   "EN": "Preview only. Document matching, saving and stock updates are unavailable.",
+   "BN": "এটি শুধু ফর্ম দেখার জন্য। নথির সঙ্গে মিলানো, সংরক্ষণ ও মজুত পরিবর্তন এখনো চালু হয়নি।",
+   "ENG_BNG": "শুধু Preview। নথি যাচাই, Save ও Stock update এখনো চালু হয়নি।"
+  },
+  "ap.receivedQty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity received",
+   "BN": "যতটুকু পেলেন",
+   "ENG_BNG": "Received quantity · পরিমাণ"
+  },
+  "ap.receiptRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Enter zero or a positive quantity.",
+   "BN": "শূন্য বা তার চেয়ে বেশি পরিমাণ লিখুন।",
+   "ENG_BNG": "শূন্য বা positive quantity লিখুন।"
+  },
+  "ap.lotNumber": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lot number (optional)",
+   "BN": "লট নম্বর (ঐচ্ছিক)",
+   "ENG_BNG": "Lot নম্বর (ঐচ্ছিক)"
+  },
+  "ap.expiryDay": {
+   "type": "label",
+   "terms": [],
+   "EN": "Expiry date (optional)",
+   "BN": "মেয়াদ শেষের দিন (ঐচ্ছিক)",
+   "ENG_BNG": "Expiry date (ঐচ্ছিক)"
+  },
+  "ap.dateHint": {
+   "type": "label",
+   "terms": [],
+   "EN": "DD/MM/YYYY",
+   "BN": "দিন/মাস/বছর",
+   "ENG_BNG": "দিন/মাস/বছর"
+  },
+  "ap.badExpiry": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the date and use DD/MM/YYYY.",
+   "BN": "দিন ও মাস দুই অঙ্কে, বছর চার অঙ্কে লিখুন। তারিখটি যাচাই করুন।",
+   "ENG_BNG": "দিন/মাস/বছর যাচাই করুন। DD/MM/YYYY লিখুন।"
+  },
+  "ap.badLot": {
+   "type": "label",
+   "terms": [],
+   "EN": "Use Latin letters, digits or . _ : / -",
+   "BN": "ইংরেজি অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।",
+   "ENG_BNG": "English অক্ষর, অঙ্ক বা . _ : / - ব্যবহার করুন।"
+  },
+  "ap.report.receipts": {
+   "type": "label",
+   "terms": [],
+   "EN": "Goods received",
+   "BN": "গৃহীত মাল",
+   "ENG_BNG": "মাল গ্রহণের তালিকা"
+  },
+  "ap.report.stock_on_hand": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity on hand",
+   "BN": "বর্তমান মজুত",
+   "ENG_BNG": "বর্তমান Stock"
+  },
+  "ap.report.journals": {
+   "type": "label",
+   "terms": [],
+   "EN": "Journal entries",
+   "BN": "জাবেদার হিসাব",
+   "ENG_BNG": "Journal এন্ট্রি"
+  },
+  "ap.report.trial_balance": {
+   "type": "label",
+   "terms": [],
+   "EN": "Trial balance",
+   "BN": "ট্রায়াল ব্যালান্স",
+   "ENG_BNG": "Trial Balance"
+  },
+  "ap.report.debit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Debit",
+   "BN": "ডেবিট",
+   "ENG_BNG": "Debit"
+  },
+  "ap.report.credit": {
+   "type": "label",
+   "terms": [],
+   "EN": "Credit",
+   "BN": "ক্রেডিট",
+   "ENG_BNG": "Credit"
+  },
+  "ap.report.wait": {
+   "type": "label",
+   "terms": [],
+   "EN": "Figures will appear when the server provides this report.",
+   "BN": "সার্ভার থেকে হিসাব পাওয়া গেলে এখানে দেখা যাবে।",
+   "ENG_BNG": "Server থেকে হিসাব এলে এখানে দেখা যাবে।"
+  },
+  "ap.stockQty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity on hand",
+   "BN": "মজুতের পরিমাণ",
+   "ENG_BNG": "মজুতের Quantity"
+  },
+  "ap.stockWork": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock tasks",
+   "BN": "মজুতের কাজ",
+   "ENG_BNG": "Stock-এর কাজ"
+  },
+  "ap.stockSelect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a site",
+   "BN": "শাখা বেছে নিন",
+   "ENG_BNG": "Site বেছে নিন"
+  },
+  "ap.supportRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "New support grants when a site pauses",
+   "BN": "শাখা থামালে সহায়তার নতুন অনুমতির নিয়ম",
+   "ENG_BNG": "শাখা Pause হলে নতুন Support access"
+  },
+  "ap.supportPause": {
+   "type": "label",
+   "terms": [],
+   "EN": "Withhold until the site resumes",
+   "BN": "শাখা আবার চালু হওয়া পর্যন্ত বন্ধ",
+   "ENG_BNG": "শাখা চালু হওয়া পর্যন্ত Pause"
+  },
+  "ap.supportEnd": {
+   "type": "label",
+   "terms": [],
+   "EN": "End access permanently",
+   "BN": "অনুমতি স্থায়ীভাবে শেষ",
+   "ENG_BNG": "Access স্থায়ীভাবে শেষ"
+  },
+  "ap.supportCurrent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Current rule",
+   "BN": "বর্তমান নিয়ম",
+   "ENG_BNG": "বর্তমান Rule"
+  },
+  "ap.supportTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review deadline (Dhaka)",
+   "BN": "পর্যালোচনার শেষ সময় (ঢাকা)",
+   "ENG_BNG": "Review deadline (ঢাকা)"
+  },
+  "ap.supportRequest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request change",
+   "BN": "পরিবর্তনের অনুরোধ করুন",
+   "ENG_BNG": "পরিবর্তনের Request করুন"
+  },
+  "ap.supportApply": {
+   "type": "label",
+   "terms": [],
+   "EN": "Apply approved rule",
+   "BN": "অনুমোদিত নিয়ম কার্যকর করুন",
+   "ENG_BNG": "অনুমোদিত Rule চালু করুন"
+  },
+  "ap.supportChoose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a change request",
+   "BN": "পরিবর্তনের অনুরোধ বেছে নিন",
+   "ENG_BNG": "Change request বেছে নিন"
+  },
+  "ap.supportHeld": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not applied. Check authority, review deadline and required approvals.",
+   "BN": "কাজটি হয়নি। অনুমতি, পর্যালোচনার সময় ও প্রয়োজনীয় অনুমোদন যাচাই করুন।",
+   "ENG_BNG": "কাজটি হয়নি। Permission, সময় ও Approval যাচাই করুন।"
+  },
+  "ap.supportHistory": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule history",
+   "BN": "আগের ও বর্তমান নিয়ম",
+   "ENG_BNG": "Rule-এর ইতিহাস"
+  },
+  "ap.supportCheck": {
+   "type": "label",
+   "terms": [],
+   "EN": "Refresh requests",
+   "BN": "অনুরোধের অবস্থা আবার দেখুন",
+   "ENG_BNG": "Request আবার দেখুন"
+  },
+  "ap.supportUnknown": {
+   "type": "label",
+   "terms": [],
+   "EN": "Result unknown. Refresh before trying again.",
+   "BN": "ফল নিশ্চিত করা যায়নি। আবার পাঠানোর আগে অনুরোধের অবস্থা দেখুন।",
+   "ENG_BNG": "ফল জানা যায়নি। আবার পাঠানোর আগে Refresh করুন।"
+  },
+  "ap.supportApprove": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve",
+   "BN": "অনুমোদন দিন",
+   "ENG_BNG": "Approve করুন"
+  },
+  "ap.supportReject": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reject",
+   "BN": "বাতিল করুন",
+   "ENG_BNG": "Reject করুন"
+  },
+  "ap.supportReason": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reason for decision",
+   "BN": "সিদ্ধান্তের কারণ",
+   "ENG_BNG": "সিদ্ধান্তের Reason"
+  },
+  "ap.supportSent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request submitted",
+   "BN": "অনুরোধ জমা হয়েছে",
+   "ENG_BNG": "Request জমা হয়েছে"
+  },
+  "ap.supportVoted": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decision recorded",
+   "BN": "সিদ্ধান্ত জমা হয়েছে",
+   "ENG_BNG": "Decision জমা হয়েছে"
+  },
+  "ap.supportApplied": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule applied",
+   "BN": "নিয়ম কার্যকর হয়েছে",
+   "ENG_BNG": "Rule চালু হয়েছে"
+  },
+  "ap.supportPending": {
+   "type": "label",
+   "terms": [],
+   "EN": "Awaiting approval",
+   "BN": "অনুমোদনের অপেক্ষায়",
+   "ENG_BNG": "Approval বাকি"
+  },
+  "ap.supportApproved": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approved",
+   "BN": "অনুমোদিত",
+   "ENG_BNG": "Approved হয়েছে"
+  },
+  "ap.supportVersion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Version",
+   "BN": "সংস্করণ",
+   "ENG_BNG": "Version"
+  },
+  "ap.supportConfirm": {
+   "type": "label",
+   "terms": [],
+   "EN": "I understand that access will end permanently",
+   "BN": "আমি বুঝেছি, অনুমতি স্থায়ীভাবে শেষ হবে",
+   "ENG_BNG": "আমি বুঝেছি, Access স্থায়ীভাবে শেষ হবে"
+  },
+  "ap.historyTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Optional historical check (Dhaka time)",
+   "BN": "আগের অবস্থা দেখতে সময় বেছে নিন (ঢাকা)",
+   "ENG_BNG": "আগের অবস্থা দেখতে সময় বাছুন (Dhaka)"
+  },
+  "ap.ambiguousTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "This time is missing or repeated in Dhaka. Choose another time.",
+   "BN": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য সময় বেছে নিন।",
+   "ENG_BNG": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য Time বাছুন।"
+  },
+  "ap.dhaka": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dhaka time",
+   "BN": "ঢাকার সময়",
+   "ENG_BNG": "ঢাকার Time"
+  },
+  "ap.rootRequired": {
+   "type": "label",
+   "terms": [],
+   "EN": "You need direct authority for the whole workspace to give this permission.",
+   "BN": "এই অনুমতি দিতে পুরো প্রতিষ্ঠানের সরাসরি অধিকার লাগবে।",
+   "ENG_BNG": "এই Permission দিতে পুরো Workspace-এর সরাসরি Authority লাগবে।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],
@@ -8497,6 +8868,349 @@
    "EN": "Nothing was submitted.",
    "BN": "কিছুই জমা হয়নি।",
    "ENG_BNG": "Nothing was submitted."
+  },
+  "ap.plan.O17": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose whose language and time zone will change.",
+   "BN": "কার জন্য ভাষা ও সময় বদলাবে, আগে তা ঠিক করুন।",
+   "ENG_BNG": "Choose whose language and time zone will change."
+  },
+  "ap.plan.O25": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review the evidence, independent reviewer and resolution.",
+   "BN": "প্রমাণ, যাচাইকারী ও গরমিল মেটানোর সিদ্ধান্ত একসঙ্গে দেখুন।",
+   "ENG_BNG": "Review the evidence, independent reviewer and resolution."
+  },
+  "ap.plan.O26": {
+   "type": "label",
+   "terms": [],
+   "EN": "Identify the data to keep and how to verify a restore.",
+   "BN": "কোন তথ্য রাখতে হবে আর পরে কীভাবে ফেরাবেন তা ঠিক করুন।",
+   "ENG_BNG": "Identify the data to keep and how to verify a restore."
+  },
+  "ap.plan.O27": {
+   "type": "label",
+   "terms": [],
+   "EN": "Compare assumptions and their effect on the forecast.",
+   "BN": "অনুমান বদলে ফলাফলে কী প্রভাব পড়বে দেখুন।",
+   "ENG_BNG": "Compare assumptions and their effect on the forecast."
+  },
+  "ap.plan.O29": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check approvals and pending requests in their lists. Expiry alerts are still pending.",
+   "BN": "অনুমোদন বা আটকে থাকা আবেদনের খবর পেতে সংশ্লিষ্ট তালিকা দেখুন। মেয়াদ শেষের সতর্কতা এখনো চালু হয়নি।",
+   "ENG_BNG": "Check approvals and pending requests in their lists. Expiry alerts are still pending."
+  },
+  "ap.plan.B05": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan the logo, colours and order of tools.",
+   "BN": "লোগো, রং ও পর্দায় কাজের ক্রম ঠিক করুন।",
+   "ENG_BNG": "Plan the logo, colours and order of tools."
+  },
+  "ap.plan.B31": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the customer, items, quantities and agreed prices.",
+   "BN": "ক্রেতা, পণ্য, পরিমাণ ও সম্মত দাম মিলিয়ে নিন।",
+   "ENG_BNG": "Check the customer, items, quantities and agreed prices."
+  },
+  "ap.plan.B32": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the new price and its effective date.",
+   "BN": "পণ্যের নতুন দাম ও তা কার্যকর হওয়ার তারিখ মিলিয়ে নিন।",
+   "ENG_BNG": "Check the new price and its effective date."
+  },
+  "ap.plan.B33": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set eligibility, discount and offer dates.",
+   "BN": "কারা ছাড় পাবেন, কতটা ও কতদিনের জন্য তা ঠিক করুন।",
+   "ENG_BNG": "Set eligibility, discount and offer dates."
+  },
+  "ap.plan.B34": {
+   "type": "label",
+   "terms": [],
+   "EN": "Identify the recipient, handover time and delivery proof.",
+   "BN": "কাকে কখন মাল দেওয়া হয়েছে তার প্রমাণ রাখুন।",
+   "ENG_BNG": "Identify the recipient, handover time and delivery proof."
+  },
+  "ap.plan.B38": {
+   "type": "label",
+   "terms": [],
+   "EN": "Follow a sales lead through to a campaign audience.",
+   "BN": "সম্ভাব্য ক্রেতা থেকে প্রচারের তালিকা তৈরির ধাপ দেখুন।",
+   "ENG_BNG": "Follow a sales lead through to a campaign audience."
+  },
+  "ap.plan.B39": {
+   "type": "label",
+   "terms": [],
+   "EN": "Describe the issue and who should handle it next.",
+   "BN": "অভিযোগের কারণ ও পরবর্তী দায়িত্ব কার তা লিখুন।",
+   "ENG_BNG": "Describe the issue and who should handle it next."
+  },
+  "ap.plan.B45": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check transaction type, taxable amount and rate.",
+   "BN": "লেনদেনের ধরন, করযোগ্য অঙ্ক ও করের হার মিলিয়ে নিন।",
+   "ENG_BNG": "Check transaction type, taxable amount and rate."
+  },
+  "ap.plan.B47": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match the worker’s identity with the employment terms.",
+   "BN": "কর্মীর পরিচয় ও চাকরির শর্ত মিলিয়ে নিন।",
+   "ENG_BNG": "Match the worker’s identity with the employment terms."
+  },
+  "ap.plan.B48": {
+   "type": "label",
+   "terms": [],
+   "EN": "Compare clock times with hours worked.",
+   "BN": "আসা ও যাওয়ার সময় থেকে কাজের সময় মিলিয়ে নিন।",
+   "ENG_BNG": "Compare clock times with hours worked."
+  },
+  "ap.plan.B49": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan shift coverage for each working day.",
+   "BN": "কর্মদিবস ও শিফট অনুযায়ী কে কখন থাকবেন ঠিক করুন।",
+   "ENG_BNG": "Plan shift coverage for each working day."
+  },
+  "ap.plan.B50": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check leave policy, balance and requested dates.",
+   "BN": "ছুটির নিয়ম, প্রাপ্য দিন ও আবেদনের তারিখ মিলিয়ে নিন।",
+   "ENG_BNG": "Check leave policy, balance and requested dates."
+  },
+  "ap.plan.B51": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review extra hours separately from advance requests.",
+   "BN": "বাড়তি কাজের সময় ও অগ্রিম টাকার আবেদন আলাদা করে দেখুন।",
+   "ENG_BNG": "Review extra hours separately from advance requests."
+  },
+  "ap.plan.B53": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan how to document hiring, training and performance.",
+   "BN": "নিয়োগের পর প্রশিক্ষণ ও মূল্যায়নের প্রমাণ রাখুন।",
+   "ENG_BNG": "Plan how to document hiring, training and performance."
+  },
+  "ap.plan.B54": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the last working day, returned items and final dues.",
+   "BN": "শেষ কর্মদিবস, জিনিস ফেরত ও পাওনা মিলিয়ে নিন।",
+   "ENG_BNG": "Check the last working day, returned items and final dues."
+  },
+  "ap.plan.B56": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check service dates, costs and warranty coverage.",
+   "BN": "যন্ত্রের কাজের তারিখ, খরচ ও ওয়ারেন্টি মিলিয়ে নিন।",
+   "ENG_BNG": "Check service dates, costs and warranty coverage."
+  },
+  "ap.plan.B57": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check contract dates, outlet and royalty rate.",
+   "BN": "চুক্তির মেয়াদ, সংশ্লিষ্ট শাখা ও রয়্যালটির হার মিলিয়ে নিন।",
+   "ENG_BNG": "Check contract dates, outlet and royalty rate."
+  },
+  "ap.plan.B59": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan daily instructions by site and responsibility.",
+   "BN": "শাখা ও দায়িত্ব অনুযায়ী দিনের কাজ সাজান।",
+   "ENG_BNG": "Plan daily instructions by site and responsibility."
+  },
+  "ap.plan.S14": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the device, unit and reading.",
+   "BN": "যন্ত্রের পরিচয়, মাপের একক ও পাঠ মিলিয়ে নিন।",
+   "ENG_BNG": "Check the device, unit and reading."
+  },
+  "ap.plan.PR1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan menu items, prices and start time.",
+   "BN": "মেনুর খাবার, দাম ও চালুর সময় ঠিক করুন।",
+   "ENG_BNG": "Plan menu items, prices and start time."
+  },
+  "ap.plan.PR2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check table orders before splitting or combining bills.",
+   "BN": "টেবিলের অর্ডার মিলিয়ে বিল ভাগ বা এক করুন।",
+   "ENG_BNG": "Check table orders before splitting or combining bills."
+  },
+  "ap.plan.PR3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Track kitchen items and reasons for cancellation.",
+   "BN": "রান্নাঘরে পাঠানো পদের অবস্থা ও বাতিলের কারণ দেখুন।",
+   "ENG_BNG": "Track kitchen items and reasons for cancellation."
+  },
+  "ap.plan.PP1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match ingredients and batch size to the tint formula.",
+   "BN": "রঙের সূত্র অনুযায়ী উপাদান ও মিশ্রণের পরিমাণ মিলিয়ে নিন।",
+   "ENG_BNG": "Match ingredients and batch size to the tint formula."
+  },
+  "ap.plan.PP2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review eligible dealer sales and rebate amount.",
+   "BN": "ডিলারের যোগ্য বিক্রি ও ফেরতযোগ্য অঙ্ক মিলিয়ে নিন।",
+   "ENG_BNG": "Review eligible dealer sales and rebate amount."
+  },
+  "ap.plan.PP3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match the serial number to its warranty period.",
+   "BN": "সিরিয়াল নম্বর ও ওয়ারেন্টির মেয়াদ মিলিয়ে নিন।",
+   "ENG_BNG": "Match the serial number to its warranty period."
+  },
+  "ap.plan.PRG": {
+   "type": "label",
+   "terms": [],
+   "EN": "Document condition at intake and proof of return.",
+   "BN": "মেরামতের আগে জিনিসের অবস্থা ও ফেরতের প্রমাণ রাখুন।",
+   "ENG_BNG": "Document condition at intake and proof of return."
+  },
+  "ap.plan.PM1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Plan materials and the sequence of operations.",
+   "BN": "উপকরণ ও উৎপাদনের ধাপ সাজান।",
+   "ENG_BNG": "Plan materials and the sequence of operations."
+  },
+  "ap.plan.PM2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check inputs, downtime and yield against the work order.",
+   "BN": "কাজের আদেশ অনুযায়ী খরচ, বিরতি ও উৎপাদন মিলিয়ে নিন।",
+   "ENG_BNG": "Check inputs, downtime and yield against the work order."
+  },
+  "ap.plan.PM3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconcile materials sent out with quantities received.",
+   "BN": "বাইরে পাঠানো মাল ও ফেরত পাওয়া পরিমাণ মিলিয়ে নিন।",
+   "ENG_BNG": "Reconcile materials sent out with quantities received."
+  },
+  "ap.plan.PI1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review shipment papers, letter of credit and customs status.",
+   "BN": "চালানের কাগজপত্র, ঋণপত্র ও শুল্কের অবস্থা দেখুন।",
+   "ENG_BNG": "Review shipment papers, letter of credit and customs status."
+  },
+  "ap.plan.PI2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the exchange rate and allocate import costs by item.",
+   "BN": "বিনিময় হার মিলিয়ে পণ্যভেদে আমদানি খরচ ভাগ করুন।",
+   "ENG_BNG": "Check the exchange rate and allocate import costs by item."
+  },
+  "ap.plan.PC1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review project dates, documents and closure criteria.",
+   "BN": "প্রকল্পের মেয়াদ, নথি ও শেষ করার শর্ত দেখুন।",
+   "ENG_BNG": "Review project dates, documents and closure criteria."
+  },
+  "ap.plan.PC2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Compare original quantities with proposed changes.",
+   "BN": "মূল কাজের পরিমাণ ও পরিবর্তিত হিসাব পাশাপাশি মিলিয়ে নিন।",
+   "ENG_BNG": "Compare original quantities with proposed changes."
+  },
+  "ap.plan.PC3": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match progress evidence to billing and retained amounts.",
+   "BN": "সম্পন্ন কাজের প্রমাণ, বিল ও আটকে রাখা টাকা মিলিয়ে নিন।",
+   "ENG_BNG": "Match progress evidence to billing and retained amounts."
+  },
+  "ap.plan.PC4": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reconcile materials issued to the project and unused returns.",
+   "BN": "প্রকল্পে পাঠানো মাল ও অব্যবহৃত ফেরত মিলিয়ে নিন।",
+   "ENG_BNG": "Reconcile materials issued to the project and unused returns."
+  },
+  "ap.plan.PE1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review publishing and restoring a previous storefront.",
+   "BN": "দোকানের পাতা প্রকাশ ও আগের সংস্করণে ফেরার ধাপ দেখুন।",
+   "ENG_BNG": "Review publishing and restoring a previous storefront."
+  },
+  "ap.plan.PE2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match orders and deliveries to cash collected.",
+   "BN": "অর্ডার, সরবরাহ ও হাতে পাওয়া টাকা মিলিয়ে নিন।",
+   "ENG_BNG": "Match orders and deliveries to cash collected."
+  },
+  "ap.plan.PS1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Follow the service from quote to acceptance.",
+   "BN": "দরপ্রস্তাব থেকে কাজ বুঝে নেওয়া পর্যন্ত ধাপ দেখুন।",
+   "ENG_BNG": "Follow the service from quote to acceptance."
+  },
+  "ap.plan.PS2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Record the place, time and activity of a field visit.",
+   "BN": "কোথায় কখন কী কাজ হয়েছে তার বিবরণ রাখুন।",
+   "ENG_BNG": "Record the place, time and activity of a field visit."
+  },
+  "ap.plan.PT1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review customer access, expiry and renewal terms.",
+   "BN": "গ্রাহকের সুবিধা, মেয়াদ ও নবায়নের শর্ত দেখুন।",
+   "ENG_BNG": "Review customer access, expiry and renewal terms."
+  },
+  "ap.plan.PT2": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review the support request and next escalation.",
+   "BN": "সমস্যার বিবরণ ও সহায়তার পরবর্তী ধাপ দেখুন।",
+   "ENG_BNG": "Review the support request and next escalation."
+  },
+  "ap.plan.PA1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check rental dates and condition at handover and return.",
+   "BN": "ভাড়ার মেয়াদ, হস্তান্তর ও ফেরতের অবস্থা মিলিয়ে নিন।",
+   "ENG_BNG": "Check rental dates and condition at handover and return."
+  },
+  "ap.plan.PD1": {
+   "type": "label",
+   "terms": [],
+   "EN": "Match grower terms and milk received to the settlement.",
+   "BN": "চাষির চুক্তি, সংগৃহীত দুধ ও পাওনা মিলিয়ে নিন।",
+   "ENG_BNG": "Match grower terms and milk received to the settlement."
+  },
+  "ap.plan.preview": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open a form to preview it. Nothing will be saved.",
+   "BN": "ফর্ম খুলে দেখে নিতে পারেন। কিছু সংরক্ষণ হবে না।",
+   "ENG_BNG": "Open a form to preview it. Nothing will be saved."
   },
   "ap.designs": {
    "type": "label",
@@ -9537,9 +10251,9 @@
   "ap.denied": {
    "type": "label",
    "terms": [],
-   "BN": "এখানে এই কাজের অনুমতি নেই।",
-   "EN": "Not allowed here.",
-   "ENG_BNG": "Not allowed here."
+   "BN": "এখানে এই কাজটি এখন করা যাবে না।",
+   "EN": "This action is unavailable here.",
+   "ENG_BNG": "This action is unavailable here."
   },
   "ap.unknownDecision": {
    "type": "label",

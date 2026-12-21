@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actionPlan, eligibleRows, sendAttempt } from '../web/app-actions.js';
+import { actionPlan, eligibleRows, sendAttempt, numericInput } from '../web/app-actions.js';
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 import registry from '../web/preview-registry.json' with { type:'json' };
 const ws = { tenant_id:'company', scope_id:'root' };
@@ -82,4 +82,43 @@ test('S9c approved terms come from the matching unused row, books require own ap
     assert.deepEqual(Object.keys(fill(row)).sort(),spec.fields.filter(f => !f[2]).map(f => f[0]).sort());
     if (read === 'treasury') assert.ok(Object.values(fill(row)).includes(row.amount));
   }
+});
+
+test('S9a numeric inputs accept both scripts without rounding amounts or changing retry identity', async () => {
+  assert.equal(numericInput('int','১২3'),123);
+  assert.equal(numericInput('int','-৪',true),-4);
+  assert.equal(numericInput('decimal','-০.৫০০',true),'-0.500');
+  const amount = '১২৩৪৫৬৭৮৯০১২৩৪৫৬৭৮৯০১২৩৪.০০০০০০০০০০০১';
+  assert.equal(numericInput('decimal',amount),'123456789012345678901234.000000000001');
+  const keys = [], state = {};
+  for (const raw of ['১২.৩0','12.30']) {
+    await sendAttempt(state,async (_,body) => {
+      keys.push(body.idempotency_key);
+      throw Error('offline');
+    },'request_budget_approval',ws,{ approved_amount:numericInput('decimal',raw) });
+  }
+  assert.equal(keys.length,2);
+  assert.equal(keys[0],keys[1]);
+});
+
+test('S9a rejects malformed or out-of-range numbers before sending, respecting signed paper facts', () => {
+  for (const raw of ['৯০০৭১৯৯২৫৪৭৪০৯৯২','১.০','১e২','১,০০০','-২']) assert.equal(numericInput('int',raw),null);
+  for (const raw of ['-১','১.','০১','১,২','২e৩','৩.০০০০০০০০০০০০১','9'.repeat(25)])
+    assert.equal(numericInput('decimal',raw),null);
+  assert.equal(numericInput('decimal','9'.repeat(40),true),'9'.repeat(40));
+  assert.equal(numericInput('decimal','9'.repeat(41),true),null);
+  assert.equal(numericInput('int','০'),0);
+});
+
+test('start now uses one server instant and key across transport failure and retry',async()=>{
+  const attempts=new Map(), seen=[];
+  const post=async(_,body)=>{seen.push(body);return null;};
+  let calls=0;
+  const run=()=>sendAttempt({},post,'grant_authority',{tenant_id:'demo',scope_id:'root'},
+    {effect:'ALLOW'},attempts,()=>new Date(++calls*1000).toISOString());
+  await run();
+  await run();
+  assert.equal(calls,1);
+  assert.equal(seen[0].input.valid_from,'1970-01-01T00:00:01.000Z');
+  assert.deepEqual(seen[1],seen[0]);
 });
