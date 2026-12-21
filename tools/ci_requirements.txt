@@ -1,0 +1,3 @@
+# b01 job 'rest' only: the YAML parser that tests/test_b01_gate.py needs (the runner's Python 3.12 has none; PR #98 run 50230344116).
+# Hash-pinned, wheel only, no dependencies, installed into a throwaway directory of the job, never into the system Python.
+PyYAML==6.0.2 --hash=sha256:80bab7bfc629882493af4aa31a4cfa43a4c57c83813253626916b8c7ada83476
