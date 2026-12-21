@@ -5,6 +5,7 @@ DECLARE
     old_context text:=current_setting('c10.aud_tenant',true);
     stamp timestamptz:=statement_timestamp();
     owner_read boolean;
+    root_owner boolean:=false;
     actor uuid;
     result jsonb;
 BEGIN
@@ -12,7 +13,11 @@ BEGIN
     PERFORM pol.require_read_committed();
     PERFORM api._require_bound_subject(p_subject);
     owner_read:=api._ui_owner_reads(p_subject,p_tenant,p_scope);
-    IF NOT owner_read THEN
+    IF owner_read THEN
+        -- Closed scopes have no current chain. Their history still belongs to the tenant.
+        root_owner:=EXISTS (SELECT FROM iam.scope_registry s
+            WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT');
+    ELSE
         SELECT a.principal_id INTO actor FROM api._prove_scoped(p_subject,p_tenant,p_scope,'OpenEvidenceIntent') a;
     END IF;
     PERFORM api._aud_context(p_tenant);
@@ -20,7 +25,7 @@ BEGIN
         SELECT i.id,i.scope_id,i.intent_kind,i.intent_key,i.target_key,i.version_key,i.expires_at,i.recorded_at
           FROM ops.evidence_intent i
          WHERE i.tenant_id=p_tenant AND i.recorded_at<=stamp
-           AND CASE WHEN owner_read THEN EXISTS (
+           AND CASE WHEN root_owner THEN true WHEN owner_read THEN EXISTS (
                SELECT FROM iam.scope_chain(p_tenant,i.scope_id) c WHERE c.scope_id=p_scope)
              ELSE i.origin_actor_id=actor AND i.scope_id=p_scope END
          ORDER BY i.recorded_at DESC,i.id LIMIT 201

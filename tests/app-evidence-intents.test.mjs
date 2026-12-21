@@ -116,6 +116,11 @@ async function exercise(socketDir,database) {
     assert.ok(ownerRows.some(r=>r.intent_id===recorded.body.receipt.intent_id&&r.scope_id===scope));
     assert.equal((await call('author',read,{})).body.rows.length,1);
     assert.equal((await call('author',read,{},{scope_id:scope})).body.rows[0].intent_id,recorded.body.receipt.intent_id);
+    assert.equal((await call('maker',read,{},{scope_id:scope})).body.rows.length,1);
+    await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND id=${scope}`;
+    assert.equal((await call('author',read,{},{scope_id:scope})).status,403);
+    const history=await call('maker',read,{});
+    assert.ok(history.body.rows.some(r=>r.intent_id===recorded.body.receipt.intent_id));
     console.log(JSON.stringify({evidence:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }
