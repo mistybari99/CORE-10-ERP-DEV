@@ -31,13 +31,13 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False):
+def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False, attribute=False):
     origin = info['origin']
     user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
                 refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
                 app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
-    page = browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if overview or grant or actor in ('staff','outsider') else 1)
+    page = browser.new_page(viewport=dict(width=390,height=844),timezone_id='America/New_York' if attribute else None,device_scale_factor=2 if overview or grant or actor in ('staff','outsider') else 1)
     page.set_default_timeout(10000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
@@ -54,6 +54,10 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if request.method == 'POST' and path.startswith('/api/v1/workspace/'):
                 op = path.split('/')[-1]
                 posts.append(op)
+                if attribute and path=='/api/v1/workspace/define_attribute' and posts.count(op)<=2:
+                    fields=request.post_data_json['input']
+                    assert fields['attribute_key']=='shelf_life_days' and fields['value_type']=='DECIMAL'
+                    return route.continue_()
                 if grant and path=='/api/v1/workspace/grant_authority' and posts.count(op)==1:
                     fields=request.post_data_json['input']
                     assert fields['subject_id']==info['users']['viewer']['principal'] and fields['action_key']=='RevokeAuthority'
@@ -84,6 +88,19 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             assert not any(x in visible for x in (hierarchy['business'],hierarchy['main'],'PauseSite','pause_site','UTC'))
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'{name}-{lang}-{width}.png'))
+
+    def expanded_sheet(group,screen,op):
+        page.goto(origin+'/#/o/'+group+'/'+screen+'/'+info['tenant']+'/f/'+op)
+        sheet=page.locator('.ap-sheet')
+        expect(sheet).to_be_visible()
+        page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+        page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),(op,lang,width)
+            assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth'),(op,lang,width)
+        assert op not in posts
+        return sheet
 
     with page.expect_response(lambda r:r.url==origin+'/api/v1/workspace/catalog') as response:
         page.goto(origin+'/#/o')
@@ -120,6 +137,51 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             assert all(key not in body for key in ('SQLSTATE','ERROR','api.',tenant,'GrantAuthority','grant_authority'))
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'{actor}-denial-{lang}-{width}.png'),scale='css')
+        if actor=='staff':
+            system=origin+'/#/o/system/O18/'+tenant+'/f/'
+            page.goto(system+'lifecycle')
+            expect(page.locator('.ap-note').filter(has_text=labels['ap.empty'][lang])).to_have_count(1)
+            for name,reason in [('suspend_tenant','TENANT_SUSPEND_ACTION_HELD'),('resume_tenant','RESUME_IS_PLATFORM_ACTION')]:
+                page.goto(system+name)
+                sheet=page.locator('.ap-sheet')
+                expect(sheet.locator('.ap-held-control')).to_be_disabled()
+                expect(sheet).to_contain_text(words['ws.hold.'+reason][lang])
+                assert reason not in sheet.inner_text()
+                sheet.locator('.ap-info').first.click()
+                expect(sheet.locator('.ap-infotext:visible').first).to_contain_text(reason)
+                sheet.locator('.ap-info').first.click()
+                sheet.locator('button[type=submit]').click()
+                expect(sheet.locator('[role=status]')).to_contain_text(words['ws.hold.'+reason][lang])
+                for width in (320,360,390,768,1280):
+                    page.set_viewport_size(dict(width=width,height=844))
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                    if shots and width in (390,1280) and name=='resume_tenant':
+                        sheet.evaluate('s=>s.scrollTop=0')
+                        page.screenshot(path=str(Path(shots)/f'resume-{lang}-{width}.png'))
+                assert name not in posts
+            # UB2-09 and UB2-10: staff sees actual current resource admission.
+            with page.expect_response(origin+'/api/v1/workspace/resource') as response_mode:
+                page.goto(system+'resource')
+            mode,admit={'EN':('Normal','Goes through'),'BN':('স্বাভাবিক','চলবে'),
+                        'ENG_BNG':('Normal','Goes Through')}[lang]
+            assert response_mode.value.status==200
+            data=response_mode.value.json()['rows']
+            assert len(data)==1
+            row=page.locator('.ap-rows .ap-card')
+            expect(row).to_have_count(1)
+            expect(row.locator('h4')).to_contain_text(mode)
+            expect(row.locator('dl')).to_contain_text(admit)
+            for field in ['optional_work','mandatory_work','export_work']:
+                pair=row.locator('dl > div').filter(has_text=words['ws.field.'+field][lang])
+                expect(pair.locator('dd')).to_have_text(words['ws.value.'+data[0][field]][lang])
+            expect(row.locator('dl')).to_contain_text(words['ws.field.stale'][lang])
+            assert 'proj-' not in row.inner_text()
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if shots and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'resource-{lang}-{width}.png'),scale='css')
         assert 'grant_authority' not in posts and not denied and not errors
         page.close()
         return
@@ -202,6 +264,57 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         assert not errors and not denied
         page.close()
         return
+    if attribute:
+        # UC-06: the writer decides whether the combination is valid.
+        settings=origin+'/#/o/settings/O16/'+info['tenant']+'/f/'
+        page.goto(settings+'define_attribute')
+        form=page.locator('.ap-sheet form')
+        form.locator('#ap-input-entity_kind').select_option('mdm.item_variant')
+        form.locator('#ap-input-attribute_key').fill('shelf_life_days')
+        form.locator('#ap-input-value_type').select_option('DECIMAL')
+        form.locator('#ap-input-sensitivity').fill('internal')
+        form.locator('#ap-input-allowed_values').fill('10\n20')
+        form.locator('#ap-start-now').check()
+        with page.expect_response('**/workspace/define_attribute') as refusal:
+            form.locator('[type=submit]').click()
+        assert refusal.value.status>=400
+        result=form.locator('[role=status]')
+        expect(result).to_contain_text('Allowed values are only for the list kind')
+        assert 'attribute_type_incoherent' not in result.inner_text()
+        before=list(posts)
+        page.select_option('#ap-form-language','BN')
+        expect(form.locator('#ap-input-allowed_values')).to_have_value('10\n20')
+        assert 'define_attribute' not in posts[len(before):]
+        form.locator('#ap-input-allowed_values').fill('')
+        form.locator('#ap-input-precision').fill('1')
+        # Manual Dhaka time must not shift to the device zone.
+        from datetime import datetime,timedelta,timezone
+        scheduled=datetime.now(timezone(timedelta(hours=6)))+timedelta(days=1)
+        form.locator('#ap-start-now').uncheck()
+        form.locator('#ap-input-effective_from').fill(scheduled.strftime('%Y-%m-%dT%H:%M'))
+        with page.expect_response('**/workspace/define_attribute') as accepted:
+            form.locator('[type=submit]').click()
+        assert accepted.value.request.post_data_json['input']['effective_from']==scheduled.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:00.000Z')
+        assert accepted.value.status==200 and accepted.value.json()['status']=='COMMITTED'
+        expect(result).to_contain_text('হয়ে গেছে')
+        assert posts.count('define_attribute')==2
+        page.goto(settings+'configuration')
+        row=page.locator('.ap-rows li').filter(has_text='shelf_life_days')
+        expect(row).to_have_count(1)
+        for profile in ('BN','ENG_BNG','EN'):
+            page.set_viewport_size(dict(width=390,height=844))
+            page.select_option('#language',profile)
+            expect(row).to_contain_text(json.loads(Path('web/workspace-locales.json').read_text())['messages']['ws.value.value_type.DECIMAL'][profile])
+            assert 'shelf_life_days' not in row.inner_text()
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if shots and width in (390,1280):
+                    row.scroll_into_view_if_needed()
+                    page.screenshot(path=str(Path(shots)/f'added-field-{profile}-{width}.png'))
+        assert posts.count('define_attribute')==2 and not denied and not errors
+        page.close()
+        return
     if grant:
         # UB-03: incomplete input never leaves the device. A language change keeps the draft.
         from datetime import datetime,timedelta,timezone
@@ -223,7 +336,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         end=(datetime.now(timezone(timedelta(hours=6)))+timedelta(days=10)).strftime('%Y-%m-%dT%H:%M')
         form.locator('#ap-input-valid_to').fill(end)
         before=list(posts)
-        page.select_option('#ap-grant-language','BN')
+        page.select_option('#ap-form-language','BN')
         expect(page.locator('.ap-sheet .ap-bar')).to_contain_text('অথরিটি দিন')
         for key,value in values.items():
             expect(form.locator('#ap-input-'+key)).to_have_value(value)
@@ -244,7 +357,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         assert 'RevokeAuthority' not in page.locator('.ap-sheet').inner_text()
         assert posts.count('grant_authority')==1
         for profile in ('BN','EN','ENG_BNG'):
-            page.select_option('#ap-grant-language',profile)
+            page.select_option('#ap-form-language',profile)
             expect(page.locator('.ap-sheet [role=status]')).to_have_text(json.loads(Path('web/workspace-locales.json').read_text())['messages']['ws.value.COMMITTED'][profile])
             for width in (390,1280):
                 page.set_viewport_size(dict(width=width,height=844))
@@ -331,6 +444,35 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             expect(page.locator('#app .ap-title')).to_have_text(expected)
             expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
             page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            if op=='profile':
+                checked,why={'EN':('Checked','has no passed proof yet'),'BN':('যাচাই হয়েছে','পাস করা প্রমাণ নেই'),
+                             'ENG_BNG':('Previewed','Pass করা Proof নেই')}[lang]
+                preview=page.locator('.ap-rows li[data-state=PREVIEWED]')
+                expect(preview).to_have_count(1)
+                expect(preview).to_contain_text(checked)
+                expect(page.locator('.ap-rows li[data-state=REJECTED]')).to_contain_text(why)
+                assert 'pack_proof_not_pass' not in page.locator('#app').inner_text()
+            if op=='configuration':
+                kind={'EN':'Pick from a list','BN':'তালিকা থেকে বাছাই','ENG_BNG':'Pick from List'}[lang]
+                row=page.locator('.ap-rows li').filter(has_text='customer_grade')
+                expect(row).to_have_count(1)
+                expect(row).to_contain_text(kind)
+                expect(row).to_contain_text('A, B, C')
+                expect(row).to_contain_text(words['ws.yes'][lang])
+                assert 'customer_grade' not in row.inner_text()
+            if op=='support':
+                # UB2-06: grant history is separate from consent rows.
+                active,ended={'EN':('Active','Ended by this workspace'),'BN':('চালু','এই ওয়ার্কস্পেস বন্ধ করেছে'),
+                              'ENG_BNG':('Active','Ended by Workspace')}[lang]
+                current=page.locator('.ap-rows li[data-kind=GRANT][data-state=ACTIVE]')
+                revoked=page.locator('.ap-rows li[data-kind=GRANT][data-state=REVOKED]')
+                expect(current).to_have_count(1)
+                expect(revoked).to_have_count(1)
+                expect(revoked).to_contain_text(ended)
+                expect(current.locator('dl')).to_contain_text(active)
+                expect(current.locator('dl')).to_contain_text(words['ws.field.expires_at'][lang])
+                expect(revoked.locator('dl')).to_contain_text(words['ws.field.ended_at'][lang])
+                assert info['users']['support']['principal'] not in page.locator('#app').inner_text()
             page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
             for width in (320,360,390,411,768,1280):
                 page.set_viewport_size(dict(width=width,height=844))
@@ -346,8 +488,30 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                   return bad;
                 }""")
                 assert not bad,(lang,width,op,bad)
+                if shots and op=='profile' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'plan-{lang}-{width}.png'))
+                if shots and op=='configuration' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'attributes-{lang}-{width}.png'))
+                if shots and op=='support' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'support-history-{lang}-{width}.png'),full_page=True)
                 if shots and op=='items' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
+        activation=expanded_sheet('setup','O04','activate_profile')
+        expect(activation.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+        expect(activation.locator('.ap-held-control')).to_be_disabled()
+        # UC-05: every held setting still opens for inspection.
+        for op in ('define_attribute_reference','define_attribute_units','enable_tracking',
+                   'publish_configuration_assignment','reset_configuration_assignment'):
+            sheet=expanded_sheet('settings','O16',op)
+            expect(sheet.locator('.ap-chip-built')).to_be_visible()
+            expect(sheet.locator('.ap-held-control')).to_be_disabled()
+            expect(sheet.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+            expect(sheet).to_contain_text(words['ws.hold.'+catalog[op]['reason']][lang])
+        # UB2-10: each expanded action now occupies its own sheet.
+        for op in ('grant_support','revoke_support'):
+            expanded_sheet('security','O13',op)
+        for op in ('suspend_tenant','resume_tenant'):
+            expanded_sheet('system','O18',op)
         prefix = '#/o/items/'
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
@@ -611,6 +775,7 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                     for actor in ('staff','outsider'):
                         exercise(info,browser,lang,actor)
                 assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+2
+                exercise(info,browser,'EN','owner',attribute=True)
                 browser.close()
         finally:
             server.stdin.close()
