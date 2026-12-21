@@ -2090,7 +2090,7 @@ export function mountApp(root, options = {}) {
     const wrap = (...kids) => [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
       el('div',{className:'ap-form'},el('strong',{text:place}),...kids)))];
     if (!ready()) return wrap(chip('BUILT'),el('p',{className:'ap-note',text:t('ap.masterOff')}),
-      el('button',{type:'button',className:'ap-button ap-held-control',disabled:true,text:title}));
+      el('button',{type:'button',className:'ap-button ap-held-control',disabled:true,text:title+' · '+t('ws.outcome.HELD')}));
     const cache = current.publications ??= new Map();
     const state = cache.get(key) ?? {};
     cache.set(key,state);
