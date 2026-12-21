@@ -8652,6 +8652,160 @@
    "BN": "শাখা বেছে নিন",
    "ENG_BNG": "Site বেছে নিন"
   },
+  "ap.supportRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "Support access when a site pauses",
+   "BN": "শাখা থামালে সহায়তার অনুমতি",
+   "ENG_BNG": "শাখা Pause হলে Support access"
+  },
+  "ap.supportPause": {
+   "type": "label",
+   "terms": [],
+   "EN": "Withhold until the site resumes",
+   "BN": "শাখা আবার চালু হওয়া পর্যন্ত বন্ধ",
+   "ENG_BNG": "শাখা চালু হওয়া পর্যন্ত Pause"
+  },
+  "ap.supportEnd": {
+   "type": "label",
+   "terms": [],
+   "EN": "End access permanently",
+   "BN": "অনুমতি স্থায়ীভাবে শেষ",
+   "ENG_BNG": "Access স্থায়ীভাবে শেষ"
+  },
+  "ap.supportCurrent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Current rule",
+   "BN": "বর্তমান নিয়ম",
+   "ENG_BNG": "বর্তমান Rule"
+  },
+  "ap.supportTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review deadline (Dhaka)",
+   "BN": "পর্যালোচনার শেষ সময় (ঢাকা)",
+   "ENG_BNG": "Review deadline (ঢাকা)"
+  },
+  "ap.supportRequest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request change",
+   "BN": "পরিবর্তনের অনুরোধ করুন",
+   "ENG_BNG": "পরিবর্তনের Request করুন"
+  },
+  "ap.supportApply": {
+   "type": "label",
+   "terms": [],
+   "EN": "Apply approved rule",
+   "BN": "অনুমোদিত নিয়ম কার্যকর করুন",
+   "ENG_BNG": "অনুমোদিত Rule চালু করুন"
+  },
+  "ap.supportChoose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a change request",
+   "BN": "পরিবর্তনের অনুরোধ বেছে নিন",
+   "ENG_BNG": "Change request বেছে নিন"
+  },
+  "ap.supportHeld": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not applied. Check authority, review deadline and required approvals.",
+   "BN": "কাজটি হয়নি। অনুমতি, পর্যালোচনার সময় ও প্রয়োজনীয় অনুমোদন যাচাই করুন।",
+   "ENG_BNG": "কাজটি হয়নি। Permission, সময় ও Approval যাচাই করুন।"
+  },
+  "ap.supportHistory": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule history",
+   "BN": "আগের ও বর্তমান নিয়ম",
+   "ENG_BNG": "Rule-এর ইতিহাস"
+  },
+  "ap.supportCheck": {
+   "type": "label",
+   "terms": [],
+   "EN": "Refresh requests",
+   "BN": "অনুরোধের অবস্থা আবার দেখুন",
+   "ENG_BNG": "Request আবার দেখুন"
+  },
+  "ap.supportUnknown": {
+   "type": "label",
+   "terms": [],
+   "EN": "Result unknown. Refresh before trying again.",
+   "BN": "ফল নিশ্চিত করা যায়নি। আবার পাঠানোর আগে অনুরোধের অবস্থা দেখুন।",
+   "ENG_BNG": "ফল জানা যায়নি। আবার পাঠানোর আগে Refresh করুন।"
+  },
+  "ap.supportApprove": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve",
+   "BN": "অনুমোদন দিন",
+   "ENG_BNG": "Approve করুন"
+  },
+  "ap.supportReject": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reject",
+   "BN": "বাতিল করুন",
+   "ENG_BNG": "Reject করুন"
+  },
+  "ap.supportReason": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reason for decision",
+   "BN": "সিদ্ধান্তের কারণ",
+   "ENG_BNG": "সিদ্ধান্তের Reason"
+  },
+  "ap.supportSent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request submitted",
+   "BN": "অনুরোধ জমা হয়েছে",
+   "ENG_BNG": "Request জমা হয়েছে"
+  },
+  "ap.supportVoted": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decision recorded",
+   "BN": "সিদ্ধান্ত জমা হয়েছে",
+   "ENG_BNG": "Decision জমা হয়েছে"
+  },
+  "ap.supportApplied": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule applied",
+   "BN": "নিয়ম কার্যকর হয়েছে",
+   "ENG_BNG": "Rule চালু হয়েছে"
+  },
+  "ap.supportPending": {
+   "type": "label",
+   "terms": [],
+   "EN": "Awaiting approval",
+   "BN": "অনুমোদনের অপেক্ষায়",
+   "ENG_BNG": "Approval বাকি"
+  },
+  "ap.supportApproved": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approved",
+   "BN": "অনুমোদিত",
+   "ENG_BNG": "Approved হয়েছে"
+  },
+  "ap.supportVersion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Version",
+   "BN": "সংস্করণ",
+   "ENG_BNG": "Version"
+  },
+  "ap.supportConfirm": {
+   "type": "label",
+   "terms": [],
+   "EN": "I understand that access will end permanently",
+   "BN": "আমি বুঝেছি, অনুমতি স্থায়ীভাবে শেষ হবে",
+   "ENG_BNG": "আমি বুঝেছি, Access স্থায়ীভাবে শেষ হবে"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

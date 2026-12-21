@@ -318,7 +318,7 @@ export function validReport(body, route, tenant) {
 }
 export function screenState(catalog, row) {
   if (REPORTS[row.id]) return reportState(catalog, REPORTS[row.id]);
-  if (row.id === 'O14') return catalog?.approvalOverview ? 'LIVE' : 'BUILT';
+  if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
   const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
   // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.
@@ -949,6 +949,112 @@ export function mountApp(root, options = {}) {
       names.length ? el('small',{text:[...new Set(names)].slice(0,4).join(' · ')}) : null,
       state === 'DESIGN' ? null : chip(state)));
   }
+  function supportPanel(ws, catalog) {
+    const configure = catalog.settingsCaps.has('ConfigureSupportLifecycle');
+    // Review-only users can read support_lifecycle without access to the wider overview.
+    // Its database proof admits only configurators or reviewers. Votes are authorized separately.
+    const review = catalog.settingsCaps.has('ReviewAction') || catalog.overviewDenied;
+    if (!options.support || !(configure || review)) return null;
+    const panel = el('section',{className:'ap-support'});
+    const mine = version;
+    const valid = () => mine === version && data?.catalogs.get(ws.tenant_id) === catalog;
+    const mode = value => value === 'REVERSIBLE' ? t('ap.supportPause') : value === 'TERMINAL' ? t('ap.supportEnd') : '';
+    const dated = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+    const row = v => v && mode(v.suspension_mode) && Number.isInteger(v.version_no) && dated(v.effective_from);
+    const time = value => el('time',{datetime:value,text:formatAsOf(new Date(value),prof())});
+    const rule = v => [mode(v.suspension_mode),' · ',t('ap.supportVersion')+' '+num(v.version_no),' · ',time(v.effective_from)];
+    const button = (key, onclick) => el('button',{type:'button',className:'ap-button',text:t(key),onclick,disabled:options.offline?.()});
+    const warningOffline = el('div',{role:'alert',text:t('ws.offline'),hidden:!options.offline?.()});
+    panel.append(warningOffline);
+    panel.addEventListener('connectivity',()=>{
+      warningOffline.hidden = !options.offline?.();
+      for (const control of panel.querySelectorAll('button')) control.disabled = catalog.supportBusy || !warningOffline.hidden;
+    });
+    const field = (key,node) => el('label',{className:'ap-field'},t(key),node);
+    const option = (value,text) => el('option',{value,text});
+    async function update(op, fields, success) {
+      if (!valid() || catalog.supportBusy) return;
+      const reading = !op;
+      if (!reading && (!panel.isConnected || !synthetic(data.markers.get(ws.tenant_id),ws) || options.offline?.())) {
+        if (panel.isConnected) panel.querySelector('[role=status]').textContent = t('ap.supportHeld');
+        return;
+      }
+      catalog.supportBusy = true;
+      for (const control of panel.querySelectorAll('button,input,select')) control.disabled = true;
+      let message;
+      try {
+        if (op) {
+          const reply = await options.support(ws,op,fields);
+          if (!valid()) return;
+          const id = op === 'vote' ? 'decision_id' : op === 'support-lifecycle-request' ? 'request_id' : 'setting_id';
+          message = reply.status === 201 && UUID.test(reply.body?.[id]) ? success
+            : reply.status >= 400 && reply.status < 500 ? 'ap.supportHeld' : 'ap.supportUnknown';
+        }
+        const reply = await options.support(ws,'support-lifecycle',{});
+        if (!valid()) return;
+        const b = reply.status === 200 && reply.body;
+        catalog.support = b && (b.current === null || row(b.current)) && Array.isArray(b.versions) && b.versions.every(row)
+          && Array.isArray(b.requests) && b.requests.every(r => r && UUID.test(r.request_id) && mode(r.suspension_mode)
+            && dated(r.at) && typeof r.state === 'string') ? b : null;
+      } catch {
+        catalog.support = null;
+        if (op) message ??= 'ap.supportUnknown';
+      } finally {
+        catalog.supportBusy = false;
+        if (valid()) {
+          catalog.supportMessage = message;
+          draw();
+        }
+      }
+    }
+    panel.append(el('h3',{text:t('ap.supportRule')}),el('div',{role:'status',text:catalog.supportMessage ? t(catalog.supportMessage) : ''}));
+    if (catalog.supportBusy) return panel;
+    if (catalog.support === undefined) { void update(); return panel; }
+    panel.append(button('ap.supportCheck',()=>update()));
+    const b = catalog.support;
+    if (!b) { panel.append(el('p',{text:t('ap.fig.error')})); return panel; }
+    panel.append(el('strong',{text:t('ap.supportCurrent')}),el('div',{className:'ap-current'},b.current ? rule(b.current) : t('ap.empty')));
+    if (b.versions.length) panel.append(el('details',{},el('summary',{text:t('ap.supportHistory')}),
+      el('ol',{},b.versions.map(v=>el('li',{},rule(v))))));
+    if (!synthetic(data.markers.get(ws.tenant_id),ws)) return panel;
+    const held = () => { panel.querySelector('[role=status]').textContent = t('ap.supportHeld'); };
+    if (configure) {
+      const choice = el('select',{name:'suspension_mode'},['','REVERSIBLE','TERMINAL'].map(m=>option(m,mode(m)||'—')));
+      const until = el('input',{name:'review_until',type:'datetime-local'});
+      panel.append(field('ap.supportRule',choice),field('ap.supportTime',until),button('ap.supportRequest',()=>{
+        const deadline = new Date(until.value+'+06:00');
+        if (!mode(choice.value) || !(deadline.getTime()>Date.now())) return held();
+        void update('support-lifecycle-request',{suspension_mode:choice.value,review_until:deadline.toISOString()},'ap.supportSent');
+      }));
+    }
+    const requests = b.requests.filter(r=>['SUBMITTED','APPROVED'].includes(r.state));
+    if (!requests.length) return panel;
+    const select = el('select',{name:'request_id'},option('','—'),requests.map((r,i)=>option(r.request_id,
+      [num(i+1),mode(r.suspension_mode),formatAsOf(new Date(r.at),prof()),t(r.state==='SUBMITTED'?'ap.supportPending':'ap.supportApproved')].join(' · '))));
+    const summary = el('div',{'aria-live':'polite'});
+    const confirm = el('input',{type:'checkbox'});
+    const warning = el('label',{className:'ap-terminal',hidden:true},confirm,t('ap.supportConfirm'));
+    select.addEventListener('change',()=>{
+      summary.textContent = select.value ? select.selectedOptions[0].textContent : '';
+      confirm.checked = false;
+      warning.hidden = !configure || selected()?.suspension_mode !== 'TERMINAL';
+    });
+    panel.append(field('ap.supportChoose',select),summary,warning);
+    const selected = () => requests.find(r=>r.request_id===select.value);
+    if (review) {
+      const reason = el('input',{name:'reason'});
+      panel.append(field('ap.supportReason',reason));
+      for (const decision of ['APPROVE','REJECT']) panel.append(button(decision==='APPROVE'?'ap.supportApprove':'ap.supportReject',()=>{
+        if (!selected() || !reason.value.trim()) return held();
+        void update('vote',{action_key:'ConfigureSupportLifecycle',request_id:select.value,decision,reason:reason.value.trim()},'ap.supportVoted');
+      }));
+    }
+    if (configure) panel.append(button('ap.supportApply',()=>{
+      if (!selected() || (selected().suspension_mode === 'TERMINAL' && !confirm.checked)) return held();
+      void update('support-lifecycle-apply',{request_id:select.value},'ap.supportApplied');
+    }));
+    return panel;
+  }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -1008,14 +1114,23 @@ export function mountApp(root, options = {}) {
           const mine = version;
           void options.overview(ws).then(reply => {
             if (mine !== version) return;
-            if (reply?.status === 200 && Array.isArray(reply.body?.actions)) catalog.approvalOverview = reply.body.actions;
-            else catalog.approvalFailed = true;
+            if (reply?.status === 200 && Array.isArray(reply.body?.actions)) {
+              catalog.approvalOverview = reply.body.actions;
+              catalog.settingsCaps = new Set(Array.isArray(reply.body.capabilities) ? reply.body.capabilities : []);
+            }
+            else if (reply?.status === 403 && options.support) {
+              catalog.overviewDenied = true;
+              catalog.settingsCaps = new Set();
+            } else catalog.approvalFailed = true;
             draw();
           }).catch(() => { if (mine === version) { catalog.approvalFailed = true; draw(); } });
         }
         if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
           ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
-        else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
+        if (catalog.settingsCaps) {
+          const panel = supportPanel(ws,catalog);
+          if (panel) page.push(panel);
+        } else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
       } else if (planned) {
         if (shown.length) page.push(el('ul',{className:'ap-rows'},shown.map(op =>
           plannedTask(base,op,(catalog.ops?.[op] ?? catalog.explore?.ops?.[op]).action,opState(catalog,op)))));
@@ -1700,7 +1815,10 @@ export function mountApp(root, options = {}) {
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
   // Only update the attached sheet. Redrawing would discard unsent inputs.
-  const connectivity = () => root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
+  const connectivity = () => {
+    root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
+    for (const panel of root.querySelectorAll?.('.ap-support') ?? []) panel.dispatchEvent(new Event('connectivity'));
+  };
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });

@@ -17,6 +17,9 @@ const workspaceScreens = {
 const mountFrontEnd = m => {
   workspaceMount = consoleMode ? m.mountWorkspace(document.querySelector('#workspace'))
     : m.mountApp(document.querySelector('#app'), {
+      offline: () => globalThis.navigator?.onLine === false,
+      support: ({tenant_id,scope_id},op,fields) => ['support-lifecycle','support-lifecycle-request','support-lifecycle-apply','vote'].includes(op)
+        ? postSettings(op,{...fields,tenant_id,scope_id}) : Promise.resolve({status:0}),
       overview: ({tenant_id, scope_id}) => postSettings('overview', {tenant_id, scope_id}),
       signOut: () => document.querySelector('#sign-out')?.click() });
   if (profile) void workspaceMount.setProfile(profile);
