@@ -444,6 +444,14 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             expect(page.locator('#app .ap-title')).to_have_text(expected)
             expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
             page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            if op=='profile':
+                checked,why={'EN':('Checked','has no passed proof yet'),'BN':('যাচাই হয়েছে','পাস করা প্রমাণ নেই'),
+                             'ENG_BNG':('Previewed','Pass করা Proof নেই')}[lang]
+                preview=page.locator('.ap-rows li[data-state=PREVIEWED]')
+                expect(preview).to_have_count(1)
+                expect(preview).to_contain_text(checked)
+                expect(page.locator('.ap-rows li[data-state=REJECTED]')).to_contain_text(why)
+                assert 'pack_proof_not_pass' not in page.locator('#app').inner_text()
             if op=='configuration':
                 kind={'EN':'Pick from a list','BN':'তালিকা থেকে বাছাই','ENG_BNG':'Pick from List'}[lang]
                 row=page.locator('.ap-rows li').filter(has_text='customer_grade')
@@ -480,12 +488,17 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                   return bad;
                 }""")
                 assert not bad,(lang,width,op,bad)
+                if shots and op=='profile' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'plan-{lang}-{width}.png'))
                 if shots and op=='configuration' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'attributes-{lang}-{width}.png'))
                 if shots and op=='support' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'support-history-{lang}-{width}.png'),full_page=True)
                 if shots and op=='items' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
+        activation=expanded_sheet('setup','O04','activate_profile')
+        expect(activation.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+        expect(activation.locator('.ap-held-control')).to_be_disabled()
         # UC-05: every held setting still opens for inspection.
         for op in ('define_attribute_reference','define_attribute_units','enable_tracking',
                    'publish_configuration_assignment','reset_configuration_assignment'):

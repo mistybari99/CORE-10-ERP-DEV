@@ -1274,6 +1274,7 @@ export function mountApp(root, options = {}) {
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
+    if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
     const safe = v => publicName(v);
     const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
     const equation = rule => {
@@ -1283,6 +1284,10 @@ export function mountApp(root, options = {}) {
     };
     const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
     const title = row => {
+      if (r.op === 'profile' && row.kind==='PLAN') {
+        const business = part.rows.find(x=>x.kind==='BUSINESS' && x.id===row.business_id);
+        return safe(business?.label) || t('ap.profilePlan');
+      }
       if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
@@ -1307,6 +1312,22 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
+      if (r.op === 'profile' && row.kind==='PLAN') {
+        const profileRow = part.rows.find(x=>x.kind==='PROFILE' && x.id===row.profile_version_id);
+        if (profileRow?.label) add('profile_version_id',t('ap.btype.'+typeOf(profileRow.label)));
+        if (row.result) add('result',label('ws.value.'+row.result,null));
+        if (typeof row.previewed==='boolean') add('previewed',t(row.previewed?'ws.yes':'ws.no'));
+        if (Array.isArray(row.reasons) && row.reasons.length) {
+          const reasons = row.reasons.map(reason=>{
+            const match = /^([a-z][a-z_]{2,60})(?::(.{1,160}))?$/.exec(reason);
+            const key = match && 'ws.composeReason.'+match[1];
+            if (!key || !lang.has(key)) return t('ap.reasonUnknown');
+            // A suffix may be an internal pack or capability reference.
+            return lang.has('ap.plan.'+match[1]) ? t('ap.plan.'+match[1]) : t(key);
+          });
+          add('reasons',[...new Set(reasons)].join(' '));
+        }
+      }
       if (r.op === 'configuration') {
         add('value_type',label('ws.value.value_type.'+row.value_type,t('ws.value.UNKNOWN')));
         if (typeof row.in_effect==='boolean') add('in_effect',t(row.in_effect?'ws.yes':'ws.no'));
@@ -1417,6 +1438,9 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
+        if (r.op === 'profile' && row.kind==='PLAN') return el('li',{'data-state':row.state},
+          el('article',{className:'ap-card'},UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.id,row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])].join(' · '))));
         if (r.op === 'configuration') return el('li',{},el('article',{className:'ap-card'},
           UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
           details(row),info([row.attribute_key,row.id,...(Array.isArray(row.allowed_values)?row.allowed_values:[])].filter(Boolean).join(' · '))));
@@ -1872,7 +1896,7 @@ export function mountApp(root, options = {}) {
       result.scrollIntoView?.({ block: 'nearest' });
     };
     const heldControl = meta?.outcome === 'HELD' && ['suspend_tenant','resume_tenant','define_attribute_reference',
-      'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment'].includes(r.op);
+      'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
       heldControl ? el('div',{className:'ap-note'},
