@@ -107,6 +107,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
+  journals:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'journals') AS report`).report,
+  trial_balance:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'trial_balance') AS report`).report,
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
@@ -228,6 +230,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // request without review_id). The request writer is merged on canonical, so the S1 writer's presence is checked first: without it the
   // step is HELD B04_NOT_ON_CANONICAL like every other B04 step.
   b04_request_period_approval:askRequest('DefineFiscalPeriod','define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on})),
+  b04_post_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.post_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
+  b04_reverse_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.reverse_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
   b04_define_fiscal_period:native('define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on,review_id:i.review_id})),
   b04_request_chart_approval:askRequest('PublishChartOfAccounts','publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
@@ -246,6 +250,9 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
+  b04_post_journal:['api.post_journal','api.ui_journal_writers','api.ui_ledger_report'],
+  b04_reverse_journal:['api.reverse_journal','api.ui_journal_writers','api.ui_ledger_report'],
+  journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
   revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],
@@ -351,6 +358,12 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
     return new Set(Object.entries(OP_FUNCTIONS).filter(([,fs])=>fs.length>0&&fs.every(f=>fns.has(f))).map(([op])=>op));
   };
   return {
+    journalWriters:(authorization,tenant,scope)=>run(authorization,tenant,scope,{},'',false,async({q,s,t,sc})=>{
+      const [probe]=await q`SELECT to_regprocedure('api.ui_journal_writers(text,uuid,uuid)') IS NOT NULL AS ready`;
+      if(!probe.ready)return new Set<string>();
+      const rows=await q<{op:string}[]>`SELECT op FROM api.ui_journal_writers(${s},${t}::uuid,${sc}::uuid)`;
+      return new Set(rows.map(r=>r.op));
+    }),
     ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
     ...(options.visibility==='BUILT'?{visibility:'BUILT' as const,built}:{}),
     read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},

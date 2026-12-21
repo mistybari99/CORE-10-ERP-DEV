@@ -1,3 +1,4 @@
+import {balancedLines} from './ops-reports.ts';
 // Workspace console route (UI thread, ui/workspace; LOCAL CANDIDATE, unreviewed): POST /api/v1/workspace/<op>.
 // It exists only when a server wires in trusted dependencies (createApp(..., {workspaceConsole})); the default server keeps every /api/v1
 // path denied. The route decides NOTHING about business or authority: it checks the request SHAPE, refuses commands whose server outcome is
@@ -5,10 +6,11 @@
 // the injected adapter (every adapter call is an api.* function that re-proves the verified subject's authority), and turns a refusal into a
 // plain code. The body carries only tenant_id, scope_id, input (the op's typed fields) and, for commands, the caller's idempotency_key.
 // Responses: read -> {rows|...}; command -> {status: COMMITTED | REPLAYED, receipt}; refusal -> {code, reason?}. No database text leaks.
+import {REPORT_OPS} from './ops-reports.ts';
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
-type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|readonly string[];
+type Rule='ledger_lines'|'uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|readonly string[];
 export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
@@ -30,6 +32,11 @@ const CONFIGURATION_KEYS = Object.freeze([
 
 // The outcome of every command follows the merged matrices: governance/B03.json#package_gate.exit.outcome_matrix (B03) and the B02 writers
 // with their iam.grantable_action registry state (B02). Changing an outcome here never admits anything: the api.* writer decides again.
+// The public stubs exist at 084. Only a positive registry and authority read can replace their hold.
+const admittedJournalOps:Readonly<Record<string,OpSpec>>={
+  b04_post_journal:C('PostJournal',{entity_id:'uuid',period_id:'uuid',posting_basis_id:'uuid',posting_basis_digest:'hash',lines:'ledger_lines',evidence_ids:'uuid[]',review_id:'uuid'}),
+  b04_reverse_journal:C('ReverseJournal',{journal_id:'uuid',reason:'text',correction_period_id:'uuid',evidence_ids:'uuid[]'}),
+};
 export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // ---- B02 workspace and authority (slice B02-A; reads UI-01)
   status:R(),
@@ -255,6 +262,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   b04_match_intercompany:H('MatchIntercompany','POSTING_NOT_ADMITTED'),
   b04_recognize_asset_effect:H('RecognizeAssetEffect','FORWARD_LINK_HELD'),
   b04_prepare_asset_effect_basis:H('PrepareAssetEffectBasis','FORWARD_LINK_HELD'),
+  ...REPORT_OPS,
   b04_publish_asset_book_version:H('PublishAssetBookVersion','FORWARD_LINK_HELD'),
 });
 
@@ -313,6 +321,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
 // refused there by the DEMO gate.
 export type Visibility='ALL'|'RELEASED_ONLY'|'BUILT';
 export interface WorkspaceConsoleDeps{
+  journalWriters?(authorization:string,tenant:string,scope:string):Promise<ReadonlySet<string>>;
   read(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>):Promise<unknown>;
   command(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>,idempotencyKey:string):Promise<Record<string,unknown>>;
   readonly visibility?:Visibility;
@@ -393,6 +402,7 @@ function check(rule:Rule,v:unknown):boolean{
   const optional=typeof rule==='string'&&rule.endsWith('?');
   if(optional&&v===undefined)return true;
   switch((rule as string).replace('?','')){
+    case 'ledger_lines':return balancedLines(v,isUuid);
     case 'uuid':return isUuid(v);
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);
@@ -468,6 +478,19 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
+    let journal:ReadonlySet<string>|undefined;
+    if(deps.journalWriters&&(op==='catalog'||Object.hasOwn(admittedJournalOps,op))){
+      try{
+        journal=await deps.journalWriters(req.authorization,b.tenant_id as string,b.scope_id as string);
+        const live=new Set(ops);
+        for(const name of Object.keys(admittedJournalOps)){
+          if(journal.has(name))live.add(name);
+          else if(deps.visibility&&deps.visibility!=='ALL')live.delete(name);
+        }
+        ops=live;
+      }catch(e){return classifyRefusal(e);}
+    }
+    const effective=(k:string)=>journal?.has(k)&&Object.hasOwn(admittedJournalOps,k)?admittedJournalOps[k]:CONSOLE_OPS[k];
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
@@ -475,14 +498,14 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       // only, every op that is NOT live here (with its HELD/REAL_ONLY reason, or null when its api.* function is simply not deployed) and every
       // screen with all its ops. It opens nothing: ops and screens above stay the live set, and an op that is not live is still refused below
       // before the adapter (code held, reason NOT_RELEASED), so nothing is written.
-      const explore=deps.visibility==='BUILT'?{explore:{ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>!ops.has(k)).map(([k,s])=>[k,meta(s)])),
+      const explore=deps.visibility==='BUILT'?{explore:{ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>!ops.has(k)).map(([k])=>[k,meta(effective(k))])),
         screens:screensOf(new Set(Object.keys(CONSOLE_OPS)))}}:{};
       return {status:200,body:{visibility:all?'ALL':deps.visibility==='BUILT'?'BUILT':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
-        ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k,s])=>[k,meta(s)])),
+        ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k])=>[k,meta(effective(k))])),
         screens:screensOf(ops),...explore}};
     }
     if(!ops.has(op))return refuse(403,'held',{reason:'NOT_RELEASED'});
-    const spec=CONSOLE_OPS[op];
+    const spec=effective(op);
     const allowed=spec.kind==='command'?['tenant_id','scope_id','input','idempotency_key']:['tenant_id','scope_id','input'];
     if(!Object.keys(b).every(k=>allowed.includes(k)))return invalid;
     if(spec.kind==='command'&&spec.outcome!=='SUPPORTED')return refuse(403,spec.outcome==='HELD'?'held':'real_only',{reason:spec.reason});
