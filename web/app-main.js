@@ -1546,6 +1546,7 @@ export function mountApp(root, options = {}) {
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
       if (r.op==='treasury') {
         list.replaceChildren();
+        const publish = r.screen==='O22' && actionPlan('publish_budget',registry?.operations?.publish_budget,catalog,data.markers.get(ws.tenant_id),ws);
         for (const [kind,heading] of [['BUDGET','ws.moneyStep.PublishBudget'],['APPROVAL','ws.approvals'],
             ['COMMITMENT','ws.commitments'],['CREDIT','ws.creditPolicies']]) {
           const group = matches.filter(row=>row.kind===kind);
@@ -1553,7 +1554,9 @@ export function mountApp(root, options = {}) {
           list.append(el('li',{'data-kind':kind},el('h4',{text:t(heading)}),
             group.length ? group.map(row=>el('article',{className:'ap-card'},
               UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',title(row)) : el('strong',{text:title(row)}),
-              details(row),info([row.label,row.action_key,row.id].filter(Boolean).join(' · ')))) : el('p',{text:t(empty)})));
+              details(row),info([row.label,row.action_key,row.id].filter(Boolean).join(' · ')),
+              publish && UUID.test(row.id ?? '') && publish.context[1](row)
+                ? link({...r,op:'publish_budget',record:row.id},'ap-button',opLabel('publish_budget')) : null)) : el('p',{text:t(empty)})));
         }
         if (!matches.length) list.append(el('li',{text:t(empty)}));
         return;

@@ -26,6 +26,7 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
+        p.expected=None
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -35,6 +36,14 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','treasury'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if op=='publish_budget' and p.expected and actor=='treasurer':
+                    body=req.post_data_json
+                    assert body['idempotency_key'] and body['input']['purpose_key']==p.expected
+                    assert body['input']['approved_amount']=='900'
+                    assert body['input']['entity_id']==info['b04']['entity']
+                    assert body['input']['period_id']==info['b04']['periods']['jan']
+                    p.expected=None
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'treasury')
@@ -88,6 +97,9 @@ def exercise(info,browser,count):
             p.go_back()
             expect(link).to_be_visible()
         layout(p,lang,'treasury')
+        p.locator('a[href$="/publish_budget/'+info['b04']['unused']+'"]').click()
+        expect(p.locator('.ap-sheet select').first).to_be_disabled()
+        layout(p,lang,'publish')
         p.goto(base+'b04_consume_commitment')
         held=p.locator('.ap-held-control')
         expect(held).to_be_disabled()
@@ -97,6 +109,34 @@ def exercise(info,browser,count):
         assert 'treasury' in p.posts and not p.writes
         p.close()
     assert count()==before
+    p=open_page('treasurer','EN')
+    approval=p.locator('li[data-kind=APPROVAL] article',has_text=info['b04']['unused'])
+    expect(approval).to_contain_text('XTS 900',use_inner_text=True)
+    action=approval.locator('a.ap-button')
+    action.click()
+    for key,value in [('entity_id','Synthetic Trading Ltd'),('period_id','January')]:
+        pick=p.locator('#ap-input-'+key)
+        option=pick.locator('option',has_text=value)
+        expect(option).to_have_count(1)
+        pick.select_option(value=option.get_attribute('value'))
+    for purpose in ('ops.other','ops.purchasing'):
+        p.fill('#ap-input-purpose_key',purpose)
+        p.expected=purpose
+        with p.expect_response(endpoint+'publish_budget') as response:
+            p.locator('.ap-sheet button[type=submit]').click()
+        if purpose=='ops.other':
+            expect(p.locator('.ap-sheet [role=status]:visible')).to_contain_text('does not match exactly these values')
+        else:
+            assert response.value.json()['status']=='COMMITTED'
+            expect(p.locator('.ap-sheet [role=status]:visible',has_text='Done')).to_have_count(1)
+    p.reload()
+    p.goto(base+'treasury')
+    budget=p.locator('li[data-kind=BUDGET] article',has_text='ops.purchasing').filter(has_text='2027-01-01')
+    expect(budget).to_contain_text('XTS 900',use_inner_text=True)
+    expect(approval).to_have_count(1)
+    expect(action).to_have_count(0)
+    assert p.writes==['publish_budget','publish_budget']
+    p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
