@@ -13,6 +13,7 @@ def exercise(info,browser,count):
     before=count()
     origin=info['origin']
     request=info['review']
+    budget=info['b04']['pending']
     base=origin+'/#/o/approvals/O06/'+info['tenant']+'/f/'
     endpoint=origin+'/api/v1/workspace/'
     words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
@@ -37,8 +38,8 @@ def exercise(info,browser,count):
                 if op=='review_approve' and p.allow and actor=='rev1':
                     body=req.post_data_json
                     data=body['input']
-                    assert body['idempotency_key'] and data['reason']=='Checked the figures: agreed'
-                    assert data['request_id']==request['request_id']
+                    assert body['idempotency_key'] and data['reason']==p.allow[1]
+                    assert data['request_id']==p.allow[0]
                     assert all(data[k] for k in ['review_stage_key','request_payload_hash','route_version_id','stage_assignment_id'])
                     assert isinstance(data['expected_request_version'],int)
                     p.allow=False
@@ -68,6 +69,15 @@ def exercise(info,browser,count):
                                 ('ENG_BNG','Approve করুন','Reject করুন')]:
         for reviewer in ('rev1','rev2'):
             p=open_page(reviewer,lang)
+            money=p.locator('.ap-review',has_text=budget)
+            expect(money).to_have_count(1)
+            expect(money.locator('strong').first).to_have_text(words['ws.moneyStep.PublishBudget'][lang])
+            expect(money).to_contain_text('400 XTS')
+            expect(money).to_contain_text('XTS ৪০০' if lang=='BN' else 'XTS 400',use_inner_text=True)
+            expect(money.locator('a[href$="/review_approve/'+budget+'"]')).to_contain_text(approve)
+            expect(money.locator('a[href$="/review_reject/'+budget+'"]')).to_contain_text(reject)
+            assert budget not in money.inner_text()
+            if reviewer=='rev1': layout(p,lang,'budget-review')
             item=row(p)
             expect(item).to_have_count(1)
             expect(item).to_contain_text('400 XTS')
@@ -121,7 +131,7 @@ def exercise(info,browser,count):
         p.select_option('#ap-form-language',lang)
         expect(reason).to_have_value('Checked the figures: agreed')
         assert 'review_approve' not in p.posts
-    p.allow=True
+    p.allow=(request['request_id'],'Checked the figures: agreed')
     submit.click()
     done=p.locator('.ap-decision')
     for value in ('Approve','Done','Waiting'): expect(done).to_contain_text(value)
@@ -137,6 +147,30 @@ def exercise(info,browser,count):
     expect(row(p)).to_have_count(0)
     p.close()
     assert count()==before+1
+
+    # UB4-02 uses a different request with the same amount as the generic approval.
+    p=open_page('treasurer','EN')
+    expect(p.locator('#app [role=alert]')).to_have_count(1)
+    expect(p.locator('.ap-review',has_text='400 XTS')).to_have_count(0)
+    p.close()
+    p=open_page('rev1','EN')
+    money=p.locator('.ap-review',has_text=budget)
+    money.locator('a',has_text='Approve').click()
+    reason='Checked the plan: agreed'
+    p.fill('#ap-input-reason',reason)
+    p.allow=(budget,reason)
+    p.locator('.ap-sheet button[type=submit]').click()
+    done=p.locator('.ap-decision')
+    for value in ('Approve','Done','Waiting'): expect(done).to_contain_text(value)
+    with p.expect_response(endpoint+'reviews'):
+        p.goto(base+'reviews')
+    expect(p.locator('.ap-asof')).to_be_visible()
+    expect(money).to_have_count(0)
+    expect(done).to_have_count(1)
+    for value in ('Approve','Done','Waiting'): expect(done).to_contain_text(value)
+    assert p.posts.count('review_approve')==1
+    p.close()
+    assert count()==before+2
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
