@@ -3,7 +3,7 @@
 The full PostgreSQL suite runs as the parts of tools/ci_part.py (the #93 pilot design) next to one job that runs everything else
 b01 checks. One final job, 'gate', joins the parts with tools/ci_shards.py (strict b02_gates validator) and must pass too;
 the old single job 'verify' keeps running beside it, unchanged and still required (control N-078 M1): its
-failure fails the run, and its 45-minute limit still cancels the run (run 50236795257). These tests prove that no check is lost:
+failure fails the run, and its time limit (60 minutes since Train A #195) still cancels the run (run 50236795257, at the earlier 45). These tests prove that no check is lost:
 every step of 'verify' is present, byte for byte, on the required path, and the required path cannot pass with a part missing.
 Stdlib plus PyYAML, installed by hash from tools/ci_requirements.txt.
 """
@@ -90,7 +90,8 @@ class B01GateTest(unittest.TestCase):
             # verify keeps canonical's own limit, pinned exactly (Train A #195: 45 -> 60, a time bound only); every new job stays at 45 or less
             self.assertLessEqual(limit, 60 if name == 'verify' else 45, name)
         self.assertEqual(self.jobs['verify']['timeout-minutes'], 60)
-        # Each part has headroom: the largest part took 925 s in the pilot (PR #93); 45 minutes is the safety limit.
+        # Each part has headroom: the largest part took 925 s in the pilot (PR #93) and 992 s with every suite through migration 112
+        # (part core, run 50755148137); 45 minutes is the safety limit.
         self.assertEqual(self.jobs['part']['timeout-minutes'], 45)
 
     def test_every_verify_check_is_on_the_required_path(self):

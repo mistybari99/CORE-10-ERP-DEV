@@ -1344,7 +1344,7 @@ class CiWorkflow(unittest.TestCase):
     def setUp(self):
         self.text = CI_WORKFLOW.read_text()
         self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
-        # H-10.3 (PR #98): the jobs verify (the old single job, kept, not required), part, rest and gate. Each job's block and steps
+        # H-10.3 (PR #98): the jobs verify (the old single job, kept and still required, control N-078 M1), part, rest and gate. Each job's block and steps
         # are read on their own, so every check below still sees verify exactly as before, and the new jobs are held to the same rules.
         split = re.split(r'(?m)^  (\S+):\n', self.code.split('\njobs:\n', 1)[1])
         self.assertEqual(split[0], '')

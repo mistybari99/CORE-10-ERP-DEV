@@ -21,7 +21,7 @@ jobs:
   verify:
     # H-10.3 (Owner yes 2026-12-18 10:21, REPO-READY): the old single job keeps running beside the parallel parts, unchanged, and it
     # stays required (control N-078 M1): a failure here fails the run, and its time limit (60 minutes since Train A #195) cancels the
-    # run, exactly as before (run 50236795257, then at 45). The job 'gate' below, which needs the parts and 'rest' (together every check of this job;
+    # run (run 50236795257, at the earlier 45-minute limit). The job 'gate' below, which needs the parts and 'rest' (together every check of this job;
     # tests/test_b01_gate.py proves it), must pass as well. Letting 'gate' replace this job is a separate release-gate PR.
     runs-on: ubuntu-24.04
     # Q02b (PR #70): 30 -> 45. The 26 UI suites, each on its own fully migrated database, took the verify step from 16.4 min (run
@@ -201,7 +201,8 @@ jobs:
   part:
     # The full PostgreSQL suite of tools/verify.py, as the parts of tools/ci_part.py (the #93 pilot design: tests/postgres.py itself
     # unchanged; sequential upgrade/restore, the K-3 function census and same-database chains stay inside their owning part), each on
-    # its own runner and disposable PostgreSQL. Safety limit 45 minutes per part; the largest part took 925 s in the pilot.
+    # its own runner and disposable PostgreSQL. Safety limit 45 minutes per part; the largest part took 925 s in the pilot
+    # and 992 s with every suite through migration 112 (part core, run 50755148137).
     strategy:
       fail-fast: false
       matrix:
@@ -305,7 +306,7 @@ jobs:
           overwrite: true
   rest:
     # Every other check of 'verify', each step byte-identical to its 'verify' copy (tests/test_b01_gate.py): the candidate tree and
-    # allow-list check, the records and gates, the tools/verify.py commands other than tests/postgres.py (with its pinned toolchain
+    # allow-list check, the lane rules (U4 #147), the records and gates, the tools/verify.py commands other than tests/postgres.py (with its pinned toolchain
     # check), the Worker dry run, the release tooling self-test and the release rehearsal.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
