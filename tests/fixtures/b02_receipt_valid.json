@@ -10384,7 +10384,8 @@
    "H2112-T05": "PASS",
    "H2112-T06": "PASS",
    "H2112-T07": "PASS",
-   "H2112-T08": "PASS"
+   "H2112-T08": "PASS",
+   "H2112-T09": "PASS"
   },
   "h2112_owner_reads_postgres": "pass"
  },

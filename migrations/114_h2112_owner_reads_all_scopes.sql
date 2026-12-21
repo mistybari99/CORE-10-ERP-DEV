@@ -9,8 +9,10 @@
 -- ACTIVE principal, ACTIVE tenant, exactly one current ACTIVE membership at the TENANT scope). Every staff member is also a member at the
 -- root, so root membership alone does not single out the Owner; the tenant's own owner principal does.
 -- Which scopes: every scope of that tenant that is current now with its whole chain current (051 iam.scope_chain): the root and every
--- ENTITY, BUSINESS, SITE and LOCATION below it. Reads that accept only the TENANT scope keep that shape check (they return the whole
--- tenant); reads that accept a lower scope (api.ui_staff_authority) now admit the Owner at every lower scope.
+-- ENTITY, BUSINESS, SITE and LOCATION below it. Reads that accept only the TENANT scope keep that shape check. Most of them return the
+-- whole tenant; four list only rows held at the root scope itself (ui_attribute_schemas, ui_review_queue, ui_reviewer_roles, and the
+-- unchanged ui_my_requests), so rows held at a lower scope are not shown by them, to the Owner or to anyone: that is a row-shape change for
+-- a follow-up, not part of this gate change. Reads that accept a lower scope (api.ui_staff_authority) now admit the Owner there.
 -- Kept as they are: staff stay limited to their own grants (the helper answers false for anyone who is not the tenant's owner principal);
 -- another tenant gets nothing (the helper needs a current root membership in THIS tenant and a scope of THIS tenant); reading never gives
 -- writing: every writer re-proves its own action (api._prove_scoped / api._mint_scoped / api._prove) and is not changed here, and the

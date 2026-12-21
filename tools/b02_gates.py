@@ -4755,8 +4755,9 @@ SPEC['h111_search_path_postgres'] = {'pass': [], 'other': {}, 'whole': _h111_sea
 # reads); T02 applies 114 as tools/migrate.py does (exactly the 14 reads change and the helper is created, owners and ACLs kept, helper not
 # executable by c10_app_writer); T03 the Owner reads all 14 at the root and staff and authority at a SITE and a BUSINESS; T04 staff stay on
 # their own grants; T05 another tenant gets nothing; T06 reading never gives writing; T07 an ended Owner membership is not admitted; T08 the
-# member-gated reads, ui_b04_effect_basis and ui_require_demo_environment are unchanged.
-H2112_CASES = {f"H2112-T0{i}": "PASS" for i in range(1, 9)}
+# member-gated reads, ui_b04_effect_basis and ui_require_demo_environment are unchanged; T09 a SUSPENDED Owner membership and a bootstrap
+# principal that is not ACTIVE are not admitted.
+H2112_CASES = {f"H2112-T0{i}": "PASS" for i in range(1, 10)}
 
 
 def _h2112_owner_reads(entry, gate):

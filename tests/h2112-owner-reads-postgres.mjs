@@ -18,10 +18,13 @@
 //             a member with GrantAuthority at one SITE reads staff and authority there, and is refused at the business and at the root.
 //   H2112-T05 another tenant gets nothing: a member of tenant B is refused all 14 on tenant A; A's Owner is refused all 14 on tenant B (not a
 //             member there) and on tenant A with B's root scope.
-//   H2112-T06 reading never gives writing: the Owner's reads write nothing; his per-row write hints stay false (can_capture); his own
+//   H2112-T06 reading never gives writing: the Owner's reads write nothing; on a published synthetic form his per-row write hint stays
+//             false (can_capture) while a member holding CaptureOccurrence sees true; his own
 //             authority facts stay unchanged (RegisterParty not allowed); api.register_party still refuses him 42501.
 //   H2112-T07 an Owner whose root membership has ended is not admitted (tenant C).
 //   H2112-T08 the reads that already admit every root member, ui_b04_effect_basis and ui_require_demo_environment are not changed.
+//   H2112-T09 not admitted either: the Owner with a SUSPENDED (still current) root membership (tenant E), and a tenant whose bootstrap
+//             principal is not ACTIVE (tenant F, built here as world() builds a tenant).
 // CLI: node tests/h2112-owner-reads-postgres.mjs <socket-dir> <database>   -> one receipt JSON {h2112_owner_reads_postgres, failed, tests}
 import {createHash, randomUUID as uuid} from 'node:crypto';
 import {readFileSync, readdirSync} from 'node:fs';
@@ -40,8 +43,8 @@ const KEPT = ['ui_my_authority', 'ui_my_requests', 'ui_opening_status', 'ui_reso
               'ui_b04_effect_basis', 'ui_require_demo_environment'];
 const HELD = '42501:authority held';
 
-const H = await uiHarness('h2112', ['builder', 'staff', 'sitestaff', 'bmember'], {socketDir, database});
-const {P, S, as, census, delta, test, setup, finish, bearer, verify, key, w, admin} = H;
+const H = await uiHarness('h2112', ['builder', 'staff', 'sitestaff', 'bmember', 'capturer'], {socketDir, database});
+const {P, S, as, census, delta, test, setup, finish, bearer, verify, key, w, admin, PLAN} = H;
 const route = createWorkspaceConsoleRoute(createWorkspaceConsole(w, verify));
 const call = async (who, op, body) => route({method: 'POST', path: '/api/v1/workspace/' + op, authorization: await bearer(who), body});
 const now = (ms = 0) => new Date(Date.now() + ms).toISOString();
@@ -59,11 +62,12 @@ const fnCensus = async () => Object.fromEntries((await admin`SELECT p.oid::regpr
 
 let ok = false;
 try {
-    const {A, B, C} = await setup({A: ['maker', 'builder', 'staff', 'sitestaff'], B: ['bmember'], C: []});
+    const {A, B, C, E} = await setup({A: ['maker', 'builder', 'staff', 'sitestaff', 'capturer'], B: ['bmember'], C: [], E: []});
     await H.normalMode();
     // the hierarchy below A's root, made by another member through the console route (the Owner holds no grant at all)
     for (const a of ['ProvisionLegalEntity', 'ProvisionBusiness', 'CreateSite']) await A.grant('builder', a);
     await A.grant('staff', 'RegisterParty');
+    await A.grant('capturer', 'CaptureOccurrence');
     const base = {tenant_id: A.T, scope_id: A.R};
     const {PROFILE} = await H.profileCatalog(A, 'h2112');
     const ent = (await call('builder', 'provision_legal_entity', {...base, input: {legal_name: 'Synthetic Owner Holdings Ltd', base_currency: 'BDT', jurisdiction_key: 'BD',
@@ -81,6 +85,24 @@ try {
       VALUES (${uuid()},${A.T},1,${A.vf},${A.vf},${A.m.sitestaff},'GrantAuthority',${siteScope.id},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
     // tenant C: the same Owner principal, whose root membership has ended
     await admin`INSERT INTO iam.membership VALUES (${uuid()},${C.T},1,${C.vf},${C.vf},${P.maker},${C.R},${C.vf},${new Date(Date.now() - 86_400_000)},'ACTIVE')`;
+    // tenant E: the same Owner principal, whose current root membership is SUSPENDED
+    await admin`INSERT INTO iam.membership VALUES (${uuid()},${E.T},1,${E.vf},${E.vf},${P.maker},${E.R},${E.vf},NULL,'SUSPENDED')`;
+    // tenant F: a tenant whose bootstrap principal exists but is not ACTIVE, with that principal's ACTIVE root membership (as world() does)
+    const F = {T: uuid(), R: uuid(), vf: new Date(Date.now() - 3 * 86_400_000)}, ghost = uuid();
+    await admin.begin(async tx => {
+        await tx`INSERT INTO iam.principal VALUES (${ghost},1,now(),now(),${S('ghost')},'DISABLED')`;
+        await tx`INSERT INTO sas.tenant (id,version,created_at,updated_at,name,plan_version_id,state,setup_key,bootstrap_principal_id,bootstrap_fingerprint)
+          VALUES (${F.T},1,${F.vf},${F.vf},'Synthetic h2112-F',${PLAN},'RESERVED',${'setup-h2112-F-' + F.T.slice(0, 6)},${ghost},${'3'.repeat(64)})`;
+        await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,valid_from) VALUES (${F.R},${F.T},'TENANT',${F.vf})`;
+        await tx`UPDATE sas.tenant SET state='ACTIVE' WHERE id=${F.T}`;
+        await tx`INSERT INTO iam.membership VALUES (${uuid()},${F.T},1,${F.vf},${F.vf},${ghost},${F.R},${F.vf},NULL,'ACTIVE')`;
+    });
+    // one live synthetic paper form at A's root (the 063/111 synthetic publisher, as the B03 suites use it), so the write hint is not vacuous
+    const field = (k, kind, ext = {}) => ({key: k, kind, label_key: 'b03.form.' + k, required: true, sensitive: false, ...ext});
+    const [{t1}] = await admin`SELECT to_char((clock_timestamp()-interval '2 second') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS t1`;
+    await admin`SELECT * FROM api._publish_synthetic_form_version(${A.T}::uuid, ${admin.json({form_id: uuid(), schema_version: 'synthetic-form-v1', scope_id: A.R,
+        effective_from: t1, field_schema: {schema_version: 'synthetic-form-v1', fields: [field('lot', 'KEY'), field('qty', 'DECIMAL', {precision: 3})],
+        print_template_version_id: uuid(), allowed_action_keys: ['CaptureOccurrence'], identity_keys: ['lot']}})}::jsonb)`;
 
     let before = null, censusBefore = null, applied = false;
     await test('H2112-T01', async (o, ok) => {
@@ -166,7 +188,9 @@ try {
         ok(Object.keys(o.changed).length === 0, 'the Owner\'s reads write nothing');
         const forms = await read('maker', 'ui_paper_forms', A.T, A.R);
         o.can_capture = forms.filter(r => r.kind === 'FORM').map(r => r.can_capture);
-        ok(o.can_capture.every(x => x === false), 'per-row write hints stay the caller\'s own (no FORM row offers capture without CaptureOccurrence)');
+        ok(o.can_capture.length > 0 && o.can_capture.every(x => x === false), 'per-row write hints stay the caller\'s own: the published form offers the Owner no capture');
+        o.capturer = (await read('capturer', 'ui_paper_forms', A.T, A.R)).filter(r => r.kind === 'FORM').map(r => r.can_capture);
+        ok(o.capturer.length > 0 && o.capturer.every(x => x === true), 'while a member holding CaptureOccurrence is offered it (the hint is not dead)');
         const facts = await as('maker', tx => tx`SELECT * FROM api.ui_my_authority(${S('maker')}, ${A.T}::uuid, ${A.R}::uuid, ${['RegisterParty', 'ReviewAction']})`);
         o.facts = Object.fromEntries(facts.map(f => [f.action_key, f.allowed]));
         ok(o.facts.RegisterParty === false && o.facts.ReviewAction === false, 'his authority facts are unchanged: reading gave no action');
@@ -189,6 +213,14 @@ try {
         o.member_reads = Object.fromEntries(await Promise.all(['ui_workspace_status', 'ui_tenant_lifecycle', 'ui_opening_status', 'ui_my_requests', 'ui_work_context']
             .map(async fn => [fn, await tryRead('maker', fn, A.T, A.R)])));
         ok(Object.values(o.member_reads).every(v => v === 'OK'), 'and they admit the Owner as before');
+    });
+
+    await test('H2112-T09', async (o, ok) => {
+        ok(applied, 'migration applied');
+        o.suspended_membership = await all('maker', E.T, E.R);
+        ok(READS.every(f => o.suspended_membership[f] === HELD), 'an Owner whose current root membership is SUSPENDED is not admitted');
+        o.inactive_principal = await all('ghost', F.T, F.R);
+        ok(READS.every(f => o.inactive_principal[f] === HELD), 'a bootstrap principal that is not ACTIVE is not admitted');
     });
     ok = true;
 } catch (e) {
