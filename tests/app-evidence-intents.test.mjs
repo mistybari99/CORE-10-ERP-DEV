@@ -217,6 +217,15 @@ async function exercise(socketDir,database) {
       assert.equal(good.quarantined_rows,0);
       assert.equal(batches.body.rows.find(r=>r.batch_id===second.body.receipt.batch_id).quarantined_rows,1);
     }
+    const filtered=await call('maker',staged,{artifact_id});
+    assert.equal(filtered.status,200);
+    assert.equal(filtered.body.rows.length,2);
+    assert.ok(filtered.body.rows.every(r=>r.artifact_id===artifact_id));
+    assert.equal((await call('maker',stage,form,{idempotency_key:key('root')})).status,403);
+    const blanks=await admin`SELECT coverage,typed_facts FROM mdm.import_row
+      WHERE tenant_id=${A.T} AND batch_id=${saved.body.receipt.batch_id} AND row_key='row:2'`;
+    assert.equal(blanks[0].coverage,'UNKNOWN');
+    assert.deepEqual(blanks[0].typed_facts.values,[]);
     assert.equal((await call('peer',staged,{},selected)).status,403);
     assert.equal((await call('outsider',staged,{},selected)).status,403);
     await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND id=${scope}`;

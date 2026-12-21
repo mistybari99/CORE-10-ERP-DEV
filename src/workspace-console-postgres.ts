@@ -103,7 +103,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   opening_staging:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`
-    SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)??null}::uuid) AS report`).report,
+    SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)??null}::uuid,false) AS report`).report,
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
@@ -134,7 +134,7 @@ const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   stage_opening_r1:async({q,s,t,sc,i,k})=>{
     const artifact_id=(i.artifact_id as string|undefined)?.toLowerCase();
-    await q`SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${artifact_id??null}::uuid)`;
+    await q`SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${artifact_id??null}::uuid,true)`;
     const row_mapping={template_version_id:(i.template_version_id as string|undefined)?.toLowerCase(),header_row:1,
       source_timezone:i.source_timezone,blank_policy:i.blank_policy,mappings:i.mappings};
     return one(await q<Record<string,unknown>[]>`

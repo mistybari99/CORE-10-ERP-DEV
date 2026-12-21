@@ -1,5 +1,5 @@
 -- 106 obtains its scope from the source. Require an exact selection before invoking the writer.
-CREATE FUNCTION api.ui_opening_staging(p_subject text,p_tenant uuid,p_scope uuid,p_artifact uuid)
+CREATE FUNCTION api.ui_opening_staging(p_subject text,p_tenant uuid,p_scope uuid,p_artifact uuid,p_for_stage boolean)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     old_context text:=current_setting('c10.aud_tenant',true);
@@ -23,9 +23,10 @@ BEGIN
         SELECT a.principal_id INTO actor FROM api._prove_scoped(p_subject,p_tenant,p_scope,'StageOpeningR1') a;
     END IF;
     PERFORM api._aud_context(p_tenant);
-    IF p_artifact IS NOT NULL AND NOT EXISTS (SELECT FROM ops.artifact_provenance p
+    -- Filtering the Owner's tenant-wide history is independent of the exact-scope write guard.
+    IF p_for_stage AND (p_artifact IS NULL OR NOT EXISTS (SELECT FROM ops.artifact_provenance p
         WHERE p.tenant_id=p_tenant AND p.scope_id=p_scope AND p.kind='OPENING_SOURCE_DOCUMENT'
-          AND p.artifact_id=p_artifact) THEN
+          AND p.artifact_id=p_artifact)) THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
     END IF;
     WITH sources AS (
@@ -53,6 +54,6 @@ BEGIN
     PERFORM set_config('c10.aud_tenant',coalesce(old_context,''),true);
     RETURN result;
 END $$;
-ALTER FUNCTION api.ui_opening_staging(text,uuid,uuid,uuid) OWNER TO c10_definer;
-REVOKE ALL ON FUNCTION api.ui_opening_staging(text,uuid,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.ui_opening_staging(text,uuid,uuid,uuid) TO c10_app_writer;
+ALTER FUNCTION api.ui_opening_staging(text,uuid,uuid,uuid,boolean) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.ui_opening_staging(text,uuid,uuid,uuid,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.ui_opening_staging(text,uuid,uuid,uuid,boolean) TO c10_app_writer;
