@@ -1747,7 +1747,7 @@ export function mountApp(root, options = {}) {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
-          if (!['staff','status','hierarchy'].includes(op) || !Number.isFinite(Date.parse(date))) return;
+          if (!['staff','status','hierarchy','devices'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
         })];
@@ -1786,6 +1786,12 @@ export function mountApp(root, options = {}) {
         saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
+      }
+      if (entry.attempt.deviceReceipt) {
+        const {status,queue_disposition,remote_wipe} = entry.attempt.deviceReceipt;
+        return wrap(el('section',{className:'ap-card ap-device-result'},saved,
+          [status,queue_disposition,remote_wipe].filter(Boolean).map(value=>el('p',{text:label('ws.value.'+value,t('ap.empty'))})),
+          link({...r,op:'devices',record:undefined},'ap-button',opLabel('devices'))));
       }
       if (entry.attempt.roleReceipt) {
         const {id,operation,key,person} = entry.attempt.roleReceipt;
@@ -1850,7 +1856,7 @@ export function mountApp(root, options = {}) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

@@ -29,6 +29,7 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
+        p.allow=None
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -38,6 +39,17 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','devices'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if p.allow==op and actor=='manager':
+                    p.allow=None
+                    data=req.post_data_json['input']
+                    if op=='enroll_device':
+                        assert data['principal_id']==info['users']['manager']['principal']
+                        assert data['public_key_fingerprint'] in ('NOT-A-FINGERPRINT','5e'*32)
+                        assert data['valid_from'] and data['valid_to']==day+'T12:00:00.000Z'
+                    else:
+                        assert op=='revoke_device' and data['device_id']==info['devices']['working']
+                        assert data['reason']=='Phone lost on the bus' and data['effective_at']
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'devices')
@@ -88,6 +100,55 @@ def exercise(info,browser,count):
     expect(p.locator('.ap-device')).to_have_count(0)
     p.close()
     assert count()==before
+
+    p=open_page('manager','EN')
+    p.locator('.ap-device a[href$="/enroll_device"]').click()
+    p.fill('#ap-input-device_key','synthetic-counter-phone')
+    p.fill('#ap-input-public_key_fingerprint','NOT-A-FINGERPRINT')
+    p.check('#ap-start-now')
+    p.fill('#ap-input-valid_to',day+'T18:00')
+    submit=p.locator('.ap-sheet button[type=submit]')
+    done=p.locator('.ap-device-result')
+    p.allow='enroll_device'
+    with p.expect_response(endpoint+'enroll_device') as refused:
+        submit.click()
+    assert refused.value.status==400
+    expect(p.locator('.ap-sheet form [role=status]')).to_be_visible()
+    assert count()==before
+    p.fill('#ap-input-public_key_fingerprint','5e'*32)
+    p.allow='enroll_device'
+    submit.click()
+    expect(done).to_contain_text('Done')
+    done.locator('a').click()
+    expect(p.locator('.ap-device',has_text='synthetic-counter-phone')).to_contain_text('Active')
+    working=p.locator('.ap-device',has_text='synthetic-shop-phone')
+    working.locator('.ap-button').click()
+    submit.click()
+    expect(p.locator('.ap-sheet [role=alert]:visible',has_text='Reason')).to_be_visible()
+    assert 'revoke_device' not in p.writes
+    p.fill('#ap-input-reason','Phone lost on the bus')
+    p.check('#ap-start-now')
+    submit.click()
+    expect(p.locator('.ap-confirm-warning')).to_be_visible()
+    assert 'revoke_device' not in p.writes
+    p.check('#ap-input-confirm')
+    p.allow='revoke_device'
+    submit.click()
+    expect(done).to_contain_text('Done')
+    expect(done).to_contain_text('Kept for review')
+    done.locator('a').click()
+    for value in ('Phone lost on the bus','Revoked','Kept for review'):
+        expect(working).to_contain_text(value,use_inner_text=True)
+    assert p.writes==['enroll_device','enroll_device','revoke_device']
+    assert count()==before+2
+    p.close()
+    for lang in ('EN','BN','ENG_BNG'):
+        p=open_page('manager',lang)
+        ended=p.locator('.ap-device',has_text='synthetic-shop-phone')
+        expect(ended).to_contain_text(words['ws.value.REVOKED'][lang])
+        ended.evaluate("el=>el.scrollIntoView({block:'center'})")
+        layout(p,lang,'ended')
+        p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
