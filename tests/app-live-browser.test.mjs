@@ -3,9 +3,21 @@
 // ui/tools/coverage.mjs pins every .py under ui/tests, so this lives with the app tests.
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
+import { MENU } from '../web/app-main.js';
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 
 test('real app: owner, business and site follow the catalog without issuing commands', () => {
+  // UI-00's 32 non-link screens, expressed as native workspace read or form routes.
+  const destinations = [
+    'status','staff','support','lifecycle','resource','configuration','profile','reviews','my_requests','roles',
+    'devices','work_context','hierarchy','parties','items','units','barcodes','forms','duplicates','openings',
+    'treasury','b04_books','b04_close_period','b04_recognize_receivable','b04_reserve_stock','b04_dispatch_stock',
+    'b04_place_quality_hold','b04_record_purchase_request','b04_record_cash_tender','b04_import_bank_statement',
+    'b04_allocate_cost','b04_define_consolidation_perimeter'
+  ].map(op=>{
+    const row = MENU.find(r=>r.ops.includes(op));
+    return [row.group.toLowerCase(),row.id,op];
+  });
   const reads = Object.keys(CONSOLE_OPS).filter(k => CONSOLE_OPS[k].kind === 'read');
   execFileSync('python3', ['-c', String.raw`
 import json, os, subprocess, sys, tempfile
@@ -91,6 +103,36 @@ def exercise(info, browser, lang, actor="manager"):
         return
     if actor=='owner':
         assert catalog['items']['outcome']=='SUPPORTED'
+        # U0B-01..03: exact environment mark, every expanded screen and all original widths.
+        mark = {'EN':'DEMO · SYNTHETIC · NOT OPERATIONAL','BN':'DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়',
+                'ENG_BNG':'DEMO · SYNTHETIC · Real কাজে চালু নয়'}[lang]
+        paths = json.loads(sys.argv[2])
+        assert len(paths)==32
+        for group,screen,op in paths:
+            path = '#/o/'+group+'/'+screen+'/'+info['tenant']+'/f/'+op
+            page.goto(origin+'/'+path)
+            banner = page.locator('#app [data-environment=DEMO]')
+            expect(banner).to_have_text(mark)
+            expect(banner).to_be_visible()
+            expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
+            page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
+            for width in (320,360,390,411,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                bad = page.evaluate("""() => {
+                  const bad=[];
+                  if(document.documentElement.scrollWidth>document.documentElement.clientWidth)bad.push('overflow');
+                  for(const el of document.querySelectorAll('#app button,#app select,#app summary,#app a,#app textarea,#app input')){
+                    const r=el.getBoundingClientRect();
+                    if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;
+                    const target=el.matches('[type=checkbox],[type=radio]')?(el.closest('label')??el):el;
+                    if(target.getBoundingClientRect().height<44)bad.push(el.tagName+':'+el.className);
+                  }
+                  return bad;
+                }""")
+                assert not bad,(lang,width,op,bad)
+                if shots and op=='items' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
         prefix = '#/o/items/'
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
@@ -346,5 +388,5 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
             server.wait(timeout=20)
     finally:
         subprocess.run([*run_pg.docker,'stop','--time','20',cid],env=run_pg.env,capture_output=True,check=True)
-`, JSON.stringify(reads)], {stdio:['ignore','ignore','inherit']});
+`, JSON.stringify(reads),JSON.stringify(destinations)], {stdio:['ignore','ignore','inherit']});
 });

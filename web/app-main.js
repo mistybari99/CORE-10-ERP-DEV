@@ -1680,6 +1680,15 @@ export function mountApp(root, options = {}) {
       }
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
+    // UI-00: certify the selected tenant, or every visible root on a shared board.
+    const tenant = r.tenant ?? findBusiness(r)?.workspace.tenant_id;
+    const scopes = session.workspaces.filter(ws => ws.scope_kind === 'TENANT' && (!tenant || ws.tenant_id === tenant));
+    if (data && scopes.length && scopes.every(ws => synthetic(data.markers.get(ws.tenant_id),ws))) {
+      const banner = el('strong',{className:'ap-env',role:'note','data-environment':'DEMO',text:t('ws.demoMark')});
+      const surface = root.querySelector('.ap-sheet') ?? root.querySelector('.ap-page');
+      const bar = surface.querySelector('.ap-bar');
+      if (bar) bar.after(banner); else surface.prepend(banner);
+    }
     root.lang = lang.lang;
     if (focusSearch) {
       focusSearch = false;
