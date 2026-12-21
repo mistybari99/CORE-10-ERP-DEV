@@ -107,7 +107,7 @@ export function eligibleRows(plan, data, route) {
   const [read, accept] = plan.context;
   return (data[read] ?? []).filter(row => {
     if (!accept(row)) return false;
-    if ((route.op==='preview_activation' || read==='reviews') && route.record && row.id!==route.record) return false;
+    if ((route.op==='preview_activation' || read==='b04_books' || read==='treasury' || read==='reviews' || read==='roles' || read==='devices' || read==='work_context' || read==='my_requests' || read==='forms' || read==='duplicates') && route.record && row.id!==route.record) return false;
     if (read === 'hierarchy' && row.kind === 'SITE')
       return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
     if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
@@ -120,7 +120,7 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
-  if (['grant_authority','grant_authority_below_root','define_attribute','compose_profile','preview_activation'].includes(op)) return 'ws.value.COMMITTED';
+  if (['publish_budget','grant_authority','grant_authority_below_root','define_attribute','compose_profile','preview_activation'].includes(op)) return 'ws.value.COMMITTED';
   if (op !== 'check_scope') return 'ap.saved';
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
@@ -135,7 +135,9 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
   if (startNow) {
     attempt.start ??= startNow();
-    body.input = {...input,[op==='define_attribute'?'effective_from':'valid_from']:attempt.start};
+    const startField = ['resume_site','revoke_device'].includes(op) ? 'effective_at'
+      : ['define_attribute','create_site','publish_conversion'].includes(op) ? 'effective_from' : 'valid_from';
+    body.input = {...input,[startField]:attempt.start};
   }
   attempts.set(signature,attempt);
   state.busy = true;
@@ -178,9 +180,15 @@ export function actionSheet(ctx) {
   const op = route.op;
   const grant = op === 'grant_authority' || op === 'grant_authority_below_root';
   const timed = grant || op === 'define_attribute';
-  const now = timed && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const siteTime = op==='create_site' || op==='resume_site';
+  const deviceAction = plan.context?.[0]==='devices';
+  const party = op==='register_party';
+  const paper = op==='capture_occurrence';
+  const useClock = ['b04_request_period_approval','b04_request_chart_approval'].includes(op) || paper || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
+  const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
-  const pinnedReview = plan.context===review && route.record && targets.length===1;
+  const pinnedReview = ['reviews','my_requests'].includes(plan.context?.[0]) && route.record && targets.length===1;
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
@@ -223,6 +231,15 @@ export function actionSheet(ctx) {
       incomplete = true;
       comparison.append(t('ap.needed'));
     }
+    if (selected && op==='capture_occurrence' && Array.isArray(selected.fields)) {
+      for (const field of selected.fields) {
+        if (field.sensitive===false && field.kind!=='REFERENCE') continue;
+        const title = label('ws.formLabel.'+field.label_key,t('ap.task'));
+        comparison.append(el('label',{className:'ap-field ap-private'},title,
+          el('input',{type:'text',disabled:true,'aria-label':title}),
+          el('small',{text:t(field.sensitive===false ? 'ws.factReference' : 'ws.factSensitive')})));
+      }
+    }
     if (selected && op === 'resolve_duplicate') {
       for (const [i,key] of ['first','second'].entries()) {
         const stamp = selected[key+'_at'] && ctx.localTime(selected[key+'_at']);
@@ -237,8 +254,8 @@ export function actionSheet(ctx) {
     for (const [name,type,group,fact] of [...plan.fields,...dynamic]) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
-      const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task')) + (timed && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+      const title = (fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
+        : label('ws.field.' + name,t('ap.task'))) + ((useClock || roleAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -246,6 +263,8 @@ export function actionSheet(ctx) {
         const [read,kind,key='id'] = source ?? [];
         const entries = (data[read] ?? []).filter(row => (!kind || row.kind === kind) && row[key] &&
           !(read === 'parties' && row.state !== 'ACTIVE') &&
+          !(roleAction && kind==='MEMBER' && (data.roles ?? []).some(previous =>
+            previous.kind==='ASSIGNMENT' && previous.reviewer_role===selected?.reviewer_role && previous.principal_id===row.principal_id)) &&
           !(kind === 'PERIOD' && row.state !== 'OPEN') &&
           !(kind === 'CHART' && row.state !== 'CURRENT') &&
           !(kind === 'BUDGET' && (row.is_current !== true || row.state !== 'ACTIVE')) &&
@@ -259,8 +278,22 @@ export function actionSheet(ctx) {
         if (type !== 'multi') extra = selectedInfo(control,entries);
       } else if (type === 'enum') {
         control = picker((fact.allowed_values ?? []).map((v,i) => [v,label('ws.value.'+v,t('ap.choice.ENUM') + ' ' + num(i+1))]),false,optional,title);
-      } else if (name === 'role_key' && op === 'register_party') {
-        control = picker([['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]],false,false,title);
+      } else if ((name==='rounding' && op==='publish_conversion') || (name==='scheme' && op==='register_barcode') ||
+                 (name==='role_key' && party)) {
+        const keys = party ? [['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]]
+          : name==='rounding' ? [['HALF_EVEN',t('ap.roundEven')]] : [['EAN13','EAN-13']];
+        const other = t(party ? 'ap.otherRole' : 'ap.customValue');
+        control = picker([...keys,['*',other]],false,false,title);
+        const custom = el('input',{id:party?'ap-role-other':'ap-custom-key',type:'text','aria-label':other,
+          autocapitalize:party?'none':'characters'});
+        extra = el('label',{},other,custom);
+        const toggle = () => {
+          extra.hidden = custom.disabled = control.value!=='*';
+          custom.required = !custom.disabled;
+        };
+        control.addEventListener('change',toggle);
+        toggle();
+        fields.push({name:'customKey',type:'customKey',control:custom});
       } else if (type === 'choice') {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
@@ -272,6 +305,8 @@ export function actionSheet(ctx) {
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
+      if (op==='capture_occurrence' && name==='occurred_at') control.step='1';
+      if (type==='multi' && siteTime) control.required = !optional;
       if (type === 'confirm') {
         const notice = el('p',{className:'ap-note ap-confirm-warning',role:'alert',text:title});
         notice.id = control.id+'-warning';
@@ -307,16 +342,31 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
-    if ((op==='preview_activation' || plan.context===review) && route.record && targets.length===1) {
+    const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
+    const pinned = route.record && ['b04_books','treasury','roles','devices','work_context','reviews','my_requests','forms','duplicates'].includes(plan.context[0]);
+    const selfDevice = op==='enroll_device';
+    if (targets.length===1 && (pinned || selfDevice || fixedSite || (op==='preview_activation' && route.record))) {
       target.value = '0';
-      if (pinnedReview) target.disabled = true;
+      if (pinned || selfDevice) target.disabled = true;
       target.dispatchEvent(new Event('change'));
+      if (pinned && op==='b04_publish_chart_of_accounts') {
+        target.replaceWith(el('strong',{className:'ap-approved-chart',text:rowTitle(targets[0],0)}));
+      }
     }
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed || pinnedReview) {
+  if (timed || pinnedReview || party || paper) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
+    if (paper && state.draft?.formId) {
+      const {formId,hash} = state.draft;
+      const index = targets.findIndex(row=>row.id===formId && row.form_hash===hash);
+      if (index<0 || (route.record && route.record!==formId)) delete state.draft;
+      else {
+        target.value = String(index);
+        target.dispatchEvent(new Event('change'));
+      }
+    }
     if (state.draft) {
       for (const {name,control,type} of fields) {
         if (type==='confirm') continue;
@@ -327,12 +377,15 @@ export function actionSheet(ctx) {
     }
     const remember = () => {
       if (!state.done && active()) state.draft = { now:!!now?.checked,
+        ...(paper ? {formId:bound.form_version_id,hash:bound.form_hash} : {}),
         values:Object.fromEntries(fields.filter(f=>f.type!=='confirm').map(f=>[f.name,f.control.value])) };
     };
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
+  }
+  if (useClock || pinnedReview || roleAction) {
     // Native validation stops submit before it fires. Collect only localized labels.
-    const missing = () => fields.filter(f=>f.control.validity.valueMissing)
+    const missing = () => [...fields,{control:target}].filter(f=>f.control.isConnected && f.control.validity.valueMissing)
       .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
     const message = el('p',{className:'ap-note',role:'alert',hidden:true,tabindex:'-1'});
     groups[1].before(message);
@@ -356,10 +409,17 @@ export function actionSheet(ctx) {
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
+      if (type==='customKey') continue;
+      if (['role_key','rounding','scheme'].includes(name) && control.value==='*') {
+        const custom = fields.find(f=>f.type==='customKey').control;
+        if (!custom.value.trim()) { custom.value=''; custom.reportValidity(); return; }
+        input[name] = custom.value.trim();
+        continue;
+      }
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
-      if (!raw && plan.context===review && name==='reason' && control.required) {
+      if (!raw && (pinnedReview || plan.context===review || roleAction || deviceAction) && name==='reason' && control.required) {
         control.value = '';
         control.reportValidity();
         return;
@@ -368,7 +428,7 @@ export function actionSheet(ctx) {
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : timed && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
+        : (useClock || roleAction) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;
@@ -384,17 +444,67 @@ export function actionSheet(ctx) {
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
     const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
+    if (state.result==='ap.saved' && op==='b04_publish_chart_of_accounts' && reply.body.receipt.account_plan_id)
+      state.bookReceipt = {op,id:reply.body.receipt.account_plan_id,receipt:reply.body.receipt.command_receipt_id,approval:route.record};
+    if (state.result==='ap.saved' && op==='b04_request_period_approval' && reply.body.receipt.request_id)
+      state.bookReceipt = {op,id:reply.body.receipt.request_id,status:reply.body.receipt.state};
     if (state.done && op==='preview_activation' && state.result==='ws.value.COMMITTED') {
       const count = reply.body.receipt.open_obligations;
       if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
     }
-    if (state.done && (timed || pinnedReview)) delete state.draft;
+    if (state.done && (timed || pinnedReview || party || paper)) delete state.draft;
     if (state.done && plan.context===review && state.result==='ap.saved') {
       const {decision,request_status,stage_state} = reply.body.receipt;
       if (decision && request_status) {
         state.result = 'ws.value.COMMITTED';
         state.review = {decision,request_status,stage_state};
       }
+    }
+    if (state.done && plan.context?.[0]==='my_requests' && state.result==='ap.saved') {
+      const {transition,state:request_status} = reply.body.receipt;
+      if (transition && request_status) {
+        state.result = 'ws.value.COMMITTED';
+        state.review = {decision:transition,request_status};
+      }
+    }
+    if (state.review) {
+      const row = targets.find(row=>row.id===input.request_id);
+      state.review.request = {id:input.request_id,amount:row?.amount,currency:row?.currency,until:row?.valid_until};
+    }
+    if (state.done && plan.context?.[0]==='work_context') {
+      if (state.result==='ap.saved') state.result = 'ws.value.COMMITTED';
+      state.workReceipt = {reason:reply.body.receipt.reason_code};
+    }
+    if (op==='resolve_duplicate' && state.result==='ap.saved') {
+      const {dedup_case_id,version,receipt_id,audit_seq} = reply.body.receipt;
+      if (dedup_case_id===input.dedup_case_id && reply.body.receipt.state==='RESOLVED')
+        state.resolution = {dedup_case_id,version,receipt_id,audit_seq};
+    }
+    if (op==='capture_occurrence' && state.done && reply.body.receipt.receipt_id) {
+      if (state.result==='ap.saved') state.result='ws.value.COMMITTED';
+      state.captureId=reply.body.receipt.receipt_id;
+    }
+    if (op==='publish_conversion' && state.result==='ap.saved' && reply.body.receipt.conversion_id) {
+      state.result='ws.value.COMMITTED';
+      state.conversionId=reply.body.receipt.conversion_id;
+    }
+    if (party && state.result==='ap.saved' && reply.body.receipt.party_id) {
+      state.result='ws.value.COMMITTED';
+      state.partyId=reply.body.receipt.party_id;
+    }
+    if (deviceAction && state.result==='ap.saved' && reply.body.receipt.state) {
+      const {state:status,queue_disposition,remote_wipe} = reply.body.receipt;
+      state.deviceReceipt = {status,queue_disposition,remote_wipe};
+      state.result = 'ws.value.COMMITTED';
+    }
+    if (roleAction && state.result==='ap.saved' && reply.body.receipt.assignment_id) {
+      state.roleReceipt = {id:reply.body.receipt.assignment_id,operation:reply.body.receipt.operation,
+        key:input.reviewer_role,person:input.principal_id};
+      state.result = 'ws.value.COMMITTED';
+    }
+    if (siteTime && state.result==='ap.saved' && reply.body.receipt.site_id) {
+      state.siteId = reply.body.receipt.site_id;
+      state.result = 'ws.value.COMMITTED';
     }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
@@ -409,7 +519,7 @@ export function actionSheet(ctx) {
     output.textContent = state.done ? t(state.result) : reply?.status === 403 || code === 'not_authorized'
       ? t('ap.denied') : label('ws.err.' + code, t('ws.err.unavailable'));
     if (reply?.body?.reason) {
-      const explanation = label('ws.reason.'+reply.body.reason,'');
+      const explanation = label('ws.reason.'+reply.body.reason,label('ws.hold.'+reply.body.reason,''));
       if (explanation) output.append(el('p',{text:explanation}));
       output.append(info(reply.body.reason));
     }
