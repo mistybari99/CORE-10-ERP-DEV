@@ -7,7 +7,7 @@
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
-import { actionPlan, actionSheet, synthetic } from './app-actions.js';
+import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -60,12 +60,12 @@ export const MENU = [
   ['B03', 'Setup', 'hierarchy create_site pause_site resume_site close_site', ''],
   ['B04', 'Setup', 'hierarchy transition_business_lifecycle', ''],
   ['B05', 'Setup', '', ''],
-  ['B06', 'Items', 'items register_item register_item_variant register_item_alias', ''],
+  ['B06', 'Items', 'items register_item register_item_variant register_item_alias publish_master_attribute', ''],
   ['B07', 'Items', 'items register_item register_item_variant register_item_alias retire_master_identity', ''],
   ['B08', 'Items', 'units publish_conversion publish_unit', ''],
   ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
-  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact', ''],
-  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias b04_approve_supplier_qualification', ''],
+  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute', ''],
+  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias publish_master_attribute b04_approve_supplier_qualification', ''],
   ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
   ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
   ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
@@ -456,6 +456,8 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
+  if (op==='publish_master_attribute' && catalog?.ops?.[op] &&
+      (catalog.ops.master_attributes?.kind!=='read' || catalog.ops.master_attributes.outcome!=='SUPPORTED')) return 'BUILT';
   // LIVE only when the server says the task is SUPPORTED here; a listed task with any other outcome is held (review of #196, SHOULD 2).
   if (catalog?.ops && Object.hasOwn(catalog.ops, op)) return catalog.ops[op]?.outcome === 'SUPPORTED' ? 'LIVE' : 'BUILT';
   if (catalog?.explore?.ops && Object.hasOwn(catalog.explore.ops, op)) return 'BUILT';
@@ -711,6 +713,7 @@ export function mountApp(root, options = {}) {
   };
   const label = (key, fallback) => lang?.has(key) ? t(key) : fallback;
   const opLabel = op => {
+    if (op==='publish_master_attribute') return t('ap.masterPublish');
     if (lang.has('ap.read.'+op)) return t('ap.read.'+op);
     const read = { status: 'overview', my_authority: 'staff', grant_places: 'staff', lifecycle: 'suspension',
       my_requests: 'requests', hierarchy: 'business', work_context: 'workplace', treasury: 'b04_treasury', b04_books: 'b04_ledger' };
@@ -777,8 +780,8 @@ export function mountApp(root, options = {}) {
     return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
   // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
-  const asOfRow = (at = data.asOf) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
-    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: refresh }));
+  const asOfRow = (at = data.asOf, again = refresh) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
+    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: again }));
   // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
   function kpi(labelKey, fig, { to, noneKey, sub, offKey = 'ap.fig.off', ref } = {}) {
     const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
@@ -1888,6 +1891,99 @@ export function mountApp(root, options = {}) {
     return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];
   }
 
+  // An approval is immutable. The server, never a draft, supplies every command value.
+  function publicationPage(r,ws,place,catalog,bar) {
+    const source = 'master_attributes';
+    const current = data;
+    const key = [ws.tenant_id,ws.scope_id,r.op].join('/');
+    const here = () => data===current && routeHash(parseRoute(location.hash))===routeHash(r);
+    const ready = () => synthetic(current.markers.get(ws.tenant_id),ws) &&
+      catalog.ops?.[r.op]?.action==='PublishMasterAttribute' && catalog.ops[r.op].kind==='command' &&
+      opState(catalog,r.op)==='LIVE' && catalog.ops?.[source]?.kind==='read' && opState(catalog,source)==='LIVE';
+    const title = t('ap.masterPublish');
+    const wrap = (...kids) => [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
+      el('div',{className:'ap-form'},el('strong',{text:place}),...kids)))];
+    if (!ready()) return wrap(chip('BUILT'),el('p',{className:'ap-note',text:t('ap.masterOff')}),
+      el('button',{type:'button',className:'ap-button ap-held-control',disabled:true,text:title}));
+    const state = current.actions.get(key) ?? {};
+    current.actions.set(key,state);
+    async function reload() {
+      if (!here() || state.loading || state.busy || !ready()) return;
+      state.loading=true;
+      state.part=await readPart(ws,source);
+      state.at=new Date();
+      state.loading=false;
+      if (here()) draw();
+    }
+    if (!state.part && !state.loading) void reload();
+    if (state.loading || state.busy) return wrap(el('p',{role:'status',text:t('ap.loading')}));
+    const refreshButton = el('button',{className:'ap-button',type:'button',text:t('ap.retry'),onclick:reload});
+    const receipt = state.receipt;
+    if (state.part.failed!==undefined) return wrap(receipt ? t('ap.masterWait') : t('ws.err.unavailable'),refreshButton);
+    const rows = state.part.rows.filter(row=>row && row.scope_id===ws.scope_id &&
+      (!row.tenant_id || row.tenant_id===ws.tenant_id) && UUID.test(row.attribute_schema_id) &&
+      ['mdm.party','mdm.item_variant'].includes(row.subject_kind) &&
+      typeof row.effective_from==='string' && /(?:Z|[+-]\d\d:\d\d)$/.test(row.effective_from) &&
+      Number.isFinite(Date.parse(row.effective_from)));
+    const approvals = rows.filter(row=>row.kind==='APPROVAL' && row.mine===true && row.used===false &&
+      row.action_key==='PublishMasterAttribute' && row.state==='APPROVED' && UUID.test(row.id) && UUID.test(row.review_id));
+    const versions = rows.filter(row=>row.kind==='VERSION' && UUID.test(row.id) && /^[1-9]\d*$/.test(row.version));
+    const name = row => publicName(row.label) || t('ap.masterField');
+    const kind = row => t(row.subject_kind==='mdm.party'?'ap.masterParty':'ap.masterItem');
+    const when = row => formatAsOf(new Date(row.effective_from),profile==='BN'?{...prof(),numbering:'beng'}:prof(),'numeric');
+    const card = row => el('article',{className:'ap-card ap-publication'},
+      el('strong',{text:name(row)+' · '+kind(row)}),
+      row.kind==='VERSION' ? el('p',{text:t('ws.field.version')+' '+(profile==='BN'?String(row.version).replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):row.version)}) : null,
+      el('p',{text:t('ap.masterWhen')+' · '+when(row)}),
+      info([row.label,row.id,row.attribute_schema_id,row.review_id,row.subject_kind,row.scope_id].filter(Boolean).join(' · ')));
+    if (state.done) {
+      const match = versions.find(v=>v.id===receipt?.subject_ref && v.attribute_schema_id===state.input.attribute_schema_id &&
+        v.subject_kind===state.input.subject_kind && Date.parse(v.effective_from)===Date.parse(state.input.effective_from));
+      return wrap(el('section',{role:'status',className:'ap-publication-result'},
+        el('h3',{text:t(match?'ap.masterResults':'ap.masterWait')}),match ? card(match) : null,
+        receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),
+        asOfRow(state.at,reload),match ? el('button',{className:'ap-button',type:'button',text:t('ap.masterSelect'),
+          onclick:()=>{ current.actions.delete(key); draw(); }}) : null);
+    }
+    const pick = el('select',{required:true,'aria-label':t('ap.masterSelect')},
+      el('option',{value:'',text:t('ap.choose')}),approvals.map((row,i)=>el('option',{value:String(i),
+        text:num(i+1)+' · '+name(row)+' · '+kind(row)+' · '+when(row)})));
+    const checked = el('div');
+    const submit = el('button',{className:'ap-button',type:'submit',disabled:true,text:title});
+    const form = el('form',{className:'ap-publication-form'},el('label',{className:'ap-field'},t('ap.masterSelect'),pick),
+      checked,submit);
+    const update = () => {
+      const row = approvals[pick.value];
+      checked.replaceChildren(...(row ? [card(row),el('p',{text:t('ap.masterReview')})] : []));
+      submit.disabled = !row || !!options.offline?.() || state.busy || state.loading;
+    };
+    pick.addEventListener('change',update);
+    form.addEventListener('connectivity',update);
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      const row = approvals[pick.value];
+      if (!row || submit.disabled || !form.isConnected || !here() || !ready() || state.loading || state.busy || state.done || options.offline?.()) return;
+      const {attribute_schema_id,subject_kind,scope_id,effective_from,review_id} = row;
+      state.input={attribute_schema_id,subject_kind,scope_id,effective_from,review_id};
+      pick.disabled=submit.disabled=true;
+      const reply=await sendAttempt(state,(op,body)=>session.post(op,body),r.op,ws,state.input,attempts);
+      if (current!==data) return;
+      if (state.done && state.result==='ap.saved') {
+        state.receipt=reply.body.receipt;
+        current.lists.clear();
+        state.part=null;
+      } else {
+        state.done=false;
+        state.refused=true;
+      }
+      if (here()) draw();
+    });
+    return wrap(chip('LIVE'),asOfRow(state.at,reload),
+      state.refused ? el('p',{role:'alert',text:t('ws.err.unavailable')}) : null,
+      approvals.length ? form : el('p',{className:'ap-note',text:t('ap.masterNone')}),
+      el('h3',{text:t('ap.masterResults')}),versions.length ? versions.map(card) : t('ap.empty'));
+  }
+
   function formPage(r, b, place) {
     const catalog = b && data.catalogs.get(b.workspace.tenant_id);
     const design = designsFor(r.screen).includes(r.op);
@@ -1896,9 +1992,10 @@ export function mountApp(root, options = {}) {
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
     const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    const title = design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
+    const title = r.op==='publish_master_attribute' ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
+    if (b && r.op==='publish_master_attribute') return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
@@ -2005,6 +2102,7 @@ export function mountApp(root, options = {}) {
   }
   // Only update the attached sheet. Redrawing would discard unsent inputs.
   const connectivity = () => {
+    root.querySelector?.('.ap-sheet .ap-publication-form')?.dispatchEvent(new Event('connectivity'));
     root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
     for (const panel of root.querySelectorAll?.('.ap-support') ?? []) panel.dispatchEvent(new Event('connectivity'));
   };
