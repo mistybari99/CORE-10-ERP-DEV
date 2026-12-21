@@ -7,7 +7,9 @@ import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import {validReport} from '../web/app-main.js';
 
 import test from 'node:test';
-import {execFileSync} from 'node:child_process';
+import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
+import {createApp} from '../src/server.ts';
+import {execFileSync,spawn} from 'node:child_process';
 
 if (process.argv.length===2) {
   test('R2 signed Owner journal and trial balance agree by site, staff and tenant boundaries hold',()=>{
@@ -102,6 +104,66 @@ async function exercise(socketDir,database) {
       for(const row of reports.trial_balance)
         assert.equal(sum([row],side),sum(reports.journals.filter(l=>l.account_label===row.account_label),side));
     }
+    await verifyLedgerScreens(H,business);
     console.log(JSON.stringify({ledger:'pass',journalLines:6,siteLines:4,siteAccounts:2}));
   } finally { await w.end(); await admin.end(); }
+}
+
+// Open the shipped app with a synthetic Owner session. Every POST goes to the
+// production request handler on loopback, including the RELEASED_ONLY probe.
+async function verifyLedgerScreens(H,business) {
+  const {w,verify,trust}=H;
+  const token=await H.token('maker'),subject=H.S('maker');
+  const auth={getUser:async jwt=>({data:{user:jwt===token?{id:subject,is_anonymous:false}:null},error:null})};
+  const queries={...createRestrictedRootQueries(w),registered:async id=>id===subject&&w.begin(async tx=>{
+    await tx`SELECT api.bind_subject(${token})`;
+    const [row]=await tx`SELECT api.session_registered(${id}) AS ok`;
+    return row.ok;
+  })};
+  const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true});
+  const app=createApp({sql:w,trust,auth,queries,browserAuth:{url:'/auth/v1'}},{
+    workspaces:authorization=>lifecycle.workspaces(authorization),
+    workspaceConsole:createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'})
+  });
+  await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
+  try {
+    const child=spawn('python3',['-c',String.raw`
+import json, os, sys
+from playwright.sync_api import sync_playwright, expect
+info=json.load(sys.stdin)
+origin=info['origin']
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport={'width':390,'height':844})
+    page.set_default_timeout(15000)
+    page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
+    user=dict(id=info['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
+    session=dict(access_token=info['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,
+                 refresh_token='synthetic-not-used',user=user)
+    page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
+                         "localStorage.setItem('core10.language','BN');")
+    page.goto(origin+'/#/o')
+    expect(page.locator('.ap-tiles').first).to_be_visible(timeout=15000)
+    for path,op,count,amount in [('money/B42','journals',6,'18014398509481986.02000000'),
+                                 ('reports/B46','trial_balance',2,'18014398509481996.06000000')]:
+        with page.expect_response(origin+'/api/v1/workspace/'+op) as observed:
+            page.goto(origin+'/#/b/'+info['business']+'/'+path)
+        assert observed.value.status==200
+        assert observed.value.request.post_data_json['input']=={'business_id':info['business']}
+        assert len(observed.value.json()['rows'])==count
+        expect(page.locator('.ap-report-row')).to_have_count(count)
+        expect(page.locator('.ap-company')).to_contain_text('চালু')
+        numbers=page.locator('.ap-report-row .ap-balances strong').all_inner_texts()
+        normalized=[n.translate(str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')).replace(',','').replace('৳','').strip() for n in numbers]
+        assert normalized.count(amount)==2, normalized
+    browser.close()
+`],{stdio:['pipe','inherit','inherit']});
+    const done=new Promise((resolve,reject)=>{
+      child.once('error',reject);
+      child.once('exit',code=>code===0?resolve():reject(new Error('Ledger browser failed: '+code)));
+    });
+    child.stdin.end(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,business,
+      token,subject}));
+    await done;
+  } finally { await new Promise(resolve=>app.close(resolve)); }
 }
