@@ -316,6 +316,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
 // refused there by the DEMO gate.
 export type Visibility='ALL'|'RELEASED_ONLY'|'BUILT';
 export interface WorkspaceConsoleDeps{
+  canPublish?(authorization:string,tenant:string,scope:string):Promise<boolean>;
   read(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>):Promise<unknown>;
   command(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>,idempotencyKey:string):Promise<Record<string,unknown>>;
   readonly visibility?:Visibility;
@@ -471,6 +472,17 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
+    if(deps.canPublish&&(op==='catalog'||op==='publish_master_attribute'||op==='request_attribute_publication')){
+      const visible=new Set(ops);
+      try{
+        if(!visible.has('master_attributes')||!visible.has('publish_master_attribute')||
+            !await deps.canPublish(req.authorization,b.tenant_id as string,b.scope_id as string)){
+          visible.delete('publish_master_attribute');
+          visible.delete('request_attribute_publication');
+        }
+      }catch(e){return classifyRefusal(e);}
+      ops=visible;
+    }
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
@@ -490,6 +502,8 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(!Object.keys(b).every(k=>allowed.includes(k)))return invalid;
     if(spec.kind==='command'&&spec.outcome!=='SUPPORTED')return refuse(403,spec.outcome==='HELD'?'held':'real_only',{reason:spec.reason});
     const input=b.input===undefined?{}:b.input;
+    // 112 admits only an approval-bound publication. The old approval-free form remains held.
+    if(op==='publish_master_attribute'&&plain(input)&&!Object.hasOwn(input,'review_id'))return refuse(403,'held',{reason:'ATTRIBUTE_PUBLICATION_HELD'});
     if(!validInput(spec,input))return invalid;
     if((op==='publish_master_attribute'||op==='request_attribute_publication')&&
        (input.scope_id!==b.scope_id||[input.scope_id,input.attribute_schema_id,input.review_id].some(x=>typeof x==='string'&&x!==x.toLowerCase())))return invalid;

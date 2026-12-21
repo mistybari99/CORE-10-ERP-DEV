@@ -264,8 +264,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   create_site:['api.command_create_site'],configure_location:['api.configure_location'],pause_site:['api.command_pause_site'],resume_site:['api.command_resume_site'],
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
   master_attributes:['api.ui_attribute_publications'],
-  request_attribute_publication:['api.request_action','api.publish_master_attribute','api.ui_attribute_publications'],
-  publish_master_attribute:['api.publish_master_attribute','api.ui_attribute_publications'],
+  request_attribute_publication:['api.request_action'],
+  publish_master_attribute:['api.publish_master_attribute'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
   register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
   capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],
@@ -345,20 +345,6 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
         }
         if(!answered.get(key))out.delete(op);
       }
-      if(place&&out.has('publish_master_attribute')){
-        try{
-          await q.savepoint(async sp=>{
-            await sp`SELECT * FROM api.ui_attribute_publications(${s},${place.tenantId}::uuid,${place.scopeId}::uuid,true)`;
-            throw ROLLED_BACK;
-          });
-        }catch(e){
-          if(e!==ROLLED_BACK){
-            if(!refusal(e))throw e;
-            out.delete('publish_master_attribute');
-            out.delete('request_attribute_publication');
-          }
-        }
-      }
       return out;
     }) as Promise<ReadonlySet<string>>;
   };
@@ -379,6 +365,14 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
     return new Set(Object.entries(OP_FUNCTIONS).filter(([,fs])=>fs.length>0&&fs.every(f=>fns.has(f))).map(([op])=>op));
   };
   return {
+    canPublish:async(authorization,tenant,scope)=>{
+      try{
+        return await run(authorization,tenant,scope,{},'',true,async({q,s,t,sc})=>{
+          await q`SELECT * FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,true)`;
+          return true;
+        });
+      }catch(e){if(refusal(e)||(e as {code?:string})?.code==='42883')return false;throw e;}
+    },
     ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
     ...(options.visibility==='BUILT'?{visibility:'BUILT' as const,built}:{}),
     read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},
