@@ -116,7 +116,13 @@ const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   run_scenario:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`
-    SELECT run_id,scenario_id,assumption_set_id,command_receipt_id,replayed
+    SELECT run_id,scenario_id,assumption_set_id,command_receipt_id,replayed,
+           outcome#>>'{result,state}' AS coverage,
+           (outcome#>>'{result,results,comparable}')::integer AS comparable,
+           (outcome#>>'{result,results,changed}')::integer AS changed,
+           (outcome#>>'{result,results,unknown}')::integer AS unknown,
+           (outcome#>>'{result,results,changed_share,numerator}')::integer AS changed_numerator,
+           (outcome#>>'{result,results,changed_share,denominator}')::integer AS changed_denominator
       FROM api.run_scenario(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),scenario_key:i.scenario_key,
         formula_version_id:(i.formula_version_id as string|undefined)?.toLowerCase(),model_input:i.model_input})}::jsonb,${k})`),
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)

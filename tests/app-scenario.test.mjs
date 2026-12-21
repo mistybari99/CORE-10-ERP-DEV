@@ -46,9 +46,9 @@ with tempfile.TemporaryDirectory(prefix='core10-scenario-') as tmp:
 }
 
 async function exercise(socketDir,database){
-  // Use the real TR001 registration and synthetic grants in this disposable database.
-  const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-tr001-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
-  assert.equal(hw.b03_tr001_postgres,'pass',JSON.stringify(hw.failed));
+  // Use the real HW5 native formula registration in this disposable database.
+  const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-hw5-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
+  assert.equal(hw.b03_hw5_postgres,'pass',JSON.stringify(hw.failed));
   const {admin,w,verify}=await uiHarness('scenario',[],{socketDir,database});
   try {
     const {randomUUID,generateKeyPairSync}=await import('node:crypto');
@@ -60,7 +60,14 @@ async function exercise(socketDir,database){
       VALUES(${iss},'authenticated',${kid},'ES256',${Buffer.from(jwk.x,'base64url')},${Buffer.from(jwk.y,'base64url')})`;
     const signed=async who=>'Bearer '+await new SignJWT({session_id:randomUUID()}).setProtectedHeader({alg:'ES256',kid})
       .setIssuer(iss).setAudience('authenticated').setSubject('synthetic-'+who).setIssuedAt().setExpirationTime('5m').sign(privateKey);
-    const [place]=await admin`SELECT tenant_id,scope_id FROM pol.registered_definition WHERE family_key='formula_version_ref' LIMIT 1`;
+    const [place]=await admin`SELECT tenant_id,scope_id FROM pol.registered_definition WHERE family_key='formula_version_ref' AND effective_from<=now()
+      AND (effective_to IS NULL OR now()<effective_to) LIMIT 1`;
+    // Synthetic fixture grants only. Each actual call still proves its own bound subject.
+    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+        parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'RunScenario',m.scope_id,NULL,NULL,now(),NULL,NULL,'ALLOW'
+      FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id
+      WHERE m.tenant_id=${place.tenant_id} AND m.scope_id=${place.scope_id} AND p.auth_subject IN ('synthetic-req','synthetic-op')`;
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));
     const read='scenario_runs',write='run_scenario';
     const call=async(who,op,input,extra={})=>route({method:'POST',authorization:await signed(who),
@@ -84,6 +91,14 @@ async function exercise(socketDir,database){
     assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
     assert.equal((await call('req',write,input,id)).body.status,'REPLAYED');
     assert.equal((await call('req',write,{...input,model_input:model_input+' '},id)).status,409);
+    // 082 reuses a run for identical entitled input even for a different actor and a fresh key.
+    const reused=await call('op',write,input,{idempotency_key:'peer-run'});
+    assert.equal(reused.body.status,'REPLAYED',JSON.stringify(reused.body));
+    assert.equal(reused.body.receipt.command_receipt_id,null);
+    assert.equal(reused.body.receipt.run_id,saved.body.receipt.run_id);
+    assert.equal(reused.body.receipt.coverage,'AVAILABLE');
+    assert.equal(reused.body.receipt.comparable,1);
+    assert.ok(!JSON.stringify(reused.body).includes('private-case'));
     const rows=await admin`SELECT r.id,c.effect_refs,r.input_hash,c.result_projection#>'{outcome,result,results}' AS counts
       FROM sim.simulation_run r JOIN sim.scenario s ON s.tenant_id=r.tenant_id AND s.id=r.scenario_id
       JOIN ops.command_receipt c ON c.tenant_id=r.tenant_id AND c.result_projection->>'run_id'=r.id::text
@@ -98,6 +113,12 @@ async function exercise(socketDir,database){
     assert.equal(row.coverage,'AVAILABLE');
     assert.equal(row.comparable,1);
     for(const k of ['changed','comparable','unknown','changed_share'])assert.deepEqual(row[k],rows[0].counts[k]);
+    for(const k of ['changed','comparable','unknown'])assert.equal(reused.body.receipt[k],row[k]);
+    assert.equal(reused.body.receipt.changed_numerator,row.changed_share.numerator);
+    assert.equal(reused.body.receipt.changed_denominator,row.changed_share.denominator);
+    const [{n}]=await admin`SELECT count(*)::int AS n FROM sim.simulation_run WHERE tenant_id=${place.tenant_id}
+      AND scenario_id=${saved.body.receipt.scenario_id}`;
+    assert.equal(n,1);
     assert.ok(!JSON.stringify(latest.body).includes('private-case'));
     const peer=await call('op',read,{});
     assert.equal(peer.status,200);
