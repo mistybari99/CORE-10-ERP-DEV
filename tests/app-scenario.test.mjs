@@ -77,6 +77,11 @@ async function exercise(socketDir,database){
       FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id
       CROSS JOIN unnest(ARRAY['RunScenario','CreateImpactPreview']) grant_key
       WHERE m.tenant_id=${place.tenant_id} AND m.scope_id=${place.scope_id} AND p.auth_subject IN ('synthetic-req','synthetic-op')`;
+    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+        parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'EnableTracking',m.scope_id,NULL,NULL,now(),NULL,NULL,'ALLOW'
+      FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id
+      WHERE m.tenant_id=${place.tenant_id} AND m.scope_id=${place.scope_id} AND p.auth_subject='synthetic-req'`;
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));
     const read='scenario_runs',write='run_scenario';
     const call=async(who,op,input,extra={})=>route({method:'POST',authorization:await signed(who),
@@ -171,6 +176,38 @@ async function exercise(socketDir,database){
     assert.equal((await call('maker',history,{})).body.rows[0].preview_id,previewId);
     assert.equal((await call('req',history,{},{tenant_id:randomUUID()})).status,403);
     assert.deepEqual(await tracking(),before);
+    const commit='enable_tracking_synthetic',versions='tracking_versions';
+    assert.equal(opState(catalog.body,commit),'LIVE');
+    const change={dimension,mode:target.mode,policy_version_id:target.policy_version_id,
+      effective_from:target.effective_from,expected_version:0};
+    const idempotency={idempotency_key:'tracking-one'};
+    assert.equal((await call('op',commit,change,idempotency)).status,403);
+    assert.equal((await call('req',commit,{...change,preview_id:previewId},idempotency)).status,400);
+    assert.equal((await call('req',commit,{...change,mode:'OPTIONAL'},idempotency)).status,422);
+    assert.deepEqual(await tracking(),before);
+    const applied=await call('req',commit,change,idempotency);
+    assert.equal(applied.status,200,JSON.stringify(applied.body));
+    const trackingId=applied.body.receipt.tracking_version_id;
+    assert.equal((await call('req',commit,change,idempotency)).body.receipt.tracking_version_id,trackingId);
+    const stale=await call('req',commit,change,{idempotency_key:'stale'});
+    assert.equal(stale.status,503); // The route classifies native SQLSTATE 40001 as retry.
+    assert.equal(stale.body.reason,'stale_expected_version');
+    assert.equal((await tracking()).length,before.length+1);
+    const [db]=await admin`SELECT id,mode,preview_id,version::int FROM pol.tracking_version
+      WHERE tenant_id=${place.tenant_id} AND scope_id=${place.scope_id} AND id=${trackingId}`;
+    assert.deepEqual({...db},{id:trackingId,mode:'REQUIRED',preview_id:previewId,version:1});
+    for(const role of ['req','maker']){
+      const result=await call(role,versions,{});
+      assert.equal(result.status,200,JSON.stringify(result.body));
+      const v=result.body.rows.find(r=>r.tracking_version_id===trackingId);
+      assert.equal(v.preview_id,previewId);
+      assert.equal(v.dimension,dimension);
+      assert.equal(v.mode,db.mode);
+      assert.equal(v.version,db.version);
+      assert.equal(Date.parse(v.effective_from),Date.parse(change.effective_from));
+    }
+    assert.equal((await call('op',versions,{})).status,403);
+    assert.equal((await call('req',versions,{},{tenant_id:randomUUID()})).status,403);
     console.log(JSON.stringify({scenario:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }
