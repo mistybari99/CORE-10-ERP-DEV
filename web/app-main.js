@@ -1283,6 +1283,21 @@ export function mountApp(root, options = {}) {
     const key = [ws.tenant_id, ws.scope_id, r.op].join('/');
     const cache = data.lists;
     const part = cache.get(key);
+    const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
+    const receipts = new Map();
+    const fallback = el('div',{className:'ap-receipts'});
+    if (r.op==='duplicates') {
+      for (const [id,saved] of resolutions) {
+        if (!id.startsWith(key+'/')) continue;
+        receipts.set(saved.dedup_case_id,el('section',{className:'ap-resolution',role:'status','data-form':'resolve_duplicate:'+saved.dedup_case_id},
+              el('strong',{text:t('ws.value.COMMITTED')}),
+              el('dl',{className:'ap-details'},['version','audit_seq'].map(k=>el('div',{},
+                el('dt',{text:t('ws.field.'+k)}),el('dd',{text:digits(String(saved[k]))})))),
+              info(['dedup_case_id','receipt_id'].map(k=>t('ws.field.'+k)+' · '+saved[k]).join(' · '))));
+      }
+      fallback.append(...receipts.values());
+      page.push(fallback);
+    }
     if (!part) {
       cache.set(key, { loading: true });
       void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
@@ -1306,7 +1321,6 @@ export function mountApp(root, options = {}) {
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
     const safe = v => publicName(v);
-    const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
     const equation = rule => {
       const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
       if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) return null;
@@ -1511,6 +1525,7 @@ export function mountApp(root, options = {}) {
         || (r.op === 'units' && unitCodes(row).some(code => safe(code) &&
           [code,unitName(code)].some(name => latinDigits(name.toLowerCase()).includes(needle))))
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
+      if (receipts.size) fallback.append(...receipts.values());
       list.replaceChildren(...matches.map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
         if (r.op==='items' && row.base_unit && unitName(row.base_unit))
@@ -1526,17 +1541,13 @@ export function mountApp(root, options = {}) {
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
         if (r.op==='duplicates') {
-          const saved = row.state==='RESOLVED' && resolutions.get(key+'/'+row.id);
-          const canResolve = row.state==='OPEN' && row.can_resolve===true && UUID.test(row.id ?? '') && opState(catalog,'resolve_duplicate');
+          const saved = receipts.get(row.id);
+          const canResolve = !saved && row.state==='OPEN' && row.can_resolve===true && UUID.test(row.id ?? '') && opState(catalog,'resolve_duplicate');
           return el('li',{},el('article',{className:'ap-card ap-case','data-state':row.state},
             el('strong',{text:title(row)}),details(row),factList(row.identity),
-            info([row.first_origin,row.second_origin,row.id].filter(Boolean).join(' · ')),
+            info([row.first_origin,row.second_origin,row.id,!safe(row.reason) && row.reason].filter(Boolean).join(' · ')),
             canResolve ? link({...r,op:'resolve_duplicate',record:row.id},'ap-button',opLabel('resolve_duplicate')) : null,
-            saved ? el('section',{className:'ap-resolution',role:'status','data-form':'resolve_duplicate:'+row.id},
-              el('strong',{text:t('ws.value.COMMITTED')}),
-              el('dl',{className:'ap-details'},['version','audit_seq'].map(k=>el('div',{},
-                el('dt',{text:t('ws.field.'+k)}),el('dd',{text:digits(String(saved[k]))})))),
-              info(['dedup_case_id','receipt_id'].map(k=>t('ws.field.'+k)+' · '+saved[k]).join(' · '))) : null));
+            saved ?? null));
         }
         if (r.op==='forms') {
           const form = row.kind==='FORM';

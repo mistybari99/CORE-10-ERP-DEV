@@ -51,7 +51,7 @@ def exercise(info,browser,count):
             p.locator('#app details').evaluate_all('els=>els.forEach(e=>e.open=true)')
             assert p.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
             assert p.locator('.ap-sheet').evaluate_all('els=>els.every(s=>s.scrollWidth<=s.clientWidth)')
-            assert not any(token in p.locator('#app').inner_text() for token in ('CaptureOccurrence','capture_occurrence',info['users']['staff']['principal'][:8]))
+            assert not any(token in p.locator('#app').inner_text() for token in ('ResolveDuplicate','resolve_duplicate',info['users']['staff']['principal'][:8]))
             if shot and os.getenv('APP_SHOTS') and width in (390,1280):
                 p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{shot}-{lang}-{width}.png'),scale='css')
 
@@ -126,6 +126,18 @@ def exercise(info,browser,count):
     p.goto(base+'duplicates')
     expect(row).to_have_attribute('data-state','RESOLVED')
     expect(receipt).to_have_text(previous,use_inner_text=True)
+    expect(p.locator('.ap-resolution')).to_have_count(1)
+    search=p.locator('#app input[type=search]').last
+    search.fill('no-matching-case')
+    expect(row).to_have_count(0)
+    expect(p.locator('.ap-resolution')).to_have_text(previous,use_inner_text=True)
+    search.fill('')
+    expect(receipt).to_have_text(previous,use_inner_text=True)
+    p.route(endpoint+'duplicates',lambda route: route.abort())
+    with p.expect_event('requestfailed',predicate=lambda req:req.url==endpoint+'duplicates'):
+        p.locator('#app .ap-asof button').first.click(timeout=2500)
+    expect(row).to_have_count(0)
+    expect(p.locator('.ap-resolution')).to_have_text(previous,use_inner_text=True)
     assert p.posts.count('resolve_duplicate')==1 and p.writes==['resolve_duplicate']
     p.close()
 
