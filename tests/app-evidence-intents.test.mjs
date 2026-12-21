@@ -145,11 +145,12 @@ async function exercise(socketDir,database) {
       assert.equal(opState(cat.body,operation),'LIVE');
       const upload={intent_id:intent,quarantine_id:randomUUID(),expected_content_hash:digest(body),
         captured_at:new Date(Date.now()-1000).toISOString().replace(/\.\d+Z$/,'Z'),
-        source_description:'Synthetic private source',content_base64:Buffer.from(body).toString('base64')};
+        source_description:'স'.repeat(4000),content_base64:Buffer.from(body).toString('base64')};
       const request={...place,idempotency_key:key('upload')};
       assert.equal((await call('peer',operation,upload,request)).status,403);
       assert.equal((await call('author',operation,{...upload,kind:'OTHER'},request)).status,400);
       assert.equal((await call('author',operation,{...upload,expected_content_hash:'b'.repeat(64)},request)).status,422);
+      assert.equal((await call('author',operation,{...upload,source_description:'x'.repeat(4001)},request)).status,400);
       const saved=await call('author',operation,upload,request);
       assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
       assert.equal(saved.body.receipt.state,'QUARANTINED');

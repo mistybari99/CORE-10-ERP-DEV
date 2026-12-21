@@ -10,7 +10,7 @@ export const EVIDENCE_OPS = {
 } satisfies Record<string,OpSpec>;
 
 const artifactFields={intent_id:'uuid',quarantine_id:'uuid',expected_content_hash:'hash',captured_at:'expiry',
-  source_description:'text',content_base64:'evidence_bytes'} as const;
+  source_description:'source_description',content_base64:'evidence_bytes'} as const;
 export const ARTIFACT_OPS={
   rule_evidence:{kind:'read',outcome:'SUPPORTED',fields:{}},
   opening_evidence:{kind:'read',outcome:'SUPPORTED',fields:{}},
