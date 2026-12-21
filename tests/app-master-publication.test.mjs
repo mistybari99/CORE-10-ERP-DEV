@@ -29,7 +29,7 @@ with sync_playwright() as p:
     errors = []
     page.on('pageerror', lambda e: errors.append(e))
     page.route('**/*',serve)
-    for mode in ('held','real','missing','denied','success','delayed'):
+    for mode in ('held','real','missing','denied','success','delayed','ungranted','failed','cross'):
         for lang in (('BN','ENG_BNG','EN') if mode=='success' else ('EN',)):
             path='https://screen.invalid/#/b/'+business+'/parties/B10'
             page.goto('https://screen.invalid/')
@@ -41,44 +41,57 @@ with sync_playwright() as p:
               window.reads=0;
               const read={kind:'read',outcome:'SUPPORTED'};
               const command='publish_master_attribute';
-              const catalog={ops:{status:read,hierarchy:read,parties:read,
+              const catalog={screens:{publications:{ops:mode==='ungranted'?[]:[command]}},ops:{status:read,my_authority:read,hierarchy:read,parties:read,
                 [command]:{kind:'command',action:'PublishMasterAttribute',outcome:mode==='held'?'HELD':'SUPPORTED'}}};
-              if(mode!=='missing') catalog.ops.master_attributes=read;
+              if(mode!=='missing') catalog.ops.attribute_publications=read;
               const ws={tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Test'};
               const marker={...ws,synthetic:mode!=='real',environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,
                 outbound_allowed:false,operational_activation:false};
               const uuid=n=>id.replace(/^./,String(n));
-              window.terms={attribute_schema_id:uuid(2),scope_id:id,subject_kind:'mdm.party',
-                review_id:uuid(3),effective_from:'2027-04-01T10:30:00+06:00'};
-              const row={kind:'APPROVAL',id:uuid(4),action_key:'PublishMasterAttribute',label:'Customer type',mine:true,used:false,state:'APPROVED',...terms};
-              const version={...terms,kind:'VERSION',id:uuid(5),version:12,label:row.label,state:'ACTIVE'};
-              const result=rows=>({status:200,body:{rows}});
+              window.terms={attribute_schema_id:uuid(2),scope_id:id,subject_kind:mode==='delayed'?'mdm.item_variant':'mdm.party',
+                review_id:uuid(3),effective_from:'2027-04-01T10:30:00.123456+06:00'};
+              const schema={...terms,attribute_key:'customer_type',state:'SCHEMA',review_id:null,version:null,
+                effective_from:'2026-01-01T00:00:00Z'};
+              const row={...schema,...terms,state:'APPROVED'};
+              const version={...schema,state:'ACTIVE',version:'12',effective_from:'2027-04-01T04:30:00.123456Z'};
+              const result=rows=>({status:200,date:'Mon, 21 Dec 2026 04:00:00 GMT',body:{rows}});
               front.connect({workspaces:[ws],post:async(op,body)=>{
+                if(op==='my_authority') return result([{allowed:true,action_key:'PublishMasterAttribute'}]);
                 if(op==='catalog') return {status:200,body:catalog};
                 if(op==='status') return result([marker]);
                 if(op==='hierarchy') return result([{kind:'BUSINESS',id,label:'Shop',state:'ACTIVE',subkind:'T01'}]);
-                if(op==='master_attributes'){
+                if(op==='attribute_publications'){
                   reads++;
                   if(mode==='denied') return {status:403,body:{}};
-                  if(writes.length) return result(mode==='delayed'&&reads===2?[{...version,scope_id:uuid(7)}]:[version]);
-                  return result([row,...[{mine:false},{used:true},{scope_id:uuid(7)},{tenant_id:uuid(8)},{state:'PENDING'},
-                     {action_key:'Other'},{effective_from:null},{review_id:null},{subject_kind:'other'}].map(x=>({...row,...x}))]);
+                  if(mode==='failed'&&reads===2) return {status:403,body:{}};
+                  if(mode==='cross'&&reads===1) await new Promise(resolve=>window.releaseRead=resolve);
+                  if(writes.length && !(mode==='cross' && window.releaseWrite)) return result(mode==='delayed'&&reads===2?[{...version,scope_id:uuid(7)},
+                    {...version,effective_from:'2027-04-01T04:30:00.123457Z'},{...version,state:'PENDING'}]:[version]);
+                  return result([schema,row,...[{attribute_schema_id:uuid(4)},{attribute_key:'other'},{scope_id:uuid(7)},
+                    {tenant_id:uuid(8)},{state:'PENDING'},{effective_from:'2027-02-31T00:00:00Z'},
+                    {effective_from:'2026-01-02T00:00:00Z'},{effective_from:null},{review_id:null},
+                    {subject_kind:'other'}].map(x=>({...row,...x}))]);
                 }
                 if(op===command){
                   writes.push(body);
-                  return {status:200,body:{status:'COMMITTED',receipt:{subject_ref:version.id,state:'ACTIVE',command_receipt_id:uuid(9)}}};
+                  if(mode==='cross') await new Promise(resolve=>window.releaseWrite=resolve);
+                  return {status:200,body:{status:'COMMITTED',receipt:{subject_ref:uuid(5),state:'ACTIVE',command_receipt_id:uuid(9)}}};
                 }
                 if(op!=='parties') throw Error(op);
                 return result([]);
               }});
               front.setProfile(lang);
             }""",[business,mode,lang])
-            page.goto(path)
-            page.wait_for_selector('.ap-extra')
-            page.locator('.ap-extra summary').click()
-            page.locator('a[href$="/publish_master_attribute"]').click()
+            url=path+'/f/publish_master_attribute'
+            page.goto(url)
+            if mode=='cross':
+                page.wait_for_function('!!window.releaseRead')
+                page.goto(url.replace('B10','B11'))
+                expect(page.locator('.ap-publication-form')).to_be_visible()
+                page.evaluate('releaseRead()')
+                page.goto(url)
             sheet=page.locator('.ap-sheet')
-            if mode in ('held','real','missing','denied'):
+            if mode in ('held','real','missing','denied','ungranted'):
                 expect(sheet.locator('button[type=submit]')).to_have_count(0)
                 expect(sheet.locator('input,select')).to_have_count(0)
                 if mode!='denied':
@@ -93,7 +106,7 @@ with sync_playwright() as p:
             submit=sheet.locator('[type=submit]')
             expect(submit).to_be_disabled()
             pick.select_option('0')
-            expect(sheet.locator('.ap-publication')).to_contain_text('Customer type')
+            expect(sheet.locator('.ap-publication')).to_contain_text('customer type')
             def layout(prefix):
                 for width in (320,360,390,768,1280):
                     page.set_viewport_size(dict(width=width,height=850))
@@ -101,14 +114,23 @@ with sync_playwright() as p:
                     assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
                     assert sheet.locator('button,select,a').evaluate_all('els=>els.every(e=>e.offsetWidth>=44&&e.offsetHeight>=44)')
                     if os.getenv('APP_SHOTS') and width in (390,1280) and mode=='success':
-                        page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{prefix}-{lang}-{width}.png'))
+                        page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'stub-{prefix}-{lang}-{width}.png'))
             layout('publication')
             submit.click()
+            if mode=='cross':
+                page.wait_for_function('!!window.releaseWrite')
+                page.goto(url.replace('parties/B10','items/B06'))
+                expect(page.locator('.ap-publication-form')).to_be_visible()
+                page.evaluate('releaseWrite();window.releaseWrite=null')
+                page.goto(url)
+            if mode=='failed':
+                expect(sheet.locator('[role=alert]')).to_be_visible()
+                sheet.locator('.ap-button').click()
             result=sheet.locator('.ap-publication-result')
             expect(result).to_be_visible()
             if mode=='delayed':
                 expect(result.locator('.ap-publication')).to_have_count(0)
-                sheet.locator('.ap-button').click()
+                sheet.locator('.ap-again').click()
             expect(result.locator('.ap-publication')).to_contain_text('১২' if lang=='BN' else '12',use_inner_text=True)
             expect(result).to_contain_text('১০:৩০' if lang=='BN' else '10:30',use_inner_text=True)
             assert page.evaluate('writes.length===1 && !!writes[0].idempotency_key')

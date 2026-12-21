@@ -41,7 +41,7 @@ export const MENU = [
   ['O13', 'Security', 'support grant_support revoke_support', ''],
   ['O14', 'Settings', '', ''],
   ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
-  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units enable_tracking publish_configuration_assignment reset_configuration_assignment', ''],
+  ['O16', 'Settings', 'configuration attribute_publications define_attribute define_attribute_reference define_attribute_units enable_tracking publish_configuration_assignment reset_configuration_assignment', ''],
   ['O17', 'Settings', '', ''],
   ['O18', 'System', 'resource lifecycle suspend_tenant resume_tenant', ''],
   ['O19', 'System', '', ''],
@@ -60,12 +60,12 @@ export const MENU = [
   ['B03', 'Setup', 'hierarchy create_site pause_site resume_site close_site', ''],
   ['B04', 'Setup', 'hierarchy transition_business_lifecycle', ''],
   ['B05', 'Setup', '', ''],
-  ['B06', 'Items', 'items register_item register_item_variant register_item_alias publish_master_attribute', ''],
+  ['B06', 'Items', 'items register_item register_item_variant register_item_alias attribute_publications', ''],
   ['B07', 'Items', 'items register_item register_item_variant register_item_alias retire_master_identity', ''],
   ['B08', 'Items', 'units publish_conversion publish_unit', ''],
   ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
-  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute', ''],
-  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias publish_master_attribute b04_approve_supplier_qualification', ''],
+  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact attribute_publications', ''],
+  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias attribute_publications b04_approve_supplier_qualification', ''],
   ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
   ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
   ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
@@ -277,6 +277,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (ops.has('attribute_publications') && opState(catalog,'attribute_publications')!=='LIVE') ops.add('publish_master_attribute');
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
@@ -456,8 +457,10 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
-  if (op==='publish_master_attribute' && catalog?.ops?.[op] &&
-      (catalog.ops.master_attributes?.kind!=='read' || catalog.ops.master_attributes.outcome!=='SUPPORTED')) return 'BUILT';
+  if (['request_attribute_publication','publish_master_attribute'].includes(op) && catalog?.ops?.[op] &&
+      (catalog.ops[op].kind!=='command' || catalog.ops[op].action!=='PublishMasterAttribute' ||
+       catalog.ops.attribute_publications?.kind!=='read' || catalog.ops.attribute_publications.outcome!=='SUPPORTED' ||
+       !catalog.screens?.publications?.ops?.includes(op))) return 'BUILT';
   // LIVE only when the server says the task is SUPPORTED here; a listed task with any other outcome is held (review of #196, SHOULD 2).
   if (catalog?.ops && Object.hasOwn(catalog.ops, op)) return catalog.ops[op]?.outcome === 'SUPPORTED' ? 'LIVE' : 'BUILT';
   if (catalog?.explore?.ops && Object.hasOwn(catalog.explore.ops, op)) return 'BUILT';
@@ -599,6 +602,14 @@ const el = (tag, props = {}, ...kids) => {
 };
 
 const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
+// Compare exact instants, including PostgreSQL microseconds. Keep the approved text unchanged.
+function publicationInstant(value) {
+  const stamp=typeof value==='string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,6}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(value);
+  const ms=stamp && Date.parse(value);
+  if (!Number.isFinite(ms) || new Date(stamp[1]).toISOString().slice(0,10)!==stamp[1]) return null;
+  return BigInt(ms)*1000n+BigInt((stamp[3]??'').padEnd(6,'0').slice(3));
+}
+
 export function mountApp(root, options = {}) {
   let attempts = new Map();
   let registry = null;
@@ -714,6 +725,8 @@ export function mountApp(root, options = {}) {
   const label = (key, fallback) => lang?.has(key) ? t(key) : fallback;
   const opLabel = op => {
     if (op==='publish_master_attribute') return t('ap.masterPublish');
+    if (op==='request_attribute_publication') return t('ap.masterRequest');
+    if (op==='attribute_publications') return t('ap.masterPage');
     if (lang.has('ap.read.'+op)) return t('ap.read.'+op);
     const read = { status: 'overview', my_authority: 'staff', grant_places: 'staff', lifecycle: 'suspension',
       my_requests: 'requests', hierarchy: 'business', work_context: 'workplace', treasury: 'b04_treasury', b04_books: 'b04_ledger' };
@@ -1891,26 +1904,37 @@ export function mountApp(root, options = {}) {
     return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];
   }
 
-  // An approval is immutable. The server, never a draft, supplies every command value.
+  // The connector's APPROVED rows are scoped to the caller and exclude consumed requests.
+  // Do not infer eligibility from party, configuration or generic review permissions.
   function publicationPage(r,ws,place,catalog,bar) {
-    const source = 'master_attributes';
+    if (options.languagePicker) bar.append(options.languagePicker());
+    const source = 'attribute_publications', request = 'request_attribute_publication', publish = 'publish_master_attribute';
+    const asking = r.op===request, listing = r.op===source;
     const current = data;
-    const key = [ws.tenant_id,ws.scope_id,r.op].join('/');
+    const key = [ws.tenant_id,ws.scope_id,routeHash(r)].join('/');
     const here = () => data===current && routeHash(parseRoute(location.hash))===routeHash(r);
     const ready = () => synthetic(current.markers.get(ws.tenant_id),ws) &&
-      catalog.ops?.[r.op]?.action==='PublishMasterAttribute' && catalog.ops[r.op].kind==='command' &&
-      opState(catalog,r.op)==='LIVE' && catalog.ops?.[source]?.kind==='read' && opState(catalog,source)==='LIVE';
-    const title = t('ap.masterPublish');
+      catalog?.ops?.[source]?.kind==='read' && opState(catalog,source)==='LIVE' && opState(catalog,r.op)==='LIVE';
+    const title = opLabel(r.op);
     const wrap = (...kids) => [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
       el('div',{className:'ap-form'},el('strong',{text:place}),...kids)))];
     if (!ready()) return wrap(chip('BUILT'),el('p',{className:'ap-note',text:t('ap.masterOff')}),
       el('button',{type:'button',className:'ap-button ap-held-control',disabled:true,text:title}));
-    const state = current.actions.get(key) ?? {};
-    current.actions.set(key,state);
+    const cache = current.publications ??= new Map();
+    const state = cache.get(key) ?? {};
+    cache.set(key,state);
+    const clock = () => state.now?.() ?? NaN;
     async function reload() {
       if (!here() || state.loading || state.busy || !ready()) return;
       state.loading=true;
-      state.part=await readPart(ws,source);
+      state.now=null;
+      state.part=await readPart(ws,source,date=>{
+        const time=Date.parse(date), start=performance.now();
+        if (Number.isFinite(time)) state.now=()=>time+performance.now()-start;
+      });
+      const grants=opState(catalog,'my_authority')==='LIVE' && !state.done
+        ? await read(ws,'my_authority',{actions:['PublishMasterAttribute']}).catch(()=>null) : null;
+      state.allowed=Array.isArray(grants?.rows) && grants.rows.some(g=>g?.allowed===true && g.action_key==='PublishMasterAttribute');
       state.at=new Date();
       state.loading=false;
       if (here()) draw();
@@ -1919,69 +1943,104 @@ export function mountApp(root, options = {}) {
     if (state.loading || state.busy) return wrap(el('p',{role:'status',text:t('ap.loading')}));
     const refreshButton = el('button',{className:'ap-button',type:'button',text:t('ap.retry'),onclick:reload});
     const receipt = state.receipt;
-    if (state.part.failed!==undefined) return wrap(receipt ? t('ap.masterWait') : t('ws.err.unavailable'),refreshButton);
+    const proof = receipt ? info([receipt.command_receipt_id,receipt.subject_ref,receipt.request_id].filter(Boolean).join(' · ')) : null;
+    if (state.part.failed!==undefined) return wrap(receipt ? t('ap.masterWait') : null,proof,
+      el('p',{role:'alert',text:t(state.part.failed===403?'ap.denied':'ws.err.unavailable')}),refreshButton);
     const rows = state.part.rows.filter(row=>row && row.scope_id===ws.scope_id &&
-      (!row.tenant_id || row.tenant_id===ws.tenant_id) && UUID.test(row.attribute_schema_id) &&
-      ['mdm.party','mdm.item_variant'].includes(row.subject_kind) &&
-      typeof row.effective_from==='string' && /(?:Z|[+-]\d\d:\d\d)$/.test(row.effective_from) &&
-      Number.isFinite(Date.parse(row.effective_from)));
-    const approvals = rows.filter(row=>row.kind==='APPROVAL' && row.mine===true && row.used===false &&
-      row.action_key==='PublishMasterAttribute' && row.state==='APPROVED' && UUID.test(row.id) && UUID.test(row.review_id));
-    const versions = rows.filter(row=>row.kind==='VERSION' && UUID.test(row.id) && /^[1-9]\d*$/.test(row.version));
-    const name = row => publicName(row.label) || t('ap.masterField');
+      (row.tenant_id===undefined || row.tenant_id===ws.tenant_id) && UUID.test(row.attribute_schema_id) &&
+      ['mdm.party','mdm.item_variant'].includes(row.subject_kind) && typeof row.attribute_key==='string' &&
+      row.attribute_key.trim() && publicationInstant(row.effective_from)!==null);
+    const schemaFor = row=>rows.find(s=>s.state==='SCHEMA' && s.attribute_schema_id===row.attribute_schema_id &&
+      s.attribute_key===row.attribute_key && s.subject_kind===row.subject_kind);
+    const versions = rows.filter(row=>row.state==='ACTIVE' && /^[1-9]\d*$/.test(row.version));
+    const eligible = row=>{
+      const schema=schemaFor(row);
+      return row.state==='APPROVED' && schema && UUID.test(row.review_id) && Date.parse(row.effective_from)>clock() &&
+        publicationInstant(row.effective_from)>=publicationInstant(schema.effective_from);
+    };
+    const choices = rows.filter(row=>asking ? row.state==='SCHEMA' : eligible(row));
+    const name = row => publicName(row.attribute_key.replace(/[._]+/g,' ')) || t('ap.masterField');
     const kind = row => t(row.subject_kind==='mdm.party'?'ap.masterParty':'ap.masterItem');
     const when = row => formatAsOf(new Date(row.effective_from),profile==='BN'?{...prof(),numbering:'beng'}:prof(),'numeric');
     const card = row => el('article',{className:'ap-card ap-publication'},
       el('strong',{text:name(row)+' · '+kind(row)}),
-      row.kind==='VERSION' ? el('p',{text:t('ws.field.version')+' '+(profile==='BN'?String(row.version).replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):row.version)}) : null,
-      el('p',{text:t('ap.masterWhen')+' · '+when(row)}),
-      info([row.label,row.id,row.attribute_schema_id,row.review_id,row.subject_kind,row.scope_id].filter(Boolean).join(' · ')));
+      row.state==='ACTIVE' ? el('p',{text:t('ws.field.version')+' '+(profile==='BN'?String(row.version).replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):row.version)+' · '+t('ws.value.ACTIVE')}) : null,
+      el('p',{text:t('ap.masterWhen')+' · '+when(row)+' · '+t('ap.dhaka')}),
+      info([row.attribute_key,row.attribute_schema_id,row.review_id,row.subject_kind,row.scope_id].filter(Boolean).join(' · ')));
+    const results = [el('h3',{text:t('ap.masterResults')}),...(versions.length?versions.map(card):[t('ap.empty')])];
+    if (listing) return wrap(asOfRow(state.at,reload),[request,publish].filter(op=>state.allowed && opState(catalog,op)==='LIVE')
+      .map(op=>link({...r,op},'ap-button',opLabel(op))),...results);
     if (state.done) {
-      const match = versions.find(v=>v.id===receipt?.subject_ref && v.attribute_schema_id===state.input.attribute_schema_id &&
-        v.subject_kind===state.input.subject_kind && Date.parse(v.effective_from)===Date.parse(state.input.effective_from));
+      if (asking) return wrap(el('section',{role:'status',className:'ap-publication-result'},
+        el('h3',{text:label('ws.value.'+receipt?.state,t('ap.saved'))}),el('p',{text:t('ap.masterSoon')}),proof),
+        link({...r,op:source},'ap-button',t('ap.masterPage')),
+        el('button',{className:'ap-button',type:'button',text:t('ap.masterRequest'),onclick:()=>{ cache.delete(key); draw(); }}));
+      const match = versions.find(v=>v.attribute_schema_id===state.input.attribute_schema_id &&
+        v.subject_kind===state.input.subject_kind && v.attribute_key===state.attributeKey &&
+        publicationInstant(v.effective_from)===publicationInstant(state.input.effective_from));
       return wrap(el('section',{role:'status',className:'ap-publication-result'},
-        el('h3',{text:t(match?'ap.masterResults':'ap.masterWait')}),match ? card(match) : null,
-        receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),
+        el('h3',{text:t(match?'ap.masterResults':'ap.masterWait')}),match ? card(match) : null,proof),
         asOfRow(state.at,reload),match ? el('button',{className:'ap-button',type:'button',text:t('ap.masterSelect'),
-          onclick:()=>{ current.actions.delete(key); draw(); }}) : null);
+          onclick:()=>{ cache.delete(key); draw(); }}) : null);
     }
-    const pick = el('select',{required:true,'aria-label':t('ap.masterSelect')},
-      el('option',{value:'',text:t('ap.choose')}),approvals.map((row,i)=>el('option',{value:String(i),
+    if (!state.allowed) return wrap(el('p',{role:'alert',text:t('ap.denied')}),refreshButton,...results);
+    if (!Number.isFinite(clock())) return wrap(t('ws.err.unavailable'),refreshButton);
+    const pickLabel=t(asking?'ap.masterChoose':'ap.masterSelect');
+    const pick = el('select',{required:true,'aria-label':pickLabel},
+      el('option',{value:'',text:t('ap.choose')}),choices.map((row,i)=>el('option',{value:String(i),
         text:num(i+1)+' · '+name(row)+' · '+kind(row)+' · '+when(row)})));
-    const checked = el('div');
+    const checked = el('div'), warning=el('p',{role:'alert',hidden:true});
     const submit = el('button',{className:'ap-button',type:'submit',disabled:true,text:title});
-    const form = el('form',{className:'ap-publication-form'},el('label',{className:'ap-field'},t('ap.masterSelect'),pick),
-      checked,submit);
+    const field = (name,type) => el('label',{className:'ap-field'},t('ws.field.'+name)+(type==='text'?'':' · '+t('ap.dhaka')),
+      el('input',{type,name,required:true}),info(name));
+    const form = el('form',{className:'ap-publication-form'},el('label',{className:'ap-field'},pickLabel,pick),
+      checked,asking ? [field('effective_from','datetime-local'),field('reason','text'),field('valid_until','datetime-local')] : null,
+      warning,submit);
     const update = () => {
-      const row = approvals[pick.value];
-      checked.replaceChildren(...(row ? [card(row),el('p',{text:t('ap.masterReview')})] : []));
-      submit.disabled = !row || !!options.offline?.() || state.busy || state.loading;
+      const row = choices[pick.value];
+      checked.replaceChildren(...(row ? [card(row),asking ? null : el('p',{text:t('ap.masterReview')})].filter(Boolean) : []));
+      submit.disabled = !row || !!options.offline?.() || !!state.busy || !!state.loading;
     };
     pick.addEventListener('change',update);
     form.addEventListener('connectivity',update);
     form.addEventListener('submit',async e=>{
       e.preventDefault();
-      const row = approvals[pick.value];
+      const row = choices[pick.value];
       if (!row || submit.disabled || !form.isConnected || !here() || !ready() || state.loading || state.busy || state.done || options.offline?.()) return;
       const {attribute_schema_id,subject_kind,scope_id,effective_from,review_id} = row;
-      state.input={attribute_schema_id,subject_kind,scope_id,effective_from,review_id};
+      const error = message=>{ warning.hidden=false; warning.textContent=t(message); };
+      const input={attribute_schema_id,subject_kind,scope_id,effective_from};
+      if (asking) {
+        const fields=new FormData(form);
+        const start=dhakaInstant(fields.get('effective_from')), end=dhakaInstant(fields.get('valid_until'));
+        if (!start || !end || start.getTime()<=clock() || end.getTime()<=clock() ||
+            publicationInstant(start.toISOString())<publicationInstant(effective_from)) return error('ap.masterBounds');
+        const reason=fields.get('reason').trim();
+        if (!reason) return error('ws.err.invalid_request');
+        Object.assign(input,{effective_from:start.toISOString(),valid_until:end.toISOString(),reason});
+      } else {
+        if (!eligible(row)) return error('ap.masterExpired');
+        input.review_id=review_id;
+      }
+      state.input=input;
+      state.attributeKey=row.attribute_key;
       pick.disabled=submit.disabled=true;
-      const reply=await sendAttempt(state,(op,body)=>session.post(op,body),r.op,ws,state.input,attempts);
+      const reply=await sendAttempt(state,(op,body)=>session.post(op,body),r.op,ws,input,attempts);
       if (current!==data) return;
       if (state.done && state.result==='ap.saved') {
         state.receipt=reply.body.receipt;
         current.lists.clear();
-        state.part=null;
+        for (const [other,entry] of cache) if (entry!==state && !entry.busy && !entry.done) cache.delete(other);
+        if (!asking) state.part=null;
       } else {
         state.done=false;
-        state.refused=true;
+        state.refused=reply?.status===403?'ap.denied':'ws.err.unavailable';
       }
       if (here()) draw();
     });
     return wrap(chip('LIVE'),asOfRow(state.at,reload),
-      state.refused ? el('p',{role:'alert',text:t('ws.err.unavailable')}) : null,
-      approvals.length ? form : el('p',{className:'ap-note',text:t('ap.masterNone')}),
-      el('h3',{text:t('ap.masterResults')}),versions.length ? versions.map(card) : t('ap.empty'));
+      state.refused ? el('p',{role:'alert',text:t(state.refused)}) : null,
+      choices.length ? form : el('p',{className:'ap-note',text:t(asking?'ap.masterNoSchema':'ap.masterNone')}),...results);
   }
 
   function formPage(r, b, place) {
@@ -1992,10 +2051,10 @@ export function mountApp(root, options = {}) {
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
     const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    const title = r.op==='publish_master_attribute' ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
+    const title = ['attribute_publications','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
-    if (b && r.op==='publish_master_attribute') return publicationPage(r,b.workspace,place,catalog,bar);
+    if (b && ['publish_master_attribute','request_attribute_publication','attribute_publications'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
@@ -2108,7 +2167,12 @@ export function mountApp(root, options = {}) {
   };
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);
-  globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
+  globalThis.addEventListener?.('hashchange', () => {
+    // Re-check permissions and fresh approvals on re-entry. Preserve pending writes and their receipts.
+    for (const [key,entry] of data?.publications ?? []) {
+      if (!entry.busy && !entry.done && !entry.loading) data.publications.delete(key);
+    }
+    if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
 
   const this_ = {
     connect(next) {
