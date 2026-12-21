@@ -6,7 +6,7 @@ import { MENU, screenState } from '../web/app-main.js';
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 
 const ids = 'O01 O02 O03 O04 O05 O06 O07 O08 O09 O10 O11 O12 O13 O14 O15 O16 O17 O18 O19 O20 O21 O22 O23 O24 O25 O26 O27 O28 O29 B01 B02 B03 B04 B05 B06 B07 B08 B09 B10 B11 B12 B13 B14 B15 B16 B17 B18 B19 B20 B21 B22 B23 B24 B25 B26 B27 B28 B29 B30 B31 B32 B33 B34 B35 B36 B37 B38 B39 B40 B41 B42 B43 B44 B45 B46 B47 B48 B49 B50 B51 B52 B53 B54 B55 B56 B57 B58 B59 S01 S02 S03 S04 S05 S06 S07 S08 S09 S10 S11 S12 S13 S14 S15 S16 PB1 PB2 PB3 PB4 PB5 PB6 PB7 PR1 PR2 PR3 PP1 PP2 PP3 PRG PM1 PM2 PM3 PI1 PI2 PC1 PC2 PC3 PC4 PE1 PE2 PS1 PS2 PT1 PT2 PA1 PD1'.split(' ');
-test('Center audit: 135 screens × three languages × phone and desktop', () => {
+test('Center audit: 135 screens × three languages × five widths', () => {
   assert.equal(ids.length,135);
   assert.deepEqual(MENU.map(r=>r.id).sort(),ids.sort());
   const ops = Object.entries(CONSOLE_OPS);
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     page.wait_for_selector('.ap-asof',timeout=5000)
     for lang in ('BN','ENG_BNG','EN'):
         page.evaluate('lang=>front.setProfile(lang)',lang)
-        for width in (390,1280):
+        for width in (320,360,390,768,1280):
             page.set_viewport_size(dict(width=width,height=844))
             report=page.evaluate('args=>audit(args)',[rows,lang])
             print('Audit:',lang,width,report['counts'],report['failures'][:8],flush=True)
