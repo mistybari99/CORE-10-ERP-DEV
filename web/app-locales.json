@@ -8655,9 +8655,9 @@
   "ap.supportRule": {
    "type": "label",
    "terms": [],
-   "EN": "Support access when a site pauses",
-   "BN": "শাখা থামালে সহায়তার অনুমতি",
-   "ENG_BNG": "শাখা Pause হলে Support access"
+   "EN": "New support grants when a site pauses",
+   "BN": "শাখা থামালে সহায়তার নতুন অনুমতির নিয়ম",
+   "ENG_BNG": "শাখা Pause হলে নতুন Support access"
   },
   "ap.supportPause": {
    "type": "label",

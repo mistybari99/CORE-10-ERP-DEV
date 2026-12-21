@@ -20,7 +20,7 @@ import run_pg
 def exercise(browser, info, psql):
     origin = info['origin']
 
-    def open_page(role,lang='BN'):
+    def open_page(role,lang='BN',deny=False):
         user=info['users'][role]
         auth=dict(access_token=user['token'],token_type='bearer',expires_in=3600,expires_at=4102444800,
                   refresh_token='synthetic-not-used',user=dict(id=user['subject'],aud='authenticated',
@@ -29,6 +29,8 @@ def exercise(browser, info, psql):
         page.set_default_timeout(10000)
         page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                              "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
+        if deny:
+            page.route('**/workspace/my_authority',lambda route: route.fulfill(json={'rows':[{'action_key':'ReviewAction','allowed':False}]}))
         with page.expect_response(origin+'/api/v1/approval-settings/overview') as reply:
             page.goto(origin+'/#/o/settings/O14')
         assert reply.value.status == (200 if role=='owner' else 403)
@@ -58,6 +60,11 @@ def exercise(browser, info, psql):
     expect(owner.locator('.ap-support button').last).to_be_enabled()
     expect(owner.locator('.ap-support [name=suspension_mode]')).to_have_value('REVERSIBLE')
     request=submit(owner,'পরিবর্তনের অনুরোধ করুন','support-lifecycle-request',201)['request_id']
+    reader=open_page('rev1',deny=True)
+    expect(reader.locator('.ap-support [name=request_id]')).to_be_visible()
+    expect(reader.locator('.ap-support [name=reason],.ap-support [name=suspension_mode]')).to_have_count(0)
+    expect(reader.locator('.ap-support button')).to_have_count(1)
+    reader.close()
     decisions=set()
     for role in ['rev1','rev2']:
         owner.locator('.ap-support [name=request_id]').select_option(request)
@@ -100,6 +107,34 @@ def exercise(browser, info, psql):
             page.locator('.ap-support button').first.click()
             expect(page.locator('.ap-current')).to_contain_text(title)
         page.close()
+
+    # Permanent mode must be acknowledged even when an earlier tab retained a selection.
+    owner.locator('.ap-support [name=suspension_mode]').select_option('TERMINAL')
+    owner.locator('.ap-support [name=review_until]').fill(until.strftime('%Y-%m-%dT%H:%M'))
+    terminal=submit(owner,'পরিবর্তনের অনুরোধ করুন','support-lifecycle-request',201)['request_id']
+    owner.locator('.ap-support [name=request_id]').select_option(terminal)
+    expect(owner.locator('.ap-terminal')).to_be_visible()
+    calls=[]
+    owner.on('request',lambda r: calls.append(r.url) if r.url.endswith('/support-lifecycle-apply') else None)
+    owner.locator('.ap-support button').filter(has_text='কার্যকর করুন').click()
+    expect(owner.locator('.ap-support [role=status]')).to_contain_text('কাজটি হয়নি')
+    assert not calls
+    reviewer=open_page('rev1')
+    reviewer.locator('.ap-support [name=request_id]').select_option(terminal)
+    reviewer.locator('.ap-support [name=reason]').fill('Synthetic refusal')
+    assert submit(reviewer,'বাতিল করুন','vote',201)['decision_id']
+    assert rows()=='|'.join([info['tenant'],info['scope'],request,applied['setting_id'],'REVERSIBLE','1'])
+    pending=[]
+    owner.route(endpoint,lambda route: pending.append(route))
+    with owner.expect_request(endpoint):
+        owner.locator('.ap-support button').first.click()
+    owner.evaluate("location.hash='#/o'")
+    expect(owner.locator('.ap-support')).to_have_count(0)
+    owner.evaluate("document.querySelector('.ap-page').dataset.kept='yes'")
+    with owner.expect_response(endpoint):
+        pending[0].continue_()
+    owner.wait_for_load_state('networkidle')
+    expect(owner.locator('.ap-page')).to_have_attribute('data-kept','yes')
 
 with tempfile.TemporaryDirectory(prefix='core10-support-') as tmp:
     sock = Path(tmp) / 'socket'

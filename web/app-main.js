@@ -952,9 +952,9 @@ export function mountApp(root, options = {}) {
   function supportPanel(ws, catalog) {
     const configure = catalog.settingsCaps.has('ConfigureSupportLifecycle');
     // Review-only users can read support_lifecycle without access to the wider overview.
-    // Its database proof admits only configurators or reviewers. Votes are authorized separately.
-    const review = catalog.settingsCaps.has('ReviewAction') || catalog.overviewDenied;
-    if (!options.support || !(configure || review)) return null;
+    // The support read alone conveys no right to vote or configure.
+    const review = catalog.settingsCaps.has('ReviewAction');
+    if (!options.support) return null;
     const panel = el('section',{className:'ap-support'});
     const mine = version;
     const valid = () => mine === version && data?.catalogs.get(ws.tenant_id) === catalog;
@@ -1003,7 +1003,7 @@ export function mountApp(root, options = {}) {
         catalog.supportBusy = false;
         if (valid()) {
           catalog.supportMessage = message;
-          draw();
+          catalog.renderApproval?.();
         }
       }
     }
@@ -1108,29 +1108,39 @@ export function mountApp(root, options = {}) {
       if (b && ['B22','S06'].includes(row.id) && !shown.length) {
         page.push(...stockHome(r,b,catalog,rows));
       } else if (row.id === 'O14') {
-        // Approval settings have their own authenticated route. Read only when opened.
+        // Never redraw a different workspace or a newly opened form on a late reply.
+        const host = el('div');
+        const company = page.at(-1);
+        page.push(host);
+        catalog.renderApproval = () => {
+          if (!host.isConnected) return;
+          company.querySelector('.ap-chip')?.replaceWith(chip(screenState(catalog,row)));
+          host.replaceChildren();
+          if (catalog.approvalOverview) host.append(el('p',{text:catalog.approvalOverview.length
+            ? t('ap.count.tasks',{n:catalog.approvalOverview.length}) : t('ap.empty')}));
+          if (catalog.settingsCaps) {
+            const panel = supportPanel(ws,catalog);
+            if (panel) host.append(panel);
+          } else if (catalog.approvalFailed) host.append(el('p',{text:t('ap.fig.error')}));
+        };
         if (options.overview && !catalog.approvalRequested) {
           catalog.approvalRequested = true;
           const mine = version;
-          void options.overview(ws).then(reply => {
+          void options.overview(ws).then(async reply => {
             if (mine !== version) return;
             if (reply?.status === 200 && Array.isArray(reply.body?.actions)) {
               catalog.approvalOverview = reply.body.actions;
               catalog.settingsCaps = new Set(Array.isArray(reply.body.capabilities) ? reply.body.capabilities : []);
-            }
-            else if (reply?.status === 403 && options.support) {
-              catalog.overviewDenied = true;
-              catalog.settingsCaps = new Set();
+            } else if (reply?.status === 403 && options.support) {
+              const actions = ['ReviewAction','ConfigureSupportLifecycle'];
+              const grants = opState(catalog,'my_authority') === 'LIVE'
+                ? await read(ws,'my_authority',{actions}).catch(()=>null) : null;
+              if (mine !== version) return;
+              catalog.settingsCaps = new Set(Array.isArray(grants?.rows)
+                ? grants.rows.filter(g=>g?.allowed===true && actions.includes(g.action_key)).map(g=>g.action_key) : []);
             } else catalog.approvalFailed = true;
-            draw();
-          }).catch(() => { if (mine === version) { catalog.approvalFailed = true; draw(); } });
-        }
-        if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
-          ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
-        if (catalog.settingsCaps) {
-          const panel = supportPanel(ws,catalog);
-          if (panel) page.push(panel);
-        } else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
+          }).catch(()=>{ catalog.approvalFailed = true; }).finally(()=>{ if (mine===version) catalog.renderApproval(); });
+        } else queueMicrotask(catalog.renderApproval);
       } else if (planned) {
         if (shown.length) page.push(el('ul',{className:'ap-rows'},shown.map(op =>
           plannedTask(base,op,(catalog.ops?.[op] ?? catalog.explore?.ops?.[op]).action,opState(catalog,op)))));
