@@ -1,0 +1,124 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { actionPlan, eligibleRows, sendAttempt, numericInput } from '../web/app-actions.js';
+import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
+import registry from '../web/preview-registry.json' with { type:'json' };
+const ws = { tenant_id:'company', scope_id:'root' };
+const marker = { ...ws, synthetic:true, environment_kind:'DEMO', synthetic_scope:true, production_allowed:false,
+  outbound_allowed:false, operational_activation:false };
+const catalog = { ops:CONSOLE_OPS };
+test('S9a writes need a listed command and a complete synthetic marker for that exact workspace', () => {
+  const op = 'pause_site', spec = registry.operations[op];
+  for (const key of Object.keys(marker)) assert.equal(actionPlan(op,spec,catalog,{ ...marker,[key]:undefined },ws),null);
+  assert.equal(actionPlan(op,spec,{ explore:catalog },marker,ws),null);
+  assert.equal(actionPlan(op,{ ...spec,action:'Other' },catalog,marker,ws),null);
+  const plan = actionPlan(op,spec,catalog,marker,ws);
+  const a = { id:'a', parent_id:'one', kind:'SITE', state:'ACTIVE' };
+  const data = { hierarchy:[a,{ ...a,id:'b' },{ ...a,parent_id:'two' },{ ...a,state:'CLOSED' }] };
+  assert.deepEqual(eligibleRows(plan,data,{ business:'one',site:'a' }),[a]);
+});
+test('S9a double taps are ignored and uncertain outcomes reuse the original key', async () => {
+  const calls = [], state = {};
+  const post = async (op,body) => {
+    calls.push(body);
+    if (calls.length===1) throw Error('offline');
+    return { status:200,body:{ status:'REPLAYED',receipt:{} } };
+  };
+  const run = () => sendAttempt(state,post,'create_site',ws,{ site_name:'Test' });
+  await Promise.all([run(),run()]);
+  assert.equal(calls.length,1);
+  await run(); await run();
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].idempotency_key,calls[1].idempotency_key);
+  assert.equal(state.done,true);
+});
+test('S9a aliases share the same pending send and uncertain retry even with reordered input', async () => {
+  const attempts = new Map(), keys = [];
+  const post = async (_, body) => { keys.push(body.idempotency_key); throw Error('offline'); };
+  const send = input => sendAttempt({},post,'create_site',ws,input,attempts);
+  await Promise.all([send({ name:'A', code:'B' }),send({ code:'B', name:'A' })]);
+  assert.equal(keys.length,1);
+  await send({ name:'A', code:'B' });
+  assert.equal(keys.length,2);
+  assert.equal(keys[0],keys[1]);
+});
+test('S9a permission denial and unknown response cannot look like permission granted', async () => {
+  for (const [allowed,expected] of [[false,'ap.denied'],[true,'ap.permitted'],[null,'ap.unknownDecision']]) {
+    const state = {};
+    await sendAttempt(state,async () => ({ status:200,body:{ status:'COMMITTED',receipt:{ allowed } } }),'check_scope',ws,{});
+    assert.equal(state.result,expected);
+  }
+});
+test('S9b capture binds the selected active form hash and excludes private and reference inputs', async () => {
+  const { paperFields } = await import('../web/app-actions.js');
+  const row = { kind:'FORM', id:'form-one', can_capture:true,in_force:true,form_hash:'hash',
+    fields:[{ key:'qty', kind:'DECIMAL', sensitive:false },{ key:'hidden', kind:'TEXT', sensitive:true },
+      { key:'ref', kind:'REFERENCE', sensitive:false },{ key:'other', kind:'TEXT' }] };
+  const plan = actionPlan('capture_occurrence',registry.operations.capture_occurrence,catalog,marker,ws);
+  assert.deepEqual(plan.context[2](row),{ form_version_id:row.id,form_hash:'hash' });
+  assert.deepEqual(paperFields(row),[row.fields[0]]);
+  assert.deepEqual(paperFields({ ...row,can_capture:false }),[]);
+  assert.deepEqual(actionPlan('register_item',registry.operations.register_item,catalog,marker,ws).reads,['items']);
+});
+
+import { actionResult } from '../web/app-actions.js';
+test('capture conflict and pending receipts never announce completion', () => {
+  for (const status of ['COMMITTED','REPLAYED']) {
+    for (const [state,result] of [['CAPTURED','ap.saved'],['CONFLICT','ap.conflict'],['HELD','ap.waiting']])
+      assert.equal(actionResult('capture_occurrence',{status:200,body:{status,receipt:{state}}}),result);
+  }
+});
+
+test('S9c approved terms come from the matching unused row, books require own approval', () => {
+  for (const op of ['publish_budget','reserve_headroom','publish_credit_policy','b04_define_fiscal_period','b04_publish_chart_of_accounts']) {
+    const spec = registry.operations[op];
+    const plan = actionPlan(op,spec,catalog,marker,ws);
+    const [read,,fill] = plan.context;
+    const row = { kind:'APPROVAL', action_key:spec.action, used:false, mine:true, review_id:'review', state:'APPROVED',
+      amount:'78901234567891234.12', currency:'BDT', revision:'4', entity_id:'entity', definition_id:'chart', effective_from:'2026-05-05' };
+    const list = [row,...[{ used:true },{ review_id:null },{ action_key:'Other' },{ state:'PENDING' },
+      ...(read === 'b04_books' ? [{ mine:false }] : [])].map(change => ({ ...row,...change }))];
+    assert.deepEqual(eligibleRows(plan,{ [read]:list },{}),[row]);
+    assert.deepEqual(Object.keys(fill(row)).sort(),spec.fields.filter(f => !f[2]).map(f => f[0]).sort());
+    if (read === 'treasury') assert.ok(Object.values(fill(row)).includes(row.amount));
+  }
+});
+
+test('S9a numeric inputs accept both scripts without rounding amounts or changing retry identity', async () => {
+  assert.equal(numericInput('int','১২3'),123);
+  assert.equal(numericInput('int','-৪',true),-4);
+  assert.equal(numericInput('decimal','-০.৫০০',true),'-0.500');
+  const amount = '১২৩৪৫৬৭৮৯০১২৩৪৫৬৭৮৯০১২৩৪.০০০০০০০০০০০১';
+  assert.equal(numericInput('decimal',amount),'123456789012345678901234.000000000001');
+  const keys = [], state = {};
+  for (const raw of ['১২.৩0','12.30']) {
+    await sendAttempt(state,async (_,body) => {
+      keys.push(body.idempotency_key);
+      throw Error('offline');
+    },'request_budget_approval',ws,{ approved_amount:numericInput('decimal',raw) });
+  }
+  assert.equal(keys.length,2);
+  assert.equal(keys[0],keys[1]);
+});
+
+test('S9a rejects malformed or out-of-range numbers before sending, respecting signed paper facts', () => {
+  for (const raw of ['৯০০৭১৯৯২৫৪৭৪০৯৯২','১.০','১e২','১,০০০','-২']) assert.equal(numericInput('int',raw),null);
+  for (const raw of ['-১','১.','০১','১,২','২e৩','৩.০০০০০০০০০০০০১','9'.repeat(25)])
+    assert.equal(numericInput('decimal',raw),null);
+  assert.equal(numericInput('decimal','9'.repeat(40),true),'9'.repeat(40));
+  assert.equal(numericInput('decimal','9'.repeat(41),true),null);
+  assert.equal(numericInput('int','০'),0);
+});
+
+test('start now uses one server instant and key across transport failure and retry',async()=>{
+  const attempts=new Map(), seen=[];
+  const post=async(_,body)=>{seen.push(body);return null;};
+  let calls=0;
+  const run=()=>sendAttempt({},post,'grant_authority',{tenant_id:'demo',scope_id:'root'},
+    {effect:'ALLOW'},attempts,()=>new Date(++calls*1000).toISOString());
+  await run();
+  await run();
+  assert.equal(calls,1);
+  assert.equal(seen[0].input.valid_from,'1970-01-01T00:00:01.000Z');
+  assert.deepEqual(seen[1],seen[0]);
+});

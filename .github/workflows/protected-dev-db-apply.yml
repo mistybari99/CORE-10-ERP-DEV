@@ -25,6 +25,27 @@
 # MC06-INTAKE-0013-20261215: batch 104-104 (the B03 S4 online wait replay correction, B03-S4-R1) ships as its own forward batch after
 # 103-103, pinned and rehearsed the same way (deploy/release-check.py: refused on the 102 ledger, committed on 103, refused once applied,
 # equal to the one-migration path).
+# H-13.5 preview (control H-13.5 as cut by the Owner 2026-12-18 19:22; Lead G-15.1; Owner yes DEMO-MARKER-ARM 17:28 for the arming unit):
+# batch 105-108 (the B03 C21 opening pair 105/106, the hosted demo marker 107, which arms nothing, and 108, which registers the four 050
+# setup actions in iam.grantable_action and grants nothing) is pinned like the others; three
+# preview units follow it, each its own dispatch: preview-readback (deploy/supabase/preview/readback-preview.sql, run ONLY through
+# deploy/supabase/readonly-query.mjs --remote, which refuses any unit not wrapped BEGIN READ ONLY ... ROLLBACK and prints its one summary
+# row to this public log: COUNTS AND BOOLEANS ONLY (control H-16.3: no per-sign-in row, no pick or digest of anybody, no day, no id or
+# email); rendered with this dispatch's commit so it says whether the newest demo binding was armed from it), preview-arm
+# (deploy/supabase/preview/arm-demo.sql rendered with this dispatch's commit: 107's arm in one transaction, 90 days less 5 minutes; control
+# H-16.2: refused while 107 reads no system identifier or while an unexpired binding exists, so a repeat neither extends nor appends) and
+# preview-bootstrap (deploy/supabase/preview/bootstrap-owner.sql, which takes NO input: it selects the sole eligible sign-in itself and
+# refuses unless there is exactly one; control H-16.3). Each template is pinned by sha256 and size before it is rendered (bootstrap: a
+# verified copy) by deploy/supabase/preview/render_preview.py; the units refuse themselves unrendered, without 107, or when not armed.
+# H-21.7 (Owner yes, E-118; card U5): the generic batch 'next' applies the next contiguous unapplied migrations, DEV project only, through this
+# workflow and its gate. No pinned digest can name a unit whose start depends on the hosted ledger, so its apply step first reads the ledger
+# back read-only (deploy/supabase/ledger-readback.sql, pinned below, through readonly-query.mjs), records it as the rollback point, and
+# renders N+1..M (M = the reviewed commit's last migration) with render_increment.py next, which refuses a gap in the ledger, an applied
+# migration whose ledger digest differs from the reviewed file (edited after it was applied), a ledger ahead of the commit, or nothing to
+# apply; the unit is the same bytes as the range N+1-M and re-asserts the exact 001..N ledger with checksums inside its one transaction.
+# After the commit the ledger is read back again and must be exactly 001..M with every digest equal to the reviewed file
+# (render_increment.py verify); a mismatch fails the run. The step refuses any host or user other than the DEV project's before connecting.
+# The pinned batches above are unchanged.
 name: Protected DEV database batch
 on:
   workflow_dispatch:
@@ -33,7 +54,7 @@ on:
         description: the release batch (one transaction)
         required: true
         type: choice
-        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104']
+        options: ['039-048', '049-057', '058-078', '079-083', '084-102', '103-103', '104-104', '105-108', 'next', 'preview-readback', 'preview-arm', 'preview-bootstrap']
       commit:
         description: full SHA of the canonical head, with exact-head b01.yml CI success
         required: true
@@ -134,6 +155,7 @@ jobs:
           BATCH: ${{ inputs.batch }}
         run: |
           set -euo pipefail
+          range=; want=; size=; template=; tmpl_want=; tmpl_size=; ledger_want=; ledger_size=
           case "$BATCH" in
             039-048) range=39-48; want=19b9b89499e29c07db794126a423bb914bbd159f0609439ffe24625c52246220; size=561989 ;;
             049-057) range=49-57; want=dcaa3427638766b6c8f35eccecd10c1ec15b8ea12ecd700135a82a3d489387c3; size=700840 ;;
@@ -142,13 +164,35 @@ jobs:
             084-102) range=84-102; want=b0addce86d8d59996b316120e07cba1d8a80905a7600cbc9100291ba27ab11d8; size=796327 ;;
             103-103) range=103-103; want=5a9b5169df609db1c4d710e76247e0109bdb853732dbced86a74980f06746d8c; size=56943 ;;
             104-104) range=104-104; want=d9d0378d7e1e7626a39a47ad00588c660cb2aec847087830a8253ff1337551f9; size=53479 ;;
+            105-108) range=105-108; want=cfafd4fad82446e48b20547bf424fad540faa550b48cfc30b751b9e3e891c606; size=132540 ;;
+            next) ledger_want=86f50735ab4bd3ee06f34aef3afe74a2fc73ad51d12c64593524eac9603fd60b; ledger_size=741 ;;
+            preview-readback) template=deploy/supabase/preview/readback-preview.sql; tmpl_want=c31d3f17673c4abb12cc64712d60c69de50325f6d3872bf59877757d13087aa2; tmpl_size=11750 ;;
+            preview-arm) template=deploy/supabase/preview/arm-demo.sql; tmpl_want=f177cc52895f81d2f9339c705c4c22dc4563fc4581630cf14900cd235f009a23; tmpl_size=7322 ;;
+            preview-bootstrap) template=deploy/supabase/preview/bootstrap-owner.sql; tmpl_want=e413dd1a40e05eb4e1bc2b5f3533826e48b4fc0ca3ea43222bd8b5a931c846e5; tmpl_size=21493 ;;
             *) exit 1 ;;
           esac
           npm ci --ignore-scripts --no-audit --no-fund
-          python3 deploy/supabase/render_increment.py "$range" unit.sql
-          test "$(sha256sum unit.sql | cut -d' ' -f1)" = "$want"
-          test "$(stat -c %s unit.sql)" = "$size"
-          printf 'Batch %s rendered from %s: sha256 %s, %s bytes\n' "$BATCH" "$GITHUB_SHA" "$want" "$size"
+          if test -n "$ledger_want"; then
+            test "$(sha256sum deploy/supabase/ledger-readback.sql | cut -d' ' -f1)" = "$ledger_want"
+            test "$(stat -c %s deploy/supabase/ledger-readback.sql)" = "$ledger_size"
+            node deploy/supabase/readonly-query.mjs --check deploy/supabase/ledger-readback.sql
+            printf 'Batch next: rendered in the apply step from the hosted ledger read back first (read-back unit sha256 %s, %s bytes)\n' "$ledger_want" "$ledger_size"
+          elif test -n "$template"; then
+            test "$(sha256sum "$template" | cut -d' ' -f1)" = "$tmpl_want"
+            test "$(stat -c %s "$template")" = "$tmpl_size"
+            case "$BATCH" in
+              preview-readback) python3 deploy/supabase/preview/render_preview.py readback "$GITHUB_SHA" unit.sql ;;
+              preview-arm) python3 deploy/supabase/preview/render_preview.py arm "$GITHUB_SHA" unit.sql ;;
+              preview-bootstrap) python3 deploy/supabase/preview/render_preview.py bootstrap unit.sql ;;
+              *) exit 1 ;;
+            esac
+            printf 'Preview unit %s rendered from %s (template sha256 %s, %s bytes)\n' "$BATCH" "$GITHUB_SHA" "$tmpl_want" "$tmpl_size"
+          else
+            python3 deploy/supabase/render_increment.py "$range" unit.sql
+            test "$(sha256sum unit.sql | cut -d' ' -f1)" = "$want"
+            test "$(stat -c %s unit.sql)" = "$size"
+            printf 'Batch %s rendered from %s: sha256 %s, %s bytes\n' "$BATCH" "$GITHUB_SHA" "$want" "$size"
+          fi
       - name: Apply the batch to Protected DEV in one transaction
         env:
           PGHOST: aws-0-ap-southeast-1.pooler.supabase.com
@@ -157,8 +201,25 @@ jobs:
           PGDATABASE: postgres
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           COMMIT: ${{ inputs.commit }}
+          BATCH: ${{ inputs.batch }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$PGHOST" = aws-0-ap-southeast-1.pooler.supabase.com
+          test "$PGUSER" = postgres.oveezwznpqmdehufupbf
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/ccr-8b686ba2-vitt45" --jq .object.sha)" = "$COMMIT"
-          env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+          if test "$BATCH" = preview-readback; then
+            env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote unit.sql
+          elif test "$BATCH" = next; then
+            env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote deploy/supabase/ledger-readback.sql > ledger-before.jsonl
+            rendered="$(env -u GH_TOKEN -u PGPASSWORD python3 deploy/supabase/render_increment.py next ledger-before.jsonl unit.sql)"
+            read -r unit_sha unit_size range <<< "$rendered"
+            [[ "$unit_sha" =~ ^[0-9a-f]{64}$ && "$range" =~ ^[0-9]+-[0-9]+$ ]]
+            test "$(sha256sum unit.sql | cut -d' ' -f1)" = "$unit_sha"
+            printf 'Batch next = %s rendered from %s: sha256 %s, %s bytes\n' "$range" "$COMMIT" "$unit_sha" "$unit_size"
+            env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+            env -u GH_TOKEN node deploy/supabase/readonly-query.mjs --remote deploy/supabase/ledger-readback.sql > ledger-after.jsonl
+            env -u GH_TOKEN -u PGPASSWORD python3 deploy/supabase/render_increment.py verify ledger-after.jsonl "${range#*-}"
+          else
+            env -u GH_TOKEN node deploy/supabase/apply-simple.mjs --remote unit.sql
+          fi

@@ -243,7 +243,8 @@ await test('K01',async(o,ok)=>{
   ok(JSON.stringify(o.preview)==='["CreateImpactPreview:NONMONETARY:create_impact_preview:070:SUPPORTED"]','CreateImpactPreview K-1 row (070)');
   o.check={};for(const a of ['DefineAttribute','ResolveEffectiveConfiguration','EnableTracking'])o.check[a]=await refusal(async()=>(await admin`SELECT iam.grantable_action_check(${A.T}::uuid,${a}) c`)[0].c);
   ok(Object.values(o.check).every(v=>v==='NONMONETARY'),'grantable_action_check NONMONETARY');
-  o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'058'`)[0].n;ok(o.total===39,'total 39');
+  // 39 through 057; 108 (K-3 B04-H135-SETUP-ACTIONS, #104) adds the four 050 setup actions with handler_migration '050': 43
+  o.total=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler_migration<'058'`)[0].n;ok(o.total===43,'total 43');
 });
 await test('K02',async(o,ok)=>{
   const rows=await admin`SELECT action_key,work_class,handlers,handler_migration FROM sas.action_work_class ORDER BY action_key`;
@@ -304,7 +305,12 @@ await test('H09',async(o,ok)=>{
                 -- SECURITY DEFINER owned by c10_definer, volatile, no write keyword: an overload or a rewritten body is reported again.
                 OR (p.oid=to_regprocedure('api.ui_attribute_schemas(text,uuid,uuid)') AND p.prosecdef AND p.provolatile='v'
                     AND pg_get_userbyid(p.proowner)='c10_definer' AND p.prosrc !~* '[[:<:]](insert|update|delete|truncate|merge)[[:>:]]'
-                    AND md5(p.prosrc)='ae539558008911cfe9693a62b359c52e')) ORDER BY 1`).map(r=>r.f);
+                    AND md5(p.prosrc)='ae539558008911cfe9693a62b359c52e')
+                -- B03 catch-up Q-D-060-C168 (112, card #117, K-3 slice B03-C168): C/168 PublishMasterAttribute reads the 055 owner's
+                -- pol.attribute_schema row (state, entity kind, scope, start) to admit its supported branch and writes only mdm.attribute_version;
+                -- it defines no G behaviour. Exactly this signature and body (md5 of prosrc pinned), SECURITY DEFINER owned by c10_definer.
+                OR (p.oid=to_regprocedure('api.publish_master_attribute(text,uuid,jsonb,text)') AND p.prosecdef AND p.provolatile='v'
+                    AND pg_get_userbyid(p.proowner)='c10_definer' AND md5(p.prosrc)='d25bab30c402e1ce8845245393ea0bfa')) ORDER BY 1`).map(r=>r.f);
   ok(o.k3_foreign_refs.length===0,'no earlier function refers to a G object');
   ok(d.length>0&&r.length>0,'functions exist');
 });

@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "f06b39e52296e478e3bbd5b0e5e936ab134fbaf9718b558d20cf2d6590769fc0",
- "inputs": 148,
+ "source_sha256": "76bc94f0056c16c664c3e8c152d889d9d56e3a6f58af6e4e6b8444e493f6b245",
+ "inputs": 154,
  "viewports": [
   320,
   360,
@@ -20,10 +20,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 172,
-  "covered": 172,
-  "held": 101,
-  "gap_functions": 136
+  "ops": 173,
+  "covered": 173,
+  "held": 100,
+  "gap_functions": 137
  },
  "ops": [
   {
@@ -179,6 +179,14 @@
     {
      "screen": "staff",
      "as": "pick list for grant_authority"
+    },
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority_below_root"
+    },
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority_below_root"
     }
    ],
    "fields": [],
@@ -237,6 +245,31 @@
     "EN-23-duplicate-resolved",
     "{lang}-24-openings"
    ],
+   "covered": true
+  },
+  {
+   "op": "grant_places",
+   "route": "POST /api/v1/workspace/grant_places",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "staff",
+     "as": "pick list for grant_authority_below_root"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_grant_places",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [
+    "ui/tests/ui-b02a-postgres.mjs"
+   ],
+   "screenshots": [],
    "covered": true
   },
   {
@@ -405,9 +438,9 @@
    "op": "grant_authority_below_root",
    "route": "POST /api/v1/workspace/grant_authority_below_root",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "GrantAuthority",
-   "held_reason": "SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -415,9 +448,52 @@
      "as": "action"
     }
    ],
-   "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "fields": [
+    {
+     "name": "place_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "subject_id",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "action_key",
+     "type": "select",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "effect",
+     "type": "choice",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_from",
+     "type": "start",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "valid_to",
+     "type": "instant",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "delegable",
+     "type": "bool",
+     "optional": false,
+     "sent": true
+    }
+   ],
+   "database_function": "api.grant_authority",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
@@ -425,12 +501,35 @@
      "all_profiles": true
     },
     {
-     "message": "ws.hold.SCOPE_BELOW_TENANT_ROOT_UNSUPPORTED",
+     "message": "ws.field.place_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.subject_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.action_key",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effect",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_to",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.delegable",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui_b02a_browser.py"
    ],
@@ -636,6 +735,8 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02b-postgres.mjs",
     "ui/tests/ui_b02b_browser.py"
    ],
@@ -1788,6 +1889,7 @@
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
+    "tests/ui-workspace-client.test.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -1807,13 +1909,34 @@
      "as": "action"
     }
    ],
-   "fields": [],
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "variant_attributes",
+     "type": "list",
+     "optional": false,
+     "sent": true
+    }
+   ],
    "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.register_item_variant",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.variant_attributes",
      "all_profiles": true
     },
     {
@@ -1824,6 +1947,7 @@
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-client.test.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
@@ -1851,13 +1975,34 @@
      "as": "action"
     }
    ],
-   "fields": [],
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "alias",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    }
+   ],
    "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.register_item_alias",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.alias",
      "all_profiles": true
     },
     {
@@ -1868,6 +2013,7 @@
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-client.test.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
@@ -1895,13 +2041,64 @@
      "as": "action"
     }
    ],
-   "fields": [],
+   "fields": [
+    {
+     "name": "subject_ref",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "subject_kind",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "evidence_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "successor_ref",
+     "type": "text",
+     "optional": true,
+     "sent": true
+    }
+   ],
    "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.retire_master_identity",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.subject_ref",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.subject_kind",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.evidence_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.successor_ref",
      "all_profiles": true
     },
     {
@@ -1912,6 +2109,7 @@
    "tests": [
     "ui/tests/ui-b03a-postgres.mjs",
     "ui/tests/ui_b03a_browser.py",
+    "tests/ui-workspace-client.test.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [
@@ -3512,6 +3710,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -3616,6 +3815,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -3782,6 +3982,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
@@ -3860,6 +4061,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02e-postgres.mjs",
     "ui/tests/ui-live-server.mjs",
     "ui/tests/ui_b02e_browser.py",
@@ -4708,6 +4910,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-b02a-postgres.mjs",
     "ui/tests/ui-b02h-postgres.mjs",
     "ui/tests/ui_b02h_browser.py"
    ],
@@ -5925,7 +6128,50 @@
      "as": "action"
     }
    ],
-   "fields": [],
+   "fields": [
+    {
+     "name": "item_id",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "location_id",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "qty",
+     "type": "decimal",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "purpose_ref",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "lot_id",
+     "type": "text",
+     "optional": true,
+     "sent": true
+    },
+    {
+     "name": "expires_at",
+     "type": "instant",
+     "optional": true,
+     "sent": true
+    },
+    {
+     "name": "serial_ids",
+     "type": "list",
+     "optional": true,
+     "sent": true
+    }
+   ],
    "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
@@ -5935,12 +6181,41 @@
      "all_profiles": true
     },
     {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.location_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.purpose_ref",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.lot_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.expires_at",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.serial_ids",
+     "all_profiles": true
+    },
+    {
      "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-b04-postgres.mjs",
+    "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -5959,7 +6234,26 @@
      "as": "action"
     }
    ],
-   "fields": [],
+   "fields": [
+    {
+     "name": "expected_version",
+     "type": "int",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reservation_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    }
+   ],
    "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
@@ -5969,12 +6263,25 @@
      "all_profiles": true
     },
     {
+     "message": "ws.field.expected_version",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reservation_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
      "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-b04-postgres.mjs",
+    "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -5993,7 +6300,32 @@
      "as": "action"
     }
    ],
-   "fields": [],
+   "fields": [
+    {
+     "name": "movement_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "evidence_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "review_id",
+     "type": "uuid",
+     "optional": false,
+     "sent": true
+    }
+   ],
    "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
@@ -6003,12 +6335,29 @@
      "all_profiles": true
     },
     {
+     "message": "ws.field.movement_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.evidence_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.review_id",
+     "all_profiles": true
+    },
+    {
      "message": "ws.hold.STOCK_SOURCE_NOT_ADMITTED",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-b04-postgres.mjs",
+    "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -6027,7 +6376,44 @@
      "as": "action"
     }
    ],
-   "fields": [],
+   "fields": [
+    {
+     "name": "lot_id",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "location_id",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "qty",
+     "type": "decimal",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "disposition_kind",
+     "type": "key",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "evidence_ids",
+     "type": "list",
+     "optional": false,
+     "sent": true
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "optional": false,
+     "sent": true
+    }
+   ],
    "database_function": null,
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
@@ -6037,12 +6423,37 @@
      "all_profiles": true
     },
     {
+     "message": "ws.field.lot_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.location_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.disposition_kind",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.evidence_ids",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
      "message": "ws.hold.LOT_BRANCH_HELD",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-b04-postgres.mjs",
+    "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -8564,6 +8975,10 @@
   {
    "function": "api.record_purchase_request_synthetic",
    "migration": "103_b04_manual_purchase_demand.sql"
+  },
+  {
+   "function": "api.demo_environment_status",
+   "migration": "107_h21_demo_marker.sql"
   }
  ]
 }

@@ -87,7 +87,9 @@ class B01GateTest(unittest.TestCase):
         for name, job in self.jobs.items():
             limit = job.get('timeout-minutes')
             self.assertIsInstance(limit, int, name)
-            self.assertLessEqual(limit, 45, name)
+            # verify keeps canonical's own limit, pinned exactly (Train A #195: 45 -> 60, a time bound only); every new job stays at 45 or less
+            self.assertLessEqual(limit, 60 if name == 'verify' else 45, name)
+        self.assertEqual(self.jobs['verify']['timeout-minutes'], 60)
         # Each part has headroom: the largest part took 925 s in the pilot (PR #93); 45 minutes is the safety limit.
         self.assertEqual(self.jobs['part']['timeout-minutes'], 45)
 

@@ -40,6 +40,8 @@ const workAction = { read: 'work_context', rows: r => r.kind === 'ACTION', value
 const workMember = { read: 'work_context', rows: r => r.kind === 'MEMBER', value: r => r.principal_id, label: (r, t) => t('ws.memberLabel', { id: short(r.principal_id) }) };
 const placeIds = r => Object.fromEntries(['entity_id', 'business_id', 'site_id', 'location_id'].filter(f => r[f]).map(f => [f, r[f]]));
 const grantable = { read: 'staff', rows: r => r.kind === 'ACTION', value: r => r.action_key, label: r => r.action_key, disabled: r => r.state !== 'SUPPORTED' };
+// C-001 below the tenant root: the places a root GrantAuthority holder may give authority for (api.ui_grant_places), by name and level.
+const grantPlace = { read: 'grant_places', rows: r => r.kind === 'PLACE', value: r => r.scope_id, label: (r, t) => [r.label, t('ws.value.' + r.scope_kind)].filter(Boolean).join(' · ') };
 
 // Screen registry. read: the screen's list read; authority: action keys whose OWN facts are shown; actions: command ops (from CONSOLE_OPS);
 // list.rowActions: commands started from one row (the row fills the id field).
@@ -56,7 +58,9 @@ export const SCREENS = Object.freeze([
       { op: 'grant_authority', fields: [{ name: 'subject_id', type: 'select', source: member }, { name: 'action_key', type: 'select', source: grantable },
         { name: 'effect', type: 'choice', options: ['ALLOW', 'DENY'] }, { name: 'valid_from', type: 'start' }, { name: 'valid_to', type: 'instant' },
         { name: 'delegable', type: 'bool' }] },
-      { op: 'grant_authority_below_root' },
+      { op: 'grant_authority_below_root', fields: [{ name: 'place_id', type: 'select', source: grantPlace }, { name: 'subject_id', type: 'select', source: member },
+        { name: 'action_key', type: 'select', source: grantable }, { name: 'effect', type: 'choice', options: ['ALLOW', 'DENY'] }, { name: 'valid_from', type: 'start' },
+        { name: 'valid_to', type: 'instant' }, { name: 'delegable', type: 'bool' }] },
       // B02-F: AddMember (048). A person is named by id (there is no invitation or person search yet); the writer checks they are active.
       { op: 'add_member', fields: [{ name: 'principal_id', type: 'uuid' }, { name: 'valid_to', type: 'instant', optional: true }] }] },
   { id: 'support', group: 'B02', read: 'support', authority: ['GrantSupport', 'RevokeSupport'],
@@ -191,11 +195,22 @@ export const SCREENS = Object.freeze([
     actions: [
       { op: 'register_party', fields: [{ name: 'party_name', type: 'text' }, { name: 'role_key', type: 'key' }, { name: 'valid_to', type: 'instant', optional: true }] },
       { op: 'register_party_person' }, { op: 'register_party_alias' }, { op: 'register_party_contact' }, { op: 'publish_master_attribute' }] },
-  { id: 'items', group: 'B03', read: 'items', authority: ['RegisterItem', 'RetireMasterIdentity'],
+  // UX-1 P0 (Owner E-114, Center H-19): the new screen layout (count cards, list search, one main button, the rest under "more", forms in the
+  // Master's groups with an info button per field). Field groups follow Master 07E37R 01_CURRENT_SCREEN_FIELD_LAYOUT_BINDINGS (RegisterItem,
+  // RetireMasterIdentity, ReserveStock, ReleaseReservation, ReverseStockMovement, RecordDisposition); the Master file is not copied here.
+  // The fields of a step that is not live are for showing only: the server refuses that step before any writer (nothing is written). They are
+  // typed boxes, not pick lists, so they ask no read the server's screen index does not list (presentation only, H-19.3).
+  { id: 'items', group: 'B03', ux: true, main: 'register_item', read: 'items', authority: ['RegisterItem', 'RetireMasterIdentity'],
+    count: [{ key: 'ux.count.items', rows: r => r.kind === 'ITEM' }, { key: 'ux.count.active', rows: r => r.kind === 'ITEM' && r.state === 'ACTIVE' }],
     list: { rows: r => r.kind === 'ITEM', title: r => r.label, fields: ['code', 'item_kind', 'base_unit', 'state', 'created_at'] },
     actions: [
-      { op: 'register_item', fields: [{ name: 'item_name', type: 'text' }, { name: 'item_kind', type: 'key' }, { name: 'base_uom_id', type: 'select', source: unitOf('items') }] },
-      { op: 'register_item_variant' }, { op: 'register_item_alias' }, { op: 'retire_master_identity' }] },
+      { op: 'register_item', note: { group: 'OPTIONAL_DETAILS', key: 'ux.optionalLater' },
+        fields: [{ name: 'item_name', type: 'text' }, { name: 'item_kind', type: 'key' }, { name: 'base_uom_id', type: 'select', source: unitOf('items') }] },
+      { op: 'register_item_variant', fields: [{ name: 'item_id', type: 'text' }, { name: 'variant_attributes', type: 'list' }] },
+      { op: 'register_item_alias', fields: [{ name: 'item_id', type: 'text' }, { name: 'alias', type: 'text' }] },
+      { op: 'retire_master_identity', fields: [{ name: 'subject_ref', type: 'text' }, { name: 'subject_kind', type: 'key' },
+        { name: 'reason', type: 'text', group: 'REVIEW_EVIDENCE' }, { name: 'evidence_id', type: 'uuid', group: 'REVIEW_EVIDENCE' },
+        { name: 'successor_ref', type: 'text', optional: true }] }] },
   { id: 'units', group: 'B03', read: 'units', authority: ['PublishConversion'],
     list: { rows: r => r.kind === 'CONVERSION', title: r => `${r.from_unit} → ${r.to_unit}`, fields: ['numerator', 'denominator', 'item_label', 'rounding', 'effective_from', 'in_effect', 'created_at'] },
     extraLists: [{ heading: 'ws.unitList', rows: r => r.kind === 'UNIT', title_of: r => r.code, fields: ['dimension', 'unit_precision'] }],
@@ -281,7 +296,18 @@ export const SCREENS = Object.freeze([
       { op: 'b04_register_chart_definition' }, { op: 'b04_post_journal' }, { op: 'b04_reverse_journal' }, { op: 'b04_publish_fx_rate' }] },
   heldScreen('b04_close', [['close_period', 'ClosePeriod'], ['reopen_period', 'ReopenPeriod']]),
   heldScreen('b04_open_items', [['recognize_receivable', 'RecognizeReceivable'], ['allocate_open_item', 'AllocateOpenItem'], ['reverse_tender_allocation', 'ReverseTenderAllocation']]),
-  heldScreen('b04_stock', [['reserve_stock', 'ReserveStock'], ['release_reservation', 'ReleaseReservation'], ['reverse_stock_movement', 'ReverseStockMovement'], ['record_disposition', 'RecordDisposition']]),
+  { ...heldScreen('b04_stock', [['reserve_stock', 'ReserveStock'], ['release_reservation', 'ReleaseReservation'], ['reverse_stock_movement', 'ReverseStockMovement'], ['record_disposition', 'RecordDisposition']]),
+    ux: true, main: 'b04_reserve_stock', listPending: 'ux.stockListPending', count: [{ key: 'ux.count.stock' }, { key: 'ux.count.reserved' }],
+    actions: [
+      { op: 'b04_reserve_stock', fields: [{ name: 'item_id', type: 'text' }, { name: 'location_id', type: 'text' },
+        { name: 'qty', type: 'decimal' }, { name: 'purpose_ref', type: 'text' }, { name: 'lot_id', type: 'text', optional: true },
+        { name: 'expires_at', type: 'instant', optional: true }, { name: 'serial_ids', type: 'list', optional: true }] },
+      { op: 'b04_release_reservation', fields: [{ name: 'expected_version', type: 'int', group: 'CONTEXT_READBACK' }, { name: 'reservation_id', type: 'uuid' },
+        { name: 'reason', type: 'text', group: 'REVIEW_EVIDENCE' }] },
+      { op: 'b04_reverse_stock_movement', fields: [{ name: 'movement_id', type: 'uuid' }, { name: 'reason', type: 'text', group: 'REVIEW_EVIDENCE' },
+        { name: 'evidence_id', type: 'uuid', group: 'REVIEW_EVIDENCE' }, { name: 'review_id', type: 'uuid', group: 'REVIEW_EVIDENCE' }] },
+      { op: 'b04_record_disposition', fields: [{ name: 'lot_id', type: 'text' }, { name: 'location_id', type: 'text' }, { name: 'qty', type: 'decimal' },
+        { name: 'disposition_kind', type: 'key' }, { name: 'evidence_ids', type: 'list', group: 'LINE_EDITOR' }, { name: 'reason', type: 'text', group: 'REVIEW_EVIDENCE' }] }] },
   heldScreen('b04_transfer', [['dispatch_stock', 'DispatchStock'], ['confirm_receipt', 'ConfirmReceipt'], ['issue_stock', 'IssueStock'], ['move_stock_within_site', 'MoveStockWithinSite'],
     ['record_count', 'RecordCount'], ['approve_count_adjustment', 'ApproveCountAdjustment']]),
   heldScreen('b04_quality', [['place_quality_hold', 'PlaceQualityHold'], ['record_inspection', 'RecordInspection'], ['release_quality', 'ReleaseQuality'], ['open_recall', 'OpenRecall'],
@@ -302,6 +328,21 @@ export const SCREENS = Object.freeze([
   heldScreen('b04_group', [['define_consolidation_perimeter', 'DefineConsolidationPerimeter'], ['match_intercompany', 'MatchIntercompany'], ['generate_consolidated_close', 'GenerateConsolidatedClose'],
     ['publish_asset_book_version', 'PublishAssetBookVersion'], ['prepare_asset_effect_basis', 'PrepareAssetEffectBasis'], ['recognize_asset_effect', 'RecognizeAssetEffect']]),
 ]);
+// UX-1 (plan UX-1 §5.2): the task-first menu. Every screen sits in one group; the menu and the Screen box show the groups in this order.
+export const MENU = Object.freeze([
+  ['today', ['overview', 'requests', 'reviews']], ['setup', ['business', 'profile', 'openings']],
+  ['people', ['staff', 'roles', 'support', 'devices', 'workplace']], ['catalog', ['items', 'units', 'barcodes', 'parties', 'duplicates']],
+  ['buy', ['b04_purchase']], ['stock', ['b04_stock', 'b04_transfer', 'b04_quality']],
+  ['money', ['b04_treasury', 'b04_tenders', 'b04_bank', 'b04_open_items', 'b04_ledger', 'b04_costing', 'b04_close', 'b04_group']],
+  ['paper', ['forms']], ['settings', ['configuration', 'approval', 'resource', 'suspension']]]);
+export const FORM_GROUPS = Object.freeze(['CONTEXT_READBACK', 'REQUIRED_INPUT', 'CONDITIONAL_INPUT', 'OPTIONAL_DETAILS', 'REVIEW_EVIDENCE', 'LINE_EDITOR']);
+// The listed screens in menu groups (group key, screens in menu order); a screen in no group is shown last under its own registry group.
+export function menuGroups(screens) {
+  const byId = new Map(screens.map(x => [x.id, x])), seen = new Set();
+  const out = MENU.map(([g, ids]) => [g, ids.filter(id => byId.has(id)).map(id => (seen.add(id), byId.get(id)))]).filter(([, xs]) => xs.length);
+  const rest = screens.filter(x => !seen.has(x.id));
+  return rest.length ? [...out, ['other', rest]] : out;
+}
 // A paper form's own field label: the deployment's words for its label key when the catalog has them, else the field key as published.
 // A captured value as the server returned it (text); only yes/no gets words, nothing is recomputed.
 function factValue(f, t) { return f.kind === 'BOOLEAN' && (f.value === 'true' || f.value === 'false') ? t(f.value === 'true' ? 'ws.yes' : 'ws.no') : String(f.value ?? '—'); }
@@ -326,14 +367,30 @@ export const isCatalog = catalog => plainObject(catalog) && ['ALL', 'BUILT', 'RE
   && plainObject(catalog.ops) && Object.values(catalog.ops).every(plainObject)
   && plainObject(catalog.screens) && Object.hasOwn(catalog.screens, 'overview') && Object.hasOwn(catalog.screens, 'approval')
   && Object.values(catalog.screens).every(catalogEntry);
+// Owner 2026-12-19 (E-113, Center H-18.1): in the preview (BUILT) the server also sends explore, for showing only: every op that is not live
+// here (with its reason) and every screen with all its ops. Then every screen is listed and every action opens its form; one that is not live
+// says why and what unlocks it, and on submit the server refuses it (nothing is written). Live ops are decided exactly as before. A malformed
+// explore is ignored (the live list alone is shown, as before); locally (ALL) there is no explore and nothing changes.
+export function exploreOf(catalog) {
+  const x = plainObject(catalog) && catalog.visibility === 'BUILT' ? catalog.explore : null;
+  return plainObject(x) && plainObject(x.ops) && Object.values(x.ops).every(plainObject) && plainObject(x.screens) && Object.values(x.screens).every(catalogEntry) ? x : null;
+}
+const liveOp = (catalog, op) => plainObject(catalog?.ops) && Object.hasOwn(catalog.ops, op);
 export function shownScreens(catalog) {
-  const listed = plainObject(catalog) && plainObject(catalog.screens) ? catalog.screens : null;
+  let listed = plainObject(catalog) && plainObject(catalog.screens) ? catalog.screens : null;
   if (!listed) return [];
+  const ex = exploreOf(catalog);
+  if (ex) listed = Object.fromEntries([...new Set([...Object.keys(ex.screens), ...Object.keys(listed)])].map(id => {
+    const a = listed[id], b = ex.screens[id];
+    if (!plainObject(a)) return [id, b];
+    if (!plainObject(b)) return [id, a];
+    return [id, { group: a.group, ops: [...new Set([...a.ops, ...b.ops])], lookup: a.lookup, authority: [...new Set([...a.authority, ...b.authority])] }];
+  }));
   return SCREENS.filter(s => Object.hasOwn(listed, s.id) && listed[s.id] && typeof listed[s.id] === 'object').map(s => {
     const c = listed[s.id], ops = new Set(Array.isArray(c.ops) ? c.ops : []), facts = Array.isArray(c.authority) ? c.authority : [];
     const keep = a => ops.has(a.op);
     const lookup = !!s.lookup && c.lookup === true, authority = (s.authority ?? []).filter(k => facts.includes(k));
-    const view = { ...s, read: s.read && readListed(catalog, s.read) ? s.read : undefined, actions: (s.actions ?? []).filter(keep), lookup: lookup ? s.lookup : undefined, authority,
+    const view = { ...s, read: s.read && readListed(catalog, s.read) ? s.read : undefined, pendingRead: ex && s.read && !readListed(catalog, s.read) ? s.read : undefined, actions: (s.actions ?? []).filter(keep), lookup: lookup ? s.lookup : undefined, authority,
       list: s.list ? { ...s.list, rowActions: (s.list.rowActions ?? []).filter(keep) } : s.list,
       extraLists: s.extraLists?.map(x => ({ ...x, rowActions: (x.rowActions ?? []).filter(keep) })) };
     return { screen: s, view, actions: view.actions, rowActions: view.list?.rowActions ?? [], lookup, authority };
@@ -426,6 +483,8 @@ export function mountWorkspace(section, deps = {}) {
   const el = (tag, attrs = {}, ...kids) => { const n = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v === undefined || v === null || v === false) continue; if (k === 'text') n.textContent = v; else if (k in n && k !== 'list') n[k] = v; else n.setAttribute(k, v === true ? '' : v); } n.append(...kids.filter(Boolean)); return n; };
   let bundle = null, lang = null, profile = null, conn = null, ws = null, screenId = 'overview', catalog = null;
   const data = new Map(), authority = new Map(), forms = new Map(), results = new Map(), openCards = new Set(); // open cards survive a re-render (language switch)
+  let menuOpen = false, mainOpen = null; // UX-1: the menu drawer on a phone; the screen whose main form was asked for by quick add
+  const uxForms = new Set(); // forms drawn on a new-layout screen: their internal codes stay inside the info button
   let busy = false, loadVersion = 0, skew = 0; // skew: server clock minus device clock, from each response's Date header
   // IR-UI-PREVIEW-01: a catalog that has not answered after this long is said to be slow (with a retry); it is still drawn when it arrives.
   const catalogSlowMs = Number.isFinite(deps.catalogSlowMs) ? deps.catalogSlowMs : 8000;
@@ -494,7 +553,7 @@ export function mountWorkspace(section, deps = {}) {
       el('summary', { text: t('ws.op.' + spec.op) }));
     if (!x) { card.append(el('p', { className: 'ws-hold', text: t('ws.err.unavailable') })); return card; }
     card.append(el('p', { text: t('ws.configGuide', { screen: t('ws.screen.workplace') }) }), el('strong', { text: [x.label, value('scope_kind', x.level)].filter(Boolean).join(' · ') }));
-    const enabled = x.allowed && demoNow() && online && !x.pending;
+    const enabled = exploreOf(catalog) ? online && !x.pending : x.allowed && demoNow() && online && !x.pending;
     const form = el('form', { className: 'ws-form' });
     const field = (key, control) => {
       control.disabled = !enabled;
@@ -604,12 +663,12 @@ export function mountWorkspace(section, deps = {}) {
     } catch { if (v !== loadVersion) return; catalogSlow = false; const cur = current(); data.set(cur?.view.read ?? 'catalog', { status: 503, body: { code: 'unavailable' } }); }
     data.set('loading', false); render();
   }
-  async function submit(op, fill, fields, formKey) {
+  async function submit(op, fill, fields, formKey, pending = false) {
     if (busy) return;
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state);
     const { input, missing } = buildInput({ fields }, state.values ?? {});
     Object.assign(input, fill ?? {});
-    if (missing.length) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
+    if (missing.length && !pending) { results.set(formKey, { missing: missing.map(n => { const f = fields.find(x => x.name === n); return f?.type === 'fact' ? factLabel(f.fact, t) : t('ws.field.' + n); }) }); render(); return; }
     if (!online) { results.set(formKey, { offline: true }); render(); return; }
     const key = attemptKey(state, op, input);
     // 'Start now' is fixed once per attempt from the server's clock, so a retry of the same attempt sends the same instant and replays.
@@ -631,7 +690,7 @@ export function mountWorkspace(section, deps = {}) {
     if (r.offline) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.offlineNotSent') });
     if (r.missing) return el('p', { className: 'ws-result ws-bad', role: 'alert', text: t('ws.missing', { fields: r.missing.join(', ') }) });
     if (r.refusal) return el('div', { className: 'ws-result ws-bad', role: 'alert' }, el('p', { text: t(r.refusal.key) }),
-      r.refusal.reason ? reasonView(r.refusal) : null);
+      r.refusal.reason ? reasonView(r.refusal, uxForms.has(formKey)) : null);
     const rc = r.receipt, held = rc.receipt?.state === 'HELD'; // a writer may record a request and hold it: never shown as done
     const hr = held && typeof rc.receipt.hold_reason === 'string' ? rc.receipt.hold_reason : null;
     return el('div', { className: 'ws-result ' + (held ? 'ws-bad' : 'ws-good'), 'aria-live': 'polite' },
@@ -640,13 +699,52 @@ export function mountWorkspace(section, deps = {}) {
       el('dl', {}, ...Object.entries(rc.receipt ?? {}).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0)).flatMap(([k, v]) => [el('dt', { text: lang.has('ws.field.' + k) ? t('ws.field.' + k) : k }), (k === 'reasons' && Array.isArray(v) && v.length) ? el('dd', {}, el('ul', { className: 'ws-reasons' }, ...v.map(x => el('li', { text: value(k, x) })))) : el('dd', { text: Array.isArray(v) ? v.map(x => value(k, x)).join(', ') : value(k, v) })])));
   }
   // Which rule refused, in plain words: a hold key (upper case) or a writer's refusal token (lower case); the key itself stays as a small reference.
-  function reasonView(refusal) {
+  function reasonView(refusal, ux = false) {
     const upper = refusal.key === 'ws.err.held' || refusal.key === 'ws.err.not_approved';
     const k = (upper ? 'ws.hold.' : 'ws.reason.') + refusal.reason;
     const words = lang.has(k) ? t(k) : upper ? t('ws.holdUnnamed') : null;
+    if (ux) return el('div', { className: 'ws-hold' }, el('p', { text: words ?? t('ws.holdUnnamed') }), codeInfo(refusal.reason));
     return el('p', { className: 'ws-hold' }, words ? el('span', { text: words }) : null, el('small', { text: (words ? ' · ' : '') + refusal.reason }));
   }
-  function fieldView(f, formKey) {
+  // UX-1 (H-18, H-19.2 P2): an internal code is never on the screen itself; it sits inside the info button, for support only.
+  function codeInfo(ref) {
+    // a button, not a nested <details>: an action card keeps exactly one summary (its title), as the screen tests expect (UD-07)
+    const box = el('p', { className: 'ws-infotext', hidden: true }, el('small', { text: t('ux.infoCode', { ref }) }));
+    const b = el('button', { type: 'button', className: 'ws-info', 'aria-label': t('ux.info'), title: t('ux.info'), 'aria-expanded': 'false', text: 'ⓘ' });
+    b.addEventListener('click', ev => { ev.preventDefault?.(); box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); });
+    return el('div', { className: 'ws-codeinfo' }, b, box);
+  }
+  // One field's info button: purpose and effect in plain words; it opens in place (no redraw, so typing keeps its focus).
+  function infoButton(name) {
+    const text = lang.has('ux.infoText.' + name) ? t('ux.infoText.' + name) : lang.has('ws.hint.' + name) ? t('ws.hint.' + name) : t('ux.infoGeneric', { field: t('ws.field.' + name) });
+    const box = el('p', { className: 'ws-infotext', hidden: true, text });
+    const b = el('button', { type: 'button', className: 'ws-info', 'aria-label': t('ux.info') + ': ' + t('ws.field.' + name), 'aria-expanded': 'false', text: 'ⓘ' });
+    b.addEventListener('click', ev => { ev.preventDefault?.(); box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); });
+    return [b, box];
+  }
+  // The form of a new-layout screen: the Master's groups in order, each a titled box; the place the work happens is read back first.
+  function groupedForm(form, a, formKey) {
+    const row = data.get('status')?.status === 200 ? data.get('status').body.rows?.[0] : null;
+    const by = new Map(FORM_GROUPS.map(g => [g, []]));
+    for (const f of a.fields ?? []) by.get(f.group ?? (f.optional ? 'OPTIONAL_DETAILS' : 'REQUIRED_INPUT')).push(f);
+    for (const g of FORM_GROUPS) {
+      const fs = by.get(g), note = a.note?.group === g ? a.note.key : null;
+      if (g !== 'CONTEXT_READBACK' && !fs.length && !note) continue;
+      const box = el('fieldset', { className: 'ws-group', 'data-group': g }, el('legend', { text: t('ux.formGroup.' + g) }));
+      if (g === 'CONTEXT_READBACK') box.append(el('p', { className: 'ws-readback' }, el('strong', { text: t('ux.context') + ': ' }),
+        el('span', { text: row ? `${row.tenant_name} · ${value('scope_kind', row.scope_kind)}` : t('ux.noData') })));
+      for (const f of fs) box.append(fieldView(f, formKey, true));
+      if (note) box.append(el('p', {}, el('small', { text: t(note) })));
+      form.append(box);
+    }
+  }
+  function fieldView(f, formKey, ux = false) {
+    const node = fieldNode(f, formKey);
+    if (!ux || f.type === 'confirm') return node;
+    const [b, box] = infoButton(f.name);
+    return el('div', { className: 'ws-infofield' }, node, b, box);
+  }
+  function fieldNode(f, formKey) {
     const state = forms.get(formKey) ?? {}; forms.set(formKey, state); state.values ??= {};
     const id = 'ws-' + formKey.replace(/[^a-z0-9]/gi, '-') + '-' + f.name, cur = state.values[f.name];
     // A change answers the last warning: drop it from the screen too (no full re-render, so typing keeps its focus). A receipt stays.
@@ -731,8 +829,9 @@ export function mountWorkspace(section, deps = {}) {
     return el('label', { className: 'ws-field', for: id }, el('span', { text: name }, hint), input);
   }
   function actionView(a, opts = {}) {
+    if (exploreOf(catalog) && !liveOp(catalog, a.op)) return pendingActionView(a, opts);
     const op = a.op, spec = outcomeOf(op), formKey = opts.formKey ?? op;
-    const card = el('details', { className: 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey });
+    const card = el('details', { className: opts.main ? 'ws-action ws-main' : 'ws-action', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey });
     card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
     const fact = spec?.action ? authority.get(spec.action) : null;
     const requiresFact = ['ReviewAction', 'TransitionRequest'].includes(spec?.action);
@@ -741,20 +840,48 @@ export function mountWorkspace(section, deps = {}) {
     card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), status !== 'OK' ? el('span', { className: 'ws-chip ws-chip-' + status.toLowerCase(), text: t('ws.outcome.' + status) }) : null));
     if (spec && spec.outcome !== 'SUPPORTED') {
       card.append(el('p', { className: 'ws-hold', text: lang.has('ws.hold.' + spec.reason) ? t('ws.hold.' + spec.reason) : t('ws.holdUnnamed') }),
-        el('p', {}, el('small', { text: t('ws.holdRef', { ref: spec.reason }) })),
+        opts.ux ? codeInfo(spec.reason) : el('p', {}, el('small', { text: t('ws.holdRef', { ref: spec.reason }) })),
         el('button', { type: 'button', disabled: true, text: t('ws.op.' + op) }));
       return card;
     }
     if (status === 'NOT_ALLOWED') card.append(el('p', { className: 'ws-hold', text: t('ws.notAllowed', { fact: t('ws.fact.' + (fact.fact ?? 'NO_CURRENT_GRANT')) }) }));
     const form = el('form', { className: 'ws-form', noValidate: true });
-    for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
+    if (opts.ux) { uxForms.add(formKey); groupedForm(form, a, formKey); } else for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
     if (status === 'OK' && !demoNow()) card.append(el('p', { className: 'ws-hold', text: t('ws.envUnverifiedAction') }));
-    const button = el('button', { type: 'submit', disabled: busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
+    // explore (preview): no button is greyed; a refusal (no authority, not DEMO, offline) comes from the server or the offline note.
+    const button = el('button', { type: 'submit', disabled: exploreOf(catalog) ? busy : busy || data.get('loading') || status !== 'OK' || !online || !demoNow(), text: t('ws.op.' + op) });
     form.append(button);
     form.addEventListener('submit', ev => { ev.preventDefault(); if (!button.disabled && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey); });
     card.append(form);
     const res = resultView(formKey); if (res) card.append(res);
     return card;
+  }
+  // An action that is not live in this preview: its form opens with its fields; it says why it is not live and what unlocks it; on submit the
+  // entries go to the server as typed (nothing is required here), which refuses it before any writer (nothing is written) and says so.
+  function pendingActionView(a, opts = {}) {
+    const op = a.op, formKey = opts.formKey ?? op, ex = exploreOf(catalog), m = ex?.ops?.[op] ?? null;
+    const kind = m?.outcome === 'REAL_ONLY' ? 'REAL_ONLY' : m?.outcome === 'HELD' ? 'HELD' : 'NOT_DEPLOYED';
+    const card = el('details', { className: opts.main ? 'ws-action ws-pending ws-main' : 'ws-action ws-pending', open: openCards.has(formKey) || results.has(formKey) || undefined, 'data-op': op, 'data-card': formKey, 'data-live': 'false' });
+    card.addEventListener('toggle', () => { if (card.open) openCards.add(formKey); else openCards.delete(formKey); });
+    card.append(el('summary', {}, el('span', { text: t(opts.titleKey ?? 'ws.op.' + op) }), el('span', { className: 'ws-chip ws-chip-held', text: t('ws.outcome.HELD') })));
+    const why = kind === 'REAL_ONLY' ? t('ws.explore.realOnly') : kind === 'NOT_DEPLOYED' ? t('ws.explore.notDeployed')
+      : m?.reason && lang.has('ws.hold.' + m.reason) ? t('ws.hold.' + m.reason) : t('ws.holdUnnamed');
+    card.append(el('p', { className: 'ws-hold' }, el('strong', { text: t('ws.explore.why') + ' ' }), el('span', { text: why })),
+      el('p', { className: 'ws-hold' }, el('strong', { text: t('ws.explore.when') + ' ' }), el('span', { text: t('ws.explore.unlock.' + kind) })),
+      m?.reason ? (opts.ux ? codeInfo(m.reason) : el('p', {}, el('small', { text: t('ws.holdRef', { ref: m.reason }) }))) : null,
+      el('p', {}, el('small', { text: t('ws.explore.tryIt') })));
+    const form = el('form', { className: 'ws-form', noValidate: true });
+    if (opts.ux) { uxForms.add(formKey); groupedForm(form, a, formKey); } else for (const f of a.fields ?? []) form.append(fieldView(f, formKey));
+    const button = el('button', { type: 'submit', disabled: busy, text: t('ws.op.' + op) });
+    form.append(button);
+    form.addEventListener('submit', ev => { ev.preventDefault(); if (!busy && form.isConnected) void submit(op, opts.fill, a.fields ?? [], formKey, true); });
+    card.append(form);
+    const res = resultView(formKey); if (res) card.append(res);
+    return card;
+  }
+  // explore: a list's own actions as forms when there is no row to act on (the list is not live here, or it is empty).
+  function sampleActions(spec) {
+    return (spec?.rowActions ?? []).map(ra => actionView(ra, { formKey: ra.op + ':sample', titleKey: 'ws.op.' + ra.op }));
   }
   function listView(s, spec, resp) {
     const wrap = el('div', { className: 'ws-list' });
@@ -768,7 +895,11 @@ export function mountWorkspace(section, deps = {}) {
     for (const ra of spec.rowActions ?? []) for (const [k, v] of results)
       if (v?.receipt && forms.get(k)?.listKey === listKey && k.startsWith(ra.op + ':') && !shown.has(k.slice(ra.op.length + 1)))
         wrap.append(el('article', { className: 'ws-row ws-done' }, el('h4', { text: t('ws.op.' + ra.op) }), resultView(k)));
-    if (!rows.length) { wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') })); return wrap; }
+    if (!rows.length) {
+      wrap.append(el('p', { className: 'ws-empty', text: t('ws.empty') }));
+      if (exploreOf(catalog) && spec.rowActions?.length) wrap.append(el('p', {}, el('small', { text: t('ws.explore.rowSample') })), ...sampleActions(spec));
+      return wrap;
+    }
     for (const r of rows) {
       // A title may name an action: its plain name (ws.moneyStep.<action>) when the catalog has one, else the key as the server sent it.
       const step = k => lang?.has('ws.moneyStep.' + k) ? t('ws.moneyStep.' + k) : k;
@@ -791,6 +922,101 @@ export function mountWorkspace(section, deps = {}) {
     }
     return wrap;
   }
+  // ---- UX-1 P0 shell (plan UX-1 §5.1): the top bar (where you work, search, quick add, DEMO mark; the language stays in the page header),
+  // the side menu on a wide screen (#ws-menu), and five buttons at the bottom on a phone ("more" opens the same menu as a drawer). Only screens the server's catalog lists are offered.
+  const go = id => { menuOpen = false; if (id === screenId && current()?.screen.id === id) { render(); return; } screenId = id; void load(); };
+  function topBar(shown, s, row) {
+    const bar = el('div', { className: 'ux-top', role: 'toolbar', 'aria-label': t('ux.menu') });
+    const where = el('p', { className: 'ux-where' }, el('span', { className: 'sr-only', text: t('ux.context') + ': ' }),
+      el('strong', { text: row?.tenant_name ?? ws?.name ?? '—' }), row ? el('span', { text: ' · ' + value('scope_kind', row.scope_kind) }) : null);
+    // search: the screens whose name or group matches, opened with one tap; drawn in place so typing keeps its focus
+    const results = el('ul', { className: 'ux-search-results', hidden: true });
+    const box = el('input', { id: 'ux-search', type: 'search', autocomplete: 'off', placeholder: t('ux.searchHint'), 'aria-label': t('ux.search') });
+    const groupOf = id => MENU.find(([, ids]) => ids.includes(id))?.[0] ?? 'other';
+    box.addEventListener('input', () => {
+      const q = box.value.trim().toLowerCase();
+      results.replaceChildren(); results.hidden = !q;
+      if (!q) return;
+      const hits = shown.map(x => x.screen).filter(x => (t('ws.screen.' + x.id) + ' ' + t('ux.group.' + groupOf(x.id))).toLowerCase().includes(q));
+      if (!hits.length) results.append(el('li', { className: 'ux-search-none', text: t('ux.searchNone') }));
+      for (const x of hits.slice(0, 8)) { const b = el('button', { type: 'button', text: t('ws.screen.' + x.id) }); b.addEventListener('click', () => go(x.id)); results.append(el('li', {}, b)); }
+    });
+    const search = el('div', { className: 'ux-search' }, el('label', { className: 'sr-only', for: 'ux-search', text: t('ux.search') }), box, results);
+    // quick add: the main step of each new-layout screen the catalog lists; a tap opens that screen with its main form open
+    const adds = shown.filter(x => x.screen.main && x.actions.some(a => a.op === x.screen.main));
+    const quick = el('details', { className: 'ux-quick' }, el('summary', { 'aria-label': t('ux.quickAdd'), text: '+ ' + t('ux.quickAdd') }),
+      el('ul', {}, ...adds.map(x => { const b = el('button', { type: 'button', text: t('ux.main.' + x.screen.main) });
+        b.addEventListener('click', () => { openCards.add(x.screen.main); go(x.screen.id); }); return el('li', {}, b); })));
+    const demo = isDemoEnvironment(row);
+    bar.append(...[where, search, adds.length ? quick : null, row ? el('span', { className: demo ? 'ux-demo' : 'ux-demo ux-unverified', text: t(demo ? 'ws.demoMark' : 'ws.envUnverified') }) : null].filter(Boolean));
+    return bar;
+  }
+  // Five buttons at the bottom on a phone: Today, Stock, Money, Search, More. A tab whose screens the catalog does not list is not drawn.
+  function bottomBar(shown, s) {
+    const ids = new Set(shown.map(x => x.screen.id)), first = g => MENU.find(([k]) => k === g)?.[1].find(id => ids.has(id));
+    const nav = el('nav', { id: 'ux-bottom', className: 'ux-bottom', 'aria-label': t('ux.bottom') });
+    const tab = (key, active, onClick) => { const b = el('button', { type: 'button', className: active ? 'ux-tab ux-tab-on' : 'ux-tab', 'aria-current': active ? 'page' : null, text: t('ux.tab.' + key) });
+      b.dataset.tab = key; b.addEventListener('click', onClick); nav.append(b); };
+    const groupOf = id => MENU.find(([, xs]) => xs.includes(id))?.[0];
+    for (const [key, g] of [['today', 'today'], ['stock', 'stock'], ['money', 'money']]) { const id = first(g); if (id) tab(key, groupOf(s.id) === g && !menuOpen, () => go(id)); }
+    tab('search', false, () => { const box = host.querySelector?.('#ux-search'); box?.focus?.(); box?.scrollIntoView?.({ block: 'center' }); });
+    tab('more', menuOpen, () => { menuOpen = !menuOpen; render(); });
+    return nav;
+  }
+  // Home (plan UX-1 §5.4): only what the server's reads said, with when they were read; no number is made up ("no data yet" instead of zero).
+  function homeView(shown, row, st) {
+    const box = el('div', { className: 'ux-home' });
+    const facts = [...authority.values()], fresh = st?.date && !Number.isNaN(Date.parse(st.date)) ? fmtInstant(st.date) : null;
+    const card = (label, val, extra) => el('div', { className: 'ux-card' }, el('span', { className: 'ux-card-label', text: label }), el('strong', { className: 'ux-card-value', text: val }), extra ?? null);
+    box.append(el('p', { className: 'ux-hello', text: t('ux.home.hello') }), el('div', { className: 'ux-cards' },
+      card(t('ux.home.business'), row ? row.tenant_name : t('ux.noData'), row ? el('span', { className: 'ws-chip', text: value('tenant_state', row.tenant_state) }) : null),
+      card(t('ux.home.canDo'), facts.length ? String(facts.filter(f => f.allowed).length) : t('ux.noData'))));
+    if (fresh) box.append(el('p', { className: 'ux-fresh' }, el('small', { text: t('ux.home.fresh', { at: fresh }) })));
+    const ids = new Set(shown.map(x => x.screen.id)), jump = id => { const b = el('button', { type: 'button', className: 'ux-jump', text: t('ws.screen.' + id) }); b.dataset.screen = id; b.addEventListener('click', () => go(id)); return b; };
+    const tasks = ['requests', 'reviews'].filter(id => ids.has(id));
+    if (tasks.length) box.append(el('h4', { className: 'ux-h', text: t('ux.home.tasks') }), el('div', { className: 'ux-jumps' }, ...tasks.map(jump)));
+    const groups = menuGroups(shown.map(x => x.screen)).filter(([g]) => g !== 'today');
+    box.append(el('h4', { className: 'ux-h', text: t('ux.home.shortcuts') }), el('div', { className: 'ux-tiles' }, ...groups.map(([g, xs]) => {
+      const b = el('button', { type: 'button', className: 'ux-tile' }, el('strong', { text: t('ux.group.' + g) }), el('small', { text: xs.slice(0, 3).map(x => t('ws.screen.' + x.id)).join(' · ') }));
+      b.dataset.screen = xs[0].id; b.addEventListener('click', () => go(xs[0].id)); return b;
+    })));
+    return box;
+  }
+  // A new-layout screen (plan UX-1 §5.3): count cards from its own read, a list search, one main button, the list, and every other step under "more".
+  function uxScreen(s) {
+    const box = el('div', { className: 'ux-screen', 'data-screen': s.id });
+    if (s.provisional) box.append(el('p', { className: 'ws-provisional', role: 'note' }, el('strong', { text: t('ws.provisionalMark') }), ' ', el('span', { text: t('ws.provisional') })));
+    if (data.get('loading')) box.append(el('p', { 'aria-live': 'polite', text: t('ws.loading') }));
+    const resp = s.read ? data.get(s.read) : undefined, rows = resp?.status === 200 ? resp.body.rows ?? [] : null;
+    box.append(el('div', { className: 'ux-cards' }, ...(s.count ?? []).map(c => el('div', { className: 'ux-card' }, el('span', { className: 'ux-card-label', text: t(c.key) }),
+      el('strong', { className: 'ux-card-value', text: rows && c.rows ? String(rows.filter(c.rows).length) : t('ux.noData') })))));
+    const main = s.actions.find(a => a.op === s.main);
+    const tools = el('div', { className: 'ux-tools' });
+    if (s.read) {
+      const filter = el('input', { id: 'ux-filter', type: 'search', autocomplete: 'off', placeholder: t('ux.filter'), 'aria-label': t('ux.filter') });
+      const none = el('p', { className: 'ux-filter-none', hidden: true, text: t('ux.filterNone') });
+      filter.addEventListener('input', () => {
+        const q = filter.value.trim().toLowerCase(); let n = 0;
+        for (const r of box.querySelectorAll?.('.ws-list > .ws-row') ?? []) { const hit = !q || (r.textContent ?? '').toLowerCase().includes(q); r.hidden = !hit; if (hit) n++; }
+        none.hidden = !q || n > 0;
+      });
+      tools.append(el('label', { className: 'ux-filter' }, el('span', { className: 'sr-only', text: t('ux.filter') }), filter), none);
+    }
+    if (main) tools.append(actionView(main, { ux: true, titleKey: 'ux.main.' + main.op, main: true }));
+    box.append(tools);
+    if (s.read) box.append(listView(s, s.list, resp));
+    else box.append(el('p', { className: 'ws-hold ws-list-pending', role: 'note', text: t(s.pendingRead ? 'ws.explore.listNotLive' : s.listPending ?? 'ux.noData') }));
+    const rest = s.actions.filter(a => a !== main);
+    const more = el('details', { className: 'ux-more', open: openCards.has('more:' + s.id) || rest.some(a => openCards.has(a.op) || results.has(a.op)) || undefined, 'data-card': 'more:' + s.id },
+      el('summary', { text: t('ux.moreActions') }), ...rest.map(a => actionView(a, { ux: true })));
+    if (s.authority?.length) {
+      const facts = s.authority.map(k => authority.get(k)).filter(Boolean);
+      // only how many steps this person may take here: the steps' internal names are not put on the screen (H-18)
+      more.append(el('p', { className: 'ws-authority' }, el('strong', { text: t('ws.yourAuthority', { n: facts.filter(f => f.allowed).length }) })));
+    }
+    if (rest.length || s.authority?.length) box.append(more);
+    return box;
+  }
   function render() {
     if (!lang) return;
     // Each card's open or shut state is read from the screen now, not only from its 'toggle' event: that event is queued, so a redraw that
@@ -800,6 +1026,7 @@ export function mountWorkspace(section, deps = {}) {
     const focused = doc.activeElement, refocus = focused?.tagName === 'BUTTON' && focused.dataset?.screen ? focused.dataset.screen : null;
     host.replaceChildren();
     section.hidden = !conn || !ws;
+    doc.body?.classList?.toggle?.('ux1-on', !section.hidden); // UX-1: the page takes the app layout only while the workspace is shown
     if (section.hidden) return;
     const shown = shownScreens(catalog), cur = current(), st = data.get('status'), row = st?.status === 200 ? st.body.rows?.[0] : null;
     const head = el('div', { className: 'ws-head' }, el('h2', { id: 'ws-title', text: t('ws.title') }));
@@ -810,28 +1037,27 @@ export function mountWorkspace(section, deps = {}) {
     }
     // The screen list is the server's (shownScreens): a screen it does not list is not offered at all.
     const s = cur?.view;
-    const nav = el('select', { id: 'ws-screen', 'aria-label': t('ws.screen') }, ...['B02', 'B03', 'B04'].map(g => {
-      const items = shown.map(x => x.screen).filter(x => x.group === g);
-      return items.length ? el('optgroup', { label: t('ws.group.' + g) }, ...items.map(x => el('option', { value: x.id, text: t('ws.screen.' + x.id), selected: x.id === s?.id }))) : null;
-    }).filter(Boolean));
+    const groups = menuGroups(shown.map(x => x.screen)); // UX-1 §5.2: the box and the menu show the same task groups, in the same order
+    const nav = el('select', { id: 'ws-screen', 'aria-label': t('ws.screen') }, ...groups.map(([g, items]) =>
+      el('optgroup', { label: t('ux.group.' + g) }, ...items.map(x => el('option', { value: x.id, text: t('ws.screen.' + x.id), selected: x.id === s?.id })))));
     nav.addEventListener('change', () => { screenId = nav.value; void load(); });
-    head.append(el('label', { className: 'ws-field', for: 'ws-screen' }, el('span', { text: t('ws.screen') }), nav));
+    head.append(el('label', { className: 'ws-field ws-crumb', for: 'ws-screen' }, el('span', { text: s ? t('ux.group.' + (groups.find(([, xs]) => xs.some(x => x.id === s.id))?.[0] ?? 'other')) : t('ws.screen') }), nav));
+    if (s) host.append(topBar(shown, s, row));
     host.append(head);
     // Owner 17 Dec ("জাস্ট একটা পেজ"): the same list as the Screen box, each screen its own button, grouped as in the box, so every listed
     // screen can be seen and opened in one tap. Only what the server's catalog lists; nothing before a valid catalog.
     if (s) {
       const buttons = [];
-      const menu = el('nav', { id: 'ws-menu', className: 'ws-menu', 'aria-label': t('ws.screenMenu') }, ...['B02', 'B03', 'B04'].map(g => {
-        const items = shown.map(x => x.screen).filter(x => x.group === g);
-        return items.length ? el('div', { className: 'ws-menu-group' }, el('span', { className: 'ws-menu-label', text: t('ws.group.' + g) }), ...items.map(x => {
+      const menu = el('nav', { id: 'ws-menu', className: menuOpen ? 'ws-menu ws-menu-open' : 'ws-menu', 'aria-label': t('ws.screenMenu') }, ...groups.map(([g, items]) => {
+        return el('div', { className: 'ws-menu-group' }, el('span', { className: 'ws-menu-label', text: t('ux.group.' + g) }), ...items.map(x => {
           const b = el('button', { type: 'button', className: x.id === s.id ? 'ws-menu-item ws-menu-current' : 'ws-menu-item', text: t('ws.screen.' + x.id), 'aria-current': x.id === s.id ? 'page' : null });
           b.dataset.screen = x.id; buttons.push(b);
           // the screen already shown is not loaded again (as choosing the same option in the box changes nothing)
-          b.addEventListener('click', () => { if (x.id === s.id) return; screenId = x.id; void load(); });
+          b.addEventListener('click', () => { menuOpen = false; if (x.id === s.id) { render(); return; } screenId = x.id; void load(); });
           return b;
-        })) : null;
-      }).filter(Boolean));
-      host.append(menu);
+        }));
+      }));
+      host.append(menu, bottomBar(shown, s));
       if (refocus) buttons.find(b => b.dataset.screen === refocus)?.focus();
     }
     if (!online) host.append(el('p', { className: 'ws-offline', role: 'note', 'aria-live': 'polite', text: t('ws.offline') }));
@@ -857,6 +1083,8 @@ export function mountWorkspace(section, deps = {}) {
       return;
     }
     host.append(el('h3', { text: t('ws.screen.' + s.id) }), el('p', { className: 'ws-intro', text: t('ws.intro.' + s.id) }));
+    if (s.id === 'overview') host.append(homeView(shown, row, st));
+    if (s.ux) { host.append(uxScreen(s)); return; }
     // PROVISIONAL: built on writers that are not on canonical yet (B04); said on the screen, never hidden.
     if (s.provisional) host.append(el('p', { className: 'ws-provisional', role: 'note' }, el('strong', { text: t('ws.provisionalMark') }), ' ', el('span', { text: t('ws.provisional') })));
     if (s.link) { host.append(el('p', {}, el('a', { href: s.link, text: t('ws.open.' + s.id) }))); return; }
@@ -873,6 +1101,10 @@ export function mountWorkspace(section, deps = {}) {
     if (s.lookup && !data.get('loading')) host.append(lookupView(s.lookup));
     const resp = s.read ? data.get(s.read) : undefined;
     if (s.read) host.append(listView(s, s.list, resp));
+    if (s.pendingRead) {
+      host.append(el('p', { className: 'ws-hold ws-list-pending', role: 'note', text: t('ws.explore.listNotLive') }));
+      for (const x of [s.list, ...(s.extraLists ?? [])]) { const acts = sampleActions(x); if (acts.length) host.append(...acts); }
+    }
     if (s.read && (!resp || resp.status === 200))
       for (const x of s.extraLists ?? []) { host.append(el('h4', { className: 'ws-subhead', text: t(x.heading) })); host.append(listView(s, x, resp)); }
     if (s.actions?.length) { host.append(el('h4', { className: 'ws-subhead', text: t('ws.actions') })); for (const a of s.actions) host.append(actionView(a)); }

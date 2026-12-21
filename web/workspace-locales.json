@@ -7274,6 +7274,596 @@
    "EN": "The workspace is suspended",
    "BN": "ওয়ার্কস্পেস সাসপেন্ড করা আছে",
    "ENG_BNG": "Workspace Suspend করা আছে"
+  },
+  "ws.explore.why": {
+   "type": "label",
+   "terms": [],
+   "EN": "Why:",
+   "BN": "কেন:",
+   "ENG_BNG": "কেন:"
+  },
+  "ws.explore.when": {
+   "type": "label",
+   "terms": [],
+   "EN": "When it opens:",
+   "BN": "কবে চালু হবে:",
+   "ENG_BNG": "কবে চালু হবে:"
+  },
+  "ws.explore.notDeployed": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step is built, but its database part is not installed in this preview yet.",
+   "BN": "এই কাজের কোড তৈরি আছে, কিন্তু এর ডেটাবেসের অংশ এই প্রিভিউতে এখনো বসানো হয়নি।",
+   "ENG_BNG": "এই কাজের code তৈরি আছে, কিন্তু এর database-এর অংশ এই preview-তে এখনো বসানো হয়নি।"
+  },
+  "ws.explore.realOnly": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step runs only for a real business. The preview is a demo, so it does not run here.",
+   "BN": "এই কাজ শুধু আসল ব্যবসায় চলে। প্রিভিউ একটা ডেমো, তাই এখানে চলে না।",
+   "ENG_BNG": "এই কাজ শুধু আসল business-এ চলে। Preview একটা demo, তাই এখানে চলে না।"
+  },
+  "ws.explore.unlock.HELD": {
+   "type": "message",
+   "terms": [],
+   "EN": "When the rule for this step is decided, and its code passes checks and tests and is installed in the preview.",
+   "BN": "এই ধাপের নিয়ম ঠিক হলে, আর তার কোড যাচাই ও পরীক্ষা পেরিয়ে প্রিভিউতে বসানো হলে।",
+   "ENG_BNG": "এই ধাপের নিয়ম ঠিক হলে, আর তার code যাচাই ও test পেরিয়ে preview-তে বসানো হলে।"
+  },
+  "ws.explore.unlock.NOT_DEPLOYED": {
+   "type": "message",
+   "terms": [],
+   "EN": "When its database part (migration) is installed in this preview.",
+   "BN": "এর ডেটাবেসের অংশ (মাইগ্রেশন) এই প্রিভিউতে বসানো হলে।",
+   "ENG_BNG": "এর database-এর অংশ (migration) এই preview-তে বসানো হলে।"
+  },
+  "ws.explore.unlock.REAL_ONLY": {
+   "type": "message",
+   "terms": [],
+   "EN": "When the real business environment is set up; it runs there.",
+   "BN": "আসল ব্যবসার পরিবেশ তৈরি হলে, সেখানে চলবে।",
+   "ENG_BNG": "আসল business-এর environment তৈরি হলে, সেখানে চলবে।"
+  },
+  "ws.explore.tryIt": {
+   "type": "message",
+   "terms": [],
+   "EN": "You can fill this form and press the button. The server will answer; nothing will be written.",
+   "BN": "ফর্মটা পূরণ করে বোতাম চাপতে পারেন। সার্ভার উত্তর দেবে, কিছুই লেখা হবে না।",
+   "ENG_BNG": "Form-টা পূরণ করে button চাপতে পারেন। Server উত্তর দেবে, কিছুই লেখা হবে না।"
+  },
+  "ws.explore.listNotLive": {
+   "type": "message",
+   "terms": [],
+   "EN": "This list is not open in this preview yet, so it has no rows. The forms of its steps are below.",
+   "BN": "এই তালিকা এই প্রিভিউতে এখনো চালু হয়নি, তাই এতে কোনো সারি নেই। এর কাজগুলোর ফর্ম নিচে আছে।",
+   "ENG_BNG": "এই list এই preview-তে এখনো চালু হয়নি, তাই এতে কোনো row নেই। এর কাজগুলোর form নিচে আছে।"
+  },
+  "ws.explore.rowSample": {
+   "type": "message",
+   "terms": [],
+   "EN": "These steps act on one row of the list. With no row, the server will turn the form back.",
+   "BN": "এই কাজগুলো তালিকার একটা সারির উপর হয়। কোনো সারি না থাকলে সার্ভার ফর্মটা ফিরিয়ে দেবে।",
+   "ENG_BNG": "এই কাজগুলো list-এর একটা row-এর উপর হয়। কোনো row না থাকলে server form-টা ফিরিয়ে দেবে।"
+  },
+  "ws.hold.NOT_RELEASED": {
+   "type": "message",
+   "terms": [],
+   "EN": "This step is not open in this preview yet.",
+   "BN": "এই কাজ এই প্রিভিউতে এখনো চালু হয়নি।",
+   "ENG_BNG": "এই কাজ এই preview-তে এখনো চালু হয়নি।"
+  },
+  "ux.search": {
+   "type": "label",
+   "terms": [],
+   "EN": "Search",
+   "BN": "খুঁজুন",
+   "ENG_BNG": "Search"
+  },
+  "ux.searchHint": {
+   "type": "label",
+   "terms": [],
+   "EN": "Type a screen name",
+   "BN": "স্ক্রিনের নাম লিখুন",
+   "ENG_BNG": "Screen-এর নাম লিখুন"
+  },
+  "ux.searchNone": {
+   "type": "label",
+   "terms": [],
+   "EN": "Nothing matches",
+   "BN": "কিছু মেলেনি",
+   "ENG_BNG": "কিছু Match হয়নি"
+  },
+  "ux.quickAdd": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quick add",
+   "BN": "দ্রুত যোগ",
+   "ENG_BNG": "Quick Add"
+  },
+  "ux.menu": {
+   "type": "label",
+   "terms": [],
+   "EN": "Menu",
+   "BN": "মেনু",
+   "ENG_BNG": "Menu"
+  },
+  "ux.close": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close",
+   "BN": "বন্ধ",
+   "ENG_BNG": "Close"
+  },
+  "ux.more": {
+   "type": "label",
+   "terms": [],
+   "EN": "More",
+   "BN": "আরও",
+   "ENG_BNG": "আরও · More"
+  },
+  "ux.bottom": {
+   "type": "label",
+   "terms": [],
+   "EN": "Main menu",
+   "BN": "প্রধান মেনু",
+   "ENG_BNG": "Main Menu"
+  },
+  "ux.tab.today": {
+   "type": "label",
+   "terms": [],
+   "EN": "Today",
+   "BN": "আজ",
+   "ENG_BNG": "আজ · Today"
+  },
+  "ux.tab.stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock",
+   "BN": "স্টক",
+   "ENG_BNG": "Stock"
+  },
+  "ux.tab.money": {
+   "type": "label",
+   "terms": [],
+   "EN": "Money",
+   "BN": "টাকা",
+   "ENG_BNG": "টাকা · Money"
+  },
+  "ux.tab.search": {
+   "type": "label",
+   "terms": [],
+   "EN": "Search",
+   "BN": "খোঁজা",
+   "ENG_BNG": "Search"
+  },
+  "ux.tab.more": {
+   "type": "label",
+   "terms": [],
+   "EN": "More",
+   "BN": "আরও",
+   "ENG_BNG": "আরও · More"
+  },
+  "ux.context": {
+   "type": "label",
+   "terms": [],
+   "EN": "Where you are working",
+   "BN": "কোথায় কাজ করছেন",
+   "ENG_BNG": "কোথায় কাজ করছেন"
+  },
+  "ux.group.today": {
+   "type": "label",
+   "terms": [],
+   "EN": "Today (home)",
+   "BN": "আজ (হোম)",
+   "ENG_BNG": "আজ · Home"
+  },
+  "ux.group.setup": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business and setup",
+   "BN": "ব্যবসা ও সেটআপ",
+   "ENG_BNG": "Business & Setup"
+  },
+  "ux.group.people": {
+   "type": "label",
+   "terms": [],
+   "EN": "People and permission",
+   "BN": "মানুষ ও পারমিশন",
+   "ENG_BNG": "মানুষ ও Permission"
+  },
+  "ux.group.catalog": {
+   "type": "label",
+   "terms": [],
+   "EN": "Products and parties",
+   "BN": "পণ্য ও পার্টি",
+   "ENG_BNG": "Product ও Party"
+  },
+  "ux.group.buy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Buying",
+   "BN": "কেনা",
+   "ENG_BNG": "কেনা · Purchase"
+  },
+  "ux.group.stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock",
+   "BN": "স্টক",
+   "ENG_BNG": "Stock"
+  },
+  "ux.group.money": {
+   "type": "label",
+   "terms": [],
+   "EN": "Money and accounts",
+   "BN": "টাকা ও হিসাব",
+   "ENG_BNG": "টাকা ও Accounts"
+  },
+  "ux.group.paper": {
+   "type": "label",
+   "terms": [],
+   "EN": "Paper and offline",
+   "BN": "কাগজ ও অফলাইন",
+   "ENG_BNG": "Paper ও Offline"
+  },
+  "ux.group.settings": {
+   "type": "label",
+   "terms": [],
+   "EN": "Settings",
+   "BN": "সেটিংস",
+   "ENG_BNG": "Settings"
+  },
+  "ux.home.title": {
+   "type": "label",
+   "terms": [],
+   "EN": "Today",
+   "BN": "আজ",
+   "ENG_BNG": "আজ · Today"
+  },
+  "ux.home.hello": {
+   "type": "message",
+   "terms": [],
+   "EN": "Start today's work from here.",
+   "BN": "আজকের কাজ এখান থেকে শুরু করুন।",
+   "ENG_BNG": "আজকের কাজ এখান থেকে Start করুন।"
+  },
+  "ux.home.business": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business",
+   "BN": "ব্যবসা",
+   "ENG_BNG": "Business"
+  },
+  "ux.home.canDo": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actions you can take",
+   "BN": "আপনি যে কাজগুলো করতে পারেন",
+   "ENG_BNG": "আপনি যে কাজগুলো করতে পারেন"
+  },
+  "ux.home.tasks": {
+   "type": "label",
+   "terms": [],
+   "EN": "Your tasks",
+   "BN": "আপনার কাজের তালিকা",
+   "ENG_BNG": "আপনার Task List"
+  },
+  "ux.home.shortcuts": {
+   "type": "label",
+   "terms": [],
+   "EN": "Where to go",
+   "BN": "কোন দিকে যাবেন",
+   "ENG_BNG": "কোন দিকে যাবেন"
+  },
+  "ux.home.fresh": {
+   "type": "message",
+   "terms": [],
+   "EN": "Data read at: {at}",
+   "BN": "তথ্য দেখা হয়েছে: {at}",
+   "ENG_BNG": "Data দেখা হয়েছে: {at}",
+   "params": {
+    "at": "text"
+   }
+  },
+  "ux.noData": {
+   "type": "label",
+   "terms": [],
+   "EN": "No data yet",
+   "BN": "এখনো তথ্য নেই",
+   "ENG_BNG": "এখনো Data নেই"
+  },
+  "ux.count.items": {
+   "type": "label",
+   "terms": [],
+   "EN": "Items in total",
+   "BN": "মোট আইটেম",
+   "ENG_BNG": "মোট Item"
+  },
+  "ux.count.active": {
+   "type": "label",
+   "terms": [],
+   "EN": "Active",
+   "BN": "চালু আছে",
+   "ENG_BNG": "Active আছে"
+  },
+  "ux.count.stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Items in stock",
+   "BN": "স্টকে থাকা আইটেম",
+   "ENG_BNG": "Stock-এ থাকা Item"
+  },
+  "ux.count.reserved": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set aside",
+   "BN": "আলাদা রাখা",
+   "ENG_BNG": "Reserved"
+  },
+  "ux.filter": {
+   "type": "label",
+   "terms": [],
+   "EN": "Search the list",
+   "BN": "তালিকায় খুঁজুন",
+   "ENG_BNG": "List-এ Search করুন"
+  },
+  "ux.filterNone": {
+   "type": "label",
+   "terms": [],
+   "EN": "Nothing in the list matches",
+   "BN": "এই খোঁজায় কিছু মেলেনি",
+   "ENG_BNG": "এই Search-এ কিছু Match হয়নি"
+  },
+  "ux.main.register_item": {
+   "type": "label",
+   "terms": [],
+   "EN": "New item",
+   "BN": "নতুন আইটেম",
+   "ENG_BNG": "নতুন Item"
+  },
+  "ux.main.b04_reserve_stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Set stock aside",
+   "BN": "স্টক আলাদা রাখুন",
+   "ENG_BNG": "Stock Reserve করুন"
+  },
+  "ux.moreActions": {
+   "type": "label",
+   "terms": [],
+   "EN": "More actions",
+   "BN": "আরও কাজ",
+   "ENG_BNG": "আরও Action"
+  },
+  "ux.stockListPending": {
+   "type": "message",
+   "terms": [],
+   "EN": "The stock list cannot be shown in this preview yet. It needs a new read, which comes as its own piece of work.",
+   "BN": "স্টকের তালিকা এই প্রিভিউতে এখনো দেখা যায় না। এটা দেখাতে নতুন একটা পড়ার ব্যবস্থা লাগবে, সেটা আলাদা কাজ হিসেবে আসবে।",
+   "ENG_BNG": "Stock List এই Preview-তে এখনো দেখা যায় না। এটা দেখাতে নতুন একটা Read লাগবে, সেটা আলাদা কাজ হিসেবে আসবে।"
+  },
+  "ux.formGroup.CONTEXT_READBACK": {
+   "type": "label",
+   "terms": [],
+   "EN": "Where and what",
+   "BN": "কোথায় ও কী নিয়ে",
+   "ENG_BNG": "কোথায় ও কী নিয়ে"
+  },
+  "ux.formGroup.REQUIRED_INPUT": {
+   "type": "label",
+   "terms": [],
+   "EN": "Required",
+   "BN": "যা দিতেই হবে",
+   "ENG_BNG": "যা দিতেই হবে · Required"
+  },
+  "ux.formGroup.CONDITIONAL_INPUT": {
+   "type": "label",
+   "terms": [],
+   "EN": "If needed",
+   "BN": "দরকার হলে",
+   "ENG_BNG": "দরকার হলে · If needed"
+  },
+  "ux.formGroup.OPTIONAL_DETAILS": {
+   "type": "label",
+   "terms": [],
+   "EN": "Optional details",
+   "BN": "চাইলে আরও তথ্য",
+   "ENG_BNG": "চাইলে আরও Details"
+  },
+  "ux.formGroup.REVIEW_EVIDENCE": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reason and evidence",
+   "BN": "কারণ ও প্রমাণ",
+   "ENG_BNG": "কারণ ও Evidence"
+  },
+  "ux.formGroup.LINE_EDITOR": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lines",
+   "BN": "তালিকা",
+   "ENG_BNG": "List"
+  },
+  "ux.optionalLater": {
+   "type": "message",
+   "terms": [],
+   "EN": "Other names and variants (colour, size) are not part of this form; they are added separately under \"More actions\" once the item exists.",
+   "BN": "নাম ছাড়া আর কোনো ডাক নাম বা ধরন (রং, মাপ) এই ফর্মে নয়; আইটেম তৈরি হওয়ার পর \"আরও কাজ\"-এ আলাদা করে যোগ হয়।",
+   "ENG_BNG": "নাম ছাড়া অন্য Alias বা Variant (রং, মাপ) এই Form-এ নয়; Item তৈরি হওয়ার পর \"আরও Action\"-এ আলাদা করে যোগ হয়।"
+  },
+  "ux.info": {
+   "type": "label",
+   "terms": [],
+   "EN": "About this field",
+   "BN": "এই ঘরের ব্যাখ্যা",
+   "ENG_BNG": "এই Field-এর ব্যাখ্যা"
+  },
+  "ux.infoCode": {
+   "type": "message",
+   "terms": [],
+   "EN": "Internal reference (for support): {ref}",
+   "BN": "ভেতরের রেফারেন্স (সাপোর্টের জন্য): {ref}",
+   "ENG_BNG": "ভেতরের Reference (Support-এর জন্য): {ref}",
+   "params": {
+    "ref": "text"
+   }
+  },
+  "ws.field.qty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Quantity",
+   "BN": "পরিমাণ",
+   "ENG_BNG": "Quantity · পরিমাণ"
+  },
+  "ws.field.lot_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Lot",
+   "BN": "লট",
+   "ENG_BNG": "Lot"
+  },
+  "ws.field.serial_ids": {
+   "type": "label",
+   "terms": [],
+   "EN": "Serial numbers",
+   "BN": "সিরিয়াল নম্বর",
+   "ENG_BNG": "Serial Number"
+  },
+  "ws.field.reservation_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Which reservation",
+   "BN": "কোন আলাদা রাখা স্টক",
+   "ENG_BNG": "কোন Reservation"
+  },
+  "ws.field.movement_id": {
+   "type": "label",
+   "terms": [],
+   "EN": "Which stock movement",
+   "BN": "কোন স্টক চলাচল",
+   "ENG_BNG": "কোন Stock Movement"
+  },
+  "ws.field.disposition_kind": {
+   "type": "label",
+   "terms": [],
+   "EN": "What is done with it",
+   "BN": "কী করা হবে",
+   "ENG_BNG": "কী করা হবে · Disposition"
+  },
+  "ws.field.successor_ref": {
+   "type": "label",
+   "terms": [],
+   "EN": "Replaced by",
+   "BN": "এর বদলে কোনটা",
+   "ENG_BNG": "এর বদলে কোনটা · Successor"
+  },
+  "ws.field.alias": {
+   "type": "label",
+   "terms": [],
+   "EN": "Other name",
+   "BN": "আরেক নাম",
+   "ENG_BNG": "Alias · আরেক নাম"
+  },
+  "ws.field.variant_attributes": {
+   "type": "label",
+   "terms": [],
+   "EN": "Variant (colour, size…)",
+   "BN": "ধরন (রং, মাপ…)",
+   "ENG_BNG": "Variant (রং, মাপ…)"
+  },
+  "ux.infoText.item_name": {
+   "type": "message",
+   "terms": [],
+   "EN": "The item's name as it is called in the shop. Lists and search show this name.",
+   "BN": "আইটেমের নাম, যেমন দোকানে ডাকা হয়। তালিকা আর খোঁজায় এই নাম দেখাবে।",
+   "ENG_BNG": "Item-এর নাম, যেমন দোকানে ডাকা হয়। List আর Search-এ এই নাম দেখাবে।"
+  },
+  "ux.infoText.item_kind": {
+   "type": "message",
+   "terms": [],
+   "EN": "What kind of item: goods for sale, raw material or a service. Accounting and stock rules follow it.",
+   "BN": "আইটেম কী ধরনের: যেমন বিক্রির পণ্য, কাঁচামাল বা সেবা। পরে হিসাব আর স্টকের নিয়ম এর ওপর চলে।",
+   "ENG_BNG": "Item কী ধরনের: যেমন বিক্রির Product, কাঁচামাল বা Service। পরে হিসাব আর Stock-এর নিয়ম এর ওপর চলে।"
+  },
+  "ux.infoText.base_uom_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "The unit the item is counted in, such as piece or kg. Stock is kept in this unit.",
+   "BN": "যে এককে আইটেম গোনা হয়, যেমন পিস বা কেজি। একবার ঠিক হলে স্টক এই এককে থাকে।",
+   "ENG_BNG": "যে Unit-এ Item গোনা হয়, যেমন Piece বা KG। একবার ঠিক হলে Stock এই Unit-এ থাকে।"
+  },
+  "ux.infoText.item_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Which item. Pick it from the list.",
+   "BN": "কোন আইটেম। তালিকা থেকে বেছে নিন।",
+   "ENG_BNG": "কোন Item। List থেকে বেছে নিন।"
+  },
+  "ux.infoText.location_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Where the stock is: store or shelf.",
+   "BN": "স্টক কোথায় আছে: গুদাম বা তাক।",
+   "ENG_BNG": "Stock কোথায় আছে: Warehouse বা Shelf।"
+  },
+  "ux.infoText.qty": {
+   "type": "message",
+   "terms": [],
+   "EN": "How much, in the item's own unit.",
+   "BN": "কতটা। আইটেমের নিজের এককে লিখুন।",
+   "ENG_BNG": "কতটা। Item-এর নিজের Unit-এ লিখুন।"
+  },
+  "ux.infoText.purpose_ref": {
+   "type": "message",
+   "terms": [],
+   "EN": "Why it is set aside: for which order or job.",
+   "BN": "কেন আলাদা রাখছেন: যেমন কোন অর্ডার বা কাজের জন্য।",
+   "ENG_BNG": "কেন Reserve করছেন: যেমন কোন Order বা কাজের জন্য।"
+  },
+  "ux.infoText.reason": {
+   "type": "message",
+   "terms": [],
+   "EN": "Why, in plain words. Reviewers see it later.",
+   "BN": "কেন করছেন, সহজ কথায়। পরে রিভিউতে এটা দেখা যায়।",
+   "ENG_BNG": "কেন করছেন, সহজ কথায়। পরে Review-তে এটা দেখা যায়।"
+  },
+  "ux.infoText.reservation_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Which reservation to release.",
+   "BN": "কোন আলাদা রাখা স্টক ছেড়ে দেবেন।",
+   "ENG_BNG": "কোন Reservation ছেড়ে দেবেন।"
+  },
+  "ux.infoText.movement_id": {
+   "type": "message",
+   "terms": [],
+   "EN": "Which movement to reverse. The original stays; a reversing one is written.",
+   "BN": "কোন স্টক চলাচল উল্টাবেন। আসল চলাচল মুছে যায় না, উল্টো একটা লেখা হয়।",
+   "ENG_BNG": "কোন Stock Movement Reverse করবেন। আসলটা মুছে যায় না, উল্টো একটা লেখা হয়।"
+  },
+  "ux.infoText.disposition_kind": {
+   "type": "message",
+   "terms": [],
+   "EN": "Scrap, return or something else.",
+   "BN": "নষ্ট, ফেরত বা অন্য কী করা হবে।",
+   "ENG_BNG": "নষ্ট, ফেরত বা অন্য কী করা হবে।"
+  },
+  "ux.group.other": {
+   "type": "label",
+   "terms": [],
+   "EN": "Other",
+   "BN": "অন্যান্য",
+   "ENG_BNG": "Others · অন্যান্য"
+  },
+  "ux.infoGeneric": {
+   "type": "message",
+   "terms": [],
+   "params": {
+    "field": "text"
+   },
+   "EN": "Fill in {field}. The server checks it again.",
+   "BN": "এখানে {field} দিন। সার্ভার আবার যাচাই করবে।",
+   "ENG_BNG": "এখানে {field} দিন। Server আবার Check করবে।"
   }
  }
 }

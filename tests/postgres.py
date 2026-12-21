@@ -594,7 +594,7 @@ def run_suite(socket_dir):
         # B03 slices (MC04 ruling 1yIAjyfw section 8: 058-064, one PR each, in order). Each merged slice suite runs on its own throwaway database
         # migrated through the whole chain and must pass (receipt key b03_<slice>_postgres). A slice's suite is listed here in the PR that adds its migration.
         b03_slices = {}
-        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs'), ('hw1', 'tests/b03-hw1-postgres.mjs'), ('hw2', 'tests/b03-hw2-postgres.mjs'), ('hw3', 'tests/b03-hw3-postgres.mjs'), ('hw4', 'tests/b03-hw4-postgres.mjs'), ('hw5', 'tests/b03-hw5-postgres.mjs'), ('hw6', 'tests/b03-hw6-postgres.mjs'), ('tr001', 'tests/b03-tr001-postgres.mjs'), ('s4w', 'tests/b03-s4w-postgres.mjs'), ('c21ne', 'tests/b03-c21ne-postgres.mjs'), ('c21ff', 'tests/b03-c21ff-postgres.mjs')):
+        for b03_slice, b03_suite in (('s1', 'tests/b03-s1-postgres.mjs'), ('s1r', 'tests/b03-s1r-postgres.mjs'), ('s2', 'tests/b03-s2-postgres.mjs'), ('s3a', 'tests/b03-s3a-postgres.mjs'), ('s3b', 'tests/b03-s3b-postgres.mjs'), ('s4', 'tests/b03-s4-postgres.mjs'), ('s5', 'tests/b03-s5-postgres.mjs'), ('exit', 'tests/b03-exit-postgres.mjs'), ('hw1', 'tests/b03-hw1-postgres.mjs'), ('hw2', 'tests/b03-hw2-postgres.mjs'), ('hw3', 'tests/b03-hw3-postgres.mjs'), ('hw4', 'tests/b03-hw4-postgres.mjs'), ('hw5', 'tests/b03-hw5-postgres.mjs'), ('hw6', 'tests/b03-hw6-postgres.mjs'), ('tr001', 'tests/b03-tr001-postgres.mjs'), ('s4w', 'tests/b03-s4w-postgres.mjs'), ('c21ne', 'tests/b03-c21ne-postgres.mjs'), ('c21ff', 'tests/b03-c21ff-postgres.mjs'), ('d37', 'tests/b03-d37-postgres.mjs'), ('c168', 'tests/b03-c168-postgres.mjs')):
             b03_db = 'b03_' + b03_slice
             psql(f'CREATE DATABASE {b03_db}'); psql(migration, db=b03_db)
             b03_run = subprocess.run(['node', str(root/b03_suite), 'local', str(socket_dir), b03_db], capture_output=True, text=True, env=fixture_env)
@@ -682,6 +682,75 @@ def run_suite(socket_dir):
             b04_slices[f'b04_{b04_slice}_cases'] = {k: v.get('status') for k, v in sorted(b04_out.get('tests', {}).items())}
             assert b04_slices[f'b04_{b04_slice}_cases'] and all(v in ('PASS', 'NOT_RUN') for v in b04_slices[f'b04_{b04_slice}_cases'].values()), (b04_slice, b04_slices[f'b04_{b04_slice}_cases'])
             psql(f'DROP DATABASE {b04_db} WITH (FORCE)')
+        # H-2.1 hosted demo marker (migration 107; CORE10 control H-13.1..H-13.3 as cut by the Owner's H-13.5; design docs/H-2.1_DEMO_MARKER_DESIGN.md
+        # section 6). The suite runs its T15 local case on its own throwaway database here, migrated through the whole chain, and starts its own
+        # two hosted-shape throwaway clusters (A, B) on this same pinned image. Receipt key h21_demo_marker_postgres: every case PASS or NOT_RUN,
+        # each NOT_RUN with a named re-entry; the case map is pinned by tools/b02_gates.py. The database is dropped once recorded.
+        psql('CREATE DATABASE h21_demo_marker'); psql(migration, db='h21_demo_marker')
+        h21_run = subprocess.run(['node', str(root/'tests/h21-demo-marker-postgres.mjs'), 'local', str(socket_dir), 'h21_demo_marker', str(image)], capture_output=True, text=True, env=fixture_env)
+        h21_out = json.loads(h21_run.stdout) if h21_run.stdout.strip().startswith('{') else {}
+        assert h21_run.returncode == 0 and h21_out.get('h21_demo_marker_postgres') == 'pass', (h21_out.get('failed'), {
+            k: v.get('failed') for k, v in sorted(h21_out.get('tests', {}).items()) if v.get('status') not in ('PASS', 'NOT_RUN')}, h21_run.stderr[-2000:])
+        h21_demo_marker = {'h21_demo_marker_postgres': 'pass', 'h21_demo_marker_cases': {k: v.get('status') for k, v in sorted(h21_out.get('tests', {}).items())},
+                           'h21_demo_marker_not_run': {k: v.get('observed', {}).get('not_run_reentry') for k, v in sorted(h21_out.get('tests', {}).items()) if v.get('status') == 'NOT_RUN'}}
+        assert h21_demo_marker['h21_demo_marker_cases'] and all(v in ('PASS', 'NOT_RUN') for v in h21_demo_marker['h21_demo_marker_cases'].values()), h21_demo_marker
+        assert all(isinstance(v, list) and v for v in h21_demo_marker['h21_demo_marker_not_run'].values()), ('NOT_RUN without a named re-entry', h21_demo_marker)
+        psql('DROP DATABASE h21_demo_marker WITH (FORCE)')
+        # H-13.5 preview setup actions (migration 108, issue #104; K-3 slice B04-H135-SETUP-ACTIONS). The suite's database is migrated through
+        # 107 (the same chain as `migration`, as a prefix); the suite seeds the preview shape, proves the defect, applies migrations/108 exactly as
+        # tools/migrate.py does (its bytes, then its ledger row) and proves the fix on the populated database. Receipt key
+        # h135_setup_actions_postgres: every case PASS; the case map is pinned by tools/b02_gates.py. The database is dropped once recorded.
+        psql('CREATE DATABASE h135_setup_actions'); psql(migration_through(107), db='h135_setup_actions')
+        h135_run = subprocess.run(['node', str(root/'tests/h135-setup-actions-postgres.mjs'), str(socket_dir), 'h135_setup_actions'], capture_output=True, text=True, env=fixture_env)
+        h135_out = json.loads(h135_run.stdout) if h135_run.stdout.strip().startswith('{') else {}
+        assert h135_run.returncode == 0 and h135_out.get('h135_setup_actions_postgres') == 'pass', (h135_out.get('failed'), {
+            k: v.get('failed') for k, v in sorted(h135_out.get('tests', {}).items()) if v.get('status') != 'PASS'}, h135_run.stderr[-2000:])
+        h135_setup_actions = {'h135_setup_actions_postgres': 'pass', 'h135_setup_actions_cases': {k: v.get('status') for k, v in sorted(h135_out.get('tests', {}).items())}}
+        psql('DROP DATABASE h135_setup_actions WITH (FORCE)')
+        # H-13.5 preview Owner bootstrap (deploy/supabase/preview/bootstrap-owner.sql rendered by render_preview.py, its read-only readback through
+        # deploy/supabase/readonly-query.mjs; CORE10 control H-13.5 as cut by the Owner 2026-12-18 19:22, Lead decisions G-15.1). The suite runs on
+        # its own throwaway database here, migrated through the whole chain, as a hosted-shaped non-superuser migration owner it creates and drops,
+        # with a copy of that database for the new-principal path that it drops itself; its case group A (the arming unit arm-demo.sql, the batch
+        # 105-108 and the bootstrap on the armed database) starts its own hosted-shape throwaway cluster on this same pinned image. Receipt key
+        # preview_bootstrap_postgres: every case PASS (A2..A5 included: 107 and 108 are in the tree); the case map is pinned by
+        # tools/b02_gates.py. The database is dropped once recorded.
+        psql('CREATE DATABASE preview_bootstrap'); psql(migration, db='preview_bootstrap')
+        pv_run = subprocess.run(['node', str(root/'tests/preview-bootstrap-postgres.mjs'), 'local', str(socket_dir), 'preview_bootstrap', str(image)], capture_output=True, text=True, env=fixture_env)
+        pv_out = json.loads(pv_run.stdout) if pv_run.stdout.strip().startswith('{') else {}
+        assert pv_run.returncode == 0 and pv_out.get('preview_bootstrap_postgres') == 'pass', (pv_out.get('failed'), {
+            k: v.get('failed') for k, v in sorted(pv_out.get('tests', {}).items()) if isinstance(v, dict) and v.get('status') not in (None, 'PASS', 'NOT_RUN')}, pv_run.stderr[-2000:])
+        pv_cases = {k: v['status'] for k, v in sorted(pv_out.get('tests', {}).items()) if isinstance(v, dict) and 'status' in v}
+        preview_bootstrap = {'preview_bootstrap_postgres': 'pass', 'preview_bootstrap_cases': pv_cases,
+                             'preview_bootstrap_not_run': {k: pv_out['tests'][k].get('observed', {}).get('not_run_reentry') for k, v in pv_cases.items() if v == 'NOT_RUN'}}
+        assert pv_cases and all(v in ('PASS', 'NOT_RUN') for v in pv_cases.values()), preview_bootstrap
+        assert all(isinstance(v, list) and v for v in preview_bootstrap['preview_bootstrap_not_run'].values()), ('NOT_RUN without a named re-entry', preview_bootstrap)
+        psql('DROP DATABASE preview_bootstrap WITH (FORCE)')
+        # C045 hard floor of independent review (issue #119; governance/B03.json predecessor_bridge C045, catch-up part "B02 hard floor").
+        # Test-only: no migration. The suite's database is migrated through the whole chain (`migration`, as every other suite), so its pins
+        # apply to every later migration; the suite reads the live catalog, enumerates every table and function that records, writes, approves,
+        # reviews or adopts a review-bound request (and the effect tables of the adoption, platform and held paths), pins each to its floor
+        # role and proves the floor on synthetic data (self-review refused, database-derived quorum, adoption only after full approval on the
+        # e_fixture and DefineFiscalPeriod paths, R-10 observer independence). Receipt key c045_review_floor_census_postgres: every case PASS;
+        # the case map is pinned by tools/b02_gates.py. The suite drops its own login role; the database is dropped once recorded.
+        psql('CREATE DATABASE c045_review_floor_census'); psql(migration, db='c045_review_floor_census')
+        c045_run = subprocess.run(['node', str(root/'tests/b02-c045-review-floor-census-postgres.mjs'), str(socket_dir), 'c045_review_floor_census'], capture_output=True, text=True, env=fixture_env)
+        c045_out = json.loads(c045_run.stdout) if c045_run.stdout.strip().startswith('{') else {}
+        assert c045_run.returncode == 0 and c045_out.get('c045_review_floor_census_postgres') == 'pass', (c045_out.get('failed'), {
+            k: v.get('failed') for k, v in sorted(c045_out.get('tests', {}).items()) if v.get('status') != 'PASS'}, c045_run.stderr[-2000:])
+        c045_review_floor_census = {'c045_review_floor_census_postgres': 'pass', 'c045_review_floor_census_cases': {k: v.get('status') for k, v in sorted(c045_out.get('tests', {}).items())}}
+        psql('DROP DATABASE c045_review_floor_census WITH (FORCE)')
+        # Card #111 temp-schema shadowing (migration 110; K-3 slice SEC-SEARCHPATH-PGTEMP). The suite's database is migrated through 109 (the same
+        # chain as `migration`, as a prefix); the suite proves on 001..109 that a TEMP-only LOGIN role's temp views shadow the catalogs two of the
+        # seven functions read, applies migrations/110 exactly as tools/migrate.py does (its bytes, then its ledger row) and proves the shadows
+        # are ignored. Receipt key h111_search_path_postgres: every case PASS; the case map is pinned by tools/b02_gates.py. The suite drops its
+        # role; the database is dropped once recorded.
+        psql('CREATE DATABASE h111_search_path'); psql(migration_through(109), db='h111_search_path')
+        h111_run = subprocess.run(['node', str(root/'tests/h111-search-path-postgres.mjs'), str(socket_dir), 'h111_search_path'], capture_output=True, text=True, env=fixture_env)
+        h111_out = json.loads(h111_run.stdout) if h111_run.stdout.strip().startswith('{') else {}
+        assert h111_run.returncode == 0 and h111_out.get('h111_search_path_postgres') == 'pass', (h111_out.get('failed'), {
+            k: v.get('failed') for k, v in sorted(h111_out.get('tests', {}).items()) if v.get('status') != 'PASS'}, h111_run.stderr[-2000:])
+        h111_search_path = {'h111_search_path_postgres': 'pass', 'h111_search_path_cases': {k: v.get('status') for k, v in sorted(h111_out.get('tests', {}).items())}}
+        psql('DROP DATABASE h111_search_path WITH (FORCE)')
         # EG-05 (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1): the exit suite's database, after its injected-fault
         # rollbacks and clean retries, survives a dump WITH owners and a restore with the listed B03 tables (the master, receipt, occurrence,
         # dedup, form, offline and projection rows the writers touch; not every B03 table) equal, no receipt committed and no effect slot,
@@ -717,7 +786,7 @@ def run_suite(socket_dir):
         psql(identity_checks, db='b01_restore')
         restored_contracts = probe(psql, "b01_restore")
         function_owner = function_ownership(psql, root/'migrations')
-        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, site_writer_postgres=site_writer, b03_slices_postgres=b03_slices, b04_slices_postgres=b04_slices, runtime_bound_session=runtime_bound_session, ui_slices=ui_slices, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
+        return dict(function_ownership=function_owner, provider_session=provider_session, authority_chain=authority_chain, legal_entity=['fresh','populated upgrade','populated restore'], root_scope_backend="verified on private Unix socket", native_review_postgres=native_review, owned_provisioning_postgres=owned_provisioning, approval_state_postgres=approval_state, genesis_route_postgres=genesis, lifecycle_postgres=lifecycle, genesis_coordinator_postgres=gcoord, workspace_postgres=workspace, trust_setup_postgres=trust_setup, settings_authority_postgres=settings_authority, settings_workflow_postgres=settings_workflow, runtime_compose=runtime_compose, settings_e2e={'settings_e2e':'pass',**{k:v for k,v in provider_session['settings_e2e'].items() if k not in ('tested','node')}}, restricted_runtime_postgres=restricted_runtime, enforcement_postgres=enforcement, remediation_postgres=remediation, b02_exit_postgres=b02_exit, settings_live_browser=settings_live_browser, trust_anchor_postgres=trust, isolation_guard_postgres=isolation, subject_binding_postgres=subject_binding, quorum_policy_postgres=quorum_policy, support_site_close_postgres=support_site_close, profile_activation_postgres=profile_activation, commercial_lifecycle_postgres=commercial_lifecycle, tenant_suspension_postgres=tenant_suspension, resource_mode_postgres=resource_mode, support_platform_branch_postgres=support_platform_branch, staff_authority_postgres=staff_authority, evidence_verification_postgres=evidence_verification, business_hierarchy_postgres=business_hierarchy, scoped_authority_postgres=scoped_authority, request_lifecycle_postgres=request_lifecycle, capability_method_postgres=capability_method, guards_postgres=guards, configuration_engine_postgres=configuration_engine, effect_basis_postgres=effect_basis, site_writer_postgres=site_writer, b03_slices_postgres=b03_slices, b04_slices_postgres=b04_slices, preview_bootstrap_postgres=preview_bootstrap, c045_review_floor_census_postgres=c045_review_floor_census, h111_search_path_postgres=h111_search_path, h21_demo_marker_postgres=h21_demo_marker, h135_setup_actions_postgres=h135_setup_actions, runtime_bound_session=runtime_bound_session, ui_slices=ui_slices, grant_identity_concurrency=identity_race, grant_graph_concurrency=graph_race, grant_facts=['fresh','populated upgrade','populated restore'], membership=['fresh','populated upgrade','populated restore'], storage_contracts={"fresh": fresh_contracts, "upgrade": upgraded_contracts, "restore": restored_contracts}, leap_second_upgrade_holds=leap_holds, failed_upgrade_preserved=["overlap", "commit", "payload"], concurrent_roots=1, root_contention=root_contention, postgres=psql("SHOW server_version;"),image=image,migrations=expected.splitlines(),checks=['keys before FK','deny direct SQL','forced RLS','cross-tenant FK','typed subject FK','deferred dependency held','atomic rollback','original receipt replay / changed hash / wrong actor','outbox event and receipt occurrence binding','restored forced RLS and function ACL','concurrent migration replay','checksum drift rejection','fresh empty reset','three competing inbox deliveries plus replay','isolated dump restore and replay'])
     finally:
         invoke([*docker,'stop','--time','2',cid])
 if __name__=='__main__':

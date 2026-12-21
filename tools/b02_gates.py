@@ -253,11 +253,11 @@ register('runtime_compose', ['runtime_compose'], {
     'app_role': _eq('42501'), 'lifecycle_routes': _eq({'denied_without_authority': True, 'invalid_rejected': True, 'nothing_effective': True}),
     'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed'),
     # Owner 2026-12-16 ("তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো"; supersedes the M1b P1 preview rule of 2026-12-14): the composed
-    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (71 ops on 23 screens at
-    # this chain; runtime-compose computes the same set independently from pg_proc). Nothing is opened by listing: with no DEMO marker and no
+    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (73 ops on 23 screens at
+    # this chain, after migration 109 adds grant_places and grant_authority_below_root; runtime-compose computes the same set independently from pg_proc). Nothing is opened by listing: with no DEMO marker and no
     # pinned subject key a listed read is refused 'held', a listed command is refused ENVIRONMENT_NOT_DEMO with no receipt, and a step that is
     # not SUPPORTED stays unlisted and refused NOT_RELEASED.
-    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 71, 'screens': 23, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
+    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 73, 'screens': 23, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
 
 # UI-F1 (plan Q02a): the composed runtime binds the caller's token once a subject trust key is pinned; all five cases must pass.
 register('runtime_bound_session', ['ui_f1_runtime_bound_session'], {
@@ -267,7 +267,7 @@ register('runtime_bound_session', ['ui_f1_runtime_bound_session'], {
 # postgres and phone-width browser suites of UI-00, B02-A..B03-B, B02-D..B02-I and UI-002), pinned from the measured run at the Q02b head, and
 # the 4 B04 suites (ui_b04_*, ui_b04s1_*), which run since Q08 deployed their UI-07/UI-13 reads as 101/102, pinned from the measured Q08
 # run. Every case PASS; a dropped, added, failed or downgraded case fails.
-UI_CASES = {"ui_002_browser": {"MC04-UI002-03": "PASS", "MC04-UI002-04": "PASS"}, "ui_002_postgres": {"MC04-UI002-01": "PASS", "MC04-UI002-02": "PASS", "MC04-UI002-03": "PASS"}, "ui_00_browser": {"U0B-01": "PASS", "U0B-02/03": "PASS", "U0B-04": "PASS", "U0B-05": "PASS"}, "ui_00_postgres": {"U0-01": "PASS", "U0-02": "PASS", "U0-03": "PASS", "U0-04": "PASS", "U0-05": "PASS", "U0-06": "PASS"}, "ui_b02a_browser": {"UB-01": "PASS", "UB-02": "PASS", "UB-03": "PASS", "UB-04": "PASS", "UB-05": "PASS"}, "ui_b02a_postgres": {"UA-01": "PASS", "UA-02": "PASS", "UA-03": "PASS", "UA-04": "PASS"}, "ui_b02b_browser": {"UB2-06": "PASS", "UB2-07": "PASS", "UB2-08": "PASS", "UB2-09": "PASS", "UB2-10": "PASS"}, "ui_b02b_postgres": {"UB2-01": "PASS", "UB2-02": "PASS", "UB2-03": "PASS", "UB2-04": "PASS", "UB2-05": "PASS"}, "ui_b02c_browser": {"UC-05": "PASS", "UC-06": "PASS", "UC-07": "PASS", "UC-08": "PASS", "UC-09": "PASS"}, "ui_b02c_postgres": {"UC-01": "PASS", "UC-02": "PASS", "UC-03": "PASS", "UC-04": "PASS"}, "ui_b02d_browser": {"UR-04": "PASS", "UR-05": "PASS", "UR-06": "PASS"}, "ui_b02d_postgres": {"UR-01": "PASS", "UR-02": "PASS", "UR-03": "PASS"}, "ui_b02e_browser": {"UH-05": "PASS", "UH-06": "PASS", "UH-07": "PASS"}, "ui_b02e_postgres": {"UH-01": "PASS", "UH-02": "PASS", "UH-03": "PASS", "UH-04": "PASS"}, "ui_b02f_browser": {"UF-05": "PASS", "UF-06": "PASS", "UF-07": "PASS"}, "ui_b02f_postgres": {"UF-01": "PASS", "UF-02": "PASS", "UF-03": "PASS", "UF-04": "PASS"}, "ui_b02g_browser": {"UG-05": "PASS", "UG-06": "PASS", "UG-07": "PASS"}, "ui_b02g_postgres": {"UG-01": "PASS", "UG-02": "PASS", "UG-03": "PASS", "UG-04": "PASS"}, "ui_b02h_browser": {"UW-05": "PASS", "UW-06": "PASS", "UW-07": "PASS", "UW-08": "PASS"}, "ui_b02h_postgres": {"UW-01": "PASS", "UW-02": "PASS", "UW-03": "PASS", "UW-04": "PASS"}, "ui_b02i_browser": {"MC04-UI001-02": "PASS", "MC04-UI001-03": "PASS", "MC04-UI001-04": "PASS"}, "ui_b02i_postgres": {"UQ-01": "PASS", "UQ-02": "PASS", "UQ-03": "PASS", "UQ-04": "PASS", "UQ-05": "PASS"}, "ui_b03a_browser": {"UD-05": "PASS", "UD-06": "PASS", "UD-07": "PASS", "UD-08": "PASS", "UD-09": "PASS"}, "ui_b03a_postgres": {"UD-01": "PASS", "UD-02": "PASS", "UD-03": "PASS", "UD-04": "PASS"}, "ui_b03b_browser": {"UE-04": "PASS", "UE-05": "PASS", "UE-06": "PASS", "UE-07": "PASS", "UE-08": "PASS"}, "ui_b03b_postgres": {"UE-01": "PASS", "UE-02": "PASS", "UE-03": "PASS"}, "ui_b04_browser": {"UB4-01": "PASS", "UB4-02": "PASS", "UB4-03": "PASS", "UB4-04": "PASS", "UB4-05": "PASS"}, "ui_b04_postgres": {"U4-01": "PASS", "U4-02": "PASS", "U4-03": "PASS", "U4-04": "PASS", "U4-05": "PASS", "U4-06": "PASS", "U4-07": "PASS"}, "ui_b04s1_browser": {"UB1-06": "PASS", "UB1-07": "PASS", "UB1-08": "PASS"}, "ui_b04s1_postgres": {"UB1-01": "PASS", "UB1-02": "PASS", "UB1-03": "PASS", "UB1-04": "PASS", "UB1-05": "PASS"}}
+UI_CASES = {"ui_002_browser": {"MC04-UI002-03": "PASS", "MC04-UI002-04": "PASS"}, "ui_002_postgres": {"MC04-UI002-01": "PASS", "MC04-UI002-02": "PASS", "MC04-UI002-03": "PASS"}, "ui_00_browser": {"U0B-01": "PASS", "U0B-02/03": "PASS", "U0B-04": "PASS", "U0B-05": "PASS"}, "ui_00_postgres": {"U0-01": "PASS", "U0-02": "PASS", "U0-03": "PASS", "U0-04": "PASS", "U0-05": "PASS", "U0-06": "PASS"}, "ui_b02a_browser": {"UB-01": "PASS", "UB-02": "PASS", "UB-03": "PASS", "UB-04": "PASS", "UB-05": "PASS"}, "ui_b02a_postgres": {"UA-01": "PASS", "UA-02": "PASS", "UA-03": "PASS", "UA-04": "PASS", "UA-05": "PASS"}, "ui_b02b_browser": {"UB2-06": "PASS", "UB2-07": "PASS", "UB2-08": "PASS", "UB2-09": "PASS", "UB2-10": "PASS"}, "ui_b02b_postgres": {"UB2-01": "PASS", "UB2-02": "PASS", "UB2-03": "PASS", "UB2-04": "PASS", "UB2-05": "PASS"}, "ui_b02c_browser": {"UC-05": "PASS", "UC-06": "PASS", "UC-07": "PASS", "UC-08": "PASS", "UC-09": "PASS"}, "ui_b02c_postgres": {"UC-01": "PASS", "UC-02": "PASS", "UC-03": "PASS", "UC-04": "PASS"}, "ui_b02d_browser": {"UR-04": "PASS", "UR-05": "PASS", "UR-06": "PASS"}, "ui_b02d_postgres": {"UR-01": "PASS", "UR-02": "PASS", "UR-03": "PASS"}, "ui_b02e_browser": {"UH-05": "PASS", "UH-06": "PASS", "UH-07": "PASS"}, "ui_b02e_postgres": {"UH-01": "PASS", "UH-02": "PASS", "UH-03": "PASS", "UH-04": "PASS"}, "ui_b02f_browser": {"UF-05": "PASS", "UF-06": "PASS", "UF-07": "PASS"}, "ui_b02f_postgres": {"UF-01": "PASS", "UF-02": "PASS", "UF-03": "PASS", "UF-04": "PASS"}, "ui_b02g_browser": {"UG-05": "PASS", "UG-06": "PASS", "UG-07": "PASS"}, "ui_b02g_postgres": {"UG-01": "PASS", "UG-02": "PASS", "UG-03": "PASS", "UG-04": "PASS"}, "ui_b02h_browser": {"UW-05": "PASS", "UW-06": "PASS", "UW-07": "PASS", "UW-08": "PASS"}, "ui_b02h_postgres": {"UW-01": "PASS", "UW-02": "PASS", "UW-03": "PASS", "UW-04": "PASS"}, "ui_b02i_browser": {"MC04-UI001-02": "PASS", "MC04-UI001-03": "PASS", "MC04-UI001-04": "PASS"}, "ui_b02i_postgres": {"UQ-01": "PASS", "UQ-02": "PASS", "UQ-03": "PASS", "UQ-04": "PASS", "UQ-05": "PASS"}, "ui_b03a_browser": {"UD-05": "PASS", "UD-06": "PASS", "UD-07": "PASS", "UD-08": "PASS", "UD-09": "PASS"}, "ui_b03a_postgres": {"UD-01": "PASS", "UD-02": "PASS", "UD-03": "PASS", "UD-04": "PASS"}, "ui_b03b_browser": {"UE-04": "PASS", "UE-05": "PASS", "UE-06": "PASS", "UE-07": "PASS", "UE-08": "PASS"}, "ui_b03b_postgres": {"UE-01": "PASS", "UE-02": "PASS", "UE-03": "PASS"}, "ui_b04_browser": {"UB4-01": "PASS", "UB4-02": "PASS", "UB4-03": "PASS", "UB4-04": "PASS", "UB4-05": "PASS"}, "ui_b04_postgres": {"U4-01": "PASS", "U4-02": "PASS", "U4-03": "PASS", "U4-04": "PASS", "U4-05": "PASS", "U4-06": "PASS", "U4-07": "PASS"}, "ui_b04s1_browser": {"UB1-06": "PASS", "UB1-07": "PASS", "UB1-08": "PASS"}, "ui_b04s1_postgres": {"UB1-01": "PASS", "UB1-02": "PASS", "UB1-03": "PASS", "UB1-04": "PASS", "UB1-05": "PASS"}}
 
 
 def _ui_slices(entry, gate):
@@ -1378,7 +1378,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/1397',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397
+ 'fk_unvalidated_over_total': '0/1400',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397; B04-H21-DEMO-MARKER (H-2.1, Owner H-13.5): +1 at 107 (foundation.demo_environment_binding.marker_id), measured on 001..107 = 0/1398; B03-C168 (K-130): +2 at 112 (mdm.attribute_version.synthetic_marker_id, iam.grantable_action_history.action_key), measured on 001..112 = 0/1400
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -3256,7 +3256,7 @@ register('capability_method_postgres', [], {
               'NULL) AND (idempotency_key IS NOT NULL) AND (payload_hash IS NOT NULL)))',
  'definer_other_marker': '42501:capability_synthetic_marker_not_live',
  'definer_wrong_environment': '42501:capability_environment_identity_mismatch',
- 'grantable_rows': 39,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice); +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking)
+ 'grantable_rows': 43,  # 34 through 053; +2 at 054 (EnrollDevice, RevokeDevice); +3 at 055 (DefineAttribute, ResolveEffectiveConfiguration, EnableTracking); +4 at 108 with handler_migration '050' (the 050 setup actions, K-3 B04-H135-SETUP-ACTIONS, #104)
  'replica_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
  'rows_before': 0,
  'superuser_operational_insert': '23514:new row for relation "capability" violates check constraint "capability_platform_attestation_dependency"',
@@ -4432,7 +4432,7 @@ register('guards_postgres', [], {
 # exactly the keys of b03_<slice>_not_run and each names a non-empty re-entry list; the b03_exit restore has the restricted_restore
 # shape plus b03_row_counts (pinned table set, non-negative counts, receipts and occurrences present) and
 # committed_receipts_slots_bindings_consumption '0/0/0/0', with 0 unvalidated foreign keys.
-B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2', 'hw3', 'hw4', 'hw5', 'hw6', 'tr001', 's4w', 'c21ne', 'c21ff')
+B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2', 'hw3', 'hw4', 'hw5', 'hw6', 'tr001', 's4w', 'c21ne', 'c21ff', 'd37', 'c168')
 B03_CASES = {"s1": {"S1-00": "PASS", "S1-01": "PASS", "S1-02": "PASS", "S1-03": "PASS", "S1-04": "PASS", "S1-05": "PASS", "S1-06": "PASS", "S1-07": "PASS", "S1-08": "PASS", "S1-09": "PASS", "S1-10": "PASS", "S1-11": "PASS", "S1-12": "PASS", "S1-13": "PASS", "S1-14": "PASS", "setup_mode": "PASS"}, "s1r": {"R-00": "PASS", "R-01": "PASS", "R-02": "PASS", "R-03": "PASS", "R-04": "PASS", "R-05": "PASS", "R-06": "PASS", "R-07": "PASS", "R-08": "PASS", "R-NOT-RUN": "NOT_RUN", "setup_mode": "PASS"}, "s2": {"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "PASS", "P-07": "PASS", "P-08": "PASS", "P-09": "PASS", "P-10": "PASS", "P-11": "PASS", "P-12": "PASS"}, "s3a": {"U-01": "PASS", "U-02": "PASS", "U-03": "PASS", "U-04": "PASS", "U-05": "PASS", "U-06": "PASS", "U-07": "PASS", "U-08": "PASS"}, "s3b": {"I-01": "PASS", "I-02": "PASS", "I-03": "PASS", "I-04": "PASS", "I-05": "PASS", "I-06": "PASS", "I-07": "PASS", "I-08": "PASS", "I-09": "PASS", "I-10": "PASS", "I-11": "PASS", "I-12": "PASS", "I-13": "PASS", "I-14": "PASS", "I-15": "PASS"}, "s4": {"O-01": "PASS", "O-02": "PASS", "O-03": "PASS", "O-04": "PASS", "O-05": "PASS", "O-06": "PASS", "O-07": "PASS", "O-08": "PASS", "O-09": "PASS", "O-10": "PASS", "O-11": "PASS", "O-12": "PASS", "O-13": "PASS"}, "s5": {"O5-01": "PASS", "O5-02": "PASS", "O5-03": "PASS", "O5-04": "PASS", "O5-05": "PASS", "O5-06": "PASS", "O5-07": "PASS", "O5-08": "PASS", "O5-09": "PASS", "O5-10": "PASS", "O5-11": "PASS", "O5-12": "PASS", "O5-13": "PASS"}, "exit": {"X-01": "PASS", "X-01N": "NOT_RUN", "X-02": "PASS", "X-03": "PASS", "X-03N": "NOT_RUN", "X-04": "PASS", "X-05": "PASS"}, "hw1": {"HW1-00": "PASS", "HW1-01": "PASS", "HW1-02": "PASS", "HW1-03": "PASS", "HW1-03T": "PASS", "HW1-12": "PASS", "HW1-13": "PASS", "HW1-R00": "PASS", "HW1-R03": "PASS", "HW1-R04": "PASS", "HW1-R05": "PASS", "HW1-R06": "PASS", "HW1-R07": "PASS", "HW1-R07R": "PASS", "HW1-R08": "PASS", "HW1-R09": "PASS", "HW1-R10": "PASS", "HW1-R11": "PASS", "setup_mode": "PASS", "setup_route": "PASS"}, "hw2": {"HW2-01": "PASS", "HW2-02": "PASS", "HW2-03": "PASS", "HW2-04": "PASS", "HW2-05": "PASS", "HW2-06": "PASS", "HW2-07": "PASS", "setup_mode": "PASS"}, "hw3": {"HW3-01": "PASS", "HW3-02": "PASS", "HW3-03": "PASS", "HW3-04": "PASS", "HW3-05": "PASS", "HW3-R01": "PASS", "HW3-R02": "PASS", "HW3-R03": "PASS", "HW3-R04": "PASS", "HW3-R05": "PASS", "setup_mode": "PASS", "setup_route": "PASS"}, "hw4": {"HW4-01": "PASS", "HW4-02": "PASS", "HW4-03": "PASS", "HW4-04": "PASS", "HW4-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "HW4-05": "PASS", "tr02_definition": "PASS", "HW4-06": "PASS", "HW4-07": "PASS"}, "hw5": {"HW5-01": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_sources": "PASS", "HW5-02": "PASS", "HW5-03": "PASS", "HW5-04": "PASS", "HW5-05": "PASS", "HW5-06": "PASS", "HW5-07": "PASS"}, "hw6": {"HW6-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_definition": "PASS", "HW6-01": "PASS", "HW6-02": "PASS", "HW6-03": "PASS", "HW6-04": "PASS", "HW6-05": "PASS", "HW6-06": "PASS"}}
 # TR-001 pins the actual outcomes, including the scoped policy dependency.
 B03_CASES['tr001'] = {
@@ -4512,6 +4512,25 @@ B03_CASES['c21ff'] = {
   "C21-FF-22": "PASS",
   "setup_mode": "PASS"
 }
+# H-17 B02 / B03 catch-up Q-D-063-D37 (MC04 final 3 Q-D, D37 ACCEPT-MODIFIED; migration 111, card #115): authority before the sensitive-value
+# hold (D37-01), no supersession of a committed capture by the publish grace (D37-02), ENUM allowed_values (D37-03), the duplicate lookup index
+# (D37-04).
+B03_CASES['d37'] = {
+  "D37-01": "PASS",
+  "D37-02": "PASS",
+  "D37-03": "PASS",
+  "D37-04": "PASS"
+}
+# H-17 B02 / B03 catch-up Q-D-060-C168 (MC04 final 3 Q-D, C/168 ACCEPT-MODIFIED; migration 112, card #117; control ruling K-130): structure and
+# registry (C-01), unarmed (C-02), the adopted native review (C-03), refusals (C-04), negatives (C-05), the standard HELD -> SUPPORTED path (C-06).
+B03_CASES['c168'] = {
+  "C-01": "PASS",
+  "C-02": "PASS",
+  "C-03": "PASS",
+  "C-04": "PASS",
+  "C-05": "PASS",
+  "C-06": "PASS"
+}
 B03_ROW_COUNT_TABLES = ["mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant", "mdm.unit", "mdm.conversion", "mdm.barcode_alias", "mdm.attribute_version", "mdm.identity_crosswalk", "mdm.opening_batch", "ops.occurrence", "ops.command_receipt", "ops.dedup_case", "ops.paper_form_version", "ops.offline_envelope", "ops.offline_dependency", "rpt.source_snapshot", "rpt.projection_cursor"]
 
 
@@ -4585,6 +4604,159 @@ def _b04_slices(entry, gate):
 
 
 SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
+
+
+# H-2.1 hosted demo marker (migration 107; CORE10 control H-13.1..H-13.3 as cut by the Owner's H-13.5 (2026-12-18 19:22); design
+# docs/H-2.1_DEMO_MARKER_DESIGN.md section 6): receipt key h21_demo_marker_postgres of tests/postgres.py, fail-closed. Exactly the keys
+# h21_demo_marker_postgres ('pass'), h21_demo_marker_cases and h21_demo_marker_not_run; the case map is pinned exactly from the measured run
+# (a dropped, unlisted, failed or downgraded case fails). Review cases on PR #105: T09b (L-1, identity readable by the owner only), T09c
+# (round 2 S1, readable by c10_definer only), T24 (round 2 S2 / round 3 S2, call budget per evaluation on the armed hosted and the CI 039
+# shapes, and the composed reference as the owner and as c10_definer), T25 (round 2 N1, binding_digest recomputed), T07b (round 2 N4 / N6,
+# marker stamped by another provisioning role) and T26 (round 3 M1, temp-schema shadowing of the catalogs never fakes a live marker).
+# T08 (revocation) and T18 (operational seal) are NOT_RUN because H-13.5 keeps
+# those parts out of 107, and the NOT_RUN cases are exactly the keys of h21_demo_marker_not_run, each with a non-empty re-entry list. The
+# design's T16, T17 and T21-T23 are release-check / renderer / tooling drills of their own units and are not part of this suite.
+H21_CASES = {"H21-T01": "PASS", "H21-T02": "PASS", "H21-T03": "PASS", "H21-T04": "PASS", "H21-T05": "PASS", "H21-T06": "PASS", "H21-T07": "PASS", "H21-T07b": "PASS", "H21-T08": "NOT_RUN", "H21-T09": "PASS", "H21-T09b": "PASS", "H21-T09c": "PASS", "H21-T10": "PASS", "H21-T11": "PASS", "H21-T12": "PASS", "H21-T13": "PASS", "H21-T14": "PASS", "H21-T15": "PASS", "H21-T18": "NOT_RUN", "H21-T19": "PASS", "H21-T20": "PASS", "H21-T24": "PASS", "H21-T25": "PASS", "H21-T26": "PASS"}
+
+
+def _h21_demo_marker(entry, gate):
+    keys = {'h21_demo_marker_postgres', 'h21_demo_marker_cases', 'h21_demo_marker_not_run'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['h21_demo_marker_postgres'] != PASS:
+        raise ValueError(f'{gate}.h21_demo_marker_postgres is not pass: {entry["h21_demo_marker_postgres"]!r}')
+    cases, not_run = entry['h21_demo_marker_cases'], entry['h21_demo_marker_not_run']
+    if cases != H21_CASES:
+        diff = sorted(k for k in set(cases) | set(H21_CASES) if cases.get(k) != H21_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.h21_demo_marker_cases differs from the pinned case map: {diff!r}')
+    if not isinstance(not_run, dict) or set(not_run) != {c for c, v in H21_CASES.items() if v == 'NOT_RUN'}:
+        raise ValueError(f'{gate}.h21_demo_marker_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+    for c, r in not_run.items():
+        if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+            raise ValueError(f'{gate}.h21_demo_marker_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+
+
+SPEC['h21_demo_marker_postgres'] = {'pass': [], 'other': {}, 'whole': _h21_demo_marker}
+
+
+# H-13.5 preview setup actions (migration 108, issue #104; K-3 slice B04-H135-SETUP-ACTIONS): receipt key h135_setup_actions_postgres of
+# tests/postgres.py, fail-closed. Exactly the keys h135_setup_actions_postgres ('pass') and h135_setup_actions_cases; the case map is pinned
+# exactly from the measured run (a dropped, unlisted, failed or downgraded case fails). SA-01 proves the defect on 001..107 (no vacuous
+# pass); SA-02..SA-06 prove 108 on the populated database (four registry rows and nothing else, the owner's facts allowed, a member
+# without a grant not allowed, GrantAuthority grants all four, no automatic grant); SA-07 refuses a grantor without GrantAuthority and one
+# holding only a delegated GrantAuthority; SA-08 records the disclosed delegation limit (DELEGATED_ALLOW_FACT on screen, the 050 command refused).
+H135_CASES = {"SA-01": "PASS", "SA-02": "PASS", "SA-03": "PASS", "SA-04": "PASS", "SA-05": "PASS", "SA-06": "PASS", "SA-07": "PASS", "SA-08": "PASS"}
+
+
+def _h135_setup_actions(entry, gate):
+    keys = {'h135_setup_actions_postgres', 'h135_setup_actions_cases'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['h135_setup_actions_postgres'] != PASS:
+        raise ValueError(f'{gate}.h135_setup_actions_postgres is not pass: {entry["h135_setup_actions_postgres"]!r}')
+    cases = entry['h135_setup_actions_cases']
+    if cases != H135_CASES:
+        diff = sorted(k for k in set(cases) | set(H135_CASES) if cases.get(k) != H135_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.h135_setup_actions_cases differs from the pinned case map: {diff!r}')
+
+
+SPEC['h135_setup_actions_postgres'] = {'pass': [], 'other': {}, 'whole': _h135_setup_actions}
+
+
+# H-13.5 preview Owner bootstrap (CORE10 control H-13.5 as cut by the Owner 2026-12-18 19:22; Lead decisions G-15.1): receipt key
+# preview_bootstrap_postgres of tests/postgres.py, fail-closed. Exactly the keys preview_bootstrap_postgres ('pass'), preview_bootstrap_cases
+# and preview_bootstrap_not_run; the case map is pinned exactly from the measured run (a dropped, unlisted, failed or downgraded case fails).
+# The suite's unstatused records (setup, arming) are not cases. Control H-16.1/H-16.3: no units and no c10_definer grant (P4b gone), the
+# sole eligible sign-in (P0, P2/P2b, P3*), the Q9 refusals (Q1..Q6); control H-16.2: A2b refuses arming without a system identifier and A5 refuses a
+# second arm while an epoch is unexpired. Case group A (coordinator part B: the arming unit arm-demo.sql, the
+# batch 105-108 and the bootstrap on the armed database, on a hosted-shape throwaway cluster): every A case PASS (107 and 108 are in this
+# tree; review MUST 1), so preview_bootstrap_not_run must be empty and a run that skips any of them fails.
+PREVIEW_BOOTSTRAP_CASES = {"E0_without_key_pin_writers_held": "PASS", "E1_owner_signed_in_sees_workspace": "PASS", "E2_catalog_and_reads": "PASS",
+                           "E3_setup_commands": "PASS", "E4_parties_items_units": "PASS", "E5_settings": "PASS", "E6_people_and_access": "PASS",
+                           "E7_excluded_actions_stay_refused": "PASS", "P0_bootstrap_takes_no_input": "PASS", "P1_unarmed_refused": "PASS",
+                           "P2_second_eligible_sign_in_refused": "PASS", "P2b_ban_ended_sign_in_counts_as_eligible": "PASS",
+                           "P3_anonymous_sign_in_refused": "PASS", "P3b_reserved_domain_refused": "PASS", "P3c_deleted_sign_in_refused": "PASS",
+                           "P3d_banned_sign_in_refused": "PASS", "P3e_no_email_sign_in_refused": "PASS",
+                           "P3f_provider_column_missing_banned_until": "PASS", "P3f_provider_column_missing_deleted_at": "PASS",
+                           "P3f_provider_column_missing_email": "PASS", "P3f_provider_column_missing_is_anonymous": "PASS",
+                           "P3g_email_without_at_refused": "PASS", "P3h_reserved_domain_trailing_dot_refused": "PASS",
+                           "P3i_reserved_domain_trailing_dots_refused": "PASS", "P4_owner_principal_not_active_refused": "PASS",
+                           "P5_sole_eligible_bootstrap_as_hosted_shaped_owner": "PASS", "P6_second_run_writes_nothing": "PASS",
+                           "P7_new_principal_path_and_drift": "PASS", "Q1_first_run_owner_holds_other_membership_refused": "PASS",
+                           "Q2_first_run_owner_holds_any_grant_refused": "PASS", "Q2b_first_run_owner_holds_platform_grant_refused": "PASS",
+                           "Q3_second_run_other_membership_refused": "PASS", "Q4_second_run_grant_outside_refused": "PASS",
+                           "Q5_second_run_approval_grant_in_demo_refused": "PASS", "Q6_second_run_ended_membership_elsewhere_not_counted": "PASS",
+                           "R1_readback_before_read_only": "PASS", "R2_readback_after": "PASS", "A0_arm_refused_without_107": "PASS", "A1_unrendered_arm_template_refused": "PASS",
+                           "A2_batch_105_108_as_hosted_owner": "PASS", "A2b_arm_refused_without_system_identifier": "PASS", "A3_arm_as_hosted_owner": "PASS",
+                           "A4_bootstrap_on_the_armed_database": "PASS", "A5_second_arm_refused_while_unexpired": "PASS"}
+
+
+def _preview_bootstrap(entry, gate):
+    keys = {'preview_bootstrap_postgres', 'preview_bootstrap_cases', 'preview_bootstrap_not_run'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['preview_bootstrap_postgres'] != PASS:
+        raise ValueError(f'{gate}.preview_bootstrap_postgres is not pass: {entry["preview_bootstrap_postgres"]!r}')
+    cases, not_run, pinned = entry['preview_bootstrap_cases'], entry['preview_bootstrap_not_run'], PREVIEW_BOOTSTRAP_CASES
+    if cases != pinned:
+        diff = sorted(k for k in set(cases) | set(pinned) if cases.get(k) != pinned.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.preview_bootstrap_cases differs from the pinned case map: {diff!r}')
+    if not isinstance(not_run, dict) or set(not_run) != {c for c, v in pinned.items() if v == 'NOT_RUN'}:
+        raise ValueError(f'{gate}.preview_bootstrap_not_run must list exactly the NOT_RUN cases, got {sorted(not_run) if isinstance(not_run, dict) else not_run!r}')
+    for c, r in not_run.items():
+        if not (isinstance(r, list) and r and all(isinstance(x, str) and x.strip() for x in r)):
+            raise ValueError(f'{gate}.preview_bootstrap_not_run.{c}: a NOT_RUN case needs a non-empty re-entry list')
+
+
+SPEC['preview_bootstrap_postgres'] = {'pass': [], 'other': {}, 'whole': _preview_bootstrap}
+
+
+# C045 hard floor of independent review (issue #119; governance/B03.json predecessor_bridge C045, catch-up part "B02 hard floor"): receipt
+# key c045_review_floor_census_postgres of tests/postgres.py, fail-closed. Exactly the keys c045_review_floor_census_postgres ('pass') and
+# c045_review_floor_census_cases; the case map is pinned exactly from the measured run (a dropped, unlisted, failed or downgraded case
+# fails). CF-01..CF-07 census the live catalog of the whole migration chain (review surface, writers and effect tables, floor roles, trigger
+# floor, grants and views, dynamic SQL, scan integrity); CB-01..CB-07 prove the floor on synthetic data (self-review refused on the typed,
+# monetary and trigger paths, database-derived quorum, adoption only after full approval, R-10 observer independence, DefineFiscalPeriod).
+C045_CASES = {"CF-01": "PASS", "CF-02": "PASS", "CF-03": "PASS", "CF-04": "PASS", "CF-05": "PASS", "CF-06": "PASS", "CF-07": "PASS",
+              "CB-01": "PASS", "CB-02": "PASS", "CB-03": "PASS", "CB-04": "PASS", "CB-05": "PASS", "CB-06": "PASS", "CB-07": "PASS"}
+
+def _c045_review_floor_census(entry, gate):
+    keys = {'c045_review_floor_census_postgres', 'c045_review_floor_census_cases'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['c045_review_floor_census_postgres'] != PASS:
+        raise ValueError(f'{gate}.c045_review_floor_census_postgres is not pass: {entry["c045_review_floor_census_postgres"]!r}')
+    cases = entry['c045_review_floor_census_cases']
+    if cases != C045_CASES:
+        diff = sorted(k for k in set(cases) | set(C045_CASES) if cases.get(k) != C045_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.c045_review_floor_census_cases differs from the pinned case map: {diff!r}')
+
+
+SPEC['c045_review_floor_census_postgres'] = {'pass': [], 'other': {}, 'whole': _c045_review_floor_census}
+
+
+# Card #111 temp-schema shadowing (migration 110; K-3 slice SEC-SEARCHPATH-PGTEMP): receipt key h111_search_path_postgres of tests/postgres.py,
+# fail-closed. Exactly the keys h111_search_path_postgres ('pass') and h111_search_path_cases; the case map is pinned exactly (a dropped,
+# unlisted, failed or downgraded case fails). H111-T01 proves the defect on 001..109 (no vacuous pass: a TEMP-only LOGIN role's temp views
+# named pg_proc / pg_attribute are read by iam.grantable_action_check and aud.check_evidence_subject_kind); T02 applies 110 as
+# tools/migrate.py does (exactly the seven functions change, pinned search_path=pg_catalog, pg_temp, bodies equal up to pg_catalog.); T03
+# the attacker holds TEMP only; T04 / T05 the same shadows are ignored after 110; T06 no catalog relation unqualified in the seven bodies.
+H111_CASES = {"H111-T01": "PASS", "H111-T02": "PASS", "H111-T03": "PASS", "H111-T04": "PASS", "H111-T05": "PASS", "H111-T06": "PASS"}
+
+
+def _h111_search_path(entry, gate):
+    keys = {'h111_search_path_postgres', 'h111_search_path_cases'}
+    if not isinstance(entry, dict) or set(entry) != keys:
+        raise ValueError(f'{gate}: expected exactly {sorted(keys)}, got {sorted(entry) if isinstance(entry, dict) else entry!r}')
+    if entry['h111_search_path_postgres'] != PASS:
+        raise ValueError(f'{gate}.h111_search_path_postgres is not pass: {entry["h111_search_path_postgres"]!r}')
+    cases = entry['h111_search_path_cases']
+    if cases != H111_CASES:
+        diff = sorted(k for k in set(cases) | set(H111_CASES) if cases.get(k) != H111_CASES.get(k)) if isinstance(cases, dict) else cases
+        raise ValueError(f'{gate}.h111_search_path_cases differs from the pinned case map: {diff!r}')
+
+
+SPEC['h111_search_path_postgres'] = {'pass': [], 'other': {}, 'whole': _h111_search_path}
 
 
 # Downstream admission preconditions (Owner instruction 2026-12-07; Lane C record C10-LC-MC04-CORRECTION-ADOPTION-20261207-01).

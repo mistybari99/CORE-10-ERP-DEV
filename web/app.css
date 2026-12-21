@@ -1,0 +1,171 @@
+/* Card S1 (#152): the Owner's app (web/app-main.js). Mobile first; every tap target at least 44 px; colours from web/styles.css. */
+.ap{max-width:64rem;margin:auto;padding:0 clamp(.75rem,4vw,2rem) 5.5rem;color:#152d2b}
+.ap-page{display:grid;gap:.9rem;padding-top:.75rem}
+.ap-bar{display:flex;align-items:center;gap:.5rem;min-height:52px;position:sticky;top:0;z-index:2;background:#f6f7f4;border-bottom:1px solid #d8e2dd}
+.ap-title{margin:0;font-size:1.15rem;flex:1;overflow-wrap:anywhere}
+.ap-back,.ap-signout,.ap-info,.ap-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 .8rem;
+  border:1px solid #8ba69c;border-radius:.5rem;background:#fff;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+.ap-back{font-size:1.5rem;padding:0}.ap-info{border-radius:999px;padding:0;font-size:1rem}
+.ap-back:focus-visible,.ap-signout:focus-visible,.ap-info:focus-visible,.ap-button:focus-visible,.ap-card:focus-visible,.ap-tile:focus-visible,.ap-row:focus-visible,.ap-tab:focus-visible{outline:3px solid #bd8515;outline-offset:2px}
+.ap-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ap-lead,.ap-note{margin:0;color:#3f5550}.ap-note{padding:.7rem .9rem;border-inline-start:.3rem solid #987638;background:#fff;border-radius:.4rem}
+.ap-h{margin:.4rem 0 0;font-size:1rem;color:#36504a}
+.ap-cards,.ap-tiles,.ap-rows,.ap-sites{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
+.ap-cards{grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
+.ap-tiles{grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
+.ap-card,.ap-tile,.ap-row{display:grid;gap:.3rem;min-height:44px;padding:.8rem .9rem;border:1px solid #c9d6d0;border-radius:.6rem;background:#fff;color:inherit;text-decoration:none}
+.ap-card:hover,.ap-tile:hover,.ap-row:hover{border-color:#2f7a4f}
+.ap-card-name,.ap-tile-name,.ap-row-name{font-weight:650;overflow-wrap:anywhere}.ap-card-meta,.ap-card-note{font-size:.9rem;color:#5b6b66}
+.ap-row{grid-template-columns:1fr auto;align-items:center}
+.ap-chip{display:inline-block;justify-self:start;padding:.1rem .55rem;border-radius:999px;font-size:.8rem;line-height:1.5;border:1px solid currentColor}
+.ap-chip-live,.ap-chip-active{color:#2f7a4f;background:#eaf5ee}.ap-chip-built,.ap-chip-paused{color:#8a5a00;background:#fbf3e2}
+.ap-chip-design,.ap-chip-closed,.ap-chip-other{color:#5b6b66;background:#f0f2f1}
+.ap-group{display:grid;gap:.5rem}.ap-form{display:grid;gap:.8rem;padding:1rem;border:1px solid #c9d6d0;border-radius:.6rem;background:#fff}
+.ap-infobox{display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap}.ap-infotext{font-size:.85rem;color:#5b6b66;overflow-wrap:anywhere}
+.ap-tabs{position:fixed;inset:auto 0 0 0;z-index:3;display:flex;justify-content:center;gap:.25rem;padding:.3rem .5rem calc(.3rem + env(safe-area-inset-bottom));background:#102c29}
+.ap-tab{flex:1;max-width:10rem;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:.5rem;color:#e6efeb;text-decoration:none;font-size:.9rem}
+.ap-tab[aria-current=page]{background:#2f7a4f;color:#fff;font-weight:650}
+@media (min-width:768px){.ap-title{font-size:1.35rem}.ap-tiles{grid-template-columns:repeat(auto-fill,minmax(12rem,1fr))}}
+/* Review of #196 (SHOULD 4, NIT 2): undo the console's global section and button rules inside the app. */
+#app.ap{display:block;max-width:64rem;border:0;margin-inline:auto}
+.ap-signout,.ap-info,.ap-button{margin:0}
+.ap-card-meta{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+/* Card S2 (#153): owner, business and site boards. The header brand link is a 44 px target too (S1 NIT). */
+.brand{min-height:44px;min-width:44px}
+.ap-company{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:0;max-width:none;overflow-wrap:anywhere}
+.ap-demo{color:#6a4a00;background:#fff3cc}
+.ap-asof{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;font-size:.9rem;color:#3f5550}
+.ap-kpis{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
+.ap-kpi{display:grid;align-content:start;gap:.25rem;min-height:44px;padding:.8rem .9rem;border:1px solid #c9d6d0;border-radius:.6rem;background:#fff;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+a.ap-kpi:hover{border-color:#2f7a4f}a.ap-kpi:focus-visible,.ap-again:focus-visible{outline:3px solid #bd8515;outline-offset:2px}
+.ap-kpi-label{font-size:.9rem;color:#36504a;font-weight:600}.ap-kpi-n{font-size:1.6rem;font-weight:700;line-height:1.2}
+.ap-kpi-note{font-size:.9rem;color:#5b6b66}.ap-kpi-error{border-color:#c98b2b;background:#fffaf0}
+.ap-lead{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;max-width:none;overflow-wrap:anywhere}
+.ap-note p{max-width:none;margin:0 0 .4rem}
+@media (max-width:360px){.ap-kpis{grid-template-columns:1fr 1fr}.ap-kpi{padding:.7rem}.ap-kpi-n{font-size:1.35rem}}
+/* S3. Keep the signed-in app above the access panel on small screens. */
+body:has(#app:not([hidden])) main{max-width:none;padding:0}
+body:has(#app:not([hidden])) main>h1,body:has(#app:not([hidden])) section[aria-labelledby=access]{display:none}
+body:has(#app:not([hidden])) .bar{min-height:56px}
+#app .ap-tab{min-width:44px;font-size:clamp(.76rem,3.4vw,1rem);text-align:center;overflow-wrap:anywhere}
+.ap-crumbs{display:flex;background:#102c29;border-radius:.6rem}
+.ap-page,.ap-browser,.ap-directory,.ap-group{min-width:0;grid-template-columns:minmax(0,1fr)}
+.ap-browser,.ap-directory{display:grid;gap:1rem}
+.ap-browser .ap-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ap-browser .ap-tile{height:100%;align-content:space-between;padding:.7rem}
+.ap-browser .ap-row{align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.ap-browser .ap-chip{overflow-wrap:anywhere}
+.ap-context{display:flex;align-items:center;min-height:44px;width:fit-content;max-width:100%;padding:.4rem .85rem;background:#e2eee8;color:#154b3d;border-radius:1.5rem;overflow-wrap:anywhere}
+#app .ap-search{min-height:46px;width:100%;max-width:none;border-radius:.7rem;background:white;border:1px solid #8ba69c;padding-inline:1rem;font-size:1rem}
+@media(min-width:768px){
+ .ap-browser .ap-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ap-directory{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+@media(min-width:1150px){
+ body:has(#app:not([hidden])) main,body:has(#app:not([hidden])) header{padding-left:13rem}
+ #app .ap-tabs{inset:0 auto 0 0;width:13rem;flex-direction:column;justify-content:flex-start;padding:2rem 1rem}
+ #app .ap-tab{flex:0 0 auto;max-width:none;justify-content:flex-start;padding-inline:1rem}
+ .ap-browser .ap-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.ap-browser:has(.ap-search:not(:placeholder-shown)) .ap-tiles{display:none}
+#app .ap-bar{top:56px}
+#app.ap{background:#f6f7f4}
+/* S5. The sheet owns the scroll area while a task is open. */
+.ap-shade{position:fixed;inset:0;z-index:9;background:rgba(9,32,30,.52);display:grid;align-items:end;justify-items:center}
+.ap-sheet{display:block;background:#f6f7f4;width:min(100%,40rem);max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:1.25rem 1.25rem 0 0;padding:0 .75rem calc(1rem + env(safe-area-inset-bottom))}
+#app .ap-sheet .ap-bar{top:0;padding-block:.6rem}
+#app .ap-sheet .ap-form{grid-template-columns:minmax(0,1fr);border:0;background:transparent;padding:.5rem 0}
+.ap-sheet fieldset{margin:0;min-inline-size:0;background:white;border:1px solid #c9d6d0;border-radius:.9rem;padding:.8rem}
+.ap-sheet legend{color:#205e47;font-weight:700;padding:0 .35rem}
+.ap-field-title{display:flex;align-items:center;justify-content:space-between;gap:.45rem;overflow-wrap:anywhere;flex-wrap:wrap}
+.ap-field-title label{font-weight:600;flex:1}
+.ap-field input,.ap-field select{font:inherit;font-size:1rem;min-height:46px;padding:.5rem;border-radius:.55rem;border:1px solid #90aba0;width:100%;min-width:0;background:#fff;color:#173a32}
+.ap-field select:disabled{background:#f2f4f3;color:#455952;opacity:1}
+.ap-sheet .ap-button{background:#175940;color:white;min-height:48px}
+.ap-sheet .ap-button:disabled{background:#52665d;cursor:default}
+body:has(.ap-shade){overflow:hidden}
+body:has(.ap-shade) header,#app:has(.ap-shade) .ap-tabs{display:none}
+.ap-details{display:grid;gap:.6rem;margin:0}
+.ap-details>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;border-bottom:1px solid #e2eee8;padding-block:.5rem}
+.ap-details dt{color:#52665d}.ap-details dd{font-weight:600;margin:0;overflow-wrap:anywhere}
+.ap-type{border:1px solid #c9d6d0;border-radius:.7rem;background:white;padding:.25rem .9rem}
+.ap-type summary{min-height:48px;line-height:1.6;padding:.7rem 0;cursor:pointer;font-weight:650}
+.ap-type summary .ap-chip{margin-inline-start:.65rem}
+.ap-type[open]{padding-bottom:.85rem}
+.ap-sheet textarea{font:inherit;width:100%;min-height:5rem}
+.ap-sheet input[type=checkbox]{width:44px;height:44px;accent-color:#175940}
+.ap-sheet .ap-field+.ap-field{margin-top:.6rem}
+header .ap-find{position:relative;flex:none;width:44px;height:44px;min-height:44px;background:#e2eee8;color:#154b3d;border:none;border-radius:50%;cursor:pointer}
+.ap-find::before,.ap-find::after{content:"";position:absolute}
+.ap-find::before{inset:11px auto auto 11px;border:2px solid;width:14px;height:14px;border-radius:50%}
+.ap-find::after{width:9px;height:2px;background:currentColor;transform:rotate(45deg);top:28px;left:25px}
+header .ap-find:focus-visible{outline:3px solid #bd8515}
+#app .ap-search{scroll-margin-top:9rem}
+/* The page scrolls with the document. A nested scroll container would apply
+   the 56px header offset a second time, covering the context chip. */
+#app.ap{overflow:visible}
+.ap-barcode{display:block;margin-top:.25rem;font-variant-numeric:tabular-nums;color:#425c56;font-weight:500}
+.ap-item-codes strong,.ap-conversion{display:block;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;color:#154c40}.ap-item-data .ap-card{align-content:start;min-width:0}
+.ap-suppliers{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}
+.ap-supplier-list{max-height:35vh;overflow:auto}
+.ap-supplier-list label{display:flex;align-items:center;gap:.6rem;min-height:48px;overflow-wrap:anywhere}
+.ap-supplier-list input[type=checkbox]{flex:none;accent-color:#175940}
+.ap-sheet .ap-request-line{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin-block:.6rem;scroll-margin-top:7rem}
+.ap-request-line textarea{border:1px solid #90aba0;padding:.5rem;border-radius:.55rem;resize:vertical}
+.ap-request-line input[aria-invalid=true]{border-color:#a32a24}
+.ap-request-line small:not([hidden]){color:#8b261c}
+.ap-line-remove{min-height:44px;font:inherit;color:#8b261c;background:white;border:1px solid;border-radius:.55rem}
+.ap-line-remove:disabled{display:none}
+.ap-sheet .ap-line-add{width:100%;margin-bottom:.5rem}
+
+header .bar:has(.ap-context){gap:.5rem;min-height:56px}
+header .ap-context{display:block;min-width:44px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:44px;padding:0 .65rem;margin-right:auto;text-decoration:none}
+header .ap-find{margin:0}
+@media(max-width:520px){
+ header .bar:has(.ap-context){padding-inline:.5rem;gap:.3rem}
+ header .bar:has(.ap-context) .brand{font-size:1rem;gap:.2rem}
+ header .bar:has(.ap-context) .lang-switch svg{display:none}
+ header .bar:has(.ap-context) select{padding-inline:.2rem}
+}
+.ap-pending{display:grid;gap:.25rem}
+.ap-tools,.ap-account{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.ap-account{justify-content:space-between}
+.ap-tools:empty{display:none}
+#app .ap-add{background:#154b3d;color:white;font-size:1.5rem;border-radius:50%;width:44px;height:44px}
+.ap-extra{min-width:0}
+.ap-extra[open]{flex:1 0 100%}
+.ap-extra summary{cursor:pointer;min-height:44px;padding:.6rem;color:#154b3d;font-weight:600}
+.ap-report{min-width:0;grid-template-columns:minmax(0,1fr);gap:.8rem}
+.ap-report-row{display:flex;justify-content:space-between;align-items:center;gap:.55rem;flex-wrap:wrap;border-top:1px solid #d8e2dd;padding:.75rem 0;overflow-wrap:anywhere}
+.ap-report-row small,.ap-balances span{display:block}
+.ap-report-row strong,.ap-balances{font-variant-numeric:tabular-nums;color:#154b3d}
+.ap-balances{display:grid;gap:.3rem}
+.ap-plan{display:grid;justify-items:start;gap:.55rem;padding:1rem;background:#e9f4ee;border-radius:.7rem;color:#18463a}
+.ap-plan p{margin:0;font-weight:600}
+.ap-plan-task{grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
+.ap-plan-task>*{grid-column:1}
+.ap-plan-task small{color:#405c53}
+.ap-plan-task:after{content:"›";grid-column:2;grid-row:1/3;color:#12614e;font-size:1.5rem}
+.ap-env{display:block;max-width:100%;padding:.4rem .65rem;border-radius:.55rem;background:#fff3cc;color:#624613;font-size:.8rem;line-height:1.45;overflow-wrap:anywhere}
+.ap-support{display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem;max-width:34rem;padding:1rem;border:1px solid #cfdfd8;border-radius:1rem;background:white}
+.ap-support h3{margin:0}
+.ap-support summary{min-height:44px;cursor:pointer}
+.ap-support .ap-field{min-width:0;display:grid;gap:.35rem}
+.ap-support [role=status]:empty{display:none}
+.ap-terminal:not([hidden]){display:flex;align-items:center;gap:.5rem;min-height:44px;color:#932911}
+#ap-as-of{max-width:100%}
+#ap-attribute{max-width:100%}
+.ap-sheet label.ap-field:has(input[type=checkbox]){display:flex;align-items:center;gap:.5rem;min-height:44px}
+#ap-resolution dl{margin:0;display:grid;gap:.35rem;grid-template-columns:minmax(0,1fr)}
+#ap-resolution dt{font-weight:600}
+#ap-resolution dd{margin:0;overflow-wrap:anywhere}
+.ap-authority{padding:1rem;border:1px solid #cfdfd8;border-radius:1rem;background:white}
+.ap-authority summary{cursor:pointer;font-weight:600;min-height:44px}
+.ap-authority ul{padding:0;margin:0}
+.ap-authority li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid #dbe7e2;padding:.45rem 0;overflow-wrap:anywhere}
+.ap-authority small{grid-column:1;color:#854915}
+.ap-authority li[data-allowed=true] small{color:#176044}
+.ap-authority .ap-infobox{grid-column:2;grid-row:1/3;max-width:9rem}
+.ap-start{display:flex;align-items:center;gap:.5rem;min-height:44px}
+.ap-field .ap-start input{width:1.3rem;min-height:1.3rem}
+#ap-form-language{margin-inline-start:auto;min-height:44px;min-width:5rem;max-width:7rem;font:inherit}

@@ -2278,12 +2278,12 @@
         },
         "3": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "DoD 3 (customization works): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-publish-master-attribute-postgres.mjs (customization within governed bounds on the proven native-review branch); tests/b03-cmd-publish-form-version-postgres.mjs proves only the held refusal while C049 is HELD. Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
+          "reason": "DoD 3 (customization works): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-c168-postgres.mjs (customization within governed bounds on the proven native-review branch); tests/b03-cmd-publish-form-version-postgres.mjs proves only the held refusal while C049 is HELD. Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
           "re_entry": "B03 exit: the named tests pass at the exact reviewed head with exact-head CI success and independent review; a failing or uncovered part is reported HELD with its reason, never PASS"
         },
         "4": {
           "state": "DEFERRED_WITH_REASON",
-          "reason": "DoD 4 (inheritance and fallback): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-cmd-publish-master-attribute-postgres.mjs (scope fallback; inheritance stays OFF where R-08 holds it). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
+          "reason": "DoD 4 (inheritance and fallback): applies to B03 (06 dod_clause_ids 1-25 on every routed command). Planned verification: tests/b03-c168-postgres.mjs (scope fallback; inheritance stays OFF where R-08 holds it). Independent non-author reviewer at B03 exit. This is a test plan, not a PASS outcome.",
           "re_entry": "B03 exit: the named tests pass at the exact reviewed head with exact-head CI success and independent review; a failing or uncovered part is reported HELD with its reason, never PASS"
         },
         "5": {
@@ -2427,11 +2427,11 @@
           "tests/b03-cmd-publish-form-version-postgres.mjs#conditional future positive (not a B03 admission claim): after C049 form/print binding is admitted, one immutable form version publishes once with readback"
         ],
         "PublishMasterAttribute": [
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs",
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs#positive (proven native review and supported branch only): authorized synthetic PublishMasterAttribute commits once with its receipt",
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs#refusal: an unsupported branch or a publish without proven native review refuses, nothing written",
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
-          "tests/b03-cmd-publish-master-attribute-postgres.mjs#idempotency: same key replays, same key with another payload refused"
+          "tests/b03-c168-postgres.mjs",
+          "tests/b03-c168-postgres.mjs#positive (proven native review and supported branch only): authorized synthetic PublishMasterAttribute commits once with its receipt",
+          "tests/b03-c168-postgres.mjs#refusal: an unsupported branch or a publish without proven native review refuses, nothing written",
+          "tests/b03-c168-postgres.mjs#negative: unauthorized, cross-tenant and invalid payload refused, nothing written",
+          "tests/b03-c168-postgres.mjs#idempotency: same key replays, same key with another payload refused"
         ],
         "RegisterBarcode": [
           "tests/b03-cmd-register-barcode-postgres.mjs",
@@ -20103,7 +20103,218 @@
         "required_by": "migrations/106_b03_stage_opening_r1.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the exact StageOpening successor named by MC04 19:53 Q-1 as the re-entry of the C/21 hold (VALIDATED or QUARANTINED, no economic effect), admitted as StageOpening r1 only by Control CORE10_Q_BATON_CONTROL_3 C3-08 D2 (D3, Q6) and numbered 106 by D5, synthetic-only, K-3 slice B03-S5-R1)",
         "reason": "The exact-head non-author review of 04dbc78 (merge-ready, one NIT). FF-22 read the grant's valid_to back into a JS Date, which keeps milliseconds only, and compared the clock with that copy; the real valid_to can be up to 1 ms later, so the lock could be released while the window was still open and FF-22 could fail with nothing wrong. FF-22 now compares clock_timestamp() with the grant row's valid_to in the database. No case id, outcome or other suite changes."
+      },
+      {
+        "id": "SA-036",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "6e696f29f5367d30c7ca0826adadcd518371378fdd1ca156531e2692c7cd2604",
+        "sha256_after": "71e39826bb331d01cf6cdb318bee8c2802aced600bc9982b25d4ce8ac3a4cf8f",
+        "required_by": "migrations/107_h21_demo_marker.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; the H-2.1 hosted demo marker accepted by CORE10 control H-13.1..H-13.3 (Q1-Q12, Q12: 107 now), as cut by the Owner's H-13.5, mechanism only, synthetic-only, K-3 slice B04-H21-DEMO-MARKER)",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 107 adds exactly one FK (foundation.demo_environment_binding.marker_id -> foundation.synthetic_isolation_marker), so the pin moves 0/1397 -> 0/1398, the total measured on 001..107 (0/1397 measured on 001..106), with every FK still validated. No other assertion changes."
+      },
+      {
+        "id": "SA-037",
+        "path": "tests/b03-d37-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "b073c2b86c2223d32984ffed6c25d50dfd229b5f07cb4476f4256c13ffcf8222",
+        "required_by": "migrations/111_b03_d37_capture_authority.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D D37 ACCEPT-MODIFIED: authorization before any field / existence-specific refusal, the disclosed member-without-grant leakage fixed now, grace supersession, enums, unindexed lookup and the outstanding 063 NITs with tests, not waiting for OA); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up, Owner 2026-12-19), card #115, K-3 slice B03-D37, synthetic-only",
+        "reason": "New B03 suite (absent at the accepted exit) for Q-D-063-D37, written fail-first: on the chain through 108 all four cases fail (D37-01 a member without the grant met the sensitive-value refusal 55000 while an outsider met 42501; D37-02 a revision inside the 5 s grace superseded a committed capture, and publish and capture did not wait for each other; D37-03 an ENUM field without values, with an empty list or with a value no captured ENUM fact can match, and allowed_values on other kinds, were accepted; D37-04 no index answered the duplicate lookup); with 111 all four pass. The B03 loop of tests/postgres.py runs it after c21ff and tools/b02_gates.py pins its four cases PASS. Synthetic demo values only."
+      },
+      {
+        "id": "SA-038",
+        "path": "tests/b03-s4-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "fd0efa38f296499a12e4b3001b7daf0cd61319c39099e5d5f92304e00b24afd5",
+        "sha256_after": "a8336c8acba98ba0a68e5882b1cf2dbb0ef7f829d095ff889a83e553926a35c6",
+        "required_by": "migrations/111_b03_d37_capture_authority.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D D37 ACCEPT-MODIFIED: authorization before any field / existence-specific refusal, the disclosed member-without-grant leakage fixed now, grace supersession, enums, unindexed lookup and the outstanding 063 NITs with tests, not waiting for OA); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up, Owner 2026-12-19), card #115, K-3 slice B03-D37, synthetic-only",
+        "reason": "O-13 pinned the disclosed D-37 leakage: a tenant member without the CaptureOccurrence grant met the sensitive-value refusal (55000) before authority while an outsider met 42501. 111 moves that refusal after authority, so O-13 now asserts the same 42501 for that member, nothing written; the outsider (known and unknown form) and every granted-actor refusal, O-05 and O-11 included, are unchanged. The header comments of O-05 and O-13 say so. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-039",
+        "path": "tests/b03-d37-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "b073c2b86c2223d32984ffed6c25d50dfd229b5f07cb4476f4256c13ffcf8222",
+        "sha256_after": "0e38e2d377906cf1b349a643cc64a6af9948b0d0b732e3eb7c6e5092bb187101",
+        "required_by": "migrations/111_b03_d37_capture_authority.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D D37 ACCEPT-MODIFIED: authorization before any field / existence-specific refusal, the disclosed member-without-grant leakage fixed now, grace supersession, enums, unindexed lookup and the outstanding 063 NITs with tests, not waiting for OA); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up, Owner 2026-12-19), card #115, K-3 slice B03-D37, synthetic-only",
+        "reason": "Independent review of the d37 suite as added by SA-037 (card #115, PR #116): D37-01 also pins the disclosed root-grantee distinction (an actor granted only at the tenant root: 42501 for a known form at an ENTITY leaf, 23503 for an unknown form, the C21-FF-16 rule); D37-02 dates its captures 3 s ahead so no publish falls outside the 5 s past grace on a slow runner; D37-04 explains the lookup as a generic plan over the body parameter types (uuid, text, bpchar). No case id changes."
+      },
+      {
+        "id": "SA-040",
+        "path": "tests/b03-d37-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "0e38e2d377906cf1b349a643cc64a6af9948b0d0b732e3eb7c6e5092bb187101",
+        "sha256_after": "1e20cd0c7f72fce42ad3ed1ab893fbd559f321c16ef65b2af38f9078ccb39f5e",
+        "required_by": "migrations/111_b03_d37_capture_authority.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D D37 ACCEPT-MODIFIED: authorization before any field / existence-specific refusal, the disclosed member-without-grant leakage fixed now, grace supersession, enums, unindexed lookup and the outstanding 063 NITs with tests, not waiting for OA); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up, Owner 2026-12-19), card #115, K-3 slice B03-D37, synthetic-only; control ruling C10-OWNER-MASTER H-16.17 (CLAUDE-DUET-mst, 2026-12-19, PR #116 SHOULD S1)",
+        "reason": "Control ruling H-16.17 accepts the root-grantee distinction of D37-01 as disclosed on condition that it never crosses tenants. D37-01 now pins that condition: a form version of another tenant answers exactly as an unknown id (23503 form_version_unknown) for a grantee of tenant A and of tenant B, nothing written, with an own-form capture as the control; a member without the grant and an outsider get the same 42501 for another tenant's form as for a known or an unknown one. Fail-first: with the tenant filter of the form lookup and the tenant check of its row policy both removed, D37-01 fails (42501 instead of 23503). No case id changes."
+      },
+      {
+        "id": "SA-041",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "ef1d3ae346e66671663c1a5d2a76a407d246e4538cba7bf8a155acdb9ee9e8cd",
+        "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
+        "reason": "New B03 suite (absent at the accepted exit) for Q-D-060-C168, named in this file's command_tests before it existed. On the chain through 111 the writer is the 060 stub (55000 ATTRIBUTE_PUBLICATION_on hold) and K-1 PublishMasterAttribute is on hold, so C-01 and C-03..C-06 fail; with 112 all six pass: structure and registry (C-01), unarmed and invalid first (C-02), the adopted native review to the quorum with idempotent replay and a later version 2 (C-03), each refusal with nothing written (C-04), negatives incl. cross-tenant and a direct owner insert (C-05), and the K-130 standard promotion path: invoker function with no PUBLIC or c10_* execute, guard enabled again, plain registry UPDATE still refused, one append-only history row, non-on hold / unknown / wrong-handler / wrong-from / non-later promotions refused with nothing written (C-06). The B03 loop of tests/postgres.py runs it after d37 and tools/b02_gates.py pins its six cases PASS. Synthetic data only. Its key is c168 (Owner, 2026-12-21: tests/postgres.py names each suite's database b03_<key>, so the key carries no hyphen). The suite writes the B03 harness flow out itself (setup with beforePin, the genesis routePolicy of tests/b02-synthetic-harness.mjs, census, nothing-written, finish) and imports only frozen run inputs and src/, never tests/lib-b04.mjs."
+      },
+      {
+        "id": "SA-042",
+        "path": "tests/b03-s2-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "3d2b979a823e57e0e8a0399fabb483db91d1e9f99163dc18c5e1c8f3bbb0edf8",
+        "sha256_after": "8acdff8fd88d46d0ceb3d8ec505512aaf6912bbb0d67316d70a6473d140f4990",
+        "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
+        "reason": "S2 pinned the 060 hold of PublishMasterAttribute: the stub refusing 55000 ATTRIBUTE_PUBLICATION_on hold before authority, a stub that reads no 052 / 055 object, a direct owner insert refused ATTRIBUTE_PUBLICATION_on hold, the physical CHECK attribute_version_unadmitted with triggers bypassed, and K-1 on hold with no K-5 row. 112 replaces the stub with the native writer under the live synthetic marker, so P-09 asserts invalid 23514 first, then, on this never-armed database, exactly 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY before authority, admission or any write, with nothing written (not even a decision), with and without a grant, and that the writer reads the 052 review and adopts through api._adopt_request; P-10 asserts a direct owner insert 55000 ATTRIBUTE_VERSION_PRODUCER_ONLY and, with triggers bypassed, NOT NULL on synthetic_marker_id; P-11 asserts K-1 PublishMasterAttribute SUPPORTED (112) and K-5 MANDATORY. The positive, refusal, negative and idempotency proof is the new suite tests/b03-c168-postgres.mjs (SA-041). No case id changes; every other assertion is unchanged."
+      },
+      {
+        "id": "SA-043",
+        "path": "tests/b03-s3b-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1d07dfba04f475d71d91ef3e6fcc7693c04e190ac335b7be5ff1c7c423446432",
+        "sha256_after": "12d857dc77fae8718ef1c3e74f503f42e776fb5e6f3c3c01287c3b128e25f9a9",
+        "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
+        "reason": "S3b listed mdm.attribute_version among the tables on hold by a CHECK (false); 112 drops that physical hold (the table is produced only by the 112 writer under the live marker), so the expected list loses that one entry. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-044",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "71e39826bb331d01cf6cdb318bee8c2802aced600bc9982b25d4ce8ac3a4cf8f",
+        "sha256_after": "d5e73e8988d3a135639f4e66223842a06c30689a1d0e6bb9680b3bde41e8c76a",
+        "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 112 adds exactly two FKs (mdm.attribute_version.synthetic_marker_id -> foundation.synthetic_isolation_marker, iam.grantable_action_history.action_key -> iam.grantable_action, K-130), so the pin moves 0/1398 -> 0/1400, the total measured on 001..112 on PostgreSQL 17.12, with every FK still validated. No case id or other assertion changes."
       }
     ]
+  },
+  "catch_up_progress": {
+    "rule": "C10-OWNER-MASTER H-17.3: the governance JSON is the record of each catch-up item's state, and the card that closes an item updates its entry here in the same pull request. package_gate.exit_receipt.predecessor_bridge.catch_up_obligations stays as recorded on 11 Dec (its digest is pinned by governance/B04.json package_gate.admission.predecessor_transition); this append-only list names, per obligation id of that bridge, what closed its catch_up_part. Its later_part stays with its package.",
+    "entries": [
+      {
+        "id": "E3-19",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/118",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/120",
+        "closed_by": [
+          "migrations/105_b03_rd082_opening_pair.sql",
+          "migrations/106_b03_stage_opening_r1.sql",
+          "tests/b03-c21ff-postgres.mjs",
+          "tests/b03-c21ne-postgres.mjs"
+        ],
+        "evidence": "Migration 105 admits the RD-082 opening pair only (C/301 OpenEvidenceIntent OPENING_IMPORT; C/299 OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT) and migration 106 replaces api.stage_opening with StageOpening r1 (typed staging with opening evidence, synthetic only). tests/b03-c21ff-postgres.mjs C21-FF-01 (C/301 OPENING_IMPORT), C21-FF-02 (C/299 opening pair), C21-FF-03 (StageOpening r1 VALIDATED or QUARANTINED, replay), C21-FF-04 (ApproveOpening keeps its exact posting refusal, no posting from staging), C21-FF-05 (other pair and unknown kinds refused); tests/b03-c21ne-postgres.mjs C21-NE-02 and C21-NE-04 (StageOpening r1 call sites, no content delta outside the synthetic context), C21-NE-05 (one source column maps to one target), C21-NE-06-decision (cell conversion).",
+        "disclosed": "Only the catch_up_part (B03 S5 C21 typed staging with opening evidence) is closed. The later_part, B04 S12 native C22 atomic posting, stays with B04 S12; ApproveOpening still refuses posting. Synthetic data only; real opening documents are not admitted. Limits of StageOpening r1, disclosed: C21-NE-07 is NOT_RUN (no selected template authority with explicit source-reuse semantics; D3 refuses every reuse of a source column); a mapping conversion_version_id is refused (OPENING_CONVERSION_NOT_ADMITTED); the row_mapping is not stored in readable form (106 header; open for the reviewed C22 admission); C21-FF-06 is NOT_RUN (OD-A3 independent reviewer for approval of a staged batch; re-entry C22 ApproveOpening admission). The stale exit-record text is explained once in catch_up_progress.notes.stale_exit_record_text."
+      },
+      {
+        "id": "WF-IMPORT",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/118",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/120",
+        "closed_by": [
+          "migrations/105_b03_rd082_opening_pair.sql",
+          "migrations/106_b03_stage_opening_r1.sql",
+          "tests/b03-c21ff-postgres.mjs",
+          "tests/b03-c21ne-postgres.mjs"
+        ],
+        "evidence": "Workflow component C21 typed staging: the same evidence as E3-19. Migration 105 admits the RD-082 opening pair only (C/301 OpenEvidenceIntent OPENING_IMPORT; C/299 OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT) and migration 106 replaces api.stage_opening with StageOpening r1 (typed staging with opening evidence, synthetic only). tests/b03-c21ff-postgres.mjs C21-FF-01 (C/301 OPENING_IMPORT), C21-FF-02 (C/299 opening pair), C21-FF-03 (StageOpening r1 VALIDATED or QUARANTINED, replay), C21-FF-04 (ApproveOpening keeps its exact posting refusal, no posting from staging), C21-FF-05 (other pair and unknown kinds refused); tests/b03-c21ne-postgres.mjs C21-NE-02 and C21-NE-04 (StageOpening r1 call sites, no content delta outside the synthetic context), C21-NE-05 (one source column maps to one target), C21-NE-06-decision (cell conversion).",
+        "disclosed": "Only C21 staging (B03) is closed. C22 posting at B04 S12 and the B10 full scenario stay later. Synthetic data only. Limits of StageOpening r1, disclosed: C21-NE-07 is NOT_RUN (no selected template authority with explicit source-reuse semantics; D3 refuses every reuse of a source column); a mapping conversion_version_id is refused (OPENING_CONVERSION_NOT_ADMITTED); the row_mapping is not stored in readable form (106 header; open for the reviewed C22 admission); C21-FF-06 is NOT_RUN (OD-A3 independent reviewer for approval of a staged batch; re-entry C22 ApproveOpening admission). The stale exit-record text is explained once in catch_up_progress.notes.stale_exit_record_text."
+      },
+      {
+        "id": "TR-B",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/118",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/120",
+        "closed_by": [
+          "migrations/081_b03_hw5_tr_b_rpt.sql",
+          "tests/b03-hw5-postgres.mjs"
+        ],
+        "evidence": "Migration 081 (HW5, PR #74): formula_ref METRIC_COVERAGE (MC04-METRIC-COVERAGE-SYN-20261211-r1) registered through C/301 -> C/299 -> POL review -> C/278 (tests/b03-hw5-postgres.mjs HW5-01, HW5-02); T/363 native definition through C/192 PublishMetricDefinition (HW5-03); C/75 PublishReport (HW5-04); T/366 server-derived RPT source manifest, T/365 snapshot and T/364 cursor through C/74 RefreshProjection (HW5-05); C/190 ReadScopedProjection and the cursor status job (HW5-06); purity, privileges, H09 and writer order (HW5-07).",
+        "disclosed": "Synthetic data only; the qualified reviewer is a synthetic acceptance stand-in (OA-R1) and the legal values stay real-only (OA-R7). Later report acceptance (B04 / B05) is not part of this entry. The stale exit-record text is explained once in catch_up_progress.notes.stale_exit_record_text."
+      },
+      {
+        "id": "E3-26",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/118",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/120",
+        "closed_by": [
+          "migrations/081_b03_hw5_tr_b_rpt.sql",
+          "tests/b03-hw5-postgres.mjs"
+        ],
+        "evidence": "HW1.formula_ref is admitted at the single admission point by migration 081 (pol.typed_definition_admission returns NULL for formula_ref): tests/b03-hw5-postgres.mjs HW5-01 (family admitted, strict METRIC_COVERAGE parameter schema) and HW5-02 (registration through the native chain).",
+        "disclosed": "Synthetic isolation only. Only the family admission is closed here. TR-A, TR-C and TR-D, and so the TR-01..TR-08 synthetic proof, stay open under their own obligations. The stale exit-record text is explained once in catch_up_progress.notes.stale_exit_record_text."
+      },
+      {
+        "id": "E3-33",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/118",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/120",
+        "closed_by": [
+          "migrations/080_b03_hw4_tr_a_registration.sql",
+          "tests/b03-hw4-postgres.mjs"
+        ],
+        "evidence": "HW2.formula_version_ref is admitted at the single admission point by migration 080 (pol.typed_definition_admission returns NULL for formula_version_ref): tests/b03-hw4-postgres.mjs HW4-04 (admission), HW4-01 and HW4-02 (TR-01 manifest supplement and r1 adapter), HW4-05 (C/299 native RULE_DEFINITION pair), HW4-06 (TR-02 registration through the chain).",
+        "disclosed": "Synthetic isolation only; the manifest validator still refuses every document unless the resolved manifest is complete. Only the family admission is closed here. TR-A, TR-C and TR-D, and so the TR-01..TR-08 synthetic proof, stay open under their own obligations. The stale exit-record text is explained once in catch_up_progress.notes.stale_exit_record_text."
+      },
+      {
+        "id": "E3-20",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/118",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/120",
+        "closed_by": [
+          "migrations/081_b03_hw5_tr_b_rpt.sql",
+          "tests/b03-hw5-postgres.mjs"
+        ],
+        "evidence": "C036 qualified metric, cursor and server-derived source producer by migration 081: tests/b03-hw5-postgres.mjs HW5-03 (qualified metric T/363 via C/192), HW5-05 (C/74 RefreshProjection: T/366 server-derived manifest, T/364 cursor insert then monotonic update, complete, partial and unknown coverage), HW5-06 (C/190 ReadScopedProjection and the cursor status job).",
+        "disclosed": "Only the catch_up_part is closed. The later_part, B04 / B05 report acceptance and B07 analytics, stays with its package. Synthetic data only. The qualification is SYNTHETIC_ACCEPTANCE: NOT QUALIFIED / NOT OPERATIONAL (OA-R1 real qualified reviewer pending; OA-R7 legal values real-only). The C036 record in mc04_admission_verification_2026_12_09.lane_c_verification stays unedited as history of the accepted exit (see catch_up_progress.notes.stale_exit_record_text)."
+      },
+      {
+        "id": "E3-15",
+        "state": "NOT_APPLICABLE",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/118",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/120",
+        "closed_by": [],
+        "evidence": "The catch_up_part of the bridge entry reads 'none: no B03 part (posting restore is B04 S1 own work)': there is nothing to close in B03.",
+        "disclosed": "The later_part (B04 S1 and each posting restore; B09 full recovery; B11 operational drill) stays with its packages and is not touched."
+      },
+      {
+        "id": "Q-D-063-D37",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/115",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/116",
+        "closed_by": [
+          "migrations/111_b03_d37_capture_authority.sql",
+          "tests/b03-d37-postgres.mjs",
+          "tests/b03-s4-postgres.mjs"
+        ],
+        "evidence": "tests/b03-d37-postgres.mjs D37-01..D37-04 PASS (receipt key b03_d37_postgres): authority before the sensitive-value refusal (member without the grant and outsider both 42501, known and unknown form); no supersession of a committed capture by the publish grace, publish and capture serialized on the form lock; ENUM allowed_values; the duplicate lookup index. Sensitive and REFERENCE values stay refused 55000 until their own re-entry (OD-A8 candidate; reference-kind resolution). A form version of another tenant answers exactly as an unknown id, both ways (H-16.17). Register: SA-037 (ADD d37), SA-038 (MODIFY s4), SA-039 and SA-040 (MODIFY d37).",
+        "disclosed": "Not closed by this item (111 header a-d; pinned in D37-01): (a) an unknown form meets authority at the tenant root (the C21-FF-16 rule of 106), so an actor allowed there tells an unknown form (23503) from a known form at a leaf where it holds no ALLOW (42501); with R-08 inheritance OFF that is every root-only grantee. Control ruling H-16.17 (2026-12-19) accepts that distinction as disclosed on condition that it never crosses tenants; D37-01 pins the condition (another tenant's form version answers as an unknown id; no grant in the tenant: 42501 for both). (b) The tenant-state refusal (55000 tenant not ACTIVE) stays before authority, as in every writer since 043, so an outsider tells a non-ACTIVE or unknown tenant id from an ACTIVE one. (c) 42501 DETAIL differs (NOT_A_MEMBER / NO_CURRENT_GRANT) below the route. (d) ENUM forms stored before 111 are not re-validated. D-36 is its own obligation (Q-D-063-D36)."
+      },
+      {
+        "id": "Q-D-060-C168",
+        "state": "CLOSED",
+        "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/117",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/307",
+        "closed_by": [
+          "migrations/112_b03_c168_publish_master_attribute.sql",
+          "tests/b03-c168-postgres.mjs",
+          "tests/b03-s2-postgres.mjs",
+          "tests/b03-s3b-postgres.mjs",
+          "tests/b03-tr001-postgres.mjs"
+        ],
+        "evidence": "tests/b03-c168-postgres.mjs C-01..C-06 PASS (receipt key b03_c168_postgres): C/168 PublishMasterAttribute through the actual native 052 review-bound request (C/5 RequestAction, C/7 ReviewAction to the quorum, adopted by the requester inside the writer, once, exact payload), immutable numbered versions with strictly later effective_from, supported branch only, DEMO (live synthetic marker) only; K-1 SUPPORTED (112) through the K-130 standard path iam._promote_grantable_action with one iam.grantable_action_history row. Register: SA-041 (ADD c168), SA-042 (MODIFY s2), SA-043 (MODIFY s3b), SA-044 (MODIFY tr001, the FK pin for 112's two FKs). The suite key is c168 (Owner, 2026-12-21; tests/postgres.py names each suite's database b03_<key>), and the command_tests entries that named tests/b03-cmd-publish-master-attribute-postgres.mjs before the suite existed now name tests/b03-c168-postgres.mjs.",
+        "disclosed": "Not closed by this item (112 header): the e21r changed branch keyed by attribute key stays with its package, so a publication against a schema row that a later revision of the same attribute key has superseded at effective_from is not refused yet (DEMO only; versions are numbered per schema row); no reader of mdm.attribute_version is added; a real (non-synthetic) attribute publication is Operational Activation."
+      }
+    ],
+    "notes": {
+      "stale_exit_record_text": "The text of the exit record that still quotes the earlier refusal, or the earlier refusal of StageOpening, stays as recorded at the accepted exit 565850d and is not edited by card #118. test_20_hw1_holds_have_exit_records pins only the two family records in package_gate.exit, e2_family_delta_hw1 and tracking_prerequisites_hw2 (formula_ref and formula_version_ref), and requires the 065/066 refusal text and state in them. The mc04_admission_verification_2026_12_09.lane_c_verification C035 and C036 records are not pinned by that test and stay unedited as history of the accepted exit. package_gate.exit.workflows (WF-IMPORT, WF-SETUP) mirrors package_gate.exit.scoped_proofs C007 and the outcome matrix. The built state is the entry that closes the item."
+    }
   }
 }

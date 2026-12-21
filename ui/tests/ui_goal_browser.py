@@ -70,7 +70,7 @@ def run(suite, cases):
                                      f"localStorage.setItem('core10.language',{json.dumps(lang)})}}catch(e){{}}")
                 page.posts = []
                 page.on('request', lambda r: page.posts.append(r.url.split('/')[-1]) if '/api/v1/workspace/' in r.url else None)
-                page.goto(origin)
+                page.goto(origin + "/?console")
                 expect(page.locator('#workspace .ws-context')).to_be_visible()
                 return page
 
