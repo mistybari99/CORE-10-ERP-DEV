@@ -43,31 +43,31 @@ with sync_playwright() as p:
               const command='publish_master_attribute';
               const catalog={screens:{publications:{ops:mode==='ungranted'?[]:[command]}},ops:{status:read,my_authority:read,hierarchy:read,parties:read,
                 [command]:{kind:'command',action:'PublishMasterAttribute',outcome:mode==='held'?'HELD':'SUPPORTED'}}};
-              if(mode!=='missing') catalog.ops.attribute_publications=read;
+              if(mode!=='missing') catalog.ops.master_attributes=read;
               const ws={tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Test'};
               const marker={...ws,synthetic:mode!=='real',environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,
                 outbound_allowed:false,operational_activation:false};
               const uuid=n=>id.replace(/^./,String(n));
               window.terms={attribute_schema_id:uuid(2),scope_id:id,subject_kind:mode==='delayed'?'mdm.item_variant':'mdm.party',
                 review_id:uuid(3),effective_from:'2027-04-01T10:30:00.123456+06:00'};
-              const schema={...terms,attribute_key:'customer_type',state:'SCHEMA',review_id:null,version:null,
+              const schema={...terms,id:uuid(2),kind:'SCHEMA',action_key:'PublishMasterAttribute',attribute_key:'customer_type',state:'SCHEMA',review_id:null,version:null,
                 effective_from:'2026-01-01T00:00:00Z'};
-              const row={...schema,...terms,state:'APPROVED'};
-              const version={...schema,state:'ACTIVE',version:'12',effective_from:'2027-04-01T04:30:00.123456Z'};
+              const row={...schema,...terms,id:uuid(4),kind:'APPROVAL',mine:true,used:false,state:'APPROVED'};
+              const version={...schema,id:uuid(5),kind:'VERSION',state:'ACTIVE',version:'12',effective_from:'2027-04-01T04:30:00.123456Z'};
               const result=rows=>({status:200,date:'Mon, 21 Dec 2026 04:00:00 GMT',body:{rows}});
               front.connect({workspaces:[ws],post:async(op,body)=>{
                 if(op==='my_authority') return result([{allowed:true,action_key:'PublishMasterAttribute'}]);
                 if(op==='catalog') return {status:200,body:catalog};
                 if(op==='status') return result([marker]);
                 if(op==='hierarchy') return result([{kind:'BUSINESS',id,label:'Shop',state:'ACTIVE',subkind:'T01'}]);
-                if(op==='attribute_publications'){
+                if(op==='master_attributes'){
                   reads++;
                   if(mode==='denied') return {status:403,body:{}};
                   if(mode==='failed'&&reads===2) return {status:403,body:{}};
                   if(mode==='cross'&&reads===1) await new Promise(resolve=>window.releaseRead=resolve);
-                  if(writes.length && !(mode==='cross' && window.releaseWrite)) return result(mode==='delayed'&&reads===2?[{...version,scope_id:uuid(7)},
+                  if(writes.length && !(mode==='cross' && window.releaseWrite)) return result(mode==='delayed'&&reads===2?[{...version,id:uuid(6)},{...version,scope_id:uuid(7)},
                     {...version,effective_from:'2027-04-01T04:30:00.123457Z'},{...version,state:'PENDING'}]:[version]);
-                  return result([schema,row,...[{attribute_schema_id:uuid(4)},{attribute_key:'other'},{scope_id:uuid(7)},
+                  return result([schema,row,...[{mine:false},{used:true},{kind:'VERSION'},{action_key:'Other'},{attribute_schema_id:uuid(4)},{attribute_key:'other'},{scope_id:uuid(7)},
                     {tenant_id:uuid(8)},{state:'PENDING'},{effective_from:'2027-02-31T00:00:00Z'},
                     {effective_from:'2026-01-02T00:00:00Z'},{effective_from:null},{review_id:null},
                     {subject_kind:'other'}].map(x=>({...row,...x}))]);
@@ -122,6 +122,8 @@ with sync_playwright() as p:
                 page.goto(url.replace('parties/B10','items/B06'))
                 expect(page.locator('.ap-publication-form')).to_be_visible()
                 page.evaluate('releaseWrite();window.releaseWrite=null')
+                expect(sheet.locator('.ap-publication-form')).to_have_count(0)
+                expect(sheet.locator('.ap-publication')).to_have_count(1)
                 page.goto(url)
             if mode=='failed':
                 expect(sheet.locator('[role=alert]')).to_be_visible()

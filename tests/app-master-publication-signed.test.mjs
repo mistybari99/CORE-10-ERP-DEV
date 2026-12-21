@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
-if (process.argv.length===2 && !CONSOLE_OPS.attribute_publications) {
+if (process.argv.length===2 && !CONSOLE_OPS.master_attributes) {
   test('C168 stays unavailable until the publication read is registered',()=>{
     assert.notEqual(CONSOLE_OPS.publish_master_attribute?.outcome,'SUPPORTED');
     assert.notEqual(CONSOLE_OPS.request_attribute_publication?.outcome,'SUPPORTED');
@@ -50,7 +50,7 @@ def exercise(browser, info, psql):
     base=origin+'/#/o/settings/O16/'+info['tenant']+'/f/'
     def launch(page):
         page.goto(origin+'/#/o/settings/O16')
-        link=page.locator('a[href$="/attribute_publications"]')
+        link=page.locator('a[href$="/master_attributes"]')
         expect(link).to_have_count(1)
         if not link.is_visible(): page.locator('.ap-extra summary').click()
         link.click()
@@ -64,6 +64,10 @@ def exercise(browser, info, psql):
     for field,value in [('reason','Synthetic grade review'),('effective_from',(future+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M')),
                         ('valid_until',(future+timedelta(hours=12)).strftime('%Y-%m-%dT%H:%M'))]:
         form.locator('[name='+field+']').fill(value)
+    for lang in ['EN','BN']:
+        owner.select_option('#ap-form-language',lang)
+        expect(form.locator('select')).to_have_value('0')
+        expect(form.locator('[name=reason]')).to_have_value('Synthetic grade review')
     with owner.expect_response(endpoint+'request_attribute_publication') as sent:
         form.locator('button[type=submit]').click()
     assert sent.value.status==200, sent.value.json()
@@ -80,8 +84,8 @@ def exercise(browser, info, psql):
             reviewer.locator('.ap-sheet button[type=submit]').click()
         assert vote.value.status==200
         reviewer.close()
-    owner.goto(base+'attribute_publications')
-    with owner.expect_response(endpoint+'attribute_publications') as loaded:
+    owner.goto(base+'master_attributes')
+    with owner.expect_response(endpoint+'master_attributes') as loaded:
         owner.locator('.ap-sheet a[href$="/publish_master_attribute"]').click()
     approval,=[r for r in loaded.value.json()['rows'] if r['state']=='APPROVED']
     form.locator('select').select_option('0')
@@ -99,7 +103,7 @@ def exercise(browser, info, psql):
                 if os.getenv('APP_SHOTS') and width in (390,1280):
                     owner.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{name}-{lang}-{width}.png'))
     layout('publication')
-    with owner.expect_response(endpoint+'publish_master_attribute') as sent, owner.expect_response(endpoint+'attribute_publications') as stored:
+    with owner.expect_response(endpoint+'publish_master_attribute') as sent, owner.expect_response(endpoint+'master_attributes') as stored:
         form.locator('button[type=submit]').click()
     assert sent.value.status==200,sent.value.json()
     assert sent.value.request.post_data_json['input']=={k:approval[k] for k in ('attribute_schema_id','subject_kind','scope_id','effective_from','review_id')}
