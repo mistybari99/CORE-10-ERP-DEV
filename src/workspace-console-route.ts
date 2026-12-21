@@ -472,7 +472,7 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
-    if(deps.canPublish&&(op==='catalog'||op==='publish_master_attribute'||op==='request_attribute_publication')){
+    if(deps.canPublish&&((op==='catalog'&&deps.visibility!=='BUILT')||op==='publish_master_attribute'||op==='request_attribute_publication')){
       const visible=new Set(ops);
       try{
         if(!visible.has('master_attributes')||!visible.has('publish_master_attribute')||
