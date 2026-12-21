@@ -91,7 +91,6 @@ def exercise(info,browser,count):
         expect(p.locator('.ap-approved-chart')).to_contain_text('Synthetic Trading Ltd')
         expect(p.locator('.ap-sheet input,.ap-sheet select,.ap-sheet textarea')).to_have_count(0)
         layout(p,lang,'chart')
-        layout(p,lang)
         for op in ('b04_register_chart_definition','b04_post_journal'):
             p.goto(base+op)
             expect(p.locator('.ap-held-control')).to_be_disabled()
@@ -107,6 +106,8 @@ def exercise(info,browser,count):
     assert count()==before
 
     p=open_page('accountant','EN')
+    with p.expect_response(endpoint+'b04_books') as initial: p.reload()
+    terms=next(row for row in initial.value.json()['rows'] if row['id']==chart)
     approval=p.locator('li[data-kind=APPROVAL]',has_text=chart)
     approval.locator('a.ap-button').click()
     expect(p.locator('.ap-sheet input,.ap-sheet select,.ap-sheet textarea')).to_have_count(0)
@@ -114,6 +115,12 @@ def exercise(info,browser,count):
         p.allow=op
         with p.expect_response(endpoint+op) as sent,p.expect_response(endpoint+'b04_books') as refresh:
             p.locator('.ap-sheet button[type=submit]').click()
+        payload=sent.value.request.post_data_json['input']
+        if op=='b04_publish_chart_of_accounts':
+            assert payload==dict(entity_id=terms['entity_id'],account_definition_ref=terms['definition_id'],
+                revision=int(terms['revision']),effective_from=terms['effective_from'],review_id=terms['review_id'])
+        else:
+            assert payload['valid_until']==expected
         result=sent.value.json()
         assert result['status']=='COMMITTED'
         receipt=p.locator('.ap-book-receipt[data-form^="'+op+':"]')
@@ -130,11 +137,21 @@ def exercise(info,browser,count):
     plan=p.locator('li[data-kind=PLAN]',has_text='synthetic-shop-chart/1')
     expect(plan).to_have_count(1)
     expect(plan.locator('dl > div',has_text=words['ws.field.revision']['EN']).locator('dd')).to_have_text('0')
+    account.locator('a.ap-row').click()
+    expect(p.locator('.ap-card h3')).to_be_visible()
+    expect(p.locator('.ap-book-receipt')).to_have_count(0)
+    p.go_back()
+    expect(receipt).to_be_visible()
+    p.goto(base+'b04_request_chart_approval')
+    expect(p.locator('label[for=ap-input-valid_until]')).to_contain_text('Dhaka time')
     p.goto(base+'b04_request_period_approval')
+    expect(p.locator('label[for=ap-input-valid_until]')).to_contain_text('Dhaka time')
+    day=p.evaluate('new Date(Date.now()+2*864e5).toISOString().slice(0,10)')
+    expected=day+'T06:00:00.000Z'
     company=p.locator('#ap-input-entity_id')
     company.select_option(value=company.locator('option',has_text='Synthetic Trading Ltd').get_attribute('value'))
     for key,value in [('starts_on','2027-04-01'),('ends_on','2027-04-30'),('reason','April books'),
-                      ('valid_until',p.evaluate('new Date(Date.now()+2*864e5).toISOString().slice(0,16)'))]:
+                      ('valid_until',day+'T12:00')]:
         p.fill('#ap-input-'+key,value)
     saved,rows,receipt=submit('b04_request_period_approval')
     expect(receipt).to_contain_text('Waiting for reviewers')

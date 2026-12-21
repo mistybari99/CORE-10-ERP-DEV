@@ -1316,7 +1316,7 @@ export function mountApp(root, options = {}) {
       });
     }
     const committed = bookReceipts.get(key);
-    if (committed && synthetic(data.markers.get(ws.tenant_id),ws)) {
+    if (committed && (!r.record || r.record===committed.id || r.record===committed.approval) && synthetic(data.markers.get(ws.tenant_id),ws)) {
       page.push(el('section',{role:'status',className:'ap-card ap-book-receipt','data-form':committed.op+':'+committed.id},
         el('strong',{text:opLabel(committed.op)+' · '+t('ws.value.COMMITTED')}),
         committed.status ? el('p',{text:label('ws.value.'+committed.status,t('ws.value.UNKNOWN'))}) : null,

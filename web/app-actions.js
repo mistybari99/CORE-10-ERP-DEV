@@ -184,7 +184,7 @@ export function actionSheet(ctx) {
   const deviceAction = plan.context?.[0]==='devices';
   const party = op==='register_party';
   const paper = op==='capture_occurrence';
-  const useClock = paper || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
+  const useClock = ['b04_request_period_approval','b04_request_chart_approval'].includes(op) || paper || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
   const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
