@@ -2108,7 +2108,7 @@ export function mountApp(root, options = {}) {
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (b && [projectionRead,projectionWrite,reportWrite,metricWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
-      return projectionPage({ws,bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,publishing:r.op===reportWrite || r.op===metricWrite,metricMode:r.op===metricWrite,
+      return projectionPage({ws,discover:reportState(catalog,'projection_choices')==='LIVE',bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,publishing:r.op===reportWrite || r.op===metricWrite,metricMode:r.op===metricWrite,
         post:(op,body)=>session.post(op,body),attempts,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         readOpen:()=>owner===data && [projectionRead,projectionWrite,reportWrite,metricWrite].includes(parseRoute(location.hash).op),

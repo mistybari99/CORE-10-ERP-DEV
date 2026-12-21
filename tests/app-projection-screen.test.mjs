@@ -2,13 +2,21 @@ import {screenState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {projectionResult,currentReport,projectionConfirmed,publishedMetric} from '../web/app-projections.js';
+import {scopedReports,projectionResult,currentReport,projectionConfirmed,publishedMetric} from '../web/app-projections.js';
 import {randomUUID} from 'node:crypto';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
+if (process.argv.length===2) test('Limited report choices require one dated revision per scoped key',()=>{
+  const row={scope_id:'place',projection_key:'report',dimension:'LOT',revision:1,published_at:'2026-12-21T10:30:00.000123Z'};
+  const pick=rows=>scopedReports({as_of:row.published_at,complete:true,rows},'place');
+  assert.deepEqual(pick([row]),[{...row,report_key:'report',option:'1'}]);
+  assert.throws(()=>pick([row,row]));
+  for (const delta of [{published_at:null},{scope_id:'elsewhere'},{revision:0},{dimension:null},{projection_key:''}])
+    assert.throws(()=>pick([{...row,...delta}]));
+});
 if (process.argv.length===2) test('Scoped coverage refuses wrong scope, inconsistent totals and stale keys',()=>{
   const receipt={command_receipt_id:'receipt',snapshot_id:'latest',coverage_state:'PARTIAL',reason_key:'REQUIRED_SOURCE_NOT_COVERED'};
   assert.ok(projectionConfirmed(receipt,receipt));
@@ -105,6 +113,33 @@ def exercise(browser, info, psql):
         editor.close()
     if not info['lookup']:
         return
+    if info['discover']:
+        reader=open_page('reader')
+        reader.goto(origin+'/#/o/reports/O20')
+        reader.locator('a[href$="/f/read_scoped_projection"]').click()
+        with reader.expect_response(endpoint+'projection_choices') as selected:
+            reader.select_option('#projection-place',value=info['scope'])
+        rows=selected.value.json()['rows']
+        assert rows and all(x['scope_id']==info['scope'] for x in rows)
+        if 'published_at' in rows[0]:
+            idx=next(i+1 for i,x in enumerate(rows) if x['dimension']=='LOT')
+            reader.select_option('#projection-report',index=idx)
+            expect(reader.locator('.ap-coverage')).to_be_visible()
+        else:
+            expect(reader.locator('.ap-projections [role=alert]')).to_be_visible()
+            expect(reader.locator('#projection-report')).to_have_count(0)
+        for lang in ['BN','ENG_BNG','EN']:
+            reader.select_option('#ap-form-language',lang)
+            for width in [320,360,390,768,1280]:
+                reader.set_viewport_size(dict(width=width,height=850))
+                sheet=reader.locator('.ap-sheet')
+                assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                assert all(x not in sheet.inner_text() for x in [info['scope'],'tracking-coverage','ReadScopedProjection','UTC','COMPLETE'])
+                if os.getenv('APP_SHOTS') and width in (390,1280):
+                    reader.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'limited-{lang}-{width}.png'))
+        if 'published_at' in rows[0]:
+            expect(reader.locator('.ap-coverage')).to_contain_text('Covered 1 of 1')
+        reader.close()
     page=open_page('author')
     page.goto(origin+'/#/o/reports/O20')
     page.locator('a[href$="/f/read_scoped_projection"]').click()
@@ -312,7 +347,7 @@ async function serve(socketDir) {
   const database='app_report';
   const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-hw5-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
   assert.equal(hw.b03_hw5_postgres,'pass');
-  const H=await uiHarness('pscr',['author','staff','publisher','editor'],{socketDir,database});
+  const H=await uiHarness('pscr',['author','staff','publisher','editor','reader'],{socketDir,database});
   const {admin,w,trust}=H;
   try {
     const jwk=trust.publicKeys.keys[0];
@@ -323,12 +358,12 @@ async function serve(socketDir) {
     const [root]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${tenant} AND scope_kind='TENANT'`;
     const rows=await admin`SELECT id,report_key FROM rpt.report_definition WHERE tenant_id=${tenant} AND scope_id=${scope}`;
     const reports=Object.fromEntries(rows.map(x=>[x.report_key.split('-').at(-1),x.id]));
-    for (const role of ['author','staff','publisher','editor']) {
+    for (const role of ['author','staff','publisher','editor','reader']) {
       const mid=randomUUID();
       await admin`INSERT INTO iam.principal VALUES (${H.P[role]},1,now(),now(),${H.S(role)},'ACTIVE')`;
       await admin`INSERT INTO iam.membership VALUES (${mid},${tenant},1,now(),now(),${H.P[role]},${root.id},now(),NULL,'ACTIVE')`;
       for (const action of role==='author'?['SwitchContext','ReadScopedProjection','PublishReport','RefreshProjection']:
-        role==='publisher'?['SwitchContext','PublishReport']:role==='editor'?['PublishMetricDefinition']:['SwitchContext'])
+        role==='reader'?['ReadScopedProjection']:role==='publisher'?['SwitchContext','PublishReport']:role==='editor'?['PublishMetricDefinition']:['SwitchContext'])
         await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
           parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
           VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${role==='editor'?root.id:scope},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
@@ -343,8 +378,8 @@ async function serve(socketDir) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const [definition]=await admin`SELECT formula_ref FROM rpt.metric_definition WHERE tenant_id=${tenant} AND metric_key='METRIC_COVERAGE:LOT' AND revision=1`;
     const users={};
-    for(const k of ['author','staff','publisher','editor']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users,root:root.id,lookup:!!CONSOLE_OPS.report_definitions,metric:!!CONSOLE_OPS.publish_metric_definition,formula:definition.formula_ref,publish:!!CONSOLE_OPS.publish_report,refresh:!!CONSOLE_OPS.refresh_projection}));
+    for(const k of ['author','staff','publisher','editor','reader']) users[k]={token:await H.token(k),subject:H.S(k)};
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users,root:root.id,discover:!!CONSOLE_OPS.projection_choices,lookup:!!CONSOLE_OPS.report_definitions,metric:!!CONSOLE_OPS.publish_metric_definition,formula:definition.formula_ref,publish:!!CONSOLE_OPS.publish_report,refresh:!!CONSOLE_OPS.refresh_projection}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();

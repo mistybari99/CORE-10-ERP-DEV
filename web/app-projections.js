@@ -36,6 +36,22 @@ export function projectionResult(body,scope,key,published) {
   return {at,state,reason,covered,eligible,missing};
 }
 
+// Limited readers can discover current publications without publisher grants.
+// Do not use the report key alone to attribute a snapshot to this revision.
+export function scopedReports(list,scope) {
+  if (!Array.isArray(list?.rows) || typeof list.complete!=='boolean' ||
+      !Number.isFinite(Date.parse(list.as_of))) throw Error();
+  const seen=new Set();
+  return list.rows.map((x,i)=>{
+    if (x.scope_id!==scope || typeof x.projection_key!=='string' || !x.projection_key ||
+        seen.has(x.projection_key) || !Number.isSafeInteger(x.revision) || x.revision<1 ||
+        typeof x.dimension!=='string' || typeof x.published_at!=='string' ||
+        !Number.isFinite(Date.parse(x.published_at))) throw Error();
+    seen.add(x.projection_key);
+    return {...x,report_key:x.projection_key,option:String(i+1)};
+  });
+}
+
 export function currentReport(list,scope,x) {
   if (!Array.isArray(list?.rows)) return false;
   const same=list.rows.filter(r=>r.scope_id===scope && r.report_key===x.report_key);
@@ -62,6 +78,24 @@ export function projectionPage(ctx) {
     Object.assign(state,{loading:true,failed:null,scope,choices:null,selected:null,result:null,live:false,receipt:null,uncertain:false,saved:false});
     try {
       if (!scope) {
+        if (!business && !writing && !publishing && ctx.discover) {
+          const list=await read(ws,'projection_choices').catch(e=>{
+            if (e?.failure?.failed===403) return null;
+            throw e;
+          });
+          if (list) {
+            if (!Array.isArray(list.rows) || typeof list.complete!=='boolean' ||
+                !Number.isFinite(Date.parse(list.as_of))) throw Error();
+            const places=new Map();
+            for (const x of list.rows) {
+              const name=x.scope_kind==='TENANT'?place:publicName(x.label);
+              if (uuid.test(x.scope_id) && name) places.set(x.scope_id,name);
+            }
+            state.bound=!list.complete;
+            state.places=places;
+            return;
+          }
+        }
         const {rows}=await read(ws,'work_context');
         const places=new Map(business?[]:[[ws.scope_id,place]]);
         for (const x of rows) if (['CURRENT','PLACE'].includes(x.kind) && uuid.test(x.scope_id) &&
@@ -90,9 +124,21 @@ export function projectionPage(ctx) {
         }
       }
       state.live=true;
+      const limited=!writing && !publishing && cat.ops?.projection_choices?.kind==='read' &&
+        cat.ops.projection_choices.outcome==='SUPPORTED';
       const source=metricMode?'metric_definitions':'report_definitions';
-      if (cat.ops?.[source]?.outcome!=='SUPPORTED') {state.failed='ap.projNames';return;}
-      const list=await read(target,source);
+      let list;
+      if (cat.ops?.[source]?.outcome==='SUPPORTED') {
+        try {list=await read(target,source);}
+        catch(e) {if (!limited || e?.failure?.failed!==403) throw e;}
+      }
+      if (!list && limited) {
+        const choices=await read(target,'projection_choices');
+        state.choices=scopedReports(choices,scope);
+        state.list=choices;
+        return;
+      }
+      if (!list) {state.failed='ap.projNames';return;}
       if (!Array.isArray(list.rows) || typeof list.complete!=='boolean' || !Number.isFinite(Date.parse(list.as_of))) throw Error();
       if (metricMode) {
         if (!Array.isArray(list.formulas)) throw Error();
@@ -141,8 +187,11 @@ export function projectionPage(ctx) {
         if (!here() && ctx.readOpen()) draw();
       }
       const reply=await read(target,projectionRead,{projection_key:x.report_key});
-      const latest=await read({...ws,scope_id:state.scope},'report_definitions');
-      if (!currentReport(latest,state.scope,x)) {
+      const latest=await read(target,x.option?'projection_choices':'report_definitions');
+      const current=x.option?scopedReports(latest,state.scope).some(r=>r.report_key===x.report_key &&
+        r.dimension===x.dimension && r.revision===x.revision && r.published_at===x.published_at)
+        :currentReport(latest,state.scope,x);
+      if (!current) {
         state.choices=null;
         state.failed='ap.projChanged';
         return;
@@ -163,6 +212,7 @@ export function projectionPage(ctx) {
   scope.value=state.scope??'';
   scope.onchange=()=>{void load(scope.value);draw();};
   const head=[el('label',{className:'ap-field'},t('ap.currentScope'),scope)];
+  if (state.bound) head.push(t('ap.list.bound'));
   if (!state.scope) return sheet(...head);
   if (state.live) head.push(chip('LIVE'));
   if (!state.choices) return sheet(...head,alert(state.failed),button('ap.retry',refresh));
@@ -170,18 +220,18 @@ export function projectionPage(ctx) {
 
   const title=x=>{
     // The published metric, never the user-defined report key, identifies the dimension.
-    const key=metricMode?x.metric_key:state.list.metrics?.find(m=>m.metric_version_id===x.metric_version_id)?.metric_key;
+    const key=x.option?'METRIC_COVERAGE:'+x.dimension:metricMode?x.metric_key:state.list.metrics?.find(m=>m.metric_version_id===x.metric_version_id)?.metric_key;
     return t(key==='METRIC_COVERAGE:LOT'?'ap.projLot':key==='METRIC_COVERAGE:EXPIRY'?'ap.projExpiry':
       key==='METRIC_COVERAGE:SERIAL'?'ap.projSerial':'ap.projReport');
   };
   if (publishing) return publishPage({ctx,state,here,sheet,head,title,button,refresh,alert});
   if (!state.choices.length) return sheet(...head,t('ap.empty'));
   const pick=el('select',{id:'projection-report'},el('option',{value:'',text:t('ap.choose')}),
-    state.choices.map((x,i)=>el('option',{value:x.report_definition_id,
+    state.choices.map((x,i)=>el('option',{value:x.option??x.report_definition_id,
       text:num(i+1)+' · '+title(x)+' · '+stamp(x.published_at)+' · '+t('ap.projVersion')+' '+num(x.revision)})));
-  pick.value=state.selected?.report_definition_id??'';
+  pick.value=state.selected?.option??state.selected?.report_definition_id??'';
   pick.onchange=()=>{
-    const x=state.choices.find(x=>x.report_definition_id===pick.value);
+    const x=state.choices.find(x=>(x.option??x.report_definition_id)===pick.value);
     if (x) void lookup(x);
     else {state.selected=state.failed=state.result=null;draw();}
   };
