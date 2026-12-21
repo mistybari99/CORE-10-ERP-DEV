@@ -15,7 +15,6 @@ export const CONFIGURATION_KEYS = Object.freeze([
 
 export const WORKSPACE_OPS = {
   // ---- B02 workspace and authority (slice B02-A; reads UI-01)
-  status:R(),
   my_authority:R({actions:'key[]'}),
   staff:R(),
   grant_places:R(),

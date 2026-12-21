@@ -6,12 +6,12 @@
 // plain code. The body carries only tenant_id, scope_id, input (the op's typed fields) and, for commands, the caller's idempotency_key.
 // Responses: read -> {rows|...}; command -> {status: COMMITTED | REPLAYED, receipt}; refusal -> {code, reason?}. No database text leaks.
 import {isUuid} from './contract.ts';
-import type {OpSpec, Rule} from './ops-spec.ts';
+import {R, type OpSpec, type Rule} from './ops-spec.ts';
 export type {OpSpec, Outcome} from './ops-spec.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
-import {REVIEW_OPS} from './ops-review.ts';
+import {REVIEW_OPS, REQUEST_OPS} from './ops-review.ts';
 import {ORGANIZATION_OPS} from './ops-organization.ts';
 import {MEMBERSHIP_OPS} from './ops-membership.ts';
 import {TREASURY_OPS} from './ops-treasury.ts';
@@ -26,10 +26,16 @@ import {CONSOLIDATION_OPS} from './ops-consolidation.ts';
 // The outcome of every command follows the merged matrices: governance/B03.json#package_gate.exit.outcome_matrix (B03) and the B02 writers
 // with their iam.grantable_action registry state (B02). Changing an outcome here never admits anything: the api.* writer decides again.
 export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
+  // Board reads stay explicit here for the read-only surface contract (S2-10).
+  status:R(),
   ...WORKSPACE_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
+  reviews:R(),
   ...REVIEW_OPS,
+  my_requests:R(),
+  ...REQUEST_OPS,
+  hierarchy:R(),
   ...ORGANIZATION_OPS,
   ...MEMBERSHIP_OPS,
   ...TREASURY_OPS,
