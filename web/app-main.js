@@ -1283,6 +1283,7 @@ export function mountApp(root, options = {}) {
     };
     const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
     const title = row => {
+      if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
       if (r.op === 'units') {
         if (row.kind === 'UNIT') return unitName(row.code) || opLabel(r.op);
@@ -1304,6 +1305,13 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
+      if (r.op === 'resource') {
+        for (const k of ['optional_work','mandatory_work','export_work'])
+          add(k,label('ws.value.'+row[k],t('ws.value.UNKNOWN')));
+        add('stale',typeof row.stale==='boolean' ? t(row.stale ? 'ws.yes' : 'ws.no') : t('ws.value.UNKNOWN'));
+        add('measured_at',row.measured_at ? formatAsOf(new Date(row.measured_at),prof(),'numeric') : t('ap.empty'));
+        if (Number.isSafeInteger(row.mode_version)) add('mode_version',num(row.mode_version));
+      }
       if (r.op === 'support') {
         for (const k of ['branch','suspension_mode','end_cause']) if (row[k]) add(k,label('ws.value.'+row[k],null));
         for (const k of ['created_at','expires_at','ended_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
@@ -1399,6 +1407,8 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
+        if (r.op === 'resource') return el('li',{},el('article',{className:'ap-card'},
+          el('h4',{text:title(row)}),details(row),row.environment ? info(row.environment) : null));
         if (r.op === 'support') return el('li',{'data-state':row.state,'data-kind':row.kind},
           el('article',{className:'ap-card'},
             UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,

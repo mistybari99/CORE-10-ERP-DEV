@@ -143,6 +143,28 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                         sheet.evaluate('s=>s.scrollTop=0')
                         page.screenshot(path=str(Path(shots)/f'resume-{lang}-{width}.png'))
                 assert name not in posts
+            # UB2-09 and UB2-10: staff sees actual current resource admission.
+            with page.expect_response(origin+'/api/v1/workspace/resource') as response_mode:
+                page.goto(system+'resource')
+            mode,admit={'EN':('Normal','Goes through'),'BN':('স্বাভাবিক','চলবে'),
+                        'ENG_BNG':('Normal','Goes Through')}[lang]
+            assert response_mode.value.status==200
+            data=response_mode.value.json()['rows']
+            assert len(data)==1
+            row=page.locator('.ap-rows .ap-card')
+            expect(row).to_have_count(1)
+            expect(row.locator('h4')).to_contain_text(mode)
+            expect(row.locator('dl')).to_contain_text(admit)
+            for field in ['optional_work','mandatory_work','export_work']:
+                pair=row.locator('dl > div').filter(has_text=words['ws.field.'+field][lang])
+                expect(pair.locator('dd')).to_have_text(words['ws.value.'+data[0][field]][lang])
+            expect(row.locator('dl')).to_contain_text(words['ws.field.stale'][lang])
+            assert 'proj-' not in row.inner_text()
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if shots and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'resource-{lang}-{width}.png'),scale='css')
         assert 'grant_authority' not in posts and not denied and not errors
         page.close()
         return
