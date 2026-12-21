@@ -49,3 +49,39 @@ END $$;
 ALTER FUNCTION api.ui_projection_choices(text,uuid,uuid) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api.ui_projection_choices(text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION api.ui_projection_choices(text,uuid,uuid) TO c10_app_writer;
+
+-- 081 can refresh the prior definition while a new publication is in flight.
+-- A recent cutoff alone is insufficient. Verify the manifest's exact report ID.
+CREATE FUNCTION api.ui_current_projection(p_subject text,p_tenant uuid,p_request jsonb)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE
+    prior text:=current_setting('c10.aud_tenant',true);
+    report jsonb;
+    selected uuid;
+    key_name text;
+BEGIN
+    PERFORM api._require_bound_subject(p_subject);
+    report:=api.read_scoped_projection(p_subject,p_tenant,p_request);
+    IF report->>'snapshot_id' IS NULL THEN RETURN report; END IF;
+    selected:=(report->>'scope_id')::uuid;
+    key_name:=report->>'projection_key';
+    PERFORM api._aud_context(p_tenant);
+    IF NOT EXISTS (
+        SELECT FROM rpt.source_snapshot sn
+        JOIN ops.artifact_provenance a ON a.tenant_id=sn.tenant_id AND a.artifact_id=sn.source_manifest_ref
+            AND a.scope_id=sn.scope_id AND a.kind='RPT_SOURCE_MANIFEST' AND a.subject_kind='SERVER_DERIVED'
+        WHERE sn.tenant_id=p_tenant AND sn.scope_id=selected AND sn.projection_key=key_name
+          AND sn.id=(report->>'snapshot_id')::uuid
+          AND a.subject_ref=(SELECT d.id FROM rpt.report_definition d
+               WHERE d.tenant_id=p_tenant AND d.scope_id=selected AND d.report_key=key_name AND d.state='PUBLISHED'
+               ORDER BY d.revision DESC LIMIT 1)
+    ) THEN
+        report:=jsonb_build_object('scope_id',selected,'projection_key',key_name,'coverage_state','UNKNOWN',
+            'reason_key','NO_SNAPSHOT','rows','[]'::jsonb,'next_cursor',NULL);
+    END IF;
+    PERFORM set_config('c10.aud_tenant',coalesce(prior,''),true);
+    RETURN report;
+END $$;
+ALTER FUNCTION api.ui_current_projection(text,uuid,jsonb) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.ui_current_projection(text,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.ui_current_projection(text,uuid,jsonb) TO c10_app_writer;

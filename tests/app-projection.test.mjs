@@ -163,6 +163,14 @@ async function exercise(socketDir,database){
         created_at>${row.published_at}::timestamptz AS newer FROM rpt.report_definition
       WHERE tenant_id=${place.tenant_id} AND scope_id=${place.scope_id} AND id=${next.body.receipt.report_definition_id}`;
     assert.ok(proof.exact&&proof.newer);
+    // Republishing even the same metric invalidates the preceding report's snapshot.
+    const republish=await call('publisher',write,{report_key:choice.projection_key,
+      metric_version_id:metric.metric_version_id,expected_revision:choice.revision},{idempotency_key:'supersede'});
+    assert.equal(republish.body.status,'COMMITTED',JSON.stringify(republish.body));
+    const stale=await submit('nob',query);
+    assert.equal(stale.status,200);
+    assert.deepEqual(stale.body,{scope_id:place.scope_id,projection_key:choice.projection_key,
+      coverage_state:'UNKNOWN',reason_key:'NO_SNAPSHOT',rows:[],next_cursor:null});
     assert.equal((await call('nob',read,{})).status,403);
     assert.equal((await call('nob',choices,{},{tenant_id:randomUUID()})).status,403);
     assert.equal((await call('nob',choices,{},{scope_id:randomUUID()})).status,403);

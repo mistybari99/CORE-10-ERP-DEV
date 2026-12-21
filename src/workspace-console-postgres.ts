@@ -103,7 +103,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   read_scoped_projection:async({q,s,t,sc,i})=>{
     const request={scope_id:sc.toLowerCase(),projection_key:i.projection_key,page_size:i.page_size??50};
     return one(await q<{report:unknown}[]>`
-      SELECT api.read_scoped_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS report`).report;
+      SELECT api.ui_current_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS report`).report;
   },
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
@@ -258,7 +258,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
   report_definitions:['api.ui_report_definitions'],publish_report:['api.publish_report'],
   projection_choices:['api.ui_projection_choices'],
-  read_scoped_projection:['api.read_scoped_projection'],
+  read_scoped_projection:['api.ui_current_projection'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
