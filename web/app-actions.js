@@ -240,7 +240,7 @@ export function actionSheet(ctx) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
       const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task')) + ((timed || siteTime) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+        : label('ws.field.' + name,t('ap.task')) + ((timed || siteTime || roleAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -377,7 +377,7 @@ export function actionSheet(ctx) {
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : (timed || siteTime) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
+        : (timed || siteTime || roleAction) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;

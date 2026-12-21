@@ -5,12 +5,14 @@ test('signed reviewer roles bind each action to its current assignment in all th
   execFileSync('python3',['-c',String.raw`
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
+from datetime import datetime,timedelta,timezone
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
 
 def exercise(info,browser,count):
     before=count()
+    day=(datetime.now(timezone.utc)+timedelta(days=60)).date().isoformat()
     origin=info['origin']
     base=origin+'/#/o/people/O09/'+info['tenant']+'/f/'
     endpoint=origin+'/api/v1/workspace/'
@@ -21,7 +23,7 @@ def exercise(info,browser,count):
         session=dict(access_token=user['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,
                      refresh_token='synthetic-not-used',user=dict(id=user['subject'],aud='authenticated',
                      app_metadata={},user_metadata={},is_anonymous=False))
-        p=browser.new_page(viewport={'width':390,'height':860},device_scale_factor=2,locale='en-US')
+        p=browser.new_page(viewport={'width':390,'height':860},device_scale_factor=2,locale='en-US',timezone_id='America/New_York')
         p.set_default_timeout(12000)
         p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
@@ -40,7 +42,10 @@ def exercise(info,browser,count):
                 if actor=='manager' and p.allow==op:
                     p.allow=None
                     value=req.post_data_json['input']
-                    if op=='assign_role':
+                    if op=='assign_role' and value['reviewer_role']=='stock_checker':
+                        assert value['expected_version']==2 and value['principal_id']==info['users']['staff']['principal']
+                    elif op=='assign_role':
+                        assert value['valid_to']==day+'T12:00:00.000Z'
                         assert value['expected_version']==0 and value['reviewer_role']=='cash_checker'
                         assert value['principal_id']==info['users']['rev1']['principal']
                     else:
@@ -98,6 +103,7 @@ def exercise(info,browser,count):
         return p.locator('.ap-role',has_text=key+' · '+info['users'][person]['principal'][:8])
     p.locator('.ap-role',has_text='cash_checker').locator('a[href*="/assign_role/"]').click()
     p.select_option('#ap-input-principal_id',info['users']['rev1']['principal'])
+    p.fill('#ap-input-valid_to',day+'T18:00')
     p.allow='assign_role'
     submit=p.locator('.ap-sheet button[type=submit]')
     done=p.locator('.ap-role-result')
@@ -131,6 +137,22 @@ def exercise(info,browser,count):
         assignment('stock_checker','staff').evaluate("el=>el.scrollIntoView({block:'center'})")
         layout(p,lang,'rolechange')
         p.close()
+
+    p=open_page('manager','EN')
+    p.locator('.ap-role',has_text='stock_checker').filter(has_not_text=info['users']['staff']['principal']).locator('a[href*="/assign_role/"]').click()
+    expect(p.locator('#ap-input-principal_id')).to_be_visible()
+    expect(p.locator('#ap-input-principal_id option[value="'+info['users']['staff']['principal']+'"]')).to_have_count(0)
+    p.goto(base+'roles')
+    assignment('stock_checker','staff').locator('a[href*="/assign_role/"]').click()
+    expect(p.locator('.ap-sheet form select').first).to_be_disabled()
+    expect(p.locator('#ap-input-principal_id')).to_have_count(0)
+    p.allow='assign_role'
+    p.locator('.ap-sheet button[type=submit]').click()
+    expect(p.locator('.ap-role-result')).to_contain_text('Given')
+    p.locator('.ap-role-result a').click()
+    expect(assignment('stock_checker','staff')).to_contain_text('Given')
+    assert p.writes==['assign_role'] and count()==before+3
+    p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
