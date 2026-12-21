@@ -102,8 +102,10 @@ def exercise(info,browser,count,grants):
         expect(sheet.locator('form select').first).to_be_disabled()
         assert p.evaluate('''()=>{
             const sheet=document.querySelector('.ap-sheet');
+            let events=0;
+            sheet.querySelector('.ap-form').addEventListener('connectivity',()=>events++);
             window.dispatchEvent(new Event('online'));
-            return sheet.isConnected && sheet===document.querySelector('.ap-sheet');
+            return events===1 && sheet.isConnected && sheet===document.querySelector('.ap-sheet');
         }''')
         layout(p,lang,'scope-redraw')
         assert sheet.locator('.ap-back').evaluate(trigger)
