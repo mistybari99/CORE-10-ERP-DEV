@@ -97,7 +97,7 @@ export function scenarioPage(ctx) {
   async function load(scope) {
     if (!here() || state.loading) return;
     if (state.scope!==scope || !state.draft) state.draft={cases:[{}]};
-    Object.assign(state,{scope,loading:true,error:null,list:null});
+    Object.assign(state,{scope,loading:true,error:null,list:null,restored:null});
     try {
       if (!scope) {
         const choices=new Map(business?[]:[[ws.scope_id,place]]);
@@ -128,6 +128,13 @@ export function scenarioPage(ctx) {
           const previews=await read(target,impactRead);
           if (!Array.isArray(previews.rows) || typeof previews.complete!=='boolean') throw Error();
           state.previews=previews;
+          const op=catalog.ops.preview_targets;
+          if (op?.kind==='read' && op.outcome==='SUPPORTED') {
+            const details=await read(target,'preview_targets');
+            if (!Array.isArray(details.rows) || typeof details.complete!=='boolean' ||
+                !Number.isFinite(Date.parse(details.as_of))) throw Error();
+            state.restored=details;
+          }
         }
         state.list=list;
         return;
@@ -256,6 +263,25 @@ export function scenarioPage(ctx) {
     }
     const choices=trackingChoices(state.previews.rows.filter(validPreview),state.scope,id=>targets.get(targetKey(id)),list);
     if (!state.previews.complete) head.push(t('ap.list.bound'));
+    // A restored preview lacks the exact effective instant. Never put it into
+    // the session map used for submission, even when the policy still matches.
+    if (state.restored) {
+      const byId=new Map(state.previews.rows.filter(validPreview).map(x=>[x.preview_id,x]));
+      if (!state.restored.complete) head.push(t('ap.list.bound'));
+      for (const x of state.restored.rows) {
+        const p=byId.get(x?.preview_id);
+        if (!p || p.expired || x.scope_id!==state.scope || x.run_id!==p.run_id ||
+            x.coverage_state!==p.coverage_state || x.expires_at!==p.expires_at ||
+            !(Date.parse(p.expires_at)>Date.parse(state.restored.as_of)) ||
+            !dimensions.includes(x.dimension) || !modes.includes(x.mode) ||
+            targets.has(targetKey(p.preview_id))) continue;
+        head.push(el('article',{className:'ap-card ap-restored'},
+          el('strong',{text:t('ap.sc.'+x.dimension)+' · '+t('ap.sc.'+x.mode)}),
+          el('span',{text:t('ap.sc.'+p.coverage_state)}),
+          el('span',{text:t('ap.sc.until')+' · '+stamp(p.expires_at)+' · '+t('ap.dhaka')}),
+          el('p',{text:t('ap.sc.restoreNote')}),info(p.preview_id)));
+      }
+    }
     if (!choices.length) return sheet(...head,t('ap.sc.trackingNeed'));
     const choose=id=>choices.find(([x])=>x.preview_id===id);
     const selected=choose(state.draft.preview);

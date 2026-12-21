@@ -154,6 +154,22 @@ def exercise(browser, info, psql):
             page.select_option('#scenario-place',value=info['root'])
             page.select_option('#target',value=created.value.json()['receipt']['preview_id'])
             proof('track')
+            if info['restore']:
+                expect(page.locator('.ap-restored')).to_have_count(0)
+                original=page
+                page=open_page('author')
+                page.goto(original.url)
+                page.reload()
+                page.select_option('#scenario-place',value=info['root'])
+                card=page.locator('.ap-restored').first
+                expect(card).to_be_visible()
+                proof('restore')
+                expect(card).to_contain_text('Required')
+                expect(card).to_contain_text('start time was not saved')
+                expect(page.locator('#target,.ap-track-form')).to_have_count(0)
+                assert tracking()==before
+                page.close()
+                page=original
             with page.expect_response(endpoint+'enable_tracking_synthetic') as applied:
                 page.locator('.ap-track-form [type=submit]').click()
             assert applied.value.status==200,applied.value.status
@@ -235,7 +251,7 @@ async function serve(socketDir) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,root:root.id,users,tracking:!!CONSOLE_OPS.enable_tracking_synthetic,impact:!!CONSOLE_OPS.create_impact_preview}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,root:root.id,users,restore:!!CONSOLE_OPS.preview_targets,tracking:!!CONSOLE_OPS.enable_tracking_synthetic,impact:!!CONSOLE_OPS.create_impact_preview}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();

@@ -10834,6 +10834,13 @@
    "EN": "Version",
    "ENG_BNG": "Version"
   },
+  "ap.sc.restoreNote": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর হওয়ার সময় সংরক্ষিত নেই। চালু করতে সময় দিয়ে আবার প্রভাব যাচাই করুন।",
+   "EN": "The start time was not saved. Choose a time and preview the impact again before applying.",
+   "ENG_BNG": "Start time সংরক্ষিত নেই। সময় দিয়ে আবার impact preview করুন।"
+  },
   "ap.sc.trackingNeed": {
    "type": "label",
    "terms": [],
