@@ -20301,7 +20301,7 @@
         "id": "Q-D-060-C168",
         "state": "CLOSED",
         "card": "https://github.com/mistybari99/CORE-10-ERP-DEV/issues/117",
-        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/291",
+        "pull_request": "https://github.com/mistybari99/CORE-10-ERP-DEV/pull/307",
         "closed_by": [
           "migrations/112_b03_c168_publish_master_attribute.sql",
           "tests/b03-c168-postgres.mjs",
@@ -20309,7 +20309,7 @@
           "tests/b03-s3b-postgres.mjs",
           "tests/b03-tr001-postgres.mjs"
         ],
-        "evidence": "tests/b03-c168-postgres.mjs C-01..C-06 PASS (receipt key b03_c168_postgres): C/168 PublishMasterAttribute through the actual native 052 review-bound request (C/5 RequestAction, C/7 ReviewAction to the quorum, adopted by the requester inside the writer, once, exact payload), immutable numbered versions with strictly later effective_from, supported branch only, DEMO (live synthetic marker) only; K-1 SUPPORTED (112) through the K-130 standard path iam._promote_grantable_action with one iam.grantable_action_history row. Register: SA-041 (ADD c168), SA-042 (MODIFY s2), SA-043 (MODIFY s3b), SA-044 (MODIFY tr001, the FK pin for 112's two FKs).",
+        "evidence": "tests/b03-c168-postgres.mjs C-01..C-06 PASS (receipt key b03_c168_postgres): C/168 PublishMasterAttribute through the actual native 052 review-bound request (C/5 RequestAction, C/7 ReviewAction to the quorum, adopted by the requester inside the writer, once, exact payload), immutable numbered versions with strictly later effective_from, supported branch only, DEMO (live synthetic marker) only; K-1 SUPPORTED (112) through the K-130 standard path iam._promote_grantable_action with one iam.grantable_action_history row. Register: SA-041 (ADD c168), SA-042 (MODIFY s2), SA-043 (MODIFY s3b), SA-044 (MODIFY tr001, the FK pin for 112's two FKs). The suite key is c168 (Owner, 2026-12-21; tests/postgres.py names each suite's database b03_<key>), and the command_tests entries that named tests/b03-cmd-publish-master-attribute-postgres.mjs before the suite existed now name tests/b03-c168-postgres.mjs.",
         "disclosed": "Not closed by this item (112 header): the e21r changed branch keyed by attribute key stays with its package, so a publication against a schema row that a later revision of the same attribute key has superseded at effective_from is not refused yet (DEMO only; versions are numbered per schema row); no reader of mdm.attribute_version is added; a real (non-synthetic) attribute publication is Operational Activation."
       }
     ],
