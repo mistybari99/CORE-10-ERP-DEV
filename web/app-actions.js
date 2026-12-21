@@ -183,8 +183,8 @@ export function actionSheet(ctx) {
   const siteTime = op==='create_site' || op==='resume_site';
   const deviceAction = plan.context?.[0]==='devices';
   const party = op==='register_party';
-  const paper = op==='capture_occurrence' && route.record;
-  const useClock = op==='capture_occurrence' || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
+  const paper = op==='capture_occurrence';
+  const useClock = paper || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
   const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
@@ -254,8 +254,8 @@ export function actionSheet(ctx) {
     for (const [name,type,group,fact] of [...plan.fields,...dynamic]) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
-      const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task')) + ((useClock || roleAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+      const title = (fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
+        : label('ws.field.' + name,t('ap.task'))) + ((useClock || roleAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -355,6 +355,15 @@ export function actionSheet(ctx) {
   form.append(...groups, submit, output);
   if (timed || pinnedReview || party || paper) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
+    if (paper && state.draft?.formId) {
+      const {formId,hash} = state.draft;
+      const index = targets.findIndex(row=>row.id===formId && row.form_hash===hash);
+      if (index<0 || (route.record && route.record!==formId)) delete state.draft;
+      else {
+        target.value = String(index);
+        target.dispatchEvent(new Event('change'));
+      }
+    }
     if (state.draft) {
       for (const {name,control,type} of fields) {
         if (type==='confirm') continue;
@@ -365,6 +374,7 @@ export function actionSheet(ctx) {
     }
     const remember = () => {
       if (!state.done && active()) state.draft = { now:!!now?.checked,
+        ...(paper ? {formId:bound.form_version_id,hash:bound.form_hash} : {}),
         values:Object.fromEntries(fields.filter(f=>f.type!=='confirm').map(f=>[f.name,f.control.value])) };
     };
     form.addEventListener('input',remember);

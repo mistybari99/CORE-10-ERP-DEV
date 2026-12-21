@@ -105,6 +105,16 @@ def exercise(info,browser,count):
     assert count()==before
 
     p=open_page('owner','EN')
+    p.goto(base+'capture_occurrence')
+    selector=p.locator('.ap-sheet form select').first
+    selector.select_option(index=1)
+    p.fill('#ap-input-fact0','LOT-DRAFT')
+    p.select_option('#ap-form-language','BN')
+    expect(selector).to_have_value('0')
+    expect(p.locator('#ap-input-fact0')).to_have_value('LOT-DRAFT')
+    assert not p.writes and count()==before
+    p.close()
+    p=open_page('owner','EN')
     p.locator('.ap-paper a[href*="/capture_occurrence/"]').first.click()
     private=p.locator('.ap-private')
     expect(private.locator('input')).to_be_disabled()
