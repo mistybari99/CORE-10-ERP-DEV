@@ -39,6 +39,7 @@ def exercise(info,browser,count):
                 if op=='publish_budget' and p.expected and actor=='treasurer':
                     body=req.post_data_json
                     assert body['idempotency_key'] and body['input']['purpose_key']==p.expected
+                    assert body['input']['review_id']==p.approved
                     assert body['input']['approved_amount']=='900'
                     assert body['input']['entity_id']==info['b04']['entity']
                     assert body['input']['period_id']==info['b04']['periods']['jan']
@@ -46,7 +47,9 @@ def exercise(info,browser,count):
                     return route.continue_()
             route.abort()
         p.route('**/*',guard)
-        p.goto(base+'treasury')
+        with p.expect_response(endpoint+'treasury') as first:
+            p.goto(base+'treasury')
+        p.approved=next(row['review_id'] for row in first.value.json()['rows'] if row['id']==info['b04']['unused'])
         return p
 
     def layout(p,lang,shot=None):
@@ -118,6 +121,7 @@ def exercise(info,browser,count):
         pick=p.locator('#ap-input-'+key)
         option=pick.locator('option',has_text=value)
         expect(option).to_have_count(1)
+        if key=='period_id': expect(option).to_contain_text('Synthetic Trading Ltd')
         pick.select_option(value=option.get_attribute('value'))
     for purpose in ('ops.other','ops.purchasing'):
         p.fill('#ap-input-purpose_key',purpose)

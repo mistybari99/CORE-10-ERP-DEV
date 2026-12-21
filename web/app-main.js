@@ -2022,7 +2022,8 @@ export function mountApp(root, options = {}) {
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
-      const company = row.kind === 'APPROVAL' && entry.rows.b04_books?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
+      const companies = row.kind==='PERIOD' ? entry.rows.treasury : row.kind==='APPROVAL' ? entry.rows.b04_books : null;
+      const company = companies?.find(x => x.kind === 'ENTITY' && x.id === row.entity_id);
       const evidence = row.kind === 'EVIDENCE' ? t('ap.evidence') : null;
       return [num(index+1),publicName(name),publicName(place),
         label('ws.value.'+row.scope_kind,''),evidence,action ? opLabel(action) : null,
