@@ -2111,7 +2111,7 @@ export function mountApp(root, options = {}) {
       return projectionPage({ws,bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,publishing:r.op===reportWrite,
         post:(op,body)=>session.post(op,body),attempts,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
-        readOpen:()=>owner===data && parseRoute(location.hash).op===projectionRead,
+        readOpen:()=>owner===data && [projectionRead,projectionWrite].includes(parseRoute(location.hash).op),
         cache:data.projections ??= new Map(),marker:data.markers.get(ws.tenant_id),
         options,draw,asOfRow,t,num,uuid:UUID,publicName,stamp:value=>formatAsOf(new Date(value),prof(),'numeric')});
     }

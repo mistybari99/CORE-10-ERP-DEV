@@ -155,6 +155,36 @@ def exercise(browser, info, psql):
         page.locator('.ap-projections button.ap-button:not(.ap-again)').click()
         expect(page.locator('.ap-projections [role=alert]')).to_contain_text('Report version unconfirmed')
         assert len(blocked)==1 and count()==before+1
+    if info['refresh'] and info['publish']:
+        # Hold a committed publication response while the same author opens a refresh sheet.
+        page.close()
+        page=open_page('author')
+        result=page.locator('.ap-coverage')
+        waiting=[]
+        def delay(route):
+            waiting.append(route)
+        page.route(endpoint+'publish_report',delay,times=1)
+        path=origin+'/#/o/reports/O20/'+info['tenant']+'/f/'
+        page.goto(path+'publish_report')
+        page.select_option('#projection-place',value=info['scope'])
+        page.select_option('#report-version',value='new')
+        page.select_option('#report-metric',index=1)
+        with page.expect_request(endpoint+'publish_report'):
+            page.locator('.ap-publish-report button[type=submit]').click()
+        expect(page.locator('.ap-publish-report')).to_have_count(0)
+        route,=waiting
+        response=route.fetch()
+        assert response.status==200
+        page.goto(path+'refresh_projection')
+        page.select_option('#projection-place',value=info['scope'])
+        expect(page.locator('#projection-report')).to_be_visible()
+        expect(page.locator('#projection-place')).to_be_visible()
+        with page.expect_response(endpoint+'report_definitions'):
+            route.fulfill(response=response)
+        expect(page.locator('#projection-place')).to_have_value('')
+        page.select_option('#projection-place',value=info['scope'])
+        select('LOT')
+        expect(page.locator('.ap-refresh button')).to_be_enabled()
     page.close()
     staff=open_page('staff')
     staff.goto(origin+'/#/o/reports/O20/'+info['tenant']+'/f/read_scoped_projection')
