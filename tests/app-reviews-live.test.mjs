@@ -55,33 +55,30 @@ def exercise(info,browser):
 
     for lang,approve,reject in [('EN','Approve','Turn down'),('BN','অ্যাপ্রুভ করুন','ফিরিয়ে দিন'),
                                 ('ENG_BNG','Approve করুন','Reject করুন')]:
-        p=open_page('rev1',lang)
-        item=row(p)
-        expect(item).to_have_count(1)
-        expect(item).to_contain_text('400 XTS')
-        expect(item).to_contain_text('XTS ৪০০' if lang=='BN' else 'XTS 400',use_inner_text=True)
-        for k in ['approvals','required','valid_until']:
-            expect(item.locator('dl')).to_contain_text(words['ws.field.'+k][lang])
-        expect(item.locator('dl > div').filter(has_text=words['ws.field.approvals'][lang]).locator('dd')).to_have_text('০' if lang=='BN' else '0')
-        expect(item.locator('dl > div').filter(has_text=words['ws.field.required'][lang]).locator('dd')).to_have_text('২' if lang=='BN' else '2')
-        layout(p,lang,'reviews')
-        for op,title in [('review_approve',approve),('review_reject',reject),('review_return',words['ws.op.review_return'][lang]),
-                         ('review_acknowledge',words['ws.op.review_acknowledge'][lang])]:
-            action=item.locator('a').filter(has_text=title)
-            expect(action).to_have_count(1)
-            assert action.get_attribute('href').endswith('/'+op+'/'+request['request_id'])
-            action.click()
-            expect(p.locator('.ap-sheet select')).to_have_value('0')
-            if op=='review_reject': expect(p.locator('#ap-input-confirm')).to_have_count(1)
-            layout(p,lang)
-            p.goto(base+'reviews')
+        for reviewer in ('rev1','rev2'):
+            p=open_page(reviewer,lang)
+            item=row(p)
             expect(item).to_have_count(1)
-        assert not any(op.startswith('review_') for op in p.posts)
-        p.close()
-        second=open_page("rev2",lang)
-        expect(row(second)).to_have_count(1)
-        layout(second,lang)
-        second.close()
+            expect(item).to_contain_text('400 XTS')
+            expect(item).to_contain_text('XTS ৪০০' if lang=='BN' else 'XTS 400',use_inner_text=True)
+            for k in ['approvals','required','valid_until']:
+                expect(item.locator('dl')).to_contain_text(words['ws.field.'+k][lang])
+            expect(item.locator('dl > div').filter(has_text=words['ws.field.approvals'][lang]).locator('dd')).to_have_text('০' if lang=='BN' else '0')
+            expect(item.locator('dl > div').filter(has_text=words['ws.field.required'][lang]).locator('dd')).to_have_text('২' if lang=='BN' else '2')
+            layout(p,lang,'reviews')
+            for op,title in [('review_approve',approve),('review_reject',reject),('review_return',words['ws.op.review_return'][lang]),
+                             ('review_acknowledge',words['ws.op.review_acknowledge'][lang])]:
+                action=item.locator('a').filter(has_text=title)
+                expect(action).to_have_count(1)
+                assert action.get_attribute('href').endswith('/'+op+'/'+request['request_id'])
+                action.click()
+                expect(p.locator('.ap-sheet select')).to_have_value('0')
+                if op=='review_reject': expect(p.locator('#ap-input-confirm')).to_have_count(1)
+                layout(p,lang)
+                p.goto(base+'reviews')
+                expect(item).to_have_count(1)
+            assert not any(op.startswith('review_') for op in p.posts)
+            p.close()
     for actor in ('owner','req','viewer'):
         p=open_page(actor,'EN')
         p.wait_for_selector('.ap-asof, #app [role=alert], #app .ap-pending',state='attached')

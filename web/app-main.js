@@ -1445,8 +1445,9 @@ export function mountApp(root, options = {}) {
         if (r.op==='reviews' && row.kind==='REQUEST') {
           const actions = ['review_approve','review_reject','review_return','review_acknowledge']
             .filter(op=>UUID.test(row.id ?? '') && opState(catalog,op));
+          const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
           return el('li',{className:'ap-review'},el('article',{className:'ap-card'},
-            el('strong',{text:label('ws.moneyStep.'+row.action_key,t('ap.screen.O06'))}),details(row),
+            el('strong',{text:label('ws.moneyStep.'+row.action_key,task ? opLabel(task) : t('ap.screen.O06'))}),details(row),
             info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
             el('div',{className:'ap-review-actions'},actions.map(op=>
               link({...r,op,record:row.id},'ap-button',opLabel(op))))));
