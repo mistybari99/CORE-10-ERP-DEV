@@ -144,7 +144,7 @@ await test('P-05',async(o,ok)=>{
     const closed=uuid();
     await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
     await tx`INSERT INTO fin.fiscal_period (id,tenant_id,version,created_at,updated_at,entity_id,starts_on,ends_on,state,synthetic_marker_id) VALUES (${closed},${A.T},1,now(),now(),${EA},'2025-12-01','2025-12-31','CLOSED',${MK})`;
-    await tx`RESET ROLE`;await tx`ALTER TABLE fin.journal DROP CONSTRAINT journal_unadmitted`;
+    await tx`RESET ROLE`;   // 113: no physical journal hold left to drop; 084's period check fires before the engine-only guard
     const occ=uuid();await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
       VALUES (${occ},${A.T},1,now(),now(),'fin.journal',${occ},${'0'.repeat(64)},${P.closer},now(),now(),'RECORDED')`;
     r.post_to_closed_period=await probe(tx,()=>tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)
@@ -160,8 +160,8 @@ await test('P-05',async(o,ok)=>{
   ok(r.snapshot_duplicate_version?.includes('"close_snapshot_version_unique"'),'duplicate version refused by close_snapshot_version_unique');
   ok(r.reopen_twice?.includes('"period_reopen_once"'),'second reopen refused by period_reopen_once');
   const after=await census();o.changed=delta(before,after);ok(empty(o.changed),'nothing survives the preview');
-  const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname IN ('close_snapshot_unadmitted','period_reopen_unadmitted','journal_unadmitted') AND contype='c'`;
-  ok(c.n===3,'every hold is back after the rollback');
+  const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname IN ('close_snapshot_unadmitted','period_reopen_unadmitted','journal_manual_route_held') AND contype='c'`;
+  ok(c.n===3,'every hold is back after the rollback (the journal keeps its 113 MANUAL-route hold)');
 });
 
 notRun('P-06','ClosePeriod and ReopenPeriod are HELD: a committed close (trial-balance hash recomputed from posted lines and compared), close vs concurrent posting (one wins, no half state), the period state transition, reopen by an independent reviewer (self-review refused, C045) and the superseded-report marking need certified reconciliation evidence and a journal producer.',

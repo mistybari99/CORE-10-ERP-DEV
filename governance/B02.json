@@ -3950,7 +3950,8 @@
         "109": "UI-B02A-PLACES",
         "110": "SEC-SEARCHPATH-PGTEMP",
         "111": "B03-D37",
-        "112": "B03-C168"
+        "112": "B03-C168",
+        "113": "B04-E1-JOURNAL"
       },
       "handover": {
         "pol.require_native_request": [

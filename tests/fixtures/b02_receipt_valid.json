@@ -1731,7 +1731,8 @@
    "109_uib02a_grant_places.sql",
    "110_search_path_pg_temp.sql",
    "111_b03_d37_capture_authority.sql",
-   "112_b03_c168_publish_master_attribute.sql"
+   "112_b03_c168_publish_master_attribute.sql",
+   "113_b04_eng_journal_engine.sql"
   ],
   "violations": [],
   "changed": {
@@ -1934,7 +1935,8 @@
    "112_b03_c168_publish_master_attribute.sql": [
     "api.publish_master_attribute(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "mdm.guard_b03_mdm_insert()"
-   ]
+   ],
+   "113_b04_eng_journal_engine.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -10241,6 +10243,29 @@
    "MC04-S7MD-03": "PASS",
    "MC04-S7MD-04": "PASS",
    "MC04-S7MD-05": "PASS"
+  },
+  "b04_ej_postgres": "pass",
+  "b04_ej_not_run": {
+   "EJ-13": [
+    "E2 stock movement writer (card #170) calling api._post_native_journal in the same transaction",
+    "E4 ConfirmReceipt Dr Inventory / Cr GRNI (card #172) with its K-1 / K-5 rows and the FIN_JOURNAL effect kind",
+    "E7 TR-D lot / expiry with FEFO (card #175)"
+   ]
+  },
+  "b04_ej_cases": {
+   "EJ-01": "PASS",
+   "EJ-02": "PASS",
+   "EJ-03": "PASS",
+   "EJ-04": "PASS",
+   "EJ-05": "PASS",
+   "EJ-06": "PASS",
+   "EJ-07": "PASS",
+   "EJ-08": "PASS",
+   "EJ-09": "PASS",
+   "EJ-10": "PASS",
+   "EJ-11": "PASS",
+   "EJ-12": "PASS",
+   "EJ-13": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {

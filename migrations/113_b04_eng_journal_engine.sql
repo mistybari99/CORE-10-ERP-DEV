@@ -14,7 +14,8 @@
 --   * One writer per effect: the only producer is the private SECURITY DEFINER api._post_native_journal, run as c10_definer, which sets a
 --     transaction-local engine flag; a direct INSERT (any role, the owner included) without that flag is refused 55000.
 --   * Idempotent replay: (tenant, entity, occurrence, effect kind, effect slot) is unique (084 G5); a replay with the same canonical basis
---     digest returns the same journal and writes nothing; a changed basis for the same slot is refused 23505.
+--     digest returns the same journal and writes nothing; a changed basis for the same slot is refused 23505. Amounts and rates are canonical
+--     (trim_scale: 100.5 and 100.50 are one basis).
 --   * Exact conversion: each line's base side must equal round(transaction_amount * fx_rate, 8) exactly; otherwise 23514.
 --   * Reversal by link only: a reversal names the original journal and gets its lines from the engine (every line mirrored, the same
 --     account, business, site, currency, amount and rate); one reversal per journal (084), never a free-form reversal.
@@ -77,10 +78,20 @@ END $$;
 CREATE TRIGGER check_e1_journal_line_dimension BEFORE INSERT ON fin.journal_line FOR EACH ROW EXECUTE FUNCTION fin.check_e1_journal_line_dimension();
 
 -- ---------------------------------------------------------------- 4. privileges and policies: the definer only, tenant + live marker
+-- Synthetic never promoted (H-20.3, the 061 / 084 fiscal_period and account precedent): 084's tenant-only read policies are replaced so that
+-- the definer sees a journal, and a line through its journal, only under the LIVE marker the journal carries; a copied or restored database
+-- (dead marker) shows none of them to any definer read.
 GRANT INSERT ON fin.journal, fin.journal_line TO c10_definer;
+DROP POLICY c10_definer_select ON fin.journal;
+DROP POLICY c10_definer_select ON fin.journal_line;
+CREATE POLICY c10_definer_select ON fin.journal FOR SELECT TO c10_definer
+    USING (tenant_id = aud.rls_tenant() AND synthetic_marker_id = sas.live_synthetic_marker());
 CREATE POLICY c10_definer_insert ON fin.journal FOR INSERT TO c10_definer
     WITH CHECK (tenant_id = aud.rls_tenant() AND synthetic_marker_id = sas.live_synthetic_marker());
-CREATE POLICY c10_definer_insert ON fin.journal_line FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant());
+CREATE POLICY c10_definer_select ON fin.journal_line FOR SELECT TO c10_definer
+    USING (tenant_id = aud.rls_tenant() AND EXISTS (SELECT FROM fin.journal j WHERE j.tenant_id = journal_line.tenant_id AND j.id = journal_line.journal_id));
+CREATE POLICY c10_definer_insert ON fin.journal_line FOR INSERT TO c10_definer
+    WITH CHECK (tenant_id = aud.rls_tenant() AND EXISTS (SELECT FROM fin.journal j WHERE j.tenant_id = journal_line.tenant_id AND j.id = journal_line.journal_id));
 
 -- ---------------------------------------------------------------- 5. the engine
 -- p_lines: a JSON array of at least two objects {account_id, business_id, site_id, side ('DEBIT'|'CREDIT'), transaction_amount, currency,
@@ -115,8 +126,8 @@ BEGIN
         SELECT o.entity_id INTO old FROM fin.journal o WHERE o.tenant_id = p_tenant AND o.id = p_original_journal;
         IF NOT FOUND THEN RAISE EXCEPTION 'journal_reversal_original_unknown' USING ERRCODE='23503'; END IF;
         SELECT jsonb_agg(jsonb_build_object('account_id', x.account_id, 'business_id', x.business_id, 'site_id', x.site_id,
-                         'side', CASE WHEN x.debit_base > 0 THEN 'CREDIT' ELSE 'DEBIT' END, 'transaction_amount', x.transaction_amount::text,
-                         'currency', x.currency, 'fx_rate', x.fx_rate::text) ORDER BY x.line_no)
+                         'side', CASE WHEN x.debit_base > 0 THEN 'CREDIT' ELSE 'DEBIT' END, 'transaction_amount', trim_scale(x.transaction_amount)::text,
+                         'currency', x.currency, 'fx_rate', trim_scale(x.fx_rate)::text) ORDER BY x.line_no)
           INTO lines FROM fin.journal_line x WHERE x.tenant_id = p_tenant AND x.journal_id = p_original_journal;
     ELSE
         IF jsonb_typeof(p_lines) <> 'array' OR jsonb_array_length(p_lines) < 2 THEN
@@ -130,8 +141,8 @@ BEGIN
                OR (l->>'transaction_amount') !~ '^[0-9]+(\.[0-9]+)?$' OR (l->>'fx_rate') !~ '^[0-9]+(\.[0-9]+)?$' THEN
                 RAISE EXCEPTION 'journal_line_invalid' USING ERRCODE='23514'; END IF;
             lines := lines || jsonb_build_array(jsonb_build_object('account_id', (l->>'account_id')::uuid, 'business_id', (l->>'business_id')::uuid,
-                     'site_id', (l->>'site_id')::uuid, 'side', l->>'side', 'transaction_amount', ((l->>'transaction_amount')::numeric)::text,
-                     'currency', l->>'currency', 'fx_rate', ((l->>'fx_rate')::numeric)::text));
+                     'site_id', (l->>'site_id')::uuid, 'side', l->>'side', 'transaction_amount', trim_scale((l->>'transaction_amount')::numeric)::text,
+                     'currency', l->>'currency', 'fx_rate', trim_scale((l->>'fx_rate')::numeric)::text));
         END LOOP;
     END IF;
     digest := encode(sha256(convert_to(jsonb_build_object('entity_id', p_entity, 'occurrence_id', p_occurrence, 'effect_kind', p_effect_kind,

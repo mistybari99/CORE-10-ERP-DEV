@@ -2,6 +2,12 @@
 // only, a throwaway database. NOT admitted: B04 is a pre-build on b04/workspace (b04/README.md). Sources: R02 table design fin.fiscal_period,
 // fin.account_plan, fin.account, fin.fx_rate_version, fin.journal, fin.journal_line; commands C/46 PostJournal, C/47 ReverseJournal, C/231
 // PublishChartOfAccounts, C/154 PublishFXRate; b04/reports/SLICE_PLAN.md S1; b04/DECISIONS.md D-03, D-06..D-10, D-25; MC04 combined ruling 2026-12-11 §3 Q-1..Q-3.
+// 113 (card #169 E1, the private SUBLEDGER journal engine): journal and journal_line lose their CHECK (false) holds (only fx_rate_version keeps
+// one); MANUAL stays held by journal_manual_route_held; lines carry business_id and site_id NOT NULL; both tables are written only by
+// api._post_native_journal as c10_definer under the live marker (an owner insert is 55000 JOURNAL_ENGINE_ONLY). F-01/F-02/F-03/F-07 pin that
+// shape; F-08's preview now lifts only journal_manual_route_held and writes as the engine, every 084 expectation unchanged (zero_sides carries a
+// zero amount, so the one-side CHECK and not the 113 exact-conversion CHECK is what refuses it). The engine's own proof is
+// tests/b04-eng-journal-postgres.mjs (receipt key b04_ej_postgres).
 //   F-01  structure: schema fin, six tables, FORCE RLS, append-only history trigger, no client privilege, every foreign key led by an index;
 //         the Master invariants as exact constraints (one positive side, FX > 0, base >= 0, period start <= end, no period overlap by exclusion,
 //         distinct FX currencies, effect slot unique, one reversal per journal, no self-reversal); the four HELD tables carry their physical
@@ -50,6 +56,7 @@
 import {harness,uuid,one,refusal,UNBOUND,AUTH,ROUTE_MEMBERS,DAY} from './lib-b04.mjs';
 import {createHash} from 'node:crypto';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
+import {decideFor} from './lib-settings-flow.mjs';
 
 const H=await harness('b04s1',['poster','other','nogrant','accountant','acct2']);
 const {admin,w,P,S,key,as,unbound,census,delta,nw,test,notRun,setup,finish}=H;
@@ -57,7 +64,9 @@ const empty=c=>Object.keys(c).length===0;
 // A replay re-checks authority, and the authority check logs its decision (iam.scope_decision); nothing else may change.
 const onlyDecisions=c=>Object.keys(c).every(k=>k==='iam.scope_decision');
 const TABLES=['fin.fiscal_period','fin.account_plan','fin.account','fin.fx_rate_version','fin.journal','fin.journal_line'];
-const HELD_TABLES=['fin.fx_rate_version','fin.journal','fin.journal_line'];
+// 113 (card #169 E1): the journal and its lines lose their physical CHECK (false) holds for the private SUBLEDGER engine only; FX stays HELD
+const HELD_TABLES=['fin.fx_rate_version'];
+const ENGINE_TABLES=['fin.journal','fin.journal_line'];
 const R={
   post:'55000:HELD: POSTING_NOT_ADMITTED: PostJournal is the manual route only (MC04 combined ruling 2026-12-11 Q-2(ii)): posting_basis_id must be an approved pol.action_request whose effect digest binds the server-recomputed canonical lines, checked by api._enforce_native_effect, over an admitted fiscal period and chart version with independent accountant review; none is admitted; re-entry B04 admission with C024, C025 and C037 dimension applicability',
   reverse:'55000:HELD: POSTING_NOT_ADMITTED: ReverseJournal reverses only an original posted journal, exactly once, with its original dimensions, amounts and rate provenance under current approval (MC04 combined ruling 2026-12-11 Q-2), and no journal producer is admitted; re-entry B04 admission with PostJournal',
@@ -89,6 +98,25 @@ const entity=async(T,{state='ACTIVE',currency='XTS'}={})=>{const E=uuid();
 const EA=await entity(A.T),EA2=await entity(A.T),EB=await entity(B.T),EX=await entity(A.T,{state:'SUSPENDED'});
 const period=(T,E,s,e,tx=admin)=>tx`SELECT api._publish_synthetic_fiscal_period(${T}::uuid,${E}::uuid,${s}::date,${e}::date) AS id`.then(r=>r[0].id);
 const account=(T,E,code,kind='ASSET',cur=null,tx=admin)=>tx`SELECT api._publish_synthetic_account(${T}::uuid,${E}::uuid,${code},${kind},${cur}::text) AS id`.then(r=>r[0].id);
+// 113 (E1): every journal line carries business and site (H-21.2a); a business linked to EA from 2025-01-01 (covers every posted_at below) and
+// one of its sites (direct synthetic rows as in b02-exit, all guards on; no scope row is needed by a journal line)
+const PROFILE=uuid();
+await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),${'b04s1-'+PROFILE.slice(0,8)},
+  ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2025-01-01T00:00:00Z',
+    parameters:{profile_key:'b04s1-'+PROFILE.slice(0,8),required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
+await A.grant('owner','CreateSite');
+const bizSite=async(X,E,tag)=>{const B=uuid(),SI=uuid(),since=new Date('2025-01-01T00:00:00Z');
+  const d=await decideFor(admin,X,P)('owner','CreateSite');
+  await admin.begin(async tx=>{
+    await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key)
+      VALUES (${B},${X.T},1,now(),now(),'Synthetic business',${PROFILE},'ACTIVE',${'setup-b04s1-'+tag+'-'+B.slice(0,6)})`;
+    await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
+      VALUES (${uuid()},${X.T},1,now(),now(),${B},${E},${since},NULL)`;
+    await tx`INSERT INTO org.site (id,tenant_id,version,created_at,updated_at,business_id,site_code,name,site_kind,state,effective_from,actor_id,authority_decision_id,idempotency_key,payload_hash)
+      VALUES (${SI},${X.T},1,now(),now(),${B},${'s1-'+tag+'-'+SI.slice(0,8)},'Synthetic shop','SHOP','ACTIVE',now(),${P.owner},${d},${'k-s1-'+tag+'-'+SI.slice(0,8)},${'0'.repeat(64)})`;
+  });
+  return {B,S:SI};};
+const {B:BA,S:SA}=await bizSite(A,EA,'a');
 
 // ======================================================================== structure
 await test('F-01',async(o,ok)=>{
@@ -104,7 +132,16 @@ await test('F-01',async(o,ok)=>{
   const cons=async t=>(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass(${t}) ORDER BY 1`).map(r=>r.d);
   for(const t of HELD_TABLES){const n=t.split('.')[1];const [x]=await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass(${t}) AND conname=${n+'_unadmitted'}`;
     ok(x?.d==='CHECK (false)',`${t}: ${n}_unadmitted CHECK (false)`);}
+  // 113 (E1): the physical holds of the journal and its lines are gone; the MANUAL route stays held by journal_manual_route_held
+  o.engine_unadmitted=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname IN ('journal_unadmitted','journal_line_unadmitted')`)[0].n;
+  ok(o.engine_unadmitted===0,'113: journal and journal_line have no physical CHECK (false) hold');
   const jl=await cons('fin.journal_line');o.journal_line=jl;
+  ok(jl.includes('CHECK ((GREATEST(debit_base, credit_base) = round((transaction_amount * fx_rate), 8)))'),'113 line: exact conversion of the base side');
+  ok(jl.includes('FOREIGN KEY (tenant_id, business_id) REFERENCES org.business(tenant_id, id) ON DELETE RESTRICT')
+     &&jl.includes('FOREIGN KEY (tenant_id, business_id, site_id) REFERENCES org.site(tenant_id, business_id, id) ON DELETE RESTRICT'),'113 line: business and the site of that business');
+  o.line_dimension_nn=(await admin`SELECT array_agg(attname::text||':'||attnotnull ORDER BY attname) a FROM pg_attribute
+    WHERE attrelid='fin.journal_line'::regclass AND attname IN ('business_id','site_id') AND NOT attisdropped`)[0].a;
+  ok(JSON.stringify(o.line_dimension_nn)==='["business_id:true","site_id:true"]','113 line: business_id and site_id NOT NULL');
   ok(jl.includes('CHECK (((debit_base > (0)::numeric) <> (credit_base > (0)::numeric)))'),'line: exactly one positive side');
   ok(jl.includes('CHECK ((fx_rate > (0)::numeric))'),'line: FX > 0');
   ok(jl.includes('CHECK ((debit_base >= (0)::numeric))')&&jl.includes('CHECK ((credit_base >= (0)::numeric))'),'line: base amounts >= 0');
@@ -117,6 +154,8 @@ await test('F-01',async(o,ok)=>{
   ok(j.includes('UNIQUE (tenant_id, original_journal_id)'),'journal: one reversal per journal');
   ok(j.includes('CHECK ((original_journal_id <> id))'),'journal: no self-reversal');
   ok(j.includes('CHECK ((review_id IS NULL))'),'journal: review_id NULL-only (D-10)');
+  ok(j.includes("CHECK ((posting_route = 'SUBLEDGER'::text))"),'113 journal: journal_manual_route_held, SUBLEDGER only (the MANUAL route stays HELD)');
+  ok(j.includes('FOREIGN KEY (synthetic_marker_id) REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT'),'113 journal: synthetic marker FK');
   for(const fk of ['FOREIGN KEY (tenant_id, entity_id) REFERENCES org.legal_entity(tenant_id, id) ON DELETE RESTRICT',
     'FOREIGN KEY (tenant_id, period_id) REFERENCES fin.fiscal_period(tenant_id, id) ON DELETE RESTRICT',
     'FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT',
@@ -175,6 +214,17 @@ await test('F-02',async(o,ok)=>{
   ok(JSON.stringify(o.account_plan_triggers)===JSON.stringify(['guard_b04_account_plan_producer:7:fin.guard_b04_account_plan_insert']),'account_plan: BEFORE INSERT ROW producer guard');
   o.account_plan_unadmitted=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conrelid='fin.account_plan'::regclass AND conname='account_plan_unadmitted'`)[0].n;
   ok(o.account_plan_unadmitted===0,'account_plan: the physical hold is lifted (native PublishChartOfAccounts)');
+  // 113 (E1): the engine tables are written by the definer only, under the live marker the journal carries, and read the same way
+  const jbind='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))';
+  const lbind='((tenant_id = aud.rls_tenant()) AND (EXISTS ( SELECT\n   FROM fin.journal j\n  WHERE ((j.tenant_id = journal_line.tenant_id) AND (j.id = journal_line.journal_id)))))';
+  for(const [t,b,g] of [['journal',jbind,['check_b04_journal:7:fin.check_b04_journal_insert','guard_e1_journal_engine:7:fin.guard_e1_native_journal_insert']],
+                        ['journal_line',lbind,['check_b04_journal_line:7:fin.check_b04_journal_line_insert','check_e1_journal_line_dimension:7:fin.check_e1_journal_line_dimension','guard_e1_journal_line_engine:7:fin.guard_e1_native_journal_insert']]]){
+    o[t+'_policies']=(await admin`SELECT policyname||':'||cmd||':'||roles::text||':'||coalesce(qual,'')||':'||coalesce(with_check,'') AS p FROM pg_policies WHERE schemaname='fin' AND tablename=${t} ORDER BY 1`).map(r=>r.p);
+    ok(JSON.stringify(o[t+'_policies'])===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+b,'c10_definer_select:SELECT:{c10_definer}:'+b+':']),t+': exact definer policies (113, live marker)');
+    o[t+'_triggers']=(await admin`SELECT tgname||':'||tgtype||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid=to_regclass(${'fin.'+t}) AND NOT tgisinternal AND tgtype=7 ORDER BY 1`).map(r=>r.t);
+    ok(JSON.stringify(o[t+'_triggers'])===JSON.stringify(g),t+': BEFORE INSERT ROW checks and the engine-only guard');
+    const [x]=await admin`SELECT has_table_privilege('c10_definer',${'fin.'+t},'INSERT') AS ins, has_table_privilege('c10_definer',${'fin.'+t},'UPDATE,DELETE,TRUNCATE') AS other`;
+    ok(x.ins&&!x.other,t+': definer INSERT only');}
   // HELD tables: no policy and no INSERT grant at all (the physical CHECK is the hold; a producer adds both with its own K-3 handover)
   for(const t of HELD_TABLES){const [x]=await admin`SELECT (SELECT count(*)::int FROM pg_policies WHERE schemaname='fin' AND tablename=${t.split('.')[1]} AND cmd<>'SELECT') AS write_policies,
       has_table_privilege('c10_definer',${t},'INSERT') AS definer_insert`;o[t]=x;ok(x.write_policies===0&&!x.definer_insert,t+': no write policy, no definer INSERT');}
@@ -185,8 +235,8 @@ await test('F-03',async(o,ok)=>{
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* '(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.'
       OR EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_class'::regclass
         AND d.refobjid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace m ON m.oid=c.relnamespace WHERE m.nspname='fin'))) ORDER BY 1`).map(r=>r.f);
-  ok(JSON.stringify(o.writers)===JSON.stringify(['api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
-    'only the two private publishers and the two native S1 writers write fin');
+  ok(JSON.stringify(o.writers)===JSON.stringify(['api._post_native_journal','api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
+    'only the two private publishers, the two native S1 writers and the private 113 journal engine write fin');
   o.acl=(await admin`SELECT p.proname, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, p.prosecdef def, pg_get_userbyid(p.proowner) owner,
       p.proconfig::text cfg FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_publish_synthetic_account','_publish_synthetic_fiscal_period') ORDER BY 1`);
@@ -296,7 +346,8 @@ await test('F-07',async(o,ok)=>{
   // HELD tables refuse even the owner (the physical hold)
   const jx=await nw(()=>admin`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)
     VALUES (${uuid()},${A.T},1,now(),now(),${EA},${PJAN},${uuid()},'FIN_JOURNAL','s1',${POLICY},'2026-01-10T10:00:00Z','SUBLEDGER',${'a'.repeat(64)})`);o.journal_owner=jx.out;
-  ok(jx.out.startsWith('23514:')&&jx.out.includes('journal_unadmitted')&&empty(jx.changed),'journal: owner insert refused by journal_unadmitted');
+  ok(jx.out==='55000:HELD: JOURNAL_ENGINE_ONLY: fin.journal is written only by the private native engine api._post_native_journal'&&empty(jx.changed),
+    'journal: owner insert refused by the 113 engine-only guard');
   const fx=await nw(()=>admin`INSERT INTO fin.fx_rate_version (id,tenant_id,occurrence_id,version,created_at,state,base_currency,quote_currency,rate,rate_kind,effective_at,source_evidence_id)
     VALUES (${uuid()},${A.T},NULL,1,now(),'PUBLISHED','XTS','XTT',1.5,'SPOT',now(),${uuid()})`);o.fx_owner=fx.out;
   ok(fx.out.startsWith('23514:')&&fx.out.includes('fx_rate_version_unadmitted')&&empty(fx.changed),'fx: owner insert refused by fx_rate_version_unadmitted');
@@ -309,19 +360,25 @@ await test('F-08',async(o,ok)=>{
   o.acceptance=false;o.policy_version=POLICY;
   const before=await census();
   const ROLL=new Error('rollback');
+  // 113 (E1): the journal holds are lifted for the private SUBLEDGER engine; this preview lifts ONLY the remaining MANUAL-route hold
+  // (journal_manual_route_held), and writes journals and lines AS the engine (c10_definer with its transaction-local flag and tenant context),
+  // so every 084 shape check below keeps its exact expectation
   const preview=async(f)=>{try{await admin.begin(async tx=>{
-      await tx`ALTER TABLE fin.journal DROP CONSTRAINT journal_unadmitted`;await tx`ALTER TABLE fin.journal_line DROP CONSTRAINT journal_line_unadmitted`;
+      await tx`ALTER TABLE fin.journal DROP CONSTRAINT journal_manual_route_held`;
+      await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SELECT set_config('c10.e1_native_journal','1',true)`;
       await f(tx);throw ROLL;});}catch(e){if(e!==ROLL)throw e;}};
+  // one write as the engine role; an error leaves the role to the probe's ROLLBACK TO SAVEPOINT (SET LOCAL ROLE is undone with it)
+  const eng=async(tx,f)=>{await tx`SET LOCAL ROLE c10_definer`;const r=await f();await tx`RESET ROLE`;return r;};
   // a probe: its own savepoint, so one refusal does not end the preview transaction; IMMEDIATE fires the deferred balance check
   const probe=async(tx,f)=>{await tx`SAVEPOINT p`;try{await f();await tx`SET CONSTRAINTS ALL IMMEDIATE`;await tx`SET CONSTRAINTS ALL DEFERRED`;await tx`RELEASE SAVEPOINT p`;return 'OK';}
     catch(e){await tx`ROLLBACK TO SAVEPOINT p`;await tx`SET CONSTRAINTS ALL DEFERRED`;return e?.code?`${e.code}:${e.message}`:String(e?.message??e);}};
   const occ=async tx=>{const id=uuid();await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
     VALUES (${id},${A.T},1,now(),now(),'fin.journal',${id},${'0'.repeat(64)},${P.poster},now(),now(),'RECORDED')`;return id;};
-  const journal=(tx,o2={})=>{const id=o2.id??uuid();return tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,original_journal_id,posted_at,posting_basis_digest,review_id,posting_route,posting_basis_request_id)
+  const journal=(tx,o2={})=>{const id=o2.id??uuid();return eng(tx,()=>tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,original_journal_id,posted_at,posting_basis_digest,review_id,posting_route,posting_basis_request_id,synthetic_marker_id)
     VALUES (${id},${o2.tenant??A.T},1,now(),now(),${o2.entity??EA},${o2.period??PJAN},${o2.occ},'FIN_JOURNAL',${o2.slot??'s1'},${POLICY},${o2.original??null},${o2.at??'2026-01-10T10:00:00Z'},
-      ${o2.digest===undefined?'b'.repeat(64):o2.digest},NULL,${o2.route??'SUBLEDGER'},${o2.request??null})`.then(()=>id);};
-  const line=(tx,j,n,acc,dr,cr,o2={})=>tx`INSERT INTO fin.journal_line (id,tenant_id,version,created_at,updated_at,journal_id,line_no,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate,dimension_ref)
-    VALUES (${uuid()},${o2.tenant??A.T},1,now(),now(),${j},${n},${acc},${dr},${cr},${o2.amt??(Number(dr)||Number(cr)||1)},'XTS',${o2.fx??1},${o2.dim??null})`;
+      ${o2.digest===undefined?'b'.repeat(64):o2.digest},${o2.review??null},${o2.route??'SUBLEDGER'},${o2.request??null},${MK})`).then(()=>id);};
+  const line=(tx,j,n,acc,dr,cr,o2={})=>eng(tx,()=>tx`INSERT INTO fin.journal_line (id,tenant_id,version,created_at,updated_at,journal_id,line_no,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate,dimension_ref,business_id,site_id)
+    VALUES (${uuid()},${o2.tenant??A.T},1,now(),now(),${j},${n},${acc},${dr},${cr},${o2.amt??(Number(dr)||Number(cr)||1)},'XTS',${o2.fx??1},${o2.dim??null},${BA},${SA})`);
   const [reqA]=await admin`SELECT id FROM pol.action_request WHERE tenant_id=${A.T} ORDER BY created_at LIMIT 1`;
   const [reqB]=await admin`SELECT id FROM pol.action_request WHERE tenant_id=${B.T} ORDER BY created_at LIMIT 1`;
   o.request_fixtures={a:Boolean(reqA),b:Boolean(reqB)};ok(Boolean(reqA)&&Boolean(reqB),'a real action request exists in tenant A and in tenant B (the route publication)');
@@ -333,7 +390,8 @@ await test('F-08',async(o,ok)=>{
     r.one_line=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'0.00000001','0');});
     r.no_line=await probe(tx,async()=>{await journal(tx,{occ:await occ(tx)});});
     r.both_sides=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','5');});
-    r.zero_sides=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'0','0');});
+    // 113: the transaction amount follows the zero base (exact conversion), so the one-positive-side CHECK is what refuses it
+    r.zero_sides=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'0','0',{amt:0});});
     r.fx_zero=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','0',{fx:0});});
     r.fx_negative=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','0',{fx:-1});});
     r.amount_negative=await probe(tx,async()=>{const j=await journal(tx,{occ:await occ(tx)});await line(tx,j,1,ACASH,'5','0',{amt:-5});});
@@ -367,8 +425,7 @@ await test('F-08',async(o,ok)=>{
     r.reversal_other_entity=await probe(tx,async()=>{await journal(tx,{occ:await occ(tx),slot:'rev3',entity:EA2,period:PEA2,original:posted});});
     r.update=await probe(tx,async()=>{await tx`UPDATE fin.journal SET effect_slot='x' WHERE id=${posted}`;});
     r.delete_line=await probe(tx,async()=>{await tx`DELETE FROM fin.journal_line WHERE journal_id=${posted}`;});
-    r.review_id=await probe(tx,async()=>{await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,review_id,posting_route,posting_basis_digest)
-      VALUES (${uuid()},${A.T},1,now(),now(),${EA},${PJAN},${await occ(tx)},'FIN_JOURNAL','rv',${POLICY},'2026-01-10T00:00:00Z',${uuid()},'SUBLEDGER',${'c'.repeat(64)})`;});
+    r.review_id=await probe(tx,async()=>{await journal(tx,{occ:await occ(tx),slot:'rv',at:'2026-01-10T00:00:00Z',review:uuid(),digest:'c'.repeat(64)});});
     // Q-2 / Q-3 shape (MC04 combined ruling 2026-12-11)
     const bal=async(o3)=>{const j=await journal(tx,{occ:await occ(tx),...o3});await line(tx,j,1,ACASH,'2','0');await line(tx,j,2,AREV,'0','2');};
     r.manual_with_request=await probe(tx,()=>bal({slot:'m1',route:'MANUAL',request:reqA?.id??uuid()}));
@@ -404,8 +461,16 @@ await test('F-08',async(o,ok)=>{
   ok(['manual_foreign_request','manual_unknown_request'].every(k=>r[k]?.includes('journal_tenant_id_posting_basis_request_id_fkey')),'Q-2: a request of another tenant or none refused by the composite FK');
   ok(r.dimension_ref?.includes('"journal_line_dimension_ref_closed"'),'Q-3: a non-NULL dimension_ref refused (journal_line_dimension_ref_closed)');
   const after=await census();o.changed=delta(before,after);ok(empty(o.changed),'nothing survives the preview');
-  const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname IN ('journal_unadmitted','journal_line_unadmitted') AND contype='c'`;
-  ok(c.n===2,'both holds are back after the rollback');
+  const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conrelid='fin.journal'::regclass AND conname='journal_manual_route_held' AND contype='c'`;
+  ok(c.n===1,'the MANUAL-route hold is back after the rollback');
+  // outside the preview the MANUAL route is refused even to the engine (113 journal_manual_route_held), nothing written
+  const m=await nw(()=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SELECT set_config('c10.e1_native_journal','1',true)`;
+    const id=uuid();await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+      VALUES (${id},${A.T},1,now(),now(),'fin.journal',${id},${'0'.repeat(64)},${P.poster},now(),now(),'RECORDED')`;
+    await tx`SET LOCAL ROLE c10_definer`;
+    await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_request_id,posting_basis_digest,synthetic_marker_id)
+      VALUES (${uuid()},${A.T},1,now(),now(),${EA},${PJAN},${id},'FIN_JOURNAL','mh',${POLICY},'2026-01-10T00:00:00Z','MANUAL',${reqA?.id??uuid()},${'d'.repeat(64)},${MK})`;}));
+  o.manual_held=m.out;ok(m.out.startsWith('23514:')&&m.out.includes('"journal_manual_route_held"')&&empty(m.changed),'MANUAL route held by journal_manual_route_held, nothing written');
 });
 
 // ======================================================================== Q-1(a) synthetic fixture terms (MC04 combined ruling 2026-12-11)
@@ -783,7 +848,7 @@ await test('F-14',async(o,ok)=>{
     WHERE n.nspname='api' AND p.prosrc ILIKE '%synthetic_isolation_marker%'`)[0].n;
   ok(o.marker_text===0,'no api function names the marker table (B02 isolation guard)');
 });
-notRun('F-09','PostJournal and ReverseJournal are HELD (Q-2 routes ruled 2026-12-11, not admitted): no journal producer exists, so no posted fact can be committed. A committed balanced posting, G4 injected failure inside a writer, same-key replay, changed-payload conflict, wrong tenant, no grant at the writer, the C024 negatives (understated / overstated amount, wrong currency, forged / foreign / reused approval) and pg_dump restore equivalence of posted journals (C006) are proven with the first journal producer.',
-  ['B04 admission: the Q-2 journal routes (private api._post_native_journal for subledger writers; manual PostJournal bound to an approved pol.action_request) over a native fiscal period and chart version (Q-1(b))','first owning journal writer (SLICE_PLAN S3 RecognizeReceivable or S7 invoice posting) with its K-3 handover opening FIN_JOURNAL on 058']);
+notRun('F-09','PostJournal and ReverseJournal are HELD (Q-2 routes ruled 2026-12-11, not admitted). Since 113 the private SUBLEDGER engine api._post_native_journal exists and tests/b04-eng-journal-postgres.mjs (receipt key b04_ej_postgres) proves its committed balanced posting, same-slot replay, changed-basis conflict, reversal by link and dead-marker refusal; it has no command, so through a public writer: G4 injected failure inside a writer, same-key replay, changed-payload conflict, wrong tenant, no grant at the writer, the C024 negatives (understated / overstated amount, wrong currency, forged / foreign / reused approval) and pg_dump restore equivalence of posted journals (C006) are proven with the first journal producer.',
+  ['B04 admission: the Q-2 journal routes (the private api._post_native_journal engine is admitted at 113 for subledger writers; manual PostJournal bound to an approved pol.action_request) over a native fiscal period and chart version (Q-1(b))','first owning journal writer (SLICE_PLAN S3 RecognizeReceivable or S7 invoice posting) with its K-3 handover opening FIN_JOURNAL on 058']);
 
 await finish('b04_s1_postgres');
