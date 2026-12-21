@@ -76,6 +76,23 @@ def exercise(info,browser,count):
             layout(p,lang)
         assert not p.writes
         p.close()
+    # Additional synthetic response for a legitimate lot containing an underscore.
+    p=open_page('owner','EN')
+    def underscore(route):
+        response=route.fetch()
+        body=response.json()
+        row=next(r for r in body['rows'] if r['origin_id']=='paper-0001')
+        next(f for f in row['facts'] if f['key']=='lot')['value']='LOT_A'
+        route.fulfill(response=response,json=body)
+    p.route('**/workspace/forms',underscore)
+    p.reload()
+    entry=p.locator('.ap-paper',has_text='paper-0001')
+    fact=entry.locator('.ap-facts li',has_text='Lot number')
+    expect(fact.locator('.ap-info')).to_be_visible()
+    assert 'LOT_A' not in fact.inner_text() and 'Nothing' not in fact.inner_text()
+    fact.locator('.ap-info').click()
+    expect(fact).to_contain_text('LOT_A',use_inner_text=True)
+    p.close()
     assert count()==before
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:

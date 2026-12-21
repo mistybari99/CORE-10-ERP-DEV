@@ -1318,6 +1318,8 @@ export function mountApp(root, options = {}) {
       const value = f.kind==='BOOLEAN' ? (f.value==='true' ? t('ws.yes') : f.value==='false' ? t('ws.no') : null)
         : f.kind==='DATETIME' && Number.isFinite(Date.parse(f.value)) ? formatAsOf(new Date(f.value),prof(),'numeric')
         : f.kind==='DATE' ? formatDay(f.value,prof()) : safe(f.value);
+      if (!value && typeof f.value==='string' && f.value.length)
+        return [el('li',{},title+' · ',info(f.value,true))];
       return [el('li',{text:title+': '+(value || t('ap.empty'))})];
     }));
     const title = row => {
@@ -1523,7 +1525,10 @@ export function mountApp(root, options = {}) {
           const ref = form ? row.form_name+' · r'+row.revision : row.origin_id;
           return el('li',{className:'ap-paper'},el('article',{className:'ap-card'},
             el('strong',{text:title(row)}),
-            form ? el('small',{text:t('ws.field.version')+' '+num(row.revision)}) : null,
+            el('small',{text:[!form && paperName(row),Number.isSafeInteger(row.revision) && t('ws.field.version')+' '+num(row.revision)].filter(Boolean).join(' · ')}),
+            form && row.effective_from ? el('p',{text:t('ws.field.effective_from')+' '+formatAsOf(new Date(row.effective_from),prof(),'numeric')}) : null,
+            form ? ['in_force','can_capture'].filter(k=>typeof row[k]==='boolean').map(k=>
+              el('p',{text:t('ws.field.'+k)+' · '+t(row[k] ? 'ws.yes' : 'ws.no')})) : null,
             form ? el('ul',{className:'ap-facts'},fields.map(f=>el('li',{text:f.sensitive!==false ? t('ws.factSensitive') :
               label('ws.formLabel.'+f.label_key,label('ws.factKind.'+f.kind,t('ap.task'))) + (f.required ? '' : ' · '+t('ws.optional'))})))
               : factList(row.facts),
