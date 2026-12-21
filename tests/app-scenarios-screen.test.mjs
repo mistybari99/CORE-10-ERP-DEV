@@ -2,7 +2,7 @@ import {screenState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {scenarioInput,comparableRun} from '../web/app-scenarios.js';
+import {scenarioInput,comparableRun,trackingInput} from '../web/app-scenarios.js';
 import {randomUUID} from 'node:crypto';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
@@ -21,6 +21,18 @@ if (process.argv.length===2) test('Scenario counts and explicit unknowns are ser
   assert.ok(comparableRun(row));
   for(const delta of [{coverage:'AVAILABLE'},{changed:3},{comparable:null},{unknown:0}])
     assert.ok(!comparableRun({...row,...delta}));
+});
+if (process.argv.length===2) test('Tracking requires complete unexpired evidence, exact scope, run and version',()=>{
+  const preview={run_id:'run',scope_id:'scope',coverage_state:'COMPLETE',expired:false,expires_at:'2026-12-21T11:00:00Z'};
+  const target={run_id:'run',mode:'REQUIRED',dimension:'LOT',effective_from:'2026-12-21T10:30:00Z',policy_version_id:'policy'};
+  const versions={as_of:'2026-12-21T10:00:00Z',complete:true,rows:[]};
+  const check=(p={},v={})=>trackingInput('scope',{...preview,...p},target,{...versions,...v});
+  assert.equal(check().expected_version,0);
+  for (const delta of [{scope_id:'other'},{run_id:'other'},{expired:true},{coverage_state:'PARTIAL'},{coverage_state:'UNKNOWN'}])
+    assert.equal(check(delta),null);
+  assert.equal(check({},{complete:false}),null);
+  assert.equal(check({},{as_of:target.effective_from}),null);
+  assert.equal(check({},{rows:[{scope_id:'scope',dimension:'LOT',version:3}]}).expected_version,3);
 });
 if (process.argv.length===2 && CONSOLE_OPS.run_scenario) {
   test('Signed HW5 tracking comparison and scoped receipt readback', () => {
@@ -128,6 +140,24 @@ def exercise(browser, info, psql):
         page.select_option('#scenario-place',value=info['root'])
         expect(page.locator('.ap-impact')).to_contain_text('Complete impact preview')
         assert tracking()==before
+        if info['tracking']:
+            page.goto(path)
+            page.locator('a[href$="/f/enable_tracking_synthetic"]').click()
+            page.select_option('#scenario-place',value=info['root'])
+            page.select_option('#target',value=created.value.json()['receipt']['preview_id'])
+            proof('track')
+            with page.expect_response(endpoint+'enable_tracking_synthetic') as applied:
+                page.locator('.ap-track-form [type=submit]').click()
+            assert applied.value.status==200,applied.value.status
+            data=applied.value.request.post_data_json['input']
+            assert data=={k:v for k,v in target.items() if k!='run_id'}|dict(expected_version=0)
+            expect(page.locator('.ap-tracking')).to_contain_text('Version 1')
+            proof('tracked')
+            page.goto(path)
+            page.locator('a[href$="/f/tracking_versions"]').click()
+            page.select_option('#scenario-place',value=info['root'])
+            expect(page.locator('.ap-tracking')).to_contain_text('Required')
+            assert int(tracking())==int(before)+1
     page.close()
     staff=open_page('staff')
     staff.goto(path+'/'+info['tenant']+'/f/run_scenario')
@@ -182,7 +212,7 @@ async function serve(socketDir) {
       const mid=randomUUID();
       await admin`INSERT INTO iam.principal VALUES (${H.P[role]},1,now(),now(),${H.S(role)},'ACTIVE')`;
       await admin`INSERT INTO iam.membership VALUES (${mid},${tenant},1,now(),now(),${H.P[role]},${root.id},now(),NULL,'ACTIVE')`;
-      for (const action of role==='author'?['RunScenario','CreateImpactPreview']:[])
+      for (const action of role==='author'?['RunScenario','CreateImpactPreview','EnableTracking']:[])
         await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
           parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
           VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${root.id},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
@@ -197,7 +227,7 @@ async function serve(socketDir) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,root:root.id,users,impact:!!CONSOLE_OPS.create_impact_preview}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,root:root.id,users,tracking:!!CONSOLE_OPS.enable_tracking_synthetic,impact:!!CONSOLE_OPS.create_impact_preview}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();
