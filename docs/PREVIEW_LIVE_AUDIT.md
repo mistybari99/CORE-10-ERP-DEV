@@ -83,3 +83,15 @@ path. Its limits:
   makes the deployed commit "unknown", and the commit check fails.
 - The workflow has not yet run on GitHub. Its gate step is tested against a fake GitHub API. The live walk is tested only offline,
   with `self-test`.
+
+## Handover (paused 2026-12-21 under Owner H-21.24; next owner claude-mb after E2)
+Not done yet: non-author review, the b01.yml wiring below, PR, exact-head CI, merge. No migration, so no db-apply.
+
+b01.yml needs three things, in both the verify and rest copies of the step once the parallel parts (#339) are on canonical:
+1. A comment line in the allow-list comment block:
+   `# H-21.14 live preview audit (Owner yes E-124, G-8.2 named yes; card/h2114-preview-live-audit): the read-only workflow .github/workflows/preview-live-audit.yml (secrets only in the GitHub Environment preview-audit; no deploy or rollback path), its driver tools/preview_live_audit.py, its test tests/test_preview_live_audit.py and docs/PREVIEW_LIVE_AUDIT.md.`
+2. These allow-list alternatives inside `grep -vxE '...'`:
+   `\.github/workflows/preview-live-audit\.yml|tools/preview_live_audit\.py|tests/test_preview_live_audit\.py|docs/PREVIEW_LIVE_AUDIT\.md`
+3. A step after "Install pinned development tools", in verify and copied whole into rest, with the matching step-name lists updated in deploy/release_tooling_test.py:
+   `- name: Preview live audit self-test (Center H-21.14; workflow shape, driver checks, offline 135-screen walk; no network, no secret)`
+   `  run: python3 -m unittest tests.test_preview_live_audit`
