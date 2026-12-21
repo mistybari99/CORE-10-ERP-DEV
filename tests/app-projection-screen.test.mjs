@@ -2,7 +2,7 @@ import {screenState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {projectionResult,currentReport} from '../web/app-projections.js';
+import {projectionResult,currentReport,projectionConfirmed} from '../web/app-projections.js';
 import {randomUUID} from 'node:crypto';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
@@ -10,6 +10,10 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) test('Scoped coverage refuses wrong scope, inconsistent totals and stale keys',()=>{
+  const receipt={command_receipt_id:'receipt',snapshot_id:'latest',coverage_state:'PARTIAL',reason_key:'REQUIRED_SOURCE_NOT_COVERED'};
+  assert.ok(projectionConfirmed(receipt,receipt));
+  for (const delta of [{snapshot_id:'another'},{coverage_state:'COMPLETE'},{reason_key:null}])
+    assert.ok(!projectionConfirmed(receipt,{...receipt,...delta}));
   const op={kind:'read',action:'ReadScopedProjection',outcome:'SUPPORTED'};
   const menu={id:'O20',ops:[]};
   assert.equal(screenState({ops:{read_scoped_projection:op}},menu),'LIVE');
@@ -92,6 +96,45 @@ def exercise(browser, info, psql):
     page.select_option('#projection-report',value=info['reports']['LOT'])
     expect(page.locator('.ap-projections [role=alert]')).to_be_visible()
     expect(result).to_have_count(0)
+    if info['refresh']:
+        page.goto(origin+'/#/o/reports/O20')
+        page.locator('a[href$="/f/refresh_projection"]').click()
+        page.select_option('#projection-place',value=info['scope'])
+        select('LOT')
+        def proof(prefix):
+            for lang in ['BN','ENG_BNG','EN']:
+                page.select_option('#ap-form-language',lang)
+                for width in [320,360,390,768,1280]:
+                    page.set_viewport_size(dict(width=width,height=850))
+                    sheet=page.locator('.ap-sheet')
+                    assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                    assert all(x not in sheet.inner_text() for x in [info['scope'],'tracking-coverage','RefreshProjection','UTC','COMPLETE'])
+                    if os.getenv('APP_SHOTS') and width in (390,1280):
+                        page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{prefix}-{lang}-{width}.png'))
+        proof('refresh')
+        write=endpoint+'refresh_projection'
+        def count():
+            return int(psql("SELECT count(*) FROM rpt.source_snapshot WHERE scope_id='"+info['scope']+"'",db='app_report'))
+        before=count()
+        lost=[]
+        def drop(route):
+            reply=route.fetch()
+            assert reply.status==200
+            lost.append(route.request.post_data_json)
+            route.fulfill(status=503,json={})
+        page.route(write,drop,times=1)
+        page.locator('.ap-refresh button').click()
+        expect(page.locator('.ap-projections [role=alert]')).to_contain_text('same request')
+        with page.expect_response(write) as replay:
+            page.locator('.ap-projections button.ap-button:not(.ap-again)').click()
+        assert replay.value.status==200 and replay.value.json()['status']=='REPLAYED'
+        assert replay.value.request.post_data_json==lost[0]
+        assert lost[0]['scope_id']==info['scope'] and lost[0]['input']=={'projection_key':'tracking-coverage-LOT'}
+        expect(page.locator('.ap-refresh-result')).to_contain_text('New result confirmed')
+        expect(result).to_contain_text('Covered 1 of 1')
+        expect(page.locator('.ap-refresh button')).to_have_count(0)
+        assert count()==before+1
+        proof('refreshed')
     page.close()
     staff=open_page('staff')
     staff.goto(origin+'/#/o/reports/O20/'+info['tenant']+'/f/read_scoped_projection')
@@ -148,7 +191,7 @@ async function serve(socketDir) {
       const mid=randomUUID();
       await admin`INSERT INTO iam.principal VALUES (${H.P[role]},1,now(),now(),${H.S(role)},'ACTIVE')`;
       await admin`INSERT INTO iam.membership VALUES (${mid},${tenant},1,now(),now(),${H.P[role]},${root.id},now(),NULL,'ACTIVE')`;
-      for (const action of role==='author'?['SwitchContext','ReadScopedProjection','PublishReport']:['SwitchContext'])
+      for (const action of role==='author'?['SwitchContext','ReadScopedProjection','PublishReport','RefreshProjection']:['SwitchContext'])
         await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
           parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
           VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${scope},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
@@ -163,7 +206,7 @@ async function serve(socketDir) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users,refresh:!!CONSOLE_OPS.refresh_projection}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();

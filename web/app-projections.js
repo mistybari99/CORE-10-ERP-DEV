@@ -1,5 +1,11 @@
-import {synthetic} from './app-actions.js';
-export const projectionRead='read_scoped_projection';
+import {sendAttempt,synthetic} from './app-actions.js';
+export const projectionRead='read_scoped_projection',projectionWrite='refresh_projection';
+
+export function projectionConfirmed(receipt,reply) {
+  return !!receipt?.snapshot_id && !!receipt.command_receipt_id &&
+    receipt.snapshot_id===reply?.snapshot_id && receipt.coverage_state===reply.coverage_state &&
+    receipt.reason_key===reply.reason_key;
+}
 
 export function projectionResult(body,scope,key,published) {
   if (!body || typeof scope!=='string' || typeof key!=='string' || body.scope_id!==scope.toLowerCase() ||
@@ -39,9 +45,11 @@ export function currentReport(list,scope,x) {
 
 export function projectionPage(ctx) {
   const {ws,bar,place,el,info,chip,read,active,cache,marker,options,draw,asOfRow,t,num,uuid,publicName,stamp}=ctx;
-  const state=cache.get(ws.tenant_id)??{};
-  cache.set(ws.tenant_id,state);
-  const here=()=>active() && cache.get(ws.tenant_id)===state;
+  const {writing,business,post,attempts}=ctx;
+  const key=[ws.tenant_id,business,writing].join('/');
+  const state=cache.get(key)??{};
+  cache.set(key,state);
+  const here=()=>active() && cache.get(key)===state;
   if (options.languagePicker) bar.append(options.languagePicker());
   const sheet=(...kids)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
     el('div',{className:'ap-form ap-projections'},el('strong',{text:place}),...kids)))];
@@ -51,13 +59,13 @@ export function projectionPage(ctx) {
   const alert=k=>el('p',{role:'alert',text:t(k)});
   async function load(scope) {
     if (!here() || state.loading) return;
-    Object.assign(state,{loading:true,failed:null,scope,choices:null,selected:null,result:null,live:false});
+    Object.assign(state,{loading:true,failed:null,scope,choices:null,selected:null,result:null,live:false,receipt:null,uncertain:false,saved:false});
     try {
       if (!scope) {
         const {rows}=await read(ws,'work_context');
-        const places=new Map([[ws.scope_id,place]]);
+        const places=new Map(business?[]:[[ws.scope_id,place]]);
         for (const x of rows) if (['CURRENT','PLACE'].includes(x.kind) && uuid.test(x.scope_id) &&
-            x.scope_kind!=='LOCATION' && publicName(x.label?.split(' · ')[0]))
+            (!business || x.business_id===business) && x.scope_kind!=='LOCATION' && publicName(x.label?.split(' · ')[0]))
           places.set(x.scope_id,publicName(x.label.split(' · ')[0]));
         state.places=places;
         return;
@@ -67,6 +75,17 @@ export function projectionPage(ctx) {
       const op=cat.ops?.[projectionRead];
       if (op?.kind!=='read' || op.action!=='ReadScopedProjection' || op.outcome!=='SUPPORTED') {
         state.failed='ap.denied';return;
+      }
+      if (writing) {
+        const action=cat.ops?.[projectionWrite];
+        if (action?.kind!=='command' || action.action!=='RefreshProjection' || action.outcome!=='SUPPORTED' ||
+            !cat.screens?.projection?.ops?.includes(projectionWrite) || cat.ops?.my_authority?.outcome!=='SUPPORTED') {
+          state.failed='ap.projOff';return;
+        }
+        const grants=await read(target,'my_authority',{actions:['RefreshProjection']});
+        if (!grants.rows.some(g=>g.action_key==='RefreshProjection' && g.allowed===true)) {
+          state.failed='ap.denied';return;
+        }
       }
       state.live=true;
       if (cat.ops?.report_definitions?.outcome!=='SUPPORTED') {state.failed='ap.projNames';return;}
@@ -84,12 +103,33 @@ export function projectionPage(ctx) {
     } catch(e) {state.failed=failure(e);}
     finally {state.loading=false;if (here()) draw();}
   }
-  async function lookup(x) {
+  async function lookup(x,submit=false) {
     if (!here() || state.loading || !state.choices?.includes(x)) return;
+    if (x!==state.selected) Object.assign(state,{receipt:null,saved:false,uncertain:false});
+    if (submit && (!writing || !state.live || state.receipt || options.offline?.())) return;
     Object.assign(state,{loading:true,selected:x,result:null,failed:null});
     draw();
     try {
-      const reply=await read({...ws,scope_id:state.scope},projectionRead,{projection_key:x.report_key});
+      const target={...ws,scope_id:state.scope};
+      if (submit) {
+        if (!state.uncertain && !currentReport(await read(target,'report_definitions'),state.scope,x)) {
+          state.choices=null;state.failed='ap.projChanged';return;
+        }
+        if (!here() || options.offline?.()) {state.failed='ws.err.unavailable';return;}
+        const attempt={};
+        const sent=await sendAttempt(attempt,post,projectionWrite,target,{projection_key:x.report_key},attempts);
+        if (!attempt.done || attempt.result!=='ap.saved') {
+          state.uncertain=!sent?.status || sent.status>=500 || sent.status===200;
+          state.failed=sent?.status===403?'ap.denied':state.uncertain?'ap.projRetry':'ap.projOff';
+          return;
+        }
+        state.uncertain=false;
+        state.receipt=sent.body.receipt;
+        // Drop old read-only results for this tenant. No refresh has to run to read the result.
+        for (const k of cache.keys()) if (k.startsWith(ws.tenant_id+'/') && k.endsWith('/false')) cache.delete(k);
+        if (!here() && ctx.readOpen()) draw();
+      }
+      const reply=await read(target,projectionRead,{projection_key:x.report_key});
       const latest=await read({...ws,scope_id:state.scope},'report_definitions');
       if (!currentReport(latest,state.scope,x)) {
         state.choices=null;
@@ -98,6 +138,7 @@ export function projectionPage(ctx) {
       }
       state.result=projectionResult(reply,state.scope,x.report_key,x.published_at);
       if (!state.result) throw Error();
+      if (state.receipt) state.saved=projectionConfirmed(state.receipt,reply) && state.result.at!==undefined;
     } catch(e) {state.failed=failure(e);}
     finally {state.loading=false;if (here()) draw();}
   }
@@ -105,6 +146,7 @@ export function projectionPage(ctx) {
   if (!state.places && !state.loading && !state.failed) void load(null);
   if (state.loading) return sheet(el('p',{role:'status',text:t('ap.loading')}));
   if (!state.places) return sheet(alert(state.failed),button('ap.retry',refresh));
+  if (!state.places.size) return sheet(alert('ap.projNames'),button('ap.retry',refresh));
   const scope=el('select',{id:'projection-place'},el('option',{value:'',text:t('ap.choose')}),
     [...state.places].map(([value,text])=>el('option',{value,text,selected:value===state.scope})));
   scope.value=state.scope??'';
@@ -134,11 +176,18 @@ export function projectionPage(ctx) {
   if (!state.selected) return sheet(...head);
   const retry=()=>void lookup(state.selected);
   head.push(info(state.selected.report_key));
-  if (state.failed) return sheet(...head,alert(state.failed),button('ap.retry',retry));
+  if (state.failed) return sheet(...head,alert(state.failed),
+    button('ap.retry',state.uncertain?()=>void lookup(state.selected,true):retry));
+  if (state.receipt) head.push(el('p',{className:'ap-refresh-result',role:'status',
+    text:t(state.saved?'ap.projSaved':'ap.projNewer')}),info(state.receipt.command_receipt_id));
   const x=state.result;
   return sheet(...head,el('article',{className:'ap-card ap-coverage'},
     el('strong',{text:t('ap.proj.'+x.state)}),
     x.state==='UNKNOWN'?t('ap.empty'):el('p',{text:t('ap.projCounts',{a:num(x.covered),b:num(x.eligible),c:num(x.missing)})}),
     x.reason?el('span',{text:t('ap.proj.'+x.reason)}):null,
-    x.at!==undefined?asOfRow(new Date(x.at),retry):button('ap.again',retry)));
+    x.at!==undefined?asOfRow(new Date(x.at),retry):button('ap.again',retry)),
+    writing && !state.receipt?el('form',{className:'ap-refresh',onsubmit:e=>{
+      e.preventDefault();
+      if (e.currentTarget.isConnected) void lookup(state.selected,true);
+    }},el('button',{type:'submit',className:'ap-button',disabled:!!options.offline?.(),text:t('ap.design.RefreshProjection')})):null);
 }

@@ -10591,6 +10591,34 @@
    "BN": "ক্রমিক নম্বরের তথ্য",
    "EN": "Serial tracking",
    "ENG_BNG": "Serial tracking"
+  },
+  "ap.projOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন হিসাব করা যায়নি। রিপোর্টের নিয়ম আর আপনার অনুমতি যাচাই করুন।",
+   "EN": "Cannot refresh. Check the report definition and your access.",
+   "ENG_BNG": "Cannot refresh. Check the report definition and your access."
+  },
+  "ap.projRetry": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফল পাওয়া যায়নি। আবার চেষ্টা করলে একই অনুরোধ পাঠানো হবে।",
+   "EN": "No reply. Retry sends the same request.",
+   "ENG_BNG": "No reply. Retry sends the same request."
+  },
+  "ap.projSaved": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন হিসাব মিলেছে।",
+   "EN": "New result confirmed.",
+   "ENG_BNG": "New result confirmed."
+  },
+  "ap.projNewer": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুরোধ জমা হয়েছে। সর্বশেষ ফলটি এই অনুরোধের কি না নিশ্চিত হয়নি।",
+   "EN": "Request recorded. The latest result could not be matched to this request.",
+   "ENG_BNG": "Request recorded. The latest result could not be matched to this request."
   }
  }
 }
