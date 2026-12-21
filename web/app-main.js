@@ -1370,7 +1370,9 @@ export function mountApp(root, options = {}) {
       page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }),
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
-        info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null].filter(Boolean).join(' · '))));
+        info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
+          ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
+        ].filter(Boolean).join(' · '))));
       if (r.op === 'units' && row.kind === 'UNIT') {
         const related = rows.filter(rule => rule.kind === 'CONVERSION' && UUID.test(rule.id) &&
           (rule.from_uom_id === row.id || rule.to_uom_id === row.id));
