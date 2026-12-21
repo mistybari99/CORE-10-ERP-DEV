@@ -10338,6 +10338,174 @@
    "BN": "প্রমাণ",
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
+  },
+  "ap.read.approval_subjects": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের কাজের তালিকা",
+   "EN": "Approval subjects",
+   "ENG_BNG": "Approval subjects"
+  },
+  "ap.read.register_approval_subject": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়মে কাজ নিবন্ধন",
+   "EN": "Register an approval subject",
+   "ENG_BNG": "Register an approval subject"
+  },
+  "ap.subjectOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের তালিকা চালু হলে এখানে কাজ নিবন্ধন করা যাবে।",
+   "EN": "Registration needs the approval subject list.",
+   "ENG_BNG": "Registration needs the approval subject list."
+  },
+  "ap.financial": {
+   "type": "label",
+   "terms": [],
+   "BN": "আর্থিক কাজ",
+   "EN": "Financial",
+   "ENG_BNG": "Financial"
+  },
+  "ap.nonfinancial": {
+   "type": "label",
+   "terms": [],
+   "BN": "অর্থের সঙ্গে যুক্ত নয়",
+   "EN": "Non-financial",
+   "ENG_BNG": "Non-financial"
+  },
+  "ap.subjectYes": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিবন্ধিত",
+   "EN": "Registered",
+   "ENG_BNG": "Registered"
+  },
+  "ap.subjectNo": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিবন্ধন বাকি",
+   "EN": "Unregistered",
+   "ENG_BNG": "Unregistered"
+  },
+  "ap.subjectMissing": {
+   "type": "label",
+   "terms": [],
+   "BN": "কিছু কাজের নাম এখনো পাওয়া যায়নি। নাম পাওয়া গেলে সেগুলো বাছতে পারবেন।",
+   "EN": "Some tasks are awaiting readable names before you can select them.",
+   "ENG_BNG": "Some tasks are awaiting readable names before you can select them."
+  },
+  "ap.subjectNotice": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুধু নিয়মের তালিকায় কাজটি যোগ হবে। কাউকে অনুমতি দেওয়া হবে না বা কাজটি অনুমোদিত হবে না।",
+   "EN": "This only lists the task for approval rules. It grants no access or approval.",
+   "ENG_BNG": "This only lists the task for approval rules. It grants no access or approval."
+  },
+  "ap.subjectUnconfirmed": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিবন্ধন নিশ্চিত হয়নি। তালিকা আবার দেখুন।",
+   "EN": "Registration unconfirmed. Check the list again.",
+   "ENG_BNG": "Registration unconfirmed. Check the list again."
+  },
+  "ap.subject.approval_settings.adopt": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম গ্রহণ",
+   "EN": "Adopt approval rules",
+   "ENG_BNG": "Adopt approval rules"
+  },
+  "ap.subject.approval_settings.propose": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম প্রস্তাব",
+   "EN": "Propose approval rules",
+   "ENG_BNG": "Propose approval rules"
+  },
+  "ap.subject.approval_settings.publish": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম প্রকাশ",
+   "EN": "Publish approval rules",
+   "ENG_BNG": "Publish approval rules"
+  },
+  "ap.subject.approval_settings.read": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম দেখা",
+   "EN": "View approval rules",
+   "ENG_BNG": "View approval rules"
+  },
+  "ap.subject.approval_settings.register_action": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের কাজ নিবন্ধন",
+   "EN": "Register approval tasks",
+   "ENG_BNG": "Register approval tasks"
+  },
+  "ap.subject.approval_settings.resume": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম আবার চালু",
+   "EN": "Resume approval rules",
+   "ENG_BNG": "Resume approval rules"
+  },
+  "ap.subject.approval_settings.revoke": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম বাতিল",
+   "EN": "Revoke approval rules",
+   "ENG_BNG": "Revoke approval rules"
+  },
+  "ap.subject.approval_settings.withdraw": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের প্রস্তাব প্রত্যাহার",
+   "EN": "Withdraw proposed approval rules",
+   "ENG_BNG": "Withdraw proposed approval rules"
+  },
+  "ap.subject.ConfigureBusinessReactivation": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসা পুনরায় চালুর নিয়ম",
+   "EN": "Set business restart rules",
+   "ENG_BNG": "Set business restart rules"
+  },
+  "ap.subject.ConfigureSupportLifecycle": {
+   "type": "label",
+   "terms": [],
+   "BN": "সহায়তার মেয়াদ নির্ধারণ",
+   "EN": "Set support duration",
+   "ENG_BNG": "Set support duration"
+  },
+  "ap.subject.RecordPurchaseRequestSynthetic": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষামূলক ক্রয় অনুরোধ",
+   "EN": "Record a test purchase request",
+   "ENG_BNG": "Record a test purchase request"
+  },
+  "ap.subject.RegisterOpeningSourceEvidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের প্রমাণ নিবন্ধন",
+   "EN": "Register opening evidence",
+   "ENG_BNG": "Register opening evidence"
+  },
+  "ap.subject.RegisterRuleDefinitionEvidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়মের প্রমাণ নিবন্ধন",
+   "EN": "Register rule evidence",
+   "ENG_BNG": "Register rule evidence"
+  },
+  "ap.subject.StageOpeningR1": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাব যাচাই",
+   "EN": "Validate opening entries",
+   "ENG_BNG": "Validate opening entries"
   }
  }
 }

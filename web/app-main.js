@@ -1,3 +1,4 @@
+import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -277,6 +278,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (row.id==='O14') {ops.add(subjectRead);ops.add(subjectWrite);}
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
@@ -456,6 +458,7 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
+  if (op===subjectWrite && catalog?.ops?.[op] && !subjectReady(catalog)) return 'BUILT';
   // LIVE only when the server says the task is SUPPORTED here; a listed task with any other outcome is held (review of #196, SHOULD 2).
   if (catalog?.ops && Object.hasOwn(catalog.ops, op)) return catalog.ops[op]?.outcome === 'SUPPORTED' ? 'LIVE' : 'BUILT';
   if (catalog?.explore?.ops && Object.hasOwn(catalog.explore.ops, op)) return 'BUILT';
@@ -777,8 +780,8 @@ export function mountApp(root, options = {}) {
     return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
   // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
-  const asOfRow = (at = data.asOf) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
-    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: refresh }));
+  const asOfRow = (at = data.asOf, again = refresh) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
+    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: again }));
   // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
   function kpi(labelKey, fig, { to, noneKey, sub, offKey = 'ap.fig.off', ref } = {}) {
     const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
@@ -1129,6 +1132,8 @@ export function mountApp(root, options = {}) {
         const host = el('div');
         const company = page.at(-1);
         page.push(host);
+        for (const op of shown.filter(op=>[subjectRead,subjectWrite].includes(op)))
+          page.push(link({...base,op},'ap-row',el('span',{className:'ap-row-name',text:opLabel(op)}),chip(opState(catalog,op))));
         catalog.renderApproval = () => {
           if (!host.isConnected) return;
           company.querySelector('.ap-chip')?.replaceWith(chip(screenState(catalog,row)));
@@ -1901,6 +1906,14 @@ export function mountApp(root, options = {}) {
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    if (b && [subjectRead,subjectWrite].includes(r.op)) {
+      const ws=b.workspace, owner=data;
+      return subjectPage({ws,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+        active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
+        listOpen:()=>owner===data && parseRoute(location.hash).op===subjectRead,
+        cache:data.subjects ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
+        options,draw,asOfRow,t,label,attempts,registry,writing:r.op===subjectWrite});
+    }
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
     if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {
