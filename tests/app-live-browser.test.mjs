@@ -548,7 +548,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                     page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
         # UC-09 includes every open configuration and profile action.
         for op in ('define_attribute','resolve_effective_configuration'):
-            expanded_sheet('settings','O16',op)
+            expanded_sheet('settings','O15' if op=='resolve_effective_configuration' else 'O16',op)
         for op in ('compose_profile','preview_activation'):
             expanded_sheet('setup','O04',op)
         activation=expanded_sheet('setup','O04','activate_profile')
