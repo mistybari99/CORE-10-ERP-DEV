@@ -1369,7 +1369,7 @@ export function mountApp(root, options = {}) {
       if (r.op==='b04_books') {
         if (row.kind==='APPROVAL') return label('ws.moneyStep.'+row.action_key,t('ws.approvals'));
         if (row.kind==='PERIOD') return safe(row.label?.split(' · ')[0]) || opLabel(r.op);
-        if (row.kind==='ACCOUNT') return safe(row.label) || label('ws.value.'+row.account_kind,opLabel(r.op));
+        if (row.kind==='ACCOUNT') return label('ws.value.'+row.account_kind,t('ws.moneyStep.PublishChartOfAccounts'));
         if (['CHART','PLAN'].includes(row.kind)) return t('ws.moneyStep.PublishChartOfAccounts');
       }
       if (r.op==='treasury') {
@@ -1434,8 +1434,12 @@ export function mountApp(root, options = {}) {
         for (const k of ['created_at','expires_at','ended_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
       }
       for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
-        if (!['support','devices','treasury'].includes(r.op) && row[k]) add(k, formatDay(row[k], prof()));
+        if (!['support','devices','treasury'].includes(r.op) && row[k]) add(k, digits(formatDay(row[k], prof())));
       if (r.op==='b04_books') {
+        if (['ACCOUNT','APPROVAL','PLAN'].includes(row.kind)) {
+          const company = part.rows.find(x=>x.kind==='ENTITY' && x.id===row.entity_id);
+          add('entity_id',safe(company?.label) || t('ap.empty'));
+        }
         for (const k of ['used','mine']) if (typeof row[k]==='boolean') add(k,t(row[k]?'ws.yes':'ws.no'));
         if (/^[A-Z]{3}$/.test(row.currency ?? '')) add('currency',row.currency);
         if (typeof row.revision==='string' && /^\d+$/.test(row.revision)) add('revision',digits(row.revision));

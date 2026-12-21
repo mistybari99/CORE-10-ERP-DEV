@@ -58,9 +58,18 @@ def exercise(info,browser,count):
         p=open_page('accountant',lang)
         expect(p.locator('#app .ap-asof')).to_be_visible()
         expect(p.locator('#app p[role=note]')).to_contain_text(w('provisionalMark'))
+        expect(p.locator('.ap-bar .ap-title')).to_have_text(w('screen.b04_ledger'))
         period=p.locator('li[data-kind=PERIOD]',has_text='Synthetic Trading Ltd · 2027-02-01 – 2027-02-28')
         expect(period).to_contain_text(w('value.OPEN'),use_inner_text=True)
+        for field,day in [('starts_on',1),('ends_on',28)]:
+            date=period.locator('dl > div',has_text=w('field.'+field)).locator('dd')
+            value=f'February {day}, 2027' if lang=='EN' else None
+            if lang!='EN':
+                value=p.evaluate("(day)=>new Intl.DateTimeFormat('bn-BD',{day:'numeric',month:'long',year:'numeric',numberingSystem:'latn',timeZone:'Asia/Dhaka'}).format(new Date(Date.UTC(2027,1,day)))",day)
+                if lang=='BN': value=value.translate(str.maketrans('0123456789','০১২৩৪৫৬৭৮৯'))
+            expect(date).to_have_text(value,use_inner_text=True)
         approval=p.locator('li[data-kind=APPROVAL]',has_text=chart)
+        expect(approval).to_contain_text('Synthetic Trading Ltd',use_inner_text=True)
         expect(approval.locator('a.ap-row')).to_contain_text(w('moneyStep.PublishChartOfAccounts'))
         expect(approval.locator('dl > div',has_text=w('field.revision')).locator('dd')).to_have_text('০' if lang=='BN' else '0')
         expect(approval.locator('a.ap-button')).to_contain_text(w('op.b04_publish_chart_of_accounts'))
@@ -76,6 +85,12 @@ def exercise(info,browser,count):
         approval.locator('a.ap-button').click()
         expect(p.locator('.ap-sheet select').first).to_be_disabled()
         layout(p,lang)
+        for op in ('b04_register_chart_definition','b04_post_journal'):
+            p.goto(base+op)
+            expect(p.locator('.ap-held-control')).to_be_disabled()
+            expect(p.locator('.ap-sheet button[type=submit]:enabled')).to_have_count(0)
+            if op=='b04_register_chart_definition':
+                expect(p.locator('.ap-sheet')).to_contain_text(w('hold.EVIDENCE_PRODUCER_HELD'),use_inner_text=True)
         assert not p.writes
         p.close()
     p=open_page('viewer','EN')
