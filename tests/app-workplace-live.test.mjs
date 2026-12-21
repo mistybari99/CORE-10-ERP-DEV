@@ -107,6 +107,7 @@ def exercise(info,browser,count,grants):
     expect(done).to_contain_text('Done')
     done.locator('a').click()
     expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_contain_text('Synthetic Main Branch · MAIN')
+    expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_contain_text('Synthetic Main Branch',use_inner_text=True)
     branch.locator('a[href*="/check_scope/"]').click()
     p.select_option('#ap-input-action_key','CreateSite')
     p.allow='check_scope'
@@ -135,6 +136,7 @@ def exercise(info,browser,count,grants):
     for lang in ('EN','BN','ENG_BNG'):
         p=open_page('manager',lang)
         expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_contain_text('Synthetic Main Branch · MAIN')
+        expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_contain_text('Synthetic Main Branch',use_inner_text=True)
         layout(p,lang,'switched')
         p.close()
 
