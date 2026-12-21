@@ -107,7 +107,7 @@ export function eligibleRows(plan, data, route) {
   const [read, accept] = plan.context;
   return (data[read] ?? []).filter(row => {
     if (!accept(row)) return false;
-    if ((route.op==='preview_activation' || read==='reviews' || read==='roles') && route.record && row.id!==route.record) return false;
+    if ((route.op==='preview_activation' || read==='reviews' || read==='roles' || read==='devices') && route.record && row.id!==route.record) return false;
     if (read === 'hierarchy' && row.kind === 'SITE')
       return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
     if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
@@ -314,9 +314,10 @@ export function actionSheet(ctx) {
     target.addEventListener('change', renderFields);
     const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
     const pinnedRole = plan.context[0]==='roles' && route.record;
-    if (targets.length===1 && (pinnedRole || fixedSite || ((op==='preview_activation' || plan.context===review) && route.record))) {
+    const pinnedDevice = plan.context[0]==='devices' && (op==='enroll_device' || route.record);
+    if (targets.length===1 && (pinnedDevice || pinnedRole || fixedSite || ((op==='preview_activation' || plan.context===review) && route.record))) {
       target.value = '0';
-      if (pinnedReview || pinnedRole) target.disabled = true;
+      if (pinnedReview || pinnedRole || pinnedDevice) target.disabled = true;
       target.dispatchEvent(new Event('change'));
     }
   }

@@ -1295,6 +1295,8 @@ export function mountApp(root, options = {}) {
       }
       if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
+      if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') :
+        safe(row.device_key)?.replaceAll('-',' ') || t('ws.field.device_key');
       if (r.op==='roles' && row.reviewer_role) return label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role'));
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
@@ -1356,7 +1358,7 @@ export function mountApp(root, options = {}) {
         for (const k of ['created_at','expires_at','ended_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
       }
       for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
-        if (r.op !== 'support' && row[k]) add(k, formatDay(row[k], prof()));
+        if (!['support','devices'].includes(r.op) && row[k]) add(k, formatDay(row[k], prof()));
       for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
       for (const k of ['row_count','revision','accounts','approvals','required'])
         if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
@@ -1369,6 +1371,12 @@ export function mountApp(root, options = {}) {
         if (row.kind === 'UNIT' && Number.isSafeInteger(row.unit_precision)) add('unit_precision',num(row.unit_precision));
         if (row.kind === 'CONVERSION' && typeof row.in_effect === 'boolean') add('in_effect',t(row.in_effect ? 'ws.yes' : 'ws.no'));
       }
+      if (r.op==='devices' && row.kind==='DEVICE') {
+        if (typeof row.own_device==='boolean') add('own_device',t(row.own_device ? 'ws.yes' : 'ws.no'));
+        for (const k of ['created_at','valid_from','valid_to','revoked_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
+        add('reason',safe(row.reason));
+        for (const k of ['queue_disposition','remote_wipe']) if (row[k]) add(k,label('ws.value.'+row[k],null));
+      }
       if (r.op==='roles' && roleStatus(row)) add('in_effect',t(row.holds_role ? 'ws.yes' : 'ws.no'));
       if (numericBarcode(row)) add('code',digits(row.code));
       return el('dl', { className: 'ap-details' }, pairs);
@@ -1380,6 +1388,7 @@ export function mountApp(root, options = {}) {
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
+          ...(r.op==='devices' ? [row.device_key,row.principal_id] : []),
           ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
         ].filter(Boolean).join(' · '))));
@@ -1449,6 +1458,14 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='devices') {
+          const self = row.kind==='SELF';
+          const op = self ? 'enroll_device' : row.kind==='DEVICE' && row.state==='ACTIVE' && UUID.test(row.id ?? '') ? 'revoke_device' : null;
+          return el('li',{className:'ap-device'},el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.device_key,row.id,row.principal_id].filter(Boolean).join(' · ')),
+            op && opState(catalog,op) ? link({...r,op,record:self ? undefined : row.id},'ap-button',opLabel(op)) : null));
         }
         if (r.op==='roles' && row.reviewer_role) {
           const op = row.kind==='ROLE' || row.holds_role===false ? 'assign_role' : row.holds_role===true ? 'revoke_role' : null;
@@ -1804,7 +1821,7 @@ export function mountApp(root, options = {}) {
     }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+      const name = row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const place = row.kind === 'PLACE' && ['BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
