@@ -29,7 +29,6 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
-        p.allow=None
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -39,17 +38,6 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','work_context','my_authority'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
-                if p.allow==op and actor=='manager':
-                    p.allow=None
-                    data=req.post_data_json['input']
-                    if op=='enroll_device':
-                        assert data['principal_id']==info['users']['manager']['principal']
-                        assert data['public_key_fingerprint'] in ('NOT-A-FINGERPRINT','5e'*32)
-                        assert data['valid_from'] and data['valid_to']==day+'T12:00:00.000Z'
-                    else:
-                        assert op=='revoke_device' and data['device_id']==info['devices']['working']
-                        assert data['reason']=='Phone lost on the bus' and data['effective_at']
-                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'work_context')
@@ -70,6 +58,8 @@ def exercise(info,browser,count):
         branch=p.locator('.ap-workplace[data-kind=PLACE]',has_text='Synthetic Main Branch · MAIN')
         mine=p.locator('.ap-workplace[data-kind=MYGRANT]',has_text='SwitchContext ·')
         expect(branch).to_have_count(1)
+        expect(branch).to_contain_text(words['ws.value.SITE'][lang],use_inner_text=True)
+        expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_contain_text(words['ws.field.version'][lang])
         expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_have_count(1)
         for k in ('ws.screen.workplace','ws.places','ws.myGrants'):
             expect(p.locator('#app')).to_contain_text(words[k][lang])
