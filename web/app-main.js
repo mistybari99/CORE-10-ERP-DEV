@@ -1355,6 +1355,22 @@ export function mountApp(root, options = {}) {
       }
       return page;
     }
+    if (r.op === 'my_authority') {
+      const overview = new Set(catalog.screens?.overview?.authority ?? []);
+      const facts = rows.filter(row=>overview.has(row.action_key));
+      if (synthetic(data.markers.get(ws.tenant_id),ws)) page.push(el('p',{className:'ap-note ap-practice',text:t('ws.demo')}));
+      // Report only the overview subset. Never count missing or repeated decisions as denials.
+      if (overview.size && facts.length === overview.size && new Set(facts.map(f=>f.action_key)).size === overview.size &&
+          facts.every(f=>typeof f.allowed === 'boolean')) {
+        const allowed = facts.filter(f=>f.allowed);
+        page.push(el('details',{className:'ap-authority',open:true},
+          el('summary',{text:t('ws.yourAuthority',{n:allowed.length})}),
+          el('ul',{},facts.map(f=>el('li',{'data-allowed':String(f.allowed)},
+            el('span',{text:title(f)}),el('small',{text:f.allowed
+              ? (f.valid_to ? t('ws.allowedUntil',{until:formatAsOf(new Date(f.valid_to),prof(),'numeric')}) : t('ws.allowedOpen'))
+              : label('ws.fact.'+f.fact,t('ap.denied'))}),info(f.action_key))))));
+      } else if (overview.size) page.push(el('p',{className:'ap-note',text:t('ap.fig.error')}));
+    }
     if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
     const list = el('ul', { className: 'ap-rows' });
     const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;

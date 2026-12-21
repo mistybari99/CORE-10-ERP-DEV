@@ -31,13 +31,13 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang, actor="manager", *, revoke=False):
+def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False):
     origin = info['origin']
     user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
                 refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
                 app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
-    page = browser.new_page(viewport=dict(width=390,height=844))
+    page = browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if overview else 1)
     page.set_default_timeout(10000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
@@ -84,6 +84,32 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False):
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if overview:
+        # UB-01: the overview subset is distinct from every grant on the full list.
+        assert actor=='owner'
+        demo,authority={'EN':('DEMO workspace','actions allowed'),'BN':('DEMO ওয়ার্কস্পেস','অথরিটি'),
+                        'ENG_BNG':('DEMO Workspace','Authority')}[lang]
+        overview_keys=response.value.json()['screens']['overview']['authority']
+        page.goto(origin+'/#/o/people/O10/'+info['tenant']+'/f/my_authority')
+        expect(page.locator('.ap-practice')).to_contain_text(demo)
+        expect(page.locator('#app .ap-lead')).to_contain_text('Synthetic')
+        box=page.locator('.ap-authority')
+        expect(box.locator('summary')).to_contain_text(authority)
+        expect(box.locator('li')).to_have_count(len(overview_keys))
+        allowed=box.locator('li[data-allowed=true]')
+        expect(allowed).to_have_count(12)
+        expected={'GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','ComposeProfile','PreviewActivation',
+                  'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate'}
+        assert all(any(key in row for row in allowed.all_text_contents()) for key in expected)
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            assert not any(key in box.inner_text() for key in overview_keys)
+            if shots and width in (390,1280):
+                page.screenshot(path=str(Path(shots)/f'authority-{lang}-{width}.png'),scale='css')
+        assert not errors and not denied
+        page.close()
+        return
     if revoke:
         # U0B-05 only after the read-only receipt invariant, isolated DB only.
         assert actor=='owner'
@@ -424,6 +450,7 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                     exercise(info,browser,lang)
                     exercise(info,browser,lang,"owner")
                     exercise(info,browser,lang,"newcomer")
+                    exercise(info,browser,lang,"owner",overview=True)
                 assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
                 # Migration 048 writes revocations to iam.authority_command.
                 before=int(psql('SELECT count(*) FROM iam.authority_command',db=db))
