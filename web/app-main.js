@@ -1770,6 +1770,14 @@ export function mountApp(root, options = {}) {
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
       }
+      if (entry.attempt.roleReceipt) {
+        const {id,operation,key,person} = entry.attempt.roleReceipt;
+        return wrap(el('section',{className:'ap-card ap-role-result'},saved,
+          el('strong',{text:label('ap.role.'+key,t('ws.field.reviewer_role'))}),
+          el('p',{text:label('ws.value.'+operation,t('ap.empty'))}),
+          info([key,person,id].join(' · ')),
+          link({...r,op:'roles',record:undefined},'ap-button',opLabel('roles'))));
+      }
       if (entry.attempt.siteId) {
         const row = entry.siteRead?.rows?.find(x=>x.kind==='SITE' && x.id===entry.attempt.siteId &&
           (!r.business || x.parent_id===r.business) && (!r.site || x.id===r.site));
@@ -1825,7 +1833,7 @@ export function mountApp(root, options = {}) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

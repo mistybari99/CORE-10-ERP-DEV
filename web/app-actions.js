@@ -180,6 +180,7 @@ export function actionSheet(ctx) {
   const timed = grant || op === 'define_attribute';
   const siteTime = op==='create_site' || op==='resume_site';
   const now = (timed || siteTime) && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
   const pinnedReview = plan.context===review && route.record && targets.length===1;
   const form = el('form', { className:'ap-form', autocomplete:'off' });
@@ -247,6 +248,8 @@ export function actionSheet(ctx) {
         const [read,kind,key='id'] = source ?? [];
         const entries = (data[read] ?? []).filter(row => (!kind || row.kind === kind) && row[key] &&
           !(read === 'parties' && row.state !== 'ACTIVE') &&
+          !(roleAction && kind==='MEMBER' && (data.roles ?? []).some(previous =>
+            previous.kind==='ASSIGNMENT' && previous.reviewer_role===selected?.reviewer_role && previous.principal_id===row.principal_id)) &&
           !(kind === 'PERIOD' && row.state !== 'OPEN') &&
           !(kind === 'CHART' && row.state !== 'CURRENT') &&
           !(kind === 'BUDGET' && (row.is_current !== true || row.state !== 'ACTIVE')) &&
@@ -336,7 +339,7 @@ export function actionSheet(ctx) {
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
   }
-  if (timed || pinnedReview || siteTime) {
+  if (timed || pinnedReview || siteTime || roleAction) {
     // Native validation stops submit before it fires. Collect only localized labels.
     const missing = () => [...fields,{control:target}].filter(f=>f.control.isConnected && f.control.validity.valueMissing)
       .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
@@ -365,7 +368,7 @@ export function actionSheet(ctx) {
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
-      if (!raw && plan.context===review && name==='reason' && control.required) {
+      if (!raw && (plan.context===review || roleAction) && name==='reason' && control.required) {
         control.value = '';
         control.reportValidity();
         return;
@@ -401,6 +404,11 @@ export function actionSheet(ctx) {
         state.result = 'ws.value.COMMITTED';
         state.review = {decision,request_status,stage_state};
       }
+    }
+    if (roleAction && state.result==='ap.saved' && reply.body.receipt.assignment_id) {
+      state.roleReceipt = {id:reply.body.receipt.assignment_id,operation:reply.body.receipt.operation,
+        key:input.reviewer_role,person:input.principal_id};
+      state.result = 'ws.value.COMMITTED';
     }
     if (siteTime && state.result==='ap.saved' && reply.body.receipt.site_id) {
       state.siteId = reply.body.receipt.site_id;

@@ -27,6 +27,7 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
+        p.allow=None
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -36,6 +37,17 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','roles'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if actor=='manager' and p.allow==op:
+                    p.allow=None
+                    value=req.post_data_json['input']
+                    if op=='assign_role':
+                        assert value['expected_version']==0 and value['reviewer_role']=='cash_checker'
+                        assert value['principal_id']==info['users']['rev1']['principal']
+                    else:
+                        assert op=='revoke_role' and value['reviewer_role']=='stock_checker'
+                        assert value['principal_id']==info['users']['staff']['principal']
+                        assert value['reason']=='Moved to another shop' and value['expected_version']==1
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'roles')
@@ -80,6 +92,45 @@ def exercise(info,browser,count):
     expect(p.locator('.ap-role')).to_have_count(0)
     p.close()
     assert count()==before
+
+    p=open_page('manager','EN')
+    def assignment(key,person):
+        return p.locator('.ap-role',has_text=key+' · '+info['users'][person]['principal'][:8])
+    p.locator('.ap-role',has_text='cash_checker').locator('a[href*="/assign_role/"]').click()
+    p.select_option('#ap-input-principal_id',info['users']['rev1']['principal'])
+    p.allow='assign_role'
+    submit=p.locator('.ap-sheet button[type=submit]')
+    done=p.locator('.ap-role-result')
+    submit.click()
+    expect(done).to_contain_text('Done')
+    expect(done).to_contain_text('Given')
+    done.locator('a').click()
+    expect(assignment('cash_checker','rev1')).to_contain_text('Given')
+    assignment('stock_checker','staff').locator('a[href*="/revoke_role/"]').click()
+    submit.click()
+    expect(p.locator('.ap-sheet [role=alert]:visible',has_text='Reason')).to_be_visible()
+    assert p.writes==['assign_role']
+    p.fill('#ap-input-reason','Moved to another shop')
+    submit.click()
+    expect(p.locator('.ap-confirm-warning')).to_be_visible()
+    assert p.writes==['assign_role']
+    p.check('#ap-input-confirm')
+    p.allow='revoke_role'
+    submit.click()
+    expect(done).to_contain_text('Done')
+    expect(done).to_contain_text('Taken back')
+    done.locator('a').click()
+    expect(assignment('stock_checker','staff')).to_contain_text('Taken back')
+    assert p.writes==['assign_role','revoke_role']
+    p.close()
+    assert count()==before+2
+    for lang in ('EN','BN','ENG_BNG'):
+        p=open_page('manager',lang)
+        expect(assignment('cash_checker','rev1')).to_contain_text(words['ws.value.ASSIGN'][lang])
+        expect(assignment('stock_checker','staff')).to_contain_text(words['ws.value.REVOKE'][lang])
+        assignment('stock_checker','staff').evaluate("el=>el.scrollIntoView({block:'center'})")
+        layout(p,lang,'rolechange')
+        p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
