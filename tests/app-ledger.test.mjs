@@ -11,8 +11,23 @@ import {execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) {
   test('R2 signed Owner journal and trial balance agree by site, staff and tenant boundaries hold',()=>{
-    const result=JSON.parse(execFileSync('python3',['ui/tests/run_pg.py','tests/app-ledger.test.mjs'],{encoding:'utf8'}));
-    assert.equal(result['app-ledger.test'].ledger,'pass');
+    const result=JSON.parse(execFileSync('python3',['-c',String.raw`
+import sys, subprocess, tempfile
+from pathlib import Path
+sys.path.insert(0,'ui/tests')
+import run_pg
+with tempfile.TemporaryDirectory(prefix='core10-ledger-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_ledger')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_ledger')
+        subprocess.run(['node','tests/app-ledger.test.mjs',str(sock),'app_ledger'],check=True)
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{encoding:'utf8'}));
+    assert.equal(result.ledger,'pass');
   });
 } else {
   await exercise(...process.argv.slice(2));
@@ -43,12 +58,12 @@ async function exercise(socketDir,database) {
     const first=await site('ONE'), second=await site('TWO');
     await fixture.period(entity,'2020-01-01','2035-12-31');
     const [{dr,cr}]=await admin`SELECT api._publish_synthetic_account(${A.T},${entity},'1000','ASSET',null) AS dr,
-      api._publish_synthetic_account(${A.T},${entity},'4000','INCOME',null) AS cr`;
+      api._publish_synthetic_account(${A.T},${entity},'WH-123','INCOME',null) AS cr`;
     const [{id:occurrence}]=await admin`SELECT id FROM ops.occurrence WHERE tenant_id=${A.T} ORDER BY created_at DESC LIMIT 1`;
-    async function post(site_id,slot,amount) {
+    async function post(site_id,slot,amount,future=false) {
       const lines=[['DEBIT',dr],['CREDIT',cr]].map(([side,account_id])=>({side,account_id,business_id:business,site_id,
         transaction_amount:amount,currency:'USD',fx_rate:'2'}));
-      await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic',${slot},${policy},now(),${admin.json(lines)})`;
+      await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic',${slot},${policy},now()+(${future?1:0}::int * interval '1 day'),${admin.json(lines)})`;
     }
     const input={business_id:business,site_id:first};
     assert.deepEqual((await call('maker','journals',input)).body.rows,[]);
@@ -56,6 +71,7 @@ async function exercise(socketDir,database) {
     await post(first,'b','0.02');
     await post(second,'c','5');
     const [{id:leaf}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${first} AND scope_kind='SITE'`;
+    await post(first,'future','1',true);
     const reports={};
     for(const [op,screen] of [['journals','B42'],['trial_balance','B46']]) {
       const r=await call('maker',op,input);
@@ -76,8 +92,12 @@ async function exercise(socketDir,database) {
     assert.equal(reports.trial_balance.length,2);
     const all=await call('maker','journals',{business_id:business});
     assert.equal(all.body.rows.length,6);
+    const total=(await call('maker','trial_balance',{business_id:business})).body;
+    assert.equal(total.rows.length,2);
+    assert.ok(total.rows.every(row=>row.site_id===null));
     const sum=(rows,k)=>rows.reduce((total,r)=>total+BigInt(r[k].replace('.','')),0n);
     for(const side of ['debit','credit']) {
+      assert.equal(sum(total.rows,side),sum(all.body.rows,side));
       assert.equal(sum(reports.journals,side),1801439850948198606000000n);
       for(const row of reports.trial_balance)
         assert.equal(sum([row],side),sum(reports.journals.filter(l=>l.account_label===row.account_label),side));

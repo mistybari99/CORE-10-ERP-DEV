@@ -8,11 +8,13 @@ DECLARE
     as_of_time timestamptz := statement_timestamp();
     result jsonb;
     place iam.scope_registry;
+    is_owner boolean;
 BEGIN
     PERFORM set_config('c10.aud_tenant','',true);
     PERFORM pol.require_read_committed();
     PERFORM api._require_bound_subject(p_subject);
-    IF NOT api._ui_owner_reads(p_subject,p_tenant,p_scope) THEN
+    is_owner := api._ui_owner_reads(p_subject,p_tenant,p_scope);
+    IF NOT coalesce(is_owner,false) THEN
         PERFORM api._prove_scoped(p_subject,p_tenant,p_scope,'PostJournal');
     END IF;
     PERFORM api._aud_context(p_tenant);
@@ -25,6 +27,11 @@ BEGIN
     IF p_business IS NULL AND p_site IS NULL THEN
         PERFORM set_config('c10.aud_tenant',coalesce(previous_context,''),true);
         RETURN jsonb_build_object('as_of',as_of_time,'complete',false,'rows','[]'::jsonb);
+    END IF;
+    -- R-08 grants do not inherit. Staff must select the exact reporting scope.
+    IF NOT is_owner AND (place.scope_kind<>(CASE WHEN p_site IS NULL THEN 'BUSINESS' ELSE 'SITE' END)
+                         OR place.business_id IS DISTINCT FROM p_business OR place.site_id IS DISTINCT FROM p_site) THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
     END IF;
     IF p_business IS NULL OR (place.business_id IS NOT NULL AND place.business_id<>p_business)
        OR (place.site_id IS NOT NULL AND place.site_id IS DISTINCT FROM p_site)
@@ -46,7 +53,8 @@ BEGIN
            AND (place.entity_id IS NULL OR place.entity_id=j.entity_id)
            AND j.posted_at<=as_of_time AND j.synthetic_marker_id=sas.live_synthetic_marker()
     ), entries AS (
-        SELECT site_id, account_id, account_code, base_currency, legal_name,
+        SELECT CASE WHEN p_report='journals' THEN site_id ELSE p_site END AS site_id,
+               account_id, account_code, base_currency, legal_name,
                CASE WHEN p_report='journals' THEN id END AS document,
                CASE WHEN p_report='journals' THEN posted_at END AS posted,
                CASE WHEN p_report='journals' THEN line_no END AS seq,
@@ -54,13 +62,17 @@ BEGIN
           FROM lines
          GROUP BY 1,2,3,4,5,6,7,8
     ), page AS (
-        SELECT *, dense_rank() OVER (ORDER BY posted DESC, document) AS document_no
+        SELECT *, dense_rank() OVER (ORDER BY legal_name, account_code, account_id) AS account_no,
+               dense_rank() OVER (ORDER BY posted DESC, document) AS document_no
           FROM entries ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id LIMIT 501
     )
     SELECT jsonb_build_object('as_of',as_of_time,'complete',(SELECT count(*)<=500 FROM page),
         'business_id',p_business,'site_id',p_site,'rows',coalesce(jsonb_agg(
           jsonb_build_object('business_id',p_business,'site_id',site_id,
-            'account_label',replace(account_code,'_',' '),'currency',base_currency,'debit',debit,'credit',credit)
+            'account_label',CASE
+              WHEN account_code ~ '^[0-9]+$' THEN account_code
+              WHEN account_code ~ '^[A-Za-z0-9. /:]+$' AND account_code !~* '(^|[^a-z])(utc|api)([^a-z]|$)' THEN account_code
+              ELSE 'Account '||account_no END,'currency',base_currency,'debit',debit,'credit',credit)
           || CASE WHEN p_report='journals' THEN jsonb_build_object('document_label','Journal '||document_no,
                     'posted_on',to_char(posted AT TIME ZONE 'UTC','YYYY-MM-DD')) ELSE '{}'::jsonb END
           ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id),'[]'::jsonb))
