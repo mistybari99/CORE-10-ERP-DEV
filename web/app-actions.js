@@ -119,7 +119,7 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
-  if (op === 'grant_authority' || op === 'grant_authority_below_root') return 'ws.value.COMMITTED';
+  if (['grant_authority','grant_authority_below_root','define_attribute'].includes(op)) return 'ws.value.COMMITTED';
   if (op !== 'check_scope') return 'ap.saved';
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
@@ -134,7 +134,7 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
   if (startNow) {
     attempt.start ??= startNow();
-    body.input = {...input,valid_from:attempt.start};
+    body.input = {...input,[op==='define_attribute'?'effective_from':'valid_from']:attempt.start};
   }
   attempts.set(signature,attempt);
   state.busy = true;
@@ -176,7 +176,8 @@ export function actionSheet(ctx) {
   const { plan, spec, data, route, ws, catalog, el, t, label, info, num, rowTitle, active, post, state, finished } = ctx;
   const op = route.op;
   const grant = op === 'grant_authority' || op === 'grant_authority_below_root';
-  const now = grant && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const timed = grant || op === 'define_attribute';
+  const now = timed && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const targets = eligibleRows(plan, data, route);
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
@@ -235,7 +236,7 @@ export function actionSheet(ctx) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
       const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task')) + (grant && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+        : label('ws.field.' + name,t('ap.task')) + (timed && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -307,7 +308,7 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (grant) {
+  if (timed) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (state.draft) {
       for (const {name,control} of fields) {
@@ -354,7 +355,7 @@ export function actionSheet(ctx) {
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : grant && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
+        : timed && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;
@@ -370,8 +371,8 @@ export function actionSheet(ctx) {
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
     const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
+    if (state.done && timed) delete state.draft;
     if (state.done && grant) {
-      delete state.draft;
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
         until:input.valid_to,person:input.subject_id,place:input.place_id};
     }
@@ -383,7 +384,11 @@ export function actionSheet(ctx) {
     const code = reply?.body?.code;
     output.textContent = state.done ? t(state.result) : reply?.status === 403 || code === 'not_authorized'
       ? t('ap.denied') : label('ws.err.' + code, t('ws.err.unavailable'));
-    if (reply?.body?.reason) output.append(info(reply.body.reason));
+    if (reply?.body?.reason) {
+      const explanation = label('ws.reason.'+reply.body.reason,'');
+      if (explanation) output.append(el('p',{text:explanation}));
+      output.append(info(reply.body.reason));
+    }
     output.scrollIntoView({ block:'nearest' });
   });
   return form;

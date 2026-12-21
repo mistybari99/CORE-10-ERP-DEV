@@ -8834,6 +8834,76 @@
    "BN": "এই অনুমতি দিতে পুরো প্রতিষ্ঠানের সরাসরি অধিকার লাগবে।",
    "ENG_BNG": "এই Permission দিতে পুরো Workspace-এর সরাসরি Authority লাগবে।"
   },
+  "ap.reasonUnknown": {
+   "type": "label",
+   "terms": [],
+   "EN": "See details for the reason",
+   "BN": "কারণ জানতে বিস্তারিত দেখুন",
+   "ENG_BNG": "কারণ জানতে Details দেখুন"
+  },
+  "ap.profilePlan": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business type and pack plan",
+   "BN": "ব্যবসার ধরন ও প্যাকের পরিকল্পনা",
+   "ENG_BNG": "ব্যবসার Type ও Pack plan"
+  },
+  "ap.plan.capability_not_registered": {
+   "type": "label",
+   "terms": [],
+   "EN": "A required feature is unregistered.",
+   "BN": "একটি প্রয়োজনীয় সুবিধা নিবন্ধিত হয়নি।",
+   "ENG_BNG": "প্রয়োজনীয় Feature নিবন্ধিত হয়নি।"
+  },
+  "ap.plan.method_version_unresolved": {
+   "type": "label",
+   "terms": [],
+   "EN": "A required method is missing.",
+   "BN": "একটি কাজের পদ্ধতি নির্ধারিত হয়নি।",
+   "ENG_BNG": "কাজের Method নির্ধারিত হয়নি।"
+  },
+  "ap.plan.method_version_conflict": {
+   "type": "label",
+   "terms": [],
+   "EN": "More than one method was chosen for the same task.",
+   "BN": "একই কাজের একাধিক পদ্ধতি বাছা হয়েছে।",
+   "ENG_BNG": "একই কাজের একাধিক Method বাছা হয়েছে।"
+  },
+  "ap.plan.pack_dependency_missing": {
+   "type": "label",
+   "terms": [],
+   "EN": "Another required pack is missing.",
+   "BN": "প্রয়োজনীয় আরেকটি প্যাক বাছা হয়নি।",
+   "ENG_BNG": "প্রয়োজনীয় আরেকটি Pack বাছা হয়নি।"
+  },
+  "ap.plan.pack_exclusive_conflict": {
+   "type": "label",
+   "terms": [],
+   "EN": "The selected packs cannot be used together.",
+   "BN": "বাছাই করা প্যাকগুলো একসঙ্গে ব্যবহার করা যায় না।",
+   "ENG_BNG": "এই Packগুলো একসঙ্গে ব্যবহার করা যায় না।"
+  },
+  "ap.plan.pack_incompatible": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack does not fit this business type.",
+   "BN": "একটি প্যাক এই ব্যবসার ধরনের সঙ্গে মেলে না।",
+   "ENG_BNG": "একটি Pack এই Business type-এর সঙ্গে মেলে না।"
+  },
+  "ap.plan.pack_not_published": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack is not ready for use.",
+   "BN": "একটি প্যাক ব্যবহারের জন্য প্রস্তুত নয়।",
+   "ENG_BNG": "একটি Pack ব্যবহারের জন্য প্রস্তুত নয়।"
+  },
+  "ap.plan.pack_proof_not_pass": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack has no passed proof yet.",
+   "BN": "একটি প্যাকের এখনো পাস করা প্রমাণ নেই।",
+   "ENG_BNG": "একটি Pack-এর এখনো Pass করা Proof নেই।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],
