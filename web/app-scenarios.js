@@ -36,13 +36,19 @@ export function scenarioPage(ctx) {
       items.map(([value,text])=>el('option',{value,text})));
     select.value=value??'';
     select.onchange=()=>onchange(select.value);
-    return el('label',{className:'ap-field'},t(label),select);
+    const help=el('small',{className:'ap-infotext',hidden:true,text:t('ap.sc.help.'+id.split('-')[0])});
+    const toggle=el('button',{type:'button',className:'ap-info','aria-label':t('ap.info')+' · '+t(label),
+      'aria-expanded':'false',text:'ⓘ',onclick:()=>{help.hidden=!help.hidden;toggle.setAttribute('aria-expanded',String(!help.hidden));}});
+    return el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},
+      el('label',{for:id,text:t(label)}),toggle),help,select);
   };
+  const group=(name,...kids)=>el('fieldset',{},el('legend',{text:t('ux.formGroup.'+name)}),...kids);
   const menu=(id,label,values,object,field)=>picker(id,label,values.map(k=>[k,t('ap.sc.'+k)]),object[field],v=>{object[field]=v;});
   if (!synthetic(marker,ws)) return sheet(chip('BUILT'),t('ap.denied'));
   async function load(scope) {
     if (!here() || state.loading) return;
-    Object.assign(state,{scope,loading:true,error:null,list:null,draft:{cases:[{}]}});
+    if (state.scope!==scope || !state.draft) state.draft={cases:[{}]};
+    Object.assign(state,{scope,loading:true,error:null,list:null});
     try {
       if (!scope) {
         const choices=new Map([[ws.scope_id,place]]);
@@ -69,6 +75,8 @@ export function scenarioPage(ctx) {
       const list=await read(target,scenarioRead);
       if (!Array.isArray(list.rows) || !Array.isArray(list.models) || typeof list.complete!=='boolean' ||
           !Number.isFinite(Date.parse(list.as_of))) throw Error();
+      if (!list.models.some(m=>m.formula_version_id===state.draft.model && Number.isFinite(Date.parse(m.effective_from))))
+        delete state.draft.model;
       state.list=list;
     } catch(e) {state.error=e?.failure?.failed===403?'ap.denied':'ws.err.unavailable';}
     finally {state.loading=false;if (here()) draw();}
@@ -108,12 +116,12 @@ export function scenarioPage(ctx) {
   if (!state.choices) return sheet(warning(state.error),button('ap.retry',refresh));
   if (state.pending) {
     const {receipt,row,error}=state.pending;
-    const reset=button('ap.read.scenario_runs',()=>{state.pending=null;refresh();});
+    const reset=button('ap.read.scenario_runs',()=>{state.pending=null;if (row) state.draft={cases:[{}]};refresh();});
     return sheet(state.choices.get(state.scope),row?card(row):warning(error),
       receipt?info(receipt.run_id):null,!row && (receipt || error==='ap.sc.retry')?button('ap.retry',submit):null,
       error==='ap.sc.retry'?null:reset);
   }
-  const head=[picker('scenario-place','ap.currentScope',[...state.choices],state.scope,v=>{void load(v);draw();})];
+  const head=[group('CONTEXT_READBACK',picker('scenario-place','ap.currentScope',[...state.choices],state.scope,v=>{void load(v);draw();}))];
   if (!state.scope) return sheet(...head);
   if (!state.list) return sheet(...head,warning(state.error),button('ap.retry',refresh));
   const list=state.list;
@@ -124,13 +132,14 @@ export function scenarioPage(ctx) {
   if (!models.length) return sheet(...head,t('ap.sc.noModel'));
   const d=state.draft;
   const form=el('form',{className:'ap-form ap-run-form'},
-    picker('model','ap.sc.model',models.map((x,i)=>[x.formula_version_id,num(i+1)+' · '+stamp(x.effective_from)]),d.model,v=>{d.model=v;}),
+    group('REQUIRED_INPUT',picker('model','ap.sc.model',models.map((x,i)=>[x.formula_version_id,num(i+1)+' · '+stamp(x.effective_from)]),d.model,v=>{d.model=v;}),
     menu('dimension','ap.sc.dimension',dimensions,d,'dimension'),menu('base','ap.sc.base',modes,d,'base'),
     menu('trial','ap.sc.trial',modes,d,'trial'),
     d.cases.map((c,i)=>el('fieldset',{},el('legend',{text:t('ap.sc.case')+' '+num(i+1)}),
       menu('mandatory-'+i,'ap.sc.mandatory',facts,c,'mandatory'),menu('evidence-'+i,'ap.sc.evidence',facts,c,'evidence'),
-      d.cases.length>1?button('ap.sc.remove',()=>{d.cases.splice(i,1);draw();}):null)),
-    d.cases.length<1000?button('ap.sc.add',()=>{d.cases.push({});draw();}):null,
+      d.cases.length>1?button('ap.sc.remove',()=>{d.cases.splice(i,1);draw();}):null))),
+    group('CONDITIONAL_INPUT',el('small',{text:t('ap.noneFields')})),
+    group('OPTIONAL_DETAILS',d.cases.length<1000?button('ap.sc.add',()=>{d.cases.push({});draw();}):t('ap.noneFields')),
     el('p',{text:t('ap.sc.note')}),el('button',{type:'submit',className:'ap-button',text:t('ap.design.RunScenario'),disabled:!!options.offline?.()}));
   form.onsubmit=e=>{
     e.preventDefault();

@@ -10665,6 +10665,55 @@
    "BN": "ক্রমিক নম্বর",
    "EN": "Serial number",
    "ENG_BNG": "Serial number"
+  },
+  "ap.sc.help.scenario": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে জায়গার হিসাব দেখতে চান সেটি বাছুন।",
+   "EN": "Choose the place whose records you want to compare.",
+   "ENG_BNG": "Choose the place whose records you want to compare."
+  },
+  "ap.sc.help.model": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর হওয়ার সময় দেখে সূত্রটি বাছুন।",
+   "EN": "Select a registered model by its starting time.",
+   "ENG_BNG": "Select a registered model by its starting time."
+  },
+  "ap.sc.help.dimension": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রতিটি উদাহরণে একই ধরনের তথ্য যাচাই করা হবে।",
+   "EN": "The same tracking category applies to every case.",
+   "ENG_BNG": "The same tracking category applies to every case."
+  },
+  "ap.sc.help.base": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে নিয়মের সঙ্গে তুলনা করবেন তা বাছুন।",
+   "EN": "Choose the rule to compare against.",
+   "ENG_BNG": "Choose the rule to compare against."
+  },
+  "ap.sc.help.trial": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে নিয়মের প্রভাব দেখতে চান তা বাছুন।",
+   "EN": "Choose the rule you want to test.",
+   "ENG_BNG": "Choose the rule you want to test."
+  },
+  "ap.sc.help.mandatory": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই উদাহরণে তথ্য রাখার বাধ্যবাধকতা জানা না থাকলে জানা নেই বাছুন।",
+   "EN": "Choose Unknown if the tracking requirement is unclear.",
+   "ENG_BNG": "Choose Unknown if the tracking requirement is unclear."
+  },
+  "ap.sc.help.evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই উদাহরণে প্রমাণ অসম্পূর্ণ হলে না বাছুন।",
+   "EN": "Choose No for incomplete evidence, or Unknown if unsure.",
+   "ENG_BNG": "Choose No for incomplete evidence, or Unknown if unsure."
   }
  }
 }

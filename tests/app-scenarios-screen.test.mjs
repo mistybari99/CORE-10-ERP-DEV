@@ -77,6 +77,16 @@ def exercise(browser, info, psql):
                 if os.getenv('APP_SHOTS') and width in (390,1280):
                     page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{prefix}-{lang}-{width}.png'))
     proof('scenario')
+    expect(form.locator(':scope > fieldset')).to_have_count(3)
+    expect(form.locator('button.ap-info')).to_have_count(6)
+    form.locator('button.ap-info').first.click()
+    expect(form.locator('.ap-infotext').first).to_be_visible()
+    page.route(endpoint+'scenario_runs',lambda route:route.fulfill(status=503,json={}),times=1)
+    page.locator('.ap-scenarios .ap-again').click()
+    expect(page.locator('.ap-scenarios [role=alert]')).to_be_visible()
+    page.locator('.ap-scenarios button.ap-button').click()
+    expect(page.locator('#evidence-0')).to_have_value('yes')
+    expect(page.locator('#trial')).to_have_value('REQUIRED')
     with page.expect_response(endpoint+'run_scenario') as sent:
         form.locator('[type=submit]').click()
     assert sent.value.status==200,sent.value.status
