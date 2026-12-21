@@ -46,18 +46,26 @@ def exercise(info,browser,count):
             p.locator('#app details').evaluate_all('els=>els.forEach(e=>e.open=true)')
             assert p.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
             assert p.locator('.ap-sheet').evaluate_all('els=>els.every(s=>s.scrollWidth<=s.clientWidth)')
-            assert not any(token in p.locator('#app').inner_text() for token in ('PostJournal','ReverseJournal','b04_post_journal','b04_reverse_journal','b04_publish_fx_rate',info['users']['staff']['principal'][:8]))
+            assert not any(token in p.locator('#app').inner_text() for token in ('PostJournal','ReverseJournal','b04_post_journal','b04_reverse_journal','b04_publish_fx_rate','b04_register_chart_definition','PublishFxRate','PublishFXRate',info['users']['staff']['principal'][:8]))
             if shot and os.getenv('APP_SHOTS') and width in (390,1280):
                 p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{shot}-{lang}-{width}.png'),scale='css')
 
     words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
 
     for lang in ('BN','ENG_BNG','EN'):
+        for actor in ('accountant','treasurer'):
+            p=open_page(actor,lang)
+            p.goto(origin+'/#/o/money/O23')
+            expect(p.locator('#app .ap-asof' if actor=='accountant' else '#app [role=alert]')).to_be_visible()
+            expect(p.locator('#app p[role=note]')).to_contain_text(words['ws.provisionalMark'][lang])
+            layout(p,lang)
+            assert not p.writes
+            p.close()
         p=open_page('treasurer',lang)
         for op,reason in [('b04_post_journal','POSTING_NOT_ADMITTED'),('b04_reverse_journal','POSTING_NOT_ADMITTED'),
                           ('b04_register_chart_definition','EVIDENCE_PRODUCER_HELD'),('b04_publish_fx_rate','FX_SOURCE_EVIDENCE_NOT_ADMITTED')]:
             p.goto(origin+'/#/o/money/O23')
-            p.wait_for_selector('.ap-asof, #app [role=alert]')
+            p.wait_for_selector('#app [role=alert]')
             p.locator('.ap-extra summary').click()
             p.locator('a[href="'+base[len(origin)+1:]+op+'"]').click()
             sheet=p.locator('.ap-sheet')

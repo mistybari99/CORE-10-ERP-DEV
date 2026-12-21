@@ -1315,11 +1315,11 @@ export function mountApp(root, options = {}) {
       });
     }
     if (!part || part.loading) return [...page, el('p', { role: 'status', text: t('ap.loading') })];
+    if (['treasury','b04_books'].includes(r.op)) page.push(el('p',{className:'ap-note',role:'note'},
+      el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')));
     if (part.failed !== undefined) return [...page, failNote(part, true, r.op)];
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
-    if (['treasury','b04_books'].includes(r.op)) page.push(el('p',{className:'ap-note',role:'note'},
-      el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')));
     const rows = listRows(part.rows, r);
     const recent = decisions.get(key);
     if (recent && (!r.record || r.record===recent.request.id) && synthetic(data.markers.get(ws.tenant_id),ws)) page.push(decisionReceipt(recent));
