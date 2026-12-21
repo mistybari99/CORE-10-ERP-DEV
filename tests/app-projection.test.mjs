@@ -105,6 +105,13 @@ async function exercise(socketDir,database){
     assert.equal((await refresh('nob',query)).status,403);
     assert.equal((await refresh('op',query,{tenant_id:randomUUID()})).status,403);
     assert.equal((await refresh('op',{...query,output:{}})).status,400);
+    const missing=await refresh('op',{projection_key:'never-defined'});
+    assert.equal(missing.status,409);
+    assert.equal(missing.body.reason,'NO_METRIC_DEFINITION');
+    assert.equal(missing.body.receipt,undefined);
+    const [{n}]=await admin`SELECT count(*)::int AS n FROM rpt.source_snapshot
+      WHERE tenant_id=${place.tenant_id} AND scope_id=${place.scope_id} AND projection_key='never-defined'`;
+    assert.equal(n,0);
     const recorded=await refresh('op',query,upper);
     assert.equal(recorded.body.status,'COMMITTED',JSON.stringify(recorded.body));
     const replay=await refresh('op',query);
@@ -119,7 +126,8 @@ async function exercise(socketDir,database){
     assert.equal(latest.body.coverage_state,recorded.body.receipt.coverage_state);
     const [manifest]=await admin`SELECT a.content_hash FROM rpt.source_snapshot s
       JOIN ops.evidence_artifact a ON a.tenant_id=s.tenant_id AND a.id=s.source_manifest_ref
-      WHERE s.id=${id} AND a.producer_receipt_id=${recorded.body.receipt.command_receipt_id}`;
+      JOIN ops.artifact_provenance p ON p.tenant_id=a.tenant_id AND p.artifact_id=a.id
+      WHERE s.id=${id} AND p.producer_receipt_id=${recorded.body.receipt.command_receipt_id}`;
     assert.equal(latest.body.rows[0].manifest_digest,manifest.content_hash);
     console.log(JSON.stringify({projection:'pass'}));
   } finally { await w.end(); await admin.end(); }

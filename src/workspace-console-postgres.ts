@@ -118,9 +118,18 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
-  refresh_projection:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`
-    SELECT snapshot_id,coverage_state,reason_key,command_receipt_id,replayed
-      FROM api.refresh_scoped_projection(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),projection_key:i.projection_key})}::jsonb,${k})`),
+  refresh_projection:async({q,s,t,sc,i,k})=>{
+    const row=one(await q<Record<string,unknown>[]>`
+      SELECT snapshot_id,coverage_state,reason_key,command_receipt_id,replayed
+        FROM api.refresh_scoped_projection(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),projection_key:i.projection_key})}::jsonb,${k})`);
+    // 081 returns UNKNOWN without issuing a receipt when the report is absent.
+    if(!row.snapshot_id||!row.command_receipt_id){
+      if(row.reason_key==='NO_METRIC_DEFINITION')
+        throw Object.assign(new Error('HELD: NO_METRIC_DEFINITION: no snapshot recorded'),{code:'55000'});
+      return unavailable();
+    }
+    return row;
+  },
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
   // at the workspace's root scope. ASSIGN carries no reason and REVOKE no end time, exactly as the writer requires.
   add_member:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.add_member(${s},${t}::uuid,${i.principal_id as string}::uuid,
