@@ -8806,6 +8806,20 @@
    "BN": "আমি বুঝেছি, অনুমতি স্থায়ীভাবে শেষ হবে",
    "ENG_BNG": "আমি বুঝেছি, Access স্থায়ীভাবে শেষ হবে"
   },
+  "ap.historyTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Optional historical check (Dhaka time)",
+   "BN": "আগের অবস্থা দেখতে সময় বেছে নিন (ঢাকা)",
+   "ENG_BNG": "আগের অবস্থা দেখতে সময় বাছুন (Dhaka)"
+  },
+  "ap.ambiguousTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "This time is missing or repeated in Dhaka. Choose another time.",
+   "BN": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য সময় বেছে নিন।",
+   "ENG_BNG": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য Time বাছুন।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],
