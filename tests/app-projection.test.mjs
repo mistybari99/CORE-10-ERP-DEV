@@ -61,6 +61,11 @@ async function exercise(socketDir,database){
     const query={projection_key:expected.projection_key};
     const result=await submit('op',query);
     assert.deepEqual(result.body,expected);
+    const upper={scope_id:place.scope_id.toUpperCase()};
+    const mixed=await submit('op',undefined,upper);
+    assert.equal(mixed.status,200);
+    assert.equal(opState(mixed.body,op),'LIVE');
+    assert.deepEqual((await submit('op',query,upper)).body,expected);
     assert.equal(result.body.coverage_state,'COMPLETE');
     const unknown=await submit('op',{projection_key:'tracking-coverage-SYNTH',page_size:500});
     assert.equal(unknown.body.coverage_state,'UNKNOWN');

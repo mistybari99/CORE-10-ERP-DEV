@@ -97,7 +97,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   read_scoped_projection:async({q,s,t,sc,i})=>{
-    const request={scope_id:sc,projection_key:i.projection_key,page_size:i.page_size??50};
+    const request={scope_id:sc.toLowerCase(),projection_key:i.projection_key,page_size:i.page_size??50};
     return one(await q<{report:unknown}[]>`
       SELECT api.read_scoped_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS report`).report;
   },
