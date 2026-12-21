@@ -1292,7 +1292,7 @@ export function mountApp(root, options = {}) {
     page.push(asOfRow(part.at));
     const rows = listRows(part.rows, r);
     const recent = decisions.get(key);
-    if (recent && synthetic(data.markers.get(ws.tenant_id),ws)) page.push(decisionReceipt(recent));
+    if (recent && (!r.record || r.record===recent.request.id) && synthetic(data.markers.get(ws.tenant_id),ws)) page.push(decisionReceipt(recent));
     const limited = possiblyLimited(r.op, r.op==='hierarchy' ? rows : part.rows, r);
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
@@ -1772,10 +1772,13 @@ export function mountApp(root, options = {}) {
       source ? el('small',{text:t('ap.sharedList')}) : null);
   }
 
-  function decisionReceipt({decision,request_status,stage_state}) {
+  function decisionReceipt({decision,request_status,stage_state,request}) {
     return el('section',{className:'ap-card ap-decision',role:'status'},
       el('p',{text:t('ws.value.COMMITTED')}),
       el('strong',{text:label('ws.value.'+decision,t('ap.saved'))}),
+      el('p',{text:[amountText(request.amount,request.currency,profile==='BN'),
+        request.until && t('ws.field.valid_until')+' '+formatAsOf(new Date(request.until),prof(),'numeric')].filter(Boolean).join(' · ')}),
+      info(request.id),
       el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
       stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null);
   }

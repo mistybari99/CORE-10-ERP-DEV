@@ -417,6 +417,10 @@ export function actionSheet(ctx) {
         state.review = {decision:transition,request_status};
       }
     }
+    if (state.review) {
+      const row = targets.find(row=>row.id===input.request_id);
+      state.review.request = {id:input.request_id,amount:row?.amount,currency:row?.currency,until:row?.valid_until};
+    }
     if (state.done && plan.context?.[0]==='work_context') {
       if (state.result==='ap.saved') state.result = 'ws.value.COMMITTED';
       state.workReceipt = {reason:reply.body.receipt.reason_code};

@@ -148,6 +148,16 @@ def exercise(info,browser,count):
             p.select_option('#language',lang)
             expect(done).to_have_count(1)
         assert p.posts.count(op)==1 and p.writes==[op]
+        if op=='review_acknowledge':
+            assert request['request_id'] not in done.text_content()
+            p.goto(listing+'/'+request['request_id'])
+            expect(p.locator('.ap-asof')).to_be_visible()
+            expect(done).to_have_count(0)
+        if op=='withdraw_request':
+            expect(done).to_contain_text('XTS 400',use_inner_text=True)
+            assert request['request_id'] not in done.inner_text()
+            done.locator('.ap-info').click()
+            expect(done).to_contain_text(request['request_id'],use_inner_text=True)
         p.close()
 
     decide('rev1','review_acknowledge','fixture.note.publish','Seen','Acknowledged')
