@@ -120,6 +120,29 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             assert all(key not in body for key in ('SQLSTATE','ERROR','api.',tenant,'GrantAuthority','grant_authority'))
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'{actor}-denial-{lang}-{width}.png'),scale='css')
+        if actor=='staff':
+            system=origin+'/#/o/system/O18/'+tenant+'/f/'
+            page.goto(system+'lifecycle')
+            expect(page.locator('.ap-note').filter(has_text=labels['ap.empty'][lang])).to_have_count(1)
+            for name,reason in [('suspend_tenant','TENANT_SUSPEND_ACTION_HELD'),('resume_tenant','RESUME_IS_PLATFORM_ACTION')]:
+                page.goto(system+name)
+                sheet=page.locator('.ap-sheet')
+                expect(sheet.locator('.ap-held-control')).to_be_disabled()
+                expect(sheet).to_contain_text(words['ws.hold.'+reason][lang])
+                assert reason not in sheet.inner_text()
+                sheet.locator('.ap-info').first.click()
+                expect(sheet.locator('.ap-infotext:visible').first).to_contain_text(reason)
+                sheet.locator('.ap-info').first.click()
+                sheet.locator('button[type=submit]').click()
+                expect(sheet.locator('[role=status]')).to_contain_text(words['ws.hold.'+reason][lang])
+                for width in (320,360,390,768,1280):
+                    page.set_viewport_size(dict(width=width,height=844))
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                    if shots and width in (390,1280) and name=='resume_tenant':
+                        sheet.evaluate('s=>s.scrollTop=0')
+                        page.screenshot(path=str(Path(shots)/f'resume-{lang}-{width}.png'))
+                assert name not in posts
         assert 'grant_authority' not in posts and not denied and not errors
         page.close()
         return

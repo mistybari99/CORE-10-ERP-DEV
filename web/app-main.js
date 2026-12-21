@@ -43,7 +43,7 @@ export const MENU = [
   ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
   ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units', ''],
   ['O17', 'Settings', '', ''],
-  ['O18', 'System', 'resource lifecycle', ''],
+  ['O18', 'System', 'resource lifecycle suspend_tenant resume_tenant', ''],
   ['O19', 'System', '', ''],
   ['O20', 'Reports', 'b04_define_consolidation_perimeter b04_generate_consolidated_close', ''],
   ['O21', 'Group', 'b04_match_intercompany', ''],
@@ -1846,8 +1846,12 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
+    const heldLifecycle = ['suspend_tenant','resume_tenant'].includes(r.op) && meta?.outcome === 'HELD';
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
+      heldLifecycle ? el('div',{className:'ap-note'},
+        el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title}),
+        el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
     for (const [i, key] of (registry?.groups ?? []).entries()) {
       const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command)] : []);
