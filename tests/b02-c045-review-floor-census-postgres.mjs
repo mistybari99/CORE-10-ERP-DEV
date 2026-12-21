@@ -64,7 +64,8 @@
 // adoption, held and platform paths are verified textually only: api.adopt_request, api.publish_chart_of_accounts, api.publish_master_attribute, api.publish_budget,
 // api.publish_credit_policy, api.reserve_headroom, api.transition_platform_subscription, api.publish_locale_policy (ADOPT); api.activate_profile,
 // api.transition_capability_assignment, api.post_journal (HELD); the PLATFORM_CONSUMER paths; and the trigger predicates not driven by CB-03..05.
-// A dead branch around their gate is not detected here.
+// A dead branch around their gate is not detected here. Likewise the K-130 helper iam._promote_grantable_action is pinned in text only (CF-05):
+// an ENABLE inside a dead branch is not detected here; tests/b03-c168-postgres.mjs C-01/C-06 check the trigger is enabled after the real promotion.
 // BEHAVIOUR (representative paths, synthetic data, after the census):
 //   CB-01 the requester cannot review their own TYPED request through api.review_action (42501 reviewer_not_independent), although they hold
 //         ReviewAction; nothing is written; an independent reviewer can.
@@ -584,18 +585,20 @@ await test('CF-05',async(o,ok)=>{
   o.app_members=(await admin`SELECT r.rolname||' in '||b.rolname AS m FROM pg_auth_members m JOIN pg_roles r ON r.oid=m.member JOIN pg_roles b ON b.oid=m.roleid
     WHERE b.rolname IN ('postgres','c10_definer') ORDER BY 1`).map(x=>x.m);
   if(o.app_members.length)bad.push('members of postgres/c10_definer: '+o.app_members);
-  // comments are already gone (scrub), so a commented mention neither counts nor hides; a body that re-points search_path could write unqualified
   // K-130 (control ruling 2026-12-20): the one standard HELD -> SUPPORTED path, iam._promote_grantable_action, disables preserve_grantable_action
   // around its one UPDATE and enables it again. Pinned exactly: it exists, is SECURITY INVOKER, EXECUTE is held by its owner alone (no PUBLIC, no
-  // other role), it carries exactly one DISABLE and one ENABLE of that one trigger, and with those two statements removed its body matches the
+  // other role), it is owned by postgres (like every surface table), it carries exactly one DISABLE and one ENABLE of that one trigger (counted with
+  // string literals blanked, so a quoted statement is not a toggle), and with those two statements removed its body matches the
   // pattern below like every other function (any other trigger, table, role or search_path change in it still fails).
   const PROMOTE='iam._promote_grantable_action/4',PROMOTE_STMT=/ALTER\s+TABLE\s+iam\.grantable_action\s+(?:DISABLE|ENABLE)\s+TRIGGER\s+preserve_grantable_action\s*;/gi;
   const pf=BY.get(PROMOTE);
   o.promote_helper=pf?{security_definer:pf.sd,public_exec:pf.public_exec,nonowner_exec:pf.nonowner_exec,
-    toggles:(pf.norm.match(PROMOTE_STMT)||[]).map(x=>x.replace(/\s+/g,' ').toUpperCase())}:null;
-  if(!pf||pf.sd||pf.public_exec||pf.nonowner_exec||!eq(o.promote_helper.toggles,['ALTER TABLE IAM.GRANTABLE_ACTION DISABLE TRIGGER PRESERVE_GRANTABLE_ACTION;',
+    owner:pf.owner,
+    toggles:(pf.code.match(PROMOTE_STMT)||[]).map(x=>x.replace(/\s+/g,' ').toUpperCase())}:null;
+  if(!pf||pf.sd||pf.owner!=='postgres'||pf.public_exec||pf.nonowner_exec||!eq(o.promote_helper.toggles,['ALTER TABLE IAM.GRANTABLE_ACTION DISABLE TRIGGER PRESERVE_GRANTABLE_ACTION;',
       'ALTER TABLE IAM.GRANTABLE_ACTION ENABLE TRIGGER PRESERVE_GRANTABLE_ACTION;']))
     bad.push('K-130 promotion helper not as pinned: '+JSON.stringify(o.promote_helper));
+  // comments are already gone (scrub), so a commented mention neither counts nor hides; a body that re-points search_path could write unqualified
   o.trigger_or_role_changes=FNS.filter(f=>/session_replication_role|DISABLE\s+TRIGGER|ALTER\s+TABLE|SET\s+(LOCAL\s+|SESSION\s+)?ROLE|SET\s+SESSION\s+AUTHORIZATION|\bsearch_path\b/i
     .test(f.fn===PROMOTE?f.norm.replace(PROMOTE_STMT,''):f.norm)).map(f=>f.fn);
   if(o.trigger_or_role_changes.length)bad.push('functions that can switch off the floor: '+o.trigger_or_role_changes);
