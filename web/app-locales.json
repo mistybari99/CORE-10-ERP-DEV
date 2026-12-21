@@ -8827,6 +8827,13 @@
    "BN": "ঢাকার সময়",
    "ENG_BNG": "ঢাকার Time"
   },
+  "ap.rootRequired": {
+   "type": "label",
+   "terms": [],
+   "EN": "You need direct authority for the whole workspace to give this permission.",
+   "BN": "এই অনুমতি দিতে পুরো প্রতিষ্ঠানের সরাসরি অধিকার লাগবে।",
+   "ENG_BNG": "এই Permission দিতে পুরো Workspace-এর সরাসরি Authority লাগবে।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

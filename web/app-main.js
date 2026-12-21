@@ -1610,7 +1610,7 @@ export function mountApp(root, options = {}) {
       const pending = { loading:true };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
-      const reads = r.op === 'grant_authority' ? [...plan.reads,'my_authority'] : plan.reads;
+      const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority'] : plan.reads;
       void Promise.all(reads.map(async op => {
         if (op === 'my_authority') {
           if (catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE') return [op,{failed:403}];
@@ -1642,9 +1642,9 @@ export function mountApp(root, options = {}) {
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
     const permission = entry.rows.my_authority?.[0];
-    if (permission && !permission.allowed) return wrap(el('section',{className:'ap-card'},
+    if (permission && (!permission.allowed || permission.fact !== 'ROOT_ALLOW_FACT')) return wrap(el('section',{className:'ap-card'},
       el('h3',{text:t('ws.outcome.NOT_ALLOWED')}),
-      el('p',{role:'alert',text:label('ws.fact.'+permission.fact,t('ap.denied'))}),
+      el('p',{role:'alert',text:permission.allowed ? t('ap.rootRequired') : label('ws.fact.'+permission.fact,t('ap.denied'))}),
       el('button',{type:'submit',disabled:true,className:'ap-button',text:opLabel(r.op)})));
     if (entry.attempt.done) {
       const saved = el('p',{role:'status',text:t(entry.attempt.result)});

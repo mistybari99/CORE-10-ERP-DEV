@@ -189,6 +189,16 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                 page.set_viewport_size(dict(width=width,height=844))
                 assert page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
                 assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth'),(action,lang,width)
+        # A delegated allow from the scope resolver is insufficient for direct
+        # grants (051 requires api._prove at the tenant root for either target).
+        page.route('**/workspace/my_authority',lambda route: route.fulfill(json={'rows':[
+            dict(action_key='GrantAuthority',allowed=True,fact='DELEGATED_ALLOW_FACT')]}))
+        for target in ('grant_authority','grant_authority_below_root'):
+            page.goto(people+target)
+            page.reload()
+            expect(page.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+            expect(page.locator('.ap-sheet [role=alert]')).to_have_text(labels['ap.rootRequired'][lang])
+            assert target not in posts
         assert not errors and not denied
         page.close()
         return
