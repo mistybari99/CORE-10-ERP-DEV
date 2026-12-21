@@ -89,6 +89,28 @@ def exercise(info,browser,count,grants):
             layout(p,lang)
             p.goto(base+'work_context')
             expect(branch).to_have_count(1)
+        # UW-08. Fire online before the queued hashchange, then once the new sheet is attached.
+        check=branch.locator('a[href*="/check_scope/"]')
+        trigger='''link=>{
+            link.click();
+            window.dispatchEvent(new Event('online'));
+            return location.hash===link.hash;
+        }'''
+        assert check.evaluate(trigger)
+        sheet=p.locator('.ap-sheet')
+        expect(sheet).to_be_visible()
+        expect(sheet.locator('form select').first).to_be_disabled()
+        assert p.evaluate('''()=>{
+            const sheet=document.querySelector('.ap-sheet');
+            window.dispatchEvent(new Event('online'));
+            return sheet.isConnected && sheet===document.querySelector('.ap-sheet');
+        }''')
+        layout(p,lang,'scope-redraw')
+        assert sheet.locator('.ap-back').evaluate(trigger)
+        expect(sheet).to_have_count(0)
+        p.evaluate("window.dispatchEvent(new Event('online'))")
+        expect(sheet).to_have_count(0)
+        assert '/check_scope/' not in p.url
         assert not p.writes
         p.close()
     p=open_page('viewer','EN')
