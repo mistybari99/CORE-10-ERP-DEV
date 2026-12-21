@@ -331,6 +331,19 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             expect(page.locator('#app .ap-title')).to_have_text(expected)
             expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
             page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            if op=='support':
+                # UB2-06: grant history is separate from consent rows.
+                active,ended={'EN':('Active','Ended by this workspace'),'BN':('চালু','এই ওয়ার্কস্পেস বন্ধ করেছে'),
+                              'ENG_BNG':('Active','Ended by Workspace')}[lang]
+                current=page.locator('.ap-rows li[data-kind=GRANT][data-state=ACTIVE]')
+                revoked=page.locator('.ap-rows li[data-kind=GRANT][data-state=REVOKED]')
+                expect(current).to_have_count(1)
+                expect(revoked).to_have_count(1)
+                expect(revoked).to_contain_text(ended)
+                expect(current.locator('dl')).to_contain_text(active)
+                expect(current.locator('dl')).to_contain_text(words['ws.field.expires_at'][lang])
+                expect(revoked.locator('dl')).to_contain_text(words['ws.field.ended_at'][lang])
+                assert info['users']['support']['principal'] not in page.locator('#app').inner_text()
             page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
             for width in (320,360,390,411,768,1280):
                 page.set_viewport_size(dict(width=width,height=844))
@@ -346,6 +359,8 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                   return bad;
                 }""")
                 assert not bad,(lang,width,op,bad)
+                if shots and op=='support' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'support-history-{lang}-{width}.png'),full_page=True)
                 if shots and op=='items' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
         prefix = '#/o/items/'
