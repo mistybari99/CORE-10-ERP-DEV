@@ -96,6 +96,10 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-05 readers: CaptureOccurrence; ResolveDuplicate or CaptureOccurrence; current root membership.
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
+  rule_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'RULE_DEFINITION') AS report`).report,
+  opening_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'OPENING_IMPORT') AS report`).report,
   evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
@@ -114,7 +118,20 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
+// Only the admitted 105 pairs. A retry must retain its original quarantine object UUID.
+const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
+  const request={scope_id:sc.toLowerCase(),kind:opening?'OPENING_SOURCE_DOCUMENT':'RULE_DEFINITION_DOCUMENT',
+    subject_kind:opening?'OPENING_IMPORT_INTENT':'RULE_DEFINITION_INTENT',subject_id:(i.intent_id as string|undefined)?.toLowerCase(),
+    quarantined_object_ref:t.toLowerCase()+'/'+(i.quarantine_id as string|undefined)?.toLowerCase(),
+    expected_content_hash:i.expected_content_hash,captured_at:i.captured_at,source_description:i.source_description,
+    content_base64:i.content_base64};
+  const row=one(await q<Record<string,unknown>[]>`
+    SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+  return {...row,state:'QUARANTINED'};
+};
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  register_rule_definition_evidence:registerEvidence(false),
+  register_opening_source_evidence:registerEvidence(true),
   open_evidence_intent:async({q,s,t,sc,i,k})=>{
     const request={scope_id:sc.toLowerCase(),intent_kind:i.intent_kind,intent_key:i.intent_key,target_key:i.target_key,
       version_key:i.version_key,target_digest:i.target_digest,expires_at:i.expires_at};
@@ -254,6 +271,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
+  rule_evidence:['api.ui_registered_evidence'],opening_evidence:['api.ui_registered_evidence'],
+  register_rule_definition_evidence:['api.register_evidence_artifact'],register_opening_source_evidence:['api.register_evidence_artifact'],
   evidence_intents:['api.ui_evidence_intents'],
   open_evidence_intent:['api.open_evidence_intent'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
@@ -308,7 +327,11 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
-  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={
+    my_authority:{actions:['GrantAuthority']},
+    // Separate probe cache keys: the 105 pairs require distinct grants.
+    rule_evidence:{pair:'RULE_DEFINITION'},opening_evidence:{pair:'OPENING_IMPORT'}
+  };
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');

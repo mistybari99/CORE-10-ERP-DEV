@@ -100,7 +100,11 @@ async function exercise(socketDir,database) {
     assert.equal((await call('maker',read,{},{tenant_id:B.T,scope_id:B.R})).status,403);
     await H.profileCatalog(A,'evidence');
     const [{scope}]=await admin`SELECT id AS scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='ENTITY'`;
-    const opening={...input,intent_kind:'OPENING_IMPORT',intent_key:key('opening'),target_key:'opening_batch'};
+    const {createHash,randomUUID}=await import('node:crypto');
+    const digest=body=>createHash('sha256').update(body).digest('hex');
+    const document=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'Synthetic',
+      header:[{column:'code',kind:'KEY'}],rows:[['SYNTH']]});
+    const opening={...input,target_digest:digest(document),intent_kind:'OPENING_IMPORT',intent_key:key('opening'),target_key:'opening_batch'};
     const request={idempotency_key:key('import')};
     assert.notEqual((await call('author',write,opening,request)).status,200);
     assert.equal((await call('author',write,opening,{...request,scope_id:scope})).status,403);
@@ -118,6 +122,55 @@ async function exercise(socketDir,database) {
     assert.equal((await call('author',read,{})).body.rows.length,1);
     assert.equal((await call('author',read,{},{scope_id:scope})).body.rows[0].intent_id,recorded.body.receipt.intent_id);
     assert.equal((await call('maker',read,{},{scope_id:scope})).body.rows.length,1);
+    await A.grant('author','RegisterRuleDefinitionEvidence');
+    const allow=await call('maker','grant_authority_below_root',{subject_id:H.P.author,place_id:scope,
+      action_key:'RegisterOpeningSourceEvidence',effect:'ALLOW',delegable:false,
+      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+      {idempotency_key:key('evidence-grant')});
+    assert.equal(allow.status,200,JSON.stringify(allow.body));
+    const ruleBody=JSON.stringify({fixture:'synthetic-rule'});
+    const rule=await call('author',write,{...input,intent_key:key('rule'),target_key:'formula_ref',target_digest:digest(ruleBody)},
+      {idempotency_key:key('open-rule')});
+    assert.equal(rule.status,200,JSON.stringify(rule.body));
+    for(const [operation,list,other,body,intent,selected] of [
+      ['register_rule_definition_evidence','rule_evidence','opening_evidence',ruleBody,rule.body.receipt.intent_id,A.R],
+      ['register_opening_source_evidence','opening_evidence','rule_evidence',document,recorded.body.receipt.intent_id,scope]
+    ]){
+      const place={scope_id:selected};
+      const cat=await route({method:'POST',path:'/api/v1/workspace/catalog',authorization:await bearer('author'),
+        body:{tenant_id:A.T,...place}});
+      assert.equal(cat.status,200,JSON.stringify(cat.body));
+      assert.ok(cat.body.screens[list].ops.includes(operation));
+      assert.equal(cat.body.screens[other],undefined);
+      assert.equal(opState(cat.body,operation),'LIVE');
+      const upload={intent_id:intent,quarantine_id:randomUUID(),expected_content_hash:digest(body),
+        captured_at:new Date(Date.now()-1000).toISOString().replace(/\.\d+Z$/,'Z'),
+        source_description:'Synthetic private source',content_base64:Buffer.from(body).toString('base64')};
+      const request={...place,idempotency_key:key('upload')};
+      assert.equal((await call('peer',operation,upload,request)).status,403);
+      assert.equal((await call('author',operation,{...upload,kind:'OTHER'},request)).status,400);
+      assert.equal((await call('author',operation,{...upload,expected_content_hash:'b'.repeat(64)},request)).status,422);
+      const saved=await call('author',operation,upload,request);
+      assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
+      assert.equal(saved.body.receipt.state,'QUARANTINED');
+      assert.equal((await call('author',operation,upload,request)).body.status,'REPLAYED');
+      assert.equal((await call('author',operation,{...upload,quarantine_id:randomUUID()},
+        {...place,idempotency_key:key('again')})).status,409);
+      const rows=await admin`SELECT a.id,a.state,a.content_hash FROM ops.evidence_artifact a
+        JOIN ops.artifact_provenance p ON p.tenant_id=a.tenant_id AND p.artifact_id=a.id
+        WHERE p.tenant_id=${A.T} AND p.subject_ref=${intent}`;
+      assert.equal(rows.length,1);
+      assert.equal(rows[0].content_hash,digest(body));
+      assert.equal(rows[0].id,saved.body.receipt.artifact_id);
+      for(const who of ['author','maker']){
+        const history=await call(who,list,{},who==='author'?place:{});
+        const row=history.body.rows.find(r=>r.intent_id===intent);
+        assert.equal(row.artifact_id,rows[0].id);
+        assert.equal(row.state,'QUARANTINED');
+        assert.deepEqual(Object.keys(row).sort(),['artifact_id','captured_at','intent_id','kind','registered_at','scope_id','state']);
+      }
+      assert.equal((await call('outsider',list,{},place)).status,403);
+    }
     await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND id=${scope}`;
     assert.equal((await call('author',read,{},{scope_id:scope})).status,403);
     const history=await call('maker',read,{});
