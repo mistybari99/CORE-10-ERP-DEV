@@ -5,6 +5,7 @@
 // the injected adapter (every adapter call is an api.* function that re-proves the verified subject's authority), and turns a refusal into a
 // plain code. The body carries only tenant_id, scope_id, input (the op's typed fields) and, for commands, the caller's idempotency_key.
 // Responses: read -> {rows|...}; command -> {status: COMMITTED | REPLAYED, receipt}; refusal -> {code, reason?}. No database text leaks.
+import {BOARD_OPS} from './ops-boards.ts';
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
@@ -33,6 +34,7 @@ const CONFIGURATION_KEYS = Object.freeze([
 export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // ---- B02 workspace and authority (slice B02-A; reads UI-01)
   status:R(),
+  ...BOARD_OPS,
   my_authority:R({actions:'key[]'}),
   staff:R(),
   grant_places:R(),
