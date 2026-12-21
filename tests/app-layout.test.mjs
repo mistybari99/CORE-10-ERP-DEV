@@ -214,6 +214,9 @@ with sync_playwright() as p:
                     page.fill('.ap-search','absent')
                     assert messages['ap.empty'][profile] in page.inner_text('.ap-page > .ap-rows')
                     assert page.locator('.ap-add').is_visible()
+                    page.locator('.ap-tools a[href$="/f/parties"]').click()
+                    for party in ('Customer','Supplier'):
+                        page.locator('.ap-party').get_by_text(party,exact=True).wait_for()
                 check_visible(page)
             page.goto('https://screen.invalid/#/b/'+business)
             page.wait_for_selector('.ap-tiles')

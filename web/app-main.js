@@ -399,6 +399,10 @@ export function activeSuppliers(rows) {
   return rows.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) &&
     Array.isArray(row.roles) && row.roles.includes('supplier'));
 }
+export function partyRoleName(role) {
+  return typeof role==='string' && /^[a-z][a-z_]*$/.test(role) ? role.replace(/_+/g,' ').trim() : null;
+}
+const partyReferences = row => ['roles','roles_later','roles_ended'].flatMap(k=>Array.isArray(row[k]) ? row[k] : []);
 export function roleStatus(row) {
   if (row.kind!=='ASSIGNMENT' || typeof row.holds_role!=='boolean') return null;
   return row.holds_role ? 'ws.field.in_effect' : 'ap.notInEffect';
@@ -1395,7 +1399,7 @@ export function mountApp(root, options = {}) {
         for (const field of ['roles','roles_later','roles_ended']) {
           if (!Array.isArray(row[field])) continue;
           const labels = row[field].map(role=>role==='customer' ? t('ap.screen.B10') :
-            role==='supplier' ? t('ap.screen.B11') : safe(role)).filter(Boolean);
+            role==='supplier' ? t('ap.screen.B11') : safe(partyRoleName(role)) || t('ws.field.role_key'));
           if (labels.length) add(field,labels.join(' · '));
         }
         if (row.role_until) add('role_until',formatAsOf(new Date(row.role_until),prof(),'numeric'));
@@ -1426,6 +1430,7 @@ export function mountApp(root, options = {}) {
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
+          ...(r.op==='parties' ? partyReferences(row) : []),
           ...(r.op==='devices' ? [row.device_key,row.principal_id,row.fingerprint_prefix?.slice(0,12)] : []),
           ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
@@ -1501,7 +1506,7 @@ export function mountApp(root, options = {}) {
         }
         if (r.op==='parties') return el('li',{className:'ap-party'},el('article',{className:'ap-card'},
           UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
-          details(row),info([row.party_code,row.id,...(Array.isArray(row.roles)?row.roles:[])].filter(Boolean).join(' · '))));
+          details(row),info([row.party_code,row.id,...partyReferences(row)].filter(Boolean).join(' · '))));
         if (r.op==='work_context') {
           const grant = row.kind==='MYGRANT';
           const ops = grant ? ['delegate_authority'] : row.kind==='PLACE' ? ['switch_context','check_scope'] : [];

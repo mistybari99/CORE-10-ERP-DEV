@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { roleStatus, activeSuppliers, itemBarcodes, possiblyLimited, humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
+import { partyRoleName, roleStatus, activeSuppliers, itemBarcodes, possiblyLimited, humanLabel, listRows, amountText, parseRoute, routeHash } from '../web/app-main.js';
 
 test('S6 records stay in the selected collection and site', () => {
   const rows = [{ id: 'a', kind: 'SITE' }, { id: 'b', kind: 'LOCATION', parent_id: 'a' },
@@ -121,4 +121,10 @@ test('a past assignment is not current just because the last operation was to as
   assert.equal(roleStatus(expired),'ap.notInEffect');
   assert.equal(roleStatus({...expired,holds_role:true}),'ws.field.in_effect');
   assert.equal(roleStatus({...expired,holds_role:null}),null);
+});
+
+test('custom organization roles stay readable without showing underscore keys', () => {
+  assert.equal(partyRoleName('delivery_partner'),'delivery partner');
+  assert.equal(partyRoleName('carrier'),'carrier');
+  assert.equal(partyRoleName('invalid.42'),null);
 });

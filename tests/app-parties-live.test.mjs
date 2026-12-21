@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
 
-def exercise(info,browser,count,grants):
+def exercise(info,browser,count):
     before=count()
     day=(datetime.now(timezone.utc)+timedelta(days=20)).date().isoformat()
     origin=info['origin']
@@ -89,10 +89,9 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
         try:
             info=json.loads(server.stdout.readline())
             def count(): return int(psql('SELECT count(*) FROM ops.command_receipt',db=db))
-            def grants(): return int(psql("SELECT count(*) FROM iam.authority_grant",db=db))
             with sync_playwright() as engine:
                 browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
-                exercise(info,browser,count,grants)
+                exercise(info,browser,count)
                 browser.close()
         finally:
             server.stdin.close()
