@@ -87,6 +87,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     return {rows:[row]};
   },
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
+  pack_assignments:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_pack_assignments(${s},${t}::uuid,${sc}::uuid)`}),
   activation_status:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_activation_status(${s},${t}::uuid,${sc}::uuid,${i.activation_plan_id as string??null}::uuid) AS report`).report,
   profile:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_profile_catalog(${s},${t}::uuid,${sc}::uuid)`}),
@@ -178,6 +179,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     NULL::text,${(i.precision as number|undefined)??null}::integer,NULL::text,${i.effective_from as string}::timestamptz,${(i.expected_version as number|undefined)??null}::bigint,${k})`),
   // ComposeProfile (043): the plan for the workspace's root scope; the result and the writer's reasons as plain strings.
   // Native replay compares plan, actor, hash, proofs and effective instant. No supersede authority is supplied here.
+  retire_pack:async({q,s,t,sc,i})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.retire_pack(
+    ${s},${t}::uuid,${sc}::uuid,${i.assignment_id as string}::uuid,${i.effective_from as string}::timestamptz,${i.disposition_plan_id as string}::uuid)`),
   activate_profile_verified:async({q,s,t,sc,i})=>one(await q<Record<string,unknown>[]>`
     SELECT activation_plan_id,state,replayed FROM api.activate_profile(${s},${t}::uuid,${sc}::uuid,
       ${i.activation_plan_id as string}::uuid,${i.preview_hash as string},${i.proof_ids as string[]}::uuid[],
@@ -259,6 +262,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   provision_legal_entity:['api.provision_legal_entity'],provision_business:['api.provision_business'],transition_business_lifecycle:['api.transition_business_lifecycle'],
   create_site:['api.command_create_site'],configure_location:['api.configure_location'],pause_site:['api.command_pause_site'],resume_site:['api.command_resume_site'],
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
+  pack_assignments:['api.ui_pack_assignments'],retire_pack:['api.retire_pack'],
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
   register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
@@ -359,6 +363,15 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
     return new Set(Object.entries(OP_FUNCTIONS).filter(([,fs])=>fs.length>0&&fs.every(f=>fns.has(f))).map(([op])=>op));
   };
   return {
+    canRetire:async(authorization,tenant,scope)=>{
+      try{
+        return await run(authorization,tenant,scope,{},'',true,async({q,s,t,sc})=>{
+          const [candidate]=await q`SELECT EXISTS(SELECT FROM api.ui_pack_assignments(
+            ${s},${t}::uuid,${sc}::uuid) WHERE valid_to IS NULL) AS ready`;
+          return candidate.ready===true;
+        });
+      }catch(e){if(refusal(e)||(e as {code?:string})?.code==='42883')return false;throw e;}
+    },
     ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
     ...(options.visibility==='BUILT'?{visibility:'BUILT' as const,built}:{}),
     read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},

@@ -272,6 +272,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   suspension:{group:'B02',read:'lifecycle',authority:['SuspendTenant','ResumeTenant'],ops:{suspend_tenant:[],resume_tenant:[]}},
   resource:{group:'B02',read:'resource',ops:{}},
   configuration:{group:'B02',read:'configuration',lookup:'resolve_effective_configuration',authority:['ResolveEffectiveConfiguration','DefineAttribute','EnableTracking'],ops:{define_attribute:[],define_attribute_reference:[],define_attribute_units:[],enable_tracking:[],publish_configuration_assignment:[],reset_configuration_assignment:[]}},
+  pack_retirement:{group:'B02',read:'pack_assignments',authority:['RetirePack'],ops:{retire_pack:['pack_assignments'],transition_capability_assignment:[]}},
   verified_profile:{group:'B02',read:'activation_status',authority:['ActivateProfile'],ops:{activate_profile_verified:[]}},
   profile:{group:'B02',read:'profile',authority:['ComposeProfile','PreviewActivation','ActivateProfile'],ops:{compose_profile:['profile'],activate_profile:[],preview_activation:[]}},
   approval:{group:'B02',link:true,ops:{}},
@@ -316,6 +317,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
 // refused there by the DEMO gate.
 export type Visibility='ALL'|'RELEASED_ONLY'|'BUILT';
 export interface WorkspaceConsoleDeps{
+  canRetire?(authorization:string,tenant:string,scope:string):Promise<boolean>;
   read(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>):Promise<unknown>;
   command(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>,idempotencyKey:string):Promise<Record<string,unknown>>;
   readonly visibility?:Visibility;
@@ -477,6 +479,15 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
+    if(deps.canRetire&&ops.has('retire_pack')&&(op==='catalog'||op==='retire_pack')){
+      try{
+        if(!await deps.canRetire(req.authorization,b.tenant_id as string,b.scope_id as string)){
+          const visible=new Set(ops);
+          visible.delete('retire_pack');
+          ops=visible;
+        }
+      }catch(e){return classifyRefusal(e);}
+    }
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
