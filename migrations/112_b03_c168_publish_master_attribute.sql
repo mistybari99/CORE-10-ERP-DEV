@@ -25,7 +25,7 @@
 --       iam._promote_grantable_action(action, expected handler, from migration, to migration) moves exactly one row from HELD to SUPPORTED
 --       (never back, never a handler or subject_kind change), checks the row count is 1, disables preserve_grantable_action only around
 --       that one UPDATE and enables it again in the same transaction, and appends one row to iam.grantable_action_history. SECURITY
---       INVOKER, owned by the migration owner, EXECUTE revoked from PUBLIC and every c10_ role (no migration grants it to anon, authenticated or service_role; only the table owner
+--       INVOKER, owned by the migration owner, EXECUTE revoked from PUBLIC and every c10_ role but its owner (none grants anon, authenticated or service_role; only the table owner
 --       can run its ALTER).
 --       iam.grantable_action_history is append-only (its own preserve trigger), REVOKE ALL FROM PUBLIC, SELECT to c10_definer; forced row
 --       security with one definer read policy (tests/database.sql: every data table; K-130 said RLS-free, this is the stricter form).
@@ -200,7 +200,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION iam._promote_grantable_action(text,text,text,text) FROM PUBLIC;
 DO $$ DECLARE r text; BEGIN
-    FOR r IN SELECT rolname FROM pg_roles WHERE rolname LIKE 'c10\_%' LOOP
+    FOR r IN SELECT rolname FROM pg_roles WHERE rolname LIKE 'c10\_%' AND oid <> (SELECT proowner FROM pg_proc WHERE oid = 'iam._promote_grantable_action(text,text,text,text)'::regprocedure) LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION iam._promote_grantable_action(text,text,text,text) FROM %I', r);
     END LOOP;
 END $$;
