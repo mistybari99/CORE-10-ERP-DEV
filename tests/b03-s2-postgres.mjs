@@ -16,9 +16,8 @@
 //   P-07  RegisterPartyContact (MC04 C1 FE-081 HELD; OD-A4 safe default CONSENT_REQUIRED): unbound refused; invalid 23514 first; then
 //         consent_ref CONSENT_REF_HELD, otherwise CONTACT_CONSENT_HELD, 55000 before authority (with and without a grant); nothing written.
 //   P-08  RecordConsent (C/125) is not built: no function, no K-1 / K-5 row, no consent table, no com schema.
-//   P-09  PublishMasterAttribute (060 stub, replaced by the 112 writer, card #117 / Q-D-060-C168): invalid 23514 first; then, unarmed,
-//         55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY before authority, or, armed, an unknown review refused 42501; nothing written, with and
-//         without a grant. The positive, refusal, negative and idempotency proof is tests/b03-cmd-publish-master-attribute-postgres.mjs.
+//   P-09  PublishMasterAttribute (060 stub, replaced by the 112 writer, card #117 / Q-D-060-C168): invalid 23514 first; then, on this
+//         never-armed database, 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY before authority, admission or any write, with and without a grant. The positive, refusal, negative and idempotency proof is tests/b03-cmd-publish-master-attribute-postgres.mjs.
 //   P-10  producer guard: a direct owner insert into mdm.party / party_role is 55000 HELD; into mdm.party_contact 55000 CONTACT_CONSENT_HELD;
 //         into mdm.attribute_version 55000 ATTRIBUTE_VERSION_PRODUCER_ONLY (112); with triggers bypassed a version row without its synthetic
 //         marker violates NOT NULL (112 dropped the 060 physical hold) and a non-ORGANIZATION party violates party_kind_admitted.
@@ -190,8 +189,8 @@ await test('P-09',async(o,ok)=>{
   for(const [n,r0] of Object.entries({extra:{...req(),extra:'x'},bad_subject:req({subject_kind:'mdm.unit'}),bad_time:req({effective_from:'tomorrow'})})){
     const r=await nw(()=>pubAttr('adm',A,r0,key('pi-'+n)));o['invalid_'+n]=r.out;ok(r.out==='23514:attribute_publication_request_invalid',`${n}: 23514 first`);ok(empty(r.changed),`${n}: nothing written`);}
   for(const who of ['adm','nob']){const r=await nw(()=>pubAttr(who,A,req(),key('ph-'+who)));o[who]=r.out;
-    ok(HELD_KEY(r.out,'ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY')||r.out==='42501:authority held',`${who}: unarmed 55000 SYNTHETIC_ONLY or armed 42501 (unknown review)`);
-    ok(empty(r.changed)||Object.keys(r.changed).every(k=>k==='iam.scope_decision'),`${who}: nothing written but an authority decision`);}
+    ok(HELD_KEY(r.out,'ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY'),`${who}: 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY (the s2 database is never armed)`);
+    ok(empty(r.changed),`${who}: refused before authority, admission or any write (not even a decision)`);}
   o.rows=(await admin`SELECT count(*)::int n FROM mdm.attribute_version`)[0].n;ok(o.rows===0,'mdm.attribute_version has no row');
   o.native=(await admin`SELECT prosrc ~ 'pol\.review_decision' AND prosrc ~ 'api\._adopt_request' AS r FROM pg_proc WHERE oid='api.publish_master_attribute(text,uuid,jsonb,text)'::regprocedure`)[0].r;
   ok(o.native===true,'the 112 writer reads the 052 review and adopts through api._adopt_request');

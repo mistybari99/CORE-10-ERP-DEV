@@ -2056,7 +2056,7 @@ class B03TrIntegration(unittest.TestCase):
     def test_q04_12_c168_suite_and_112(self):
         # MC04 final 3 Q-D (C/168 ACCEPT-MODIFIED), H-17.2, K-130: 112 replaces exactly api.publish_master_attribute and
         # mdm.guard_b03_mdm_insert (both 060) under its own K-3 slice; the suite is added by SA-041 and the frozen s2 and s3b suites are amended
-        # for 112 by one MODIFY entry each (and tr001 by SA-045 for the two FKs 112 adds); the catch-up record names 112 as what closed Q-D-060-C168
+        # for 112 by one MODIFY entry each (and tr001 by SA-045 for the two FKs 112 adds, s2 again by SA-046 for the exact P-09); the catch-up record names 112 as what closed Q-D-060-C168
         k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
         self.assertEqual((k3['migrations']['112'], k3['may_replace']['B03-C168']),
                          ('B03-C168', ['api.publish_master_attribute', 'mdm.guard_b03_mdm_insert']))
@@ -2069,7 +2069,8 @@ class B03TrIntegration(unittest.TestCase):
             self.assertIn('K-130', add[0]['ruling_section'])
         mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/112_b03_c168_publish_master_attribute.sql' and e['change'] == 'MODIFY']
         self.assertEqual(mods, [('SA-042', 'tests/b03-s2-postgres.mjs'), ('SA-043', 'tests/b03-s3b-postgres.mjs'),
-                                ('SA-044', 'tests/b03-cmd-publish-master-attribute-postgres.mjs'), ('SA-045', 'tests/b03-tr001-postgres.mjs')])
+                                ('SA-044', 'tests/b03-cmd-publish-master-attribute-postgres.mjs'), ('SA-045', 'tests/b03-tr001-postgres.mjs'),
+                                ('SA-046', 'tests/b03-s2-postgres.mjs')])
         doc = json.loads(head_file('governance/B03.json'))
         prog = [e for e in doc['catch_up_progress']['entries'] if e['id'] == 'Q-D-060-C168']
         self.assertEqual(len(prog), 1)

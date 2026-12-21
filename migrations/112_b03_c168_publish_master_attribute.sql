@@ -25,11 +25,13 @@
 --       iam._promote_grantable_action(action, expected handler, from migration, to migration) moves exactly one row from HELD to SUPPORTED
 --       (never back, never a handler or subject_kind change), checks the row count is 1, disables preserve_grantable_action only around
 --       that one UPDATE and enables it again in the same transaction, and appends one row to iam.grantable_action_history. SECURITY
---       INVOKER, owned by the migration owner, EXECUTE revoked from PUBLIC and every app role (only the table owner can run its ALTER).
+--       INVOKER, owned by the migration owner, EXECUTE revoked from PUBLIC and every c10_ role (no migration grants it to anon, authenticated or service_role; only the table owner
+--       can run its ALTER).
 --       iam.grantable_action_history is append-only (its own preserve trigger), REVOKE ALL FROM PUBLIC, SELECT to c10_definer; forced row
 --       security with one definer read policy (tests/database.sql: every data table; K-130 said RLS-free, this is the stricter form).
---   * Not built here (disclosed): the e21r changed branch keyed by attribute key (060 re-entry text) stays with its package; no reader of
---     mdm.attribute_version is added.
+--   * Not built here (disclosed): the e21r changed branch keyed by attribute key (060 re-entry text) stays with its package, so a schema
+--     row that a later revision of the same (tenant, scope, entity_kind, attribute_key) has superseded at the publication's effective_from
+--     is still accepted (DEMO only; versions are numbered per schema row); no reader of mdm.attribute_version is added.
 -- Replaces api.publish_master_attribute (060; CREATE OR REPLACE, same signature, owner and grants) and mdm.guard_b03_mdm_insert (060), each from
 -- its latest definition, every other branch kept.
 
