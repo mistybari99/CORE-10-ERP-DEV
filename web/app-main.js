@@ -1222,7 +1222,7 @@ export function mountApp(root, options = {}) {
   function siteBoard(r, b, s) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);
     const ref = [s.kind, s.code].filter(Boolean).join(' · ');
-    const ops = s.state === 'ACTIVE' ? ['pause_site', 'close_site'] : s.state === 'PAUSED' ? ['resume_site', 'close_site'] : [];
+    const ops = s.state === 'ACTIVE' ? ['pause_site', 'close_site', 'configure_location'] : s.state === 'PAUSED' ? ['resume_site', 'close_site'] : [];
     const tasks = taskRows(catalog, { level: 's', business: b.id, site: s.id }, ops);
     return [appBar(r, displayName(s.name,'ap.site'), { level: 'b', business: b.id, view: 'sites' }),
       el('p', { className: 'ap-lead' }, el('span', { text: displayName(b.name,'ap.screen.B01') + ' · ' + t('ap.site') }), ' ', bchip(s.state), ref ? info(ref) : null),
@@ -1273,7 +1273,7 @@ export function mountApp(root, options = {}) {
     const limited = possiblyLimited(r.op, part.rows, r);
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
-    const rows = listRows(part.rows, r);
+    const rows = listRows(part.rows, r).filter(row=>r.op!=='hierarchy' || row.kind!=='EVIDENCE');
     if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
     const safe = v => publicName(v);
     const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
@@ -1441,6 +1441,19 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='hierarchy' && ['ENTITY','BUSINESS','SITE','LOCATION'].includes(row.kind)) {
+          const site = row.kind==='SITE';
+          const base = site ? {level:'s',business:row.parent_id,site:row.id} : {level:'b',business:row.id};
+          const ops = site && row.state==='ACTIVE' ? ['pause_site','close_site','configure_location']
+            : site && row.state==='PAUSED' ? ['resume_site','close_site']
+            : row.kind==='BUSINESS' && row.state==='ACTIVE' ? ['create_site'] : [];
+          return el('li',{className:'ap-hierarchy'},el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            summary ? el('span',{className:'ap-chip',text:summary}) : null,
+            row.kind==='ENTITY' && /^[A-Z]{3}$/.test(row.currency ?? '') ? el('strong',{text:row.currency}) : null,
+            info([row.label,site && row.code,row.id].filter(Boolean).join(' · ')),
+            ops.length && UUID.test(base.business ?? '') && (!site || UUID.test(row.id ?? '')) ? taskRows(catalog,base,ops) : null));
         }
         if (r.op==='reviews' && row.kind==='REQUEST') {
           const actions = ['review_approve','review_reject','review_return','review_acknowledge']
