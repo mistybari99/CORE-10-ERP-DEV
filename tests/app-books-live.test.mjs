@@ -26,6 +26,7 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
+        p.allow=None
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -35,6 +36,10 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','b04_books'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if op==p.allow and actor=='accountant':
+                    p.allow=None
+                    assert req.post_data_json['idempotency_key']
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'b04_books')
@@ -83,7 +88,9 @@ def exercise(info,browser,count):
         expect(company.locator('a[href*="/b04_request_chart_approval/"]')).to_have_count(1)
         layout(p,lang,'books')
         approval.locator('a.ap-button').click()
-        expect(p.locator('.ap-sheet select').first).to_be_disabled()
+        expect(p.locator('.ap-approved-chart')).to_contain_text('Synthetic Trading Ltd')
+        expect(p.locator('.ap-sheet input,.ap-sheet select,.ap-sheet textarea')).to_have_count(0)
+        layout(p,lang,'chart')
         layout(p,lang)
         for op in ('b04_register_chart_definition','b04_post_journal'):
             p.goto(base+op)
@@ -98,6 +105,48 @@ def exercise(info,browser,count):
     expect(p.locator('li[data-kind]')).to_have_count(0)
     p.close()
     assert count()==before
+
+    p=open_page('accountant','EN')
+    approval=p.locator('li[data-kind=APPROVAL]',has_text=chart)
+    approval.locator('a.ap-button').click()
+    expect(p.locator('.ap-sheet input,.ap-sheet select,.ap-sheet textarea')).to_have_count(0)
+    def submit(op):
+        p.allow=op
+        with p.expect_response(endpoint+op) as sent,p.expect_response(endpoint+'b04_books') as refresh:
+            p.locator('.ap-sheet button[type=submit]').click()
+        result=sent.value.json()
+        assert result['status']=='COMMITTED'
+        receipt=p.locator('.ap-book-receipt[data-form^="'+op+':"]')
+        expect(receipt).to_contain_text('Done')
+        return result['receipt'],refresh.value.json()['rows'],receipt
+    saved,rows,receipt=submit('b04_publish_chart_of_accounts')
+    expect(approval).to_have_count(1)
+    expect(approval.locator('a.ap-button')).to_have_count(0)
+    expect(receipt).to_contain_text(saved['account_plan_id'])
+    for code in ('1000','1100','2000','4000'):
+        account=p.locator('li[data-kind=ACCOUNT]',has_text='Synthetic Trading Ltd · '+code)
+        expect(account).to_have_count(1)
+        assert code not in account.inner_text()
+    plan=p.locator('li[data-kind=PLAN]',has_text='synthetic-shop-chart/1')
+    expect(plan).to_have_count(1)
+    expect(plan.locator('dl > div',has_text=words['ws.field.revision']['EN']).locator('dd')).to_have_text('0')
+    p.goto(base+'b04_request_period_approval')
+    company=p.locator('#ap-input-entity_id')
+    company.select_option(value=company.locator('option',has_text='Synthetic Trading Ltd').get_attribute('value'))
+    for key,value in [('starts_on','2027-04-01'),('ends_on','2027-04-30'),('reason','April books'),
+                      ('valid_until',p.evaluate('new Date(Date.now()+2*864e5).toISOString().slice(0,16)'))]:
+        p.fill('#ap-input-'+key,value)
+    saved,rows,receipt=submit('b04_request_period_approval')
+    expect(receipt).to_contain_text('Waiting for reviewers')
+    period=p.locator('li[data-kind=APPROVAL]',has_text=saved['request_id'])
+    for value in ('Accounting period','2027-04-01','Waiting for reviewers'): expect(period).to_contain_text(value)
+    assert p.writes==['b04_publish_chart_of_accounts','b04_request_period_approval']
+    p.close()
+    p=open_page('rev1','EN')
+    p.goto(origin+'/#/o/approvals/O06/'+info['tenant']+'/f/reviews')
+    expect(p.locator('.ap-review',has_text='Accounting period')).to_have_count(2)
+    assert not p.writes
+    p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'

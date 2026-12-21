@@ -616,6 +616,7 @@ export function mountApp(root, options = {}) {
   let attempts = new Map();
   const decisions = new Map();
   const resolutions = new Map();
+  const bookReceipts = new Map();
   let registry = null;
   let actionNames = new Set();
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
@@ -1313,6 +1314,13 @@ export function mountApp(root, options = {}) {
         const activeRead = current.op ?? MENU.find(row => row.id === current.screen)?.ops[0];
         if (activeRead === r.op) draw();
       });
+    }
+    const committed = bookReceipts.get(key);
+    if (committed && synthetic(data.markers.get(ws.tenant_id),ws)) {
+      page.push(el('section',{role:'status',className:'ap-card ap-book-receipt','data-form':committed.op+':'+committed.id},
+        el('strong',{text:opLabel(committed.op)+' · '+t('ws.value.COMMITTED')}),
+        committed.status ? el('p',{text:label('ws.value.'+committed.status,t('ws.value.UNKNOWN'))}) : null,
+        info([committed.approval,committed.id,committed.receipt].filter(Boolean).join(' · '))));
     }
     if (!part || part.loading) return [...page, el('p', { role: 'status', text: t('ap.loading') })];
     if (['treasury','b04_books'].includes(r.op)) page.push(el('p',{className:'ap-note',role:'note'},
@@ -2075,6 +2083,10 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
+        if (entry.attempt.bookReceipt) {
+          bookReceipts.set([ws.tenant_id,ws.scope_id,'b04_books'].join('/'),entry.attempt.bookReceipt);
+          if (active()) { go({...r,op:'b04_books',record:undefined}); return; }
+        }
         if (entry.attempt.resolution) {
           const saved = entry.attempt.resolution;
           resolutions.set([ws.tenant_id,ws.scope_id,'duplicates',saved.dedup_case_id].join('/'),saved);
@@ -2330,7 +2342,7 @@ export function mountApp(root, options = {}) {
   const this_ = {
     connect(next) {
       const was = session;
-      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); }
+      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); bookReceipts.clear(); }
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
       if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }

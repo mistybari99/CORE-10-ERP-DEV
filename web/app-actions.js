@@ -349,6 +349,9 @@ export function actionSheet(ctx) {
       target.value = '0';
       if (pinned || selfDevice) target.disabled = true;
       target.dispatchEvent(new Event('change'));
+      if (pinned && op==='b04_publish_chart_of_accounts') {
+        target.replaceWith(el('strong',{className:'ap-approved-chart',text:rowTitle(targets[0],0)}));
+      }
     }
   }
   renderFields();
@@ -441,6 +444,10 @@ export function actionSheet(ctx) {
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
     const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
+    if (state.result==='ap.saved' && op==='b04_publish_chart_of_accounts' && reply.body.receipt.account_plan_id)
+      state.bookReceipt = {op,id:reply.body.receipt.account_plan_id,receipt:reply.body.receipt.command_receipt_id,approval:route.record};
+    if (state.result==='ap.saved' && op==='b04_request_period_approval' && reply.body.receipt.request_id)
+      state.bookReceipt = {op,id:reply.body.receipt.request_id,status:reply.body.receipt.state};
     if (state.done && op==='preview_activation' && state.result==='ws.value.COMMITTED') {
       const count = reply.body.receipt.open_obligations;
       if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
