@@ -1,3 +1,4 @@
+import {PUBLICATION_OPS} from './ops-publications.ts';
 // Workspace console route (UI thread, ui/workspace; LOCAL CANDIDATE, unreviewed): POST /api/v1/workspace/<op>.
 // It exists only when a server wires in trusted dependencies (createApp(..., {workspaceConsole})); the default server keeps every /api/v1
 // path denied. The route decides NOTHING about business or authority: it checks the request SHAPE, refuses commands whose server outcome is
@@ -73,7 +74,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   register_party_person:H('RegisterParty','PARTY_KIND_HELD'),
   register_party_alias:H('RegisterParty','PARTY_ALIAS_HELD'),
   register_party_contact:H('RegisterPartyContact','CONTACT_CONSENT_HELD'),
-  publish_master_attribute:H('PublishMasterAttribute','ATTRIBUTE_PUBLICATION_HELD'),
+  ...PUBLICATION_OPS,
   items:R(),
   register_item:C('RegisterItem',{item_name:'text',item_kind:'key',base_uom_id:'uuid'}),
   register_item_variant:H('RegisterItem','VARIANT_BRANCH_HELD'),
@@ -278,7 +279,9 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   devices:{group:'B02',read:'devices',authority:['EnrollDevice','RevokeDevice'],ops:{revoke_device:[],enroll_device:[]}},
   workplace:{group:'B02',read:'work_context',authority:['SwitchContext'],ops:{switch_context:[],check_scope:['work_context'],delegate_authority:['work_context']}},
   business:{group:'B02',read:'hierarchy',authority:['ProvisionLegalEntity','ProvisionBusiness','TransitionBusinessLifecycle','CreateSite','ConfigureLocation','PauseSite','ResumeSite','CloseSite'],ops:{provision_legal_entity:['hierarchy'],provision_business:['hierarchy'],configure_location:['hierarchy'],pause_site:['hierarchy'],resume_site:['hierarchy'],close_site:['hierarchy'],create_site:[],transition_business_lifecycle:['hierarchy']}},
-  parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[],publish_master_attribute:[]}},
+  publications:{group:'B03',read:'attribute_publications',authority:['PublishMasterAttribute'],ops:{
+    request_attribute_publication:['attribute_publications'],publish_master_attribute:['attribute_publications']}},
+  parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[]}},
   items:{group:'B03',read:'items',authority:['RegisterItem','RetireMasterIdentity'],ops:{register_item:['items'],register_item_variant:[],register_item_alias:[],retire_master_identity:[]}},
   units:{group:'B03',read:'units',authority:['PublishConversion'],ops:{publish_conversion:['units'],publish_unit:[]}},
   barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
@@ -488,6 +491,8 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(spec.kind==='command'&&spec.outcome!=='SUPPORTED')return refuse(403,spec.outcome==='HELD'?'held':'real_only',{reason:spec.reason});
     const input=b.input===undefined?{}:b.input;
     if(!validInput(spec,input))return invalid;
+    if((op==='publish_master_attribute'||op==='request_attribute_publication')&&
+       (input.scope_id!==b.scope_id||[input.scope_id,input.attribute_schema_id,input.review_id].some(x=>typeof x==='string'&&x!==x.toLowerCase())))return invalid;
     try{
       if(spec.kind==='read')return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,input)};
       if(typeof b.idempotency_key!=='string'||!KEY.test(b.idempotency_key))return invalid;

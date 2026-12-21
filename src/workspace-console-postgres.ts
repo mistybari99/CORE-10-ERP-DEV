@@ -89,6 +89,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
   profile:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_profile_catalog(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-04 readers: RegisterParty; RegisterItem, PublishConversion or RegisterBarcode (one read serves the item, unit and barcode screens).
+  attribute_publications:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,false)`}),
   parties:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_parties(${s},${t}::uuid,${sc}::uuid)`}),
   items:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_item_master(${s},${t}::uuid,${sc}::uuid)`}),
   units:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_item_master(${s},${t}::uuid,${sc}::uuid)`}),
@@ -171,6 +172,13 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   revoke_support:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_support(${s},${t}::uuid,${sc}::uuid,
     ${i.support_grant_id as string}::uuid,${i.reason as string},${k})`),
   // DefineAttribute (055): units and rule handler are held by the writer and never sent (the console shows them held).
+  request_attribute_publication:async({q,s,t,sc,i,k})=>{
+    const {reason,valid_until,...payload}=i;
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_action(${s},${t}::uuid,${sc}::uuid,
+      'PublishMasterAttribute',${json(q,payload)}::jsonb,${reason as string},'{}'::uuid[],NULL::bigint,${valid_until as string}::timestamptz,${k})`);
+  },
+  publish_master_attribute:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_master_attribute(
+    ${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
   define_attribute:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.define_attribute(${s},${t}::uuid,${sc}::uuid,
     ${i.entity_kind as string},${i.attribute_key as string},${i.value_type as string},${i.sensitivity as string},${(i.allowed_values as string[]|undefined)??null}::text[],
     NULL::text,${(i.precision as number|undefined)??null}::integer,NULL::text,${i.effective_from as string}::timestamptz,${(i.expected_version as number|undefined)??null}::bigint,${k})`),
@@ -252,6 +260,9 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   provision_legal_entity:['api.provision_legal_entity'],provision_business:['api.provision_business'],transition_business_lifecycle:['api.transition_business_lifecycle'],
   create_site:['api.command_create_site'],configure_location:['api.configure_location'],pause_site:['api.command_pause_site'],resume_site:['api.command_resume_site'],
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
+  attribute_publications:['api.ui_attribute_publications'],
+  request_attribute_publication:['api.request_action','api.publish_master_attribute','api.ui_attribute_publications'],
+  publish_master_attribute:['api.publish_master_attribute','api.ui_attribute_publications'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
   register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
   capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],
@@ -330,6 +341,20 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
           catch(e){if(e!==ROLLED_BACK&&!refusal(e))throw e;answered.set(key,e===ROLLED_BACK);}
         }
         if(!answered.get(key))out.delete(op);
+      }
+      if(place&&out.has('publish_master_attribute')){
+        try{
+          await q.savepoint(async sp=>{
+            await sp`SELECT * FROM api.ui_attribute_publications(${s},${place.tenantId}::uuid,${place.scopeId}::uuid,true)`;
+            throw ROLLED_BACK;
+          });
+        }catch(e){
+          if(e!==ROLLED_BACK){
+            if(!refusal(e))throw e;
+            out.delete('publish_master_attribute');
+            out.delete('request_attribute_publication');
+          }
+        }
       }
       return out;
     }) as Promise<ReadonlySet<string>>;
