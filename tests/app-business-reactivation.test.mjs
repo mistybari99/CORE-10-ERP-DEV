@@ -1,4 +1,4 @@
-import {screenOps} from '../web/app-main.js';
+import {opState,screenOps} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
@@ -10,6 +10,13 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) test('Replacement settings match only the requested business and sequence',()=>{
+  const read={kind:'read',outcome:'SUPPORTED'}, key='set_business_reactivation';
+  const ops={my_authority:read,business_reactivation:read,[key]:{kind:'command',action:'ConfigureBusinessReactivation',outcome:'SUPPORTED'}};
+  const screens={reactivation:{ops:[key]}};
+  assert.equal(opState({ops,screens},key),'LIVE');
+  assert.equal(opState({ops},key),'BUILT');
+  for (const k of ['my_authority','business_reactivation']) for (const unavailable of [undefined,{...read,outcome:'HELD'}])
+    assert.equal(opState({ops:{...ops,[k]:unavailable},screens},key),'BUILT');
   const input={business_id:'shop',mode:'REFUSE',expected_seq:2};
   const row={...input,setting_id:'setting',expected_seq:3};
   const receipt={setting_id:'setting',mode:'REFUSE',seq:'3'};

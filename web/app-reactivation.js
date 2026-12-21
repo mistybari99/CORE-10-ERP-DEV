@@ -3,6 +3,13 @@ import {sendAttempt,synthetic} from './app-actions.js';
 export const reactivationRead='business_reactivation',reactivationWrite='set_business_reactivation';
 const modes=['REFUSE','SUPERSEDE'];
 
+export function reactivationReady(catalog) {
+  const command=catalog?.ops?.[reactivationWrite];
+  return command?.kind==='command' && command.action==='ConfigureBusinessReactivation' && command.outcome==='SUPPORTED' &&
+    catalog.screens?.reactivation?.ops?.includes(reactivationWrite) &&
+    [reactivationRead,'my_authority'].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED');
+}
+
 export function matchesSetting(row,receipt,input) {
   return !!receipt?.setting_id && row?.setting_id===receipt.setting_id && row.business_id===input.business_id &&
     row.mode===receipt.mode && row.mode===input.mode && row.expected_seq===input.expected_seq+1 &&
@@ -21,9 +28,7 @@ export function reactivationPage(ctx) {
   const sheet=(...kids)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
     el('div',{className:'ap-form ap-reactivation'},el('strong',{text:place}),...kids)))];
   const action=catalog?.ops?.[reactivationWrite];
-  if (!synthetic(marker,ws) || catalog.ops?.[reactivationRead]?.outcome!=='SUPPORTED' || writing &&
-      (action?.action!=='ConfigureBusinessReactivation' || action.outcome!=='SUPPORTED' ||
-       !catalog.screens?.reactivation?.ops?.includes(reactivationWrite) || catalog.ops?.my_authority?.outcome!=='SUPPORTED'))
+  if (!synthetic(marker,ws) || catalog.ops?.[reactivationRead]?.outcome!=='SUPPORTED' || (writing && !reactivationReady(catalog)))
     return sheet(chip('BUILT'),t('ap.ra.off'));
   const button=(k,onclick)=>el('button',{className:'ap-button',type:'button',text:t(k),onclick});
   const alert=k=>el('p',{role:'alert',text:t(k)});

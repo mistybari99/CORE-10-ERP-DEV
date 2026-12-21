@@ -1,4 +1,4 @@
-import {reactivationPage,reactivationRead,reactivationWrite} from './app-reactivation.js';
+import {reactivationPage,reactivationRead,reactivationWrite,reactivationReady} from './app-reactivation.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -460,6 +460,7 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
+  if (op===reactivationWrite && catalog?.ops?.[op] && !reactivationReady(catalog)) return 'BUILT';
   if (['request_attribute_publication','publish_master_attribute'].includes(op) && catalog?.ops?.[op] &&
       (catalog.ops[op].kind!=='command' || catalog.ops[op].action!=='PublishMasterAttribute' ||
        catalog.ops.master_attributes?.kind!=='read' || catalog.ops.master_attributes.outcome!=='SUPPORTED' ||
