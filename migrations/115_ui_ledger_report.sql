@@ -71,7 +71,7 @@ BEGIN
           jsonb_build_object('business_id',p_business,'site_id',site_id,
             'account_label',CASE
               WHEN account_code ~ '^[0-9]+$' THEN account_code
-              WHEN account_code ~ '^[A-Za-z0-9. /:]+$' AND account_code !~* '(^|[^a-z])(utc|api)([^a-z]|$)' THEN account_code
+              WHEN account_code ~ '^[A-Za-z0-9. /:]+$' AND account_code !~* '(^|[^a-z])(utc|api|t[0-9]+)([^a-z]|$)' THEN account_code
               ELSE 'Account '||account_no END,'currency',base_currency,'debit',debit,'credit',credit)
           || CASE WHEN p_report='journals' THEN jsonb_build_object('document_label','Journal '||document_no,
                     'posted_on',to_char(posted AT TIME ZONE 'UTC','YYYY-MM-DD')) ELSE '{}'::jsonb END

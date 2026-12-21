@@ -57,7 +57,7 @@ async function exercise(socketDir,database) {
     }
     const first=await site('ONE'), second=await site('TWO');
     await fixture.period(entity,'2020-01-01','2035-12-31');
-    const [{dr,cr}]=await admin`SELECT api._publish_synthetic_account(${A.T},${entity},'1000','ASSET',null) AS dr,
+    const [{dr,cr}]=await admin`SELECT api._publish_synthetic_account(${A.T},${entity},'T01','ASSET',null) AS dr,
       api._publish_synthetic_account(${A.T},${entity},'WH-123','INCOME',null) AS cr`;
     const [{id:occurrence}]=await admin`SELECT id FROM ops.occurrence WHERE tenant_id=${A.T} ORDER BY created_at DESC LIMIT 1`;
     async function post(site_id,slot,amount,future=false) {
