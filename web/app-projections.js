@@ -1,7 +1,7 @@
 import {synthetic} from './app-actions.js';
 export const projectionRead='read_scoped_projection';
 
-export function projectionResult(body,scope,key) {
+export function projectionResult(body,scope,key,published) {
   if (!body || typeof scope!=='string' || typeof key!=='string' || body.scope_id!==scope.toLowerCase() ||
       body.projection_key!==key || !Array.isArray(body.rows) || body.next_cursor!==null) return null;
   const state=body.coverage_state,reason=body.reason_key;
@@ -12,6 +12,13 @@ export function projectionResult(body,scope,key) {
   // 081 uses api._instant (038), microseconds since the Unix epoch, then the sequence.
   const watermark=/^(-?[0-9]{1,19})#[0-9]+$/.exec(x.source_watermark);
   if (!watermark) return null;
+  // 081 looks up by key, which may already refer to a different metric. Preserve the
+  // fractional part of the publication time through microseconds when comparing.
+  const ms=Date.parse(published);
+  if (!Number.isFinite(ms)) return null;
+  const fraction=published.match(/\.(\d+)/)?.[1]??'';
+  const publication=BigInt(Math.floor(ms/1000))*1000000n+BigInt(fraction.padEnd(6,'0').slice(0,6));
+  if (BigInt(watermark[1])<publication) return {state:'UNKNOWN',reason:'NO_SNAPSHOT'};
   const at=Number(BigInt(watermark[1])/1000n);
   if (!Number.isFinite(new Date(at).getTime())) return null;
   if (state==='UNKNOWN') return ['TRACKING_MANDATORY_SOURCE_ABSENT','NO_ELIGIBLE_SET'].includes(reason)
@@ -21,6 +28,13 @@ export function projectionResult(body,scope,key) {
       !eligible || covered+missing!==eligible || ratio?.numerator!==covered || ratio.denominator!==eligible ||
       !(missing ? state==='PARTIAL' && reason==='REQUIRED_SOURCE_NOT_COVERED' : state==='COMPLETE' && reason===null)) return null;
   return {at,state,reason,covered,eligible,missing};
+}
+
+export function currentReport(list,scope,x) {
+  if (!Array.isArray(list?.rows)) return false;
+  const same=list.rows.filter(r=>r.scope_id===scope && r.report_key===x.report_key);
+  return same.some(r=>r.report_definition_id===x.report_definition_id && r.metric_version_id===x.metric_version_id &&
+    r.published_at===x.published_at && r.revision===x.revision) && same.every(r=>r.revision<=x.revision);
 }
 
 export function projectionPage(ctx) {
@@ -76,7 +90,13 @@ export function projectionPage(ctx) {
     draw();
     try {
       const reply=await read({...ws,scope_id:state.scope},projectionRead,{projection_key:x.report_key});
-      state.result=projectionResult(reply,state.scope,x.report_key);
+      const latest=await read({...ws,scope_id:state.scope},'report_definitions');
+      if (!currentReport(latest,state.scope,x)) {
+        state.choices=null;
+        state.failed='ap.projChanged';
+        return;
+      }
+      state.result=projectionResult(reply,state.scope,x.report_key,x.published_at);
       if (!state.result) throw Error();
     } catch(e) {state.failed=failure(e);}
     finally {state.loading=false;if (here()) draw();}

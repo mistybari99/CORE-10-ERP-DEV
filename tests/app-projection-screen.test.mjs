@@ -2,7 +2,7 @@ import {screenState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {projectionResult} from '../web/app-projections.js';
+import {projectionResult,currentReport} from '../web/app-projections.js';
 import {randomUUID} from 'node:crypto';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
@@ -16,7 +16,13 @@ if (process.argv.length===2) test('Scoped coverage refuses wrong scope, inconsis
   const row={coverage_state:'PARTIAL',source_watermark:'1797854699997851#0',eligible_count:2,covered_count:1,
     unknown_count:1,coverage_ratio:{numerator:1,denominator:2}};
   const body={scope_id:'scope',projection_key:'k',coverage_state:'PARTIAL',reason_key:'REQUIRED_SOURCE_NOT_COVERED',rows:[row],next_cursor:null};
-  const result=delta=>projectionResult({...body,...delta},'scope','k');
+  const published=new Date(1797854699997).toISOString().replace('.997Z','.997851Z');
+  const result=delta=>projectionResult({...body,...delta},'scope','k',published);
+  const old={scope_id:'scope',report_key:'k',report_definition_id:'one',metric_version_id:'lot',revision:1,published_at:published};
+  const next={...old,report_definition_id:'two',metric_version_id:'expiry',revision:2,published_at:published.replace('851Z','852Z')};
+  assert.ok(!currentReport({rows:[next,old]},'scope',old));
+  assert.ok(currentReport({rows:[next,old]},'scope',next));
+  assert.deepEqual(projectionResult(body,'scope','k',next.published_at),{state:'UNKNOWN',reason:'NO_SNAPSHOT'});
   assert.equal(result({}).covered,1);
   assert.equal(result({}).at,1797854699997);
   for (const delta of [{scope_id:'other'},{projection_key:'bad'},{rows:[]},{rows:[{...row,unknown_count:0}]},

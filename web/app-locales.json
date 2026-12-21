@@ -10346,6 +10346,13 @@
    "EN": "Report by place",
    "ENG_BNG": "Report by place"
   },
+  "ap.projChanged": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের সংস্করণ নিশ্চিত হয়নি। তালিকা আবার দেখুন।",
+   "EN": "Report version unconfirmed. Reload the list.",
+   "ENG_BNG": "Report version নিশ্চিত হয়নি। তালিকা আবার দেখুন।"
+  },
   "ap.projNames": {
    "type": "label",
    "terms": [],
