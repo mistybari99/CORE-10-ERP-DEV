@@ -130,6 +130,12 @@ def exercise(browser, info, psql):
     if info['registration']:
         page.locator('.ap-evidence button.ap-button').last.click()
         fill()
+        page.select_option('#intent_kind','account')
+        page.fill('#intent_key','Synthetic account')
+        form.locator('button[type=submit]').click()
+        expect(result).to_contain_text('Synthetic account')
+        page.locator('.ap-evidence button.ap-button').last.click()
+        fill()
         page.select_option('#intent_kind','formula')
         page.fill('#intent_key','Synthetic recipe')
         form.locator('button[type=submit]').click()
@@ -140,6 +146,7 @@ def exercise(browser, info, psql):
             page.goto(base+write)
             if history=='opening_evidence': page.select_option('#scope_id',info['entity'])
             expect(page.locator('#intent_id option')).to_have_count(2)
+            expect(page.locator('#intent_id')).not_to_contain_text('Synthetic account')
             def upload():
                 page.select_option('#intent_id',index=1)
                 page.fill('#source_description','Synthetic manual source')

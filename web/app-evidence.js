@@ -25,6 +25,7 @@ export function artifactReady(catalog,pair) {
 const targets=[
   ['RULE_DEFINITION','APPROVAL','approval'], ['RULE_DEFINITION','method_version_ref','method'],
   ['RULE_DEFINITION','account_definition_ref','account'], ['RULE_DEFINITION','formula_ref','formula'],
+  ['RULE_DEFINITION','formula_version_ref','formulaVersion'],
   ['CAPABILITY_BLUEPRINT',null,'blueprint'], ['OPENING_IMPORT','opening_batch','opening']
 ];
 const instant=x=>typeof x==='string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(x) && Number.isFinite(Date.parse(x));
@@ -210,7 +211,7 @@ function artifactPage(ctx,view) {
   if (!state.allowed) return sheet(selector,...head,el('p',{role:'alert',text:t('ap.denied')}),...list);
   const intents=state.rows.filter(row=>row.intent_kind===pair.kind && row.expired===false &&
     !state.history.some(item=>item.intent_id===row.intent_id) &&
-    (pair.kind==='OPENING_IMPORT'?row.target_key==='opening_batch':!['APPROVAL','method_version_ref'].includes(row.target_key)));
+    (pair.kind==='OPENING_IMPORT'?row.target_key==='opening_batch':['formula_ref','formula_version_ref'].includes(row.target_key)));
   if (!intents.length) return sheet(selector,...head,t('ap.evNone'),...list);
   const draft=state.draft ??= {};
   const select=el('select',{id:'intent_id',required:true,onchange:e=>{draft.id=e.target.value;}},

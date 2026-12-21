@@ -10395,6 +10395,13 @@
    "EN": "Account definition",
    "ENG_BNG": "Account definition"
   },
+  "ap.ev.formulaVersion": {
+   "type": "label",
+   "terms": [],
+   "BN": "সূত্রের সংস্করণ",
+   "EN": "Formula version",
+   "ENG_BNG": "Formula version"
+  },
   "ap.ev.formula": {
    "type": "label",
    "terms": [],
