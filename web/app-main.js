@@ -41,7 +41,7 @@ export const MENU = [
   ['O13', 'Security', 'support grant_support revoke_support', ''],
   ['O14', 'Settings', '', ''],
   ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
-  ['O16', 'Settings', 'configuration master_attributes define_attribute define_attribute_reference define_attribute_units enable_tracking publish_configuration_assignment reset_configuration_assignment', ''],
+  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units enable_tracking publish_configuration_assignment reset_configuration_assignment', ''],
   ['O17', 'Settings', '', ''],
   ['O18', 'System', 'resource lifecycle suspend_tenant resume_tenant', ''],
   ['O19', 'System', '', ''],
@@ -60,12 +60,12 @@ export const MENU = [
   ['B03', 'Setup', 'hierarchy create_site pause_site resume_site close_site', ''],
   ['B04', 'Setup', 'hierarchy transition_business_lifecycle', ''],
   ['B05', 'Setup', '', ''],
-  ['B06', 'Items', 'items register_item register_item_variant register_item_alias master_attributes', ''],
+  ['B06', 'Items', 'items register_item register_item_variant register_item_alias', ''],
   ['B07', 'Items', 'items register_item register_item_variant register_item_alias retire_master_identity', ''],
   ['B08', 'Items', 'units publish_conversion publish_unit', ''],
   ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
-  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact master_attributes', ''],
-  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias master_attributes b04_approve_supplier_qualification', ''],
+  ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact', ''],
+  ['B11', 'Parties', 'parties register_party register_party_person register_party_alias b04_approve_supplier_qualification', ''],
   ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
   ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
   ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
@@ -277,7 +277,8 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
-  if (ops.has('master_attributes') && opState(catalog,'master_attributes')!=='LIVE') ops.add('publish_master_attribute');
+  if (['O16','B06','B10','B11'].includes(row.id))
+    ops.add(opState(catalog,'master_attributes')==='LIVE' ? 'master_attributes' : 'publish_master_attribute');
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
