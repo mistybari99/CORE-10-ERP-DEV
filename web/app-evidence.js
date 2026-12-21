@@ -9,6 +9,19 @@ export function intentReady(catalog) {
     catalog.ops.my_authority?.kind==='read' && catalog.ops.my_authority.outcome==='SUPPORTED' &&
     catalog.screens.evidence.authority?.includes('OpenEvidenceIntent');
 }
+export const evidencePairs=[
+  {list:'opening_evidence',write:'register_opening_source_evidence',action:'RegisterOpeningSourceEvidence',
+    kind:'OPENING_IMPORT',document:'OPENING_SOURCE_DOCUMENT'},
+  {list:'rule_evidence',write:'register_rule_definition_evidence',action:'RegisterRuleDefinitionEvidence',
+    kind:'RULE_DEFINITION',document:'RULE_DEFINITION_DOCUMENT'}
+];
+export const evidencePair=op=>evidencePairs.find(x=>x.list===op || x.write===op);
+export function artifactReady(catalog,pair) {
+  const command=catalog?.ops?.[pair.write], screen=catalog?.screens?.[pair.list];
+  return command?.kind==='command' && command.action===pair.action && command.outcome==='SUPPORTED' &&
+    screen?.ops?.includes(pair.write) && screen.authority?.includes(pair.action) &&
+    [pair.list,intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
+}
 const targets=[
   ['RULE_DEFINITION','APPROVAL','approval'], ['RULE_DEFINITION','method_version_ref','method'],
   ['RULE_DEFINITION','account_definition_ref','account'], ['RULE_DEFINITION','formula_ref','formula'],
@@ -26,12 +39,15 @@ export function evidencePage(ctx) {
   const state=cache.get(key) ?? {scope:ws.scope_id};
   cache.set(key,state);
   const here=()=>active() && cache.get(key)===state;
-  const writing=r.op===intentWrite;
+  const pair=evidencePair(r.op);
+  const writing=pair ? r.op===pair.write : r.op===intentWrite;
+  const opening=pair?.kind==='OPENING_IMPORT';
   const sheet=(...body)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
     el('div',{className:'ap-form ap-evidence'},el('strong',{text:place}),...body)))];
   const button=(name,onclick)=>el('button',{type:'button',className:'ap-button',text:t(name),onclick});
   if (options.languagePicker) bar.append(options.languagePicker());
-  if (!synthetic(marker,ws) || catalog?.ops?.[intentRead]?.outcome!=='SUPPORTED' || (writing && !intentReady(catalog)))
+  if (!synthetic(marker,ws) || catalog?.ops?.[pair?.list ?? intentRead]?.outcome!=='SUPPORTED' ||
+      (writing && !(pair?artifactReady(catalog,pair):intentReady(catalog))))
     return sheet(chip('BUILT'),t('ap.evOff'));
   const scope=()=>({...ws,scope_id:state.scope});
   async function load() {
@@ -56,25 +72,43 @@ export function evidencePage(ctx) {
         state.places=places;
       }
       const selected=scope();
+      if (pair) {
+        if (opening && writing && state.scope===ws.scope_id) {
+          state.rows=[];state.waitForEntity=true;return;
+        }
+        state.waitForEntity=false;
+        const history=await read(selected,pair.list);
+        if (!instant(history.as_of) || typeof history.complete!=='boolean' || !Array.isArray(history.rows) ||
+            !history.rows.every(row=>uuid.test(row?.artifact_id) && uuid.test(row.intent_id) &&
+              uuid.test(row.scope_id) && row.kind===pair.document && instant(row.registered_at) && instant(row.captured_at) &&
+              typeof row.state==='string')) throw Error();
+        state.history=history.rows.filter(x=>x.scope_id===state.scope || (!writing && state.scope===ws.scope_id));
+        state.at=new Date(history.as_of);
+        state.partial=!history.complete;
+        if (state.done || !writing) { state.rows=[];return; }
+      }
       const body=await read(selected,intentRead);
       if (!instant(body.as_of) || typeof body.complete!=='boolean' || !Array.isArray(body.rows) ||
           !body.rows.every(x=>uuid.test(x?.intent_id) && uuid.test(x.scope_id) && instant(x.expires_at) &&
             instant(x.recorded_at) && typeof x.expired==='boolean')) throw Error();
       state.at=new Date(body.as_of);
-      state.partial=!body.complete;
+      state.partial=!body.complete || (pair && state.partial);
       state.rows=body.rows.filter(x=>x.scope_id===state.scope || (!writing && state.scope===ws.scope_id));
       if (writing && !state.done) {
-        const grants=await read(selected,'my_authority',{actions:['OpenEvidenceIntent']});
-        state.allowed=grants.rows.some(g=>g?.action_key==='OpenEvidenceIntent' && g.allowed===true);
+        const action=pair?.action ?? 'OpenEvidenceIntent';
+        const grants=await read(selected,'my_authority',{actions:[action]});
+        state.allowed=grants.rows.some(g=>g?.action_key===action && g.allowed===true);
       }
     } catch(e) { state.error=e?.failure?.failed===403?'ap.denied':'ws.err.unavailable'; }
-    state.loading=false;
-    if (here()) draw();
+    finally {
+      state.loading=false;
+      if (here()) draw();
+    }
   }
   const reload=()=>{void load();draw();};
   if (!state.rows && !state.error && !state.loading) void load();
   if (state.busy || state.loading) return sheet(el('p',{role:'status',text:t('ap.loading')}));
-  const proof=state.done?info([state.receipt.intent_id,state.receipt.command_receipt_id].join(' · ')):null;
+  const proof=state.done?info([pair?state.receipt.artifact_id:state.receipt.intent_id,state.receipt.command_receipt_id].join(' · ')):null;
   const field=(name,label,input)=>el('div',{className:'ap-field'},
     el('div',{className:'ap-field-title'},el('label',{for:name,text:t(label)}),info(t(label)+' · '+name)),input);
   const selector=state.done?null:field('scope_id','ap.evScope',el('select',{id:'scope_id',onchange:e=>{
@@ -82,7 +116,9 @@ export function evidencePage(ctx) {
     state.scope=e.target.value; state.draft=null; state.refused=null; reload();
   }},Array.from(state.places,([id,name],i)=>el('option',{value:id,selected:id===state.scope,text:num(i+1)+' · '+name}))));
   if (state.error) return sheet(selector,state.done?t('ap.evWait'):null,proof,el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload));
+  if (state.waitForEntity) return sheet(selector,t('ap.evPickEntity'),button('ap.retry',()=>{state.places=null;reload();}));
   const head=[asOfRow(state.at,reload),state.retryPlaces?el('p',{role:'alert',text:t('ws.err.unavailable')}):null,state.partial?el('p',{text:t('ap.list.bound')}):null];
+  if (pair) return artifactPage(ctx,{pair,writing,scope,state,here,selector,field,proof,button,head,sheet,key});
   const rows=state.done?state.rows.filter(row=>row.intent_id===state.receipt.intent_id && row.scope_id===state.scope &&
     row.intent_kind===state.input.intent_kind && row.intent_key===state.input.intent_key &&
     row.target_key===state.input.target_key && row.version_key===state.input.version_key &&
@@ -155,4 +191,89 @@ export function evidencePage(ctx) {
     if (here()) draw();
   });
   return sheet(chip('LIVE'),...head,form,...history);
+}
+
+function artifactPage(ctx,view) {
+  const {el,t,info,ws,num,draw,chip,displayName,stamp,post,groups,cache,options}=ctx;
+  const {pair,writing,scope,state,here,selector,field,proof,button,head,sheet,key}=view;
+  const history=state.history.filter(x=>!state.done || (x.artifact_id===state.receipt.artifact_id &&
+    x.intent_id===state.sent.intent_id && x.scope_id===state.scope && Date.parse(x.captured_at)===Date.parse(state.sent.captured_at)));
+  const cards=history.map(row=>el('article',{className:'ap-card ap-artifact'},
+    el('strong',{text:t(row.state==='QUARANTINED'?'ap.evQuarantine':'ap.evidence')}),
+    el('span',{text:t('ap.evRecorded')+' · '+stamp(row.registered_at)+' · '+t('ap.dhaka')}),
+    info([row.artifact_id,row.intent_id,row.state,row.scope_id].join(' · '))));
+  if (state.done) return sheet(...head,...cards,proof,cards.length?button('ap.read.'+pair.write,()=>{
+    cache.delete(key);draw();
+  }):t('ap.evWait'));
+  const list=cards.length?cards:[t('ap.empty')];
+  if (!writing) return sheet(selector,...head,...list);
+  if (!state.allowed) return sheet(selector,...head,el('p',{role:'alert',text:t('ap.denied')}),...list);
+  const intents=state.rows.filter(row=>row.intent_kind===pair.kind && row.expired===false &&
+    !state.history.some(item=>item.intent_id===row.intent_id) &&
+    (pair.kind==='OPENING_IMPORT'?row.target_key==='opening_batch':!['APPROVAL','method_version_ref'].includes(row.target_key)));
+  if (!intents.length) return sheet(selector,...head,t('ap.evNone'),...list);
+  const draft=state.draft ??= {};
+  const select=el('select',{id:'intent_id',required:true,onchange:e=>{draft.id=e.target.value;}},
+    el('option',{value:'',text:t('ap.choose')}),intents.map((row,i)=>el('option',{value:row.intent_id,selected:row.intent_id===draft.id,
+      text:num(i+1)+' · '+displayName(row.intent_key,'ap.evidence')+' · '+stamp(row.expires_at)})));
+  const source=el('textarea',{id:'source_description',required:true,maxlength:4000,text:draft.source??'',
+    oninput:e=>{draft.source=e.target.value;}});
+  const status=el('span',{role:'status',text:t('ap.choose')});
+  const attachment=el('input',{type:'file',id:'document',accept:'.json,application/json',required:true,
+    onchange:()=>{status.textContent=attachment.files.length?t('ap.evSelected'):t('ap.choose');}});
+  const alert=el('p',{role:'alert',text:state.refused?t(state.refused):''});
+  const form=el('form',{className:'ap-form'},el('fieldset',{},el('legend',{text:t('ux.formGroup.'+groups[0])}),selector),
+    el('fieldset',{},el('legend',{text:t('ux.formGroup.'+groups[1])}),
+      field('intent_id','ap.evPickIntent',select),field('source_description','ap.evDescription',source),
+      field('document','ap.evSource',el('div',{className:'ap-document'},status,attachment)),el('p',{text:t('ap.evUpload')})),
+    alert,el('button',{type:'submit',className:'ap-button',disabled:options.offline?.(),text:t('ap.read.'+pair.write)}));
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if (!form.isConnected || !here() || state.busy || state.loading || state.done || options.offline?.()) return;
+    const file=attachment.files[0], intent=intents.find(x=>x.intent_id===select.value), description=source.value.trim();
+    if (!intent || !description || !file?.size || file.size>1048576) {alert.textContent=t('ws.err.invalid_request');return;}
+    const selected=scope();
+    state.busy=true;draw();
+    try {
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      const body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+      if (!body || Array.isArray(body) || typeof body!=='object') throw Error();
+      const hash=await digest(file);
+      const signature=JSON.stringify([selected.scope_id,intent.intent_id,hash,description]);
+      // Retries keep the original object and capture time. Do not retain file bytes in the attempts map.
+      const ids=state.identities ??= new Map();
+      if (!ids.has(signature)) {
+        // Use the server clock at capture, not the time the form was first opened.
+        const now=await ctx.read(selected,intentRead);
+        if (!instant(now.as_of) || !now.rows?.some(x=>x.intent_id===intent.intent_id && x.scope_id===selected.scope_id &&
+            x.intent_kind===pair.kind && x.expired===false && Date.parse(x.expires_at)>Date.parse(now.as_of))) throw Error();
+        ids.set(signature,{quarantine_id:crypto.randomUUID(),
+          captured_at:new Date(now.as_of).toISOString().replace(/\.\d+Z$/,'Z')});
+      }
+      const input={intent_id:intent.intent_id,expected_content_hash:hash,source_description:description,...ids.get(signature)};
+      let encoded='';
+      for (let i=0;i<bytes.length;i+=8192) encoded+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      const content_base64=btoa(encoded);
+      if (!here() || options.offline?.()) return;
+      state.busy=false;
+      const result=await sendAttempt(state,(op,body)=>post(op,{...body,input:{...body.input,content_base64}}),
+        pair.write,selected,input,ctx.attempts);
+      if (state.done && state.result==='ap.saved') {
+        state.receipt=result.body.receipt;
+        state.sent={intent_id:input.intent_id,captured_at:input.captured_at};
+        state.draft=null;
+        state.rows=null;
+        ids.clear();
+        cache.delete([ws.tenant_id,ws.scope_id,pair.list].join('/'));
+        if (ctx.historyOpen(pair.list)) draw();
+      } else {
+        state.done=false;
+        state.refused=result?.status===403?'ap.denied':result?.status===422?'ap.evInvalid':'ws.err.unavailable';
+      }
+    } catch (e) {
+      state.refused=e?.failure ? (e.failure.failed===403?'ap.denied':'ws.err.unavailable') : 'ap.evInvalid';
+    }
+    finally { state.busy=false;if (here()) draw(); }
+  });
+  return sheet(chip('LIVE'),...head,form,...list);
 }

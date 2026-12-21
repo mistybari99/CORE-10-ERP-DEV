@@ -3,7 +3,7 @@ import {createApp} from '../src/server.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {intentReady} from '../web/app-evidence.js';
+import {artifactReady,evidencePairs,intentReady} from '../web/app-evidence.js';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -21,6 +21,17 @@ if (process.argv.length===2) test('Opening an evidence intent needs the authoriz
     assert.ok(!intentReady({...catalog,ops:{...catalog.ops,my_authority}}));
   catalog.ops.evidence_intents.outcome='HELD';
   assert.ok(!intentReady(catalog));
+});
+if (process.argv.length===2) test('Evidence submission requires the matching pair and intent picker',()=>{
+  for(const pair of evidencePairs) {
+    const read={kind:'read',outcome:'SUPPORTED'};
+    const ops={my_authority:read,evidence_intents:read,[pair.list]:read,
+      [pair.write]:{kind:'command',outcome:'SUPPORTED',action:pair.action}};
+    const screens={[pair.list]:{ops:[pair.write],authority:[pair.action]}};
+    assert.ok(artifactReady({ops,screens},pair));
+    for(const name of Object.keys(ops))
+      assert.ok(!artifactReady({ops:{...ops,[name]:undefined},screens},pair));
+  }
 });
 if (process.argv.length===2 && CONSOLE_OPS.open_evidence_intent) {
   test('A signed author opens an evidence intent with the file digest and reads its expiry', () => {
@@ -78,6 +89,7 @@ def exercise(browser, info, psql):
         for lang in ['BN','ENG_BNG','EN']:
             page.select_option('#ap-form-language',lang)
             if prefix=='intent': fill()
+            if prefix=='upload': upload()
             for width in [320,360,390,768,1280]:
                 page.set_viewport_size(dict(width=width,height=850))
                 sheet=page.locator('.ap-sheet')
@@ -108,11 +120,61 @@ def exercise(browser, info, psql):
     page.fill('#intent_key','Opening inventory')
     page.fill('#version_key','1')
     page.fill('#expires_at',(need+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M'))
-    page.set_input_files('#target_digest',dict(name='opening.json',mimeType='application/json',buffer=data))
+    opening=json.dumps(dict(schema='c21.opening-source.synthetic.r1',label='Synthetic',
+        header=[dict(column='code',kind='KEY')],rows=[['SYNTH']])).encode()
+    page.set_input_files('#target_digest',dict(name='opening.json',mimeType='application/json',buffer=opening))
     with page.expect_response(endpoint+'open_evidence_intent') as opened:
         form.locator('button[type=submit]').click()
     assert opened.value.status==200 and opened.value.request.post_data_json['scope_id']==info['entity']
     expect(result).to_contain_text('Opening inventory')
+    if info['registration']:
+        page.locator('.ap-evidence button.ap-button').last.click()
+        fill()
+        page.select_option('#intent_kind','formula')
+        page.fill('#intent_key','Synthetic recipe')
+        form.locator('button[type=submit]').click()
+        expect(result).to_contain_text('Synthetic recipe')
+        for write,history,content in [
+                ('register_rule_definition_evidence','rule_evidence',data),
+                ('register_opening_source_evidence','opening_evidence',opening)]:
+            page.goto(base+write)
+            if history=='opening_evidence': page.select_option('#scope_id',info['entity'])
+            expect(page.locator('#intent_id option')).to_have_count(2)
+            def upload():
+                page.select_option('#intent_id',index=1)
+                page.fill('#source_description','Synthetic manual source')
+                page.set_input_files('#document',dict(name='source.json',mimeType='application/json',buffer=content))
+            upload()
+            check('upload')
+            if history=='rule_evidence':
+                # The writer commits, then the network loses its answer.
+                lost=[]
+                def drop(route):
+                    reply=route.fetch()
+                    assert reply.status==200
+                    lost.append(route.request.post_data_json)
+                    route.fulfill(status=503,json={})
+                page.route(endpoint+write,drop,times=1)
+                form.locator('[type=submit]').click()
+                expect(form.locator('[role=alert]')).not_to_be_empty()
+                upload()
+            with page.expect_response(endpoint+write) as uploaded, page.expect_response(endpoint+history) as registered:
+                form.locator('[type=submit]').click()
+            assert uploaded.value.status==200,uploaded.value.status
+            payload=uploaded.value.request.post_data_json
+            if history=='rule_evidence':
+                assert payload==lost[0] and uploaded.value.json()['status']=='REPLAYED'
+            assert payload['input']['expected_content_hash']==hashlib.sha256(content).hexdigest()
+            row,=registered.value.json()['rows']
+            assert row['artifact_id']==uploaded.value.json()['receipt']['artifact_id']
+            assert row['intent_id']==payload['input']['intent_id'] and row['state']=='QUARANTINED'
+            expect(page.locator('.ap-artifact')).to_contain_text('Document isolated for review')
+            assert payload['input']['content_base64'] not in page.inner_text('.ap-sheet')
+            check('isolated')
+            page.locator('.ap-evidence button.ap-button').last.click()
+            if history=='opening_evidence': page.select_option('#scope_id',info['entity'])
+            expect(page.locator('.ap-artifact')).to_have_count(1)
+            expect(page.locator('#intent_id')).to_have_count(0)
     page.close()
     staff=open_page('staff')
     staff.goto(base+'open_evidence_intent')
@@ -162,7 +224,9 @@ async function serve(socketDir) {
     const [{scope}]=await admin`SELECT id AS scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='ENTITY'`;
     await A.grant('maker','GrantAuthority');
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,H.verify,{visibility:'RELEASED_ONLY'}));
-    for(const action of ['SwitchContext','OpenEvidenceIntent']) {
+    const registration=!!CONSOLE_OPS.register_opening_source_evidence;
+    if (registration) await A.grant('author','RegisterRuleDefinitionEvidence');
+    for(const action of ['SwitchContext','OpenEvidenceIntent',...(registration?['RegisterOpeningSourceEvidence']:[])]) {
       const grant=await route({method:'POST',path:'/api/v1/workspace/grant_authority_below_root',
         authorization:await H.bearer('maker'),body:{tenant_id:A.T,scope_id:A.R,idempotency_key:H.key('place'),
           input:{subject_id:H.P.author,place_id:scope,action_key:action,effect:'ALLOW',delegable:false,
@@ -179,7 +243,7 @@ async function serve(socketDir) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,scope:A.R,entity:scope,users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,scope:A.R,entity:scope,registration,users}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();

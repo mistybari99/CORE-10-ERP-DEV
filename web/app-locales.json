@@ -10478,6 +10478,83 @@
    "BN": "সর্বোচ্চ ১ এমবি। এই ধাপে নথি পাঠানো হবে না। শুধু মিল যাচাইয়ের ছাপ পাঠানো হবে।",
    "EN": "Up to 1 MB. This step sends a fingerprint of the document. The file stays on your device.",
    "ENG_BNG": "সর্বোচ্চ ১ MB। এই ধাপে শুধু document fingerprint পাঠানো হবে।"
+  },
+  "ap.read.opening_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের নথি",
+   "EN": "Opening documents",
+   "ENG_BNG": "Opening documents"
+  },
+  "ap.read.rule_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়মের নথি",
+   "EN": "Rule documents",
+   "ENG_BNG": "Rule documents"
+  },
+  "ap.read.register_opening_source_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের নথি জমা দিন",
+   "EN": "Submit opening document",
+   "ENG_BNG": "Opening document জমা দিন"
+  },
+  "ap.read.register_rule_definition_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়মের নথি জমা দিন",
+   "EN": "Submit rule document",
+   "ENG_BNG": "Rule document জমা দিন"
+  },
+  "ap.evPickEntity": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রতিষ্ঠান বাছুন। তালিকায় না থাকলে প্রতিষ্ঠানের অনুমতি দরকার।",
+   "EN": "Choose a company. Missing companies require access.",
+   "ENG_BNG": "Company বাছুন। তালিকায় না থাকলে অনুমতি দরকার।"
+  },
+  "ap.evQuarantine": {
+   "type": "label",
+   "terms": [],
+   "BN": "নথি আলাদা রাখা হয়েছে। যাচাই বাকি।",
+   "EN": "Document isolated for review",
+   "ENG_BNG": "Document আলাদা রাখা হয়েছে। যাচাই বাকি।"
+  },
+  "ap.evPickIntent": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ আছে এমন অনুরোধ",
+   "EN": "Unexpired request",
+   "ENG_BNG": "মেয়াদ আছে এমন Request"
+  },
+  "ap.evDescription": {
+   "type": "label",
+   "terms": [],
+   "BN": "নথির উৎস",
+   "EN": "Document source",
+   "ENG_BNG": "Document-এর উৎস"
+  },
+  "ap.evUpload": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের অনুরোধের একই পরীক্ষামূলক জেসন ফাইল দিন। সর্বোচ্চ ১ এমবি। এবার ফাইলটি সার্ভারে যাবে।",
+   "EN": "Submit the same synthetic JSON file, up to 1 MB. This sends the file to the server.",
+   "ENG_BNG": "আগের একই synthetic JSON file দিন। সর্বোচ্চ ১ MB। এবার ফাইলটি সার্ভারে যাবে।"
+  },
+  "ap.evInvalid": {
+   "type": "label",
+   "terms": [],
+   "BN": "নথি গ্রহণ করা যায়নি। অনুরোধ, মেয়াদ ও ফাইলের মিল যাচাই করুন।",
+   "EN": "Check the request, expiry and matching document.",
+   "ENG_BNG": "Request, মেয়াদ ও file মিলিয়ে দেখুন।"
+  },
+  "ap.evNone": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে ব্যবহারযোগ্য অনুরোধ নেই।",
+   "EN": "No eligible requests here.",
+   "ENG_BNG": "এখানে ব্যবহারযোগ্য Request নেই।"
   }
  }
 }
