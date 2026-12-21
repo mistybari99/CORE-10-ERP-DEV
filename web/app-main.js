@@ -1642,7 +1642,8 @@ export function mountApp(root, options = {}) {
       const pending = { loading:true };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
-      const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority'] : plan.reads;
+      const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
+        : r.op === 'define_attribute' ? [...plan.reads,'status'] : plan.reads;
       void Promise.all(reads.map(async op => {
         if (op === 'my_authority') {
           if (catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE') return [op,{failed:403}];
@@ -1657,7 +1658,7 @@ export function mountApp(root, options = {}) {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
-          if (op !== 'staff' || !Number.isFinite(Date.parse(date))) return;
+          if (!['staff','status'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
         })];
@@ -1668,11 +1669,12 @@ export function mountApp(root, options = {}) {
         if (active()) draw();
       });
     }
-    if ((r.op === 'grant_authority' || r.op === 'grant_authority_below_root') && options.languagePicker)
+    if (['grant_authority','grant_authority_below_root','define_attribute'].includes(r.op) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
+    if (r.op==='define_attribute' && !synthetic(entry.rows.status?.[0],ws)) return wrap(el('p',{text:t('ap.denied')}));
     const permission = entry.rows.my_authority?.[0];
     if (permission && (!permission.allowed || permission.fact !== 'ROOT_ALLOW_FACT')) return wrap(el('section',{className:'ap-card'},
       el('h3',{text:t('ws.outcome.NOT_ALLOWED')}),
