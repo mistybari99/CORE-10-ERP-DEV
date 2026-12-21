@@ -8,6 +8,7 @@
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
 import { actionPlan, actionSheet, synthetic } from './app-actions.js';
+import {activationPage,activationRead,activationWrite,activationReady} from './app-activation.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -277,6 +278,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (['O04','B02'].includes(row.id)) {ops.add(activationRead);ops.add(activationWrite);}
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
@@ -456,6 +458,7 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
+  if (op===activationWrite && catalog?.ops?.[op] && !activationReady(catalog)) return 'BUILT';
   // LIVE only when the server says the task is SUPPORTED here; a listed task with any other outcome is held (review of #196, SHOULD 2).
   if (catalog?.ops && Object.hasOwn(catalog.ops, op)) return catalog.ops[op]?.outcome === 'SUPPORTED' ? 'LIVE' : 'BUILT';
   if (catalog?.explore?.ops && Object.hasOwn(catalog.explore.ops, op)) return 'BUILT';
@@ -777,8 +780,8 @@ export function mountApp(root, options = {}) {
     return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
   // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
-  const asOfRow = (at = data.asOf) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
-    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: refresh }));
+  const asOfRow = (at = data.asOf, again = refresh) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
+    el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: again }));
   // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
   function kpi(labelKey, fig, { to, noneKey, sub, offKey = 'ap.fig.off', ref } = {}) {
     const name = el('span', { className: 'ap-kpi-label', text: t(labelKey) });
@@ -1164,7 +1167,7 @@ export function mountApp(root, options = {}) {
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else destination.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
-          el('span', { className: 'ap-row-name', text: label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
+          el('span', { className: 'ap-row-name', text: op===activationWrite ? opLabel(op) : label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
     }
     const designs = designsFor(row.id).filter(action => !bound.has(action));
     if (planned && designs.length) page.push(el('ul',{className:'ap-rows'},
@@ -1896,9 +1899,18 @@ export function mountApp(root, options = {}) {
       ? { level: r.level, business: r.business, site: r.site, view: r.site ? undefined : 'sites' }
       : { ...r, op: undefined, tenant: undefined };
     const entry = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    const title = design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
+    const title = r.op===activationWrite ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
+    if (b && [activationRead,activationWrite].includes(r.op)) {
+      const ws=b.workspace, owner=data;
+      return activationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+        active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
+        activationOpen:()=>owner===data && [activationRead,activationWrite].includes(parseRoute(location.hash).op),
+        clearLists:()=>owner.lists.clear(),cache:data.activations ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
+        options,draw,asOfRow,t,label,num,uuid:UUID,stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
+        publicName,profileName:key=>t('ap.btype.'+typeOf(key)),attempts});
+    }
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);

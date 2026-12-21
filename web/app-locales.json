@@ -10338,6 +10338,76 @@
    "BN": "প্রমাণ",
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
+  },
+  "ap.read.activation_status": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসার ধরন চালুর অবস্থা",
+   "EN": "Profile activation status",
+   "ENG_BNG": "Profile চালুর অবস্থা"
+  },
+  "ap.read.activate_profile_verified": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রমাণ মিলিয়ে ধরন চালু করুন",
+   "EN": "Activate verified profile",
+   "ENG_BNG": "Verified profile চালু করুন"
+  },
+  "ap.actOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার জায়গায় পরিকল্পনা, অনুমতি ও যাচাইয়ের ফল দেখা গেলে কাজটি চালু হবে।",
+   "EN": "Requires a practice workspace with plan, permission and verification reads.",
+   "ENG_BNG": "Practice জায়গায় plan, permission ও verification ফল লাগবে।"
+  },
+  "ap.actWait": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফলাফল এখনো মেলেনি। আবার দেখুন।",
+   "EN": "Result not yet confirmed. Check again.",
+   "ENG_BNG": "Result এখনো মেলেনি। আবার দেখুন।"
+  },
+  "ap.actNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরিকল্পনার পর্যালোচনা ও বর্তমান সংস্করণের সফল পরীক্ষার প্রমাণ লাগবে।",
+   "EN": "A previewed plan and passing evidence for the current release are required.",
+   "ENG_BNG": "Preview করা plan ও বর্তমান release-এর সফল পরীক্ষার প্রমাণ লাগবে।"
+  },
+  "ap.actProof": {
+   "type": "label",
+   "terms": [],
+   "BN": "বর্তমান সংস্করণের সফল পরীক্ষা",
+   "EN": "Passing check for this release",
+   "ENG_BNG": "বর্তমান release-এর সফল পরীক্ষা"
+  },
+  "ap.actStale": {
+   "type": "label",
+   "terms": [],
+   "BN": "চালু করা যায়নি। পরিকল্পনা ও পরীক্ষার ফল আবার যাচাই করুন।",
+   "EN": "Activation not confirmed. Recheck the plan and test results.",
+   "ENG_BNG": "Activation হয়নি। Plan ও পরীক্ষার ফল আবার যাচাই করুন।"
+  },
+  "ap.act.PREVIEWED": {
+   "type": "label",
+   "terms": [],
+   "BN": "পর্যালোচনা হয়েছে",
+   "EN": "Previewed",
+   "ENG_BNG": "Preview হয়েছে"
+  },
+  "ap.act.ACTIVE": {
+   "type": "label",
+   "terms": [],
+   "BN": "চালু",
+   "EN": "Active",
+   "ENG_BNG": "চালু"
+  },
+  "ap.act.RETIRED": {
+   "type": "label",
+   "terms": [],
+   "BN": "বন্ধ",
+   "EN": "Retired",
+   "ENG_BNG": "বন্ধ"
   }
  }
 }
