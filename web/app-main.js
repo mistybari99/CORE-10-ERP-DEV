@@ -627,17 +627,17 @@ export function mountApp(root, options = {}) {
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
-  async function read(ws, op, input = {}) {
+  async function read(ws, op, input = {}, onDate) {
     let r;
     try { r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input }) }); }
     catch { r = { status: 0, body: null }; }
-    if (r?.status === 200 && r.body && typeof r.body === 'object') return r.body;
+    if (r?.status === 200 && r.body && typeof r.body === 'object') { onDate?.(r.date); return r.body; }
     const b = r?.body && typeof r.body === 'object' ? r.body : {};
     throw Object.assign(new Error('read'), { failure: { failed: Number(r?.status) || 0, ...(str(b.code) ? { code: b.code } : {}), ...(str(b.reason) ? { reason: b.reason } : {}) } });
   }
   const failureOf = e => e?.failure ?? { failed: 0 };
-  async function readPart(ws, op) {
-    try { const body = await read(ws, op); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
+  async function readPart(ws, op, onDate) {
+    try { const body = await read(ws, op, {}, onDate); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
     catch (e) { return failureOf(e); }
   }
   async function authorityRows(ws,catalog) {
@@ -1393,7 +1393,7 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
-        return el('li', r.op === 'staff' ? {'data-state':row.state} : {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
+        return el('li', r.op === 'staff' ? {'data-state':row.state,'data-action':row.kind === 'GRANT' ? row.action_key : undefined} : {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
           summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
           : el('article', { className: 'ap-card' }, name, details(row)));
       }));
@@ -1611,18 +1611,34 @@ export function mountApp(root, options = {}) {
       void Promise.all(plan.reads.map(async op => {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
-        return [op,await readPart(ws,op)];
+        return [op,await readPart(ws,op,date=>{
+          if (op !== 'staff' || !Number.isFinite(Date.parse(date))) return;
+          const at = Date.parse(date), received = performance.now();
+          pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
+        })];
       })).then(parts => {
         if (current !== data || cache.get(key) !== pending) return;
         const failure = parts.find(([,answer]) => 'failed' in answer);
-        cache.set(key,{ error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
+        cache.set(key,{ serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
         if (active()) draw();
       });
     }
+    if ((r.op === 'grant_authority' || r.op === 'grant_authority_below_root') && options.languagePicker)
+      bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
-    if (entry.attempt.done) return wrap(el('p', { role:'status', text:t(entry.attempt.result) }));
+    if (entry.attempt.done) {
+      const saved = el('p',{role:'status',text:t(entry.attempt.result)});
+      const grant = entry.attempt.grant;
+      if (!grant) return wrap(saved);
+      const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
+      return wrap(el('section',{className:'ap-card'},saved,
+        el('strong',{text:op ? opLabel(op) : t('ws.field.action_key')}),
+        el('p',{text:label('ws.value.'+grant.effect,t('ap.saved'))}),
+        el('p',{text:t('ws.field.valid_to')+' · '+formatAsOf(new Date(grant.until),prof(),'numeric')}),
+        info([grant.person,grant.action,grant.place].filter(Boolean).join(' · '))));
+    }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       const name = ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
@@ -1639,7 +1655,7 @@ export function mountApp(root, options = {}) {
         row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label)
           ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');
     };
-    return wrap(actionSheet({ badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap(actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
@@ -1653,7 +1669,7 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (active()) { if (!attached) draw(); }
+        if (active()) { if (!attached || entry.attempt.grant) draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

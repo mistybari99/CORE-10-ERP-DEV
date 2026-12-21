@@ -31,13 +31,13 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False):
+def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False):
     origin = info['origin']
     user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
                 refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
                 app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
-    page = browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if overview else 1)
+    page = browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if overview or grant else 1)
     page.set_default_timeout(10000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
@@ -54,6 +54,11 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if request.method == 'POST' and path.startswith('/api/v1/workspace/'):
                 op = path.split('/')[-1]
                 posts.append(op)
+                if grant and path=='/api/v1/workspace/grant_authority' and posts.count(op)==1:
+                    fields=request.post_data_json['input']
+                    assert fields['subject_id']==info['users']['viewer']['principal'] and fields['action_key']=='RevokeAuthority'
+                    assert fields['effect']=='ALLOW' and fields['delegable'] is False
+                    return route.continue_()
                 if revoke and allowed_grant and path=='/api/v1/workspace/revoke_authority' and posts.count(op)==1:
                     assert request.post_data_json['input']['grant_id']==allowed_grant
                     return route.continue_()
@@ -140,6 +145,58 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'branch-{lang}-{width}.png'),scale='css')
         assert not errors and not denied
+        page.close()
+        return
+    if grant:
+        # UB-03: incomplete input never leaves the device. A language change keeps the draft.
+        from datetime import datetime,timedelta,timezone
+        assert actor=='owner'
+        people=origin+'/#/o/people/O08/'+info['tenant']+'/f/'
+        with page.expect_response(origin+'/api/v1/workspace/staff') as staff:
+            page.goto(people+'grant_authority')
+        form=page.locator('.ap-sheet form')
+        form.locator('[type=submit]').click()
+        expect(form.locator('[role=alert]:visible')).to_contain_text('Fill in:')
+        assert 'grant_authority' not in posts
+        viewer=info['users']['viewer']['principal']
+        values={'subject_id':viewer,'action_key':'RevokeAuthority','effect':'ALLOW','delegable':'no'}
+        for key,value in values.items():
+            form.locator('#ap-input-'+key).select_option(value)
+        form.locator('#ap-start-now').check()
+        end=(datetime.now(timezone(timedelta(hours=6)))+timedelta(days=10)).strftime('%Y-%m-%dT%H:%M')
+        form.locator('#ap-input-valid_to').fill(end)
+        before=list(posts)
+        page.select_option('#ap-grant-language','BN')
+        expect(page.locator('.ap-sheet .ap-bar')).to_contain_text('অথরিটি দিন')
+        for key,value in values.items():
+            expect(form.locator('#ap-input-'+key)).to_have_value(value)
+        expect(form.locator('#ap-start-now')).to_be_checked()
+        expect(form.locator('#ap-input-valid_to')).to_have_value(end)
+        assert [p for p in posts[len(before):] if p not in ('catalog','status','staff','my_authority')]==[]
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth')
+        with page.expect_response(origin+'/api/v1/workspace/grant_authority') as outcome:
+            form.locator('[type=submit]').click()
+        assert outcome.value.status==200 and outcome.value.json()['status']=='COMMITTED',outcome.value.status
+        from email.utils import parsedate_to_datetime
+        stamp=outcome.value.request.post_data_json['input']['valid_from']
+        assert 0 <= (datetime.fromisoformat(stamp.replace('Z','+00:00'))-parsedate_to_datetime(staff.value.headers['date'])).total_seconds()<60
+        expect(page.locator('.ap-sheet [role=status]')).to_contain_text('হয়ে গেছে')
+        expect(page.locator('.ap-sheet .ap-card')).to_contain_text('এই গ্রান্ট বাতিল করুন')
+        assert 'RevokeAuthority' not in page.locator('.ap-sheet').inner_text()
+        assert posts.count('grant_authority')==1
+        for profile in ('BN','EN','ENG_BNG'):
+            page.select_option('#ap-grant-language',profile)
+            expect(page.locator('.ap-sheet [role=status]')).to_have_text(json.loads(Path('web/workspace-locales.json').read_text())['messages']['ws.value.COMMITTED'][profile])
+            for width in (390,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                if shots: page.screenshot(path=str(Path(shots)/f'grant-{profile}-{width}.png'),scale='css')
+        with page.expect_response(origin+'/api/v1/workspace/staff') as refreshed:
+            page.goto(people+'staff')
+        rows=page.locator('.ap-rows li[data-state=CURRENT][data-action=RevokeAuthority]')
+        expect(rows).to_have_count(4)
+        assert posts.count('grant_authority')==1 and not denied and not errors
         page.close()
         return
     if revoke:
@@ -492,6 +549,8 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                 assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+1
                 assert psql(f"SELECT count(*) FROM iam.authority_revision WHERE revoked_grant_id='{UUID(revoked)}' AND change_kind='REVOKE'",db=db)=='1'
                 assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
+                exercise(info,browser,'EN','owner',grant=True)
+                assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+2
                 browser.close()
         finally:
             server.stdin.close()
