@@ -1442,7 +1442,10 @@ export function mountApp(root, options = {}) {
         }
         if (r.op === 'profile' && row.kind==='PLAN') return el('li',{'data-state':row.state},
           el('article',{className:'ap-card'},UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
-            details(row),info([row.id,row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])].join(' · '))));
+            details(row),info([row.id,row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])].join(' · ')),
+            ['COMPATIBLE','PREVIEWED'].includes(row.state) && UUID.test(row.id ?? '') && opState(catalog,'preview_activation')==='LIVE' &&
+            (!r.business || row.business_id===r.business) ? link({...r,op:'preview_activation',record:row.id},
+              'ap-button ap-preview-plan',opLabel('preview_activation')) : null));
         if (r.op === 'configuration') return el('li',{},el('article',{className:'ap-card'},
           UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
           details(row),info([row.attribute_key,row.id,...(Array.isArray(row.allowed_values)?row.allowed_values:[])].filter(Boolean).join(' · '))));
@@ -1695,7 +1698,7 @@ export function mountApp(root, options = {}) {
         if (active()) draw();
       });
     }
-    if (['grant_authority','grant_authority_below_root','define_attribute'].includes(r.op) && options.languagePicker)
+    if (['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
@@ -1708,6 +1711,11 @@ export function mountApp(root, options = {}) {
       el('button',{type:'submit',disabled:true,className:'ap-button',text:opLabel(r.op)})));
     if (entry.attempt.done) {
       const saved = el('p',{role:'status',text:t(entry.attempt.result)});
+      if (r.op==='preview_activation' && entry.attempt.result==='ws.value.COMMITTED') {
+        saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
+          el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
+        return wrap(saved);
+      }
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
       const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
@@ -1747,7 +1755,7 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (active()) { if (!attached || entry.attempt.grant) draw(); }
+        if (active()) { if (!attached || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

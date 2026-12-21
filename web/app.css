@@ -169,3 +169,4 @@ header .ap-find{margin:0}
 .ap-start{display:flex;align-items:center;gap:.5rem;min-height:44px}
 .ap-field .ap-start input{width:1.3rem;min-height:1.3rem}
 #ap-form-language{margin-inline-start:auto;min-height:44px;min-width:5rem;max-width:7rem;font:inherit}
+.ap-work-count{display:flex;justify-content:space-between;gap:.5rem;margin-block:1rem;padding:1rem;background:white;border-radius:.75rem;flex-wrap:wrap}

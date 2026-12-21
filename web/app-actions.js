@@ -107,6 +107,7 @@ export function eligibleRows(plan, data, route) {
   const [read, accept] = plan.context;
   return (data[read] ?? []).filter(row => {
     if (!accept(row)) return false;
+    if (route.op==='preview_activation' && route.record && row.id!==route.record) return false;
     if (read === 'hierarchy' && row.kind === 'SITE')
       return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
     if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
@@ -119,7 +120,7 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
-  if (['grant_authority','grant_authority_below_root','define_attribute'].includes(op)) return 'ws.value.COMMITTED';
+  if (['grant_authority','grant_authority_below_root','define_attribute','compose_profile','preview_activation'].includes(op)) return 'ws.value.COMMITTED';
   if (op !== 'check_scope') return 'ap.saved';
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
@@ -305,6 +306,10 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
+    if (op==='preview_activation' && route.record && targets.length===1) {
+      target.value = '0';
+      target.dispatchEvent(new Event('change'));
+    }
   }
   renderFields();
   form.append(...groups, submit, output);
@@ -371,6 +376,10 @@ export function actionSheet(ctx) {
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
     const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
+    if (state.done && op==='preview_activation' && state.result==='ws.value.COMMITTED') {
+      const count = reply.body.receipt.open_obligations;
+      if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
+    }
     if (state.done && timed) delete state.draft;
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
