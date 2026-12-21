@@ -9,6 +9,13 @@ export function intentReady(catalog) {
     catalog.ops.my_authority?.kind==='read' && catalog.ops.my_authority.outcome==='SUPPORTED' &&
     catalog.screens.evidence.authority?.includes('OpenEvidenceIntent');
 }
+export const stageRead='opening_staging',stageWrite='stage_opening_r1';
+export function stageReady(catalog) {
+  const command=catalog?.ops?.[stageWrite],screen=catalog?.screens?.[stageRead];
+  return command?.kind==='command' && command.outcome==='SUPPORTED' && command.action==='StageOpeningR1' &&
+    screen?.ops?.includes(stageWrite) && screen.authority?.includes('StageOpeningR1') &&
+    [stageRead,'my_authority'].every(name=>catalog.ops[name]?.kind==='read' && catalog.ops[name].outcome==='SUPPORTED');
+}
 export const evidencePairs=[
   {list:'opening_evidence',write:'register_opening_source_evidence',action:'RegisterOpeningSourceEvidence',
     kind:'OPENING_IMPORT',document:'OPENING_SOURCE_DOCUMENT'},
@@ -36,19 +43,20 @@ async function digest(file) {
 export function evidencePage(ctx) {
   const {el,t,info,ws,r,place,bar,cache,read,post,draw,active,chip,marker,catalog,options,
     asOfRow,uuid,displayName,stamp,groups,attempts,dhakaInstant,num}=ctx;
-  const key=[ws.tenant_id,ws.scope_id,r.op].join('/');
+  const staging=[stageRead,stageWrite].includes(r.op);
+  const key=[ws.tenant_id,ws.scope_id,r.op].join('/')+(staging?'/'+(r.business??''):'');
   const state=cache.get(key) ?? {scope:ws.scope_id};
   cache.set(key,state);
   const here=()=>active() && cache.get(key)===state;
   const pair=evidencePair(r.op);
-  const writing=pair ? r.op===pair.write : r.op===intentWrite;
+  const writing=staging ? r.op===stageWrite : pair ? r.op===pair.write : r.op===intentWrite;
   const opening=pair?.kind==='OPENING_IMPORT';
   const sheet=(...body)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
     el('div',{className:'ap-form ap-evidence'},el('strong',{text:place}),...body)))];
   const button=(name,onclick)=>el('button',{type:'button',className:'ap-button',text:t(name),onclick});
   if (options.languagePicker) bar.append(options.languagePicker());
-  if (!synthetic(marker,ws) || catalog?.ops?.[pair?.list ?? intentRead]?.outcome!=='SUPPORTED' ||
-      (writing && !(pair?artifactReady(catalog,pair):intentReady(catalog))))
+  if (!synthetic(marker,ws) || catalog?.ops?.[staging?stageRead:pair?.list ?? intentRead]?.outcome!=='SUPPORTED' ||
+      (writing && !(staging?stageReady(catalog):pair?artifactReady(catalog,pair):intentReady(catalog))))
     return sheet(chip('BUILT'),t('ap.evOff'));
   const scope=()=>({...ws,scope_id:state.scope});
   async function load() {
@@ -65,7 +73,8 @@ export function evidencePage(ctx) {
             if (e?.failure?.failed!==403) state.retryPlaces=true;
             return null;
           });
-          for (const p of body?.rows ?? []) if (p?.kind==='PLACE' && p.scope_kind==='ENTITY' && uuid.test(p.scope_id))
+          for (const p of body?.rows ?? []) if (p?.kind==='PLACE' && p.scope_kind==='ENTITY' && uuid.test(p.scope_id) &&
+            (!staging || !r.business || (uuid.test(ctx.entity) && ctx.entity===p.entity_id)))
             places.set(p.scope_id,displayName(p.label));
         }
         if (!places.has(state.scope) && state.retryPlaces) throw Error();
@@ -73,6 +82,26 @@ export function evidencePage(ctx) {
         state.places=places;
       }
       const selected=scope();
+      if (staging) {
+        state.waitForEntity=(writing || r.business) && state.scope===ws.scope_id;
+        if (state.waitForEntity) {state.rows=[];return;}
+        const report=await read(selected,stageRead,state.done?{artifact_id:state.input.artifact_id}:{});
+        if (!instant(report.as_of) || typeof report.complete!=='boolean' || !Array.isArray(report.sources) ||
+            !Array.isArray(report.rows) || !report.sources.every(x=>uuid.test(x?.artifact_id) && uuid.test(x.scope_id) &&
+              instant(x.created_at)) || !report.rows.every(x=>uuid.test(x?.batch_id) && uuid.test(x.scope_id) &&
+              uuid.test(x.artifact_id) && instant(x.as_of) && ['VALIDATED','QUARANTINED'].includes(x.state) &&
+              Number.isSafeInteger(x.row_count) && x.row_count>0 && Number.isSafeInteger(x.quarantined_rows) &&
+              x.quarantined_rows>=0 && x.quarantined_rows<=x.row_count)) throw Error();
+        state.at=new Date(report.as_of);
+        state.partial=!report.complete;
+        state.sources=report.sources.filter(x=>x.scope_id===state.scope);
+        state.rows=report.rows.filter(x=>x.scope_id===state.scope || (!writing && state.scope===ws.scope_id));
+        if (writing && !state.done) {
+          const grants=await read(selected,'my_authority',{actions:['StageOpeningR1']});
+          state.allowed=grants.rows.some(g=>g?.action_key==='StageOpeningR1' && g.allowed===true);
+        }
+        return;
+      }
       if (pair) {
         if (opening && writing && state.scope===ws.scope_id) {
           state.rows=[];state.waitForEntity=true;return;
@@ -109,7 +138,7 @@ export function evidencePage(ctx) {
   const reload=()=>{void load();draw();};
   if (!state.rows && !state.error && !state.loading) void load();
   if (state.busy || state.loading) return sheet(el('p',{role:'status',text:t('ap.loading')}));
-  const proof=state.done?info([pair?state.receipt.artifact_id:state.receipt.intent_id,state.receipt.command_receipt_id].join(' · ')):null;
+  const proof=state.done?info([staging?state.receipt.batch_id:pair?state.receipt.artifact_id:state.receipt.intent_id,state.receipt.command_receipt_id].join(' · ')):null;
   const field=(name,label,input)=>el('div',{className:'ap-field'},
     el('div',{className:'ap-field-title'},el('label',{for:name,text:t(label)}),info(t(label)+' · '+name)),input);
   const selector=state.done?null:field('scope_id','ap.evScope',el('select',{id:'scope_id',onchange:e=>{
@@ -119,6 +148,7 @@ export function evidencePage(ctx) {
   if (state.error) return sheet(selector,state.done?t('ap.evWait'):null,proof,el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload));
   if (state.waitForEntity) return sheet(selector,t('ap.evPickEntity'),button('ap.retry',()=>{state.places=null;reload();}));
   const head=[asOfRow(state.at,reload),state.retryPlaces?el('p',{role:'alert',text:t('ws.err.unavailable')}):null,state.partial?el('p',{text:t('ap.list.bound')}):null];
+  if (staging) return stagingPage(ctx,{writing,scope,state,here,selector,field,proof,button,head,sheet,key});
   if (pair) return artifactPage(ctx,{pair,writing,scope,state,here,selector,field,proof,button,head,sheet,key});
   const rows=state.done?state.rows.filter(row=>row.intent_id===state.receipt.intent_id && row.scope_id===state.scope &&
     row.intent_kind===state.input.intent_kind && row.intent_key===state.input.intent_key &&
@@ -277,4 +307,127 @@ function artifactPage(ctx,view) {
     finally { state.busy=false;if (here()) draw(); }
   });
   return sheet(chip('LIVE'),...head,form,...list);
+}
+
+// Migration 106 validates imported rows. There is no posting, approval or conversion here.
+export function openingMappings(header,selection) {
+  const dest=new Set(),sources=new Set(),mappings=[];
+  for (const [i,{column}] of header.entries()) {
+    if (!/^[A-Za-z0-9_.:/-]{1,160}$/.test(column) || sources.has(column)) return null;
+    sources.add(column);
+    const entry=selection[i];
+    if (!entry || entry.to==='skip') continue;
+    const key=entry.to==='keep'?column:entry.to;
+    if (!key || key.length>145 || dest.has(key)) return null;
+    dest.add(key);
+    mappings.push({source_column:column,target_key:key,required:entry.required===true});
+  }
+  return mappings.length && mappings.length<=300?mappings:null;
+}
+function stagingPage(ctx,view) {
+  const {el,t,num,info,cache,ws,displayName,stamp,groups,chip,options,post,draw,attempts,dhakaInstant}=ctx;
+  const {state,writing,scope,selector,field,proof,here,sheet,button,head,key}=view;
+  const rows=state.done?state.rows.filter(row=>row.batch_id===state.receipt.batch_id &&
+    row.artifact_id===state.input.artifact_id && row.state===state.receipt.state &&
+    Date.parse(row.as_of)===Date.parse(state.input.as_of)):state.rows;
+  const cards=rows.map(row=>el('article',{className:'ap-card ap-stage-result'},
+    el('strong',{text:t(row.state==='VALIDATED'?'ap.stageValid':'ap.stageHeld')}),
+    el('span',{text:t('ap.stageAsOf')+' · '+stamp(row.as_of)}),
+    el('span',{text:t('ap.stageCount')+' · '+num(row.row_count)}),
+    el('span',{text:t('ap.stageBlocked')+' · '+num(row.quarantined_rows)}),
+    info([row.artifact_id,row.batch_id,row.state].join(' · '))));
+  const note=el('p',{text:t('ap.stageNote')});
+  if (state.done) return sheet(...head,note,...cards,proof,cards.length?button('ap.read.stage_opening_r1',()=>{
+    cache.delete(key);draw();
+  }):t('ap.evWait'));
+  const history=cards.length?cards:[t('ap.empty')];
+  if (!writing) return sheet(selector,...head,note,...history);
+  if (!state.allowed) return sheet(selector,...head,el('p',{role:'alert',text:t('ap.denied')}),...history);
+  if (!state.sources.length) return sheet(selector,...head,t('ap.empty'),...cards);
+  const draft=state.draft ??= {};
+  const picker=el('select',{id:'artifact_id',required:true,onchange:e=>{draft.id=e.target.value;}},
+    el('option',{value:'',text:t('ap.choose')}),state.sources.map((x,i)=>el('option',{value:x.artifact_id,
+      selected:x.artifact_id===draft.id,text:num(i+1)+' · '+stamp(x.created_at)+' · '+t('ap.dhaka')})));
+  const when=el('input',{type:'datetime-local',id:'as_of',required:true,value:draft.when??'',
+    oninput:e=>{draft.when=e.target.value;}});
+  const policy=el('select',{id:'blank_policy',required:true,onchange:e=>{draft.policy=e.target.value;}},
+    el('option',{value:'',text:t('ap.choose')}),['UNKNOWN_NOT_ZERO','REJECT_REQUIRED_BLANK'].map((value,i)=>
+      el('option',{value,selected:value===draft.policy,text:t(i?'ap.stageRequired':'ap.stageUnknown')})));
+  const status=el('span',{role:'status',text:t('ap.choose')});
+  const file=el('input',{id:'document',type:'file',accept:'.json,application/json',required:true});
+  const mapping=el('fieldset',{hidden:true});
+  const alert=el('p',{role:'alert',text:state.refused?t(state.refused):''});
+  const submit=el('button',{className:'ap-button',type:'submit',disabled:true,text:t('ap.read.stage_opening_r1')});
+  let document;
+  file.addEventListener('change',async()=>{
+    const source=file.files[0];
+    document=null;
+    submit.disabled=mapping.hidden=true;
+    status.textContent=t('ap.choose');
+    try {
+      if (!source?.size || source.size>1048576) throw Error();
+      const parsed=JSON.parse(await source.text());
+      const hash=await digest(source);
+      if (!here() || file.files[0]!==source) return;
+      const header=parsed.header;
+      if (parsed.schema!=='c21.opening-source.synthetic.r1' || !Array.isArray(header) || !header.length ||
+          header.length>300 || !header.every(x=>typeof x?.column==='string' && /^[A-Za-z0-9_.:/-]{1,160}$/.test(x.column))) throw Error();
+      document={hash,header};
+      if (draft.hash!==hash) {
+        draft.hash=hash;
+        draft.selection=header.map(()=>({to:'',required:false}));
+      }
+      status.textContent=t('ap.evSelected');
+      alert.textContent='';
+      mapping.replaceChildren(el('legend',{text:t('ap.stageMap')}),...header.map(({column},i)=>{
+        const entry=draft.selection[i];
+        const dest=el('select',{id:'map-'+i,required:true,onchange:e=>{entry.to=e.target.value;}},
+          el('option',{value:'',text:t('ap.choose')}),
+          [['keep','ap.stageKeep'],['item_ref','ap.stageItem'],['party_ref','ap.stageParty'],['skip','ap.stageSkip']].map(([value,k])=>
+            el('option',{value,selected:entry.to===value,text:t(k)})));
+        return el('div',{className:'ap-field'},el('label',{for:dest.id,text:num(i+1)+' · '+
+          displayName(column.replace(/[._:/-]+/g,' '),'ap.info')}),info(column),dest,
+          el('label',{className:'ap-row'},t('ap.stageRequiredField'),
+            el('input',{type:'checkbox',checked:entry.required,onchange:e=>{entry.required=e.target.checked;}})));
+      }));
+      mapping.hidden=false;
+      submit.disabled=!!options.offline?.();
+    } catch {
+      if (file.files[0]===source) alert.textContent=t('ap.stageMapError');
+    }
+  });
+  const form=el('form',{className:'ap-form'},el('fieldset',{},el('legend',{text:t('ux.formGroup.'+groups[0])}),selector,
+    field('artifact_id','ap.stageFile',picker)),el('fieldset',{},el('legend',{text:t('ux.formGroup.'+groups[1])}),
+    field('as_of','ap.stageAsOf',when),field('blank_policy','ap.stagePolicy',policy),
+    field('document','ap.evSource',el('div',{className:'ap-document'},status,file)),el('p',{text:t('ap.evPrivate')})),
+    mapping,alert,submit);
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    if (!form.isConnected || !here() || !document || state.loading || state.busy || state.done || options.offline?.()) return;
+    const asOf=dhakaInstant(when.value), mappings=openingMappings(document.header,draft.selection);
+    if (!mappings || !asOf || !state.sources.some(x=>x.artifact_id===picker.value)) {
+      alert.textContent=t('ap.stageMapError');return;
+    }
+    const template=JSON.stringify([document.hash,policy.value,mappings]);
+    const versions=state.versions ??= new Map();
+    if (!versions.has(template)) versions.set(template,crypto.randomUUID());
+    const input={artifact_id:picker.value,as_of:asOf.toISOString(),source_hash:document.hash,source_timezone:'Asia/Dhaka',
+      blank_policy:policy.value,mappings,template_version_id:versions.get(template)};
+    state.input=input;
+    const pending=sendAttempt(state,post,stageWrite,scope(),input,attempts);
+    draw();
+    const reply=await pending;
+    if (state.done && state.result==='ap.saved') {
+      state.receipt=reply.body.receipt;
+      state.rows=null;
+      state.draft=null;
+      for (const k of cache.keys()) if (k.startsWith([ws.tenant_id,ws.scope_id,stageRead,''].join('/'))) cache.delete(k);
+      if (ctx.historyOpen(stageRead)) draw();
+    } else {
+      state.done=false;
+      state.refused=reply?.status===403?'ap.denied':reply?.status===422?'ap.evInvalid':'ws.err.unavailable';
+    }
+    if (here()) draw();
+  });
+  return sheet(chip('LIVE'),...head,note,form,...history);
 }

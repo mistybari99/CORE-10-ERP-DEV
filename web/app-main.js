@@ -8,7 +8,7 @@
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
 import { actionPlan, actionSheet, synthetic } from './app-actions.js';
-import {artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
+import {stageRead,stageWrite,stageReady,artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -278,6 +278,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (['O25','B12'].includes(row.id)) {ops.add(stageRead);ops.add(stageWrite);}
   if (row.id==='O25') {
     ops.add(intentRead); ops.add(intentWrite);
     for (const pair of evidencePairs) { ops.add(pair.list);ops.add(pair.write); }
@@ -461,6 +462,7 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
+  if (op===stageWrite && catalog?.ops?.[op] && !stageReady(catalog)) return 'BUILT';
   const pair=evidencePair(op);
   if (pair && op===pair.write && catalog?.ops?.[op] && !artifactReady(catalog,pair)) return 'BUILT';
   if (op===intentWrite && catalog?.ops?.[op] && !intentReady(catalog)) return 'BUILT';
@@ -687,6 +689,8 @@ export function mountApp(root, options = {}) {
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
         data = { actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+          parents:new Map(read.flatMap(p=>p.parts.hierarchy.rows.filter(x=>x?.kind==='BUSINESS')
+            .map(x=>[p.ws.tenant_id+'/'+x.id,x.parent_id]))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
           companies: per.flatMap(p => Array.isArray(p.parts.status?.rows) ? p.parts.status.rows : [])
             .map(c => ({ name: String(c?.tenant_name ?? ''), state: String(c?.tenant_state ?? ''), demo: c?.synthetic === true })).filter(c => c.name),
@@ -1907,9 +1911,9 @@ export function mountApp(root, options = {}) {
     const title = design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
-    if (b && ([intentRead,intentWrite].includes(r.op) || evidencePair(r.op))) {
+    if (b && ([intentRead,intentWrite,stageRead,stageWrite].includes(r.op) || evidencePair(r.op))) {
       const ws=b.workspace, owner=data;
-      return evidencePage({el,t,info,ws,r,place,bar,historyOpen:(op=intentRead)=>data===owner && parseRoute(location.hash).op===op,cache:data.evidence ??= new Map(),read,
+      return evidencePage({el,t,info,ws,r,place,bar,entity:data.parents.get(ws.tenant_id+'/'+r.business),historyOpen:(op=intentRead)=>data===owner && parseRoute(location.hash).op===op,cache:data.evidence ??= new Map(),read,
         post:(op,body)=>session.post(op,body),draw,active:()=>data===owner && routeHash(parseRoute(location.hash))===routeHash(r),
         chip,marker:data.markers.get(ws.tenant_id),catalog,options,asOfRow,uuid:UUID,displayName,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),groups:registry.groups,attempts,dhakaInstant,num});

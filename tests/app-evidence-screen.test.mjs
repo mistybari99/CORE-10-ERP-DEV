@@ -3,7 +3,7 @@ import {createApp} from '../src/server.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {artifactReady,evidencePairs,intentReady} from '../web/app-evidence.js';
+import {openingMappings,stageReady,artifactReady,evidencePairs,intentReady} from '../web/app-evidence.js';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -32,6 +32,17 @@ if (process.argv.length===2) test('Evidence submission requires the matching pai
     for(const name of Object.keys(ops))
       assert.ok(!artifactReady({ops:{...ops,[name]:undefined},screens},pair));
   }
+});
+if (process.argv.length===2) test('Opening staging needs one-to-one mappings, scoped authority and a released read',()=>{
+  const header=[{column:'code'},{column:'product'}], selected={to:'item_ref',required:true};
+  assert.equal(openingMappings(header,[selected,selected]),null);
+  assert.equal(openingMappings(header,[{to:'skip'},{to:'skip'}]),null);
+  assert.deepEqual(openingMappings(header,[selected,{to:'skip'}]),[{source_column:'code',target_key:'item_ref',required:true}]);
+  const op='stage_opening_r1',read={kind:'read',outcome:'SUPPORTED'};
+  const ops={my_authority:read,opening_staging:read,[op]:{kind:'command',outcome:'SUPPORTED',action:'StageOpeningR1'}};
+  const screens={opening_staging:{ops:[op],authority:['StageOpeningR1']}};
+  assert.ok(stageReady({ops,screens}));
+  assert.ok(!stageReady({ops:{...ops,opening_staging:undefined},screens}));
 });
 if (process.argv.length===2 && CONSOLE_OPS.open_evidence_intent) {
   test('A signed author opens an evidence intent with the file digest and reads its expiry', () => {
@@ -90,6 +101,7 @@ def exercise(browser, info, psql):
             page.select_option('#ap-form-language',lang)
             if prefix=='intent': fill()
             if prefix=='upload': upload()
+            if prefix=='mapping': map_document()
             for width in [320,360,390,768,1280]:
                 page.set_viewport_size(dict(width=width,height=850))
                 sheet=page.locator('.ap-sheet')
@@ -121,7 +133,7 @@ def exercise(browser, info, psql):
     page.fill('#version_key','1')
     page.fill('#expires_at',(need+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M'))
     opening=json.dumps(dict(schema='c21.opening-source.synthetic.r1',label='Synthetic',
-        header=[dict(column='code',kind='KEY')],rows=[['SYNTH']])).encode()
+        header=[dict(column='code',kind='KEY')],rows=[['SYNTH'],['']])).encode()
     page.set_input_files('#target_digest',dict(name='opening.json',mimeType='application/json',buffer=opening))
     with page.expect_response(endpoint+'open_evidence_intent') as opened:
         form.locator('button[type=submit]').click()
@@ -182,6 +194,36 @@ def exercise(browser, info, psql):
             if history=='opening_evidence': page.select_option('#scope_id',info['entity'])
             expect(page.locator('.ap-artifact')).to_have_count(1)
             expect(page.locator('#intent_id')).to_have_count(0)
+    if info['stage']:
+        page.goto(base+'stage_opening_r1')
+        for offset,policy,expected in [(2,'UNKNOWN_NOT_ZERO','VALIDATED'),(3,'REJECT_REQUIRED_BLANK','QUARANTINED')]:
+            page.select_option('#scope_id',info['entity'])
+            def map_document():
+                page.select_option('#artifact_id',index=1)
+                page.select_option('#blank_policy',policy)
+                page.fill('#as_of',(need-timedelta(days=offset)+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M'))
+                page.set_input_files('#document',dict(name='opening.json',mimeType='application/json',buffer=opening))
+                page.select_option('#map-0','item_ref')
+                page.locator('input[type=checkbox]').check()
+            if offset==2: check('mapping')
+            else: map_document()
+            with page.expect_response(endpoint+'stage_opening_r1') as staged, page.expect_response(endpoint+'opening_staging') as stored:
+                form.locator('[type=submit]').click()
+            assert staged.value.status==200,staged.value.status
+            sent=staged.value.request.post_data_json
+            assert sent['scope_id']==info['entity'] and sent['input']['source_hash']==hashlib.sha256(opening).hexdigest()
+            assert sent['input']['mappings']==[dict(source_column='code',target_key='item_ref',required=True)]
+            assert 'content_base64' not in sent['input']
+            receipt=staged.value.json()['receipt']
+            assert receipt['state']==expected
+            batch,=[r for r in stored.value.json()['rows'] if r['batch_id']==receipt['batch_id']]
+            assert batch['row_count']==2 and batch['quarantined_rows']==offset-2
+            card=page.locator('.ap-stage-result')
+            expect(card).to_contain_text('Validated' if offset==2 else 'Rows held for review')
+            expect(card).to_contain_text('Rows held · '+str(offset-2))
+            if offset==2:
+                page.locator('.ap-evidence button.ap-button').last.click()
+            else: check('staged')
     page.close()
     staff=open_page('staff')
     staff.goto(base+'open_evidence_intent')
@@ -231,9 +273,10 @@ async function serve(socketDir) {
     const [{scope}]=await admin`SELECT id AS scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='ENTITY'`;
     await A.grant('maker','GrantAuthority');
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,H.verify,{visibility:'RELEASED_ONLY'}));
+    const stage=!!CONSOLE_OPS.stage_opening_r1;
     const registration=!!CONSOLE_OPS.register_opening_source_evidence;
     if (registration) await A.grant('author','RegisterRuleDefinitionEvidence');
-    for(const action of ['SwitchContext','OpenEvidenceIntent',...(registration?['RegisterOpeningSourceEvidence']:[])]) {
+    for(const action of ['SwitchContext','OpenEvidenceIntent',...(registration?['RegisterOpeningSourceEvidence']:[]),...(stage?['StageOpeningR1']:[])]) {
       const grant=await route({method:'POST',path:'/api/v1/workspace/grant_authority_below_root',
         authorization:await H.bearer('maker'),body:{tenant_id:A.T,scope_id:A.R,idempotency_key:H.key('place'),
           input:{subject_id:H.P.author,place_id:scope,action_key:action,effect:'ALLOW',delegable:false,
@@ -250,7 +293,7 @@ async function serve(socketDir) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,scope:A.R,entity:scope,registration,users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,scope:A.R,entity:scope,registration,stage,users}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();

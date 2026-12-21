@@ -10562,6 +10562,139 @@
    "BN": "এখানে ব্যবহারযোগ্য অনুরোধ নেই।",
    "EN": "No eligible requests here.",
    "ENG_BNG": "এখানে ব্যবহারযোগ্য Request নেই।"
+  },
+  "ap.read.opening_staging": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের যাচাই ফল",
+   "EN": "Opening checks",
+   "ENG_BNG": "Opening checks"
+  },
+  "ap.read.stage_opening_r1": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাব যাচাই করুন",
+   "EN": "Check opening data",
+   "ENG_BNG": "Opening data যাচাই করুন"
+  },
+  "ap.stageValid": {
+   "type": "label",
+   "terms": [],
+   "BN": "যাচাই হয়েছে",
+   "EN": "Validated",
+   "ENG_BNG": "Validated"
+  },
+  "ap.stageHeld": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংশোধন বাকি",
+   "EN": "Rows held for review",
+   "ENG_BNG": "Review বাকি"
+  },
+  "ap.stageNote": {
+   "type": "label",
+   "terms": [],
+   "BN": "এতে শুধু তথ্য যাচাই হয়। খাতা বা মজুদ বদলায় না।",
+   "EN": "This checks the data only. Balances and stock stay unchanged.",
+   "ENG_BNG": "শুধু data যাচাই হবে। খাতা বা stock বদলাবে না।"
+  },
+  "ap.stageFile": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে জমা দেওয়া নথি",
+   "EN": "Previously submitted document",
+   "ENG_BNG": "আগের Document"
+  },
+  "ap.stageAsOf": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের সময় (ঢাকা)",
+   "EN": "Opening time (Dhaka)",
+   "ENG_BNG": "Opening time (ঢাকা)"
+  },
+  "ap.stagePolicy": {
+   "type": "label",
+   "terms": [],
+   "BN": "ঘর ফাঁকা থাকলে",
+   "EN": "Blank cells",
+   "ENG_BNG": "ফাঁকা Cell"
+  },
+  "ap.stageUnknown": {
+   "type": "label",
+   "terms": [],
+   "BN": "অজানা রাখুন",
+   "EN": "Keep unknown",
+   "ENG_BNG": "Unknown রাখুন"
+  },
+  "ap.stageRequired": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবশ্যিক ঘর ফাঁকা হলে সারি আটকে রাখুন",
+   "EN": "Hold rows missing required values",
+   "ENG_BNG": "আবশ্যিক ঘর ফাঁকা হলে Row আটকে রাখুন"
+  },
+  "ap.stageCount": {
+   "type": "label",
+   "terms": [],
+   "BN": "মোট সারি",
+   "EN": "Total rows",
+   "ENG_BNG": "মোট Rows"
+  },
+  "ap.stageBlocked": {
+   "type": "label",
+   "terms": [],
+   "BN": "আটকে থাকা সারি",
+   "EN": "Rows held",
+   "ENG_BNG": "আটকে থাকা Rows"
+  },
+  "ap.stageMap": {
+   "type": "label",
+   "terms": [],
+   "BN": "কলাম মিলিয়ে নিন",
+   "EN": "Map columns",
+   "ENG_BNG": "Column মিলিয়ে নিন"
+  },
+  "ap.stageKeep": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই কলাম রাখুন",
+   "EN": "Keep this column",
+   "ENG_BNG": "Column রাখুন"
+  },
+  "ap.stageSkip": {
+   "type": "label",
+   "terms": [],
+   "BN": "বাদ দিন",
+   "EN": "Skip",
+   "ENG_BNG": "Skip"
+  },
+  "ap.stageItem": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্য",
+   "EN": "Item",
+   "ENG_BNG": "Item"
+  },
+  "ap.stageParty": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রেতা বা সরবরাহকারী",
+   "EN": "Customer or supplier",
+   "ENG_BNG": "Customer বা Supplier"
+  },
+  "ap.stageRequiredField": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবশ্যিক",
+   "EN": "Required",
+   "ENG_BNG": "Required"
+  },
+  "ap.stageMapError": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফাইল ও কলাম মিলিয়ে নিন। একই ঘরে দুটি কলাম দেওয়া যাবে না।",
+   "EN": "Check the file and mappings. Choose each destination only once.",
+   "ENG_BNG": "File ও mapping মিলিয়ে নিন। একই ঘরে দুটি column দেওয়া যাবে না।"
   }
  }
 }
