@@ -37,7 +37,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
                 refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
                 app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
-    page = browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if overview or grant else 1)
+    page = browser.new_page(viewport=dict(width=390,height=844),device_scale_factor=2 if overview or grant or actor in ('staff','outsider') else 1)
     page.set_default_timeout(10000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
@@ -89,6 +89,40 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if actor in ('staff','outsider'):
+        # UB-04: an authenticated member may read staff without being able to grant.
+        # The other workspace has a membership only. Never substitute the demo tenant.
+        tenant=response.value.request.post_data_json['tenant_id']
+        people=origin+'/#/o/people/O08/'+tenant+'/f/'
+        words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
+        if actor=='staff':
+            with page.expect_response(origin+'/api/v1/workspace/my_authority') as permission:
+                page.goto(people+'grant_authority')
+            assert permission.value.json()['rows'][0]['allowed'] is False
+            expect(page.locator('.ap-sheet h3')).to_have_text(words['ws.outcome.NOT_ALLOWED'][lang])
+            expect(page.locator('.ap-sheet [role=alert]')).to_contain_text(words['ws.fact.NO_CURRENT_GRANT'][lang])
+            expect(page.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+            if lang=='EN':
+                expect(page.locator('.ap-sheet h3')).to_contain_text('Not allowed for you')
+                expect(page.locator('.ap-sheet [role=alert]')).to_contain_text('no current grant')
+        else:
+            assert tenant!=info['tenant']
+            with page.expect_response(origin+'/api/v1/workspace/staff') as refusal:
+                page.goto(people+'staff')
+            assert refusal.value.status==403
+            message={'EN':'You do not have current authority for this','BN':'এর জন্য আপনার এখন অথরিটি নেই',
+                     'ENG_BNG':'এর জন্য আপনার এখন Authority নেই'}[lang]
+            expect(page.locator('#app [role=alert]').first).to_contain_text(message)
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            body=page.locator('#app').inner_text()
+            assert all(key not in body for key in ('SQLSTATE','ERROR','api.',tenant,'GrantAuthority','grant_authority'))
+            if shots and width in (390,1280):
+                page.screenshot(path=str(Path(shots)/f'{actor}-denial-{lang}-{width}.png'),scale='css')
+        assert 'grant_authority' not in posts and not denied and not errors
+        page.close()
+        return
     if overview:
         # UB-01: the overview subset is distinct from every grant on the full list.
         assert actor=='owner'
@@ -144,6 +178,27 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth')
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'branch-{lang}-{width}.png'),scale='css')
+        # UB-05: overview and staff reads are expanded in U0B above. Also open
+        # each catalog-listed staff action in its own native sheet on a phone.
+        for action in response.value.json()['screens']['staff']['ops']:
+            page.goto(people+action)
+            expect(page.locator('.ap-sheet')).to_be_visible()
+            page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
+            for width in (320,360,390):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
+                assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth'),(action,lang,width)
+        # A delegated allow from the scope resolver is insufficient for direct
+        # grants (051 requires api._prove at the tenant root for either target).
+        page.route('**/workspace/my_authority',lambda route: route.fulfill(json={'rows':[
+            dict(action_key='GrantAuthority',allowed=True,fact='DELEGATED_ALLOW_FACT')]}))
+        for target in ('grant_authority','grant_authority_below_root'):
+            page.goto(people+target)
+            page.reload()
+            expect(page.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+            expect(page.locator('.ap-sheet [role=alert]')).to_have_text(labels['ap.rootRequired'][lang])
+            assert target not in posts
         assert not errors and not denied
         page.close()
         return
@@ -552,6 +607,9 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                 assert psql(f"SELECT count(*) FROM iam.authority_revision WHERE revoked_grant_id='{UUID(revoked)}' AND change_kind='REVOKE'",db=db)=='1'
                 assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
                 exercise(info,browser,'EN','owner',grant=True)
+                for lang in ('BN','ENG_BNG','EN'):
+                    for actor in ('staff','outsider'):
+                        exercise(info,browser,lang,actor)
                 assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+2
                 browser.close()
         finally:

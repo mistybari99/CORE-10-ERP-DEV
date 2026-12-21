@@ -727,6 +727,7 @@ export function mountApp(root, options = {}) {
   const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
   function readMessage(f, op) {
     const status = f.status ?? f.failed;
+    if (op === 'staff' && f.code === 'not_authorized') return el('span',{text:t('ws.err.not_authorized')});
     if (status === 403 || f.code === 'not_authorized') {
       const pending = op === 'hierarchy' ? 'businesses' : op === 'reviews' ? 'reviews' : 'data';
       return el('span', { className:'ap-pending' }, el('b', { text:t('ap.readPending') }),
@@ -1608,7 +1609,19 @@ export function mountApp(root, options = {}) {
     if (!entry) {
       const pending = { loading:true };
       cache.set(key,pending);
-      void Promise.all(plan.reads.map(async op => {
+      // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
+      const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority'] : plan.reads;
+      void Promise.all(reads.map(async op => {
+        if (op === 'my_authority') {
+          if (catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE') return [op,{failed:403}];
+          try {
+            const answer = await read(ws,op,{actions:[spec.action]});
+            const fact = answer?.rows?.[0];
+            if (!Array.isArray(answer?.rows) || answer.rows.length!==1 || fact?.action_key!==spec.action ||
+                typeof fact.allowed!=='boolean') return [op,{failed:200,code:'shape'}];
+            return [op,answer];
+          } catch (e) { return [op,failureOf(e)]; }
+        }
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
@@ -1628,6 +1641,11 @@ export function mountApp(root, options = {}) {
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
+    const permission = entry.rows.my_authority?.[0];
+    if (permission && (!permission.allowed || permission.fact !== 'ROOT_ALLOW_FACT')) return wrap(el('section',{className:'ap-card'},
+      el('h3',{text:t('ws.outcome.NOT_ALLOWED')}),
+      el('p',{role:'alert',text:permission.allowed ? t('ap.rootRequired') : label('ws.fact.'+permission.fact,t('ap.denied'))}),
+      el('button',{type:'submit',disabled:true,className:'ap-button',text:opLabel(r.op)})));
     if (entry.attempt.done) {
       const saved = el('p',{role:'status',text:t(entry.attempt.result)});
       const grant = entry.attempt.grant;
