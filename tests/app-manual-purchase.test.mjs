@@ -102,6 +102,9 @@ async function exercise(socketDir,database) {
     const response=await call('buyer',write,input,id);
     assert.equal(response.body.status,'COMMITTED',JSON.stringify(response.body));
     assert.equal((await call('buyer',write,input,id)).body.status,'REPLAYED');
+    const mixed={...input,entity_id:input.entity_id.toUpperCase(),site_id:site_id.toUpperCase(),
+      lines:[{...line,item_id:line.item_id.toUpperCase(),uom_id:line.uom_id.toUpperCase()}]};
+    assert.equal((await call('buyer',write,mixed,id)).body.status,'REPLAYED');
     const [{n}]=await admin`SELECT count(*)::int n FROM pur.purchase_request_line WHERE tenant_id=${A.T}`;
     assert.equal(n,1);
     for(const actor of ['maker','buyer']){

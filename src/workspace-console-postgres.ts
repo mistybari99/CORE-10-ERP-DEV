@@ -162,7 +162,12 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.reconciliation_ids as string[]}::uuid[],${i.expected_version as number}::integer,${k})`),
   // GrantAuthority (048/051): the workspace scope is the grant scope; SCOPE_ALL and the registered field default are the only supported narrowing.
   record_purchase_request_synthetic:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`
-    SELECT * FROM api.record_purchase_request_synthetic(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
+    SELECT * FROM api.record_purchase_request_synthetic(${s},${t}::uuid,${json(q,{
+      ...i,entity_id:(i.entity_id as string|undefined)?.toLowerCase(),site_id:(i.site_id as string|undefined)?.toLowerCase(),
+      lines:(i.lines as {item_id:string;uom_id:string}[]|undefined)?.map(line=>({
+        ...line,item_id:line.item_id.toLowerCase(),uom_id:line.uom_id.toLowerCase()
+      }))
+    })}::jsonb,${k})`),
   grant_authority:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.grant_authority(${s},${t}::uuid,${json(q,{
     subject_id:i.subject_id,action_key:i.action_key,scope_id:sc,valid_from:i.valid_from,valid_to:i.valid_to,effect:i.effect,delegable:i.delegable,
     record_selector_kind:'SCOPE_ALL',field_mode:'REGISTERED_ACTION_DEFAULT'})}::jsonb,${k})`),
