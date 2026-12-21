@@ -41,7 +41,7 @@ export const MENU = [
   ['O13', 'Security', 'support grant_support revoke_support', ''],
   ['O14', 'Settings', '', ''],
   ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
-  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units', ''],
+  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units enable_tracking publish_configuration_assignment reset_configuration_assignment', ''],
   ['O17', 'Settings', '', ''],
   ['O18', 'System', 'resource lifecycle suspend_tenant resume_tenant', ''],
   ['O19', 'System', '', ''],
@@ -1283,6 +1283,8 @@ export function mountApp(root, options = {}) {
     };
     const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
     const title = row => {
+      if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
+        row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
       if (r.op === 'units') {
@@ -1305,6 +1307,14 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
+      if (r.op === 'configuration') {
+        add('value_type',label('ws.value.value_type.'+row.value_type,t('ws.value.UNKNOWN')));
+        if (typeof row.in_effect==='boolean') add('in_effect',t(row.in_effect?'ws.yes':'ws.no'));
+        if (row.effective_state) add('effective_state',label('ws.value.'+row.effective_state,null));
+        if (Array.isArray(row.allowed_values)) add('allowed_values',row.allowed_values.map(v=>safe(v)||t('ap.info')).join(', '));
+        if (Number.isSafeInteger(row.precision)) add('precision',num(row.precision));
+        if (row.valid_until) add('valid_until',formatDay(row.valid_until,prof()));
+      }
       if (r.op === 'resource') {
         for (const k of ['optional_work','mandatory_work','export_work'])
           add(k,label('ws.value.'+row[k],t('ws.value.UNKNOWN')));
@@ -1407,6 +1417,9 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
+        if (r.op === 'configuration') return el('li',{},el('article',{className:'ap-card'},
+          UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+          details(row),info([row.attribute_key,row.id,...(Array.isArray(row.allowed_values)?row.allowed_values:[])].filter(Boolean).join(' · '))));
         if (r.op === 'resource') return el('li',{},el('article',{className:'ap-card'},
           el('h4',{text:title(row)}),details(row),row.environment ? info(row.environment) : null));
         if (r.op === 'support') return el('li',{'data-state':row.state,'data-kind':row.kind},
@@ -1856,11 +1869,12 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldLifecycle = ['suspend_tenant','resume_tenant'].includes(r.op) && meta?.outcome === 'HELD';
+    const heldControl = meta?.outcome === 'HELD' && ['suspend_tenant','resume_tenant','define_attribute_reference',
+      'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
-      heldLifecycle ? el('div',{className:'ap-note'},
-        el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title}),
+      heldControl ? el('div',{className:'ap-note'},
+        el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title+' · '+t('ws.outcome.HELD')}),
         el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
     for (const [i, key] of (registry?.groups ?? []).entries()) {

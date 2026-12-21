@@ -389,6 +389,14 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             expect(page.locator('#app .ap-title')).to_have_text(expected)
             expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
             page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            if op=='configuration':
+                kind={'EN':'Pick from a list','BN':'তালিকা থেকে বাছাই','ENG_BNG':'Pick from List'}[lang]
+                row=page.locator('.ap-rows li').filter(has_text='customer_grade')
+                expect(row).to_have_count(1)
+                expect(row).to_contain_text(kind)
+                expect(row).to_contain_text('A, B, C')
+                expect(row).to_contain_text(words['ws.yes'][lang])
+                assert 'customer_grade' not in row.inner_text()
             if op=='support':
                 # UB2-06: grant history is separate from consent rows.
                 active,ended={'EN':('Active','Ended by this workspace'),'BN':('চালু','এই ওয়ার্কস্পেস বন্ধ করেছে'),
@@ -417,10 +425,20 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                   return bad;
                 }""")
                 assert not bad,(lang,width,op,bad)
+                if shots and op=='configuration' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'attributes-{lang}-{width}.png'))
                 if shots and op=='support' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'support-history-{lang}-{width}.png'),full_page=True)
                 if shots and op=='items' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
+        # UC-05: every held setting still opens for inspection.
+        for op in ('define_attribute_reference','define_attribute_units','enable_tracking',
+                   'publish_configuration_assignment','reset_configuration_assignment'):
+            sheet=expanded_sheet('settings','O16',op)
+            expect(sheet.locator('.ap-chip-built')).to_be_visible()
+            expect(sheet.locator('.ap-held-control')).to_be_disabled()
+            expect(sheet.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+            expect(sheet).to_contain_text(words['ws.hold.'+catalog[op]['reason']][lang])
         # UB2-10: each expanded action now occupies its own sheet.
         for op in ('grant_support','revoke_support'):
             expanded_sheet('security','O13',op)
