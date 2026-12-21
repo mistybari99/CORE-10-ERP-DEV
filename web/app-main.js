@@ -610,6 +610,7 @@ const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.s
 export function mountApp(root, options = {}) {
   let attempts = new Map();
   const decisions = new Map();
+  const resolutions = new Map();
   let registry = null;
   let actionNames = new Set();
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
@@ -1329,6 +1330,7 @@ export function mountApp(root, options = {}) {
       }
       if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
+      if (r.op==='duplicates') return [safe(row.first_origin),safe(row.second_origin)].filter(Boolean).join(' / ') || opLabel(r.op);
       if (r.op==='forms') return row.kind==='FORM' ? paperName(row) : safe(row.origin_id) || t('ws.captureList');
       if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
         label('ws.value.'+row.scope_kind,t('ws.places'));
@@ -1400,7 +1402,7 @@ export function mountApp(root, options = {}) {
       for (const k of ['row_count','revision','accounts','approvals','required'])
         if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
       for (const k of ['base_unit','from_unit','to_unit']) add(k, unitName(row[k]));
-      for (const k of ['item_label','form_name']) add(k, safe(row[k]));
+      for (const k of ['item_label','form_name']) add(k, k==='form_name' && row[k] ? paperName(row) : safe(row[k]));
       for (const k of ['numerator','denominator']) {
         if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
       }
@@ -1416,6 +1418,10 @@ export function mountApp(root, options = {}) {
           if (labels.length) add(field,labels.join(' · '));
         }
         if (row.role_until) add('role_until',formatAsOf(new Date(row.role_until),prof(),'numeric'));
+      }
+      if (r.op==='duplicates') {
+        add('reason',safe(row.reason));
+        for (const field of ['first_at','second_at']) if (row[field]) add(field,formatAsOf(new Date(row[field]),prof(),'numeric'));
       }
       if (r.op==='my_requests') {
         if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
@@ -1518,6 +1524,19 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='duplicates') {
+          const saved = row.state==='RESOLVED' && resolutions.get(key+'/'+row.id);
+          const canResolve = row.state==='OPEN' && row.can_resolve===true && UUID.test(row.id ?? '') && opState(catalog,'resolve_duplicate');
+          return el('li',{},el('article',{className:'ap-card ap-case','data-state':row.state},
+            el('strong',{text:title(row)}),details(row),factList(row.identity),
+            info([row.first_origin,row.second_origin,row.id].filter(Boolean).join(' · ')),
+            canResolve ? link({...r,op:'resolve_duplicate',record:row.id},'ap-button',opLabel('resolve_duplicate')) : null,
+            saved ? el('section',{className:'ap-resolution',role:'status','data-form':'resolve_duplicate:'+row.id},
+              el('strong',{text:t('ws.value.COMMITTED')}),
+              el('dl',{className:'ap-details'},['version','audit_seq'].map(k=>el('div',{},
+                el('dt',{text:t('ws.field.'+k)}),el('dd',{text:digits(String(saved[k]))})))),
+              info(['dedup_case_id','receipt_id'].map(k=>t('ws.field.'+k)+' · '+saved[k]).join(' · '))) : null));
         }
         if (r.op==='forms') {
           const form = row.kind==='FORM';
@@ -1981,6 +2000,11 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
+        if (entry.attempt.resolution) {
+          const saved = entry.attempt.resolution;
+          resolutions.set([ws.tenant_id,ws.scope_id,'duplicates',saved.dedup_case_id].join('/'),saved);
+          if (active()) { go({...r,op:'duplicates',record:undefined}); return; }
+        }
         if (entry.attempt.siteId) void reloadSite();
         if (active()) { if (!attached || entry.attempt.captureId || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
@@ -2132,7 +2156,7 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['publish_form_version','capture_with_evidence','offline_replay','register_item_variant','register_item_alias','retire_master_identity',
+    const heldControl = meta?.outcome === 'HELD' && ['resolve_duplicate_distinct','publish_form_version','capture_with_evidence','offline_replay','register_item_variant','register_item_alias','retire_master_identity',
       'publish_unit','register_barcode_scheme','register_barcode_pack','register_barcode_variant','register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
       'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
       'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
@@ -2228,7 +2252,7 @@ export function mountApp(root, options = {}) {
   const this_ = {
     connect(next) {
       const was = session;
-      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); }
+      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); }
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
       if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }
