@@ -98,6 +98,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   tracking_versions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_tracking_versions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  preview_targets:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_preview_targets(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   impact_previews:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_impact_previews(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   scenario_runs:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
@@ -121,7 +123,7 @@ const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // 083 selects the exact unexpired preview by target hash and rechecks authority and mandatory mode.
   enable_tracking_synthetic:async({q,s,t,sc,i,k})=>{
-    const request={scope_id:sc.toLowerCase(),policy_version_id:(i.policy_version_id as string).toLowerCase(),
+    const request={scope_id:sc.toLowerCase(),policy_version_id:(i.policy_version_id as string|undefined)?.toLowerCase(),
       dimension:i.dimension,mode:i.mode,effective_from:i.effective_from,expected_version:i.expected_version};
     return one(await q<Record<string,unknown>[]>`
       SELECT tracking_version_id FROM api.enable_tracking(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
@@ -277,6 +279,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
   tracking_versions:['api.ui_tracking_versions'],enable_tracking_synthetic:['api.enable_tracking'],
+  preview_targets:['api.ui_preview_targets'],
   impact_previews:['api.ui_impact_previews'],create_impact_preview:['api.create_impact_preview'],
   scenario_runs:['api.ui_scenario_runs'],run_scenario:['api.run_scenario'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
@@ -300,7 +303,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
 });
-const GATED_READS=new Set(['resolve_effective_configuration']);
+const GATED_READS=new Set(['preview_targets','resolve_effective_configuration']);
 
 export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'|'BUILT'}
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
@@ -331,7 +334,8 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
-  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={
+    preview_targets:{},my_authority:{actions:['GrantAuthority']}};
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -358,7 +362,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
       const answered=new Map<string,boolean>();
       if(place)for(const op of [...out]){
         const f=READS[op];
-        if(!f||GATED_READS.has(op))continue;
+        if(!f||(GATED_READS.has(op)&&!PROBE_INPUT[op]))continue;
         const key=OP_FUNCTIONS[op].join(',')+'|'+JSON.stringify(PROBE_INPUT[op]??{});
         if(!answered.has(key)){
           try{await q.savepoint(async sp=>{await f({q:sp,s,t:place.tenantId,sc:place.scopeId,i:PROBE_INPUT[op]??{},k:''});throw ROLLED_BACK;});}

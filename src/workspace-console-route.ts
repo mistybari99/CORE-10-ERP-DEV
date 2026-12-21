@@ -287,6 +287,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
   tracking_history:{group:'B03',read:'tracking_versions',authority:['EnableTracking'],ops:{enable_tracking_synthetic:['impact_previews']}},
+  preview_targets:{group:'B03',read:'preview_targets',authority:['CreateImpactPreview'],ops:{}},
   impact:{group:'B03',read:'impact_previews',authority:['CreateImpactPreview'],ops:{create_impact_preview:['scenario_runs']}},
   scenarios:{group:'B03',read:'scenario_runs',authority:['RunScenario'],ops:{run_scenario:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},

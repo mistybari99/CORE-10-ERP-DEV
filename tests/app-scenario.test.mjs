@@ -173,6 +173,21 @@ async function exercise(socketDir,database){
     assert.equal(entry.expired,false);
     assert.ok(!JSON.stringify(advisory.body).includes('private-case'));
     assert.deepEqual((await call('op',history,{})).body.rows,[]);
+    const targets='preview_targets';
+    assert.equal(opState(catalog.body,targets),'LIVE');
+    assert.equal((await call('nob','catalog')).body.ops[targets],undefined);
+    const restored=await call('req',targets,{});
+    assert.equal(restored.status,200,JSON.stringify(restored.body));
+    assert.equal(restored.body.complete,true);
+    const selection=restored.body.rows.find(r=>r.preview_id===previewId);
+    assert.deepEqual(selection,{preview_id:previewId,scope_id:place.scope_id,run_id:row.run_id,
+      scenario_key:row.scenario_key,policy_version_id:policy.policy_version_id,policy_kind:policy.policy_kind,
+      dimension,mode:target.mode,effective_from:null,expires_at:selection.expires_at,coverage_state:'COMPLETE'});
+    assert.ok(Date.parse(selection.expires_at)>Date.parse(restored.body.as_of));
+    assert.deepEqual((await call('op',targets,{})).body.rows,[]);
+    assert.equal((await call('maker',targets,{})).body.rows[0].preview_id,previewId);
+    assert.equal((await call('req',targets,{},{tenant_id:randomUUID()})).status,403);
+    assert.equal((await call('nob',targets,{})).status,403);
     assert.equal((await call('maker',history,{})).body.rows[0].preview_id,previewId);
     assert.equal((await call('req',history,{},{tenant_id:randomUUID()})).status,403);
     assert.deepEqual(await tracking(),before);
