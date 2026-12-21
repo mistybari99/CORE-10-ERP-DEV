@@ -1388,7 +1388,7 @@ export function mountApp(root, options = {}) {
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
-          ...(r.op==='devices' ? [row.device_key,row.principal_id] : []),
+          ...(r.op==='devices' ? [row.device_key,row.principal_id,row.fingerprint_prefix?.slice(0,12)] : []),
           ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
         ].filter(Boolean).join(' · '))));
@@ -1464,7 +1464,7 @@ export function mountApp(root, options = {}) {
           const op = self ? 'enroll_device' : row.kind==='DEVICE' && row.state==='ACTIVE' && UUID.test(row.id ?? '') ? 'revoke_device' : null;
           return el('li',{className:'ap-device'},el('article',{className:'ap-card'},
             UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
-            details(row),info([row.device_key,row.id,row.principal_id].filter(Boolean).join(' · ')),
+            details(row),info([row.device_key,row.id,row.principal_id,row.fingerprint_prefix?.slice(0,12)].filter(Boolean).join(' · ')),
             op && opState(catalog,op) ? link({...r,op,record:self ? undefined : row.id},'ap-button',opLabel(op)) : null));
         }
         if (r.op==='roles' && row.reviewer_role) {

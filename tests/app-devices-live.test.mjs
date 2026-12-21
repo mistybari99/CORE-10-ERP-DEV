@@ -58,6 +58,12 @@ def exercise(info,browser,count):
         working=p.locator('.ap-device',has_text='synthetic-shop-phone')
         ended=p.locator('.ap-device',has_text='synthetic-old-tablet')
         expect(working).to_have_count(1)
+        prefix='7c'*6
+        assert prefix not in working.inner_text()
+        working.locator('.ap-info').click()
+        expect(working.locator('.ap-infotext:visible')).to_contain_text(prefix)
+        working.locator('.ap-info').click()
+        assert prefix not in working.inner_text()
         expect(p.locator('#app')).to_contain_text(words['ws.screen.devices'][lang])
         expect(working).to_contain_text(words['ws.value.ACTIVE'][lang],use_inner_text=True)
         for key in ('REVOKED','PRESERVED_FOR_REVIEW','NOT_CLAIMED'):
