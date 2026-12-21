@@ -19,7 +19,7 @@ const mountFrontEnd = m => {
     : m.mountApp(document.querySelector('#app'), {
       languagePicker() {
         const picker = selector.cloneNode(true);
-        picker.id = 'ap-grant-language';
+        picker.id = 'ap-form-language';
         picker.value = selector.value;
         picker.addEventListener('change',()=>{
           selector.value = picker.value;

@@ -41,7 +41,7 @@ export const MENU = [
   ['O13', 'Security', 'support grant_support revoke_support', ''],
   ['O14', 'Settings', '', ''],
   ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
-  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units', ''],
+  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units enable_tracking publish_configuration_assignment reset_configuration_assignment', ''],
   ['O17', 'Settings', '', ''],
   ['O18', 'System', 'resource lifecycle suspend_tenant resume_tenant', ''],
   ['O19', 'System', '', ''],
@@ -1274,6 +1274,7 @@ export function mountApp(root, options = {}) {
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
+    if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
     const safe = v => publicName(v);
     const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
     const equation = rule => {
@@ -1283,6 +1284,12 @@ export function mountApp(root, options = {}) {
     };
     const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
     const title = row => {
+      if (r.op === 'profile' && row.kind==='PLAN') {
+        const business = part.rows.find(x=>x.kind==='BUSINESS' && x.id===row.business_id);
+        return safe(business?.label) || t('ap.profilePlan');
+      }
+      if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
+        row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
       if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
       if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
       if (r.op === 'units') {
@@ -1305,6 +1312,32 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
+      if (r.op === 'reviews' && row.valid_until)
+        add('valid_until',formatAsOf(new Date(row.valid_until),prof(),'numeric'));
+      if (r.op === 'profile' && row.kind==='PLAN') {
+        const profileRow = part.rows.find(x=>x.kind==='PROFILE' && x.id===row.profile_version_id);
+        if (profileRow?.label) add('profile_version_id',t('ap.btype.'+typeOf(profileRow.label)));
+        if (row.result) add('result',label('ws.value.'+row.result,null));
+        if (typeof row.previewed==='boolean') add('previewed',t(row.previewed?'ws.yes':'ws.no'));
+        if (Array.isArray(row.reasons) && row.reasons.length) {
+          const reasons = row.reasons.map(reason=>{
+            const match = /^([a-z][a-z_]{2,60})(?::(.{1,160}))?$/.exec(reason);
+            const key = match && 'ws.composeReason.'+match[1];
+            if (!key || !lang.has(key)) return t('ap.reasonUnknown');
+            // A suffix may be an internal pack or capability reference.
+            return lang.has('ap.plan.'+match[1]) ? t('ap.plan.'+match[1]) : t(key);
+          });
+          add('reasons',[...new Set(reasons)].join(' '));
+        }
+      }
+      if (r.op === 'configuration') {
+        add('value_type',label('ws.value.value_type.'+row.value_type,t('ws.value.UNKNOWN')));
+        if (typeof row.in_effect==='boolean') add('in_effect',t(row.in_effect?'ws.yes':'ws.no'));
+        if (row.effective_state) add('effective_state',label('ws.value.'+row.effective_state,null));
+        if (Array.isArray(row.allowed_values)) add('allowed_values',row.allowed_values.map(v=>safe(v)||t('ap.info')).join(', '));
+        if (Number.isSafeInteger(row.precision)) add('precision',num(row.precision));
+        if (row.valid_until) add('valid_until',formatDay(row.valid_until,prof()));
+      }
       if (r.op === 'resource') {
         for (const k of ['optional_work','mandatory_work','export_work'])
           add(k,label('ws.value.'+row[k],t('ws.value.UNKNOWN')));
@@ -1339,7 +1372,9 @@ export function mountApp(root, options = {}) {
       page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }),
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
-        info([row.id, row.label].filter(Boolean).join(' · '))));
+        info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
+          ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
+        ].filter(Boolean).join(' · '))));
       if (r.op === 'units' && row.kind === 'UNIT') {
         const related = rows.filter(rule => rule.kind === 'CONVERSION' && UUID.test(rule.id) &&
           (rule.from_uom_id === row.id || rule.to_uom_id === row.id));
@@ -1407,6 +1442,25 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
+        if (r.op==='reviews' && row.kind==='REQUEST') {
+          const actions = ['review_approve','review_reject','review_return','review_acknowledge']
+            .filter(op=>UUID.test(row.id ?? '') && opState(catalog,op));
+          const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
+          return el('li',{className:'ap-review'},el('article',{className:'ap-card'},
+            el('strong',{text:label('ws.moneyStep.'+row.action_key,task ? opLabel(task) : t('ap.screen.O06'))}),details(row),
+            info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
+            el('div',{className:'ap-review-actions'},actions.map(op=>
+              link({...r,op,record:row.id},'ap-button',opLabel(op))))));
+        }
+        if (r.op === 'profile' && row.kind==='PLAN') return el('li',{'data-state':row.state},
+          el('article',{className:'ap-card'},UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.id,row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])].join(' · ')),
+            ['COMPATIBLE','PREVIEWED'].includes(row.state) && UUID.test(row.id ?? '') && opState(catalog,'preview_activation')==='LIVE' &&
+            (!r.business || row.business_id===r.business) ? link({...r,op:'preview_activation',record:row.id},
+              'ap-button ap-preview-plan',opLabel('preview_activation')) : null));
+        if (r.op === 'configuration') return el('li',{},el('article',{className:'ap-card'},
+          UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+          details(row),info([row.attribute_key,row.id,...(Array.isArray(row.allowed_values)?row.allowed_values:[])].filter(Boolean).join(' · '))));
         if (r.op === 'resource') return el('li',{},el('article',{className:'ap-card'},
           el('h4',{text:title(row)}),details(row),row.environment ? info(row.environment) : null));
         if (r.op === 'support') return el('li',{'data-state':row.state,'data-kind':row.kind},
@@ -1629,7 +1683,8 @@ export function mountApp(root, options = {}) {
       const pending = { loading:true };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
-      const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority'] : plan.reads;
+      const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
+        : r.op === 'define_attribute' ? [...plan.reads,'status'] : plan.reads;
       void Promise.all(reads.map(async op => {
         if (op === 'my_authority') {
           if (catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE') return [op,{failed:403}];
@@ -1644,7 +1699,7 @@ export function mountApp(root, options = {}) {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
-          if (op !== 'staff' || !Number.isFinite(Date.parse(date))) return;
+          if (!['staff','status'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
         })];
@@ -1655,11 +1710,12 @@ export function mountApp(root, options = {}) {
         if (active()) draw();
       });
     }
-    if ((r.op === 'grant_authority' || r.op === 'grant_authority_below_root') && options.languagePicker)
+    if ((plan.context?.[0]==='reviews' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
+    if (r.op==='define_attribute' && !synthetic(entry.rows.status?.[0],ws)) return wrap(el('p',{text:t('ap.denied')}));
     const permission = entry.rows.my_authority?.[0];
     if (permission && (!permission.allowed || permission.fact !== 'ROOT_ALLOW_FACT')) return wrap(el('section',{className:'ap-card'},
       el('h3',{text:t('ws.outcome.NOT_ALLOWED')}),
@@ -1667,6 +1723,18 @@ export function mountApp(root, options = {}) {
       el('button',{type:'submit',disabled:true,className:'ap-button',text:opLabel(r.op)})));
     if (entry.attempt.done) {
       const saved = el('p',{role:'status',text:t(entry.attempt.result)});
+      if (r.op==='preview_activation' && entry.attempt.result==='ws.value.COMMITTED') {
+        saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
+          el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
+        return wrap(saved);
+      }
+      if (entry.attempt.review) {
+        const {decision,request_status,stage_state} = entry.attempt.review;
+        return wrap(el('section',{className:'ap-card ap-decision'},saved,
+          el('strong',{text:label('ws.value.'+decision,opLabel(r.op))}),
+          el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
+          stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null));
+      }
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
       const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
@@ -1706,7 +1774,7 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (active()) { if (!attached || entry.attempt.grant) draw(); }
+        if (active()) { if (!attached || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }
@@ -1856,11 +1924,12 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldLifecycle = ['suspend_tenant','resume_tenant'].includes(r.op) && meta?.outcome === 'HELD';
+    const heldControl = meta?.outcome === 'HELD' && ['suspend_tenant','resume_tenant','define_attribute_reference',
+      'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
-      heldLifecycle ? el('div',{className:'ap-note'},
-        el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title}),
+      heldControl ? el('div',{className:'ap-note'},
+        el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title+' · '+t('ws.outcome.HELD')}),
         el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
     for (const [i, key] of (registry?.groups ?? []).entries()) {

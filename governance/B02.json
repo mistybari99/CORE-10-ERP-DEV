@@ -3950,6 +3950,7 @@
         "109": "UI-B02A-PLACES",
         "110": "SEC-SEARCHPATH-PGTEMP",
         "111": "B03-D37",
+        "112": "B03-C168",
         "114": "H2112-OWNER-READS"
       },
       "handover": {
@@ -4315,6 +4316,10 @@
           "api.capture_occurrence",
           "api._publish_synthetic_form_version",
           "ops._form_schema_valid"
+        ],
+        "B03-C168": [
+          "api.publish_master_attribute",
+          "mdm.guard_b03_mdm_insert"
         ],
         "H2112-OWNER-READS": [
           "api.ui_attribute_schemas",
