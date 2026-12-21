@@ -150,7 +150,7 @@ with sync_playwright() as pw:
     page.goto(origin+'/#/b/'+info['business']+'/parties/B10/f/publish_master_attribute')
     sheet=page.locator('.ap-sheet')
     expect(sheet.get_by_text("চালু",exact=True).first).to_be_visible()
-    sheet.locator('select').select_option('0')
+    sheet.get_by_label('প্রকাশের অনুমোদন বাছুন',exact=True).select_option('0')
     with page.expect_response(origin+'/api/v1/workspace/publish_master_attribute') as event:
         sheet.locator('[type=submit]').click()
     reply=event.value
