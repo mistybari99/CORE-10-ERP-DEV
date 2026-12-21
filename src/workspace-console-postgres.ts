@@ -89,7 +89,10 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
   profile:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_profile_catalog(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-04 readers: RegisterParty; RegisterItem, PublishConversion or RegisterBarcode (one read serves the item, unit and barcode screens).
-  attribute_publications:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,false)`}),
+  master_attributes:async({q,s,t,sc})=>({rows:await q`SELECT p.*,p.attribute_key AS label,
+    CASE p.state WHEN 'APPROVED' THEN 'APPROVAL' WHEN 'SCHEMA' THEN 'SCHEMA' ELSE 'VERSION' END AS kind,
+    p.state='APPROVED' AS mine,p.state='ACTIVE' AS used,'PublishMasterAttribute' AS action_key
+    FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,false) p`}),
   parties:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_parties(${s},${t}::uuid,${sc}::uuid)`}),
   items:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_item_master(${s},${t}::uuid,${sc}::uuid)`}),
   units:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_item_master(${s},${t}::uuid,${sc}::uuid)`}),
@@ -260,7 +263,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   provision_legal_entity:['api.provision_legal_entity'],provision_business:['api.provision_business'],transition_business_lifecycle:['api.transition_business_lifecycle'],
   create_site:['api.command_create_site'],configure_location:['api.configure_location'],pause_site:['api.command_pause_site'],resume_site:['api.command_resume_site'],
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
-  attribute_publications:['api.ui_attribute_publications'],
+  master_attributes:['api.ui_attribute_publications'],
   request_attribute_publication:['api.request_action','api.publish_master_attribute','api.ui_attribute_publications'],
   publish_master_attribute:['api.publish_master_attribute','api.ui_attribute_publications'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],

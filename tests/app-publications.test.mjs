@@ -8,7 +8,9 @@ import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 
 import test from 'node:test';
-import {execFileSync} from 'node:child_process';
+import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
+import {createApp} from '../src/server.ts';
+import {spawn,execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) {
   test('C168 signed form through two independent approvals to a stored, scoped attribute version',()=>{
@@ -46,10 +48,11 @@ async function exercise(socketDir,database) {
     await A.grant('maker','DefineAttribute');
     await A.grant('owner','PublishMasterAttribute');
     await as('owner',q=>q`SELECT api.register_action(${S('owner')},${A.T},${A.R},'PublishMasterAttribute','NONMONETARY')`);
+    const {business}=await H.profileCatalog(A,'publication');
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));
     const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,
       authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,...(input?{input}:{}),...extra}});
-    const write='publish_master_attribute',read='attribute_publications';
+    const write='publish_master_attribute',read='master_attributes';
     const catalog=await call('owner','catalog');
     assert.equal(opState(catalog.body,write),'LIVE');
     const future=ms=>new Date(Date.now()+ms).toISOString().replace(/\.\d+Z$/,'Z');
@@ -85,7 +88,12 @@ async function exercise(socketDir,database) {
     assert.equal((await call('owner',read,{},{tenant_id:B.T,scope_id:B.R})).status,403);
     assert.equal((await call('owner',write,{...input,scope_id:B.R},opts)).status,400);
     assert.notEqual((await call('owner',write,{...input,effective_from:future(7200000)},opts)).status,200);
-    const result=await call('owner',write,input,opts);
+    // Business navigation uses the separate hierarchy read in the shipped shell.
+    await A.grant('owner','CreateSite');
+    const browser=await publishInBrowser(H,business);
+    assert.deepEqual(browser.input,input);
+    const result=browser.result;
+    opts.idempotency_key=browser.key;
     assert.equal(result.status,200,JSON.stringify(result.body));
     assert.equal(result.body.status,'COMMITTED');
     assert.equal((await call('owner',write,input,opts)).body.status,'REPLAYED');
@@ -104,4 +112,62 @@ async function exercise(socketDir,database) {
     assert.equal(Date.parse(rows[0].effective_from),Date.parse(fields.effective_from));
     console.log(JSON.stringify({publications:'pass'}));
   } finally { await w.end(); await admin.end(); }
+}
+
+async function publishInBrowser(H,business) {
+  const {w,verify,trust}=H;
+  const token=await H.token('owner'),subject=H.S('owner');
+  const auth={getUser:async jwt=>({data:{user:jwt===token?{id:subject,is_anonymous:false}:null},error:null})};
+  const queries={...createRestrictedRootQueries(w),registered:async id=>id===subject&&w.begin(async tx=>{
+    await tx`SELECT api.bind_subject(${token})`;
+    const [row]=await tx`SELECT api.session_registered(${id}) AS ok`;
+    return row.ok;
+  })};
+  const lifecycle=createRestrictedLifecycle(w,verify,undefined,{bindSubject:true});
+  const app=createApp({sql:w,trust,auth,queries,browserAuth:{url:'/auth/v1'}},{
+    workspaces:authorization=>lifecycle.workspaces(authorization),
+    workspaceConsole:createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'})
+  });
+  await new Promise((resolve,reject)=>app.once('error',reject).listen(0,'127.0.0.1',resolve));
+  try {
+    const child=spawn('python3',['-c',String.raw`
+import json, os, sys
+from playwright.sync_api import sync_playwright, expect
+info=json.load(sys.stdin)
+origin=info['origin']
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport={'width':390,'height':844})
+    page.set_default_timeout(60000)
+    page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
+    user=dict(id=info['subject'],aud='authenticated',app_metadata={},user_metadata={},created_at='2026-01-01T00:00:00Z')
+    session=dict(access_token=info['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,
+                 refresh_token='synthetic-not-used',user=user)
+    page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
+                         "localStorage.setItem('core10.language','BN');")
+    page.goto(origin+'/#/o')
+    expect(page.locator('.ap-tiles').first).to_be_visible(timeout=60000)
+    page.goto(origin+'/#/b/'+info['business']+'/parties/B10/f/publish_master_attribute')
+    sheet=page.locator('.ap-sheet')
+    expect(sheet.get_by_text("চালু",exact=True).first).to_be_visible()
+    sheet.locator('select').select_option('0')
+    with page.expect_response(origin+'/api/v1/workspace/publish_master_attribute') as event:
+        sheet.locator('[type=submit]').click()
+    reply=event.value
+    payload=reply.request.post_data_json
+    expect(sheet.locator('.ap-publication-result .ap-publication')).to_be_visible()
+    print(json.dumps(dict(key=payload['idempotency_key'],input=payload['input'],result=dict(status=reply.status,body=reply.json()))))
+    browser.close()
+`],{stdio:['pipe','pipe','inherit']});
+    let output='';
+    child.stdout.on('data',chunk=>{output+=chunk;});
+    const done=new Promise((resolve,reject)=>{
+      child.once('error',reject);
+      child.once('exit',code=>code===0?resolve():reject(new Error('Publication browser failed: '+code)));
+    });
+    child.stdin.end(JSON.stringify({origin:'http://127.0.0.1:'+app.address().port,business,
+      token,subject}));
+    await done;
+    return JSON.parse(output);
+  } finally { await new Promise(resolve=>app.close(resolve)); }
 }

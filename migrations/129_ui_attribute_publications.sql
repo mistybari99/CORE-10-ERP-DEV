@@ -1,7 +1,7 @@
 -- Only the caller's approved, unspent publication drafts and the versions visible at this scope.
 CREATE FUNCTION api.ui_attribute_publications(p_subject text,p_tenant uuid,p_scope uuid,p_require_writer boolean DEFAULT false)
 RETURNS TABLE(attribute_schema_id uuid,attribute_key text,subject_kind text,scope_id uuid,
-              effective_from text,review_id uuid,version bigint,state text)
+              effective_from text,review_id uuid,version bigint,state text,id uuid)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE previous text:=current_setting('c10.aud_tenant',true); actor uuid; marker uuid;
 BEGIN
@@ -23,18 +23,18 @@ BEGIN
     RETURN QUERY
       SELECT a.id,a.attribute_key,a.entity_kind,a.scope_id,
              to_char(a.effective_from AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-             NULL::uuid,NULL::bigint,'SCHEMA'::text
+             NULL::uuid,NULL::bigint,'SCHEMA'::text,a.id
         FROM pol.attribute_schema a WHERE a.tenant_id=p_tenant AND a.scope_id=p_scope
          AND a.entity_kind IN ('mdm.party','mdm.item_variant') AND a.state='ACTIVE'
       UNION ALL
       SELECT a.id,a.attribute_key::text,v.subject_kind::text,v.scope_id,
              to_char(v.effective_from AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-             NULL::uuid,v.version::bigint,v.state::text
+             NULL::uuid,v.version::bigint,v.state::text,v.id
         FROM mdm.attribute_version v JOIN pol.attribute_schema a ON (a.tenant_id,a.id)=(v.tenant_id,v.attribute_schema_id)
        WHERE v.tenant_id=p_tenant AND v.scope_id=p_scope AND v.synthetic_marker_id=marker
       UNION ALL
       SELECT a.id,a.attribute_key::text,a.entity_kind::text,r.scope_id,
-             r.payload->'requested_payload'->>'effective_from',d.id,NULL::bigint,'APPROVED'::text
+             r.payload->'requested_payload'->>'effective_from',d.id,NULL::bigint,'APPROVED'::text,r.id
         FROM pol.action_request r
         JOIN pol.review_intent_binding b ON (b.tenant_id,b.request_id)=(r.tenant_id,r.id)
         JOIN pol.attribute_schema a ON (a.tenant_id,a.scope_id)=(r.tenant_id,r.scope_id)
