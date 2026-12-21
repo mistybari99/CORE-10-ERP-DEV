@@ -138,7 +138,8 @@ export function evidencePage(ctx) {
   const reload=()=>{void load();draw();};
   if (!state.rows && !state.error && !state.loading) void load();
   if (state.busy || state.loading) return sheet(el('p',{role:'status',text:t('ap.loading')}));
-  const proof=state.done?info([staging?state.receipt.batch_id:pair?state.receipt.artifact_id:state.receipt.intent_id,state.receipt.command_receipt_id].join(' · ')):null;
+  const proof=state.done?info([staging?state.receipt.batch_id:pair?state.receipt.artifact_id:state.receipt.intent_id,
+    staging?state.receipt.validation_receipt_id:state.receipt.command_receipt_id].join(' · ')):null;
   const field=(name,label,input)=>el('div',{className:'ap-field'},
     el('div',{className:'ap-field-title'},el('label',{for:name,text:t(label)}),info(t(label)+' · '+name)),input);
   const selector=state.done?null:field('scope_id','ap.evScope',el('select',{id:'scope_id',onchange:e=>{
@@ -386,7 +387,7 @@ function stagingPage(ctx,view) {
           [['keep','ap.stageKeep'],['item_ref','ap.stageItem'],['party_ref','ap.stageParty'],['skip','ap.stageSkip']].map(([value,k])=>
             el('option',{value,selected:entry.to===value,text:t(k)})));
         return el('div',{className:'ap-field'},el('label',{for:dest.id,text:num(i+1)+' · '+
-          displayName(column.replace(/[._:/-]+/g,' '),'ap.info')}),info(column),dest,
+          displayName(column,'ap.info')}),info(column),dest,
           el('label',{className:'ap-row'},t('ap.stageRequiredField'),
             el('input',{type:'checkbox',checked:entry.required,onchange:e=>{entry.required=e.target.checked;}})));
       }));

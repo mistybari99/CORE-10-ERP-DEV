@@ -132,8 +132,9 @@ def exercise(browser, info, psql):
     page.fill('#intent_key','Opening inventory')
     page.fill('#version_key','1')
     page.fill('#expires_at',(need+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M'))
+    column='12345678-1234-4123-8123-123456789abc'
     opening=json.dumps(dict(schema='c21.opening-source.synthetic.r1',label='Synthetic',
-        header=[dict(column='code',kind='KEY')],rows=[['SYNTH'],['']])).encode()
+        header=[dict(column=column,kind='KEY')],rows=[['SYNTH'],['']])).encode()
     page.set_input_files('#target_digest',dict(name='opening.json',mimeType='application/json',buffer=opening))
     with page.expect_response(endpoint+'open_evidence_intent') as opened:
         form.locator('button[type=submit]').click()
@@ -205,6 +206,11 @@ def exercise(browser, info, psql):
                 page.set_input_files('#document',dict(name='opening.json',mimeType='application/json',buffer=opening))
                 page.select_option('#map-0','item_ref')
                 page.locator('input[type=checkbox]').check()
+                mapping=page.locator('.ap-field').filter(has=page.locator('#map-0'))
+                assert column not in mapping.inner_text() and column.replace('-',' ') not in mapping.inner_text()
+                mapping.locator('.ap-info').click()
+                expect(mapping).to_contain_text(column,use_inner_text=True)
+                mapping.locator('.ap-info').click()
             if offset==2: check('mapping')
             else: map_document()
             with page.expect_response(endpoint+'stage_opening_r1') as staged, page.expect_response(endpoint+'opening_staging') as stored:
@@ -212,7 +218,7 @@ def exercise(browser, info, psql):
             assert staged.value.status==200,staged.value.status
             sent=staged.value.request.post_data_json
             assert sent['scope_id']==info['entity'] and sent['input']['source_hash']==hashlib.sha256(opening).hexdigest()
-            assert sent['input']['mappings']==[dict(source_column='code',target_key='item_ref',required=True)]
+            assert sent['input']['mappings']==[dict(source_column=column,target_key='item_ref',required=True)]
             assert 'content_base64' not in sent['input']
             receipt=staged.value.json()['receipt']
             assert receipt['state']==expected
@@ -221,6 +227,11 @@ def exercise(browser, info, psql):
             card=page.locator('.ap-stage-result')
             expect(card).to_contain_text('Validated' if offset==2 else 'Rows held for review')
             expect(card).to_contain_text('Rows held · '+str(offset-2))
+            disclosure=page.locator('.ap-evidence > .ap-infobox')
+            assert receipt['validation_receipt_id'] not in page.inner_text('.ap-sheet')
+            disclosure.locator('.ap-info').click()
+            expect(disclosure).to_contain_text(receipt['validation_receipt_id'],use_inner_text=True)
+            disclosure.locator('.ap-info').click()
             if offset==2:
                 page.locator('.ap-evidence button.ap-button').last.click()
             else: check('staged')
