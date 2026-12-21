@@ -1,0 +1,115 @@
+import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+
+test('signed treasury separates budgets, commitments, credit and approvals in all three languages',()=>{
+  execFileSync('python3',['-c',String.raw`
+import json, os, subprocess, sys, tempfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+sys.path.insert(0, 'ui/tests')
+import run_pg
+
+def exercise(info,browser,count):
+    before=count()
+    origin=info['origin']
+    base=origin+'/#/o/money/O22/'+info['tenant']+'/f/'
+    endpoint=origin+'/api/v1/workspace/'
+
+    def open_page(actor,lang):
+        user=info['users'][actor]
+        session=dict(access_token=user['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,
+                     refresh_token='synthetic-not-used',user=dict(id=user['subject'],aud='authenticated',
+                     app_metadata={},user_metadata={},is_anonymous=False))
+        p=browser.new_page(viewport={'width':390,'height':860},device_scale_factor=2,locale='en-US',timezone_id='America/New_York')
+        p.set_default_timeout(12000)
+        p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
+                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
+        p.posts=[]
+        p.writes=[]
+        def guard(route):
+            req=route.request
+            if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
+            if req.url.startswith(endpoint) and req.method=='POST':
+                op=req.url[len(endpoint):]
+                p.posts.append(op)
+                if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','treasury'] and 'idempotency_key' not in req.post_data_json:
+                    return route.continue_()
+                p.writes.append(op)
+            route.abort()
+        p.route('**/*',guard)
+        p.goto(base+'treasury')
+        return p
+
+    def layout(p,lang,shot=None):
+        for width in (320,360,390,768,1280):
+            p.set_viewport_size(dict(width=width,height=860))
+            p.locator('#app details').evaluate_all('els=>els.forEach(e=>e.open=true)')
+            assert p.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
+            assert p.locator('.ap-sheet').evaluate_all('els=>els.every(s=>s.scrollWidth<=s.clientWidth)')
+            assert not any(token in p.locator('#app').inner_text() for token in ('PublishBudget','ReserveHeadroom','b04_consume_commitment',info['users']['staff']['principal'][:8]))
+            if shot and os.getenv('APP_SHOTS') and width in (390,1280):
+                p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{shot}-{lang}-{width}.png'),scale='css')
+
+    words={
+    'EN': {'budget': 'Budget', 'mark': 'PROVISIONAL', 'screen': 'Budgets and credit', 'free': 'Still free', 'aside': 'Money set aside', 'credit': 'Credit limits',
+           'asks': 'Approval requests', 'spend': 'Using set-aside money needs a checked record', 'held': 'Not open yet', 'approve': 'Approve',
+           'ledger': 'Recording into the accounts is not switched on yet.'},
+    'BN': {'budget': 'বাজেট', 'mark': 'অস্থায়ী', 'screen': 'বাজেট ও ক্রেডিট', 'free': 'এখনো খালি', 'aside': 'আলাদা রাখা টাকা', 'credit': 'ক্রেডিট লিমিট',
+           'asks': 'অ্যাপ্রুভালের অনুরোধ', 'spend': 'আলাদা রাখা টাকা ব্যবহার করতে', 'held': 'এখনো চালু হয়নি', 'approve': 'অ্যাপ্রুভ করুন',
+           'ledger': 'হিসাবের খাতায় তোলা এখনো চালু হয়নি।'},
+    'ENG_BNG': {'budget': 'Budget · বাজেট', 'mark': 'PROVISIONAL · অস্থায়ী', 'screen': 'Budget ও Credit', 'free': 'এখনো খালি', 'aside': 'আলাদা রাখা টাকা (Commitment)',
+                'credit': 'Credit Limit · ক্রেডিট লিমিট', 'asks': 'Approval Request', 'spend': 'আলাদা রাখা টাকা Use করতে', 'held': 'এখনো চালু হয়নি',
+                'approve': 'Approve করুন', 'ledger': 'হিসাবের খাতায় Post করা এখনো চালু হয়নি।'},
+}
+
+
+    assert info.get('b04')
+    for lang,w in words.items():
+        p=open_page('treasurer',lang)
+        expect(p.locator('#app [role=note]',has_text=w['mark'])).to_have_count(1)
+        budget=p.locator('li[data-kind=BUDGET] article',has_text='ops.purchasing').filter(has_text='2026-12-01')
+        expect(budget).to_have_count(1)
+        expect(budget).to_contain_text(w['free'])
+        for n in ('550','800'):
+            expect(budget).to_contain_text(n.translate(str.maketrans('0123456789','০১২৩৪৫৬৭৮৯')) if lang=='BN' else n)
+        for key in ('aside','credit','asks'):
+            expect(p.locator('#app h4',has_text=w[key])).to_have_count(1)
+        credit=p.locator('li[data-kind=CREDIT] article',has_text='Synthetic Wholesale Ltd')
+        expect(credit).to_contain_text('১,৫০০' if lang=='BN' else '1,500')
+        reserved=p.locator('li[data-kind=COMMITMENT] article',has_text='ops.repairs · v1')
+        expect(reserved).to_contain_text('২৫০' if lang=='BN' else '250')
+        layout(p,lang,'treasury')
+        p.goto(base+'b04_consume_commitment')
+        held=p.locator('.ap-held-control')
+        expect(held).to_be_disabled()
+        expect(held).to_contain_text(w['held'])
+        expect(p.locator('.ap-form')).to_contain_text(w['spend'])
+        layout(p,lang)
+        assert 'treasury' in p.posts and not p.writes
+        p.close()
+    assert count()==before
+
+with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        db='app_treasury'
+        psql('CREATE DATABASE '+db)
+        psql(run_pg.migration_sql(Path('migrations')),db=db)
+        server=subprocess.Popen(['node','ui/tests/ui-live-server.mjs',str(sock),db],
+                                env=dict(PATH=os.environ['PATH'],HOME=tmp,PGPASSFILE=os.devnull),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+        try:
+            info=json.loads(server.stdout.readline())
+            def count(): return int(psql('SELECT count(*) FROM ops.command_receipt',db=db))
+            with sync_playwright() as engine:
+                browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
+                exercise(info,browser,count)
+                browser.close()
+        finally:
+            server.stdin.close()
+            server.wait(timeout=20)
+    finally:
+        subprocess.run([*run_pg.docker,'stop','--time','20',cid],env=run_pg.env,capture_output=True,check=True)
+`],{stdio:['ignore','inherit','inherit']});
+});

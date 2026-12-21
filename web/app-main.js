@@ -411,6 +411,7 @@ export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
     if (r.op === 'work_context') return ['CURRENT','PLACE','MYGRANT'].includes(row.kind);
+    if (r.op === 'treasury') return ['BUDGET','APPROVAL','COMMITMENT','CREDIT'].includes(row.kind);
     if (r.op === 'roles') return row.kind !== 'MEMBER';
     if (r.op === 'items') return row.kind === 'ITEM';
     if (r.op === 'units') return ['UNIT','CONVERSION'].includes(row.kind);
@@ -1313,6 +1314,8 @@ export function mountApp(root, options = {}) {
     if (part.failed !== undefined) return [...page, failNote(part, true, r.op)];
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
+    if (r.op==='treasury') page.push(el('p',{className:'ap-note',role:'note'},
+      el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')));
     const rows = listRows(part.rows, r);
     const recent = decisions.get(key);
     if (recent && (!r.record || r.record===recent.request.id) && synthetic(data.markers.get(ws.tenant_id),ws)) page.push(decisionReceipt(recent));
@@ -1359,6 +1362,16 @@ export function mountApp(root, options = {}) {
         return safe(row.item_label) || t('ap.itemRule');
       }
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      if (r.op==='treasury') {
+        if (row.kind==='BUDGET') {
+          const [company,period] = (row.label ?? '').split(' · ');
+          const dates = period?.split(' – ').filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).map(d=>formatDay(d,prof()));
+          return [safe(company),dates?.join(' – '),safe(row.purpose_key?.replace(/[._]/g,' '))]
+            .filter(Boolean).join(' · ') || t('ws.moneyStep.PublishBudget');
+        }
+        if (row.kind==='COMMITMENT') return safe(row.label?.replace(/[._]/g,' ')) || t('ws.commitments');
+        if (row.kind==='APPROVAL') return label('ws.moneyStep.'+row.action_key,t('ws.approvals'));
+      }
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
         label('ap.design.'+row.action_key,opLabel(action)));
       return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
@@ -1412,6 +1425,12 @@ export function mountApp(root, options = {}) {
       }
       for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
         if (!['support','devices'].includes(r.op) && row[k]) add(k, formatDay(row[k], prof()));
+      if (r.op==='treasury') {
+        add('headroom',amountText(row.headroom,row.currency,profile==='BN'));
+        if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
+        for (const k of ['used','mine','is_current']) if (typeof row[k]==='boolean') add(k,t(row[k]?'ws.yes':'ws.no'));
+        for (const k of ['created_at','valid_from','valid_to','expires_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
+      }
       for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
       for (const k of ['row_count','revision','accounts','approvals','required'])
         if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
@@ -1525,6 +1544,19 @@ export function mountApp(root, options = {}) {
         || (r.op === 'units' && unitCodes(row).some(code => safe(code) &&
           [code,unitName(code)].some(name => latinDigits(name.toLowerCase()).includes(needle))))
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
+      if (r.op==='treasury') {
+        list.replaceChildren();
+        for (const [kind,heading] of [['BUDGET','ws.moneyStep.PublishBudget'],['APPROVAL','ws.approvals'],
+            ['COMMITMENT','ws.commitments'],['CREDIT','ws.creditPolicies']]) {
+          const group = matches.filter(row=>row.kind===kind);
+          if (needle && !group.length) continue;
+          list.append(el('li',{'data-kind':kind},el('h4',{text:t(heading)}),
+            group.length ? group.map(row=>el('article',{className:'ap-card'},el('strong',{text:title(row)}),
+              details(row),info([row.label,row.action_key,row.id].filter(Boolean).join(' · ')))) : el('p',{text:t(empty)})));
+        }
+        if (!matches.length) list.append(el('li',{text:t(empty)}));
+        return;
+      }
       if (receipts.size) fallback.append(...receipts.values());
       list.replaceChildren(...matches.map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
@@ -2167,7 +2199,7 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['stage_opening','approve_opening','register_identity_crosswalk',
+    const heldControl = meta?.outcome === 'HELD' && ['b04_consume_commitment','stage_opening','approve_opening','register_identity_crosswalk',
       'resolve_duplicate_distinct','publish_form_version','capture_with_evidence','offline_replay','register_item_variant','register_item_alias','retire_master_identity',
       'publish_unit','register_barcode_scheme','register_barcode_pack','register_barcode_variant','register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
       'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
