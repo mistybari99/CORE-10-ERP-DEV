@@ -1387,6 +1387,11 @@ export function mountApp(root, options = {}) {
         if (row.kind === 'UNIT' && Number.isSafeInteger(row.unit_precision)) add('unit_precision',num(row.unit_precision));
         if (row.kind === 'CONVERSION' && typeof row.in_effect === 'boolean') add('in_effect',t(row.in_effect ? 'ws.yes' : 'ws.no'));
       }
+      if (r.op==='my_requests') {
+        if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
+        if (typeof row.window_passed==='boolean') add('window_passed',t(row.window_passed ? 'ws.yes' : 'ws.no'));
+        for (const k of ['reason','decision_reason']) add(k,safe(row[k]));
+      }
       if (r.op==='work_context') {
         add('scope_kind',label('ws.value.'+row.scope_kind,null));
         if (row.kind==='CURRENT' && Number.isSafeInteger(row.version)) add('version',num(row.version));
@@ -1528,7 +1533,8 @@ export function mountApp(root, options = {}) {
           if (row.kind==='MINE' && row.can_withdraw===true) ops.push('withdraw_request');
           if (row.window_passed===true && (row.kind==='LAPSED' || row.can_withdraw===true)) ops.push('expire_request');
           const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
-          return el('li',{className:'ap-request'},el('article',{className:'ap-card'},
+          return el('li',{className:'ap-request','data-kind':row.kind},el('article',{className:'ap-card'},
+            row.kind==='LAPSED' ? el('p',{className:'ap-note',text:t('ws.lapsedRequests')}) : null,
             el('strong',{text:task ? opLabel(task) : t(row.kind==='LAPSED' ? 'ws.op.expire_request' : 'ws.screen.requests')}),
             details(row),info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
             el('div',{className:'ap-review-actions'},ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))

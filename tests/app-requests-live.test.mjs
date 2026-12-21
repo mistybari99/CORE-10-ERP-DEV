@@ -56,7 +56,15 @@ def exercise(info,browser,count):
         reviewer=open_page('rev1',lang)
         expect(p.locator('.ap-title')).to_have_text(title)
         expect(withdraw(p)).to_have_count(1)
+        expect(p.locator('.ap-request[data-kind=LAPSED]')).to_have_count(0)
+        expect(p.locator('.ap-request').first).to_contain_text(words['ws.field.version'][lang],use_inner_text=True)
         expect(reviewer.locator('.ap-review',has_text='fixture.note.publish').locator('a[href*="/review_return/"]')).to_have_count(1)
+        reviewer.goto(mine+'my_requests')
+        lapsed=reviewer.locator('.ap-request[data-kind=LAPSED]',has_text='fixture.note.lapsed')
+        expect(lapsed).to_contain_text(words['ws.lapsedRequests'][lang],use_inner_text=True)
+        expect(lapsed.locator('a[href*="/expire_request/"]')).to_have_count(1)
+        reviewer.goto(base+'reviews')
+        expect(reviewer.locator('.ap-review',has_text='fixture.note.publish')).to_have_count(1)
         assert 'my_requests' in p.posts and 'reviews' in reviewer.posts
         for page in (p,reviewer):
             for width in (320,360,390,768,1280):
