@@ -96,6 +96,11 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-05 readers: CaptureOccurrence; ResolveDuplicate or CaptureOccurrence; current root membership.
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
+  read_scoped_projection:async({q,s,t,sc,i})=>{
+    const request={scope_id:sc,projection_key:i.projection_key,page_size:i.page_size??50};
+    return one(await q<{report:unknown}[]>`
+      SELECT api.read_scoped_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS report`).report;
+  },
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
@@ -244,6 +249,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
+  read_scoped_projection:['api.read_scoped_projection'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
@@ -265,7 +271,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
 });
-const GATED_READS=new Set(['resolve_effective_configuration']);
+const GATED_READS=new Set(['resolve_effective_configuration','read_scoped_projection']);
 
 export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'|'BUILT'}
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
@@ -296,7 +302,11 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
-  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={
+    my_authority:{actions:['GrantAuthority']},
+    // 081 proves scope before returning UNKNOWN for an absent key. Probe only after the DEMO gate.
+    read_scoped_projection:{projection_key:'ui.catalog.probe',page_size:1}
+  };
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -323,7 +333,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
       const answered=new Map<string,boolean>();
       if(place)for(const op of [...out]){
         const f=READS[op];
-        if(!f||GATED_READS.has(op))continue;
+        if(!f||(GATED_READS.has(op)&&!PROBE_INPUT[op]))continue;
         const key=OP_FUNCTIONS[op].join(',')+'|'+JSON.stringify(PROBE_INPUT[op]??{});
         if(!answered.has(key)){
           try{await q.savepoint(async sp=>{await f({q:sp,s,t:place.tenantId,sc:place.scopeId,i:PROBE_INPUT[op]??{},k:''});throw ROLLED_BACK;});}

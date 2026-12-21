@@ -5,6 +5,7 @@
 // the injected adapter (every adapter call is an api.* function that re-proves the verified subject's authority), and turns a refusal into a
 // plain code. The body carries only tenant_id, scope_id, input (the op's typed fields) and, for commands, the caller's idempotency_key.
 // Responses: read -> {rows|...}; command -> {status: COMMITTED | REPLAYED, receipt}; refusal -> {code, reason?}. No database text leaks.
+import {PROJECTION_OPS} from './ops-projection.ts';
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
@@ -98,6 +99,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   duplicates:R(),
   resolve_duplicate:C('ResolveDuplicate',{dedup_case_id:'uuid',decision:['SAME_OCCURRENCE'],reason:'text'}),
   resolve_duplicate_distinct:H('ResolveDuplicate','DEDUP_DECISION_NOT_PROVEN'),
+  ...PROJECTION_OPS,
   openings:R(),
   stage_opening:H('StageOpening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),
   approve_opening:H('ApproveOpening','OPENING_POSTING_HELD'),
@@ -284,6 +286,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
+  projection:{group:'B03',read:'read_scoped_projection',authority:['ReadScopedProjection'],ops:{}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
@@ -417,6 +420,8 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.read_scoped_projection&&input.page_size!==undefined)
+    return typeof input.page_size==='number'&&input.page_size>=1&&input.page_size<=500;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
