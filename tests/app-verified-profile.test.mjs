@@ -1,7 +1,7 @@
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {activationReady,samePreview} from '../web/app-activation.js';
+import {activationReady,samePreview,confirmedPlan} from '../web/app-activation.js';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
@@ -18,6 +18,15 @@ if (process.argv.length===2) test('Profile activation requires exact preview and
     assert.ok(!samePreview(plan,{...status,rows:[{...plan,...delta}]},'current',['pass']));
   assert.ok(!samePreview(plan,status,'old',['pass']));
   assert.ok(!samePreview(plan,status,'current',['missing']));
+  const input={...plan,effective_from:'2026-12-21T01:00:00Z'};
+  const row={...input,release_identity_id:'current',state:'RETIRED'};
+  for (const state of ['ACTIVE','RETIRED']) {
+    const attempt={plan,input,release:'current',receipt:{activation_plan_id:'plan',state}};
+    assert.ok(confirmedPlan(row,attempt));
+    assert.equal(confirmedPlan({...row,state:'ACTIVE'},attempt),state==='ACTIVE');
+    for(const delta of [{state:'PREVIEWED'},{preview_hash:'other'},{release_identity_id:'old'},{effective_from:null}])
+      assert.ok(!confirmedPlan({...row,...delta},attempt));
+  }
   const read={kind:'read',outcome:'SUPPORTED'}, op='activate_profile_verified';
   const ops={profile:read,activation_status:read,my_authority:read,[op]:{kind:'command',action:'ActivateProfile',outcome:'SUPPORTED'}};
   const screens={verified_profile:{ops:[op],authority:['ActivateProfile']}};

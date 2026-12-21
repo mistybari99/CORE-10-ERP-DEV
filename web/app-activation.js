@@ -15,6 +15,16 @@ export function samePreview(plan,fresh,release,proofs) {
     proofs.every(id=>fresh.proofs.some(p=>p.evidence_receipt_id===id));
 }
 
+// A newer activation can retire this plan between commit, replay and the status read.
+export function confirmedPlan(x,state) {
+  return x.activation_plan_id===state.input.activation_plan_id &&
+      x.activation_plan_id===state.receipt.activation_plan_id && x.business_id===state.plan.business_id &&
+      x.profile_version_id===state.plan.profile_version_id && x.release_identity_id===state.release &&
+      x.preview_hash===state.input.preview_hash && ['ACTIVE','RETIRED'].includes(state.receipt.state) &&
+      (x.state==='RETIRED' || (x.state==='ACTIVE' && state.receipt.state==='ACTIVE')) &&
+      Date.parse(x.effective_from)===Date.parse(state.input.effective_from);
+}
+
 export function activationPage(ctx) {
   const {ws,r,bar,place,el,info,chip,read,post,active,cache,catalog,marker,options,draw,asOfRow,
     t,label,num,uuid,stamp,publicName,profileName,attempts,clearLists}=ctx;
@@ -93,11 +103,7 @@ export function activationPage(ctx) {
     x.effective_from?el('span',{text:t('ws.field.effective_from')+' · '+stamp(x.effective_from)+' · '+t('ap.dhaka')}):null,
     info([x.activation_plan_id,x.release_identity_id,x.preview_hash].filter(Boolean).join(' · ')));
   if (state.done) {
-    const match=rows.find(x=>x.activation_plan_id===state.input.activation_plan_id &&
-      x.activation_plan_id===state.receipt.activation_plan_id && x.business_id===state.plan.business_id &&
-      x.profile_version_id===state.plan.profile_version_id && x.release_identity_id===state.release &&
-      x.preview_hash===state.input.preview_hash && x.state==='ACTIVE' && state.receipt.state==='ACTIVE' &&
-      Date.parse(x.effective_from)===Date.parse(state.input.effective_from));
+    const match=rows.find(x=>confirmedPlan(x,state));
     return sheet(...head,match?card(match):t('ap.actWait'),info(state.input.activation_plan_id),
       match?button('ap.read.activation_status',()=>{cache.delete(key);draw();}):null);
   }
