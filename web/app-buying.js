@@ -15,11 +15,17 @@ const validTime = value => typeof value==='string' && /T.*(Z|[+-]\d\d:\d\d)$/.te
 const report = body => Array.isArray(body?.rows) && typeof body.complete==='boolean' && validTime(body.as_of);
 const decimal = value => value.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
 
+// A write can finish after navigation. Only the affected readback can be stale.
+export function invalidatePurchaseResults(cache,tenant,site) {
+  for (const [key,entry] of cache)
+    if (entry.list && entry.tenant===tenant && entry.site===site) cache.delete(key);
+}
+
 export function purchasePage(ctx) {
   const {el,t,info,num,ws,r,bar,place,catalog,marker,read,post,current,draw,chip,asOfRow,uuid,
     displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
   const key=[ws.tenant_id,ws.scope_id,r.business,r.site,r.op].join('/');
-  const state=cache.get(key) ?? {lines:[{}]};
+  const state=cache.get(key) ?? {lines:[{}],tenant:ws.tenant_id,list:r.op!==requestOp};
   cache.set(key,state);
   const active=()=>current() && cache.get(key)===state;
   const writing=r.op===requestOp;
@@ -156,7 +162,7 @@ export function purchasePage(ctx) {
       state.lines=[];
       state.input={needed_at:input.needed_at,lines:lines.map(({item_id,uom_id,qty})=>({item_id,uom_id,qty}))};
       delete state.reason;
-      cache.forEach((entry,k)=>{if (entry!==state && !entry.busy && !entry.done) cache.delete(k);});
+      invalidatePurchaseResults(cache,ws.tenant_id,input.site_id);
     } else {
       state.done=false;
       state.refused=reply?.status===403?'ap.denied':reply?.status===422?'ws.err.invalid_request':'ws.err.unavailable';

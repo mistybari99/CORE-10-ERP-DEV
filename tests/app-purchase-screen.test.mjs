@@ -1,6 +1,7 @@
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
+import {invalidatePurchaseResults} from '../web/app-buying.js';
 import {opState,screenOps,MENU} from '../web/app-main.js';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
@@ -17,8 +18,19 @@ if (process.argv.length===2) test('B15 requires a released site picker, request 
   assert.ok(screenOps(catalog,MENU.find(r=>r.id==='B15')).includes(op));
   for (const k of ['manual_purchase_options','purchase_requests'])
     assert.equal(opState({...catalog,ops:{...catalog.ops,[k]:{...read,outcome:'HELD'}}},op),'BUILT');
+  assert.equal(opState({...catalog,ops:{purchase_requests:read}},'purchase_requests'),'BUILT');
   assert.equal(opState({...catalog,screens:{}},op),'BUILT');
   assert.equal(opState({explore:{ops:{[op]:write}}},op),'BUILT');
+});
+if (process.argv.length===2) test('Late purchase completion keeps drafts opened during navigation',async()=>{
+  const cache=new Map([['old list',{tenant:'one',list:true,site:'A'}]]);
+  const completion=Promise.resolve().then(()=>invalidatePurchaseResults(cache,'one','A'));
+  cache.set('next draft',{tenant:'one',site:'B',lines:[{qty:'3.25'}]});
+  cache.set('same site draft',{tenant:'one',site:'A',lines:[{qty:'1'}]});
+  cache.set('other tenant',{tenant:'two',site:'A',list:true});
+  await completion;
+  assert.deepEqual([...cache.keys()],['next draft','same site draft','other tenant']);
+  assert.equal(cache.get('next draft').lines[0].qty,'3.25');
 });
 if (process.argv.length===2 && CONSOLE_OPS[op]) {
   test('Site-only buyer submits once and sees the stored quantities on the signed screen', () => {
@@ -101,8 +113,13 @@ def exercise(browser, info, psql):
     assert read.value.status==503
     expect(page.locator('.ap-purchase [role=alert]')).to_be_visible()
     expect(page.locator('.ap-purchase form')).to_have_count(0)
+    page.route(endpoint+'purchase_requests',lambda route:route.fulfill(status=200,json={
+        'rows':[],'complete':True,'as_of':need.isoformat()}),times=1)
+    page.locator('.ap-purchase button.ap-button').click()
+    expect(page.locator('.ap-purchase')).to_contain_text('Request saved')
+    expect(page.locator('.ap-purchase form')).to_have_count(0)
     with page.expect_response(endpoint+'purchase_requests') as read:
-        page.locator('.ap-purchase button.ap-button').click()
+        page.locator('.ap-purchase .ap-again').click()
     assert len(writes)==1 and read.value.status==200
     assert read.value.request.post_data_json['input']=={'site_id':info['site']}
     row,=read.value.json()['rows']
