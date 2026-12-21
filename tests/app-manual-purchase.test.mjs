@@ -1,0 +1,100 @@
+// Throwaway synthetic database only. The restricted application login handles every report.
+import assert from 'node:assert/strict';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+
+import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
+import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+
+import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+
+if (process.argv.length===2) {
+  test('Manual request, replay, exact quantities and scoped purchase selector',()=>{
+    const result=JSON.parse(execFileSync('python3',['-c',String.raw`
+import sys, subprocess, tempfile
+from pathlib import Path
+sys.path.insert(0,'ui/tests')
+import run_pg
+with tempfile.TemporaryDirectory(prefix='core10-purchase-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_purchase')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_purchase')
+        subprocess.run(['node','tests/app-manual-purchase.test.mjs',str(sock),'app_purchase'],check=True)
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{encoding:'utf8'}));
+    assert.equal(result.purchase,'pass');
+  });
+} else {
+  await exercise(...process.argv.slice(2));
+}
+
+async function exercise(socketDir,database) {
+  const members=['maker','owner','staff','buyer'];
+  const H=await uiHarness('purread',[...members,'outsider'],{socketDir,database});
+  const {admin,w,bearer,verify,key}=H;
+  try {
+    const {A,B}=await H.setup({A:members,B:['outsider']});
+    await H.normalMode();
+    await H.demoMarker();
+
+    const {business}=await H.profileCatalog(A,'manual');
+    const [{entity_id:entity}]=await admin`SELECT entity_id FROM org.business_entity WHERE tenant_id=${A.T} AND business_id=${business}`;
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
+    const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,
+      authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
+    await A.grant('owner','CreateSite');
+    async function site(code) {
+      const r=await call('owner','create_site',{business_id:business,site_name:'Synthetic '+code,site_kind:'SHOP',
+        site_code:code,effective_from:new Date().toISOString()},{idempotency_key:key(code)});
+      assert.equal(r.status,200,JSON.stringify(r.body));
+      return r.body.receipt.site_id;
+    }
+    const site_id=await site('ONE'),other=await site('TWO');
+    await A.grant('owner','GrantAuthority');
+    await A.grant('owner','RegisterItem');
+    const [{id:place_id}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${site_id} AND scope_kind='SITE'`;
+    const grant=await call('owner','grant_authority_below_root',{subject_id:H.P.buyer,place_id,
+      action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
+      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+      {idempotency_key:key('grant')});
+    assert.equal(grant.status,200,JSON.stringify(grant.body));
+    const [{id:uom_id}]=await admin`SELECT api._publish_synthetic_unit(${A.T},'kg','WEIGHT',3) id`;
+    const item=await call('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:uom_id},
+      {idempotency_key:key('item')});
+    assert.equal(item.status,200,JSON.stringify(item.body));
+    const line={line_no:1,item_id:item.body.receipt.item_id,uom_id,description:'Synthetic flour',qty:'12.125'};
+    const input={site_id,entity_id:entity,needed_at:new Date(Date.now()+3600000).toISOString(),reason:'Synthetic demand',lines:[line]};
+    const write='record_purchase_request_synthetic',read='purchase_requests';
+    const id={idempotency_key:key('request')};
+    assert.equal((await call('staff',write,input,id)).status,403);
+    assert.equal((await call('buyer',write,{...input,lines:[{...line,qty:12.125}]},id)).status,400);
+    assert.equal((await call('buyer',write,{...input,demand_ref:site_id},id)).status,400);
+    const response=await call('buyer',write,input,id);
+    assert.equal(response.body.status,'COMMITTED',JSON.stringify(response.body));
+    assert.equal((await call('buyer',write,input,id)).body.status,'REPLAYED');
+    const [{n}]=await admin`SELECT count(*)::int n FROM pur.purchase_request_line WHERE tenant_id=${A.T}`;
+    assert.equal(n,1);
+    for(const actor of ['maker','buyer']){
+      const r=await call(actor,read,{site_id});
+      assert.equal(r.status,200,JSON.stringify(r.body));
+      assert.equal(r.body.complete,true);
+      assert.ok(Number.isFinite(Date.parse(r.body.as_of)));
+      assert.equal(r.body.rows.length,1);
+      const [row]=r.body.rows;
+      assert.equal(row.purchase_request_id,response.body.receipt.purchase_request_id);
+      assert.equal(row.site_id,site_id);
+      assert.equal(row.state,'REQUESTED');
+      assert.equal(row.lines[0].quantity,'12.125000000000');
+      assert.equal(row.lines[0].item_label,'Synthetic flour');
+    }
+    assert.equal((await call('buyer',read,{site_id:other})).status,403);
+    assert.equal((await call('staff',read,{site_id})).status,403);
+    assert.equal((await call('outsider',read,{site_id})).status,403);
+    assert.equal((await call('maker',read,{site_id},{tenant_id:B.T,scope_id:B.R})).status,403);
+    console.log(JSON.stringify({purchase:'pass'}));
+  } finally { await w.end(); await admin.end(); }
+}
