@@ -73,6 +73,7 @@ async function exercise(socketDir,database) {
     const response=await call('author',write,input,id);
     assert.equal(response.body.status,'COMMITTED',JSON.stringify(response.body));
     assert.equal(response.body.receipt.state,'RECORDED');
+    assert.equal((await call('author',write,input,{...id,scope_id:A.R.toUpperCase()})).body.status,'REPLAYED');
     assert.equal((await call('author',write,input,id)).body.status,'REPLAYED');
     const receipts=await admin`SELECT c.state,c.effect_refs,i.id FROM ops.command_receipt c
       JOIN ops.evidence_intent i ON i.tenant_id=c.tenant_id AND i.source_receipt_id=c.id

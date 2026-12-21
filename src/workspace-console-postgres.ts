@@ -116,7 +116,7 @@ const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   open_evidence_intent:async({q,s,t,sc,i,k})=>{
-    const request={scope_id:sc,intent_kind:i.intent_kind,intent_key:i.intent_key,target_key:i.target_key,
+    const request={scope_id:sc.toLowerCase(),intent_kind:i.intent_kind,intent_key:i.intent_key,target_key:i.target_key,
       version_key:i.version_key,target_digest:i.target_digest,expires_at:i.expires_at};
     const row=one(await q<Record<string,unknown>[]>`
       SELECT intent_id,command_receipt_id,audit_seq,replayed
