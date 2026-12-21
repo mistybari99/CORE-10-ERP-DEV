@@ -119,6 +119,28 @@ def exercise(info, browser, lang, actor="manager"):
         search.fill('২০০০০০০০০০০১৭')
         expect(page.locator('.ap-rows a')).to_contain_text('২০০০০০০০০০০১৭' if lang=='BN' else '2000000000017')
         layout('find-barcode')
+        # S13 U0B-04. Use the real signed session and keep the no-write guard above.
+        page.goto(origin+'/#/o/parties/B11/'+info['tenant']+'/f/register_party')
+        name=page.locator('#ap-input-party_name')
+        name.fill('Synthetic offline supplier')
+        page.select_option('#ap-input-role_key','supplier')
+        submit=page.locator('.ap-sheet button[type=submit]')
+        expect(submit).to_be_enabled()
+        before=list(posts)
+        page.context.set_offline(True)
+        warning=page.locator('.ap-offline')
+        expect(warning).to_be_visible()
+        expect(warning).to_contain_text({'EN':'You are offline','BN':'অফলাইনে','ENG_BNG':'Offline'}[lang])
+        expect(submit).to_be_disabled()
+        page.locator('.ap-sheet form').evaluate('form=>form.requestSubmit()')
+        layout('offline')
+        expect(name).to_have_value('Synthetic offline supplier')
+        page.context.set_offline(False)
+        expect(warning).to_be_hidden()
+        expect(submit).to_be_enabled()
+        expect(name).to_have_value('Synthetic offline supplier')
+        expect(page.locator('#ap-input-role_key')).to_have_value('supplier')
+        assert posts==before and not denied
         for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
                         ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
                         ('buying/B16','b04_publish_rfq')]:
@@ -205,6 +227,32 @@ def exercise(info, browser, lang, actor="manager"):
             page.locator('.ap-sheet [type=submit]').click()
             expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
         assert {'items','barcodes','parties'} <= set(posts)
+        units = prefix+'B08/'+info['tenant']+'/f/units'
+        page.goto(origin+'/'+units)
+        equation = '১ বাক্স = ১২ পিস' if lang=='BN' else '1 box = 12 pc'
+        box = 'বাক্স' if lang=='BN' else 'box'
+        for query in ('BOX', box):
+            search.fill(query)
+            expect(page.locator('.ap-rows a')).to_have_count(2)
+            expect(page.locator('.ap-rows .ap-conversion')).to_have_text(equation)
+        search.fill('kg')
+        future = page.locator('.ap-rows a').filter(has_text='১০০০' if lang=='BN' else '1000')
+        expect(future).to_contain_text(labels['ap.notInEffect'][lang])
+        search.fill('')
+        layout('units')
+        search.fill(box)
+        page.locator('.ap-rows a').filter(has_text=equation).click()
+        expect(page.locator('.ap-details')).to_contain_text('হ্যাঁ' if lang=='BN' else 'Yes')
+        page.goto(origin+'/'+units)
+        search.fill(box)
+        page.locator('.ap-rows a').filter(has_not_text=equation).click()
+        expect(page.locator('.ap-details')).to_contain_text('দশমিকের ঘর' if lang=='BN' else 'Decimal')
+        expect(page.locator('.ap-unit-rules a')).to_have_count(1)
+        expect(page.locator('.ap-unit-rules .ap-conversion')).to_have_text(equation)
+        layout('unit-rules')
+        page.locator('.ap-unit-rules a').click()
+        expect(page.locator('.ap-details')).to_contain_text('হ্যাঁ' if lang=='BN' else 'Yes')
+        assert {'items','barcodes','units'} <= set(posts)
         assert not denied and not errors, (denied,errors)
         page.close()
         return

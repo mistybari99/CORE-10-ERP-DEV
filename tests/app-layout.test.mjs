@@ -66,6 +66,28 @@ with sync_playwright() as p:
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
+        plans=page.evaluate("""async ids => (await import('/app-main.js')).MENU.filter(row=>ids.includes(row.id))
+          .map(row=>[row.id,row.group.toLowerCase()])""", 'O17 O25 O26 O27 O29 B05 B31 B32 B33 B34 B38 B39 B45 B47 B48 B49 B50 B51 B53 B54 B56 B57 B59 S14 PB1 PB2 PB3 PB6 PB7 PR1 PR2 PR3 PP1 PP2 PP3 PRG PM1 PM2 PM3 PI1 PI2 PC1 PC2 PC3 PC4 PE1 PE2 PS1 PS2 PT1 PT2 PA1 PD1'.split())
+        assert len(plans)==53
+        for key,group in plans:
+            base='o/' if key.startswith('O') else 'b/'+business+'/'
+            if key.startswith('S'): base+='s/22222222-2222-4222-8222-222222222222/'
+            if key.startswith('P'): group='packs'
+            page.goto('https://screen.invalid/#/'+base+group+'/'+key)
+            page.wait_for_function("key=>document.querySelector('.ap-plan') && document.querySelector('.ap-bar').innerText.includes(key)",
+                arg=json.loads(Path('web/app-locales.json').read_text())['messages']['ap.screen.'+key][profile])
+            check_visible(page)
+            assert not page.locator('.ap-page form').count()
+            if key=='O29':
+                for target in ('O06','O07'): assert page.locator('a[href$="/approvals/'+target+'"]').count()==1
+            else:
+                links=page.locator('.ap-plan-task')
+                assert links.count()>0 and links.evaluate_all("els=>els.every(e=>e.href.includes('/f/') && e.innerText.trim())")
+            for width in (390,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(profile,key,width)
+                if os.getenv('APP_SHOTS') and key in ('O29','B31','S14','PM2','PD1','PI2'):
+                    page.screenshot(path=f"{os.environ['APP_SHOTS']}/{key}-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/b/'+business+'/packs/PB4')
         page.wait_for_selector('.ap-context')
         for width in (320,360,390,411,768,1280):
@@ -339,7 +361,8 @@ with sync_playwright() as p:
       demoSession.post=async(op,body)=>{
         if(op==='forms')return {status:200,body:{rows:['BOOLEAN','REFERENCE'].map((kind,i)=>({
           kind:'FORM',id:'paper',form_hash:'hash',can_capture:true,in_force:true,fields:[
-            {key:'title',kind:'TEXT',sensitive:false,required:true},{key:'flag',kind,sensitive:false,required:i===1}]
+            {key:'title',kind:'TEXT',sensitive:false,required:true},{key:'flag',kind,sensitive:false,required:i===1},
+            {key:'quantity',kind:'INTEGER',sensitive:false,required:false},{key:'price',kind:'DECIMAL',sensitive:false,required:false}]
         }))}};
         if(op==='capture_occurrence'){writes.push([op,body]);return {status:200,body:{status:'REPLAYED',receipt:{state:'CONFLICT'}}}}
         if(op==='duplicates')return {status:200,body:{rows:[{id:'case',state:'OPEN',can_resolve:true,
@@ -349,6 +372,30 @@ with sync_playwright() as p:
     }""")
     page.goto('https://screen.invalid/#/b/'+business+'/capture/B13/f/capture_occurrence')
     target='.ap-sheet fieldset >> nth=0 >> select'
+    for profile in ('BN','ENG_BNG','EN'):
+        page.evaluate('p=>front.setProfile(p)',profile)
+        page.select_option(target,index=1)
+        page.fill('#ap-input-origin_id','source')
+        page.fill('#ap-input-occurred_at','2026-06-15T01:00')
+        page.fill('#ap-input-fact0','রুটি ১২')
+        page.fill('#ap-input-fact2','১২')
+        page.fill('#ap-input-fact3','১,৫')
+        before=page.evaluate('writes.length')
+        page.click('.ap-sheet [type=submit]')
+        assert page.evaluate('writes.length')==before and page.evaluate('document.activeElement.id')=='ap-input-fact3'
+        page.fill('#ap-input-fact3','১২.৫০')
+        for width in (390,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            page.locator('#ap-input-fact3').scroll_into_view_if_needed()
+            assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
+            if os.getenv('APP_SHOTS'): page.screenshot(path=f"{os.environ['APP_SHOTS']}/digits-{profile}-{width}.png")
+    page.click('.ap-sheet [type=submit]')
+    page.get_by_text('Possible duplicate.',exact=False).first.wait_for()
+    assert page.evaluate('writes.at(-1)[1].input.values')==[dict(key='title',kind='TEXT',value='রুটি ১২'),
+        dict(key='quantity',kind='INTEGER',value=12),dict(key='price',kind='DECIMAL',value='12.50')]
+    page.click('.ap-sheet .ap-back')
+    page.wait_for_selector('.ap-add')
+    page.click('.ap-add')
     page.select_option(target,index=2)
     assert page.is_disabled('.ap-sheet [type=submit]')
     page.select_option(target,index=1)
@@ -459,6 +506,61 @@ with sync_playwright() as p:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/ux-{profile}-{width}.png")
+    # Proposed #237 contracts. Only these synthetic replies supply numbers in this test.
+    page.evaluate("""([id,catalog])=>{
+      front.connect(null);
+      const site='22222222-2222-4222-8222-222222222222';
+      const reports=['receipts','stock_on_hand','journals','trial_balance'];
+      for(const op of reports)catalog.ops[op]={kind:'read',outcome:'SUPPORTED'};
+      window.reportCalls=[];
+      front.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],post:async(op,body)=>{
+        if(reports.includes(op)){
+          reportCalls.push([op,body.input]);
+          if(window.refuse)return {status:403,body:{code:'not_authorized'}};
+          return {status:200,body:{as_of:'2026-12-21T09:10:00Z',complete:!window.partial,rows:[{
+            business_id:window.wrong ? site : id,site_id:site,item_label:'Rice',site_label:'North',unit:'kg',quantity:'120.50',
+            document_label:'Receipt 42',account_label:'Cash',received_on:'2024-12-21',posted_on:'2025-12-21',
+            debit:'9007199254740993.50',credit:'0.00',currency:'BDT'}]}};
+        }
+        if(op!='catalog' && catalog.ops[op]?.kind!=='read')throw Error('unexpected operation');
+        return {status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
+          [{kind:'BUSINESS',id,label:'Demo',state:'ACTIVE'},{kind:'SITE',id:site,parent_id:id,label:'North',state:'ACTIVE'}]:[]}};
+      }});
+    }""",[business,catalog])
+    site='22222222-2222-4222-8222-222222222222'
+    root='https://screen.invalid/#/b/'+business+'/'
+    for profile in ('BN','ENG_BNG','EN'):
+        page.select_option('#language',profile)
+        page.evaluate('p=>front.setProfile(p)',profile)
+        for path,op in [('buying/B18','receipts'),('stock/B22','stock_on_hand'),('money/B42','journals'),
+                        ('reports/B46','trial_balance'),('s/'+site+'/stock/S06','stock_on_hand'),('s/'+site+'/stock/S07','receipts')]:
+            page.goto(root+path)
+            page.wait_for_selector('.ap-report-row')
+            assert page.evaluate('reportCalls.at(-1)')==[op,{'business_id':business,**({'site_id':site} if path.startswith('s/') else {})}]
+            visible=page.inner_text('.ap-report')
+            assert messages['ap.mstate.LIVE'][profile] in page.inner_text('.ap-company')
+            rendered=visible.translate(str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')).replace(',','')
+            assert ('2024' in rendered)==(op=='receipts')
+            assert ('2025' in rendered)==(op=='journals')
+            assert ('9007199254740993.50' if op in ('journals','trial_balance') else '120.50') in rendered
+            check_visible(page)
+            for width in (390,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if os.getenv('APP_SHOTS'):
+                    page.screenshot(path=f"{os.environ['APP_SHOTS']}/{path.split('/')[-1]}-{profile}-{width}.png")
+    page.evaluate('window.wrong=true')
+    page.goto(root+'stock/B22')
+    page.wait_for_selector('.ap-report [role=alert]')
+    assert 'Rice' not in page.inner_text('#app')
+    page.evaluate('window.wrong=false;window.partial=true')
+    page.goto(root+'buying/B18')
+    page.wait_for_selector('.ap-report-row')
+    assert messages['ap.list.bound']['EN'] in page.inner_text('.ap-report')
+    page.evaluate('window.refuse=true')
+    page.goto(root+'stock/B22')
+    page.wait_for_selector('.ap-report .ap-pending')
+    assert 'Rice' not in page.inner_text('#app')
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });

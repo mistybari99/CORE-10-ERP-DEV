@@ -135,3 +135,14 @@ header .ap-find{margin:0}
 .ap-extra{min-width:0}
 .ap-extra[open]{flex:1 0 100%}
 .ap-extra summary{cursor:pointer;min-height:44px;padding:.6rem;color:#154b3d;font-weight:600}
+.ap-report{min-width:0;grid-template-columns:minmax(0,1fr);gap:.8rem}
+.ap-report-row{display:flex;justify-content:space-between;align-items:center;gap:.55rem;flex-wrap:wrap;border-top:1px solid #d8e2dd;padding:.75rem 0;overflow-wrap:anywhere}
+.ap-report-row small,.ap-balances span{display:block}
+.ap-report-row strong,.ap-balances{font-variant-numeric:tabular-nums;color:#154b3d}
+.ap-balances{display:grid;gap:.3rem}
+.ap-plan{display:grid;justify-items:start;gap:.55rem;padding:1rem;background:#e9f4ee;border-radius:.7rem;color:#18463a}
+.ap-plan p{margin:0;font-weight:600}
+.ap-plan-task{grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
+.ap-plan-task>*{grid-column:1}
+.ap-plan-task small{color:#405c53}
+.ap-plan-task:after{content:"›";grid-column:2;grid-row:1/3;color:#12614e;font-size:1.5rem}
