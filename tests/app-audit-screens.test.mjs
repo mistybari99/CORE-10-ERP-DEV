@@ -19,7 +19,7 @@ test('Center audit: 135 screens × three languages × phone and desktop', () => 
 import json,os,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-catalog,rows=json.load(sys.stdin)
+catalog,rows=json.loads(sys.argv[1])
 shots=os.getenv('APP_SHOTS')
 def serve(route):
     name=route.request.url.split('/')[-1]
@@ -100,10 +100,12 @@ with sync_playwright() as p:
             print('Audit:',lang,width,report['counts'],report['failures'][:8],flush=True)
             errors.extend(report['failures'])
             assert sum(report['counts'].values())==135
+            # Center baseline for this fixture. New server mappings can promote screens.
+            assert report['counts']['LIVE'] >= 41 and report['counts']['DESIGN'] <= 53
             if shots:
                 page.screenshot(path=str(Path(shots)/f'audit-{lang}-{width}.png'))
     assert not page.evaluate('denied')
     assert not errors,errors[:10]
     browser.close()
-`],{input:JSON.stringify([catalog,rows]),stdio:['pipe','inherit','inherit']});
+`, JSON.stringify([catalog,rows])],{stdio:['ignore','inherit','inherit']});
 });
