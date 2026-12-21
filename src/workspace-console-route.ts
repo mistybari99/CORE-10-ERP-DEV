@@ -32,11 +32,6 @@ const CONFIGURATION_KEYS = Object.freeze([
 
 // The outcome of every command follows the merged matrices: governance/B03.json#package_gate.exit.outcome_matrix (B03) and the B02 writers
 // with their iam.grantable_action registry state (B02). Changing an outcome here never admits anything: the api.* writer decides again.
-// The public stubs exist at 084. Only a positive registry and authority read can replace their hold.
-const admittedJournalOps:Readonly<Record<string,OpSpec>>={
-  b04_post_journal:C('PostJournal',{entity_id:'uuid',period_id:'uuid',posting_basis_id:'uuid',posting_basis_digest:'hash',lines:'ledger_lines',evidence_ids:'uuid[]',review_id:'uuid'}),
-  b04_reverse_journal:C('ReverseJournal',{journal_id:'uuid',reason:'text',correction_period_id:'uuid',evidence_ids:'uuid[]'}),
-};
 export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // ---- B02 workspace and authority (slice B02-A; reads UI-01)
   status:R(),
@@ -173,8 +168,8 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // ReleaseCommitment CONSUME (actual spend) is held by the same writer; EXPIRE has no command (a live schedule, Operational Activation R6).
   b04_consume_commitment:H('ReleaseCommitment','ACTUAL_SPEND_NOT_ADMITTED'),
   // UI-B04-S1 (067): every command HELD by its writer; the key is the writer's own hold key
-  b04_post_journal:H('PostJournal','POSTING_NOT_ADMITTED'),
-  b04_reverse_journal:H('ReverseJournal','POSTING_NOT_ADMITTED'),
+  b04_post_journal:C('PostJournal',{entity_id:'uuid',period_id:'uuid',posting_basis_id:'uuid',posting_basis_digest:'hash',lines:'ledger_lines',evidence_ids:'uuid[]',review_id:'uuid'}),
+  b04_reverse_journal:C('ReverseJournal',{journal_id:'uuid',reason:'text',correction_period_id:'uuid',evidence_ids:'uuid[]'}),
   // UI-B04-S1 (PROVISIONAL; reads UI-13): fiscal periods and the chart of accounts through the native S1 writers (067, D-36). Each step is a
   // 052 request for exactly the payload the writer will adopt, two independent reviews on the Reviews screen, then the writer with the
   // final review. Registering a chart document needs C/299 RegisterEvidenceArtifact, which is HELD (058).
@@ -478,19 +473,17 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
-    let journal:ReadonlySet<string>|undefined;
-    if(deps.journalWriters&&(op==='catalog'||Object.hasOwn(admittedJournalOps,op))){
-      try{
-        journal=await deps.journalWriters(req.authorization,b.tenant_id as string,b.scope_id as string);
-        const live=new Set(ops);
-        for(const name of Object.keys(admittedJournalOps)){
-          if(journal.has(name))live.add(name);
-          else if(deps.visibility&&deps.visibility!=='ALL')live.delete(name);
-        }
-        ops=live;
-      }catch(e){return classifyRefusal(e);}
+    if(deps.journalWriters&&(op==='catalog'||op==='b04_post_journal'||op==='b04_reverse_journal')){
+      const commands=['b04_post_journal','b04_reverse_journal'];
+      const visible=new Set(ops);
+      if(commands.some(name=>visible.has(name))){
+        try{
+          const admitted=await deps.journalWriters(req.authorization,b.tenant_id as string,b.scope_id as string);
+          for(const name of commands)if(!admitted.has(name)||!visible.has('journals')||!visible.has('trial_balance'))visible.delete(name);
+          ops=visible;
+        }catch(e){return classifyRefusal(e);}
+      }
     }
-    const effective=(k:string)=>journal?.has(k)&&Object.hasOwn(admittedJournalOps,k)?admittedJournalOps[k]:CONSOLE_OPS[k];
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
@@ -498,14 +491,14 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       // only, every op that is NOT live here (with its HELD/REAL_ONLY reason, or null when its api.* function is simply not deployed) and every
       // screen with all its ops. It opens nothing: ops and screens above stay the live set, and an op that is not live is still refused below
       // before the adapter (code held, reason NOT_RELEASED), so nothing is written.
-      const explore=deps.visibility==='BUILT'?{explore:{ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>!ops.has(k)).map(([k])=>[k,meta(effective(k))])),
+      const explore=deps.visibility==='BUILT'?{explore:{ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>!ops.has(k)).map(([k,s])=>[k,meta(s)])),
         screens:screensOf(new Set(Object.keys(CONSOLE_OPS)))}}:{};
       return {status:200,body:{visibility:all?'ALL':deps.visibility==='BUILT'?'BUILT':'RELEASED_ONLY',configuration_settings:CONFIGURATION_KEYS,
-        ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k])=>[k,meta(effective(k))])),
+        ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([k])=>ops.has(k)).map(([k,s])=>[k,meta(s)])),
         screens:screensOf(ops),...explore}};
     }
     if(!ops.has(op))return refuse(403,'held',{reason:'NOT_RELEASED'});
-    const spec=effective(op);
+    const spec=CONSOLE_OPS[op];
     const allowed=spec.kind==='command'?['tenant_id','scope_id','input','idempotency_key']:['tenant_id','scope_id','input'];
     if(!Object.keys(b).every(k=>allowed.includes(k)))return invalid;
     if(spec.kind==='command'&&spec.outcome!=='SUPPORTED')return refuse(403,spec.outcome==='HELD'?'held':'real_only',{reason:spec.reason});

@@ -85,7 +85,7 @@ async function exercise(socketDir,database) {
     for(const op of ['b04_post_journal','b04_reverse_journal']){
       const refusal=await call('maker',op,body,{idempotency_key:key('held')});
       assert.equal(refusal.status,403);
-      assert.match(refusal.body.reason,/NOT_ADMITTED/);
+      assert.equal(refusal.body.reason,'NOT_RELEASED');
     }
     const postBad=tx=>tx`SELECT * FROM api.post_journal(${H.S('owner')},${A.T},${tx.json(body)},${key('bad')})`;
     await assert.rejects(H.as('owner',postBad),{code:'55000',message:/POSTING_NOT_ADMITTED/});
