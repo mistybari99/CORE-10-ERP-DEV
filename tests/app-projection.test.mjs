@@ -10,6 +10,18 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) {
+  test('The writer alone cannot expose or execute publish_metric_definition',async()=>{
+    const writerOnly=async()=>new Set(['publish_metric_definition']);
+    const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
+    for(const visibility of ['BUILT','RELEASED_ONLY']){
+      const handle=createWorkspaceConsoleRoute({visibility,built:writerOnly,released:writerOnly});
+      const post=op=>handle({method:'POST',path:'/api/v1/workspace/'+op,authorization:'synthetic',body:place});
+      const catalog=await post('catalog');
+      assert.equal(catalog.status,200);
+      assert.equal(catalog.body.ops.publish_metric_definition,undefined);
+      assert.equal((await post('publish_metric_definition')).body.reason,'NOT_RELEASED');
+    }
+  });
   test('Signed projection returns the native snapshot or explicit UNKNOWN',()=>{
     const result=JSON.parse(execFileSync('python3',['-c',String.raw`
 import sys, subprocess, tempfile
@@ -81,6 +93,45 @@ async function exercise(socketDir,database){
     assert.equal(denied.body.screens.projection,undefined);
     assert.equal((await submit('nob',query)).status,403);
     assert.equal((await submit('op',query,{tenant_id:randomUUID()})).status,403);
+    const read='metric_definitions',write='publish_metric_definition';
+    const [root]=await admin`SELECT id AS scope_id FROM iam.scope_registry WHERE tenant_id=${place.tenant_id} AND scope_kind='TENANT'`;
+    const call=async(who,operation,input,extra={})=>route({method:'POST',authorization:await signed(who),
+      path:'/api/v1/workspace/'+operation,body:{...place,...root,input,...extra}});
+    const pubCatalog=await submit('publisher',undefined,root);
+    assert.equal(pubCatalog.status,200,JSON.stringify(pubCatalog.body));
+    assert.ok(pubCatalog.body.screens.metric_publication.ops.includes(write));
+    assert.equal(opState(pubCatalog.body,write),'LIVE');
+    const list=await call('publisher',read,{});
+    assert.equal(list.status,200,JSON.stringify(list.body));
+    assert.equal(list.body.complete,true);
+    const formula=list.body.formulas.find(f=>f.metric_key==='METRIC_COVERAGE:LOT');
+    assert.equal(formula.expected_revision,1);
+    assert.deepEqual(Object.keys(formula).sort(),['effective_from','effective_to','expected_revision','formula_definition_id','metric_key','version_key']);
+    assert.equal((await call('publisher',read,{},place)).status,403);
+    assert.equal((await call('op',read,{})).status,403);
+    assert.equal((await call('publisher',read,{},{tenant_id:randomUUID()})).status,403);
+    const input={formula_definition_id:formula.formula_definition_id.toUpperCase(),expected_revision:formula.expected_revision};
+    const id={idempotency_key:'metric-new'};
+    assert.equal((await call('op',write,input,id)).status,403);
+    assert.equal((await call('publisher',write,{...input,expected_revision:1000000000},id)).status,400);
+    const saved=await call('publisher',write,input,{scope_id:root.scope_id.toUpperCase(),...id});
+    assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
+    assert.equal((await call('publisher',write,input,id)).body.status,'REPLAYED');
+    assert.equal((await call('publisher',write,input,{idempotency_key:'stale'})).body.reason,'stale_expected_revision');
+    const rows=await admin`SELECT id FROM rpt.metric_definition WHERE tenant_id=${place.tenant_id}
+      AND metric_key=${formula.metric_key} AND state='PUBLISHED' ORDER BY revision`;
+    assert.equal(rows.length,2);
+    assert.equal(rows[1].id,saved.body.receipt.metric_version_id);
+    const latest=await call('publisher',read,{});
+    const row=latest.body.rows.find(r=>r.metric_version_id===rows[1].id);
+    assert.equal(row.revision,2);
+    assert.equal(row.formula_definition_id,formula.formula_definition_id);
+    assert.equal(latest.body.formulas.find(f=>f.metric_key===formula.metric_key).expected_revision,2);
+    await admin`INSERT INTO iam.membership SELECT gen_random_uuid(),id,1,now(),now(),bootstrap_principal_id,
+      ${root.scope_id}::uuid,now(),NULL,'ACTIVE' FROM sas.tenant WHERE id=${place.tenant_id}`;
+    const owner=await call('maker',read,{});
+    assert.ok(owner.body.rows.some(r=>r.metric_version_id===rows[1].id));
+    assert.equal((await call('maker',write,input,id)).status,403);
     console.log(JSON.stringify({projection:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }
