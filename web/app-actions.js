@@ -180,6 +180,7 @@ export function actionSheet(ctx) {
   const timed = grant || op === 'define_attribute';
   const now = timed && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const targets = eligibleRows(plan, data, route);
+  const pinnedReview = plan.context===review && route.record && targets.length===1;
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
@@ -313,10 +314,11 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed) {
+  if (timed || pinnedReview) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (state.draft) {
-      for (const {name,control} of fields) {
+      for (const {name,control,type} of fields) {
+        if (type==='confirm') continue;
         control.value = state.draft.values[name] ?? '';
         control.dispatchEvent(new Event('change'));
       }
@@ -324,7 +326,7 @@ export function actionSheet(ctx) {
     }
     const remember = () => {
       if (!state.done && active()) state.draft = { now:!!now?.checked,
-        values:Object.fromEntries(fields.map(f=>[f.name,f.control.value])) };
+        values:Object.fromEntries(fields.filter(f=>f.type!=='confirm').map(f=>[f.name,f.control.value])) };
     };
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
@@ -356,6 +358,11 @@ export function actionSheet(ctx) {
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
+      if (!raw && plan.context===review && name==='reason' && control.required) {
+        control.value = '';
+        control.reportValidity();
+        return;
+      }
       if (!raw) continue;
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
@@ -380,7 +387,14 @@ export function actionSheet(ctx) {
       const count = reply.body.receipt.open_obligations;
       if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
     }
-    if (state.done && timed) delete state.draft;
+    if (state.done && (timed || pinnedReview)) delete state.draft;
+    if (state.done && plan.context===review && state.result==='ap.saved') {
+      const {decision,request_status,stage_state} = reply.body.receipt;
+      if (decision && request_status) {
+        state.result = 'ws.value.COMMITTED';
+        state.review = {decision,request_status,stage_state};
+      }
+    }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
         until:input.valid_to,person:input.subject_id,place:input.place_id};

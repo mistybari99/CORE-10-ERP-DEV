@@ -9,7 +9,8 @@ from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
 
-def exercise(info,browser):
+def exercise(info,browser,count):
+    before=count()
     origin=info['origin']
     request=info['review']
     base=origin+'/#/o/approvals/O06/'+info['tenant']+'/f/'
@@ -26,12 +27,22 @@ def exercise(info,browser):
         p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
+        p.allow=False
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
                 p.posts.append(op)
+                if op=='review_approve' and p.allow and actor=='rev1':
+                    body=req.post_data_json
+                    data=body['input']
+                    assert body['idempotency_key'] and data['reason']=='Checked the figures: agreed'
+                    assert data['request_id']==request['request_id']
+                    assert all(data[k] for k in ['review_stage_key','request_payload_hash','route_version_id','stage_assignment_id'])
+                    assert isinstance(data['expected_request_version'],int)
+                    p.allow=False
+                    return route.continue_()
                 if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
             route.abort()
@@ -72,7 +83,7 @@ def exercise(info,browser):
                 expect(action).to_have_count(1)
                 assert action.get_attribute('href').endswith('/'+op+'/'+request['request_id'])
                 action.click()
-                expect(p.locator('.ap-sheet select')).to_have_value('0')
+                expect(p.locator('.ap-sheet form select')).to_have_value('0')
                 if op=='review_reject': expect(p.locator('#ap-input-confirm')).to_have_count(1)
                 layout(p,lang)
                 p.goto(base+'reviews')
@@ -85,6 +96,47 @@ def exercise(info,browser):
         expect(row(p)).to_have_count(0)
         if actor=='viewer': expect(p.locator('#app [role=alert]')).to_have_count(1)
         p.close()
+
+    assert count()==before
+    p=open_page('rev1','EN')
+    row(p).locator('a',has_text='Turn down').click()
+    confirm=p.locator('#ap-input-confirm')
+    confirm.check()
+    p.select_option('#ap-form-language','BN')
+    expect(confirm).not_to_be_checked()
+    assert 'review_reject' not in p.posts
+    p.close()
+    p=open_page('rev1','EN')
+    row(p).locator('a',has_text='Approve').click()
+    submit=p.locator('.ap-sheet button[type=submit]')
+    reason=p.locator('#ap-input-reason')
+    for value in ('','   '):
+        reason.fill(value)
+        submit.click()
+        expect(p.locator('.ap-sheet [role=alert]:visible')).to_contain_text('Reason')
+        assert 'review_approve' not in p.posts
+    reason.fill('Checked the figures: agreed')
+    for lang in ('BN','EN'):
+        p.select_option('#ap-form-language',lang)
+        expect(reason).to_have_value('Checked the figures: agreed')
+        assert 'review_approve' not in p.posts
+    p.allow=True
+    submit.click()
+    done=p.locator('.ap-decision')
+    for value in ('Approve','Done','Waiting'): expect(done).to_contain_text(value)
+    for lang in ('EN','BN','ENG_BNG'):
+        p.select_option('#ap-form-language',lang)
+        for key in ('APPROVE','COMMITTED','PENDING'):
+            expect(done).to_contain_text(words['ws.value.'+key][lang])
+        layout(p,lang,'decision')
+    assert p.posts.count('review_approve')==1
+    with p.expect_response(endpoint+'reviews'):
+        p.goto(base+'reviews')
+    expect(p.locator('.ap-asof')).to_be_visible()
+    expect(row(p)).to_have_count(0)
+    p.close()
+    assert count()==before+1
+
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
     sock.mkdir()
@@ -97,11 +149,10 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                                 env=dict(PATH=os.environ['PATH'],HOME=tmp,PGPASSFILE=os.devnull),stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
         try:
             info=json.loads(server.stdout.readline())
-            receipts=psql('SELECT count(*) FROM ops.command_receipt',db=db)
+            def count(): return int(psql('SELECT count(*) FROM ops.command_receipt',db=db))
             with sync_playwright() as engine:
                 browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
-                exercise(info,browser)
-                assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
+                exercise(info,browser,count)
                 browser.close()
         finally:
             server.stdin.close()

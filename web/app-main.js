@@ -1710,7 +1710,7 @@ export function mountApp(root, options = {}) {
         if (active()) draw();
       });
     }
-    if (['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op) && options.languagePicker)
+    if ((plan.context?.[0]==='reviews' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
@@ -1727,6 +1727,13 @@ export function mountApp(root, options = {}) {
         saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
+      }
+      if (entry.attempt.review) {
+        const {decision,request_status,stage_state} = entry.attempt.review;
+        return wrap(el('section',{className:'ap-card ap-decision'},saved,
+          el('strong',{text:label('ws.value.'+decision,opLabel(r.op))}),
+          el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
+          stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null));
       }
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
@@ -1767,7 +1774,7 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (active()) { if (!attached || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }
