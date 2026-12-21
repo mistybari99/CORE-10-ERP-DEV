@@ -171,3 +171,7 @@ header .ap-find{margin:0}
 #ap-form-language{margin-inline-start:auto;min-height:44px;min-width:5rem;max-width:7rem;font:inherit}
 .ap-work-count{display:flex;justify-content:space-between;gap:.5rem;margin-block:1rem;padding:1rem;background:white;border-radius:.75rem;flex-wrap:wrap}
 .ap-review-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
+.ap-unit-name{display:block;color:#47605d;font-weight:400}
+.ap-publication-form,.ap-publication-form .ap-field,.ap-publication-form>div,.ap-publication-result{display:grid;min-width:0;gap:.65rem}
+.ap-publication-form>.ap-button{width:100%}
+.ap-publication-form p,.ap-publication-result p{margin:.2rem 0}
