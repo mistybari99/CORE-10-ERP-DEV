@@ -1,6 +1,7 @@
 import type {OpSpec} from './workspace-console-route.ts';
 
 export const EVIDENCE_OPS = {
+  evidence_places:{kind:'read',outcome:'SUPPORTED',fields:{}},
   evidence_intents:{kind:'read',outcome:'SUPPORTED',fields:{}},
   open_evidence_intent:{
     kind:'command',requiresRead:'evidence_intents',action:'OpenEvidenceIntent',outcome:'SUPPORTED',

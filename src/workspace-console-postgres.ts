@@ -96,6 +96,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-05 readers: CaptureOccurrence; ResolveDuplicate or CaptureOccurrence; current root membership.
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
+  evidence_places:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_evidence_places(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   rule_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'RULE_DEFINITION') AS report`).report,
   opening_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
@@ -271,6 +273,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
+  evidence_places:['api.ui_evidence_places'],
   rule_evidence:['api.ui_registered_evidence'],opening_evidence:['api.ui_registered_evidence'],
   register_rule_definition_evidence:['api.register_evidence_artifact'],register_opening_source_evidence:['api.register_evidence_artifact'],
   evidence_intents:['api.ui_evidence_intents'],
