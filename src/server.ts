@@ -23,6 +23,7 @@ const resources = new Map([
   ['/app-main.js', ['app-main.js','text/javascript; charset=utf-8']], ['/app-locales.json', ['app-locales.json','application/json']],
   ['/preview-registry.json', ['preview-registry.json','application/json']],
   ['/app-evidence.js', ['app-evidence.js','text/javascript; charset=utf-8']],
+  ['/app-buying.js', ['app-buying.js','text/javascript; charset=utf-8']],
   ['/app-actions.js', ['app-actions.js','text/javascript; charset=utf-8']],
   ['/app.css', ['app.css','text/css']],
   ['/', ['index.html','text/html; charset=utf-8']], ['/styles.css',['styles.css','text/css']],
