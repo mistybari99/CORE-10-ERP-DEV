@@ -10,6 +10,18 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) {
+  test('The writer alone cannot expose or execute record_purchase_request_synthetic',async()=>{
+    const writerOnly=async()=>new Set(['record_purchase_request_synthetic']);
+    const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
+    for(const visibility of ['BUILT','RELEASED_ONLY']){
+      const handle=createWorkspaceConsoleRoute({visibility,built:writerOnly,released:writerOnly});
+      const post=op=>handle({method:'POST',path:'/api/v1/workspace/'+op,authorization:'synthetic',body:place});
+      const catalog=await post('catalog');
+      assert.equal(catalog.status,200);
+      assert.equal(catalog.body.ops.record_purchase_request_synthetic,undefined);
+      assert.equal((await post('record_purchase_request_synthetic')).body.reason,'NOT_RELEASED');
+    }
+  });
   test('Manual request, replay, exact quantities and scoped purchase selector',()=>{
     const result=JSON.parse(execFileSync('python3',['-c',String.raw`
 import sys, subprocess, tempfile

@@ -10,7 +10,7 @@ import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
 type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'purchase_time'|'purchase_lines'|'as_of'|readonly string[];
-export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly fields:Readonly<Record<string,Rule>>}
+export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly requiresRead?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
 // A HELD command is listed so the screen can show it (disabled, with the plain reason); its key is the writer's own hold key.
@@ -327,14 +327,19 @@ export interface WorkspaceConsoleDeps{
 async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>{
   const all=Object.keys(CONSOLE_OPS);
   if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
+  // A form requiring a read cannot run with just its writer deployed.
+  const available=(ops:ReadonlySet<string>)=>new Set(all.filter(op=>{
+    const spec=CONSOLE_OPS[op];
+    return spec.outcome==='SUPPORTED'&&ops.has(op)&&(!spec.requiresRead||ops.has(spec.requiresRead));
+  }));
   if(deps.visibility==='BUILT'){
     if(typeof deps.built!=='function')throw new Error('unavailable');
     const b=await deps.built(authorization);
-    return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&b.has(op)));
+    return available(b);
   }
   if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
   const r=await (place===undefined?deps.released(authorization):deps.released(authorization,place));
-  return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&r.has(op)));
+  return available(r);
 }
 // Screens shown (M1b P1 rework, Owner 2026-12-14 02:00): the Workspace overview and the link screen (approval settings, its own route) are
 // always listed; any other screen with a list needs that read (listed only when it answers here); a screen without a list needs one shown
