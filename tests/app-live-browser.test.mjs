@@ -6,7 +6,7 @@ import test from 'node:test';
 import { MENU } from '../web/app-main.js';
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 
-test('real app: owner, business and site follow the catalog without issuing commands', () => {
+test('real app: read-only navigation then one explicitly confirmed synthetic revocation', () => {
   // UI-00's 32 non-link screens, expressed as native workspace read or form routes.
   const destinations = [
     'status','staff','support','lifecycle','resource','configuration','profile','reviews','my_requests','roles',
@@ -31,7 +31,7 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang, actor="manager"):
+def exercise(info, browser, lang, actor="manager", *, revoke=False):
     origin = info['origin']
     user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
@@ -44,6 +44,7 @@ def exercise(info, browser, lang, actor="manager"):
     errors, posts, denied = [], [], []
     page.on('pageerror',lambda e: errors.append(str(e)))
 
+    allowed_grant = None
     def guard(route):
         request = route.request
         path = urlsplit(request.url).path
@@ -53,6 +54,9 @@ def exercise(info, browser, lang, actor="manager"):
             if request.method == 'POST' and path.startswith('/api/v1/workspace/'):
                 op = path.split('/')[-1]
                 posts.append(op)
+                if revoke and allowed_grant and path=='/api/v1/workspace/revoke_authority' and posts.count(op)==1:
+                    assert request.post_data_json['input']['grant_id']==allowed_grant
+                    return route.continue_()
                 if path == '/api/v1/workspace/'+op and op in reads | {'catalog'} and 'idempotency_key' not in request.post_data_json:
                     return route.continue_()
         denied.append((request.method,path))
@@ -80,6 +84,39 @@ def exercise(info, browser, lang, actor="manager"):
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if revoke:
+        # U0B-05 only after the read-only receipt invariant, isolated DB only.
+        assert actor=='owner'
+        with page.expect_response(origin+'/api/v1/workspace/staff') as staff:
+            page.goto(origin+'/#/o/people/O08/'+info['tenant']+'/f/revoke_authority')
+        grants = [r for r in staff.value.json()['rows'] if r['kind']=='GRANT' and r['state'] in ('CURRENT','FUTURE')]
+        index = next(i for i,r in enumerate(grants) if r['action_key']=='ReviewAction' and r['effect']=='DENY')
+        form = page.locator('.ap-sheet form')
+        form.locator('select').first.select_option(value=str(index))
+        form.locator('#ap-input-reason').fill('Demo: the review block is no longer needed')
+        button = form.locator('[type=submit]')
+        button.click()
+        warning = form.locator('.ap-confirm-warning')
+        expect(warning).to_contain_text({'EN':'I understand this cannot be undone','BN':'আমি বুঝেছি, এটি আর ফেরানো যাবে না।',
+                                         'ENG_BNG':'আমি বুঝেছি, এটি আর Undo করা যাবে না।'}[lang])
+        assert 'revoke_authority' not in posts and not denied
+        warning.scroll_into_view_if_needed()
+        layout('confirm')
+        form.locator('#ap-input-confirm').check()
+        expect(warning).to_have_count(0)
+        if lang!='EN':
+            assert not denied and not errors
+            page.close()
+            return
+        allowed_grant=grants[index]['id']
+        with page.expect_response(origin+'/api/v1/workspace/revoke_authority') as outcome:
+            button.click()
+        assert outcome.value.status==200 and outcome.value.json()['status']=='COMMITTED'
+        expect(form.locator('[role=status]')).to_have_text(labels['ap.saved']['EN'])
+        assert posts.count('revoke_authority')==1 and not denied and not errors
+        assert outcome.value.json()['receipt']['grant_id']==allowed_grant
+        page.close()
+        return allowed_grant
     if actor=='newcomer':
         # This tenant has only a root membership for this principal. No writer action grants.
         expect(page.locator('.ap-tiles')).to_be_visible()
@@ -387,8 +424,16 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                     exercise(info,browser,lang)
                     exercise(info,browser,lang,"owner")
                     exercise(info,browser,lang,"newcomer")
+                assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
+                # Migration 048 writes revocations to iam.authority_command.
+                before=int(psql('SELECT count(*) FROM iam.authority_command',db=db))
+                for lang in ('BN','ENG_BNG','EN'):
+                    revoked=exercise(info,browser,lang,'owner',revoke=True)
+                from uuid import UUID
+                assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+1
+                assert psql(f"SELECT count(*) FROM iam.authority_revision WHERE revoked_grant_id='{UUID(revoked)}' AND change_kind='REVOKE'",db=db)=='1'
+                assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
                 browser.close()
-            assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
         finally:
             server.stdin.close()
             server.wait(timeout=20)

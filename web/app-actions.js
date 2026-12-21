@@ -262,6 +262,22 @@ export function actionSheet(ctx) {
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
+      if (type === 'confirm') {
+        const notice = el('p',{className:'ap-note ap-confirm-warning',role:'alert',text:title});
+        notice.id = control.id+'-warning';
+        control.addEventListener('invalid',() => {
+          if (control.validity.valueMissing) {
+            box.append(notice);
+            control.setAttribute('aria-describedby',notice.id);
+          }
+        });
+        control.addEventListener('change',() => {
+          if (control.checked) {
+            notice.remove();
+            control.removeAttribute('aria-describedby');
+          }
+        });
+      }
       fields.push({ name, type, control, fact });
       groups[group].append(box);
     }
