@@ -10471,6 +10471,200 @@
    "BN": "প্রমাণ",
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
+  },
+  "ap.read.scenario_runs": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের পরীক্ষার ফল",
+   "EN": "Previous results",
+   "ENG_BNG": "Previous results"
+  },
+  "ap.sc.off": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাব করার অনুমতি ও নিবন্ধিত সূত্র প্রয়োজন।",
+   "EN": "A registered model and permission are required.",
+   "ENG_BNG": "A registered model and permission are required."
+  },
+  "ap.sc.retry": {
+   "type": "label",
+   "terms": [],
+   "BN": "উত্তর পাওয়া যায়নি। একই অনুরোধ আবার পাঠান।",
+   "EN": "No response. Retry the same request.",
+   "ENG_BNG": "No response. Retry the same request."
+  },
+  "ap.sc.invalid": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার তথ্য যাচাই করে আবার চেষ্টা করুন।",
+   "EN": "Check the test inputs and try again.",
+   "ENG_BNG": "Check the test inputs and try again."
+  },
+  "ap.sc.wait": {
+   "type": "label",
+   "terms": [],
+   "BN": "রসিদ পাওয়া গেছে। ফলাফলের তালিকা আবার দেখুন।",
+   "EN": "Receipt received. Check the results again.",
+   "ENG_BNG": "Receipt received. Check the results again."
+  },
+  "ap.sc.counts": {
+   "type": "label",
+   "terms": [],
+   "BN": "তুলনা করা গেছে {known}টি। ফল বদলেছে {changed}টির। অজানা {unknown}টি।",
+   "EN": "Comparable {known}. Changed {changed}. Unknown {unknown}.",
+   "ENG_BNG": "Comparable {known}. Changed {changed}. Unknown {unknown}.",
+   "params": {
+    "changed": "text",
+    "known": "text",
+    "unknown": "text"
+   }
+  },
+  "ap.sc.none": {
+   "type": "label",
+   "terms": [],
+   "BN": "তুলনা করার মতো তথ্য পাওয়া যায়নি।",
+   "EN": "No comparable results.",
+   "ENG_BNG": "No comparable results."
+  },
+  "ap.sc.noModel": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গায় পরীক্ষার কোনো কার্যকর সূত্র পাওয়া যায়নি।",
+   "EN": "No current model is available here.",
+   "ENG_BNG": "No current model is available here."
+  },
+  "ap.sc.model": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার সূত্র",
+   "EN": "Calculation model",
+   "ENG_BNG": "Calculation model"
+  },
+  "ap.sc.dimension": {
+   "type": "label",
+   "terms": [],
+   "BN": "কোন তথ্য রাখা হবে",
+   "EN": "What to track",
+   "ENG_BNG": "What to track"
+  },
+  "ap.sc.base": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের নিয়ম",
+   "EN": "Base rule",
+   "ENG_BNG": "Base rule"
+  },
+  "ap.sc.trial": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার নিয়ম",
+   "EN": "Trial rule",
+   "ENG_BNG": "Trial rule"
+  },
+  "ap.sc.case": {
+   "type": "label",
+   "terms": [],
+   "BN": "উদাহরণ",
+   "EN": "Case",
+   "ENG_BNG": "Case"
+  },
+  "ap.sc.mandatory": {
+   "type": "label",
+   "terms": [],
+   "BN": "তথ্য রাখা কি বাধ্যতামূলক?",
+   "EN": "Is tracking mandatory?",
+   "ENG_BNG": "Is tracking mandatory?"
+  },
+  "ap.sc.evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "সব প্রমাণ আছে কি?",
+   "EN": "Is the evidence complete?",
+   "ENG_BNG": "Is the evidence complete?"
+  },
+  "ap.sc.remove": {
+   "type": "label",
+   "terms": [],
+   "BN": "উদাহরণ বাদ দিন",
+   "EN": "Remove case",
+   "ENG_BNG": "Remove case"
+  },
+  "ap.sc.add": {
+   "type": "label",
+   "terms": [],
+   "BN": "উদাহরণ যোগ করুন",
+   "EN": "Add case",
+   "ENG_BNG": "Add case"
+  },
+  "ap.sc.note": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুধু পরীক্ষার হিসাব হবে। মজুদ বা চালু নিয়ম বদলাবে না।",
+   "EN": "This test changes neither stock nor active rules.",
+   "ENG_BNG": "This test changes neither stock nor active rules."
+  },
+  "ap.sc.yes": {
+   "type": "label",
+   "terms": [],
+   "BN": "হ্যাঁ",
+   "EN": "Yes",
+   "ENG_BNG": "Yes"
+  },
+  "ap.sc.no": {
+   "type": "label",
+   "terms": [],
+   "BN": "না",
+   "EN": "No",
+   "ENG_BNG": "No"
+  },
+  "ap.sc.unknown": {
+   "type": "label",
+   "terms": [],
+   "BN": "জানা নেই",
+   "EN": "Unknown",
+   "ENG_BNG": "Unknown"
+  },
+  "ap.sc.REQUIRED": {
+   "type": "label",
+   "terms": [],
+   "BN": "অবশ্যই রাখতে হবে",
+   "EN": "Required",
+   "ENG_BNG": "Required"
+  },
+  "ap.sc.OPTIONAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "ইচ্ছা হলে রাখা যাবে",
+   "EN": "Optional",
+   "ENG_BNG": "Optional"
+  },
+  "ap.sc.UNTRACKED": {
+   "type": "label",
+   "terms": [],
+   "BN": "রাখা হবে না",
+   "EN": "Untracked",
+   "ENG_BNG": "Untracked"
+  },
+  "ap.sc.LOT": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যাচ",
+   "EN": "Lot",
+   "ENG_BNG": "Lot"
+  },
+  "ap.sc.EXPIRY": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ",
+   "EN": "Expiry",
+   "ENG_BNG": "Expiry"
+  },
+  "ap.sc.SERIAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রমিক নম্বর",
+   "EN": "Serial number",
+   "ENG_BNG": "Serial number"
   }
  }
 }

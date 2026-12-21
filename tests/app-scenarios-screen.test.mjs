@@ -1,0 +1,169 @@
+import {screenState} from '../web/app-main.js';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+import {createApp} from '../src/server.ts';
+import {composeRuntime} from '../src/runtime.ts';
+import {scenarioInput,comparableRun} from '../web/app-scenarios.js';
+import {randomUUID} from 'node:crypto';
+import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+
+if (process.argv.length===2) test('Scenario counts and explicit unknowns are server facts',()=>{
+  const op={kind:'command',action:'RunScenario',outcome:'SUPPORTED'};
+  assert.equal(screenState({ops:{run_scenario:op}},{id:'O27',ops:[]}),'LIVE');
+  const input=cases=>scenarioInput('LOT','UNTRACKED','REQUIRED',cases);
+  assert.equal(input([]),null);
+  assert.equal(input([{}]),null);
+  assert.deepEqual(JSON.parse(input([{mandatory:'unknown',evidence:'no'}])).cases,
+    [{case_id:'1',dimension:'LOT',mandatory:null,complete_evidence:false}]);
+  const row={coverage:'PARTIAL',changed:1,comparable:2,unknown:1};
+  assert.ok(comparableRun(row));
+  for(const delta of [{coverage:'AVAILABLE'},{changed:3},{comparable:null},{unknown:0}])
+    assert.ok(!comparableRun({...row,...delta}));
+});
+if (process.argv.length===2 && CONSOLE_OPS.run_scenario) {
+  test('Signed HW5 tracking comparison and scoped receipt readback', () => {
+    execFileSync('python3', ['-c', String.raw`
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, 'ui/tests')
+import run_pg
+
+
+def exercise(browser, info, psql):
+    origin = info['origin']
+
+    def open_page(role):
+        user = info['users'][role]
+        session = json.dumps(dict(access_token=user['token'], token_type='bearer', expires_in=3600,
+                                  expires_at=4102444800, refresh_token='synthetic-not-used',
+                                  user=dict(id=user['subject'], aud='authenticated', app_metadata={},
+                                            user_metadata={}, is_anonymous=False)))
+        page = browser.new_page(locale='en-US')
+        page.set_default_timeout(30000)
+        page.add_init_script(f"localStorage.setItem('core10.auth.{origin}/auth/v1', {json.dumps(session)})")
+        page.add_init_script("localStorage.setItem('core10.language', 'BN')")
+        page.goto(origin + '/#/o/settings/O16')
+        return page
+
+    endpoint=origin+'/api/v1/workspace/'
+    page=open_page('author')
+    path=origin+'/#/o/insight/O27'
+    page.goto(path)
+    page.locator('a[href$="/f/run_scenario"]').click()
+    page.select_option('#scenario-place',value=info['root'])
+    form=page.locator('.ap-run-form')
+    expect(form).to_be_visible()
+    page.select_option('#model',index=1)
+    for k,v in [('dimension','LOT'),('base','UNTRACKED'),('trial','REQUIRED'),('mandatory-0','yes'),('evidence-0','yes')]:
+        page.select_option('#'+k,value=v)
+    def proof(prefix):
+        for lang in ['BN','ENG_BNG','EN']:
+            page.select_option('#ap-form-language',lang)
+            for width in [320,360,390,768,1280]:
+                page.set_viewport_size(dict(width=width,height=850))
+                sheet=page.locator('.ap-sheet')
+                assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                assert all(x not in sheet.inner_text() for x in [info['root'],'UNTRACKED','RunScenario','UTC','AVAILABLE'])
+                if os.getenv('APP_SHOTS') and width in (390,1280):
+                    page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{prefix}-{lang}-{width}.png'))
+    proof('scenario')
+    with page.expect_response(endpoint+'run_scenario') as sent:
+        form.locator('[type=submit]').click()
+    assert sent.value.status==200,sent.value.status
+    run=sent.value.json()['receipt']
+    assert run['comparable']==1 and run['coverage']=='AVAILABLE'
+    assert json.loads(sent.value.request.post_data_json['input']['model_input'])['cases'][0]['mandatory'] is True
+    result=page.locator('.ap-run')
+    expect(result).to_contain_text('Comparable 1')
+    proof('runresult')
+    page.goto(path)
+    page.locator('a[href$="/f/scenario_runs"]').click()
+    page.select_option('#scenario-place',value=info['root'])
+    expect(result).to_contain_text('Comparable 1')
+    assert psql("SELECT count(*) FROM sim.simulation_run r JOIN ops.command_receipt c ON c.tenant_id=r.tenant_id AND c.result_projection->>'run_id'=r.id::text WHERE c.action_key='RunScenario' AND r.id='"+run['run_id']+"' AND c.effect_refs='[]'::jsonb",db='app_scenario')=='1'
+    page.close()
+    staff=open_page('staff')
+    staff.goto(path+'/'+info['tenant']+'/f/run_scenario')
+    staff.select_option('#scenario-place',value=info['root'])
+    expect(staff.locator('.ap-scenarios [role=alert]')).to_be_visible()
+    expect(staff.locator('.ap-run-form')).to_have_count(0)
+    staff.close()
+
+with tempfile.TemporaryDirectory(prefix='core10-scr-') as tmp:
+    sock = Path(tmp) / 'socket'
+    sock.mkdir()
+    cid, psql = run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_scenario')
+        psql(run_pg.migration_sql(Path('migrations')), db='app_scenario')
+        with subprocess.Popen(['node', 'tests/app-scenarios-screen.test.mjs', str(sock)],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+            try:
+                info = json.loads(server.stdout.readline())
+                with sync_playwright() as engine:
+                    browser = engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'))
+                    exercise(browser, info, psql)
+                    browser.close()
+            finally:
+                server.stdin.close()
+        assert server.returncode == 0
+        print('Scenario browser proof passed')
+    finally:
+        subprocess.run([*run_pg.docker, 'stop', cid], check=True, stdout=subprocess.DEVNULL, env=run_pg.env)
+`], {stdio:['ignore','pipe','inherit']});
+  });
+} else if (process.argv.length>2) {
+  await serve(process.argv[2]);
+}
+
+// Only the disposable, socket-only database created above.
+async function serve(socketDir) {
+  let server;
+  const database='app_scenario';
+  const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-hw5-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
+  assert.equal(hw.b03_hw5_postgres,'pass');
+  const H=await uiHarness('scr',['author','staff'],{socketDir,database});
+  const {admin,w,trust}=H;
+  try {
+    const jwk=trust.publicKeys.keys[0];
+    await admin`INSERT INTO iam.subject_trust_key(issuer,audience,kid,algorithm,public_x,public_y)
+      VALUES(${trust.issuer},'authenticated',${jwk.kid},'ES256',${Buffer.from(jwk.x,'base64url')},${Buffer.from(jwk.y,'base64url')})`;
+    const [place]=await admin`SELECT tenant_id,scope_id FROM rpt.source_snapshot WHERE id=${hw.tests['HW5-06'].observed.read.snapshot_id}`;
+    const {tenant_id:tenant,scope_id:scope}=place;
+    const [root]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${tenant} AND scope_kind='TENANT'`;
+    for (const role of ['author','staff']) {
+      const mid=randomUUID();
+      await admin`INSERT INTO iam.principal VALUES (${H.P[role]},1,now(),now(),${H.S(role)},'ACTIVE')`;
+      await admin`INSERT INTO iam.membership VALUES (${mid},${tenant},1,now(),now(),${H.P[role]},${root.id},now(),NULL,'ACTIVE')`;
+      for (const action of role==='author'?['RunScenario','CreateImpactPreview']:[])
+        await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+          parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+          VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${root.id},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
+    }
+    // Replace provider lookup only. The server and database verify locally signed subjects.
+    const auth={getUser:async jwt=>({data:{user:{
+      id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false
+    }},error:null})};
+    const runtime=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,
+      authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth});
+    server=runtime.app;
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const users={};
+    for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,root:root.id,users}));
+    for await(const _ of process.stdin) break;
+  } finally {
+    server?.close();
+    await Promise.all([admin.end(),w.end()]);
+  }
+}

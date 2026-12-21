@@ -1,0 +1,144 @@
+import {sendAttempt,synthetic} from './app-actions.js';
+
+export const scenarioRead='scenario_runs',scenarioWrite='run_scenario';
+const modes=['UNTRACKED','OPTIONAL','REQUIRED'], dimensions=['LOT','EXPIRY','SERIAL'];
+const facts=['yes','no','unknown'];
+
+export function scenarioInput(dimension,base,trial,cases) {
+  if (!dimensions.includes(dimension) || !modes.includes(base) || !modes.includes(trial) ||
+      !cases.length || cases.length>1000 || !cases.every(c=>facts.includes(c.mandatory) && facts.includes(c.evidence))) return null;
+  const value=k=>k==='unknown'?null:k==='yes';
+  return JSON.stringify({dimension,base:{dimension,mode:base},trial:{dimension,mode:trial},
+    cases:cases.map((c,i)=>({case_id:String(i+1),dimension,mandatory:value(c.mandatory),complete_evidence:value(c.evidence)}))});
+}
+
+export function comparableRun(x) {
+  return ['AVAILABLE','PARTIAL'].includes(x?.coverage) &&
+    [x.comparable,x.changed,x.unknown].every(n=>Number.isSafeInteger(n) && n>=0) &&
+    x.comparable>0 && x.changed<=x.comparable && (x.unknown===0)===(x.coverage==='AVAILABLE');
+}
+
+export function scenarioPage(ctx) {
+  const {ws,bar,place,el,info,chip,read,post,active,cache,marker,options,draw,asOfRow,
+    t,num,uuid,stamp,publicName,attempts,op}=ctx;
+  const key=[ws.tenant_id,ws.scope_id,op].join('/');
+  const state=cache.get(key)??{};
+  cache.set(key,state);
+  const here=()=>active() && state===cache.get(key);
+  const writing=op===scenarioWrite;
+  if (options.languagePicker) bar.append(options.languagePicker());
+  const sheet=(...kids)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
+    el('div',{className:'ap-form ap-scenarios'},el('strong',{text:place}),...kids)))];
+  const button=(k,onclick)=>el('button',{className:'ap-button',type:'button',text:t(k),onclick});
+  const warning=k=>el('p',{role:'alert',text:t(k)});
+  const picker=(id,label,items,value,onchange)=>{
+    const select=el('select',{id,required:true},el('option',{value:'',text:t('ap.choose')}),
+      items.map(([value,text])=>el('option',{value,text})));
+    select.value=value??'';
+    select.onchange=()=>onchange(select.value);
+    return el('label',{className:'ap-field'},t(label),select);
+  };
+  const menu=(id,label,values,object,field)=>picker(id,label,values.map(k=>[k,t('ap.sc.'+k)]),object[field],v=>{object[field]=v;});
+  if (!synthetic(marker,ws)) return sheet(chip('BUILT'),t('ap.denied'));
+  async function load(scope) {
+    if (!here() || state.loading) return;
+    Object.assign(state,{scope,loading:true,error:null,list:null,draft:{cases:[{}]}});
+    try {
+      if (!scope) {
+        const choices=new Map([[ws.scope_id,place]]);
+        const {rows}=await read(ws,'work_context');
+        for (const x of rows) if (['CURRENT','PLACE'].includes(x.kind) && uuid.test(x.scope_id) && x.scope_kind!=='LOCATION') {
+          const label=publicName(x.label?.split(' · ')[0]);
+          if (label) choices.set(x.scope_id,label);
+        }
+        state.choices=choices;
+        return;
+      }
+      const target={...ws,scope_id:scope};
+      const catalog=await read(target,'catalog');
+      if (catalog.ops?.[scenarioRead]?.outcome!=='SUPPORTED') {state.error='ap.denied';return;}
+      if (writing) {
+        const action=catalog.ops[op];
+        if (action?.kind!=='command' || action.outcome!=='SUPPORTED' || action.action!=='RunScenario' ||
+            !catalog.screens?.scenarios?.ops?.includes(op) || catalog.ops.my_authority?.outcome!=='SUPPORTED') {
+          state.error='ap.sc.off';return;
+        }
+        const grants=await read(target,'my_authority',{actions:[action.action]});
+        if (!grants.rows.some(g=>g.action_key===action.action && g.allowed===true)) {state.error='ap.denied';return;}
+      }
+      const list=await read(target,scenarioRead);
+      if (!Array.isArray(list.rows) || !Array.isArray(list.models) || typeof list.complete!=='boolean' ||
+          !Number.isFinite(Date.parse(list.as_of))) throw Error();
+      state.list=list;
+    } catch(e) {state.error=e?.failure?.failed===403?'ap.denied':'ws.err.unavailable';}
+    finally {state.loading=false;if (here()) draw();}
+  }
+  const refresh=()=>{void load(state.scope);draw();};
+  async function submit() {
+    if (!here() || !state.pending || state.loading || options.offline?.()) return;
+    const pending=state.pending, target={...ws,scope_id:state.scope};
+    state.loading=true;
+    draw();
+    try {
+      if (!pending.receipt) {
+        const attempt={};
+        const reply=await sendAttempt(attempt,post,op,target,pending.input,attempts);
+        if (attempt.result!=='ap.saved') {
+          pending.error=reply?.status===403?'ap.denied':!reply?.status || reply.status>=500 || reply.status===200?'ap.sc.retry':'ap.sc.invalid';
+          return;
+        }
+        pending.receipt=reply.body.receipt;
+        cache.delete([ws.tenant_id,ws.scope_id,scenarioRead].join('/'));
+        if (!here() && ctx.historyOpen()) draw();
+      }
+      const list=await read(target,scenarioRead);
+      const {receipt:r,input}=pending;
+      pending.row=list.rows.find(x=>x.scope_id===state.scope && uuid.test(r.run_id) && x.run_id===r.run_id &&
+        x.scenario_key===input.scenario_key && x.formula_version_id===input.formula_version_id && x.coverage===r.coverage &&
+        ['changed','unknown','comparable'].every(k=>x[k]===r[k]) && Number.isFinite(Date.parse(x.recorded_at)));
+      if (!pending.row) pending.error='ap.sc.wait';
+    } catch {pending.error=pending.receipt?'ap.sc.wait':'ap.sc.retry';}
+    finally {state.loading=false;if (here()) draw();}
+  }
+  const card=x=>el('article',{className:'ap-card ap-run'},el('strong',{text:stamp(x.recorded_at)}),
+    comparableRun(x)?el('p',{text:t('ap.sc.counts',{changed:num(x.changed),known:num(x.comparable),unknown:num(x.unknown)})}):t('ap.sc.none'),
+    info(x.run_id));
+  if (!state.choices && !state.loading && !state.error) void load(null);
+  if (state.loading) return sheet(el('p',{role:'status',text:t('ap.loading')}));
+  if (!state.choices) return sheet(warning(state.error),button('ap.retry',refresh));
+  if (state.pending) {
+    const {receipt,row,error}=state.pending;
+    const reset=button('ap.read.scenario_runs',()=>{state.pending=null;refresh();});
+    return sheet(state.choices.get(state.scope),row?card(row):warning(error),
+      receipt?info(receipt.run_id):null,!row && (receipt || error==='ap.sc.retry')?button('ap.retry',submit):null,
+      error==='ap.sc.retry'?null:reset);
+  }
+  const head=[picker('scenario-place','ap.currentScope',[...state.choices],state.scope,v=>{void load(v);draw();})];
+  if (!state.scope) return sheet(...head);
+  if (!state.list) return sheet(...head,warning(state.error),button('ap.retry',refresh));
+  const list=state.list;
+  head.push(chip('LIVE'),asOfRow(new Date(list.as_of),refresh),list.complete?null:t('ap.list.bound'));
+  const rows=list.rows.filter(x=>x.scope_id===state.scope && uuid.test(x.run_id) && Number.isFinite(Date.parse(x.recorded_at)));
+  if (!writing) return sheet(...head,...(rows.length?rows.map(card):[t('ap.empty')]));
+  const models=list.models.filter(x=>uuid.test(x.formula_version_id) && Number.isFinite(Date.parse(x.effective_from)));
+  if (!models.length) return sheet(...head,t('ap.sc.noModel'));
+  const d=state.draft;
+  const form=el('form',{className:'ap-form ap-run-form'},
+    picker('model','ap.sc.model',models.map((x,i)=>[x.formula_version_id,num(i+1)+' · '+stamp(x.effective_from)]),d.model,v=>{d.model=v;}),
+    menu('dimension','ap.sc.dimension',dimensions,d,'dimension'),menu('base','ap.sc.base',modes,d,'base'),
+    menu('trial','ap.sc.trial',modes,d,'trial'),
+    d.cases.map((c,i)=>el('fieldset',{},el('legend',{text:t('ap.sc.case')+' '+num(i+1)}),
+      menu('mandatory-'+i,'ap.sc.mandatory',facts,c,'mandatory'),menu('evidence-'+i,'ap.sc.evidence',facts,c,'evidence'),
+      d.cases.length>1?button('ap.sc.remove',()=>{d.cases.splice(i,1);draw();}):null)),
+    d.cases.length<1000?button('ap.sc.add',()=>{d.cases.push({});draw();}):null,
+    el('p',{text:t('ap.sc.note')}),el('button',{type:'submit',className:'ap-button',text:t('ap.design.RunScenario'),disabled:!!options.offline?.()}));
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const model_input=scenarioInput(d.dimension,d.base,d.trial,d.cases);
+    if (!model_input || !models.some(x=>x.formula_version_id===d.model) || !here() || !form.isConnected ||
+        state.pending || state.loading || options.offline?.()) return;
+    state.pending={input:{scenario_key:crypto.randomUUID(),formula_version_id:d.model,model_input}};
+    void submit();
+  };
+  return sheet(...head,form);
+}
