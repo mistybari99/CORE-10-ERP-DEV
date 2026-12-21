@@ -418,7 +418,7 @@ export function listRows(rows, r) {
       if (r.business) return row.id === r.business || (row.kind === 'SITE' && row.parent_id === r.business);
       return row.kind !== 'PROFILE' && row.kind !== 'EVIDENCE';
     }
-    if (r.op === 'my_requests') return row.kind === 'MINE';
+    if (r.op === 'my_requests') return row.kind === 'MINE' || (r.screen==='O07' && row.kind==='LAPSED' && row.window_passed===true);
     return true;
   });
 }
@@ -1336,7 +1336,7 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
-      if (r.op === 'reviews' && row.valid_until)
+      if (['reviews','my_requests'].includes(r.op) && row.valid_until)
         add('valid_until',formatAsOf(new Date(row.valid_until),prof(),'numeric'));
       if (r.op === 'profile' && row.kind==='PLAN') {
         const profileRow = part.rows.find(x=>x.kind==='PROFILE' && x.id===row.profile_version_id);
@@ -1522,6 +1522,17 @@ export function mountApp(root, options = {}) {
             row.kind==='ENTITY' && /^[A-Z]{3}$/.test(row.currency ?? '') ? el('strong',{text:row.currency}) : null,
             info([row.label,site && row.code,row.id].filter(Boolean).join(' · ')),
             ops.length && UUID.test(base.business ?? '') && (!site || UUID.test(row.id ?? '')) ? taskRows(catalog,base,ops) : null));
+        }
+        if (r.op==='my_requests') {
+          const ops = [];
+          if (row.kind==='MINE' && row.can_withdraw===true) ops.push('withdraw_request');
+          if (row.window_passed===true && (row.kind==='LAPSED' || row.can_withdraw===true)) ops.push('expire_request');
+          const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
+          return el('li',{className:'ap-request'},el('article',{className:'ap-card'},
+            el('strong',{text:task ? opLabel(task) : t(row.kind==='LAPSED' ? 'ws.op.expire_request' : 'ws.screen.requests')}),
+            details(row),info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
+            el('div',{className:'ap-review-actions'},ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
+              .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op==='reviews' && row.kind==='REQUEST') {
           const actions = ['review_approve','review_reject','review_return','review_acknowledge']
@@ -2045,7 +2056,7 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['suspend_tenant','resume_tenant','define_attribute_reference',
+    const heldControl = meta?.outcome === 'HELD' && ['return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
       'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
@@ -2117,6 +2128,9 @@ export function mountApp(root, options = {}) {
       const bar = surface.querySelector('.ap-bar');
       if (bar) bar.after(banner); else surface.prepend(banner);
     }
+    if (data && renderedWorkspace && r.screen==='O07' && !synthetic(data.markers.get(renderedWorkspace.tenant_id),renderedWorkspace))
+      (root.querySelector('.ap-sheet') ?? root.querySelector('.ap-page')).prepend(
+        el('strong',{className:'ap-env',role:'note','data-environment':'UNVERIFIED',text:t('ws.envUnverified')}));
     root.lang = lang.lang;
     if (focusSearch) {
       focusSearch = false;
