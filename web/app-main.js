@@ -1366,6 +1366,12 @@ export function mountApp(root, options = {}) {
         return safe(row.item_label) || t('ap.itemRule');
       }
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
+      if (r.op==='b04_books') {
+        if (row.kind==='APPROVAL') return label('ws.moneyStep.'+row.action_key,t('ws.approvals'));
+        if (row.kind==='PERIOD') return safe(row.label?.split(' · ')[0]) || opLabel(r.op);
+        if (row.kind==='ACCOUNT') return safe(row.label) || label('ws.value.'+row.account_kind,opLabel(r.op));
+        if (['CHART','PLAN'].includes(row.kind)) return t('ws.moneyStep.PublishChartOfAccounts');
+      }
       if (r.op==='treasury') {
         if (row.kind==='BUDGET') {
           const [company,period] = (row.label ?? '').split(' · ');
@@ -1429,6 +1435,11 @@ export function mountApp(root, options = {}) {
       }
       for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
         if (!['support','devices','treasury'].includes(r.op) && row[k]) add(k, formatDay(row[k], prof()));
+      if (r.op==='b04_books') {
+        for (const k of ['used','mine']) if (typeof row[k]==='boolean') add(k,t(row[k]?'ws.yes':'ws.no'));
+        if (/^[A-Z]{3}$/.test(row.currency ?? '')) add('currency',row.currency);
+        if (typeof row.revision==='string' && /^\d+$/.test(row.revision)) add('revision',digits(row.revision));
+      }
       if (r.op==='treasury') {
         add('headroom',amountText(row.headroom,row.currency,profile==='BN'));
         if (row.version != null && Number.isSafeInteger(Number(row.version))) add('version',num(Number(row.version)));
@@ -1579,6 +1590,14 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='b04_books') {
+          const ops = ['b04_request_chart_approval','b04_define_fiscal_period','b04_publish_chart_of_accounts'].filter(op=>
+            UUID.test(row.id ?? '') && actionPlan(op,registry?.operations?.[op],catalog,data.markers.get(ws.tenant_id),ws)?.context?.[1](row));
+          return el('li',{'data-kind':row.kind},el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.label,row.id,row.action_key,row.starts_on,row.ends_on].filter(Boolean).join(' · ')),
+            ops.map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op)))));
         }
         if (r.op==='duplicates') {
           const saved = receipts.get(row.id);

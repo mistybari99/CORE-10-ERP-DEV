@@ -107,7 +107,7 @@ export function eligibleRows(plan, data, route) {
   const [read, accept] = plan.context;
   return (data[read] ?? []).filter(row => {
     if (!accept(row)) return false;
-    if ((route.op==='preview_activation' || read==='treasury' || read==='reviews' || read==='roles' || read==='devices' || read==='work_context' || read==='my_requests' || read==='forms' || read==='duplicates') && route.record && row.id!==route.record) return false;
+    if ((route.op==='preview_activation' || read==='b04_books' || read==='treasury' || read==='reviews' || read==='roles' || read==='devices' || read==='work_context' || read==='my_requests' || read==='forms' || read==='duplicates') && route.record && row.id!==route.record) return false;
     if (read === 'hierarchy' && row.kind === 'SITE')
       return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
     if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
@@ -343,7 +343,7 @@ export function actionSheet(ctx) {
     context.append(comparison);
     target.addEventListener('change', renderFields);
     const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
-    const pinned = route.record && ['treasury','roles','devices','work_context','reviews','my_requests','forms','duplicates'].includes(plan.context[0]);
+    const pinned = route.record && ['b04_books','treasury','roles','devices','work_context','reviews','my_requests','forms','duplicates'].includes(plan.context[0]);
     const selfDevice = op==='enroll_device';
     if (targets.length===1 && (pinned || selfDevice || fixedSite || (op==='preview_activation' && route.record))) {
       target.value = '0';
