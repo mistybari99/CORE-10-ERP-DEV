@@ -67,7 +67,7 @@ export const MENU = [
   ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute', ''],
   ['B11', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute b04_approve_supplier_qualification', ''],
   ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
-  ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence', ''],
+  ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence offline_replay', ''],
   ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
   ['B15', 'Buying', 'b04_record_purchase_request', ''],
   ['B16', 'Buying', 'b04_publish_rfq b04_record_supplier_quote', ''],
@@ -732,6 +732,8 @@ export function mountApp(root, options = {}) {
   const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
     ? t('ap.unit.'+unit) : publicName(unit);
   const publicName = name => readableName(name,profile === 'BN',actionNames);
+  const paperName = row => row.form_name==='synthetic-goods-received-v1' ? t('ap.goodsForm')
+    : publicName(row.form_name)?.replaceAll('-',' ') || t('ws.screen.forms');
   const displayName = (name, fallback = 'ap.task') => publicName(name) || t(fallback);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
   // A workspace has no reliable role flag. A refused read cannot establish missing membership.
@@ -1310,6 +1312,14 @@ export function mountApp(root, options = {}) {
       return digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to;
     };
     const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
+    const factList = facts => el('ul',{className:'ap-facts'},(Array.isArray(facts) ? facts : []).flatMap(f=>{
+      if (!f || f.sensitive || f.kind==='REFERENCE') return [];
+      const title = label('ws.formLabel.'+f.label_key,label('ws.factKind.'+f.kind,t('ap.task')));
+      const value = f.kind==='BOOLEAN' ? (f.value==='true' ? t('ws.yes') : f.value==='false' ? t('ws.no') : null)
+        : f.kind==='DATETIME' && Number.isFinite(Date.parse(f.value)) ? formatAsOf(new Date(f.value),prof(),'numeric')
+        : f.kind==='DATE' ? formatDay(f.value,prof()) : safe(f.value);
+      return [el('li',{text:title+': '+(value || t('ap.empty'))})];
+    }));
     const title = row => {
       if (r.op === 'profile' && row.kind==='PLAN') {
         const business = part.rows.find(x=>x.kind==='BUSINESS' && x.id===row.business_id);
@@ -1317,6 +1327,7 @@ export function mountApp(root, options = {}) {
       }
       if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
+      if (r.op==='forms') return row.kind==='FORM' ? paperName(row) : safe(row.origin_id) || t('ws.captureList');
       if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
         label('ws.value.'+row.scope_kind,t('ws.places'));
       if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') :
@@ -1505,6 +1516,22 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='forms') {
+          const form = row.kind==='FORM';
+          const fields = form && Array.isArray(row.fields) ? row.fields : [];
+          const ref = form ? row.form_name+' · r'+row.revision : row.origin_id;
+          return el('li',{className:'ap-paper'},el('article',{className:'ap-card'},
+            el('strong',{text:title(row)}),
+            form ? el('small',{text:t('ws.field.version')+' '+num(row.revision)}) : null,
+            form ? el('ul',{className:'ap-facts'},fields.map(f=>el('li',{text:f.sensitive!==false ? t('ws.factSensitive') :
+              label('ws.formLabel.'+f.label_key,label('ws.factKind.'+f.kind,t('ap.task'))) + (f.required ? '' : ' · '+t('ws.optional'))})))
+              : factList(row.facts),
+            row.capture_state ? el('p',{text:label('ws.value.'+row.capture_state,t('ap.empty'))}) : null,
+            row.occurred_at ? el('p',{text:formatAsOf(new Date(row.occurred_at),prof(),'numeric')}) : null,
+            info([ref,row.id].filter(Boolean).join(' · ')),
+            form && row.can_capture===true && row.in_force===true && UUID.test(row.id ?? '') && opState(catalog,'capture_occurrence')
+              ? link({...r,op:'capture_occurrence',record:row.id},'ap-button',opLabel('capture_occurrence')) : null));
         }
         if (r.op==='parties') return el('li',{className:'ap-party'},el('article',{className:'ap-card'},
           UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
@@ -1918,7 +1945,7 @@ export function mountApp(root, options = {}) {
     }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+      const name = row.kind==='FORM' ? paperName(row) : row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
@@ -2098,7 +2125,7 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['register_item_variant','register_item_alias','retire_master_identity',
+    const heldControl = meta?.outcome === 'HELD' && ['publish_form_version','capture_with_evidence','offline_replay','register_item_variant','register_item_alias','retire_master_identity',
       'publish_unit','register_barcode_scheme','register_barcode_pack','register_barcode_variant','register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
       'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
       'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);

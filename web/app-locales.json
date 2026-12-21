@@ -8939,6 +8939,13 @@
    "BN": "অন্য মান",
    "ENG_BNG": "অন্য Value"
   },
+  "ap.goodsForm": {
+   "type": "label",
+   "terms": [],
+   "EN": "Goods received",
+   "BN": "পণ্য গ্রহণের ফর্ম",
+   "ENG_BNG": "Goods গ্রহণের Form"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],
