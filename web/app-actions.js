@@ -309,6 +309,7 @@ export function actionSheet(ctx) {
     target.addEventListener('change', renderFields);
     if ((op==='preview_activation' || plan.context===review) && route.record && targets.length===1) {
       target.value = '0';
+      if (pinnedReview) target.disabled = true;
       target.dispatchEvent(new Event('change'));
     }
   }

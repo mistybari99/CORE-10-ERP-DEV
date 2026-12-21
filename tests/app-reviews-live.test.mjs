@@ -84,6 +84,7 @@ def exercise(info,browser,count):
                 assert action.get_attribute('href').endswith('/'+op+'/'+request['request_id'])
                 action.click()
                 expect(p.locator('.ap-sheet form select')).to_have_value('0')
+                expect(p.locator('.ap-sheet form select')).to_be_disabled()
                 if op=='review_reject': expect(p.locator('#ap-input-confirm')).to_have_count(1)
                 layout(p,lang)
                 p.goto(base+'reviews')
