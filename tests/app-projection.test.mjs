@@ -149,8 +149,20 @@ async function exercise(socketDir,database){
     assert.ok(picked.body.rows.every(r=>r.scope_id===place.scope_id&&r.label&&r.scope_kind==='BUSINESS'));
     const choice=picked.body.rows.find(r=>r.projection_key===query.projection_key);
     assert.ok(choice.dimension);
-    assert.deepEqual(Object.keys(choice).sort(),['dimension','label','projection_key','revision','scope_id','scope_kind']);
+    assert.deepEqual(Object.keys(choice).sort(),['dimension','label','projection_key','published_at','revision','scope_id','scope_kind']);
     assert.equal((await submit('nob',{projection_key:choice.projection_key},{scope_id:choice.scope_id})).status,200);
+    // A new revision of the same key must supersede its old snapshot watermark.
+    const forKey=report=>report.rows.filter(r=>r.projection_key===input.report_key);
+    assert.equal(forKey(picked.body)[0].published_at,row.published_at);
+    const next=await call('publisher',write,{...input,expected_revision:1},{idempotency_key:'publish-two'});
+    assert.equal(next.body.status,'COMMITTED',JSON.stringify(next.body));
+    const revised=forKey((await call('nob',choices,{},root)).body);
+    assert.equal(revised.length,1);
+    assert.equal(revised[0].revision,2);
+    const [proof]=await admin`SELECT created_at=${revised[0].published_at}::timestamptz AS exact,
+        created_at>${row.published_at}::timestamptz AS newer FROM rpt.report_definition
+      WHERE tenant_id=${place.tenant_id} AND scope_id=${place.scope_id} AND id=${next.body.receipt.report_definition_id}`;
+    assert.ok(proof.exact&&proof.newer);
     assert.equal((await call('nob',read,{})).status,403);
     assert.equal((await call('nob',choices,{},{tenant_id:randomUUID()})).status,403);
     assert.equal((await call('nob',choices,{},{scope_id:randomUUID()})).status,403);

@@ -26,7 +26,7 @@ BEGIN
           AND EXISTS (SELECT FROM iam.resolve_scope_fact(p_subject,p_tenant,s.id,'ReadScopedProjection') f
                       WHERE f.fact IN ('ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT'))
     ), latest AS (
-        SELECT DISTINCT ON (r.scope_id,r.report_key) r.scope_id,r.report_key,r.revision,
+        SELECT DISTINCT ON (r.scope_id,r.report_key) r.scope_id,r.report_key,r.revision,r.created_at,
                r.definition->>'dimension_key' AS dimension
         FROM rpt.report_definition r JOIN allowed a ON a.id=r.scope_id
         WHERE r.tenant_id=p_tenant AND r.state='PUBLISHED' AND r.created_at<=stamp
@@ -39,7 +39,7 @@ BEGIN
           WHEN 'SITE' THEN (SELECT s.name FROM org.site s WHERE s.tenant_id=p_tenant AND s.id=a.site_id)
           WHEN 'LOCATION' THEN (SELECT l.location_code FROM org.location l WHERE l.tenant_id=p_tenant AND l.id=a.location_id)
           ELSE 'TENANT' END,
-        'projection_key',r.report_key,'dimension',r.dimension,'revision',r.revision)
+        'projection_key',r.report_key,'dimension',r.dimension,'revision',r.revision,'published_at',r.created_at)
         ORDER BY r.scope_id,r.report_key) INTO result
       FROM latest r JOIN allowed a ON a.id=r.scope_id;
     IF result IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
