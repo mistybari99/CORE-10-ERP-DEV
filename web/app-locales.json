@@ -10805,6 +10805,69 @@
    "BN": "মেয়াদ শেষ হবে",
    "EN": "Expires",
    "ENG_BNG": "Expires"
+  },
+  "ap.read.tracking_versions": {
+   "type": "label",
+   "terms": [],
+   "BN": "তথ্য রাখার নিয়মের ইতিহাস",
+   "EN": "Tracking rule history",
+   "ENG_BNG": "Tracking rule history"
+  },
+  "ap.read.enable_tracking_synthetic": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার নিয়ম প্রয়োগ করুন",
+   "EN": "Apply test tracking rule",
+   "ENG_BNG": "Apply test tracking rule"
+  },
+  "ap.sc.changed": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রস্তাব বা নিয়ম বদলেছে। তালিকা আবার দেখুন।",
+   "EN": "The proposal or rule changed. Reload the list.",
+   "ENG_BNG": "The proposal or rule changed. Reload the list."
+  },
+  "ap.sc.version": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংস্করণ",
+   "EN": "Version",
+   "ENG_BNG": "Version"
+  },
+  "ap.sc.trackingNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই সেশনে আগে পুরো প্রভাব যাচাই করুন। প্রস্তাবের সময় ও মেয়াদ বাকি থাকতে হবে।",
+   "EN": "Complete an impact preview in this session before it expires and before the proposed start.",
+   "ENG_BNG": "Complete an impact preview in this session before it expires and before the proposed start."
+  },
+  "ap.sc.target": {
+   "type": "label",
+   "terms": [],
+   "BN": "যাচাই করা প্রস্তাব",
+   "EN": "Verified proposal",
+   "ENG_BNG": "Verified proposal"
+  },
+  "ap.sc.help.target": {
+   "type": "label",
+   "terms": [],
+   "BN": "তথ্যের ধরন, নিয়ম ও শুরুর সময় মিলিয়ে বাছুন।",
+   "EN": "Check the category, mode and start time before selecting.",
+   "ENG_BNG": "Check the category, mode and start time before selecting."
+  },
+  "ap.sc.applyNote": {
+   "type": "label",
+   "terms": [],
+   "BN": "এতে নির্বাচিত জায়গার পরীক্ষামূলক নিয়ম বদলাবে।",
+   "EN": "This changes the test tracking rule for this place.",
+   "ENG_BNG": "This changes the test tracking rule for this place."
+  },
+  "ap.sc.serverPreview": {
+   "type": "label",
+   "terms": [],
+   "BN": "একই প্রস্তাবের জন্য সার্ভার অন্য একটি যাচাই ব্যবহার করেছে।",
+   "EN": "The server used a different preview for this same proposal.",
+   "ENG_BNG": "The server used a different preview for this same proposal."
   }
  }
 }

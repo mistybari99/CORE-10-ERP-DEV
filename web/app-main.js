@@ -1,4 +1,4 @@
-import {scenarioPage,scenarioRead,scenarioWrite,impactRead,impactWrite} from './app-scenarios.js';
+import {scenarioPage,scenarioRead,scenarioWrite,impactRead,impactWrite,trackingRead,trackingWrite} from './app-scenarios.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -278,6 +278,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (['O16','O27'].includes(row.id)) {ops.add(trackingRead);ops.add(trackingWrite);}
   if (row.id==='O27') {ops.add(scenarioRead);ops.add(impactRead);}
   if (['O16','B06','B10','B11'].includes(row.id))
     ops.add(opState(catalog,'master_attributes')==='LIVE' ? 'master_attributes' : 'publish_master_attribute');
@@ -2106,11 +2107,11 @@ export function mountApp(root, options = {}) {
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
-    if (b && [scenarioRead,scenarioWrite,impactRead,impactWrite].includes(r.op)) {
+    if (b && [scenarioRead,scenarioWrite,impactRead,impactWrite,trackingRead,trackingWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
-      return scenarioPage({ws,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+      return scenarioPage({ws,bar,place,el,info,chip,read,business:r.business,targets:data.trackingTargets ??= new Map(),post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
-        dhakaInstant,historyOpen:()=>owner===data && [scenarioRead,impactRead].includes(parseRoute(location.hash).op),
+        dhakaInstant,historyOpen:()=>owner===data && [scenarioRead,impactRead,trackingRead,trackingWrite,impactWrite].includes(parseRoute(location.hash).op),
         cache:data.scenarios ??= new Map(),marker:data.markers.get(ws.tenant_id),attempts,op:r.op,
         options,draw,asOfRow,t,num,uuid:UUID,publicName,stamp:value=>formatAsOf(new Date(value),prof(),'numeric')});
     }
