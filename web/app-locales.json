@@ -10471,6 +10471,126 @@
    "BN": "প্রমাণ",
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
+  },
+  "ap.read.read_scoped_projection": {
+   "type": "label",
+   "terms": [],
+   "BN": "জায়গা অনুযায়ী রিপোর্ট",
+   "EN": "Report by place",
+   "ENG_BNG": "Report by place"
+  },
+  "ap.projChanged": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের সংস্করণ নিশ্চিত হয়নি। তালিকা আবার দেখুন।",
+   "EN": "Report version unconfirmed. Reload the list.",
+   "ENG_BNG": "Report version নিশ্চিত হয়নি। তালিকা আবার দেখুন।"
+  },
+  "ap.projNames": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গার রিপোর্ট বাছার তালিকা এখনো পাওয়া যায়নি।",
+   "EN": "The report list for this place is unavailable.",
+   "ENG_BNG": "The report list for this place is unavailable."
+  },
+  "ap.projVersion": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংস্করণ",
+   "EN": "Version",
+   "ENG_BNG": "Version"
+  },
+  "ap.projReport": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকাশিত রিপোর্ট",
+   "EN": "Published report",
+   "ENG_BNG": "Published report"
+  },
+  "ap.proj.COMPLETE": {
+   "type": "label",
+   "terms": [],
+   "BN": "সব তথ্য পাওয়া গেছে",
+   "EN": "Full coverage",
+   "ENG_BNG": "Full coverage"
+  },
+  "ap.proj.PARTIAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "কিছু তথ্য পাওয়া গেছে",
+   "EN": "Partial coverage",
+   "ENG_BNG": "Partial coverage"
+  },
+  "ap.proj.UNKNOWN": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফল জানা যায়নি",
+   "EN": "Result unknown",
+   "ENG_BNG": "Result unknown"
+  },
+  "ap.proj.NO_METRIC_DEFINITION": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের হিসাব নির্ধারিত হয়নি।",
+   "EN": "No report definition is available.",
+   "ENG_BNG": "No report definition is available."
+  },
+  "ap.proj.NO_SNAPSHOT": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের ফল এখনো তৈরি হয়নি।",
+   "EN": "No result has been prepared yet.",
+   "ENG_BNG": "No result has been prepared yet."
+  },
+  "ap.proj.TRACKING_MANDATORY_SOURCE_ABSENT": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রয়োজনীয় উৎসের তথ্য নেই।",
+   "EN": "A required source is missing.",
+   "ENG_BNG": "A required source is missing."
+  },
+  "ap.proj.NO_ELIGIBLE_SET": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবে নেওয়ার মতো কোনো তথ্য মেলেনি।",
+   "EN": "No eligible cases were found.",
+   "ENG_BNG": "No eligible cases were found."
+  },
+  "ap.proj.REQUIRED_SOURCE_NOT_COVERED": {
+   "type": "label",
+   "terms": [],
+   "BN": "কিছু তথ্য যাচাই করা যায়নি।",
+   "EN": "Some cases could not be verified.",
+   "ENG_BNG": "Some cases could not be verified."
+  },
+  "ap.projCounts": {
+   "params": {"a":"text","b":"text","c":"text"},
+   "type": "label",
+   "terms": [],
+   "BN": "মোট {b}টির মধ্যে {a}টির তথ্য মিলেছে। অজানা {c}টি।",
+   "EN": "Covered {a} of {b}. Unknown {c}.",
+   "ENG_BNG": "Covered {a} of {b}. Unknown {c}."
+  },
+  "ap.projLot": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যাচের তথ্য",
+   "EN": "Lot tracking",
+   "ENG_BNG": "Lot tracking"
+  },
+  "ap.projExpiry": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদের তথ্য",
+   "EN": "Expiry tracking",
+   "ENG_BNG": "Expiry tracking"
+  },
+  "ap.projSerial": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রমিক নম্বরের তথ্য",
+   "EN": "Serial tracking",
+   "ENG_BNG": "Serial tracking"
   }
  }
 }

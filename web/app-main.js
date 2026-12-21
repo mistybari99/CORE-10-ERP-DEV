@@ -1,3 +1,4 @@
+import {projectionPage,projectionRead} from './app-projections.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -279,6 +280,7 @@ export function screenOps(catalog, row) {
   const ops = new Set(row.ops);
   if (['O16','B06','B10','B11'].includes(row.id))
     ops.add(opState(catalog,'master_attributes')==='LIVE' ? 'master_attributes' : 'publish_master_attribute');
+  if (row.id==='O20') ops.add(projectionRead);
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
@@ -2104,6 +2106,13 @@ export function mountApp(root, options = {}) {
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    if (b && r.op===projectionRead) {
+      const ws=b.workspace, owner=data;
+      return projectionPage({ws,bar,place,el,info,chip,read,
+        active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
+        cache:data.projections ??= new Map(),marker:data.markers.get(ws.tenant_id),
+        options,draw,asOfRow,t,num,uuid:UUID,publicName,stamp:value=>formatAsOf(new Date(value),prof(),'numeric')});
+    }
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
     if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {

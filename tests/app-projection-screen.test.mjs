@@ -1,0 +1,172 @@
+import {screenState} from '../web/app-main.js';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+import {createApp} from '../src/server.ts';
+import {composeRuntime} from '../src/runtime.ts';
+import {projectionResult,currentReport} from '../web/app-projections.js';
+import {randomUUID} from 'node:crypto';
+import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+
+if (process.argv.length===2) test('Scoped coverage refuses wrong scope, inconsistent totals and stale keys',()=>{
+  const op={kind:'read',action:'ReadScopedProjection',outcome:'SUPPORTED'};
+  const menu={id:'O20',ops:[]};
+  assert.equal(screenState({ops:{read_scoped_projection:op}},menu),'LIVE');
+  const row={coverage_state:'PARTIAL',source_watermark:'1797854699997851#0',eligible_count:2,covered_count:1,
+    unknown_count:1,coverage_ratio:{numerator:1,denominator:2}};
+  const body={scope_id:'scope',projection_key:'k',coverage_state:'PARTIAL',reason_key:'REQUIRED_SOURCE_NOT_COVERED',rows:[row],next_cursor:null};
+  const published=new Date(1797854699997).toISOString().replace('.997Z','.997851Z');
+  const result=delta=>projectionResult({...body,...delta},'scope','k',published);
+  const old={scope_id:'scope',report_key:'k',report_definition_id:'one',metric_version_id:'lot',revision:1,published_at:published};
+  const next={...old,report_definition_id:'two',metric_version_id:'expiry',revision:2,published_at:published.replace('851Z','852Z')};
+  assert.ok(!currentReport({rows:[next,old]},'scope',old));
+  assert.ok(currentReport({rows:[next,old]},'scope',next));
+  assert.deepEqual(projectionResult(body,'scope','k',next.published_at),{state:'UNKNOWN',reason:'NO_SNAPSHOT'});
+  assert.equal(result({}).covered,1);
+  assert.equal(result({}).at,1797854699997);
+  for (const delta of [{scope_id:'other'},{projection_key:'bad'},{rows:[]},{rows:[{...row,unknown_count:0}]},
+    {rows:[{...row,eligible_count:'2'}]},{coverage_state:'COMPLETE'}]) assert.equal(result(delta),null);
+  for (const reason_key of ['NO_SNAPSHOT','NO_METRIC_DEFINITION'])
+    assert.deepEqual(result({rows:[],reason_key,coverage_state:'UNKNOWN'}),{state:'UNKNOWN',reason:reason_key});
+});
+if (process.argv.length===2 && CONSOLE_OPS.report_definitions && CONSOLE_OPS.read_scoped_projection) {
+  test('Signed HW5 coverage at the selected business, complete, partial and missing', () => {
+    execFileSync('python3', ['-c', String.raw`
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
+
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, 'ui/tests')
+import run_pg
+
+
+def exercise(browser, info, psql):
+    origin = info['origin']
+
+    def open_page(role):
+        user = info['users'][role]
+        session = json.dumps(dict(access_token=user['token'], token_type='bearer', expires_in=3600,
+                                  expires_at=4102444800, refresh_token='synthetic-not-used',
+                                  user=dict(id=user['subject'], aud='authenticated', app_metadata={},
+                                            user_metadata={}, is_anonymous=False)))
+        page = browser.new_page(locale='en-US')
+        page.set_default_timeout(30000)
+        page.add_init_script(f"localStorage.setItem('core10.auth.{origin}/auth/v1', {json.dumps(session)})")
+        page.add_init_script("localStorage.setItem('core10.language', 'BN')")
+        page.goto(origin + '/#/o/settings/O16')
+        return page
+
+    endpoint=origin+'/api/v1/workspace/'
+    page=open_page('author')
+    page.goto(origin+'/#/o/reports/O20')
+    page.locator('a[href$="/f/read_scoped_projection"]').click()
+    page.select_option('#projection-place',value=info['scope'])
+    result=page.locator('.ap-coverage')
+    def select(tag):
+        page.select_option('#projection-report',value=info['reports'][tag])
+        expect(result).to_be_visible()
+    select('LOT')
+    for lang in ['BN','ENG_BNG','EN']:
+        page.select_option('#ap-form-language',lang)
+        for width in [320,360,390,768,1280]:
+            page.set_viewport_size(dict(width=width,height=850))
+            sheet=page.locator('.ap-sheet')
+            assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+            assert all(x not in sheet.inner_text() for x in [info['scope'],'tracking-coverage','ReadScopedProjection','UTC','COMPLETE'])
+            if os.getenv('APP_SHOTS') and width in (390,1280):
+                page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'projection-{lang}-{width}.png'))
+    expect(result).to_contain_text('Covered 1 of 1')
+    select('EXPIRY')
+    expect(result).to_contain_text('Covered 1 of 2')
+    select('SYNTH')
+    expect(result).to_contain_text('A required source is missing')
+    assert 'Covered' not in result.inner_text()
+    page.route(endpoint+'read_scoped_projection',lambda route:route.fulfill(status=503,json={}),times=1)
+    page.select_option('#projection-report',value=info['reports']['LOT'])
+    expect(page.locator('.ap-projections [role=alert]')).to_be_visible()
+    expect(result).to_have_count(0)
+    page.close()
+    staff=open_page('staff')
+    staff.goto(origin+'/#/o/reports/O20/'+info['tenant']+'/f/read_scoped_projection')
+    staff.select_option('#projection-place',value=info['scope'])
+    expect(staff.locator('.ap-projections [role=alert]')).to_be_visible()
+    expect(staff.locator('#projection-report')).to_have_count(0)
+    staff.close()
+
+with tempfile.TemporaryDirectory(prefix='core10-pscr-') as tmp:
+    sock = Path(tmp) / 'socket'
+    sock.mkdir()
+    cid, psql = run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_report')
+        psql(run_pg.migration_sql(Path('migrations')), db='app_report')
+        with subprocess.Popen(['node', 'tests/app-projection-screen.test.mjs', str(sock)],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+            try:
+                info = json.loads(server.stdout.readline())
+                with sync_playwright() as engine:
+                    browser = engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'))
+                    exercise(browser, info, psql)
+                    browser.close()
+            finally:
+                server.stdin.close()
+        assert server.returncode == 0
+        print('Projection browser proof passed')
+    finally:
+        subprocess.run([*run_pg.docker, 'stop', cid], check=True, stdout=subprocess.DEVNULL, env=run_pg.env)
+`], {stdio:['ignore','pipe','inherit']});
+  });
+} else if (process.argv.length>2) {
+  await serve(process.argv[2]);
+}
+
+// Only the disposable, socket-only database created above.
+async function serve(socketDir) {
+  let server;
+  const database='app_report';
+  const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-hw5-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
+  assert.equal(hw.b03_hw5_postgres,'pass');
+  const H=await uiHarness('pscr',['author','staff'],{socketDir,database});
+  const {admin,w,trust}=H;
+  try {
+    const jwk=trust.publicKeys.keys[0];
+    await admin`INSERT INTO iam.subject_trust_key(issuer,audience,kid,algorithm,public_x,public_y)
+      VALUES(${trust.issuer},'authenticated',${jwk.kid},'ES256',${Buffer.from(jwk.x,'base64url')},${Buffer.from(jwk.y,'base64url')})`;
+    const [place]=await admin`SELECT tenant_id,scope_id FROM rpt.source_snapshot WHERE id=${hw.tests['HW5-06'].observed.read.snapshot_id}`;
+    const {tenant_id:tenant,scope_id:scope}=place;
+    const [root]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${tenant} AND scope_kind='TENANT'`;
+    const rows=await admin`SELECT id,report_key FROM rpt.report_definition WHERE tenant_id=${tenant} AND scope_id=${scope}`;
+    const reports=Object.fromEntries(rows.map(x=>[x.report_key.split('-').at(-1),x.id]));
+    for (const role of ['author','staff']) {
+      const mid=randomUUID();
+      await admin`INSERT INTO iam.principal VALUES (${H.P[role]},1,now(),now(),${H.S(role)},'ACTIVE')`;
+      await admin`INSERT INTO iam.membership VALUES (${mid},${tenant},1,now(),now(),${H.P[role]},${root.id},now(),NULL,'ACTIVE')`;
+      for (const action of role==='author'?['SwitchContext','ReadScopedProjection','PublishReport']:['SwitchContext'])
+        await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+          parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+          VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${scope},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
+    }
+    // Replace provider lookup only. The server and database verify locally signed subjects.
+    const auth={getUser:async jwt=>({data:{user:{
+      id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false
+    }},error:null})};
+    const runtime=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,
+      authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth});
+    server=runtime.app;
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const users={};
+    for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users}));
+    for await(const _ of process.stdin) break;
+  } finally {
+    server?.close();
+    await Promise.all([admin.end(),w.end()]);
+  }
+}
