@@ -1,3 +1,4 @@
+import {OPENING_R1_OPS,validOpeningMappings} from './ops-opening-r1.ts';
 import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 // Workspace console route (UI thread, ui/workspace; LOCAL CANDIDATE, unreviewed): POST /api/v1/workspace/<op>.
 // It exists only when a server wires in trusted dependencies (createApp(..., {workspaceConsole})); the default server keeps every /api/v1
@@ -9,7 +10,7 @@ import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
-type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|'intent_text'|'expiry'|'source_description'|'evidence_bytes'|readonly string[];
+type Rule='uuid'|'uuid?'|'key'|'key?'|'text'|'text?'|'date'|'instant'|'instant?'|'decimal'|'decimal?'|'int'|'int?'|'bool'|'uuid[]'|'key[]'|'text[]?'|'values'|'hash'|'selectors'|'as_of'|'intent_text'|'expiry'|'opening_mappings'|'source_description'|'evidence_bytes'|readonly string[];
 export interface OpSpec{readonly kind:'read'|'command';readonly outcome:Outcome;readonly action?:string;readonly reason?:string;readonly requiresRead?:string;readonly fields:Readonly<Record<string,Rule>>}
 const R=(fields:Record<string,Rule>={},action?:string):OpSpec=>({kind:'read',outcome:'SUPPORTED',fields,...(action?{action}:{})});
 const C=(action:string,fields:Record<string,Rule>):OpSpec=>({kind:'command',outcome:'SUPPORTED',action,fields});
@@ -101,6 +102,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   resolve_duplicate_distinct:H('ResolveDuplicate','DEDUP_DECISION_NOT_PROVEN'),
   ...EVIDENCE_OPS,
   ...ARTIFACT_OPS,
+  ...OPENING_R1_OPS,
   openings:R(),
   stage_opening:H('StageOpening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),
   approve_opening:H('ApproveOpening','OPENING_POSTING_HELD'),
@@ -290,6 +292,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   rule_evidence:{group:'B03',read:'rule_evidence',authority:['RegisterRuleDefinitionEvidence'],ops:{register_rule_definition_evidence:[]}},
   opening_evidence:{group:'B03',read:'opening_evidence',authority:['RegisterOpeningSourceEvidence'],ops:{register_opening_source_evidence:[]}},
   evidence:{group:'B03',read:'evidence_intents',authority:['OpenEvidenceIntent'],ops:{open_evidence_intent:[]}},
+  opening_staging:{group:'B03',read:'opening_staging',authority:['StageOpeningR1'],ops:{stage_opening_r1:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
@@ -406,6 +409,7 @@ function check(rule:Rule,v:unknown):boolean{
   switch((rule as string).replace('?','')){
     case 'uuid':return isUuid(v);
     case 'intent_text':return typeof v==='string'&&v.trim().length>0&&[...v].length<=160&&!v.includes('\0');
+    case 'opening_mappings':return validOpeningMappings(v);
     case 'source_description':return typeof v==='string'&&v.length>0&&v.length<=8000&&[...v].length<=4000&&!v.includes('\0');
     case 'evidence_bytes':return typeof v==='string'&&v.length>0&&v.length<=1398104&&v.length%4===0&&
       /^[A-Za-z0-9+/]+={0,2}$/.test(v);

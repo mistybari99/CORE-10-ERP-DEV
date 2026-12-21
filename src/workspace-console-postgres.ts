@@ -102,6 +102,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'OPENING_IMPORT') AS report`).report,
   evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  opening_staging:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)??null}::uuid) AS report`).report,
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
@@ -130,6 +132,14 @@ const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
   return {...row,state:'QUARANTINED'};
 };
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  stage_opening_r1:async({q,s,t,sc,i,k})=>{
+    const artifact_id=(i.artifact_id as string|undefined)?.toLowerCase();
+    await q`SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${artifact_id??null}::uuid)`;
+    const row_mapping={template_version_id:(i.template_version_id as string|undefined)?.toLowerCase(),header_row:1,
+      source_timezone:i.source_timezone,blank_policy:i.blank_policy,mappings:i.mappings};
+    return one(await q<Record<string,unknown>[]>`
+      SELECT * FROM api.stage_opening(${s},${t}::uuid,${json(q,{artifact_id,as_of:i.as_of,source_hash:i.source_hash,row_mapping})}::jsonb,${k})`);
+  },
   register_rule_definition_evidence:registerEvidence(false),
   register_opening_source_evidence:registerEvidence(true),
   open_evidence_intent:async({q,s,t,sc,i,k})=>{
@@ -275,6 +285,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   register_rule_definition_evidence:['api.register_evidence_artifact'],register_opening_source_evidence:['api.register_evidence_artifact'],
   evidence_intents:['api.ui_evidence_intents'],
   open_evidence_intent:['api.open_evidence_intent'],
+  opening_staging:['api.ui_opening_staging'],stage_opening_r1:['api.ui_opening_staging','api.stage_opening'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],

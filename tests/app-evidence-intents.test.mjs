@@ -103,7 +103,7 @@ async function exercise(socketDir,database) {
     const {createHash,randomUUID}=await import('node:crypto');
     const digest=body=>createHash('sha256').update(body).digest('hex');
     const document=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'Synthetic',
-      header:[{column:'code',kind:'KEY'}],rows:[['SYNTH']]});
+      header:[{column:'code',kind:'KEY'}],rows:[['SYNTH'],['']]});
     const opening={...input,target_digest:digest(document),intent_kind:'OPENING_IMPORT',intent_key:key('opening'),target_key:'opening_batch'};
     const request={idempotency_key:key('import')};
     assert.notEqual((await call('author',write,opening,request)).status,200);
@@ -172,6 +172,53 @@ async function exercise(socketDir,database) {
       }
       assert.equal((await call('outsider',list,{},place)).status,403);
     }
+    const stage='stage_opening_r1',staged='opening_staging';
+    const allowed=await call('maker','grant_authority_below_root',{subject_id:H.P.author,place_id:scope,
+      action_key:'StageOpeningR1',effect:'ALLOW',delegable:false,
+      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+      {idempotency_key:key('stage-grant')});
+    assert.equal(allowed.status,200,JSON.stringify(allowed.body));
+    const selected={scope_id:scope};
+    const stageCatalog=await route({method:'POST',path:'/api/v1/workspace/catalog',authorization:await bearer('author'),
+      body:{tenant_id:A.T,...selected}});
+    assert.equal(stageCatalog.status,200,JSON.stringify(stageCatalog.body));
+    assert.ok(stageCatalog.body.screens.opening_staging.ops.includes(stage));
+    assert.equal(opState(stageCatalog.body,stage),'LIVE');
+    assert.equal(stageCatalog.body.ops.approve_opening,undefined);
+    const pick=await call('author',staged,{},selected);
+    const [{artifact_id}]=pick.body.sources;
+    const mapping={source_column:'code',target_key:'item_ref',required:true};
+    const form={artifact_id,source_hash:digest(document),as_of:new Date(Date.now()-10000).toISOString(),
+      template_version_id:randomUUID(),source_timezone:'Asia/Dhaka',blank_policy:'UNKNOWN_NOT_ZERO',mappings:[mapping]};
+    const attempt={...selected,idempotency_key:key('stage')};
+    assert.equal((await call('author',stage,form,{...attempt,scope_id:A.R})).status,403);
+    assert.equal((await call('author',stage,{...form,mappings:[mapping,mapping]},attempt)).status,400);
+    assert.equal((await call('author',stage,{...form,source_hash:'a'.repeat(64)},attempt)).status,422);
+    const saved=await call('author',stage,form,attempt);
+    assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
+    assert.equal(saved.body.receipt.state,'VALIDATED');
+    assert.equal((await call('author',stage,form,attempt)).body.status,'REPLAYED');
+    const second=await call('author',stage,{...form,blank_policy:'REJECT_REQUIRED_BLANK',
+      as_of:new Date(Date.now()-20000).toISOString()},{...selected,idempotency_key:key('quarantine')});
+    assert.equal(second.body.receipt.state,'QUARANTINED');
+    const stageReceipts=await admin`SELECT state,effect_refs,committed_at FROM ops.command_receipt
+      WHERE tenant_id=${A.T} AND action_key='StageOpening'`;
+    assert.equal(stageReceipts.length,2);
+    for(const receipt of stageReceipts){
+      assert.equal(receipt.state,'RECORDED');
+      assert.equal(receipt.committed_at,null);
+      assert.deepEqual(receipt.effect_refs,[]);
+    }
+    for(const who of ['maker','author']){
+      const batches=await call(who,staged,who==='maker'?{}:{artifact_id},who==='maker'?{}:selected);
+      assert.equal(batches.body.rows.length,2);
+      const good=batches.body.rows.find(r=>r.batch_id===saved.body.receipt.batch_id);
+      assert.equal(good.row_count,2);
+      assert.equal(good.quarantined_rows,0);
+      assert.equal(batches.body.rows.find(r=>r.batch_id===second.body.receipt.batch_id).quarantined_rows,1);
+    }
+    assert.equal((await call('peer',staged,{},selected)).status,403);
+    assert.equal((await call('outsider',staged,{},selected)).status,403);
     await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND id=${scope}`;
     assert.equal((await call('author',read,{},{scope_id:scope})).status,403);
     const history=await call('maker',read,{});
