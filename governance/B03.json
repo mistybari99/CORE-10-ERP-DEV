@@ -20169,15 +20169,14 @@
         "path": "tests/b03-s2-postgres.mjs",
         "change": "MODIFY",
         "sha256_before": "3d2b979a823e57e0e8a0399fabb483db91d1e9f99163dc18c5e1c8f3bbb0edf8",
-        "sha256_after": "32c982210bfd537ee8226ee7b00ad3827737e7644c908b580a085e3d66c737c8",
+        "sha256_after": "1768adf7b78c0a9c37e93eb74358a4b32e4c86c7db8adee259e7378b93e80fe1",
         "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
-        "reason": "S2 pinned the 060 hold of PublishMasterAttribute: the stub refusing 55000 ATTRIBUTE_PUBLICATION_on hold before authority, a stub that reads no 052 / 055 object, a direct owner insert refused ATTRIBUTE_PUBLICATION_on hold, the physical CHECK attribute_version_unadmitted with triggers bypassed, and K-1 on hold with no K-5 row. 112 replaces the stub with the native writer under the live synthetic marker, so P-09 asserts invalid 23514 first, then (the s2 database is never armed) 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY before authority with nothing written, and that the writer reads the 052 review and adopts through api._adopt_request; P-10 asserts a direct owner insert 55000 ATTRIBUTE_VERSION_PRODUCER_ONLY and, with triggers bypassed, NOT NULL on synthetic_marker_id; P-11 asserts K-1 PublishMasterAttribute SUPPORTED (112) and K-5 MANDATORY. The positive, refusal, negative and idempotency proof is the new suite (SA-041). No case id changes; every other assertion is unchanged."
+        "reason": "S2 pinned the 060 hold of PublishMasterAttribute: the stub refusing 55000 ATTRIBUTE_PUBLICATION_on hold before authority, a stub that reads no 052 / 055 object, a direct owner insert refused ATTRIBUTE_PUBLICATION_on hold, the physical CHECK attribute_version_unadmitted with triggers bypassed, and K-1 on hold with no K-5 row. 112 replaces the stub with the native writer under the live synthetic marker, so P-09 asserts invalid 23514 first, then unarmed 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY or armed 42501 for an unknown review, nothing written but an authority decision; P-10 asserts the writer reads the 052 review and adopts through api._adopt_request, a direct owner insert 55000 ATTRIBUTE_VERSION_PRODUCER_ONLY and, with triggers bypassed, NOT NULL on synthetic_marker_id; P-11 asserts K-1 PublishMasterAttribute SUPPORTED (112) and K-5 MANDATORY. The positive, refusal, negative and idempotency proof is the new suite (SA-041). No case id changes; every other assertion is unchanged."
       },
       {
         "id": "SA-043",
         "path": "tests/b03-s3b-postgres.mjs",
-        "path": "tests/b03-tr001-postgres.mjs",
         "change": "MODIFY",
         "sha256_before": "1d07dfba04f475d71d91ef3e6fcc7693c04e190ac335b7be5ff1c7c423446432",
         "sha256_after": "12d857dc77fae8718ef1c3e74f503f42e776fb5e6f3c3c01287c3b128e25f9a9",
@@ -20204,6 +20203,16 @@
         "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 112 adds exactly two FKs (mdm.attribute_version.synthetic_marker_id -> foundation.synthetic_isolation_marker, iam.grantable_action_history.action_key -> iam.grantable_action, K-130), so the pin moves 0/1398 -> 0/1400, the total measured on 001..112 on PostgreSQL 17.12, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-046",
+        "path": "tests/b03-s2-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1768adf7b78c0a9c37e93eb74358a4b32e4c86c7db8adee259e7378b93e80fe1",
+        "sha256_after": "32c982210bfd537ee8226ee7b00ad3827737e7644c908b580a085e3d66c737c8",
+        "required_by": "migrations/112_b03_c168_publish_master_attribute.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended; section 3 Q-D C/168 ACCEPT-MODIFIED, BUILD-NOW S2-C168: the actual native 052 review-bound request, immutable attribute / version / effective interval, no _adopt_request bypass, registry SUPPORTED only after positive / negative proof); C10-OWNER-MASTER H-17.2 / H-17.3 (B02 / B03 catch-up), card #117, K-3 slice B03-C168, control ruling K-130 (standard on hold -> SUPPORTED path), synthetic-only",
+        "reason": "Non-author review of PR #291: SA-042 let P-09 pass on either branch (unarmed 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY or armed 42501, nothing written but an authority decision), but the s2 database is never armed. P-09 now asserts exactly 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY and nothing written at all (not even a decision), with and without a grant, after invalid 23514 first. This tightens the assertion; no case id changes and no other assertion changes."
       }
     ]
   },
@@ -20317,9 +20326,10 @@
           "migrations/112_b03_c168_publish_master_attribute.sql",
           "tests/b03-cmd-publish-master-attribute-postgres.mjs",
           "tests/b03-s2-postgres.mjs",
-          "tests/b03-s3b-postgres.mjs"
+          "tests/b03-s3b-postgres.mjs",
+          "tests/b03-tr001-postgres.mjs"
         ],
-        "evidence": "tests/b03-cmd-publish-master-attribute-postgres.mjs C-01..C-06 PASS (receipt key b03_cmd-publish-master-attribute_postgres): C/168 PublishMasterAttribute through the actual native 052 review-bound request (C/5 RequestAction, C/7 ReviewAction to the quorum, adopted by the requester inside the writer, once, exact payload), immutable numbered versions with strictly later effective_from, supported branch only, DEMO (live synthetic marker) only; K-1 SUPPORTED (112) through the K-130 standard path iam._promote_grantable_action with one iam.grantable_action_history row. Register: SA-041 (ADD), SA-042 (MODIFY s2), SA-043 (MODIFY s3b), SA-044 (MODIFY the suite), SA-045 (MODIFY tr001, the FK pin for 112's two FKs).",
+        "evidence": "tests/b03-cmd-publish-master-attribute-postgres.mjs C-01..C-06 PASS (receipt key b03_cmd-publish-master-attribute_postgres): C/168 PublishMasterAttribute through the actual native 052 review-bound request (C/5 RequestAction, C/7 ReviewAction to the quorum, adopted by the requester inside the writer, once, exact payload), immutable numbered versions with strictly later effective_from, supported branch only, DEMO (live synthetic marker) only; K-1 SUPPORTED (112) through the K-130 standard path iam._promote_grantable_action with one iam.grantable_action_history row. Register: SA-041 (ADD), SA-042 (MODIFY s2), SA-043 (MODIFY s3b), SA-044 (MODIFY the suite), SA-045 (MODIFY tr001, the FK pin for 112's two FKs), SA-046 (MODIFY s2, P-09 exact on the never-armed database).",
         "disclosed": "Not closed by this item (112 header): the e21r changed branch keyed by attribute key stays with its package, so a publication against a schema row that a later revision of the same attribute key has superseded at effective_from is not refused yet (DEMO only; versions are numbered per schema row); no reader of mdm.attribute_version is added; a real (non-synthetic) attribute publication is Operational Activation."
       }
     ],

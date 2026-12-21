@@ -1449,7 +1449,7 @@
       },
       "iam.grantable_action_history": {
         "migration": "migrations/112_b03_c168_publish_master_attribute.sql",
-        "line": 161,
+        "line": 163,
         "purpose": "Append-only record of each K-1 registry move from hold to SUPPORTED (action, from/to state, from/to migration, when), written only by the standard promotion path every engine migration calls",
         "master_basis": [
           "Control ruling K-130 (C10-OWNER-MASTER K_Corrections, 2026-12-20, D-04): one standard HELD -> SUPPORTED path with an append-only history",
