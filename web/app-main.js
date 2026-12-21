@@ -1780,7 +1780,7 @@ export function mountApp(root, options = {}) {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
-          if (!['staff','status','hierarchy','devices'].includes(op) || !Number.isFinite(Date.parse(date))) return;
+          if (!['staff','status','hierarchy','devices','work_context'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
         })];
@@ -1819,6 +1819,12 @@ export function mountApp(root, options = {}) {
         saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
+      }
+      if (entry.attempt.workReceipt) {
+        const {reason} = entry.attempt.workReceipt;
+        return wrap(el('section',{className:'ap-card ap-work-result'},saved,
+          reason ? el('p',{text:label('ws.value.reason_code.'+reason,t('ap.reasonUnknown'))}) : null,
+          link({...r,op:'work_context',record:undefined},'ap-button',opLabel('work_context'))));
       }
       if (entry.attempt.deviceReceipt) {
         const {status,queue_disposition,remote_wipe} = entry.attempt.deviceReceipt;
@@ -1889,7 +1895,7 @@ export function mountApp(root, options = {}) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

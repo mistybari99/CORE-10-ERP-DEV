@@ -182,7 +182,8 @@ export function actionSheet(ctx) {
   const timed = grant || op === 'define_attribute';
   const siteTime = op==='create_site' || op==='resume_site';
   const deviceAction = plan.context?.[0]==='devices';
-  const now = (timed || siteTime || deviceAction) && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const useClock = timed || siteTime || deviceAction || op==='delegate_authority';
+  const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
   const pinnedReview = plan.context===review && route.record && targets.length===1;
@@ -243,7 +244,7 @@ export function actionSheet(ctx) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
       const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task')) + ((timed || siteTime || roleAction || deviceAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+        : label('ws.field.' + name,t('ap.task')) + ((useClock || roleAction) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -343,7 +344,7 @@ export function actionSheet(ctx) {
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
   }
-  if (timed || pinnedReview || siteTime || roleAction || deviceAction) {
+  if (useClock || pinnedReview || roleAction) {
     // Native validation stops submit before it fires. Collect only localized labels.
     const missing = () => [...fields,{control:target}].filter(f=>f.control.isConnected && f.control.validity.valueMissing)
       .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
@@ -381,7 +382,7 @@ export function actionSheet(ctx) {
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : (timed || siteTime || roleAction || deviceAction) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
+        : (useClock || roleAction) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;
@@ -408,6 +409,10 @@ export function actionSheet(ctx) {
         state.result = 'ws.value.COMMITTED';
         state.review = {decision,request_status,stage_state};
       }
+    }
+    if (state.done && plan.context?.[0]==='work_context') {
+      if (state.result==='ap.saved') state.result = 'ws.value.COMMITTED';
+      state.workReceipt = {reason:reply.body.receipt.reason_code};
     }
     if (deviceAction && state.result==='ap.saved' && reply.body.receipt.state) {
       const {state:status,queue_disposition,remote_wipe} = reply.body.receipt;

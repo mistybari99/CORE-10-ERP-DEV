@@ -10,9 +10,9 @@ from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
 
-def exercise(info,browser,count):
+def exercise(info,browser,count,grants):
     before=count()
-    day=(datetime.now(timezone.utc)+timedelta(days=60)).date().isoformat()
+    day=(datetime.now(timezone.utc)+timedelta(days=20)).date().isoformat()
     origin=info['origin']
     base=origin+'/#/o/shell/O11/'+info['tenant']+'/f/'
     endpoint=origin+'/api/v1/workspace/'
@@ -29,6 +29,7 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
+        p.allow=None
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -38,6 +39,20 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','work_context','my_authority'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if actor=='manager' and p.allow==op:
+                    p.allow=None
+                    value=req.post_data_json['input']
+                    if op=='switch_context':
+                        assert value['site_id']==info['hierarchy']['main']
+                    elif op=='check_scope':
+                        assert value['place_id']==info['workplace']['site_scope'] and value['action_key']=='CreateSite'
+                    else:
+                        assert op=='delegate_authority' and value['parent_grant_id']
+                        assert value['subject_id']==info['users']['staff']['principal']
+                        assert value['action_key']=='SwitchContext' and value['place_id']==info['scope']
+                        assert value['valid_to'] in [day+'T12:00:00.000Z','2099-12-31T12:00:00.000Z']
+                        assert value['valid_from'] and not value['delegable']
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'work_context')
@@ -82,6 +97,47 @@ def exercise(info,browser,count):
     p.close()
     assert count()==before
 
+    p=open_page('manager','EN')
+    branch=p.locator('.ap-workplace[data-kind=PLACE]',has_text='Synthetic Main Branch · MAIN')
+    submit=p.locator('.ap-sheet button[type=submit]')
+    done=p.locator('.ap-work-result')
+    branch.locator('a[href*="/switch_context/"]').click()
+    p.allow='switch_context'
+    submit.click()
+    expect(done).to_contain_text('Done')
+    done.locator('a').click()
+    expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_contain_text('Synthetic Main Branch · MAIN')
+    branch.locator('a[href*="/check_scope/"]').click()
+    p.select_option('#ap-input-action_key','CreateSite')
+    p.allow='check_scope'
+    submit.click()
+    expect(done).to_contain_text(words['ws.value.reason_code.ANCESTOR_GRANT_NOT_INHERITED']['EN'])
+    done.locator('a').click()
+    p.locator('.ap-workplace[data-kind=MYGRANT]',has_text='SwitchContext ·').first.locator('a[href*="/delegate_authority/"]').click()
+    p.select_option('#ap-input-subject_id',info['users']['staff']['principal'])
+    p.check('#ap-start-now')
+    p.fill('#ap-input-valid_to','2099-12-31T18:00')
+    p.select_option('#ap-input-delegable','no')
+    receipts=count()
+    initial_grants=grants()
+    assert receipts==before+1
+    p.allow='delegate_authority'
+    submit.click()
+    expect(p.locator('.ap-sheet form [role=status]')).to_contain_text(words['ws.reason.delegation_exceeds_parent']['EN'])
+    assert p.writes.count('delegate_authority')==1 and count()==receipts and grants()==initial_grants
+    p.fill('#ap-input-valid_to',day+'T18:00')
+    p.allow='delegate_authority'
+    submit.click()
+    expect(done).to_contain_text('Done')
+    assert count()==receipts and grants()==initial_grants+1
+    assert p.writes==['switch_context','check_scope','delegate_authority','delegate_authority']
+    p.close()
+    for lang in ('EN','BN','ENG_BNG'):
+        p=open_page('manager',lang)
+        expect(p.locator('.ap-workplace[data-kind=CURRENT]')).to_contain_text('Synthetic Main Branch · MAIN')
+        layout(p,lang,'switched')
+        p.close()
+
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
     sock.mkdir()
@@ -95,9 +151,10 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
         try:
             info=json.loads(server.stdout.readline())
             def count(): return int(psql('SELECT count(*) FROM ops.command_receipt',db=db))
+            def grants(): return int(psql("SELECT count(*) FROM iam.authority_grant",db=db))
             with sync_playwright() as engine:
                 browser=engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'))
-                exercise(info,browser,count)
+                exercise(info,browser,count,grants)
                 browser.close()
         finally:
             server.stdin.close()
