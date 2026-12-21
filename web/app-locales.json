@@ -10339,6 +10339,13 @@
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
   },
+  "ap.read.evidence_places": {
+   "type": "label",
+   "terms": [],
+   "BN": "যেসব প্রতিষ্ঠানে নথি দিতে পারেন",
+   "EN": "Companies accepting your evidence",
+   "ENG_BNG": "যেসব Company-তে নথি দিতে পারেন"
+  },
   "ap.read.open_evidence_intent": {
    "type": "label",
    "terms": [],

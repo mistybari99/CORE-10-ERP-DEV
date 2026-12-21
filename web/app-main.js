@@ -8,7 +8,7 @@
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
 import { actionPlan, actionSheet, synthetic } from './app-actions.js';
-import {stageRead,stageWrite,stageReady,artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
+import {placesRead,stageRead,stageWrite,stageReady,artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -280,7 +280,7 @@ export function screenOps(catalog, row) {
   const ops = new Set(row.ops);
   if (['O25','B12'].includes(row.id)) {ops.add(stageRead);ops.add(stageWrite);}
   if (row.id==='O25') {
-    ops.add(intentRead); ops.add(intentWrite);
+    ops.add(intentRead); ops.add(intentWrite); ops.add(placesRead);
     for (const pair of evidencePairs) { ops.add(pair.list);ops.add(pair.write); }
   }
   if (actions.size) {
@@ -1911,7 +1911,7 @@ export function mountApp(root, options = {}) {
     const title = design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
-    if (b && ([intentRead,intentWrite,stageRead,stageWrite].includes(r.op) || evidencePair(r.op))) {
+    if (b && ([placesRead,intentRead,intentWrite,stageRead,stageWrite].includes(r.op) || evidencePair(r.op))) {
       const ws=b.workspace, owner=data;
       return evidencePage({el,t,info,ws,r,place,bar,entity:data.parents.get(ws.tenant_id+'/'+r.business),historyOpen:(op=intentRead)=>data===owner && parseRoute(location.hash).op===op,cache:data.evidence ??= new Map(),read,
         post:(op,body)=>session.post(op,body),draw,active:()=>data===owner && routeHash(parseRoute(location.hash))===routeHash(r),

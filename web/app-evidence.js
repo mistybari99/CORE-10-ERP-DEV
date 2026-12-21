@@ -1,6 +1,8 @@
 // A file stays on the device when opening an intent. Only its SHA-256 goes to the writer.
 import {sendAttempt,synthetic} from './app-actions.js';
 
+export const placesRead='evidence_places';
+const hasPlaces=catalog=>catalog?.ops?.[placesRead]?.kind==='read' && catalog.ops[placesRead].outcome==='SUPPORTED';
 export const intentRead='evidence_intents', intentWrite='open_evidence_intent';
 export function intentReady(catalog) {
   const write=catalog?.ops?.[intentWrite], read=catalog?.ops?.[intentRead];
@@ -27,7 +29,7 @@ export function artifactReady(catalog,pair) {
   const command=catalog?.ops?.[pair.write], screen=catalog?.screens?.[pair.list];
   return command?.kind==='command' && command.action===pair.action && command.outcome==='SUPPORTED' &&
     screen?.ops?.includes(pair.write) && screen.authority?.includes(pair.action) &&
-    [pair.list,intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
+    [pair.list,pair.kind==='OPENING_IMPORT' && hasPlaces(catalog)?placesRead:intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
 }
 const targets=[
   ['RULE_DEFINITION','APPROVAL','approval'], ['RULE_DEFINITION','method_version_ref','method'],
@@ -51,11 +53,28 @@ export function evidencePage(ctx) {
   const pair=evidencePair(r.op);
   const writing=staging ? r.op===stageWrite : pair ? r.op===pair.write : r.op===intentWrite;
   const opening=pair?.kind==='OPENING_IMPORT';
+  const directory=r.op===placesRead;
+  const scoped=hasPlaces(catalog) && !staging;
+  const operation=pair?.write ?? intentWrite;
+  async function placesAt(selected) {
+    const body=await read(selected,placesRead);
+    if (!instant(body.as_of) || typeof body.complete!=='boolean' || !Array.isArray(body.rows) ||
+        !body.rows.every(p=>uuid.test(p?.scope_id) && Array.isArray(p.ops)) || !Array.isArray(body.opening_intents)) throw Error();
+    return body;
+  }
+  async function candidates(selected) {
+    const body=await placesAt(selected);
+    if (!body.rows.some(p=>p.scope_id===selected.scope_id && p.ops.includes(operation))) throw {failure:{failed:403}};
+    const rows=body.opening_intents.filter(x=>uuid.test(x?.intent_id) && instant(x.expires_at) &&
+      Date.parse(x.expires_at)>Date.parse(body.as_of)).map(x=>({...x,scope_id:selected.scope_id,
+        intent_kind:'OPENING_IMPORT',target_key:'opening_batch',expired:false}));
+    return {...body,rows};
+  }
   const sheet=(...body)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
     el('div',{className:'ap-form ap-evidence'},el('strong',{text:place}),...body)))];
   const button=(name,onclick)=>el('button',{type:'button',className:'ap-button',text:t(name),onclick});
   if (options.languagePicker) bar.append(options.languagePicker());
-  if (!synthetic(marker,ws) || catalog?.ops?.[staging?stageRead:pair?.list ?? intentRead]?.outcome!=='SUPPORTED' ||
+  if (!synthetic(marker,ws) || catalog?.ops?.[directory?placesRead:staging?stageRead:pair?.list ?? intentRead]?.outcome!=='SUPPORTED' ||
       (writing && !(staging?stageReady(catalog):pair?artifactReady(catalog,pair):intentReady(catalog))))
     return sheet(chip('BUILT'),t('ap.evOff'));
   const scope=()=>({...ws,scope_id:state.scope});
@@ -64,7 +83,14 @@ export function evidencePage(ctx) {
     state.loading=true;
     state.error=null;
     try {
-      if (!state.places || state.retryPlaces) {
+      if (directory) {
+        const directoryBody=await placesAt(ws);
+        state.at=new Date(directoryBody.as_of);
+        state.rows=directoryBody.rows;
+        state.partial=!directoryBody.complete;
+        return;
+      }
+      if (!state.places || state.retryPlaces || (scoped && !state.done)) {
         state.retryPlaces=false;
         const places=new Map([[ws.scope_id,place]]);
         for (const name of ['work_context','grant_places']) {
@@ -77,11 +103,27 @@ export function evidencePage(ctx) {
             (!staging || !r.business || (uuid.test(ctx.entity) && ctx.entity===p.entity_id)))
             places.set(p.scope_id,displayName(p.label));
         }
+        if (scoped) {
+          const allowed=await placesAt(ws).catch(e=>{
+            if (e?.failure?.failed!==403) state.retryPlaces=true;
+            return null;
+          });
+          state.placeLimit=allowed && !allowed.complete;
+          if (writing) {
+            for (const id of places.keys()) if (id!==ws.scope_id) places.delete(id);
+          }
+          for (const p of allowed?.rows ?? []) if (p.ops.includes(operation)) places.set(p.scope_id,displayName(p.label));
+        }
         if (!places.has(state.scope) && state.retryPlaces) throw Error();
         if (!places.has(state.scope)) throw {failure:{failed:403}};
         state.places=places;
       }
       const selected=scope();
+      if (scoped && writing && !state.done && selected.scope_id!==ws.scope_id) {
+        const selectedCatalog=await read(selected,'catalog');
+        if (!hasPlaces(selectedCatalog) || !(pair?artifactReady(selectedCatalog,pair):intentReady(selectedCatalog)))
+          throw {failure:{failed:403}};
+      }
       if (staging) {
         state.waitForEntity=(writing || r.business) && state.scope===ws.scope_id;
         if (state.waitForEntity) {state.rows=[];return;}
@@ -117,10 +159,11 @@ export function evidencePage(ctx) {
         state.partial=!history.complete;
         if (state.done || !writing) { state.rows=[];return; }
       }
-      const body=await read(selected,intentRead);
+      const delegated=scoped && opening && writing;
+      const body=delegated?await candidates(selected):await read(selected,intentRead);
       if (!instant(body.as_of) || typeof body.complete!=='boolean' || !Array.isArray(body.rows) ||
           !body.rows.every(x=>uuid.test(x?.intent_id) && uuid.test(x.scope_id) && instant(x.expires_at) &&
-            instant(x.recorded_at) && typeof x.expired==='boolean')) throw Error();
+            (delegated || instant(x.recorded_at)) && typeof x.expired==='boolean')) throw Error();
       state.at=new Date(body.as_of);
       state.partial=!body.complete || (pair && state.partial);
       state.rows=body.rows.filter(x=>x.scope_id===state.scope || (!writing && state.scope===ws.scope_id));
@@ -142,15 +185,18 @@ export function evidencePage(ctx) {
     staging?state.receipt.validation_receipt_id:state.receipt.command_receipt_id].join(' · ')):null;
   const field=(name,label,input)=>el('div',{className:'ap-field'},
     el('div',{className:'ap-field-title'},el('label',{for:name,text:t(label)}),info(t(label)+' · '+name)),input);
-  const selector=state.done?null:field('scope_id','ap.evScope',el('select',{id:'scope_id',onchange:e=>{
+  const selector=state.done || directory || !state.places?null:field('scope_id','ap.evScope',el('select',{id:'scope_id',onchange:e=>{
     if (!state.places.has(e.target.value)) return;
     state.scope=e.target.value; state.draft=null; state.refused=null; reload();
   }},Array.from(state.places,([id,name],i)=>el('option',{value:id,selected:id===state.scope,text:num(i+1)+' · '+name}))));
   if (state.error) return sheet(selector,state.done?t('ap.evWait'):null,proof,el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload));
   if (state.waitForEntity) return sheet(selector,t('ap.evPickEntity'),button('ap.retry',()=>{state.places=null;reload();}));
-  const head=[asOfRow(state.at,reload),state.retryPlaces?el('p',{role:'alert',text:t('ws.err.unavailable')}):null,state.partial?el('p',{text:t('ap.list.bound')}):null];
+  const head=[asOfRow(state.at,reload),state.retryPlaces?el('p',{role:'alert',text:t('ws.err.unavailable')}):null,(state.partial || state.placeLimit)?el('p',{text:t('ap.list.bound')}):null];
+  if (directory) return sheet(...head,...(state.rows.length?state.rows.map(p=>el('article',{className:'ap-card'},
+    el('strong',{text:displayName(p.label)}),[intentWrite,...evidencePairs.map(x=>x.write)].filter(op=>p.ops.includes(op))
+      .map(op=>el('p',{text:t('ap.read.'+op)})),info(p.scope_id))):[t('ap.empty')]));
   if (staging) return stagingPage(ctx,{writing,scope,state,here,selector,field,proof,button,head,sheet,key});
-  if (pair) return artifactPage(ctx,{pair,writing,scope,state,here,selector,field,proof,button,head,sheet,key});
+  if (pair) return artifactPage(ctx,{pair,writing,candidates:scoped && opening?candidates:null,scope,state,here,selector,field,proof,button,head,sheet,key});
   const rows=state.done?state.rows.filter(row=>row.intent_id===state.receipt.intent_id && row.scope_id===state.scope &&
     row.intent_kind===state.input.intent_kind && row.intent_key===state.input.intent_key &&
     row.target_key===state.input.target_key && row.version_key===state.input.version_key &&
@@ -276,7 +322,7 @@ function artifactPage(ctx,view) {
       const ids=state.identities ??= new Map();
       if (!ids.has(signature)) {
         // Use the server clock at capture, not the time the form was first opened.
-        const now=await ctx.read(selected,intentRead);
+        const now=view.candidates?await view.candidates(selected):await ctx.read(selected,intentRead);
         if (!instant(now.as_of) || !now.rows?.some(x=>x.intent_id===intent.intent_id && x.scope_id===selected.scope_id &&
             x.intent_kind===pair.kind && x.expired===false && Date.parse(x.expires_at)>Date.parse(now.as_of))) throw Error();
         ids.set(signature,{quarantine_id:crypto.randomUUID(),

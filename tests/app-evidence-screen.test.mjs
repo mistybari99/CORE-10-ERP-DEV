@@ -236,6 +236,44 @@ def exercise(browser, info, psql):
                 page.locator('.ap-evidence button.ap-button').last.click()
             else: check('staged')
     page.close()
+    if info['places']:
+        page=open_page('originator')
+        page.goto(base+'open_evidence_intent')
+        expect(page.locator('#scope_id option')).to_have_count(2)
+        page.select_option('#scope_id',info['entity'])
+        page.select_option('#intent_kind','opening')
+        page.fill('#intent_key','Separate team')
+        page.fill('#version_key','1')
+        page.fill('#expires_at',(need+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M'))
+        page.set_input_files('#target_digest',dict(name='opening.json',mimeType='application/json',buffer=opening))
+        with page.expect_response(endpoint+'open_evidence_intent') as sent:
+            page.locator('.ap-evidence [type=submit]').click()
+        expect(page.locator('.ap-intent-result')).to_contain_text('Separate team')
+        ref=sent.value.json()['receipt']['intent_id']
+        page.close()
+        page=open_page('registrar')
+        page.goto(base+'evidence_places')
+        expect(page.locator('.ap-evidence article')).to_have_count(1)
+        check('places')
+        page.goto(base+'register_opening_source_evidence')
+        with page.expect_response(endpoint+'catalog') as cat:
+            page.select_option('#scope_id',info['entity'])
+        assert cat.value.request.post_data_json['scope_id']==info['entity']
+        expect(page.locator('#intent_id option')).to_have_count(2)
+        page.select_option('#intent_id',ref)
+        page.fill('#source_description','Separate evidence team')
+        page.set_input_files('#document',dict(name='opening.json',mimeType='application/json',buffer=opening))
+        with page.expect_response(endpoint+'register_opening_source_evidence') as saved:
+            page.locator('.ap-evidence [type=submit]').click()
+        assert saved.value.status==200
+        assert saved.value.request.post_data_json['input']['intent_id']==ref
+        expect(page.locator('.ap-artifact')).to_have_count(1)
+        check('handoff')
+        page.locator('.ap-evidence button.ap-button').last.click()
+        page.select_option('#scope_id',info['entity'])
+        expect(page.locator('.ap-artifact')).to_have_count(1)
+        expect(page.locator('#intent_id')).to_have_count(0)
+        page.close()
     staff=open_page('staff')
     staff.goto(base+'open_evidence_intent')
     expect(staff.locator('.ap-evidence [role=alert], .ap-evidence .ap-chip')).to_be_visible()
@@ -271,7 +309,8 @@ with tempfile.TemporaryDirectory(prefix='core10-ev-') as tmp:
 
 // Only the disposable, socket-only database created above.
 async function serve(socketDir) {
-  const roles=['maker','author','staff'];
+  const places=!!CONSOLE_OPS.evidence_places;
+  const roles=['maker','author','staff',...(places?['originator','registrar']:[])];
   const H=await uiHarness('evint',roles,{socketDir,database:'app_ev'});
   const {admin,w,trust}=H;
   let server;
@@ -287,10 +326,13 @@ async function serve(socketDir) {
     const stage=!!CONSOLE_OPS.stage_opening_r1;
     const registration=!!CONSOLE_OPS.register_opening_source_evidence;
     if (registration) await A.grant('author','RegisterRuleDefinitionEvidence');
-    for(const action of ['SwitchContext','OpenEvidenceIntent',...(registration?['RegisterOpeningSourceEvidence']:[]),...(stage?['StageOpeningR1']:[])]) {
+    const grants=['SwitchContext','OpenEvidenceIntent',...(registration?['RegisterOpeningSourceEvidence']:[]),
+      ...(stage?['StageOpeningR1']:[])].map(k=>['author',k]);
+    if (places) grants.push(['originator','OpenEvidenceIntent'],['registrar','RegisterOpeningSourceEvidence']);
+    for(const [actor,action] of grants) {
       const grant=await route({method:'POST',path:'/api/v1/workspace/grant_authority_below_root',
         authorization:await H.bearer('maker'),body:{tenant_id:A.T,scope_id:A.R,idempotency_key:H.key('place'),
-          input:{subject_id:H.P.author,place_id:scope,action_key:action,effect:'ALLOW',delegable:false,
+          input:{subject_id:H.P[actor],place_id:scope,action_key:action,effect:'ALLOW',delegable:false,
             valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()}}});
       assert.equal(grant.status,200,action);
     }
@@ -303,8 +345,8 @@ async function serve(socketDir) {
     server=runtime.app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,scope:A.R,entity:scope,registration,stage,users}));
+    for(const k of roles.filter(k=>k!=='maker')) users[k]={token:await H.token(k),subject:H.S(k)};
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,scope:A.R,entity:scope,registration,stage,places,users}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();
