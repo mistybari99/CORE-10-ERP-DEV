@@ -10661,6 +10661,27 @@
    "BN": "প্রকাশ করলে নিয়মটি সংরক্ষিত হবে। ফল পেতে রিপোর্ট হালনাগাদ করুন।",
    "EN": "Publishing saves the definition. Refresh the report to calculate a result.",
    "ENG_BNG": "Publishing saves the definition. Refresh the report to calculate a result."
+  },
+  "ap.formulaSelect": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর সূত্র",
+   "EN": "Current formula",
+   "ENG_BNG": "Current formula"
+  },
+  "ap.formulaNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গায় কার্যকর নিবন্ধিত সূত্র পাওয়া যায়নি।",
+   "EN": "No registered formula is currently effective here.",
+   "ENG_BNG": "No registered formula is currently effective here."
+  },
+  "ap.metricPublished": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের নিয়ম প্রকাশিত হয়েছে",
+   "EN": "Metric published",
+   "ENG_BNG": "Metric published"
   }
  }
 }

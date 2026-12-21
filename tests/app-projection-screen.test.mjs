@@ -2,7 +2,7 @@ import {screenState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {projectionResult,currentReport,projectionConfirmed} from '../web/app-projections.js';
+import {projectionResult,currentReport,projectionConfirmed,publishedMetric} from '../web/app-projections.js';
 import {randomUUID} from 'node:crypto';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
@@ -34,7 +34,15 @@ if (process.argv.length===2) test('Scoped coverage refuses wrong scope, inconsis
   for (const reason_key of ['NO_SNAPSHOT','NO_METRIC_DEFINITION'])
     assert.deepEqual(result({rows:[],reason_key,coverage_state:'UNKNOWN'}),{state:'UNKNOWN',reason:reason_key});
 });
-if (process.argv.length===2 && CONSOLE_OPS.report_definitions && CONSOLE_OPS.read_scoped_projection) {
+if (process.argv.length===2) test('Metric publication pin includes formula, revision, scope and receipt',()=>{
+  const row={metric_version_id:'metric',formula_definition_id:'formula',revision:2,scope_id:'tenant',metric_key:'lot',
+    published_at:'2026-12-21T12:00:00Z'};
+  const check=delta=>publishedMetric({rows:[{...row,...delta}]},row,{formula_definition_id:'formula',expected_revision:1},'tenant','lot');
+  assert.deepEqual(check({}),row);
+  for (const delta of [{metric_version_id:'other'},{formula_definition_id:'other'},{scope_id:'other'},{revision:3},{metric_key:'other'}])
+    assert.equal(check(delta),undefined);
+});
+if (process.argv.length===2 && ((CONSOLE_OPS.report_definitions && CONSOLE_OPS.read_scoped_projection) || CONSOLE_OPS.metric_definitions)) {
   test('Signed HW5 coverage at the selected business, complete, partial and missing', () => {
     execFileSync('python3', ['-c', String.raw`
 import json
@@ -68,6 +76,35 @@ def exercise(browser, info, psql):
         return page
 
     endpoint=origin+'/api/v1/workspace/'
+    if info['metric']:
+        editor=open_page('editor')
+        editor.goto(origin+'/#/o/reports/O20')
+        editor.locator('a[href$="/f/publish_metric_definition"]').click()
+        editor.select_option('#projection-place',value=info['root'])
+        form=editor.locator('.ap-publish-metric')
+        expect(form).to_be_visible()
+        def capture_metric(prefix):
+            for lang in ['BN','ENG_BNG','EN']:
+                editor.select_option('#ap-form-language',lang)
+                if prefix=='metric':
+                    editor.select_option('#metric-formula',value=info['formula'])
+                for width in [320,360,390,768,1280]:
+                    editor.set_viewport_size(dict(width=width,height=850))
+                    sheet=editor.locator('.ap-sheet')
+                    assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                    assert all(x not in sheet.inner_text() for x in [info['scope'],info['formula'],'PublishMetricDefinition','UTC','METRIC_COVERAGE'])
+                    if os.getenv('APP_SHOTS') and width in (390,1280):
+                        editor.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{prefix}-{lang}-{width}.png'))
+        capture_metric('metric')
+        with editor.expect_response(endpoint+'publish_metric_definition') as sent_metric:
+            form.locator('[type=submit]').click()
+        assert sent_metric.value.status==200
+        assert sent_metric.value.request.post_data_json['input']==dict(formula_definition_id=info['formula'],expected_revision=1)
+        expect(editor.locator('.ap-report-result')).to_contain_text('Version 2')
+        capture_metric('metricresult')
+        editor.close()
+    if not info['lookup']:
+        return
     page=open_page('author')
     page.goto(origin+'/#/o/reports/O20')
     page.locator('a[href$="/f/read_scoped_projection"]').click()
@@ -275,7 +312,7 @@ async function serve(socketDir) {
   const database='app_report';
   const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-hw5-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
   assert.equal(hw.b03_hw5_postgres,'pass');
-  const H=await uiHarness('pscr',['author','staff','publisher'],{socketDir,database});
+  const H=await uiHarness('pscr',['author','staff','publisher','editor'],{socketDir,database});
   const {admin,w,trust}=H;
   try {
     const jwk=trust.publicKeys.keys[0];
@@ -286,15 +323,15 @@ async function serve(socketDir) {
     const [root]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${tenant} AND scope_kind='TENANT'`;
     const rows=await admin`SELECT id,report_key FROM rpt.report_definition WHERE tenant_id=${tenant} AND scope_id=${scope}`;
     const reports=Object.fromEntries(rows.map(x=>[x.report_key.split('-').at(-1),x.id]));
-    for (const role of ['author','staff','publisher']) {
+    for (const role of ['author','staff','publisher','editor']) {
       const mid=randomUUID();
       await admin`INSERT INTO iam.principal VALUES (${H.P[role]},1,now(),now(),${H.S(role)},'ACTIVE')`;
       await admin`INSERT INTO iam.membership VALUES (${mid},${tenant},1,now(),now(),${H.P[role]},${root.id},now(),NULL,'ACTIVE')`;
       for (const action of role==='author'?['SwitchContext','ReadScopedProjection','PublishReport','RefreshProjection']:
-        role==='publisher'?['SwitchContext','PublishReport']:['SwitchContext'])
+        role==='publisher'?['SwitchContext','PublishReport']:role==='editor'?['PublishMetricDefinition']:['SwitchContext'])
         await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
           parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-          VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${scope},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
+          VALUES (${randomUUID()},${tenant},1,now(),now(),${mid},${action},${role==='editor'?root.id:scope},NULL,NULL,now(),NULL,NULL,'ALLOW')`;
     }
     // Replace provider lookup only. The server and database verify locally signed subjects.
     const auth={getUser:async jwt=>({data:{user:{
@@ -304,9 +341,10 @@ async function serve(socketDir) {
       authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth});
     server=runtime.app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const [definition]=await admin`SELECT formula_ref FROM rpt.metric_definition WHERE tenant_id=${tenant} AND metric_key='METRIC_COVERAGE:LOT' AND revision=1`;
     const users={};
-    for(const k of ['author','staff','publisher']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users,publish:!!CONSOLE_OPS.publish_report,refresh:!!CONSOLE_OPS.refresh_projection}));
+    for(const k of ['author','staff','publisher','editor']) users[k]={token:await H.token(k),subject:H.S(k)};
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,scope,reports,users,root:root.id,lookup:!!CONSOLE_OPS.report_definitions,metric:!!CONSOLE_OPS.publish_metric_definition,formula:definition.formula_ref,publish:!!CONSOLE_OPS.publish_report,refresh:!!CONSOLE_OPS.refresh_projection}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();
