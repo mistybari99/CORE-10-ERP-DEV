@@ -1312,6 +1312,8 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
+      if (r.op === 'reviews' && row.valid_until)
+        add('valid_until',formatAsOf(new Date(row.valid_until),prof(),'numeric'));
       if (r.op === 'profile' && row.kind==='PLAN') {
         const profileRow = part.rows.find(x=>x.kind==='PROFILE' && x.id===row.profile_version_id);
         if (profileRow?.label) add('profile_version_id',t('ap.btype.'+typeOf(profileRow.label)));
@@ -1440,9 +1442,22 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
+        if (r.op==='reviews' && row.kind==='REQUEST') {
+          const actions = ['review_approve','review_reject','review_return','review_acknowledge']
+            .filter(op=>UUID.test(row.id ?? '') && opState(catalog,op));
+          const task = Object.keys(catalog.ops).find(op=>row.action_key && catalog.ops[op].action===row.action_key);
+          return el('li',{className:'ap-review'},el('article',{className:'ap-card'},
+            el('strong',{text:label('ws.moneyStep.'+row.action_key,task ? opLabel(task) : t('ap.screen.O06'))}),details(row),
+            info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
+            el('div',{className:'ap-review-actions'},actions.map(op=>
+              link({...r,op,record:row.id},'ap-button',opLabel(op))))));
+        }
         if (r.op === 'profile' && row.kind==='PLAN') return el('li',{'data-state':row.state},
           el('article',{className:'ap-card'},UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
-            details(row),info([row.id,row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])].join(' · '))));
+            details(row),info([row.id,row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])].join(' · ')),
+            ['COMPATIBLE','PREVIEWED'].includes(row.state) && UUID.test(row.id ?? '') && opState(catalog,'preview_activation')==='LIVE' &&
+            (!r.business || row.business_id===r.business) ? link({...r,op:'preview_activation',record:row.id},
+              'ap-button ap-preview-plan',opLabel('preview_activation')) : null));
         if (r.op === 'configuration') return el('li',{},el('article',{className:'ap-card'},
           UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
           details(row),info([row.attribute_key,row.id,...(Array.isArray(row.allowed_values)?row.allowed_values:[])].filter(Boolean).join(' · '))));
@@ -1695,7 +1710,7 @@ export function mountApp(root, options = {}) {
         if (active()) draw();
       });
     }
-    if (['grant_authority','grant_authority_below_root','define_attribute'].includes(r.op) && options.languagePicker)
+    if ((plan.context?.[0]==='reviews' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
@@ -1708,6 +1723,18 @@ export function mountApp(root, options = {}) {
       el('button',{type:'submit',disabled:true,className:'ap-button',text:opLabel(r.op)})));
     if (entry.attempt.done) {
       const saved = el('p',{role:'status',text:t(entry.attempt.result)});
+      if (r.op==='preview_activation' && entry.attempt.result==='ws.value.COMMITTED') {
+        saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
+          el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
+        return wrap(saved);
+      }
+      if (entry.attempt.review) {
+        const {decision,request_status,stage_state} = entry.attempt.review;
+        return wrap(el('section',{className:'ap-card ap-decision'},saved,
+          el('strong',{text:label('ws.value.'+decision,opLabel(r.op))}),
+          el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
+          stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null));
+      }
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
       const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
@@ -1747,7 +1774,7 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (active()) { if (!attached || entry.attempt.grant) draw(); }
+        if (active()) { if (!attached || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

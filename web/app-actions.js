@@ -107,6 +107,7 @@ export function eligibleRows(plan, data, route) {
   const [read, accept] = plan.context;
   return (data[read] ?? []).filter(row => {
     if (!accept(row)) return false;
+    if ((route.op==='preview_activation' || read==='reviews') && route.record && row.id!==route.record) return false;
     if (read === 'hierarchy' && row.kind === 'SITE')
       return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
     if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
@@ -119,7 +120,7 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
-  if (['grant_authority','grant_authority_below_root','define_attribute'].includes(op)) return 'ws.value.COMMITTED';
+  if (['grant_authority','grant_authority_below_root','define_attribute','compose_profile','preview_activation'].includes(op)) return 'ws.value.COMMITTED';
   if (op !== 'check_scope') return 'ap.saved';
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
@@ -179,6 +180,7 @@ export function actionSheet(ctx) {
   const timed = grant || op === 'define_attribute';
   const now = timed && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const targets = eligibleRows(plan, data, route);
+  const pinnedReview = plan.context===review && route.record && targets.length===1;
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
@@ -305,13 +307,19 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
+    if ((op==='preview_activation' || plan.context===review) && route.record && targets.length===1) {
+      target.value = '0';
+      if (pinnedReview) target.disabled = true;
+      target.dispatchEvent(new Event('change'));
+    }
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed) {
+  if (timed || pinnedReview) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (state.draft) {
-      for (const {name,control} of fields) {
+      for (const {name,control,type} of fields) {
+        if (type==='confirm') continue;
         control.value = state.draft.values[name] ?? '';
         control.dispatchEvent(new Event('change'));
       }
@@ -319,7 +327,7 @@ export function actionSheet(ctx) {
     }
     const remember = () => {
       if (!state.done && active()) state.draft = { now:!!now?.checked,
-        values:Object.fromEntries(fields.map(f=>[f.name,f.control.value])) };
+        values:Object.fromEntries(fields.filter(f=>f.type!=='confirm').map(f=>[f.name,f.control.value])) };
     };
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
@@ -351,6 +359,11 @@ export function actionSheet(ctx) {
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
+      if (!raw && plan.context===review && name==='reason' && control.required) {
+        control.value = '';
+        control.reportValidity();
+        return;
+      }
       if (!raw) continue;
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
@@ -371,7 +384,18 @@ export function actionSheet(ctx) {
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
     const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
-    if (state.done && timed) delete state.draft;
+    if (state.done && op==='preview_activation' && state.result==='ws.value.COMMITTED') {
+      const count = reply.body.receipt.open_obligations;
+      if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
+    }
+    if (state.done && (timed || pinnedReview)) delete state.draft;
+    if (state.done && plan.context===review && state.result==='ap.saved') {
+      const {decision,request_status,stage_state} = reply.body.receipt;
+      if (decision && request_status) {
+        state.result = 'ws.value.COMMITTED';
+        state.review = {decision,request_status,stage_state};
+      }
+    }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
         until:input.valid_to,person:input.subject_id,place:input.place_id};
