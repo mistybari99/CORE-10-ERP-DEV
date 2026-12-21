@@ -101,6 +101,33 @@ def exercise(browser, info, psql):
     page.select_option('#scenario-place',value=info['root'])
     expect(result).to_contain_text('Comparable 1')
     assert psql("SELECT count(*) FROM sim.simulation_run r JOIN ops.command_receipt c ON c.tenant_id=r.tenant_id AND c.result_projection->>'run_id'=r.id::text WHERE c.action_key='RunScenario' AND r.id='"+run['run_id']+"' AND c.effect_refs='[]'::jsonb",db='app_scenario')=='1'
+    if info['impact']:
+        def tracking():
+            return psql("SELECT count(*) FROM pol.tracking_version WHERE tenant_id='"+info['tenant']+"'",db='app_scenario')
+        before=tracking()
+        page.goto(path)
+        page.locator('a[href$="/f/create_impact_preview"]').click()
+        page.select_option('#scenario-place',value=info['root'])
+        page.select_option('#comparison',value=run['run_id'])
+        page.select_option('#policy',index=1)
+        page.select_option('#dimension',value='LOT')
+        page.select_option('#trial',value='REQUIRED')
+        when=(datetime.now(timezone.utc)+timedelta(minutes=5)).replace(second=0,microsecond=0)
+        page.fill('#impact-time',(when+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M'))
+        proof('impact')
+        with page.expect_response(endpoint+'create_impact_preview') as created:
+            page.locator('.ap-impact-form [type=submit]').click()
+        assert created.value.status==200,created.value.status
+        target=created.value.request.post_data_json['input']
+        assert datetime.fromisoformat(target['effective_from'].replace('Z','+00:00'))==when
+        assert target['run_id']==run['run_id'] and target['mode']=='REQUIRED'
+        expect(page.locator('.ap-impact')).to_contain_text('Complete impact preview')
+        proof('impactresult')
+        page.goto(path)
+        page.locator('a[href$="/f/impact_previews"]').click()
+        page.select_option('#scenario-place',value=info['root'])
+        expect(page.locator('.ap-impact')).to_contain_text('Complete impact preview')
+        assert tracking()==before
     page.close()
     staff=open_page('staff')
     staff.goto(path+'/'+info['tenant']+'/f/run_scenario')
@@ -170,7 +197,7 @@ async function serve(socketDir) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for(const k of ['author','staff']) users[k]={token:await H.token(k),subject:H.S(k)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,root:root.id,users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant,root:root.id,users,impact:!!CONSOLE_OPS.create_impact_preview}));
     for await(const _ of process.stdin) break;
   } finally {
     server?.close();

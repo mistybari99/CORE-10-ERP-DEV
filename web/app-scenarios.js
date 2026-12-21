@@ -1,7 +1,8 @@
 import {sendAttempt,synthetic} from './app-actions.js';
 
 export const scenarioRead='scenario_runs',scenarioWrite='run_scenario';
-const modes=['UNTRACKED','OPTIONAL','REQUIRED'], dimensions=['LOT','EXPIRY','SERIAL'];
+export const impactRead='impact_previews',impactWrite='create_impact_preview';
+const modes=['UNTRACKED','OPTIONAL','REQUIRED'], dimensions=['LOT','EXPIRY','SERIAL','BATCH'];
 const facts=['yes','no','unknown'];
 
 export function scenarioInput(dimension,base,trial,cases) {
@@ -25,7 +26,9 @@ export function scenarioPage(ctx) {
   const state=cache.get(key)??{};
   cache.set(key,state);
   const here=()=>active() && state===cache.get(key);
-  const writing=op===scenarioWrite;
+  const impact=op===impactWrite || op===impactRead;
+  const writing=op===scenarioWrite || op===impactWrite;
+  const history=impact?impactRead:scenarioRead;
   if (options.languagePicker) bar.append(options.languagePicker());
   const sheet=(...kids)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
     el('div',{className:'ap-form ap-scenarios'},el('strong',{text:place}),...kids)))];
@@ -36,11 +39,14 @@ export function scenarioPage(ctx) {
       items.map(([value,text])=>el('option',{value,text})));
     select.value=value??'';
     select.onchange=()=>onchange(select.value);
-    const help=el('small',{className:'ap-infotext',hidden:true,text:t('ap.sc.help.'+id.split('-')[0])});
-    const toggle=el('button',{type:'button',className:'ap-info','aria-label':t('ap.info')+' · '+t(label),
+    return field(id,t(label),select,'ap.sc.help.'+id.split('-')[0]);
+  };
+  const field=(id,label,control,hint)=>{
+    const help=el('small',{className:'ap-infotext',hidden:true,text:t(hint)});
+    const toggle=el('button',{type:'button',className:'ap-info','aria-label':t('ap.info')+' · '+label,
       'aria-expanded':'false',text:'ⓘ',onclick:()=>{help.hidden=!help.hidden;toggle.setAttribute('aria-expanded',String(!help.hidden));}});
     return el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},
-      el('label',{for:id,text:t(label)}),toggle),help,select);
+      el('label',{for:id,text:label}),toggle),help,control);
   };
   const group=(name,...kids)=>el('fieldset',{},el('legend',{text:t('ux.formGroup.'+name)}),...kids);
   const menu=(id,label,values,object,field)=>picker(id,label,values.map(k=>[k,t('ap.sc.'+k)]),object[field],v=>{object[field]=v;});
@@ -62,17 +68,29 @@ export function scenarioPage(ctx) {
       }
       const target={...ws,scope_id:scope};
       const catalog=await read(target,'catalog');
-      if (catalog.ops?.[scenarioRead]?.outcome!=='SUPPORTED') {state.error='ap.denied';return;}
+      if (catalog.ops?.[history]?.outcome!=='SUPPORTED' || (writing && catalog.ops?.[scenarioRead]?.outcome!=='SUPPORTED')) {state.error='ap.denied';return;}
       if (writing) {
         const action=catalog.ops[op];
-        if (action?.kind!=='command' || action.outcome!=='SUPPORTED' || action.action!=='RunScenario' ||
-            !catalog.screens?.scenarios?.ops?.includes(op) || catalog.ops.my_authority?.outcome!=='SUPPORTED') {
+        if (action?.kind!=='command' || action.outcome!=='SUPPORTED' || action.action!==(impact?'CreateImpactPreview':'RunScenario') ||
+            !catalog.screens?.[impact?'impact':'scenarios']?.ops?.includes(op) || catalog.ops.my_authority?.outcome!=='SUPPORTED') {
           state.error='ap.sc.off';return;
         }
         const grants=await read(target,'my_authority',{actions:[action.action]});
         if (!grants.rows.some(g=>g.action_key===action.action && g.allowed===true)) {state.error='ap.denied';return;}
       }
-      const list=await read(target,scenarioRead);
+      const list=await read(target,history);
+      if (impact) {
+        if (!Array.isArray(list.rows) || !Array.isArray(list.policies) || typeof list.complete!=='boolean' ||
+            !Number.isFinite(Date.parse(list.as_of))) throw Error();
+        if (writing) {
+          const runs=await read(target,scenarioRead);
+          if (!Array.isArray(runs.rows) || typeof runs.complete!=='boolean') throw Error();
+          state.runs=runs.rows.filter(x=>x.scope_id===scope && uuid.test(x.run_id) && Number.isFinite(Date.parse(x.recorded_at)));
+          list.complete=list.complete && runs.complete;
+        }
+        state.list=list;
+        return;
+      }
       if (!Array.isArray(list.rows) || !Array.isArray(list.models) || typeof list.complete!=='boolean' ||
           !Number.isFinite(Date.parse(list.as_of))) throw Error();
       if (!list.models.some(m=>m.formula_version_id===state.draft.model && Number.isFinite(Date.parse(m.effective_from))))
@@ -96,11 +114,16 @@ export function scenarioPage(ctx) {
           return;
         }
         pending.receipt=reply.body.receipt;
-        cache.delete([ws.tenant_id,ws.scope_id,scenarioRead].join('/'));
+        cache.delete([ws.tenant_id,ws.scope_id,history].join('/'));
         if (!here() && ctx.historyOpen()) draw();
       }
-      const list=await read(target,scenarioRead);
+      const list=await read(target,history);
       const {receipt:r,input}=pending;
+      if (impact) {
+        pending.row=list.rows.find(x=>validPreview(x) && x.preview_id===r.preview_id && x.run_id===input.run_id);
+        if (!pending.row) pending.error='ap.sc.wait';
+        return;
+      }
       pending.row=list.rows.find(x=>x.scope_id===state.scope && uuid.test(r.run_id) && x.run_id===r.run_id &&
         x.scenario_key===input.scenario_key && x.formula_version_id===input.formula_version_id && x.coverage===r.coverage &&
         ['changed','unknown','comparable'].every(k=>x[k]===r[k]) && Number.isFinite(Date.parse(x.recorded_at)));
@@ -108,6 +131,13 @@ export function scenarioPage(ctx) {
     } catch {pending.error=pending.receipt?'ap.sc.wait':'ap.sc.retry';}
     finally {state.loading=false;if (here()) draw();}
   }
+  const validPreview=x=>x.scope_id===state.scope && uuid.test(x.preview_id) && uuid.test(x.run_id) &&
+    ['COMPLETE','PARTIAL','UNKNOWN'].includes(x.coverage_state) && typeof x.expired==='boolean' &&
+    Number.isFinite(Date.parse(x.created_at)) && Number.isFinite(Date.parse(x.expires_at));
+  const preview=x=>el('article',{className:'ap-card ap-impact'},
+    el('strong',{text:t('ap.sc.'+x.coverage_state)}),el('span',{text:stamp(x.created_at)}),
+    el('span',{text:t(x.expired?'ap.sc.expired':'ap.sc.until')+' · '+stamp(x.expires_at)}),
+    el('p',{text:t('ap.sc.note')}),info(x.preview_id));
   const card=x=>el('article',{className:'ap-card ap-run'},el('strong',{text:stamp(x.recorded_at)}),
     comparableRun(x)?el('p',{text:t('ap.sc.counts',{changed:num(x.changed),known:num(x.comparable),unknown:num(x.unknown)})}):t('ap.sc.none'),
     info(x.run_id));
@@ -116,9 +146,9 @@ export function scenarioPage(ctx) {
   if (!state.choices) return sheet(warning(state.error),button('ap.retry',refresh));
   if (state.pending) {
     const {receipt,row,error}=state.pending;
-    const reset=button('ap.read.scenario_runs',()=>{state.pending=null;if (row) state.draft={cases:[{}]};refresh();});
-    return sheet(state.choices.get(state.scope),row?card(row):warning(error),
-      receipt?info(receipt.run_id):null,!row && (receipt || error==='ap.sc.retry')?button('ap.retry',submit):null,
+    const reset=button('ap.read.'+history,()=>{state.pending=null;if (row) state.draft={cases:[{}]};refresh();});
+    return sheet(state.choices.get(state.scope),row?(impact?preview(row):card(row)):warning(error),
+      receipt && !row?info(impact?receipt.preview_id:receipt.run_id):null,!row && (receipt || error==='ap.sc.retry')?button('ap.retry',submit):null,
       error==='ap.sc.retry'?null:reset);
   }
   const head=[group('CONTEXT_READBACK',picker('scenario-place','ap.currentScope',[...state.choices],state.scope,v=>{void load(v);draw();}))];
@@ -126,6 +156,37 @@ export function scenarioPage(ctx) {
   if (!state.list) return sheet(...head,warning(state.error),button('ap.retry',refresh));
   const list=state.list;
   head.push(chip('LIVE'),asOfRow(new Date(list.as_of),refresh),list.complete?null:t('ap.list.bound'));
+  if (impact) {
+    const previews=list.rows.filter(validPreview);
+    if (!writing) return sheet(...head,...(previews.length?previews.map(preview):[t('ap.empty')]));
+    const runs=state.runs, d=state.draft;
+    const policies=list.policies.filter(p=>uuid.test(p.policy_version_id) && Number.isFinite(Date.parse(p.effective_from)));
+    if (!runs.length || !policies.length) return sheet(...head,t('ap.sc.need'));
+    const at=el('input',{id:'impact-time',type:'datetime-local',required:true,value:d.at,oninput:e=>{d.at=e.target.value;}});
+    const error=el('p',{role:'alert'});
+    const form=el('form',{className:'ap-form ap-impact-form'},
+      group('REQUIRED_INPUT',
+        picker('comparison','ap.sc.comparison',runs.map((x,i)=>[x.run_id,num(i+1)+' · '+stamp(x.recorded_at)]),d.run,v=>{d.run=v;}),
+        picker('policy','ap.sc.policy',policies.map((x,i)=>[x.policy_version_id,num(i+1)+' · '+stamp(x.effective_from)]),d.policy,v=>{d.policy=v;}),
+        menu('dimension','ap.sc.dimension',dimensions,d,'dimension'),menu('trial','ap.sc.trial',modes,d,'trial'),
+        field('impact-time',t('ws.field.effective_from')+' · '+t('ap.dhaka'),at,'ap.sc.time')),
+      group('CONDITIONAL_INPUT',el('small',{text:t('ap.noneFields')})),
+      group('OPTIONAL_DETAILS',el('small',{text:t('ap.noneFields')})),
+      el('p',{text:t('ap.sc.note')}),error,
+      el('button',{className:'ap-button',type:'submit',text:t('ap.design.CreateImpactPreview'),disabled:!!options.offline?.()}));
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if (!here() || !form.isConnected || state.loading || state.pending || options.offline?.()) return;
+      const start=ctx.dhakaInstant(at.value);
+      if (!start || +start<=Date.parse(list.as_of) || !runs.some(x=>x.run_id===d.run) ||
+          !policies.some(x=>x.policy_version_id===d.policy) || !dimensions.includes(d.dimension) || !modes.includes(d.trial)) {
+        error.textContent=t('ap.sc.invalid');return;
+      }
+      state.pending={input:{run_id:d.run,policy_version_id:d.policy,dimension:d.dimension,mode:d.trial,effective_from:start.toISOString()}};
+      void submit();
+    };
+    return sheet(...head,form);
+  }
   const rows=list.rows.filter(x=>x.scope_id===state.scope && uuid.test(x.run_id) && Number.isFinite(Date.parse(x.recorded_at)));
   if (!writing) return sheet(...head,...(rows.length?rows.map(card):[t('ap.empty')]));
   const models=list.models.filter(x=>uuid.test(x.formula_version_id) && Number.isFinite(Date.parse(x.effective_from)));

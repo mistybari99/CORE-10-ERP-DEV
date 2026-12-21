@@ -10714,6 +10714,97 @@
    "BN": "এই উদাহরণে প্রমাণ অসম্পূর্ণ হলে না বাছুন।",
    "EN": "Choose No for incomplete evidence, or Unknown if unsure.",
    "ENG_BNG": "Choose No for incomplete evidence, or Unknown if unsure."
+  },
+  "ap.read.impact_previews": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের প্রভাব যাচাই",
+   "EN": "Previous impact previews",
+   "ENG_BNG": "Previous impact previews"
+  },
+  "ap.sc.BATCH": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদন ব্যাচ",
+   "EN": "Production batch",
+   "ENG_BNG": "Production batch"
+  },
+  "ap.sc.comparison": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের পরীক্ষা",
+   "EN": "Earlier comparison",
+   "ENG_BNG": "Earlier comparison"
+  },
+  "ap.sc.policy": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর নীতি",
+   "EN": "Current policy",
+   "ENG_BNG": "Current policy"
+  },
+  "ap.sc.help.comparison": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার সময় দেখে বাছুন। সেই পরীক্ষার তথ্যের ধরন ও নিয়ম নিচে দিন।",
+   "EN": "Pick by time. Use the same tracking category and trial rule below.",
+   "ENG_BNG": "Pick by time. Use the same tracking category and trial rule below."
+  },
+  "ap.sc.help.policy": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর হওয়ার সময় দেখে এই জায়গার নীতি বাছুন।",
+   "EN": "Select the policy for this place by starting time.",
+   "ENG_BNG": "Select the policy for this place by starting time."
+  },
+  "ap.sc.need": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে এই জায়গায় একটি পরীক্ষা ও একটি কার্যকর নীতি প্রয়োজন।",
+   "EN": "This place needs a previous run and an effective policy.",
+   "ENG_BNG": "This place needs a previous run and an effective policy."
+  },
+  "ap.sc.time": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রস্তাবিত সময়টি ভবিষ্যতের হতে হবে।",
+   "EN": "Choose a future time for the proposed change.",
+   "ENG_BNG": "Choose a future time for the proposed change."
+  },
+  "ap.sc.COMPLETE": {
+   "type": "label",
+   "terms": [],
+   "BN": "সব তথ্য দিয়ে প্রভাব যাচাই হয়েছে",
+   "EN": "Complete impact preview",
+   "ENG_BNG": "Complete impact preview"
+  },
+  "ap.sc.PARTIAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "আংশিক তথ্য দিয়ে যাচাই হয়েছে",
+   "EN": "Partial impact preview",
+   "ENG_BNG": "Partial impact preview"
+  },
+  "ap.sc.UNKNOWN": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রভাব জানা যায়নি",
+   "EN": "Impact unknown",
+   "ENG_BNG": "Impact unknown"
+  },
+  "ap.sc.expired": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ শেষ হয়েছে",
+   "EN": "Expired",
+   "ENG_BNG": "Expired"
+  },
+  "ap.sc.until": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ শেষ হবে",
+   "EN": "Expires",
+   "ENG_BNG": "Expires"
   }
  }
 }
