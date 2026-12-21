@@ -2,7 +2,7 @@ import {screenState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {scenarioInput,comparableRun,trackingInput} from '../web/app-scenarios.js';
+import {scenarioInput,comparableRun,trackingInput,trackingChoices,appliedVersion} from '../web/app-scenarios.js';
 import {randomUUID} from 'node:crypto';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import assert from 'node:assert/strict';
@@ -28,6 +28,14 @@ if (process.argv.length===2) test('Tracking requires complete unexpired evidence
   const versions={as_of:'2026-12-21T10:00:00Z',complete:true,rows:[]};
   const check=(p={},v={})=>trackingInput('scope',{...preview,...p},target,{...versions,...v});
   assert.equal(check().expected_version,0);
+  const older={...preview,preview_id:'first'}, newer={...preview,preview_id:'second',run_id:'other'};
+  const lookup=id=>id==='first'?target:{...target,run_id:'other'};
+  assert.deepEqual(trackingChoices([newer,older],'scope',lookup,versions),[[newer,check()]]);
+  assert.deepEqual(trackingChoices([{...newer,coverage_state:'PARTIAL'},older],'scope',lookup,versions),[]);
+  const actual={...target,preview_id:'second',scope_id:'scope',tracking_version_id:'receipt',version:1};
+  assert.ok(appliedVersion(actual,'scope','receipt',check()));
+  assert.ok(!appliedVersion(actual,'scope','different',check()));
+  assert.ok(!appliedVersion({...actual,mode:'OPTIONAL'},'scope','receipt',check()));
   for (const delta of [{scope_id:'other'},{run_id:'other'},{expired:true},{coverage_state:'PARTIAL'},{coverage_state:'UNKNOWN'}])
     assert.equal(check(delta),null);
   assert.equal(check({},{complete:false}),null);

@@ -36,6 +36,28 @@ export function trackingInput(scope,preview,target,history) {
   return {policy_version_id,dimension,mode,effective_from,expected_version};
 }
 
+// 122 returns the same order as 083 (created_at DESC, id). A run is not part of
+// the target hash. A newer partial result must also hide the older complete one.
+export function trackingChoices(rows,scope,lookup,versions) {
+  const seen=new Set(), choices=[];
+  for (const x of rows) {
+    const i=lookup(x.preview_id);
+    if (!i || x.scope_id!==scope || x.expired!==false || x.run_id!==i.run_id) continue;
+    const key=JSON.stringify([i.policy_version_id,i.dimension,i.mode,i.effective_from]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const input=trackingInput(scope,x,i,versions);
+    if (input) choices.push([x,input]);
+  }
+  return choices;
+}
+
+export function appliedVersion(x,scope,id,input) {
+  return x.scope_id===scope && x.tracking_version_id===id && x.dimension===input.dimension &&
+    x.mode===input.mode && x.policy_version_id===input.policy_version_id &&
+    Date.parse(x.effective_from)===Date.parse(input.effective_from) && x.version===input.expected_version+1;
+}
+
 export function scenarioPage(ctx) {
   const {ws,bar,place,el,info,chip,read,post,active,cache,marker,options,draw,asOfRow,
     t,num,uuid,stamp,publicName,attempts,op}=ctx;
@@ -141,8 +163,8 @@ export function scenarioPage(ctx) {
         if (tracking && !pending.sent) {
           const versions=await read(target,trackingRead);
           const fresh=await read(target,impactRead);
-          const preview=fresh.rows.find(x=>x.preview_id===pending.previewId);
-          const check=trackingInput(state.scope,preview,targets.get(targetKey(pending.previewId)),versions);
+          const check=trackingChoices(fresh.rows.filter(validPreview),state.scope,id=>targets.get(targetKey(id)),versions)
+            .find(([x])=>x.preview_id===pending.previewId)?.[1];
           if (!here() || options.offline?.() || !check || JSON.stringify(check)!==JSON.stringify(pending.input)) {
             pending.error='ap.sc.changed';return;
           }
@@ -163,12 +185,13 @@ export function scenarioPage(ctx) {
       const list=await read(target,history);
       const {receipt:r,input}=pending;
       if (tracking) {
-        pending.row=list.rows.find(x=>x.scope_id===state.scope && uuid.test(r.tracking_version_id) &&
-          x.tracking_version_id===r.tracking_version_id && x.preview_id===pending.previewId &&
-          x.dimension===input.dimension && x.mode===input.mode && x.policy_version_id===input.policy_version_id &&
-          Date.parse(x.effective_from)===Date.parse(input.effective_from) && x.version===input.expected_version+1);
+        pending.row=list.rows.find(x=>uuid.test(r.tracking_version_id) && uuid.test(x.preview_id) &&
+          appliedVersion(x,state.scope,r.tracking_version_id,input));
         if (!pending.row) pending.error='ap.sc.wait';
-        else targets.delete(targetKey(pending.previewId));
+        else for (const [key,i] of targets) {
+          if (key.startsWith(targetKey('')) && i.dimension===input.dimension && i.mode===input.mode &&
+              i.policy_version_id===input.policy_version_id && i.effective_from===input.effective_from) targets.delete(key);
+        }
         return;
       }
       if (impact) {
@@ -215,6 +238,7 @@ export function scenarioPage(ctx) {
     const {receipt,row,error}=state.pending;
     const reset=button('ap.read.'+history,()=>{state.pending=null;if (row) state.draft={cases:[{}]};refresh();});
     return sheet(state.choices.get(state.scope),row?(tracking?version(row):impact?preview(row):card(row)):warning(error),
+      tracking && row && row.preview_id!==state.pending.previewId?t('ap.sc.serverPreview'):null,
       receipt && !row?info(tracking?receipt.tracking_version_id:impact?receipt.preview_id:receipt.run_id):null,!row && (receipt || error==='ap.sc.retry')?button('ap.retry',submit):null,
       error==='ap.sc.retry'?null:reset);
   }
@@ -230,8 +254,7 @@ export function scenarioPage(ctx) {
         modes.includes(x.mode) && Number.isSafeInteger(x.version) && Number.isFinite(Date.parse(x.effective_from)));
       return sheet(...head,...(versions.length?versions.map(version):[t('ap.empty')]));
     }
-    const choices=state.previews.rows.filter(validPreview).map(x=>[x,trackingInput(state.scope,x,targets.get(targetKey(x.preview_id)),list)])
-      .filter(([,input])=>!!input);
+    const choices=trackingChoices(state.previews.rows.filter(validPreview),state.scope,id=>targets.get(targetKey(id)),list);
     if (!state.previews.complete) head.push(t('ap.list.bound'));
     if (!choices.length) return sheet(...head,t('ap.sc.trackingNeed'));
     const choose=id=>choices.find(([x])=>x.preview_id===id);

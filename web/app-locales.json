@@ -10861,6 +10861,13 @@
    "BN": "এতে নির্বাচিত জায়গার পরীক্ষামূলক নিয়ম বদলাবে।",
    "EN": "This changes the test tracking rule for this place.",
    "ENG_BNG": "This changes the test tracking rule for this place."
+  },
+  "ap.sc.serverPreview": {
+   "type": "label",
+   "terms": [],
+   "BN": "একই প্রস্তাবের জন্য সার্ভার অন্য একটি যাচাই ব্যবহার করেছে।",
+   "EN": "The server used a different preview for this same proposal.",
+   "ENG_BNG": "The server used a different preview for this same proposal."
   }
  }
 }
