@@ -561,6 +561,21 @@ with sync_playwright() as p:
     page.goto(root+'stock/B22')
     page.wait_for_selector('.ap-report .ap-pending')
     assert 'Rice' not in page.inner_text('#app')
+    # An extra tenant segment on a shared page cannot certify an unverified second workspace.
+    page.evaluate("""([id,catalog])=>{
+      front.connect(null);
+      const other='33333333-3333-4333-8333-333333333333';
+      front.connect({workspaces:[id,other].map(tenant_id=>({tenant_id,scope_id:tenant_id,scope_kind:'TENANT',name:'Demo'})),
+        post:async(op,body)=>({status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
+          [{kind:'BUSINESS',id:body.tenant_id,label:body.tenant_id===id?'First shop':'Other shop',state:'ACTIVE'}]:
+          op==='status'?[{...body,synthetic:body.tenant_id===id,environment_kind:'DEMO',synthetic_scope:true,
+          production_allowed:false,outbound_allowed:false,operational_activation:false}]:[]}})});
+    }""",[business,catalog])
+    page.goto('https://screen.invalid/#/o/business/O02/'+business)
+    page.get_by_text('Other shop',exact=True).wait_for()
+    assert not page.locator('#app [data-environment=DEMO]').count()
+    page.goto('https://screen.invalid/#/b/'+business)
+    page.locator('#app [data-environment=DEMO]').wait_for()
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });

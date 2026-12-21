@@ -16,7 +16,7 @@ test('real app: owner, business and site follow the catalog without issuing comm
     'b04_allocate_cost','b04_define_consolidation_perimeter'
   ].map(op=>{
     const row = MENU.find(r=>r.ops.includes(op));
-    return [row.group.toLowerCase(),row.id,op];
+    return [row.group.toLowerCase(),row.id,op,CONSOLE_OPS[op].action];
   });
   const reads = Object.keys(CONSOLE_OPS).filter(k => CONSOLE_OPS[k].kind === 'read');
   execFileSync('python3', ['-c', String.raw`
@@ -108,12 +108,18 @@ def exercise(info, browser, lang, actor="manager"):
                 'ENG_BNG':'DEMO · SYNTHETIC · Real কাজে চালু নয়'}[lang]
         paths = json.loads(sys.argv[2])
         assert len(paths)==32
-        for group,screen,op in paths:
+        words = {**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**labels}
+        aliases = dict(status='overview',lifecycle='suspension',my_requests='requests',hierarchy='business',
+                       work_context='workplace',treasury='b04_treasury',b04_books='b04_ledger')
+        for group,screen,op,action in paths:
             path = '#/o/'+group+'/'+screen+'/'+info['tenant']+'/f/'+op
             page.goto(origin+'/'+path)
             banner = page.locator('#app [data-environment=DEMO]')
             expect(banner).to_have_text(mark)
             expect(banner).to_be_visible()
+            keys = ['ap.design.'+str(action),'ws.op.'+op,'ws.screen.'+aliases.get(op,op)]
+            expected = next(words[key][lang] for key in keys if key in words)
+            expect(page.locator('#app .ap-title')).to_have_text(expected)
             expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
             page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
             page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')

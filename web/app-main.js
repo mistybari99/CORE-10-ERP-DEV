@@ -1655,13 +1655,16 @@ export function mountApp(root, options = {}) {
     root.hidden = false;
     const r = parseRoute(location.hash);
     headerTools(r);
-    let page;
+    let page, renderedWorkspace;
     if (!data && r.hub === 'MORE') page = [appBar(r,t('ap.nav.more'),{level:'o'}),account(),stateBlock()];
     else if (r.level === 'o') {
       const ws = session.workspaces.find(w => w.scope_kind === 'TENANT' && w.tenant_id === r.tenant);
       if (!data) page = ownerBoard(r);
       else if (r.op && designsFor(r.screen).includes(r.op)) page = formPage(r, null, t('ap.board.title'));
-      else if (r.op && ws) page = formPage(r, { workspace: ws }, displayName(ws.name));
+      else if (r.op && ws) {
+        renderedWorkspace = ws;
+        page = formPage(r, { workspace: ws }, displayName(ws.name));
+      }
       else if (r.hub) page = modulePage(r, null, t('ap.board.title'));
       else page = [...ownerBoard(r), directory(r)];
     }
@@ -1675,14 +1678,14 @@ export function mountApp(root, options = {}) {
       const b = findBusiness(r), s = b && r.site ? b.sites.find(x => x.id === r.site) : null;
       if (!b || (r.site && !s)) page = [appBar(r, t('ap.board.title'), { level: 'o' }), el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
       else {
+        renderedWorkspace = b.workspace;
         const place = [displayName(b.name,'ap.screen.B01'),s && displayName(s.name,'ap.site')].filter(Boolean).join(' · ');
         page = r.op ? formPage(r, b, place) : r.hub ? (MENU.some(x => x.group.toUpperCase() === r.hub) || ['PACKS','MORE'].includes(r.hub) ? modulePage(r, b, place) : hubPage(r, b, place)) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
       }
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
     // UI-00: certify the selected tenant, or every visible root on a shared board.
-    const tenant = r.tenant ?? findBusiness(r)?.workspace.tenant_id;
-    const scopes = session.workspaces.filter(ws => ws.scope_kind === 'TENANT' && (!tenant || ws.tenant_id === tenant));
+    const scopes = renderedWorkspace ? [renderedWorkspace] : session.workspaces.filter(ws => ws.scope_kind === 'TENANT');
     if (data && scopes.length && scopes.every(ws => synthetic(data.markers.get(ws.tenant_id),ws))) {
       const banner = el('strong',{className:'ap-env',role:'note','data-environment':'DEMO',text:t('ws.demoMark')});
       const surface = root.querySelector('.ap-sheet') ?? root.querySelector('.ap-page');
