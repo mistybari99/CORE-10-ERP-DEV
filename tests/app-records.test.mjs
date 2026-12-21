@@ -108,3 +108,10 @@ test('receipt lot and calendar dates preserve identifiers and validate both digi
   for (const date of ['','২৯/০২/২০২৮','28/02/2100','29/02/2000']) assert.equal(validExpiry(date),true);
   for (const date of ['29/02/2100','৩১/০৪/২০২৬','01/13/2027','12/12/0000','2028-02-29','1/2']) assert.equal(validExpiry(date),false);
 });
+
+test('a capped evidence picker does not truncate the owner business list', () => {
+  const site = {kind:'SITE'};
+  const rows = listRows([site, ...Array(200).fill({kind:'EVIDENCE'})],{op:'hierarchy'});
+  assert.deepEqual(rows,[site]);
+  assert.equal(possiblyLimited('hierarchy',rows),false);
+});

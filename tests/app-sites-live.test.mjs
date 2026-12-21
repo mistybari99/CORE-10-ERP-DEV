@@ -28,6 +28,7 @@ def exercise(info,browser,count):
         p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
+        p.writes=[]
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -36,6 +37,7 @@ def exercise(info,browser,count):
                 p.posts.append(op)
                 if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
+                p.writes.append(op)
             route.abort()
         p.route('**/*',guard)
         p.goto(base)
@@ -69,6 +71,18 @@ def exercise(info,browser,count):
             if os.getenv('APP_SHOTS') and width in (390,1280):
                 main.evaluate("el=>el.scrollIntoView({block:'center'})")
                 p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'hierarchy-{lang}-{width}.png'),scale='css')
+        links=p.locator('.ap-hierarchy a[href*="/business/f/"]').evaluate_all('els=>els.map(e=>e.href)')
+        assert len(links)>=6
+        for url in links:
+            p.goto(url)
+            sheet=p.locator('.ap-sheet')
+            expect(sheet.locator('form')).to_be_visible()
+            sheet.locator('details').evaluate_all('els=>els.forEach(e=>e.open=true)')
+            for width in (320,360,390,768,1280):
+                p.set_viewport_size(dict(width=width,height=860))
+                assert p.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),(url,width)
+                assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth'),(url,width)
+        assert not p.writes
         p.close()
     p=open_page('staff','EN')
     expect(p.locator('#app [role=alert]')).to_have_count(1)

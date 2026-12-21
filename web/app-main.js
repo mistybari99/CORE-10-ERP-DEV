@@ -410,7 +410,7 @@ export function listRows(rows, r) {
     if (r.op === 'hierarchy') {
       if (r.site) return (r.screen !== 'S03' && row.id === r.site) || (row.kind === 'LOCATION' && row.parent_id === r.site);
       if (r.business) return row.id === r.business || (row.kind === 'SITE' && row.parent_id === r.business);
-      return row.kind !== 'PROFILE';
+      return row.kind !== 'PROFILE' && row.kind !== 'EVIDENCE';
     }
     if (r.op === 'my_requests') return row.kind === 'MINE';
     return true;
@@ -1270,10 +1270,10 @@ export function mountApp(root, options = {}) {
     if (part.failed !== undefined) return [...page, failNote(part, true, r.op)];
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
-    const limited = possiblyLimited(r.op, part.rows, r);
+    const rows = listRows(part.rows, r);
+    const limited = possiblyLimited(r.op, r.op==='hierarchy' ? rows : part.rows, r);
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
-    const rows = listRows(part.rows, r).filter(row=>r.op!=='hierarchy' || row.kind!=='EVIDENCE');
     if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
     const safe = v => publicName(v);
     const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
