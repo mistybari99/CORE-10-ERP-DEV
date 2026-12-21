@@ -31,13 +31,14 @@ export function checkJournal(lines,journals,trial,scope) {
       const dr=units(r.debit),cr=units(r.credit);
       assert.notEqual(dr>0n,cr>0n);
       if(!docs.has(r[key]))docs.set(r[key],[]);
-      docs.get(r[key]).push(dr-cr);
+      assert.ok(r.account_label);
+      docs.get(r[key]).push({label:r.account_label,net:dr-cr});
     }
     assert.ok(docs.size);
     return [...docs.values()].map(amounts=>{
       assert.ok(amounts.length>=2);
-      assert.equal(amounts.reduce((a,b)=>a+b,0n),0n);
-      return amounts.sort().join(',');
+      assert.equal(amounts.reduce((a,b)=>a+b.net,0n),0n);
+      return JSON.stringify(amounts.map(x=>JSON.stringify([x.label,String(x.net)])).sort());
     }).sort();
   }
   const seen=new Set();
@@ -51,7 +52,7 @@ export function checkJournal(lines,journals,trial,scope) {
   }
   assert.deepEqual(documents(journals.rows,'document_label'),documents(lines,'journal_id'));
   const sums=new Map();
-  for(const r of journals.rows){
+  for(const r of lines){
     assert.ok(r.account_label);
     const total=sums.get(r.account_label)??[0n,0n];
     total[0]+=units(r.debit);
@@ -66,10 +67,15 @@ export function checkJournal(lines,journals,trial,scope) {
 }
 
 // Exact cases only. Do not guess the future engine's rounding policy.
-export function checkStock(events,quantity,value) {
+export function checkStock(events,quantity,value,expected) {
+  assert.ok(expected.count>0 && events.length===expected.count,'missing or extra movement');
   let onHand=0n,cost=0n;
   const seen=new Set();
   for(const event of events){
+    for(const k of ['tenant_id','business_id','site_id','item_id','uom_id']){
+      assert.ok(expected[k]);
+      assert.equal(event[k],expected[k]);
+    }
     assert.ok(event.occurrence_id && event.movement_slot);
     const id=JSON.stringify([event.occurrence_id,event.movement_slot]);
     assert.ok(!seen.has(id),'duplicate movement');
@@ -103,16 +109,25 @@ test('E1 fixture catches line duplication, precision loss, leakage and mismatche
   checkJournal(lines,report,report,scope);
   for(const change of [{tenant_id:'other'},{line_no:2},{debit:'9007199254740993.00000002'},{posted_at:'2027-01-01T00:00:00Z'}])
     assert.throws(()=>checkJournal([{...lines[0],...change},lines[1]],report,report,scope),assert.AssertionError);
+  const swapped={...report,rows:rows.map((r,i)=>({...r,account_label:rows[1-i].account_label}))};
+  assert.throws(()=>checkJournal(lines,swapped,swapped,scope),assert.AssertionError);
   assert.throws(()=>checkJournal(lines,report,{...report,rows:rows.slice(1)},scope),assert.AssertionError);
   assert.throws(()=>checkJournal(lines,{...report,complete:false},report,scope),assert.AssertionError);
 });
 
 test('E2 fixture values an issue at moving average and rejects duplicates and overselling',()=>{
+  const scope={tenant_id:'T',business_id:'B',site_id:'S',item_id:'I',uom_id:'U'};
+  const expected={...scope,count:3};
   const events=[['in','2.5','25'],['in','7.5','105'],['out','4','52']].map(([direction,qty,value],i)=>
-    ({direction,qty,value,occurrence_id:'occ'+i,movement_slot:'stock'}));
-  checkStock(events,'6.000000000000','78');
-  assert.throws(()=>checkStock([...events,events[2]],'2','26'),/duplicate movement/);
-  assert.throws(()=>checkStock([...events,{...events[2],occurrence_id:'extra',qty:'6.000000000001'}],'0','0'),/negative stock/);
-  assert.throws(()=>checkStock(events,'6','78.00000001'),assert.AssertionError);
-  assert.throws(()=>checkStock([...events.slice(0,2),{...events[2],value:'56'}],'6','74'),assert.AssertionError);
+    ({...scope,direction,qty,value,occurrence_id:'occ'+i,movement_slot:'stock'}));
+  checkStock(events,'6.000000000000','78',expected);
+  assert.throws(()=>checkStock([],'0','0',expected),/missing/);
+  for(const k of Object.keys(scope))
+    assert.throws(()=>checkStock([{...events[0],[k]:'other'},...events.slice(1)],'6','78',expected),assert.AssertionError);
+  const four={...expected,count:4};
+  assert.throws(()=>checkStock([...events,events[2]],'2','26',four),/duplicate movement/);
+  const over={...events[2],occurrence_id:'extra',qty:'6.000000000001'};
+  assert.throws(()=>checkStock([...events,over],'0','0',four),/negative stock/);
+  assert.throws(()=>checkStock(events,'6','78.00000001',expected),assert.AssertionError);
+  assert.throws(()=>checkStock([...events.slice(0,2),{...events[2],value:'56'}],'6','74',expected),assert.AssertionError);
 });
