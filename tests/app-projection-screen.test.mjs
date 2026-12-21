@@ -135,6 +135,26 @@ def exercise(browser, info, psql):
         expect(page.locator('.ap-refresh button')).to_have_count(0)
         assert count()==before+1
         proof('refreshed')
+        # Fail before commit. A concurrent revision of the same key must prevent replay.
+        select('EXPIRY')
+        blocked=[]
+        def unavailable(route):
+            blocked.append(route.request.post_data_json)
+            route.fulfill(status=503,json={})
+        page.route(write,unavailable)
+        page.locator('.ap-refresh button').click()
+        expect(page.locator('.ap-projections [role=alert]')).to_contain_text('same request')
+        def revised(route):
+            data=route.fetch().json()
+            previous=next(r for r in data['rows'] if r['report_definition_id']==info['reports']['EXPIRY'])
+            lot=next(r for r in data['rows'] if r['report_definition_id']==info['reports']['LOT'])
+            data['rows'].insert(0,dict(previous,revision=previous['revision']+1,
+                                       report_definition_id=lot['report_definition_id'],metric_version_id=lot['metric_version_id']))
+            route.fulfill(status=200,json=data)
+        page.route(endpoint+'report_definitions',revised,times=1)
+        page.locator('.ap-projections button.ap-button:not(.ap-again)').click()
+        expect(page.locator('.ap-projections [role=alert]')).to_contain_text('Report version unconfirmed')
+        assert len(blocked)==1 and count()==before+1
     page.close()
     staff=open_page('staff')
     staff.goto(origin+'/#/o/reports/O20/'+info['tenant']+'/f/read_scoped_projection')

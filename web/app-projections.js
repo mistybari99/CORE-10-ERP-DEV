@@ -112,7 +112,7 @@ export function projectionPage(ctx) {
     try {
       const target={...ws,scope_id:state.scope};
       if (submit) {
-        if (!state.uncertain && !currentReport(await read(target,'report_definitions'),state.scope,x)) {
+        if (!currentReport(await read(target,'report_definitions'),state.scope,x)) {
           state.choices=null;state.failed='ap.projChanged';return;
         }
         if (!here() || options.offline?.()) {state.failed='ws.err.unavailable';return;}
