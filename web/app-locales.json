@@ -10471,6 +10471,118 @@
    "BN": "প্রমাণ",
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
+  },
+  "ap.read.business_reactivation": {
+   "type": "label",
+   "terms": [],
+   "BN": "সক্রিয় পরিকল্পনা বদলের নিয়ম",
+   "EN": "Active plan replacement rules",
+   "ENG_BNG": "Active plan replacement rules"
+  },
+  "ap.read.set_business_reactivation": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরিকল্পনা বদলের নিয়ম সংরক্ষণ",
+   "EN": "Save plan replacement rule",
+   "ENG_BNG": "Save plan replacement rule"
+  },
+  "ap.ra.mode": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন পরিকল্পনা এলে",
+   "EN": "When a new plan is proposed",
+   "ENG_BNG": "When a new plan is proposed"
+  },
+  "ap.ra.REFUSE": {
+   "type": "label",
+   "terms": [],
+   "BN": "সক্রিয় পরিকল্পনা বদলানো যাবে না",
+   "EN": "Block replacement",
+   "ENG_BNG": "Block replacement"
+  },
+  "ap.ra.SUPERSEDE": {
+   "type": "label",
+   "terms": [],
+   "BN": "শর্ত পূরণ হলে বদলানো যাবে",
+   "EN": "Allow replacement after checks",
+   "ENG_BNG": "Allow replacement after checks"
+  },
+  "ap.ra.none": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখনো নিয়ম নির্ধারিত হয়নি",
+   "EN": "No rule set yet",
+   "ENG_BNG": "No rule set yet"
+  },
+  "ap.ra.note": {
+   "type": "label",
+   "terms": [],
+   "BN": "এতে শুধু নিয়ম বদলাবে। নতুন পরিকল্পনা চালু হবে না।",
+   "EN": "Only the rule changes. This does not activate a plan.",
+   "ENG_BNG": "Only the rule changes. This does not activate a plan."
+  },
+  "ap.ra.help.company": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে ব্যবসায় নিয়মটি প্রযোজ্য হবে সেটি বাছুন।",
+   "EN": "Select the business this rule applies to.",
+   "ENG_BNG": "Select the business this rule applies to."
+  },
+  "ap.ra.help.mode": {
+   "type": "label",
+   "terms": [],
+   "BN": "বদলানোর সুযোগ দিলেও চালুর আগে সব যাচাই করতে হবে।",
+   "EN": "Allowing a replacement keeps the activation checks in place.",
+   "ENG_BNG": "Allowing a replacement keeps the activation checks in place."
+  },
+  "ap.ra.help.reason": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেন নিয়ম বদলাচ্ছেন লিখুন। গোপন তথ্য দেবেন না।",
+   "EN": "Explain the change without including private information.",
+   "ENG_BNG": "Explain the change without including private information."
+  },
+  "ap.ra.off": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসার নিয়ম পড়া ও সংরক্ষণের সুবিধা চালু হলে এই কাজ করা যাবে।",
+   "EN": "The rule list and save action must both be available.",
+   "ENG_BNG": "The rule list and save action must both be available."
+  },
+  "ap.ra.changed": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়ম সংরক্ষণ হয়নি। বর্তমান নিয়ম দেখে আবার চেষ্টা করুন।",
+   "EN": "Rule not saved. Check the current rule and retry.",
+   "ENG_BNG": "Rule not saved. Check the current rule and retry."
+  },
+  "ap.ra.invalid": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন নিয়ম বাছুন এবং কারণ লিখুন।",
+   "EN": "Choose a different rule and enter a reason.",
+   "ENG_BNG": "Choose a different rule and enter a reason."
+  },
+  "ap.ra.retry": {
+   "type": "label",
+   "terms": [],
+   "BN": "উত্তর পাওয়া যায়নি। একই অনুরোধ আবার পাঠান।",
+   "EN": "No response. Retry the same request.",
+   "ENG_BNG": "No response. Retry the same request."
+  },
+  "ap.ra.saved": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন নিয়ম সংরক্ষিত হয়েছে",
+   "EN": "New rule saved",
+   "ENG_BNG": "New rule saved"
+  },
+  "ap.ra.unconfirmed": {
+   "type": "label",
+   "terms": [],
+   "BN": "রসিদ পাওয়া গেছে। বর্তমান নিয়মের সঙ্গে মিল নিশ্চিত হয়নি।",
+   "EN": "Receipt received. The current rule could not be matched.",
+   "ENG_BNG": "Receipt received. The current rule could not be matched."
   }
  }
 }

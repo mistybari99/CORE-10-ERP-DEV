@@ -1,3 +1,4 @@
+import {reactivationPage,reactivationRead,reactivationWrite} from './app-reactivation.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -277,6 +278,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (['B02','O04'].includes(row.id)) {ops.add(reactivationRead);ops.add(reactivationWrite);}
   if (['O16','B06','B10','B11'].includes(row.id))
     ops.add(opState(catalog,'master_attributes')==='LIVE' ? 'master_attributes' : 'publish_master_attribute');
   if (actions.size) {
@@ -2104,6 +2106,14 @@ export function mountApp(root, options = {}) {
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
+    if (b && [reactivationRead,reactivationWrite].includes(r.op)) {
+      const ws=b.workspace, owner=data;
+      return reactivationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
+        active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
+        readOpen:()=>owner===data && parseRoute(location.hash).op===reactivationRead,
+        cache:data.reactivations ??= new Map(),catalog,marker:data.markers.get(ws.tenant_id),
+        options,draw,asOfRow,t,num,uuid:UUID,publicName,stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),attempts});
+    }
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
     if (!design && meta?.kind === 'read') return recordPage(r, b.workspace, place);
     if (state === 'LIVE' && b && !r.screen?.startsWith('P')) {
