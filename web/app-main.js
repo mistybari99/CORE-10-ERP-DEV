@@ -399,6 +399,10 @@ export function activeSuppliers(rows) {
   return rows.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) &&
     Array.isArray(row.roles) && row.roles.includes('supplier'));
 }
+export function roleStatus(row) {
+  if (row.kind!=='ASSIGNMENT' || typeof row.holds_role!=='boolean') return null;
+  return row.holds_role ? 'ws.field.in_effect' : 'ap.notInEffect';
+}
 export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
@@ -1365,6 +1369,7 @@ export function mountApp(root, options = {}) {
         if (row.kind === 'UNIT' && Number.isSafeInteger(row.unit_precision)) add('unit_precision',num(row.unit_precision));
         if (row.kind === 'CONVERSION' && typeof row.in_effect === 'boolean') add('in_effect',t(row.in_effect ? 'ws.yes' : 'ws.no'));
       }
+      if (r.op==='roles' && roleStatus(row)) add('in_effect',t(row.holds_role ? 'ws.yes' : 'ws.no'));
       if (numericBarcode(row)) add('code',digits(row.code));
       return el('dl', { className: 'ap-details' }, pairs);
     };
@@ -1375,6 +1380,7 @@ export function mountApp(root, options = {}) {
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
+          ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
         ].filter(Boolean).join(' · '))));
       if (r.op === 'units' && row.kind === 'UNIT') {
@@ -1450,6 +1456,7 @@ export function mountApp(root, options = {}) {
           return el('li',{className:'ap-role'},el('article',{className:'ap-card'},
             UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
             row.operation ? el('p',{className:'ap-chip',text:label('ws.value.'+row.operation,t('ap.empty'))}) : null,
+            roleStatus(row) ? el('strong',{text:t(roleStatus(row))}) : null,
             info(ref.join(' · ')),
             op && UUID.test(row.id ?? '') && opState(catalog,op) ? link({...r,op,record:row.id},'ap-button',opLabel(op)) : null));
         }
