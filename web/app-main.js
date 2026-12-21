@@ -1830,7 +1830,7 @@ export function mountApp(root, options = {}) {
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
         return [op,await readPart(ws,op,date=>{
-          if (!['staff','status','hierarchy','devices','work_context'].includes(op) || !Number.isFinite(Date.parse(date))) return;
+          if (!['staff','status','hierarchy','devices','work_context','units'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
         })];
@@ -1874,6 +1874,8 @@ export function mountApp(root, options = {}) {
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
       }
+      if (entry.attempt.conversionId) return wrap(el('section',{className:'ap-card ap-conversion-result'},saved,
+        info(entry.attempt.conversionId),link({...r,op:'units',record:undefined},'ap-button',opLabel('units'))));
       if (entry.attempt.partyId) return wrap(el('section',{className:'ap-card ap-party-result'},saved,
         info(entry.attempt.partyId),link({...r,op:'parties',screen:undefined,record:undefined},'ap-button',opLabel('parties'))));
       if (entry.attempt.workReceipt) {
@@ -1916,7 +1918,7 @@ export function mountApp(root, options = {}) {
     }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
-      const name = row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
+      const name = row.kind==='UNIT' ? unitName(row.code) : row.kind==='DEVICE' ? publicName(row.device_key)?.replaceAll('-',' ') : row.kind==='SELF' && r.op==='enroll_device' ? t('ws.deviceSelf') : row.reviewer_role ? label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role')) : ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
         : row.kind === 'PROFILE' ? t('ap.btype.' + typeOf(row.label)) : row.name || row.form_name;
       const place = ['PLACE','MYGRANT'].includes(row.kind) && ['TENANT','BUSINESS','SITE','ENTITY'].includes(row.scope_kind)
         ? row.label?.split(' · ')[0] : null;
@@ -1946,7 +1948,7 @@ export function mountApp(root, options = {}) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

@@ -730,6 +730,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         search.fill('kg')
         future = page.locator('.ap-rows a').filter(has_text='১০০০' if lang=='BN' else '1000')
         expect(future).to_contain_text(labels['ap.notInEffect'][lang])
+        expect(future.locator('.ap-conversion')).to_have_text('১ কেজি = ১০০০ গ্রাম' if lang=='BN' else '1 kg = 1000 g')
         search.fill('')
         assert '12.000000000000' not in page.locator('#app').inner_text()
         assert '১২.০০০০০০০০০০০০' not in page.locator('#app').inner_text()

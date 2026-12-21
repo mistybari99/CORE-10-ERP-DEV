@@ -136,7 +136,7 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   if (startNow) {
     attempt.start ??= startNow();
     const startField = ['resume_site','revoke_device'].includes(op) ? 'effective_at'
-      : ['define_attribute','create_site'].includes(op) ? 'effective_from' : 'valid_from';
+      : ['define_attribute','create_site','publish_conversion'].includes(op) ? 'effective_from' : 'valid_from';
     body.input = {...input,[startField]:attempt.start};
   }
   attempts.set(signature,attempt);
@@ -183,7 +183,7 @@ export function actionSheet(ctx) {
   const siteTime = op==='create_site' || op==='resume_site';
   const deviceAction = plan.context?.[0]==='devices';
   const party = op==='register_party';
-  const useClock = party || timed || siteTime || deviceAction || op==='delegate_authority';
+  const useClock = op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
   const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
@@ -268,17 +268,22 @@ export function actionSheet(ctx) {
         if (type !== 'multi') extra = selectedInfo(control,entries);
       } else if (type === 'enum') {
         control = picker((fact.allowed_values ?? []).map((v,i) => [v,label('ws.value.'+v,t('ap.choice.ENUM') + ' ' + num(i+1))]),false,optional,title);
-      } else if (name === 'role_key' && op === 'register_party') {
-        control = picker([['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')],['*',t('ap.otherRole')]],false,false,title);
-        const custom = el('input',{id:'ap-role-other',type:'text','aria-label':t('ap.otherRole'),autocapitalize:'none'});
-        extra = el('label',{},t('ap.otherRole'),custom);
+      } else if ((name==='rounding' && op==='publish_conversion') || (name==='scheme' && op==='register_barcode') ||
+                 (name==='role_key' && party)) {
+        const keys = party ? [['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]]
+          : name==='rounding' ? [['HALF_EVEN',t('ap.roundEven')]] : [['EAN13','EAN-13']];
+        const other = t(party ? 'ap.otherRole' : 'ap.customValue');
+        control = picker([...keys,['*',other]],false,false,title);
+        const custom = el('input',{id:party?'ap-role-other':'ap-custom-key',type:'text','aria-label':other,
+          autocapitalize:party?'none':'characters'});
+        extra = el('label',{},other,custom);
         const toggle = () => {
           extra.hidden = custom.disabled = control.value!=='*';
           custom.required = !custom.disabled;
         };
         control.addEventListener('change',toggle);
         toggle();
-        fields.push({name:'otherRole',type:'otherRole',control:custom});
+        fields.push({name:'customKey',type:'customKey',control:custom});
       } else if (type === 'choice') {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
@@ -380,11 +385,11 @@ export function actionSheet(ctx) {
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
-      if (type==='otherRole') continue;
-      if (party && name==='role_key' && control.value==='*') {
-        const custom = fields.find(f=>f.type==='otherRole').control;
+      if (type==='customKey') continue;
+      if (['role_key','rounding','scheme'].includes(name) && control.value==='*') {
+        const custom = fields.find(f=>f.type==='customKey').control;
         if (!custom.value.trim()) { custom.value=''; custom.reportValidity(); return; }
-        input.role_key = custom.value.trim();
+        input[name] = custom.value.trim();
         continue;
       }
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
@@ -441,6 +446,10 @@ export function actionSheet(ctx) {
     if (state.done && plan.context?.[0]==='work_context') {
       if (state.result==='ap.saved') state.result = 'ws.value.COMMITTED';
       state.workReceipt = {reason:reply.body.receipt.reason_code};
+    }
+    if (op==='publish_conversion' && state.result==='ap.saved' && reply.body.receipt.conversion_id) {
+      state.result='ws.value.COMMITTED';
+      state.conversionId=reply.body.receipt.conversion_id;
     }
     if (party && state.result==='ap.saved' && reply.body.receipt.party_id) {
       state.result='ws.value.COMMITTED';
