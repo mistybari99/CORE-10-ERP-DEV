@@ -10338,6 +10338,55 @@
    "BN": "প্রমাণ",
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
+  },
+  "ap.buyNew": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার আবেদন করুন",
+   "EN": "Request a purchase",
+   "ENG_BNG": "Purchase request করুন"
+  },
+  "ap.read.record_purchase_request_synthetic": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার আবেদন করুন",
+   "EN": "Request a purchase",
+   "ENG_BNG": "Purchase request করুন"
+  },
+  "ap.read.purchase_requests": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার আবেদনগুলো",
+   "EN": "Purchase requests",
+   "ENG_BNG": "Purchase requests"
+  },
+  "ap.read.manual_purchase_options": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার জন্য সাইট বাছুন",
+   "EN": "Choose a purchasing site",
+   "ENG_BNG": "Purchase site বাছুন"
+  },
+  "ap.buyRequested": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবেদন জমা হয়েছে",
+   "EN": "Purchase requested",
+   "ENG_BNG": "Request জমা হয়েছে"
+  },
+  "ap.buyWait": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবেদন জমা হয়েছে। তালিকায় এখনো দেখা যাচ্ছে না। আবার দেখুন।",
+   "EN": "Request saved. Check the list again to see it.",
+   "ENG_BNG": "Request জমা হয়েছে। তালিকা আবার দেখুন।"
+  },
+  "ap.buyOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার সাইটে আবেদন ও তালিকা দুটো চালু হলে এখানে অনুরোধ করতে পারবেন।",
+   "EN": "This needs a practice workspace with requests and their results enabled.",
+   "ENG_BNG": "Practice সাইটে request ও তালিকা চালু হলে ব্যবহার করতে পারবেন।"
   }
  }
 }

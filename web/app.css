@@ -171,3 +171,7 @@ header .ap-find{margin:0}
 #ap-form-language{margin-inline-start:auto;min-height:44px;min-width:5rem;max-width:7rem;font:inherit}
 .ap-work-count{display:flex;justify-content:space-between;gap:.5rem;margin-block:1rem;padding:1rem;background:white;border-radius:.75rem;flex-wrap:wrap}
 .ap-review-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
+.ap-purchase textarea{border:1px solid #90aba0;border-radius:.55rem;padding:.5rem;resize:vertical}
+.ap-purchase .ap-buy-line{margin-block:.85rem;background:#f6faf8}
+.ap-purchase [role=alert]:not(:empty){color:#8b261c;font-weight:600}
+.ap-buy-result p{margin:.2rem 0}

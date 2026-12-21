@@ -8,6 +8,7 @@
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
 import { actionPlan, actionSheet, synthetic } from './app-actions.js';
+import {purchasePage,purchaseReady,requestOp,optionsOp,resultsOp} from './app-buying.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
 // The task hubs of the experience layer (07E38R 01_TASK_HUB_REGISTRY, EXTERNAL left out: it opens only with its own purpose
@@ -277,6 +278,7 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  if (row.id==='B15') { ops.add(requestOp); ops.add(resultsOp); }
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
@@ -456,6 +458,7 @@ export function routeHash(r) {
 // State of one task from the catalog answer: LIVE when the server lists it as runnable here, BUILT when it is only in the
 // explore list (it exists but is held, real-data only or not deployed here). Nothing else is claimed.
 export function opState(catalog, op) {
+  if (op===requestOp && catalog?.ops?.[op] && !purchaseReady(catalog)) return 'BUILT';
   // LIVE only when the server says the task is SUPPORTED here; a listed task with any other outcome is held (review of #196, SHOULD 2).
   if (catalog?.ops && Object.hasOwn(catalog.ops, op)) return catalog.ops[op]?.outcome === 'SUPPORTED' ? 'LIVE' : 'BUILT';
   if (catalog?.explore?.ops && Object.hasOwn(catalog.explore.ops, op)) return 'BUILT';
@@ -1899,6 +1902,17 @@ export function mountApp(root, options = {}) {
     const title = design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
+    if (b && [requestOp,optionsOp,resultsOp].includes(r.op)) {
+      const ws=b.workspace, owner=data;
+      const current=()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r);
+      return purchasePage({el,t,info,num,ws,r,bar,place,catalog,marker:data.markers.get(ws.tenant_id),
+        read,post:(op,body)=>session.post(op,body),current,draw,chip,asOfRow,uuid:UUID,
+        displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,
+        stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
+        digits:value=>profile==='BN'?value.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):value,
+        purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
+        attempts,groups:registry.groups,options,cache:data.purchases ??= new Map()});
+    }
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (state === 'LIVE' && r.op === 'resolve_effective_configuration') return settingsPage(r,b.workspace,catalog,bar);
