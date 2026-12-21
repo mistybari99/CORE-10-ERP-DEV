@@ -8652,6 +8652,258 @@
    "BN": "শাখা বেছে নিন",
    "ENG_BNG": "Site বেছে নিন"
   },
+  "ap.supportRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "New support grants when a site pauses",
+   "BN": "শাখা থামালে সহায়তার নতুন অনুমতির নিয়ম",
+   "ENG_BNG": "শাখা Pause হলে নতুন Support access"
+  },
+  "ap.supportPause": {
+   "type": "label",
+   "terms": [],
+   "EN": "Withhold until the site resumes",
+   "BN": "শাখা আবার চালু হওয়া পর্যন্ত বন্ধ",
+   "ENG_BNG": "শাখা চালু হওয়া পর্যন্ত Pause"
+  },
+  "ap.supportEnd": {
+   "type": "label",
+   "terms": [],
+   "EN": "End access permanently",
+   "BN": "অনুমতি স্থায়ীভাবে শেষ",
+   "ENG_BNG": "Access স্থায়ীভাবে শেষ"
+  },
+  "ap.supportCurrent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Current rule",
+   "BN": "বর্তমান নিয়ম",
+   "ENG_BNG": "বর্তমান Rule"
+  },
+  "ap.supportTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review deadline (Dhaka)",
+   "BN": "পর্যালোচনার শেষ সময় (ঢাকা)",
+   "ENG_BNG": "Review deadline (ঢাকা)"
+  },
+  "ap.supportRequest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request change",
+   "BN": "পরিবর্তনের অনুরোধ করুন",
+   "ENG_BNG": "পরিবর্তনের Request করুন"
+  },
+  "ap.supportApply": {
+   "type": "label",
+   "terms": [],
+   "EN": "Apply approved rule",
+   "BN": "অনুমোদিত নিয়ম কার্যকর করুন",
+   "ENG_BNG": "অনুমোদিত Rule চালু করুন"
+  },
+  "ap.supportChoose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a change request",
+   "BN": "পরিবর্তনের অনুরোধ বেছে নিন",
+   "ENG_BNG": "Change request বেছে নিন"
+  },
+  "ap.supportHeld": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not applied. Check authority, review deadline and required approvals.",
+   "BN": "কাজটি হয়নি। অনুমতি, পর্যালোচনার সময় ও প্রয়োজনীয় অনুমোদন যাচাই করুন।",
+   "ENG_BNG": "কাজটি হয়নি। Permission, সময় ও Approval যাচাই করুন।"
+  },
+  "ap.supportHistory": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule history",
+   "BN": "আগের ও বর্তমান নিয়ম",
+   "ENG_BNG": "Rule-এর ইতিহাস"
+  },
+  "ap.supportCheck": {
+   "type": "label",
+   "terms": [],
+   "EN": "Refresh requests",
+   "BN": "অনুরোধের অবস্থা আবার দেখুন",
+   "ENG_BNG": "Request আবার দেখুন"
+  },
+  "ap.supportUnknown": {
+   "type": "label",
+   "terms": [],
+   "EN": "Result unknown. Refresh before trying again.",
+   "BN": "ফল নিশ্চিত করা যায়নি। আবার পাঠানোর আগে অনুরোধের অবস্থা দেখুন।",
+   "ENG_BNG": "ফল জানা যায়নি। আবার পাঠানোর আগে Refresh করুন।"
+  },
+  "ap.supportApprove": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve",
+   "BN": "অনুমোদন দিন",
+   "ENG_BNG": "Approve করুন"
+  },
+  "ap.supportReject": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reject",
+   "BN": "বাতিল করুন",
+   "ENG_BNG": "Reject করুন"
+  },
+  "ap.supportReason": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reason for decision",
+   "BN": "সিদ্ধান্তের কারণ",
+   "ENG_BNG": "সিদ্ধান্তের Reason"
+  },
+  "ap.supportSent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request submitted",
+   "BN": "অনুরোধ জমা হয়েছে",
+   "ENG_BNG": "Request জমা হয়েছে"
+  },
+  "ap.supportVoted": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decision recorded",
+   "BN": "সিদ্ধান্ত জমা হয়েছে",
+   "ENG_BNG": "Decision জমা হয়েছে"
+  },
+  "ap.supportApplied": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule applied",
+   "BN": "নিয়ম কার্যকর হয়েছে",
+   "ENG_BNG": "Rule চালু হয়েছে"
+  },
+  "ap.supportPending": {
+   "type": "label",
+   "terms": [],
+   "EN": "Awaiting approval",
+   "BN": "অনুমোদনের অপেক্ষায়",
+   "ENG_BNG": "Approval বাকি"
+  },
+  "ap.supportApproved": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approved",
+   "BN": "অনুমোদিত",
+   "ENG_BNG": "Approved হয়েছে"
+  },
+  "ap.supportVersion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Version",
+   "BN": "সংস্করণ",
+   "ENG_BNG": "Version"
+  },
+  "ap.supportConfirm": {
+   "type": "label",
+   "terms": [],
+   "EN": "I understand that access will end permanently",
+   "BN": "আমি বুঝেছি, অনুমতি স্থায়ীভাবে শেষ হবে",
+   "ENG_BNG": "আমি বুঝেছি, Access স্থায়ীভাবে শেষ হবে"
+  },
+  "ap.historyTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Optional historical check (Dhaka time)",
+   "BN": "আগের অবস্থা দেখতে সময় বেছে নিন (ঢাকা)",
+   "ENG_BNG": "আগের অবস্থা দেখতে সময় বাছুন (Dhaka)"
+  },
+  "ap.ambiguousTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "This time is missing or repeated in Dhaka. Choose another time.",
+   "BN": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য সময় বেছে নিন।",
+   "ENG_BNG": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য Time বাছুন।"
+  },
+  "ap.dhaka": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dhaka time",
+   "BN": "ঢাকার সময়",
+   "ENG_BNG": "ঢাকার Time"
+  },
+  "ap.rootRequired": {
+   "type": "label",
+   "terms": [],
+   "EN": "You need direct authority for the whole workspace to give this permission.",
+   "BN": "এই অনুমতি দিতে পুরো প্রতিষ্ঠানের সরাসরি অধিকার লাগবে।",
+   "ENG_BNG": "এই Permission দিতে পুরো Workspace-এর সরাসরি Authority লাগবে।"
+  },
+  "ap.reasonUnknown": {
+   "type": "label",
+   "terms": [],
+   "EN": "See details for the reason",
+   "BN": "কারণ জানতে বিস্তারিত দেখুন",
+   "ENG_BNG": "কারণ জানতে Details দেখুন"
+  },
+  "ap.profilePlan": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business type and pack plan",
+   "BN": "ব্যবসার ধরন ও প্যাকের পরিকল্পনা",
+   "ENG_BNG": "ব্যবসার Type ও Pack plan"
+  },
+  "ap.plan.capability_not_registered": {
+   "type": "label",
+   "terms": [],
+   "EN": "A required feature is unregistered.",
+   "BN": "একটি প্রয়োজনীয় সুবিধা নিবন্ধিত হয়নি।",
+   "ENG_BNG": "প্রয়োজনীয় Feature নিবন্ধিত হয়নি।"
+  },
+  "ap.plan.method_version_unresolved": {
+   "type": "label",
+   "terms": [],
+   "EN": "A required method is missing.",
+   "BN": "একটি কাজের পদ্ধতি নির্ধারিত হয়নি।",
+   "ENG_BNG": "কাজের Method নির্ধারিত হয়নি।"
+  },
+  "ap.plan.method_version_conflict": {
+   "type": "label",
+   "terms": [],
+   "EN": "More than one method was chosen for the same task.",
+   "BN": "একই কাজের একাধিক পদ্ধতি বাছা হয়েছে।",
+   "ENG_BNG": "একই কাজের একাধিক Method বাছা হয়েছে।"
+  },
+  "ap.plan.pack_dependency_missing": {
+   "type": "label",
+   "terms": [],
+   "EN": "Another required pack is missing.",
+   "BN": "প্রয়োজনীয় আরেকটি প্যাক বাছা হয়নি।",
+   "ENG_BNG": "প্রয়োজনীয় আরেকটি Pack বাছা হয়নি।"
+  },
+  "ap.plan.pack_exclusive_conflict": {
+   "type": "label",
+   "terms": [],
+   "EN": "The selected packs cannot be used together.",
+   "BN": "বাছাই করা প্যাকগুলো একসঙ্গে ব্যবহার করা যায় না।",
+   "ENG_BNG": "এই Packগুলো একসঙ্গে ব্যবহার করা যায় না।"
+  },
+  "ap.plan.pack_incompatible": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack does not fit this business type.",
+   "BN": "একটি প্যাক এই ব্যবসার ধরনের সঙ্গে মেলে না।",
+   "ENG_BNG": "একটি Pack এই Business type-এর সঙ্গে মেলে না।"
+  },
+  "ap.plan.pack_not_published": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack is not ready for use.",
+   "BN": "একটি প্যাক ব্যবহারের জন্য প্রস্তুত নয়।",
+   "ENG_BNG": "একটি Pack ব্যবহারের জন্য প্রস্তুত নয়।"
+  },
+  "ap.plan.pack_proof_not_pass": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack has no passed proof yet.",
+   "BN": "একটি প্যাকের এখনো পাস করা প্রমাণ নেই।",
+   "ENG_BNG": "একটি Pack-এর এখনো Pass করা Proof নেই।"
+  },
   "ap.noPicker": {
    "type": "label",
    "terms": [],

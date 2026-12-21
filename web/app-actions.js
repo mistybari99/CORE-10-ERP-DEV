@@ -119,18 +119,23 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
+  if (['grant_authority','grant_authority_below_root','define_attribute'].includes(op)) return 'ws.value.COMMITTED';
   if (op !== 'check_scope') return 'ap.saved';
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
 }
 // One session-wide attempt per payload, even across different screen links to the same command.
 // A transport failure retains the key. A successful response retires it.
-export async function sendAttempt(state, post, op, ws, input, attempts = state.attempts ??= new Map()) {
+export async function sendAttempt(state, post, op, ws, input, attempts = state.attempts ??= new Map(), startNow) {
   if (state.busy || state.done) return null;
   const body = { tenant_id:ws.tenant_id, scope_id:ws.scope_id, input };
   const signature = JSON.stringify([op,body], (_, v) => v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.keys(v).sort().map(k => [k,v[k]])) : v);
   const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
+  if (startNow) {
+    attempt.start ??= startNow();
+    body.input = {...input,[op==='define_attribute'?'effective_from':'valid_from']:attempt.start};
+  }
   attempts.set(signature,attempt);
   state.busy = true;
   try {
@@ -170,6 +175,9 @@ export function numericInput(type, raw, paper = false) {
 export function actionSheet(ctx) {
   const { plan, spec, data, route, ws, catalog, el, t, label, info, num, rowTitle, active, post, state, finished } = ctx;
   const op = route.op;
+  const grant = op === 'grant_authority' || op === 'grant_authority_below_root';
+  const timed = grant || op === 'define_attribute';
+  const now = timed && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const targets = eligibleRows(plan, data, route);
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
@@ -193,7 +201,7 @@ export function actionSheet(ctx) {
     const details = el('div');
     control.addEventListener('change', () => {
       const row = rows[control.selectedIndex-1];
-      const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.action_key,row.reviewer_role,row.device_key,row.stage_key,row.review_id,row.entity_id,row.definition_id,row.purpose_key].filter(Boolean);
+      const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.kind==='PLACE' && label('ws.value.'+row.scope_kind,''),row.action_key,row.reviewer_role,row.device_key,row.stage_key,row.review_id,row.entity_id,row.definition_id,row.purpose_key].filter(Boolean);
       details.replaceChildren(...(refs?.length ? [info(refs.join(' · '))] : []));
     });
     return details;
@@ -228,7 +236,7 @@ export function actionSheet(ctx) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
       const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task'));
+        : label('ws.field.' + name,t('ap.task')) + (timed && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -262,6 +270,31 @@ export function actionSheet(ctx) {
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
+      if (type === 'confirm') {
+        const notice = el('p',{className:'ap-note ap-confirm-warning',role:'alert',text:title});
+        notice.id = control.id+'-warning';
+        control.addEventListener('invalid',() => {
+          if (control.validity.valueMissing) {
+            box.append(notice);
+            control.setAttribute('aria-describedby',notice.id);
+          }
+        });
+        control.addEventListener('change',() => {
+          if (control.checked) {
+            notice.remove();
+            control.removeAttribute('aria-describedby');
+          }
+        });
+      }
+      if (now && type === 'start') {
+        const sync = () => {
+          control.disabled = now.checked;
+          control.required = !now.checked;
+          control.hidden = now.checked;
+        };
+        now.addEventListener('change',sync);
+        box.insertBefore(el('label',{className:'ap-start'},now,t('ws.startNow')),control);
+      }
       fields.push({ name, type, control, fact });
       groups[group].append(box);
     }
@@ -275,19 +308,54 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
+  if (timed) {
+    // Only this workspace and form's in-memory attempt survives a language redraw.
+    if (state.draft) {
+      for (const {name,control} of fields) {
+        control.value = state.draft.values[name] ?? '';
+        control.dispatchEvent(new Event('change'));
+      }
+      if (now) { now.checked = state.draft.now; now.dispatchEvent(new Event('change')); }
+    }
+    const remember = () => {
+      if (!state.done && active()) state.draft = { now:!!now?.checked,
+        values:Object.fromEntries(fields.map(f=>[f.name,f.control.value])) };
+    };
+    form.addEventListener('input',remember);
+    form.addEventListener('change',remember);
+    // Native validation stops submit before it fires. Collect only localized labels.
+    const missing = () => fields.filter(f=>f.control.validity.valueMissing)
+      .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
+    const message = el('p',{className:'ap-note',role:'alert',hidden:true,tabindex:'-1'});
+    groups[1].before(message);
+    const explain = () => {
+      const names = missing();
+      message.hidden = !names.length;
+      message.textContent = names.length ? t('ws.missing',{fields:names.join(', ')}) : '';
+    };
+    form.addEventListener('invalid',event=>{
+      if (!event.target.validity.valueMissing) return;
+      event.preventDefault();
+      explain();
+      message.focus();
+      message.scrollIntoView({block:'center'});
+    },true);
+    form.addEventListener('input',()=>{ if (!message.hidden) explain(); });
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     connectivity();
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
-      if (type === 'confirm') continue;
+      if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
       if (!raw) continue;
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
+        : timed && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;
@@ -302,7 +370,12 @@ export function actionSheet(ctx) {
     submit.disabled = true;
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
-    const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts);
+    const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
+    if (state.done && timed) delete state.draft;
+    if (state.done && grant) {
+      if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
+        until:input.valid_to,person:input.subject_id,place:input.place_id};
+    }
     finished(form.isConnected);
     if (!active()) return;
     output.hidden = false;
@@ -311,7 +384,11 @@ export function actionSheet(ctx) {
     const code = reply?.body?.code;
     output.textContent = state.done ? t(state.result) : reply?.status === 403 || code === 'not_authorized'
       ? t('ap.denied') : label('ws.err.' + code, t('ws.err.unavailable'));
-    if (reply?.body?.reason) output.append(info(reply.body.reason));
+    if (reply?.body?.reason) {
+      const explanation = label('ws.reason.'+reply.body.reason,'');
+      if (explanation) output.append(el('p',{text:explanation}));
+      output.append(info(reply.body.reason));
+    }
     output.scrollIntoView({ block:'nearest' });
   });
   return form;

@@ -109,3 +109,16 @@ test('S9a rejects malformed or out-of-range numbers before sending, respecting s
   assert.equal(numericInput('decimal','9'.repeat(41),true),null);
   assert.equal(numericInput('int','০'),0);
 });
+
+test('start now uses one server instant and key across transport failure and retry',async()=>{
+  const attempts=new Map(), seen=[];
+  const post=async(_,body)=>{seen.push(body);return null;};
+  let calls=0;
+  const run=()=>sendAttempt({},post,'grant_authority',{tenant_id:'demo',scope_id:'root'},
+    {effect:'ALLOW'},attempts,()=>new Date(++calls*1000).toISOString());
+  await run();
+  await run();
+  assert.equal(calls,1);
+  assert.equal(seen[0].input.valid_from,'1970-01-01T00:00:01.000Z');
+  assert.deepEqual(seen[1],seen[0]);
+});

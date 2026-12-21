@@ -41,9 +41,9 @@ export const MENU = [
   ['O13', 'Security', 'support grant_support revoke_support', ''],
   ['O14', 'Settings', '', ''],
   ['O15', 'Settings', 'configuration resolve_effective_configuration', ''],
-  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units', ''],
+  ['O16', 'Settings', 'configuration define_attribute define_attribute_reference define_attribute_units enable_tracking publish_configuration_assignment reset_configuration_assignment', ''],
   ['O17', 'Settings', '', ''],
-  ['O18', 'System', 'resource lifecycle', ''],
+  ['O18', 'System', 'resource lifecycle suspend_tenant resume_tenant', ''],
   ['O19', 'System', '', ''],
   ['O20', 'Reports', 'b04_define_consolidation_perimeter b04_generate_consolidated_close', ''],
   ['O21', 'Group', 'b04_match_intercompany', ''],
@@ -318,7 +318,7 @@ export function validReport(body, route, tenant) {
 }
 export function screenState(catalog, row) {
   if (REPORTS[row.id]) return reportState(catalog, REPORTS[row.id]);
-  if (row.id === 'O14') return catalog?.approvalOverview ? 'LIVE' : 'BUILT';
+  if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
   const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
   // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.
@@ -553,11 +553,27 @@ export function countFigure(parts, keep = () => true, cap = Infinity) {
 }
 // Times on screen: Dhaka time, the profile's own digits, never UTC or an ISO stamp.
 const ZONE = 'Asia/Dhaka';
-export function formatAsOf(at, profile) {
+// A date picker supplies wall time without an offset. Check the offsets on both
+// sides of a transition and refuse gaps or repeated wall times rather than guess.
+export function dhakaInstant(value) {
+  const wall = Date.parse(value+'Z');
+  if (!Number.isFinite(wall)) return null;
+  const clock = new Intl.DateTimeFormat('en-GB',{timeZone:ZONE,hourCycle:'h23',year:'numeric',
+    month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
+  function offset(ms) {
+    const date = new Date(ms);
+    const p = Object.fromEntries(clock.formatToParts(date).map(x=>[x.type,Number(x.value)]));
+    return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second,date.getUTCMilliseconds())-ms;
+  }
+  const offsets = new Set([offset(wall-86400000),offset(wall+86400000)]);
+  const matches = [...offsets].filter(delta=>offset(wall-delta)===delta);
+  return matches.length===1 ? new Date(wall-matches[0]) : null;
+}
+export function formatAsOf(at, profile, year = undefined) {
   if (!(at instanceof Date) || Number.isNaN(at.getTime())) return '';
   // Bangla profiles use the 24-hour clock: no Latin 'AM'/'PM' in Bangla text (review of #202, NIT 5).
   const bn = /^bn\b/i.test(profile.formatter);
-  return new Intl.DateTimeFormat(profile.formatter, { numberingSystem: profile.numbering, timeZone: ZONE, day: 'numeric', month: 'short',
+  return new Intl.DateTimeFormat(profile.formatter, { numberingSystem: profile.numbering, timeZone: ZONE, year, day: 'numeric', month: 'short',
     hour: bn ? '2-digit' : 'numeric', minute: '2-digit', ...(bn ? { hourCycle: 'h23' } : {}) }).format(at);
 }
 export function formatDay(value, profile) {
@@ -611,17 +627,17 @@ export function mountApp(root, options = {}) {
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
-  async function read(ws, op, input = {}) {
+  async function read(ws, op, input = {}, onDate) {
     let r;
     try { r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input }) }); }
     catch { r = { status: 0, body: null }; }
-    if (r?.status === 200 && r.body && typeof r.body === 'object') return r.body;
+    if (r?.status === 200 && r.body && typeof r.body === 'object') { onDate?.(r.date); return r.body; }
     const b = r?.body && typeof r.body === 'object' ? r.body : {};
     throw Object.assign(new Error('read'), { failure: { failed: Number(r?.status) || 0, ...(str(b.code) ? { code: b.code } : {}), ...(str(b.reason) ? { reason: b.reason } : {}) } });
   }
   const failureOf = e => e?.failure ?? { failed: 0 };
-  async function readPart(ws, op) {
-    try { const body = await read(ws, op); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
+  async function readPart(ws, op, onDate) {
+    try { const body = await read(ws, op, {}, onDate); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
     catch (e) { return failureOf(e); }
   }
   async function authorityRows(ws,catalog) {
@@ -687,10 +703,10 @@ export function mountApp(root, options = {}) {
   const bchip = state => el('span', { className: 'ap-chip ap-chip-' + (SITE_STATES.includes(state) ? state.toLowerCase() : 'other'),
     text: t('ap.bstate.' + (SITE_STATES.includes(state) ? state : 'other')) });
   const link = (r, cls, ...kids) => el('a', { className: cls, href: routeHash(r) }, ...kids);
-  const info = ref => {
-    const box = el('p', { className: 'ap-infotext', hidden: true }, el('small', { text: t('ap.infoRef', { ref }) }));
+  const info = (ref, lazy = false) => {
+    const box = el('p', { className: 'ap-infotext', hidden: true }, el('small', { text: lazy ? '' : t('ap.infoRef', { ref }) }));
     const b = el('button', { type: 'button', className: 'ap-info', 'aria-label': t('ap.info'), title: t('ap.info'), 'aria-expanded': 'false', text: 'ⓘ',
-      onclick: () => { box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden)); } });
+      onclick: () => { box.hidden = !box.hidden; if (lazy) box.firstChild.textContent = box.hidden ? '' : t('ap.infoRef',{ref}); b.setAttribute('aria-expanded', String(!box.hidden)); } });
     return el('span', { className: 'ap-infobox' }, b, box);
   };
   const label = (key, fallback) => lang?.has(key) ? t(key) : fallback;
@@ -711,6 +727,7 @@ export function mountApp(root, options = {}) {
   const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
   function readMessage(f, op) {
     const status = f.status ?? f.failed;
+    if (op === 'staff' && f.code === 'not_authorized') return el('span',{text:t('ws.err.not_authorized')});
     if (status === 403 || f.code === 'not_authorized') {
       const pending = op === 'hierarchy' ? 'businesses' : op === 'reviews' ? 'reviews' : 'data';
       return el('span', { className:'ap-pending' }, el('b', { text:t('ap.readPending') }),
@@ -949,6 +966,112 @@ export function mountApp(root, options = {}) {
       names.length ? el('small',{text:[...new Set(names)].slice(0,4).join(' · ')}) : null,
       state === 'DESIGN' ? null : chip(state)));
   }
+  function supportPanel(ws, catalog) {
+    const configure = catalog.settingsCaps.has('ConfigureSupportLifecycle');
+    // Review-only users can read support_lifecycle without access to the wider overview.
+    // The support read alone conveys no right to vote or configure.
+    const review = catalog.settingsCaps.has('ReviewAction');
+    if (!options.support) return null;
+    const panel = el('section',{className:'ap-support'});
+    const mine = version;
+    const valid = () => mine === version && data?.catalogs.get(ws.tenant_id) === catalog;
+    const mode = value => value === 'REVERSIBLE' ? t('ap.supportPause') : value === 'TERMINAL' ? t('ap.supportEnd') : '';
+    const dated = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
+    const row = v => v && mode(v.suspension_mode) && Number.isInteger(v.version_no) && dated(v.effective_from);
+    const time = value => el('time',{datetime:value,text:formatAsOf(new Date(value),prof())});
+    const rule = v => [mode(v.suspension_mode),' · ',t('ap.supportVersion')+' '+num(v.version_no),' · ',time(v.effective_from)];
+    const button = (key, onclick) => el('button',{type:'button',className:'ap-button',text:t(key),onclick,disabled:options.offline?.()});
+    const warningOffline = el('div',{role:'alert',text:t('ws.offline'),hidden:!options.offline?.()});
+    panel.append(warningOffline);
+    panel.addEventListener('connectivity',()=>{
+      warningOffline.hidden = !options.offline?.();
+      for (const control of panel.querySelectorAll('button')) control.disabled = catalog.supportBusy || !warningOffline.hidden;
+    });
+    const field = (key,node) => el('label',{className:'ap-field'},t(key),node);
+    const option = (value,text) => el('option',{value,text});
+    async function update(op, fields, success) {
+      if (!valid() || catalog.supportBusy) return;
+      const reading = !op;
+      if (!reading && (!panel.isConnected || !synthetic(data.markers.get(ws.tenant_id),ws) || options.offline?.())) {
+        if (panel.isConnected) panel.querySelector('[role=status]').textContent = t('ap.supportHeld');
+        return;
+      }
+      catalog.supportBusy = true;
+      for (const control of panel.querySelectorAll('button,input,select')) control.disabled = true;
+      let message;
+      try {
+        if (op) {
+          const reply = await options.support(ws,op,fields);
+          if (!valid()) return;
+          const id = op === 'vote' ? 'decision_id' : op === 'support-lifecycle-request' ? 'request_id' : 'setting_id';
+          message = reply.status === 201 && UUID.test(reply.body?.[id]) ? success
+            : reply.status >= 400 && reply.status < 500 ? 'ap.supportHeld' : 'ap.supportUnknown';
+        }
+        const reply = await options.support(ws,'support-lifecycle',{});
+        if (!valid()) return;
+        const b = reply.status === 200 && reply.body;
+        catalog.support = b && (b.current === null || row(b.current)) && Array.isArray(b.versions) && b.versions.every(row)
+          && Array.isArray(b.requests) && b.requests.every(r => r && UUID.test(r.request_id) && mode(r.suspension_mode)
+            && dated(r.at) && typeof r.state === 'string') ? b : null;
+      } catch {
+        catalog.support = null;
+        if (op) message ??= 'ap.supportUnknown';
+      } finally {
+        catalog.supportBusy = false;
+        if (valid()) {
+          catalog.supportMessage = message;
+          catalog.renderApproval?.();
+        }
+      }
+    }
+    panel.append(el('h3',{text:t('ap.supportRule')}),el('div',{role:'status',text:catalog.supportMessage ? t(catalog.supportMessage) : ''}));
+    if (catalog.supportBusy) return panel;
+    if (catalog.support === undefined) { void update(); return panel; }
+    panel.append(button('ap.supportCheck',()=>update()));
+    const b = catalog.support;
+    if (!b) { panel.append(el('p',{text:t('ap.fig.error')})); return panel; }
+    panel.append(el('strong',{text:t('ap.supportCurrent')}),el('div',{className:'ap-current'},b.current ? rule(b.current) : t('ap.empty')));
+    if (b.versions.length) panel.append(el('details',{},el('summary',{text:t('ap.supportHistory')}),
+      el('ol',{},b.versions.map(v=>el('li',{},rule(v))))));
+    if (!synthetic(data.markers.get(ws.tenant_id),ws)) return panel;
+    const held = () => { panel.querySelector('[role=status]').textContent = t('ap.supportHeld'); };
+    if (configure) {
+      const choice = el('select',{name:'suspension_mode'},['','REVERSIBLE','TERMINAL'].map(m=>option(m,mode(m)||'—')));
+      const until = el('input',{name:'review_until',type:'datetime-local'});
+      panel.append(field('ap.supportRule',choice),field('ap.supportTime',until),button('ap.supportRequest',()=>{
+        const deadline = dhakaInstant(until.value);
+        if (!mode(choice.value) || !(deadline?.getTime()>Date.now())) return held();
+        void update('support-lifecycle-request',{suspension_mode:choice.value,review_until:deadline.toISOString()},'ap.supportSent');
+      }));
+    }
+    const requests = b.requests.filter(r=>['SUBMITTED','APPROVED'].includes(r.state));
+    if (!requests.length) return panel;
+    const select = el('select',{name:'request_id'},option('','—'),requests.map((r,i)=>option(r.request_id,
+      [num(i+1),mode(r.suspension_mode),formatAsOf(new Date(r.at),prof()),t(r.state==='SUBMITTED'?'ap.supportPending':'ap.supportApproved')].join(' · '))));
+    const summary = el('div',{'aria-live':'polite'});
+    const confirm = el('input',{type:'checkbox'});
+    const warning = el('label',{className:'ap-terminal',hidden:true},confirm,t('ap.supportConfirm'));
+    select.addEventListener('change',()=>{
+      summary.textContent = select.value ? select.selectedOptions[0].textContent : '';
+      confirm.checked = false;
+      warning.hidden = !configure || selected()?.suspension_mode !== 'TERMINAL';
+    });
+    panel.append(field('ap.supportChoose',select),summary,warning);
+    const selected = () => requests.find(r=>r.request_id===select.value);
+    if (review) {
+      const reason = el('input',{name:'reason'});
+      panel.append(field('ap.supportReason',reason));
+      for (const decision of ['APPROVE','REJECT']) panel.append(button(decision==='APPROVE'?'ap.supportApprove':'ap.supportReject',()=>{
+        if (!selected() || !reason.value.trim()) return held();
+        void update('vote',{action_key:'ConfigureSupportLifecycle',request_id:select.value,decision,reason:reason.value.trim()},'ap.supportVoted');
+      }));
+    }
+    if (configure) panel.append(button('ap.supportApply',()=>{
+      if (!selected() || (selected().suspension_mode === 'TERMINAL' && !confirm.checked)) return held();
+      void update('support-lifecycle-apply',{request_id:select.value},'ap.supportApplied');
+    }));
+    return panel;
+  }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -1002,20 +1125,39 @@ export function mountApp(root, options = {}) {
       if (b && ['B22','S06'].includes(row.id) && !shown.length) {
         page.push(...stockHome(r,b,catalog,rows));
       } else if (row.id === 'O14') {
-        // Approval settings have their own authenticated route. Read only when opened.
+        // Never redraw a different workspace or a newly opened form on a late reply.
+        const host = el('div');
+        const company = page.at(-1);
+        page.push(host);
+        catalog.renderApproval = () => {
+          if (!host.isConnected) return;
+          company.querySelector('.ap-chip')?.replaceWith(chip(screenState(catalog,row)));
+          host.replaceChildren();
+          if (catalog.approvalOverview) host.append(el('p',{text:catalog.approvalOverview.length
+            ? t('ap.count.tasks',{n:catalog.approvalOverview.length}) : t('ap.empty')}));
+          if (catalog.settingsCaps) {
+            const panel = supportPanel(ws,catalog);
+            if (panel) host.append(panel);
+          } else if (catalog.approvalFailed) host.append(el('p',{text:t('ap.fig.error')}));
+        };
         if (options.overview && !catalog.approvalRequested) {
           catalog.approvalRequested = true;
           const mine = version;
-          void options.overview(ws).then(reply => {
+          void options.overview(ws).then(async reply => {
             if (mine !== version) return;
-            if (reply?.status === 200 && Array.isArray(reply.body?.actions)) catalog.approvalOverview = reply.body.actions;
-            else catalog.approvalFailed = true;
-            draw();
-          }).catch(() => { if (mine === version) { catalog.approvalFailed = true; draw(); } });
-        }
-        if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
-          ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
-        else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
+            if (reply?.status === 200 && Array.isArray(reply.body?.actions)) {
+              catalog.approvalOverview = reply.body.actions;
+              catalog.settingsCaps = new Set(Array.isArray(reply.body.capabilities) ? reply.body.capabilities : []);
+            } else if (reply?.status === 403 && options.support) {
+              const actions = ['ReviewAction','ConfigureSupportLifecycle'];
+              const grants = opState(catalog,'my_authority') === 'LIVE'
+                ? await read(ws,'my_authority',{actions}).catch(()=>null) : null;
+              if (mine !== version) return;
+              catalog.settingsCaps = new Set(Array.isArray(grants?.rows)
+                ? grants.rows.filter(g=>g?.allowed===true && actions.includes(g.action_key)).map(g=>g.action_key) : []);
+            } else catalog.approvalFailed = true;
+          }).catch(()=>{ catalog.approvalFailed = true; }).finally(()=>{ if (mine===version) catalog.renderApproval(); });
+        } else queueMicrotask(catalog.renderApproval);
       } else if (planned) {
         if (shown.length) page.push(el('ul',{className:'ap-rows'},shown.map(op =>
           plannedTask(base,op,(catalog.ops?.[op] ?? catalog.explore?.ops?.[op]).action,opState(catalog,op)))));
@@ -1132,6 +1274,7 @@ export function mountApp(root, options = {}) {
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
+    if (r.op==='profile') rows.sort((a,b)=>Number(b.kind==='PLAN')-Number(a.kind==='PLAN'));
     const safe = v => publicName(v);
     const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
     const equation = rule => {
@@ -1141,6 +1284,14 @@ export function mountApp(root, options = {}) {
     };
     const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
     const title = row => {
+      if (r.op === 'profile' && row.kind==='PLAN') {
+        const business = part.rows.find(x=>x.kind==='BUSINESS' && x.id===row.business_id);
+        return safe(business?.label) || t('ap.profilePlan');
+      }
+      if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
+        row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
+      if (r.op === 'resource') return label('ws.value.'+row.resource_mode,t('ws.value.UNKNOWN'));
+      if (r.op === 'support') return row.kind === 'CONSENT' ? t('ws.consents') : opLabel(r.op);
       if (r.op === 'units') {
         if (row.kind === 'UNIT') return unitName(row.code) || opLabel(r.op);
         if (row.item_id === null) return t('ap.sharedRule');
@@ -1161,8 +1312,43 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
+      if (r.op === 'profile' && row.kind==='PLAN') {
+        const profileRow = part.rows.find(x=>x.kind==='PROFILE' && x.id===row.profile_version_id);
+        if (profileRow?.label) add('profile_version_id',t('ap.btype.'+typeOf(profileRow.label)));
+        if (row.result) add('result',label('ws.value.'+row.result,null));
+        if (typeof row.previewed==='boolean') add('previewed',t(row.previewed?'ws.yes':'ws.no'));
+        if (Array.isArray(row.reasons) && row.reasons.length) {
+          const reasons = row.reasons.map(reason=>{
+            const match = /^([a-z][a-z_]{2,60})(?::(.{1,160}))?$/.exec(reason);
+            const key = match && 'ws.composeReason.'+match[1];
+            if (!key || !lang.has(key)) return t('ap.reasonUnknown');
+            // A suffix may be an internal pack or capability reference.
+            return lang.has('ap.plan.'+match[1]) ? t('ap.plan.'+match[1]) : t(key);
+          });
+          add('reasons',[...new Set(reasons)].join(' '));
+        }
+      }
+      if (r.op === 'configuration') {
+        add('value_type',label('ws.value.value_type.'+row.value_type,t('ws.value.UNKNOWN')));
+        if (typeof row.in_effect==='boolean') add('in_effect',t(row.in_effect?'ws.yes':'ws.no'));
+        if (row.effective_state) add('effective_state',label('ws.value.'+row.effective_state,null));
+        if (Array.isArray(row.allowed_values)) add('allowed_values',row.allowed_values.map(v=>safe(v)||t('ap.info')).join(', '));
+        if (Number.isSafeInteger(row.precision)) add('precision',num(row.precision));
+        if (row.valid_until) add('valid_until',formatDay(row.valid_until,prof()));
+      }
+      if (r.op === 'resource') {
+        for (const k of ['optional_work','mandatory_work','export_work'])
+          add(k,label('ws.value.'+row[k],t('ws.value.UNKNOWN')));
+        add('stale',typeof row.stale==='boolean' ? t(row.stale ? 'ws.yes' : 'ws.no') : t('ws.value.UNKNOWN'));
+        add('measured_at',row.measured_at ? formatAsOf(new Date(row.measured_at),prof(),'numeric') : t('ap.empty'));
+        if (Number.isSafeInteger(row.mode_version)) add('mode_version',num(row.mode_version));
+      }
+      if (r.op === 'support') {
+        for (const k of ['branch','suspension_mode','end_cause']) if (row[k]) add(k,label('ws.value.'+row[k],null));
+        for (const k of ['created_at','expires_at','ended_at']) if (row[k]) add(k,formatAsOf(new Date(row[k]),prof(),'numeric'));
+      }
       for (const k of ['created_at','valid_from','valid_to','effective_from','starts_on','ends_on','as_of','expires_at'])
-        if (row[k]) add(k, formatDay(row[k], prof()));
+        if (r.op !== 'support' && row[k]) add(k, formatDay(row[k], prof()));
       for (const k of ['amount','remaining','open_amount']) add(k, amountText(row[k], row.currency, profile === 'BN'));
       for (const k of ['row_count','revision','accounts','approvals','required'])
         if (Number.isSafeInteger(row[k])) add(k, num(row[k]));
@@ -1184,7 +1370,9 @@ export function mountApp(root, options = {}) {
       page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }),
         r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
           ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
-        info([row.id, row.label].filter(Boolean).join(' · '))));
+        info([row.id, row.label, r.op === 'configuration' ? row.attribute_key : null,
+          ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
+        ].filter(Boolean).join(' · '))));
       if (r.op === 'units' && row.kind === 'UNIT') {
         const related = rows.filter(rule => rule.kind === 'CONVERSION' && UUID.test(rule.id) &&
           (rule.from_uom_id === row.id || rule.to_uom_id === row.id));
@@ -1214,6 +1402,22 @@ export function mountApp(root, options = {}) {
       }
       return page;
     }
+    if (r.op === 'my_authority') {
+      const overview = new Set(catalog.screens?.overview?.authority ?? []);
+      const facts = rows.filter(row=>overview.has(row.action_key));
+      if (synthetic(data.markers.get(ws.tenant_id),ws)) page.push(el('p',{className:'ap-note ap-practice',text:t('ws.demo')}));
+      // Report only the overview subset. Never count missing or repeated decisions as denials.
+      if (overview.size && facts.length === overview.size && new Set(facts.map(f=>f.action_key)).size === overview.size &&
+          facts.every(f=>typeof f.allowed === 'boolean')) {
+        const allowed = facts.filter(f=>f.allowed);
+        page.push(el('details',{className:'ap-authority',open:true},
+          el('summary',{text:t('ws.yourAuthority',{n:allowed.length})}),
+          el('ul',{},facts.map(f=>el('li',{'data-allowed':String(f.allowed)},
+            el('span',{text:title(f)}),el('small',{text:f.allowed
+              ? (f.valid_to ? t('ws.allowedUntil',{until:formatAsOf(new Date(f.valid_to),prof(),'numeric')}) : t('ws.allowedOpen'))
+              : label('ws.fact.'+f.fact,t('ap.denied'))}),info(f.action_key))))));
+      } else if (overview.size) page.push(el('p',{className:'ap-note',text:t('ap.fig.error')}));
+    }
     if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
     const list = el('ul', { className: 'ap-rows' });
     const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;
@@ -1236,7 +1440,19 @@ export function mountApp(root, options = {}) {
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
         }
-        return el('li', {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
+        if (r.op === 'profile' && row.kind==='PLAN') return el('li',{'data-state':row.state},
+          el('article',{className:'ap-card'},UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.id,row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])].join(' · '))));
+        if (r.op === 'configuration') return el('li',{},el('article',{className:'ap-card'},
+          UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+          details(row),info([row.attribute_key,row.id,...(Array.isArray(row.allowed_values)?row.allowed_values:[])].filter(Boolean).join(' · '))));
+        if (r.op === 'resource') return el('li',{},el('article',{className:'ap-card'},
+          el('h4',{text:title(row)}),details(row),row.environment ? info(row.environment) : null));
+        if (r.op === 'support') return el('li',{'data-state':row.state,'data-kind':row.kind},
+          el('article',{className:'ap-card'},
+            UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
+            details(row),info([row.id,row.support_principal_id,row.actor_id].filter(Boolean).join(' · '))));
+        return el('li', r.op === 'staff' ? {'data-state':row.state,'data-action':row.kind === 'GRANT' ? row.action_key : undefined} : {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
           summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
           : el('article', { className: 'ap-card' }, name, details(row)));
       }));
@@ -1451,21 +1667,56 @@ export function mountApp(root, options = {}) {
     if (!entry) {
       const pending = { loading:true };
       cache.set(key,pending);
-      void Promise.all(plan.reads.map(async op => {
+      // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
+      const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
+        : r.op === 'define_attribute' ? [...plan.reads,'status'] : plan.reads;
+      void Promise.all(reads.map(async op => {
+        if (op === 'my_authority') {
+          if (catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE') return [op,{failed:403}];
+          try {
+            const answer = await read(ws,op,{actions:[spec.action]});
+            const fact = answer?.rows?.[0];
+            if (!Array.isArray(answer?.rows) || answer.rows.length!==1 || fact?.action_key!==spec.action ||
+                typeof fact.allowed!=='boolean') return [op,{failed:200,code:'shape'}];
+            return [op,answer];
+          } catch (e) { return [op,failureOf(e)]; }
+        }
         if (!LIST_READS.has(op) || catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE')
           return [op,{ failed:403 }];
-        return [op,await readPart(ws,op)];
+        return [op,await readPart(ws,op,date=>{
+          if (!['staff','status'].includes(op) || !Number.isFinite(Date.parse(date))) return;
+          const at = Date.parse(date), received = performance.now();
+          pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
+        })];
       })).then(parts => {
         if (current !== data || cache.get(key) !== pending) return;
         const failure = parts.find(([,answer]) => 'failed' in answer);
-        cache.set(key,{ error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
+        cache.set(key,{ serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
         if (active()) draw();
       });
     }
+    if (['grant_authority','grant_authority_below_root','define_attribute'].includes(r.op) && options.languagePicker)
+      bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
-    if (entry.attempt.done) return wrap(el('p', { role:'status', text:t(entry.attempt.result) }));
+    if (r.op==='define_attribute' && !synthetic(entry.rows.status?.[0],ws)) return wrap(el('p',{text:t('ap.denied')}));
+    const permission = entry.rows.my_authority?.[0];
+    if (permission && (!permission.allowed || permission.fact !== 'ROOT_ALLOW_FACT')) return wrap(el('section',{className:'ap-card'},
+      el('h3',{text:t('ws.outcome.NOT_ALLOWED')}),
+      el('p',{role:'alert',text:permission.allowed ? t('ap.rootRequired') : label('ws.fact.'+permission.fact,t('ap.denied'))}),
+      el('button',{type:'submit',disabled:true,className:'ap-button',text:opLabel(r.op)})));
+    if (entry.attempt.done) {
+      const saved = el('p',{role:'status',text:t(entry.attempt.result)});
+      const grant = entry.attempt.grant;
+      if (!grant) return wrap(saved);
+      const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
+      return wrap(el('section',{className:'ap-card'},saved,
+        el('strong',{text:op ? opLabel(op) : t('ws.field.action_key')}),
+        el('p',{text:label('ws.value.'+grant.effect,t('ap.saved'))}),
+        el('p',{text:t('ws.field.valid_to')+' · '+formatAsOf(new Date(grant.until),prof(),'numeric')}),
+        info([grant.person,grant.action,grant.place].filter(Boolean).join(' · '))));
+    }
     const rowTitle = (row,index) => {
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       const name = ['ENTITY','SITE','BUSINESS','ITEM','UNIT'].includes(row.kind) && row.label ? row.label.split(' · ')[0]
@@ -1482,7 +1733,7 @@ export function mountApp(root, options = {}) {
         row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label)
           ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');
     };
-    return wrap(actionSheet({ badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    return wrap(actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
@@ -1496,7 +1747,7 @@ export function mountApp(root, options = {}) {
         for (const [other, value] of cache) {
           if (other !== key && !value.loading && !value.attempt?.busy) cache.delete(other);
         }
-        if (active()) { if (!attached) draw(); }
+        if (active()) { if (!attached || entry.attempt.grant) draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }
@@ -1510,7 +1761,9 @@ export function mountApp(root, options = {}) {
     const context = el('p');
     const extras = el('div');
     const submit = el('button',{ type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op) });
-    form.append(context,el('label',{ className:'ap-field',for:key.id },t('ws.field.setting_key'),key),extras,submit,result);
+    const at = el('input',{id:'ap-as-of',type:'datetime-local',step:1});
+    const history = el('label',{className:'ap-field'},t('ap.historyTime'),at);
+    form.append(context,history,el('label',{ className:'ap-field',for:key.id },t('ws.field.setting_key'),key),extras,submit,result);
     const mine = data;
     const client = session;
     const live = () => form.isConnected && data === mine && client === session;
@@ -1522,12 +1775,23 @@ export function mountApp(root, options = {}) {
       return reply;
     };
     let ready = false, unavailable = false, attrs = [], scope, ref, pair, stamp, serial = 0;
-    function select() {
+    let busy = false;
+    function enable() {
+      submit.disabled = !ready || busy || !!options.offline?.() || !keys.includes(key.value) ||
+        key.value === 'tracking.dimension' || (key.value === 'attribute.schema' && !ref);
+    }
+    function clear() {
       serial++;
+      busy = false;
+      if (ready) result.replaceChildren();
+      enable();
+    }
+    form.addEventListener('connectivity',enable);
+    at.oninput = clear;
+    function select() {
       extras.replaceChildren();
       ref = pair = null;
-      if (ready) result.replaceChildren();
-      submit.disabled = !ready || !key.value;
+      clear();
       if (!key.value) return;
       extras.append(info(key.value));
       if (key.value === 'tracking.dimension' || (key.value === 'attribute.schema' && !attrs.length)) {
@@ -1535,7 +1799,7 @@ export function mountApp(root, options = {}) {
         submit.disabled = true;
       } else if (key.value === 'attribute.schema') {
         ref = el('select',{ id:'ap-attribute',required:true },el('option',{value:'',text:t('ap.choose')}),
-          attrs.map((a,i) => el('option',{ value:a.id,text:[num(i+1),label('ws.value.'+a.entity_kind,t('ws.configAttribute')),
+          attrs.map((a,i) => el('option',{ value:a.id,'data-key':a.attribute_key,text:[num(i+1),label('ws.value.'+a.entity_kind,t('ws.configAttribute')),
             t('ws.field.version'),num(Number(a.version))].join(' · ') })));
         pair = el('input',{type:'checkbox'});
         const details = el('div');
@@ -1543,9 +1807,10 @@ export function mountApp(root, options = {}) {
         extras.append(el('label',{className:'ap-field'},t('ws.configAttribute'),ref),details,
           el('label',{className:'ap-field'},pair,t('ws.configPair')));
       }
+      enable();
     }
     key.onchange = select;
-    extras.onchange = () => { serial++; if (ready) { result.replaceChildren(); submit.disabled = false; } };
+    extras.onchange = clear;
     void (async () => {
       if (!synthetic(data.markers.get(ws.tenant_id),ws)) throw Error();
       const ctx = await ask('work_context',ws.scope_id);
@@ -1555,7 +1820,7 @@ export function mountApp(root, options = {}) {
       stamp = new Date(ctx.date).toISOString();
       const display = current?.scope_kind !== 'LOCATION' && current?.label?.split(' · ')[0];
       context.append(t('ap.currentScope')+' · '+(publicName(display) ||
-        label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · '+formatAsOf(new Date(stamp),prof()),info([scope,current?.label].filter(Boolean).join(' · ')));
+        label('ws.value.'+(current?.scope_kind ?? ws.scope_kind),t('ap.task')))+' · ',el('time',{id:'ap-clock',datetime:stamp,text:formatAsOf(new Date(stamp),prof())}),info([scope,current?.label].filter(Boolean).join(' · ')));
       const auth = await ask('my_authority',scope,{actions:['ResolveEffectiveConfiguration']});
       if (!auth.body.rows.some(x => x.action_key === 'ResolveEffectiveConfiguration' && x.allowed === true)) {
         result.replaceChildren(readMessage({status:403}));
@@ -1570,9 +1835,12 @@ export function mountApp(root, options = {}) {
     form.onsubmit = async event => {
       event.preventDefault();
       if (!live() || submit.disabled || !ready || !keys.includes(key.value) || !form.reportValidity()) return;
+      const instant = at.value ? dhakaInstant(at.value) : new Date(stamp);
+      if (!instant) { result.textContent = t('ap.ambiguousTime'); return; }
       const request = ++serial;
+      busy = true;
       const kinds = !ref ? [] : pair.checked ? ['attribute_key','entity_kind'] : ['attribute_key'];
-      const input = {setting_key:key.value,selectors:kinds.map(kind => ({kind,record_ref:ref.value})),as_of:stamp};
+      const input = {setting_key:key.value,selectors:kinds.map(kind => ({kind,record_ref:ref.value})),as_of:instant.toISOString()};
       submit.disabled = true;
       result.textContent = t('ap.loading');
       try {
@@ -1580,11 +1848,15 @@ export function mountApp(root, options = {}) {
         if (serial !== request) return;
         const [row] = body.rows;
         if (body.rows.length !== 1 || row.setting_key !== input.setting_key) throw Error();
-        result.replaceChildren(label('ws.value.'+row.state,t('ap.empty')),
-          ...(row.reason_keys ?? []).map(reason => el('p',{text:label('ws.value.'+reason,t('ap.empty'))})),
-          info(JSON.stringify(row)));
+        const reasons = (row.reason_keys ?? []).map(reason=>label('ws.value.'+reason,'')).filter(Boolean);
+        result.replaceChildren(el('article',{id:'ap-resolution','data-state':row.state},
+          el('h4',{text:label('ws.value.'+row.state,t('ap.empty'))}),
+          el('dl',{},el('dt',{text:t('ws.field.as_of')}),
+            el('dd',{},el('time',{datetime:input.as_of,text:formatAsOf(instant,prof(),'numeric')})),
+            reasons.length ? [el('dt',{text:t('ws.field.reason_keys')}),el('dd',{text:reasons.join(' · ')})] : null,
+            row.definition_version ? [el('dt',{text:t('ws.field.definition_version')}),el('dd',{},info(JSON.stringify(row),true))] : null)));
       } catch (e) { if (serial === request) result.replaceChildren(e.failure ? failNote(e.failure) : t('ws.err.unavailable')); }
-      finally { if (serial === request) submit.disabled = false; }
+      finally { if (serial === request) { busy = false; enable(); } }
     };
     return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];
   }
@@ -1625,8 +1897,13 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
+    const heldControl = meta?.outcome === 'HELD' && ['suspend_tenant','resume_tenant','define_attribute_reference',
+      'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
+      heldControl ? el('div',{className:'ap-note'},
+        el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title+' · '+t('ws.outcome.HELD')}),
+        el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
     for (const [i, key] of (registry?.groups ?? []).entries()) {
       const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command)] : []);
@@ -1655,13 +1932,16 @@ export function mountApp(root, options = {}) {
     root.hidden = false;
     const r = parseRoute(location.hash);
     headerTools(r);
-    let page;
+    let page, renderedWorkspace;
     if (!data && r.hub === 'MORE') page = [appBar(r,t('ap.nav.more'),{level:'o'}),account(),stateBlock()];
     else if (r.level === 'o') {
       const ws = session.workspaces.find(w => w.scope_kind === 'TENANT' && w.tenant_id === r.tenant);
       if (!data) page = ownerBoard(r);
       else if (r.op && designsFor(r.screen).includes(r.op)) page = formPage(r, null, t('ap.board.title'));
-      else if (r.op && ws) page = formPage(r, { workspace: ws }, displayName(ws.name));
+      else if (r.op && ws) {
+        renderedWorkspace = ws;
+        page = formPage(r, { workspace: ws }, displayName(ws.name));
+      }
       else if (r.hub) page = modulePage(r, null, t('ap.board.title'));
       else page = [...ownerBoard(r), directory(r)];
     }
@@ -1675,11 +1955,20 @@ export function mountApp(root, options = {}) {
       const b = findBusiness(r), s = b && r.site ? b.sites.find(x => x.id === r.site) : null;
       if (!b || (r.site && !s)) page = [appBar(r, t('ap.board.title'), { level: 'o' }), el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
       else {
+        renderedWorkspace = b.workspace;
         const place = [displayName(b.name,'ap.screen.B01'),s && displayName(s.name,'ap.site')].filter(Boolean).join(' · ');
         page = r.op ? formPage(r, b, place) : r.hub ? (MENU.some(x => x.group.toUpperCase() === r.hub) || ['PACKS','MORE'].includes(r.hub) ? modulePage(r, b, place) : hubPage(r, b, place)) : s ? siteBoard(r, b, s) : r.view === 'sites' ? sitesPage(r, b) : businessBoard(r, b);
       }
     }
     root.replaceChildren(el('div', { className: 'ap-page' }, page), bottomBar(r));
+    // UI-00: certify the selected tenant, or every visible root on a shared board.
+    const scopes = renderedWorkspace ? [renderedWorkspace] : session.workspaces.filter(ws => ws.scope_kind === 'TENANT');
+    if (data && scopes.length && scopes.every(ws => synthetic(data.markers.get(ws.tenant_id),ws))) {
+      const banner = el('strong',{className:'ap-env',role:'note','data-environment':'DEMO',text:t('ws.demoMark')});
+      const surface = root.querySelector('.ap-sheet') ?? root.querySelector('.ap-page');
+      const bar = surface.querySelector('.ap-bar');
+      if (bar) bar.after(banner); else surface.prepend(banner);
+    }
     root.lang = lang.lang;
     if (focusSearch) {
       focusSearch = false;
@@ -1688,7 +1977,10 @@ export function mountApp(root, options = {}) {
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
   // Only update the attached sheet. Redrawing would discard unsent inputs.
-  const connectivity = () => root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
+  const connectivity = () => {
+    root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
+    for (const panel of root.querySelectorAll?.('.ap-support') ?? []) panel.dispatchEvent(new Event('connectivity'));
+  };
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });

@@ -3,9 +3,21 @@
 // ui/tools/coverage.mjs pins every .py under ui/tests, so this lives with the app tests.
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
+import { MENU } from '../web/app-main.js';
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 
-test('real app: owner, business and site follow the catalog without issuing commands', () => {
+test('real app: read-only navigation then one explicitly confirmed synthetic revocation', () => {
+  // UI-00's 32 non-link screens, expressed as native workspace read or form routes.
+  const destinations = [
+    'status','staff','support','lifecycle','resource','configuration','profile','reviews','my_requests','roles',
+    'devices','work_context','hierarchy','parties','items','units','barcodes','forms','duplicates','openings',
+    'treasury','b04_books','b04_close_period','b04_recognize_receivable','b04_reserve_stock','b04_dispatch_stock',
+    'b04_place_quality_hold','b04_record_purchase_request','b04_record_cash_tender','b04_import_bank_statement',
+    'b04_allocate_cost','b04_define_consolidation_perimeter'
+  ].map(op=>{
+    const row = MENU.find(r=>r.ops.includes(op));
+    return [row.group.toLowerCase(),row.id,op,CONSOLE_OPS[op].action];
+  });
   const reads = Object.keys(CONSOLE_OPS).filter(k => CONSOLE_OPS[k].kind === 'read');
   execFileSync('python3', ['-c', String.raw`
 import json, os, subprocess, sys, tempfile
@@ -19,19 +31,20 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang, actor="manager"):
+def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False, attribute=False):
     origin = info['origin']
     user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
                 refresh_token='synthetic-not-used', user=dict(id=user['subject'], aud='authenticated',
                 app_metadata={}, user_metadata={}, created_at='2026-01-01T00:00:00Z', is_anonymous=False))
-    page = browser.new_page(viewport=dict(width=390,height=844))
+    page = browser.new_page(viewport=dict(width=390,height=844),timezone_id='America/New_York' if attribute else None,device_scale_factor=2 if overview or grant or actor in ('staff','outsider') else 1)
     page.set_default_timeout(10000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");"+
                          "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
     errors, posts, denied = [], [], []
     page.on('pageerror',lambda e: errors.append(str(e)))
 
+    allowed_grant = None
     def guard(route):
         request = route.request
         path = urlsplit(request.url).path
@@ -41,6 +54,18 @@ def exercise(info, browser, lang, actor="manager"):
             if request.method == 'POST' and path.startswith('/api/v1/workspace/'):
                 op = path.split('/')[-1]
                 posts.append(op)
+                if attribute and path=='/api/v1/workspace/define_attribute' and posts.count(op)<=2:
+                    fields=request.post_data_json['input']
+                    assert fields['attribute_key']=='shelf_life_days' and fields['value_type']=='DECIMAL'
+                    return route.continue_()
+                if grant and path=='/api/v1/workspace/grant_authority' and posts.count(op)==1:
+                    fields=request.post_data_json['input']
+                    assert fields['subject_id']==info['users']['viewer']['principal'] and fields['action_key']=='RevokeAuthority'
+                    assert fields['effect']=='ALLOW' and fields['delegable'] is False
+                    return route.continue_()
+                if revoke and allowed_grant and path=='/api/v1/workspace/revoke_authority' and posts.count(op)==1:
+                    assert request.post_data_json['input']['grant_id']==allowed_grant
+                    return route.continue_()
                 if path == '/api/v1/workspace/'+op and op in reads | {'catalog'} and 'idempotency_key' not in request.post_data_json:
                     return route.continue_()
         denied.append((request.method,path))
@@ -64,10 +89,319 @@ def exercise(info, browser, lang, actor="manager"):
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'{name}-{lang}-{width}.png'))
 
+    def expanded_sheet(group,screen,op):
+        page.goto(origin+'/#/o/'+group+'/'+screen+'/'+info['tenant']+'/f/'+op)
+        sheet=page.locator('.ap-sheet')
+        expect(sheet).to_be_visible()
+        page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+        page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth'),(op,lang,width)
+            assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth'),(op,lang,width)
+        assert op not in posts
+        return sheet
+
     with page.expect_response(lambda r:r.url==origin+'/api/v1/workspace/catalog') as response:
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if actor in ('staff','outsider'):
+        # UB-04: an authenticated member may read staff without being able to grant.
+        # The other workspace has a membership only. Never substitute the demo tenant.
+        tenant=response.value.request.post_data_json['tenant_id']
+        people=origin+'/#/o/people/O08/'+tenant+'/f/'
+        words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
+        if actor=='staff':
+            with page.expect_response(origin+'/api/v1/workspace/my_authority') as permission:
+                page.goto(people+'grant_authority')
+            assert permission.value.json()['rows'][0]['allowed'] is False
+            expect(page.locator('.ap-sheet h3')).to_have_text(words['ws.outcome.NOT_ALLOWED'][lang])
+            expect(page.locator('.ap-sheet [role=alert]')).to_contain_text(words['ws.fact.NO_CURRENT_GRANT'][lang])
+            expect(page.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+            if lang=='EN':
+                expect(page.locator('.ap-sheet h3')).to_contain_text('Not allowed for you')
+                expect(page.locator('.ap-sheet [role=alert]')).to_contain_text('no current grant')
+        else:
+            assert tenant!=info['tenant']
+            with page.expect_response(origin+'/api/v1/workspace/staff') as refusal:
+                page.goto(people+'staff')
+            assert refusal.value.status==403
+            message={'EN':'You do not have current authority for this','BN':'এর জন্য আপনার এখন অথরিটি নেই',
+                     'ENG_BNG':'এর জন্য আপনার এখন Authority নেই'}[lang]
+            expect(page.locator('#app [role=alert]').first).to_contain_text(message)
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            body=page.locator('#app').inner_text()
+            assert all(key not in body for key in ('SQLSTATE','ERROR','api.',tenant,'GrantAuthority','grant_authority'))
+            if shots and width in (390,1280):
+                page.screenshot(path=str(Path(shots)/f'{actor}-denial-{lang}-{width}.png'),scale='css')
+        if actor=='staff':
+            system=origin+'/#/o/system/O18/'+tenant+'/f/'
+            page.goto(system+'lifecycle')
+            expect(page.locator('.ap-note').filter(has_text=labels['ap.empty'][lang])).to_have_count(1)
+            for name,reason in [('suspend_tenant','TENANT_SUSPEND_ACTION_HELD'),('resume_tenant','RESUME_IS_PLATFORM_ACTION')]:
+                page.goto(system+name)
+                sheet=page.locator('.ap-sheet')
+                expect(sheet.locator('.ap-held-control')).to_be_disabled()
+                expect(sheet).to_contain_text(words['ws.hold.'+reason][lang])
+                assert reason not in sheet.inner_text()
+                sheet.locator('.ap-info').first.click()
+                expect(sheet.locator('.ap-infotext:visible').first).to_contain_text(reason)
+                sheet.locator('.ap-info').first.click()
+                sheet.locator('button[type=submit]').click()
+                expect(sheet.locator('[role=status]')).to_contain_text(words['ws.hold.'+reason][lang])
+                for width in (320,360,390,768,1280):
+                    page.set_viewport_size(dict(width=width,height=844))
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+                    if shots and width in (390,1280) and name=='resume_tenant':
+                        sheet.evaluate('s=>s.scrollTop=0')
+                        page.screenshot(path=str(Path(shots)/f'resume-{lang}-{width}.png'))
+                assert name not in posts
+            # UB2-09 and UB2-10: staff sees actual current resource admission.
+            with page.expect_response(origin+'/api/v1/workspace/resource') as response_mode:
+                page.goto(system+'resource')
+            mode,admit={'EN':('Normal','Goes through'),'BN':('স্বাভাবিক','চলবে'),
+                        'ENG_BNG':('Normal','Goes Through')}[lang]
+            assert response_mode.value.status==200
+            data=response_mode.value.json()['rows']
+            assert len(data)==1
+            row=page.locator('.ap-rows .ap-card')
+            expect(row).to_have_count(1)
+            expect(row.locator('h4')).to_contain_text(mode)
+            expect(row.locator('dl')).to_contain_text(admit)
+            for field in ['optional_work','mandatory_work','export_work']:
+                pair=row.locator('dl > div').filter(has_text=words['ws.field.'+field][lang])
+                expect(pair.locator('dd')).to_have_text(words['ws.value.'+data[0][field]][lang])
+            expect(row.locator('dl')).to_contain_text(words['ws.field.stale'][lang])
+            assert 'proj-' not in row.inner_text()
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if shots and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'resource-{lang}-{width}.png'),scale='css')
+        assert 'grant_authority' not in posts and not denied and not errors
+        page.close()
+        return
+    if overview:
+        # UB-01: the overview subset is distinct from every grant on the full list.
+        assert actor=='owner'
+        demo,authority={'EN':('DEMO workspace','actions allowed'),'BN':('DEMO ওয়ার্কস্পেস','অথরিটি'),
+                        'ENG_BNG':('DEMO Workspace','Authority')}[lang]
+        overview_keys=response.value.json()['screens']['overview']['authority']
+        page.goto(origin+'/#/o/people/O10/'+info['tenant']+'/f/my_authority')
+        expect(page.locator('.ap-practice')).to_contain_text(demo)
+        expect(page.locator('#app .ap-lead')).to_contain_text('Synthetic')
+        box=page.locator('.ap-authority')
+        expect(box.locator('summary')).to_contain_text(authority)
+        expect(box.locator('li')).to_have_count(len(overview_keys))
+        allowed=box.locator('li[data-allowed=true]')
+        expect(allowed).to_have_count(12)
+        expected={'GrantAuthority','RevokeAuthority','GrantSupport','RevokeSupport','ComposeProfile','PreviewActivation',
+                  'RegisterParty','RegisterItem','PublishConversion','RegisterBarcode','CaptureOccurrence','ResolveDuplicate'}
+        assert all(any(key in row for row in allowed.all_text_contents()) for key in expected)
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            assert not any(key in box.inner_text() for key in overview_keys)
+            if shots and width in (390,1280):
+                page.screenshot(path=str(Path(shots)/f'authority-{lang}-{width}.png'),scale='css')
+        # UB-02: preserve the public site name and level; its exact reference is in info.
+        words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
+        people=origin+'/#/o/people/O08/'+info['tenant']+'/f/'
+        page.goto(people+'staff')
+        expect(page.locator('.ap-rows li[data-state=REVOKED]')).to_have_count(1)
+        assert page.locator('.ap-rows li[data-state=CURRENT]').count()>=3
+        op='grant_authority_below_root'
+        page.goto(people+op)
+        form=page.locator('.ap-sheet form')
+        expect(page.locator('.ap-sheet .ap-bar')).to_contain_text(words['ws.op.'+op][lang])
+        expect(page.locator('.ap-sheet .ap-bar')).not_to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+        expect(form.locator('.ap-chip-live')).to_have_count(1)
+        expect(form.locator('.ws-hold')).to_have_count(0)
+        picker=form.locator('#ap-input-place_id')
+        level=words['ws.value.SITE'][lang]
+        branch=picker.locator('option').filter(has_text='Synthetic Main Branch · '+level)
+        expect(branch).to_have_count(1)
+        picker.select_option(branch.get_attribute('value'))
+        place=picker.locator('..')
+        place.locator('.ap-info').last.click()
+        expect(place).to_contain_text('Synthetic Main Branch · MAIN · '+level)
+        place.locator('.ap-info').last.click()
+        expect(place).not_to_contain_text('MAIN',use_inner_text=True)
+        picker.select_option('')
+        form.locator('[type=submit]').click()
+        expect(form.locator('[role=alert]:visible')).to_contain_text(words['ws.missing'][lang].split('{')[0].strip())
+        assert op not in posts
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth')
+            if shots and width in (390,1280):
+                page.screenshot(path=str(Path(shots)/f'branch-{lang}-{width}.png'),scale='css')
+        # UB-05: overview and staff reads are expanded in U0B above. Also open
+        # each catalog-listed staff action in its own native sheet on a phone.
+        for action in response.value.json()['screens']['staff']['ops']:
+            page.goto(people+action)
+            expect(page.locator('.ap-sheet')).to_be_visible()
+            page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
+            for width in (320,360,390):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
+                assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth'),(action,lang,width)
+        # A delegated allow from the scope resolver is insufficient for direct
+        # grants (051 requires api._prove at the tenant root for either target).
+        page.route('**/workspace/my_authority',lambda route: route.fulfill(json={'rows':[
+            dict(action_key='GrantAuthority',allowed=True,fact='DELEGATED_ALLOW_FACT')]}))
+        for target in ('grant_authority','grant_authority_below_root'):
+            page.goto(people+target)
+            page.reload()
+            expect(page.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+            expect(page.locator('.ap-sheet [role=alert]')).to_have_text(labels['ap.rootRequired'][lang])
+            assert target not in posts
+        assert not errors and not denied
+        page.close()
+        return
+    if attribute:
+        # UC-06: the writer decides whether the combination is valid.
+        settings=origin+'/#/o/settings/O16/'+info['tenant']+'/f/'
+        page.goto(settings+'define_attribute')
+        form=page.locator('.ap-sheet form')
+        form.locator('#ap-input-entity_kind').select_option('mdm.item_variant')
+        form.locator('#ap-input-attribute_key').fill('shelf_life_days')
+        form.locator('#ap-input-value_type').select_option('DECIMAL')
+        form.locator('#ap-input-sensitivity').fill('internal')
+        form.locator('#ap-input-allowed_values').fill('10\n20')
+        form.locator('#ap-start-now').check()
+        with page.expect_response('**/workspace/define_attribute') as refusal:
+            form.locator('[type=submit]').click()
+        assert refusal.value.status>=400
+        result=form.locator('[role=status]')
+        expect(result).to_contain_text('Allowed values are only for the list kind')
+        assert 'attribute_type_incoherent' not in result.inner_text()
+        before=list(posts)
+        page.select_option('#ap-form-language','BN')
+        expect(form.locator('#ap-input-allowed_values')).to_have_value('10\n20')
+        assert 'define_attribute' not in posts[len(before):]
+        form.locator('#ap-input-allowed_values').fill('')
+        form.locator('#ap-input-precision').fill('1')
+        # Manual Dhaka time must not shift to the device zone.
+        from datetime import datetime,timedelta,timezone
+        scheduled=datetime.now(timezone(timedelta(hours=6)))+timedelta(days=1)
+        form.locator('#ap-start-now').uncheck()
+        form.locator('#ap-input-effective_from').fill(scheduled.strftime('%Y-%m-%dT%H:%M'))
+        with page.expect_response('**/workspace/define_attribute') as accepted:
+            form.locator('[type=submit]').click()
+        assert accepted.value.request.post_data_json['input']['effective_from']==scheduled.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:00.000Z')
+        assert accepted.value.status==200 and accepted.value.json()['status']=='COMMITTED'
+        expect(result).to_contain_text('হয়ে গেছে')
+        assert posts.count('define_attribute')==2
+        page.goto(settings+'configuration')
+        row=page.locator('.ap-rows li').filter(has_text='shelf_life_days')
+        expect(row).to_have_count(1)
+        for profile in ('BN','ENG_BNG','EN'):
+            page.set_viewport_size(dict(width=390,height=844))
+            page.select_option('#language',profile)
+            expect(row).to_contain_text(json.loads(Path('web/workspace-locales.json').read_text())['messages']['ws.value.value_type.DECIMAL'][profile])
+            assert 'shelf_life_days' not in row.inner_text()
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if shots and width in (390,1280):
+                    row.scroll_into_view_if_needed()
+                    page.screenshot(path=str(Path(shots)/f'added-field-{profile}-{width}.png'))
+        assert posts.count('define_attribute')==2 and not denied and not errors
+        page.close()
+        return
+    if grant:
+        # UB-03: incomplete input never leaves the device. A language change keeps the draft.
+        from datetime import datetime,timedelta,timezone
+        assert actor=='owner'
+        people=origin+'/#/o/people/O08/'+info['tenant']+'/f/'
+        with page.expect_response(origin+'/api/v1/workspace/staff') as staff:
+            page.goto(people+'grant_authority')
+        form=page.locator('.ap-sheet form')
+        form.locator('[type=submit]').click()
+        expect(form.locator('[role=alert]:visible')).to_contain_text('Fill in:')
+        assert 'grant_authority' not in posts
+        viewer=info['users']['viewer']['principal']
+        values={'subject_id':viewer,'action_key':'RevokeAuthority','effect':'ALLOW','delegable':'no'}
+        for key,value in values.items():
+            form.locator('#ap-input-'+key).select_option(value)
+        for field in ('valid_from','valid_to'):
+            expect(form.locator('label[for=ap-input-'+field+']')).to_contain_text('Dhaka time')
+        form.locator('#ap-start-now').check()
+        end=(datetime.now(timezone(timedelta(hours=6)))+timedelta(days=10)).strftime('%Y-%m-%dT%H:%M')
+        form.locator('#ap-input-valid_to').fill(end)
+        before=list(posts)
+        page.select_option('#ap-form-language','BN')
+        expect(page.locator('.ap-sheet .ap-bar')).to_contain_text('অথরিটি দিন')
+        for key,value in values.items():
+            expect(form.locator('#ap-input-'+key)).to_have_value(value)
+        expect(form.locator('#ap-start-now')).to_be_checked()
+        expect(form.locator('#ap-input-valid_to')).to_have_value(end)
+        assert [p for p in posts[len(before):] if p not in ('catalog','status','staff','my_authority')]==[]
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth')
+        with page.expect_response(origin+'/api/v1/workspace/grant_authority') as outcome:
+            form.locator('[type=submit]').click()
+        assert outcome.value.status==200 and outcome.value.json()['status']=='COMMITTED',outcome.value.status
+        from email.utils import parsedate_to_datetime
+        stamp=outcome.value.request.post_data_json['input']['valid_from']
+        assert 0 <= (datetime.fromisoformat(stamp.replace('Z','+00:00'))-parsedate_to_datetime(staff.value.headers['date'])).total_seconds()<60
+        expect(page.locator('.ap-sheet [role=status]')).to_contain_text('হয়ে গেছে')
+        expect(page.locator('.ap-sheet .ap-card')).to_contain_text('এই গ্রান্ট বাতিল করুন')
+        assert 'RevokeAuthority' not in page.locator('.ap-sheet').inner_text()
+        assert posts.count('grant_authority')==1
+        for profile in ('BN','EN','ENG_BNG'):
+            page.select_option('#ap-form-language',profile)
+            expect(page.locator('.ap-sheet [role=status]')).to_have_text(json.loads(Path('web/workspace-locales.json').read_text())['messages']['ws.value.COMMITTED'][profile])
+            for width in (390,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                if shots: page.screenshot(path=str(Path(shots)/f'grant-{profile}-{width}.png'),scale='css')
+        with page.expect_response(origin+'/api/v1/workspace/staff') as refreshed:
+            page.goto(people+'staff')
+        rows=page.locator('.ap-rows li[data-state=CURRENT][data-action=RevokeAuthority]')
+        expect(rows).to_have_count(4)
+        assert posts.count('grant_authority')==1 and not denied and not errors
+        page.close()
+        return
+    if revoke:
+        # U0B-05 only after the read-only receipt invariant, isolated DB only.
+        assert actor=='owner'
+        with page.expect_response(origin+'/api/v1/workspace/staff') as staff:
+            page.goto(origin+'/#/o/people/O08/'+info['tenant']+'/f/revoke_authority')
+        grants = [r for r in staff.value.json()['rows'] if r['kind']=='GRANT' and r['state'] in ('CURRENT','FUTURE')]
+        index = next(i for i,r in enumerate(grants) if r['action_key']=='ReviewAction' and r['effect']=='DENY')
+        form = page.locator('.ap-sheet form')
+        form.locator('select').first.select_option(value=str(index))
+        form.locator('#ap-input-reason').fill('Demo: the review block is no longer needed')
+        button = form.locator('[type=submit]')
+        button.click()
+        warning = form.locator('.ap-confirm-warning')
+        expect(warning).to_contain_text({'EN':'I understand this cannot be undone','BN':'আমি বুঝেছি, এটি আর ফেরানো যাবে না।',
+                                         'ENG_BNG':'আমি বুঝেছি, এটি আর Undo করা যাবে না।'}[lang])
+        assert 'revoke_authority' not in posts and not denied
+        warning.scroll_into_view_if_needed()
+        layout('confirm')
+        form.locator('#ap-input-confirm').check()
+        expect(warning).to_have_count(0)
+        if lang!='EN':
+            assert not denied and not errors
+            page.close()
+            return
+        allowed_grant=grants[index]['id']
+        with page.expect_response(origin+'/api/v1/workspace/revoke_authority') as outcome:
+            button.click()
+        assert outcome.value.status==200 and outcome.value.json()['status']=='COMMITTED'
+        expect(form.locator('[role=status]')).to_have_text(labels['ap.saved']['EN'])
+        assert posts.count('revoke_authority')==1 and not denied and not errors
+        assert outcome.value.json()['receipt']['grant_id']==allowed_grant
+        page.close()
+        return allowed_grant
     if actor=='newcomer':
         # This tenant has only a root membership for this principal. No writer action grants.
         expect(page.locator('.ap-tiles')).to_be_visible()
@@ -91,6 +425,93 @@ def exercise(info, browser, lang, actor="manager"):
         return
     if actor=='owner':
         assert catalog['items']['outcome']=='SUPPORTED'
+        # U0B-01..03: exact environment mark, every expanded screen and all original widths.
+        mark = {'EN':'DEMO · SYNTHETIC · NOT OPERATIONAL','BN':'DEMO · SYNTHETIC · বাস্তব কাজে চালু নয়',
+                'ENG_BNG':'DEMO · SYNTHETIC · Real কাজে চালু নয়'}[lang]
+        paths = json.loads(sys.argv[2])
+        assert len(paths)==32
+        words = {**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**labels}
+        aliases = dict(status='overview',lifecycle='suspension',my_requests='requests',hierarchy='business',
+                       work_context='workplace',treasury='b04_treasury',b04_books='b04_ledger')
+        for group,screen,op,action in paths:
+            path = '#/o/'+group+'/'+screen+'/'+info['tenant']+'/f/'+op
+            page.goto(origin+'/'+path)
+            banner = page.locator('#app [data-environment=DEMO]')
+            expect(banner).to_have_text(mark)
+            expect(banner).to_be_visible()
+            keys = ['ap.design.'+str(action),'ws.op.'+op,'ws.screen.'+aliases.get(op,op)]
+            expected = next(words[key][lang] for key in keys if key in words)
+            expect(page.locator('#app .ap-title')).to_have_text(expected)
+            expect(page.locator('#app')).not_to_contain_text(labels['ap.err.notFound'][lang])
+            page.wait_for_function("loading=>!document.querySelector('#app').innerText.includes(loading)",arg=labels['ap.loading'][lang])
+            if op=='profile':
+                checked,why={'EN':('Checked','has no passed proof yet'),'BN':('যাচাই হয়েছে','পাস করা প্রমাণ নেই'),
+                             'ENG_BNG':('Previewed','Pass করা Proof নেই')}[lang]
+                preview=page.locator('.ap-rows li[data-state=PREVIEWED]')
+                expect(preview).to_have_count(1)
+                expect(preview).to_contain_text(checked)
+                expect(page.locator('.ap-rows li[data-state=REJECTED]')).to_contain_text(why)
+                assert 'pack_proof_not_pass' not in page.locator('#app').inner_text()
+            if op=='configuration':
+                kind={'EN':'Pick from a list','BN':'তালিকা থেকে বাছাই','ENG_BNG':'Pick from List'}[lang]
+                row=page.locator('.ap-rows li').filter(has_text='customer_grade')
+                expect(row).to_have_count(1)
+                expect(row).to_contain_text(kind)
+                expect(row).to_contain_text('A, B, C')
+                expect(row).to_contain_text(words['ws.yes'][lang])
+                assert 'customer_grade' not in row.inner_text()
+            if op=='support':
+                # UB2-06: grant history is separate from consent rows.
+                active,ended={'EN':('Active','Ended by this workspace'),'BN':('চালু','এই ওয়ার্কস্পেস বন্ধ করেছে'),
+                              'ENG_BNG':('Active','Ended by Workspace')}[lang]
+                current=page.locator('.ap-rows li[data-kind=GRANT][data-state=ACTIVE]')
+                revoked=page.locator('.ap-rows li[data-kind=GRANT][data-state=REVOKED]')
+                expect(current).to_have_count(1)
+                expect(revoked).to_have_count(1)
+                expect(revoked).to_contain_text(ended)
+                expect(current.locator('dl')).to_contain_text(active)
+                expect(current.locator('dl')).to_contain_text(words['ws.field.expires_at'][lang])
+                expect(revoked.locator('dl')).to_contain_text(words['ws.field.ended_at'][lang])
+                assert info['users']['support']['principal'] not in page.locator('#app').inner_text()
+            page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
+            for width in (320,360,390,411,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                bad = page.evaluate("""() => {
+                  const bad=[];
+                  if(document.documentElement.scrollWidth>document.documentElement.clientWidth)bad.push('overflow');
+                  for(const el of document.querySelectorAll('#app button,#app select,#app summary,#app a,#app textarea,#app input')){
+                    const r=el.getBoundingClientRect();
+                    if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue;
+                    const target=el.matches('[type=checkbox],[type=radio]')?(el.closest('label')??el):el;
+                    if(target.getBoundingClientRect().height<44)bad.push(el.tagName+':'+el.className);
+                  }
+                  return bad;
+                }""")
+                assert not bad,(lang,width,op,bad)
+                if shots and op=='profile' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'plan-{lang}-{width}.png'))
+                if shots and op=='configuration' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'attributes-{lang}-{width}.png'))
+                if shots and op=='support' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'support-history-{lang}-{width}.png'),full_page=True)
+                if shots and op=='items' and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
+        activation=expanded_sheet('setup','O04','activate_profile')
+        expect(activation.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+        expect(activation.locator('.ap-held-control')).to_be_disabled()
+        # UC-05: every held setting still opens for inspection.
+        for op in ('define_attribute_reference','define_attribute_units','enable_tracking',
+                   'publish_configuration_assignment','reset_configuration_assignment'):
+            sheet=expanded_sheet('settings','O16',op)
+            expect(sheet.locator('.ap-chip-built')).to_be_visible()
+            expect(sheet.locator('.ap-held-control')).to_be_disabled()
+            expect(sheet.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+            expect(sheet).to_contain_text(words['ws.hold.'+catalog[op]['reason']][lang])
+        # UB2-10: each expanded action now occupies its own sheet.
+        for op in ('grant_support','revoke_support'):
+            expanded_sheet('security','O13',op)
+        for op in ('suspend_tenant','resume_tenant'):
+            expanded_sheet('system','O18',op)
         prefix = '#/o/items/'
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
@@ -339,12 +760,27 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                     exercise(info,browser,lang)
                     exercise(info,browser,lang,"owner")
                     exercise(info,browser,lang,"newcomer")
+                    exercise(info,browser,lang,"owner",overview=True)
+                assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
+                # Migration 048 writes revocations to iam.authority_command.
+                before=int(psql('SELECT count(*) FROM iam.authority_command',db=db))
+                for lang in ('BN','ENG_BNG','EN'):
+                    revoked=exercise(info,browser,lang,'owner',revoke=True)
+                from uuid import UUID
+                assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+1
+                assert psql(f"SELECT count(*) FROM iam.authority_revision WHERE revoked_grant_id='{UUID(revoked)}' AND change_kind='REVOKE'",db=db)=='1'
+                assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
+                exercise(info,browser,'EN','owner',grant=True)
+                for lang in ('BN','ENG_BNG','EN'):
+                    for actor in ('staff','outsider'):
+                        exercise(info,browser,lang,actor)
+                assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+2
+                exercise(info,browser,'EN','owner',attribute=True)
                 browser.close()
-            assert psql('SELECT count(*) FROM ops.command_receipt',db=db)==receipts
         finally:
             server.stdin.close()
             server.wait(timeout=20)
     finally:
         subprocess.run([*run_pg.docker,'stop','--time','20',cid],env=run_pg.env,capture_output=True,check=True)
-`, JSON.stringify(reads)], {stdio:['ignore','ignore','inherit']});
+`, JSON.stringify(reads),JSON.stringify(destinations)], {stdio:['ignore','ignore','inherit']});
 });
