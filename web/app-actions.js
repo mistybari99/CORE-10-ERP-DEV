@@ -154,6 +154,19 @@ export function paperFields(row) {
   return row.fields.filter(f => f?.sensitive === false && typeof f.key === 'string' &&
     ['TEXT','KEY','ENUM','BOOLEAN','DATE','DATETIME','DECIMAL','INTEGER'].includes(f.kind));
 }
+// Match workspace-console-route's command and paper fact rules. Keep decimals as exact strings.
+export function numericInput(type, raw, paper = false) {
+  const digits = raw.replace(/[০-৯]/g, d => String(d.charCodeAt(0) - 0x09e6));
+  if (type === 'int') {
+    const value = Number(digits);
+    return /^-?\d+$/.test(digits) && Number.isSafeInteger(value) && (paper || value >= 0) ? value : null;
+  }
+  if (type !== 'decimal') return null;
+  const valid = paper ? digits.length <= 40 && /^-?(0|[1-9]\d*)(\.\d{1,12})?$/.test(digits)
+    : /^(0|[1-9]\d{0,23})(\.\d{1,12})?$/.test(digits);
+  return valid ? digits : null;
+}
+
 export function actionSheet(ctx) {
   const { plan, spec, data, route, ws, catalog, el, t, label, info, num, rowTitle, active, post, state, finished } = ctx;
   const op = route.op;
@@ -161,9 +174,16 @@ export function actionSheet(ctx) {
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
+  const warning = el('p', { className:'ap-note ap-offline', role:'alert', text:t('ws.offline') });
+  let incomplete = false;
+  function connectivity() {
+    warning.hidden = globalThis.navigator?.onLine !== false;
+    submit.disabled = !warning.hidden || incomplete || !!state.busy || !!state.done;
+  }
+  form.addEventListener('connectivity',connectivity);
   const groups = ctx.groups.map(k => el('fieldset', {}, el('legend', { text:t('ux.formGroup.' + k) })));
   const context = groups[0];
-  form.append(ctx.badge,info(op));
+  form.append(ctx.badge,info(op),warning);
   context.append(el('p', { text:ctx.place }), el('p', { text:t('ap.demo') }));
   const picker = (entries, multiple, optional, title) => el('select', { multiple, required:!optional && !multiple, 'aria-label':title },
     multiple ? null : el('option', { value:'', text:t(entries.length ? 'ap.choose' : 'ap.noPicker') }),
@@ -188,15 +208,15 @@ export function actionSheet(ctx) {
     for (const [i,box] of groups.entries()) if (i) box.replaceChildren(el('legend', { text:t('ux.formGroup.' + ctx.groups[i]) }));
     const facts = op === 'capture_occurrence' ? paperFields(selected) : [];
     comparison.replaceChildren();
-    submit.disabled = false;
+    incomplete = false;
     if (selected && op === 'capture_occurrence' && (!facts.length || selected.fields.some(f => f.required && !facts.includes(f)))) {
-      submit.disabled = true;
+      incomplete = true;
       comparison.append(t('ap.needed'));
     }
     if (selected && op === 'resolve_duplicate') {
       for (const [i,key] of ['first','second'].entries()) {
         const stamp = selected[key+'_at'] && ctx.localTime(selected[key+'_at']);
-        if (!stamp) submit.disabled = true;
+        if (!stamp) incomplete = true;
         comparison.append(el('p', {}, num(i+1)+' · '+(stamp || t('ap.needed')),
           info([selected[key+'_origin'],selected[key+'_occurrence_id'],JSON.stringify(selected.identity)].filter(Boolean).join(' · '))));
       }
@@ -235,7 +255,9 @@ export function actionSheet(ctx) {
         control = picker((choices[name] ?? []).map(v => [v,label('ws.value.'+v,label('ap.choice.'+v,t('ap.task')))]),false,optional,title);
       } else if (type === 'bool') control = picker([['yes',t('ws.yes')],['no',t('ws.no')]],false,optional,title);
       else if (type === 'list') control = el('textarea',attrs);
-      else control = el('input', { ...attrs, type:type === 'confirm' ? 'checkbox' :
+      else control = el('input', { ...attrs,
+        inputmode:!fact && type === 'decimal' ? 'decimal' : !fact && type === 'int' ? 'numeric' : undefined,
+        type:type === 'confirm' ? 'checkbox' :
         ['instant','start'].includes(type) ? 'datetime-local' : type === 'date' ? 'date' : 'text' });
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
@@ -243,6 +265,7 @@ export function actionSheet(ctx) {
       fields.push({ name, type, control, fact });
       groups[group].append(box);
     }
+    connectivity();
     for (const box of groups.slice(1)) if (box.childElementCount === 1) box.append(el('small', { text:t('ap.noneFields') }));
   }
   if (plan.context) {
@@ -254,6 +277,7 @@ export function actionSheet(ctx) {
   form.append(...groups, submit, output);
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    connectivity();
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
@@ -261,15 +285,16 @@ export function actionSheet(ctx) {
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
       if (!raw) continue;
-      if (type === 'int' && (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))) {
+      const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
+        : type === 'bool' ? raw === 'yes'
+        : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
+        : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
+      if (value === null) {
         output.hidden = false;
         output.textContent = t('ws.err.invalid_request');
         control.focus();
         return;
       }
-      const value = type === 'bool' ? raw === 'yes' : type === 'int' ? Number(raw)
-        : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (fact) (input.values ??= []).push({ key:fact.key, kind:fact.kind, value });
       else input[name] = value;
     }
@@ -282,7 +307,7 @@ export function actionSheet(ctx) {
     if (!active()) return;
     output.hidden = false;
     if (!state.done) for (const control of controls) control.disabled = false;
-    submit.disabled = !!state.done;
+    connectivity();
     const code = reply?.body?.code;
     output.textContent = state.done ? t(state.result) : reply?.status === 403 || code === 'not_authorized'
       ? t('ap.denied') : label('ws.err.' + code, t('ws.err.unavailable'));

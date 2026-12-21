@@ -286,7 +286,38 @@ export function screenOps(catalog, row) {
   return [...ops].filter(op => opState(catalog, op));
 }
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
+// #237, #181, #182. A read becoming available must never enable its corresponding writer.
+const REPORTS = Object.freeze({B18:'receipts', S07:'receipts', B22:'stock_on_hand', S06:'stock_on_hand',
+  B42:'journals', B46:'trial_balance'});
+function reportState(catalog, op) {
+  return catalog?.ops?.[op]?.kind === 'read' && opState(catalog,op) === 'LIVE' ? 'LIVE' : 'BUILT';
+}
+const calendarDay = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) &&
+  Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+export function validReport(body, route, tenant) {
+  const op = REPORTS[route.screen];
+  if (!op || !UUID.test(route.business) || (route.level === 's' && !UUID.test(route.site)) ||
+      !Array.isArray(body?.rows) ||
+      (body.tenant_id !== undefined && body.tenant_id !== tenant) ||
+      (body.business_id !== undefined && body.business_id !== route.business) ||
+      (body.site_id !== undefined && body.site_id !== (route.site ?? null)) ||
+      typeof body.complete !== 'boolean' ||
+      typeof body.as_of !== 'string' || !calendarDay(body.as_of.slice(0,10)) ||
+      !/T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(body.as_of) || !Number.isFinite(Date.parse(body.as_of))) return false;
+  const exact = v => typeof v === 'string' && /^-?\d+(?:\.\d+)?$/.test(v);
+  const named = v => !!readableName(v);
+  return body.rows.every(row => {
+    if (row?.business_id !== route.business || (row.tenant_id !== undefined && row.tenant_id !== tenant) ||
+        (route.site && row.site_id !== route.site) || (row.site_id !== null && !UUID.test(row.site_id))) return false;
+    if (op === 'receipts' || op === 'stock_on_hand')
+      return !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity) &&
+        (op !== 'receipts' || (named(row.document_label) && calendarDay(row.received_on)));
+    return named(row.account_label) && exact(row.debit) && exact(row.credit) && typeof row.currency === 'string' &&
+      /^[A-Z]{3}$/.test(row.currency) && (op !== 'journals' || (calendarDay(row.posted_on) && named(row.document_label)));
+  });
+}
 export function screenState(catalog, row) {
+  if (REPORTS[row.id]) return reportState(catalog, REPORTS[row.id]);
   if (row.id === 'O14') return catalog?.approvalOverview ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
   const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
@@ -842,11 +873,55 @@ export function mountApp(root, options = {}) {
       b ? link({ level:'b', business:b.id, hub:'PACKS' }, 'ap-button', t('ap.packs')) : null);
   }
 
+  function reportPanel(r, ws, catalog) {
+    const op = REPORTS[r.screen];
+    const panel = el('section',{className:'ap-card ap-report','aria-live':'polite'},
+      el('h3',{className:'ap-h',text:t('ap.report.'+op)}));
+    if (reportState(catalog,op) !== 'LIVE') {
+      panel.append(el('span',{className:'ap-stock-balance',text:t('ap.empty')}),
+        el('span',{className:'ap-card-note',text:t('ap.report.wait')}),
+        el('button',{type:'button',className:'ap-button',text:t('ap.again'),onclick:refresh}));
+      return panel;
+    }
+    const status = el('div',{role:'status',text:t('ap.loading')});
+    panel.append(status);
+    const current = data;
+    const input = {business_id:r.business,...(r.site ? {site_id:r.site} : {})};
+    const active = () => data === current && panel.isConnected;
+    void read(ws,op,input).then(body => {
+      if (!active()) return;
+      if (!validReport(body,r,ws.tenant_id)) throw Error('shape');
+      const money = op === 'journals' || op === 'trial_balance';
+      const list = el('ul',{className:'ap-rows'});
+      const render = query => {
+        const entries = [];
+        for (const row of body.rows) {
+          const name = publicName(money ? row.account_label : row.item_label);
+          const details = [publicName(row.document_label),publicName(row.site_label),publicName(row.lot_label),
+            formatDay(op === 'receipts' ? row.received_on : op === 'journals' ? row.posted_on : null,prof())].filter(Boolean).join(' · ');
+          if (query && !latinDigits(name+' '+details).toLowerCase().includes(query)) continue;
+          const amount = n => amountText(n,row.currency,profile === 'BN');
+          const qty = money ? '' : profile === 'BN' ? row.quantity.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]) : row.quantity;
+          entries.push(el('li',{className:'ap-report-row'},
+            el('div',{},el('strong',{text:name}),el('small',{className:'ap-card-note',text:details})),
+            money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
+              el('span',{},t('ap.report.'+side)+' ',el('strong',{text:amount(row[side])}))))
+              : el('strong',{className:'ap-stock-balance',text:qty+' '+unitName(row.unit)})));
+        }
+        list.replaceChildren(...(entries.length ? entries : [el('li',{text:t(body.complete ? 'ap.empty' : 'ap.fig.cappedUnknown')})]));
+      };
+      render('');
+      status.replaceChildren(asOfRow(new Date(body.as_of)));
+      if (!body.complete) panel.append(el('p',{className:'ap-note',text:t('ap.list.bound')}));
+      if (body.rows.length) panel.append(el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),
+        'aria-label':t('ap.screen.O28'),oninput:e=>render(latinDigits(e.target.value.trim().toLowerCase()))}));
+      panel.append(list);
+    }).catch(e=>{ if (active()) status.replaceChildren(failNote(failureOf(e),true,op)); });
+    return panel;
+  }
+
   function stockHome(r,b,catalog,rows) {
-    // Hierarchy supplies site names and states only. Never infer stock from location or item counts.
-    const sections = [el('section',{className:'ap-card'},
-      el('h3',{className:'ap-h',text:t('ap.stockQty')}),
-      el('span',{className:'ap-stock-balance',text:t('ap.empty')}))];
+    const sections = [];
     if (r.site) {
       sections.push(link({level:'b',business:b.id,hub:'STOCK',screen:'B22'},'ap-row',t('ap.screen.B22')));
     } else {
@@ -865,6 +940,15 @@ export function mountApp(root, options = {}) {
     return sections;
   }
 
+  function plannedTask(base, op, command, state) {
+    const fields = registry?.operations?.[op]?.fields ?? registry?.commands?.[command]?.fields ?? [];
+    const names = fields.filter(([, , group]) => group === 1).map(([name]) =>
+      label('ap.field.'+name, label('ws.field.'+name, ''))).filter(Boolean);
+    return el('li', {}, link({ ...base, op }, 'ap-row ap-plan-task',
+      el('strong',{text:label('ap.design.'+command,opLabel(op))}),
+      names.length ? el('small',{text:[...new Set(names)].slice(0,4).join(' · ')}) : null,
+      state === 'DESIGN' ? null : chip(state)));
+  }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -875,6 +959,15 @@ export function mountApp(root, options = {}) {
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
     if (!row) return [...page, r.hub === 'MORE' ? account() : null, directory(r, b)];
     if (lang.has('ap.bakery.'+row.id)) page.push(el('p',{className:'ap-lead',text:t('ap.bakery.'+row.id)}));
+    const planned = (lang.has('ap.plan.'+row.id) || designsFor(row.id).length && row.id.startsWith('P')) &&
+      ![...data.catalogs.values()].some(c => screenState(c,row) !== 'DESIGN');
+    if (planned) {
+      page.push(el('section',{className:'ap-plan'},chip('DESIGN'),
+        lang.has('ap.plan.'+row.id) ? el('p',{text:t('ap.plan.'+row.id)}) : null,
+        row.id === 'O29' ? null : el('small',{text:t('ap.plan.preview')})));
+      if (row.id === 'O29') return [...page,el('ul',{className:'ap-rows'},['O06','O07'].map(screen =>
+        el('li',{},link({level:'o',hub:'APPROVALS',screen},'ap-row',t('ap.screen.'+screen)))))];
+    }
     if (row.id === 'O02') return [...page, asOfRow(), ...businessCards()];
     if (row.id === 'O04' || row.id === 'B02') page.push(setupTypes(b));
     if (row.id === 'O28') return [...page, directory({...home, hub:'MORE'})];
@@ -904,7 +997,8 @@ export function mountApp(root, options = {}) {
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
-      } else page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(screenState(catalog, row))));
+      } else if (!planned) page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(screenState(catalog, row))));
+      if (b && REPORTS[row.id]) page.push(reportPanel(r,ws,catalog));
       if (b && ['B22','S06'].includes(row.id) && !shown.length) {
         page.push(...stockHome(r,b,catalog,rows));
       } else if (row.id === 'O14') {
@@ -922,13 +1016,18 @@ export function mountApp(root, options = {}) {
         if (catalog.approvalOverview) page.push(el('p', { text: catalog.approvalOverview.length
           ? t('ap.count.tasks', { n: catalog.approvalOverview.length }) : t('ap.empty') }));
         else if (catalog.approvalFailed) page.push(el('p', { text: t('ap.fig.error') }));
+      } else if (planned) {
+        if (shown.length) page.push(el('ul',{className:'ap-rows'},shown.map(op =>
+          plannedTask(base,op,(catalog.ops?.[op] ?? catalog.explore?.ops?.[op]).action,opState(catalog,op)))));
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else destination.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
           el('span', { className: 'ap-row-name', text: label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
     }
     const designs = designsFor(row.id).filter(action => !bound.has(action));
-    if (designs.length) actions.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
+    if (planned && designs.length) page.push(el('ul',{className:'ap-rows'},
+      designs.map(op => plannedTask(r,op,op,'DESIGN'))));
+    else if (designs.length) actions.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
       el('ul', { className: 'ap-rows' }, designs.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
         el('span', { className: 'ap-row-name', text: t('ap.design.' + op) }), chip('DESIGN'))))));
     if (firstToolbar && actions.length) {
@@ -1034,7 +1133,19 @@ export function mountApp(root, options = {}) {
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
     const rows = listRows(part.rows, r);
     const safe = v => publicName(v);
+    const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
+    const equation = rule => {
+      const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
+      if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) return null;
+      return digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to;
+    };
+    const unitCodes = row => row.kind === 'UNIT' ? [row.code] : [row.from_unit,row.to_unit];
     const title = row => {
+      if (r.op === 'units') {
+        if (row.kind === 'UNIT') return unitName(row.code) || opLabel(r.op);
+        if (row.item_id === null) return t('ap.sharedRule');
+        return safe(row.item_label) || t('ap.itemRule');
+      }
       const action = Object.keys(catalog.ops).find(op => row.action_key && catalog.ops[op]?.action === row.action_key);
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
         label('ap.design.'+row.action_key,opLabel(action)));
@@ -1060,23 +1171,38 @@ export function mountApp(root, options = {}) {
       for (const k of ['numerator','denominator']) {
         if (typeof row[k] === 'string' && /^\d+(\.\d+)?$/.test(row[k])) add(k, safe(row[k]));
       }
-      if (numericBarcode(row)) add('code', profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code);
+      if (r.op === 'units') {
+        if (row.kind === 'UNIT' && Number.isSafeInteger(row.unit_precision)) add('unit_precision',num(row.unit_precision));
+        if (row.kind === 'CONVERSION' && typeof row.in_effect === 'boolean') add('in_effect',t(row.in_effect ? 'ws.yes' : 'ws.no'));
+      }
+      if (numericBarcode(row)) add('code',digits(row.code));
       return el('dl', { className: 'ap-details' }, pairs);
     };
     if (r.record) {
       const row = rows.find(x => x.id === r.record);
       if (!row) return [...page, el('p', { text: t(limited ? 'ap.fig.cappedUnknown' : 'ap.err.notFound') })];
-      page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }), details(row),
+      page.push(el('article', { className: 'ap-card' }, el('h3', { text: title(row) }),
+        r.op === 'units' && row.kind === 'CONVERSION' && equation(row)
+          ? el('strong', { className:'ap-conversion', text:equation(row) }) : null, details(row),
         info([row.id, row.label].filter(Boolean).join(' · '))));
+      if (r.op === 'units' && row.kind === 'UNIT') {
+        const related = rows.filter(rule => rule.kind === 'CONVERSION' && UUID.test(rule.id) &&
+          (rule.from_uom_id === row.id || rule.to_uom_id === row.id));
+        if (limited) page.push(el('p',{className:'ap-note ap-bound',text:t('ap.list.bound')}));
+        if (related.length) page.push(el('ul',{className:'ap-rows ap-unit-rules'},related.map(rule =>
+          el('li',{},link({...r,record:rule.id},'ap-row',
+            el('span',{className:'ap-row-name'},title(rule),el('strong',{className:'ap-conversion',text:equation(rule) ?? t('ap.empty')})),
+            typeof rule.in_effect === 'boolean' ? el('span',{className:'ap-chip ap-chip-other',
+              text:t(rule.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect')}) : null)))));
+      }
       if (r.op === 'items') {
-        const digits = text => profile === 'BN' ? text.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : text;
         const codes = itemBarcodes(part.rows).get(row.id);
         const rules = [];
         for (const rule of itemConversions(row, part.rows)) {
-          const from = unitName(rule.from_unit), to = unitName(rule.to_unit);
-          if (!from || !to || ![rule.denominator, rule.numerator].every(n => typeof n === 'string' && /^\d+(\.\d+)?$/.test(n))) continue;
+          const value = equation(rule);
+          if (!value) continue;
           rules.push(el('div', {}, el('span', { className:'ap-card-note', text:t(rule.item_id ? 'ap.itemRule' : 'ap.sharedRule') }),
-            el('strong', { className:'ap-conversion', text:digits(rule.denominator)+' '+from+' = '+digits(rule.numerator)+' '+to })));
+            el('strong', { className:'ap-conversion', text:value })));
         }
         const panel = (key, values, cls = '') => el('section', { className:'ap-card '+cls },
           el('h3', { className:'ap-h', text:t(key) }), values.length ? values : el('span', { text:t('ap.empty') }));
@@ -1095,6 +1221,8 @@ export function mountApp(root, options = {}) {
     const filter = query => {
       const needle = latinDigits(query);
       const matches = rows.filter(row => latinDigits(title(row).toLowerCase()).includes(needle)
+        || (r.op === 'units' && unitCodes(row).some(code => safe(code) &&
+          [code,unitName(code)].some(name => latinDigits(name.toLowerCase()).includes(needle))))
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
       list.replaceChildren(...matches.map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
@@ -1102,7 +1230,12 @@ export function mountApp(root, options = {}) {
           const digits = profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code;
           name.append(el('small', { className: 'ap-barcode', text: digits }));
         }
-        const summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        let summary = label('ws.value.' + row.state, '') || amountText(row.amount, row.currency, profile === 'BN');
+        if (r.op === 'units' && row.kind === 'CONVERSION') {
+          const value = equation(row);
+          if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
+          if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
         return el('li', {}, UUID.test(row.id ?? '') ? link({ ...r, record: row.id }, 'ap-row', name,
           summary ? el('span', { className: 'ap-chip ap-chip-other', text: summary }) : null)
           : el('article', { className: 'ap-card' }, name, details(row)));
@@ -1554,6 +1687,10 @@ export function mountApp(root, options = {}) {
     }
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
+  // Only update the attached sheet. Redrawing would discard unsent inputs.
+  const connectivity = () => root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
+  globalThis.addEventListener?.('online', connectivity);
+  globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => { if (data?.dirty) refresh(); else draw(); globalThis.scrollTo?.(0, 0); });
 
   const this_ = {
