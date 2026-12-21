@@ -277,6 +277,10 @@ const PACK_ACTIONS = {
 export function screenOps(catalog, row) {
   const actions = new Set((PACK_ACTIONS[row.id] ?? DESIGN_TASKS[row.id] ?? '').split(' ').filter(Boolean));
   const ops = new Set(row.ops);
+  // A treasurer without the business hierarchy can still inspect journal holds.
+  if (row.id==='O23') for (const op of ['b04_post_journal','b04_reverse_journal']) {
+    if ((catalog?.ops?.[op] ?? catalog?.explore?.ops?.[op])?.outcome==='HELD') ops.add(op);
+  }
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
@@ -1314,7 +1318,7 @@ export function mountApp(root, options = {}) {
     if (part.failed !== undefined) return [...page, failNote(part, true, r.op)];
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
-    if (r.op==='treasury') page.push(el('p',{className:'ap-note',role:'note'},
+    if (['treasury','b04_books'].includes(r.op)) page.push(el('p',{className:'ap-note',role:'note'},
       el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')));
     const rows = listRows(part.rows, r);
     const recent = decisions.get(key);
@@ -2204,13 +2208,15 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['b04_consume_commitment','stage_opening','approve_opening','register_identity_crosswalk',
+    const heldBooks = meta?.outcome==='HELD' && ['b04_post_journal','b04_reverse_journal','b04_register_chart_definition','b04_publish_fx_rate'].includes(r.op);
+    const heldControl = heldBooks || meta?.outcome === 'HELD' && ['b04_consume_commitment','stage_opening','approve_opening','register_identity_crosswalk',
       'resolve_duplicate_distinct','publish_form_version','capture_with_evidence','offline_replay','register_item_variant','register_item_alias','retire_master_identity',
       'publish_unit','register_barcode_scheme','register_barcode_pack','register_barcode_variant','register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
       'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
       'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
+      heldBooks ? el('p',{className:'ap-note',role:'note'},el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')) : null,
       heldControl ? el('div',{className:'ap-note'},
         el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title+' · '+t('ws.outcome.HELD')}),
         el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
@@ -2222,7 +2228,7 @@ export function mountApp(root, options = {}) {
     }
     if (state === 'LIVE') form.append(el('p', { className: 'ap-note', text: t('ap.pending') }));
     form.append(
-      el('button', { className: 'ap-button', type: 'submit', disabled: state === 'LIVE', text: t('ap.check') }), result);
+      el('button', { className: 'ap-button', type: heldBooks ? 'button' : 'submit', ...(heldBooks ? { onclick:explain } : {}), disabled: state === 'LIVE', text: t('ap.check') }), result);
     return [el('div', { className: 'ap-shade' }, el('section', { className: 'ap-sheet', 'aria-label': title,
       onkeydown: e => { if (e.key === 'Escape') go(back); } }, bar, form))];
   }
