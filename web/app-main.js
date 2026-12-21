@@ -320,7 +320,8 @@ export function validReport(body, route, tenant) {
 }
 export function screenState(catalog, row) {
   if (REPORTS[row.id]) return reportState(catalog, REPORTS[row.id]);
-  if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ? 'LIVE' : 'BUILT';
+  if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ||
+    [subjectRead,subjectWrite].some(op=>opState(catalog,op)==='LIVE') ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
   const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
   // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.

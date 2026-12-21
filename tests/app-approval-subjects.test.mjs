@@ -1,3 +1,4 @@
+import {screenState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
@@ -13,6 +14,9 @@ if (process.argv.length===2) test('Registration requires a supported reader and 
   const ops={approval_subjects:read,my_authority:read,register_approval_subject:{
     kind:'command',action:'approval_settings.register_action',outcome:'SUPPORTED'}};
   assert.ok(subjectReady({ops}));
+  assert.equal(screenState({ops},{id:'O14'}),'LIVE');
+  assert.equal(screenState({ops:{approval_subjects:read}},{id:'O14'}),'LIVE');
+  assert.equal(screenState({ops:{...ops,approval_subjects:undefined}},{id:'O14'}),'BUILT');
   for (const op of Object.keys(ops)) assert.ok(!subjectReady({ops:{...ops,[op]:undefined}}));
 });
 if (process.argv.length===2 && CONSOLE_OPS.register_approval_subject) {
