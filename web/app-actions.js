@@ -107,6 +107,7 @@ export function eligibleRows(plan, data, route) {
   const [read, accept] = plan.context;
   return (data[read] ?? []).filter(row => {
     if (!accept(row)) return false;
+    if ((route.op==='preview_activation' || read==='reviews') && route.record && row.id!==route.record) return false;
     if (read === 'hierarchy' && row.kind === 'SITE')
       return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
     if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
@@ -119,7 +120,7 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
-  if (['grant_authority','grant_authority_below_root','define_attribute'].includes(op)) return 'ws.value.COMMITTED';
+  if (['grant_authority','grant_authority_below_root','define_attribute','compose_profile','preview_activation'].includes(op)) return 'ws.value.COMMITTED';
   if (op !== 'check_scope') return 'ap.saved';
   const allowed = reply.body.receipt.allowed;
   return allowed === true ? 'ap.permitted' : allowed === false ? 'ap.denied' : 'ap.unknownDecision';
@@ -134,7 +135,7 @@ export async function sendAttempt(state, post, op, ws, input, attempts = state.a
   const attempt = attempts.get(signature) ?? { key:'ui-' + crypto.randomUUID() };
   if (startNow) {
     attempt.start ??= startNow();
-    body.input = {...input,[op==='define_attribute'?'effective_from':'valid_from']:attempt.start};
+    body.input = {...input,[op==='resume_site'?'effective_at':['define_attribute','create_site'].includes(op)?'effective_from':'valid_from']:attempt.start};
   }
   attempts.set(signature,attempt);
   state.busy = true;
@@ -177,8 +178,10 @@ export function actionSheet(ctx) {
   const op = route.op;
   const grant = op === 'grant_authority' || op === 'grant_authority_below_root';
   const timed = grant || op === 'define_attribute';
-  const now = timed && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
+  const siteTime = op==='create_site' || op==='resume_site';
+  const now = (timed || siteTime) && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const targets = eligibleRows(plan, data, route);
+  const pinnedReview = plan.context===review && route.record && targets.length===1;
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
@@ -236,7 +239,7 @@ export function actionSheet(ctx) {
       if (Object.hasOwn(bound,name)) continue;
       const optional = group === 3;
       const title = fact ? label('ws.formLabel.' + fact.label_key, label('ws.factKind.' + fact.kind,t('ap.task')) + ' · ' + num(facts.indexOf(fact)+1))
-        : label('ws.field.' + name,t('ap.task')) + (timed && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
+        : label('ws.field.' + name,t('ap.task')) + ((timed || siteTime) && ['start','instant'].includes(type) ? ' · '+t('ap.dhaka') : '');
       const attrs = { required:!optional, 'aria-label':title };
       let control, extra;
       const source = sourceFor(name,op);
@@ -270,6 +273,7 @@ export function actionSheet(ctx) {
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
+      if (type==='multi' && siteTime) control.required = !optional;
       if (type === 'confirm') {
         const notice = el('p',{className:'ap-note ap-confirm-warning',role:'alert',text:title});
         notice.id = control.id+'-warning';
@@ -305,13 +309,20 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
+    const fixedSite = siteTime && (op==='create_site' ? route.business : route.site);
+    if (targets.length===1 && (fixedSite || ((op==='preview_activation' || plan.context===review) && route.record))) {
+      target.value = '0';
+      if (pinnedReview) target.disabled = true;
+      target.dispatchEvent(new Event('change'));
+    }
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed) {
+  if (timed || pinnedReview) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (state.draft) {
-      for (const {name,control} of fields) {
+      for (const {name,control,type} of fields) {
+        if (type==='confirm') continue;
         control.value = state.draft.values[name] ?? '';
         control.dispatchEvent(new Event('change'));
       }
@@ -319,12 +330,14 @@ export function actionSheet(ctx) {
     }
     const remember = () => {
       if (!state.done && active()) state.draft = { now:!!now?.checked,
-        values:Object.fromEntries(fields.map(f=>[f.name,f.control.value])) };
+        values:Object.fromEntries(fields.filter(f=>f.type!=='confirm').map(f=>[f.name,f.control.value])) };
     };
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
+  }
+  if (timed || pinnedReview || siteTime) {
     // Native validation stops submit before it fires. Collect only localized labels.
-    const missing = () => fields.filter(f=>f.control.validity.valueMissing)
+    const missing = () => [...fields,{control:target}].filter(f=>f.control.isConnected && f.control.validity.valueMissing)
       .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
     const message = el('p',{className:'ap-note',role:'alert',hidden:true,tabindex:'-1'});
     groups[1].before(message);
@@ -351,11 +364,16 @@ export function actionSheet(ctx) {
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
+      if (!raw && plan.context===review && name==='reason' && control.required) {
+        control.value = '';
+        control.reportValidity();
+        return;
+      }
       if (!raw) continue;
       const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
-        : timed && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
+        : (timed || siteTime) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
         : ['instant','start'].includes(type) ? new Date(raw).toISOString() : raw;
       if (value === null) {
         output.hidden = false;
@@ -371,7 +389,22 @@ export function actionSheet(ctx) {
     const controls = [...form.elements].filter(node => !node.disabled);
     for (const control of controls) control.disabled = true;
     const reply = await sendAttempt(state,post,op,ws,input,ctx.attempts,now?.checked ? ctx.serverNow : undefined);
-    if (state.done && timed) delete state.draft;
+    if (state.done && op==='preview_activation' && state.result==='ws.value.COMMITTED') {
+      const count = reply.body.receipt.open_obligations;
+      if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
+    }
+    if (state.done && (timed || pinnedReview)) delete state.draft;
+    if (state.done && plan.context===review && state.result==='ap.saved') {
+      const {decision,request_status,stage_state} = reply.body.receipt;
+      if (decision && request_status) {
+        state.result = 'ws.value.COMMITTED';
+        state.review = {decision,request_status,stage_state};
+      }
+    }
+    if (siteTime && state.result==='ap.saved' && reply.body.receipt.site_id) {
+      state.siteId = reply.body.receipt.site_id;
+      state.result = 'ws.value.COMMITTED';
+    }
     if (state.done && grant) {
       if (state.result === 'ws.value.COMMITTED') state.grant = {action:input.action_key,effect:input.effect,
         until:input.valid_to,person:input.subject_id,place:input.place_id};

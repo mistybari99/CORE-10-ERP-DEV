@@ -31,7 +31,7 @@ reads = set(json.loads(sys.argv[1]))
 labels = json.loads(Path('web/app-locales.json').read_text())['messages']
 shots = os.getenv('APP_SHOTS')
 
-def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False, attribute=False):
+def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=False, grant=False, attribute=False, compose=False):
     origin = info['origin']
     user = info['users'][actor]
     auth = dict(access_token=user['token'], token_type='bearer', expires_in=1800, expires_at=4102444800,
@@ -54,6 +54,14 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             if request.method == 'POST' and path.startswith('/api/v1/workspace/'):
                 op = path.split('/')[-1]
                 posts.append(op)
+                if compose and path=='/api/v1/workspace/'+op and posts.count(op)==1:
+                    if op=='compose_profile':
+                        assert request.post_data_json['input']==dict(business_id=info['catalog']['business'],
+                            profile_version_id=info['catalog']['PROFILE']['basic'],pack_version_ids=[],method_version_ids=[])
+                        return route.continue_()
+                    if op=='preview_activation':
+                        assert request.post_data_json['input']=={'activation_plan_id':plan}
+                        return route.continue_()
                 if attribute and path=='/api/v1/workspace/define_attribute' and posts.count(op)<=2:
                     fields=request.post_data_json['input']
                     assert fields['attribute_key']=='shelf_life_days' and fields['value_type']=='DECIMAL'
@@ -262,6 +270,48 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             expect(page.locator('.ap-sheet [role=alert]')).to_have_text(labels['ap.rootRequired'][lang])
             assert target not in posts
         assert not errors and not denied
+        page.close()
+        return
+    if compose:
+        setup=origin+'/#/o/setup/O04/'+info['tenant']+'/f/'
+        page.goto(setup+'compose_profile')
+        form=page.locator('.ap-sheet form')
+        form.locator('#ap-input-business_id').select_option(info['catalog']['business'])
+        form.locator('#ap-input-profile_version_id').select_option(info['catalog']['PROFILE']['basic'])
+        with page.expect_response('**/workspace/compose_profile') as made:
+            form.locator('[type=submit]').click()
+        assert made.value.status==200
+        expect(form.locator('[role=status]')).to_contain_text('Done')
+        plan=made.value.json()['receipt']['activation_plan_id']
+        page.goto(setup+'profile')
+        row=page.locator('.ap-rows li[data-state=COMPATIBLE]')
+        expect(row).to_have_count(1)
+        preview=row.locator('.ap-preview-plan')
+        assert preview.get_attribute('href').endswith('/preview_activation/'+plan)
+        preview.click()
+        expect(form.locator('select')).to_have_value('0')
+        with page.expect_response('**/workspace/preview_activation') as result:
+            form.locator('[type=submit]').click()
+        assert result.value.status==200
+        assert result.value.request.post_data_json['input']=={'activation_plan_id':plan}
+        obligations=result.value.json()['receipt']['open_obligations']
+        expect(page.locator('.ap-sheet [role=status]').filter(has_text='Open work items')).to_have_count(1)
+        assert posts.count('compose_profile')==1 and posts.count('preview_activation')==1
+        for profile in ('EN','BN','ENG_BNG'):
+            page.select_option('#ap-form-language',profile)
+            title=json.loads(Path('web/workspace-locales.json').read_text())['messages']['ws.field.open_obligations'][profile]
+            expect(page.locator('.ap-sheet [role=status]')).to_contain_text(title)
+            value=str(obligations)
+            if profile=='BN': value=value.translate(str.maketrans('0123456789','০১২৩৪৫৬৭৮৯'))
+            expect(page.locator('.ap-sheet [role=status] strong')).to_have_text(value)
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth')
+                if shots and width in (390,1280):
+                    page.screenshot(path=str(Path(shots)/f'preview-{profile}-{width}.png'))
+        page.goto(setup+'profile')
+        expect(page.locator('.ap-rows li[data-state=PREVIEWED]')).to_have_count(2)
+        assert posts.count('compose_profile')==posts.count('preview_activation')==1 and not denied and not errors
         page.close()
         return
     if attribute:
@@ -496,6 +546,11 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                     page.screenshot(path=str(Path(shots)/f'support-history-{lang}-{width}.png'),full_page=True)
                 if shots and op=='items' and width in (390,1280):
                     page.screenshot(path=str(Path(shots)/f'mark-{lang}-{width}.png'))
+        # UC-09 includes every open configuration and profile action.
+        for op in ('define_attribute','resolve_effective_configuration'):
+            expanded_sheet('settings','O15' if op=='resolve_effective_configuration' else 'O16',op)
+        for op in ('compose_profile','preview_activation'):
+            expanded_sheet('setup','O04',op)
         activation=expanded_sheet('setup','O04','activate_profile')
         expect(activation.locator('.ap-held-control')).to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
         expect(activation.locator('.ap-held-control')).to_be_disabled()
@@ -776,6 +831,7 @@ with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
                         exercise(info,browser,lang,actor)
                 assert int(psql('SELECT count(*) FROM iam.authority_command',db=db))==before+2
                 exercise(info,browser,'EN','owner',attribute=True)
+                exercise(info,browser,'EN','owner',compose=True)
                 browser.close()
         finally:
             server.stdin.close()
