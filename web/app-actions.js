@@ -193,7 +193,7 @@ export function actionSheet(ctx) {
     const details = el('div');
     control.addEventListener('change', () => {
       const row = rows[control.selectedIndex-1];
-      const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.action_key,row.reviewer_role,row.device_key,row.stage_key,row.review_id,row.entity_id,row.definition_id,row.purpose_key].filter(Boolean);
+      const refs = row && [row.id,row.principal_id,row.scope_id,row.label,row.kind==='PLACE' && label('ws.value.'+row.scope_kind,''),row.action_key,row.reviewer_role,row.device_key,row.stage_key,row.review_id,row.entity_id,row.definition_id,row.purpose_key].filter(Boolean);
       details.replaceChildren(...(refs?.length ? [info(refs.join(' · '))] : []));
     });
     return details;
@@ -291,6 +291,26 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
+  if (op === 'grant_authority' || op === 'grant_authority_below_root') {
+    // Native validation stops submit before it fires. Collect only localized labels.
+    const missing = () => fields.filter(f=>f.control.validity.valueMissing)
+      .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
+    const message = el('p',{className:'ap-note',role:'alert',hidden:true,tabindex:'-1'});
+    groups[1].before(message);
+    const explain = () => {
+      const names = missing();
+      message.hidden = !names.length;
+      message.textContent = names.length ? t('ws.missing',{fields:names.join(', ')}) : '';
+    };
+    form.addEventListener('invalid',event=>{
+      if (!event.target.validity.valueMissing) return;
+      event.preventDefault();
+      explain();
+      message.focus();
+      message.scrollIntoView({block:'center'});
+    },true);
+    form.addEventListener('input',()=>{ if (!message.hidden) explain(); });
+  }
   form.addEventListener('submit', async event => {
     event.preventDefault();
     connectivity();

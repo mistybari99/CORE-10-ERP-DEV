@@ -107,6 +107,38 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             assert not any(key in box.inner_text() for key in overview_keys)
             if shots and width in (390,1280):
                 page.screenshot(path=str(Path(shots)/f'authority-{lang}-{width}.png'),scale='css')
+        # UB-02: preserve the public site name and level; its exact reference is in info.
+        words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
+        people=origin+'/#/o/people/O08/'+info['tenant']+'/f/'
+        page.goto(people+'staff')
+        expect(page.locator('.ap-rows li[data-state=REVOKED]')).to_have_count(1)
+        assert page.locator('.ap-rows li[data-state=CURRENT]').count()>=3
+        op='grant_authority_below_root'
+        page.goto(people+op)
+        form=page.locator('.ap-sheet form')
+        expect(page.locator('.ap-sheet .ap-bar')).to_contain_text(words['ws.op.'+op][lang])
+        expect(page.locator('.ap-sheet .ap-bar')).not_to_contain_text('Not open yet' if lang=='EN' else 'এখনো চালু হয়নি')
+        expect(form.locator('.ap-chip-live')).to_have_count(1)
+        expect(form.locator('.ws-hold')).to_have_count(0)
+        picker=form.locator('#ap-input-place_id')
+        level=words['ws.value.SITE'][lang]
+        branch=picker.locator('option').filter(has_text='Synthetic Main Branch · '+level)
+        expect(branch).to_have_count(1)
+        picker.select_option(branch.get_attribute('value'))
+        place=picker.locator('..')
+        place.locator('.ap-info').last.click()
+        expect(place).to_contain_text('Synthetic Main Branch · MAIN · '+level)
+        place.locator('.ap-info').last.click()
+        expect(place).not_to_contain_text('MAIN',use_inner_text=True)
+        picker.select_option('')
+        form.locator('[type=submit]').click()
+        expect(form.locator('[role=alert]:visible')).to_contain_text(words['ws.missing'][lang].split('{')[0].strip())
+        assert op not in posts
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.locator('.ap-sheet').evaluate('s=>s.scrollWidth<=s.clientWidth')
+            if shots and width in (390,1280):
+                page.screenshot(path=str(Path(shots)/f'branch-{lang}-{width}.png'),scale='css')
         assert not errors and not denied
         page.close()
         return
