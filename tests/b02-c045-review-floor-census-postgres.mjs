@@ -48,7 +48,7 @@
 //                          surface trigger is disabled or replica-only; the floor primitives keep their bodies.
 //   CF-05 privileges       every surface and effect table is owned by postgres; the only non-owner DML is c10_definer's pinned INSERT / UPDATE /
 //                          column UPDATE; app roles hold none; no role but postgres is superuser/BYPASSRLS; no function disables triggers, changes
-//                          role, alters a table or re-points search_path; no rewrite rule or event trigger; SECURITY DEFINER only in api (plus three
+//                          role, alters a table or re-points search_path (K-130's one promotion helper excepted, pinned exactly); no rewrite rule or event trigger; SECURITY DEFINER only in api (plus three
 //                          pinned trigger functions); no view, materialized view or foreign table carries a non-owner write grant or reads a
 //                          surface or effect table (an auto-updatable view would be a write path with no function body).
 //   CF-06 dynamic SQL      every function with dynamic EXECUTE (any form but EXECUTE FUNCTION/PROCEDURE, string literals blanked) is pinned and
@@ -61,7 +61,7 @@
 // DISCLOSED RESIDUAL (needs-control): a textual census cannot tell a live gateway call or predicate from one in a dead branch (IF false THEN
 // ... END IF). Behaviour cases cover the review writers (CB-01/02), the review trigger (CB-03), the quorum and state triggers (CB-04), the
 // _adopt_request gateway through a cut-down owning writer (CB-05), R-10 (CB-06) and the gateway call of DefineFiscalPeriod (CB-07). The other
-// adoption, held and platform paths are verified textually only: api.adopt_request, api.publish_chart_of_accounts, api.publish_budget,
+// adoption, held and platform paths are verified textually only: api.adopt_request, api.publish_chart_of_accounts, api.publish_master_attribute, api.publish_budget,
 // api.publish_credit_policy, api.reserve_headroom, api.transition_platform_subscription, api.publish_locale_policy (ADOPT); api.activate_profile,
 // api.transition_capability_assignment, api.post_journal (HELD); the PLATFORM_CONSUMER paths; and the trigger predicates not driven by CB-03..05.
 // A dead branch around their gate is not detected here.
@@ -116,7 +116,7 @@ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 // ================================================================ pinned census (the whole migration chain) ================================================================
 const CORE=['pol.action_request','pol.approval_stage_assignment','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption','pol.request_transition'];
-const CONSUMER=['fin.account_plan','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
+const CONSUMER=['fin.account_plan','mdm.attribute_version','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
   'pol.settings_adoption','pol.typed_definition_command','pro.capability_assignment_event','pro.capability_transition','sas.entitlement','sas.subscription_term_history',
   'sas.subscription_transition','sas.support_lifecycle_setting','sas.tenant_class_history','tre.credit_policy'];
 const AUD=['aud.discrepancy','aud.discrepancy_correction','aud.discrepancy_resolution','aud.verification_case'];
@@ -128,7 +128,7 @@ const PLATFORM=['pol.capability','pol.capability_registration_review','sas.activ
 const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset_source_event_basis','fin.asset_source_member','fin.certified_source_line',
   'fin.consolidation_perimeter','fin.journal','fin.period_allocation_schedule','fin.period_reopen','fin.source_attribution_correction','fin.supplier_claim_recognition_basis',
   'inv.count_adjustment','inv.count_adjustment_line','inv.count_session','inv.fefo_exception','inv.movement_reversal','inv.quality_inspection_review','inv.recall_case',
-  'inv.recall_closure_event','inv.recall_disposition_event','inv.recall_scope_revision','mdm.attribute_version','mdm.identity_crosswalk','pay.bank_match_allocation',
+  'inv.recall_closure_event','inv.recall_disposition_event','inv.recall_scope_revision','mdm.identity_crosswalk','pay.bank_match_allocation',
   'pay.payroll_payment_reversal','pay.refund_attribution_correction','pol.configuration_assignment_event','pur.noninvoice_credit_basis','pur.purchase_advance_case',
   'pur.purchase_close','pur.purchase_order','pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding',
   'sas.owned_portfolio_membership','sas.platform_activation_review','sas.platform_configuration_receipt','sas.platform_configuration_source_member',
@@ -184,6 +184,7 @@ const WRITERS={
   'api.publish_budget/4':['tre.budget_envelope'],
   'api.publish_chart_of_accounts/4':['fin.account','fin.account_plan'],
   'api.publish_credit_policy/4':['tre.credit_policy'],
+  'api.publish_master_attribute/4':['mdm.attribute_version'],
   'api.publish_platform_plan/13':['sas.plan_publication','sas.plan_version'],
   'api.publish_settings/11':['pol.policy_version','pol.settings_publication'],
   'api.register_capability/9':['pol.capability','pol.capability_dependency'],
@@ -266,6 +267,7 @@ const ADOPT={
   'api.adopt_request/9':{via:'api._adopt_request'},                     // then HELD: no owning-domain handler (052)
   'api.define_fiscal_period/4':{via:'api._adopt_request'},
   'api.publish_chart_of_accounts/4':{via:'api._adopt_request'},
+  'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
@@ -382,7 +384,8 @@ const FNS=await admin.unsafe(`SELECT n.nspname||'.'||p.proname AS nm, n.nspname|
     pg_get_userbyid(p.proowner) AS owner, p.prorettype='trigger'::regtype AS trg, l.lanname AS lang, p.proconfig AS cfg,
     CASE WHEN p.prosqlbody IS NOT NULL THEN pg_get_function_sqlbody(p.oid) ELSE p.prosrc END AS raw,
     has_function_privilege('c10_app_writer',p.oid,'EXECUTE') AS w_exec, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') AS r_exec,
-    (p.proacl IS NULL OR EXISTS (SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0)) AS public_exec
+    (p.proacl IS NULL OR EXISTS (SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0)) AS public_exec,
+    EXISTS (SELECT FROM aclexplode(p.proacl) a WHERE a.grantee<>p.proowner AND a.privilege_type='EXECUTE') AS nonowner_exec
   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_language l ON l.oid=p.prolang WHERE ${SYS} ORDER BY 2, 3`);
 const SCANNED=new Set(['plpgsql','sql']);
 const DML=/\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+(?:ONLY\s+)?("?[a-z_][a-z0-9_]*"?\s*\.\s*"?[a-z_][a-z0-9_]*"?)/gi;
@@ -582,7 +585,19 @@ await test('CF-05',async(o,ok)=>{
     WHERE b.rolname IN ('postgres','c10_definer') ORDER BY 1`).map(x=>x.m);
   if(o.app_members.length)bad.push('members of postgres/c10_definer: '+o.app_members);
   // comments are already gone (scrub), so a commented mention neither counts nor hides; a body that re-points search_path could write unqualified
-  o.trigger_or_role_changes=FNS.filter(f=>/session_replication_role|DISABLE\s+TRIGGER|ALTER\s+TABLE|SET\s+(LOCAL\s+|SESSION\s+)?ROLE|SET\s+SESSION\s+AUTHORIZATION|\bsearch_path\b/i.test(f.norm)).map(f=>f.fn);
+  // K-130 (control ruling 2026-12-20): the one standard HELD -> SUPPORTED path, iam._promote_grantable_action, disables preserve_grantable_action
+  // around its one UPDATE and enables it again. Pinned exactly: it exists, is SECURITY INVOKER, EXECUTE is held by its owner alone (no PUBLIC, no
+  // other role), it carries exactly one DISABLE and one ENABLE of that one trigger, and with those two statements removed its body matches the
+  // pattern below like every other function (any other trigger, table, role or search_path change in it still fails).
+  const PROMOTE='iam._promote_grantable_action/4',PROMOTE_STMT=/ALTER\s+TABLE\s+iam\.grantable_action\s+(?:DISABLE|ENABLE)\s+TRIGGER\s+preserve_grantable_action\s*;/gi;
+  const pf=BY.get(PROMOTE);
+  o.promote_helper=pf?{security_definer:pf.sd,public_exec:pf.public_exec,nonowner_exec:pf.nonowner_exec,
+    toggles:(pf.norm.match(PROMOTE_STMT)||[]).map(x=>x.replace(/\s+/g,' ').toUpperCase())}:null;
+  if(!pf||pf.sd||pf.public_exec||pf.nonowner_exec||!eq(o.promote_helper.toggles,['ALTER TABLE IAM.GRANTABLE_ACTION DISABLE TRIGGER PRESERVE_GRANTABLE_ACTION;',
+      'ALTER TABLE IAM.GRANTABLE_ACTION ENABLE TRIGGER PRESERVE_GRANTABLE_ACTION;']))
+    bad.push('K-130 promotion helper not as pinned: '+JSON.stringify(o.promote_helper));
+  o.trigger_or_role_changes=FNS.filter(f=>/session_replication_role|DISABLE\s+TRIGGER|ALTER\s+TABLE|SET\s+(LOCAL\s+|SESSION\s+)?ROLE|SET\s+SESSION\s+AUTHORIZATION|\bsearch_path\b/i
+    .test(f.fn===PROMOTE?f.norm.replace(PROMOTE_STMT,''):f.norm)).map(f=>f.fn);
   if(o.trigger_or_role_changes.length)bad.push('functions that can switch off the floor: '+o.trigger_or_role_changes);
   o.rules=(await admin.unsafe(`SELECT count(*)::int n FROM pg_rewrite r JOIN pg_class c ON c.oid=r.ev_class JOIN pg_namespace n ON n.oid=c.relnamespace WHERE ${SYS} AND r.ev_type<>'1'`))[0].n;
   o.event_triggers=(await admin`SELECT count(*)::int n FROM pg_event_trigger`)[0].n;
