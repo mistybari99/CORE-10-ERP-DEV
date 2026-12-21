@@ -183,7 +183,8 @@ export function actionSheet(ctx) {
   const siteTime = op==='create_site' || op==='resume_site';
   const deviceAction = plan.context?.[0]==='devices';
   const party = op==='register_party';
-  const useClock = op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
+  const paper = op==='capture_occurrence' && route.record;
+  const useClock = op==='capture_occurrence' || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
   const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
@@ -229,6 +230,15 @@ export function actionSheet(ctx) {
     if (selected && op === 'capture_occurrence' && (!facts.length || selected.fields.some(f => f.required && !facts.includes(f)))) {
       incomplete = true;
       comparison.append(t('ap.needed'));
+    }
+    if (selected && op==='capture_occurrence' && Array.isArray(selected.fields)) {
+      for (const field of selected.fields) {
+        if (field.sensitive===false && field.kind!=='REFERENCE') continue;
+        const title = label('ws.formLabel.'+field.label_key,t('ap.task'));
+        comparison.append(el('label',{className:'ap-field ap-private'},title,
+          el('input',{type:'text',disabled:true,'aria-label':title}),
+          el('small',{text:t(field.sensitive===false ? 'ws.factReference' : 'ws.factSensitive')})));
+      }
     }
     if (selected && op === 'resolve_duplicate') {
       for (const [i,key] of ['first','second'].entries()) {
@@ -295,6 +305,7 @@ export function actionSheet(ctx) {
       const box = el('div', { className:'ap-field' }, el('div', { className:'ap-field-title' },
         el('label', { text:title, for:'ap-input-' + name }), info(label('ux.infoText.'+name,title) + ' · ' + (fact?.key ?? name))), control, extra);
       control.id = 'ap-input-' + name;
+      if (op==='capture_occurrence' && name==='occurred_at') control.step='1';
       if (type==='multi' && siteTime) control.required = !optional;
       if (type === 'confirm') {
         const notice = el('p',{className:'ap-note ap-confirm-warning',role:'alert',text:title});
@@ -342,7 +353,7 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed || pinnedReview || party) {
+  if (timed || pinnedReview || party || paper) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (state.draft) {
       for (const {name,control,type} of fields) {
@@ -424,7 +435,7 @@ export function actionSheet(ctx) {
       const count = reply.body.receipt.open_obligations;
       if (Number.isSafeInteger(count) && count>=0) state.openWork = count;
     }
-    if (state.done && (timed || pinnedReview || party)) delete state.draft;
+    if (state.done && (timed || pinnedReview || party || paper)) delete state.draft;
     if (state.done && plan.context===review && state.result==='ap.saved') {
       const {decision,request_status,stage_state} = reply.body.receipt;
       if (decision && request_status) {
@@ -446,6 +457,10 @@ export function actionSheet(ctx) {
     if (state.done && plan.context?.[0]==='work_context') {
       if (state.result==='ap.saved') state.result = 'ws.value.COMMITTED';
       state.workReceipt = {reason:reply.body.receipt.reason_code};
+    }
+    if (op==='capture_occurrence' && state.done && reply.body.receipt.receipt_id) {
+      if (state.result==='ap.saved') state.result='ws.value.COMMITTED';
+      state.captureId=reply.body.receipt.receipt_id;
     }
     if (op==='publish_conversion' && state.result==='ap.saved' && reply.body.receipt.conversion_id) {
       state.result='ws.value.COMMITTED';

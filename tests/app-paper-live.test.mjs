@@ -5,6 +5,7 @@ test('signed paper forms show only public facts and available actions in all thr
   execFileSync('python3',['-c',String.raw`
 import json, os, subprocess, sys, tempfile
 from pathlib import Path
+from datetime import datetime,timedelta,timezone
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
@@ -37,6 +38,14 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','openings'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if actor=='owner' and op=='capture_occurrence' and p.allow:
+                    data=req.post_data_json['input']
+                    assert data['origin_id']=='paper-0009' and data['form_version_id']==info['form']
+                    assert data['form_hash'] and data['occurred_at']==p.stamp
+                    facts={f['key']:f['value'] for f in data['values']}
+                    assert facts==p.allow and 'note' not in facts
+                    p.allow=None
+                    return route.continue_()
             route.abort()
         p.route('**/*',guard)
         p.goto(base+'forms')
@@ -94,6 +103,46 @@ def exercise(info,browser,count):
     expect(fact).to_contain_text('LOT_A',use_inner_text=True)
     p.close()
     assert count()==before
+
+    p=open_page('owner','EN')
+    p.locator('.ap-paper a[href*="/capture_occurrence/"]').first.click()
+    private=p.locator('.ap-private')
+    expect(private.locator('input')).to_be_disabled()
+    expect(private).to_contain_text('cannot be entered until a privacy rule is decided')
+    now=datetime.now(timezone.utc).replace(microsecond=0)
+    assert now.timestamp()*1000>=info['form_from']
+    p.stamp=now.strftime('%Y-%m-%dT%H:%M:%S.000Z')
+    p.fill('#ap-input-origin_id','paper-0009')
+    p.fill('#ap-input-occurred_at',(now+timedelta(hours=6)).strftime('%Y-%m-%dT%H:%M:%S'))
+    p.fill('#ap-input-fact0','LOT-C')
+    p.fill('#ap-input-fact1','3.1255')
+    submit=p.locator('.ap-sheet button[type=submit]')
+    p.allow=dict(lot='LOT-C',qty='3.1255')
+    submit.click()
+    expect(p.locator('.ap-sheet form [role=status]')).to_contain_text('too many decimal places')
+    assert count()==before
+    p.select_option('#ap-form-language','BN')
+    expect(p.locator('#ap-input-fact0')).to_have_value('LOT-C')
+    assert p.writes==['capture_occurrence']
+    p.fill('#ap-input-fact1','3.125')
+    p.select_option('#ap-input-fact2',label='হ্যাঁ')
+    p.allow=dict(lot='LOT-C',qty='3.125',checked=True)
+    submit.click()
+    done=p.locator('.ap-capture-result')
+    expect(done).to_contain_text('হয়ে গেছে')
+    assert p.writes==['capture_occurrence','capture_occurrence'] and count()==before+1
+    done.locator('a').click()
+    entry=p.locator('.ap-paper',has_text='paper-0009')
+    expect(entry).to_contain_text('LOT-C',use_inner_text=True)
+    expect(entry).to_contain_text('৩.১২৫',use_inner_text=True)
+    p.close()
+    for lang in ('BN','ENG_BNG','EN'):
+        p=open_page('owner',lang)
+        entry=p.locator('.ap-paper',has_text='paper-0009')
+        expect(entry).to_contain_text('৩.১২৫' if lang=='BN' else '3.125',use_inner_text=True)
+        entry.evaluate("el=>el.scrollIntoView({block:'center'})")
+        layout(p,lang,'captured')
+        p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'
