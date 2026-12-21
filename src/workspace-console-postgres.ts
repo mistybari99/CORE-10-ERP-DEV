@@ -107,6 +107,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
+  journals:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'journals') AS report`).report,
+  trial_balance:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'trial_balance') AS report`).report,
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
@@ -246,6 +248,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
+  journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
   revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],

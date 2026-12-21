@@ -5,6 +5,7 @@
 // the injected adapter (every adapter call is an api.* function that re-proves the verified subject's authority), and turns a refusal into a
 // plain code. The body carries only tenant_id, scope_id, input (the op's typed fields) and, for commands, the caller's idempotency_key.
 // Responses: read -> {rows|...}; command -> {status: COMMITTED | REPLAYED, receipt}; refusal -> {code, reason?}. No database text leaks.
+import {REPORT_OPS} from './ops-reports.ts';
 import {isUuid} from './contract.ts';
 
 export type Outcome='SUPPORTED'|'HELD'|'REAL_ONLY';
@@ -255,6 +256,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   b04_match_intercompany:H('MatchIntercompany','POSTING_NOT_ADMITTED'),
   b04_recognize_asset_effect:H('RecognizeAssetEffect','FORWARD_LINK_HELD'),
   b04_prepare_asset_effect_basis:H('PrepareAssetEffectBasis','FORWARD_LINK_HELD'),
+  ...REPORT_OPS,
   b04_publish_asset_book_version:H('PublishAssetBookVersion','FORWARD_LINK_HELD'),
 });
 
