@@ -406,6 +406,7 @@ export function roleStatus(row) {
 export function listRows(rows, r) {
   return rows.filter(row => {
     if (!row || typeof row !== 'object') return false;
+    if (r.op === 'work_context') return ['CURRENT','PLACE','MYGRANT'].includes(row.kind);
     if (r.op === 'roles') return row.kind !== 'MEMBER';
     if (r.op === 'items') return row.kind === 'ITEM';
     if (r.op === 'units') return ['UNIT','CONVERSION'].includes(row.kind);
@@ -1250,6 +1251,19 @@ export function mountApp(root, options = {}) {
         el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
     return page;
   }
+  async function workplaceRows(ws,catalog) {
+    const part = await readPart(ws,'work_context');
+    const keys = catalog.screens?.workplace?.authority;
+    if (!part.rows || !keys?.length || opState(catalog,'my_authority')!=='LIVE') return part;
+    try {
+      const answer = await read(ws,'my_authority',{actions:keys});
+      const facts = answer?.rows;
+      if (Array.isArray(facts) && facts.length===keys.length &&
+          keys.every(key=>facts.filter(f=>f.action_key===key && typeof f.allowed==='boolean').length===1))
+        return {...part,allowed:facts.filter(f=>f.allowed).length};
+    } catch { /* A failed authority read does not establish zero access. */ }
+    return part;
+  }
   function recordPage(r, ws, place, inline = false) {
     const catalog = data.catalogs.get(ws.tenant_id);
     const fromModule = MENU.some(row => row.id === r.screen && row.ops[0] === r.op && row.id[0] === r.level.toUpperCase());
@@ -1262,7 +1276,7 @@ export function mountApp(root, options = {}) {
     const part = cache.get(key);
     if (!part) {
       cache.set(key, { loading: true });
-      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
+      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
         if (data?.lists !== cache) return;
         cache.set(key, { ...answer, at: new Date() });
         const current = parseRoute(location.hash);
@@ -1295,6 +1309,8 @@ export function mountApp(root, options = {}) {
       }
       if (r.op === 'configuration') return [label('ws.value.entity_kind.'+row.entity_kind,t('ws.configAttribute')),
         row.version != null && Number.isSafeInteger(Number(row.version)) ? t('ws.field.version')+' '+num(Number(row.version)) : null].filter(Boolean).join(' · ');
+      if (r.op==='work_context') return (row.scope_kind!=='LOCATION' && safe(row.label?.split(' · ')[0])) ||
+        label('ws.value.'+row.scope_kind,t('ws.places'));
       if (r.op==='devices') return row.kind==='SELF' ? t('ws.deviceSelf') :
         safe(row.device_key)?.replaceAll('-',' ') || t('ws.field.device_key');
       if (r.op==='roles' && row.reviewer_role) return label('ap.role.'+row.reviewer_role,t('ws.field.reviewer_role'));
@@ -1437,6 +1453,8 @@ export function mountApp(root, options = {}) {
               : label('ws.fact.'+f.fact,t('ap.denied'))}),info(f.action_key))))));
       } else if (overview.size) page.push(el('p',{className:'ap-note',text:t('ap.fig.error')}));
     }
+    if (r.op==='work_context' && Number.isSafeInteger(part.allowed))
+      page.push(el('p',{className:'ap-work-rights',text:t('ws.yourAuthority',{n:part.allowed})}));
     if (!rows.length) return [...page, el('p', { className: 'ap-note', text: t(empty) })];
     const list = el('ul', { className: 'ap-rows' });
     const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;
@@ -1458,6 +1476,17 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='work_context') {
+          const grant = row.kind==='MYGRANT';
+          const ops = grant ? ['delegate_authority'] : row.kind==='PLACE' ? ['switch_context','check_scope'] : [];
+          const task = grant && Object.keys(catalog.ops).find(op=>catalog.ops[op].action===row.action_key);
+          return el('li',{className:'ap-workplace','data-kind':row.kind},el('article',{className:'ap-card'},
+            el('small',{text:t(grant ? 'ws.myGrants' : row.kind==='PLACE' ? 'ws.places' : 'ws.value.CURRENT')}),
+            name,task ? el('strong',{text:opLabel(task)}) : null,details(row),
+            info([row.action_key,row.label,row.id,row.scope_id].filter(Boolean).join(' · ')),
+            el('div',{className:'ap-review-actions'},ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
+              .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op==='devices') {
           const self = row.kind==='SELF';
