@@ -12,9 +12,13 @@ import {execFileSync} from 'node:child_process';
 if (process.argv.length===2) test('Opening an evidence intent needs the authorized history read and screen',()=>{
   const op='open_evidence_intent';
   const catalog={ops:{[op]:{kind:'command',action:'OpenEvidenceIntent',outcome:'SUPPORTED'},
-    evidence_intents:{kind:'read',outcome:'SUPPORTED'}},screens:{evidence:{ops:[op]}}};
+    my_authority:{kind:'read',outcome:'SUPPORTED'},evidence_intents:{kind:'read',outcome:'SUPPORTED'}},
+    screens:{evidence:{ops:[op],authority:['OpenEvidenceIntent']}}};
   assert.ok(intentReady(catalog));
   assert.ok(!intentReady({...catalog,screens:{}}));
+  assert.ok(!intentReady({...catalog,screens:{evidence:{ops:[op],authority:[]}}}));
+  for(const my_authority of [undefined,{kind:'read',outcome:'HELD'}])
+    assert.ok(!intentReady({...catalog,ops:{...catalog.ops,my_authority}}));
   catalog.ops.evidence_intents.outcome='HELD';
   assert.ok(!intentReady(catalog));
 });
@@ -55,7 +59,11 @@ def exercise(browser, info, psql):
     import hashlib
     base=origin+'/#/o/audit/O25/'+info['tenant']+'/f/'
     page=open_page('author')
+    page.route(endpoint+'work_context',lambda route:route.fulfill(status=503,json={}),times=1)
     page.goto(base+'open_evidence_intent')
+    expect(page.locator('.ap-evidence > [role=alert]')).to_be_visible()
+    page.locator('.ap-evidence .ap-again').click()
+    expect(page.locator('#scope_id option')).to_have_count(2)
     form=page.locator('.ap-evidence form')
     expect(form).to_be_visible(timeout=10000)
     need=datetime.now(timezone.utc)+timedelta(days=1)

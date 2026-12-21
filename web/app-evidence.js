@@ -5,7 +5,9 @@ export const intentRead='evidence_intents', intentWrite='open_evidence_intent';
 export function intentReady(catalog) {
   const write=catalog?.ops?.[intentWrite], read=catalog?.ops?.[intentRead];
   return write?.kind==='command' && write.action==='OpenEvidenceIntent' && write.outcome==='SUPPORTED' &&
-    read?.kind==='read' && read.outcome==='SUPPORTED' && catalog.screens?.evidence?.ops?.includes(intentWrite);
+    read?.kind==='read' && read.outcome==='SUPPORTED' && catalog.screens?.evidence?.ops?.includes(intentWrite) &&
+    catalog.ops.my_authority?.kind==='read' && catalog.ops.my_authority.outcome==='SUPPORTED' &&
+    catalog.screens.evidence.authority?.includes('OpenEvidenceIntent');
 }
 const targets=[
   ['RULE_DEFINITION','APPROVAL','approval'], ['RULE_DEFINITION','method_version_ref','method'],
@@ -37,14 +39,20 @@ export function evidencePage(ctx) {
     state.loading=true;
     state.error=null;
     try {
-      if (!state.places) {
+      if (!state.places || state.retryPlaces) {
+        state.retryPlaces=false;
         const places=new Map([[ws.scope_id,place]]);
         for (const name of ['work_context','grant_places']) {
           if (catalog.ops[name]?.outcome!=='SUPPORTED') continue;
-          const body=await read(ws,name).catch(()=>null);
+          const body=await read(ws,name).catch(e=>{
+            if (e?.failure?.failed!==403) state.retryPlaces=true;
+            return null;
+          });
           for (const p of body?.rows ?? []) if (p?.kind==='PLACE' && p.scope_kind==='ENTITY' && uuid.test(p.scope_id))
             places.set(p.scope_id,displayName(p.label));
         }
+        if (!places.has(state.scope) && state.retryPlaces) throw Error();
+        if (!places.has(state.scope)) throw {failure:{failed:403}};
         state.places=places;
       }
       const selected=scope();
@@ -74,7 +82,7 @@ export function evidencePage(ctx) {
     state.scope=e.target.value; state.draft=null; state.refused=null; reload();
   }},Array.from(state.places,([id,name],i)=>el('option',{value:id,selected:id===state.scope,text:num(i+1)+' · '+name}))));
   if (state.error) return sheet(selector,state.done?t('ap.evWait'):null,proof,el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload));
-  const head=[asOfRow(state.at,reload),state.partial?el('p',{text:t('ap.list.bound')}):null];
+  const head=[asOfRow(state.at,reload),state.retryPlaces?el('p',{role:'alert',text:t('ws.err.unavailable')}):null,state.partial?el('p',{text:t('ap.list.bound')}):null];
   const rows=state.done?state.rows.filter(row=>row.intent_id===state.receipt.intent_id && row.scope_id===state.scope &&
     row.intent_kind===state.input.intent_kind && row.intent_key===state.input.intent_key &&
     row.target_key===state.input.target_key && row.version_key===state.input.version_key &&
