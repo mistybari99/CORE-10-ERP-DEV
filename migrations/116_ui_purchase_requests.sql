@@ -7,6 +7,7 @@ DECLARE
     owner_read boolean;
     leaf record;
     allowed boolean:=false;
+    sites jsonb:='[]';
     result jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant','',true);
@@ -14,12 +15,14 @@ BEGIN
     PERFORM api._require_bound_subject(p_subject);
     owner_read:=api._ui_owner_reads(p_subject,p_tenant,p_scope);
     PERFORM api._aud_context(p_tenant);
-    -- The catalog supplies no site. Prove one accessible site, without returning any rows.
+    -- The catalog supplies no site. Offer only the sites the caller can read and the minimal goods picker.
     FOR leaf IN
-        SELECT s.id,s.business_id,s.entity_id FROM iam.scope_registry s
+        SELECT s.id,s.business_id,s.entity_id,s.site_id,o.name FROM iam.scope_registry s
+          JOIN org.site o ON o.tenant_id=s.tenant_id AND o.id=s.site_id AND o.business_id=s.business_id
          WHERE s.tenant_id=p_tenant AND s.scope_kind='SITE'
            AND (p_site IS NULL OR s.site_id=p_site)
            AND EXISTS (SELECT FROM iam.scope_chain(p_tenant,s.id) c WHERE c.scope_id=p_scope)
+         ORDER BY o.name,s.site_id
     LOOP
         IF owner_read THEN allowed:=true;
         ELSE
@@ -29,11 +32,24 @@ BEGIN
             EXCEPTION WHEN insufficient_privilege THEN CONTINUE;
             END;
         END IF;
-        EXIT WHEN allowed;
+        EXIT WHEN p_site IS NOT NULL;
+        sites:=sites||jsonb_build_array(jsonb_build_object('kind','SITE','site_id',leaf.site_id,
+            'entity_id',leaf.entity_id,'business_id',leaf.business_id,'site_label',leaf.name));
+        EXIT WHEN jsonb_array_length(sites)>200;
     END LOOP;
     IF NOT allowed THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     IF p_site IS NULL THEN
-        result:=jsonb_build_object('as_of',stamp,'complete',false,'rows','[]'::jsonb);
+        WITH goods AS (
+            SELECT i.id,i.name,u.id AS uom_id,u.unit_code,u.precision
+              FROM mdm.item i JOIN mdm.unit u ON u.tenant_id=i.tenant_id AND u.id=i.base_uom_id
+             WHERE i.tenant_id=p_tenant AND i.kind='GOODS' AND i.state='ACTIVE'
+               AND u.synthetic_marker_id=sas.live_synthetic_marker()
+             ORDER BY i.name,i.id LIMIT 201
+        )
+        SELECT jsonb_build_object('as_of',stamp,'complete',jsonb_array_length(sites)<=200 AND count(*)<=200,
+            'rows',sites||coalesce(jsonb_agg(jsonb_build_object('kind','ITEM','item_id',id,
+              'item_label',name,'uom_id',uom_id,'unit',unit_code,'precision',precision) ORDER BY name,id),'[]'::jsonb))
+          INTO result FROM goods;
     ELSE
         WITH headers AS (
             SELECT r.id,r.state,r.requested_at,r.needed_at,s.name,d.line_count
@@ -50,7 +66,7 @@ BEGIN
         SELECT jsonb_build_object('as_of',stamp,'complete',(SELECT count(*)<=200 FROM headers)
              AND coalesce(bool_and(lines.n=h.line_count),true),'rows',coalesce(jsonb_agg(jsonb_build_object(
                 'purchase_request_id',h.id,'state',h.state,'site_id',p_site,'business_id',leaf.business_id,
-                'site_label',h.name,'document_label','Request '||to_char(h.requested_at AT TIME ZONE 'UTC','DD Mon YYYY HH24:MI:SS'),
+                'site_label',h.name,'document_label','Request '||to_char(h.requested_at AT TIME ZONE 'UTC','DD Mon YYYY HH24:MI:SS.US'),
                 'needed_at',h.needed_at,'lines',lines.items,'complete',lines.n=h.line_count)
                 ORDER BY h.requested_at DESC,h.id),'[]'::jsonb))
           INTO result FROM selected h CROSS JOIN LATERAL (

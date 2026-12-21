@@ -1,5 +1,6 @@
 // Throwaway synthetic database only. The restricted application login handles every report.
 import assert from 'node:assert/strict';
+import {opState} from '../web/app-main.js';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
@@ -42,8 +43,7 @@ async function exercise(socketDir,database) {
     await H.demoMarker();
 
     const {business}=await H.profileCatalog(A,'manual');
-    const [{entity_id:entity}]=await admin`SELECT entity_id FROM org.business_entity WHERE tenant_id=${A.T} AND business_id=${business}`;
-    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:"RELEASED_ONLY"}));
     const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,
       authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
     await A.grant('owner','CreateSite');
@@ -66,10 +66,24 @@ async function exercise(socketDir,database) {
     const item=await call('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:uom_id},
       {idempotency_key:key('item')});
     assert.equal(item.status,200,JSON.stringify(item.body));
-    const line={line_no:1,item_id:item.body.receipt.item_id,uom_id,description:'Synthetic flour',qty:'12.125'};
-    const input={site_id,entity_id:entity,needed_at:new Date(Date.now()+3600000).toISOString(),reason:'Synthetic demand',lines:[line]};
+    const catalog=await route({method:'POST',path:'/api/v1/workspace/catalog',authorization:await bearer('buyer'),
+      body:{tenant_id:A.T,scope_id:A.R}});
+    assert.equal(catalog.status,200,JSON.stringify(catalog.body));
+    assert.ok(catalog.body.screens.b04_purchase.ops.includes('record_purchase_request_synthetic'));
+    assert.equal(opState(catalog.body,'record_purchase_request_synthetic'),'LIVE');
+    const picker=await call('buyer','manual_purchase_options',{});
+    assert.equal(picker.status,200,JSON.stringify(picker.body));
+    const places=picker.body.rows.filter(r=>r.kind==='SITE');
+    assert.equal(places.length,1);
+    assert.equal(places[0].site_id,site_id);
+    const goods=picker.body.rows.find(r=>r.kind==='ITEM');
+    assert.equal(goods.item_label,'Synthetic flour');
+    const line={line_no:1,item_id:goods.item_id,uom_id:goods.uom_id,description:'Synthetic flour',qty:'12.125'};
+    const input={site_id:places[0].site_id,entity_id:places[0].entity_id,needed_at:new Date(Date.now()+3600000).toISOString(),reason:'Synthetic demand',lines:[line]};
     const write='record_purchase_request_synthetic',read='purchase_requests';
     const id={idempotency_key:key('request')};
+    assert.equal((await call('staff','manual_purchase_options',{})).status,403);
+    assert.equal((await call('buyer',write,{...input,needed_at:'2030-01-01T00:00Z'},id)).status,400);
     assert.equal((await call('staff',write,input,id)).status,403);
     assert.equal((await call('buyer',write,{...input,lines:[{...line,qty:12.125}]},id)).status,400);
     assert.equal((await call('buyer',write,{...input,demand_ref:site_id},id)).status,400);
