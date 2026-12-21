@@ -29,6 +29,8 @@ def exercise(info,browser,count):
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
         p.posts=[]
         p.writes=[]
+        p.allow=None
+        p.held=[]
         def guard(route):
             req=route.request
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
@@ -43,6 +45,10 @@ def exercise(info,browser,count):
                 if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
+                if p.allow==op:
+                    p.allow=None
+                    p.held.append(route)
+                    return
             route.abort()
         p.route('**/*',guard)
         p.goto(mine+'my_requests' if actor!='rev1' else base+'reviews')
@@ -107,6 +113,59 @@ def exercise(info,browser,count):
     expect(p.locator('.ap-sheet [role=status]:visible')).to_have_count(0)
     p.close()
     assert count()==before
+
+    def decide(actor,op,title,reason,expected):
+        p=open_page(actor,'EN')
+        listing=base+'reviews' if op.startswith('review_') else mine+'my_requests'
+        p.goto(listing)
+        p.locator('#app article',has_text=title).locator('a[href*="/'+op+'/"]').click()
+        submit=p.locator('.ap-sheet button[type=submit]')
+        submit.click()
+        expect(p.locator('.ap-sheet [role=alert]:visible',has_text='Reason')).to_be_visible()
+        p.fill('#ap-input-reason',reason)
+        if op!='review_acknowledge':
+            submit.click()
+            expect(p.locator('.ap-confirm-warning')).to_contain_text('I understand')
+            p.check('#ap-input-confirm')
+        assert not p.writes
+        p.allow=op
+        submit.click()
+        expect(submit).to_be_disabled()
+        p.select_option('#ap-form-language','BN')
+        expect(p.locator('.ap-sheet [aria-live]')).to_be_visible()
+        p.locator('.ap-sheet form').evaluate('f=>f.requestSubmit()')
+        p.select_option('#ap-form-language','EN')
+        assert len(p.held)==1
+        p.held[0].continue_()
+        done=p.locator('.ap-decision')
+        expect(done).to_have_count(1)
+        expect(done).to_contain_text(expected)
+        p.goto(origin+'/#/o')
+        expect(p.locator('.ap-sheet')).to_have_count(0)
+        p.goto(listing)
+        expect(done).to_contain_text(expected)
+        for lang in ('ENG_BNG','EN'):
+            p.select_option('#language',lang)
+            expect(done).to_have_count(1)
+        assert p.posts.count(op)==1 and p.writes==[op]
+        p.close()
+
+    decide('rev1','review_acknowledge','fixture.note.publish','Seen','Acknowledged')
+    decide('rev2','review_return','fixture.note.publish','Attach the quote','Returned')
+    decide('req','withdraw_request','400 XTS','Duplicate','Withdrawn')
+    decide('rev1','expire_request','fixture.note.lapsed','Window ended','Expired')
+    for lang in ('EN','ENG_BNG','BN'):
+        p=open_page('req',lang)
+        expect(p.locator('#app')).to_contain_text('Attach the quote',use_inner_text=True)
+        if lang=='EN':
+            for word in ('Returned','Withdrawn','Expired','Version'):
+                expect(p.locator('#app')).to_contain_text(word,use_inner_text=True)
+        if os.getenv('APP_SHOTS'):
+            for width in (390,1280):
+                p.set_viewport_size(dict(width=width,height=860))
+                p.locator('.ap-request',has_text='Attach the quote').first.evaluate("el=>el.scrollIntoView({block:'center'})")
+                p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'feedback-{lang}-{width}.png'),scale='css')
+        p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'

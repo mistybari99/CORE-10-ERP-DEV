@@ -186,7 +186,7 @@ export function actionSheet(ctx) {
   const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
   const roleAction = plan.context?.[0]==='roles';
   const targets = eligibleRows(plan, data, route);
-  const pinnedReview = plan.context===review && route.record && targets.length===1;
+  const pinnedReview = ['reviews','my_requests'].includes(plan.context?.[0]) && route.record && targets.length===1;
   const form = el('form', { className:'ap-form', autocomplete:'off' });
   const output = el('div', { className:'ap-note', role:'status', hidden:true });
   const submit = el('button', { type:'submit', className:'ap-button', text:t('ap.check') });
@@ -373,7 +373,7 @@ export function actionSheet(ctx) {
       if (type === 'confirm' || (type === 'start' && now?.checked)) continue;
       if (type === 'multi') { input[name] = Array.from(control.selectedOptions, o => o.value); continue; }
       const raw = control.value.trim();
-      if (!raw && (plan.context===review || roleAction || deviceAction) && name==='reason' && control.required) {
+      if (!raw && (pinnedReview || plan.context===review || roleAction || deviceAction) && name==='reason' && control.required) {
         control.value = '';
         control.reportValidity();
         return;
@@ -408,6 +408,13 @@ export function actionSheet(ctx) {
       if (decision && request_status) {
         state.result = 'ws.value.COMMITTED';
         state.review = {decision,request_status,stage_state};
+      }
+    }
+    if (state.done && plan.context?.[0]==='my_requests' && state.result==='ap.saved') {
+      const {transition,state:request_status} = reply.body.receipt;
+      if (transition && request_status) {
+        state.result = 'ws.value.COMMITTED';
+        state.review = {decision:transition,request_status};
       }
     }
     if (state.done && plan.context?.[0]==='work_context') {

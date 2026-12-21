@@ -605,6 +605,7 @@ const el = (tag, props = {}, ...kids) => {
 const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
 export function mountApp(root, options = {}) {
   let attempts = new Map();
+  const decisions = new Map();
   let registry = null;
   let actionNames = new Set();
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
@@ -1290,6 +1291,8 @@ export function mountApp(root, options = {}) {
     if (r.business && r.op !== 'hierarchy') page.push(el('p', { className: 'ap-note', text: t('ap.sharedList') }));
     page.push(asOfRow(part.at));
     const rows = listRows(part.rows, r);
+    const recent = decisions.get(key);
+    if (recent && synthetic(data.markers.get(ws.tenant_id),ws)) page.push(decisionReceipt(recent));
     const limited = possiblyLimited(r.op, r.op==='hierarchy' ? rows : part.rows, r);
     const empty = limited ? 'ap.fig.cappedUnknown' : 'ap.empty';
     if (limited && !r.record) page.push(el('p', { className: 'ap-note ap-bound', text: t('ap.list.bound') }));
@@ -1769,6 +1772,13 @@ export function mountApp(root, options = {}) {
       source ? el('small',{text:t('ap.sharedList')}) : null);
   }
 
+  function decisionReceipt({decision,request_status,stage_state}) {
+    return el('section',{className:'ap-card ap-decision',role:'status'},
+      el('p',{text:t('ws.value.COMMITTED')}),
+      el('strong',{text:label('ws.value.'+decision,t('ap.saved'))}),
+      el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
+      stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null);
+  }
   function commandForm(r, b, place, plan, spec, catalog, marker, bar) {
     const ws = b.workspace;
     const current = data;
@@ -1808,9 +1818,13 @@ export function mountApp(root, options = {}) {
         if (active()) draw();
       });
     }
-    if ((plan.context?.[0]==='reviews' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
+    const deciding = ['reviews','my_requests'].includes(plan.context?.[0]);
+    if ((deciding || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
+    if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
+      el('p',{'aria-live':'polite',text:t('ap.loading')}),
+      el('button',{type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op)})));
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
     if (r.op==='define_attribute' && !synthetic(entry.rows.status?.[0],ws)) return wrap(el('p',{text:t('ap.denied')}));
@@ -1865,13 +1879,7 @@ export function mountApp(root, options = {}) {
             : row ? el('article',{},el('strong',{text:displayName(row.label,'ap.site')}),bchip(row.state),
               info([row.label,row.code,row.id].filter(Boolean).join(' · ')),asOfRow(entry.siteRead.at,reloadSite)) : t('ap.empty')));
       }
-      if (entry.attempt.review) {
-        const {decision,request_status,stage_state} = entry.attempt.review;
-        return wrap(el('section',{className:'ap-card ap-decision'},saved,
-          el('strong',{text:label('ws.value.'+decision,opLabel(r.op))}),
-          el('p',{text:label('ws.value.'+request_status,t('ap.empty'))}),
-          stage_state && stage_state!==request_status ? el('p',{text:label('ws.value.'+stage_state,'')}) : null));
-      }
+      if (entry.attempt.review) return wrap(decisionReceipt(entry.attempt.review));
       const grant = entry.attempt.grant;
       if (!grant) return wrap(saved);
       const op = Object.keys(catalog.ops).find(key=>catalog.ops[key].action===grant.action);
@@ -1905,6 +1913,7 @@ export function mountApp(root, options = {}) {
           if (active() && !attached) draw();
           return;
         }
+        if (entry.attempt.review) decisions.set([ws.tenant_id,ws.scope_id,plan.context[0]].join('/'),entry.attempt.review);
         current.dirty = true;
         current.lists.clear();
         // A second route may still be waiting on a picker. Its completion must retain the pending entry.
@@ -2156,7 +2165,7 @@ export function mountApp(root, options = {}) {
   const this_ = {
     connect(next) {
       const was = session;
-      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) attempts = new Map();
+      if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); }
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
       if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }
