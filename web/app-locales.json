@@ -10486,6 +10486,13 @@
    "EN": "Report version unconfirmed. Reload the list.",
    "ENG_BNG": "Report version নিশ্চিত হয়নি। তালিকা আবার দেখুন।"
   },
+  "ap.projTimeMissing": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্ট প্রকাশের সময় পাওয়া যায়নি। সময় নিশ্চিত হলে হিসাব দেখা যাবে।",
+   "EN": "The publication time is missing. Figures will appear when the report time is confirmed.",
+   "ENG_BNG": "Report প্রকাশের সময় পাওয়া যায়নি। সময় নিশ্চিত হলে হিসাব দেখা যাবে।"
+  },
   "ap.projNames": {
    "type": "label",
    "terms": [],

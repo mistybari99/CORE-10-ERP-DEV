@@ -126,8 +126,10 @@ def exercise(browser, info, psql):
             reader.select_option('#projection-report',index=idx)
             expect(reader.locator('.ap-coverage')).to_be_visible()
         else:
-            expect(reader.locator('.ap-projections [role=alert]')).to_be_visible()
+            expect(reader.locator('.ap-projections [role=alert]')).to_contain_text('প্রকাশের সময়')
             expect(reader.locator('#projection-report')).to_have_count(0)
+            expect(reader.locator('.ap-projections .ap-chip-live')).to_have_count(0)
+            expect(reader.locator('.ap-projections .ap-chip-built')).to_be_visible()
         for lang in ['BN','ENG_BNG','EN']:
             reader.select_option('#ap-form-language',lang)
             for width in [320,360,390,768,1280]:

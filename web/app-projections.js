@@ -75,7 +75,7 @@ export function projectionPage(ctx) {
   const alert=k=>el('p',{role:'alert',text:t(k)});
   async function load(scope) {
     if (!here() || state.loading) return;
-    Object.assign(state,{loading:true,failed:null,scope,choices:null,selected:null,result:null,live:false,receipt:null,uncertain:false,saved:false});
+    Object.assign(state,{loading:true,failed:null,scope,choices:null,selected:null,result:null,receipt:null,uncertain:false,saved:false});
     try {
       if (!scope) {
         if (!business && !writing && !publishing && ctx.discover) {
@@ -123,7 +123,6 @@ export function projectionPage(ctx) {
           state.failed='ap.denied';return;
         }
       }
-      state.live=true;
       const limited=!writing && !publishing && cat.ops?.projection_choices?.kind==='read' &&
         cat.ops.projection_choices.outcome==='SUPPORTED';
       const source=metricMode?'metric_definitions':'report_definitions';
@@ -134,6 +133,9 @@ export function projectionPage(ctx) {
       }
       if (!list && limited) {
         const choices=await read(target,'projection_choices');
+        if (Array.isArray(choices.rows) && choices.rows.some(x=>!Number.isFinite(Date.parse(x?.published_at)))) {
+          state.failed='ap.projTimeMissing';return;
+        }
         state.choices=scopedReports(choices,scope);
         state.list=choices;
         return;
@@ -163,7 +165,7 @@ export function projectionPage(ctx) {
   async function lookup(x,submit=false) {
     if (!here() || state.loading || !state.choices?.includes(x)) return;
     if (x!==state.selected) Object.assign(state,{receipt:null,saved:false,uncertain:false});
-    if (submit && (!writing || !state.live || state.receipt || options.offline?.())) return;
+    if (submit && (!writing || state.receipt || options.offline?.())) return;
     Object.assign(state,{loading:true,selected:x,result:null,failed:null});
     draw();
     try {
@@ -214,7 +216,7 @@ export function projectionPage(ctx) {
   const head=[el('label',{className:'ap-field'},t('ap.currentScope'),scope)];
   if (state.bound) head.push(t('ap.list.bound'));
   if (!state.scope) return sheet(...head);
-  if (state.live) head.push(chip('LIVE'));
+  head.push(chip(state.choices?'LIVE':'BUILT'));
   if (!state.choices) return sheet(...head,alert(state.failed),button('ap.retry',refresh));
   head.push(asOfRow(new Date(state.list.as_of),refresh),state.list.complete?null:t('ap.list.bound'));
 
