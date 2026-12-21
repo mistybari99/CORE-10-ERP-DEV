@@ -168,8 +168,8 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // ReleaseCommitment CONSUME (actual spend) is held by the same writer; EXPIRE has no command (a live schedule, Operational Activation R6).
   b04_consume_commitment:H('ReleaseCommitment','ACTUAL_SPEND_NOT_ADMITTED'),
   // UI-B04-S1 (067): every command HELD by its writer; the key is the writer's own hold key
-  b04_post_journal:C('PostJournal',{entity_id:'uuid',period_id:'uuid',posting_basis_id:'uuid',posting_basis_digest:'hash',lines:'ledger_lines',evidence_ids:'uuid[]',review_id:'uuid'}),
-  b04_reverse_journal:C('ReverseJournal',{journal_id:'uuid',reason:'text',correction_period_id:'uuid',evidence_ids:'uuid[]'}),
+  b04_post_journal:{...C('PostJournal',{entity_id:'uuid',period_id:'uuid',posting_basis_id:'uuid',posting_basis_digest:'hash',lines:'ledger_lines',evidence_ids:'uuid[]',review_id:'uuid'}),outcome:'HELD' as const,reason:'POSTING_NOT_ADMITTED'},
+  b04_reverse_journal:{...C('ReverseJournal',{journal_id:'uuid',reason:'text',correction_period_id:'uuid',evidence_ids:'uuid[]'}),outcome:'HELD' as const,reason:'POSTING_NOT_ADMITTED'},
   // UI-B04-S1 (PROVISIONAL; reads UI-13): fiscal periods and the chart of accounts through the native S1 writers (067, D-36). Each step is a
   // 052 request for exactly the payload the writer will adopt, two independent reviews on the Reviews screen, then the writer with the
   // final review. Registering a chart document needs C/299 RegisterEvidenceArtifact, which is HELD (058).
