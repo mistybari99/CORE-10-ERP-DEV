@@ -200,7 +200,7 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION iam._promote_grantable_action(text,text,text,text) FROM PUBLIC;
 DO $$ DECLARE r text; BEGIN
-    FOR r IN SELECT rolname FROM pg_roles WHERE rolname LIKE 'c10\_%' AND oid <> (SELECT proowner FROM pg_proc WHERE oid = 'iam._promote_grantable_action(text,text,text,text)'::regprocedure) LOOP
+    FOR r IN SELECT rolname FROM pg_roles WHERE rolname LIKE 'c10\_%' AND rolname <> current_user LOOP  -- the owner: this migration created the function
         EXECUTE format('REVOKE ALL ON FUNCTION iam._promote_grantable_action(text,text,text,text) FROM %I', r);
     END LOOP;
 END $$;
