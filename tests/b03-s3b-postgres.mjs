@@ -205,7 +205,7 @@ await test('I-11',async(o,ok)=>{
     o['constraints:'+t]=got;ok(JSON.stringify(got)===JSON.stringify([...CONS[t]].sort()),`${t}: exact constraint set`);}
   o.unadmitted=(await admin`SELECT conrelid::regclass::text||':'||conname AS c FROM pg_constraint WHERE pg_get_constraintdef(oid)='CHECK (false)'
     AND conrelid=ANY(${['mdm.party','mdm.party_role','mdm.party_contact','mdm.attribute_version','mdm.master_retirement','mdm.unit','mdm.item','mdm.item_variant','mdm.conversion','mdm.barcode_alias']}::regclass[]) ORDER BY 1`).map(r=>r.c).sort();
-  ok(JSON.stringify(o.unadmitted)===JSON.stringify(['mdm.attribute_version:attribute_version_unadmitted','mdm.item_variant:item_variant_unadmitted','mdm.master_retirement:master_retirement_unadmitted','mdm.party_contact:party_contact_unadmitted']),'CHECK (false) on the two tables without a producer (and 060\'s two)');
+  ok(JSON.stringify(o.unadmitted)===JSON.stringify(['mdm.item_variant:item_variant_unadmitted','mdm.master_retirement:master_retirement_unadmitted','mdm.party_contact:party_contact_unadmitted']),'CHECK (false) on the two tables without a producer (and 060\'s party_contact; 112 admitted mdm.attribute_version)');
   for(const t of TABLES){
     const tr=(await admin`SELECT tgname||':'||tgtype||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid=to_regclass(${t}) AND NOT tgisinternal`).map(r=>r.t).sort();
     o['triggers:'+t]=tr;ok(JSON.stringify(tr)===JSON.stringify(['guard_b03_item_producer:7:mdm.guard_b03_item_insert','preserve_b03_item_history:58:iam.reject_identity_retarget']),`${t}: exact triggers`);

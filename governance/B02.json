@@ -3949,7 +3949,8 @@
         "108": "B04-H135-SETUP-ACTIONS",
         "109": "UI-B02A-PLACES",
         "110": "SEC-SEARCHPATH-PGTEMP",
-        "111": "B03-D37"
+        "111": "B03-D37",
+        "112": "B03-C168"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4314,6 +4315,10 @@
           "api.capture_occurrence",
           "api._publish_synthetic_form_version",
           "ops._form_schema_valid"
+        ],
+        "B03-C168": [
+          "api.publish_master_attribute",
+          "mdm.guard_b03_mdm_insert"
         ]
       },
       "lane_number_map": {
