@@ -171,3 +171,14 @@ header .ap-find{margin:0}
 #ap-form-language{margin-inline-start:auto;min-height:44px;min-width:5rem;max-width:7rem;font:inherit}
 .ap-work-count{display:flex;justify-content:space-between;gap:.5rem;margin-block:1rem;padding:1rem;background:white;border-radius:.75rem;flex-wrap:wrap}
 .ap-review-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
+.ap-document{position:relative;display:grid;align-items:center;min-height:46px;border:1px solid #90aba0;border-radius:.55rem;padding:.45rem}
+.ap-document input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.ap-document:focus-within{outline:2px solid #206346}
+.ap-purchase textarea{border:1px solid #90aba0;border-radius:.55rem;padding:.5rem;resize:vertical}
+.ap-purchase .ap-buy-line{margin-block:.85rem;background:#f6faf8}
+.ap-purchase [role=alert]:not(:empty){color:#8b261c;font-weight:600}
+.ap-buy-result p{margin:.2rem 0}
+.ap-unit-name{display:block;color:#47605d;font-weight:400}
+.ap-publication-form,.ap-publication-form .ap-field,.ap-publication-form>div,.ap-publication-result{display:grid;min-width:0;gap:.65rem}
+.ap-publication-form>.ap-button{width:100%}
+.ap-publication-form p,.ap-publication-result p{margin:.2rem 0}
