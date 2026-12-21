@@ -1494,6 +1494,8 @@ export function mountApp(root, options = {}) {
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
       list.replaceChildren(...matches.map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
+        if (r.op==='items' && row.base_unit && unitName(row.base_unit))
+          name.append(el('small',{className:'ap-unit-name',text:unitName(row.base_unit)}));
         if (r.op === 'barcodes' && numericBarcode(row)) {
           const digits = profile === 'BN' ? row.code.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : row.code;
           name.append(el('small', { className: 'ap-barcode', text: digits }));
@@ -2094,7 +2096,8 @@ export function mountApp(root, options = {}) {
       }
       result.scrollIntoView?.({ block: 'nearest' });
     };
-    const heldControl = meta?.outcome === 'HELD' && ['register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
+    const heldControl = meta?.outcome === 'HELD' && ['register_item_variant','register_item_alias','retire_master_identity',
+      'publish_unit','register_barcode_scheme','register_barcode_pack','register_barcode_variant','register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
       'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
       'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
