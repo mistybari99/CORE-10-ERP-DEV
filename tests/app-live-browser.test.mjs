@@ -162,6 +162,8 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         values={'subject_id':viewer,'action_key':'RevokeAuthority','effect':'ALLOW','delegable':'no'}
         for key,value in values.items():
             form.locator('#ap-input-'+key).select_option(value)
+        for field in ('valid_from','valid_to'):
+            expect(form.locator('label[for=ap-input-'+field+']')).to_contain_text('Dhaka time')
         form.locator('#ap-start-now').check()
         end=(datetime.now(timezone(timedelta(hours=6)))+timedelta(days=10)).strftime('%Y-%m-%dT%H:%M')
         form.locator('#ap-input-valid_to').fill(end)
