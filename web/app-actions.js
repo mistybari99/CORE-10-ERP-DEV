@@ -107,7 +107,7 @@ export function eligibleRows(plan, data, route) {
   const [read, accept] = plan.context;
   return (data[read] ?? []).filter(row => {
     if (!accept(row)) return false;
-    if (route.op==='preview_activation' && route.record && row.id!==route.record) return false;
+    if ((route.op==='preview_activation' || read==='reviews') && route.record && row.id!==route.record) return false;
     if (read === 'hierarchy' && row.kind === 'SITE')
       return (!route.business || row.parent_id === route.business) && (!route.site || row.id === route.site);
     if (read === 'hierarchy' && row.kind === 'BUSINESS') return !route.business || row.id === route.business;
@@ -306,7 +306,7 @@ export function actionSheet(ctx) {
     context.append(el('div', { className:'ap-field' }, el('label', { text:t('ap.selectRecord') }), target, selectedInfo(target,targets)));
     context.append(comparison);
     target.addEventListener('change', renderFields);
-    if (op==='preview_activation' && route.record && targets.length===1) {
+    if ((op==='preview_activation' || plan.context===review) && route.record && targets.length===1) {
       target.value = '0';
       target.dispatchEvent(new Event('change'));
     }

@@ -1312,6 +1312,8 @@ export function mountApp(root, options = {}) {
         pairs.push(el('p',{text:t(row.allowed ? 'ap.permitted' : 'ap.denied')}));
       for (const k of ['state','item_kind','party_kind','dimension','account_kind','resource_mode','effect','decision'])
         if (row[k]) add(k, label('ws.value.' + row[k], null));
+      if (r.op === 'reviews' && row.valid_until)
+        add('valid_until',formatAsOf(new Date(row.valid_until),prof(),'numeric'));
       if (r.op === 'profile' && row.kind==='PLAN') {
         const profileRow = part.rows.find(x=>x.kind==='PROFILE' && x.id===row.profile_version_id);
         if (profileRow?.label) add('profile_version_id',t('ap.btype.'+typeOf(profileRow.label)));
@@ -1439,6 +1441,15 @@ export function mountApp(root, options = {}) {
           const value = equation(row);
           if (value) name.append(el('strong', { className:'ap-conversion', text:value }));
           if (typeof row.in_effect === 'boolean') summary = t(row.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect');
+        }
+        if (r.op==='reviews' && row.kind==='REQUEST') {
+          const actions = ['review_approve','review_reject','review_return','review_acknowledge']
+            .filter(op=>UUID.test(row.id ?? '') && opState(catalog,op));
+          return el('li',{className:'ap-review'},el('article',{className:'ap-card'},
+            el('strong',{text:label('ws.moneyStep.'+row.action_key,t('ap.screen.O06'))}),details(row),
+            info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
+            el('div',{className:'ap-review-actions'},actions.map(op=>
+              link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op === 'profile' && row.kind==='PLAN') return el('li',{'data-state':row.state},
           el('article',{className:'ap-card'},UUID.test(row.id ?? '') ? link({...r,record:row.id},'ap-row',name) : name,
