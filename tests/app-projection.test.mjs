@@ -134,6 +134,26 @@ async function exercise(socketDir,database){
     assert.ok(owner.body.rows.some(r=>r.report_definition_id===rows[0].id));
     assert.ok(owner.body.metrics.some(m=>m.metric_version_id===metric.metric_version_id&&!m.compatible));
     assert.equal((await call('maker',write,input,id)).status,403);
+    // A fresh business-only reader can enter via tenant root without publisher or context-switch rights.
+    const choices='projection_choices';
+    assert.equal((await call('nob',choices,{},root)).status,403);
+    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+        parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ReadScopedProjection',${place.scope_id},NULL,NULL,now(),NULL,NULL,'ALLOW'
+        FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id
+        WHERE m.tenant_id=${place.tenant_id} AND p.auth_subject='synthetic-nob'`;
+    assert.equal(opState((await submit('nob',undefined,root)).body,choices),'LIVE');
+    const picked=await call('nob',choices,{},root);
+    assert.equal(picked.status,200,JSON.stringify(picked.body));
+    assert.ok(picked.body.complete&&Date.parse(picked.body.as_of)>0);
+    assert.ok(picked.body.rows.every(r=>r.scope_id===place.scope_id&&r.label&&r.scope_kind==='BUSINESS'));
+    const choice=picked.body.rows.find(r=>r.projection_key===query.projection_key);
+    assert.ok(choice.dimension);
+    assert.deepEqual(Object.keys(choice).sort(),['dimension','label','projection_key','revision','scope_id','scope_kind']);
+    assert.equal((await submit('nob',{projection_key:choice.projection_key},{scope_id:choice.scope_id})).status,200);
+    assert.equal((await call('nob',read,{})).status,403);
+    assert.equal((await call('nob',choices,{},{tenant_id:randomUUID()})).status,403);
+    assert.equal((await call('nob',choices,{},{scope_id:randomUUID()})).status,403);
     console.log(JSON.stringify({projection:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

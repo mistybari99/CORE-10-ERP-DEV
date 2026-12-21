@@ -98,6 +98,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   report_definitions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
     SELECT api.ui_report_definitions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  projection_choices:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`
+    SELECT api.ui_projection_choices(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   read_scoped_projection:async({q,s,t,sc,i})=>{
     const request={scope_id:sc.toLowerCase(),projection_key:i.projection_key,page_size:i.page_size??50};
     return one(await q<{report:unknown}[]>`
@@ -255,6 +257,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
   report_definitions:['api.ui_report_definitions'],publish_report:['api.publish_report'],
+  projection_choices:['api.ui_projection_choices'],
   read_scoped_projection:['api.read_scoped_projection'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
@@ -277,7 +280,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
 });
-const GATED_READS=new Set(['resolve_effective_configuration','read_scoped_projection']);
+const GATED_READS=new Set(['projection_choices','resolve_effective_configuration','read_scoped_projection']);
 
 export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'|'BUILT'}
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
@@ -309,6 +312,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
   const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={
+    projection_choices:{},
     my_authority:{actions:['GrantAuthority']},
     // 081 proves scope before returning UNKNOWN for an absent key. Probe only after the DEMO gate.
     read_scoped_projection:{projection_key:'ui.catalog.probe',page_size:1}
