@@ -13,14 +13,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const CHECKER=fileURLToPath(new URL('./b05-contracts.test.mjs',import.meta.url));
 // Runs probe code against the checker's exports (bound as m) in a child process; returns the JSON the probe prints.
 function probe(body){
-  const code=`const m=await import(${JSON.stringify('file://'+CHECKER)});const out=await (async()=>{${body}})();`+
+  const code=`const m=await import(${JSON.stringify(pathToFileURL(CHECKER).href)});const out=await (async()=>{${body}})();`+
     `process.stdout.write('\\nPROBE:'+JSON.stringify(out)+'\\n');`;
-  const text=execFileSync(process.execPath,['--test-only','--input-type=module','-e',code],{encoding:'utf8',cwd:fileURLToPath(new URL('..',import.meta.url))});
+  const text=execFileSync(process.execPath,['--test-only','--input-type=module','-e',code],{encoding:'utf8',timeout:60000,cwd:fileURLToPath(new URL('..',import.meta.url)),
+    env:Object.fromEntries(Object.entries(process.env).filter(([k])=>k!=='NODE_TEST_CONTEXT'))});
   const line=text.split('\n').find(l=>l.startsWith('PROBE:'));
   assert.ok(line,'probe printed a result:\n'+text.slice(0,2000));
   return JSON.parse(line.slice(6));
@@ -79,8 +80,8 @@ test('BS-03 backstop: no migration DO block runs an unreadable EXECUTE that name
       if(/^(\\$[A-Za-z_]*\\$)[\\s\\S]*?\\1\\s*(?:;|$|using\\b|into\\b)/i.test(a))continue;
       if(/^format\\s*\\(\\s*'(?:[^']|'')*'\\s*(?:,\\s*'(?:[^']|'')*'\\s*)*\\)/i.test(a))continue; // format over literals only
       if(/^format\\s*\\(/i.test(a)&&/\\barray\\s*\\[/i.test(sql.slice(0,x.index)))continue;     // format fed by an ARRAY[...] loop
-      const low=sql.toLowerCase();
-      const named=[...schemas].filter(s=>low.includes(s+'.'))
+      const low=sql.toLowerCase().replace(/--[^\\n]*/g,' ');
+      const named=[...schemas].filter(s=>new RegExp('\\\\b'+s+'\\\\s*\\\\.').test(low))
         .concat([...names].filter(n=>new RegExp('\\\\b'+n+'\\\\b').test(low)));
       if(named.length)hits.push(st.file+': EXECUTE '+a.slice(0,60).replace(/\\s+/g,' ')+' names '+named.join(','));
     }

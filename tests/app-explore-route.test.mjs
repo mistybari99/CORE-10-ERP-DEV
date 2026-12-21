@@ -120,7 +120,7 @@ test('EX-04 BUILT fails closed: no probe or a failing probe gives 503 and no exp
 test('EX-05 client: exploreOf takes explore only from a BUILT catalog of the server shape; anything else is ignored',async()=>{
   const {route}=routeWith({visibility:'BUILT',built:async()=>deployed});
   const good=(await catalogOf(route)).body;
-  assert.equal(exploreOf(good),good.explore,'the real server answer is taken as is');
+  assert.deepEqual(exploreOf(good),good.explore,'the real server answer is taken as is');
   const entry={group:'B02',ops:['status'],lookup:false,authority:[]};
   const bad=[
     {...good,visibility:'ALL'},{...good,visibility:'RELEASED_ONLY'},             // explore outside BUILT is ignored

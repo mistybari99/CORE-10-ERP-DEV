@@ -1,11 +1,11 @@
 // Test lane (CLAUDE-DUET-mst, Center M-549; review N-105 SHOULD on merged PRs #225/#227).
 // web/app-main.js possiblyLimited() says "there may be more" when a read comes back full. Its caps (listLimits, kindLimits) are a hand
-// copy of the SQL LIMITs in the api.ui_* reads. This test finds every cap the app uses (by probing possiblyLimited, so nothing is copied
+// copy of the SQL LIMITs in the api.ui_* reads. This test finds every cap the app uses (by probing possiblyLimited, so no cap number is copied
 // here by hand) and checks it against the NEWEST migration that defines the api.* function serving that op (OP_FUNCTIONS):
 //   RC-01 every whole-list cap equals the driving (largest) LIMIT of that function body, so a later migration that changes it fails here;
 //   RC-02 every per-kind cap is a LIMIT in that function body;
 //   RC-03 the reverse: a read op whose newest function has a LIMIT above 1 has an app cap, or is listed below as known-uncapped with its
-//         reason (a new capped read cannot slip in silently).
+//         reason. RC-03 covers the read ops of d61aafd (RC03_OPS); per-kind caps are probed for the row kinds in KINDS only.
 // New test file only; it reads migrations/ and the app module, and starts no database.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,6 +28,9 @@ function newestBody(name){
     while((m=head.exec(text))){
       const open=/AS\s+(\$[A-Za-z0-9_]*\$)/g;open.lastIndex=m.index;
       const o=open.exec(text);assert.ok(o,`${f}: ${name} has a dollar-quoted body`);
+      // the body must belong to this head: no statement end and no BEGIN ATOMIC body in between (review SHOULD 1)
+      const between=text.slice(m.index,o.index);
+      assert.ok(!between.includes(';')&&!/BEGIN\s+ATOMIC/i.test(between),`${f}: ${name} body is not a dollar-quoted body of its own; extend newestBody`);
       const start=o.index+o[0].length,end=text.indexOf(o[1],start);
       assert.ok(end>start,`${f}: ${name} body is closed`);
       found={file:f,body:text.slice(start,end)};
@@ -50,7 +53,7 @@ const READ_OPS=Object.keys(CONSOLE_OPS).filter(op=>CONSOLE_OPS[op].kind==='read'
 // Row kinds the api.ui_* reads return in mixed lists (070, 071, 074, 101, 102 and 067). Probed for every read op.
 const KINDS=['MEMBER','GRANT','CAPTURE','APPROVAL','EVIDENCE','BUSINESS','ENTITY','SITE','ITEM','CREDIT','FORM','REQUEST','PARTY','UNIT','BARCODE'];
 // Reads whose function has a LIMIT but which the app does not cap, each with its reason. Add here, never silently; remove a line when the
-// app gains the cap (RC-01/RC-02 then check it).
+// app gains the cap (RC-01/RC-02 then check it; a stale line here is not detected).
 const KNOWN_UNCAPPED=new Map([
   // Finding RC-F1 (this test, 21 Dec): 109 api.ui_grant_places returns at most 500 PLACE rows; app-main.js lists grant_places in LIST_READS
   // and app-actions.js uses it as the place picker, but possiblyLimited() has no cap for it, so a tenant with more than 500 places gets a
