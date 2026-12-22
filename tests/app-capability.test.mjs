@@ -63,7 +63,6 @@ with sync_playwright() as p:
           if(op==='catalog')return {status:200,body:catalog};
           if(op==='status')return {status:200,body:{rows:[{...marker,tenant_id:id}]}};
           if(op==='hierarchy')return {status:200,body:{rows:[{kind:'BUSINESS',id,label:'নদী',state:'ACTIVE'}]}};
-          if(op==='items')return {status:200,body:{rows:[{kind:'UNIT',id:ws.scope_id,label:'কেজি'}]}};
           if(op==='my_authority' && body.tenant_id===id && body.input.actions.join('')===grant.action_key)
             return mode==='error'?{status:503}:{status:200,body:{rows:[mode==='writer'?grant:{...grant,allowed:false,fact:'DENY_FACT'}]}};
           writes.push(op);
@@ -84,27 +83,6 @@ with sync_playwright() as p:
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 if mode=='reader' and width in (390,1280) and os.getenv('APP_SHOTS'):
                     page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'cap-{lang}-{width}.png'))
-        page.locator('.ap-directory a[href$="/B06"]').click()
-        toolbar=page.locator('.ap-tools')
-        if mode=='writer':
-            expect(toolbar.locator('.ap-add')).to_have_text('+'+toolbar.locator('.ap-add .ap-sr').inner_text())
-        else:
-            expect(toolbar.locator('.ap-add')).to_have_count(0)
-            expect(toolbar.locator('[role=alert]' if mode=='error' else '.ap-chip-read_only')).to_be_visible()
-        page.evaluate("location.hash+='/f/register_item'")
-        sheet=page.locator('.ap-sheet')
-        if mode=='writer':
-            expect(sheet.locator('#ap-input-item_name')).to_be_visible()
-        else:
-            expect(sheet.locator('[role=alert]')).to_be_visible()
-            expect(sheet.locator('form,button[type=submit]')).to_have_count(0)
-        for lang in ['BN','ENG_BNG','EN']:
-            page.evaluate('lang=>front.setProfile(lang)',lang)
-            for width in [320,360,390,768,1280]:
-                page.set_viewport_size({'width':width,'height':844})
-                assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
-                if mode=='reader' and width in (390,1280) and os.getenv('APP_SHOTS'):
-                    page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'access-{lang}-{width}.png'))
     assert not page.evaluate('writes')
     assert not errors,errors
     browser.close()

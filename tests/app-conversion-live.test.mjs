@@ -34,11 +34,6 @@ def exercise(info,browser,count):
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
                 p.posts.append(op)
-                if op=='my_authority':
-                    body=req.post_data_json
-                    assert set(body)=={'tenant_id','scope_id','input'} and body['tenant_id']==info['tenant']
-                    assert body['input'] in [dict(actions=[key]) for key in ['PublishConversion','RegisterBarcode']]
-                    return route.continue_()
                 if op in ['catalog','status','hierarchy','reviews','my_requests','items','units','barcodes'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)

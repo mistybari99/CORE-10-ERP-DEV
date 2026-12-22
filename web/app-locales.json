@@ -10544,13 +10544,6 @@
    "EN": "Allowed here.",
    "ENG_BNG": "Allowed here."
   },
-  "ap.noMasterWrite": {
-   "type": "label",
-   "terms": [],
-   "EN": "You cannot save changes here. Check the selected workspace or ask its administrator for access.",
-   "BN": "এখানে পরিবর্তন সংরক্ষণের অনুমতি নেই। সঠিক কর্মক্ষেত্র বেছে নিন অথবা দায়িত্বপ্রাপ্ত ব্যক্তির কাছে অনুমতি চান।",
-   "ENG_BNG": "এখানে Save করার অনুমতি নেই। Workspace দেখুন বা Admin-এর কাছে অনুমতি চান।"
-  },
   "ap.denied": {
    "type": "label",
    "terms": [],

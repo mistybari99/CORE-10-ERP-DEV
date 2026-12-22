@@ -262,12 +262,9 @@ with sync_playwright() as p:
     page.evaluate("""async ([id,catalog])=>{
       front.connect(null);
       window.writes=[];
-      catalog.screens.items={ops:['register_item']};
-      catalog.screens.parties={ops:['register_party']};
       window.demoSession={workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
         post:async (op,body)=>{
           if(op==='catalog')return {status:200,body:catalog};
-          if(op==='my_authority')return {status:200,body:{rows:body.input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}};
           if(catalog.ops[op]?.kind==='command'){
             writes.push([op,body]);await new Promise(resolve=>window.completeWrite=resolve);return {status:200,body:{status:'COMMITTED',receipt:{}}};
           }
