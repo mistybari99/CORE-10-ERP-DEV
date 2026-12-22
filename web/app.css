@@ -215,3 +215,4 @@ header button.ap-context::after{content:'⌄';margin-inline-start:.45rem}
 .ap-flow-sites{background:white}
 .ap-flow-sites a{margin:.35rem}
 .ap-flow :is(summary,select):focus-visible{outline:3px solid #bd8515;outline-offset:1px}
+.ap-related{color:#175d47;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:.2em}

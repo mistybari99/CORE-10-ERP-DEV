@@ -1958,21 +1958,41 @@ export function mountApp(root, options = {}) {
             typeof rule.in_effect === 'boolean' ? el('span',{className:'ap-chip ap-chip-other',
               text:t(rule.in_effect ? 'ws.field.in_effect' : 'ap.notInEffect')}) : null)))));
       }
+      // All three reads return the same bounded item master. Link only
+      // unambiguous rows present here, and recheck the destination read.
+      const relatedLink=(op,screen,target,content)=>{
+        if (!UUID.test(target?.id ?? '') || catalog.ops?.[op]?.kind!=='read' || opState(catalog,op)!=='LIVE' ||
+            listRows(part.rows,{op}).filter(x=>x.id===target.id).length!==1) return null;
+        return link({...r,hub:'ITEMS',op,screen,record:target.id},'ap-row ap-related',content);
+      };
+      if ((r.op==='barcodes' || r.op==='units') && row.item_id) {
+        const item=part.rows.find(x=>x?.kind==='ITEM' && x.id===row.item_id);
+        const target=relatedLink('items','B06',item,t('ap.screen.B06')+' · '+displayName(item?.label,'ap.screen.B06'));
+        if (target) page.push(target);
+      }
       if (r.op === 'items') {
         const codes = itemBarcodes(part.rows).get(row.id);
         const rules = [];
+        const unit=part.rows.find(x=>x?.kind==='UNIT' && x.id===row.base_uom_id);
+        const baseLink=relatedLink('units','B08',unit,t('ws.field.base_uom_id')+' · '+(unitName(row.base_unit) || t('ap.screen.B08')));
+        if (baseLink) rules.push(baseLink);
         for (const rule of itemConversions(row, part.rows)) {
           const value = equation(rule);
           if (!value) continue;
-          rules.push(el('div', {}, el('span', { className:'ap-card-note', text:t(rule.item_id ? 'ap.itemRule' : 'ap.sharedRule') }),
-            el('strong', { className:'ap-conversion', text:value })));
+          const detail=el('div', {}, el('span', { className:'ap-card-note', text:t(rule.item_id ? 'ap.itemRule' : 'ap.sharedRule') }),
+            el('strong', { className:'ap-conversion', text:value }));
+          rules.push(relatedLink('units','B08',rule,detail) ?? detail);
         }
         const panel = (key, values, cls = '') => el('section', { className:'ap-card '+cls },
           el('h3', { className:'ap-h', text:t(key) }), values.length ? values : el('span', { text:t('ap.empty') }));
         if (limited) page.push(el('p', { className:'ap-note', text:t('ap.itemLimited') }));
         page.push(el('div', { className:'ap-cards ap-item-data' },
           panel('ap.screen.B08',rules), panel('ap.screen.B09',
-            [...(codes ?? [])].map(code => el('strong', { text:digits(code) })), 'ap-item-codes'),
+            [...(codes ?? [])].map(code => {
+              const entries=part.rows.filter(x=>numericBarcode(x) && x.state==='ACTIVE' && x.item_id===row.id && x.code===code);
+              const value=el('strong',{text:digits(code)});
+              return relatedLink('barcodes','B09',entries.length===1 ? entries[0] : null,value) ?? value;
+            }), 'ap-item-codes'),
           panel('ap.nav.stock',[])));
       }
       return page;
