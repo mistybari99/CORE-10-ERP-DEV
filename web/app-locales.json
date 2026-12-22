@@ -319,6 +319,9 @@
    "ENG_BNG": "Warehouse"
   },
   "ap.flow.title": {
+   "params": {
+    "type": "text"
+   },
    "type": "label",
    "terms": [],
    "EN": "{type} workflow",

@@ -1085,11 +1085,21 @@ export function mountApp(root, options = {}) {
             })) reports.set(key,{failed:200,code:'shape'});
         else reports.set(key,body);
       },e=>reports.set(key,failureOf(e))).then(()=>{
-        if (data?.reports===reports && routeHash(parseRoute(location.hash))===address) draw();
+        if (data?.reports!==reports || routeHash(parseRoute(location.hash))!==address) return;
+        // Leave the business workflow, focus and expanded site choices in place.
+        const pending=data.pendingBusinessReport;
+        if (op==='business_board' && pending?.key===key && pending.node.isConnected) {
+          pending.node.replaceWith(boardReport(ws,op,input,keys,title,to));
+          data.pendingBusinessReport=null;
+        } else draw();
       });
     }
     const report=reports.get(key);
-    if (!report) return panel(el('p',{role:'status',text:t('ap.loading')}));
+    if (!report) {
+      const node=panel(el('p',{role:'status',text:t('ap.loading')}));
+      if (op==='business_board') data.pendingBusinessReport={key,node};
+      return node;
+    }
     if (report.failed!==undefined) return panel(failNote(report,true,op));
     const time=formatAsOf(new Date(report.as_of),prof(),'numeric');
     return panel(el('div',{className:'ap-asof'},chip('LIVE'),

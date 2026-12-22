@@ -41,12 +41,19 @@ with sync_playwright() as p:
       await app.setProfile('BN');
       const id=i=>'11111111-1111-4111-8111-11111111111'+i;
       window.writes=[];
+      ops.business_board={kind:'read',outcome:'SUPPORTED'};
       window.bases=[1,2].map(i=>'#/b/'+id(i));
       const hierarchy=[1,2].flatMap(i=>[
         {kind:'BUSINESS',id:id(i),label:i===1?'মিষ্টির দোকান':'রঙের ঘর',state:'ACTIVE',subkind:i===1?'T01':'T04'},
         {kind:'SITE',id:id(i+2),parent_id:id(i),label:i===1?'গোলাপ':'শাপলা',state:'ACTIVE',subkind:'WAREHOUSE'}]);
       app.connect({workspaces:[{tenant_id:id(6),scope_id:id(7),scope_kind:'TENANT'}],post:async op=>{
         if(op==='catalog')return {status:200,body:{visibility:'RELEASED_ONLY',ops:Object.fromEntries(Object.entries(ops).filter(([,v])=>v.outcome==='SUPPORTED')),explore:{ops}}};
+        if(op==='business_board'){
+          if(!window.finishReport) await new Promise(resolve=>window.finishReport=resolve);
+          const m=value=>({available:true,value});
+          return {status:200,body:{tenant_id:id(6),scope_id:id(7),business_id:location.hash.split('/')[2],site_id:null,
+            as_of:'2026-01-02T10:00:00Z',measures:{sites:m(1),active_sites:m(1),locations:m(0)}}};
+        }
         if(ops[op]?.kind!=='read')writes.push(op);
         return {status:200,body:{rows:op==='hierarchy'?hierarchy:[]}};
       }});
@@ -58,6 +65,15 @@ with sync_playwright() as p:
         page.goto('https://screen.invalid/'+base)
         flow.locator('summary').first.click()
         expect(select).to_have_value('catalog')
+        if not i:
+            select.select_option('transfer')
+            flow.locator('.ap-flow-sites summary').first.click()
+            site=flow.locator('.ap-flow-sites a').first
+            site.focus()
+            page.evaluate('finishReport()')
+            expect(page.locator('.ap-board-report time')).to_be_visible()
+            expect(site).to_be_visible()
+            expect(site).to_be_focused()
         for lang in ['BN','ENG_BNG','EN']:
             page.evaluate('lang=>front.setProfile(lang)',lang)
             for width in [320,360,390,768,1280]:
