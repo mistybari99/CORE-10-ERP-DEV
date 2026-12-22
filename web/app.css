@@ -184,3 +184,8 @@ header .ap-find{margin:0}
 .ap-publication-form p,.ap-publication-result p{margin:.2rem 0}
 .ap-board-report{display:grid;gap:.65rem;min-width:0;overflow-wrap:anywhere}
 .ap-board-report .ap-kpi:last-child{grid-column:1/-1}
+.ap-chip-operational{color:#21673c;background:#eaf5ee}
+.ap-chip-read_only{color:#175677;background:#e8f5fc}
+.ap-chip-built_held{color:#805100;background:#fbf3e2}
+.ap-chip-planned{color:#52615d;background:#f0f2f1}
+.ap-chip-verification_failed{color:#902d22;background:#fff0eb}

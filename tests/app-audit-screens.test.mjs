@@ -11,6 +11,7 @@ test('Center audit: 135 screens × three languages × five widths', () => {
   assert.deepEqual(MENU.map(r=>r.id).sort(),ids.sort());
   const ops = Object.entries(CONSOLE_OPS);
   const catalog = {
+    visibility:'RELEASED_ONLY',
     ops:Object.fromEntries(ops.filter(([,o])=>o.outcome==='SUPPORTED')),
     explore:{ops:Object.fromEntries(ops.filter(([,o])=>o.outcome!=='SUPPORTED'))}
   };
@@ -64,11 +65,15 @@ with sync_playwright() as p:
         for(const level of ['O','B','S','P']){
           const base=bases[level];
           await open(base+(level==='P'?'/packs':'/more'));
+          const readOnly=new Set('O01 O02 O04 O05 O06 O07 O08 O09 O10 O11 O12 O13 O15 O16 O18 O19 O22 O23 O28 B01 B02 B03 B04 B06 B07 B08 B09 B10 B11 B12 B13 B14 B36 B58 S01 S02 S03 S04 S16'.split(' '));
+          const coverage=new Map([...root.querySelectorAll('.ap-directory a')].map(a=>[a.hash,a.querySelector('.ap-chip')?.dataset.coverage]));
           const links=new Map([...root.querySelectorAll('.ap-directory a')].map(a=>[a.hash,a.querySelector('.ap-chip')?.innerText]));
           for(const [code,group,state] of rows.filter(([key])=>key.startsWith(level))){
             const path=['O01','S01','B01'].includes(code)?base:code==='B03'?base+'/s':base+'/'+(level==='P'?'packs':group)+'/'+code;
             const check=(ok,why)=>{if(!ok) failures.push([code,why])};
-            check(links.get(path)===labels['ap.mstate.'+state][lang],'menu badge '+links.get(path));
+            check(coverage.get(path)===state,'deployment coverage '+coverage.get(path));
+            const expectedBadge=readOnly.has(code)?'READ_ONLY':state==='DESIGN'?'PLANNED':'BUILT_HELD';
+            check(links.get(path)===labels['ap.mstate.'+expectedBadge][lang],'menu badge '+links.get(path));
             await open(path);
             const visible=root.innerText;
             const title=root.querySelector('h2')?.innerText;
@@ -83,8 +88,8 @@ with sync_playwright() as p:
               const r=el.getBoundingClientRect();
               if(r.width||r.height)check(r.width>=44&&r.height>=44,'tap '+el.className+' '+r.width+'x'+r.height);
             }
-            for(const el of root.querySelectorAll('.ap-company>.ap-chip:is(.ap-chip-live,.ap-chip-built,.ap-chip-design),.ap-plan>.ap-chip'))
-              check(el.innerText===labels['ap.mstate.'+state][lang],'page badge');
+            for(const el of root.querySelectorAll('.ap-company>.ap-chip:not(.ap-chip-active,.ap-chip-paused,.ap-demo),.ap-plan>.ap-chip'))
+              check(el.innerText===labels['ap.mstate.'+(el.closest('.ap-plan')?state:expectedBadge)][lang],'page badge');
             counts[state]++;
           }
         }

@@ -129,6 +129,48 @@
    "BN": "এখনো চালু হয়নি",
    "ENG_BNG": "Not Active Yet"
   },
+  "ap.reportLive": {
+   "type": "label",
+   "terms": [],
+   "EN": "Live report · Read only",
+   "BN": "রিপোর্ট চালু · শুধু দেখা যায়",
+   "ENG_BNG": "Live রিপোর্ট · Read only"
+  },
+  "ap.mstate.OPERATIONAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actions available",
+   "BN": "কাজ করা যায়",
+   "ENG_BNG": "Action চালু"
+  },
+  "ap.mstate.READ_ONLY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Read only",
+   "BN": "শুধু দেখা যায়",
+   "ENG_BNG": "Read only"
+  },
+  "ap.mstate.BUILT_HELD": {
+   "type": "label",
+   "terms": [],
+   "EN": "Built, not live yet",
+   "BN": "তৈরি, এখনো চালু নয়",
+   "ENG_BNG": "Built, not live yet"
+  },
+  "ap.mstate.PLANNED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Designed, package pending",
+   "BN": "নকশা আছে, প্যাকেজ বাকি",
+   "ENG_BNG": "Designed, package pending"
+  },
+  "ap.mstate.VERIFICATION_FAILED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Could not verify",
+   "BN": "যাচাই করা যায়নি",
+   "ENG_BNG": "Verify করা যায়নি"
+  },
   "ap.mstate.LIVE": {
    "type": "label",
    "terms": [],
@@ -9497,16 +9539,16 @@
   "ap.available": {
    "type": "label",
    "terms": [],
-   "BN": "চালু কাজ",
-   "EN": "Available actions",
-   "ENG_BNG": "Available actions"
+   "BN": "সার্ভারে তালিকাভুক্ত কাজ",
+   "EN": "Supported actions on server",
+   "ENG_BNG": "Supported actions on server"
   },
   "ap.noneAvailable": {
    "type": "label",
    "terms": [],
-   "BN": "কোনো কাজ এখনো চালু নেই",
-   "EN": "No actions available",
-   "ENG_BNG": "No actions available"
+   "BN": "কোনো কাজ তালিকাভুক্ত নেই",
+   "EN": "No supported actions listed",
+   "ENG_BNG": "No supported actions listed"
   },
   "ap.btype.IMG": {
    "type": "label",

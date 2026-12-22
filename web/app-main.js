@@ -341,6 +341,63 @@ export function validReport(body, route, tenant) {
       /^[A-Z]{3}$/.test(row.currency) && (op !== 'journals' || (calendarDay(row.posted_on) && named(row.document_label)));
   });
 }
+// Deployment coverage (screenState) is the Master inventory, not a permission.
+// These display facts never authorize a post. A catalog in BUILT mode lists
+// installed functions even for callers who cannot use them.
+export function operationCapability(catalog, op, ctx) {
+  const deployed = opState(catalog,op);
+  if (!deployed) return 'PLANNED';
+  if (deployed !== 'LIVE') return 'BUILT_HELD';
+  const meta=catalog.ops[op];
+  if (meta.kind==='read') {
+    const part=ctx.reads?.[op];
+    if (part?.failed!==undefined) return part.failed===403 ? 'BUILT_HELD' : 'VERIFICATION_FAILED';
+    if (Array.isArray(part?.rows)) return 'READ_ONLY';
+    return catalog.visibility==='RELEASED_ONLY' && !ctx.scoped ? 'READ_ONLY' : 'BUILT_HELD';
+  }
+  if (meta.kind!=='command' || !meta.action) return 'VERIFICATION_FAILED';
+  if (ctx.offline || !ctx.ws || !synthetic(ctx.marker,ctx.ws) || ctx.pack) return 'BUILT_HELD';
+  const plan=actionPlan(op,ctx.registry?.operations?.[op],catalog,ctx.marker,ctx.ws);
+  if (!plan || !Object.values(catalog.screens??{}).some(s=>s.ops?.includes(op))) return 'BUILT_HELD';
+  const facts=ctx.authority;
+  if (!facts || facts.failed===403) return 'BUILT_HELD';
+  if (!Array.isArray(facts.rows)) return 'VERIFICATION_FAILED';
+  const matches=facts.rows.filter(f=>f?.action_key===meta.action);
+  if (matches.length!==1 || typeof matches[0].allowed!=='boolean') return 'VERIFICATION_FAILED';
+  const [grant]=matches;
+  if (!grant.allowed) return 'BUILT_HELD';
+  if (!['ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT'].includes(grant.fact)) return 'VERIFICATION_FAILED';
+  if (['grant_authority','grant_authority_below_root'].includes(op) && grant.fact!=='ROOT_ALLOW_FACT') return 'BUILT_HELD';
+  if (grant.valid_to!=null) {
+    if (publicationInstant(grant.valid_to)===null || !Number.isFinite(facts.now?.())) return 'VERIFICATION_FAILED';
+    if (Date.parse(grant.valid_to)<=facts.now()) return 'BUILT_HELD';
+  }
+  for (const source of plan.reads) {
+    if (catalog.ops?.[source]?.kind!=='read') return 'BUILT_HELD';
+    const state=operationCapability(catalog,source,ctx);
+    if (state!=='READ_ONLY') return state;
+  }
+  return 'OPERATIONAL';
+}
+export function capabilitySummary(states) {
+  // One successful read cannot hide another failure or establish write access.
+  return ['VERIFICATION_FAILED','OPERATIONAL','READ_ONLY','BUILT_HELD'].find(s=>states.includes(s)) ?? 'PLANNED';
+}
+export function screenCapability(catalog,row,ctx) {
+  if (!catalog || ctx.failed) return 'VERIFICATION_FAILED';
+  const report=REPORTS[row.id];
+  if (report) return reportState(catalog,report)==='LIVE'
+    ? operationCapability(catalog,report,{...ctx,scoped:true}) : 'BUILT_HELD';
+  const coverage=screenState(catalog,row);
+  if (coverage==='DESIGN') return 'PLANNED';
+  if (coverage==='BUILT') return 'BUILT_HELD';
+  if (['O19','O28'].includes(row.id)) return 'READ_ONLY';
+  if (row.id==='O14' && catalog.approvalFailed) return 'VERIFICATION_FAILED';
+  const states=screenOps(catalog,row).map(op=>operationCapability(catalog,op,{...ctx,pack:row.id.startsWith('P')}));
+  if (row.id==='O14' && catalog.approvalOverview) states.push('READ_ONLY');
+  return capabilitySummary(states);
+}
+
 export function screenState(catalog, row) {
   if (REPORTS[row.id]) return reportState(catalog, REPORTS[row.id]);
   if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ||
@@ -715,6 +772,40 @@ export function mountApp(root, options = {}) {
     } catch (e) { return failureOf(e); }
     return { rows };
   }
+  async function menuAuthority(ws,catalog,parts) {
+    const client=session;
+    if (!synthetic(parts.status?.rows?.[0],ws) || catalog?.ops?.my_authority?.kind!=='read' ||
+        opState(catalog,'my_authority')!=='LIVE') return null;
+    const actions=[...new Set(Object.values(catalog.screens??{}).flatMap(s=>s.ops??[])
+      .map(op=>catalog.ops[op]).filter(meta=>meta?.kind==='command' && meta.outcome==='SUPPORTED' && meta.action)
+      .map(meta=>meta.action))];
+    if (!actions.length) return null;
+    const rows=[];
+    let now;
+    try {
+      for (let i=0;i<actions.length;i+=64) {
+        if (session!==client) return null;
+        const answer=await read(ws,'my_authority',{actions:actions.slice(i,i+64)},date=>{
+          const stamp=Date.parse(date), received=performance.now();
+          if (Number.isFinite(stamp)) now=()=>stamp+performance.now()-received;
+        });
+        if (!Array.isArray(answer.rows)) return {failed:200};
+        rows.push(...answer.rows);
+      }
+      return {rows,now};
+    } catch(e) { return failureOf(e); }
+  }
+  function context(ws,r) {
+    const key=[ws.tenant_id,ws.scope_id].join('/')+'/';
+    const reads={...data.initial.get(ws.tenant_id)};
+    for (const [id,part] of data.lists) if (id.startsWith(key)) reads[id.slice(key.length)]=part;
+    const scoped=data.scopedReads.get([key,r.business,r.site].join('/'));
+    return {ws,reads:{...reads,...scoped},authority:data.authorities.get(ws.tenant_id),
+      registry,marker:data.markers.get(ws.tenant_id),offline:options.offline?.()};
+  }
+  function capability(ws,row,r) {
+    return screenCapability(data.catalogs.get(ws.tenant_id),row,context(ws,r));
+  }
   async function load() {
     const mine = ++version;
     // 'Check again' starts from nothing: what was read before is dropped first, so a failed re-read never shows old figures (S1 NIT).
@@ -727,7 +818,9 @@ export function mountApp(root, options = {}) {
         try { catalog = await read(ws, 'catalog'); } catch (e) { catFail = failureOf(e); }
         const parts = {};
         for (const op of READS) parts[op] = catFail ? catFail : opState(catalog, op) === 'LIVE' ? await readPart(ws, op) : 'off';
-        per.push({ ws, catalog, catFail, parts });
+        if (mine!==version) return;
+        const authority=await menuAuthority(ws,catalog,parts);
+        per.push({ ws, catalog, catFail, parts, authority });
       }
       if (mine !== version) return;
       // No company-level workspace: there is no access (review of #196, NIT 5). No catalog readable: the whole page could not be read.
@@ -738,7 +831,8 @@ export function mountApp(root, options = {}) {
           if (meta.action) actionNames.add(meta.action);
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
-        data = { reports:new Map(), actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+        data = { initial:new Map(per.map(p=>[p.ws.tenant_id,p.parts])), scopedReads:new Map(),
+          authorities:new Map(per.map(p=>[p.ws.tenant_id,p.authority])), reports:new Map(), actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
           parents:new Map(read.flatMap(p=>p.parts.hierarchy.rows.filter(x=>x?.kind==='BUSINESS')
             .map(x=>[p.ws.tenant_id+'/'+x.id,x.parent_id]))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
@@ -947,7 +1041,15 @@ export function mountApp(root, options = {}) {
       groups.get(row.group).push(row);
     }
     const catalogs = b ? [data.catalogs.get(b.workspace.tenant_id)] : [...data.catalogs.values()];
-    const state = rows => bestState(rows.flatMap(row => catalogs.map(cat => screenState(cat, row))));
+    const workspaces=b ? [b.workspace] : session.workspaces.filter(ws=>ws.scope_kind==='TENANT');
+    const badge = rows => {
+      const states=workspaces.map(ws=>capabilitySummary(rows.map(row=>capability(ws,row,r))));
+      const state=states.every(x=>x===states[0]) ? states[0] :
+        states.includes('VERIFICATION_FAILED') ? 'VERIFICATION_FAILED' : 'BUILT_HELD';
+      const node=chip(state);
+      node.setAttribute('data-coverage',bestState(rows.flatMap(row=>catalogs.map(cat=>screenState(cat,row)))));
+      return node;
+    };
     const list = el('div', { className: 'ap-directory' });
     const search = el('input', { className: 'ap-search', type: 'search', placeholder: t('ap.screen.O28'),
       'aria-label': t('ap.screen.O28'), oninput: e => render(e.target.value.trim().toLowerCase()) });
@@ -962,7 +1064,7 @@ export function mountApp(root, options = {}) {
         const links = matches.map(row => {
           const target = ['O01','B01','S01'].includes(row.id) ? home : row.id === 'B03' ? { ...home, view: 'sites' }
             : { ...home, hub: packs ? 'PACKS' : hub, screen: row.id };
-          return el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), chip(state([row]))));
+          return el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), badge([row])));
         });
         sections.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: title }),
           el('ul', { className: 'ap-rows' }, links)));
@@ -971,7 +1073,7 @@ export function mountApp(root, options = {}) {
     }
     if (r.hub) render('');
     const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
-      el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), chip(state(rows)))));
+      el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), badge(rows))));
     return el('div', { className: 'ap-browser' }, r.hub ? search : null,
       !r.hub ? el('ul', { className: 'ap-tiles' }, entries) : null,
       r.level === 'b' && !packs ? link({ ...home, hub: 'PACKS' }, 'ap-button', t('ap.packs')) : null, r.hub ? list : null);
@@ -984,7 +1086,7 @@ export function mountApp(root, options = {}) {
       const links = screens.map(row => {
         const name = t('ap.screen.' + row.id);
         if (!b) return el('li', { text: name });
-        const state = screenState(data.catalogs.get(b.workspace.tenant_id), row);
+        const state = capability(b.workspace,row,{business:b.id});
         return el('li', {}, link({ level:'b', business:b.id, hub:'PACKS', screen:row.id }, 'ap-row',
           el('span', { className:'ap-row-name', text:name }), chip(state)));
       });
@@ -1012,6 +1114,13 @@ export function mountApp(root, options = {}) {
     const current = data;
     const input = {business_id:r.business,...(r.site ? {site_id:r.site} : {})};
     const active = () => data === current && panel.isConnected;
+    const record = part => {
+      const key=[ws.tenant_id+'/'+ws.scope_id+'/',r.business,r.site].join('/');
+      current.scopedReads.set(key,{...current.scopedReads.get(key),[op]:part});
+      const badge=chip(capability(ws,MENU.find(x=>x.id===r.screen),r));
+      if (part.rows) badge.textContent=t('ap.reportLive');
+      panel.previousElementSibling?.querySelector('.ap-chip')?.replaceWith(badge);
+    };
     void read(ws,op,input).then(body => {
       if (!active()) return;
       if (!validReport(body,r,ws.tenant_id)) throw Error('shape');
@@ -1035,12 +1144,13 @@ export function mountApp(root, options = {}) {
         list.replaceChildren(...(entries.length ? entries : [el('li',{text:t(body.complete ? 'ap.empty' : 'ap.fig.cappedUnknown')})]));
       };
       render('');
+      record({rows:[]});
       status.replaceChildren(asOfRow(new Date(body.as_of)));
       if (!body.complete) panel.append(el('p',{className:'ap-note',text:t('ap.list.bound')}));
       if (body.rows.length) panel.append(el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),
         'aria-label':t('ap.screen.O28'),oninput:e=>render(latinDigits(e.target.value.trim().toLowerCase()))}));
       panel.append(list);
-    }).catch(e=>{ if (active()) status.replaceChildren(failNote(failureOf(e),true,op)); });
+    }).catch(e=>{ if (active()) { record(failureOf(e)); status.replaceChildren(failNote(failureOf(e),true,op)); } });
     return panel;
   }
 
@@ -1060,7 +1170,7 @@ export function mountApp(root, options = {}) {
     sections.push(el('h3',{className:'ap-h',text:t('ap.stockWork')}),
       el('ul',{className:'ap-cards'},tasks.map(task => el('li',{},
         link({...r,hub:task.group.toUpperCase(),screen:task.id},'ap-row',
-          el('span',{className:'ap-row-name',text:t('ap.screen.'+task.id)}),chip(screenState(catalog,task)))))));
+          el('span',{className:'ap-row-name',text:t('ap.screen.'+task.id)}),chip(capability(b.workspace,task,r)))))));
     return sections;
   }
 
@@ -1228,7 +1338,7 @@ export function mountApp(root, options = {}) {
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
-      } else if (!planned) page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(screenState(catalog, row))));
+      } else if (!planned) page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(capability(ws,row,r))));
       if (b && REPORTS[row.id]) page.push(reportPanel(r,ws,catalog));
       if (b && ['B22','S06'].includes(row.id) && !shown.length) {
         page.push(...stockHome(r,b,catalog,rows));
@@ -1241,7 +1351,7 @@ export function mountApp(root, options = {}) {
           page.push(link({...base,op},'ap-row',el('span',{className:'ap-row-name',text:opLabel(op)}),chip(opState(catalog,op))));
         catalog.renderApproval = () => {
           if (!host.isConnected) return;
-          company.querySelector('.ap-chip')?.replaceWith(chip(screenState(catalog,row)));
+          company.querySelector('.ap-chip')?.replaceWith(chip(capability(ws,row,r)));
           host.replaceChildren();
           if (catalog.approvalOverview) host.append(el('p',{text:catalog.approvalOverview.length
             ? t('ap.count.tasks',{n:catalog.approvalOverview.length}) : t('ap.empty')}));
