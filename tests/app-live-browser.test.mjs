@@ -666,6 +666,19 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         expect(name).to_have_value('Synthetic offline supplier')
         expect(page.locator('#ap-input-role_key')).to_have_value('supplier')
         assert posts==before and not denied
+        suppliers='#/o/parties/B11/'+info['tenant']+'/f/parties'
+        page.goto(origin+'/'+suppliers)
+        supplier=page.locator('.ap-party a',has_text='Synthetic Wholesale Ltd')
+        supplier.click()
+        order=page.locator('.ap-supplier-step[href*="/f/b04_authorize_purchase/"]')
+        expect(order).to_be_visible()
+        assert page.locator('.ap-supplier-step').count()==5
+        layout('supplier-links')
+        ref=order.get_attribute('href').split('/')[-1]
+        order.click()
+        expect(page.locator('.ap-suppliers select')).to_have_value(ref)
+        page.goto(origin+'/#/o/buying/B17/'+info['tenant']+'/f/b04_authorize_purchase/'+info['items']['rice'])
+        expect(page.locator('.ap-suppliers select')).to_have_value('')
         for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
                         ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
                         ('buying/B16','b04_publish_rfq')]:
@@ -685,9 +698,27 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         lines = page.locator('.ap-request-line')
         expect(lines).to_have_count(1)
         first = lines.first
+        def find_rice(line):
+            panel=line.locator('.ap-product-find')
+            panel.locator('summary').click()
+            search=panel.locator('input')
+            expect(search).to_be_focused()
+            search.fill('২০০০০০০০০০০১')
+            expect(panel.locator('button')).to_have_count(0)
+            search.fill('২০০০০০০০০০০১৭')
+            search.press('Enter')
+            expect(panel.locator('button')).to_have_count(1)
+            expect(line.locator('select')).to_have_value('')
+            panel.evaluate("e=>e.scrollIntoView({block:'center'})")
+            layout('product-picker')
+            assert panel.evaluate("e=>[...e.querySelectorAll('summary,input,button')].every(x=>x.offsetHeight>=44 && x.offsetWidth>=44)")
+            panel.locator('button').click()
+            expect(line.locator('select')).to_have_value(info['items']['rice'])
+            expect(line.locator('input[inputmode=decimal]')).to_be_focused()
+        find_rice(first)
         first.locator('select').select_option(value=info['items']['rice'])
         expect(first.locator('.ap-unit')).to_have_text('পিস' if lang=='BN' else 'pc')
-        qty = first.locator('input')
+        qty = first.locator('input[inputmode=decimal]')
         qty.fill('০')
         expect(qty).to_have_attribute('aria-invalid','true')
         qty.fill('১২.৫' if lang=='BN' else '12.5')
@@ -713,6 +744,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         for op in ('b04_confirm_receipt','b04_record_receipt_evidence'):
             page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/'+op)
             row = page.locator('.ap-receive .ap-request-line').first
+            find_rice(row)
             row.locator('select').select_option(value=info['items']['rice'])
             quantity = row.locator('input[inputmode=decimal]')
             quantity.fill('০')

@@ -216,3 +216,8 @@ header button.ap-context::after{content:'⌄';margin-inline-start:.45rem}
 .ap-flow-sites a{margin:.35rem}
 .ap-flow :is(summary,select):focus-visible{outline:3px solid #bd8515;outline-offset:1px}
 .ap-related{color:#175d47;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:.2em}
+.ap-product-find{min-width:0;overflow-wrap:anywhere}
+.ap-product-find summary{min-height:44px;padding:.65rem .3rem;color:#175d47;cursor:pointer}
+.ap-product-matches{display:grid;gap:.3rem;max-height:12rem;overflow:auto}
+.ap-product-matches .ap-row{width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere}
+.ap-product-find input{width:100%;min-height:44px;font-size:1rem}
