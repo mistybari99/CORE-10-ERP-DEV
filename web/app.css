@@ -182,3 +182,5 @@ header .ap-find{margin:0}
 .ap-publication-form,.ap-publication-form .ap-field,.ap-publication-form>div,.ap-publication-result{display:grid;min-width:0;gap:.65rem}
 .ap-publication-form>.ap-button{width:100%}
 .ap-publication-form p,.ap-publication-result p{margin:.2rem 0}
+.ap-board-report{display:grid;gap:.65rem;min-width:0;overflow-wrap:anywhere}
+.ap-board-report .ap-kpi:last-child{grid-column:1/-1}

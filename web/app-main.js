@@ -564,9 +564,7 @@ export function siteCounts(b) {
   return c;
 }
 
-// The reads the boards use (card S2). Each is a read on the server (kind 'read' in CONSOLE_OPS) and is called only when the catalog
-// lists it as live here. There is no owner, business or site board read yet (api.ui_owner_board, ui_business_board, ui_site_board):
-// the figures those would carry say 'shown once live', never a number.
+// Row-based summaries. Scoped reports have a separate, non-row response.
 export const READS = Object.freeze(['hierarchy', 'status', 'reviews', 'my_requests']);
 // One board figure from the parts read for each company workspace: 'off' (the read is not live here), { rows } (answered), or
 // { failed: status, code?, reason? } (refused or failed). A count is shown only when every live part answered: a refused part is never
@@ -740,7 +738,7 @@ export function mountApp(root, options = {}) {
           if (meta.action) actionNames.add(meta.action);
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
-        data = { actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+        data = { reports:new Map(), actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
           parents:new Map(read.flatMap(p=>p.parts.hierarchy.rows.filter(x=>x?.kind==='BUSINESS')
             .map(x=>[p.ws.tenant_id+'/'+x.id,x.parent_id]))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
@@ -845,7 +843,7 @@ export function mountApp(root, options = {}) {
     if (failed) return failNote(failed, true);
     return el('p', { className: 'ap-note', role: 'status', text: t('ap.loading') });
   }
-  // When the figures were read (the time the reads answered on this device; no board read returns its own as-of yet) and 'Check again'.
+  // When the figures were read (the time the reads answered on this device unless the server returns its own time) and 'Check again'.
   const asOfRow = (at = data.asOf, again = refresh) => el('div', { className: 'ap-asof' }, el('span', { role: 'status', text: t('ap.asOf', { time: formatAsOf(at, prof()) }) }),
     el('button', { type: 'button', className: 'ap-button ap-again', text: t('ap.again'), onclick: again }));
   // One board card. count: the number (a real zero only as words, noneKey); off: shown once live; error: could not read + reason.
@@ -862,6 +860,41 @@ export function mountApp(root, options = {}) {
   }
   const typeText = b => t('ap.btype.' + typeOf(b.type));
   const stateLine = counts => SITE_STATES.filter(k => counts[k]).map(k => t('ap.sub.' + k, { n: counts[k] })).join(' · ');
+  // #267. Each tenant report has its own authority and timestamp. Never sum
+  // snapshots or substitute the device clock for a missing report time.
+  function boardReport(ws, op, input, keys, title) {
+    const catalog=data.catalogs.get(ws.tenant_id);
+    if (opState(catalog,op)!=='LIVE' || catalog.ops[op].kind!=='read') return null;
+    const address=routeHash(parseRoute(location.hash));
+    const reports=data.reports;
+    const key=JSON.stringify([ws.tenant_id,ws.scope_id,op,input]);
+    const panel=(...kids)=>el('div',{className:'ap-board-report'},title && el('h3',{className:'ap-h',text:title}),...kids);
+    if (!reports.has(key)) {
+      reports.set(key,null);
+      read(ws,op,input).then(body=>{
+        if (body.tenant_id!==ws.tenant_id || body.scope_id!==ws.scope_id ||
+            body.business_id!==(input.business_id??null) || body.site_id!==(input.site_id??null) ||
+            publicationInstant(body.as_of)===null || !keys.every(k=>{
+              const m=body.measures?.[k];
+              return m?.available===false ? m.value===null :
+                m?.available===true && Number.isSafeInteger(m.value) && m.value>=0;
+            })) reports.set(key,{failed:200,code:'shape'});
+        else reports.set(key,body);
+      },e=>reports.set(key,failureOf(e))).then(()=>{
+        if (data?.reports===reports && routeHash(parseRoute(location.hash))===address) draw();
+      });
+    }
+    const report=reports.get(key);
+    if (!report) return panel(el('p',{role:'status',text:t('ap.loading')}));
+    if (report.failed!==undefined) return panel(failNote(report,true,op));
+    const time=formatAsOf(new Date(report.as_of),prof(),'numeric');
+    return panel(el('div',{className:'ap-asof'},chip('LIVE'),
+      el('time',{datetime:report.as_of,text:t('ap.asOf',{time})})),
+      el('div',{className:'ap-kpis'},keys.map(k=>{
+        const m=report.measures[k];
+        return kpi('ap.kpi.'+k,m.available?{kind:'count',n:m.value}:{kind:'off'},{offKey:'ap.empty'});
+      }),kpi('ap.kpi.money',{kind:'off'},{offKey:'ap.empty'})));
+  }
   function ownerBoard(r) {
     const page = [el('h2',{className:'ap-sr',text:t('ap.board.title')})];
     if (!data) return [...page, stateBlock()];
@@ -871,7 +904,10 @@ export function mountApp(root, options = {}) {
     for (const c of data.companies) page.push(el('p', { className: 'ap-company' }, el('b', { text: displayName(c.name,'ap.companyInfo') }), ' ',
       el('span', { className: 'ap-chip ap-chip-' + (c.state === 'ACTIVE' ? 'active' : 'paused'), text: t('ap.tstate.' + (c.state === 'ACTIVE' ? 'ACTIVE' : 'other')) }),
       c.demo ? el('span', { className: 'ap-chip ap-demo', text: t('ap.demo') }) : null));
-    page.push(asOfRow());
+    const reports=session.workspaces.filter(ws=>ws.scope_kind==='TENANT').map(ws=>
+      boardReport(ws,'owner_board',{},['businesses','sites','active_sites','locations'],
+        displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'))).filter(Boolean);
+    page.push(...reports,asOfRow());
     const f = data.figures;
     const owner = (hub, screen) => ({ level: 'o', hub, screen });
     page.push(el('div', { className: 'ap-kpis' },
@@ -880,7 +916,7 @@ export function mountApp(root, options = {}) {
       kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
       kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' }),
       kpi('ap.available', f.available, { to: owner('SYSTEM','O19'), noneKey: 'ap.noneAvailable' }),
-      kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
+      reports.length ? null : kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
     return f.hierarchy.kind === 'error' ? page : [...page, ...businessCards()];
   }
   function businessCards() {

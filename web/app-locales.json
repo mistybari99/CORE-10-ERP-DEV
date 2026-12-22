@@ -450,6 +450,13 @@
    "BN": "ব্যবসা",
    "ENG_BNG": "Business"
   },
+  "ap.kpi.active_sites": {
+   "type": "label",
+   "terms": [],
+   "EN": "Active sites",
+   "BN": "চালু শাখা",
+   "ENG_BNG": "চালু Sites"
+  },
   "ap.kpi.sites": {
    "type": "label",
    "terms": [],
