@@ -26,13 +26,21 @@ with sync_playwright() as p:
       await app.setProfile('BN');
       const key=i=>'11111111-1111-4111-8111-'+String(i).padStart(12,'0');
       window.unexpected=[];
+      window.delayed=true;
       window.second='#/b/'+key(2)+'/s/'+key(5);
       const biz=(i,label,subkind)=>({kind:'BUSINESS',id:key(i),label,subkind,state:'ACTIVE'});
       const site=(i,b,label,subkind)=>({kind:'SITE',id:key(i),parent_id:key(b),label,subkind,state:'ACTIVE',code:'PRIVATE_ID'});
       window.start=restricted=>{
         app.connect(null);
         app.connect({workspaces:[{tenant_id:key(8),scope_id:key(9),scope_kind:'TENANT',name:'বাণিজ্য'}],post:async op=>{
-          if(op==='catalog') return {status:200,body:{ops:{hierarchy:{kind:'read',outcome:'SUPPORTED'}}}};
+          const read={kind:'read',outcome:'SUPPORTED'};
+          if(op==='catalog') return {status:200,body:{ops:{hierarchy:read,...(window.delayed?{owner_board:read}:{})}}};
+          if(op==='owner_board'){
+            await new Promise(resolve=>window.ready=resolve);
+            const m=value=>({available:true,value});
+            return {status:200,body:{tenant_id:key(8),scope_id:key(9),business_id:null,site_id:null,
+              as_of:'2026-01-02T10:00:00Z',measures:{businesses:m(2),sites:m(3),active_sites:m(3),locations:m(0)}}};
+          }
           if(op!=='hierarchy'){unexpected.push(op);return {status:403}}
           return {status:200,body:{rows:[biz(1,'পদ্মা বেকারি','T01'),site(3,1,'পদ্মা উৎপাদন','FACTORY'),
             site(4,1,'পদ্মা বিক্রয় কেন্দ্র','SHOWROOM'),site(6,7,'অন্য শাখা','SHOP'),
@@ -43,6 +51,16 @@ with sync_playwright() as p:
     }""")
     chip=page.locator('button.ap-context')
     modal=page.locator('.ap-place-picker')
+    page.wait_for_function('!!window.ready')
+    chip.click()
+    modal.locator('input').fill('উত্তরা')
+    page.evaluate('window.delayed=false;ready()')
+    page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+    expect(modal.locator('input')).to_have_value('উত্তরা')
+    expect(modal.locator('input')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(page.locator('.ap-board-report time')).to_be_visible()
+    expect(chip).to_be_focused()
     labels=json.loads(Path('web/app-locales.json').read_text())['messages']
     for lang in ['BN','ENG_BNG','EN']:
         page.evaluate('lang=>front.setProfile(lang)',lang)

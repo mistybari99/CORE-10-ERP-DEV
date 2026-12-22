@@ -928,6 +928,7 @@ export function mountApp(root, options = {}) {
     const key={SHOP:'shop',SHOWROOM:'showroom',FACTORY:'factory',WAREHOUSE:'warehouse',BRANCH:'branch'}[site.kind];
     return key && typeof key==='string' ? t('ap.pick.'+key) : t('ap.site');
   };
+  let picker=null;
   function choosePlace(r) {
     if (!data || data.figures.hierarchy.kind==='error' || r.op) return;
     const heading=t('ap.pick.title');
@@ -981,7 +982,16 @@ export function mountApp(root, options = {}) {
       el('button',{type:'button',className:'ap-button',text:t('ap.pick.close'),onclick:close})),
       search,choice({level:'o'},t('ap.board.title'),null,r.level==='o'),results);
     render();
-    modal.addEventListener('close',()=>modal.remove(),{once:true});
+    const open=picker={modal,owner:data,session,address:location.hash,profile,redraw:false};
+    modal.addEventListener('close',()=>{
+      modal.remove();
+      if (picker!==open) return;
+      picker=null;
+      if (open.redraw && open.owner===data && open.session===session && open.address===location.hash) {
+        draw();
+        document.querySelector('header .ap-context')?.focus();
+      }
+    },{once:true});
     root.append(modal);
     modal.showModal();
     search.focus();
@@ -2838,6 +2848,16 @@ export function mountApp(root, options = {}) {
   }
   function draw() {
     if (!root) return;
+    // A response may finish behind the picker. Defer only for this exact view.
+    if (picker) {
+      if (picker.modal.open && picker.owner===data && picker.session===session &&
+          picker.address===location.hash && picker.profile===profile) {
+        picker.redraw=true;
+        return;
+      }
+      picker.modal.close();
+      picker=null;
+    }
     document.querySelector?.('header .ap-context')?.remove();
     document.querySelector?.('header .ap-find')?.remove();
     if (!session) { root.hidden = true; root.replaceChildren(); return; }
