@@ -13,7 +13,7 @@ import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
 import {activationPage,activationRead,activationWrite,activationReady} from './app-activation.js';
 import {placesRead,stageRead,stageWrite,stageReady,artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
-import {purchasePage,purchaseReady,requestOp,optionsOp,resultsOp} from './app-buying.js';
+import {productFinder,purchasePage,purchaseReady,requestOp,optionsOp,resultsOp} from './app-buying.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -2306,6 +2306,7 @@ export function mountApp(root, options = {}) {
         UUID.test(item.id) && UUID.test(item.base_uom_id) && publicName(item.label) && unitName(item.base_unit));
       if (!items.length) return null;
       const list = el('div');
+      const codes=itemBarcodes(rows);
       const add = el('button',{className:'ap-button ap-line-add',type:'button',text:t('ap.addItem')});
       let serial = 0;
       const refresh = () => {
@@ -2354,7 +2355,7 @@ export function mountApp(root, options = {}) {
           description.setAttribute('aria-invalid',String(!descWarning.hidden));
         };
         const remove = el('button',{className:'ap-line-remove',type:'button',text:t('ap.removeItem')});
-        const line = el('fieldset',{className:'ap-request-line'},el('legend'),field('item_id',product),
+        const line = el('fieldset',{className:'ap-request-line'},el('legend'),field('item_id',product),productFinder({el,t,latinDigits},product,qty,codes),
           el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
           field('qty',qty),warning,receiving ? null : [field('description',description),descWarning],
           name === 'receipt_lines' ? lotFields(key,product) : null, remove);
