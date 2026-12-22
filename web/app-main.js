@@ -388,13 +388,13 @@ export function screenCapability(catalog,row,ctx) {
   const report=REPORTS[row.id];
   if (report) return reportState(catalog,report)==='LIVE'
     ? operationCapability(catalog,report,{...ctx,scoped:true}) : 'BUILT_HELD';
+  if (row.id==='O14' && (catalog.approvalFailed || catalog.support===null)) return 'VERIFICATION_FAILED';
   const coverage=screenState(catalog,row);
   if (coverage==='DESIGN') return 'PLANNED';
   if (coverage==='BUILT') return 'BUILT_HELD';
   if (['O19','O28'].includes(row.id)) return 'READ_ONLY';
-  if (row.id==='O14' && catalog.approvalFailed) return 'VERIFICATION_FAILED';
   const states=screenOps(catalog,row).map(op=>operationCapability(catalog,op,{...ctx,pack:row.id.startsWith('P')}));
-  if (row.id==='O14' && catalog.approvalOverview) states.push('READ_ONLY');
+  if (row.id==='O14' && (catalog.approvalOverview || catalog.support)) states.push('READ_ONLY');
   return capabilitySummary(states);
 }
 
@@ -819,8 +819,7 @@ export function mountApp(root, options = {}) {
         const parts = {};
         for (const op of READS) parts[op] = catFail ? catFail : opState(catalog, op) === 'LIVE' ? await readPart(ws, op) : 'off';
         if (mine!==version) return;
-        const authority=await menuAuthority(ws,catalog,parts);
-        per.push({ ws, catalog, catFail, parts, authority });
+        per.push({ ws, catalog, catFail, parts });
       }
       if (mine !== version) return;
       // No company-level workspace: there is no access (review of #196, NIT 5). No catalog readable: the whole page could not be read.
@@ -832,7 +831,7 @@ export function mountApp(root, options = {}) {
         const read = per.filter(p => Array.isArray(p.parts.hierarchy?.rows));
         const hier = per.map(p => p.parts.hierarchy);
         data = { initial:new Map(per.map(p=>[p.ws.tenant_id,p.parts])), scopedReads:new Map(),
-          authorities:new Map(per.map(p=>[p.ws.tenant_id,p.authority])), reports:new Map(), actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
+          authorities:new Map(), reports:new Map(), actions:new Map(), markers:new Map(per.map(p => [p.ws.tenant_id,p.parts.status?.rows?.[0]])), lists: new Map(), asOf: new Date(), businesses: businessesOf(read.map(p => ({ workspace: p.ws, rows: p.parts.hierarchy.rows }))),
           parents:new Map(read.flatMap(p=>p.parts.hierarchy.rows.filter(x=>x?.kind==='BUSINESS')
             .map(x=>[p.ws.tenant_id+'/'+x.id,x.parent_id]))),
           catalogs: new Map(per.filter(p => p.catalog).map(p => [p.ws.tenant_id, p.catalog])),
@@ -1042,11 +1041,27 @@ export function mountApp(root, options = {}) {
     }
     const catalogs = b ? [data.catalogs.get(b.workspace.tenant_id)] : [...data.catalogs.values()];
     const workspaces=b ? [b.workspace] : session.workspaces.filter(ws=>ws.scope_kind==='TENANT');
+    // Only fetch menu facts when showing a directory. Opening a record or a
+    // held form directly must not probe permissions for unrelated operations.
+    const owner=data;
+    for (const ws of workspaces) {
+      const id=ws.tenant_id;
+      if (owner.authorities.has(id) || !synthetic(owner.markers.get(id),ws)) continue;
+      const requests=owner.pendingAuthorities ??= new Map();
+      if (!requests.has(id)) requests.set(id,menuAuthority(ws,owner.catalogs.get(id),owner.initial.get(id)));
+      void requests.get(id).then(answer=>{
+        if (owner!==data) return;
+        requests.delete(id);
+        owner.authorities.set(id,answer);
+        if (answer && listRoot.isConnected) updateBadges();
+      });
+    }
     const badge = rows => {
       const states=workspaces.map(ws=>capabilitySummary(rows.map(row=>capability(ws,row,r))));
       const state=states.every(x=>x===states[0]) ? states[0] :
         states.includes('VERIFICATION_FAILED') ? 'VERIFICATION_FAILED' : 'BUILT_HELD';
       const node=chip(state);
+      node.capabilityRows=rows;
       node.setAttribute('data-coverage',bestState(rows.flatMap(row=>catalogs.map(cat=>screenState(cat,row)))));
       return node;
     };
@@ -1074,9 +1089,13 @@ export function mountApp(root, options = {}) {
     if (r.hub) render('');
     const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
       el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), badge(rows))));
-    return el('div', { className: 'ap-browser' }, r.hub ? search : null,
+    function updateBadges() {
+      for (const node of listRoot.querySelectorAll('[data-coverage]')) node.replaceWith(badge(node.capabilityRows));
+    }
+    const listRoot=el('div', { className: 'ap-browser' }, r.hub ? search : null,
       !r.hub ? el('ul', { className: 'ap-tiles' }, entries) : null,
       r.level === 'b' && !packs ? link({ ...home, hub: 'PACKS' }, 'ap-button', t('ap.packs')) : null, r.hub ? list : null);
+    return listRoot;
   }
 
   function setupTypes(b) {

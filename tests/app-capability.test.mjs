@@ -88,3 +88,9 @@ with sync_playwright() as p:
     browser.close()
 `,JSON.stringify([ws,marker,catalog,grant])],{stdio:'inherit'});
 });
+
+test('Approval overview failure and validated support-only fallback override deployment inventory',()=>{
+  assert.equal(screen('O14',{}, {ops:{},approvalFailed:true}),'VERIFICATION_FAILED');
+  assert.equal(screen('O14',{}, {ops:{},support:null}),'VERIFICATION_FAILED');
+  assert.equal(screen('O14',{}, {ops:{},support:{current:null,versions:[],requests:[]}}),'READ_ONLY');
+});
