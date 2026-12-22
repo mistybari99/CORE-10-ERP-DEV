@@ -666,6 +666,19 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         expect(name).to_have_value('Synthetic offline supplier')
         expect(page.locator('#ap-input-role_key')).to_have_value('supplier')
         assert posts==before and not denied
+        suppliers='#/o/parties/B11/'+info['tenant']+'/f/parties'
+        page.goto(origin+'/'+suppliers)
+        supplier=page.locator('.ap-party a',has_text='Synthetic Wholesale Ltd')
+        supplier.click()
+        order=page.locator('.ap-supplier-step[href*="/f/b04_authorize_purchase/"]')
+        expect(order).to_be_visible()
+        assert page.locator('.ap-supplier-step').count()==5
+        layout('supplier-links')
+        ref=order.get_attribute('href').split('/')[-1]
+        order.click()
+        expect(page.locator('.ap-suppliers select')).to_have_value(ref)
+        page.goto(origin+'/#/o/buying/B17/'+info['tenant']+'/f/b04_authorize_purchase/'+info['items']['rice'])
+        expect(page.locator('.ap-suppliers select')).to_have_value('')
         for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
                         ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
                         ('buying/B16','b04_publish_rfq')]:

@@ -1952,6 +1952,16 @@ export function mountApp(root, options = {}) {
           ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
         ].filter(Boolean).join(' · '))));
+      if (r.op==='parties' && r.screen==='B11' && activeSuppliers([row]).length && publicName(row.name)) {
+        // Demand has no supplier field. Pass the reference only to held
+        // supplier pickers, never as qualification or authority to order.
+        const steps=[['B11','b04_approve_supplier_qualification'],['B16','b04_publish_rfq'],
+          ['B16','b04_record_supplier_quote'],['B17','b04_authorize_purchase'],['B19','b04_match_supplier_invoice']];
+        const links=steps.filter(([,op])=>opState(catalog,op)==='BUILT').map(([screen,op])=>
+          link({...r,hub:screen==='B11'?'PARTIES':'BUYING',screen,op},'ap-row ap-supplier-step',
+            el('span',{className:'ap-row-name',text:opLabel(op)}),chip('BUILT')));
+        if (links.length) page.push(el('div',{className:'ap-cards'},links));
+      }
       if (r.op === 'units' && row.kind === 'UNIT') {
         const related = rows.filter(rule => rule.kind === 'CONVERSION' && UUID.test(rule.id) &&
           (rule.from_uom_id === row.id || rule.to_uom_id === row.id));
@@ -2243,18 +2253,19 @@ export function mountApp(root, options = {}) {
     });
   }
 
-  function supplierField(b, name, title, id) {
+  function supplierField(b, name, title, id, record) {
     const host = el('div', { className:'ap-suppliers' });
     previewChoices(b, 'parties', host, rows => {
       const suppliers = activeSuppliers(rows).filter(row => publicName(row.name));
       if (!suppliers.length) return null;
+      const selected=suppliers.filter(row=>row.id===record).length===1 ? record : null;
       if (name === 'supplier_ids') {
         return el('div', { className:'ap-supplier-list', role:'group', 'aria-labelledby':id },
-          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id}), publicName(row.name))));
+          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id,checked:row.id===selected}), publicName(row.name))));
       }
       return el('select', { 'aria-labelledby':id, 'aria-required':'true' },
         el('option',{value:'',text:t('ap.choose')}),
-        suppliers.map(row => el('option', {value:row.id,text:publicName(row.name)})));
+        suppliers.map(row => el('option', {value:row.id,selected:row.id===selected,text:publicName(row.name)})));
     });
     return el('div', { className:'ap-field' }, el('div',{className:'ap-field-title'},
       el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
@@ -2359,7 +2370,7 @@ export function mountApp(root, options = {}) {
     return host;
   }
 
-  function previewField([name, type, group], b, index, site, screen, command) {
+  function previewField([name, type, group], b, index, site, screen, command, record) {
     const production = ['PB1','PB2','PB3'].includes(screen);
     const source = production && name === 'output_item_id' ? 'items'
       : screen === 'PB6' && name === 'customer_id' ? 'parties' : null;
@@ -2375,7 +2386,7 @@ export function mountApp(root, options = {}) {
     }
     if (['supplier_id','supplier_ids'].includes(name) && group === 1 &&
       ['ApproveSupplierQualification','RecordSupplierQuote','PublishRFQ','AuthorizePurchase','MatchSupplierInvoice'].includes(command))
-      return supplierField(b,name,title,id);
+      return supplierField(b,name,title,id,record);
     const attrs = { id, autocomplete: 'off', 'aria-required': group === 1 ? 'true' : null };
     let control;
     if (group === 0 && ['business_id','site_id'].includes(name)) {
@@ -2979,7 +2990,7 @@ export function mountApp(root, options = {}) {
         el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
     for (const [i, key] of (registry?.groups ?? []).entries()) {
-      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command)] : []);
+      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command, r.record)] : []);
       form.append(el('fieldset', {}, el('legend', { text: t('ux.formGroup.' + key) }),
         i === 0 ? el('p', { text: place }) : null, inputs.length ? inputs : i ? el('small', { text: t('ap.noneFields') }) : null));
     }
