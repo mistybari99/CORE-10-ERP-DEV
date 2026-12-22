@@ -2181,9 +2181,41 @@ export function mountApp(root, options = {}) {
       }));
       if (!matches.length) list.append(el('li', { text: t(empty) }));
     };
-    filter('');
-    return [...page, el('input', { type: 'search', className: 'ap-search', placeholder: hint,
-      'aria-label': hint, oninput: e => filter(e.target.value.trim().toLowerCase()) }), list];
+    // Keep the query only in this signed read's memory. A new session,
+    // refresh or replacement response starts with an empty search.
+    const remember=['items','units','barcodes','parties'].includes(r.op);
+    const address=routeHash(r);
+    const initial=remember && data.search?.part===part && data.search.address===address ? data.search.value : '';
+    const search=el('input',{type:'search',className:'ap-search',placeholder:hint,'aria-label':hint});
+    search.value=initial;
+    if (remember) search.autocomplete='off';
+    const saveSearch=()=>{
+      if (remember && data?.lists===cache) data.search=search.value ? {part,address,value:search.value} : null;
+    };
+    // Only carry a filter into a detail that the user actually opened.
+    if (remember) list.addEventListener('click',event=>{
+      if (event.target.closest('a[href]')) saveSearch();
+    });
+    search.addEventListener('input',()=>{
+      if (remember && data?.lists===cache) data.search=null;
+      filter(search.value.trim().toLowerCase());
+    });
+    if (codes || r.op==='barcodes') {
+      search.enterKeyHint='search';
+      search.addEventListener('keydown',event=>{
+        if (event.key!=='Enter' || event.isComposing || event.repeat || limited) return;
+        const code=latinDigits(search.value.trim());
+        if (!/^\d{1,160}$/.test(code)) return;
+        const hits=rows.filter(row=>codes ? codes.get(row.id)?.has(code) :
+          numericBarcode(row) && row.state==='ACTIVE' && row.code===code);
+        if (hits.length!==1 || !UUID.test(hits[0].id ?? '')) return;
+        event.preventDefault();
+        saveSearch();
+        go({...r,record:hits[0].id});
+      });
+    }
+    filter(initial.trim().toLowerCase());
+    return [...page,search,list];
   }
 
   // Held forms can inspect only the reads listed for this workspace.
@@ -2978,6 +3010,10 @@ export function mountApp(root, options = {}) {
     }
     root.hidden = false;
     const r = parseRoute(location.hash);
+    if (data?.search) {
+      const op=r.op ?? MENU.find(row=>row.id===r.screen)?.ops[0];
+      if (routeHash({...r,op,record:undefined})!==data.search.address) data.search=null;
+    }
     headerTools(r);
     let page, renderedWorkspace;
     if (!data && r.hub === 'MORE') page = [appBar(r,t('ap.nav.more'),{level:'o'}),account(),stateBlock()];
