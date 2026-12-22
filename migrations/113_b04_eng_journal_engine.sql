@@ -153,12 +153,13 @@ BEGIN
                      'original_journal_id', p_original_journal, 'lines', lines)::text, 'UTF8')), 'hex');
 
     -- idempotent replay on the effect slot
-    SELECT j.id, j.posting_basis_digest INTO old FROM fin.journal j
+    SELECT j.id, j.posted_at, j.posting_basis_digest INTO old FROM fin.journal j
      WHERE j.tenant_id = p_tenant AND j.entity_id = p_entity AND j.occurrence_id = p_occurrence AND j.effect_kind = p_effect_kind
        AND j.effect_slot = p_effect_slot;
     IF FOUND THEN
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-        IF old.posting_basis_digest = digest THEN RETURN old.id; END IF;
+        -- The formatted UTC year in the basis does not encode the era. Compare the instant too.
+        IF old.posted_at = p_posted_at AND old.posting_basis_digest = digest THEN RETURN old.id; END IF;
         RAISE EXCEPTION 'journal_effect_slot_conflict' USING ERRCODE='23505';
     END IF;
 
