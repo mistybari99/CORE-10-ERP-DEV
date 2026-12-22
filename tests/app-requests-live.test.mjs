@@ -37,6 +37,15 @@ def exercise(info,browser,count):
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
                 p.posts.append(op)
+                if op=='my_authority':
+                    # The Owner directory reads current action facts after navigation.
+                    # Permit only this read at this exact root, never a command envelope.
+                    body=req.post_data_json
+                    actions=body['input']['actions']
+                    assert body==dict(tenant_id=info['tenant'],scope_id=info['scope'],input=dict(actions=actions))
+                    assert isinstance(actions,list) and 1<=len(actions)<=64 and len(set(actions))==len(actions)
+                    assert all(isinstance(k,str) and k.isascii() and k.isalnum() for k in actions)
+                    return route.continue_()
                 if unverified and op=='status':
                     response=route.fetch()
                     body=response.json()
