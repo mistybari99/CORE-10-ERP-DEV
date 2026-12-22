@@ -185,6 +185,8 @@ await test('EJ-05',async(o,ok)=>{
   const d=await nw(()=>post({o:O1,lines:pair(ACASH,AREV,'100.50',{s:SA2})}));ok(d.out==='23505:journal_effect_slot_conflict'&&empty(d.changed),'changed site, same slot: 23505');
   const e=await nw(()=>post({o:O1,slot:'s2',lines:pair(ACASH,AREV,'100.50')}));o.other_slot=e.out;
   ok(/^[0-9a-f-]{36}$/.test(e.out)&&e.out!==J1&&same(e.changed,{'fin.journal':1,'fin.journal_line':2}),'the same lines in another slot: another journal');
+  const era=await nw(()=>post({o:O1,at:'2026-01-10 10:00:00+00 BC',lines:pair(ACASH,AREV,'100.50')}));
+  ok(era.out==='23505:journal_effect_slot_conflict'&&empty(era.changed),'different UTC era cannot replay the same slot');
   // two concurrent callers of the same request: one journal (advisory lock on the slot, then replay)
   const o2=await occ();const both=await Promise.all([post({o:o2,slot:'race',lines:pair(ACASH,AREV,'7')}),post({o:o2,slot:'race',lines:pair(ACASH,AREV,'7')})]);
   o.race=both;ok(both[0]===both[1],'two concurrent identical requests return the same journal');
