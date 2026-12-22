@@ -5011,7 +5011,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.request_effect_approval",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5082,7 +5082,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.publish_budget",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5162,7 +5162,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.request_effect_approval",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5233,7 +5233,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.reserve_headroom",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5367,7 +5367,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.request_effect_approval",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5442,7 +5442,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.publish_credit_policy",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5670,7 +5670,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.request_action",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5727,7 +5727,7 @@
     }
    ],
    "fields": [],
-   "database_function": null,
+   "database_function": "api.define_fiscal_period",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5785,7 +5785,7 @@
      "sent": true
     }
    ],
-   "database_function": null,
+   "database_function": "api.request_action",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5838,7 +5838,7 @@
     }
    ],
    "fields": [],
-   "database_function": null,
+   "database_function": "api.publish_chart_of_accounts",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
