@@ -19,6 +19,8 @@ def exercise(upgrade):
             chain = Path(tmp) / 'chain'
             chain.mkdir()
             for path in sorted(Path('migrations').glob('*.sql')):
+                if int(path.name[:3]) > 113:
+                    break
                 (chain / path.name).write_bytes(path.read_bytes())
                 if upgrade and path.name.startswith('112_'):
                     psql(run_pg.migration_sql(chain), db=db)

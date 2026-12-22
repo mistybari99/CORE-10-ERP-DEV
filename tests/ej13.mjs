@@ -1,4 +1,5 @@
 // Disposable cluster only, launched by tests/ej13.py. No public journal command.
+import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {moneyFixtures, ROUTE_MEMBERS} from '../ui/tests/lib-ui-money.mjs';
@@ -64,6 +65,19 @@ try {
         return id; // postgres.js issues real COMMIT only after this callback returns
       });
     }
+    // Independent context check. Roll back this probe so the two real COMMITs
+    // below each exercise fresh inserts and the default deferred timing.
+    const probe=new Error('discard context probe');
+    await assert.rejects(H.as('owner',async tx=>{
+      const foreign=randomUUID();
+      await tx`SELECT set_config('c10.aud_tenant',${foreign},true)`;
+      await tx`SELECT api.ej13_fixture(false)`;
+      await tx`SET CONSTRAINTS ALL IMMEDIATE`;
+      const [{restored}]=await tx`SELECT current_setting('c10.aud_tenant') AS restored`;
+      assert.equal(restored,foreign);
+      throw probe;
+    }),e=>e===probe);
+    assert.equal((await admin`SELECT id FROM fin.journal`).length,0);
     const good=await commit(false);
     assert.deepEqual({...await read(good)},{n:2,balanced:true});
     const before=await H.census();
