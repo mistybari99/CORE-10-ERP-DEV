@@ -36,6 +36,11 @@ def exercise(info,browser,count):
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
                 p.posts.append(op)
+                if op=='my_authority':
+                    body=req.post_data_json
+                    assert set(body)=={'tenant_id','scope_id','input'} and body['tenant_id']==info['tenant']
+                    assert body['input'] in [dict(actions=[key]) for key in ['RegisterParty']]
+                    return route.continue_()
                 if op in ['catalog','status','hierarchy','reviews','my_requests','parties'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
@@ -82,6 +87,13 @@ def exercise(info,browser,count):
         p.close()
     assert count()==before
 
+    for lang in ('BN','ENG_BNG','EN'):
+        p=open_page('viewer',lang)
+        p.goto(base+'register_party')
+        expect(p.locator('.ap-sheet [role=alert]')).to_be_visible()
+        expect(p.locator('.ap-sheet form,.ap-sheet button[type=submit]')).to_have_count(0)
+        assert not p.writes and count()==before
+        p.close()
     p=open_page('owner','EN')
     p.goto(base+'register_party')
     p.fill('#ap-input-party_name','Synthetic Transport Co')
