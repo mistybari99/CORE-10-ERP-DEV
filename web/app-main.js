@@ -947,9 +947,13 @@ export function mountApp(root, options = {}) {
   let picker=null;
   function choosePlace(r) {
     if (!data || data.figures.hierarchy.kind==='error' || r.op) return;
+    // A native close event is queued. Rapid re-entry can precede it.
+    if (picker?.modal.open) return;
+    const redraw=picker?.redraw ?? false;
+    picker?.modal.remove();
     const heading=t('ap.pick.title');
     const modal=el('dialog',{className:'ap-place-picker','aria-label':heading});
-    const close=()=>modal.close();
+    const close=()=>{ modal.close(); modal.remove(); };
     modal.addEventListener('keydown',e=>{ if (e.key==='Escape') { e.preventDefault(); close(); } });
     const results=el('div',{className:'ap-place-results'});
     const search=el('input',{type:'search',className:'ap-search',placeholder:t('ap.pick.search'),
@@ -998,7 +1002,7 @@ export function mountApp(root, options = {}) {
       el('button',{type:'button',className:'ap-button',text:t('ap.pick.close'),onclick:close})),
       search,choice({level:'o'},t('ap.board.title'),null,r.level==='o'),results);
     render();
-    const open=picker={modal,owner:data,session,address:location.hash,profile,redraw:false};
+    const open=picker={modal,owner:data,session,address:location.hash,profile,redraw};
     modal.addEventListener('close',()=>{
       modal.remove();
       if (picker!==open) return;

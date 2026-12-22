@@ -61,6 +61,16 @@ with sync_playwright() as p:
     page.keyboard.press('Escape')
     expect(page.locator('.ap-board-report time')).to_be_visible()
     expect(chip).to_be_focused()
+    # Reopen synchronously before the queued native close event can fire.
+    chip.evaluate('''button=>{
+      button.click();
+      document.querySelector('.ap-place-picker').close();
+      button.click();
+      if(document.querySelectorAll('.ap-place-picker').length!==1) throw Error('duplicate picker');
+    }''')
+    expect(modal.locator('input')).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(chip).to_be_focused()
     labels=json.loads(Path('web/app-locales.json').read_text())['messages']
     for lang in ['BN','ENG_BNG','EN']:
         page.evaluate('lang=>front.setProfile(lang)',lang)
