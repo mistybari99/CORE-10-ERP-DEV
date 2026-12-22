@@ -795,6 +795,24 @@ export function mountApp(root, options = {}) {
       return {rows,now};
     } catch(e) { return failureOf(e); }
   }
+  const masterOps=new Set(['register_item','register_party','publish_conversion','register_barcode']);
+  // A list or a deep link is never proof of write permission. Read just the
+  // relevant fact, in this session and scope, even if the menu was bypassed.
+  async function masterAuthority(ws,catalog,op) {
+    const action=catalog.ops?.[op]?.action;
+    if (!action || catalog.ops?.my_authority?.kind!=='read' || opState(catalog,'my_authority')!=='LIVE')
+      return {failed:403};
+    try {
+      let now;
+      const result=await read(ws,'my_authority',{actions:[action]},date=>{
+        const stamp=Date.parse(date), received=performance.now();
+        if (Number.isFinite(stamp)) now=()=>stamp+performance.now()-received;
+      });
+      if (!Array.isArray(result.rows) || result.rows.length!==1 || result.rows[0]?.action_key!==action)
+        return {failed:200};
+      return {rows:result.rows,now};
+    } catch(e) { return failureOf(e); }
+  }
   function context(ws,r) {
     const key=[ws.tenant_id,ws.scope_id].join('/')+'/';
     const reads={...data.initial.get(ws.tenant_id)};
@@ -1308,6 +1326,34 @@ export function mountApp(root, options = {}) {
     }));
     return panel;
   }
+  function masterButton(ws,catalog,op,base,readOp) {
+    const marker=data.markers.get(ws.tenant_id);
+    const preview=()=>link({...base,op},'ap-button ap-add ap-preview','ⓘ',
+      el('span',{className:'ap-sr',text:opLabel(op)}));
+    if (!synthetic(marker,ws) || opState(catalog,op)!=='LIVE') return preview();
+    const owner=data;
+    const key=JSON.stringify([ws.tenant_id,ws.scope_id,base.business,base.site,op]);
+    const facts=owner.masterFacts ??= new Map();
+    if (!facts.has(key)) {
+      facts.set(key,null);
+      void masterAuthority(ws,catalog,op).then(result=>{
+        if (owner!==data) return;
+        facts.set(key,result);
+        const current=parseRoute(location.hash);
+        if (current.screen===base.screen && !current.op && current.business===base.business && current.site===base.site) draw();
+      });
+    }
+    const authority=facts.get(key);
+    if (!authority) return el('span',{role:'status',text:t('ap.loading')});
+    const ctx=context(ws,base);
+    const state=operationCapability(catalog,op,{...ctx,authority});
+    const part=ctx.reads[readOp];
+    if (state==='VERIFICATION_FAILED' || (part?.failed!==undefined && part.failed!==403))
+      return failNote({failed:authority.failed??part?.failed??200},true,op);
+    if (!Array.isArray(part?.rows)) return null;
+    if (state!=='OPERATIONAL') return chip('READ_ONLY');
+    return link({...base,op},'ap-button ap-add','+',el('span',{className:'ap-sr',text:opLabel(op)}));
+  }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -1350,7 +1396,10 @@ export function mountApp(root, options = {}) {
         const primary = addOp && shown.includes(addOp) ? addOp : null;
         const toolbar = el('div',{className:'ap-tools'}, b ? null : el('strong',{text:displayName(ws.name)}));
         firstToolbar ??= toolbar;
-        if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
+        if (masterOps.has(primary)) {
+          const button=masterButton(ws,catalog,primary,base,readOp);
+          if (button) toolbar.append(button);
+        } else if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
         if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
         const extras = shown.filter(op => op !== readOp && op !== primary);
@@ -2168,8 +2217,13 @@ export function mountApp(root, options = {}) {
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
-        : r.op === 'define_attribute' ? [...plan.reads,'status'] : plan.reads;
+        : r.op === 'define_attribute' ? [...plan.reads,'status'] : [...plan.reads];
+      if (masterOps.has(r.op)) reads.push('my_authority');
       void Promise.all(reads.map(async op => {
+        if (op==='my_authority' && masterOps.has(r.op)) {
+          pending.authority=await masterAuthority(ws,catalog,r.op);
+          return [op,pending.authority];
+        }
         if (op === 'my_authority') {
           if (catalog.ops?.[op]?.kind !== 'read' || opState(catalog,op) !== 'LIVE') return [op,{failed:403}];
           try {
@@ -2190,7 +2244,7 @@ export function mountApp(root, options = {}) {
       })).then(parts => {
         if (current !== data || cache.get(key) !== pending) return;
         const failure = parts.find(([,answer]) => 'failed' in answer);
-        cache.set(key,{ serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
+        cache.set(key,{ authority:pending.authority,serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
         if (active()) draw();
       });
     }
@@ -2204,7 +2258,18 @@ export function mountApp(root, options = {}) {
     if (!entry || entry.loading || entry.attempt?.busy) return wrap(el('p', { text:t('ap.loading') }));
     if (entry.error) return wrap(failNote(entry.error,true));
     if (r.op==='define_attribute' && !synthetic(entry.rows.status?.[0],ws)) return wrap(el('p',{text:t('ap.denied')}));
-    const permission = entry.rows.my_authority?.[0];
+    function masterState() {
+      const ctx=context(ws,r);
+      for (const source of plan.reads) if (entry.rows[source]) ctx.reads[source]={rows:entry.rows[source]};
+      return operationCapability(catalog,r.op,{...ctx,authority:entry.authority});
+    }
+    if (masterOps.has(r.op) && !entry.attempt.done) {
+      const state=masterState();
+      if (state!=='OPERATIONAL') return wrap(el('section',{className:'ap-card'},chip(state),
+        el('p',{role:'alert',text:t(entry.authority?.rows?.[0]?.allowed===false?'ap.noMasterWrite':'ap.denied')}),
+        el('button',{type:'button',className:'ap-button',text:t('ap.again'),onclick:refresh})));
+    }
+    const permission = !masterOps.has(r.op) && entry.rows.my_authority?.[0];
     if (permission && (!permission.allowed || permission.fact !== 'ROOT_ALLOW_FACT')) return wrap(el('section',{className:'ap-card'},
       el('h3',{text:t('ws.outcome.NOT_ALLOWED')}),
       el('p',{role:'alert',text:permission.allowed ? t('ap.rootRequired') : label('ws.fact.'+permission.fact,t('ap.denied'))}),
@@ -2289,7 +2354,10 @@ export function mountApp(root, options = {}) {
           ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');
     };
     return wrap(actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
-      localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => session.post(op,body), state:entry.attempt, place, groups:registry.groups,
+      localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => {
+        if (current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL')) return null;
+        return session.post(op,body);
+      }, state:entry.attempt, place, groups:registry.groups,
       attempts, finished:attached => {
         if (current !== data) return;
         if (!entry.attempt.done) {
