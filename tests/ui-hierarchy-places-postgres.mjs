@@ -23,7 +23,7 @@
 //   HP-T08 stale direct site request: after a site's registry scope ends, the Owner's request at that site scope is refused and the site
 //          leaves the root list (no stale access after a context change).
 //   HP-T09 reading writes nothing: the table census is unchanged by every call above and below (Owner reads and refusals), so no command
-//          receipt, audit row or grant is created.
+//          receipt, audit row or grant is created. (A READ ONLY transaction cannot prove it: api.bind_subject itself records the binding.)
 //   HP-T10 row rules of the private builder api._hp_rows (the part a future staff predicate will use): a readable site alone has
 //          parent_id NULL and no business row; with its business disclosable the business comes back context-only; a disclosable business
 //          that is not the parent of a returned site is not shown; a readable business does not add its sites; a sibling is never added;
@@ -54,7 +54,7 @@ let ok = false;
 try {
     const {A, B, C, D, E} = await setup({A: ['maker', 'builder', 'staff', 'sitestaff', 'oldstaff', 'nogrant'], B: ['bmember'], C: [], D: ['maker'], E: []});
     await H.normalMode();
-    for (const a of ['ProvisionLegalEntity', 'ProvisionBusiness', 'CreateSite']) await A.grant('builder', a);
+    for (const a of ['ProvisionLegalEntity', 'ProvisionBusiness', 'CreateSite', 'ConfigureLocation']) await A.grant('builder', a);
     await A.grant('staff', 'RegisterParty');
     const base = {tenant_id: A.T, scope_id: A.R};
     const {PROFILE} = await H.profileCatalog(A, 'hp381');
@@ -73,11 +73,14 @@ try {
     const s1b = await site(biz1, 'Synthetic Warehouse', 'WAREHOUSE', 'S1B');
     const s1c = await site(biz1, 'Synthetic Old Branch', 'BRANCH', 'S1C');
     const s2a = await site(biz2, 'Synthetic Showroom', 'SHOWROOM', 'S2A');
+    const loc = (await as('builder', tx => tx`SELECT * FROM api.configure_location(${S('builder')}, ${A.T}::uuid, ${A.R}::uuid, ${s1a.site_id}::uuid, NULL::uuid,
+        'SHELF-1', 'SHELF', NULL::uuid, ${now(-20)}::timestamptz, ${key('loc')})`))[0];
+    await sleep(100);
     const scopeOf = async (kind, col, id) => (await admin.unsafe(`SELECT id FROM iam.scope_registry WHERE tenant_id=$1 AND scope_kind=$2 AND ${col}=$3`, [A.T, kind, id]))[0].id;
     const sc = {b1: await scopeOf('BUSINESS', 'business_id', biz1.business_id), b2: await scopeOf('BUSINESS', 'business_id', biz2.business_id),
                 s1a: await scopeOf('SITE', 'site_id', s1a.site_id), s1b: await scopeOf('SITE', 'site_id', s1b.site_id),
                 s1c: await scopeOf('SITE', 'site_id', s1c.site_id), s2a: await scopeOf('SITE', 'site_id', s2a.site_id),
-                ent: await scopeOf('ENTITY', 'entity_id', ent.entity_id)};
+                ent: await scopeOf('ENTITY', 'entity_id', ent.entity_id), loc: loc.location_scope_id};
     // writer grants at exactly one SITE (fixture rows, as tests/h2112-owner-reads-postgres.mjs writes them): current, expired, revoked
     const siteGrant = (m, action, vt = null, rv = null) => admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,
         scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect) VALUES (${crypto.randomUUID()},${A.T},1,${A.vf},${A.vf},${m},${action},
@@ -100,17 +103,21 @@ try {
             p.prosecdef AS d FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
             WHERE n.nspname='api' AND p.proname IN ('ui_hierarchy_places','_hp_rows','_hp_owner')`).map(r => [r.f, r]));
         o.functions = f;
-        ok(f.ui_hierarchy_places?.owner === 'c10_definer' && f.ui_hierarchy_places.d === true && f.ui_hierarchy_places.acl.includes('c10_app_writer=X/'),
+        ok(f.ui_hierarchy_places?.owner === 'c10_definer' && f.ui_hierarchy_places.d === true
+           && f.ui_hierarchy_places.acl === '{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}',
            'the read is SECURITY DEFINER, owned by c10_definer, executable by c10_app_writer');
         ok(['_hp_rows', '_hp_owner'].every(k => f[k]?.owner === 'c10_definer' && f[k].d === false && f[k].acl === '{c10_definer=X/c10_definer}'),
            'the two helpers run as invoker and only c10_definer may execute them');
-        o.app_rows = await refusal(() => w.begin(tx => tx`SELECT * FROM api._hp_rows(${A.T}::uuid, ${[sc.s1a]}::uuid[], ${[]}::uuid[])`));
+        o.app_rows = await refusal(() => w.begin(tx => tx`SELECT * FROM api._hp_rows(${A.T}::uuid, ${[sc.s1a]}::uuid[], ${[]}::uuid[], 10)`));
         o.app_owner = await refusal(() => w.begin(tx => tx`SELECT api._hp_owner(${S('maker')}, ${A.T}::uuid)`));
         ok(o.app_rows.startsWith('42501:') && o.app_owner.startsWith('42501:'), 'c10_app_writer may not call the helpers directly');
         o.unbound = await refusal(() => w.begin(tx => tx`SELECT api.ui_hierarchy_places(${S('maker')}, ${A.T}::uuid, ${A.R}::uuid)`));
         ok(o.unbound.startsWith('42501:'), 'without a bound signed subject the read is refused');
         o.h074 = await refusal(() => as('builder', tx => tx`SELECT * FROM api.ui_business_hierarchy(${S('builder')}, ${A.T}::uuid, ${A.R}::uuid)`));
         ok(o.h074 === 'OK', '074 api.ui_business_hierarchy still admits a hierarchy writer (unchanged)');
+        o.ctx_after = await as('maker', async tx => { await tx`SELECT set_config('c10.aud_tenant', 'caller-ctx', true)`;
+            await tx`SELECT api.ui_hierarchy_places(${S('maker')}, ${A.T}::uuid, ${A.R}::uuid)`; return (await tx`SELECT current_setting('c10.aud_tenant', true) AS c`)[0].c; });
+        ok(o.ctx_after === 'caller-ctx', 'the audit tenant context is restored after a successful read');
     });
 
     await test('HP-T02', async (o, ok) => {
@@ -166,8 +173,9 @@ try {
         o.b_scope_on_b_from_a_site = await tryPlaces('maker', B.T, sc.s1a);
         o.unknown = await tryPlaces('maker', A.T, crypto.randomUUID());
         o.entity = await tryPlaces('maker', A.T, sc.ent);
+        o.location = await tryPlaces('maker', A.T, sc.loc);
         o.site_id_not_scope = await tryPlaces('maker', A.T, s1a.site_id);
-        ok(Object.values(o).every(v => v === HELD), 'cross-tenant, unknown, ENTITY and non-registry ids: all the same 42501 refusal');
+        ok(!!sc.loc && Object.values(o).every(v => v === HELD), 'cross-tenant, unknown, ENTITY, LOCATION and non-registry ids: all the same 42501 refusal');
     });
 
     await test('HP-T07', async (o, ok) => {
@@ -194,7 +202,7 @@ try {
     });
 
     await test('HP-T10', async (o, ok) => {
-        const rows = (rd, cx) => admin`SELECT kind, id, parent_id, context_only FROM api._hp_rows(${A.T}::uuid, ${rd}::uuid[], ${cx}::uuid[])`;
+        const rows = (rd, cx, lim = 50) => admin`SELECT kind, id, parent_id, context_only FROM api._hp_rows(${A.T}::uuid, ${rd}::uuid[], ${cx}::uuid[], ${lim}::integer)`;
         const lbl = rs => rs.map(r => `${r.kind}:${r.id === biz1.business_id ? 'b1' : r.id === biz2.business_id ? 'b2' : r.id === s1a.site_id ? 's1a'
             : r.id === s1b.site_id ? 's1b' : r.id === s2a.site_id ? 's2a' : r.id}${r.context_only ? ':ctx' : ''}:${r.parent_id === biz1.business_id ? 'p1' : r.parent_id ?? '-'}`);
         o.site_alone = lbl(await rows([sc.s1a], []));
@@ -205,7 +213,9 @@ try {
         ok(JSON.stringify(o.foreign_ctx) === JSON.stringify(['SITE:s1a:-']), 'a disclosable business that is not the parent is not shown');
         o.biz_only = lbl(await rows([sc.b1], []));
         ok(JSON.stringify(o.biz_only) === JSON.stringify(['BUSINESS:b1:-']), 'a readable business does not add its sites');
-        o.other_tenant = (await admin`SELECT count(*)::int AS n FROM api._hp_rows(${B.T}::uuid, ${[sc.b1, sc.s1a]}::uuid[], ${[sc.b1]}::uuid[])`)[0].n;
+        o.limit = (await rows([sc.b1, sc.s1a, sc.s1b], [], 2)).length;
+        ok(o.limit === 2, 'the row cap is applied inside the builder');
+        o.other_tenant = (await admin`SELECT count(*)::int AS n FROM api._hp_rows(${B.T}::uuid, ${[sc.b1, sc.s1a]}::uuid[], ${[sc.b1]}::uuid[], 50)`)[0].n;
         ok(o.other_tenant === 0, 'scope ids of another tenant return nothing');
     });
 

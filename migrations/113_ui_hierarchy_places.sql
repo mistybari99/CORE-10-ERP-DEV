@@ -66,31 +66,44 @@ ALTER FUNCTION api._hp_owner(text, uuid) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api._hp_owner(text, uuid) TO c10_definer;
 
 -- Rows for an already authorized set of scopes. p_read: registry scope ids the caller may navigate to (BUSINESS or SITE; others ignored).
--- p_context: BUSINESS registry scope ids whose name may be shown as the parent of a returned site. Private: not executable by the app role.
-CREATE FUNCTION api._hp_rows(p_tenant uuid, p_read uuid[], p_context uuid[])
+-- p_context: BUSINESS registry scope ids whose name may be shown as the parent of a returned site. p_limit: at most this many rows (1..1000).
+-- Private: not executable by the app role.
+-- Currency is decided in one pass (review N-1 of #389, query cost): a BUSINESS scope is current when it is its business's current scope
+-- (012 org.current_business_scope: ACTIVE tenant with a current root, current ENTITY scope, ACTIVE business, current period), one call per
+-- requested business scope; a SITE scope is current when its registry period is current and its (entity, business) has a current BUSINESS
+-- scope. That is exactly the chain 051 iam.scope_chain proves for BUSINESS and SITE, without one plpgsql call per row.
+CREATE FUNCTION api._hp_rows(p_tenant uuid, p_read uuid[], p_context uuid[], p_limit integer)
 RETURNS TABLE (kind text, id uuid, scope_id uuid, parent_id uuid, label text, subkind text, state text, effective_from timestamptz, context_only boolean)
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE at timestamptz := statement_timestamp();
 BEGIN
-    IF p_tenant IS NULL THEN RETURN; END IF;
+    IF p_tenant IS NULL OR p_limit IS NULL OR p_limit < 1 OR p_limit > 1000 THEN RETURN; END IF;
     RETURN QUERY
-      WITH cur AS (   -- current registry scopes of this tenant, whole chain current (051), restricted to BUSINESS and SITE
-             SELECT r.* FROM iam.scope_registry r
-              WHERE r.tenant_id=p_tenant AND r.scope_kind IN ('BUSINESS','SITE') AND r.valid_from<=at AND (r.valid_to IS NULL OR at<r.valid_to)
-                AND (r.id = ANY(coalesce(p_read, '{}'::uuid[])) OR r.id = ANY(coalesce(p_context, '{}'::uuid[])))
-                AND EXISTS (SELECT FROM iam.scope_chain(p_tenant, r.id))),
-           nb AS (SELECT c.* FROM cur c WHERE c.scope_kind='BUSINESS' AND c.id = ANY(coalesce(p_read, '{}'::uuid[]))),
-           ns AS (SELECT c.* FROM cur c WHERE c.scope_kind='SITE' AND c.id = ANY(coalesce(p_read, '{}'::uuid[]))),
-           cb AS (SELECT c.* FROM cur c WHERE c.scope_kind='BUSINESS' AND c.id = ANY(coalesce(p_context, '{}'::uuid[]))
-                     AND NOT EXISTS (SELECT FROM nb WHERE nb.business_id=c.business_id)
-                     AND EXISTS (SELECT FROM ns WHERE ns.business_id=c.business_id)),
+      WITH req AS (SELECT DISTINCT x.sid, x.ctx FROM (SELECT u AS sid, false AS ctx FROM unnest(coalesce(p_read, '{}'::uuid[])) u
+                                                  UNION ALL SELECT u, true FROM unnest(coalesce(p_context, '{}'::uuid[])) u) x WHERE x.sid IS NOT NULL),
+           reg AS (SELECT r.*, q.ctx FROM req q JOIN iam.scope_registry r ON r.tenant_id=p_tenant AND r.id=q.sid
+                    WHERE r.scope_kind IN ('BUSINESS','SITE') AND r.valid_from<=at AND (r.valid_to IS NULL OR at<r.valid_to)),
+           curb AS MATERIALIZED (   -- current BUSINESS scopes among the requested ones and the parents of the requested sites
+             SELECT DISTINCT r.id, r.entity_id, r.business_id FROM iam.scope_registry r
+              WHERE r.tenant_id=p_tenant AND r.scope_kind='BUSINESS'
+                AND (r.entity_id, r.business_id) IN (SELECT g.entity_id, g.business_id FROM reg g)
+                AND r.id = org.current_business_scope(p_tenant, r.entity_id, r.business_id)),
+           nb AS (SELECT g.* FROM reg g JOIN curb c ON c.id=g.id WHERE g.scope_kind='BUSINESS' AND NOT g.ctx),
+           ns AS (SELECT g.* FROM reg g WHERE g.scope_kind='SITE' AND NOT g.ctx
+                     AND EXISTS (SELECT FROM curb c WHERE (c.entity_id, c.business_id)=(g.entity_id, g.business_id))),
+           cb AS (SELECT g.* FROM reg g JOIN curb c ON c.id=g.id WHERE g.scope_kind='BUSINESS' AND g.ctx
+                     AND NOT EXISTS (SELECT FROM nb WHERE nb.business_id=g.business_id)
+                     AND EXISTS (SELECT FROM ns WHERE ns.business_id=g.business_id)),
+           first_from AS (SELECT x.business_id, min(x.valid_from) AS ef FROM iam.scope_registry x
+                           WHERE x.tenant_id=p_tenant AND x.scope_kind='BUSINESS' AND x.business_id IN (SELECT nb.business_id FROM nb)
+                           GROUP BY x.business_id),
            out AS (
-             SELECT 'BUSINESS'::text AS k, b.id AS i, r.id AS sc, NULL::uuid AS par, b.name::text AS lbl,
-                    (SELECT v.profile_key FROM pro.profile_version v WHERE v.id=b.profile_version_id)::text AS sub, b.state::text AS st,
-                    (SELECT min(x.valid_from) FROM iam.scope_registry x WHERE x.tenant_id=p_tenant AND x.scope_kind='BUSINESS' AND x.business_id=b.id) AS ef,
-                    false AS ctx, 0 AS lvl
+             SELECT 'BUSINESS'::text AS k, b.id AS i, r.id AS sc, NULL::uuid AS par, b.name::text AS lbl, v.profile_key::text AS sub,
+                    b.state::text AS st, f.ef AS ef, false AS ctx, 0 AS lvl
                FROM nb r JOIN org.business b ON b.tenant_id=p_tenant AND b.id=r.business_id
+               LEFT JOIN pro.profile_version v ON v.id=b.profile_version_id
+               LEFT JOIN first_from f ON f.business_id=b.id
              UNION ALL
              SELECT 'BUSINESS', b.id, NULL::uuid, NULL::uuid, b.name::text, NULL::text, NULL::text, NULL::timestamptz, true, 0
                FROM cb r JOIN org.business b ON b.tenant_id=p_tenant AND b.id=r.business_id
@@ -102,11 +115,11 @@ BEGIN
                     CASE l.kind WHEN 'PAUSE' THEN 'PAUSED' WHEN 'CLOSE' THEN 'CLOSED' ELSE 'ACTIVE' END, s.effective_from, false, 1
                FROM ns r JOIN org.site s ON s.tenant_id=p_tenant AND s.id=r.site_id AND s.business_id=r.business_id
                LEFT JOIN LATERAL (SELECT x.kind FROM org.site_lifecycle x WHERE x.tenant_id=p_tenant AND x.site_id=s.id ORDER BY x.seq DESC LIMIT 1) l ON true)
-      SELECT o.k, o.i, o.sc, o.par, o.lbl, o.sub, o.st, o.ef, o.ctx FROM out o ORDER BY o.lvl, o.lbl COLLATE "C", o.i;
+      SELECT o.k, o.i, o.sc, o.par, o.lbl, o.sub, o.st, o.ef, o.ctx FROM out o ORDER BY o.lvl, o.lbl COLLATE "C", o.i LIMIT p_limit;
 END $$;
-REVOKE ALL ON FUNCTION api._hp_rows(uuid, uuid[], uuid[]) FROM PUBLIC;
-ALTER FUNCTION api._hp_rows(uuid, uuid[], uuid[]) OWNER TO c10_definer;
-GRANT EXECUTE ON FUNCTION api._hp_rows(uuid, uuid[], uuid[]) TO c10_definer;
+REVOKE ALL ON FUNCTION api._hp_rows(uuid, uuid[], uuid[], integer) FROM PUBLIC;
+ALTER FUNCTION api._hp_rows(uuid, uuid[], uuid[], integer) OWNER TO c10_definer;
+GRANT EXECUTE ON FUNCTION api._hp_rows(uuid, uuid[], uuid[], integer) TO c10_definer;
 
 CREATE FUNCTION api.ui_hierarchy_places(p_subject text, p_tenant uuid, p_scope uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -135,18 +148,20 @@ BEGIN
         rd := ARRAY[s.id];
         cx := ARRAY(SELECT c.scope_id FROM iam.scope_chain(p_tenant, p_scope) c WHERE c.scope_kind='BUSINESS');
     END IF;
-    SELECT count(*)::integer, coalesce(jsonb_agg(jsonb_build_object('kind', q.kind, 'id', q.id, 'scope_id', q.scope_id, 'parent_id', q.parent_id,
+    -- 501 rows asked, at most 500 returned: complete only when nothing was cut (review N-3); one call of the row builder
+    SELECT coalesce(max(q.total), 0)::integer,
+           coalesce(jsonb_agg(jsonb_build_object('kind', q.kind, 'id', q.id, 'scope_id', q.scope_id, 'parent_id', q.parent_id,
                'label', q.label, 'subkind', q.subkind, 'state', q.state,
                'effective_from', to_char(q.effective_from AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'context_only', q.context_only)
-               ORDER BY q.o), '[]'::jsonb)
+               ORDER BY q.o) FILTER (WHERE q.o <= 500), '[]'::jsonb)
       INTO n, body
-      FROM (SELECT h.* FROM api._hp_rows(p_tenant, rd, cx) WITH ORDINALITY h(kind, id, scope_id, parent_id, label, subkind, state, effective_from,
-                                                                       context_only, o)
-             ORDER BY h.o LIMIT 500) q;
+      FROM (SELECT h.*, count(*) OVER () AS total
+              FROM api._hp_rows(p_tenant, rd, cx, 501) WITH ORDINALITY h(kind, id, scope_id, parent_id, label, subkind, state, effective_from,
+                                                                          context_only, o)) q;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN jsonb_build_object('tenant_id', p_tenant, 'scope_id', p_scope,
                               'as_of', to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-                              'complete', full_list AND n < 500, 'rows', body);
+                              'complete', full_list AND n <= 500, 'rows', body);
 END $$;
 ALTER FUNCTION api.ui_hierarchy_places(text, uuid, uuid) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api.ui_hierarchy_places(text, uuid, uuid) FROM PUBLIC;
