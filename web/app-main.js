@@ -242,6 +242,22 @@ const DESIGN_TASKS = {
 };
 const designsFor = screen => (DESIGN_TASKS[screen] ?? '').split(' ').filter(Boolean);
 const HUB_IDS = new Set(['MORE', 'PACKS', ...HUBS.map(h => h.id), ...MENU.map(x => x.group.toUpperCase())]);
+// Group links to native routes only. These are navigation steps, never
+// completion flags, implicit transfers, site assignments or pack activation.
+export function workflowGroups(type) {
+  const bakery=type==='T01';
+  if (!bakery && type!=='T04') return [];
+  return [
+    ['catalog',['B06','B08','B09','B11']],
+    ['buy',['B15','B16','B17','B18','B19','B20']],
+    ['stock',bakery?['B22','S06','PB4','B24']:['B22','S06','PP3','B24']],
+    bakery?['production',['PB1','PB2','PB3','PB7','B26']]:['paint',['PP1','B26']],
+    ['transfer',[...(bakery?['PB5']:[]),'B23','S08','S07','S09']],
+    ['sale',['B31','B32',...(bakery?['PB6']:['PP2']),'S12','B34','B35']],
+    ['close',['B40','S13','B42','B46']],
+    ['control',['O06','O25','B13','B02','B58']]
+  ];
+}
 export function menuFor(level, type, packs = false) {
   return MENU.filter(x => packs ? level === 'b' && x.id.startsWith('P')
     : x.id[0] === level.toUpperCase() || (level === 'b' && x.profiles.includes(typeOf(type))));
@@ -1125,7 +1141,7 @@ export function mountApp(root, options = {}) {
         b.sites.length ? el('span', { className: 'ap-card-note', text:b.sites.map(s => displayName(s.name,'ap.site')).join(' · ') }) : null)))));
     return page;
   }
-  function directory(r, b) {
+  function directory(r, b, workflow) {
     const home = { level: r.level, business: r.business, site: r.site };
     const packs = r.hub === 'PACKS';
     const screens = menuFor(r.level, b?.type, packs);
@@ -1185,6 +1201,7 @@ export function mountApp(root, options = {}) {
     const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
       el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), badge(rows))));
     function updateBadges() {
+      workflow?.refreshBadges();
       for (const node of listRoot.querySelectorAll('[data-coverage]')) node.replaceWith(badge(node.capabilityRows));
     }
     const listRoot=el('div', { className: 'ap-browser' }, r.hub ? search : null,
@@ -1550,8 +1567,67 @@ export function mountApp(root, options = {}) {
       el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))));
   }
   function findBusiness(r) { return data?.businesses.find(b => b.id === r.business) ?? null; }
+  function profileWorkflow(b) {
+    const type=typeOf(b.type);
+    const groups=workflowGroups(type);
+    if (!groups.length) return null;
+    const key=[b.workspace.tenant_id,b.workspace.scope_id,b.id,type].join('/');
+    const memory=data.workflows ??= new Map();
+    if (!memory.has(key)) memory.set(key,{open:false,group:groups[0][0]});
+    const state=memory.get(key);
+    const heading=t('ap.flow.title',{type:typeText(b)});
+    const panel=el('details',{className:'ap-flow',open:state.open});
+    const summary=el('summary',{text:heading});
+    const body=el('div',{className:'ap-flow-body'});
+    const steps=el('div',{className:'ap-flow-steps'});
+    const pick=el('select',{'aria-label':t('ap.flow.step')},groups.map(([group],i)=>
+      el('option',{value:group,selected:group===state.group,text:num(i+1)+' · '+t('ap.flow.'+group)})));
+    // Refresh only badges when the directory permission check resolves.
+    // Keep keyboard focus and any expanded site lists intact.
+    const badges=[];
+    panel.refreshBadges=()=>{ for (const update of badges) update(); };
+    function render() {
+      badges.length=0;
+      const ids=groups.find(([group])=>group===state.group)[1];
+      const targets=ids.map(id=>{
+        const row=MENU.find(item=>item.id===id);
+        const owner=id.startsWith('O');
+        const name=t('ap.screen.'+id);
+        const route={level:owner?'o':'b',business:owner?undefined:b.id,hub:row.group.toUpperCase(),screen:id};
+        const task=(target,title)=>{
+          const badge=()=>chip(capability(b.workspace,row,target));
+          const anchor=link(target,'ap-row',el('span',{className:'ap-row-name',text:title}),badge());
+          badges.push(()=>anchor.lastElementChild.replaceWith(badge()));
+          return anchor;
+        };
+        if (owner) {
+          // The inbox spans all workspaces. Do not imply a business filter.
+          return link(route,'ap-row',el('span',{className:'ap-row-name',text:name}),
+            el('small',{text:t('ap.flow.owner')}));
+        }
+        if (!id.startsWith('S')) return task(route,name);
+        const choices=b.sites.map(s=>task({...route,level:'s',site:s.id},
+          displayName(s.name,'ap.site')+' · '+siteKind(s)+' · '+t('ap.bstate.'+(SITE_STATES.includes(s.state)?s.state:'other'))));
+        return el('details',{className:'ap-flow-sites'},
+          el('summary',{text:name+' · '+t('ap.flow.choose')}),
+          choices.length ? choices : el('p',{text:t('ap.sitesNone')}));
+      });
+      steps.replaceChildren(...targets);
+    }
+    pick.addEventListener('change',()=>{ state.group=pick.value; render(); });
+    summary.addEventListener('click',()=>{ state.open=!panel.open; });
+    panel.addEventListener('toggle',()=>{
+      if (!panel.isConnected) return;
+      state.open=panel.open;
+      if (panel.open) render();
+    });
+    body.append(pick,steps);
+    panel.append(summary,body);
+    if (state.open) render();
+    return panel;
+  }
   function businessBoard(r, b) {
-    const catalog = data.catalogs.get(b.workspace.tenant_id);
+    const workflow=profileWorkflow(b);
     const counts = siteCounts(b), places = b.sites.reduce((a, s) => a + s.locations, 0);
     return [appBar(r, displayName(b.name,'ap.screen.B01'), { level: 'o' }),
       el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
@@ -1563,7 +1639,8 @@ export function mountApp(root, options = {}) {
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
         kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
         kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' }))]].flat(),
-      el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b)];
+      workflow,
+      el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b, workflow)];
   }
   function sitesPage(r, b) {
     const catalog = data.catalogs.get(b.workspace.tenant_id);

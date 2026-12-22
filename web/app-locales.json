@@ -318,6 +318,97 @@
    "BN": "গুদাম",
    "ENG_BNG": "Warehouse"
   },
+  "ap.flow.title": {
+   "type": "label",
+   "terms": [],
+   "EN": "{type} workflow",
+   "BN": "{type} · কাজের ধাপ",
+   "ENG_BNG": "{type} · কাজের ধাপ"
+  },
+  "ap.flow.step": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a step",
+   "BN": "কাজের ধাপ বাছুন",
+   "ENG_BNG": "Step বাছুন"
+  },
+  "ap.flow.catalog": {
+   "type": "label",
+   "terms": [],
+   "EN": "Products, units and suppliers",
+   "BN": "পণ্য, একক ও সরবরাহকারী",
+   "ENG_BNG": "Items, একক ও Supplier"
+  },
+  "ap.flow.buy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchasing and receipts",
+   "BN": "কেনা ও মাল গ্রহণ",
+   "ENG_BNG": "Purchase ও মাল গ্রহণ"
+  },
+  "ap.flow.stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock and counts",
+   "BN": "মজুত ও গণনা",
+   "ENG_BNG": "Stock ও গণনা"
+  },
+  "ap.flow.production": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recipes, production and quality",
+   "BN": "রেসিপি, উৎপাদন ও মান",
+   "ENG_BNG": "Recipe, উৎপাদন ও Quality"
+  },
+  "ap.flow.paint": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tinting and quality",
+   "BN": "রং মেশানো ও মান",
+   "ENG_BNG": "Tinting ও মান"
+  },
+  "ap.flow.transfer": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatch and receiving",
+   "BN": "মাল পাঠানো ও গ্রহণ",
+   "ENG_BNG": "Dispatch ও গ্রহণ"
+  },
+  "ap.flow.sale": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales and returns",
+   "BN": "বিক্রি ও ফেরত",
+   "ENG_BNG": "Sales ও ফেরত"
+  },
+  "ap.flow.close": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cash close and reports",
+   "BN": "ক্যাশ বন্ধ ও রিপোর্ট",
+   "ENG_BNG": "Cash close ও Report"
+  },
+  "ap.flow.control": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approvals, evidence and settings",
+   "BN": "অনুমোদন, প্রমাণ ও সেটিংস",
+   "ENG_BNG": "Approval, প্রমাণ ও Settings"
+  },
+  "ap.flow.owner": {
+   "type": "label",
+   "terms": [],
+   "EN": "Owner board",
+   "BN": "মালিকের বোর্ড",
+   "ENG_BNG": "Owner board"
+  },
+  "ap.flow.choose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose site",
+   "BN": "শাখা বাছুন",
+   "ENG_BNG": "Site বাছুন"
+  },
   "ap.sites": {
    "type": "heading",
    "terms": [],

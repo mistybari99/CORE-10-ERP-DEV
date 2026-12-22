@@ -206,3 +206,12 @@ header button.ap-context::after{content:'⌄';margin-inline-start:.45rem}
 .ap-place-picker summary{font-weight:600;color:#17563e}
 .ap-place-picker details a{margin-inline-start:.85rem;border-left:2px solid #c9d6d0}
 @media(min-width:768px){#app .ap-place-picker{margin:auto;border-radius:1rem}}
+.ap-flow,.ap-flow-sites{border:1px solid #bed6cb;background:#eaf5ee;border-radius:.75rem;min-width:0;overflow-wrap:anywhere}
+.ap-flow summary{min-height:44px;padding:.7rem .9rem;color:#154b3d;cursor:pointer;font-weight:650}
+.ap-flow-body,.ap-flow-steps{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;min-width:0}
+.ap-flow-body{padding:0 .65rem .65rem}
+#app .ap-flow select{width:100%;min-height:46px;min-width:0;background:white;border:1px solid #8ba69c;border-radius:.55rem;font:inherit;color:inherit;padding:.4rem}
+.ap-flow .ap-row{grid-template-columns:minmax(0,1fr) minmax(0,auto);padding:.65rem;overflow-wrap:anywhere}
+.ap-flow-sites{background:white}
+.ap-flow-sites a{margin:.35rem}
+.ap-flow :is(summary,select):focus-visible{outline:3px solid #bd8515;outline-offset:1px}
