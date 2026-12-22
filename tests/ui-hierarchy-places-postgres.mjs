@@ -63,12 +63,12 @@ try {
         if (r.status !== 200) throw new Error(`${op} ${r.status} ${JSON.stringify(r.body)}`);
         await sleep(300); return r.body.receipt;
     };
-    const ent = await mk('provision_legal_entity', {legal_name: 'Synthetic Holdings Ltd', base_currency: 'BDT', jurisdiction_key: 'BD', effective_from: now(-5000)}, 'e');
+    const ent = await mk('provision_legal_entity', {legal_name: 'Synthetic Holdings Ltd', base_currency: 'BDT', jurisdiction_key: 'BD', effective_from: now(-1000)}, 'e');
     const biz1 = await mk('provision_business', {entity_id: ent.entity_id, business_name: 'Synthetic Sweets', profile_version_id: PROFILE.basic, locale: 'BN',
-        base_currency: 'BDT', timezone: 'Asia/Dhaka', effective_from: now(-4000)}, 'b1');
+        base_currency: 'BDT', timezone: 'Asia/Dhaka', effective_from: now(-100)}, 'b1');
     const biz2 = await mk('provision_business', {entity_id: ent.entity_id, business_name: 'Synthetic Paint', profile_version_id: PROFILE.basic, locale: 'BN',
-        base_currency: 'BDT', timezone: 'Asia/Dhaka', effective_from: now(-4000)}, 'b2');
-    const site = async (b, name, kind, code) => mk('create_site', {business_id: b.business_id, site_name: name, site_kind: kind, site_code: code, effective_from: now(-1000)}, code);
+        base_currency: 'BDT', timezone: 'Asia/Dhaka', effective_from: now(-100)}, 'b2');
+    const site = async (b, name, kind, code) => mk('create_site', {business_id: b.business_id, site_name: name, site_kind: kind, site_code: code, effective_from: now(-50)}, code);
     const s1a = await site(biz1, 'Synthetic Factory', 'FACTORY', 'S1A');
     const s1b = await site(biz1, 'Synthetic Warehouse', 'WAREHOUSE', 'S1B');
     const s1c = await site(biz1, 'Synthetic Old Branch', 'BRANCH', 'S1C');
@@ -119,8 +119,8 @@ try {
         ok(JSON.stringify(o.keys) === JSON.stringify(['as_of', 'complete', 'rows', 'scope_id', 'tenant_id']), 'exactly the contract keys, no count or total');
         ok(root.tenant_id === A.T && root.scope_id === A.R && ISO.test(root.as_of), 'tenant, scope and a UTC server as_of');
         ok(root.complete === true, 'the full list at the tenant root is complete');
-        ok(JSON.stringify(o.rows) === JSON.stringify(['BUSINESS:Synthetic Paint', 'BUSINESS:Synthetic Sweets', 'SITE:Synthetic Factory', 'SITE:Synthetic Old Branch',
-           'SITE:Synthetic Showroom', 'SITE:Synthetic Warehouse']), 'the Owner with zero grants sees every business and site');
+        ok(JSON.stringify(o.rows) === JSON.stringify(['BUSINESS:Synthetic Paint', 'BUSINESS:Synthetic Sweets', 'BUSINESS:Synthetic shop', 'SITE:Synthetic Factory', 'SITE:Synthetic Old Branch',
+           'SITE:Synthetic Showroom', 'SITE:Synthetic Warehouse']), 'the Owner with zero grants sees every business (incl. the fixture catalog business) and site');
         const by = Object.fromEntries(root.rows.map(r => [r.id, r]));
         ok(by[biz1.business_id]?.scope_id === sc.b1 && by[biz1.business_id].parent_id === null && by[biz1.business_id].subkind === 'synthetic-basic-shop'
            && by[biz1.business_id].context_only === false && ISO.test(by[biz1.business_id].effective_from), 'business row: registry scope, no parent, profile key');
