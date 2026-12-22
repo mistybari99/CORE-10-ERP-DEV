@@ -21,6 +21,45 @@ export function invalidatePurchaseResults(cache,tenant,site) {
     if (entry.list && entry.tenant===tenant && entry.site===site) cache.delete(key);
 }
 
+// Search the authorized options already bound to this line. Choosing a
+// result runs the same change handler as choosing it from the full list.
+export function productFinder({el,t,latinDigits},select,quantity,codes) {
+  const hint=t(codes?'ap.findBarcode':'ap.screen.O28');
+  const label=t('ws.field.item_id')+' · '+hint;
+  const panel=el('details',{className:'ap-product-find'},el('summary',{text:label}));
+  const results=el('div',{className:'ap-product-matches'});
+  const search=el('input',{type:'search',autocomplete:'off','aria-label':label,placeholder:hint});
+  function filter() {
+    const query=latinDigits(search.value.trim().toLowerCase());
+    results.replaceChildren();
+    if (!query) return;
+    for (const option of select.options) {
+      if (!option.value || option.disabled || !(latinDigits(option.text.toLowerCase()).includes(query) ||
+          codes?.get(option.value)?.has(query))) continue;
+      results.append(el('button',{type:'button',className:'ap-row',text:option.text,onclick:()=>{
+        if (!panel.isConnected || select.disabled) return;
+        if (!option.selected) {
+          select.selectedIndex=option.index;
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        panel.open=false;
+        quantity.focus();
+      }}));
+    }
+    if (!results.childElementCount) results.append(el('p',{role:'status',text:t('ap.empty')}));
+  }
+  search.addEventListener('input',filter);
+  search.addEventListener('keydown',e=>{
+    if (e.key==='Enter') e.preventDefault();
+  });
+  panel.addEventListener('toggle',()=>{
+    if (panel.open) search.focus();
+    else { search.value=''; results.replaceChildren(); }
+  });
+  panel.append(search,results);
+  return panel;
+}
+
 export function purchasePage(ctx) {
   const {el,t,info,num,ws,r,bar,place,catalog,marker,read,post,current,draw,chip,asOfRow,uuid,
     displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
@@ -126,7 +165,7 @@ export function purchasePage(ctx) {
         input.setSelectionRange(cursor,cursor);
       }});
     boxes[1].append(el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
-      field(prefix+'item',t('ws.field.item_id'),item),field(prefix+'qty',t('ws.field.qty'),qty),
+      field(prefix+'item',t('ws.field.item_id'),item),productFinder(ctx,item,qty),field(prefix+'qty',t('ws.field.qty'),qty),
       field(prefix+'description',t('ws.field.description'),description),
       state.lines.length>1?button('ap.removeItem',()=>{state.lines.splice(i,1);draw();}):null));
   });
