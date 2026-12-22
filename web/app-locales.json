@@ -262,6 +262,62 @@
    "BN": "কাজের মেনু",
    "ENG_BNG": "Menu"
   },
+  "ap.pick.title": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a business or site",
+   "BN": "ব্যবসা বা শাখা বাছুন",
+   "ENG_BNG": "Business বা Site বাছুন"
+  },
+  "ap.pick.search": {
+   "type": "label",
+   "terms": [],
+   "EN": "Search by name or type",
+   "BN": "নাম বা ধরন দিয়ে খুঁজুন",
+   "ENG_BNG": "নাম বা Type দিয়ে খুঁজুন"
+  },
+  "ap.pick.close": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close",
+   "BN": "বন্ধ করুন",
+   "ENG_BNG": "Close"
+  },
+  "ap.pick.factory": {
+   "type": "label",
+   "terms": [],
+   "EN": "Factory",
+   "BN": "কারখানা",
+   "ENG_BNG": "Factory"
+  },
+  "ap.pick.branch": {
+   "type": "label",
+   "terms": [],
+   "EN": "Branch",
+   "BN": "শাখা",
+   "ENG_BNG": "Branch"
+  },
+  "ap.pick.shop": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shop",
+   "BN": "দোকান",
+   "ENG_BNG": "Shop"
+  },
+  "ap.pick.showroom": {
+   "type": "label",
+   "terms": [],
+   "EN": "Showroom",
+   "BN": "শোরুম",
+   "ENG_BNG": "Showroom"
+  },
+  "ap.pick.warehouse": {
+   "type": "label",
+   "terms": [],
+   "EN": "Warehouse",
+   "BN": "গুদাম",
+   "ENG_BNG": "Warehouse"
+  },
   "ap.sites": {
    "type": "heading",
    "terms": [],

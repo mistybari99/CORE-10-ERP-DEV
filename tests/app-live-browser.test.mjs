@@ -114,6 +114,20 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         page.goto(origin+'/#/o')
     assert response.value.status==200
     catalog = response.value.json()['ops']
+    if actor in ('owner','staff','newcomer'):
+        expect(page.locator('.ap-tiles')).to_be_visible()
+        first=hierarchy_reads[0]
+        if first.status==403:
+            expect(page.locator('button.ap-context')).to_have_count(0)
+            assert 'Synthetic Main Branch' not in page.inner_text('#app')
+        else:
+            assert first.status==200
+            allowed=[r for r in first.json()['rows'] if r['kind']=='BUSINESS']
+            expect(page.locator('button.ap-context')).to_have_count(1 if allowed else 0)
+            if allowed:
+                page.locator('button.ap-context').click()
+                expect(page.locator('.ap-place-group')).to_have_count(len(allowed))
+                page.keyboard.press('Escape')
     if actor in ('staff','outsider'):
         # UB-04: an authenticated member may read staff without being able to grant.
         # The other workspace has a membership only. Never substitute the demo tenant.
@@ -761,6 +775,17 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     expect(page.locator('header .brand,header .ap-context,header .ap-find,header #language')).to_have_count(4)
     expect(page.locator('.ap-signout')).to_have_count(0)
     layout('real-owner')
+    picker=page.locator('.ap-place-picker')
+    page.locator('button.ap-context').click()
+    picker.locator('input').fill('Main Branch')
+    expect(picker.locator('details a')).to_have_count(1)
+    picker.locator('details a').click()
+    expect(page.locator('button.ap-context')).to_contain_text('Synthetic Main Branch')
+    page.locator('button.ap-context').click()
+    expect(picker.locator('details a[aria-current]')).to_have_count(1)
+    picker.locator('a[href="#/o"]').click()
+    expect(page.locator('.ap-tiles')).to_be_visible()
+    assert 'switch_context' not in posts and not denied and not errors
     page.locator('[data-tab=more]').click()
     expect(page.locator('.ap-account .ap-signout')).to_be_visible()
     layout('account')

@@ -922,6 +922,70 @@ export function mountApp(root, options = {}) {
       back ? link(back, 'ap-back', el('span', { 'aria-hidden': 'true', text: '‹' }), el('span', { className: 'ap-sr', text: t('ap.back') })) : null,
       el('h2', { className: 'ap-title', text: title }));
   }
+  // Navigation only. SwitchContext is a distinct audited action and never
+  // supplies permission to list a business or a sibling site.
+  const siteKind = site => {
+    const key={SHOP:'shop',SHOWROOM:'showroom',FACTORY:'factory',WAREHOUSE:'warehouse',BRANCH:'branch'}[site.kind];
+    return key && typeof key==='string' ? t('ap.pick.'+key) : t('ap.site');
+  };
+  function choosePlace(r) {
+    if (!data || data.figures.hierarchy.kind==='error' || r.op) return;
+    const heading=t('ap.pick.title');
+    const modal=el('dialog',{className:'ap-place-picker','aria-label':heading});
+    const close=()=>modal.close();
+    modal.addEventListener('keydown',e=>{ if (e.key==='Escape') { e.preventDefault(); close(); } });
+    const results=el('div',{className:'ap-place-results'});
+    const search=el('input',{type:'search',className:'ap-search',placeholder:t('ap.pick.search'),
+      'aria-label':t('ap.pick.search'),oninput:render});
+    const choice=(route,name,detail,current,state)=>{
+      const a=link(route,'ap-place-link',el('span',{},el('strong',{text:name}),detail && el('small',{text:detail})),
+        current ? el('span',{className:'ap-chip ap-chip-active',text:t('ap.current')}) : state && bchip(state));
+      if (current) a.setAttribute('aria-current','location');
+      a.addEventListener('click',event=>{
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        close();
+        // The new route survives reload. Drop every previous data snapshot
+        // before rendering it, including when an assignment was just revoked.
+        const next=routeHash(route);
+        if (location.hash!==next) location.hash=next;
+        refresh();
+      });
+      return a;
+    };
+    function render() {
+      const query=search.value.trim().toLocaleLowerCase();
+      const found=(...fields)=>fields.join(' ').toLocaleLowerCase().includes(query);
+      const groups=[];
+      for (const b of data.businesses) {
+        const company=displayName(data.markers.get(b.workspace.tenant_id)?.tenant_name || b.workspace.name,'ap.companyInfo');
+        const name=displayName(b.name,'ap.screen.B01');
+        const detail=[company,typeText(b)].join(' · ');
+        const show=found(name,detail);
+        const business={level:'b',business:b.id};
+        const sites=b.sites.flatMap(s=>{
+          const label=displayName(s.name,'ap.site');
+          const kind=siteKind(s);
+          if (!show && !found(label,kind)) return [];
+          return [choice({...business,level:'s',site:s.id},label,kind,r.business===b.id && r.site===s.id,s.state)];
+        });
+        if (!show && !sites.length) continue;
+        const board=choice(business,name,detail,b.id===r.business && !r.site,b.state);
+        groups.push(el('div',{className:'ap-place-group'},board,sites.length ?
+          el('details',{open:!!query || b.id===r.business || data.businesses.length===1},
+            el('summary',{text:t('ap.count.sites',{n:sites.length})}),sites) : null));
+      }
+      results.replaceChildren(...(groups.length ? groups : [el('p',{role:'status',text:t('ap.empty')})]));
+    }
+    modal.append(el('div',{className:'ap-place-top'},el('h2',{text:heading}),
+      el('button',{type:'button',className:'ap-button',text:t('ap.pick.close'),onclick:close})),
+      search,choice({level:'o'},t('ap.board.title'),null,r.level==='o'),results);
+    render();
+    modal.addEventListener('close',()=>modal.remove(),{once:true});
+    root.append(modal);
+    modal.showModal();
+    search.focus();
+  }
   function headerTools(r) {
     const brand = document.querySelector?.('header .brand');
     if (!brand) return;
@@ -929,7 +993,10 @@ export function mountApp(root, options = {}) {
     const site = b?.sites.find(x => x.id === r.site);
     const home = b && (!r.site || site) ? {level:r.level,business:r.business,site:r.site} : {level:'o'};
     const place = site ? displayName(site.name,'ap.site') : b ? displayName(b.name,'ap.screen.B01') : t('ap.board.title');
-    brand.after(link(home,'ap-context',place), el('button', { type:'button',className:'ap-find','aria-label':t('ap.screen.O28'),
+    const canChoose=!r.op && data?.businesses.length && data.figures.hierarchy.kind!=='error';
+    const contextChip=canChoose ? el('button',{type:'button',className:'ap-context','aria-haspopup':'dialog',
+      'aria-label':place+' · '+t('ap.pick.title'),text:place,onclick:()=>choosePlace(r)}) : link(home,'ap-context',place);
+    brand.after(contextChip, el('button', { type:'button',className:'ap-find','aria-label':t('ap.screen.O28'),
       onclick:() => {
         const search = root.querySelector('.ap-search');
         if (search) { search.scrollIntoView({block:'center'}); search.focus(); }
@@ -1501,6 +1568,7 @@ export function mountApp(root, options = {}) {
       page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: t('ap.bstate.' + st) + ' · ' + num(group.length) }),
         el('ul', { className: 'ap-cards' }, group.map(s => el('li', {}, link({ level: 's', business: b.id, site: s.id }, 'ap-card',
           el('span', { className: 'ap-card-name', text: displayName(s.name,'ap.site') }),
+          el('span',{className:'ap-card-note',text:siteKind(s)}),
           el('span', { className: 'ap-card-meta' }, bchip(s.state), el('span', { text: s.locations ? t('ap.count.places', { n: s.locations }) : t('ap.fig.none.places') })),
           s.since ? el('span', { className: 'ap-card-note', text: t('ap.since', { date: formatDay(s.since, prof()) }) }) : null))))));
     }

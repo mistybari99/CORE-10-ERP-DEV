@@ -63,7 +63,7 @@ body:has(#app:not([hidden])) .bar{min-height:56px}
 }
 @media(min-width:1150px){
  body:has(#app:not([hidden])) main,body:has(#app:not([hidden])) header{padding-left:13rem}
- #app .ap-tabs{inset:0 auto 0 0;width:13rem;flex-direction:column;justify-content:flex-start;padding:2rem 1rem}
+ #app .ap-tabs{z-index:6;inset:0 auto 0 0;width:13rem;flex-direction:column;justify-content:flex-start;padding:2rem 1rem}
  #app .ap-tab{flex:0 0 auto;max-width:none;justify-content:flex-start;padding-inline:1rem}
  .ap-browser .ap-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -189,3 +189,20 @@ header .ap-find{margin:0}
 .ap-chip-built_held{color:#805100;background:#fbf3e2}
 .ap-chip-planned{color:#52615d;background:#f0f2f1}
 .ap-chip-verification_failed{color:#902d22;background:#fff0eb}
+header button.ap-context{margin:0 auto 0 0;border:0;font:inherit;font-weight:600;cursor:pointer;line-height:44px}
+header button.ap-context::after{content:'⌄';margin-inline-start:.45rem}
+#app .ap-place-picker{background:#f6f7f4;color:#13332c;margin:auto auto 0;width:min(100%,34rem);max-width:100%;max-height:88dvh;border:0;border-radius:1.2rem 1.2rem 0 0;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));overscroll-behavior:contain}
+#app .ap-place-picker[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem}
+.ap-place-picker::backdrop{background:#0b2521a6}
+.ap-place-top,.ap-place-link{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+.ap-place-top h2{font-size:1.15rem;margin:0;overflow-wrap:anywhere}
+.ap-place-results{overflow:auto;display:grid;gap:.5rem;overscroll-behavior:contain}
+.ap-place-group{background:white;border:1px solid #c9d6d0;border-radius:.8rem;overflow-wrap:anywhere}
+.ap-place-link,.ap-place-picker summary{min-height:44px;padding:.65rem .85rem;color:inherit;text-decoration:none;cursor:pointer}
+.ap-place-link small{display:block;color:#4a655e;margin-top:.18rem}
+.ap-place-link[aria-current]{background:#e2f3e9;border-radius:.7rem}
+.ap-place-link:focus-visible,.ap-place-picker summary:focus-visible{outline:3px solid #bd8515;outline-offset:-3px}
+.ap-place-picker details{border-top:1px solid #d8e2dd;margin:0}
+.ap-place-picker summary{font-weight:600;color:#17563e}
+.ap-place-picker details a{margin-inline-start:.85rem;border-left:2px solid #c9d6d0}
+@media(min-width:768px){#app .ap-place-picker{margin:auto;border-radius:1rem}}
