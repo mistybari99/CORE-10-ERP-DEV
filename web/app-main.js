@@ -862,7 +862,7 @@ export function mountApp(root, options = {}) {
   const stateLine = counts => SITE_STATES.filter(k => counts[k]).map(k => t('ap.sub.' + k, { n: counts[k] })).join(' · ');
   // #267. Each tenant report has its own authority and timestamp. Never sum
   // snapshots or substitute the device clock for a missing report time.
-  function boardReport(ws, op, input, keys, title) {
+  function boardReport(ws, op, input, keys, title, to) {
     const catalog=data.catalogs.get(ws.tenant_id);
     if (opState(catalog,op)!=='LIVE' || catalog.ops[op].kind!=='read') return null;
     const address=routeHash(parseRoute(location.hash));
@@ -889,11 +889,13 @@ export function mountApp(root, options = {}) {
     if (report.failed!==undefined) return panel(failNote(report,true,op));
     const time=formatAsOf(new Date(report.as_of),prof(),'numeric');
     return panel(el('div',{className:'ap-asof'},chip('LIVE'),
-      el('time',{datetime:report.as_of,text:t('ap.asOf',{time})})),
+      el('time',{datetime:report.as_of,text:t('ap.asOf',{time})}),
+      input.business_id && el('button',{type:'button',className:'ap-button ap-again',text:t('ap.again'),onclick:refresh})),
       el('div',{className:'ap-kpis'},keys.map(k=>{
         const m=report.measures[k];
-        return kpi('ap.kpi.'+k,m.available?{kind:'count',n:m.value}:{kind:'off'},{offKey:'ap.empty'});
-      }),kpi('ap.kpi.money',{kind:'off'},{offKey:'ap.empty'})));
+        return kpi('ap.kpi.'+k,m.available?{kind:'count',n:m.value}:{kind:'off'},{offKey:'ap.empty',to});
+      }),input.site_id && kpi('ap.kpi.today',{kind:'off'},{offKey:'ap.empty'}),
+        kpi('ap.kpi.money',{kind:'off'},{offKey:'ap.empty'})));
   }
   function ownerBoard(r) {
     const page = [el('h2',{className:'ap-sr',text:t('ap.board.title')})];
@@ -1300,11 +1302,12 @@ export function mountApp(root, options = {}) {
       el('p', { className: 'ap-lead' }, bchip(b.state), ' ', el('span', { text: typeText(b) }), b.type ? info(b.type) : null),
       b.entity ? el('p', { className: 'ap-lead', text: t('ap.entity', { name: displayName(b.entity) }) }) : null,
       b.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(b.since, prof()) }) }) : null,
-      asOfRow(),
+      ...[boardReport(b.workspace,'business_board',{business_id:b.id},['sites','active_sites','locations'],
+        null,{level:'b',business:b.id,view:'sites'}) ?? [asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.sites', { kind: counts.total ? 'count' : 'none', n: counts.total }, { to: { level: 'b', business: b.id, view: 'sites' }, noneKey: 'ap.fig.none.sites', sub: stateLine(counts) }),
         kpi('ap.kpi.locations', { kind: places ? 'count' : 'none', n: places }, { to: { ...r, view: 'sites' }, noneKey: 'ap.fig.none.places' }),
-        kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' })),
+        kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_business_board' }))]].flat(),
       el('h3', { className: 'ap-h', text: t('ap.hub.BUSINESS') }), directory(r, b)];
   }
   function sitesPage(r, b) {
@@ -1335,10 +1338,11 @@ export function mountApp(root, options = {}) {
     return [appBar(r, displayName(s.name,'ap.site'), { level: 'b', business: b.id, view: 'sites' }),
       el('p', { className: 'ap-lead' }, el('span', { text: displayName(b.name,'ap.screen.B01') + ' · ' + t('ap.site') }), ' ', bchip(s.state), ref ? info(ref) : null),
       s.since ? el('p', { className: 'ap-lead', text: t('ap.since', { date: formatDay(s.since, prof()) }) }) : null,
-      asOfRow(),
+      ...[boardReport(b.workspace,'site_board',{business_id:b.id,site_id:s.id},['locations'],
+        null,{...r,hub:'SETUP',screen:'S03',op:'hierarchy'}) ?? [asOfRow(),
       el('div', { className: 'ap-kpis' },
         kpi('ap.kpi.today', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_site_board' }),
-        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { to: { ...r, hub: 'SETUP', screen: 'S03', op: 'hierarchy' }, noneKey: 'ap.fig.none.places' })),
+        kpi('ap.kpi.places', { kind: s.locations ? 'count' : 'none', n: s.locations }, { to: { ...r, hub: 'SETUP', screen: 'S03', op: 'hierarchy' }, noneKey: 'ap.fig.none.places' }))]].flat(),
       tasks ? el('h3', { className: 'ap-h', text: t('ap.siteTasks') }) : null, tasks,
       el('h3', { className: 'ap-h', text: t('ap.menu') }), directory(r, b)];
   }
