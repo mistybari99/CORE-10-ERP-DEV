@@ -12,7 +12,7 @@
 //   IP-05  a successor that changes class, stock keeping or stock unit -> 55000 CLASS_CHANGE_HELD; a same-class successor is revision 2.
 //   IP-06  the revision in force at an instant: before revision 2's start the resolver returns revision 1, after it revision 2.
 //   IP-07  idempotency: the same key and payload replays the same result (replayed = true, one receipt); a changed payload or another
-//          actor with the same key -> 23505; a stale expected_revision -> 23514 item_profile_revision_conflict.
+//          actor with the same key -> 23505; roles in another order are the same request; a stale expected_revision -> 23514.
 //   IP-08  isolation: a business or an item of another tenant is refused (42501 / 23503); the app role reads no profile row.
 //   IP-09  authorization before field refusal: a member without the grant gets 42501 even for an invalid request; the root Owner without the
 //          action grant is refused (reading never gives writing); a grant at the root only does not admit a business-scope write.
@@ -35,11 +35,12 @@ const ACT = 'SetBusinessItemProfile';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const iso = (ms = 0) => new Date(Date.now() + ms).toISOString();
 
-const H = await uiHarness('k133', ['setter', 'rootonly', 'nogrant', 'bsetter'], {socketDir, database});
+const H = await uiHarness('k133', ['setter', 'setter2', 'rootonly', 'nogrant', 'bsetter'], {socketDir, database});
 const {P, S, as, census, delta, test, setup, finish, key, w, admin} = H;
 const set = (who, tenant, req, k = key('p')) => as(who, async tx => (await tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${tenant}::uuid, ${tx.json(req)}, ${k})`)[0]);
 const trySet = (who, tenant, req, k) => refusal(() => set(who, tenant, req, k));
-const resolve = (tenant, biz, item, at) => admin.begin(async tx => { await tx`SELECT set_config('c10.aud_tenant', ${tenant}, true)`;
+const resolve = (tenant, biz, item, at, ctx = tenant) => admin.begin(async tx => { await tx`SELECT set_config('c10.aud_tenant', ${ctx ?? ''}, true)`;
+    await tx`SET LOCAL ROLE c10_definer`;
     return (await tx`SELECT (api._item_profile_at(${tenant}::uuid, ${biz}::uuid, ${item}::uuid, ${at}::timestamptz)).*`)[0]; });
 const tryResolve = (...a) => refusal(() => resolve(...a));
 const rows = (tenant, biz, item) => admin`SELECT revision::int, state, accounting_class, can_stock, roles FROM mdm.business_item_profile
@@ -47,7 +48,7 @@ const rows = (tenant, biz, item) => admin`SELECT revision::int, state, accountin
 
 let ok = false;
 try {
-    const {A, B} = await setup({A: ['maker', 'setter', 'rootonly', 'nogrant'], B: ['bsetter']});
+    const {A, B} = await setup({A: ['maker', 'setter', 'setter2', 'rootonly', 'nogrant'], B: ['bsetter']});
     await H.normalMode();
     const {business: BZ1} = await H.profileCatalog(A, 'k133');
     // a second business of tenant A and one of tenant B, as the harness's profile catalog writes its business (fixture rows)
@@ -72,6 +73,7 @@ try {
     const grantAt = async (W, who, scope) => admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,
         amount_cap,valid_from,valid_to,revoked_at,effect) VALUES (${crypto.randomUUID()},${W.T},1,${W.vf},${W.vf},${W.m[who]},${ACT},${scope},NULL,NULL,${W.vf},NULL,NULL,'ALLOW')`;
     for (const b of [BZ1, BZ2]) await grantAt(A, 'setter', await scopeOf(A.T, b));
+    await grantAt(A, 'setter2', await scopeOf(A.T, BZ2));
     await grantAt(B, 'bsetter', await scopeOf(B.T, BZB));
     await A.grant('rootonly', ACT);
     // units, items and one item-specific conversion, through the system's own writers (RegisterItem, PublishConversion at the root)
@@ -132,7 +134,14 @@ try {
         o.none = await tryResolve(A.T, BZ1, mixer, iso());
         o.before = await tryResolve(A.T, BZ1, flour, new Date(Date.parse(r1t) - 1000).toISOString());
         o.other_business = await tryResolve(A.T, BZB, flour, iso());
-        ok([o.none, o.before, o.other_business].every(x => x === '55000:ITEM_PROFILE_MISSING'), 'no profile in force: ITEM_PROFILE_MISSING, never a default');
+        o.no_context = await tryResolve(A.T, BZ1, flour, iso(), null);
+        o.other_context = await tryResolve(A.T, BZ1, flour, iso(), B.T);
+        ok([o.none, o.before, o.other_business, o.no_context, o.other_context].every(x => x === '55000:ITEM_PROFILE_MISSING'),
+           'no profile in force, or no / another tenant context under c10_definer (RLS): ITEM_PROFILE_MISSING, never a default');
+        o.policies = (await admin`SELECT policyname, coalesce(qual, with_check) AS q FROM pg_catalog.pg_policies WHERE schemaname='mdm' AND tablename='business_item_profile' ORDER BY 1`)
+            .map(r => r.policyname + ':' + /live_synthetic_marker/.test(r.q) + ':' + /rls_tenant/.test(r.q));
+        ok(JSON.stringify(o.policies) === JSON.stringify(['c10_definer_insert:true:true', 'c10_definer_select:true:true']),
+           'both RLS policies require the tenant context and the live synthetic marker (as 061 mdm.unit)');
         o.app = await refusal(() => w.begin(tx => tx`SELECT api._item_profile_at(${A.T}::uuid, ${BZ1}::uuid, ${flour}::uuid, now())`));
         ok(o.app.startsWith('42501:'), 'the app role cannot call the resolver');
     });
@@ -145,6 +154,8 @@ try {
             asset_not_equipment: [equipment(BZ1, mixer, {roles: ['RAW_MATERIAL'], can_maintain: false}), '23514:item_profile_asset_needs_equipment'],
             sell_not_sellable: [stock(BZ1, mixer, {can_sell: true, stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}), '23514:item_profile_sell_needs_sellable'],
             rent_not_equipment: [stock(BZ1, mixer, {can_rent: true, stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}), '23514:item_profile_rent_maintain_need_equipment'],
+            maintain_not_equipment: [stock(BZ1, mixer, {can_maintain: true, stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}), '23514:item_profile_rent_maintain_need_equipment'],
+            manufacture_packaging: [stock(BZ1, mixer, {roles: ['PACKAGING'], can_manufacture: true, stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}), '23514:item_profile_manufacture_needs_material'],
             negative_no_stock: [equipment(BZ1, mixer, {accounting_class: 'EXPENSE', negative_stock_allowed: true}), '23514:item_profile_negative_needs_stock'],
             service_stock: [stock(BZ1, delivery, {stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}), '23514:item_profile_service_no_stock_or_asset'],
             service_asset: [equipment(BZ1, delivery), '23514:item_profile_service_no_stock_or_asset'],
@@ -198,6 +209,14 @@ try {
         ok(o.receipts === 1, 'one receipt');
         o.changed = await trySet('setter', A.T, {...req, can_maintain: false}, k);
         ok(o.changed.startsWith('23505:idempotency_key_reused_with_different_payload'), 'changed payload with the same key: 23505');
+        o.other_actor = await trySet('setter2', A.T, req, k);
+        ok(o.other_actor.startsWith('23505:idempotency_key_reused_by_another_actor'), 'another actor with the same key: 23505');
+        const k2 = key('roles'), r1 = await set('setter', A.T, equipment(BZ2, delivery, {roles: ['EQUIPMENT'], accounting_class: 'EXPENSE'}), k2);
+        o.roles_set = r1.replayed === false;
+        const k3 = key('order'), base3 = stock(BZ2, mixer, {expected_revision: 1, effective_from: iso(90_000), roles: ['SELLABLE', 'EQUIPMENT'],
+            can_stock: false, accounting_class: 'ASSET', can_maintain: true, stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc});
+        const a3 = await set('setter', A.T, base3, k3), b3 = await set('setter', A.T, {...base3, roles: ['EQUIPMENT', 'SELLABLE']}, k3);
+        ok(o.roles_set && b3.replayed === true && b3.profile_id === a3.profile_id, 'roles in another order are the same request (hashed as a set)');
         o.stale = await trySet('setter', A.T, equipment(BZ2, mixer, {expected_revision: 0, effective_from: iso(120_000)}));
         ok(o.stale.startsWith('23514:item_profile_revision_conflict'), 'a stale expected revision is refused');
     });
@@ -236,18 +255,21 @@ try {
         o.update = await refusal(() => admin`UPDATE mdm.business_item_profile SET can_buy = NOT can_buy WHERE id=${x.id}`);
         o.delete = await refusal(() => admin`DELETE FROM mdm.business_item_profile WHERE id=${x.id}`);
         ok(o.insert.startsWith('55000:HELD: ITEM_PROFILE_PRODUCER_ONLY'), 'direct INSERT refused by the producer guard (superuser too)');
-        ok(!o.update.startsWith('OK') && !o.delete.startsWith('OK'), 'UPDATE and DELETE refused');
+        ok(o.update === '23514:business_item_profile identity is immutable' && o.delete === '23514:business_item_profile identity is immutable',
+           'UPDATE and DELETE refused by the history guard (iam.reject_identity_retarget)');
         o.audit = (await admin`SELECT (SELECT count(*) FROM mdm.business_item_profile)::int AS rows,
             (SELECT count(*) FROM aud.audit_record WHERE action_key=${ACT} AND subject_table='mdm.business_item_profile')::int AS audits`)[0];
         ok(o.audit.rows === o.audit.audits, 'one audit row per profile revision');
     });
 
     await test('IP-11', async (o, ok) => {
-        o.past = await trySet('setter', A.T, stock(BZ1, mixer, {effective_from: iso(-60_000), stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}));
-        o.far = await trySet('setter', A.T, stock(BZ1, mixer, {effective_from: iso(367 * 86_400_000), stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}));
+        o.past = await trySet('setter', A.T, equipment(BZ1, delivery, {accounting_class: 'EXPENSE', effective_from: iso(-60_000)}));
+        o.far = await trySet('setter', A.T, equipment(BZ1, delivery, {accounting_class: 'EXPENSE', effective_from: iso(367 * 86_400_000)}));
         o.no_offset = await trySet('setter', A.T, stock(BZ1, mixer, {effective_from: iso(1000).replace('Z', ''), stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}));
         o.not_after = await trySet('setter', A.T, stock(BZ1, flour, {expected_revision: 2, effective_from: iso(30_000), roles: ['RAW_MATERIAL', 'SELLABLE'], can_sell: true}));
         ok(o.past.startsWith('23514:effective_time_not_live') && o.far.startsWith('23514:effective_time_not_live'), 'not in the past, at most 366 days ahead');
+        o.successor_now_minus = await trySet('setter', A.T, {business_id: BZ2, item_id: flour, expected_revision: 1, effective_from: iso(-2000), state: 'SUSPENDED'});
+        ok(o.successor_now_minus.startsWith('23514:effective_time_not_live'), 'a later revision or suspension cannot start even seconds before the clock');
         ok(o.no_offset.startsWith('23514:item_profile_request_invalid'), 'strict ISO with an offset');
         ok(o.not_after.startsWith('23514:effective_time_not_after_previous_revision'), 'later than the previous revision');
     });
@@ -281,7 +303,7 @@ try {
         o.resume = Number(resume.revision);
         o.resolve_resumed = (await resolve(A.T, BZ1, flour, iso(321_000))).state;
         ok(o.resume === 5 && o.resolve_resumed === 'ACTIVE', 'a new ACTIVE revision resumes');
-        o.nothing = await trySet('setter', A.T, {business_id: BZ2, item_id: delivery, expected_revision: 0, effective_from: iso(1000), state: 'SUSPENDED'});
+        o.nothing = await trySet('setter', A.T, {business_id: BZ1, item_id: delivery, expected_revision: 0, effective_from: iso(1000), state: 'SUSPENDED'});
         ok(o.nothing.startsWith('23514:item_profile_nothing_to_suspend'), 'nothing to suspend without a revision');
     });
 

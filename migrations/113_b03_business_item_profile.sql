@@ -31,15 +31,20 @@
 --   MANUFACTURE_CAPABILITY_HELD  can_manufacture: until Control names the business production capability checked in pro.capability_assignment.
 --   ACCOUNT_OVERRIDE_HELD        account_override_id: the business default account for the class is used; per-item override after FIN defaults.
 --   VARIANT_BRANCH_HELD          variant_id: the C032 variant branch (as 062).
---   CLASS_CHANGE_HELD            a successor that changes accounting_class or can_stock, or that changes the stock unit: on-hand by business
+--   CLASS_CHANGE_HELD            a successor that changes accounting_class or can_stock: on-hand by business
 --                                does not exist before E2 and a class change needs a review (K-133 change effects); until then refused.
 --   VALUATION_METHOD_HELD        anything but MOVING_AVERAGE (until FIN admits more).
 -- Not decided here (needs-owner, K-133 item 2): when equipment is an asset or an expense. No money threshold is invented: the caller picks
 -- ASSET or EXPENSE per item per business.
 -- Units: the stock unit must be the item's base unit (062); a purchase or sales unit other than the stock unit needs a conversion between it
 -- and the stock unit (global or for this item) published in 062 mdm.conversion and in force at effective_from.
--- effective_from: strict ISO-8601 with an offset, live (database clock - 5 s) to at most 366 days ahead (as 062 PublishConversion), and later
--- than the previous revision's. Prospective only: a revision never changes the past.
+-- effective_from: strict ISO-8601 with an offset, at most 366 days ahead (as 062 PublishConversion), later than the previous revision's.
+-- Revision 1 may start up to 5 s before the database clock (as 062); every later revision and every suspension starts at or after the clock,
+-- so nothing an engine has already read is replaced (prospective only). Disclosed choice: a revision scheduled ahead is final; nothing may start
+-- before it, and cancelling a scheduled revision is not built (it needs its own reviewed branch). Schedule far ahead only deliberately.
+-- Renumbering: the integrator changes the file name AND handler_migration '113' in both registry INSERTs at the end (the promotion
+-- function matches it exactly).
+-- The resolver checks the profile only; each engine caller (E2/E3/E4/W2) still proves its own business scope is current.
 -- Not here (other lanes): K-134 Master edits (Lead), engine preconditions in E2/E3/E4/W2 (their writers call the resolver), the read
 -- api.ui_business_item_profiles (L4 codex-connector), the screen (L3 codex-screens), CI wiring and the K-3 slice (L0).
 -- Tests: tests/b03-itemprofile-postgres.mjs.
@@ -114,7 +119,6 @@ CREATE INDEX bip_purchase_uom ON mdm.business_item_profile(tenant_id, purchase_u
 CREATE INDEX bip_sales_uom ON mdm.business_item_profile(tenant_id, sales_uom_id);
 CREATE INDEX bip_predecessor ON mdm.business_item_profile(tenant_id, predecessor_id) WHERE predecessor_id IS NOT NULL;
 CREATE INDEX bip_marker ON mdm.business_item_profile(synthetic_marker_id);
-CREATE INDEX bip_in_force ON mdm.business_item_profile(tenant_id, business_id, item_id, effective_from DESC);
 
 -- ---------------------------------------------------------------- 2. producer guard, history, RLS, privileges
 CREATE FUNCTION mdm.guard_business_item_profile_insert() RETURNS trigger
@@ -132,8 +136,12 @@ CREATE TRIGGER preserve_business_item_profile_history BEFORE UPDATE OR DELETE OR
 ALTER TABLE mdm.business_item_profile ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON mdm.business_item_profile FROM PUBLIC;
 GRANT SELECT, INSERT ON mdm.business_item_profile TO c10_definer;
-CREATE POLICY c10_definer_select ON mdm.business_item_profile FOR SELECT TO c10_definer USING (tenant_id = aud.rls_tenant());
-CREATE POLICY c10_definer_insert ON mdm.business_item_profile FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant());
+-- visible and writable only under this database's live synthetic marker, as 061 mdm.unit (review N-M1 of #390): once the marker is no longer
+-- live, the profiles disappear with the units they name
+CREATE POLICY c10_definer_select ON mdm.business_item_profile FOR SELECT TO c10_definer
+    USING (tenant_id = aud.rls_tenant() AND synthetic_marker_id = sas.live_synthetic_marker());
+CREATE POLICY c10_definer_insert ON mdm.business_item_profile FOR INSERT TO c10_definer
+    WITH CHECK (tenant_id = aud.rls_tenant() AND synthetic_marker_id = sas.live_synthetic_marker());
 REVOKE ALL ON FUNCTION mdm.guard_business_item_profile_insert() FROM PUBLIC;
 
 -- ---------------------------------------------------------------- 3. resolver (internal, for the engines)
@@ -227,8 +235,10 @@ BEGIN
     BEGIN ef := (q->>'effective_from')::timestamptz; EXCEPTION WHEN others THEN ef := NULL; END;
     IF ef IS NULL OR NOT isfinite(ef) THEN RAISE EXCEPTION 'item_profile_request_invalid' USING ERRCODE='23514'; END IF;
     exp := (q->>'expected_revision')::bigint;
+    -- roles hash as a set (sorted), as they are stored (review N-n1)
     h := api._payload_hash(jsonb_build_object('action','SetBusinessItemProfile','tenant_id',p_tenant,
-            'request',jsonb_strip_nulls(q - 'effective_from' - 'state'),'state',st,'effective_from',api._instant(ef)));
+            'request',jsonb_strip_nulls(q - 'effective_from' - 'state' - 'roles'),'state',st,'effective_from',api._instant(ef),
+            'roles',(SELECT jsonb_agg(e ORDER BY e #>> '{}') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(q->'roles')='array' THEN q->'roles' ELSE '[]'::jsonb END) e)));
     PERFORM pg_advisory_xact_lock(hashtextextended('mdm.business_item_profile.key:'||p_tenant::text||':'||p_idempotency_key, 0));
     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'SetBusinessItemProfile',p_idempotency_key);
     IF FOUND THEN
@@ -266,13 +276,14 @@ BEGIN
     -- references (23503): the item and the business of this tenant
     SELECT i.id, i.kind, i.base_uom_id INTO it FROM mdm.item i WHERE i.tenant_id=p_tenant AND i.id=itm;
     IF it.id IS NULL THEN RAISE EXCEPTION 'item_unknown' USING ERRCODE='23503'; END IF;
-    at := clock_timestamp();
-    IF ef < at - interval '5 seconds' OR ef > at + interval '366 days' THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
-    -- one writer at a time per business + item; expected revision
+    -- one writer at a time per business + item; the clock is read after the lock (review N-n4); expected revision
     PERFORM pg_advisory_xact_lock(hashtextextended('mdm.business_item_profile:'||p_tenant::text||':'||biz::text||':'||itm::text, 0));
+    at := clock_timestamp();
     SELECT x.* INTO prev FROM mdm.business_item_profile x WHERE x.tenant_id=p_tenant AND x.business_id=biz AND x.item_id=itm
      ORDER BY x.revision DESC LIMIT 1;
     IF coalesce(prev.revision, 0) <> exp THEN RAISE EXCEPTION 'item_profile_revision_conflict' USING ERRCODE='23514'; END IF;
+    IF ef > at + interval '366 days' OR ef < at - (CASE WHEN prev.id IS NULL THEN interval '5 seconds' ELSE interval '0' END) THEN
+        RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     IF prev.id IS NOT NULL AND ef <= prev.effective_from THEN RAISE EXCEPTION 'effective_time_not_after_previous_revision' USING ERRCODE='23514'; END IF;
     IF st = 'SUSPENDED' THEN
         IF prev.id IS NULL THEN RAISE EXCEPTION 'item_profile_nothing_to_suspend' USING ERRCODE='23514'; END IF;
@@ -289,10 +300,10 @@ BEGIN
                        AND ((c.from_uom_id=n.u AND c.to_uom_id=it.base_uom_id) OR (c.from_uom_id=it.base_uom_id AND c.to_uom_id=n.u))) THEN
                 RAISE EXCEPTION 'item_profile_unit_without_conversion' USING ERRCODE='23514'; END IF;
         END LOOP;
-        -- class, stock and stock-unit changes against the last ACTIVE settings are held (no on-hand by business before E2; a review is needed)
-        IF prev.id IS NOT NULL AND (prev.accounting_class <> q->>'accounting_class' OR prev.can_stock <> (q->>'can_stock')::boolean
-                                    OR prev.stock_uom_id <> (q->>'stock_uom_id')::uuid) THEN
-            RAISE EXCEPTION 'HELD: CLASS_CHANGE_HELD: a change of accounting class, stock keeping or stock unit needs on-hand by business (E2) and a review (K-133 change effects); re-entry E2 on-hand and the review branch'
+        -- class and stock-keeping changes against the previous settings are held (no on-hand by business before E2; a review is needed).
+        -- The stock unit cannot change at all here: it must be the item's base unit (above), which 062 never changes.
+        IF prev.id IS NOT NULL AND (prev.accounting_class <> q->>'accounting_class' OR prev.can_stock <> (q->>'can_stock')::boolean) THEN
+            RAISE EXCEPTION 'HELD: CLASS_CHANGE_HELD: a change of accounting class or stock keeping needs on-hand by business (E2) and a review (K-133 change effects); re-entry E2 on-hand and the review branch'
                 USING ERRCODE='55000'; END IF;
     END IF;
     mk := sas.live_synthetic_marker();
