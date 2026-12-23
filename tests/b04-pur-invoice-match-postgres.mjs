@@ -109,6 +109,8 @@ await test('PIM-01',async(o,ok)=>{
   ok(pl?.def&&pl.vol==='v','the plan is SECURITY DEFINER and VOLATILE (it takes transaction locks)');
   ok(rq&&!rq.def&&rq.vol==='i','the wire contract is SECURITY INVOKER and IMMUTABLE (it reads nothing)');
   ok(cv&&!cv.def&&cv.vol==='s','the conversion lookup is SECURITY INVOKER and STABLE (it runs as the plan)');
+  o.lookup_rows=(await admin`SELECT prorows r FROM pg_proc WHERE oid='api._base_conversion_at(uuid,uuid,uuid,uuid,timestamptz,timestamptz)'::regprocedure`)[0].r;
+  ok(o.lookup_rows===1,'the conversion lookup is declared ROWS 1 (a default estimate of 1000 rows makes the planner start JIT compilation for every match)');
   // the isolation layer the plan relies on: forced row security with the definer's tenant policy on what it reads
   o.rls=Object.fromEntries((await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity f,
       (SELECT pg_get_expr(q.polqual,q.polrelid) FROM pg_policy q WHERE q.polrelid=c.oid AND q.polname='c10_definer_select') u

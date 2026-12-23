@@ -148,9 +148,11 @@ END $$;
 -- ---------------------------------------------------------------- 2. the conversion row into an item's base unit
 -- The item's own row before the generic row, the newest in force at p_in_force_at (H-20.3, the E2 draft's order), and only a row
 -- published by p_known_at. Only the direction "from the unit into the base unit" is read. Runs as its caller (the plan, as c10_definer).
+-- ROWS 1 is the truth (LIMIT 1) and matters: with the default estimate of 1000 rows per call the plan's query is costed so high that
+-- JIT compilation starts, about 600 ms for a match of one line.
 CREATE FUNCTION api._base_conversion_at(p_tenant uuid, p_item uuid, p_from uuid, p_base uuid, p_in_force_at timestamptz, p_known_at timestamptz)
 RETURNS TABLE (id uuid, numerator numeric, denominator numeric)
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+LANGUAGE sql STABLE SECURITY INVOKER ROWS 1 SET search_path=pg_catalog, pg_temp AS $$
     SELECT c.id, c.numerator, c.denominator FROM mdm.conversion c
      WHERE c.tenant_id = p_tenant AND c.from_uom_id = p_from AND c.to_uom_id = p_base AND (c.item_id = p_item OR c.item_id IS NULL)
        AND c.effective_from <= p_in_force_at AND c.created_at <= p_known_at
