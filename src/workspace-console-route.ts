@@ -17,6 +17,7 @@ import {MEMBERSHIP_OPS} from './ops-membership.ts';
 import {TREASURY_OPS} from './ops-treasury.ts';
 import {LEDGER_OPS} from './ops-ledger.ts';
 import {STOCK_OPS} from './ops-stock.ts';
+import {REPORT_OPS} from './ops-reports.ts';
 import {PURCHASING_OPS} from './ops-purchasing.ts';
 import {PAYMENTS_OPS} from './ops-payments.ts';
 import {COSTING_OPS} from './ops-costing.ts';
@@ -42,6 +43,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...LEDGER_OPS,
   ...STOCK_OPS,
   ...PURCHASING_OPS,
+  ...REPORT_OPS,
   ...PAYMENTS_OPS,
   ...COSTING_OPS,
   ...FUNDING_OPS,
