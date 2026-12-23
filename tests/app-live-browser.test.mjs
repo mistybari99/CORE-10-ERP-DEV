@@ -89,7 +89,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         return page.locator('#app a[href="'+href+'"]').first
 
     def layout(name):
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (lang,width,name)
             visible = page.inner_text('#app')
@@ -538,7 +538,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                 expect(revoked.locator('dl')).to_contain_text(words['ws.field.ended_at'][lang])
                 assert info['users']['support']['principal'] not in page.locator('#app').inner_text()
             page.locator('#app details').evaluate_all('els=>els.forEach(el=>el.open=true)')
-            for width in (320,360,390,411,768,1280):
+            for width in (320,360,390,411,768,1024,1280,1440):
                 page.set_viewport_size(dict(width=width,height=844))
                 bad = page.evaluate("""() => {
                   const bad=[];
@@ -827,6 +827,48 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     expect(page.locator('header .brand,header .ap-context,header .ap-find,header #language')).to_have_count(4)
     expect(page.locator('.ap-signout')).to_have_count(0)
     layout('real-owner')
+    import re
+    # Actual signed shell, including OS theme changes and keyboard-only navigation.
+    def check_shell():
+        for width in (320,360,390,411,768,1024,1280,1440):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('''()=>{
+              const box=selector=>document.querySelector(selector).getBoundingClientRect()
+              return document.documentElement.scrollWidth<=innerWidth &&
+                box('.brand').right<=box('.ap-context').left &&
+                box('.ap-context').right<=box('.ap-find').left &&
+                [...document.querySelectorAll('.ap-tab,header button,header select')].every(e=>{
+                  const r=e.getBoundingClientRect()
+                  return r.width>=44 && r.height>=44 && (e.ariaLabel||e.labels?.length)
+                })
+            }'''),(lang,width)
+    page.emulate_media(color_scheme='dark',reduced_motion='reduce')
+    expect(page.locator('html')).to_have_class(re.compile('ap-night'))
+    expect(page.locator('.ap-tab').first).to_have_css('transition-duration','0s')
+    expect(page.locator('.ap-kpi').first).to_have_css('background-color','rgb(16, 36, 72)')
+    check_shell()
+    layout('night-owner')
+    toggle=page.locator('.ap-collapse summary')
+    toggle.press('Enter')
+    expect(page.locator('.ap-tabs')).to_have_attribute('data-collapsed','true')
+    expect(page.locator('.ap-tabs')).to_have_css('width','72px')
+    toggle.press('Space')
+    expect(page.locator('.ap-tabs')).to_have_attribute('data-collapsed','false')
+    page.keyboard.press('Control+k')
+    expect(page.locator('.ap-search')).to_be_focused()
+    theme=page.locator('.ap-account select')
+    theme.select_option('light')
+    assert page.evaluate("localStorage.getItem('core10.theme')")=='light'
+    page.locator('[data-tab=home]').click()
+    expect(page.locator('.ap-kpi').first).to_have_css('background-color','rgb(255, 255, 255)')
+    check_shell()
+    page.locator('[data-tab=more]').click()
+    theme.select_option('dark')
+    page.emulate_media(color_scheme='light')
+    expect(page.locator('html')).to_have_attribute('data-theme','dark')
+    theme.select_option('system')
+    page.locator('[data-tab=home]').click()
+    expect(link(business)).to_be_visible()
     picker=page.locator('.ap-place-picker')
     page.locator('button.ap-context').click()
     picker.locator('input').fill('Main Branch')
@@ -872,9 +914,15 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     expect(link(business+'/s/'+hierarchy['paused']+'/stock/S06')).to_contain_text('Synthetic Lake Road Branch')
     expect(link(business+'/buying/B18')).to_be_visible()
     layout('stock-business')
+    pin=page.locator('.ap-pin')
+    pin.press('Space')
+    expect(pin).to_have_attribute('aria-pressed','true')
+    favorite=page.locator('.ap-side [data-jump=favorites]')
+    expect(favorite.locator('option')).to_have_count(2)
     link(site+'/stock/S06').click()
     expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
     expect(link(stock)).to_be_visible()
+    expect(favorite).to_have_count(0)
     for code in ('S07','S08','S09','S10','S11'):
         expect(link(site+'/stock/'+code)).to_be_visible()
     assert catalog['b04_confirm_receipt']['outcome']=='HELD'

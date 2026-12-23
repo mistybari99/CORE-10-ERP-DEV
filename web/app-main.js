@@ -751,7 +751,14 @@ export function mountApp(root, options = {}) {
     return bundlesLoading;
   }
   async function fetchBundles() {
-    const get = async path => { const r = await fetch(path, { cache: 'no-store', signal:AbortSignal.timeout?.(20000) }); if (!r.ok) throw new Error('locale'); return r.json(); };
+    const get = async path => {
+      const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),20000);
+      try {
+        const r=await fetch(path,{cache:'no-store',signal:controller.signal});
+        if (!r.ok) throw new Error('locale');
+        return await r.json();
+      } finally { clearTimeout(timer); }
+    };
     const labels=options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]);
     const [[app,ws],preview]=await Promise.all([labels,get('/preview-registry.json').catch(()=>null)]);
     registry = preview;
@@ -1088,7 +1095,7 @@ export function mountApp(root, options = {}) {
     const canChoose=!r.op && data?.businesses.length && data.figures.hierarchy.kind!=='error';
     const contextChip=canChoose ? el('button',{type:'button',className:'ap-context','aria-haspopup':'dialog',
       'aria-label':place+' · '+t('ap.pick.title'),text:place,onclick:()=>choosePlace(r)}) : link(home,'ap-context',place);
-    brand.after(contextChip, el('button', { type:'button',className:'ap-find','aria-label':t('ap.screen.O28'),
+    brand.after(contextChip, el('button', { type:'button',className:'ap-find','aria-keyshortcuts':'Control+k Meta+k','aria-label':t('ap.screen.O28'),
       onclick:() => {
         const search = root.querySelector('.ap-search');
         if (search) { search.scrollIntoView({block:'center'}); search.focus(); }
@@ -1098,16 +1105,78 @@ export function mountApp(root, options = {}) {
         }
       } }));
   }
-  const account = () => el('section', { className:'ap-account' }, el('h3',{className:'ap-h',text:t('ap.account')}),
-    el('button', { type:'button',className:'ap-signout',text:t('ap.signOut'),onclick:() => options.signOut?.() }));
+  // CORE 10 Design System 01. Icons supplement text, never replace its accessible name.
+  const paths={
+    home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
+    business:'M3 21H21M5 21V4H15V21M15 10H20V21M9 8H11M9 12H11M9 16H11',
+    stock:'M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L17 9',
+    sales:'M2 4H5L8 16H19L22 8H6M10 20H9M19 20H18',
+    approvals:'M8 4H4V21H20V4H16M8 2H16V6H8ZM8 13L11 16L16 10',
+    reports:'M3 3V21H21M8 16V12M13 16V6M18 16V9',
+    money:'M3 6H20V20H3ZM4 6L17 2V6M20 11H14V15H20',
+    more:'M4 4H9V9H4ZM15 4H20V9H15ZM4 15H9V20H4ZM15 15H20V20H15Z',
+    star:'M12 3L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z',
+    sidebar:'M3 4H21V20H3ZM9 4V20M13 9L16 12L13 15'
+  };
+  function icon(key) {
+    if (!document.createElementNS) return null;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('class','ap-icon');
+    svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',paths[key]??paths.more);
+    svg.append(path);
+    return svg;
+  }
+  const account = () => {
+    const theme=el('select',{'aria-label':t('ap.ds.theme'),onchange:e=>{
+      document.documentElement.dataset.theme=e.target.value;
+      try { localStorage.setItem('core10.theme',e.target.value); } catch {}
+    }},['system','light','dark'].map(k=>el('option',{value:k,text:t('ap.ds.'+k),
+      selected:k===document.documentElement?.dataset?.theme})));
+    return el('section', { className:'ap-account' }, el('h3',{className:'ap-h',text:t('ap.account')}),
+      el('label',{},t('ap.ds.theme'),' ',theme),
+      el('button', { type:'button', className:'ap-signout',text:t('ap.signOut'),onclick:() => options.signOut?.() }));
+  };
+  // Shortcuts contain menu destinations only, scoped to this authorized snapshot.
+  function shortcuts(r) {
+    const map=data.shortcuts ??= new Map();
+    const key=[r.level,r.business,r.site].join('/');
+    if (!map.has(key)) map.set(key,{pins:new Map(),recent:new Map()});
+    return map.get(key);
+  }
+  function shortcutLists(r) {
+    const {pins,recent}=shortcuts(r);
+    return [['favorites',pins],['recent',recent]].filter(([,items])=>items.size).map(([k,items])=>
+      el('select',{className:'ap-jump','data-jump':k,'aria-label':t('ap.ds.'+k),
+        onchange:e=>{const target=items.get(e.target.value); if (target) go(target);}},
+        el('option',{value:'',text:t('ap.ds.'+k)}),
+        [...items].reverse().map(([id])=>el('option',{value:id,text:t('ap.screen.'+id)}))));
+  }
+  let collapsed=false;
   function bottomBar(r) {
     const home = { level: r.level, business: r.business, site: r.site };
     const tabs = r.level === 'o' ? ['home','business','approvals','reports','more'] : ['home','sales','stock','money','more'];
-    return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') }, tabs.map(k => {
-      const hub = k === 'home' ? undefined : k.toUpperCase();
-      return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
-        'aria-current': r.hub === hub && !r.view ? 'page' : null, text: t('ap.nav.' + k) });
-    }));
+    const side=el('div',{className:'ap-side'});
+    const nav=el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label'),'data-collapsed':String(collapsed) },
+      side,tabs.map(k => {
+        const hub = k === 'home' ? undefined : k.toUpperCase();
+        return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
+          'aria-label':t('ap.nav.'+k),'aria-current': r.hub === hub && !r.view ? 'page' : null },
+          icon(k),el('span',{text:t('ap.nav.'+k)}));
+      }),el('div',{className:'ap-side ap-shortcuts'},data?shortcutLists(r):null));
+    const title=t('ap.ds.sidebar');
+    const toggle=el('summary',{'aria-label':title,title});
+    const control=el('details',{className:'ap-collapse',open:!collapsed},toggle);
+    toggle.append(...[icon('sidebar'),el('span',{text:'CORE 10'})].filter(Boolean));
+    control.addEventListener('toggle',()=>{
+      if (!control.isConnected) return;
+      collapsed=!control.open;
+      nav.setAttribute('data-collapsed',String(collapsed));
+    });
+    side.append(control);
+    return nav;
   }
   function stateBlock() {
     if (failed) return failNote(failed, true);
@@ -1189,7 +1258,7 @@ export function mountApp(root, options = {}) {
     const reports=session.workspaces.filter(ws=>ws.scope_kind==='TENANT').map(ws=>
       boardReport(ws,'owner_board',{},['businesses','sites','active_sites','locations'],
         displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'))).filter(Boolean);
-    page.push(...reports,asOfRow());
+    page.push(...reports,el('div',{className:'ap-overview'},el('h3',{text:t('ap.ds.overview')}),asOfRow()));
     const f = data.figures;
     const owner = (hub, screen) => ({ level: 'o', hub, screen });
     const counts=()=>[
@@ -1265,13 +1334,23 @@ export function mountApp(root, options = {}) {
     const list = el('div', { className: 'ap-directory' });
     const search = el('input', { className: 'ap-search', type: 'search', placeholder: t('ap.screen.O28'),
       'aria-label': t('ap.screen.O28'), oninput: e => render(e.target.value.trim().toLowerCase()) });
+    // Only index menu labels for this context. No background record enumeration.
+    const aliases=new Map();
+    function matchesLabel(row,query) {
+      if (!query) return true;
+      if (!aliases.has(row)) {
+        const keys=['ap.group.'+row.group,'ap.screen.'+row.id];
+        aliases.set(row,keys.flatMap(k=>[t(k),...Object.values(bundles.messages[k]??{})]).join(' ').toLowerCase());
+      }
+      return aliases.get(row).includes(query);
+    }
     function render(query) {
       const sections = [];
       for (const [group, rows] of groups) {
         const hub = group.toUpperCase();
         if (!query && r.hub && !['MORE','PACKS'].includes(r.hub) && r.hub !== hub) continue;
         const title = t('ap.group.' + group);
-        const matches = rows.filter(row => (title + ' ' + t('ap.screen.' + row.id)).toLowerCase().includes(query));
+        const matches = rows.filter(row => matchesLabel(row,query));
         if (!matches.length) continue;
         const links = matches.map(row => {
           const target = ['O01','B01','S01'].includes(row.id) ? home : row.id === 'B03' ? { ...home, view: 'sites' }
@@ -1285,13 +1364,13 @@ export function mountApp(root, options = {}) {
     }
     if (r.hub) render('');
     const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
-      el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), badge(rows))));
+      el('span', { className: 'ap-tile-name' },icon(({Buying:'sales',Items:'stock',Parties:'business',Setup:'more'})[group]??group.toLowerCase()),t('ap.group.' + group)), badge(rows))));
     function updateBadges() {
       workflow?.refreshBadges();
       for (const node of listRoot.querySelectorAll('[data-coverage]')) node.replaceWith(badge(node.capabilityRows));
     }
     const listRoot=el('div', { className: 'ap-browser' }, r.hub ? search : null,
-      !r.hub ? el('ul', { className: 'ap-tiles' }, entries) : null,
+      !r.hub ? el('ul', { className: 'ap-tiles','aria-label':t('ap.ds.tasks') }, entries) : null,
       r.level === 'b' && !packs ? link({ ...home, hub: 'PACKS' }, 'ap-button', t('ap.packs')) : null, r.hub ? list : null);
     return listRoot;
   }
@@ -1542,7 +1621,23 @@ export function mountApp(root, options = {}) {
     const title = row ? t('ap.screen.' + row.id) : r.hub === 'PACKS' ? t('ap.packs') : group ? t('ap.group.' + group) : t('ap.menu');
     const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home)];
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
-    if (!row) return [...page, r.hub === 'MORE' ? account() : null, directory(r, b)];
+    if (!row) return [...page, ...(r.hub === 'MORE' ? [account(),...shortcutLists(r)] : []), directory(r, b)];
+    const {pins,recent}=shortcuts(r);
+    recent.delete(row.id);
+    recent.set(row.id,{...home,hub:r.hub,screen:row.id});
+    if (recent.size>6) recent.delete(recent.keys().next().value);
+    const pin=el('button',{type:'button',className:'ap-pin'},icon('star'));
+    const sync=()=>{
+      pin.setAttribute('aria-pressed',String(pins.has(row.id)));
+      pin.setAttribute('aria-label',t(pins.has(row.id)?'ap.ds.unpin':'ap.ds.pin'));
+    };
+    pin.addEventListener('click',()=>{
+      if (pins.has(row.id)) pins.delete(row.id); else pins.set(row.id,recent.get(row.id));
+      sync();
+      root.querySelector?.('.ap-shortcuts')?.replaceChildren(...shortcutLists(r));
+    });
+    sync();
+    page[0].append(pin);
     if (lang.has('ap.bakery.'+row.id)) page.push(el('p',{className:'ap-lead',text:t('ap.bakery.'+row.id)}));
     const planned = (lang.has('ap.plan.'+row.id) || designsFor(row.id).length && row.id.startsWith('P')) &&
       ![...data.catalogs.values()].some(c => screenState(c,row) !== 'DESIGN');
@@ -3186,6 +3281,14 @@ export function mountApp(root, options = {}) {
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
   // Only update the attached sheet. Redrawing would discard unsent inputs.
+  globalThis.addEventListener?.('keydown',event=>{
+    if (root.hidden || !session || picker || event.defaultPrevented || event.isComposing ||
+        !(event.ctrlKey || event.metaKey) || event.key?.toLowerCase()!=='k' ||
+        event.target?.closest?.('form,[contenteditable],input,textarea,select') ||
+        root.querySelector?.('.ap-sheet,dialog[open]')) return;
+    const find=document.querySelector?.('header .ap-find');
+    if (find) { event.preventDefault(); find.click(); }
+  });
   const connectivity = () => {
     root.querySelector?.('.ap-sheet .ap-publication-form')?.dispatchEvent(new Event('connectivity'));
     root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));

@@ -9,6 +9,15 @@ const approvalSettings = mountApprovalSettings(document.querySelector('#approval
 // Without a page address (a test double of this module) the console mode is kept, as before. Each loads on its own: if the
 // module cannot load, the access check and sign-in work exactly as before.
 const consoleMode = !globalThis.location || new URLSearchParams(globalThis.location.search).has('console');
+if (!consoleMode) {
+  let theme;
+  try { theme=localStorage.getItem('core10.theme'); } catch {}
+  document.documentElement.dataset.theme=['light','dark'].includes(theme)?theme:'system';
+  const night=globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+  const sync=()=>document.documentElement.classList.toggle('ap-night',Boolean(night?.matches));
+  sync();
+  night?.addEventListener?.('change',sync);
+}
 let workspaceMount = null, workspaceSession = null;
 const workspaceScreens = {
   connect(next) { workspaceSession = next; workspaceMount?.connect(next); },

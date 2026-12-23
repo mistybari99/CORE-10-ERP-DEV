@@ -50,7 +50,7 @@ with sync_playwright() as p:
         page.select_option('#language',profile)
         page.evaluate('p=>front.setProfile(p)',profile)
         page.wait_for_selector('.ap-tiles')
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.locator('.ap-tabs a').count()==5
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (profile,width)
@@ -58,11 +58,22 @@ with sync_playwright() as p:
               const r=e.getBoundingClientRect();return r.width>=44 && r.height>=44})"""), (profile,width)
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/{profile}-{width}.png")
+        # Android-sized viewport, double default text size, keyboard and spoken names.
+        enlarged=page.add_style_tag(content='html{font-size:200%}')
+        for width in (320,360,390,411,768,1024,1280,1440):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('''()=>document.documentElement.scrollWidth<=innerWidth &&
+                [...document.querySelectorAll('.ap-tab')].every(e=>e.getAttribute('aria-label') &&
+                e.scrollWidth<=e.clientWidth+1 && e.clientHeight>=44)'''),(profile,width,'200%')
+        enlarged.evaluate('e=>e.remove()')
         assert page.locator('.ap-directory').count()==0
         page.click('.ap-find')
         page.wait_for_selector('.ap-search')
         assert page.evaluate("document.activeElement.classList.contains('ap-search')")
         check_visible(page)
+        for word in ('কেক','cake'):
+            page.fill('.ap-search',word)
+            assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
@@ -90,7 +101,7 @@ with sync_playwright() as p:
                     page.screenshot(path=f"{os.environ['APP_SHOTS']}/{key}-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/b/'+business+'/packs/PB4')
         page.wait_for_selector('.ap-context')
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.evaluate('''()=>{
                 const box = key => document.querySelector(key).getBoundingClientRect()
@@ -116,7 +127,7 @@ with sync_playwright() as p:
             if action in ('PublishRecipeBOM','ReleaseWorkOrder'):
                 page.select_option('.ap-sheet select:has(option[value^="44444444"])',index=1)
             check_visible(page)
-            for width in (320,360,390,411,768,1280):
+            for width in (320,360,390,411,768,1024,1280,1440):
                 page.set_viewport_size(dict(width=width,height=844))
                 assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
                 if shot and width in (390,1280) and os.getenv('APP_SHOTS'):
@@ -131,7 +142,7 @@ with sync_playwright() as p:
             page.goto('https://screen.invalid/#/b/'+business+'/'+task)
             page.wait_for_selector('.ap-sheet')
             assert page.locator('.ap-sheet fieldset').count()==4
-            for width in (320,360,390,411,768,1280):
+            for width in (320,360,390,411,768,1024,1280,1440):
                 page.set_viewport_size(dict(width=width,height=844))
                 assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth'), (profile,width,task)
                 assert page.eval_on_selector('.ap-sheet','s=>s.querySelector("form").clientWidth >= s.clientWidth-40')
@@ -435,7 +446,7 @@ with sync_playwright() as p:
         assert 'Example Bakery' in page.locator('.ap-sheet select option').nth(1).text_content()
         assert page.locator('.ap-sheet select option').count()==2
         page.select_option('.ap-sheet select',index=1)
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
             assert 'private_' not in page.inner_text('.ap-sheet')
@@ -478,7 +489,7 @@ with sync_playwright() as p:
         page.click('.ap-sheet button[type=submit]')
         assert page.evaluate('lookupBody.scope_id')=='selected'
         assert page.evaluate('lookupBody.input.selectors')==[dict(kind=k,record_ref=business) for k in ('attribute_key','entity_kind')]
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
             visible=page.inner_text('.ap-sheet')
@@ -507,7 +518,7 @@ with sync_playwright() as p:
         page.select_option('#language',profile)
         page.evaluate('p=>front.setProfile(p)',profile)
         check_visible(page)
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             if width in (390,1280) and os.getenv('APP_SHOTS'):

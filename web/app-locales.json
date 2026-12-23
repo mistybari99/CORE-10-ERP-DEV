@@ -46,6 +46,83 @@
    "BN": "মালিকের বোর্ডে যান",
    "ENG_BNG": "Owner Board-এ যান"
   },
+ "ap.ds.theme": {
+  "type": "label",
+  "terms": [],
+  "EN": "Appearance",
+  "BN": "থিম",
+  "ENG_BNG": "Theme"
+ },
+ "ap.ds.system": {
+  "type": "label",
+  "terms": [],
+  "EN": "Device",
+  "BN": "ফোনের মতো",
+  "ENG_BNG": "Device"
+ },
+ "ap.ds.light": {
+  "type": "label",
+  "terms": [],
+  "EN": "Light",
+  "BN": "হালকা",
+  "ENG_BNG": "Light"
+ },
+ "ap.ds.dark": {
+  "type": "label",
+  "terms": [],
+  "EN": "Dark",
+  "BN": "গাঢ়",
+  "ENG_BNG": "Dark"
+ },
+ "ap.ds.pin": {
+  "type": "label",
+  "terms": [],
+  "EN": "Add to favorites",
+  "BN": "পছন্দের তালিকায় রাখুন",
+  "ENG_BNG": "Favorite করুন"
+ },
+ "ap.ds.unpin": {
+  "type": "label",
+  "terms": [],
+  "EN": "Remove from favorites",
+  "BN": "পছন্দের তালিকা থেকে সরান",
+  "ENG_BNG": "Favorite সরান"
+ },
+ "ap.ds.favorites": {
+  "type": "label",
+  "terms": [],
+  "EN": "Favorites",
+  "BN": "পছন্দের কাজ",
+  "ENG_BNG": "Favorites"
+ },
+ "ap.ds.recent": {
+  "type": "label",
+  "terms": [],
+  "EN": "Recent",
+  "BN": "সাম্প্রতিক",
+  "ENG_BNG": "Recent"
+ },
+ "ap.ds.sidebar": {
+  "type": "label",
+  "terms": [],
+  "EN": "Toggle navigation",
+  "BN": "মেনু ছোট বা বড় করুন",
+  "ENG_BNG": "Menu ছোট বা বড় করুন"
+ },
+ "ap.ds.overview": {
+  "type": "label",
+  "terms": [],
+  "EN": "Overview",
+  "BN": "এক নজরে",
+  "ENG_BNG": "Overview"
+ },
+ "ap.ds.tasks": {
+  "type": "label",
+  "terms": [],
+  "EN": "Workspaces",
+  "BN": "কাজের বিভাগ",
+  "ENG_BNG": "কাজের বিভাগ"
+ },
   "ap.board.title": {
    "type": "heading",
    "terms": [],
