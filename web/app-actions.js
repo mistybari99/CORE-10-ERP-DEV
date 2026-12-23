@@ -121,6 +121,9 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   const receipt=reply.body.receipt;
+  if (op==='record_purchase_request_synthetic' &&
+      (receipt.state!=='REQUESTED' || ![receipt.purchase_request_id,receipt.command_receipt_id]
+        .every(id=>typeof id==='string' && receiptId.test(id)))) return null;
   if (op==='register_item' || op==='register_barcode') {
     const id=op==='register_item' ? receipt.item_id : receipt.barcode_id;
     if (typeof id!=='string' || !receiptId.test(id) ||

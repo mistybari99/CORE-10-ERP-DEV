@@ -453,3 +453,10 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 @media(max-width:480px){
  #app .ap-count-wait{min-block-size:7.5rem}
 }
+
+.ap-demand-review,.ap-buy-summary,.ap-supplier-demand{display:grid;gap:var(--s2);overflow-wrap:anywhere}
+.ap-buy-summary{grid-template-columns:minmax(0,1fr) auto;border-block-start:1px solid var(--line);padding-block:var(--s2)}
+.ap-buy-summary small{grid-column:1/-1;color:var(--muted)}
+#app .ap-buy-send{background:var(--action);color:#fff}
+#app .ap-buy-send:disabled{background:var(--soft);color:var(--muted)}
+#app .ap-sheet .ap-demand-review .ap-button:not(.ap-buy-send):enabled{color:var(--link);background:var(--surface)}

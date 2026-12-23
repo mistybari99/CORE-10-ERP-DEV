@@ -88,6 +88,62 @@
    "EN": "Add an item or unit first",
    "ENG_BNG": "আগে item বা unit যোগ করুন"
   },
+  "ap.buy.review": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুরোধ মিলিয়ে দেখুন",
+   "EN": "Review request",
+   "ENG_BNG": "Request মিলিয়ে দেখুন"
+  },
+  "ap.buy.change": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংশোধন করুন",
+   "EN": "Edit request",
+   "ENG_BNG": "Request বদলান"
+  },
+  "ap.buy.send": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিশ্চিত করে জমা দিন",
+   "EN": "Confirm and submit",
+   "ENG_BNG": "Confirm করে জমা দিন"
+  },
+  "ap.buy.scope": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে শুধু প্রয়োজনের কথা জানাবেন। সরবরাহকারী বাছাই ও ক্রয় আদেশ আলাদা ধাপ।",
+   "EN": "This request describes what you need. Supplier selection and ordering are separate steps.",
+   "ENG_BNG": "এটি শুধু চাহিদার Request। Supplier বাছাই ও Order আলাদা ধাপ।"
+  },
+  "ap.buy.when": {
+   "type": "label",
+   "terms": [],
+   "BN": "ঢাকার সময় অনুযায়ী পরের কোনো তারিখ ও সময় বাছুন।",
+   "EN": "Choose a future date and time in Dhaka.",
+   "ENG_BNG": "ঢাকার সময় অনুযায়ী ভবিষ্যতের Date ও Time দিন।"
+  },
+  "ap.buy.draft": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই অনুরোধ এখন জমা দেওয়া যায় না। লেখা শুধু এই সেশনে থাকবে।",
+   "EN": "Submission is unavailable. Your draft stays in this session only.",
+   "ENG_BNG": "Submit এখন বন্ধ। Draft শুধু এই session-এ থাকবে।"
+  },
+  "ap.buy.recheck": {
+   "type": "label",
+   "terms": [],
+   "BN": "শাখা, অনুমতি বা পণ্য বদলেছে। আবার যাচাই করুন।",
+   "EN": "Your site, access or items have changed. Check again.",
+   "ENG_BNG": "Site, access বা item বদলেছে। আবার যাচাই করুন।"
+  },
+  "ap.buy.omitted": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের শাখাটি পাওয়া যাচ্ছে না। আবার দেখুন বা অন্য শাখা বাছুন।",
+   "EN": "The previous site is missing. Refresh or choose another site.",
+   "ENG_BNG": "আগের Site পাওয়া যায়নি। Refresh করুন বা অন্য Site বাছুন।"
+  },
   "ap.brandHome": {
    "type": "accessibility",
    "terms": [],

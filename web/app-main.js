@@ -1854,7 +1854,9 @@ export function mountApp(root, options = {}) {
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else destination.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
-          el('span', { className: 'ap-row-name', text: op===activationWrite ? opLabel(op) : label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
+          el('span', { className: 'ap-row-name', text: op===activationWrite ? opLabel(op) : label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }),
+          [requestOp,resultsOp].includes(op) && opState(catalog,op)==='LIVE'
+            ? el('span',{className:'ap-kpi-note',text:t('ap.work.open')}) : chip(opState(catalog, op)))))));
     }
     const designs = designsFor(row.id).filter(action => !bound.has(action));
     if (planned && designs.length) page.push(el('ul',{className:'ap-rows'},
@@ -2250,6 +2252,12 @@ export function mountApp(root, options = {}) {
       if (r.op==='parties' && r.screen==='B11' && activeSuppliers([row]).length && publicName(row.name)) {
         // Demand has no supplier field. Pass the reference only to held
         // supplier pickers, never as qualification or authority to order.
+        const demand=purchaseReady(catalog) ? requestOp : 'b04_record_purchase_request';
+        if (opState(catalog,demand)) page.push(el('div',{className:'ap-card ap-supplier-demand'},
+          el('p',{text:t('ap.buy.scope')}),
+          link({...r,hub:'BUYING',screen:'B15',op:demand,record:undefined},'ap-row',
+            el('span',{className:'ap-row-name',text:t('ap.screen.B15')}),
+            demand===requestOp ? el('span',{text:t('ap.work.open')}) : chip('BUILT_HELD'))));
         const steps=[['B11','b04_approve_supplier_qualification'],['B16','b04_publish_rfq'],
           ['B16','b04_record_supplier_quote'],['B17','b04_authorize_purchase'],['B19','b04_match_supplier_invoice']];
         const links=steps.filter(([,op])=>opState(catalog,op)==='BUILT').map(([screen,op])=>
@@ -2603,7 +2611,7 @@ export function mountApp(root, options = {}) {
       optional('expiry_date','ap.expiryDay',validExpiry,'ap.badExpiry',{maxlength:10,placeholder:t('ap.dateHint')})];
   }
 
-  function purchaseLines(b, id, name) {
+  function purchaseLines(b, id, name, draft) {
     const receiving = name !== 'lines';
     const valid = receiving ? validReceiptQuantity : validRequestQuantity;
     const title = !receiving ? 'ap.requestItems' : name === 'receipt_lines' ? 'ap.receivePurchase' : 'ap.receiveTransfer';
@@ -2623,7 +2631,7 @@ export function mountApp(root, options = {}) {
           line.querySelector('.ap-line-remove').disabled = list.children.length === 1;
         });
       };
-      const appendLine = () => {
+      const appendLine = (saved) => {
         const key = id+'-'+(++serial);
         const field = (name,input) => {
           input.id = key+'-'+name;
@@ -2666,19 +2674,44 @@ export function mountApp(root, options = {}) {
           el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
           field('qty',qty),warning,receiving ? null : [field('description',description),descWarning],
           name === 'receipt_lines' ? lotFields(key,product) : null, remove);
-        remove.onclick = () => { line.remove(); refresh(); add.focus(); };
+        const remember=()=>{
+          if (!draft || !host.isConnected) return;
+          draft.lines=Array.from(list.children,row=>row.readDraft());
+        };
+        if (draft) {
+          line.readDraft=()=>({
+            item:product.value, unit:items.find(x=>x.id===product.value)?.base_uom_id,
+            qty:latinDigits(qty.value),description:description.value
+          });
+          line.addEventListener('input',remember);
+          line.addEventListener('change',remember);
+          if (saved) {
+            // Restore only an unambiguous match in the new authorized picker.
+            if (!saved.item || items.filter(x=>x.id===saved.item && x.base_uom_id===saved.unit).length===1) {
+              product.value=saved.item;
+              qty.value=saved.qty;
+              description.value=saved.description;
+              product.onchange();
+              if (description.value) description.oninput();
+            } else line.append(el('small',{role:'alert',text:t('ap.itemFlow.noMatch')}));
+          }
+        }
+        remove.onclick = () => { line.remove(); refresh(); remember(); add.focus(); };
         list.append(line);
-        refresh();
-        if (serial > 1) product.focus();
+        if (!saved) {
+          refresh();
+          if (serial > 1) { remember(); product.focus(); }
+        }
       };
-      add.onclick = appendLine;
-      appendLine();
+      add.onclick = ()=>appendLine();
+      if (draft?.lines?.length) { draft.lines.forEach(appendLine); refresh(); }
+      else appendLine();
       return el('div',{},el('div',{className:'ap-field-title'},el('strong',{text:t(title)}),info(name)),list,add);
     });
     return host;
   }
 
-  function previewField([name, type, group], b, index, site, screen, command, record) {
+  function previewField([name, type, group], b, index, site, screen, command, record, draft) {
     const production = ['PB1','PB2','PB3'].includes(screen);
     const source = production && name === 'output_item_id' ? 'items'
       : screen === 'PB6' && name === 'customer_id' ? 'parties' : null;
@@ -2687,7 +2720,7 @@ export function mountApp(root, options = {}) {
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
     if (type === 'array' && group === 1) {
-      if (command === 'RecordPurchaseRequest' && name === 'lines') return purchaseLines(b,id,name);
+      if (command === 'RecordPurchaseRequest' && name === 'lines') return purchaseLines(b,id,name,draft);
       if ((command === 'RecordReceiptEvidence' && name === 'receipt_lines') ||
           (command === 'ConfirmReceipt' && name === 'received_lines'))
         return el('div',{className:'ap-field'},el('p',{className:'ap-note',text:t('ap.receiveNote')}),purchaseLines(b,id,name));
@@ -2725,9 +2758,15 @@ export function mountApp(root, options = {}) {
         }
       }
     } else {
-      const kind = profile === 'BN' ? 'text' : type === 'date' ? 'date' : ['instant','date-time','start'].includes(type) ? 'datetime-local' : 'text';
+      const kind = draft && type==='date-time' ? 'datetime-local' : profile === 'BN' ? 'text' : type === 'date' ? 'date' : ['instant','date-time','start'].includes(type) ? 'datetime-local' : 'text';
       control = el('input', { ...attrs, type: kind, inputmode: ['int','integer','decimal'].includes(type) ? 'decimal' : 'text',
         readOnly: group === 0 });
+    }
+    if (draft && ['site_id','needed_at','reason'].includes(name) && !control.disabled) {
+      if (draft[name]) control.value=draft[name];
+      const remember=()=>{ if (control.isConnected) draft[name]=control.value; };
+      control.addEventListener('input',remember);
+      control.addEventListener('change',remember);
     }
     return el('div', { className: 'ap-field' }, el('div', { className: 'ap-field-title' },
       el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control,
@@ -3275,7 +3314,7 @@ export function mountApp(root, options = {}) {
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
         digits:value=>profile==='BN'?value.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):value,
         purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
-        attempts,groups:registry.groups,options,cache:data.purchases ??= new Map()});
+        attempts,groups:registry?.groups,signal:routeReads.signal,options,cache:data.purchases ??= new Map()});
     }
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
@@ -3357,8 +3396,18 @@ export function mountApp(root, options = {}) {
         el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title+' · '+t('ws.outcome.HELD')}),
         el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
+    let draft;
+    if (b && r.op==='b04_record_purchase_request' && state==='BUILT') {
+      // No local storage. A new session, reload or workspace refresh drops this held draft.
+      const drafts=data.demandDrafts ??= new Map();
+      const key=JSON.stringify([b.workspace.tenant_id,b.workspace.scope_id,r.business,r.site]);
+      if (!drafts.has(key)) drafts.set(key,{});
+      draft=drafts.get(key);
+      if (options.languagePicker) bar.append(options.languagePicker());
+      form.append(el('p',{className:'ap-note',text:t('ap.buy.draft')}));
+    }
     for (const [i, key] of (registry?.groups ?? []).entries()) {
-      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command, r.record)] : []);
+      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command, r.record, draft)] : []);
       form.append(el('fieldset', {}, el('legend', { text: t('ux.formGroup.' + key) }),
         i === 0 ? el('p', { text: place }) : null, inputs.length ? inputs : i ? el('small', { text: t('ap.noneFields') }) : null));
     }
@@ -3459,7 +3508,7 @@ export function mountApp(root, options = {}) {
   const connectivity = () => {
     root.querySelector?.('.ap-sheet .ap-publication-form')?.dispatchEvent(new Event('connectivity'));
     root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
-    for (const panel of root.querySelectorAll?.('.ap-support,.ap-work-index') ?? []) panel.dispatchEvent(new Event('connectivity'));
+    for (const panel of root.querySelectorAll?.('.ap-support,.ap-work-index,.ap-purchase form,.ap-demand-review') ?? []) panel.dispatchEvent(new Event('connectivity'));
   };
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);
