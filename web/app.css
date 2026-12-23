@@ -433,3 +433,10 @@ header .bar:has(.ap-context) .ap-find{flex:none}
    1 for navigation or lookup, 2 for switching or input response. Report misses.
    Defer optional modules and avoid new blocking network requests. Use synthetic data.
 */
+
+.ap-work-index,.ap-work-groups,.ap-work-index .ap-group{display:grid;gap:var(--s3);min-width:0}
+#app .ap-work-check{justify-self:start;max-width:100%;white-space:normal;height:auto;padding:var(--s2) var(--s3)}
+.ap-work-index .ap-group .ap-row{grid-template-columns:minmax(0,1fr) minmax(0,auto);overflow-wrap:anywhere}
+@media(max-width:359px){
+ .ap-work-index .ap-group .ap-row{grid-template-columns:1fr;gap:var(--s1)}
+}

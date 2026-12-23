@@ -374,6 +374,19 @@ export function operationCapability(catalog, op, ctx) {
     if (Array.isArray(part?.rows)) return 'READ_ONLY';
     return catalog.visibility==='RELEASED_ONLY' && !ctx.scoped ? 'READ_ONLY' : 'BUILT_HELD';
   }
+  const grant=commandGrant(catalog,op,ctx);
+  if (!grant.plan) return grant;
+  const {plan}=grant;
+  for (const source of plan.reads) {
+    if (catalog.ops?.[source]?.kind!=='read') return 'BUILT_HELD';
+    const state=operationCapability(catalog,source,ctx);
+    if (state!=='READ_ONLY') return state;
+  }
+  return 'OPERATIONAL';
+}
+// A grant permits checking picker dependencies. It cannot establish readiness by itself.
+function commandGrant(catalog,op,ctx) {
+  const meta=catalog.ops[op];
   if (meta.kind!=='command' || !meta.action) return 'VERIFICATION_FAILED';
   if (ctx.offline || !ctx.ws || !synthetic(ctx.marker,ctx.ws) || ctx.pack) return 'BUILT_HELD';
   const plan=actionPlan(op,ctx.registry?.operations?.[op],catalog,ctx.marker,ctx.ws);
@@ -391,12 +404,7 @@ export function operationCapability(catalog, op, ctx) {
     if (publicationInstant(grant.valid_to)===null || !Number.isFinite(facts.now?.())) return 'VERIFICATION_FAILED';
     if (Date.parse(grant.valid_to)<=facts.now()) return 'BUILT_HELD';
   }
-  for (const source of plan.reads) {
-    if (catalog.ops?.[source]?.kind!=='read') return 'BUILT_HELD';
-    const state=operationCapability(catalog,source,ctx);
-    if (state!=='READ_ONLY') return state;
-  }
-  return 'OPERATIONAL';
+  return {plan};
 }
 export function capabilitySummary(states) {
   // One successful read cannot hide another failure or establish write access.
@@ -854,17 +862,20 @@ export function mountApp(root, options = {}) {
   const masterOps=new Set(['register_item','register_party','publish_conversion','register_barcode']);
   // A list or a deep link is never proof of write permission. Read just the
   // relevant fact, in this session and scope, even if the menu was bypassed.
-  async function masterAuthority(ws,catalog,op) {
-    const action=catalog.ops?.[op]?.action;
-    if (!action || catalog.ops?.my_authority?.kind!=='read' || opState(catalog,'my_authority')!=='LIVE')
+  async function masterAuthority(ws,catalog,op,signal) {
+    return actionFacts(ws,catalog,[catalog.ops?.[op]?.action],signal);
+  }
+  async function actionFacts(ws,catalog,actions,signal) {
+    if (!actions.length || actions.some(key=>!key) || catalog.ops?.my_authority?.kind!=='read' || opState(catalog,'my_authority')!=='LIVE')
       return {failed:403};
     try {
       let now;
-      const result=await read(ws,'my_authority',{actions:[action]},date=>{
+      const result=await read(ws,'my_authority',{actions},date=>{
         const stamp=Date.parse(date), received=performance.now();
         if (Number.isFinite(stamp)) now=()=>stamp+performance.now()-received;
-      });
-      if (!Array.isArray(result.rows) || result.rows.length!==1 || result.rows[0]?.action_key!==action)
+      },signal);
+      if (!Array.isArray(result.rows) || result.rows.length!==actions.length ||
+          !actions.every(action=>result.rows.filter(row=>row?.action_key===action).length===1))
         return {failed:200};
       return {rows:result.rows,now};
     } catch(e) { return failureOf(e); }
@@ -1614,6 +1625,107 @@ export function mountApp(root, options = {}) {
     if (state!=='OPERATIONAL') return chip('READ_ONLY');
     return link({...base,op},'ap-button ap-add','+',el('span',{className:'ap-sr',text:opLabel(op)}));
   }
+  // O19 is an inventory. Check the four master forms on demand, never at startup.
+  // No grant, picker rows or success flag is copied into a destination form.
+  function workIndex(ws,catalog,base,ops) {
+    const owner=data, signal=routeReads.signal;
+    const box=el('div',{className:'ap-work-index'});
+    const current=()=>box.isConnected && owner===data && !signal.aborted;
+    const marker=owner.markers.get(ws.tenant_id);
+    const candidates=[...masterOps].filter(op=>ops.includes(op) && opState(catalog,op)==='LIVE' &&
+      actionPlan(op,registry.operations[op],catalog,marker,ws));
+    const names=new Map(ops.map(op=>[op,op===activationWrite ? opLabel(op) :
+      label('ap.design.'+(catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action,opLabel(op))]));
+    const result=el('div',{className:'ap-work-groups'});
+    const status=el('p',{className:'ap-lead',role:'status',text:t('ap.work.explain')});
+    const search=el('input',{className:'ap-search',type:'search',placeholder:t('ap.work.search'),
+      'aria-label':t('ap.work.search'),oninput:render});
+    const check=el('button',{type:'button',className:'ap-button ap-work-check',text:t('ap.work.check'),onclick:verify});
+    const verified=new Map();
+    let expiry;
+    function reset() {
+      clearTimeout(expiry);
+      verified.clear();
+      status.textContent=t('ap.work.explain');
+      render();
+    }
+    function render() {
+      const groups=new Map(['OPERATIONAL','READ_ONLY','VERIFICATION_FAILED','open','denied','needs','BUILT_HELD'].map(k=>[k,[]]));
+      const query=search.value.trim().toLowerCase();
+      for (const op of ops) {
+        if (!names.get(op).toLowerCase().includes(query)) continue;
+        const initial=owner.initial.get(ws.tenant_id)?.[op];
+        const state=opState(catalog,op)!=='LIVE' ? 'BUILT_HELD' : verified.get(op) ??
+          (initial && catalog.ops[op].kind==='read' ? operationCapability(catalog,op,{reads:{[op]:initial},scoped:true}) : 'open');
+        groups.get(state).push(op);
+      }
+      result.replaceChildren();
+      for (const [state,items] of groups) {
+        if (!items.length) continue;
+        const title=t(state==='open'||state==='denied'||state==='needs'?'ap.work.'+state:'ap.mstate.'+state);
+        const list=el('ul',{className:'ap-rows'});
+        const more=el('button',{type:'button',className:'ap-button',onclick:()=>append(true)});
+        const section=el('section',{className:'ap-group'},el('h3',{className:'ap-h',text:title+' · '+num(items.length)}),list);
+        let index=0;
+        function append(focus) {
+          const before=index;
+          for (const op of items.slice(index,index+8)) {
+            const badge=['open','denied','needs'].includes(state) ? null : chip(state);
+            list.append(el('li',{},link({...base,op},'ap-row',el('span',{className:'ap-row-name',text:names.get(op)}),badge)));
+            index++;
+          }
+          if (focus) list.children[before].firstChild.focus();
+          if (index<items.length) {
+            more.textContent=t('ap.moreRows',{n:items.length-index});
+            section.append(more);
+          } else more.remove();
+        }
+        append(false);
+        result.append(section);
+      }
+      if (!result.childElementCount) result.append(el('p',{text:t('ap.empty')}));
+    }
+    async function verify() {
+      if (check.disabled || !current()) return;
+      check.disabled=true;
+      reset();
+      status.textContent=t('ap.loading');
+      const actions=candidates.map(op=>catalog.ops[op].action);
+      const authority=await actionFacts(ws,catalog,actions,signal);
+      if (!current()) return;
+      const reads={};
+      const sources={register_item:'items',publish_conversion:'units',register_barcode:'barcodes'};
+      const ctx={ws,marker,registry,authority,reads,scoped:true,offline:options.offline?.()};
+      // Confirm the grant before fetching a selector. At most two reads at once.
+      const allowed=candidates.filter(op=>commandGrant(catalog,op,ctx).plan);
+      const required=allowed.map(op=>sources[op]).filter(key=>key && catalog.ops[key]?.kind==='read' && opState(catalog,key)==='LIVE');
+      for (let i=0;i<required.length;i+=2) {
+        await Promise.all(required.slice(i,i+2).map(async key=>{reads[key]=await readPart(ws,key,undefined,signal);}));
+        if (!current()) return;
+      }
+      for (const key of required) verified.set(key,operationCapability(catalog,key,ctx));
+      for (const op of candidates) {
+        let state=operationCapability(catalog,op,{...ctx,offline:options.offline?.()});
+        if (state==='OPERATIONAL' && sources[op]) {
+          const codes=new Set(reads[sources[op]].rows.filter(row=>UUID.test(row?.id ?? '') &&
+            (op==='register_barcode' ? row.kind==='ITEM' && row.state==='ACTIVE' : row.kind==='UNIT')).map(row=>row.id));
+          if (codes.size<(op==='publish_conversion'?2:1)) state='needs';
+        }
+        verified.set(op,state==='BUILT_HELD'?'denied':state);
+      }
+      const remaining=authority.rows?.filter(row=>row.valid_to && row.allowed).map(row=>Date.parse(row.valid_to)-authority.now?.())
+        .filter(ms=>Number.isFinite(ms) && ms>0) ?? [];
+      expiry=setTimeout(()=>{if(current()) reset();},Math.min(60000,...remaining));
+      check.disabled=false;
+      status.textContent=t([...verified.values()].includes('VERIFICATION_FAILED')?'ap.mstate.VERIFICATION_FAILED':'ap.work.checked');
+      render();
+    }
+    box.append(status);
+    if (candidates.length) box.append(check);
+    box.append(search,result);
+    render();
+    return box;
+  }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -1665,6 +1777,10 @@ export function mountApp(root, options = {}) {
       let shown = ops.filter(op => opState(catalog, op));
       for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
       const base = { ...r, tenant: b ? undefined : ws.tenant_id };
+      if (row.id==='O19') {
+        page.push(el('h2',{className:'ap-h',text:displayName(ws.name)}),workIndex(ws,catalog,base,shown));
+        continue;
+      }
       const readOp = row.ops[0];
       const inline = row.id !== 'O04' && LIST_READS.has(readOp) && catalog.ops?.[readOp]?.kind === 'read' && opState(catalog,readOp) === 'LIVE';
       const destination = inline ? actions : page;
@@ -2625,9 +2741,14 @@ export function mountApp(root, options = {}) {
     const key = [ws.tenant_id,ws.scope_id,route].join('/');
     const active = () => current === data && routeHash(parseRoute(location.hash)) === route;
     const cache = data.actions;
-    const entry = cache.get(key);
+    const cached = cache.get(key);
+    // A return from the index needs fresh grants and picker rows. Keep the input
+    // and idempotent attempt, including any command still awaiting its receipt.
+    const stale=cached?.signal?.aborted && !cached.attempt?.busy && !cached.attempt?.done;
+    const entry = stale ? null : cached;
     if (!entry) {
-      const pending = { loading:true };
+      const signal=masterOps.has(r.op) ? routeReads.signal : undefined;
+      const pending = { loading:true, signal, attempt:cached?.attempt ?? {} };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
@@ -2635,7 +2756,7 @@ export function mountApp(root, options = {}) {
       if (masterOps.has(r.op)) reads.push('my_authority');
       void Promise.all(reads.map(async op => {
         if (op==='my_authority' && masterOps.has(r.op)) {
-          pending.authority=await masterAuthority(ws,catalog,r.op);
+          pending.authority=await masterAuthority(ws,catalog,r.op,signal);
           return [op,pending.authority];
         }
         if (op === 'my_authority') {
@@ -2654,11 +2775,11 @@ export function mountApp(root, options = {}) {
           if (!['staff','status','hierarchy','devices','work_context','units'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
-        })];
+        },signal)];
       })).then(parts => {
         if (current !== data || cache.get(key) !== pending) return;
         const failure = parts.find(([,answer]) => 'failed' in answer);
-        cache.set(key,{ authority:pending.authority,serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
+        cache.set(key,{ signal,authority:pending.authority,serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:pending.attempt });
         if (active()) draw();
       });
     }
@@ -2718,7 +2839,7 @@ export function mountApp(root, options = {}) {
           const signal=routeReads.signal;
           const next=el('div',{role:'status',text:t('ap.loading')});
           result.append(next);
-          void Promise.all([masterAuthority(ws,catalog,'register_barcode'),readPart(ws,'barcodes',undefined,signal)])
+          void Promise.all([masterAuthority(ws,catalog,'register_barcode',signal),readPart(ws,'barcodes',undefined,signal)])
             .then(([authority,part])=>{
               if (signal.aborted || !active() || !next.isConnected) return;
               const ctx=context(ws,r);

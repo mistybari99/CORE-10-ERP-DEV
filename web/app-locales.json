@@ -39,6 +39,55 @@
  ],
  "terms": {},
  "messages": {
+  "ap.work.check": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্য, একক, বারকোড ও প্রতিষ্ঠানের অনুমতি দেখুন",
+   "EN": "Check items, units, barcodes and parties",
+   "ENG_BNG": "Item, unit, barcode ও party যাচাই"
+  },
+  "ap.work.explain": {
+   "type": "label",
+   "terms": [],
+   "BN": "তালিকায় থাকা সব কাজ সবার জন্য খোলা নয়। আপনার অনুমতি দেখে নিন।",
+   "EN": "Listed tasks depend on your access. Check what you can do here.",
+   "ENG_BNG": "সব কাজের access সবার নেই। আপনার permission দেখুন।"
+  },
+  "ap.work.checked": {
+   "type": "label",
+   "terms": [],
+   "BN": "এইমাত্র যাচাই করা হয়েছে। সেভ করার সময় আবার অনুমতি দেখা হবে।",
+   "EN": "Just checked. Access is checked again when you save.",
+   "ENG_BNG": "এখন যাচাই করা হয়েছে। Save করার সময় আবার যাচাই হবে।"
+  },
+  "ap.work.search": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজ খুঁজুন",
+   "EN": "Find a task",
+   "ENG_BNG": "কাজ খুঁজুন"
+  },
+  "ap.work.open": {
+   "type": "label",
+   "terms": [],
+   "BN": "খুলে যাচাই করুন",
+   "EN": "Open to check access",
+   "ENG_BNG": "খুলে access দেখুন"
+  },
+  "ap.work.denied": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে অনুমতি পাওয়া যায়নি",
+   "EN": "Access unavailable here",
+   "ENG_BNG": "এখানে access নেই"
+  },
+  "ap.work.needs": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে পণ্য বা একক যোগ করুন",
+   "EN": "Add an item or unit first",
+   "ENG_BNG": "আগে item বা unit যোগ করুন"
+  },
   "ap.brandHome": {
    "type": "accessibility",
    "terms": [],
@@ -1609,9 +1658,9 @@
   "ap.screen.O19": {
    "type": "label",
    "terms": [],
-   "EN": "Available actions",
-   "BN": "কী কী চালু (প্রজেক্ট অবস্থা)",
-   "ENG_BNG": "Available actions"
+   "EN": "Tasks and access",
+   "BN": "কাজ ও আমার অনুমতি",
+   "ENG_BNG": "Tasks and access"
   },
   "ap.screen.O20": {
    "type": "label",

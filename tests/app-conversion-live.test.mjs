@@ -25,6 +25,7 @@ def exercise(info,browser,count):
         p.set_default_timeout(12000)
         p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
+        p.check_index=False
         p.posts=[]
         p.writes=[]
         p.allow=None
@@ -37,7 +38,8 @@ def exercise(info,browser,count):
                 if op=='my_authority':
                     body=req.post_data_json
                     assert set(body)=={'tenant_id','scope_id','input'} and body['tenant_id']==info['tenant']
-                    assert body['input'] in [dict(actions=[key]) for key in ['PublishConversion','RegisterBarcode','RegisterItem']]
+                    assert body['input'] in [dict(actions=[key]) for key in ['PublishConversion','RegisterBarcode','RegisterItem']] or (
+                        p.check_index and body['input']==dict(actions=['RegisterItem','RegisterParty','PublishConversion','RegisterBarcode']))
                     return route.continue_()
                 if op in ['catalog','status','hierarchy','reviews','my_requests','items','units','barcodes'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
@@ -109,6 +111,44 @@ def exercise(info,browser,count):
         expect(row).to_have_count(1)
         row.evaluate("el=>el.scrollIntoView({block:'center'})")
         layout(p,lang,'conversion')
+        p.close()
+
+    # O19: check only on explicit request. The real form must verify again.
+    for actor,lang in [('staff','BN'),('owner','BN'),('owner','ENG_BNG'),('owner','EN')]:
+        p=open_page(actor,lang)
+        p.check_index=True
+        p.goto(origin+'/#/o/system/O19')
+        index=p.locator('.ap-work-index')
+        check=index.locator('.ap-work-check')
+        expect(check).to_be_visible()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
+        assert 'my_authority' not in p.posts
+        check.click()
+        expect(check).to_be_enabled()
+        assert p.posts.count('my_authority')==1 and not p.writes
+        if actor=='staff':
+            expect(index.locator('.ap-chip-operational')).to_have_count(0)
+            p.close()
+            continue
+        expect(index.locator('.ap-chip-operational')).to_have_count(4)
+        expect(index.locator('.ap-chip-live')).to_have_count(0)
+        expect(index.locator('.ap-chip-built_held').first).to_be_visible()
+        layout(p,lang,'access')
+        pick=index.locator('a[href$="/register_item"]')
+        name=pick.locator('.ap-row-name').inner_text()
+        index.locator('input').fill(name)
+        expect(pick).to_be_visible()
+        pick.click()
+        expect(p.locator('#ap-input-item_name')).to_be_visible()
+        assert p.posts.count('my_authority')==2 and not p.writes
+        p.fill('#ap-input-item_name','Draft flour')
+        p.go_back()
+        expect(check).to_be_visible()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
+        index.locator('input').fill(name)
+        pick.click()
+        expect(p.locator('#ap-input-item_name')).to_have_value('Draft flour')
+        assert p.posts.count('my_authority')==3 and not p.writes
         p.close()
 
     # Real receipts, separately authorized picker, linked write and both master reads.
