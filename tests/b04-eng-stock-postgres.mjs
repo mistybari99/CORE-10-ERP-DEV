@@ -184,7 +184,7 @@ ctx.flour=await regItem('setter',A.T,'Synthetic flour',ctx.U.kg);ctx.sugar=await
 ctx.bolt=await regItem('setter',A.T,'Synthetic bolt',ctx.U.pc);ctx.neg=await regItem('setter',A.T,'Synthetic negative-allowed salt',ctx.U.kg);
 ctx.bare=await regItem('setter',A.T,'Synthetic unprofiled item',ctx.U.kg);
 ctx.oil=await regItem('setter',A.T,'Synthetic oil',ctx.U.kg);ctx.dust=await regItem('setter',A.T,'Synthetic dust',ctx.U.kg);ctx.rice=await regItem('setter',A.T,'Synthetic rice',ctx.U.kg);
-ctx.bulk=await regItem('setter',A.T,'Synthetic bulk grain',ctx.U.kg);ctx.pack=await regItem('setter',A.T,'Synthetic packed goods',ctx.U.pc);ctx.tin=await regItem('setter',A.T,'Synthetic tins',ctx.U.pc);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
+ctx.bulk=await regItem('setter',A.T,'Synthetic bulk grain',ctx.U.kg);ctx.pack=await regItem('setter',A.T,'Synthetic packed goods',ctx.U.pc);ctx.tin=await regItem('setter',A.T,'Synthetic tins',ctx.U.pc);ctx.jar=await regItem('setter',A.T,'Synthetic jars',ctx.U.pc);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
 const conv=(from,to,n,d,item=null,from_at=new Date(Date.now()-1000))=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
   rounding:'HALF_EVEN',effective_from:from_at.toISOString(),...(item?{item_id:item}:{})})}, ${key('c')})`);
 await conv(ctx.U.g,ctx.U.kg,'1','1000');                     // generic: 1 g = 0.001 kg
@@ -201,7 +201,7 @@ const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FR
   effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const b of [BA,BA2])for(const [it,u] of [[ctx.flour,ctx.U.kg],[ctx.sugar,ctx.U.kg],[ctx.bolt,ctx.U.pc]])await profile(b,it,u);
-await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);await profile(BA,ctx.bulk,ctx.U.kg);await profile(BA,ctx.pack,ctx.U.pc);await profile(BA,ctx.tin,ctx.U.pc);
+await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);await profile(BA,ctx.bulk,ctx.U.kg);await profile(BA,ctx.pack,ctx.U.pc);await profile(BA,ctx.tin,ctx.U.pc);await profile(BA,ctx.jar,ctx.U.pc);
 await profile(BA,ctx.neg,ctx.U.kg,{negative_stock_allowed:true});await profile(BX,ctx.flour,ctx.U.kg);
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${B.T},1,${B.vf},${B.vf},${B.m.other},'SetBusinessItemProfile',${await scopeOf(B.T,BB)},NULL,NULL,${B.vf},NULL,NULL,'ALLOW')`;
@@ -375,6 +375,18 @@ await test('ES-07',async(o,ok)=>{
   const half=await nw(()=>call({o:OC,slot:'r1',when:wc,req:{...qc,qty:'1'}}));o.changed_after_conversion=half.out;
   ok(half.out===R.conflict&&empty(half.changed),'half the boxes, which only the newer conversion turns into the same 20 pc, is a changed request: 23505, never a replay');
   const nc=await receive('2','22',{item:ctx.pack,uom:ctx.U.box});ok(nc.qty==='40','a new movement after it uses the newer conversion (40 pc)');
+  // a conversion published while the movement waits for its pool: whichever rule the movement used, its retry must read the same one
+  const h1=session(),h2=session();
+  try{
+    let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);const OW=await occ(),ww=at(),qw=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});
+    const a=h1.begin(async tx=>{await receive('1','1',{item:ctx.pack,uom:ctx.U.pc},tx);held();await next;});
+    await ready;const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));
+    let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
+    await conv(ctx.U.box,ctx.U.pc,'40','1',ctx.pack);go();await a;const m=await b;
+    const same=await nw(async()=>{const x=await call({o:OW,slot:'r1',when:ww,req:qw});return [x.movement_id===m.movement_id,x.qty===m.qty,x.replayed].join();});
+    const less=await nw(()=>call({o:OW,slot:'r1',when:ww,req:{...qw,qty:'1'}}));o.conversion_during_wait=[n>0,m.qty,same.out,less.out];
+    ok(n>0&&same.out==='true,true,true'&&less.out===R.conflict&&empty(same.changed)&&empty(less.changed),'a conversion published while the movement waited: the retry returns that movement, half the boxes is 23505');
+  }finally{await h1.end();await h2.end();}
   // the replay converts exactly too: a long quantity retried is the same movement, one that differs only in the last places is a changed request
   await rolledBack(async tx=>{const OL=await occ(A.T,tx),wl=at(),ql=rq('RECEIPT','200000000123.456789012',{value:'1',item:ctx.bulk,uom:ctx.U.g});const l1=await call({o:OL,slot:'r1',when:wl,req:ql},tx);
     const same=await refusal(()=>tx.savepoint(async s=>{const l2=await call({o:OL,slot:'r1',when:wl,req:ql},s);return [l2.movement_id===l1.movement_id,l2.replayed,l2.qty].join(' ');}));
@@ -447,6 +459,18 @@ await test('ES-09',async(o,ok)=>{
   // one pool, one inventory account: an issue or receipt on another asset account would leave both accounts wrong while the pool looks right
   for(const [label,go] of [['an issue',()=>issue('1',{inv:ctx.INV9})],['a receipt',()=>receive('1','60',{inv:ctx.INV9})]]){const x=await nw(go);o[label+' on another inventory account']=x.out;
     ok(x.out===R.account&&same(x.changed,{'ops.occurrence':1}),label+' on another inventory account than the pool: HELD, nothing written');}
+  // an emptied pool may start again on another account (a receipt posted to the wrong account and reversed must not block the item for good);
+  // while it holds units, neither a new movement nor a reversal of an older one may bring the other account back
+  const J=(o2={})=>({item:ctx.jar,uom:ctx.U.pc,...o2}),back=async id=>call({o:await occ(),slot:'rev',req:null,original:id});
+  const wrong=await receive('10','100',J({inv:ctx.INV9}));await back(wrong.movement_id);
+  const right=await nw(()=>receive('10','100',J()));o.emptied_other_account=right.out;ok(right.out==='OK','a wrong-account receipt reversed: the item is received on the right account');
+  const out10=right.out==='OK'?await issue('10',J()):null;const again9=await nw(()=>receive('4','40',J({inv:ctx.INV9})));
+  const old=out10?await nw(()=>back(out10.movement_id)):{out:'-',changed:{}},iss=await nw(()=>issue('1',J()));o.old_account_back=[again9.out,old.out,iss.out];
+  ok(again9.out==='OK'&&old.out===R.account&&iss.out===R.account&&same(old.changed,{'ops.occurrence':1})&&same(iss.changed,{'ops.occurrence':1}),'the pool now on another account: reversing an issue of the old account and issuing on it are HELD, nothing written');
+  o.jar_ledger=Object.fromEntries((await admin`SELECT a.account_code c, sum(x.debit_base-x.credit_base)::float8 v FROM inv.movement m JOIN inv.stock_account s ON s.id=coalesce(m.to_account_id,m.from_account_id)
+    JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_slot='inv.movement:'||m.movement_slot JOIN fin.journal_line x ON x.journal_id=j.id JOIN fin.account a ON a.id=x.account_id
+    WHERE s.item_id=${ctx.jar} AND x.account_id IN (${ctx.INV},${ctx.INV9}) GROUP BY 1`).map(r=>[r.c,r.v]));
+  ok(JSON.stringify(Object.values(o.jar_ledger).sort((a,b)=>a-b))==='[0,40]','the item stands on one account at its pool value, the other is back to zero');
   const sameAcct=await nw(()=>receive('1','1',{off:ctx.INV}));ok(sameAcct.out===R.invalid,'inventory and offset the same account: 23514');
 });
 
