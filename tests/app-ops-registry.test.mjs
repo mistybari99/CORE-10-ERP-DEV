@@ -48,7 +48,9 @@ for (const visibility of ['BUILT', 'RELEASED_ONLY']) {
   test(visibility + ' needs every declared read before exposing a command', async () => {
     const offered = new Set(Object.keys(CONSOLE_OPS));
     const probe = async () => offered;
-    const route = createWorkspaceConsoleRoute({visibility, built:probe, released:probe});
+    // A one-op probe can prove a writer exists but cannot prove its reads exist.
+    const builtFor = async (_, key) => new Set(offered.has(key) ? [key] : []);
+    const route = createWorkspaceConsoleRoute({visibility, built:probe, builtFor, released:probe});
     const post = op => route({method:'POST', path:'/api/v1/workspace/' + op, authorization:'Bearer synthetic', body:place});
     const all = await post('catalog');
     assert.equal(all.status, 200);
@@ -62,9 +64,15 @@ for (const visibility of ['BUILT', 'RELEASED_ONLY']) {
     offered.add('status');
     for (const [key, spec] of Object.entries(CONSOLE_OPS)) {
       assert.equal(Object.hasOwn(all.body.ops, key), spec.outcome === 'SUPPORTED', key);
-      if (spec.requiresRead === undefined) continue;
+      const {requiresRead, requiresReads} = spec;
+      assert.ok(requiresRead === undefined || requiresReads === undefined, key + ' ambiguous dependencies');
+      if (key === 'record_purchase_request_synthetic' && CONSOLE_OPS.purchase_requests?.fields.after_request_id) {
+        assert.deepEqual(new Set(requiresReads), new Set(['manual_purchase_options', 'purchase_requests']));
+      }
+      if (requiresRead === undefined && requiresReads === undefined) continue;
+      if (requiresReads !== undefined) assert.ok(Array.isArray(requiresReads), key);
       assert.equal(spec.kind, 'command', key);
-      const reads = Array.isArray(spec.requiresRead) ? spec.requiresRead : [spec.requiresRead];
+      const reads = requiresReads ?? (Array.isArray(requiresRead) ? requiresRead : [requiresRead]);
       assert.ok(reads.length && new Set(reads).size === reads.length, key);
       for (const read of reads) {
         assert.equal(CONSOLE_OPS[read]?.kind, 'read', key + ' requires ' + read);
@@ -78,6 +86,9 @@ for (const visibility of ['BUILT', 'RELEASED_ONLY']) {
         assert.equal(refused.status, 403, key);
         assert.equal(refused.body.reason, 'NOT_RELEASED', key);
         offered.add(read);
+        const restored = await post('catalog');
+        assert.equal(restored.status, 200);
+        assert.ok(Object.hasOwn(restored.body.ops, key), key + ' missing after restoring ' + read);
       }
     }
   });
