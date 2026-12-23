@@ -2737,7 +2737,7 @@ export function mountApp(root, options = {}) {
     const picker = /^(uuid|select|choice|bool|boolean|key|array|list|object|structured|hash|values|confirm)/.test(type)
       || /(_ids?|_refs?|_key|_hash|_digest)$/.test(name);
     if (picker) {
-      const options = type === 'boolean' ? [{id:'yes',name:t('ws.yes')},{id:'no',name:t('ws.no')}] : name === 'business_id' && b?.id ? [b] : name === 'site_id' ? b?.sites ?? [] : [];
+      const options = type === 'boolean' ? [{id:'yes',name:t('ws.yes')},{id:'no',name:t('ws.no')}] : name === 'business_id' && b?.id ? [b] : name === 'site_id' ? (b?.sites ?? []).filter(s=>!draft || !site || s.id===site) : [];
       control = el('select', { ...attrs, disabled: group === 0 || !options.length },
         el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
         options.map(x => el('option', { value: x.id, text: displayName(x.name) })));
@@ -2762,7 +2762,14 @@ export function mountApp(root, options = {}) {
       control = el('input', { ...attrs, type: kind, inputmode: ['int','integer','decimal'].includes(type) ? 'decimal' : 'text',
         readOnly: group === 0 });
     }
-    if (draft && ['site_id','needed_at','reason'].includes(name) && !control.disabled) {
+    if (draft && name==='site_id') {
+      control.value=draft.site_id;
+      if (site) control.disabled=true;
+      else control.addEventListener('change',()=>{
+        if (control.isConnected) draft.selectSite(control.value);
+      });
+    }
+    if (draft && ['needed_at','reason'].includes(name) && !control.disabled) {
       if (draft[name]) control.value=draft[name];
       const remember=()=>{ if (control.isConnected) draft[name]=control.value; };
       control.addEventListener('input',remember);
@@ -3405,8 +3412,19 @@ export function mountApp(root, options = {}) {
       // No local storage. A new session, reload or workspace refresh drops this held draft.
       const drafts=data.demandDrafts ??= new Map();
       const key=JSON.stringify([b.workspace.tenant_id,b.workspace.scope_id,r.business,r.site]);
-      if (!drafts.has(key)) drafts.set(key,{});
-      draft=drafts.get(key);
+      if (!drafts.has(key)) drafts.set(key,{selected:r.site ?? '',bySite:new Map()});
+      const scope=drafts.get(key);
+      const selected=scope.selected;
+      if (!scope.bySite.has(selected)) scope.bySite.set(selected,{
+        site_id:selected,
+        selectSite(id) {
+          if (r.site || (id && !b.sites?.some(s=>s.id===id))) return;
+          scope.selected=id;
+          draw();
+          document.getElementById('ap-field-0')?.focus();
+        }
+      });
+      draft=scope.bySite.get(selected);
       if (options.languagePicker) bar.append(options.languagePicker());
       form.append(el('p',{className:'ap-note',text:t('ap.buy.draft')}));
     }

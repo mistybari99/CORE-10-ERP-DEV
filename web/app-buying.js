@@ -15,6 +15,14 @@ const validTime = value => typeof value==='string' && /T.*(Z|[+-]\d\d:\d\d)$/.te
 const report = body => Array.isArray(body?.rows) && typeof body.complete==='boolean' && validTime(body.as_of);
 const decimal = value => value.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
 
+// New request clears the completed attempt, not other sites' unsent work.
+// No picker, permission, receipt or idempotency data survives the reset.
+export function nextPurchaseDraft(state) {
+  const drafts=new Map(state.drafts);
+  drafts.delete(state.site);
+  return {tenant:state.tenant,lines:[{}],drafts};
+}
+
 // A write can finish after navigation. Only the affected readback can be stale.
 export function invalidatePurchaseResults(cache,tenant,site) {
   for (const [key,entry] of cache)
@@ -157,7 +165,11 @@ export function purchasePage(ctx) {
   if (state.error) return wrap(state.done?t('ap.buyWait'):null,proof,
     el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload));
   const head=[asOfRow(state.at,reload),state.partial?el('p',{text:t('ap.list.bound')}):null];
-  const again=button(writing?'ap.buyNew':'ap.site',()=>{ cache.delete(key); draw(); });
+  const again=button(writing?'ap.buyNew':'ap.site',()=>{
+    if (writing) cache.set(key,nextPurchaseDraft(state));
+    else cache.delete(key);
+    draw();
+  });
   if (state.rows) {
     const matches=state.done ? state.rows.filter(row=>row.purchase_request_id===state.receipt.purchase_request_id &&
       Date.parse(row.needed_at)===Date.parse(state.input.needed_at) && row.lines.length===state.input.lines.length &&

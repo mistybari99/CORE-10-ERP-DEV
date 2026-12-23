@@ -2,7 +2,7 @@ import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
 import {actionResult} from '../web/app-actions.js';
-import {invalidatePurchaseResults,purchaseOptions,currentPurchaseSelection} from '../web/app-buying.js';
+import {nextPurchaseDraft,invalidatePurchaseResults,purchaseOptions,currentPurchaseSelection} from '../web/app-buying.js';
 import {opState,screenOps,MENU} from '../web/app-main.js';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
@@ -32,6 +32,12 @@ if (process.argv.length===2) test('Late purchase completion keeps drafts opened 
   await completion;
   assert.deepEqual([...cache.keys()],['next draft','same site draft','other tenant']);
   assert.equal(cache.get('next draft').lines[0].qty,'3.25');
+});
+if (process.argv.length===2) test('New request at B preserves unsent A while discarding B, permission and receipt',()=>{
+  const a={reason:'A',when:'2026-12-21',lines:[{qty:'3.5'}]};
+  const fresh=nextPurchaseDraft({tenant:'T',site:'B',done:true,receipt:{},places:[{}],goods:[{}],
+    drafts:new Map([['A',a],['B',{reason:'B'}]])});
+  assert.deepEqual(fresh,{tenant:'T',lines:[{}],drafts:new Map([['A',a]])});
 });
 if (process.argv.length===2) test('B15 follows independent item and site pages and rejects stale or missing grants',async()=>{
   const as_of='2026-12-23T00:00:00Z';
