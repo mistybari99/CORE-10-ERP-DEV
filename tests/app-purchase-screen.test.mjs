@@ -1,8 +1,8 @@
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {actionResult} from '../web/app-actions.js';
-import {purchaseScope,historyCursor,nextPurchaseDraft,invalidatePurchaseResults,purchaseOptions,currentPurchaseSelection} from '../web/app-buying.js';
+import {actionResult,sendAttempt} from '../web/app-actions.js';
+import {purchasePayload,purchaseScope,historyCursor,nextPurchaseDraft,invalidatePurchaseResults,purchaseOptions,currentPurchaseSelection} from '../web/app-buying.js';
 import {opState,screenOps,MENU} from '../web/app-main.js';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
@@ -73,6 +73,22 @@ if (process.argv.length===2) test('Business filter never rewrites workspace, sit
   assert.deepEqual(purchaseScope({business:'A',site:'site'},input),{...input,business_id:'A'});
   assert.deepEqual(purchaseScope({},input),input);
   assert.deepEqual(purchaseScope({business:'B'},{page:3}),{business_id:'B',page:3});
+});
+if (process.argv.length===2) test('Lost receipt retry from Owner and business shares one key for a verified site',async()=>{
+  const target={business_id:'A',entity_id:'entity',site_id:'site',can_request:true};
+  const ws={tenant_id:'t',scope_id:'s'},attempts=new Map(),sent=[];
+  const submit=async(_op,body)=>{sent.push(body);throw Error('connection lost');};
+  for (const route of [{business:'A'},{},{business:'A',site:'site'}]) {
+    const input=purchasePayload(route,target,{reason:'same demand'});
+    await sendAttempt({},submit,op,ws,input,attempts);
+  }
+  assert.equal(sent.length,3);
+  assert.equal(sent[0].input.business_id,'A');
+  assert.ok(sent[0].idempotency_key);
+  assert.deepEqual(sent,[sent[0],sent[0],sent[0]]);
+  assert.equal(purchasePayload({business:'B'},target,{}),null);
+  assert.equal(purchasePayload({site:'elsewhere'},target,{}),null);
+  assert.equal(purchasePayload({},{...target,can_request:false},{}),null);
 });
 if (process.argv.length===2) test('History follows only a server-issued boundary and verifies exact readback',()=>{
   const page=(ids,next=null)=>({rows:ids.map(purchase_request_id=>({purchase_request_id})),next_after_request_id:next,complete:!next});
@@ -199,6 +215,7 @@ def exercise(browser, info, psql):
     assert sent.value.status==200
     body=sent.value.request.post_data_json
     assert body['idempotency_key'] and body['input']['site_id']==info['site']
+    assert body['input']['business_id']==info['business']
     assert body['input']['needed_at']==need.strftime('%Y-%m-%dT%H:%M:00.000Z')
     assert body['input']['lines'][0]['qty']=='12.125'
     assert read.value.status==503
@@ -254,6 +271,24 @@ def exercise(browser, info, psql):
         expect(page.locator('.ap-purchase [role=alert]')).to_be_visible()
         expect(result).to_have_count(0)
         expect(page.locator('.ap-buy-pager')).to_have_count(0)
+    # A single-site return must reload authorized history once. A failed
+    # permission refresh on the following return must not replay older rows.
+    page.goto(base+'record_purchase_request_synthetic')
+    expect(page.locator('.ap-buy-result')).to_have_count(1)
+    calls=[]
+    page.on('request',lambda req:calls.append(req.url) if req.url.endswith('/purchase_requests') else None)
+    with page.expect_response(endpoint+'manual_purchase_options'):
+        page.goto(base+'purchase_requests')
+    expect(result.first).to_contain_text('Synthetic flour')
+    assert len(calls)==1
+    page.goto(base+'record_purchase_request_synthetic')
+    expect(page.locator('.ap-buy-result')).to_have_count(1)
+    calls.clear()
+    page.route(endpoint+'manual_purchase_options',lambda route:route.fulfill(status=403,json={}),times=1)
+    page.goto(base+'purchase_requests')
+    expect(page.locator('.ap-purchase [role=alert]')).to_be_visible()
+    expect(result).to_have_count(0)
+    assert not calls and len(writes)==1
     page.close()
     owner=open_page('maker')
     business=origin+'/#/b/'+info['business']+'/buying/B15/f/'

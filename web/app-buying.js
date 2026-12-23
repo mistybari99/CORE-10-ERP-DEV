@@ -25,6 +25,15 @@ export function purchaseScope(route,input) {
   return route.business ? {...input,business_id:route.business} : input;
 }
 
+// The same confirmed request can be retried from either the Owner or
+// business route after a lost reply. Keep one canonical attempt identity.
+export function purchasePayload(route,target,input) {
+  if (!target?.business_id || target.can_request!==true ||
+      (route.business && route.business!==target.business_id) ||
+      (route.site && route.site!==target.site_id)) return null;
+  return {...input,business_id:target.business_id,entity_id:target.entity_id,site_id:target.site_id};
+}
+
 // Keep one server page. The next cursor must be the last visible request,
 // never a page offset or a caller-supplied route parameter.
 export function historyCursor(body,after,receipt) {
@@ -129,6 +138,15 @@ export function purchasePage(ctx) {
         if (new Set(state.places.map(x=>x.site_id)).size!==state.places.length ||
             new Set(state.goods.map(x=>x.item_id)).size!==state.goods.length) throw Error();
         if (writing && r.site && !state.site && state.places.length===1) state.site=state.places[0].site_id;
+        // Re-entry discarded the old permission and history. Reopen a retained
+        // selection only when the fresh scoped options still contain it.
+        if (!writing && state.site) {
+          if (!site()) state.site=null;
+          else {
+            state.loading=false;
+            return refresh();
+          }
+        }
       }
     } catch (e) {
       state.rows=null;
@@ -291,7 +309,7 @@ export function purchasePage(ctx) {
       if (!validRequestQuantity(line.qty,item.precision)) return fail('ap.unitScale',control('qty'),{n:item.precision});
       lines.push({line_no:i+1,item_id:item.item_id,uom_id:item.uom_id,qty:line.qty,description:line.description.trim()});
     }
-    return purchaseScope(r,{entity_id:target.entity_id,site_id:target.site_id,reason:reason.value.trim(),needed_at:when.toISOString(),lines});
+    return purchasePayload(r,target,{reason:reason.value.trim(),needed_at:when.toISOString(),lines});
   };
   const canSend=()=>active() && permitted() && !ctx.signal?.aborted && !state.loading && !state.checking && !state.busy && !state.done && !options.offline?.();
   form.addEventListener('submit',event=>{
