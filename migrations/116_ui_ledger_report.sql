@@ -59,7 +59,7 @@ BEGIN
           FROM fin.journal_line
          WHERE tenant_id=p_tenant AND business_id=p_business AND (p_site IS NULL OR site_id=p_site)
     ), headers AS MATERIALIZED (
-        SELECT tenant_id,id,entity_id,posted_at FROM fin.journal
+        SELECT tenant_id,id,entity_id,posted_at,original_journal_id FROM fin.journal
          WHERE tenant_id=p_tenant AND (place.entity_id IS NULL OR place.entity_id=entity_id)
            AND posted_at<=as_of_time AND (p_from IS NULL OR posted_at>=p_from)
            AND synthetic_marker_id=(SELECT sas.live_synthetic_marker())
@@ -70,7 +70,7 @@ BEGIN
         SELECT tenant_id,id,base_currency,legal_name FROM org.legal_entity
          WHERE tenant_id=p_tenant AND (place.entity_id IS NULL OR place.entity_id=id)
     ), lines AS MATERIALIZED (
-        SELECT j.id, j.posted_at, l.line_no, l.site_id, l.account_id, l.debit_base, l.credit_base,
+        SELECT j.id, j.posted_at, j.original_journal_id, l.line_no, l.site_id, l.account_id, l.debit_base, l.credit_base,
                a.account_code, e.base_currency, e.legal_name
           FROM headers j
           JOIN scoped_lines l ON l.tenant_id=j.tenant_id AND l.journal_id=j.id
@@ -92,10 +92,24 @@ BEGIN
                sum(debit_base)::text AS debit, sum(credit_base)::text AS credit
           FROM lines
          GROUP BY 1,2,3,4,5,6,7,8
-    ), page AS (
+    ), documents AS MATERIALIZED (
+        -- Only label a counterpart if it has lines in this authorized window.
+        -- Number across the entire report so links can cross a page boundary.
+        SELECT id, original_journal_id, row_number() OVER (ORDER BY posted_at DESC,id) AS document_no
+          FROM (SELECT DISTINCT id,posted_at,original_journal_id FROM lines WHERE p_report='journals') d
+    ), numbered AS (
         SELECT *, dense_rank() OVER (ORDER BY legal_name, account_code, account_id) AS account_no,
-               dense_rank() OVER (ORDER BY posted DESC, document) AS document_no
-          FROM entries ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id LIMIT 501 OFFSET p_page::bigint*500
+               row_number() OVER (PARTITION BY document ORDER BY seq) AS visible_line_no
+          FROM entries
+    ), page AS (
+        SELECT n.*, d.document_no, d.original_journal_id IS NOT NULL AS is_reversal,
+               parent.document_no AS reversal_of, child.document_no AS reversed_by
+          FROM numbered n
+          LEFT JOIN documents d ON d.id=n.document
+          LEFT JOIN documents parent ON parent.id=d.original_journal_id
+          LEFT JOIN documents child ON child.original_journal_id=d.id
+         ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id
+         LIMIT 501 OFFSET p_page::bigint*500
     )
     SELECT jsonb_build_object('as_of',as_of_time,'from_at',p_from,'page',p_page,
         'snapshot',(SELECT fingerprint FROM basis),
@@ -108,6 +122,8 @@ BEGIN
               WHEN account_code ~ '^[A-Za-z0-9. /:]+$' AND account_code !~* '(^|[^a-z])(utc|api|t[0-9]+)([^a-z]|$)' THEN account_code
               ELSE 'Account '||account_no END,'currency',base_currency,'debit',debit,'credit',credit)
           || CASE WHEN p_report='journals' THEN jsonb_build_object('document_label','Journal '||document_no,
+                    'visible_line_no',visible_line_no,'is_reversal',is_reversal,
+                    'reversal_of_label','Journal '||reversal_of,'reversed_by_label','Journal '||reversed_by,
                     'posted_on',to_char(posted AT TIME ZONE 'UTC','YYYY-MM-DD')) ELSE '{}'::jsonb END
           ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id),'[]'::jsonb))
       INTO result FROM (SELECT * FROM page ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id LIMIT 500) shown;

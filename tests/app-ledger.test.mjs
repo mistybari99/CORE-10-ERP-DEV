@@ -159,6 +159,54 @@ async function exercise(socketDir,database) {
       assert.equal(stale.body.rows,undefined);
     }
     assert.equal((await call('maker','journals',{...input,from_at:as_of,as_of})).body.rows.length,1);
+    // A legitimate split can repeat the same account and amount. Preserve
+    // every visible line, even when the underlying line numbers have gaps.
+    const instant=async()=> (await admin`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC',
+      'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS stamp`)[0].stamp;
+    const start=await instant();
+    const splitLines=[...pair(second),...pair(second)];
+    const [{original}]=await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},
+      'Synthetic','split.original',${policy},${start},${admin.json(splitLines)}) AS original`;
+    const end=await instant();
+    const reverse=async()=> (await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},
+      'Synthetic','split.reverse',${policy},${end},NULL,${original}) AS reversal`)[0].reversal;
+    const reversal=await reverse();
+    assert.equal(await reverse(),reversal);
+    const window={...input,from_at:start,as_of:end};
+    const linked=await call('maker','journals',window);
+    assert.equal(linked.status,200,JSON.stringify(linked.body));
+    assert.equal(linked.body.rows.length,4);
+    assert.equal(linked.body.complete,true);
+    assert.equal(validReport(linked.body,{screen:'B42',business,level:'s',site:first},A.T),true);
+    const [mirror,again,source,repeat]=linked.body.rows;
+    assert.deepEqual(linked.body.rows.map(l=>l.visible_line_no),[1,2,1,2]);
+    assert.equal(mirror.document_label,again.document_label);
+    assert.equal(source.document_label,repeat.document_label);
+    assert.notEqual(mirror.document_label,source.document_label);
+    for(const l of [mirror,again]){
+      assert.equal(l.is_reversal,true);
+      assert.equal(l.reversal_of_label,source.document_label);
+      assert.equal(l.reversed_by_label,null);
+      assert.equal(l.credit,source.debit);
+    }
+    for(const l of [source,repeat]){
+      assert.equal(l.is_reversal,false);
+      assert.equal(l.reversed_by_label,mirror.document_label);
+      assert.equal(l.reversal_of_label,null);
+    }
+    for(const hidden of [original,reversal,second])assert.ok(!JSON.stringify(linked.body).includes(hidden));
+    const single=async at=>(await call('maker','journals',{...window,from_at:at,as_of:at})).body.rows;
+    const before=await single(start),after=await single(end);
+    assert.equal(before.length,2);
+    assert.equal(after.length,2);
+    assert.ok(before.every(l=>!l.is_reversal&&l.reversed_by_label===null));
+    assert.ok(after.every(l=>l.is_reversal&&l.reversal_of_label===null));
+    const net=await call('maker','trial_balance',{...window,snapshot:linked.body.snapshot});
+    assert.equal(net.body.rows.length,1);
+    assert.equal(net.body.rows[0].credit,net.body.rows[0].debit);
+    for(const k of ['debit','credit'])assert.equal(sum(net.body.rows,k),sum(linked.body.rows,k));
+    assert.ok(!Object.hasOwn(net.body.rows[0],'is_reversal'));
+    assert.equal((await call('staff','journals',window)).status,403);
     console.log(JSON.stringify({ledger:'pass',journalLines:6,siteLines:4,siteAccounts:2}));
   } finally { await w.end(); await admin.end(); }
 }
