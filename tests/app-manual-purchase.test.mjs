@@ -76,7 +76,7 @@ async function exercise(socketDir,database) {
       assert.equal(r.status,200,JSON.stringify(r.body));
       return r.body.receipt.site_id;
     }
-    const site_id=await site('ONE'),other=await site('TWO');
+    const site_id=await site('ZZZ'),other=await site('TWO');
     await A.grant('owner','GrantAuthority');
     await A.grant('owner','RegisterItem');
     const [{id:place_id}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${site_id} AND scope_kind='SITE'`;
@@ -94,6 +94,7 @@ async function exercise(socketDir,database) {
     assert.equal(catalog.status,200,JSON.stringify(catalog.body));
     assert.ok(catalog.body.screens.b04_purchase.ops.includes('record_purchase_request_synthetic'));
     assert.equal(opState(catalog.body,'record_purchase_request_synthetic'),'LIVE');
+    assert.equal((await call('buyer','manual_purchase_options',{site_id})).status,400);
     const picker=await call('buyer','manual_purchase_options',{});
     assert.equal(picker.status,200,JSON.stringify(picker.body));
     const places=picker.body.rows.filter(r=>r.kind==='SITE');
@@ -187,6 +188,21 @@ async function exercise(socketDir,database) {
     const [{requests,audit}]=await admin`SELECT (SELECT count(*)::int FROM pur.purchase_request WHERE tenant_id=${A.T}) requests,
       (SELECT count(*)::int FROM aud.audit_record WHERE tenant_id=${A.T} AND action_key='RecordPurchaseRequestSynthetic') audit`;
     assert.deepEqual([requests,audit],[1,1]);
+    // Root Owner visibility includes every site. The write still needs a site grant.
+    // Start at the exact leaf, then retry from root where the target is off-page.
+    assert.ok(!first.some(row=>row.site_id===site_id));
+    const permission=await call('owner','grant_authority_below_root',{subject_id:H.P.maker,place_id,
+      action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
+      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+      {idempotency_key:key('maker-grant')});
+    assert.equal(permission.status,200,JSON.stringify(permission.body));
+    const retryKey={idempotency_key:key('off-page')};
+    const leafWrite=await call('maker',write,input,{...retryKey,scope_id:place_id});
+    assert.equal(leafWrite.body.status,'COMMITTED',JSON.stringify(leafWrite.body));
+    const replay=await call('maker',write,input,retryKey);
+    assert.equal(replay.body.status,'REPLAYED',JSON.stringify(replay.body));
+    assert.equal(replay.body.receipt.command_receipt_id,leafWrite.body.receipt.command_receipt_id);
+    assert.equal((await call('maker',write,input,{...retryKey,scope_id:sibling})).status,403);
     console.log(JSON.stringify({purchase:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

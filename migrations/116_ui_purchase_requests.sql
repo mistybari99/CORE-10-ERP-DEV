@@ -1,5 +1,5 @@
 -- #237. A site-scoped selector for migration 103, independent of the held PO path.
-CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid)
+CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid,p_option_site uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     old_context text:=current_setting('c10.aud_tenant',true);
@@ -16,12 +16,18 @@ BEGIN
     PERFORM api._require_bound_subject(p_subject);
     owner_read:=api._ui_owner_reads(p_subject,p_tenant,p_scope);
     PERFORM api._aud_context(p_tenant);
+    -- Server-side preflight can narrow the picker to one exact site. Never
+    -- infer authority from membership in the first page of a bounded list.
+    IF p_site IS NOT NULL AND p_option_site IS NOT NULL THEN
+        RAISE EXCEPTION 'conflicting purchase selectors' USING ERRCODE='22023';
+    END IF;
     -- The catalog supplies no site. Offer only the sites the caller can read and the minimal goods picker.
     FOR leaf IN
         SELECT s.id,s.business_id,s.entity_id,s.site_id,o.name FROM iam.scope_registry s
           JOIN org.site o ON o.tenant_id=s.tenant_id AND o.id=s.site_id AND o.business_id=s.business_id
          WHERE s.tenant_id=p_tenant AND s.scope_kind='SITE'
            AND (p_site IS NULL OR s.site_id=p_site)
+           AND (p_option_site IS NULL OR s.site_id=p_option_site)
            AND EXISTS (SELECT FROM iam.scope_chain(p_tenant,s.id) c WHERE c.scope_id=p_scope)
          ORDER BY o.name,s.site_id
     LOOP
@@ -43,7 +49,9 @@ BEGIN
             'entity_id',leaf.entity_id,'business_id',leaf.business_id,'site_label',leaf.name));
     END LOOP;
     IF NOT allowed THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_site IS NULL THEN
+    IF p_option_site IS NOT NULL THEN
+        result:=jsonb_build_object('as_of',stamp,'complete',true,'rows',sites);
+    ELSIF p_site IS NULL THEN
         WITH goods AS (
             SELECT i.id,i.name,u.id AS uom_id,u.unit_code,u.precision
               FROM mdm.item i JOIN mdm.unit u ON u.tenant_id=i.tenant_id AND u.id=i.base_uom_id
@@ -89,6 +97,6 @@ BEGIN
     PERFORM set_config('c10.aud_tenant',coalesce(old_context,''),true);
     RETURN result;
 END $$;
-ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid) OWNER TO c10_definer;
-REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid) TO c10_app_writer;
+ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid) TO c10_app_writer;

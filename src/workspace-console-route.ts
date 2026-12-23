@@ -293,9 +293,10 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       if(spec.kind==='read')return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,input)};
       if(typeof b.idempotency_key!=='string'||!KEY.test(b.idempotency_key))return invalid;
       // 103 re-proves tenant and site authority inside the write. It has no workspace
-      // parameter, so also reject stale selections against a fresh scoped picker.
+      // parameter. Check the specific site even if it moved off the picker page.
+      // The selector is internal. The public options request still accepts only {}.
       if(op==='record_purchase_request_synthetic'){
-        const options=await deps.read('manual_purchase_options',req.authorization,b.tenant_id,b.scope_id,{});
+        const options=await deps.read('manual_purchase_options',req.authorization,b.tenant_id,b.scope_id,{site_id:input.site_id});
         if(!plain(options)||!Array.isArray(options.rows))return refuse(503,'unavailable');
         if(!options.rows.some(row=>plain(row)&&row.kind==='SITE'&&
           row.site_id===(input.site_id as string).toLowerCase()&&
