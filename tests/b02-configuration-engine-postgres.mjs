@@ -299,13 +299,18 @@ await test('H09',async(o,ok)=>{
                 -- rewritten body is reported again.
                 OR (p.oid=to_regprocedure('pol.tracking_model_source()') AND NOT p.prosecdef AND p.provolatile='i'
                     AND md5(p.prosrc)='1209f09d4c872fd5196071c894cf7881')
-                -- Lead integration Q02b, UI-03 (069): the console read api.ui_attribute_schemas selects the pol.attribute_schema rows of one
-                -- scope and asks the 055 owner's helper api._resolve_attribute_schema for the effective state (K-3: a later slice calls the
+                -- H-21.12 (114 supersedes UI-03 069): the console read api.ui_attribute_schemas selects the pol.attribute_schema rows of one
+                -- scope after the Owner check or ResolveEffectiveConfiguration proof, and asks the 055 owner's helper api._resolve_attribute_schema for the effective state (K-3: a later slice calls the
                 -- owner's helper); it defines no G behaviour and writes nothing. Exactly this signature and body (md5 of prosrc pinned),
                 -- SECURITY DEFINER owned by c10_definer, volatile, no write keyword: an overload or a rewritten body is reported again.
                 OR (p.oid=to_regprocedure('api.ui_attribute_schemas(text,uuid,uuid)') AND p.prosecdef AND p.provolatile='v'
                     AND pg_get_userbyid(p.proowner)='c10_definer' AND p.prosrc !~* '[[:<:]](insert|update|delete|truncate|merge)[[:>:]]'
-                    AND md5(p.prosrc)='ae539558008911cfe9693a62b359c52e')) ORDER BY 1`).map(r=>r.f);
+                    AND md5(p.prosrc)='7815da439daa08fc2ba04d313d808164')
+                -- B03 catch-up Q-D-060-C168 (112, card #117, K-3 slice B03-C168): C/168 PublishMasterAttribute reads the 055 owner's
+                -- pol.attribute_schema row (state, entity kind, scope, start) to admit its supported branch and writes only mdm.attribute_version;
+                -- it defines no G behaviour. Exactly this signature and body (md5 of prosrc pinned), SECURITY DEFINER owned by c10_definer.
+                OR (p.oid=to_regprocedure('api.publish_master_attribute(text,uuid,jsonb,text)') AND p.prosecdef AND p.provolatile='v'
+                    AND pg_get_userbyid(p.proowner)='c10_definer' AND md5(p.prosrc)='d25bab30c402e1ce8845245393ea0bfa')) ORDER BY 1`).map(r=>r.f);
   ok(o.k3_foreign_refs.length===0,'no earlier function refers to a G object');
   ok(d.length>0&&r.length>0,'functions exist');
 });

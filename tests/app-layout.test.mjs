@@ -50,7 +50,7 @@ with sync_playwright() as p:
         page.select_option('#language',profile)
         page.evaluate('p=>front.setProfile(p)',profile)
         page.wait_for_selector('.ap-tiles')
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.locator('.ap-tabs a').count()==5
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (profile,width)
@@ -58,11 +58,25 @@ with sync_playwright() as p:
               const r=e.getBoundingClientRect();return r.width>=44 && r.height>=44})"""), (profile,width)
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/{profile}-{width}.png")
+        # Android-sized viewport, double default text size, keyboard and spoken names.
+        enlarged=page.add_style_tag(content='html{font-size:200%}')
+        for width in (320,360,390,411,768,1024,1280,1440):
+            page.set_viewport_size(dict(width=width,height=844))
+            assert page.evaluate('''()=>document.documentElement.scrollWidth<=innerWidth &&
+                [...document.querySelectorAll('.ap-tab')].every(e=>e.getAttribute('aria-label') &&
+                e.scrollWidth<=e.clientWidth+1 && e.clientHeight>=44)'''),(profile,width,'200%')
+        enlarged.evaluate('e=>e.remove()')
         assert page.locator('.ap-directory').count()==0
         page.click('.ap-find')
         page.wait_for_selector('.ap-search')
         assert page.evaluate("document.activeElement.classList.contains('ap-search')")
         check_visible(page)
+        # Translation metadata such as type=label is not searchable content.
+        page.fill('.ap-search','label')
+        assert page.locator('.ap-directory .ap-row').count()==0
+        for word in ('কেক','cake'):
+            page.fill('.ap-search',word)
+            assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','কেক' if profile=='BN' else 'cake')
         assert page.locator('.ap-directory .ap-row').count()==1
         page.fill('.ap-search','')
@@ -90,7 +104,7 @@ with sync_playwright() as p:
                     page.screenshot(path=f"{os.environ['APP_SHOTS']}/{key}-{profile}-{width}.png")
         page.goto('https://screen.invalid/#/b/'+business+'/packs/PB4')
         page.wait_for_selector('.ap-context')
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.evaluate('''()=>{
                 const box = key => document.querySelector(key).getBoundingClientRect()
@@ -116,7 +130,7 @@ with sync_playwright() as p:
             if action in ('PublishRecipeBOM','ReleaseWorkOrder'):
                 page.select_option('.ap-sheet select:has(option[value^="44444444"])',index=1)
             check_visible(page)
-            for width in (320,360,390,411,768,1280):
+            for width in (320,360,390,411,768,1024,1280,1440):
                 page.set_viewport_size(dict(width=width,height=844))
                 assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
                 if shot and width in (390,1280) and os.getenv('APP_SHOTS'):
@@ -131,7 +145,7 @@ with sync_playwright() as p:
             page.goto('https://screen.invalid/#/b/'+business+'/'+task)
             page.wait_for_selector('.ap-sheet')
             assert page.locator('.ap-sheet fieldset').count()==4
-            for width in (320,360,390,411,768,1280):
+            for width in (320,360,390,411,768,1024,1280,1440):
                 page.set_viewport_size(dict(width=width,height=844))
                 assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth'), (profile,width,task)
                 assert page.eval_on_selector('.ap-sheet','s=>s.querySelector("form").clientWidth >= s.clientWidth-40')
@@ -214,6 +228,9 @@ with sync_playwright() as p:
                     page.fill('.ap-search','absent')
                     assert messages['ap.empty'][profile] in page.inner_text('.ap-page > .ap-rows')
                     assert page.locator('.ap-add').is_visible()
+                    page.locator('.ap-tools a[href$="/f/parties"]').click()
+                    for party in ('Customer','Supplier'):
+                        page.locator('.ap-party').get_by_text(party,exact=True).wait_for()
                 check_visible(page)
             page.goto('https://screen.invalid/#/b/'+business)
             page.wait_for_selector('.ap-tiles')
@@ -259,9 +276,12 @@ with sync_playwright() as p:
     page.evaluate("""async ([id,catalog])=>{
       front.connect(null);
       window.writes=[];
+      catalog.screens.items={ops:['register_item']};
+      catalog.screens.parties={ops:['register_party']};
       window.demoSession={workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],
         post:async (op,body)=>{
           if(op==='catalog')return {status:200,body:catalog};
+          if(op==='my_authority')return {status:200,body:{rows:body.input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}};
           if(catalog.ops[op]?.kind==='command'){
             writes.push([op,body]);await new Promise(resolve=>window.completeWrite=resolve);return {status:200,body:{status:'COMMITTED',receipt:{}}};
           }
@@ -350,7 +370,7 @@ with sync_playwright() as p:
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/item-{profile}-{width}.png")
     page.fill('#ap-input-item_name','Synthetic flour')
-    page.fill('#ap-input-item_kind','GOODS')
+    page.select_option('#ap-input-item_kind','GOODS')
     page.evaluate('window.completeWrite=null')
     page.click('.ap-sheet [type=submit]')
     page.wait_for_function('typeof window.completeWrite === "function"')
@@ -429,7 +449,7 @@ with sync_playwright() as p:
         assert 'Example Bakery' in page.locator('.ap-sheet select option').nth(1).text_content()
         assert page.locator('.ap-sheet select option').count()==2
         page.select_option('.ap-sheet select',index=1)
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
             assert 'private_' not in page.inner_text('.ap-sheet')
@@ -472,7 +492,7 @@ with sync_playwright() as p:
         page.click('.ap-sheet button[type=submit]')
         assert page.evaluate('lookupBody.scope_id')=='selected'
         assert page.evaluate('lookupBody.input.selectors')==[dict(kind=k,record_ref=business) for k in ('attribute_key','entity_kind')]
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.eval_on_selector('.ap-sheet','s=>s.scrollWidth<=s.clientWidth')
             visible=page.inner_text('.ap-sheet')
@@ -491,6 +511,22 @@ with sync_playwright() as p:
     page.select_option('#ap-setting','accounting.chart')
     assert page.is_disabled('.ap-sheet [type=submit]')
     assert '1970' not in page.inner_text('.ap-sheet')
+    for bad in [{},[None],['x','x'],[' '],[]]:
+        page.evaluate('''async bad=>{
+          const cat=(await demoSession.post('catalog')).body;
+          window.realKeys ??= cat.configuration_settings;
+          cat.configuration_settings=bad;
+          front.connect(null);
+          front.connect(demoSession);
+        }''',bad)
+        page.wait_for_selector('.ap-sheet .ap-note[role='+('status' if bad==[] else 'alert')+']')
+        assert not page.locator('#ap-setting, .ap-sheet [type=submit]').count()
+    page.evaluate('''async ()=>{
+      (await demoSession.post('catalog')).body.configuration_settings=realKeys;
+      front.connect(null);
+      front.connect(demoSession);
+    }''')
+    page.wait_for_selector('#ap-setting')
     page.goto('https://screen.invalid/#/o/people/O10/'+business+'/f/my_authority')
     page.wait_for_selector('.ap-rows .ap-card')
     check_visible(page)
@@ -501,7 +537,7 @@ with sync_playwright() as p:
         page.select_option('#language',profile)
         page.evaluate('p=>front.setProfile(p)',profile)
         check_visible(page)
-        for width in (320,360,390,411,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             page.set_viewport_size(dict(width=width,height=844))
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             if width in (390,1280) and os.getenv('APP_SHOTS'):
@@ -561,6 +597,21 @@ with sync_playwright() as p:
     page.goto(root+'stock/B22')
     page.wait_for_selector('.ap-report .ap-pending')
     assert 'Rice' not in page.inner_text('#app')
+    # An extra tenant segment on a shared page cannot certify an unverified second workspace.
+    page.evaluate("""([id,catalog])=>{
+      front.connect(null);
+      const other='33333333-3333-4333-8333-333333333333';
+      front.connect({workspaces:[id,other].map(tenant_id=>({tenant_id,scope_id:tenant_id,scope_kind:'TENANT',name:'Demo'})),
+        post:async(op,body)=>({status:200,body:op==='catalog'?catalog:{rows:op==='hierarchy'?
+          [{kind:'BUSINESS',id:body.tenant_id,label:body.tenant_id===id?'First shop':'Other shop',state:'ACTIVE'}]:
+          op==='status'?[{...body,synthetic:body.tenant_id===id,environment_kind:'DEMO',synthetic_scope:true,
+          production_allowed:false,outbound_allowed:false,operational_activation:false}]:[]}})});
+    }""",[business,catalog])
+    page.goto('https://screen.invalid/#/o/business/O02/'+business)
+    page.get_by_text('Other shop',exact=True).wait_for()
+    assert not page.locator('#app [data-environment=DEMO]').count()
+    page.goto('https://screen.invalid/#/b/'+business)
+    page.locator('#app [data-environment=DEMO]').wait_for()
     assert not errors, errors
     browser.close()
 `, JSON.stringify(CONSOLE_OPS)], { timeout: 90000 });

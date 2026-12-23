@@ -9,14 +9,88 @@ const approvalSettings = mountApprovalSettings(document.querySelector('#approval
 // Without a page address (a test double of this module) the console mode is kept, as before. Each loads on its own: if the
 // module cannot load, the access check and sign-in work exactly as before.
 const consoleMode = !globalThis.location || new URLSearchParams(globalThis.location.search).has('console');
+if (!consoleMode) {
+  let theme;
+  try { theme=localStorage.getItem('core10.theme'); } catch {}
+  document.documentElement.dataset.theme=['light','dark'].includes(theme)?theme:'system';
+  const night=globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+  const sync=()=>document.documentElement.classList.toggle('ap-night',Boolean(night?.matches));
+  sync();
+  night?.addEventListener?.('change',sync);
+}
 let workspaceMount = null, workspaceSession = null;
+// Start only public static resources once the server confirms a workspace.
+// The app takes these promises on mount. Neither permissions nor API results are prefetched.
+let earlyAssets;
 const workspaceScreens = {
-  connect(next) { workspaceSession = next; workspaceMount?.connect(next); },
+  connect(next) {
+    workspaceSession = next;
+    if (next && !consoleMode && !workspaceMount) {
+      earlyAssets ??= staticAssets().catch(()=>null);
+    }
+    workspaceMount?.connect(next);
+  },
   setProfile(id) { return workspaceMount?.setProfile(id); },
 };
+// Public language assets only. Keep the JSON path for older browsers.
+// A stalled bundle must leave the retry control reachable.
+function deadline() {
+  if (AbortSignal.timeout) return AbortSignal.timeout(20000);
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),20000);
+  return controller.signal;
+}
+async function unpack(payload) {
+  const bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).json();
+}
+async function staticAssets() {
+  const signal=deadline();
+  try {
+    if (typeof DecompressionStream==='function') {
+      const packed=await fetch('/app-text.js',{signal});
+      if (packed.ok) {
+        const text=await packed.text();
+        const labels=text.match(/export default '([A-Za-z0-9+/=]+)';/);
+        const layout=text.match(/export const layout='([A-Za-z0-9+/=]+)';/);
+        if (labels && layout) return await Promise.all([unpack(labels[1]),unpack(layout[1])]);
+      }
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+  // One fallback within the same deadline. Missing layouts leave lists readable.
+  const get=async url=>{
+    const res=await fetch(url,{signal,cache:'no-store'});
+    if (!res.ok) throw Error('locale');
+    return res.json();
+  };
+  return Promise.all([Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]),
+    get('/preview-registry.json').catch(()=>null)]);
+}
 const mountFrontEnd = m => {
   workspaceMount = consoleMode ? m.mountWorkspace(document.querySelector('#workspace'))
     : m.mountApp(document.querySelector('#app'), {
+      staticAssets() {
+        const pending=earlyAssets;
+        earlyAssets=null;
+        return pending ?? staticAssets();
+      },
+      loadingText:()=>lang.t('loading'),
+      languagePicker() {
+        const picker = selector.cloneNode(true);
+        picker.id = 'ap-form-language';
+        picker.value = selector.value;
+        picker.addEventListener('change',()=>{
+          selector.value = picker.value;
+          selector.dispatchEvent(new Event('change'));
+        });
+        return picker;
+      },
+      offline: () => globalThis.navigator?.onLine === false,
+      support: ({tenant_id,scope_id},op,fields) => ['support-lifecycle','support-lifecycle-request','support-lifecycle-apply','vote'].includes(op)
+        ? postSettings(op,{...fields,tenant_id,scope_id}) : Promise.resolve({status:0}),
       overview: ({tenant_id, scope_id}) => postSettings('overview', {tenant_id, scope_id}),
       signOut: () => document.querySelector('#sign-out')?.click() });
   if (profile) void workspaceMount.setProfile(profile);
@@ -52,7 +126,7 @@ const readSaved = () => { try { return localStorage.getItem(STORAGE_KEY); } catc
 const useProfile = id => { profile = id; lang = createLanguage(catalogs, id, { onDiagnostic: diagnostic }); };
 async function initialize() {
   try {
-    const response = await fetch('/locales.json');
+    const response = await fetch('/locales.json',{signal:deadline()});
     if (!response.ok) throw new Error('locale_unavailable');
     const data = await response.json();
     // Release qualification also runs at load: a bundle missing any key/profile/parameter contract is not used.
@@ -129,11 +203,11 @@ async function postSettings(op, body) {
   return { status: response.status, body: parsed };
 }
 // Same bearer rule for the workspace screens: read at call time, sent only to the same-origin workspace route.
-async function postWorkspace(op, body) {
+async function postWorkspace(op, body, signal) {
   const current = auth ? await auth.getSession() : null;
   const token = current?.data?.session?.access_token;
   if (!token) return { status: 401, body: { code: 'unauthenticated' } };
-  const response = await fetch('/api/v1/workspace/' + op, { method: 'POST', cache: 'no-store', redirect: 'error',
+  const response = await fetch('/api/v1/workspace/' + op, { signal, method: 'POST', cache: 'no-store', redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
   let parsed = null;
   try { parsed = await response.json(); } catch { /* unavailable */ }
@@ -174,7 +248,7 @@ async function checkAccess() {
     providerSignedIn = Boolean(token);
     // This bearer belongs to the official client and is sent only to the local
     // session endpoint. A response without current server verification stays closed.
-    const response=await fetch('/api/v1/session',{cache:'no-store',redirect:'error',
+    const response=await fetch('/api/v1/session',{signal:deadline(),cache:'no-store',redirect:'error',
       headers: token ? { Authorization: 'Bearer ' + token } : {} });
     const session=await response.json();
     if (version !== checkVersion) return;
@@ -187,7 +261,7 @@ async function checkAccess() {
     workspaceCount = listed && auth ? session.workspaces.length : 0;
     // In app mode the settings panel is hidden and must not read anything (review of #196, SHOULD 1); it stays in the console.
     approvalSettings.connect(consoleMode && listed && auth ? { workspaces: session.workspaces, post: postSettings } : null);
-    workspaceScreens.connect(listed && auth ? { workspaces: session.workspaces, post: postWorkspace } : null);
+    workspaceScreens.connect(listed && auth ? { subject:current?.data?.session?.user?.id, workspaces: session.workspaces, post: postWorkspace } : null);
     stage=session.authenticated ? 'signedIn' : 'closed';
   } catch { if (version !== checkVersion) return; workspaceCount = 0; approvalSettings.connect(null); workspaceScreens.connect(null); stage='error'; }
   finally { if (version === checkVersion) accessCheckPending = false; }

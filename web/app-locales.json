@@ -39,6 +39,132 @@
  ],
  "terms": {},
  "messages": {
+  "ap.work.check": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্য, একক, বারকোড ও প্রতিষ্ঠানের অনুমতি দেখুন",
+   "EN": "Check items, units, barcodes and parties",
+   "ENG_BNG": "Item, unit, barcode ও party যাচাই"
+  },
+  "ap.work.explain": {
+   "type": "label",
+   "terms": [],
+   "BN": "তালিকায় থাকা সব কাজ সবার জন্য খোলা নয়। আপনার অনুমতি দেখে নিন।",
+   "EN": "Listed tasks depend on your access. Check what you can do here.",
+   "ENG_BNG": "সব কাজের access সবার নেই। আপনার permission দেখুন।"
+  },
+  "ap.work.checked": {
+   "type": "label",
+   "terms": [],
+   "BN": "এইমাত্র যাচাই করা হয়েছে। সেভ করার সময় আবার অনুমতি দেখা হবে।",
+   "EN": "Just checked. Access is checked again when you save.",
+   "ENG_BNG": "এখন যাচাই করা হয়েছে। Save করার সময় আবার যাচাই হবে।"
+  },
+  "ap.work.search": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজ খুঁজুন",
+   "EN": "Find a task",
+   "ENG_BNG": "কাজ খুঁজুন"
+  },
+  "ap.work.open": {
+   "type": "label",
+   "terms": [],
+   "BN": "খুলে যাচাই করুন",
+   "EN": "Open to check access",
+   "ENG_BNG": "খুলে access দেখুন"
+  },
+  "ap.work.denied": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে অনুমতি পাওয়া যায়নি",
+   "EN": "Access unavailable here",
+   "ENG_BNG": "এখানে access নেই"
+  },
+  "ap.work.needs": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে পণ্য বা একক যোগ করুন",
+   "EN": "Add an item or unit first",
+   "ENG_BNG": "আগে item বা unit যোগ করুন"
+  },
+  "ap.buy.review": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুরোধ মিলিয়ে দেখুন",
+   "EN": "Review request",
+   "ENG_BNG": "Request মিলিয়ে দেখুন"
+  },
+  "ap.buy.change": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংশোধন করুন",
+   "EN": "Edit request",
+   "ENG_BNG": "Request বদলান"
+  },
+  "ap.buy.send": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিশ্চিত করে জমা দিন",
+   "EN": "Confirm and submit",
+   "ENG_BNG": "Confirm করে জমা দিন"
+  },
+  "ap.buy.scope": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে শুধু প্রয়োজনের কথা জানাবেন। সরবরাহকারী বাছাই ও ক্রয় আদেশ আলাদা ধাপ।",
+   "EN": "This request describes what you need. Supplier selection and ordering are separate steps.",
+   "ENG_BNG": "এটি শুধু চাহিদার Request। Supplier বাছাই ও Order আলাদা ধাপ।"
+  },
+  "ap.buy.when": {
+   "type": "label",
+   "terms": [],
+   "BN": "ঢাকার সময় অনুযায়ী পরের কোনো তারিখ ও সময় বাছুন।",
+   "EN": "Choose a future date and time in Dhaka.",
+   "ENG_BNG": "ঢাকার সময় অনুযায়ী ভবিষ্যতের Date ও Time দিন।"
+  },
+  "ap.buy.newer": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুনের দিকে",
+   "EN": "Newer requests",
+   "ENG_BNG": "নতুন Request"
+  },
+  "ap.buy.older": {
+   "type": "label",
+   "terms": [],
+   "BN": "পুরোনোর দিকে",
+   "EN": "Older requests",
+   "ENG_BNG": "পুরোনো Request"
+  },
+  "ap.buy.latest": {
+   "type": "label",
+   "terms": [],
+   "BN": "সর্বশেষ অনুরোধে ফিরুন",
+   "EN": "Back to latest requests",
+   "ENG_BNG": "সর্বশেষ Request-এ ফিরুন"
+  },
+  "ap.buy.draft": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই অনুরোধ এখন জমা দেওয়া যায় না। লেখা শুধু এই সেশনে থাকবে।",
+   "EN": "Submission is unavailable. Your draft stays in this session only.",
+   "ENG_BNG": "Submit এখন বন্ধ। Draft শুধু এই session-এ থাকবে।"
+  },
+  "ap.buy.recheck": {
+   "type": "label",
+   "terms": [],
+   "BN": "শাখা, অনুমতি বা পণ্য বদলেছে। আবার যাচাই করুন।",
+   "EN": "Your site, access or items have changed. Check again.",
+   "ENG_BNG": "Site, access বা item বদলেছে। আবার যাচাই করুন।"
+  },
+  "ap.buy.omitted": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের শাখাটি পাওয়া যাচ্ছে না। আবার দেখুন বা অন্য শাখা বাছুন।",
+   "EN": "The previous site is missing. Refresh or choose another site.",
+   "ENG_BNG": "আগের Site পাওয়া যায়নি। Refresh করুন বা অন্য Site বাছুন।"
+  },
   "ap.brandHome": {
    "type": "accessibility",
    "terms": [],
@@ -46,6 +172,125 @@
    "BN": "মালিকের বোর্ডে যান",
    "ENG_BNG": "Owner Board-এ যান"
   },
+ "ap.itemFlow.goods": {
+  "type": "label",
+  "terms": [],
+  "BN": "পণ্য",
+  "EN": "Goods",
+  "ENG_BNG": "পণ্য (Goods)"
+ },
+ "ap.itemFlow.service": {
+  "type": "label",
+  "terms": [],
+  "BN": "সেবা",
+  "EN": "Service",
+  "ENG_BNG": "সেবা (Service)"
+ },
+ "ap.itemFlow.viewItem": {
+  "type": "label",
+  "terms": [],
+  "BN": "পণ্যটি দেখুন",
+  "EN": "View saved item",
+  "ENG_BNG": "Saved পণ্য দেখুন"
+ },
+ "ap.itemFlow.viewCode": {
+  "type": "label",
+  "terms": [],
+  "BN": "বারকোডটি দেখুন",
+  "EN": "View saved barcode",
+  "ENG_BNG": "Saved Barcode দেখুন"
+ },
+ "ap.itemFlow.addCode": {
+  "type": "label",
+  "terms": [],
+  "BN": "এই পণ্যে বারকোড যোগ করুন",
+  "EN": "Add a barcode to this item",
+  "ENG_BNG": "এই পণ্যে Barcode যোগ করুন"
+ },
+ "ap.itemFlow.noMatch": {
+  "type": "label",
+  "terms": [],
+  "BN": "এই পণ্যটি বর্তমান তালিকায় পাওয়া যায়নি। পণ্যের তালিকা আবার দেখুন।",
+  "EN": "This item is no longer in the available list. Check the item list again.",
+  "ENG_BNG": "এই Item বর্তমান তালিকায় নেই। Item list আবার দেখুন।"
+ },
+ "ap.ds.theme": {
+  "type": "label",
+  "terms": [],
+  "EN": "Appearance",
+  "BN": "থিম",
+  "ENG_BNG": "Theme"
+ },
+ "ap.ds.system": {
+  "type": "label",
+  "terms": [],
+  "EN": "Device",
+  "BN": "ফোনের মতো",
+  "ENG_BNG": "Device"
+ },
+ "ap.ds.light": {
+  "type": "label",
+  "terms": [],
+  "EN": "Light",
+  "BN": "হালকা",
+  "ENG_BNG": "Light"
+ },
+ "ap.ds.dark": {
+  "type": "label",
+  "terms": [],
+  "EN": "Dark",
+  "BN": "গাঢ়",
+  "ENG_BNG": "Dark"
+ },
+ "ap.ds.pin": {
+  "type": "label",
+  "terms": [],
+  "EN": "Add to favorites",
+  "BN": "পছন্দের তালিকায় রাখুন",
+  "ENG_BNG": "Favorite করুন"
+ },
+ "ap.ds.unpin": {
+  "type": "label",
+  "terms": [],
+  "EN": "Remove from favorites",
+  "BN": "পছন্দের তালিকা থেকে সরান",
+  "ENG_BNG": "Favorite সরান"
+ },
+ "ap.ds.favorites": {
+  "type": "label",
+  "terms": [],
+  "EN": "Favorites",
+  "BN": "পছন্দের কাজ",
+  "ENG_BNG": "Favorites"
+ },
+ "ap.ds.recent": {
+  "type": "label",
+  "terms": [],
+  "EN": "Recent",
+  "BN": "সাম্প্রতিক",
+  "ENG_BNG": "Recent"
+ },
+ "ap.ds.sidebar": {
+  "type": "label",
+  "terms": [],
+  "EN": "Toggle navigation",
+  "BN": "মেনু ছোট বা বড় করুন",
+  "ENG_BNG": "Menu ছোট বা বড় করুন"
+ },
+ "ap.ds.overview": {
+  "type": "label",
+  "terms": [],
+  "EN": "Overview",
+  "BN": "এক নজরে",
+  "ENG_BNG": "Overview"
+ },
+ "ap.ds.tasks": {
+  "type": "label",
+  "terms": [],
+  "EN": "Workspaces",
+  "BN": "কাজের বিভাগ",
+  "ENG_BNG": "কাজের বিভাগ"
+ },
   "ap.board.title": {
    "type": "heading",
    "terms": [],
@@ -80,6 +325,14 @@
    "EN": "Sales, money and stock figures will show here once they are live.",
    "BN": "বিক্রি, টাকা আর স্টকের হিসাব চালু হলে এখানে দেখা যাবে।",
    "ENG_BNG": "Sales, Money আর Stock-এর হিসাব চালু হলে এখানে দেখা যাবে।"
+  },
+  "ap.moreRows": {
+   "type": "label",
+   "terms": [],
+   "EN": "Show more · {n} remaining",
+   "BN": "আরও দেখুন · বাকি {n}টি",
+   "ENG_BNG": "আরও দেখুন · {n} remaining",
+   "params": {"n": "count"}
   },
   "ap.count.sites": {
    "type": "label",
@@ -128,6 +381,48 @@
    "EN": "Not active yet",
    "BN": "এখনো চালু হয়নি",
    "ENG_BNG": "Not Active Yet"
+  },
+  "ap.reportLive": {
+   "type": "label",
+   "terms": [],
+   "EN": "Live report · Read only",
+   "BN": "রিপোর্ট চালু · শুধু দেখা যায়",
+   "ENG_BNG": "Live রিপোর্ট · Read only"
+  },
+  "ap.mstate.OPERATIONAL": {
+   "type": "label",
+   "terms": [],
+   "EN": "Actions available",
+   "BN": "কাজ করা যায়",
+   "ENG_BNG": "Action চালু"
+  },
+  "ap.mstate.READ_ONLY": {
+   "type": "label",
+   "terms": [],
+   "EN": "Read only",
+   "BN": "শুধু দেখা যায়",
+   "ENG_BNG": "Read only"
+  },
+  "ap.mstate.BUILT_HELD": {
+   "type": "label",
+   "terms": [],
+   "EN": "Built, not live yet",
+   "BN": "তৈরি, এখনো চালু নয়",
+   "ENG_BNG": "Built, not live yet"
+  },
+  "ap.mstate.PLANNED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Designed, package pending",
+   "BN": "নকশা আছে, প্যাকেজ বাকি",
+   "ENG_BNG": "Designed, package pending"
+  },
+  "ap.mstate.VERIFICATION_FAILED": {
+   "type": "label",
+   "terms": [],
+   "EN": "Could not verify",
+   "BN": "যাচাই করা যায়নি",
+   "ENG_BNG": "Verify করা যায়নি"
   },
   "ap.mstate.LIVE": {
    "type": "label",
@@ -219,6 +514,156 @@
    "EN": "Menu",
    "BN": "কাজের মেনু",
    "ENG_BNG": "Menu"
+  },
+  "ap.pick.title": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a business or site",
+   "BN": "ব্যবসা বা শাখা বাছুন",
+   "ENG_BNG": "Business বা Site বাছুন"
+  },
+  "ap.pick.search": {
+   "type": "label",
+   "terms": [],
+   "EN": "Search by name or type",
+   "BN": "নাম বা ধরন দিয়ে খুঁজুন",
+   "ENG_BNG": "নাম বা Type দিয়ে খুঁজুন"
+  },
+  "ap.pick.close": {
+   "type": "label",
+   "terms": [],
+   "EN": "Close",
+   "BN": "বন্ধ করুন",
+   "ENG_BNG": "Close"
+  },
+  "ap.pick.factory": {
+   "type": "label",
+   "terms": [],
+   "EN": "Factory",
+   "BN": "কারখানা",
+   "ENG_BNG": "Factory"
+  },
+  "ap.pick.branch": {
+   "type": "label",
+   "terms": [],
+   "EN": "Branch",
+   "BN": "শাখা",
+   "ENG_BNG": "Branch"
+  },
+  "ap.pick.shop": {
+   "type": "label",
+   "terms": [],
+   "EN": "Shop",
+   "BN": "দোকান",
+   "ENG_BNG": "Shop"
+  },
+  "ap.pick.showroom": {
+   "type": "label",
+   "terms": [],
+   "EN": "Showroom",
+   "BN": "শোরুম",
+   "ENG_BNG": "Showroom"
+  },
+  "ap.pick.warehouse": {
+   "type": "label",
+   "terms": [],
+   "EN": "Warehouse",
+   "BN": "গুদাম",
+   "ENG_BNG": "Warehouse"
+  },
+  "ap.flow.title": {
+   "params": {
+    "type": "text"
+   },
+   "type": "label",
+   "terms": [],
+   "EN": "{type} workflow",
+   "BN": "{type} · কাজের ধাপ",
+   "ENG_BNG": "{type} · কাজের ধাপ"
+  },
+  "ap.flow.step": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a step",
+   "BN": "কাজের ধাপ বাছুন",
+   "ENG_BNG": "Step বাছুন"
+  },
+  "ap.flow.catalog": {
+   "type": "label",
+   "terms": [],
+   "EN": "Products, units and suppliers",
+   "BN": "পণ্য, একক ও সরবরাহকারী",
+   "ENG_BNG": "Items, একক ও Supplier"
+  },
+  "ap.flow.buy": {
+   "type": "label",
+   "terms": [],
+   "EN": "Purchasing and receipts",
+   "BN": "কেনা ও মাল গ্রহণ",
+   "ENG_BNG": "Purchase ও মাল গ্রহণ"
+  },
+  "ap.flow.stock": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock and counts",
+   "BN": "মজুত ও গণনা",
+   "ENG_BNG": "Stock ও গণনা"
+  },
+  "ap.flow.production": {
+   "type": "label",
+   "terms": [],
+   "EN": "Recipes, production and quality",
+   "BN": "রেসিপি, উৎপাদন ও মান",
+   "ENG_BNG": "Recipe, উৎপাদন ও Quality"
+  },
+  "ap.flow.paint": {
+   "type": "label",
+   "terms": [],
+   "EN": "Tinting and quality",
+   "BN": "রং মেশানো ও মান",
+   "ENG_BNG": "Tinting ও মান"
+  },
+  "ap.flow.transfer": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dispatch and receiving",
+   "BN": "মাল পাঠানো ও গ্রহণ",
+   "ENG_BNG": "Dispatch ও গ্রহণ"
+  },
+  "ap.flow.sale": {
+   "type": "label",
+   "terms": [],
+   "EN": "Sales and returns",
+   "BN": "বিক্রি ও ফেরত",
+   "ENG_BNG": "Sales ও ফেরত"
+  },
+  "ap.flow.close": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cash close and reports",
+   "BN": "ক্যাশ বন্ধ ও রিপোর্ট",
+   "ENG_BNG": "Cash close ও Report"
+  },
+  "ap.flow.control": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approvals, evidence and settings",
+   "BN": "অনুমোদন, প্রমাণ ও সেটিংস",
+   "ENG_BNG": "Approval, প্রমাণ ও Settings"
+  },
+  "ap.flow.owner": {
+   "type": "label",
+   "terms": [],
+   "EN": "Owner board",
+   "BN": "মালিকের বোর্ড",
+   "ENG_BNG": "Owner board"
+  },
+  "ap.flow.choose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose site",
+   "BN": "শাখা বাছুন",
+   "ENG_BNG": "Site বাছুন"
   },
   "ap.sites": {
    "type": "heading",
@@ -449,6 +894,13 @@
    "EN": "Businesses",
    "BN": "ব্যবসা",
    "ENG_BNG": "Business"
+  },
+  "ap.kpi.active_sites": {
+   "type": "label",
+   "terms": [],
+   "EN": "Active sites",
+   "BN": "চালু শাখা",
+   "ENG_BNG": "চালু Sites"
   },
   "ap.kpi.sites": {
    "type": "label",
@@ -1283,9 +1735,9 @@
   "ap.screen.O19": {
    "type": "label",
    "terms": [],
-   "EN": "Available actions",
-   "BN": "কী কী চালু (প্রজেক্ট অবস্থা)",
-   "ENG_BNG": "Available actions"
+   "EN": "Tasks and access",
+   "BN": "কাজ ও আমার অনুমতি",
+   "ENG_BNG": "Tasks and access"
   },
   "ap.screen.O20": {
    "type": "label",
@@ -8498,7 +8950,9 @@
    "ENG_BNG": "এই Unit-এর decimal precision পাওয়া যায়নি।"
   },
   "ap.unitScale": {
-   "params": {"n": "count"},
+   "params": {
+    "n": "count"
+   },
    "type": "label",
    "terms": [],
    "EN": "This unit allows up to {n} decimal places.",
@@ -8651,6 +9105,433 @@
    "EN": "Choose a site",
    "BN": "শাখা বেছে নিন",
    "ENG_BNG": "Site বেছে নিন"
+  },
+  "ap.supportRule": {
+   "type": "label",
+   "terms": [],
+   "EN": "New support grants when a site pauses",
+   "BN": "শাখা থামালে সহায়তার নতুন অনুমতির নিয়ম",
+   "ENG_BNG": "শাখা Pause হলে নতুন Support access"
+  },
+  "ap.supportPause": {
+   "type": "label",
+   "terms": [],
+   "EN": "Withhold until the site resumes",
+   "BN": "শাখা আবার চালু হওয়া পর্যন্ত বন্ধ",
+   "ENG_BNG": "শাখা চালু হওয়া পর্যন্ত Pause"
+  },
+  "ap.supportEnd": {
+   "type": "label",
+   "terms": [],
+   "EN": "End access permanently",
+   "BN": "অনুমতি স্থায়ীভাবে শেষ",
+   "ENG_BNG": "Access স্থায়ীভাবে শেষ"
+  },
+  "ap.supportCurrent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Current rule",
+   "BN": "বর্তমান নিয়ম",
+   "ENG_BNG": "বর্তমান Rule"
+  },
+  "ap.supportTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Review deadline (Dhaka)",
+   "BN": "পর্যালোচনার শেষ সময় (ঢাকা)",
+   "ENG_BNG": "Review deadline (ঢাকা)"
+  },
+  "ap.supportRequest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request change",
+   "BN": "পরিবর্তনের অনুরোধ করুন",
+   "ENG_BNG": "পরিবর্তনের Request করুন"
+  },
+  "ap.supportApply": {
+   "type": "label",
+   "terms": [],
+   "EN": "Apply approved rule",
+   "BN": "অনুমোদিত নিয়ম কার্যকর করুন",
+   "ENG_BNG": "অনুমোদিত Rule চালু করুন"
+  },
+  "ap.supportChoose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a change request",
+   "BN": "পরিবর্তনের অনুরোধ বেছে নিন",
+   "ENG_BNG": "Change request বেছে নিন"
+  },
+  "ap.supportHeld": {
+   "type": "label",
+   "terms": [],
+   "EN": "Not applied. Check authority, review deadline and required approvals.",
+   "BN": "কাজটি হয়নি। অনুমতি, পর্যালোচনার সময় ও প্রয়োজনীয় অনুমোদন যাচাই করুন।",
+   "ENG_BNG": "কাজটি হয়নি। Permission, সময় ও Approval যাচাই করুন।"
+  },
+  "ap.supportHistory": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule history",
+   "BN": "আগের ও বর্তমান নিয়ম",
+   "ENG_BNG": "Rule-এর ইতিহাস"
+  },
+  "ap.supportCheck": {
+   "type": "label",
+   "terms": [],
+   "EN": "Refresh requests",
+   "BN": "অনুরোধের অবস্থা আবার দেখুন",
+   "ENG_BNG": "Request আবার দেখুন"
+  },
+  "ap.supportUnknown": {
+   "type": "label",
+   "terms": [],
+   "EN": "Result unknown. Refresh before trying again.",
+   "BN": "ফল নিশ্চিত করা যায়নি। আবার পাঠানোর আগে অনুরোধের অবস্থা দেখুন।",
+   "ENG_BNG": "ফল জানা যায়নি। আবার পাঠানোর আগে Refresh করুন।"
+  },
+  "ap.supportApprove": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approve",
+   "BN": "অনুমোদন দিন",
+   "ENG_BNG": "Approve করুন"
+  },
+  "ap.supportReject": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reject",
+   "BN": "বাতিল করুন",
+   "ENG_BNG": "Reject করুন"
+  },
+  "ap.supportReason": {
+   "type": "label",
+   "terms": [],
+   "EN": "Reason for decision",
+   "BN": "সিদ্ধান্তের কারণ",
+   "ENG_BNG": "সিদ্ধান্তের Reason"
+  },
+  "ap.supportSent": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request submitted",
+   "BN": "অনুরোধ জমা হয়েছে",
+   "ENG_BNG": "Request জমা হয়েছে"
+  },
+  "ap.supportVoted": {
+   "type": "label",
+   "terms": [],
+   "EN": "Decision recorded",
+   "BN": "সিদ্ধান্ত জমা হয়েছে",
+   "ENG_BNG": "Decision জমা হয়েছে"
+  },
+  "ap.supportApplied": {
+   "type": "label",
+   "terms": [],
+   "EN": "Rule applied",
+   "BN": "নিয়ম কার্যকর হয়েছে",
+   "ENG_BNG": "Rule চালু হয়েছে"
+  },
+  "ap.supportPending": {
+   "type": "label",
+   "terms": [],
+   "EN": "Awaiting approval",
+   "BN": "অনুমোদনের অপেক্ষায়",
+   "ENG_BNG": "Approval বাকি"
+  },
+  "ap.supportApproved": {
+   "type": "label",
+   "terms": [],
+   "EN": "Approved",
+   "BN": "অনুমোদিত",
+   "ENG_BNG": "Approved হয়েছে"
+  },
+  "ap.supportVersion": {
+   "type": "label",
+   "terms": [],
+   "EN": "Version",
+   "BN": "সংস্করণ",
+   "ENG_BNG": "Version"
+  },
+  "ap.supportConfirm": {
+   "type": "label",
+   "terms": [],
+   "EN": "I understand that access will end permanently",
+   "BN": "আমি বুঝেছি, অনুমতি স্থায়ীভাবে শেষ হবে",
+   "ENG_BNG": "আমি বুঝেছি, Access স্থায়ীভাবে শেষ হবে"
+  },
+  "ap.historyTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "Optional historical check (Dhaka time)",
+   "BN": "আগের অবস্থা দেখতে সময় বেছে নিন (ঢাকা)",
+   "ENG_BNG": "আগের অবস্থা দেখতে সময় বাছুন (Dhaka)"
+  },
+  "ap.ambiguousTime": {
+   "type": "label",
+   "terms": [],
+   "EN": "This time is missing or repeated in Dhaka. Choose another time.",
+   "BN": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য সময় বেছে নিন।",
+   "ENG_BNG": "ঢাকায় এই সময়টি নেই বা দুবার এসেছে। অন্য Time বাছুন।"
+  },
+  "ap.dhaka": {
+   "type": "label",
+   "terms": [],
+   "EN": "Dhaka time",
+   "BN": "ঢাকার সময়",
+   "ENG_BNG": "ঢাকার Time"
+  },
+  "ap.rootRequired": {
+   "type": "label",
+   "terms": [],
+   "EN": "You need direct authority for the whole workspace to give this permission.",
+   "BN": "এই অনুমতি দিতে পুরো প্রতিষ্ঠানের সরাসরি অধিকার লাগবে।",
+   "ENG_BNG": "এই Permission দিতে পুরো Workspace-এর সরাসরি Authority লাগবে।"
+  },
+  "ap.reasonUnknown": {
+   "type": "label",
+   "terms": [],
+   "EN": "See details for the reason",
+   "BN": "কারণ জানতে বিস্তারিত দেখুন",
+   "ENG_BNG": "কারণ জানতে Details দেখুন"
+  },
+  "ap.profilePlan": {
+   "type": "label",
+   "terms": [],
+   "EN": "Business type and pack plan",
+   "BN": "ব্যবসার ধরন ও প্যাকের পরিকল্পনা",
+   "ENG_BNG": "ব্যবসার Type ও Pack plan"
+  },
+  "ap.plan.capability_not_registered": {
+   "type": "label",
+   "terms": [],
+   "EN": "A required feature is unregistered.",
+   "BN": "একটি প্রয়োজনীয় সুবিধা নিবন্ধিত হয়নি।",
+   "ENG_BNG": "প্রয়োজনীয় Feature নিবন্ধিত হয়নি।"
+  },
+  "ap.plan.method_version_unresolved": {
+   "type": "label",
+   "terms": [],
+   "EN": "A required method is missing.",
+   "BN": "একটি কাজের পদ্ধতি নির্ধারিত হয়নি।",
+   "ENG_BNG": "কাজের Method নির্ধারিত হয়নি।"
+  },
+  "ap.plan.method_version_conflict": {
+   "type": "label",
+   "terms": [],
+   "EN": "More than one method was chosen for the same task.",
+   "BN": "একই কাজের একাধিক পদ্ধতি বাছা হয়েছে।",
+   "ENG_BNG": "একই কাজের একাধিক Method বাছা হয়েছে।"
+  },
+  "ap.plan.pack_dependency_missing": {
+   "type": "label",
+   "terms": [],
+   "EN": "Another required pack is missing.",
+   "BN": "প্রয়োজনীয় আরেকটি প্যাক বাছা হয়নি।",
+   "ENG_BNG": "প্রয়োজনীয় আরেকটি Pack বাছা হয়নি।"
+  },
+  "ap.plan.pack_exclusive_conflict": {
+   "type": "label",
+   "terms": [],
+   "EN": "The selected packs cannot be used together.",
+   "BN": "বাছাই করা প্যাকগুলো একসঙ্গে ব্যবহার করা যায় না।",
+   "ENG_BNG": "এই Packগুলো একসঙ্গে ব্যবহার করা যায় না।"
+  },
+  "ap.plan.pack_incompatible": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack does not fit this business type.",
+   "BN": "একটি প্যাক এই ব্যবসার ধরনের সঙ্গে মেলে না।",
+   "ENG_BNG": "একটি Pack এই Business type-এর সঙ্গে মেলে না।"
+  },
+  "ap.plan.pack_not_published": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack is not ready for use.",
+   "BN": "একটি প্যাক ব্যবহারের জন্য প্রস্তুত নয়।",
+   "ENG_BNG": "একটি Pack ব্যবহারের জন্য প্রস্তুত নয়।"
+  },
+  "ap.plan.pack_proof_not_pass": {
+   "type": "label",
+   "terms": [],
+   "EN": "A pack has no passed proof yet.",
+   "BN": "একটি প্যাকের এখনো পাস করা প্রমাণ নেই।",
+   "ENG_BNG": "একটি Pack-এর এখনো Pass করা Proof নেই।"
+  },
+  "ap.role.stock_checker": {
+   "type": "label",
+   "terms": [],
+   "EN": "Stock reviewer",
+   "BN": "মজুত যাচাইকারী",
+   "ENG_BNG": "Stock যাচাইকারী"
+  },
+  "ap.role.cash_checker": {
+   "type": "label",
+   "terms": [],
+   "EN": "Cash reviewer",
+   "BN": "নগদ যাচাইকারী",
+   "ENG_BNG": "Cash যাচাইকারী"
+  },
+  "ap.otherRole": {
+   "type": "label",
+   "terms": [],
+   "EN": "Other role",
+   "BN": "অন্য ভূমিকা",
+   "ENG_BNG": "অন্য Role"
+  },
+  "ap.masterPublish": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publish approved attribute",
+   "BN": "অনুমোদিত বৈশিষ্ট্য প্রকাশ করুন",
+   "ENG_BNG": "Approved বৈশিষ্ট্য প্রকাশ করুন"
+  },
+  "ap.masterSelect": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a publication approval",
+   "BN": "প্রকাশের অনুমোদন বাছুন",
+   "ENG_BNG": "Publication approval বাছুন"
+  },
+  "ap.masterParty": {
+   "type": "label",
+   "terms": [],
+   "EN": "Customer or supplier",
+   "BN": "ক্রেতা বা সরবরাহকারী",
+   "ENG_BNG": "Customer বা Supplier"
+  },
+  "ap.masterItem": {
+   "type": "label",
+   "terms": [],
+   "EN": "Item variant",
+   "BN": "পণ্যের ধরন",
+   "ENG_BNG": "Item-এর ধরন"
+  },
+  "ap.masterWhen": {
+   "type": "label",
+   "terms": [],
+   "EN": "Effective from",
+   "BN": "কার্যকর হওয়ার সময়",
+   "ENG_BNG": "কার্যকর হওয়ার সময়"
+  },
+  "ap.masterNone": {
+   "type": "label",
+   "terms": [],
+   "EN": "You have no unused publication approvals.",
+   "BN": "প্রকাশের জন্য আপনার কোনো অব্যবহৃত অনুমোদন নেই।",
+   "ENG_BNG": "প্রকাশের জন্য আপনার কোনো unused approval নেই।"
+  },
+  "ap.masterOff": {
+   "type": "label",
+   "terms": [],
+   "EN": "Publication requires a test workspace, access to approvals and permission to publish.",
+   "BN": "প্রকাশ এখন বন্ধ। অনুমোদনের তালিকা ও প্রকাশের অনুমতি পেলে পরীক্ষার পরিবেশে কাজটি করা যাবে।",
+   "ENG_BNG": "Test workspace-এ approval list ও প্রকাশের অনুমতি লাগবে।"
+  },
+  "ap.masterWait": {
+   "type": "label",
+   "terms": [],
+   "EN": "Receipt received. Refresh to check the version and effective time.",
+   "BN": "প্রকাশের রসিদ পাওয়া গেছে। সংস্করণ ও সময় দেখতে আবার তথ্য নিন।",
+   "ENG_BNG": "Receipt পাওয়া গেছে। Version ও সময় দেখতে আবার তথ্য নিন।"
+  },
+  "ap.masterResults": {
+   "type": "label",
+   "terms": [],
+   "EN": "Published attributes",
+   "BN": "প্রকাশিত বৈশিষ্ট্য",
+   "ENG_BNG": "Published বৈশিষ্ট্য"
+  },
+  "ap.masterField": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attribute",
+   "BN": "বৈশিষ্ট্য",
+   "ENG_BNG": "বৈশিষ্ট্য"
+  },
+  "ap.masterReview": {
+   "type": "label",
+   "terms": [],
+   "EN": "Check the approved details. They cannot be edited.",
+   "BN": "অনুমোদিত তথ্য মিলিয়ে নিন। এগুলো বদলানো যাবে না।",
+   "ENG_BNG": "Approved তথ্য মিলিয়ে নিন। এগুলো বদলানো যাবে না।"
+  },
+  "ap.masterPage": {
+   "type": "label",
+   "terms": [],
+   "EN": "Attribute publications",
+   "BN": "বৈশিষ্ট্য প্রকাশ",
+   "ENG_BNG": "বৈশিষ্ট্য Publication"
+  },
+  "ap.masterRequest": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request publication approval",
+   "BN": "প্রকাশের অনুমোদন চান",
+   "ENG_BNG": "Publication approval চান"
+  },
+  "ap.masterChoose": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose an attribute",
+   "BN": "বৈশিষ্ট্য বাছুন",
+   "ENG_BNG": "Attribute বাছুন"
+  },
+  "ap.masterBounds": {
+   "type": "label",
+   "terms": [],
+   "EN": "Choose a future start at or after the attribute start and a future review deadline.",
+   "BN": "কার্যকর হওয়ার সময় ভবিষ্যতের এবং বৈশিষ্ট্য শুরুর সময়ের পরে হতে হবে। অনুমোদনের সময়সীমাও ভবিষ্যতের দিন।",
+   "ENG_BNG": "ভবিষ্যতের Start ও Review deadline দিন। Start বৈশিষ্ট্যের শুরুর আগে হতে পারবে না।"
+  },
+  "ap.masterSoon": {
+   "type": "label",
+   "terms": [],
+   "EN": "Return here to publish after two reviewers approve.",
+   "BN": "দুজন অনুমোদন দিলে এখানে প্রকাশ করতে পারবেন।",
+   "ENG_BNG": "দুজনের Approval পেলে এখানে প্রকাশ করতে পারবেন।"
+  },
+  "ap.masterNoSchema": {
+   "type": "label",
+   "terms": [],
+   "EN": "No active attributes available for a request.",
+   "BN": "অনুমোদন চাওয়ার মতো সক্রিয় বৈশিষ্ট্য পাওয়া যায়নি।",
+   "ENG_BNG": "Request করার মতো সক্রিয় বৈশিষ্ট্য নেই।"
+  },
+  "ap.masterExpired": {
+   "type": "label",
+   "terms": [],
+   "EN": "Time has passed. Refresh the list.",
+   "BN": "সময় পেরিয়েছে। আবার তালিকা দেখুন।",
+   "ENG_BNG": "সময় পেরিয়েছে। আবার List দেখুন।"
+  },
+  "ap.masterScope": {
+   "type": "label",
+   "terms": [],
+   "EN": "Workspace",
+   "BN": "প্রযোজ্য কর্মক্ষেত্র",
+   "ENG_BNG": "কর্মক্ষেত্র"
+  },
+  "ap.roundEven": {
+   "type": "label",
+   "terms": [],
+   "EN": "Round ties to even",
+   "BN": "ঠিক মাঝামাঝি হলে জোড় সংখ্যায়",
+   "ENG_BNG": "মাঝামাঝি হলে Round to even"
+  },
+  "ap.customValue": {
+   "type": "label",
+   "terms": [],
+   "EN": "Other value",
+   "BN": "অন্য মান",
+   "ENG_BNG": "অন্য Value"
+  },
+  "ap.goodsForm": {
+   "type": "label",
+   "terms": [],
+   "EN": "Goods received",
+   "BN": "পণ্য গ্রহণের ফর্ম",
+   "ENG_BNG": "Goods গ্রহণের Form"
   },
   "ap.noPicker": {
    "type": "label",
@@ -9061,16 +9942,16 @@
   "ap.available": {
    "type": "label",
    "terms": [],
-   "BN": "চালু কাজ",
-   "EN": "Available actions",
-   "ENG_BNG": "Available actions"
+   "BN": "সার্ভারে তালিকাভুক্ত কাজ",
+   "EN": "Supported actions on server",
+   "ENG_BNG": "Supported actions on server"
   },
   "ap.noneAvailable": {
    "type": "label",
    "terms": [],
-   "BN": "কোনো কাজ এখনো চালু নেই",
-   "EN": "No actions available",
-   "ENG_BNG": "No actions available"
+   "BN": "কোনো কাজ তালিকাভুক্ত নেই",
+   "EN": "No supported actions listed",
+   "ENG_BNG": "No supported actions listed"
   },
   "ap.btype.IMG": {
    "type": "label",
@@ -10066,6 +10947,13 @@
    "EN": "Allowed here.",
    "ENG_BNG": "Allowed here."
   },
+  "ap.noMasterWrite": {
+   "type": "label",
+   "terms": [],
+   "EN": "You cannot save changes here. Check the selected workspace or ask its administrator for access.",
+   "BN": "এখানে পরিবর্তন সংরক্ষণের অনুমতি নেই। সঠিক কর্মক্ষেত্র বেছে নিন অথবা দায়িত্বপ্রাপ্ত ব্যক্তির কাছে অনুমতি চান।",
+   "ENG_BNG": "এখানে Save করার অনুমতি নেই। Workspace দেখুন বা Admin-এর কাছে অনুমতি চান।"
+  },
   "ap.denied": {
    "type": "label",
    "terms": [],
@@ -10086,6 +10974,1395 @@
    "BN": "প্রমাণ",
    "EN": "Evidence",
    "ENG_BNG": "Evidence"
+  },
+  "ap.buyNew": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার আবেদন করুন",
+   "EN": "Request a purchase",
+   "ENG_BNG": "Purchase request করুন"
+  },
+  "ap.read.record_purchase_request_synthetic": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার আবেদন করুন",
+   "EN": "Request a purchase",
+   "ENG_BNG": "Purchase request করুন"
+  },
+  "ap.read.purchase_requests": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার আবেদনগুলো",
+   "EN": "Purchase requests",
+   "ENG_BNG": "Purchase requests"
+  },
+  "ap.read.manual_purchase_options": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেনার জন্য সাইট বাছুন",
+   "EN": "Choose a purchasing site",
+   "ENG_BNG": "Purchase site বাছুন"
+  },
+  "ap.buyRequested": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবেদন জমা হয়েছে",
+   "EN": "Purchase requested",
+   "ENG_BNG": "Request জমা হয়েছে"
+  },
+  "ap.buyWait": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবেদন জমা হয়েছে। তালিকায় এখনো দেখা যাচ্ছে না। আবার দেখুন।",
+   "EN": "Request saved. Check the list again to see it.",
+   "ENG_BNG": "Request জমা হয়েছে। তালিকা আবার দেখুন।"
+  },
+  "ap.buyOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার সাইটে আবেদন ও তালিকা দুটো চালু হলে এখানে অনুরোধ করতে পারবেন।",
+   "EN": "This needs a practice workspace with requests and their results enabled.",
+   "ENG_BNG": "Practice সাইটে request ও তালিকা চালু হলে ব্যবহার করতে পারবেন।"
+  },
+  "ap.read.open_evidence_intent": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রমাণের অনুরোধ খুলুন",
+   "EN": "Open evidence request",
+   "ENG_BNG": "Evidence request খুলুন"
+  },
+  "ap.read.evidence_intents": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রমাণের অনুরোধগুলো",
+   "EN": "Evidence requests",
+   "ENG_BNG": "Evidence requests"
+  },
+  "ap.evOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার জায়গায় প্রমাণের অনুরোধ ও তালিকা চালু হলে ব্যবহার করতে পারবেন।",
+   "EN": "Enable the requests and their list in a practice workspace first.",
+   "ENG_BNG": "Practice জায়গায় request ও তালিকা চালু হলে ব্যবহার করা যাবে।"
+  },
+  "ap.evWait": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুরোধ জমা হয়েছে। তালিকা আবার দেখুন।",
+   "EN": "Request saved. Check the list again.",
+   "ENG_BNG": "Request জমা হয়েছে। তালিকা আবার দেখুন।"
+  },
+  "ap.evScope": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রতিষ্ঠান",
+   "EN": "Organization",
+   "ENG_BNG": "Organization · প্রতিষ্ঠান"
+  },
+  "ap.ev.approval": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম",
+   "EN": "Approval rule",
+   "ENG_BNG": "Approval rule"
+  },
+  "ap.ev.method": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাব পদ্ধতি",
+   "EN": "Method",
+   "ENG_BNG": "Method · পদ্ধতি"
+  },
+  "ap.ev.account": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের সংজ্ঞা",
+   "EN": "Account definition",
+   "ENG_BNG": "Account definition"
+  },
+  "ap.ev.formulaVersion": {
+   "type": "label",
+   "terms": [],
+   "BN": "সূত্রের সংস্করণ",
+   "EN": "Formula version",
+   "ENG_BNG": "Formula version"
+  },
+  "ap.ev.formula": {
+   "type": "label",
+   "terms": [],
+   "BN": "সূত্র",
+   "EN": "Formula",
+   "ENG_BNG": "Formula · সূত্র"
+  },
+  "ap.ev.blueprint": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজের নকশা",
+   "EN": "Capability blueprint",
+   "ENG_BNG": "কাজের Blueprint"
+  },
+  "ap.ev.opening": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাব",
+   "EN": "Opening balances",
+   "ENG_BNG": "Opening balances"
+  },
+  "ap.evRecorded": {
+   "type": "label",
+   "terms": [],
+   "BN": "জমা হয়েছে",
+   "EN": "Recorded",
+   "ENG_BNG": "Recorded · জমা হয়েছে"
+  },
+  "ap.evExpired": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ শেষ",
+   "EN": "Expired",
+   "ENG_BNG": "Expired · মেয়াদ শেষ"
+  },
+  "ap.evUntil": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ শেষ হবে",
+   "EN": "Expires",
+   "ENG_BNG": "Expires · মেয়াদ শেষ হবে"
+  },
+  "ap.evType": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রমাণের ধরন",
+   "EN": "Evidence type",
+   "ENG_BNG": "Evidence type"
+  },
+  "ap.evName": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুরোধের নাম",
+   "EN": "Request name",
+   "ENG_BNG": "Request name"
+  },
+  "ap.evSource": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার নথি",
+   "EN": "Synthetic document",
+   "ENG_BNG": "Synthetic document"
+  },
+  "ap.evBlueprint": {
+   "type": "label",
+   "terms": [],
+   "BN": "নকশার নাম",
+   "EN": "Blueprint name",
+   "ENG_BNG": "Blueprint name"
+  },
+  "ap.evSelected": {
+   "type": "label",
+   "terms": [],
+   "BN": "নথি বাছা হয়েছে",
+   "EN": "Document selected",
+   "ENG_BNG": "Document বাছা হয়েছে"
+  },
+  "ap.evPrivate": {
+   "type": "label",
+   "terms": [],
+   "BN": "সর্বোচ্চ ১ এমবি। এই ধাপে নথি পাঠানো হবে না। শুধু মিল যাচাইয়ের ছাপ পাঠানো হবে।",
+   "EN": "Up to 1 MB. This step sends a fingerprint of the document. The file stays on your device.",
+   "ENG_BNG": "সর্বোচ্চ ১ MB। এই ধাপে শুধু document fingerprint পাঠানো হবে।"
+  },
+  "ap.read.opening_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের নথি",
+   "EN": "Opening documents",
+   "ENG_BNG": "Opening documents"
+  },
+  "ap.read.rule_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়মের নথি",
+   "EN": "Rule documents",
+   "ENG_BNG": "Rule documents"
+  },
+  "ap.read.register_opening_source_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের নথি জমা দিন",
+   "EN": "Submit opening document",
+   "ENG_BNG": "Opening document জমা দিন"
+  },
+  "ap.read.register_rule_definition_evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়মের নথি জমা দিন",
+   "EN": "Submit rule document",
+   "ENG_BNG": "Rule document জমা দিন"
+  },
+  "ap.evPickEntity": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রতিষ্ঠান বাছুন। তালিকায় না থাকলে প্রতিষ্ঠানের অনুমতি দরকার।",
+   "EN": "Choose a company. Missing companies require access.",
+   "ENG_BNG": "Company বাছুন। তালিকায় না থাকলে অনুমতি দরকার।"
+  },
+  "ap.evQuarantine": {
+   "type": "label",
+   "terms": [],
+   "BN": "নথি আলাদা রাখা হয়েছে। যাচাই বাকি।",
+   "EN": "Document isolated for review",
+   "ENG_BNG": "Document আলাদা রাখা হয়েছে। যাচাই বাকি।"
+  },
+  "ap.evPickIntent": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ আছে এমন অনুরোধ",
+   "EN": "Unexpired request",
+   "ENG_BNG": "মেয়াদ আছে এমন Request"
+  },
+  "ap.evDescription": {
+   "type": "label",
+   "terms": [],
+   "BN": "নথির উৎস",
+   "EN": "Document source",
+   "ENG_BNG": "Document-এর উৎস"
+  },
+  "ap.evUpload": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের অনুরোধের একই পরীক্ষামূলক জেসন ফাইল দিন। সর্বোচ্চ ১ এমবি। এবার ফাইলটি সার্ভারে যাবে।",
+   "EN": "Submit the same synthetic JSON file, up to 1 MB. This sends the file to the server.",
+   "ENG_BNG": "আগের একই synthetic JSON file দিন। সর্বোচ্চ ১ MB। এবার ফাইলটি সার্ভারে যাবে।"
+  },
+  "ap.evInvalid": {
+   "type": "label",
+   "terms": [],
+   "BN": "নথি গ্রহণ করা যায়নি। অনুরোধ, মেয়াদ ও ফাইলের মিল যাচাই করুন।",
+   "EN": "Check the request, expiry and matching document.",
+   "ENG_BNG": "Request, মেয়াদ ও file মিলিয়ে দেখুন।"
+  },
+  "ap.evNone": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে ব্যবহারযোগ্য অনুরোধ নেই।",
+   "EN": "No eligible requests here.",
+   "ENG_BNG": "এখানে ব্যবহারযোগ্য Request নেই।"
+  },
+  "ap.read.opening_staging": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের যাচাই ফল",
+   "EN": "Opening checks",
+   "ENG_BNG": "Opening checks"
+  },
+  "ap.read.stage_opening_r1": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাব যাচাই করুন",
+   "EN": "Check opening data",
+   "ENG_BNG": "Opening data যাচাই করুন"
+  },
+  "ap.stageValid": {
+   "type": "label",
+   "terms": [],
+   "BN": "যাচাই হয়েছে",
+   "EN": "Validated",
+   "ENG_BNG": "Validated"
+  },
+  "ap.stageHeld": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংশোধন বাকি",
+   "EN": "Rows held for review",
+   "ENG_BNG": "Review বাকি"
+  },
+  "ap.stageNote": {
+   "type": "label",
+   "terms": [],
+   "BN": "এতে শুধু তথ্য যাচাই হয়। খাতা বা মজুদ বদলায় না।",
+   "EN": "This checks the data only. Balances and stock stay unchanged.",
+   "ENG_BNG": "শুধু data যাচাই হবে। খাতা বা stock বদলাবে না।"
+  },
+  "ap.stageFile": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে জমা দেওয়া নথি",
+   "EN": "Previously submitted document",
+   "ENG_BNG": "আগের Document"
+  },
+  "ap.stageAsOf": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের সময় (ঢাকা)",
+   "EN": "Opening time (Dhaka)",
+   "ENG_BNG": "Opening time (ঢাকা)"
+  },
+  "ap.stagePolicy": {
+   "type": "label",
+   "terms": [],
+   "BN": "ঘর ফাঁকা থাকলে",
+   "EN": "Blank cells",
+   "ENG_BNG": "ফাঁকা Cell"
+  },
+  "ap.stageUnknown": {
+   "type": "label",
+   "terms": [],
+   "BN": "অজানা রাখুন",
+   "EN": "Keep unknown",
+   "ENG_BNG": "Unknown রাখুন"
+  },
+  "ap.stageRequired": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবশ্যিক ঘর ফাঁকা হলে সারি আটকে রাখুন",
+   "EN": "Hold rows missing required values",
+   "ENG_BNG": "আবশ্যিক ঘর ফাঁকা হলে Row আটকে রাখুন"
+  },
+  "ap.stageCount": {
+   "type": "label",
+   "terms": [],
+   "BN": "মোট সারি",
+   "EN": "Total rows",
+   "ENG_BNG": "মোট Rows"
+  },
+  "ap.stageBlocked": {
+   "type": "label",
+   "terms": [],
+   "BN": "আটকে থাকা সারি",
+   "EN": "Rows held",
+   "ENG_BNG": "আটকে থাকা Rows"
+  },
+  "ap.stageMap": {
+   "type": "label",
+   "terms": [],
+   "BN": "কলাম মিলিয়ে নিন",
+   "EN": "Map columns",
+   "ENG_BNG": "Column মিলিয়ে নিন"
+  },
+  "ap.stageKeep": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই কলাম রাখুন",
+   "EN": "Keep this column",
+   "ENG_BNG": "Column রাখুন"
+  },
+  "ap.stageSkip": {
+   "type": "label",
+   "terms": [],
+   "BN": "বাদ দিন",
+   "EN": "Skip",
+   "ENG_BNG": "Skip"
+  },
+  "ap.stageItem": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্য",
+   "EN": "Item",
+   "ENG_BNG": "Item"
+  },
+  "ap.stageParty": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রেতা বা সরবরাহকারী",
+   "EN": "Customer or supplier",
+   "ENG_BNG": "Customer বা Supplier"
+  },
+  "ap.stageRequiredField": {
+   "type": "label",
+   "terms": [],
+   "BN": "আবশ্যিক",
+   "EN": "Required",
+   "ENG_BNG": "Required"
+  },
+  "ap.stageMapError": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফাইল ও কলাম মিলিয়ে নিন। একই ঘরে দুটি কলাম দেওয়া যাবে না।",
+   "EN": "Check the file and mappings. Choose each destination only once.",
+   "ENG_BNG": "File ও mapping মিলিয়ে নিন। একই ঘরে দুটি column দেওয়া যাবে না।"
+  },
+  "ap.read.evidence_places": {
+   "type": "label",
+   "terms": [],
+   "BN": "যেসব প্রতিষ্ঠানে নথি দিতে পারেন",
+   "EN": "Companies accepting your evidence",
+   "ENG_BNG": "যেসব Company-তে নথি দিতে পারেন"
+  },
+  "ap.read.activation_status": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসার ধরন চালুর অবস্থা",
+   "EN": "Profile activation status",
+   "ENG_BNG": "Profile চালুর অবস্থা"
+  },
+  "ap.read.activate_profile_verified": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রমাণ মিলিয়ে ধরন চালু করুন",
+   "EN": "Activate verified profile",
+   "ENG_BNG": "Verified profile চালু করুন"
+  },
+  "ap.actOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার জায়গায় পরিকল্পনা, অনুমতি ও যাচাইয়ের ফল দেখা গেলে কাজটি চালু হবে।",
+   "EN": "Requires a practice workspace with plan, permission and verification reads.",
+   "ENG_BNG": "Practice জায়গায় plan, permission ও verification ফল লাগবে।"
+  },
+  "ap.actWait": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফলাফল এখনো মেলেনি। আবার দেখুন।",
+   "EN": "Result not yet confirmed. Check again.",
+   "ENG_BNG": "Result এখনো মেলেনি। আবার দেখুন।"
+  },
+  "ap.actNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরিকল্পনার পর্যালোচনা ও বর্তমান সংস্করণের সফল পরীক্ষার প্রমাণ লাগবে।",
+   "EN": "A previewed plan and passing evidence for the current release are required.",
+   "ENG_BNG": "Preview করা plan ও বর্তমান release-এর সফল পরীক্ষার প্রমাণ লাগবে।"
+  },
+  "ap.actProof": {
+   "type": "label",
+   "terms": [],
+   "BN": "বর্তমান সংস্করণের সফল পরীক্ষা",
+   "EN": "Passing check for this release",
+   "ENG_BNG": "বর্তমান release-এর সফল পরীক্ষা"
+  },
+  "ap.actStale": {
+   "type": "label",
+   "terms": [],
+   "BN": "চালু করা যায়নি। পরিকল্পনা ও পরীক্ষার ফল আবার যাচাই করুন।",
+   "EN": "Activation not confirmed. Recheck the plan and test results.",
+   "ENG_BNG": "Activation হয়নি। Plan ও পরীক্ষার ফল আবার যাচাই করুন।"
+  },
+  "ap.act.PREVIEWED": {
+   "type": "label",
+   "terms": [],
+   "BN": "পর্যালোচনা হয়েছে",
+   "EN": "Previewed",
+   "ENG_BNG": "Preview হয়েছে"
+  },
+  "ap.act.ACTIVE": {
+   "type": "label",
+   "terms": [],
+   "BN": "চালু",
+   "EN": "Active",
+   "ENG_BNG": "চালু"
+  },
+  "ap.act.RETIRED": {
+   "type": "label",
+   "terms": [],
+   "BN": "বন্ধ",
+   "EN": "Retired",
+   "ENG_BNG": "বন্ধ"
+  },
+  "ap.read.approval_subjects": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের কাজের তালিকা",
+   "EN": "Approval subjects",
+   "ENG_BNG": "Approval subjects"
+  },
+  "ap.read.register_approval_subject": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়মে কাজ নিবন্ধন",
+   "EN": "Register an approval subject",
+   "ENG_BNG": "Register an approval subject"
+  },
+  "ap.subjectOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের তালিকা চালু হলে এখানে কাজ নিবন্ধন করা যাবে।",
+   "EN": "Registration needs the approval subject list.",
+   "ENG_BNG": "Registration needs the approval subject list."
+  },
+  "ap.financial": {
+   "type": "label",
+   "terms": [],
+   "BN": "আর্থিক কাজ",
+   "EN": "Financial",
+   "ENG_BNG": "Financial"
+  },
+  "ap.nonfinancial": {
+   "type": "label",
+   "terms": [],
+   "BN": "অর্থের সঙ্গে যুক্ত নয়",
+   "EN": "Non-financial",
+   "ENG_BNG": "Non-financial"
+  },
+  "ap.subjectYes": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিবন্ধিত",
+   "EN": "Registered",
+   "ENG_BNG": "Registered"
+  },
+  "ap.subjectNo": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিবন্ধন বাকি",
+   "EN": "Unregistered",
+   "ENG_BNG": "Unregistered"
+  },
+  "ap.subjectMissing": {
+   "type": "label",
+   "terms": [],
+   "BN": "কিছু কাজের নাম এখনো পাওয়া যায়নি। নাম পাওয়া গেলে সেগুলো বাছতে পারবেন।",
+   "EN": "Some tasks are awaiting readable names before you can select them.",
+   "ENG_BNG": "Some tasks are awaiting readable names before you can select them."
+  },
+  "ap.subjectNotice": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুধু নিয়মের তালিকায় কাজটি যোগ হবে। কাউকে অনুমতি দেওয়া হবে না বা কাজটি অনুমোদিত হবে না।",
+   "EN": "This only lists the task for approval rules. It grants no access or approval.",
+   "ENG_BNG": "This only lists the task for approval rules. It grants no access or approval."
+  },
+  "ap.subjectUnconfirmed": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিবন্ধন নিশ্চিত হয়নি। তালিকা আবার দেখুন।",
+   "EN": "Registration unconfirmed. Check the list again.",
+   "ENG_BNG": "Registration unconfirmed. Check the list again."
+  },
+  "ap.subject.approval_settings.adopt": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম গ্রহণ",
+   "EN": "Adopt approval rules",
+   "ENG_BNG": "Adopt approval rules"
+  },
+  "ap.subject.approval_settings.propose": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম প্রস্তাব",
+   "EN": "Propose approval rules",
+   "ENG_BNG": "Propose approval rules"
+  },
+  "ap.subject.approval_settings.publish": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম প্রকাশ",
+   "EN": "Publish approval rules",
+   "ENG_BNG": "Publish approval rules"
+  },
+  "ap.subject.approval_settings.read": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম দেখা",
+   "EN": "View approval rules",
+   "ENG_BNG": "View approval rules"
+  },
+  "ap.subject.approval_settings.register_action": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের কাজ নিবন্ধন",
+   "EN": "Register approval tasks",
+   "ENG_BNG": "Register approval tasks"
+  },
+  "ap.subject.approval_settings.resume": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম আবার চালু",
+   "EN": "Resume approval rules",
+   "ENG_BNG": "Resume approval rules"
+  },
+  "ap.subject.approval_settings.revoke": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের নিয়ম বাতিল",
+   "EN": "Revoke approval rules",
+   "ENG_BNG": "Revoke approval rules"
+  },
+  "ap.subject.approval_settings.withdraw": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুমোদনের প্রস্তাব প্রত্যাহার",
+   "EN": "Withdraw proposed approval rules",
+   "ENG_BNG": "Withdraw proposed approval rules"
+  },
+  "ap.subject.ConfigureBusinessReactivation": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসা পুনরায় চালুর নিয়ম",
+   "EN": "Set business restart rules",
+   "ENG_BNG": "Set business restart rules"
+  },
+  "ap.subject.ConfigureSupportLifecycle": {
+   "type": "label",
+   "terms": [],
+   "BN": "সহায়তার মেয়াদ নির্ধারণ",
+   "EN": "Set support duration",
+   "ENG_BNG": "Set support duration"
+  },
+  "ap.subject.RecordPurchaseRequestSynthetic": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষামূলক ক্রয় অনুরোধ",
+   "EN": "Record a test purchase request",
+   "ENG_BNG": "Record a test purchase request"
+  },
+  "ap.subject.RegisterOpeningSourceEvidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাবের প্রমাণ নিবন্ধন",
+   "EN": "Register opening evidence",
+   "ENG_BNG": "Register opening evidence"
+  },
+  "ap.subject.RegisterRuleDefinitionEvidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়মের প্রমাণ নিবন্ধন",
+   "EN": "Register rule evidence",
+   "ENG_BNG": "Register rule evidence"
+  },
+  "ap.subject.StageOpeningR1": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর হিসাব যাচাই",
+   "EN": "Validate opening entries",
+   "ENG_BNG": "Validate opening entries"
+  },
+  "ap.read.read_scoped_projection": {
+   "type": "label",
+   "terms": [],
+   "BN": "জায়গা অনুযায়ী রিপোর্ট",
+   "EN": "Report by place",
+   "ENG_BNG": "Report by place"
+  },
+  "ap.projChanged": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের সংস্করণ নিশ্চিত হয়নি। তালিকা আবার দেখুন।",
+   "EN": "Report version unconfirmed. Reload the list.",
+   "ENG_BNG": "Report version নিশ্চিত হয়নি। তালিকা আবার দেখুন।"
+  },
+  "ap.projTimeMissing": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্ট প্রকাশের সময় পাওয়া যায়নি। সময় নিশ্চিত হলে হিসাব দেখা যাবে।",
+   "EN": "The publication time is missing. Figures will appear when the report time is confirmed.",
+   "ENG_BNG": "Report প্রকাশের সময় পাওয়া যায়নি। সময় নিশ্চিত হলে হিসাব দেখা যাবে।"
+  },
+  "ap.projNames": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গার রিপোর্ট বাছার তালিকা এখনো পাওয়া যায়নি।",
+   "EN": "The report list for this place is unavailable.",
+   "ENG_BNG": "The report list for this place is unavailable."
+  },
+  "ap.projVersion": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংস্করণ",
+   "EN": "Version",
+   "ENG_BNG": "Version"
+  },
+  "ap.projReport": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকাশিত রিপোর্ট",
+   "EN": "Published report",
+   "ENG_BNG": "Published report"
+  },
+  "ap.proj.COMPLETE": {
+   "type": "label",
+   "terms": [],
+   "BN": "সব তথ্য পাওয়া গেছে",
+   "EN": "Full coverage",
+   "ENG_BNG": "Full coverage"
+  },
+  "ap.proj.PARTIAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "কিছু তথ্য পাওয়া গেছে",
+   "EN": "Partial coverage",
+   "ENG_BNG": "Partial coverage"
+  },
+  "ap.proj.UNKNOWN": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফল জানা যায়নি",
+   "EN": "Result unknown",
+   "ENG_BNG": "Result unknown"
+  },
+  "ap.proj.NO_METRIC_DEFINITION": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের হিসাব নির্ধারিত হয়নি।",
+   "EN": "No report definition is available.",
+   "ENG_BNG": "No report definition is available."
+  },
+  "ap.proj.NO_SNAPSHOT": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের ফল এখনো তৈরি হয়নি।",
+   "EN": "No result has been prepared yet.",
+   "ENG_BNG": "No result has been prepared yet."
+  },
+  "ap.proj.TRACKING_MANDATORY_SOURCE_ABSENT": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রয়োজনীয় উৎসের তথ্য নেই।",
+   "EN": "A required source is missing.",
+   "ENG_BNG": "A required source is missing."
+  },
+  "ap.proj.NO_ELIGIBLE_SET": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবে নেওয়ার মতো কোনো তথ্য মেলেনি।",
+   "EN": "No eligible cases were found.",
+   "ENG_BNG": "No eligible cases were found."
+  },
+  "ap.proj.REQUIRED_SOURCE_NOT_COVERED": {
+   "type": "label",
+   "terms": [],
+   "BN": "কিছু তথ্য যাচাই করা যায়নি।",
+   "EN": "Some cases could not be verified.",
+   "ENG_BNG": "Some cases could not be verified."
+  },
+  "ap.projCounts": {
+   "params": {
+    "a": "text",
+    "b": "text",
+    "c": "text"
+   },
+   "type": "label",
+   "terms": [],
+   "BN": "মোট {b}টির মধ্যে {a}টির তথ্য মিলেছে। অজানা {c}টি।",
+   "EN": "Covered {a} of {b}. Unknown {c}.",
+   "ENG_BNG": "Covered {a} of {b}. Unknown {c}."
+  },
+  "ap.projLot": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যাচের তথ্য",
+   "EN": "Lot tracking",
+   "ENG_BNG": "Lot tracking"
+  },
+  "ap.projExpiry": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদের তথ্য",
+   "EN": "Expiry tracking",
+   "ENG_BNG": "Expiry tracking"
+  },
+  "ap.projSerial": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রমিক নম্বরের তথ্য",
+   "EN": "Serial tracking",
+   "ENG_BNG": "Serial tracking"
+  },
+  "ap.projOff": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন হিসাব করা যায়নি। রিপোর্টের নিয়ম আর আপনার অনুমতি যাচাই করুন।",
+   "EN": "Cannot refresh. Check the report definition and your access.",
+   "ENG_BNG": "Cannot refresh. Check the report definition and your access."
+  },
+  "ap.projRetry": {
+   "type": "label",
+   "terms": [],
+   "BN": "ফল পাওয়া যায়নি। আবার চেষ্টা করলে একই অনুরোধ পাঠানো হবে।",
+   "EN": "No reply. Retry sends the same request.",
+   "ENG_BNG": "No reply. Retry sends the same request."
+  },
+  "ap.projSaved": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন হিসাব মিলেছে।",
+   "EN": "New result confirmed.",
+   "ENG_BNG": "New result confirmed."
+  },
+  "ap.projNewer": {
+   "type": "label",
+   "terms": [],
+   "BN": "অনুরোধ জমা হয়েছে। সর্বশেষ ফলটি এই অনুরোধের কি না নিশ্চিত হয়নি।",
+   "EN": "Request recorded. The latest result could not be matched to this request.",
+   "ENG_BNG": "Request recorded. The latest result could not be matched to this request."
+  },
+  "ap.reportWait": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকাশের রসিদ পাওয়া গেছে। তালিকায় সংস্করণটি আবার খুঁজুন।",
+   "EN": "Receipt received. Check the list again for the published version.",
+   "ENG_BNG": "Receipt received. Check the list again for the published version."
+  },
+  "ap.reportPublished": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্টের নিয়ম প্রকাশিত হয়েছে",
+   "EN": "Report definition published",
+   "ENG_BNG": "Report definition published"
+  },
+  "ap.metricNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গার জন্য উপযুক্ত প্রকাশিত হিসাবের নিয়ম পাওয়া যায়নি।",
+   "EN": "No compatible published metric is available here.",
+   "ENG_BNG": "No compatible published metric is available here."
+  },
+  "ap.reportNew": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন রিপোর্ট",
+   "EN": "New report",
+   "ENG_BNG": "New report"
+  },
+  "ap.metricSelect": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের নিয়ম",
+   "EN": "Metric",
+   "ENG_BNG": "Metric"
+  },
+  "ap.reportNotice": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রকাশ করলে নিয়মটি সংরক্ষিত হবে। ফল পেতে রিপোর্ট হালনাগাদ করুন।",
+   "EN": "Publishing saves the definition. Refresh the report to calculate a result.",
+   "ENG_BNG": "Publishing saves the definition. Refresh the report to calculate a result."
+  },
+  "ap.formulaSelect": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর সূত্র",
+   "EN": "Current formula",
+   "ENG_BNG": "Current formula"
+  },
+  "ap.formulaNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গায় কার্যকর নিবন্ধিত সূত্র পাওয়া যায়নি।",
+   "EN": "No registered formula is currently effective here.",
+   "ENG_BNG": "No registered formula is currently effective here."
+  },
+  "ap.metricPublished": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের নিয়ম প্রকাশিত হয়েছে",
+   "EN": "Metric published",
+   "ENG_BNG": "Metric published"
+  },
+  "ap.read.scenario_runs": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের পরীক্ষার ফল",
+   "EN": "Previous results",
+   "ENG_BNG": "Previous results"
+  },
+  "ap.sc.off": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাব করার অনুমতি ও নিবন্ধিত সূত্র প্রয়োজন।",
+   "EN": "A registered model and permission are required.",
+   "ENG_BNG": "A registered model and permission are required."
+  },
+  "ap.sc.retry": {
+   "type": "label",
+   "terms": [],
+   "BN": "উত্তর পাওয়া যায়নি। একই অনুরোধ আবার পাঠান।",
+   "EN": "No response. Retry the same request.",
+   "ENG_BNG": "No response. Retry the same request."
+  },
+  "ap.sc.invalid": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার তথ্য যাচাই করে আবার চেষ্টা করুন।",
+   "EN": "Check the test inputs and try again.",
+   "ENG_BNG": "Check the test inputs and try again."
+  },
+  "ap.sc.wait": {
+   "type": "label",
+   "terms": [],
+   "BN": "রসিদ পাওয়া গেছে। ফলাফলের তালিকা আবার দেখুন।",
+   "EN": "Receipt received. Check the results again.",
+   "ENG_BNG": "Receipt received. Check the results again."
+  },
+  "ap.sc.counts": {
+   "type": "label",
+   "terms": [],
+   "BN": "তুলনা করা গেছে {known}টি। ফল বদলেছে {changed}টির। অজানা {unknown}টি।",
+   "EN": "Comparable {known}. Changed {changed}. Unknown {unknown}.",
+   "ENG_BNG": "Comparable {known}. Changed {changed}. Unknown {unknown}.",
+   "params": {
+    "changed": "text",
+    "known": "text",
+    "unknown": "text"
+   }
+  },
+  "ap.sc.none": {
+   "type": "label",
+   "terms": [],
+   "BN": "তুলনা করার মতো তথ্য পাওয়া যায়নি।",
+   "EN": "No comparable results.",
+   "ENG_BNG": "No comparable results."
+  },
+  "ap.sc.noModel": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই জায়গায় পরীক্ষার কোনো কার্যকর সূত্র পাওয়া যায়নি।",
+   "EN": "No current model is available here.",
+   "ENG_BNG": "No current model is available here."
+  },
+  "ap.sc.model": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার সূত্র",
+   "EN": "Calculation model",
+   "ENG_BNG": "Calculation model"
+  },
+  "ap.sc.dimension": {
+   "type": "label",
+   "terms": [],
+   "BN": "কোন তথ্য রাখা হবে",
+   "EN": "What to track",
+   "ENG_BNG": "What to track"
+  },
+  "ap.sc.base": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের নিয়ম",
+   "EN": "Base rule",
+   "ENG_BNG": "Base rule"
+  },
+  "ap.sc.trial": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার নিয়ম",
+   "EN": "Trial rule",
+   "ENG_BNG": "Trial rule"
+  },
+  "ap.sc.case": {
+   "type": "label",
+   "terms": [],
+   "BN": "উদাহরণ",
+   "EN": "Case",
+   "ENG_BNG": "Case"
+  },
+  "ap.sc.mandatory": {
+   "type": "label",
+   "terms": [],
+   "BN": "তথ্য রাখা কি বাধ্যতামূলক?",
+   "EN": "Is tracking mandatory?",
+   "ENG_BNG": "Is tracking mandatory?"
+  },
+  "ap.sc.evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "সব প্রমাণ আছে কি?",
+   "EN": "Is the evidence complete?",
+   "ENG_BNG": "Is the evidence complete?"
+  },
+  "ap.sc.remove": {
+   "type": "label",
+   "terms": [],
+   "BN": "উদাহরণ বাদ দিন",
+   "EN": "Remove case",
+   "ENG_BNG": "Remove case"
+  },
+  "ap.sc.add": {
+   "type": "label",
+   "terms": [],
+   "BN": "উদাহরণ যোগ করুন",
+   "EN": "Add case",
+   "ENG_BNG": "Add case"
+  },
+  "ap.sc.note": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুধু পরীক্ষার হিসাব হবে। মজুদ বা চালু নিয়ম বদলাবে না।",
+   "EN": "This test changes neither stock nor active rules.",
+   "ENG_BNG": "This test changes neither stock nor active rules."
+  },
+  "ap.sc.yes": {
+   "type": "label",
+   "terms": [],
+   "BN": "হ্যাঁ",
+   "EN": "Yes",
+   "ENG_BNG": "Yes"
+  },
+  "ap.sc.no": {
+   "type": "label",
+   "terms": [],
+   "BN": "না",
+   "EN": "No",
+   "ENG_BNG": "No"
+  },
+  "ap.sc.unknown": {
+   "type": "label",
+   "terms": [],
+   "BN": "জানা নেই",
+   "EN": "Unknown",
+   "ENG_BNG": "Unknown"
+  },
+  "ap.sc.REQUIRED": {
+   "type": "label",
+   "terms": [],
+   "BN": "অবশ্যই রাখতে হবে",
+   "EN": "Required",
+   "ENG_BNG": "Required"
+  },
+  "ap.sc.OPTIONAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "ইচ্ছা হলে রাখা যাবে",
+   "EN": "Optional",
+   "ENG_BNG": "Optional"
+  },
+  "ap.sc.UNTRACKED": {
+   "type": "label",
+   "terms": [],
+   "BN": "রাখা হবে না",
+   "EN": "Untracked",
+   "ENG_BNG": "Untracked"
+  },
+  "ap.sc.LOT": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যাচ",
+   "EN": "Lot",
+   "ENG_BNG": "Lot"
+  },
+  "ap.sc.EXPIRY": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ",
+   "EN": "Expiry",
+   "ENG_BNG": "Expiry"
+  },
+  "ap.sc.SERIAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "ক্রমিক নম্বর",
+   "EN": "Serial number",
+   "ENG_BNG": "Serial number"
+  },
+  "ap.sc.help.scenario": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে জায়গার হিসাব দেখতে চান সেটি বাছুন।",
+   "EN": "Choose the place whose records you want to compare.",
+   "ENG_BNG": "Choose the place whose records you want to compare."
+  },
+  "ap.sc.help.model": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর হওয়ার সময় দেখে সূত্রটি বাছুন।",
+   "EN": "Select a registered model by its starting time.",
+   "ENG_BNG": "Select a registered model by its starting time."
+  },
+  "ap.sc.help.dimension": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রতিটি উদাহরণে একই ধরনের তথ্য যাচাই করা হবে।",
+   "EN": "The same tracking category applies to every case.",
+   "ENG_BNG": "The same tracking category applies to every case."
+  },
+  "ap.sc.help.base": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে নিয়মের সঙ্গে তুলনা করবেন তা বাছুন।",
+   "EN": "Choose the rule to compare against.",
+   "ENG_BNG": "Choose the rule to compare against."
+  },
+  "ap.sc.help.trial": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে নিয়মের প্রভাব দেখতে চান তা বাছুন।",
+   "EN": "Choose the rule you want to test.",
+   "ENG_BNG": "Choose the rule you want to test."
+  },
+  "ap.sc.help.mandatory": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই উদাহরণে তথ্য রাখার বাধ্যবাধকতা জানা না থাকলে জানা নেই বাছুন।",
+   "EN": "Choose Unknown if the tracking requirement is unclear.",
+   "ENG_BNG": "Choose Unknown if the tracking requirement is unclear."
+  },
+  "ap.sc.help.evidence": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই উদাহরণে প্রমাণ অসম্পূর্ণ হলে না বাছুন।",
+   "EN": "Choose No for incomplete evidence, or Unknown if unsure.",
+   "ENG_BNG": "Choose No for incomplete evidence, or Unknown if unsure."
+  },
+  "ap.read.impact_previews": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের প্রভাব যাচাই",
+   "EN": "Previous impact previews",
+   "ENG_BNG": "Previous impact previews"
+  },
+  "ap.sc.BATCH": {
+   "type": "label",
+   "terms": [],
+   "BN": "উৎপাদন ব্যাচ",
+   "EN": "Production batch",
+   "ENG_BNG": "Production batch"
+  },
+  "ap.sc.comparison": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের পরীক্ষা",
+   "EN": "Earlier comparison",
+   "ENG_BNG": "Earlier comparison"
+  },
+  "ap.sc.policy": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর নীতি",
+   "EN": "Current policy",
+   "ENG_BNG": "Current policy"
+  },
+  "ap.sc.help.comparison": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার সময় দেখে বাছুন। সেই পরীক্ষার তথ্যের ধরন ও নিয়ম নিচে দিন।",
+   "EN": "Pick by time. Use the same tracking category and trial rule below.",
+   "ENG_BNG": "Pick by time. Use the same tracking category and trial rule below."
+  },
+  "ap.sc.help.policy": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর হওয়ার সময় দেখে এই জায়গার নীতি বাছুন।",
+   "EN": "Select the policy for this place by starting time.",
+   "ENG_BNG": "Select the policy for this place by starting time."
+  },
+  "ap.sc.need": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে এই জায়গায় একটি পরীক্ষা ও একটি কার্যকর নীতি প্রয়োজন।",
+   "EN": "This place needs a previous run and an effective policy.",
+   "ENG_BNG": "This place needs a previous run and an effective policy."
+  },
+  "ap.sc.time": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রস্তাবিত সময়টি ভবিষ্যতের হতে হবে।",
+   "EN": "Choose a future time for the proposed change.",
+   "ENG_BNG": "Choose a future time for the proposed change."
+  },
+  "ap.sc.COMPLETE": {
+   "type": "label",
+   "terms": [],
+   "BN": "সব তথ্য দিয়ে প্রভাব যাচাই হয়েছে",
+   "EN": "Complete impact preview",
+   "ENG_BNG": "Complete impact preview"
+  },
+  "ap.sc.PARTIAL": {
+   "type": "label",
+   "terms": [],
+   "BN": "আংশিক তথ্য দিয়ে যাচাই হয়েছে",
+   "EN": "Partial impact preview",
+   "ENG_BNG": "Partial impact preview"
+  },
+  "ap.sc.UNKNOWN": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রভাব জানা যায়নি",
+   "EN": "Impact unknown",
+   "ENG_BNG": "Impact unknown"
+  },
+  "ap.sc.expired": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ শেষ হয়েছে",
+   "EN": "Expired",
+   "ENG_BNG": "Expired"
+  },
+  "ap.sc.until": {
+   "type": "label",
+   "terms": [],
+   "BN": "মেয়াদ শেষ হবে",
+   "EN": "Expires",
+   "ENG_BNG": "Expires"
+  },
+  "ap.read.tracking_versions": {
+   "type": "label",
+   "terms": [],
+   "BN": "তথ্য রাখার নিয়মের ইতিহাস",
+   "EN": "Tracking rule history",
+   "ENG_BNG": "Tracking rule history"
+  },
+  "ap.read.enable_tracking_synthetic": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরীক্ষার নিয়ম প্রয়োগ করুন",
+   "EN": "Apply test tracking rule",
+   "ENG_BNG": "Apply test tracking rule"
+  },
+  "ap.sc.changed": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্রস্তাব বা নিয়ম বদলেছে। তালিকা আবার দেখুন।",
+   "EN": "The proposal or rule changed. Reload the list.",
+   "ENG_BNG": "The proposal or rule changed. Reload the list."
+  },
+  "ap.sc.version": {
+   "type": "label",
+   "terms": [],
+   "BN": "সংস্করণ",
+   "EN": "Version",
+   "ENG_BNG": "Version"
+  },
+  "ap.sc.restoreNote": {
+   "type": "label",
+   "terms": [],
+   "BN": "কার্যকর হওয়ার সময় সংরক্ষিত নেই। চালু করতে সময় দিয়ে আবার প্রভাব যাচাই করুন।",
+   "EN": "The start time was not saved. Choose a time and preview the impact again before applying.",
+   "ENG_BNG": "Start time সংরক্ষিত নেই। সময় দিয়ে আবার impact preview করুন।"
+  },
+  "ap.sc.trackingNeed": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই সেশনে আগে পুরো প্রভাব যাচাই করুন। প্রস্তাবের সময় ও মেয়াদ বাকি থাকতে হবে।",
+   "EN": "Complete an impact preview in this session before it expires and before the proposed start.",
+   "ENG_BNG": "Complete an impact preview in this session before it expires and before the proposed start."
+  },
+  "ap.sc.target": {
+   "type": "label",
+   "terms": [],
+   "BN": "যাচাই করা প্রস্তাব",
+   "EN": "Verified proposal",
+   "ENG_BNG": "Verified proposal"
+  },
+  "ap.sc.help.target": {
+   "type": "label",
+   "terms": [],
+   "BN": "তথ্যের ধরন, নিয়ম ও শুরুর সময় মিলিয়ে বাছুন।",
+   "EN": "Check the category, mode and start time before selecting.",
+   "ENG_BNG": "Check the category, mode and start time before selecting."
+  },
+  "ap.sc.applyNote": {
+   "type": "label",
+   "terms": [],
+   "BN": "এতে নির্বাচিত জায়গার পরীক্ষামূলক নিয়ম বদলাবে।",
+   "EN": "This changes the test tracking rule for this place.",
+   "ENG_BNG": "This changes the test tracking rule for this place."
+  },
+  "ap.sc.serverPreview": {
+   "type": "label",
+   "terms": [],
+   "BN": "একই প্রস্তাবের জন্য সার্ভার অন্য একটি যাচাই ব্যবহার করেছে।",
+   "EN": "The server used a different preview for this same proposal.",
+   "ENG_BNG": "The server used a different preview for this same proposal."
+  },
+  "ap.read.business_reactivation": {
+   "type": "label",
+   "terms": [],
+   "BN": "সক্রিয় পরিকল্পনা বদলের নিয়ম",
+   "EN": "Active plan replacement rules",
+   "ENG_BNG": "Active plan replacement rules"
+  },
+  "ap.read.set_business_reactivation": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরিকল্পনা বদলের নিয়ম সংরক্ষণ",
+   "EN": "Save plan replacement rule",
+   "ENG_BNG": "Save plan replacement rule"
+  },
+  "ap.ra.mode": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন পরিকল্পনা এলে",
+   "EN": "When a new plan is proposed",
+   "ENG_BNG": "When a new plan is proposed"
+  },
+  "ap.ra.REFUSE": {
+   "type": "label",
+   "terms": [],
+   "BN": "সক্রিয় পরিকল্পনা বদলানো যাবে না",
+   "EN": "Block replacement",
+   "ENG_BNG": "Block replacement"
+  },
+  "ap.ra.SUPERSEDE": {
+   "type": "label",
+   "terms": [],
+   "BN": "শর্ত পূরণ হলে বদলানো যাবে",
+   "EN": "Allow replacement after checks",
+   "ENG_BNG": "Allow replacement after checks"
+  },
+  "ap.ra.none": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখনো নিয়ম নির্ধারিত হয়নি",
+   "EN": "No rule set yet",
+   "ENG_BNG": "No rule set yet"
+  },
+  "ap.ra.note": {
+   "type": "label",
+   "terms": [],
+   "BN": "এতে শুধু নিয়ম বদলাবে। নতুন পরিকল্পনা চালু হবে না।",
+   "EN": "Only the rule changes. This does not activate a plan.",
+   "ENG_BNG": "Only the rule changes. This does not activate a plan."
+  },
+  "ap.ra.help.company": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে ব্যবসায় নিয়মটি প্রযোজ্য হবে সেটি বাছুন।",
+   "EN": "Select the business this rule applies to.",
+   "ENG_BNG": "Select the business this rule applies to."
+  },
+  "ap.ra.help.mode": {
+   "type": "label",
+   "terms": [],
+   "BN": "বদলানোর সুযোগ দিলেও চালুর আগে সব যাচাই করতে হবে।",
+   "EN": "Allowing a replacement keeps the activation checks in place.",
+   "ENG_BNG": "Allowing a replacement keeps the activation checks in place."
+  },
+  "ap.ra.help.reason": {
+   "type": "label",
+   "terms": [],
+   "BN": "কেন নিয়ম বদলাচ্ছেন লিখুন। গোপন তথ্য দেবেন না।",
+   "EN": "Explain the change without including private information.",
+   "ENG_BNG": "Explain the change without including private information."
+  },
+  "ap.ra.off": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসার নিয়ম পড়া ও সংরক্ষণের সুবিধা চালু হলে এই কাজ করা যাবে।",
+   "EN": "The rule list and save action must both be available.",
+   "ENG_BNG": "The rule list and save action must both be available."
+  },
+  "ap.ra.changed": {
+   "type": "label",
+   "terms": [],
+   "BN": "নিয়ম সংরক্ষণ হয়নি। বর্তমান নিয়ম দেখে আবার চেষ্টা করুন।",
+   "EN": "Rule not saved. Check the current rule and retry.",
+   "ENG_BNG": "Rule not saved. Check the current rule and retry."
+  },
+  "ap.ra.invalid": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন নিয়ম বাছুন এবং কারণ লিখুন।",
+   "EN": "Choose a different rule and enter a reason.",
+   "ENG_BNG": "Choose a different rule and enter a reason."
+  },
+  "ap.ra.retry": {
+   "type": "label",
+   "terms": [],
+   "BN": "উত্তর পাওয়া যায়নি। একই অনুরোধ আবার পাঠান।",
+   "EN": "No response. Retry the same request.",
+   "ENG_BNG": "No response. Retry the same request."
+  },
+  "ap.ra.saved": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুন নিয়ম সংরক্ষিত হয়েছে",
+   "EN": "New rule saved",
+   "ENG_BNG": "New rule saved"
+  },
+  "ap.ra.unconfirmed": {
+   "type": "label",
+   "terms": [],
+   "BN": "রসিদ পাওয়া গেছে। বর্তমান নিয়মের সঙ্গে মিল নিশ্চিত হয়নি।",
+   "EN": "Receipt received. The current rule could not be matched.",
+   "ENG_BNG": "Receipt received. The current rule could not be matched."
   }
  }
 }

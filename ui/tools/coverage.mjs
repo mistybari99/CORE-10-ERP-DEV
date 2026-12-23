@@ -6,6 +6,7 @@
 import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {CONSOLE_OPS} from '../../src/workspace-console-route.ts';
+import {createWorkspaceConsole, OP_FUNCTIONS} from '../../src/workspace-console-postgres.ts';
 import {SCREENS} from '../../web/workspace.js';
 import {createLanguage, PROFILE_IDS} from '../../web/language.js';
 
@@ -14,8 +15,6 @@ const read = p => readFileSync(new URL(p, root), 'utf8');
 const list = (dir, re) => readdirSync(new URL(dir, root)).filter(f => re.test(f)).sort().map(f => dir + f);
 const bundle = JSON.parse(read('web/workspace-locales.json'));
 const langs = PROFILE_IDS.map(p => [p, createLanguage(bundle, p)]);
-const adapter = read('src/workspace-console-postgres.ts');
-const route = read('src/workspace-console-route.ts');
 const tests = [...list('ui/tests/', /\.(mjs|py)$/), 'tests/ui-workspace-client.test.mjs', 'tests/ui-workspace-route.test.mjs'];
 const testText = Object.fromEntries(tests.map(f => [f, read(f)]));
 const shotsOf = Object.fromEntries(tests.map(f => [f, [...testText[f].matchAll(/shot\(\w+,\s*f?'([^']+)'\)/g)].map(m => m[1])]));
@@ -34,20 +33,44 @@ const place = op => {
   if (op === 'status' || op === 'my_authority') at.push({screen: '*', as: 'every screen (context, DEMO banner, caller authority)'});
   return at;
 };
-const apiCall = op => {   // the op's own entry in the adapter: up to the next entry, never past it
-  const start = adapter.search(new RegExp(`\\n  ${op}:`));
-  if (start < 0) return null;
-  const rest = adapter.slice(start + 1), end = rest.search(/\n  [a-z_]+:/), body = end < 0 ? rest : rest.slice(0, end);
-  // Factory entries call one shared writer, e.g. review('RETURN') -> api.review_action.
-  const helper = body.match(/: *(review|transition)\('/)?.[1];
-  if (helper) {
-    const call = adapter.slice(adapter.indexOf('const ' + helper + '=')).split('};')[0].match(/api\.([a-z_0-9]+)/);
-    return call ? 'api.' + call[1] : null;
+// Accept only the statement forms used by the adapter. A readiness probe
+// checks availability and must never become a reported business call.
+export function dispatchTarget(sql) {
+  if (sql === 'SELECT to_regprocedure(?) IS NOT NULL AS f') return null;
+  const match = /^SELECT\s+(?:\*\s+FROM\s+)?(api\.[a-z_][a-z_0-9]*)\s*\(([^()]*)\)(?: AS [a-z_][a-z_0-9]*)?$/.exec(sql);
+  const argument = /^(?:\?|\$[1-9]\d*|NULL|'[a-zA-Z0-9_]+')(?:::[a-z_][a-z_0-9]*(?:\[\])?)?$/;
+  if (!match || (match[2] && !match[2].split(',').every(arg => argument.test(arg.trim())))) {
+    throw new Error('Unexpected or ambiguous adapter SQL');
   }
-  const m = body.match(/api\.([a-z_0-9]+)/) ?? body.match(/b03\('([a-z_0-9]+)'\)/);   // the B03 jsonb writers go through b03('fn')
-  return m ? 'api.' + m[1] : null;
-};
+  return match[1];
+}
 
+// Trace a single operation through the real adapter, including its factories.
+// No connection or SQL execution. The report names the terminal call, not a
+// prerequisite such as the effect basis or a function checked for presence.
+async function traceOperation(op, spec) {
+  if (spec.outcome === 'HELD') return null;
+  const calls = [];
+  function query(strings) {
+    const sql = typeof strings === 'string' ? strings : strings.join('?');
+    const fn = dispatchTarget(sql);
+    if (fn === null) return [{f: true}];
+    if (sql === 'SELECT api.ui_require_demo_environment()') return [];
+    if (!OP_FUNCTIONS[op]?.includes(fn)) throw new Error(op + ': undeclared call ' + fn);
+    calls.push(fn);
+    return [{request: {}, result: {state: 'HELD', definition_version: '1', policy_epoch: 1, reason_keys: []}}];
+  }
+  query.unsafe = query;
+  query.json = value => value;
+  const deps = createWorkspaceConsole({begin: run => run(query)}, async () => 'synthetic');
+  await deps[spec.kind](op, 'synthetic', 'tenant', 'scope', {}, 'key');
+  const targets = calls.filter(fn => fn !== 'api.ui_b04_effect_basis');
+  if (targets.length !== 1 || targets[0] !== calls.at(-1)) throw new Error(op + ': ambiguous dispatch ' + calls);
+  return targets[0];
+}
+
+const functions = new Map();
+for (const [op, spec] of Object.entries(CONSOLE_OPS)) functions.set(op, await traceOperation(op, spec));
 const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
   const at = place(op), fields = [...new Map(at.flatMap(p => p.fields ?? []).map(f => [f.name, f])).values()];
   const lookup = op === 'resolve_effective_configuration';
@@ -58,7 +81,7 @@ const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
     authority: lookup ? '055 proves ResolveEffectiveConfiguration at the selected scope' : op === 'my_requests' ? 'current member at this root, own requests or lapsed rows with TransitionRequest' : spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
     screens: at.map(({screen, as}) => ({screen, as})),
     fields: fields.map(f => ({name: f.name, type: f.type, optional: !!f.optional, sent: f.type !== 'confirm'})),
-    database_function: spec.outcome === 'HELD' ? null : apiCall(op),
+    database_function: functions.get(op),
     demo_gate: (spec.kind === 'command' || lookup) && spec.outcome !== 'HELD' ? 'api.ui_require_demo_environment (UI-06)' : null,
     refusals: 'classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable',
     language_keys: keys.map(k => ({message: k, all_profiles: keyOk(k)})),
@@ -87,10 +110,10 @@ const manifest = {
 };
 const out = JSON.stringify(manifest, null, 1) + '\n';
 const target = new URL('ui/reports/COVERAGE.json', root);
-if (process.argv.includes('--check')) {
+if (import.meta.main && process.argv.includes('--check')) {
   let cur = ''; try { cur = readFileSync(target, 'utf8'); } catch {}
   if (cur !== out) { console.error('ui/reports/COVERAGE.json is stale: run node ui/tools/coverage.mjs'); process.exit(1); }
   const bad = ops.filter(o => !o.covered).map(o => o.op);
   if (bad.length) { console.error('ops without screen, words or test: ' + bad.join(', ')); process.exit(1); }
   console.log(JSON.stringify(manifest.totals));
-} else { writeFileSync(target, out); console.log(JSON.stringify(manifest.totals)); }
+} else if (import.meta.main) { writeFileSync(target, out); console.log(JSON.stringify(manifest.totals)); }

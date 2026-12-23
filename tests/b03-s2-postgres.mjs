@@ -16,15 +16,14 @@
 //   P-07  RegisterPartyContact (MC04 C1 FE-081 HELD; OD-A4 safe default CONSENT_REQUIRED): unbound refused; invalid 23514 first; then
 //         consent_ref CONSENT_REF_HELD, otherwise CONTACT_CONSENT_HELD, 55000 before authority (with and without a grant); nothing written.
 //   P-08  RecordConsent (C/125) is not built: no function, no K-1 / K-5 row, no consent table, no com schema.
-//   P-09  PublishMasterAttribute is K-1 HELD (review 060 round 1: the 052 review binding cannot be met by a native request and does not use
-//         the 052 adoption path; nothing reads an attribute version outside the synthetic context; the changed branch was keyed by schema id):
-//         invalid 23514 first, then 55000 ATTRIBUTE_PUBLICATION_HELD before authority, admission or any write, with and without a grant.
+//   P-09  PublishMasterAttribute (060 stub, replaced by the 112 writer, card #117 / Q-D-060-C168): invalid 23514 first; then, on this
+//         never-armed database, 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY before authority, admission or any write, with and without a grant. The positive, refusal, negative and idempotency proof is tests/b03-c168-postgres.mjs.
 //   P-10  producer guard: a direct owner insert into mdm.party / party_role is 55000 HELD; into mdm.party_contact 55000 CONTACT_CONSENT_HELD;
-//         into mdm.attribute_version 55000 ATTRIBUTE_PUBLICATION_HELD; with triggers bypassed mdm.attribute_version violates its CHECK
-//         attribute_version_unadmitted and a non-ORGANIZATION party violates party_kind_admitted.
-//   P-11  registry: K-1 RegisterParty SUPPORTED, RegisterPartyContact and PublishMasterAttribute HELD (060); K-5 RegisterParty MANDATORY
-//         only (no row for a HELD writer); no K-1 row for RecordConsent; every K-1 / K-5 row with handler_migration 060 pinned exactly (no stray
-//         row); every receipt of this run RECORDED with effect_refs [] and committed_at NULL.
+//         into mdm.attribute_version 55000 ATTRIBUTE_VERSION_PRODUCER_ONLY (112); with triggers bypassed a version row without its synthetic
+//         marker violates NOT NULL (112 dropped the 060 physical hold) and a non-ORGANIZATION party violates party_kind_admitted.
+//   P-11  registry: K-1 RegisterParty SUPPORTED and RegisterPartyContact HELD (060), PublishMasterAttribute SUPPORTED (112); K-5 RegisterParty
+//         MANDATORY (060) and PublishMasterAttribute MANDATORY (112); no K-1 row for RecordConsent; every K-1 / K-5 row with handler_migration
+//         060 pinned exactly (no stray row); every receipt of this run RECORDED with effect_refs [] and committed_at NULL.
 //   P-12  R-06 (MC04 ruling, OD-R06 safe default ABSENT_UNVERIFIED): ProvisionLegalEntity with a registration_ref is 55000 R-06 before any
 //         write; no org.legal_entity row carries a registration_ref; no other function in api/mdm/ops/rpt mentions registration_ref.
 // Usage: node tests/b03-s2-postgres.mjs local <unix-socket-dir> <database>
@@ -190,11 +189,11 @@ await test('P-09',async(o,ok)=>{
   for(const [n,r0] of Object.entries({extra:{...req(),extra:'x'},bad_subject:req({subject_kind:'mdm.unit'}),bad_time:req({effective_from:'tomorrow'})})){
     const r=await nw(()=>pubAttr('adm',A,r0,key('pi-'+n)));o['invalid_'+n]=r.out;ok(r.out==='23514:attribute_publication_request_invalid',`${n}: 23514 first`);ok(empty(r.changed),`${n}: nothing written`);}
   for(const who of ['adm','nob']){const r=await nw(()=>pubAttr(who,A,req(),key('ph-'+who)));o[who]=r.out;
-    ok(HELD_KEY(r.out,'ATTRIBUTE_PUBLICATION_HELD')&&r.out.includes('re-entry'),`${who}: 55000 ATTRIBUTE_PUBLICATION_HELD`);
-    ok(empty(r.changed),`${who}: held before authority, admission or any write (not even a decision)`);}
+    ok(HELD_KEY(r.out,'ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY'),`${who}: 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY (the s2 database is never armed)`);
+    ok(empty(r.changed),`${who}: refused before authority, admission or any write (not even a decision)`);}
   o.rows=(await admin`SELECT count(*)::int n FROM mdm.attribute_version`)[0].n;ok(o.rows===0,'mdm.attribute_version has no row');
-  o.g_refs=(await admin`SELECT prosrc ~ 'pol\.attribute_schema|pol\.review_decision|pol\.action_request' AS r FROM pg_proc WHERE oid='api.publish_master_attribute(text,uuid,jsonb,text)'::regprocedure`)[0].r;
-  ok(o.g_refs===false,'the held stub reads no G 055 / 052 object');
+  o.native=(await admin`SELECT prosrc ~ 'pol\.review_decision' AND prosrc ~ 'api\._adopt_request' AS r FROM pg_proc WHERE oid='api.publish_master_attribute(text,uuid,jsonb,text)'::regprocedure`)[0].r;
+  ok(o.native===true,'the 112 writer reads the 052 review and adopts through api._adopt_request');
 });
 
 await test('P-10',async(o,ok)=>{
@@ -209,9 +208,9 @@ await test('P-10',async(o,ok)=>{
   o.contact=r.out;ok(HELD_KEY(r.out,'CONTACT_CONSENT_HELD'),'party_contact: owner insert CONTACT_CONSENT_HELD');ok(empty(r.changed),'nothing written');
   const av=tx=>tx`INSERT INTO mdm.attribute_version (id,tenant_id,occurrence_id,version,created_at,state,attribute_schema_id,subject_kind,scope_id,effective_from,review_id)
       VALUES (${uuid()},${A.T},NULL,1,${at},'ACTIVE',${uuid()},'mdm.party',${A.R},${at},${uuid()})`;
-  const a=await nw(()=>admin.begin(av));o.attribute_version=a.out;ok(HELD_KEY(a.out,'ATTRIBUTE_PUBLICATION_HELD'),'attribute_version: owner insert ATTRIBUTE_PUBLICATION_HELD');ok(empty(a.changed),'nothing written');
+  const a=await nw(()=>admin.begin(av));o.attribute_version=a.out;ok(HELD_KEY(a.out,'ATTRIBUTE_VERSION_PRODUCER_ONLY'),'attribute_version: owner insert ATTRIBUTE_VERSION_PRODUCER_ONLY (112)');ok(empty(a.changed),'nothing written');
   const replica=f=>refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx);throw new Error('rollback');}));
-  o.av_physical=await replica(av);ok(o.av_physical.startsWith('23514:')&&o.av_physical.includes('"attribute_version_unadmitted"'),'attribute_version: CHECK attribute_version_unadmitted with triggers bypassed');
+  o.av_physical=await replica(av);ok(o.av_physical.startsWith('23502:')&&o.av_physical.includes('"synthetic_marker_id"'),'attribute_version: with triggers bypassed a row without its synthetic marker violates NOT NULL (112)');
   o.person_physical=await replica(tx=>tx`INSERT INTO mdm.party (id,tenant_id,version,created_at,updated_at,party_code,name,party_kind,state,command_receipt_id)
       VALUES (${uuid()},${A.T},1,${at},${at},'X2','Synthetic Person','PERSON','ACTIVE',${uuid()})`);
   ok(o.person_physical.startsWith('23514:')&&o.person_physical.includes('"party_kind_admitted"'),'party: CHECK party_kind_admitted with triggers bypassed');
@@ -221,11 +220,11 @@ await test('P-11',async(o,ok)=>{
   o.k1=(await admin`SELECT action_key||':'||state||':'||handler_migration AS r FROM iam.grantable_action WHERE action_key IN
     ('RegisterParty','RegisterPartyContact','PublishMasterAttribute','RecordConsent') ORDER BY action_key COLLATE "C"`).map(r=>r.r);
   o.k5=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE action_key IN ('RegisterParty','RegisterPartyContact','PublishMasterAttribute') ORDER BY action_key COLLATE "C"`).map(r=>r.r);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishMasterAttribute:HELD:060','RegisterParty:SUPPORTED:060','RegisterPartyContact:HELD:060']),'K-1');
-  ok(JSON.stringify(o.k5)===JSON.stringify(['RegisterParty:MANDATORY']),'K-5 (no row for a HELD writer)');
+  ok(JSON.stringify(o.k1)===JSON.stringify(['PublishMasterAttribute:SUPPORTED:112','RegisterParty:SUPPORTED:060','RegisterPartyContact:HELD:060']),'K-1 (PublishMasterAttribute moved by 112)');
+  ok(JSON.stringify(o.k5)===JSON.stringify(['PublishMasterAttribute:MANDATORY','RegisterParty:MANDATORY']),'K-5 (no row for a HELD writer)');
   o.k1_060=(await admin`SELECT action_key||':'||state AS r FROM iam.grantable_action WHERE handler_migration='060'`).map(r=>r.r).sort();
   o.k5_060=(await admin`SELECT action_key||':'||work_class AS r FROM sas.action_work_class WHERE handler_migration='060'`).map(r=>r.r).sort();
-  ok(JSON.stringify(o.k1_060)==='["PublishMasterAttribute:HELD","RegisterParty:SUPPORTED","RegisterPartyContact:HELD"]','K-1 rows from 060: exactly these three');
+  ok(JSON.stringify(o.k1_060)==='["RegisterParty:SUPPORTED","RegisterPartyContact:HELD"]','K-1 rows still from 060: exactly these two (PublishMasterAttribute is 112 now)');
   ok(JSON.stringify(o.k5_060)==='["RegisterParty:MANDATORY"]','K-5 rows from 060: exactly this one');
   const [r]=await admin`SELECT count(*)::int n,count(*) FILTER (WHERE state<>'RECORDED' OR effect_refs<>'[]'::jsonb OR committed_at IS NOT NULL)::int bad
     FROM ops.command_receipt WHERE action_key IN ('RegisterParty','RegisterPartyContact','PublishMasterAttribute')`;
