@@ -326,3 +326,47 @@ test('S2-14 (review of #202) the board: only MINE requests count; capped reads s
     assert.match(visible(h2.root), /প্রতিষ্ঠানের তথ্য\s+পড়া যায়নি/);
   } finally { h2.restore(); }
 });
+
+test('P0 critical reads overlap only after catalog. Approval latency never blocks businesses',async()=>{
+  const hierarchy=Promise.withResolvers(), reviews=Promise.withResolvers();
+  const h=harness(standard({hierarchy:hierarchy.promise,reviews:reviews.promise}));
+  try {
+    const a=app.mountApp(h.root);
+    a.connect(h.session);
+    const loading=a.setProfile('EN');
+    await settle();
+    assert.deepEqual(h.calls.map(x=>x.op),['catalog','hierarchy','status']);
+    hierarchy.resolve(ok({rows:ROWS}));
+    await loading;
+    await settle();
+    assert.match(visible(h.root),/Test Bakery A/);
+    assert.equal(h.calls.filter(c=>c.op==='catalog').length,1);
+    assert.ok(h.calls.some(c=>c.op==='my_requests'));
+    reviews.resolve(held409);
+    await settle();
+    assert.match(visible(h.root),/Could not read/);
+  } finally { h.restore(); }
+});
+
+test('P0 aborts stale reads on principal change, drops late replies, defers counts on deep links',async()=>{
+  const h=harness(standard()), previous=Promise.withResolvers();
+  let signal;
+  try {
+    const a=app.mountApp(h.root);
+    await a.setProfile('EN');
+    h.nav('#/b/'+B1);
+    a.connect({...h.session,subject:'first',post:(op,b,s)=>{
+      if (op==='catalog') {signal=s; return previous.promise;}
+      assert.fail('obsolete session was probed');
+    }});
+    a.connect({...h.session,subject:'second'});
+    assert.ok(signal.aborted);
+    await settle();
+    assert.match(visible(h.root),/Test Bakery A/);
+    assert.deepEqual(h.calls.map(c=>c.op),['catalog','hierarchy','status']);
+    a.connect({...h.session,subject:'revoked',post:async()=>({status:403})});
+    previous.resolve(ok(CATALOG));
+    await settle();
+    assert.doesNotMatch(visible(h.root),/Test Bakery A/);
+  } finally { h.restore(); }
+});

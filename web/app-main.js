@@ -1,6 +1,9 @@
 import {reactivationPage,reactivationRead,reactivationWrite,reactivationReady} from './app-reactivation.js';
-import {scenarioPage,scenarioRead,scenarioWrite,impactRead,impactWrite,trackingRead,trackingWrite} from './app-scenarios.js';
-import {projectionPage,projectionRead,projectionWrite,reportWrite,metricWrite} from './app-projections.js';
+// Match routes without downloading the report and simulation editors.
+const scenarioRead='scenario_runs',scenarioWrite='run_scenario';
+const impactRead='impact_previews',impactWrite='create_impact_preview';
+const trackingRead='tracking_versions',trackingWrite='enable_tracking_synthetic';
+const projectionRead='read_scoped_projection',projectionWrite='refresh_projection',reportWrite='publish_report',metricWrite='publish_metric_definition';
 import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
@@ -718,7 +721,7 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
-const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
+const workspaceKey = s => JSON.stringify([s.subject,s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind])]);
 // Compare exact instants, including PostgreSQL microseconds. Keep the approved text unchanged.
 function publicationInstant(value) {
   const stamp=typeof value==='string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,6}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(value);
@@ -748,9 +751,9 @@ export function mountApp(root, options = {}) {
     return bundlesLoading;
   }
   async function fetchBundles() {
-    const get = async path => { const r = await fetch(path, { cache: 'no-store' }); if (!r.ok) throw new Error('locale'); return r.json(); };
-    const [app, ws, preview] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json'),
-      get('/preview-registry.json').catch(() => null)]);
+    const get = async path => { const r = await fetch(path, { cache: 'no-store', signal:AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('locale'); return r.json(); };
+    const labels=options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]);
+    const [[app,ws],preview]=await Promise.all([labels,get('/preview-registry.json').catch(()=>null)]);
     registry = preview;
     actionNames = new Set([...Object.keys(preview?.commands ?? {}), ...Object.values(preview?.operations ?? {}).map(x => x.action)]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
@@ -760,17 +763,41 @@ export function mountApp(root, options = {}) {
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
-  async function read(ws, op, input = {}, onDate) {
+  let lifetime=new AbortController(), routeReads=new AbortController();
+  const pending=new Map();
+  function invalidateReads() {
+    lifetime.abort();
+    lifetime=new AbortController();
+    pending.clear();
+  }
+  async function read(ws, op, input = {}, onDate, routeSignal) {
+    const client=session, epoch=lifetime;
+    const body={tenant_id:ws.tenant_id,scope_id:ws.scope_id,...(op==='catalog'?{}:{input})};
+    // Only overlapping display reads can share work. Never coalesce authority,
+    // session checks, commands or confirmation reads after a write.
+    const key=routeSignal && LIST_READS.has(op) ? JSON.stringify([op,body,location.hash]) : null;
+    let flight=key && pending.get(key);
+    if (!flight) {
+      const signal=AbortSignal.any([epoch.signal,AbortSignal.timeout(op==='catalog'?30000:15000),...(routeSignal?[routeSignal]:[])]);
+      flight=new Promise((resolve,reject)=>{
+        const abort=()=>reject(new Error('read interrupted'));
+        signal.addEventListener('abort',abort,{once:true});
+        Promise.resolve(client.post(op,body,signal)).then(resolve,reject)
+          .finally(()=>signal.removeEventListener('abort',abort));
+      });
+      if (key) pending.set(key,flight);
+    }
     let r;
-    try { r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input }) }); }
-    catch { r = { status: 0, body: null }; }
+    try { r=await flight; } catch { r=null; }
+    finally { if (key && pending.get(key)===flight) pending.delete(key); }
+    if (epoch!==lifetime) throw new Error('obsolete');
     if (r?.status === 200 && r.body && typeof r.body === 'object') { onDate?.(r.date); return r.body; }
     const b = r?.body && typeof r.body === 'object' ? r.body : {};
     throw Object.assign(new Error('read'), { failure: { failed: Number(r?.status) || 0, ...(str(b.code) ? { code: b.code } : {}), ...(str(b.reason) ? { reason: b.reason } : {}) } });
   }
   const failureOf = e => e?.failure ?? { failed: 0 };
-  async function readPart(ws, op, onDate) {
-    try { const body = await read(ws, op, {}, onDate); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
+  async function readPart(ws, op, onDate, routeSignal) {
+    try { const body = await read(ws, op, {}, onDate, routeSignal); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
     catch (e) { return failureOf(e); }
   }
   async function authorityRows(ws,catalog) {
@@ -842,20 +869,39 @@ export function mountApp(root, options = {}) {
   }
   async function load() {
     const mine = ++version;
-    // 'Check again' starts from nothing: what was read before is dropped first, so a failed re-read never shows old figures (S1 NIT).
-    loading = true; failed = null; data = null; draw();
+    invalidateReads();
+    loading = true; failed = null; data = null;
+    if (lang) draw();
+    else if (options.loadingText) {
+      root.hidden=false;
+      root.replaceChildren(el('p',{role:'status',text:options.loadingText()}));
+    }
+    const texts=loadBundles().catch(()=>null);
     try {
       const roots = session.workspaces.filter(w => w.scope_kind === 'TENANT');
-      const per = [];
-      for (const ws of roots) {
-        let catalog = null, catFail = null;
-        try { catalog = await read(ws, 'catalog'); } catch (e) { catFail = failureOf(e); }
-        const parts = {};
-        for (const op of READS) parts[op] = catFail ? catFail : opState(catalog, op) === 'LIVE' ? await readPart(ws, op) : 'off';
-        if (mine!==version) return;
-        per.push({ ws, catalog, catFail, parts });
+      // One catalog per root, at most two roots and two dependent reads
+      // per root in progress. A failed catalog cannot trigger probes.
+      const per=roots.map(ws=>({ws,catalog:null,catFail:null,parts:{}}));
+      async function eachRoot(work) {
+        let next=0;
+        async function worker() {
+          while (mine===version && next<per.length) await work(per[next++]);
+        }
+        await Promise.all([worker(),worker()]);
       }
-      if (mine !== version) return;
+      async function part(p,op) {
+        const meta=p.catalog?.ops?.[op];
+        p.parts[op]=p.catFail ?? (meta?.kind==='read' && opState(p.catalog,op)==='LIVE'
+          ? await readPart(p.ws,op) : 'off');
+      }
+      await eachRoot(async p=>{
+        try { p.catalog=await read(p.ws,'catalog'); } catch(e) { p.catFail=failureOf(e); }
+        if (mine===version) await Promise.all([part(p,'hierarchy'),part(p,'status')]);
+      });
+      if (mine!==version) return;
+      const labels=await texts;
+      if (mine!==version || !labels) return;
+      if (!lang) lang=createLanguage(labels,profile);
       // No company-level workspace: there is no access (review of #196, NIT 5). No catalog readable: the whole page could not be read.
       if (!roots.length) failed = { failed: 403 };
       else if (per.every(p => p.catFail)) failed = per[0].catFail;
@@ -877,10 +923,20 @@ export function mountApp(root, options = {}) {
             businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
             sites: countFigure(hier, r => r?.kind === 'SITE'),
             company: countFigure(per.map(p => p.parts.status)),
-            reviews: countFigure(per.map(p => p.parts.reviews), undefined, ROW_CAP),
-            // Only the person's own requests (kind MINE); LAPSED rows are other people's expired requests shown for expiry (review of #202, MUST 1).
-            requests: countFigure(per.map(p => p.parts.my_requests), r => r?.kind === 'MINE' && (r.state === 'SUBMITTED' || r.state === 'PENDING'), ROW_CAP),
+            reviews:{kind:'pending'},requests:{kind:'pending'},
           } };
+        const owner=data;
+        owner.loadCounts=()=>{
+          owner.loadCounts=null;
+          void eachRoot(p=>Promise.all([part(p,'reviews'),part(p,'my_requests')])).then(()=>{
+            if (mine!==version || owner!==data) return;
+            owner.figures.reviews=countFigure(per.map(p=>p.parts.reviews),undefined,ROW_CAP);
+            owner.figures.requests=countFigure(per.map(p=>p.parts.my_requests),
+              r=>r?.kind==='MINE' && (r.state==='SUBMITTED' || r.state==='PENDING'),ROW_CAP);
+            owner.updateCounts?.();
+            owner.updateCounts=null;
+          });
+        };
       }
     } catch (e) { if (mine === version) failed = failureOf(e); }
     finally { if (mine === version) { loading = false; draw(); } }
@@ -1130,11 +1186,21 @@ export function mountApp(root, options = {}) {
     page.push(...reports,asOfRow());
     const f = data.figures;
     const owner = (hub, screen) => ({ level: 'o', hub, screen });
+    const counts=()=>[
+      kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
+      kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' })];
+    const slots=['ap.kpi.reviews','ap.kpi.requests'].map(key=>el('div',{className:'ap-kpi',role:'status'},t(key),' ',t('ap.loading')));
+    if (f.reviews.kind==='pending') {
+      data.updateCounts=()=>{
+        if (!slots[0].replaceWith) { draw(); return; }
+        counts().forEach((node,i)=>slots[i].replaceWith(node));
+      };
+      data.loadCounts?.();
+    }
     page.push(el('div', { className: 'ap-kpis' },
       kpi('ap.kpi.businesses', f.businesses, { to: owner('BUSINESS','O02'), noneKey: 'ap.board.none' }),
       f.hierarchy.status === 403 ? null : kpi('ap.kpi.sites', f.sites, { to: owner('BUSINESS','O02'), noneKey: 'ap.fig.none.sites' }),
-      kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
-      kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' }),
+      ...(f.reviews.kind==='pending' ? slots : counts()),
       kpi('ap.available', f.available, { to: owner('SYSTEM','O19'), noneKey: 'ap.noneAvailable' }),
       reports.length ? null : kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
     return f.hierarchy.kind === 'error' ? page : [...page, ...businessCards()];
@@ -1743,9 +1809,10 @@ export function mountApp(root, options = {}) {
       page.push(fallback);
     }
     if (!part) {
-      cache.set(key, { loading: true });
-      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
-        if (data?.lists !== cache) return;
+      const signal=routeReads.signal;
+      cache.set(key, { loading: true, signal });
+      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op,undefined,signal)).then(answer => {
+        if (signal.aborted || data?.lists !== cache || cache.get(key)?.signal!==signal) return;
         cache.set(key, { ...answer, at: new Date() });
         const current = parseRoute(location.hash);
         // B10 and B11 (and B06/B07) share a pending read across navigation.
@@ -2033,9 +2100,15 @@ export function mountApp(root, options = {}) {
     const list = el('ul', { className: 'ap-rows' });
     const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;
     const hint = t(codes || r.op === 'barcodes' ? 'ap.findBarcode' : 'ap.screen.O28');
-    const filter = query => {
+    const more=el('button',{type:'button',className:'ap-button',text:t('ap.moreActions'),hidden:true});
+    const indexed=new Map();
+    function searchable(row) {
+      if (!indexed.has(row)) indexed.set(row,latinDigits(title(row).toLowerCase()));
+      return indexed.get(row);
+    }
+    const filter = (query,limit=50) => {
       const needle = latinDigits(query);
-      const matches = rows.filter(row => latinDigits(title(row).toLowerCase()).includes(needle)
+      const matches = rows.filter(row => !needle || searchable(row).includes(needle)
         || (r.op === 'units' && unitCodes(row).some(code => safe(code) &&
           [code,unitName(code)].some(name => latinDigits(name.toLowerCase()).includes(needle))))
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
@@ -2057,7 +2130,13 @@ export function mountApp(root, options = {}) {
         return;
       }
       if (receipts.size) fallback.append(...receipts.values());
-      list.replaceChildren(...matches.map(row => {
+      const paged=['items','units','barcodes','parties'].includes(r.op) && matches.length>limit;
+      more.hidden=!paged;
+      if (paged) {
+        more.textContent=t('ap.moreRows',{n:matches.length-limit});
+        more.onclick=()=>filter(query,limit+50);
+      }
+      list.replaceChildren(...(paged ? matches.slice(0,limit) : matches).map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
         if (r.op==='items' && row.base_unit && unitName(row.base_unit))
           name.append(el('small',{className:'ap-unit-name',text:unitName(row.base_unit)}));
@@ -2229,7 +2308,7 @@ export function mountApp(root, options = {}) {
       });
     }
     filter(initial.trim().toLowerCase());
-    return [...page,search,list];
+    return [...page,search,list,more];
   }
 
   // Held forms can inspect only the reads listed for this workspace.
@@ -2242,7 +2321,7 @@ export function mountApp(root, options = {}) {
       return;
     }
     host.textContent = t('ap.loading');
-    void readPart(ws,source).then(answer => {
+    void readPart(ws,source,undefined,routeReads.signal).then(answer => {
       if (current !== data || !host.isConnected) return;
       if (!answer.rows) { host.textContent = t('ws.err.unavailable'); return; }
       const limited = possiblyLimited(source, answer.rows);
@@ -2406,7 +2485,7 @@ export function mountApp(root, options = {}) {
         const current = data;
         const cat = current.catalogs.get(ws.tenant_id);
         if (opState(cat,source) === 'LIVE' && cat.ops[source].kind === 'read') {
-          void readPart(ws,source).then(answer => {
+          void readPart(ws,source,undefined,routeReads.signal).then(answer => {
             if (current !== data || !control.isConnected) return;
             const titleOf = row => publicName(source === 'items' ? row.label : row.name);
             const items = answer.rows?.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) && titleOf(row) &&
@@ -2880,6 +2959,22 @@ export function mountApp(root, options = {}) {
       choices.length ? form : el('p',{className:'ap-note',text:t(asking?'ap.masterNoSchema':'ap.masterNone')}),...results);
   }
 
+  const editors=new Map();
+  function loadEditor(r,bar,key,fetchModule) {
+    const owner=data, address=routeHash(r);
+    const active=()=>data===owner && routeHash(parseRoute(location.hash))===address;
+    const host=el('p',{role:'status',text:t('ap.loading')});
+    if (!editors.has(key)) editors.set(key,fetchModule());
+    editors.get(key).then(module=>{
+      editors.set(key,module);
+      if (active() && host.isConnected) draw();
+    },()=>{
+      if (!active()) return;
+      host.replaceChildren(t('ws.err.unavailable'),el('button',{className:'ap-button',text:t('ap.retry'),
+        onclick:()=>{ editors.delete(key); draw(); }}));
+    });
+    return [bar,host];
+  }
   function formPage(r, b, place) {
     const catalog = b && data.catalogs.get(b.workspace.tenant_id);
     const design = designsFor(r.screen).includes(r.op);
@@ -2931,6 +3026,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && [scenarioRead,scenarioWrite,impactRead,impactWrite,trackingRead,trackingWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const scenarioPage=editors.get('scenario')?.scenarioPage;
+      if (!scenarioPage) return loadEditor(r,bar,'scenario',()=>import('./app-scenarios.js'));
       return scenarioPage({ws,bar,place,el,info,chip,read,business:r.business,targets:data.trackingTargets ??= new Map(),post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         dhakaInstant,historyOpen:()=>owner===data && [scenarioRead,impactRead,trackingRead,trackingWrite,impactWrite].includes(parseRoute(location.hash).op),
@@ -2939,6 +3036,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && [projectionRead,projectionWrite,reportWrite,metricWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const projectionPage=editors.get('projection')?.projectionPage;
+      if (!projectionPage) return loadEditor(r,bar,'projection',()=>import('./app-projections.js'));
       return projectionPage({ws,discover:reportState(catalog,'projection_choices')==='LIVE',bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,publishing:r.op===reportWrite || r.op===metricWrite,metricMode:r.op===metricWrite,
         post:(op,body)=>session.post(op,body),attempts,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
@@ -3087,6 +3186,16 @@ export function mountApp(root, options = {}) {
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => {
+    const next=parseRoute(location.hash);
+    const contextKey=[next.level,next.business,next.site,next.tenant].join('/');
+    if (data && data.listContext!==contextKey) {
+      data.lists.clear();
+      data.listContext=contextKey;
+    }
+    routeReads.abort();
+    routeReads=new AbortController();
+    pending.clear();
+    for (const [key,entry] of data?.lists ?? []) if (entry.signal?.aborted) data.lists.delete(key);
     // Re-check permissions and fresh approvals on re-entry. Preserve pending writes and their receipts.
     for (const [key,entry] of data?.publications ?? []) {
       if (!entry.busy && !entry.done && !entry.loading) data.publications.delete(key);
@@ -3099,16 +3208,20 @@ export function mountApp(root, options = {}) {
       if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); bookReceipts.clear(); }
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
-      if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }
-      data = null; failed = null; ++version;
-      if (session && !lang && profile) void this_.setProfile(profile);
-      else if (session && lang) void load(); else draw();
+      if (session && was && workspaceKey(was)===workspaceKey(session)) {
+        if (loading) return;
+        if (data) { draw(); return; }
+      }
+      invalidateReads(); loading=false; data = null; failed = null; ++version;
+      if (session && profile) void load(); else draw();
     },
     async setProfile(id) {
       if (!isProfileId(id)) return;
+      if (profile===id && session && (loading || (lang && (data || failed)))) return;
       profile = id;
       // Texts are fetched only for a signed-in session with workspaces: a visitor who is not signed in loads nothing extra.
       if (!session) { if (lang && lang.profile !== id) lang = null; return; }
+      if (!data && !loading && !failed && !lang) return load();
       try { const b = await loadBundles(); if (profile !== id) return; lang = createLanguage(b, id); }
       catch { lang = null; }
       if (session && lang && !data && !loading && !failed) void load(); else draw();

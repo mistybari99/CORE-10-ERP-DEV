@@ -81,6 +81,14 @@
    "BN": "বিক্রি, টাকা আর স্টকের হিসাব চালু হলে এখানে দেখা যাবে।",
    "ENG_BNG": "Sales, Money আর Stock-এর হিসাব চালু হলে এখানে দেখা যাবে।"
   },
+  "ap.moreRows": {
+   "type": "label",
+   "terms": [],
+   "EN": "Show more · {n} remaining",
+   "BN": "আরও দেখুন · বাকি {n}টি",
+   "ENG_BNG": "আরও দেখুন · {n} remaining",
+   "params": {"n": "count"}
+  },
   "ap.count.sites": {
    "type": "label",
    "terms": [],
