@@ -30,6 +30,10 @@
 -- EQUIPMENT; an item whose kind is SERVICE allows no stock and no ASSET.
 -- Held branches (55000, fail closed, each with its re-entry):
 --   TRACKING_MODE_HELD           LOT / SERIAL and expiry_required: until E7 (lots, TR-D) is live.
+--                                The tracking authority stays 055 pol.tracking_version (scoped tracking requirement, TR chain 066/079-082);
+--                                this column only records BULK until then. Lifting the hold is reconciled in that branch: the profile may
+--                                narrow, never contradict, the pol.tracking_version requirement in force, so two tracking authorities are
+--                                never both live (Directive 03 review).
 --   MANUFACTURE_CAPABILITY_HELD  can_manufacture: until Control names the business production capability checked in pro.capability_assignment.
 --   ACCOUNT_OVERRIDE_HELD        account_override_id: the business default account for the class is used; per-item override after FIN defaults.
 --   VARIANT_BRANCH_HELD          variant_id: the C032 variant branch (as 062).
