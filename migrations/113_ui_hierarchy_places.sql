@@ -55,7 +55,8 @@
 CREATE FUNCTION api._hp_owner(p_subject text, p_tenant uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
-    IF p_subject IS NULL OR p_tenant IS NULL THEN RETURN false; END IF;
+    PERFORM api._require_bound_subject(p_subject);   -- direct guard first (CODEX-ENGINE-01 note on #389: verified-only subject census)
+    IF p_tenant IS NULL THEN RETURN false; END IF;
     PERFORM pol.authority_barrier_shared(p_tenant);
     RETURN EXISTS (SELECT FROM iam._tenant_actor(p_subject, p_tenant) a
                      JOIN sas.tenant t ON t.id=p_tenant AND t.bootstrap_principal_id=a.principal_id
