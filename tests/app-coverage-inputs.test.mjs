@@ -5,20 +5,26 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 
-test('coverage fingerprint includes every split operation source in stable order',()=>{
+test('coverage fingerprint includes every source the console loads, in stable order',()=>{
   const root=new URL('../',import.meta.url);
   const read=file=>readFileSync(new URL(file,root),'utf8');
   const files=dir=>readdirSync(new URL(dir,root)).sort().map(name=>dir+name);
   const modules=files('src/').filter(name=>name.startsWith('src/ops-')&&name.endsWith('.ts'));
   assert.ok(modules.includes('src/ops-spec.ts'));
-  for(const [,name] of read('src/workspace-console-route.ts').matchAll(/from ['"]\.\/(ops-[^'"]+\.ts)['"]/g)){
-    assert.ok(modules.includes('src/'+name),name);
-  }
-  const inputs=[...modules,'src/workspace-console-route.ts','src/workspace-console-postgres.ts',
+  const inputs=[...modules,'src/workspace-console-route.ts','src/workspace-console-postgres.ts','src/contract.ts','src/subject-assertion.ts',
     'web/workspace.js','web/workspace-locales.json',
     ...files('ui/tests/').filter(path=>path.endsWith('.mjs')||path.endsWith('.py')),
     'tests/ui-workspace-client.test.mjs','tests/ui-workspace-route.test.mjs',
     ...files('migrations/').filter(path=>/^migrations\/\d/.test(path)&&path.endsWith('.sql'))];
+  // followed from the console's own imports, not from file names: contract.ts decides what every uuid field accepts
+  const loaded=new Set(),next=['src/workspace-console-route.ts','src/workspace-console-postgres.ts'];
+  for(const file of next){
+    if(loaded.has(file))continue;
+    loaded.add(file);
+    for(const [,name] of read(file).matchAll(/from ['"]\.\/([^'"]+\.ts)['"]/g))next.push('src/'+name);
+  }
+  assert.ok(loaded.has('src/contract.ts')&&loaded.has('src/ops-master.ts'));
+  assert.deepEqual([...loaded].filter(file=>!inputs.includes(file)),[],'loaded by the console but not fingerprinted');
   const hash=createHash('sha256');
   for(const [index,file] of inputs.entries()){
     if(index)hash.update('\0');
