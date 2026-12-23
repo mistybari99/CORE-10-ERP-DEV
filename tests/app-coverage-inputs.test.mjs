@@ -36,7 +36,7 @@ test('every console operation is defined exactly once, in the route or in one op
   const route=readFileSync(new URL('src/workspace-console-route.ts',root),'utf8');
   const literal=/export const CONSOLE_OPS\b[^{]*\{([\s\S]*?)\n\}\);/.exec(route)?.[1];
   assert.ok(literal,'the CONSOLE_OPS literal');
-  const owners=new Map();
+  const owners=new Map(),defined=new Map();
   const own=(op,where)=>owners.set(op,[...(owners.get(op)??[]),where]);
   for(const [,op] of literal.matchAll(/^\s*([a-z][a-z0-9_]*)\s*:/gm))own(op,'route');
   const spread=[...literal.matchAll(/\.\.\.([A-Z_]+)/g)].map(match=>match[1]);
@@ -45,9 +45,11 @@ test('every console operation is defined exactly once, in the route or in one op
   for(const name of spread){
     const file=imported.get(name);
     assert.match(file??'',/^ops-[a-z0-9-]+\.ts$/,name+' comes from a fingerprinted ops- module');
-    for(const op of Object.keys((await import(new URL('src/'+file,root)))[name]))own(op,file);
+    for(const [op,spec] of Object.entries((await import(new URL('src/'+file,root)))[name])){own(op,file);defined.set(op,spec);}
   }
   assert.deepEqual([...owners].filter(([,where])=>where.length!==1),[],'an operation defined more than once');
   const {CONSOLE_OPS}=await import(new URL('src/workspace-console-route.ts',root));
   assert.deepEqual([...owners.keys()].sort(),Object.keys(CONSOLE_OPS).sort());
+  // however an override is written, what the console serves is the module's own definition
+  assert.deepEqual([...defined].filter(([op,spec])=>CONSOLE_OPS[op]!==spec).map(([op])=>op),[],'an operation overridden outside its module');
 });
