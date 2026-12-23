@@ -1,5 +1,6 @@
 """Signed synthetic Chromium test. Run from repo root on a disposable socket only."""
 from pathlib import Path
+from datetime import date, timedelta
 import json, os, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright, expect
 
@@ -86,6 +87,49 @@ def exercise(browser,p):
     assert period.value.request.post_data_json['input']==dict(scope,from_at='2020-01-01T00:00:00.000Z',as_of='2020-01-01T00:00:00.000Z')
     assert period.value.status==200
     expect(rows).to_have_count(0)
+    # One journal posted at 00:30 Dhaka has the previous ledger date. Both
+    # reports must use the selected instant, including across locale redraws.
+    ledger_day=info['boundary'][:10]
+    local_day=str(date.fromisoformat(ledger_day)+timedelta(days=1))
+    start=local_day+'T00:00'
+    cutoff=local_day+'T00:30'
+    for route,op in [('money/B42','journals'),('reports/B46','trial_balance')]:
+        if op=='trial_balance':
+            with page.expect_response(endpoint+op) as other:
+                page.goto(base+route)
+            assert other.value.request.post_data_json['input']==scope
+            report.locator('summary').click()
+            expect(report.locator('#ap-from')).to_have_value('')
+        report.locator('#ap-from').fill(start)
+        report.locator('#ap-until').fill(local_day+'T00:29:59')
+        with page.expect_response(endpoint+op) as early:
+            report.locator('[type=submit]').click()
+        assert early.value.status==200 and early.value.json()['rows']==[]
+        report.locator('#ap-until').fill(cutoff)
+        with page.expect_response(endpoint+op) as window:
+            report.locator('[type=submit]').click()
+        filtered=dict(scope,from_at=ledger_day+'T18:00:00.000Z',as_of=ledger_day+'T18:30:00.000Z')
+        assert window.value.request.post_data_json['input']==filtered
+        expect(rows).to_have_count(2)
+        if op=='journals':
+            assert {x['posted_on'] for x in window.value.json()['rows']}=={ledger_day}
+            expect(rows.first).to_contain_text('Ledger date (may differ in Dhaka)')
+        # Editing a date does not apply it. Changing language cannot expand
+        # the report to all dates or erase the unsubmitted time.
+        report.locator('#ap-until').fill(local_day+'T00:31')
+        for lang in ('BN','ENG_BNG','EN'):
+            with page.expect_response(endpoint+op) as relocalized:
+                page.select_option('#language',lang)
+            assert relocalized.value.request.post_data_json['input']==filtered
+            expect(rows).to_have_count(2)
+            expect(report.locator('#ap-from')).to_have_value(start)
+            expect(report.locator('#ap-until')).to_have_value(local_day+'T00:31')
+            expect(report.locator('#ap-until')).to_be_visible()
+            clock=report.locator('.ap-applied-period').inner_text()
+            assert ('০০:৩০:০০' if lang=='BN' else '00:30:00') in clock, clock
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert not errors,errors
     page.close()
 

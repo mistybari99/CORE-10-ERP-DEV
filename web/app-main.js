@@ -1460,7 +1460,13 @@ export function mountApp(root, options = {}) {
     const signal=routeReads.signal;
     const scope={...input};
     const output=el('div',{className:'ap-report-output'});
-    const time=id=>el('input',{type:'datetime-local',step:1,id});
+    // Keep edits separate from the applied window across language redraws.
+    // The session and route own this selection. Always reread the server.
+    const viewKey=[ws.tenant_id,ws.scope_id,r.business,r.site,op].join('/');
+    if (money && current.ledgerView?.key!==viewKey) current.ledgerView={key:viewKey};
+    const view=money ? current.ledgerView : null;
+    const time=id=>el('input',{type:'datetime-local',step:1,id,value:view?.[id]??'',
+      oninput:event=>{view[id]=event.target.value;}});
     const from=time('ap-from'),until=time('ap-until');
     let generation=0;
     const action=(key,onclick)=>el('button',{className:'ap-button',type:'button',text:t(key),onclick});
@@ -1483,12 +1489,14 @@ export function mountApp(root, options = {}) {
         error.textContent='';
         load({...scope,...(a?{from_at:a.toISOString()}:{}),...(z?{as_of:z.toISOString()}:{})});
       });
-      panel.insertBefore(el('details',{},el('summary',{text:t('ap.ledger.period')}),form,error),status);
+      panel.insertBefore(el('details',{open:view.open,ontoggle:event=>{view.open=event.target.open;}},
+        el('summary',{text:t('ap.ledger.period')}),form,error),status);
     }
     panel.append(output);
     function load(request) {
       const serial=++generation;
       const live=()=>active() && !signal.aborted && generation===serial;
+      if (money) view.request=request;
       const {cutoff,...params}=request;
       const windowEnd=params.snapshot ? cutoff : params.as_of;
       const restart=()=>load({...scope,...(params.from_at?{from_at:params.from_at}:{}),
@@ -1541,6 +1549,13 @@ export function mountApp(root, options = {}) {
         render('');
         record({rows:[]});
         status.replaceChildren(asOfRow(new Date(body.as_of),money?restart:refresh));
+        if (money && (params.from_at || windowEnd)) {
+          const clock=new Intl.DateTimeFormat(prof().formatter,{timeZone:ZONE,numberingSystem:prof().numbering,
+            year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+          const bound=(key,value)=>value && t('ap.ledger.'+key)+' '+clock.format(new Date(value));
+          output.append(el('p',{className:'ap-card-note ap-applied-period',
+            text:[t('ap.dhaka'),bound('start',params.from_at),bound('end',windowEnd)].filter(Boolean).join(' · ')}));
+        }
         if (page && !body.complete) {
           const move=n=>load({...scope,...(params.from_at?{from_at:params.from_at}:{}),
             page:n,snapshot:page.snapshot,as_of:page.as_of,cutoff:windowEnd});
@@ -1562,7 +1577,7 @@ export function mountApp(root, options = {}) {
           : failNote(failure,true,op,money?restart:refresh));
       });
     }
-    load(input);
+    load(view?.request ?? input);
     return panel;
   }
 
@@ -3655,6 +3670,7 @@ export function mountApp(root, options = {}) {
       data.lists.clear();
       data.listContext=contextKey;
     }
+    if (data) delete data.ledgerView;
     routeReads.abort();
     routeReads=new AbortController();
     pending.clear();
