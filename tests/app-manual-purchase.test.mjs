@@ -1,0 +1,158 @@
+// Throwaway synthetic database only. The restricted application login handles every report.
+import assert from 'node:assert/strict';
+import {opState} from '../web/app-main.js';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+
+import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
+import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+
+import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+
+if (process.argv.length===2) {
+  test('The writer alone cannot expose or execute record_purchase_request_synthetic',async()=>{
+    const writerOnly=async()=>new Set(['record_purchase_request_synthetic']);
+    const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
+    for(const visibility of ['BUILT','RELEASED_ONLY']){
+      const handle=createWorkspaceConsoleRoute({visibility,built:writerOnly,released:writerOnly});
+      const post=op=>handle({method:'POST',path:'/api/v1/workspace/'+op,authorization:'synthetic',body:place});
+      const catalog=await post('catalog');
+      assert.equal(catalog.status,200);
+      assert.equal(catalog.body.ops.record_purchase_request_synthetic,undefined);
+      assert.equal((await post('record_purchase_request_synthetic')).body.reason,'NOT_RELEASED');
+    }
+  });
+  test('A direct BUILT submission needs both reads, even when the picker alone is deployed',async()=>{
+    const tenant_id='10000000-0000-4000-8000-000000000001',scope_id='10000000-0000-4000-8000-000000000002';
+    const writer='record_purchase_request_synthetic';
+    for(const read of ['purchase_requests','manual_purchase_options']){
+      const route=createWorkspaceConsoleRoute({visibility:'BUILT',builtFor:async()=>new Set([writer]),
+        built:async()=>new Set([writer,read])});
+      const send=op=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:'synthetic',body:{tenant_id,scope_id}});
+      assert.equal((await send('catalog')).body.ops[writer],undefined);
+      assert.equal((await send(writer)).body.reason,'NOT_RELEASED');
+    }
+  });
+  test('Manual request, replay, exact quantities and scoped purchase selector',()=>{
+    const result=JSON.parse(execFileSync('python3',['-c',String.raw`
+import sys, subprocess, tempfile
+from pathlib import Path
+sys.path.insert(0,'ui/tests')
+import run_pg
+with tempfile.TemporaryDirectory(prefix='core10-purchase-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_purchase')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_purchase')
+        subprocess.run(['node','tests/app-manual-purchase.test.mjs',str(sock),'app_purchase'],check=True)
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{encoding:'utf8'}));
+    assert.equal(result.purchase,'pass');
+  });
+} else {
+  await exercise(...process.argv.slice(2));
+}
+
+async function exercise(socketDir,database) {
+  const members=['maker','owner','staff','buyer'];
+  const H=await uiHarness('purread',[...members,'outsider'],{socketDir,database});
+  const {admin,w,bearer,verify,key}=H;
+  try {
+    const {A,B}=await H.setup({A:members,B:['outsider']});
+    await H.normalMode();
+    await H.demoMarker();
+
+    const {business}=await H.profileCatalog(A,'manual');
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:"RELEASED_ONLY"}));
+    const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,
+      authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
+    await A.grant('owner','CreateSite');
+    async function site(code) {
+      const r=await call('owner','create_site',{business_id:business,site_name:'Synthetic '+code,site_kind:'SHOP',
+        site_code:code,effective_from:new Date().toISOString()},{idempotency_key:key(code)});
+      assert.equal(r.status,200,JSON.stringify(r.body));
+      return r.body.receipt.site_id;
+    }
+    const site_id=await site('ONE'),other=await site('TWO');
+    await A.grant('owner','GrantAuthority');
+    await A.grant('owner','RegisterItem');
+    const [{id:place_id}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${site_id} AND scope_kind='SITE'`;
+    const grant=await call('owner','grant_authority_below_root',{subject_id:H.P.buyer,place_id,
+      action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
+      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+      {idempotency_key:key('grant')});
+    assert.equal(grant.status,200,JSON.stringify(grant.body));
+    const [{id:uom_id}]=await admin`SELECT api._publish_synthetic_unit(${A.T},'kg','WEIGHT',3) id`;
+    const item=await call('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:uom_id},
+      {idempotency_key:key('item')});
+    assert.equal(item.status,200,JSON.stringify(item.body));
+    const catalog=await route({method:'POST',path:'/api/v1/workspace/catalog',authorization:await bearer('buyer'),
+      body:{tenant_id:A.T,scope_id:A.R}});
+    assert.equal(catalog.status,200,JSON.stringify(catalog.body));
+    assert.ok(catalog.body.screens.b04_purchase.ops.includes('record_purchase_request_synthetic'));
+    assert.equal(opState(catalog.body,'record_purchase_request_synthetic'),'LIVE');
+    const picker=await call('buyer','manual_purchase_options',{});
+    assert.equal(picker.status,200,JSON.stringify(picker.body));
+    const places=picker.body.rows.filter(r=>r.kind==='SITE');
+    assert.equal(places.length,1);
+    assert.equal(places[0].site_id,site_id);
+    const goods=picker.body.rows.find(r=>r.kind==='ITEM');
+    assert.equal(goods.item_label,'Synthetic flour');
+    const line={line_no:1,item_id:goods.item_id,uom_id:goods.uom_id,description:'Synthetic flour',qty:'12.125'};
+    const input={site_id:places[0].site_id,entity_id:places[0].entity_id,needed_at:new Date(Date.now()+3600000).toISOString(),reason:'Synthetic demand',lines:[line]};
+    const write='record_purchase_request_synthetic',read='purchase_requests';
+    const id={idempotency_key:key('request')};
+    assert.equal((await call('staff','manual_purchase_options',{})).status,403);
+    assert.equal((await call('buyer',write,{...input,needed_at:'2030-01-01T00:00Z'},id)).status,400);
+    assert.equal((await call('staff',write,input,id)).status,403);
+    assert.equal((await call('buyer',write,{...input,lines:[{...line,qty:12.125}]},id)).status,400);
+    assert.equal((await call('buyer',write,{...input,demand_ref:site_id},id)).status,400);
+    const built=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'BUILT'}));
+    const submit=async(scope_id,request=input)=>built({method:'POST',path:'/api/v1/workspace/'+write,
+      authorization:await bearer('buyer'),body:{tenant_id:A.T,scope_id,input:request,...id}});
+    const [{id:sibling}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${other} AND scope_kind='SITE'`;
+    assert.equal((await submit(sibling)).status,403);
+    assert.equal((await submit(A.R,{...input,site_id:other})).status,403);
+    assert.equal((await submit(A.R,{...input,entity_id:B.T})).status,403);
+    assert.equal((await submit(A.R,{...input,lines:[{...line,qty:'1.0001'}]})).status,422);
+    const pair=await Promise.all([submit(A.R),submit(place_id)]);
+    assert.deepEqual(pair.map(r=>r.body.status).sort(),['COMMITTED','REPLAYED'],JSON.stringify(pair));
+    const response=pair.find(r=>r.body.status==='COMMITTED');
+    assert.equal(pair[0].body.receipt.purchase_request_id,pair[1].body.receipt.purchase_request_id);
+    assert.equal((await submit(A.R,{...input,reason:'different'})).status,409);
+    assert.equal(response.body.status,'COMMITTED',JSON.stringify(response.body));
+    assert.equal((await call('buyer',write,input,id)).body.status,'REPLAYED');
+    const mixed={...input,entity_id:input.entity_id.toUpperCase(),site_id:site_id.toUpperCase(),
+      lines:[{...line,item_id:line.item_id.toUpperCase(),uom_id:line.uom_id.toUpperCase()}]};
+    assert.equal((await call('buyer',write,mixed,id)).body.status,'REPLAYED');
+    const [{n}]=await admin`SELECT count(*)::int n FROM pur.purchase_request_line WHERE tenant_id=${A.T}`;
+    assert.equal(n,1);
+    for(const actor of ['maker','buyer']){
+      const r=await call(actor,read,{site_id});
+      assert.equal(r.status,200,JSON.stringify(r.body));
+      assert.equal(r.body.complete,true);
+      assert.ok(Number.isFinite(Date.parse(r.body.as_of)));
+      assert.equal(r.body.rows.length,1);
+      const [row]=r.body.rows;
+      assert.equal(row.purchase_request_id,response.body.receipt.purchase_request_id);
+      assert.equal(row.site_id,site_id);
+      assert.equal(row.state,'REQUESTED');
+      assert.equal(row.lines[0].quantity,'12.125000000000');
+      assert.equal(row.lines[0].item_label,'Synthetic flour');
+    }
+    assert.equal((await call('buyer',read,{site_id:other})).status,403);
+    assert.equal((await call('staff',read,{site_id})).status,403);
+    assert.equal((await call('outsider',read,{site_id})).status,403);
+    assert.equal((await call('maker',read,{site_id},{tenant_id:B.T,scope_id:B.R})).status,403);
+    await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
+    assert.equal((await submit(A.R)).status,403);
+    assert.equal((await call('buyer',read,{site_id})).status,403);
+    const [{requests,audit}]=await admin`SELECT (SELECT count(*)::int FROM pur.purchase_request WHERE tenant_id=${A.T}) requests,
+      (SELECT count(*)::int FROM aud.audit_record WHERE tenant_id=${A.T} AND action_key='RecordPurchaseRequestSynthetic') audit`;
+    assert.deepEqual([requests,audit],[1,1]);
+    console.log(JSON.stringify({purchase:'pass'}));
+  } finally { await w.end(); await admin.end(); }
+}
