@@ -236,8 +236,8 @@ await test('F-03',async(o,ok)=>{
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* '(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.'
       OR EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_class'::regclass
         AND d.refobjid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace m ON m.oid=c.relnamespace WHERE m.nspname='fin'))) ORDER BY 1`).map(r=>r.f);
-  ok(JSON.stringify(o.writers)===JSON.stringify(['api._post_native_journal','api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
-    'only the two private publishers, the two native S1 writers and the private 113 journal engine write fin');
+  ok(JSON.stringify(o.writers)===JSON.stringify(['api._post_native_journal','api._post_stock_movement','api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
+    'only the two private publishers, the two native S1 writers, the private 113 journal engine and the private 116 stock engine (fin.cost_layer) write fin');
   o.acl=(await admin`SELECT p.proname, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, p.prosecdef def, pg_get_userbyid(p.proowner) owner,
       p.proconfig::text cfg FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_publish_synthetic_account','_publish_synthetic_fiscal_period') ORDER BY 1`);

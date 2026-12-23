@@ -136,7 +136,7 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement:'||p_tenant::text||':'||p_occurrence::text||':'||p_slot, 0));
 
     -- ---------------------------------------------------------- idempotent replay on the effect slot, before any master-data check
-    SELECT m.id, m.from_account_id, m.to_account_id, m.qty, m.uom_id, m.original_movement_id, m.occurred_at, a.id AS acct, a.location_id,
+    SELECT m.id, m.from_account_id, m.to_account_id, m.qty, m.uom_id, m.original_movement_id, m.occurred_at, m.created_at, a.id AS acct, a.location_id,
            a.title_entity_id, a.item_id, c.id AS layer, c.base_value, c.method_version_ref, s.business_id
       INTO old
       FROM inv.movement m
@@ -168,7 +168,8 @@ BEGIN
                                          'occurred_at', to_char(old.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
         END IF;
         -- the request's own basis, read against the stored movement only: a replay never depends on master data that may have changed
-        -- since (a profile suspended, an account closed); only conversions, which are append-only, are read again
+        -- since (a profile suspended, an account closed); only conversions, which are append-only, are read again, as they stood when the
+        -- movement was written: one published later never turns a true retry into a conflict
         IF p_original_movement IS NOT NULL THEN
             basis := jsonb_build_object('reversal_of', p_original_movement, 'policy_version_id', p_policy_version,
                                         'occurred_at', to_char(p_occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
@@ -178,10 +179,10 @@ BEGIN
             ELSE
                 SELECT c.numerator, c.denominator INTO orig FROM mdm.conversion c
                  WHERE c.tenant_id = p_tenant AND c.from_uom_id = uom AND c.to_uom_id = old.uom_id AND (c.item_id = itm OR c.item_id IS NULL)
-                   AND c.effective_from <= p_occurred_at
+                   AND c.effective_from <= p_occurred_at AND c.created_at <= old.created_at
                  ORDER BY (c.item_id IS NULL), c.effective_from DESC LIMIT 1;
                 IF FOUND AND mod(q * orig.numerator * 1000000000000, orig.denominator) = 0 THEN
-                    qs := div(q * orig.numerator * 1000000000000, orig.denominator) / 1000000000000; END IF;
+                    qs := div(q * orig.numerator * 1000000000000, orig.denominator) * 0.000000000001; END IF;
             END IF;
             basis := jsonb_build_object('direction', dir, 'entity_id', ent, 'business_id', biz, 'location_id', loc, 'item_id', itm,
                                         'qty', trim_scale(qs)::text, 'uom_id', old.uom_id, 'inventory_account_id', inv_acct, 'offset_account_id', off_acct,
@@ -244,7 +245,7 @@ BEGIN
             IF NOT FOUND THEN RAISE EXCEPTION 'stock_conversion_missing' USING ERRCODE='23514'; END IF;
             x := q * cv.numerator * 1000000000000;
             IF mod(x, cv.denominator) <> 0 THEN RAISE EXCEPTION 'stock_conversion_inexact' USING ERRCODE='23514'; END IF;
-            qs := div(x, cv.denominator) / 1000000000000;
+            qs := div(x, cv.denominator) * 0.000000000001;                     -- a multiplication is exact; numeric division rounds long values
             IF qs <= 0 OR qs >= 100000000000000000000000000 THEN RAISE EXCEPTION 'stock_conversion_inexact' USING ERRCODE='23514'; END IF;
         END IF;
         uom := prof.stock_uom_id;
@@ -311,7 +312,7 @@ BEGIN
         IF qs = oh_q THEN val := oh_v;                                         -- the pool empties: the whole remaining value, no residue
         ELSE x := oh_v * qs * 100000000; d := div(x, oh_q);                    -- half-up at 8 places, integer arithmetic
              IF 2 * (x - d * oh_q) >= oh_q THEN d := d + 1; END IF;
-             val := d / 100000000;
+             val := d * 0.00000001;                                            -- exact, as above
         END IF;
         IF val <= 0 THEN
             RAISE EXCEPTION 'HELD: STOCK_ZERO_VALUE_HELD: an issue valued at zero needs the undecided rounding account (K-141)' USING ERRCODE='55000'; END IF;

@@ -59,6 +59,7 @@ const empty=c=>Object.keys(c).length===0;
 const same=(c,want)=>JSON.stringify(Object.entries(c).sort())===JSON.stringify(Object.entries(want).sort());
 const ROLL=new Error('rollback');
 const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw ROLL;});}catch(e){if(e!==ROLL)throw e;}};
+const rolledBackValue=async f=>{let v;await rolledBack(async tx=>{v=await f(tx);});return v;};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const num=v=>Number(v);
@@ -180,7 +181,8 @@ const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.regi
 ctx.flour=await regItem('setter',A.T,'Synthetic flour',ctx.U.kg);ctx.sugar=await regItem('setter',A.T,'Synthetic sugar',ctx.U.kg);
 ctx.bolt=await regItem('setter',A.T,'Synthetic bolt',ctx.U.pc);ctx.neg=await regItem('setter',A.T,'Synthetic negative-allowed salt',ctx.U.kg);
 ctx.bare=await regItem('setter',A.T,'Synthetic unprofiled item',ctx.U.kg);
-ctx.oil=await regItem('setter',A.T,'Synthetic oil',ctx.U.kg);ctx.dust=await regItem('setter',A.T,'Synthetic dust',ctx.U.kg);ctx.rice=await regItem('setter',A.T,'Synthetic rice',ctx.U.kg);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
+ctx.oil=await regItem('setter',A.T,'Synthetic oil',ctx.U.kg);ctx.dust=await regItem('setter',A.T,'Synthetic dust',ctx.U.kg);ctx.rice=await regItem('setter',A.T,'Synthetic rice',ctx.U.kg);
+ctx.bulk=await regItem('setter',A.T,'Synthetic bulk grain',ctx.U.kg);ctx.pack=await regItem('setter',A.T,'Synthetic packed goods',ctx.U.pc);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
 const conv=(from,to,n,d,item=null)=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
   rounding:'HALF_EVEN',effective_from:new Date(Date.now()-1000).toISOString(),...(item?{item_id:item}:{})})}, ${key('c')})`);
 await conv(ctx.U.g,ctx.U.kg,'1','1000');                     // generic: 1 g = 0.001 kg
@@ -197,7 +199,7 @@ const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FR
   effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const b of [BA,BA2])for(const [it,u] of [[ctx.flour,ctx.U.kg],[ctx.sugar,ctx.U.kg],[ctx.bolt,ctx.U.pc]])await profile(b,it,u);
-await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);
+await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);await profile(BA,ctx.bulk,ctx.U.kg);await profile(BA,ctx.pack,ctx.U.pc);
 await profile(BA,ctx.neg,ctx.U.kg,{negative_stock_allowed:true});await profile(BX,ctx.flour,ctx.U.kg);
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${B.T},1,${B.vf},${B.vf},${B.m.other},'SetBusinessItemProfile',${await scopeOf(B.T,BB)},NULL,NULL,${B.vf},NULL,NULL,'ALLOW')`;
@@ -258,6 +260,11 @@ await test('ES-04',async(o,ok)=>{
   ok(inexact.out==='23514:stock_conversion_inexact'&&same(inexact.changed,{'ops.occurrence':1}),'1 third = 0.333... pc: refused, never rounded; no stock row written');
   const missing=await nw(()=>receive('1','10',{item:ctx.flour,uom:ctx.U.pc}));o.missing=missing.out;
   ok(missing.out==='23514:stock_conversion_missing'&&same(missing.changed,{'ops.occurrence':1}),'no conversion from the entered unit: refused');
+  // a long quantity keeps every digit: compared as text, because a JS number (and numeric division above 16 significant digits) would round it
+  for(const [entered,uom,want] of [['200000000123.456789012',ctx.U.g,'200000000.123456789012'],['1234567.000000000001',ctx.U.box,'12345670.00000000001']]){
+    const big=await refusal(()=>rolledBackValue(tx=>receive(entered,'1',{item:uom===ctx.U.g?ctx.bulk:ctx.pack,uom},tx).then(async r=>{
+      const [s]=await tx`SELECT trim_scale(m.qty)::text q, trim_scale(c.qty)::text l FROM inv.movement m JOIN fin.cost_layer c ON c.movement_id=m.id WHERE m.id=${r.movement_id}`;return [r.qty,s.q,s.l].join();})));
+    o['long_'+entered]=big;ok(big===[want,want,want].join(),entered+' converts to exactly '+want+' in the result, the movement and the layer');}
   o.sugar=await pool({item:ctx.sugar});ok(num(o.sugar.q)===2.501&&num(o.sugar.v)===150.06,'the sugar pool: 2.501 kg worth 150.06');
 });
 
@@ -283,6 +290,10 @@ await test('ES-05',async(o,ok)=>{
     'a partial issue that would take the whole pool value and leave units worth zero: HELD, nothing written');
   ok(JSON.stringify(await tinyCounts())===JSON.stringify(t0),'independent readback: no movement, layer, journal, line, account or effect slot changed');
   const whole=await issue('2',{item:ctx.dust,B:BA2,L:LB2});ok(whole.value==='0.00000001','the whole pool (2 units) can still be issued at its exact value');
+  // a large pool: the issue value keeps all 8 places, and the units left keep the exact rest (compared as text)
+  const large=await rolledBackValue(async tx=>{await receive('3','99990000000000.12345678',{item:ctx.bulk},tx);const x=await issue('1',{item:ctx.bulk},tx),y=await issue('2',{item:ctx.bulk},tx);
+    return [x.value,y.value,(await tx`SELECT trim_scale(debit_base)::text v FROM fin.journal_line WHERE journal_id=${x.journal_id} AND debit_base>0`)[0].v];});
+  o.large=large;ok(large.join()==='33330000000000.04115226,66660000000000.08230452,33330000000000.04115226','one of three units worth 99990000000000.12345678: exactly 33330000000000.04115226, the last two take exactly the rest');
   // movements are valued in commit order; within one fiscal period a slightly earlier date is accepted (concurrent callers), but once the pool
   // holds a movement of a later period, a movement dated into an earlier period is held (salt: received next month, then one dated this month)
   const early=await receive('1','1',{item:ctx.neg,when:new Date(AT0.getTime()+30_000).toISOString()});o.same_period_earlier=early.value;
@@ -338,6 +349,12 @@ await test('ES-07',async(o,ok)=>{
   const t=await nw(()=>call({o:O,slot:'r1',when:at(),req}));ok(t.out===R.conflict,'a changed occurred_at for the same slot: 23505');
   const pv=await nw(()=>call({o:O,slot:'r1',when,req,policy:POLICY_B}));ok(pv.out===R.conflict,'a changed policy version for the same slot: 23505');
   o.per_slot=(await admin`SELECT count(*)::int n FROM fin.journal WHERE occurrence_id=${O}`)[0].n;ok(o.per_slot===1,'one journal for the movement slot');
+  // a conversion published after the movement does not change what a retry of that movement means: the replay reads the conversion of its own time
+  const OC=await occ(),wc=at(),qc=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});const pk=await call({o:OC,slot:'r1',when:wc,req:qc});
+  await conv(ctx.U.box,ctx.U.pc,'11','1',ctx.pack);
+  const pr=await nw(async()=>{const x=await call({o:OC,slot:'r1',when:wc,req:qc});return [x.movement_id===pk.movement_id,x.qty,x.replayed].join();});o.replay_after_conversion=[pk.qty,pr.out];
+  ok(pk.qty==='20'&&pr.out==='true,20,true'&&empty(pr.changed),'a retry after a newer conversion returns the first movement (20 pc), nothing written');
+  const nc=await receive('2','22',{item:ctx.pack,uom:ctx.U.box});ok(nc.qty==='22','a new movement after it uses the newer conversion (22 pc)');
   const other=await call({o:O,slot:'r2',when:at(),req});ok(other.movement_id!==first.movement_id&&other.replayed===false,'the same request in another slot of the occurrence is another movement');
 });
 
