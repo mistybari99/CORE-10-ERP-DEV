@@ -62,10 +62,15 @@ async function serve(socketDir,database) {
         site_name:'Synthetic shop',site_kind:'SHOP',site_code:'ONE',effective_from:new Date().toISOString()}}});
     assert.equal(result.status,200);
     const site=result.body.receipt.site_id;
+    // Midnight boundary inside the synthetic business association.
+    const boundary=new Date(A.vf);
+    boundary.setUTCDate(boundary.getUTCDate()+1);
+    boundary.setUTCHours(18,30,0,0);
     const lines=admin.json([['DEBIT',dr],['CREDIT',cr]].map(([side,account_id])=>({side,account_id,business_id:business,site_id:site,
       transaction_amount:'15.25',currency:'USD',fx_rate:'2'})));
     await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic','entry.'||n,
-      ${policy},now(),${lines}) FROM generate_series(1,249) n`;
+      ${policy},CASE WHEN n=1 THEN ${boundary}::timestamptz ELSE now() END,${lines})
+      FROM generate_series(1,249) n`;
     const [{original}]=await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic','original',${policy},now(),${lines}) AS original`;
     await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic','reverse',${policy},now(),NULL,${original})`;
     const token=await H.token('maker'),subject=H.S('maker');
@@ -73,7 +78,7 @@ async function serve(socketDir,database) {
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,
       authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,business,site,token,subject}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,business,site,token,subject,boundary}));
     for await (const line of createInterface({input:process.stdin})) {
       assert.equal(line,'late');
       await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic','late',${policy},now()-interval '1 minute',${lines})`;
