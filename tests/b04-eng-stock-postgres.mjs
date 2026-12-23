@@ -27,6 +27,9 @@
 //   ES-10  reversal by link only: an issue reversed returns its units at their issued value; a receipt reversed; one reversal per movement; a
 //          reversal of a reversal, an unknown original refused; the journal reversal mirrors every line; a receipt the pool can no longer absorb
 //          at its own value, or that would leave units worth zero (MC07 review 8002762981), stays HELD; replay of a reversal.
+//          ES-10 also runs invariants over a seeded sequence of 60 receipts, issues and linked reversals at two sites: after every step the pool and each
+//          location are never negative, quantity is zero exactly when value is zero, a refusal writes nothing, the inventory account's
+//          journal lines equal the pool value, and every journal stays balanced.
 //   ES-11  rollback after each side fails, checked by an independent observer session: the journal side refused after the stock rows were
 //          written; the stock side refused after the caller's own journal in the same transaction; a later caller failure after both; while the
 //          transaction is open the observer sees nothing, after it nothing; REPEATABLE READ refused before any write.
@@ -177,7 +180,7 @@ const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.regi
 ctx.flour=await regItem('setter',A.T,'Synthetic flour',ctx.U.kg);ctx.sugar=await regItem('setter',A.T,'Synthetic sugar',ctx.U.kg);
 ctx.bolt=await regItem('setter',A.T,'Synthetic bolt',ctx.U.pc);ctx.neg=await regItem('setter',A.T,'Synthetic negative-allowed salt',ctx.U.kg);
 ctx.bare=await regItem('setter',A.T,'Synthetic unprofiled item',ctx.U.kg);
-ctx.oil=await regItem('setter',A.T,'Synthetic oil',ctx.U.kg);ctx.dust=await regItem('setter',A.T,'Synthetic dust',ctx.U.kg);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
+ctx.oil=await regItem('setter',A.T,'Synthetic oil',ctx.U.kg);ctx.dust=await regItem('setter',A.T,'Synthetic dust',ctx.U.kg);ctx.rice=await regItem('setter',A.T,'Synthetic rice',ctx.U.kg);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
 const conv=(from,to,n,d,item=null)=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
   rounding:'HALF_EVEN',effective_from:new Date(Date.now()-1000).toISOString(),...(item?{item_id:item}:{})})}, ${key('c')})`);
 await conv(ctx.U.g,ctx.U.kg,'1','1000');                     // generic: 1 g = 0.001 kg
@@ -194,7 +197,7 @@ const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FR
   effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const b of [BA,BA2])for(const [it,u] of [[ctx.flour,ctx.U.kg],[ctx.sugar,ctx.U.kg],[ctx.bolt,ctx.U.pc]])await profile(b,it,u);
-await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);
+await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);
 await profile(BA,ctx.neg,ctx.U.kg,{negative_stock_allowed:true});await profile(BX,ctx.flour,ctx.U.kg);
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${B.T},1,${B.vf},${B.vf},${B.m.other},'SetBusinessItemProfile',${await scopeOf(B.T,BB)},NULL,NULL,${B.vf},NULL,NULL,'ALLOW')`;
@@ -434,6 +437,41 @@ await test('ES-10',async(o,ok)=>{
     'independent readback: stock, layers, journals, lines, accounts and effect slots unchanged; the pool is still 2 units worth 300');
   // the valid controls stay open: an issue of the remaining 2 takes exactly 300 (exact depletion)
   const last=await issue('2',{item:ctx.oil,B:BA2,L:LB2});ok(last.value==='300','the remaining 2 units can still be issued at exactly 300');
+  // ---- invariants over a seeded sequence (strengthening after MC07 8002762981)
+  {// a seeded mix of receipts, issues and linked reversals of rice at two sites of business 1; after every step the pool and the books agree
+  let seed=170;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};
+  const LOCS=[LA,LA2],ALLOWED=[R.negative,R.revalue,'23505:stock_movement_already_reversed','23514:stock_reversal_of_reversal',
+    '55000:HELD: STOCK_ZERO_VALUE_HELD: an issue valued at zero needs the undecided rounding account (K-141)',
+    '55000:HELD: STOCK_ZERO_VALUE_HELD: an issue that would leave units worth zero needs the undecided rounding account (K-141)'];
+  const at_loc=async L=>num((await admin`SELECT coalesce(sum(CASE WHEN m.to_account_id=a.id THEN m.qty ELSE -m.qty END),0)::text q FROM inv.stock_account a
+      JOIN inv.movement m ON m.to_account_id=a.id OR m.from_account_id=a.id WHERE a.location_id=${L} AND a.item_id=${ctx.rice}`)[0].q);
+  const books=async()=>(await admin`SELECT coalesce(sum(l.debit_base-l.credit_base),0)::text v FROM inv.movement m JOIN inv.stock_account a ON a.id=coalesce(m.to_account_id,m.from_account_id)
+      JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_kind='FIN_JOURNAL' AND j.effect_slot='inv.movement:'||m.movement_slot
+      JOIN fin.journal_line l ON l.journal_id=j.id WHERE a.item_id=${ctx.rice} AND l.account_id=${ctx.INV}`)[0].v;
+  const unbalanced=async()=>(await admin`SELECT count(*)::int n FROM (SELECT journal_id FROM fin.journal_line GROUP BY journal_id HAVING sum(debit_base)<>sum(credit_base) OR count(*)<2) x`)[0].n;
+  const done=[];const tally={ok:0,refused:{}};const bad=[];
+  for(let step=0;step<60;step++){
+    const r=rnd(),L=LOCS[Math.floor(rnd()*2)];let out,kind;
+    const before=await census();
+    if(r<0.45||done.length===0){kind='receipt';const q=(1+Math.floor(rnd()*20000)/1000).toFixed(3),v=(1+Math.floor(rnd()*500000)/100).toFixed(2);
+      out=await refusal(async()=>{const x=await receive(q,v,{item:ctx.rice,L});done.push(x.movement_id);return 'OK';});}
+    else if(r<0.85){kind='issue';const h=await at_loc(L);const q=(Math.floor(h*(rnd()*1.2)*1000)/1000)||0.001;
+      out=await refusal(async()=>{const x=await issue(q.toFixed(3),{item:ctx.rice,L});done.push(x.movement_id);return 'OK';});}
+    else{kind='reversal';const m=done[Math.floor(rnd()*done.length)];
+      out=await refusal(async()=>{const x=await call({o:await occ(),slot:'inv17-'+step,req:null,original:m});done.push(x.movement_id);return 'OK';});}
+    const ch=delta(before,await census());
+    if(out==='OK')tally.ok++;else{tally.refused[out]=(tally.refused[out]??0)+1;
+      if(!ALLOWED.includes(out))bad.push(step+' '+kind+': unexpected '+out);
+      if(!same(ch,{'ops.occurrence':1}))bad.push(step+' '+kind+': a refusal wrote '+JSON.stringify(ch));}
+    const p=await pool({item:ctx.rice}),q=num(p.q),v=num(p.v),gl=num(await books());
+    if(q<0||v<0||(q===0)!==(v===0))bad.push(step+' '+kind+': pool '+p.q+' / '+p.v);
+    for(const LL of LOCS)if(await at_loc(LL)<0)bad.push(step+' '+kind+': a location went negative');
+    if(Math.abs(gl-v)>1e-9)bad.push(step+' '+kind+': inventory account '+gl+' differs from the pool value '+v);}
+  o.sequence={tally,violations:bad,final:await pool({item:ctx.rice}),unbalanced:await unbalanced()};
+  ok(tally.ok>=30,'the sequence commits at least 30 of 60 steps (it ran '+tally.ok+')');
+  ok(bad.length===0,'after every step: pool and every location never negative, zero quantity if and only if zero value, every refusal writes nothing, and the inventory account equals the pool value');
+  ok(o.sequence.unbalanced===0,'every journal in the database is balanced with at least two lines');
+  }
 });
 
 // ======================================================================== rollback after each side fails, independent observer
