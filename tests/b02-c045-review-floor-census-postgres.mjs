@@ -558,6 +558,7 @@ await test('CF-03',async(o,ok)=>{
     chk(privateOk(f)&&eq(got,ENGINE_CALLERS[f]??[]),f,'private and called only by its pinned subledger writers: '+JSON.stringify(diff(new Set(got),new Set(ENGINE_CALLERS[f]??[]))));
     chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f)),f,'HELD outside a live synthetic marker');
     chk(/'SUBLEDGER',\s*NULL,\s*NULL,\s*mk\)/.test(body(f))&&![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'writes a SUBLEDGER journal with no request, no review, the live marker; consumes no approval');}
+  {const f='api._post_stock_movement/7',got=callersOf(BY.get(f)?.nm);chk(BY.has(f)&&got.length===0,f,'the stock engine is called by no function yet: '+JSON.stringify(got));}
   for(const f of ROLE.SYNTHETIC_GENESIS){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');
     chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f))&&/'(OPEN|ACTIVE)',\s*mk\)/.test(body(f)),f,'HELD outside a live synthetic marker');}
   // release: only the unspent remainder of an existing reservation, never the commitment or the envelope; CONSUME is HELD

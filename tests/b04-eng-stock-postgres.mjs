@@ -71,6 +71,8 @@ const R={
   invalid:'23514:stock_request_invalid',negative:'23514:stock_negative_not_allowed',conflict:'23505:stock_effect_slot_conflict',
   negheld:'55000:HELD: NEGATIVE_STOCK_HELD: negative stock with its pending cost stays held even where the profile allows it (K-141 undecided)',
   guard:t=>`55000:HELD: ${t} is produced only by its B04 ${t==='fin.cost_layer'?'S10':'S4'} writer (D-30)`,
+  early:'23514:stock_reversal_before_original',
+  account:'55000:HELD: STOCK_ACCOUNT_CHANGE_HELD: the pool is carried on another inventory account; moving it needs its own reclassification card',
   revalue:'55000:HELD: STOCK_REVERSAL_REVALUE_HELD: the pool can no longer absorb this receipt at its own value; a revaluation is K-141',
 };
 const STOCK=['inv.stock_account','inv.movement','fin.cost_layer'];
@@ -173,7 +175,7 @@ const endOf=(d,k)=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k+1,0)).
 const NOW0=new Date();
 await period(A.T,EA,ym(NOW0,0),endOf(NOW0,0));await period(A.T,EA,ym(NOW0,1),endOf(NOW0,1));await period(A.T,EA2,ym(NOW0,0),endOf(NOW0,1));await period(B.T,EB,ym(NOW0,0),endOf(NOW0,1));
 ctx.INV=await account(A.T,EA,'1300');ctx.GRNI=await account(A.T,EA,'2100','LIABILITY');ctx.COGS=await account(A.T,EA,'5000','EXPENSE');
-ctx.NOTASSET=await account(A.T,EA,'1301','EXPENSE');ctx.INV2=await account(A.T,EA2,'1300');ctx.INVB=await account(B.T,EB,'1300');ctx.GRNIB=await account(B.T,EB,'2100','LIABILITY');
+ctx.NOTASSET=await account(A.T,EA,'1301','EXPENSE');ctx.INV9=await account(A.T,EA,'1399A');ctx.INV2=await account(A.T,EA2,'1300');ctx.INVB=await account(B.T,EB,'1300');ctx.GRNIB=await account(B.T,EB,'2100','LIABILITY');
 const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c}, ${d}, ${p}::integer) AS id`.then(r=>r[0].id);
 ctx.U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),pc:await unit(A.T,'pc','COUNT',0),third:await unit(A.T,'third','COUNT',0),box:await unit(A.T,'box','COUNT',0),crate:await unit(A.T,'crate','COUNT',0)};
 const UB=await unit(B.T,'kg','MASS',3);
@@ -318,7 +320,7 @@ await test('ES-06',async(o,ok)=>{
     const t1=c1.begin(async tx=>{const r=await call({o:o1,slot:'last',req:rq('ISSUE','10',{item:ctx.flour,B:BA2,L:LB2})},tx);started();await gate;return r;});
     await go;
     const t2=refusal(()=>c2.begin(tx=>call({o:o2,slot:'last',req:rq('ISSUE','10',{item:ctx.flour,B:BA2,L:LB2})},tx)));
-    let waiting=0;for(let i=0;i<100&&!waiting;i++){waiting=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted`)[0].n;if(!waiting)await sleep(50);}
+    let waiting=0;for(let i=0;i<100&&!waiting;i++){waiting=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!waiting)await sleep(50);}
     o.second_waited=waiting>0;ok(o.second_waited,'the second issue waits on the pool lock while the first holds the last units');
     release();const [r1,r2]=await Promise.all([t1,t2]);
     o.first=r1?.value;o.second=r2;ok(r1?.value==='100'&&r2===R.negative,'the first takes the last 10 units (100), the second is refused when it may look');
@@ -329,6 +331,18 @@ await test('ES-06',async(o,ok)=>{
     const outs=await Promise.all(cs.map(async(c,i)=>{const o1=await occ();return refusal(async()=>{const r=await c.begin(tx=>call({o:o1,slot:'race'+i,req:rq('ISSUE','3',{item:ctx.bolt,B:BA2,L:LB2,uom:ctx.U.pc})},tx));return r.value;});}));
     o.race=outs;ok(outs.filter(x=>x==='9').length===3&&outs.filter(x=>x===R.negative).length===2,'five concurrent issues of 3 against 10: exactly three commit at 9 each, two are refused');
   }finally{for(const c of cs)await c.end();}
+  // a transaction that posts to the pool and then reverses a receipt of it, against another that reverses the same receipt: one lock (the pool)
+  // decides, so the second waits and is refused; before, the two locks were taken in opposite order and one side was a deadlock victim (40P01)
+  const D1=await receive('5','50',{item:ctx.tin,uom:ctx.U.pc});const d1=session(),d2=session();
+  try{
+    const oa=await occ(),ob=await occ(),oc=await occ();let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);
+    const ta=refusal(()=>d1.begin(async tx=>{await call({o:oa,slot:'i',req:rq('ISSUE','1',{item:ctx.tin,uom:ctx.U.pc})},tx);held();await next;
+      const r=await call({o:ob,slot:'rv',req:null,original:D1.movement_id},tx);return 'reversed '+r.qty;}));
+    await ready;const tb=refusal(()=>d2.begin(tx=>call({o:oc,slot:'rv',req:null,original:D1.movement_id},tx)));
+    let w=0;for(let i=0;i<100&&!w;i++){w=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!w)await sleep(50);}
+    go();const [a,b]=await Promise.all([ta,tb]);o.issue_then_reverse=[w>0,a,b];
+    ok(w>0&&a==='reversed 5'&&b==='23505:stock_movement_already_reversed','issue then reverse against the same reversal: the second waits and is refused, no deadlock');
+  }finally{await d1.end();await d2.end();}
   o.left=await pool({Bz:BA2,item:ctx.bolt});ok(num(o.left.q)===1&&num(o.left.v)===3,'1 unit worth 3 is left; the pool never went below zero');
 });
 
@@ -355,10 +369,25 @@ await test('ES-07',async(o,ok)=>{
   o.per_slot=(await admin`SELECT count(*)::int n FROM fin.journal WHERE occurrence_id=${O}`)[0].n;ok(o.per_slot===1,'one journal for the movement slot');
   // a conversion published after the movement does not change what a retry of that movement means: the replay reads the conversion of its own time
   const OC=await occ(),wc=at(),qc=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});const pk=await call({o:OC,slot:'r1',when:wc,req:qc});
-  await conv(ctx.U.box,ctx.U.pc,'11','1',ctx.pack);
+  await conv(ctx.U.box,ctx.U.pc,'20','1',ctx.pack);
   const pr=await nw(async()=>{const x=await call({o:OC,slot:'r1',when:wc,req:qc});return [x.movement_id===pk.movement_id,x.qty,x.replayed].join();});o.replay_after_conversion=[pk.qty,pr.out];
   ok(pk.qty==='20'&&pr.out==='true,20,true'&&empty(pr.changed),'a retry after a newer conversion returns the first movement (20 pc), nothing written');
-  const nc=await receive('2','22',{item:ctx.pack,uom:ctx.U.box});ok(nc.qty==='22','a new movement after it uses the newer conversion (22 pc)');
+  const half=await nw(()=>call({o:OC,slot:'r1',when:wc,req:{...qc,qty:'1'}}));o.changed_after_conversion=half.out;
+  ok(half.out===R.conflict&&empty(half.changed),'half the boxes, which only the newer conversion turns into the same 20 pc, is a changed request: 23505, never a replay');
+  const nc=await receive('2','22',{item:ctx.pack,uom:ctx.U.box});ok(nc.qty==='40','a new movement after it uses the newer conversion (40 pc)');
+  // the replay converts exactly too: a long quantity retried is the same movement, one that differs only in the last places is a changed request
+  await rolledBack(async tx=>{const OL=await occ(A.T,tx),wl=at(),ql=rq('RECEIPT','200000000123.456789012',{value:'1',item:ctx.bulk,uom:ctx.U.g});const l1=await call({o:OL,slot:'r1',when:wl,req:ql},tx);
+    const same=await refusal(()=>tx.savepoint(async s=>{const l2=await call({o:OL,slot:'r1',when:wl,req:ql},s);return [l2.movement_id===l1.movement_id,l2.replayed,l2.qty].join(' ');}));
+    const other=await refusal(()=>tx.savepoint(s=>call({o:OL,slot:'r1',when:wl,req:{...ql,qty:'200000000123.456789412'}},s)));o.long_replay=[same,other];});
+  ok(o.long_replay[0]==='true true 200000000.123456789012'&&o.long_replay[1]===R.conflict,'a long quantity retried returns the first movement exactly; one differing only in the last places is 23505');
+  // the replay is decided before any master-data check: the profile suspended, both accounts closed and the period closed since
+  const OM=await occ(),wm=at(),qm=rq('RECEIPT','1',{value:'60'});const m1=await call({o:OM,slot:'r1',when:wm,req:qm});
+  await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+    await tx`UPDATE mdm.business_item_profile SET state='SUSPENDED' WHERE business_id=${BA} AND item_id=${ctx.flour}`;await tx`UPDATE fin.account SET state='INACTIVE' WHERE id IN (${ctx.INV},${ctx.GRNI})`;
+    await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id=${EA}`;await tx`SET LOCAL session_replication_role=origin`;
+    const x=await call({o:OM,slot:'r1',when:wm,req:qm},tx);const fresh=await refusal(()=>tx.savepoint(s=>receive('1','60',{},s)));
+    o.replay_after_master=[x.movement_id===m1.movement_id,x.replayed,fresh];});
+  ok(o.replay_after_master[0]&&o.replay_after_master[1]&&o.replay_after_master[2]==='55000:ITEM_PROFILE_SUSPENDED','a retry after the profile, accounts and period were closed still returns the first movement; a new movement is refused');
   const other=await call({o:O,slot:'r2',when:at(),req});ok(other.movement_id!==first.movement_id&&other.replayed===false,'the same request in another slot of the occurrence is another movement');
 });
 
@@ -408,13 +437,16 @@ await test('ES-09',async(o,ok)=>{
     const ia=uuid();await tx`INSERT INTO fin.account (id,tenant_id,version,created_at,updated_at,entity_id,account_code,account_kind,currency,state,synthetic_marker_id) VALUES (${ia},${A.T},1,now(),now(),${EA},'1399','ASSET',NULL,'INACTIVE',${MK})`;
     await tx`RESET ROLE`;
     closed=await refusal(()=>tx.savepoint(async s=>receive('1','1',{when:monthsAhead(3).toISOString()},s)));
-    o1=(await tx`SELECT count(*)::int n FROM inv.movement`)[0].n;
+    o1=(await tx`SELECT count(*)::int n FROM inv.movement`)[0].n-(await admin`SELECT count(*)::int n FROM inv.movement`)[0].n;
     inactive=await refusal(()=>tx.savepoint(async s=>receive('1','1',{inv:ia},s)));});
-  o.closed=closed;ok(/^(55000|23514):/.test(closed)&&/period/i.test(closed),'a CLOSED period: refused by the journal side');
+  o.closed=closed;ok(closed==='23514:journal_period_not_open'&&o1===0,'a CLOSED period: refused by the journal side, no movement kept');
   o.inactive=inactive;ok(inactive==='23514:stock_account_invalid','an inactive inventory account: refused before any write');
   for(const [label,over] of [['an account of another entity',{inv:ctx.INV2}],['an unknown account',{inv:uuid()}],['an inventory account that is not an asset',{inv:ctx.NOTASSET}],
     ['an offset account of another entity',{off:ctx.INV2}]]){
     const x=await nw(()=>receive('1','1',over));o[label]=x.out;ok(x.out==='23514:stock_account_invalid'&&same(x.changed,{'ops.occurrence':1}),label+': refused, nothing written');}
+  // one pool, one inventory account: an issue or receipt on another asset account would leave both accounts wrong while the pool looks right
+  for(const [label,go] of [['an issue',()=>issue('1',{inv:ctx.INV9})],['a receipt',()=>receive('1','60',{inv:ctx.INV9})]]){const x=await nw(go);o[label+' on another inventory account']=x.out;
+    ok(x.out===R.account&&same(x.changed,{'ops.occurrence':1}),label+' on another inventory account than the pool: HELD, nothing written');}
   const sameAcct=await nw(()=>receive('1','1',{off:ctx.INV}));ok(sameAcct.out===R.invalid,'inventory and offset the same account: 23514');
 });
 
@@ -435,6 +467,11 @@ await test('ES-10',async(o,ok)=>{
   const [{id:revId}]=await admin`SELECT id FROM inv.movement WHERE original_movement_id=${I1.movement_id}`;
   const rr=await nw(()=>rv(revId,'rev3'));ok(rr.out==='23514:stock_reversal_of_reversal','a reversal of a reversal: refused');
   const unk=await nw(()=>rv(uuid(),'rev4'));ok(unk.out==='23503:stock_reversal_original_unknown'&&same(unk.changed,{'ops.occurrence':1}),'an unknown original: refused');
+  // a reversal is never dated before its original: stock as of that earlier date would be negative
+  const later=await receive('1','60',{}),[{occurred_at:lat}]=await admin`SELECT occurred_at FROM inv.movement WHERE id=${later.movement_id}`;
+  const early=await nw(()=>rv(later.movement_id,'revearly',new Date(lat.getTime()-1).toISOString()));o.reversal_before_original=early.out;
+  ok(early.out===R.early&&same(early.changed,{'ops.occurrence':1}),'a reversal dated before its original: refused, nothing written');
+  const samet=await rv(later.movement_id,'revsame',lat.toISOString());ok(samet.value==='60','a reversal at the same instant is accepted');
   const both=await nw(async()=>call({o:await occ(),slot:'rv5',req:rq('ISSUE','1'),original:I1.movement_id}));ok(both.out===R.invalid,'a request and an original together: 23514');
   // replay of a reversal
   const O=await occ(),when=at();const x=await call({o:O,slot:'rr',req:null,original:R1.id,when});const y=await nw(()=>call({o:O,slot:'rr',req:null,original:R1.id,when}));

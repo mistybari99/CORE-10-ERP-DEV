@@ -15,8 +15,8 @@
 //         posting_basis_request_id -> pol.action_request (MANUAL only, indexed), basis digest required. Q-3: journal_line.dimension_ref uuid,
 //         NULL-only (journal_line_dimension_ref_closed), no FK (CLOSED_OPTIONAL_LINK, C037); fin.journal has no dimension_ref.
 //   F-02  fiscal_period and account: bound to the live synthetic marker (NOT NULL + FK + both RLS predicates, the 061 precedent), producer guard.
-//   F-03  no public writer: the only functions that write any fin table are the two private synthetic publishers; nothing writes the journal,
-//         its lines, the account plan or FX rates; both publishers are definer-only; no K-1 / K-5 row for them; no SECURITY DEFINER outside api.
+//   F-03  the writers of every fin table are exactly the pinned list: the two private synthetic publishers, the two private engines (113 journal,
+//         116 stock: cost layers) and the two commands DefineFiscalPeriod and PublishChartOfAccounts; both publishers are definer-only; no K-1 / K-5 row for them; no SECURITY DEFINER outside api.
 //   F-04  the four public commands are HELD 55000 before authority, with the exact re-entry; unbound 42501; K-1 rows HELD (067); no K-5 row.
 //   F-05  unarmed database: both publishers refuse 55000 *_GENESIS_NOT_ADMITTED, nothing written.
 //   F-06  armed: periods and accounts are published under the marker; overlap 23P01, inverted dates / bad code / bad currency 23514, duplicate

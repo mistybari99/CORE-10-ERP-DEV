@@ -1,5 +1,6 @@
 -- 116 (PROVISIONAL number: the final number is assigned on issue #113 at review; card #170, E2, lane L1, written by CLAUDE-DUET-MST-BUILD-01
--- under Owner Directive 04 and MC07 Directive 05): the private native stock engine api._post_stock_movement.
+-- under Owner Directive 04 and MC07 Directive 05, completed by its successor CLAUDE-CODE-MST-01): the private native stock engine
+-- api._post_stock_movement.
 -- Sources: Center H-20.3 (exact conversion, no negative stock, one atomic movement + balanced journal), H-21.2(a) (every journal line and
 -- stock movement carries business and site), H-21.4 E2 (stock movement writer, moving average), H-21.5 (engine integrity suite), Q-077
 -- (the approved valuation is the moving average; the K-136 cost fields are proposals and add no column here; K-141 rounding account and
@@ -23,13 +24,18 @@
 --   * No negative stock: an issue above the quantity at its location (the stock account) or above the pool is refused; with the profile's
 --     negative_stock_allowed it stays HELD (K-141). Movements are valued in commit order (a perpetual moving average); a movement dated into
 --     an earlier fiscal period than the pool's latest movement is HELD (that period's valuation would need recomputing).
---   * Concurrency: a transaction-level advisory lock on the effect slot, then (a reversal) on the original, then on the pool (tenant, title
---     entity, business, item), always in that order, under READ COMMITTED; every location of the pool is read under the pool lock.
+--   * One inventory account per pool: the pool stays on the account its first receipt debited, so that account's ledger balance equals the pool
+--     value; another inventory account is HELD (a reclassification card).
+--   * Concurrency: a transaction-level advisory lock on the effect slot, then on the pool (tenant, title entity, business, item), always in
+--     that order, under READ COMMITTED; every location of the pool is read under the pool lock, which also decides the first of two reversals.
+--     A caller that posts to more than one slot or pool in one transaction takes them in one fixed order (slot, then item id).
 --   * Idempotent replay: (tenant, occurrence, movement_slot) is unique (088); a replay with the same basis returns the stored result and writes
 --     nothing; a changed basis for the same slot is 23505. The replay is decided first, against the stored rows only, before any check of
---     master data that may have changed since.
+--     master data that may have changed since; conversions are read as published when the movement was written. Disclosed: a conversion in
+--     force at the movement's date whose own transaction was still open while the movement was written can refuse a retry (23505), never
+--     write a second effect.
 --   * Reversal by link only: a reversal names the original movement and is mirrored from it (endpoints swapped, the same quantity, unit and
---     value, original_movement_id set) with the E1 reversal of the original journal; one reversal per movement; a receipt reversal that the pool
+--     value, original_movement_id set) with the E1 reversal of the original journal; never dated before it; one per movement; a receipt reversal the pool
 --     can no longer absorb at its own value, or that would leave units worth zero, is HELD (revaluation is K-141).
 --   * A pool never keeps units worth zero: a partial issue whose half-up value would reach the whole pool value is HELD (K-141 rounding).
 --   * Synthetic never promoted: rows are written only under the live synthetic marker; a movement is visible to the definer only through its
@@ -38,7 +44,12 @@
 -- and no K-5 row, so authorization, field refusal order and the command audit row stay with the command that first calls this engine; lots,
 -- expiry and FEFO (C029: stock_account.lot_id stays NULL, 115 tracking BULK only); variants (C032); ops.committed_effect_slot INV_MOVEMENT /
 -- FIN_JOURNAL and the FE-070 effect binding (095 guard unchanged); inv.movement_reversal (evidence and review); negative stock; zero-value
--- stock; a change of valuation method within a pool.
+-- stock; a change of valuation method or of inventory account within a pool.
+-- Left to the command that first calls this engine, not decided here: whether a paused or closed site, location or business may still receive or
+-- issue (org.site_state), and the decimal places of the entered unit (mdm.unit.precision, a field check as in 103).
+-- Cost, measured: every posting reads the movements of its own pool, about 2.4 s at 5000 movements in one pool. Nearly all of it is the 113 row
+-- policy of fin.journal calling sas.live_synthetic_marker() once per row; evaluated once per statement the same read takes about 0.06 s. That
+-- policy form is shared by other tables and changes in its own card, before any volume.
 
 DO $$ BEGIN
     IF to_regprocedure('api._post_native_journal(uuid,uuid,uuid,text,text,uuid,timestamptz,jsonb,uuid)') IS NULL
@@ -100,7 +111,8 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := curr
         mk uuid; r jsonb := p_request; dir text; ent uuid; biz uuid; loc uuid; itm uuid; uom uuid; inv_acct uuid; off_acct uuid; mref uuid;
         q numeric; qs numeric; val numeric; cur text; siteid uuid; prof mdm.business_item_profile; cv record; x numeric; d numeric;
         old record; orig record; acct uuid; mid uuid := gen_random_uuid(); lid uuid := gen_random_uuid(); jid uuid; at timestamptz;
-        oh_q numeric; oh_v numeric; at_q numeric; last_at timestamptz; n_mv bigint; n_cl bigint; basis jsonb; stored jsonb; inbound boolean; ojid uuid;
+        oh_q numeric; oh_v numeric; at_q numeric; last_at timestamptz; n_mv bigint; n_cl bigint;
+        accts uuid[]; pool_acct uuid; basis jsonb; stored jsonb; inbound boolean; ojid uuid;
 BEGIN
     IF p_tenant IS NULL OR p_occurrence IS NULL OR p_policy_version IS NULL OR p_occurred_at IS NULL OR NOT isfinite(p_occurred_at)
        OR p_slot IS NULL OR p_slot COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,120}$' OR (p_request IS NULL) = (p_original_movement IS NULL) THEN
@@ -132,7 +144,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN
         RAISE EXCEPTION 'HELD: tenant unknown or not ACTIVE' USING ERRCODE='55000'; END IF;
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
-    -- lock order, always: the effect slot, then (a reversal) the original movement, then the valuation pool
+    -- lock order, always: the effect slot, then the valuation pool
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement:'||p_tenant::text||':'||p_occurrence::text||':'||p_slot, 0));
 
     -- ---------------------------------------------------------- idempotent replay on the effect slot, before any master-data check
@@ -201,7 +213,7 @@ BEGIN
 
     -- ---------------------------------------------------------- the basis: given, or mirrored from the original movement
     IF p_original_movement IS NOT NULL THEN
-        SELECT m.id, m.from_account_id, m.to_account_id, m.qty, m.uom_id, m.original_movement_id, m.occurrence_id, m.movement_slot,
+        SELECT m.id, m.from_account_id, m.to_account_id, m.qty, m.uom_id, m.original_movement_id, m.occurrence_id, m.movement_slot, m.occurred_at,
                a.location_id, a.title_entity_id, a.item_id, c.base_value, c.method_version_ref, s.business_id
           INTO orig
           FROM inv.movement m
@@ -212,6 +224,7 @@ BEGIN
          WHERE m.tenant_id = p_tenant AND m.id = p_original_movement;
         IF NOT FOUND THEN RAISE EXCEPTION 'stock_reversal_original_unknown' USING ERRCODE='23503'; END IF;
         IF orig.original_movement_id IS NOT NULL THEN RAISE EXCEPTION 'stock_reversal_of_reversal' USING ERRCODE='23514'; END IF;
+        IF p_occurred_at < orig.occurred_at THEN RAISE EXCEPTION 'stock_reversal_before_original' USING ERRCODE='23514'; END IF;
         dir := CASE WHEN orig.to_account_id IS NOT NULL THEN 'ISSUE' ELSE 'RECEIPT' END;   -- the reversal moves the other way
         ent := orig.title_entity_id; biz := orig.business_id; loc := orig.location_id; itm := orig.item_id; uom := orig.uom_id;
         qs := orig.qty; val := orig.base_value; mref := orig.method_version_ref;
@@ -259,28 +272,32 @@ BEGIN
         IF dir = 'RECEIPT' THEN val := (r->>'value')::numeric; END IF;
     END IF;
 
-
-    IF p_original_movement IS NOT NULL THEN
-        PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement.reversal:'||p_tenant::text||':'||p_original_movement::text, 0));
-        IF EXISTS (SELECT FROM inv.movement m WHERE m.tenant_id = p_tenant AND m.original_movement_id = p_original_movement) THEN
-            RAISE EXCEPTION 'stock_movement_already_reversed' USING ERRCODE='23505'; END IF;
-    END IF;
-
     -- ---------------------------------------------------------- the valuation pool, under its lock
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.pool:'||p_tenant::text||':'||ent::text||':'||biz::text||':'||itm::text, 0));
-    SELECT count(*), count(c.id),
-           coalesce(sum(CASE WHEN ta.id IS NOT NULL THEN m.qty ELSE -m.qty END), 0),
-           coalesce(sum(CASE WHEN ta.id IS NOT NULL THEN c.base_value ELSE -c.base_value END), 0), max(m.occurred_at)
-      INTO n_mv, n_cl, oh_q, oh_v, last_at
-      FROM inv.movement m
-      LEFT JOIN inv.stock_account ta ON ta.tenant_id = m.tenant_id AND ta.id = m.to_account_id AND ta.title_entity_id = ent AND ta.item_id = itm
-       AND EXISTS (SELECT FROM org.location l JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
-                    WHERE l.tenant_id = ta.tenant_id AND l.id = ta.location_id AND s.business_id = biz)
-      LEFT JOIN inv.stock_account fa ON fa.tenant_id = m.tenant_id AND fa.id = m.from_account_id AND fa.title_entity_id = ent AND fa.item_id = itm
-       AND EXISTS (SELECT FROM org.location l JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
-                    WHERE l.tenant_id = fa.tenant_id AND l.id = fa.location_id AND s.business_id = biz)
-      LEFT JOIN fin.cost_layer c ON c.tenant_id = m.tenant_id AND c.movement_id = m.id AND c.method_version_ref = mref
-     WHERE m.tenant_id = p_tenant AND (ta.id IS NOT NULL OR fa.id IS NOT NULL);
+    -- a movement and its reversal always share one pool, so the pool lock alone decides which of two reversals is first
+    IF p_original_movement IS NOT NULL
+       AND EXISTS (SELECT FROM inv.movement m WHERE m.tenant_id = p_tenant AND m.original_movement_id = p_original_movement) THEN
+        RAISE EXCEPTION 'stock_movement_already_reversed' USING ERRCODE='23505'; END IF;
+    -- the pool's stock accounts (every location of the business), and the one physically here, which an outbound movement may never exceed
+    SELECT coalesce(array_agg(a.id), '{}') INTO accts
+      FROM inv.stock_account a
+      JOIN org.location l ON l.tenant_id = a.tenant_id AND l.id = a.location_id
+      JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
+     WHERE a.tenant_id = p_tenant AND a.title_entity_id = ent AND a.item_id = itm AND s.business_id = biz;
+    SELECT a.id INTO acct FROM inv.stock_account a
+     WHERE a.tenant_id = p_tenant AND a.location_id = loc AND a.title_entity_id = ent AND a.external_owner_party_id IS NULL AND a.item_id = itm
+       AND a.variant_id IS NULL AND a.lot_id IS NULL AND a.status = 'AVAILABLE' AND a.custodian_ref_kind = 'org.location' AND a.custodian_ref = loc;
+    -- quantity and value of the pool, and the quantity at this location, in one read over the movements of those accounts only
+    SELECT count(*), count(c.id), coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END), 0),
+           coalesce(sum(CASE WHEN m.inbound THEN c.base_value ELSE -c.base_value END), 0), max(m.occurred_at),
+           coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END) FILTER (WHERE m.account_id = acct), 0)
+      INTO n_mv, n_cl, oh_q, oh_v, last_at, at_q
+      FROM (SELECT i.id, i.qty, i.occurred_at, i.to_account_id AS account_id, true AS inbound
+              FROM inv.movement i WHERE i.tenant_id = p_tenant AND i.to_account_id = ANY (accts)
+            UNION ALL
+            SELECT o.id, o.qty, o.occurred_at, o.from_account_id, false
+              FROM inv.movement o WHERE o.tenant_id = p_tenant AND o.from_account_id = ANY (accts)) m
+      LEFT JOIN fin.cost_layer c ON c.tenant_id = p_tenant AND c.movement_id = m.id AND c.method_version_ref = mref;
     IF n_mv <> n_cl THEN
         RAISE EXCEPTION 'HELD: STOCK_METHOD_CHANGE_HELD: the pool holds movements valued under another method version; a change of valuation method needs its own revaluation card'
             USING ERRCODE='55000'; END IF;
@@ -290,12 +307,19 @@ BEGIN
            AND (last_at AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on AND (p_occurred_at AT TIME ZONE 'UTC')::date < f.starts_on) THEN
         RAISE EXCEPTION 'HELD: STOCK_BACKDATED_HELD: the pool already holds a movement in a later fiscal period; a movement dated into an earlier period would need its valuation recomputed (K-141)'
             USING ERRCODE='55000'; END IF;
-    -- the quantity physically at this location (the stock account), which an outbound movement may never exceed
-    SELECT a.id INTO acct FROM inv.stock_account a
-     WHERE a.tenant_id = p_tenant AND a.location_id = loc AND a.title_entity_id = ent AND a.external_owner_party_id IS NULL AND a.item_id = itm
-       AND a.variant_id IS NULL AND a.lot_id IS NULL AND a.status = 'AVAILABLE' AND a.custodian_ref_kind = 'org.location' AND a.custodian_ref = loc;
-    SELECT coalesce(sum(CASE WHEN m.to_account_id = acct THEN m.qty ELSE -m.qty END), 0) INTO at_q
-      FROM inv.movement m WHERE m.tenant_id = p_tenant AND acct IS NOT NULL AND (m.to_account_id = acct OR m.from_account_id = acct);
+    -- one inventory account per pool (as one method version): the general ledger balance of that account then equals the pool value. The first
+    -- movement of a pool is a receipt, so its journal names the account; a reversal mirrors its original and cannot differ
+    IF p_request IS NOT NULL AND n_mv > 0 THEN
+        SELECT x.account_id INTO pool_acct
+          FROM inv.movement m
+          JOIN fin.journal j ON j.tenant_id = m.tenant_id AND j.entity_id = ent AND j.occurrence_id = m.occurrence_id AND j.effect_kind = 'FIN_JOURNAL'
+           AND j.effect_slot = 'inv.movement:'||m.movement_slot
+          JOIN fin.journal_line x ON x.tenant_id = j.tenant_id AND x.journal_id = j.id AND x.debit_base > 0
+         WHERE m.tenant_id = p_tenant AND m.to_account_id = ANY (accts) LIMIT 1;
+        IF pool_acct IS DISTINCT FROM inv_acct THEN
+            RAISE EXCEPTION 'HELD: STOCK_ACCOUNT_CHANGE_HELD: the pool is carried on another inventory account; moving it needs its own reclassification card'
+                USING ERRCODE='55000'; END IF;
+    END IF;
 
     IF p_original_movement IS NOT NULL THEN
         -- what the pool keeps must stay consistent: nothing at all, or units with a positive value (never units worth zero, MC07 8002762981)
