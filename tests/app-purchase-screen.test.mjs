@@ -1,3 +1,5 @@
+import {supplierJourney} from '../ui/tests/app_purchase.mjs';
+import {createInterface} from 'node:readline';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
@@ -116,6 +118,8 @@ from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
 import run_pg
 
+
+${supplierJourney}
 
 def exercise(browser, info, psql):
     origin = info['origin']
@@ -309,6 +313,7 @@ def exercise(browser, info, psql):
     expect(staff.locator('.ap-purchase [role=alert], .ap-purchase .ap-chip')).to_be_visible()
     expect(staff.locator('.ap-purchase form')).to_have_count(0)
     staff.close()
+    supplier_journey(open_page,info,server)
 
 with tempfile.TemporaryDirectory(prefix='core10-buyer-') as tmp:
     sock = Path(tmp) / 'socket'
@@ -387,18 +392,51 @@ async function serve(socketDir) {
         oldest ??=saved.body.receipt.purchase_request_id;
       }
     }
+    await A.grant('owner','RegisterParty');
+    await A.grant('buyer','RegisterParty');
+    const supplier=await call('owner','register_party',{party_name:'Synthetic Wholesale Ltd',role_key:'supplier'},
+      {idempotency_key:key('supplier')});
+    assert.equal(supplier.status,200);
     // Replace provider lookup only. The server and database verify locally signed subjects.
     const auth={getUser:async jwt=>({data:{user:{
       id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false
     }},error:null})};
+    let armed=false,denied=false;
+    // Like the route-level race test, revoke after preflight but before the
+    // real command. Do not stub either the command or the refusal.
+    function withRace(config,services) {
+      const live=services.workspaceConsole;
+      return createApp(config,{...services,workspaceConsole:{...live,command:async(...args)=>{
+        if (!armed || args[0]!==op) return live.command(...args);
+        armed=false;
+        await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
+        const before=await H.census();
+        try {
+          return await live.command(...args);
+        } finally {
+          assert.deepEqual(H.delta(before,await H.census()),{});
+          denied=true;
+        }
+      }}});
+    }
     const runtime=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,
-      authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth});
+      authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp:withRace,sql:w,auth});
     server=runtime.app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for(const k of ['buyer','staff','maker']) users[k]={token:await H.token(k),subject:H.S(k)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,site:site_id,other,users,business,oldest}));
-    for await(const _ of process.stdin) break;
+    for await (const message of createInterface({input:process.stdin})) {
+      if (message==='arm') {
+        armed=true;
+        console.log(JSON.stringify('armed'));
+        continue;
+      }
+      assert.ok(message==='counts' || (message==='denied' && denied));
+      const [counts]=await admin`SELECT (SELECT count(*)::int FROM pur.purchase_request WHERE tenant_id=${A.T}) requests,
+        (SELECT count(*)::int FROM aud.audit_record WHERE tenant_id=${A.T} AND action_key='RecordPurchaseRequestSynthetic') audit`;
+      console.log(JSON.stringify(counts));
+    }
   } finally {
     server?.close();
     await Promise.all([admin.end(),w.end()]);

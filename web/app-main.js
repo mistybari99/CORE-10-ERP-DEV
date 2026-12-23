@@ -16,7 +16,7 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
 import {activationRead,activationReady,activationWrite} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
-import {productFinder,purchaseReady,requestOp,optionsOp,resultsOp} from './app-actions.js';
+import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -316,7 +316,7 @@ export function screenOps(catalog, row) {
     ops.add(intentRead); ops.add(intentWrite); ops.add(placesRead);
     for (const pair of evidencePairs) { ops.add(pair.list);ops.add(pair.write); }
   }
-  if (row.id==='B15') { ops.add(requestOp); ops.add(resultsOp); }
+  if (row.id===APP_REQUEST_SCREEN.id) { ops.add(requestOp); ops.add(resultsOp); }
   // A treasurer without the business hierarchy can still inspect journal holds.
   if (row.id==='O23') for (const op of ['b04_post_journal','b04_reverse_journal']) {
     if ((catalog?.ops?.[op] ?? catalog?.explore?.ops?.[op])?.outcome==='HELD') ops.add(op);

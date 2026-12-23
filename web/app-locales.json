@@ -11080,7 +11080,7 @@
    "EN": "Request a purchase",
    "ENG_BNG": "Purchase request করুন"
   },
-  "ap.read.record_purchase_request_synthetic": {
+  "ws.op.record_purchase_request_synthetic": {
    "type": "label",
    "terms": [],
    "BN": "কেনার আবেদন করুন",
