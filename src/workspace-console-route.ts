@@ -17,6 +17,7 @@ import {MEMBERSHIP_OPS} from './ops-membership.ts';
 import {TREASURY_OPS} from './ops-treasury.ts';
 import {LEDGER_OPS} from './ops-ledger.ts';
 import {STOCK_OPS} from './ops-stock.ts';
+import {REPORT_OPS} from './ops-reports.ts';
 import {PURCHASING_OPS} from './ops-purchasing.ts';
 import {PAYMENTS_OPS} from './ops-payments.ts';
 import {COSTING_OPS} from './ops-costing.ts';
@@ -42,6 +43,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...LEDGER_OPS,
   ...STOCK_OPS,
   ...PURCHASING_OPS,
+  ...REPORT_OPS,
   ...PAYMENTS_OPS,
   ...COSTING_OPS,
   ...FUNDING_OPS,
@@ -208,6 +210,11 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.journals||spec===CONSOLE_OPS.trial_balance){
+    const page=(input.page as number|undefined)??0;
+    return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
+      (input.snapshot===undefined||input.as_of!==undefined);
+  }
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
