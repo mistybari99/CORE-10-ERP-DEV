@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "40be8453a9c515683f1a985bd4a7173a06a3feafb6b5d52d79be7cd4bb0f7b56",
+ "source_sha256": "97ae00c010b3a45412a6eaa46a7b7b6b089ac145cc4044eb36d5bd479d046cfc",
  "inputs": 157,
  "viewports": [
   320,

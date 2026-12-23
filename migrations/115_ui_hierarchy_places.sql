@@ -1,6 +1,7 @@
 -- PROVISIONAL NUMBER (CLAUDE-DUET-MST-BUILD-01, issue #381). 115 only makes this draft contiguous with canonical (ledger ends at 114: 113 E1
 -- journal engine, 114 Owner reads); it is NOT reserved and it competes with no admitted number. The integrator assigns the real number at
--- rehearsal on the Migration numbers issue #113 (the 2026-12-23 L0 rehearsal placed it at 134 after the 115..133 drafts; illustrative only).
+-- rehearsal on the Migration numbers issue #113 (the 2026-12-23 L0 rehearsal placed it at 134 after the 115..133 drafts, with K-133 #390 at
+-- 135; illustrative only). #390 also uses provisional 115 on its own branch: the two cannot both land as 115.
 -- The suite finds the file by name (NNN_ui_hierarchy_places.sql), so renumbering needs no test change. Creates two new functions; replaces,
 -- drops and changes nothing (no applied migration and no existing function is touched).
 -- Reuse (Directive 03, 2026-12-23): the Owner rule is 114 api._ui_owner_reads itself, called as every 114 read calls it; this draft adds
@@ -28,7 +29,7 @@
 -- Who may read, and what (decided on every call; nothing is cached):
 --   The requested scope (p_scope) must be a current TENANT, BUSINESS or SITE scope of p_tenant with its whole chain current; ENTITY and
 --   LOCATION scopes and anything else are refused 42501 'authority held' (no existence oracle).
---   OWNER (approved: Center H-21.12 / Owner E-123, the predicate of #248 api._ui_owner_reads): the principal the tenant was created for
+--   OWNER (approved: Center H-21.12 / Owner E-123, the predicate 114 api._ui_owner_reads, called directly): the principal the tenant was created for
 --   (sas.tenant.bootstrap_principal_id) while it holds the tenant's current ACTIVE root membership (048 iam._tenant_actor: ACTIVE principal,
 --   ACTIVE tenant, exactly one current ACTIVE root membership), checked under the tenant's shared authority barrier. At the TENANT scope
 --   every business and site (complete = true); at a BUSINESS scope that business and its sites; at a SITE scope that site, with its

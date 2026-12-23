@@ -6,8 +6,9 @@
 // The database is migrated through the whole chain INCLUDING the hierarchy_places migration by the caller (tools/migrate.py order).
 // The Owner is the principal the tenant was created for (tests/lib-settings-flow.mjs world() sets sas.tenant.bootstrap_principal_id to P.maker)
 // while he holds the tenant's current root membership. In world A he is a member with NO action grant at all.
-//   HP-T01 the migration: the three functions exist, are owned by c10_definer, only the read is SECURITY DEFINER and executable by
-//          c10_app_writer; the two private helpers are not executable by c10_app_writer; 074 api.ui_business_hierarchy is unchanged in shape.
+//   HP-T01 the migration: the read and its private row helper exist, are owned by c10_definer, only the read is SECURITY DEFINER and
+//          executable by c10_app_writer; the read reuses 114 api._ui_owner_reads (no Owner predicate of its own); neither helper is
+//          executable by c10_app_writer; 074 api.ui_business_hierarchy is unchanged in shape.
 //   HP-T02 Owner with zero grants at the tenant root: every business and site, complete = true, server as_of, site parent = business,
 //          row scope_id = the current registry scope, subkind = profile key / site kind (FACTORY, WAREHOUSE, SHOWROOM), no totals or counts.
 //   HP-T03 Owner at a BUSINESS scope: that business and its own sites only, complete = false.
@@ -101,7 +102,7 @@ try {
         ok(o.ledger.length === 1 && o.ledger[0] === FILE, 'the migration is in the ledger');
         const f = Object.fromEntries((await admin`SELECT p.proname AS f, pg_catalog.pg_get_userbyid(p.proowner) AS owner, coalesce(p.proacl::text,'') AS acl,
             p.prosecdef AS d FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-            WHERE n.nspname='api' AND p.proname IN ('ui_hierarchy_places','_hp_rows','_hp_owner')`).map(r => [r.f, r]));
+            WHERE n.nspname='api' AND p.proname IN ('ui_hierarchy_places','_hp_rows','_hp_owner','_ui_owner_reads')`).map(r => [r.f, r]));
         o.functions = f;
         ok(f.ui_hierarchy_places?.owner === 'c10_definer' && f.ui_hierarchy_places.d === true
            && f.ui_hierarchy_places.acl === '{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}',
@@ -109,12 +110,14 @@ try {
         ok(f._hp_rows?.owner === 'c10_definer' && f._hp_rows.d === false && f._hp_rows.acl === '{c10_definer=X/c10_definer}',
            'the row helper runs as invoker and only c10_definer may execute it');
         ok(!f._hp_owner, 'no Owner predicate of its own: the read reuses 114 api._ui_owner_reads (Directive 03)');
+        ok(f._ui_owner_reads?.owner === 'c10_definer' && f._ui_owner_reads.d === false && f._ui_owner_reads.acl === '{c10_definer=X/c10_definer}',
+           'the reused 114 Owner predicate runs as invoker and only c10_definer may execute it');
         o.reuse = (await admin`SELECT position('api._ui_owner_reads(p_subject, p_tenant, p_scope)' IN prosrc) > 0 AS r FROM pg_proc
             WHERE oid='api.ui_hierarchy_places(text,uuid,uuid)'::regprocedure`)[0].r;
         ok(o.reuse === true, 'the Owner gate is the 114 predicate');
         o.app_rows = await refusal(() => w.begin(tx => tx`SELECT * FROM api._hp_rows(${A.T}::uuid, ${[sc.s1a]}::uuid[], ${[]}::uuid[], 10)`));
         o.app_owner = await refusal(() => w.begin(tx => tx`SELECT api._ui_owner_reads(${S('maker')}, ${A.T}::uuid, ${A.R}::uuid)`));
-        ok(o.app_rows.startsWith('42501:') && o.app_owner.startsWith('42501:'), 'c10_app_writer may not call the helpers directly');
+        ok(o.app_rows.startsWith('42501:permission denied') && o.app_owner.startsWith('42501:permission denied'), 'c10_app_writer may not call the helpers directly');
         o.unbound = await refusal(() => w.begin(tx => tx`SELECT api.ui_hierarchy_places(${S('maker')}, ${A.T}::uuid, ${A.R}::uuid)`));
         ok(o.unbound.startsWith('42501:'), 'without a bound signed subject the read is refused');
         o.h074 = await refusal(() => as('builder', tx => tx`SELECT * FROM api.ui_business_hierarchy(${S('builder')}, ${A.T}::uuid, ${A.R}::uuid)`));
