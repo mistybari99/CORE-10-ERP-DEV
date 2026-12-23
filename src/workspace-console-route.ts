@@ -110,14 +110,15 @@ export interface WorkspaceConsoleDeps{
   released?(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>;
   // BUILT: the ops whose every api.* function is deployed and executable here (deployment only; nothing is run for the caller).
   built?(authorization:string):Promise<ReadonlySet<string>>;
+  builtFor?(authorization:string,only:string):Promise<ReadonlySet<string>>;
 }
 // The ops shown: in RELEASED_ONLY only SUPPORTED ops the probe names; with no probe, or any other visibility value, nothing (fail closed).
-async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>{
+async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string},only?:string):Promise<ReadonlySet<string>>{
   const all=Object.keys(CONSOLE_OPS);
   if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
   if(deps.visibility==='BUILT'){
     if(typeof deps.built!=='function')throw new Error('unavailable');
-    const b=await deps.built(authorization);
+    const b=await (only!==undefined&&deps.builtFor?deps.builtFor(authorization,only):deps.built(authorization));
     return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&b.has(op)));
   }
   if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
@@ -257,7 +258,7 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(op==='catalog'&&Object.keys(b).length!==2)return invalid;
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
-    try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
+    try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined,op==='catalog'?undefined:op);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
