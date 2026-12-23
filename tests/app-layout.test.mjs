@@ -71,6 +71,9 @@ with sync_playwright() as p:
         page.wait_for_selector('.ap-search')
         assert page.evaluate("document.activeElement.classList.contains('ap-search')")
         check_visible(page)
+        # Translation metadata such as type=label is not searchable content.
+        page.fill('.ap-search','label')
+        assert page.locator('.ap-directory .ap-row').count()==0
         for word in ('কেক','cake'):
             page.fill('.ap-search',word)
             assert page.locator('.ap-directory .ap-row').count()==1

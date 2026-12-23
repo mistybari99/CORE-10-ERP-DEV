@@ -1340,7 +1340,8 @@ export function mountApp(root, options = {}) {
       if (!query) return true;
       if (!aliases.has(row)) {
         const keys=['ap.group.'+row.group,'ap.screen.'+row.id];
-        aliases.set(row,keys.flatMap(k=>[t(k),...Object.values(bundles.messages[k]??{})]).join(' ').toLowerCase());
+        const names=keys.flatMap(k=>['BN','ENG_BNG','EN'].map(code=>bundles.messages[k]?.[code]));
+        aliases.set(row,names.filter(name=>typeof name==='string').join(' ').toLowerCase());
       }
       return aliases.get(row).includes(query);
     }
