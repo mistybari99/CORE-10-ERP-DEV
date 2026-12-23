@@ -1633,7 +1633,7 @@ export function mountApp(root, options = {}) {
     const current=()=>box.isConnected && owner===data && !signal.aborted;
     const marker=owner.markers.get(ws.tenant_id);
     const candidates=[...masterOps].filter(op=>ops.includes(op) && opState(catalog,op)==='LIVE' &&
-      actionPlan(op,registry.operations[op],catalog,marker,ws));
+      actionPlan(op,registry?.operations?.[op],catalog,marker,ws));
     const names=new Map(ops.map(op=>[op,op===activationWrite ? opLabel(op) :
       label('ap.design.'+(catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action,opLabel(op))]));
     const result=el('div',{className:'ap-work-groups'});
@@ -1642,7 +1642,14 @@ export function mountApp(root, options = {}) {
       'aria-label':t('ap.work.search'),oninput:render});
     const check=el('button',{type:'button',className:'ap-button ap-work-check',text:t('ap.work.check'),onclick:verify});
     const verified=new Map();
-    let expiry;
+    let expiry, generation=0;
+    check.disabled=!!options.offline?.();
+    box.addEventListener('connectivity',()=>{
+      generation++;
+      check.disabled=!!options.offline?.();
+      reset();
+      if (check.disabled) status.textContent=t('ws.offline');
+    });
     function reset() {
       clearTimeout(expiry);
       verified.clear();
@@ -1686,13 +1693,14 @@ export function mountApp(root, options = {}) {
       if (!result.childElementCount) result.append(el('p',{text:t('ap.empty')}));
     }
     async function verify() {
-      if (check.disabled || !current()) return;
+      if (check.disabled || !current() || options.offline?.()) return;
+      const request=++generation;
       check.disabled=true;
       reset();
       status.textContent=t('ap.loading');
       const actions=candidates.map(op=>catalog.ops[op].action);
       const authority=await actionFacts(ws,catalog,actions,signal);
-      if (!current()) return;
+      if (!current() || request!==generation) return;
       const reads={};
       const sources={register_item:'items',publish_conversion:'units',register_barcode:'barcodes'};
       const ctx={ws,marker,registry,authority,reads,scoped:true,offline:options.offline?.()};
@@ -1701,7 +1709,7 @@ export function mountApp(root, options = {}) {
       const required=allowed.map(op=>sources[op]).filter(key=>key && catalog.ops[key]?.kind==='read' && opState(catalog,key)==='LIVE');
       for (let i=0;i<required.length;i+=2) {
         await Promise.all(required.slice(i,i+2).map(async key=>{reads[key]=await readPart(ws,key,undefined,signal);}));
-        if (!current()) return;
+        if (!current() || request!==generation) return;
       }
       for (const key of required) verified.set(key,operationCapability(catalog,key,ctx));
       for (const op of candidates) {
@@ -3441,7 +3449,7 @@ export function mountApp(root, options = {}) {
   const connectivity = () => {
     root.querySelector?.('.ap-sheet .ap-publication-form')?.dispatchEvent(new Event('connectivity'));
     root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
-    for (const panel of root.querySelectorAll?.('.ap-support') ?? []) panel.dispatchEvent(new Event('connectivity'));
+    for (const panel of root.querySelectorAll?.('.ap-support,.ap-work-index') ?? []) panel.dispatchEvent(new Event('connectivity'));
   };
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);

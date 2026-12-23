@@ -16,7 +16,7 @@ def exercise(info,browser,count):
     endpoint=origin+'/api/v1/workspace/'
     words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
 
-    def open_page(actor,lang):
+    def open_page(actor,lang,no_registry=False):
         user=info['users'][actor]
         session=dict(access_token=user['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,
                      refresh_token='synthetic-not-used',user=dict(id=user['subject'],aud='authenticated',
@@ -31,6 +31,7 @@ def exercise(info,browser,count):
         p.allow=None
         def guard(route):
             req=route.request
+            if no_registry and req.url==origin+'/preview-registry.json': return route.abort()
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
@@ -113,6 +114,13 @@ def exercise(info,browser,count):
         layout(p,lang,'conversion')
         p.close()
 
+    p=open_page('owner','EN',no_registry=True)
+    p.goto(origin+'/#/o/system/O19')
+    expect(p.locator('.ap-work-index .ap-rows').first).to_be_visible()
+    expect(p.locator('.ap-work-check,.ap-work-index .ap-chip-operational')).to_have_count(0)
+    assert 'my_authority' not in p.posts and not p.writes
+    p.close()
+
     # O19: check only on explicit request. The real form must verify again.
     for actor,lang in [('staff','BN'),('owner','BN'),('owner','ENG_BNG'),('owner','EN')]:
         p=open_page(actor,lang)
@@ -134,6 +142,12 @@ def exercise(info,browser,count):
         expect(index.locator('.ap-chip-live')).to_have_count(0)
         expect(index.locator('.ap-chip-built_held').first).to_be_visible()
         layout(p,lang,'access')
+        p.context.set_offline(True)
+        expect(check).to_be_disabled()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
+        p.context.set_offline(False)
+        expect(check).to_be_enabled()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
         pick=index.locator('a[href$="/register_item"]')
         name=pick.locator('.ap-row-name').inner_text()
         index.locator('input').fill(name)
