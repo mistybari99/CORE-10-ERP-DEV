@@ -207,7 +207,72 @@ async function exercise(socketDir,database) {
     for(const k of ['debit','credit'])assert.equal(sum(net.body.rows,k),sum(linked.body.rows,k));
     assert.ok(!Object.hasOwn(net.body.rows[0],'is_reversal'));
     assert.equal((await call('staff','journals',window)).status,403);
-    console.log(JSON.stringify({ledger:'pass',journalLines:6,siteLines:4,siteAccounts:2}));
+    // BT-R2-01 scale and scope counts, independently generated amounts.
+    // The expected book comes from the inputs, never from the returned pages.
+    const sites=[first,second,await site('HUB'),await site('TRANSIT')];
+    const widths=[8,8,14,3], offsets=[0,8,7,0];
+    const accounts=await admin`SELECT n::text AS code,
+      api._publish_synthetic_account(${A.T},${entity},n::text,'ASSET',null) AS id
+      FROM generate_series(7100,7120) n ORDER BY n`;
+    const expected=[];
+    const from_at=await instant();
+    for(let base=0;base<1946;base+=100){
+      const batch=[];
+      for(let n=base;n<Math.min(base+100,1946);n++){
+        const i=n%4, site_id=sites[i];
+        const lines=['DEBIT','CREDIT'].map((side,k)=>{
+          const account=accounts[offsets[i]+(Math.floor(n/4)+k)%widths[i]];
+          const amount=BigInt(n+1)*200000000n;
+          expected.push({site_id,code:account.code,debit:k?0n:amount,credit:k?amount:0n});
+          return {side,account_id:account.id,business_id:business,site_id,
+            transaction_amount:String(n+1),currency:'USD',fx_rate:'2'};
+        });
+        batch.push({slot:'period.'+n,lines});
+      }
+      await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic',
+        entry->>'slot',${policy},now(),entry->'lines') FROM jsonb_array_elements(${admin.json(batch)}::jsonb) entry`;
+    }
+    const asOf=await instant();
+    const period={business_id:business,from_at,as_of:asOf};
+    const observed=[], identities=new Set();
+    let pin;
+    for(let page=0;page<8;page++){
+      const r=await call('maker','journals',{...period,page,...(page?{snapshot:pin}:{})});
+      assert.equal(r.status,200);
+      if(!page)pin=r.body.snapshot;
+      assert.equal(r.body.snapshot,pin);
+      assert.equal(r.body.page,page);
+      assert.equal(r.body.next_page,page===7?null:page+1);
+      assert.equal(r.body.rows.length,page===7?392:500);
+      for(const line of r.body.rows){
+        identities.add(line.document_label+'/'+line.visible_line_no);
+        assert.equal(line.currency,'BDT');
+        observed.push({site_id:line.site_id,code:line.account_label,
+          debit:sum([line],'debit'),credit:sum([line],'credit')});
+      }
+    }
+    assert.equal(identities.size,3892);
+    const order=(a,b)=>Number((a.debit-b.debit)||(a.credit-b.credit));
+    assert.deepEqual(observed.sort(order),expected.sort(order));
+    for(const [i,site_id] of [undefined,...sites].entries()){
+      const scope=site_id?{site_id}:{snapshot:pin};
+      const t=await call('maker','trial_balance',{...period,...scope});
+      assert.equal(t.status,200);
+      assert.equal(t.body.complete,true);
+      const scoped=expected.filter(l=>!site_id||l.site_id===site_id);
+      const codes=new Set(scoped.map(l=>l.code));
+      assert.equal(codes.size,[21,...widths][i]);
+      for(const row of t.body.rows){
+        assert.ok(codes.delete(row.account_label));
+        assert.equal(row.site_id,site_id??null);
+        assert.equal(row.currency,'BDT');
+        const lines=scoped.filter(l=>l.code===row.account_label);
+        for(const side of ['debit','credit'])
+          assert.equal(sum([row],side),lines.reduce((v,l)=>v+l[side],0n));
+      }
+      assert.equal(codes.size,0);
+    }
+    console.log(JSON.stringify({ledger:'pass',periodLines:identities.size,journalLines:6,siteLines:4,siteAccounts:2}));
   } finally { await w.end(); await admin.end(); }
 }
 
