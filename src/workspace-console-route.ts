@@ -299,12 +299,14 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       if(typeof b.idempotency_key!=='string'||!KEY.test(b.idempotency_key))return invalid;
       // 103 re-proves tenant and site authority inside the write. It has no workspace
       // parameter. Check the specific site even if it moved off the picker page.
-      // The selector is internal. The public options request still accepts only {}.
+      // Only the internal preflight can select an exact site. A supplied business
+      // narrows the accepted match without changing the 103 command identity.
       if(op==='record_purchase_request_synthetic'){
         const options=await deps.read('manual_purchase_options',req.authorization,b.tenant_id,b.scope_id,{site_id:input.site_id});
         if(!plain(options)||!Array.isArray(options.rows))return refuse(503,'unavailable');
         if(!options.rows.some(row=>plain(row)&&row.kind==='SITE'&&row.can_request===true&&
           row.site_id===(input.site_id as string).toLowerCase()&&
+          (input.business_id===undefined||row.business_id===(input.business_id as string).toLowerCase())&&
           row.entity_id===(input.entity_id as string).toLowerCase()))return refuse(403,'not_authorized');
       }
       const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,input,b.idempotency_key);

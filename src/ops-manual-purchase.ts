@@ -3,11 +3,11 @@ import {isUuid} from './contract.ts';
 
 // Migration 103 is a distinct synthetic action. It never accepts the 091 demand_ref.
 export const MANUAL_PURCHASE_OPS = {
-  manual_purchase_options:{kind:'read', outcome:'SUPPORTED', fields:{page:'int?'}},
-  purchase_requests:{kind:'read', outcome:'SUPPORTED', fields:{site_id:'uuid',page:'int?',purchase_request_id:'uuid?',after_request_id:'uuid?'}},
+  manual_purchase_options:{kind:'read', outcome:'SUPPORTED', fields:{business_id:'uuid?',page:'int?'}},
+  purchase_requests:{kind:'read', outcome:'SUPPORTED', fields:{business_id:'uuid?',site_id:'uuid',page:'int?',purchase_request_id:'uuid?',after_request_id:'uuid?'}},
   record_purchase_request_synthetic:{
     kind:'command',requiresReads:['manual_purchase_options','purchase_requests'], outcome:'SUPPORTED', action:'RecordPurchaseRequestSynthetic',
-    fields:{entity_id:'uuid',site_id:'uuid',needed_at:'purchase_time',reason:'purchase_reason',lines:'purchase_lines'}
+    fields:{business_id:'uuid?',entity_id:'uuid',site_id:'uuid',needed_at:'purchase_time',reason:'purchase_reason',lines:'purchase_lines'}
   }
 } satisfies Record<string,OpSpec>;
 

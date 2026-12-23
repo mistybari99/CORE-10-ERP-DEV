@@ -1,7 +1,7 @@
 // Throwaway synthetic database only. The restricted application login handles every report.
 import assert from 'node:assert/strict';
 import {opState} from '../web/app-main.js';
-import {uiHarness} from '../ui/tests/lib-ui.mjs';
+import {uiHarness,uuid} from '../ui/tests/lib-ui.mjs';
 
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
@@ -65,13 +65,13 @@ async function exercise(socketDir,database) {
     await H.normalMode();
     await H.demoMarker();
 
-    const {business}=await H.profileCatalog(A,'manual');
+    const {business,PROFILE}=await H.profileCatalog(A,'manual');
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:"RELEASED_ONLY"}));
     const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,
       authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
     await A.grant('owner','CreateSite');
-    async function site(code) {
-      const r=await call('owner','create_site',{business_id:business,site_name:'Synthetic '+code,site_kind:'SHOP',
+    async function site(code,business_id=business) {
+      const r=await call('owner','create_site',{business_id,site_name:'Synthetic '+code,site_kind:'SHOP',
         site_code:code,effective_from:new Date().toISOString()},{idempotency_key:key(code)});
       assert.equal(r.status,200,JSON.stringify(r.body));
       return r.body.receipt.site_id;
@@ -184,6 +184,29 @@ async function exercise(socketDir,database) {
     assert.equal((await staffOptions()).status,403);
     assert.equal((await call('staff',read,{site_id:other})).status,403);
     assert.equal((await call('buyer','manual_purchase_options',{})).status,200);
+    // Two businesses share the same tenant and legal entity. Reuse the
+    // catalog fixture shape, and create every site via the native command.
+    const paint=uuid(),paintScope=uuid(),entity=input.entity_id;
+    await admin.begin(async tx=>{
+      await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key)
+        VALUES (${paint},${A.T},1,now(),now(),'Synthetic paint',${PROFILE.basic},'ACTIVE','setup-paint')`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
+        VALUES (${uuid()},${A.T},1,now(),now(),${paint},${entity},${A.vf},NULL)`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to)
+        VALUES (${paintScope},${A.T},'BUSINESS',${entity},${paint},${A.vf},NULL)`;
+    });
+    const paintSite=await site('Z3',paint);
+    const byBusiness=(who,business_id,extra={})=>call(who,'manual_purchase_options',{business_id},extra);
+    assert.equal((await byBusiness('buyer',paint)).status,403);
+    assert.equal((await byBusiness('maker',business,{scope_id:paintScope})).status,403);
+    assert.equal((await byBusiness('maker',B.T)).status,403);
+    assert.equal((await byBusiness('maker','invalid')).status,400);
+    assert.equal((await submit(A.R,{...input,business_id:paint})).status,403);
+    assert.equal((await submit(A.R,{...input,business_id:business.toUpperCase()})).body.status,'REPLAYED');
+    assert.equal((await call('maker',read,{business_id:paint,site_id})).status,403);
+    const scoped=await call('buyer',read,{business_id:business,site_id});
+    assert.equal(scoped.status,200);
+    assert.equal(scoped.body.rows[0].purchase_request_id,response.body.receipt.purchase_request_id);
     // The lookahead row signals truncation only. Site and item limits are independent.
     async function options(who,sites,items,complete){
       const r=await call(who,'manual_purchase_options',{});
@@ -199,7 +222,7 @@ async function exercise(socketDir,database) {
       return r.body.rows;
     }
     for(let count=2;count<=201;count++){
-      if(count>2)await site('Z'+count);
+      if(count>3)await site('Z'+count);
       if(count===201)await options('buyer',1,200,true);
       const item=await call('owner','register_item',{item_name:'Z goods '+count,item_kind:'GOODS',base_uom_id:uom_id},
         {idempotency_key:key('goods')});
@@ -219,6 +242,19 @@ async function exercise(socketDir,database) {
     assert.deepEqual((await scopedOptions(place_id,1)).body.rows.map(x=>x.kind),['ITEM']);
     assert.equal((await scopedOptions(sibling)).status,403);
     assert.equal((await scopedOptions(B.R)).status,403);
+    // Narrow before the site cap. Tenant goods page separately.
+    const paintOptions=await byBusiness('maker',paint);
+    assert.equal(paintOptions.status,200);
+    assert.deepEqual(paintOptions.body.rows.filter(x=>x.kind==='SITE').map(x=>x.site_id),[paintSite]);
+    const shopOptions=await byBusiness('maker',business);
+    assert.equal(shopOptions.status,200);
+    const shops=shopOptions.body.rows.filter(x=>x.kind==='SITE');
+    assert.equal(shops.length,200);
+    assert.ok(shops.every(x=>x.business_id===business));
+    assert.ok(shops.some(x=>x.site_id===site_id));
+    assert.equal(shopOptions.body.next_page,1);
+    const goodsTail=await call('maker','manual_purchase_options',{business_id:business,page:1});
+    assert.deepEqual(goodsTail.body.rows.map(x=>x.kind),['ITEM']);
     const buyerTail=await call('buyer','manual_purchase_options',{page:1});
     assert.equal(buyerTail.status,200);
     assert.deepEqual(buyerTail.body.rows.map(r=>r.kind),['ITEM']);

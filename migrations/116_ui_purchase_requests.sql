@@ -1,5 +1,5 @@
 -- #237. A site-scoped selector for migration 103, independent of the held PO path.
-CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid,p_option_site uuid DEFAULT NULL,p_page integer DEFAULT 0,p_request uuid DEFAULT NULL,p_after uuid DEFAULT NULL)
+CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid,p_option_site uuid DEFAULT NULL,p_page integer DEFAULT 0,p_request uuid DEFAULT NULL,p_after uuid DEFAULT NULL,p_business uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     old_context text:=current_setting('c10.aud_tenant',true);
@@ -46,6 +46,7 @@ BEGIN
               FROM iam.scope_registry sr
              WHERE sr.tenant_id=p_tenant AND sr.scope_kind='SITE'
                AND (selected_site_scope IS NULL OR sr.id=selected_site_scope)
+               AND (p_business IS NULL OR sr.business_id=p_business)
                AND (p_site IS NULL OR sr.site_id=p_site)
                AND (p_option_site IS NULL OR sr.site_id=p_option_site)
                AND (NOT narrow_staff OR sr.id IN (
@@ -166,6 +167,6 @@ BEGIN
     PERFORM set_config('c10.aud_tenant',coalesce(old_context,''),true);
     RETURN result;
 END $$;
-ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid) OWNER TO c10_definer;
-REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid) TO c10_app_writer;
+ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid,uuid) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid,uuid) TO c10_app_writer;
