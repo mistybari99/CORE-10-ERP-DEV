@@ -370,3 +370,15 @@ test('P0 aborts stale reads on principal change, drops late replies, defers coun
     assert.doesNotMatch(visible(h.root),/Test Bakery A/);
   } finally { h.restore(); }
 });
+
+test('P0 startup also works on mobile without AbortSignal.any',async()=>{
+  const h=harness(standard()), any=AbortSignal.any;
+  try {
+    AbortSignal.any=undefined;
+    const a=app.mountApp(h.root);
+    a.connect(h.session);
+    await a.setProfile('BN');
+    await settle();
+    assert.match(visible(h.root),/Test Bakery A/);
+  } finally { AbortSignal.any=any; h.restore(); }
+});

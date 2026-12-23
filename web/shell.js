@@ -16,19 +16,30 @@ const workspaceScreens = {
 };
 // Public language assets only. Keep the JSON path for older browsers.
 // A stalled bundle must leave the retry control reachable.
+function deadline() {
+  if (AbortSignal.timeout) return AbortSignal.timeout(20000);
+  const controller=new AbortController();
+  setTimeout(()=>controller.abort(),20000);
+  return controller.signal;
+}
 async function labels() {
-  const signal=AbortSignal.timeout(20000);
-  if (typeof DecompressionStream==='function') {
-    const packed=await fetch('/app-text.js',{signal});
-    if (packed.ok) {
-      const text=await packed.text();
-      const payload=text.match(/export default '([A-Za-z0-9+/=]+)';/);
-      if (payload) {
-        const bytes=Uint8Array.from(atob(payload[1]),c=>c.charCodeAt(0));
-        const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-        return new Response(stream).json();
+  const signal=deadline();
+  try {
+    if (typeof DecompressionStream==='function') {
+      const packed=await fetch('/app-text.js',{signal});
+      if (packed.ok) {
+        const text=await packed.text();
+        const payload=text.match(/export default '([A-Za-z0-9+/=]+)';/);
+        if (payload) {
+          const bytes=Uint8Array.from(atob(payload[1]),c=>c.charCodeAt(0));
+          const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+          return await new Response(stream).json();
+        }
       }
     }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    // One fallback to the original sources within the same deadline.
   }
   return Promise.all(['/app-locales.json','/workspace-locales.json'].map(async url=>{
     const res=await fetch(url,{signal});
@@ -88,7 +99,7 @@ const readSaved = () => { try { return localStorage.getItem(STORAGE_KEY); } catc
 const useProfile = id => { profile = id; lang = createLanguage(catalogs, id, { onDiagnostic: diagnostic }); };
 async function initialize() {
   try {
-    const response = await fetch('/locales.json',{signal:AbortSignal.timeout(20000)});
+    const response = await fetch('/locales.json',{signal:deadline()});
     if (!response.ok) throw new Error('locale_unavailable');
     const data = await response.json();
     // Release qualification also runs at load: a bundle missing any key/profile/parameter contract is not used.
@@ -210,7 +221,7 @@ async function checkAccess() {
     providerSignedIn = Boolean(token);
     // This bearer belongs to the official client and is sent only to the local
     // session endpoint. A response without current server verification stays closed.
-    const response=await fetch('/api/v1/session',{signal:AbortSignal.timeout(20000),cache:'no-store',redirect:'error',
+    const response=await fetch('/api/v1/session',{signal:deadline(),cache:'no-store',redirect:'error',
       headers: token ? { Authorization: 'Bearer ' + token } : {} });
     const session=await response.json();
     if (version !== checkVersion) return;

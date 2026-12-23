@@ -751,7 +751,7 @@ export function mountApp(root, options = {}) {
     return bundlesLoading;
   }
   async function fetchBundles() {
-    const get = async path => { const r = await fetch(path, { cache: 'no-store', signal:AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('locale'); return r.json(); };
+    const get = async path => { const r = await fetch(path, { cache: 'no-store', signal:AbortSignal.timeout?.(20000) }); if (!r.ok) throw new Error('locale'); return r.json(); };
     const labels=options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]);
     const [[app,ws],preview]=await Promise.all([labels,get('/preview-registry.json').catch(()=>null)]);
     registry = preview;
@@ -778,12 +778,18 @@ export function mountApp(root, options = {}) {
     const key=routeSignal && LIST_READS.has(op) ? JSON.stringify([op,body,location.hash]) : null;
     let flight=key && pending.get(key);
     if (!flight) {
-      const signal=AbortSignal.any([epoch.signal,AbortSignal.timeout(op==='catalog'?30000:15000),...(routeSignal?[routeSignal]:[])]);
+      const controller=new AbortController();
+      const cancel=()=>controller.abort();
+      const timer=setTimeout(cancel,op==='catalog'?30000:15000);
+      epoch.signal.addEventListener('abort',cancel);
+      routeSignal?.addEventListener('abort',cancel);
       flight=new Promise((resolve,reject)=>{
-        const abort=()=>reject(new Error('read interrupted'));
-        signal.addEventListener('abort',abort,{once:true});
-        Promise.resolve(client.post(op,body,signal)).then(resolve,reject)
-          .finally(()=>signal.removeEventListener('abort',abort));
+        controller.signal.addEventListener('abort',()=>reject(new Error('read interrupted')),{once:true});
+        Promise.resolve(client.post(op,body,controller.signal)).then(resolve,reject);
+      }).finally(()=>{
+        clearTimeout(timer);
+        epoch.signal.removeEventListener('abort',cancel);
+        routeSignal?.removeEventListener('abort',cancel);
       });
       if (key) pending.set(key,flight);
     }
@@ -3100,6 +3106,7 @@ export function mountApp(root, options = {}) {
     return [el('div', { className: 'ap-shade' }, el('section', { className: 'ap-sheet', 'aria-label': title,
       onkeydown: e => { if (e.key === 'Escape') go(back); } }, bar, form))];
   }
+  const listContext=r=>[r.level,r.business,r.site,r.tenant].join('/');
   function draw() {
     if (!root) return;
     // A response may finish behind the picker. Defer only for this exact view.
@@ -3125,6 +3132,7 @@ export function mountApp(root, options = {}) {
     }
     root.hidden = false;
     const r = parseRoute(location.hash);
+    if (data) data.listContext ??= listContext(r);
     if (data?.search) {
       const op=r.op ?? MENU.find(row=>row.id===r.screen)?.ops[0];
       if (routeHash({...r,op,record:undefined})!==data.search.address) data.search=null;
@@ -3187,7 +3195,7 @@ export function mountApp(root, options = {}) {
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => {
     const next=parseRoute(location.hash);
-    const contextKey=[next.level,next.business,next.site,next.tenant].join('/');
+    const contextKey=listContext(next);
     if (data && data.listContext!==contextKey) {
       data.lists.clear();
       data.listContext=contextKey;

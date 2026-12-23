@@ -594,6 +594,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         item = prefix+'B06/'+info['tenant']+'/f/items'
         barcode = prefix+'B09/'+info['tenant']+'/f/barcodes'
         page.goto(origin+'/'+item)
+        page.reload() # Exercise initial deep link before detail and Back.
         search = page.locator('.ap-search')
         expect(page.locator('.ap-rows a')).to_have_count(2)
         rice=link(item+'/'+info['items']['rice'])
