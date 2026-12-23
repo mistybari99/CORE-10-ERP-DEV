@@ -26,7 +26,8 @@
 --   * Concurrency: a transaction-level advisory lock on the effect slot, then (a reversal) on the original, then on the pool (tenant, title
 --     entity, business, item), always in that order, under READ COMMITTED; every location of the pool is read under the pool lock.
 --   * Idempotent replay: (tenant, occurrence, movement_slot) is unique (088); a replay with the same basis returns the stored result and writes
---     nothing; a changed basis for the same slot is 23505.
+--     nothing; a changed basis for the same slot is 23505. The replay is decided first, against the stored rows only, before any check of
+--     master data that may have changed since.
 --   * Reversal by link only: a reversal names the original movement and is mirrored from it (endpoints swapped, the same quantity, unit and
 --     value, original_movement_id set) with the E1 reversal of the original journal; one reversal per movement; a receipt reversal that the pool
 --     can no longer absorb at its own value is HELD (revaluation is K-141).
@@ -133,6 +134,69 @@ BEGIN
     -- lock order, always: the effect slot, then (a reversal) the original movement, then the valuation pool
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement:'||p_tenant::text||':'||p_occurrence::text||':'||p_slot, 0));
 
+    -- ---------------------------------------------------------- idempotent replay on the effect slot, before any master-data check
+    SELECT m.id, m.from_account_id, m.to_account_id, m.qty, m.uom_id, m.original_movement_id, m.occurred_at, a.id AS acct, a.location_id,
+           a.title_entity_id, a.item_id, c.id AS layer, c.base_value, c.method_version_ref, s.business_id
+      INTO old
+      FROM inv.movement m
+      JOIN inv.stock_account a ON a.tenant_id = m.tenant_id AND a.id = coalesce(m.to_account_id, m.from_account_id)
+      JOIN fin.cost_layer c ON c.tenant_id = m.tenant_id AND c.movement_id = m.id
+      JOIN org.location l ON l.tenant_id = a.tenant_id AND l.id = a.location_id
+      JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
+     WHERE m.tenant_id = p_tenant AND m.occurrence_id = p_occurrence AND m.movement_slot = p_slot;
+    IF FOUND THEN
+        SELECT j.id, j.policy_version_id,
+               (SELECT x.account_id FROM fin.journal_line x WHERE x.tenant_id = j.tenant_id AND x.journal_id = j.id AND x.debit_base > 0 ORDER BY x.line_no LIMIT 1) dr,
+               (SELECT x.account_id FROM fin.journal_line x WHERE x.tenant_id = j.tenant_id AND x.journal_id = j.id AND x.credit_base > 0 ORDER BY x.line_no LIMIT 1) cr
+          INTO cv FROM fin.journal j
+         WHERE j.tenant_id = p_tenant AND j.entity_id = old.title_entity_id AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL'
+           AND j.effect_slot = 'inv.movement:'||p_slot;
+        IF old.original_movement_id IS NOT NULL THEN
+            stored := jsonb_build_object('reversal_of', old.original_movement_id, 'policy_version_id', cv.policy_version_id,
+                                         'occurred_at', to_char(old.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
+        ELSE
+            inbound := old.to_account_id IS NOT NULL;
+            stored := jsonb_build_object('direction', CASE WHEN inbound THEN 'RECEIPT' ELSE 'ISSUE' END, 'entity_id', old.title_entity_id,
+                                         'business_id', old.business_id, 'location_id', old.location_id, 'item_id', old.item_id,
+                                         'qty', trim_scale(old.qty)::text, 'uom_id', old.uom_id,
+                                         'inventory_account_id', CASE WHEN inbound THEN cv.dr ELSE cv.cr END,
+                                         'offset_account_id', CASE WHEN inbound THEN cv.cr ELSE cv.dr END,
+                                         'method_version_ref', old.method_version_ref,
+                                         'value', CASE WHEN inbound THEN trim_scale(old.base_value)::text END,
+                                         'policy_version_id', cv.policy_version_id,
+                                         'occurred_at', to_char(old.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
+        END IF;
+        -- the request's own basis, read against the stored movement only: a replay never depends on master data that may have changed
+        -- since (a profile suspended, an account closed); only conversions, which are append-only, are read again
+        IF p_original_movement IS NOT NULL THEN
+            basis := jsonb_build_object('reversal_of', p_original_movement, 'policy_version_id', p_policy_version,
+                                        'occurred_at', to_char(p_occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
+        ELSE
+            qs := NULL;
+            IF uom = old.uom_id THEN qs := q;
+            ELSE
+                SELECT c.numerator, c.denominator INTO orig FROM mdm.conversion c
+                 WHERE c.tenant_id = p_tenant AND c.from_uom_id = uom AND c.to_uom_id = old.uom_id AND (c.item_id = itm OR c.item_id IS NULL)
+                   AND c.effective_from <= p_occurred_at
+                 ORDER BY (c.item_id IS NULL), c.effective_from DESC LIMIT 1;
+                IF FOUND AND mod(q * orig.numerator * 1000000000000, orig.denominator) = 0 THEN
+                    qs := div(q * orig.numerator * 1000000000000, orig.denominator) / 1000000000000; END IF;
+            END IF;
+            basis := jsonb_build_object('direction', dir, 'entity_id', ent, 'business_id', biz, 'location_id', loc, 'item_id', itm,
+                                        'qty', trim_scale(qs)::text, 'uom_id', old.uom_id, 'inventory_account_id', inv_acct, 'offset_account_id', off_acct,
+                                        'method_version_ref', mref, 'value', CASE WHEN dir = 'RECEIPT' THEN trim_scale((r->>'value')::numeric)::text END,
+                                        'policy_version_id', p_policy_version,
+                                        'occurred_at', to_char(p_occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
+        END IF;
+        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+        IF stored = basis AND old.occurred_at = p_occurred_at THEN
+            RETURN jsonb_build_object('movement_id', old.id, 'journal_id', cv.id, 'cost_layer_id', old.layer, 'stock_account_id', old.acct,
+                                      'qty', trim_scale(old.qty)::text, 'stock_uom_id', old.uom_id, 'value', trim_scale(old.base_value)::text,
+                                      'replayed', true);
+        END IF;
+        RAISE EXCEPTION 'stock_effect_slot_conflict' USING ERRCODE='23505';
+    END IF;
+
     -- ---------------------------------------------------------- the basis: given, or mirrored from the original movement
     IF p_original_movement IS NOT NULL THEN
         SELECT m.id, m.from_account_id, m.to_account_id, m.qty, m.uom_id, m.original_movement_id, m.occurrence_id, m.movement_slot,
@@ -151,8 +215,6 @@ BEGIN
         qs := orig.qty; val := orig.base_value; mref := orig.method_version_ref;
         SELECT j.id INTO ojid FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.entity_id = ent AND j.occurrence_id = orig.occurrence_id
            AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = 'inv.movement:'||orig.movement_slot;
-        basis := jsonb_build_object('reversal_of', p_original_movement, 'policy_version_id', p_policy_version,
-                                    'occurred_at', to_char(p_occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
     ELSE
         -- business and site through the location; the business linked to the title entity at occurred_at
         SELECT l.site_id, s.business_id INTO cv FROM org.location l JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
@@ -193,53 +255,8 @@ BEGIN
            OR NOT EXISTS (SELECT FROM fin.account a WHERE a.tenant_id = p_tenant AND a.id = off_acct AND a.entity_id = ent AND a.state = 'ACTIVE') THEN
             RAISE EXCEPTION 'stock_account_invalid' USING ERRCODE='23514'; END IF;
         IF dir = 'RECEIPT' THEN val := (r->>'value')::numeric; END IF;
-        basis := jsonb_build_object('direction', dir, 'entity_id', ent, 'business_id', biz, 'location_id', loc, 'item_id', itm,
-                                    'qty', trim_scale(qs)::text, 'uom_id', uom, 'inventory_account_id', inv_acct, 'offset_account_id', off_acct,
-                                    'method_version_ref', mref, 'value', CASE WHEN dir = 'RECEIPT' THEN trim_scale(val)::text END,
-                                    'policy_version_id', p_policy_version,
-                                    'occurred_at', to_char(p_occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
     END IF;
 
-    -- ---------------------------------------------------------- idempotent replay on the effect slot
-    SELECT m.id, m.from_account_id, m.to_account_id, m.qty, m.uom_id, m.original_movement_id, m.occurred_at, a.id AS acct, a.location_id,
-           a.title_entity_id, a.item_id, c.id AS layer, c.base_value, c.method_version_ref, s.business_id
-      INTO old
-      FROM inv.movement m
-      JOIN inv.stock_account a ON a.tenant_id = m.tenant_id AND a.id = coalesce(m.to_account_id, m.from_account_id)
-      JOIN fin.cost_layer c ON c.tenant_id = m.tenant_id AND c.movement_id = m.id
-      JOIN org.location l ON l.tenant_id = a.tenant_id AND l.id = a.location_id
-      JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
-     WHERE m.tenant_id = p_tenant AND m.occurrence_id = p_occurrence AND m.movement_slot = p_slot;
-    IF FOUND THEN
-        SELECT j.id, j.policy_version_id,
-               (SELECT x.account_id FROM fin.journal_line x WHERE x.tenant_id = j.tenant_id AND x.journal_id = j.id AND x.debit_base > 0 ORDER BY x.line_no LIMIT 1) dr,
-               (SELECT x.account_id FROM fin.journal_line x WHERE x.tenant_id = j.tenant_id AND x.journal_id = j.id AND x.credit_base > 0 ORDER BY x.line_no LIMIT 1) cr
-          INTO cv FROM fin.journal j
-         WHERE j.tenant_id = p_tenant AND j.entity_id = old.title_entity_id AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL'
-           AND j.effect_slot = 'inv.movement:'||p_slot;
-        IF old.original_movement_id IS NOT NULL THEN
-            stored := jsonb_build_object('reversal_of', old.original_movement_id, 'policy_version_id', cv.policy_version_id,
-                                         'occurred_at', to_char(old.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
-        ELSE
-            inbound := old.to_account_id IS NOT NULL;
-            stored := jsonb_build_object('direction', CASE WHEN inbound THEN 'RECEIPT' ELSE 'ISSUE' END, 'entity_id', old.title_entity_id,
-                                         'business_id', old.business_id, 'location_id', old.location_id, 'item_id', old.item_id,
-                                         'qty', trim_scale(old.qty)::text, 'uom_id', old.uom_id,
-                                         'inventory_account_id', CASE WHEN inbound THEN cv.dr ELSE cv.cr END,
-                                         'offset_account_id', CASE WHEN inbound THEN cv.cr ELSE cv.dr END,
-                                         'method_version_ref', old.method_version_ref,
-                                         'value', CASE WHEN inbound THEN trim_scale(old.base_value)::text END,
-                                         'policy_version_id', cv.policy_version_id,
-                                         'occurred_at', to_char(old.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
-        END IF;
-        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-        IF stored = basis AND old.occurred_at = p_occurred_at THEN
-            RETURN jsonb_build_object('movement_id', old.id, 'journal_id', cv.id, 'cost_layer_id', old.layer, 'stock_account_id', old.acct,
-                                      'qty', trim_scale(old.qty)::text, 'stock_uom_id', old.uom_id, 'value', trim_scale(old.base_value)::text,
-                                      'replayed', true);
-        END IF;
-        RAISE EXCEPTION 'stock_effect_slot_conflict' USING ERRCODE='23505';
-    END IF;
 
     IF p_original_movement IS NOT NULL THEN
         PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement.reversal:'||p_tenant::text||':'||p_original_movement::text, 0));
