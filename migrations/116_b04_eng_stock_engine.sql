@@ -30,7 +30,8 @@
 --     master data that may have changed since.
 --   * Reversal by link only: a reversal names the original movement and is mirrored from it (endpoints swapped, the same quantity, unit and
 --     value, original_movement_id set) with the E1 reversal of the original journal; one reversal per movement; a receipt reversal that the pool
---     can no longer absorb at its own value is HELD (revaluation is K-141).
+--     can no longer absorb at its own value, or that would leave units worth zero, is HELD (revaluation is K-141).
+--   * A pool never keeps units worth zero: a partial issue whose half-up value would reach the whole pool value is HELD (K-141 rounding).
 --   * Synthetic never promoted: rows are written only under the live synthetic marker; a movement is visible to the definer only through its
 --     journal, which carries the live marker (113), a cost layer only through its movement, a stock account only while a live marker exists.
 -- Still HELD here: every public command (IssueStock, ConfirmReceipt, ReverseStockMovement, ReserveStock, ...) keeps its 088-094 stub, K-1 HELD
@@ -296,7 +297,8 @@ BEGIN
       FROM inv.movement m WHERE m.tenant_id = p_tenant AND acct IS NOT NULL AND (m.to_account_id = acct OR m.from_account_id = acct);
 
     IF p_original_movement IS NOT NULL THEN
-        IF dir = 'ISSUE' AND (qs > at_q OR qs > oh_q OR val > oh_v OR (qs = oh_q AND val <> oh_v)) THEN
+        -- what the pool keeps must stay consistent: nothing at all, or units with a positive value (never units worth zero, MC07 8002762981)
+        IF dir = 'ISSUE' AND (qs > at_q OR qs > oh_q OR val > oh_v OR (qs = oh_q AND val <> oh_v) OR (qs < oh_q AND val >= oh_v)) THEN
             RAISE EXCEPTION 'HELD: STOCK_REVERSAL_REVALUE_HELD: the pool can no longer absorb this receipt at its own value; a revaluation is K-141'
                 USING ERRCODE='55000'; END IF;
     ELSIF dir = 'ISSUE' THEN
@@ -313,6 +315,9 @@ BEGIN
         END IF;
         IF val <= 0 THEN
             RAISE EXCEPTION 'HELD: STOCK_ZERO_VALUE_HELD: an issue valued at zero needs the undecided rounding account (K-141)' USING ERRCODE='55000'; END IF;
+        IF qs < oh_q AND val >= oh_v THEN                                       -- the precision boundary: units would be left worth zero
+            RAISE EXCEPTION 'HELD: STOCK_ZERO_VALUE_HELD: an issue that would leave units worth zero needs the undecided rounding account (K-141)'
+                USING ERRCODE='55000'; END IF;
     END IF;
 
     -- ---------------------------------------------------------- write: stock account, movement, cost layer, then the journal

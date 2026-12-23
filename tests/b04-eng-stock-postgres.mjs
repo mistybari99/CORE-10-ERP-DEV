@@ -12,7 +12,8 @@
 //   ES-04  exact conversion into the stock unit: grams to kilograms through the generic conversion, an item's own conversion before the generic
 //          one, a result with more than 12 places refused (never rounded), a missing conversion refused, nothing written.
 //   ES-05  no negative stock: an issue above on-hand is refused (23514), with the profile's negative_stock_allowed it stays HELD (K-141); an issue
-//          of exactly the remaining quantity takes exactly the remaining value (no residue), half-up at 8 places otherwise; valued in commit
+//          of exactly the remaining quantity takes exactly the remaining value (no residue), half-up at 8 places otherwise; a partial issue that would take the whole
+//          pool value (units left worth zero) is HELD; valued in commit
 //          order, a movement dated into an earlier fiscal period than the pool's latest movement is HELD.
 //   ES-06  concurrent last-stock contention: while one transaction holds the last units, a second issue waits on the pool lock and is refused
 //          when the first commits; five concurrent issues of 3 against 10 on hand: exactly three commit; the pool never goes below zero.
@@ -25,7 +26,7 @@
 //          an ASSET: refused, nothing written (the movement written before the journal's refusal does not survive).
 //   ES-10  reversal by link only: an issue reversed returns its units at their issued value; a receipt reversed; one reversal per movement; a
 //          reversal of a reversal, an unknown original refused; the journal reversal mirrors every line; a receipt the pool can no longer absorb
-//          at its own value stays HELD; replay of a reversal.
+//          at its own value, or that would leave units worth zero (MC07 review 8002762981), stays HELD; replay of a reversal.
 //   ES-11  rollback after each side fails, checked by an independent observer session: the journal side refused after the stock rows were
 //          written; the stock side refused after the caller's own journal in the same transaction; a later caller failure after both; while the
 //          transaction is open the observer sees nothing, after it nothing; REPEATABLE READ refused before any write.
@@ -175,7 +176,8 @@ const UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
 ctx.flour=await regItem('setter',A.T,'Synthetic flour',ctx.U.kg);ctx.sugar=await regItem('setter',A.T,'Synthetic sugar',ctx.U.kg);
 ctx.bolt=await regItem('setter',A.T,'Synthetic bolt',ctx.U.pc);ctx.neg=await regItem('setter',A.T,'Synthetic negative-allowed salt',ctx.U.kg);
-ctx.bare=await regItem('setter',A.T,'Synthetic unprofiled item',ctx.U.kg);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
+ctx.bare=await regItem('setter',A.T,'Synthetic unprofiled item',ctx.U.kg);
+ctx.oil=await regItem('setter',A.T,'Synthetic oil',ctx.U.kg);ctx.dust=await regItem('setter',A.T,'Synthetic dust',ctx.U.kg);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
 const conv=(from,to,n,d,item=null)=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
   rounding:'HALF_EVEN',effective_from:new Date(Date.now()-1000).toISOString(),...(item?{item_id:item}:{})})}, ${key('c')})`);
 await conv(ctx.U.g,ctx.U.kg,'1','1000');                     // generic: 1 g = 0.001 kg
@@ -192,6 +194,7 @@ const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FR
   effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const b of [BA,BA2])for(const [it,u] of [[ctx.flour,ctx.U.kg],[ctx.sugar,ctx.U.kg],[ctx.bolt,ctx.U.pc]])await profile(b,it,u);
+await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);
 await profile(BA,ctx.neg,ctx.U.kg,{negative_stock_allowed:true});await profile(BX,ctx.flour,ctx.U.kg);
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${B.T},1,${B.vf},${B.vf},${B.m.other},'SetBusinessItemProfile',${await scopeOf(B.T,BB)},NULL,NULL,${B.vf},NULL,NULL,'ALLOW')`;
@@ -266,6 +269,17 @@ await test('ES-05',async(o,ok)=>{
   const rest=await issue('2',{item:ctx.sugar,B:BA2,L:LB2});o.rest=rest.value;ok(rest.value==='6.66666667','the last two take exactly the remaining 6.66666667');
   o.empty=await pool({Bz:BA2,item:ctx.sugar});ok(num(o.empty.q)===0&&num(o.empty.v)===0,'the pool is exactly 0 units and 0 value: no residue');
   const after=await nw(()=>issue('0.000000000001',{item:ctx.sugar,B:BA2,L:LB2}));ok(after.out===R.negative,'nothing more can be issued from an empty pool');
+  // the precision boundary of a partial issue: 2 units worth 0.00000001; one unit would be valued 0.000000005, half-up 0.00000001, which is the
+  // whole pool value and would leave 1 unit worth zero: HELD before any write; the whole pool can still be issued at its value
+  await receive('2','0.00000001',{item:ctx.dust,B:BA2,L:LB2});
+  const tinyCounts=async()=>(await admin`SELECT (SELECT count(*)::int FROM inv.movement) m,(SELECT count(*)::int FROM fin.cost_layer) c,(SELECT count(*)::int FROM fin.journal) j,
+      (SELECT count(*)::int FROM fin.journal_line) l,(SELECT count(*)::int FROM inv.stock_account) a,(SELECT count(*)::int FROM ops.committed_effect_slot) e`)[0];
+  const t0=await tinyCounts();
+  const part=await nw(()=>issue('1',{item:ctx.dust,B:BA2,L:LB2}));o.partial_boundary=part.out;
+  ok(part.out==='55000:HELD: STOCK_ZERO_VALUE_HELD: an issue that would leave units worth zero needs the undecided rounding account (K-141)'&&same(part.changed,{'ops.occurrence':1}),
+    'a partial issue that would take the whole pool value and leave units worth zero: HELD, nothing written');
+  ok(JSON.stringify(await tinyCounts())===JSON.stringify(t0),'independent readback: no movement, layer, journal, line, account or effect slot changed');
+  const whole=await issue('2',{item:ctx.dust,B:BA2,L:LB2});ok(whole.value==='0.00000001','the whole pool (2 units) can still be issued at its exact value');
   // movements are valued in commit order; within one fiscal period a slightly earlier date is accepted (concurrent callers), but once the pool
   // holds a movement of a later period, a movement dated into an earlier period is held (salt: received next month, then one dated this month)
   const early=await receive('1','1',{item:ctx.neg,when:new Date(AT0.getTime()+30_000).toISOString()});o.same_period_earlier=early.value;
@@ -406,6 +420,20 @@ await test('ES-10',async(o,ok)=>{
   const lo=await receive('1','1',{item:ctx.sugar,B:BA2,L:LB2}),hi=await receive('1','1000',{item:ctx.sugar,B:BA2,L:LB2});await issue('1',{item:ctx.sugar,B:BA2,L:LB2});
   const rev=await nw(()=>rv(hi.movement_id,'revhi'));o.revalue=rev.out;ok(rev.out===R.revalue&&same(rev.changed,{'ops.occurrence':1}),'a receipt the pool cannot absorb at its own value: HELD (K-141), nothing written');
   ok(lo.value==='1','the first low receipt stays as it was');
+  // MC07 review 8002762981: receive A 1 unit for 300, receive B 3 units for 300, issue 2 at the average 150 (300): 2 units worth 300 remain.
+  // Reversing A (1 unit, 300) would leave 1 unit worth zero: HELD before any write, with an independent readback of every table
+  const A1=await receive('1','300',{item:ctx.oil,B:BA2,L:LB2});await receive('3','300',{item:ctx.oil,B:BA2,L:LB2});
+  const i2=await issue('2',{item:ctx.oil,B:BA2,L:LB2});ok(i2.value==='300','oil: 2 units issued at the average 150 = 300');
+  const p2=await pool({Bz:BA2,item:ctx.oil});ok(num(p2.q)===2&&num(p2.v)===300,'oil: 2 units worth 300 remain');
+  const counts=async()=>(await admin`SELECT (SELECT count(*)::int FROM inv.movement) m,(SELECT count(*)::int FROM fin.cost_layer) c,(SELECT count(*)::int FROM fin.journal) j,
+      (SELECT count(*)::int FROM fin.journal_line) l,(SELECT count(*)::int FROM inv.stock_account) a,(SELECT count(*)::int FROM ops.committed_effect_slot) e`)[0];
+  const c0=await counts();
+  const zero=await nw(()=>rv(A1.movement_id,'revzero'));o.reversal_zero_residue=zero.out;
+  ok(zero.out===R.revalue&&same(zero.changed,{'ops.occurrence':1}),'a receipt reversal that would leave units worth zero: HELD (K-141), nothing written');
+  ok(JSON.stringify(await counts())===JSON.stringify(c0)&&JSON.stringify(await pool({Bz:BA2,item:ctx.oil}))===JSON.stringify(p2),
+    'independent readback: stock, layers, journals, lines, accounts and effect slots unchanged; the pool is still 2 units worth 300');
+  // the valid controls stay open: an issue of the remaining 2 takes exactly 300 (exact depletion)
+  const last=await issue('2',{item:ctx.oil,B:BA2,L:LB2});ok(last.value==='300','the remaining 2 units can still be issued at exactly 300');
 });
 
 // ======================================================================== rollback after each side fails, independent observer
