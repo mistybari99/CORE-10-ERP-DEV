@@ -18,6 +18,8 @@
 // <t>_unadmitted CHECK; instead the producer guard trigger guard_b04_producer refuses every insert not made by c10_definer (T-04: the table
 // owner's insert is 55000), c10_definer has INSERT only and the one c10_definer_insert policy (T-01); T-02 allows exactly the built writers;
 // T-03 checks K-1 SUPPORTED and the K-5 work class of a built command (its behaviour is the slice suite's own W-cases).
+// A private engine (spec.engines, card #170 E2 migration 116) produces slice tables the same way (produced_by names it, guard_b04_producer, the
+// one insert policy) but is no command: T-02 allows it and pins it definer-only with no K-1 row; its behaviour is its own engine suite.
 import {readFileSync} from 'node:fs';
 import {harness,uuid,refusal,UNBOUND} from './lib-b04.mjs';
 
@@ -81,8 +83,15 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
     const names=TABLES.map(t=>t.split('.')[1]).join('|');
     o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?(inv|pay|pur|tre|fin)"?\\s*\\.\\s*"?('+names+')\\M'} ORDER BY 1`).map(r=>r.f);
-    const allowed=Object.values(BUILT).filter(b=>b.produces.length).map(b=>'api.'+b.fn).sort();o.allowed=allowed;
-    ok(JSON.stringify(o.writers)===JSON.stringify(allowed),allowed.length?'only the built writers write the slice tables (D-30)':'nothing writes the slice tables');
+    // a private engine (spec.engines, card #170 E2): a definer-only SECURITY DEFINER function with no K-1 row that produces slice tables
+    const allowed=[...Object.values(BUILT).filter(b=>b.produces.length).map(b=>'api.'+b.fn),...Object.entries(spec.engines??{}).filter(([,e])=>e.produces.length).map(([fn])=>'api.'+fn)].sort();o.allowed=allowed;
+    ok(JSON.stringify(o.writers)===JSON.stringify(allowed),allowed.length?'only the built writers and private engines write the slice tables (D-30)':'nothing writes the slice tables');
+    for(const [fn,e] of Object.entries(spec.engines??{})){
+      const [x]=await admin`SELECT bool_and(p.prosecdef) def, bool_and(pg_get_userbyid(p.proowner)='c10_definer') owner,
+          bool_or(has_function_privilege('c10_app_writer',p.oid,'EXECUTE') OR has_function_privilege('c10_app_reader',p.oid,'EXECUTE')) client,
+          (SELECT count(*)::int FROM iam.grantable_action g WHERE g.handler=${fn}) k1, count(*)::int n FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname=${fn}`;
+      o['engine:'+fn]=x;ok(x.n===1&&x.def&&x.owner&&!x.client&&x.k1===0,fn+': private engine (SECURITY DEFINER, owned by c10_definer, no client EXECUTE, no K-1 row), migration '+e.migration);
+      for(const t of e.produces)ok(spec.tables[t]?.produced_by?.startsWith('api.'+fn),t+': produced_by names the engine '+fn);}
     // K-3 (B02 configuration engine, 055): no slice function's text matches the B02 G-object pattern that
     // tests/b02-configuration-engine-postgres.mjs H09 scans, not even inside a HELD message (D-29).
     const fns=[...Object.values(spec.commands),...Object.values(BUILT)].map(c=>c.fn);
