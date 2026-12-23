@@ -26,6 +26,15 @@ class Gates(unittest.TestCase):
                     lambda e: e.__setitem__('extra', 1)):
             e = copy.deepcopy(ok); bad(e)
             with self.assertRaises(ValueError): b02_gates._h111_search_path(e, 'h111')
+    def test_h2112_case_map_pinned(self):
+        # Center H-21.12: the h2112_owner_reads_postgres section is fail-closed (checked on the section alone; validate() runs it on the receipt)
+        ok = VALID['h2112_owner_reads_postgres']
+        self.assertIsNone(b02_gates._h2112_owner_reads(copy.deepcopy(ok), 'h2112'))
+        for bad in (lambda e: e['h2112_owner_reads_cases'].pop('H2112-T01'), lambda e: e['h2112_owner_reads_cases'].__setitem__('H2112-T05', 'NOT_RUN'),
+                    lambda e: e['h2112_owner_reads_cases'].__setitem__('H2112-T99', 'PASS'), lambda e: e.__setitem__('h2112_owner_reads_postgres', 'fail'),
+                    lambda e: e.__setitem__('extra', 1)):
+            e = copy.deepcopy(ok); bad(e)
+            with self.assertRaises(ValueError): b02_gates._h2112_owner_reads(e, 'h2112')
     def test_failed_scenario(self): self.rejects(lambda r: r['native_review_postgres'].__setitem__('tenant_isolation', 'fail'))
     def test_dropped_scenario(self): self.rejects(lambda r: r['owned_provisioning_postgres'].pop('approval_negatives'))
     def test_unlisted_scenario(self): self.rejects(lambda r: r['native_review_postgres'].__setitem__('surprise', 'pass'))

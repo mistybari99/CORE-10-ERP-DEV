@@ -3951,7 +3951,8 @@
         "110": "SEC-SEARCHPATH-PGTEMP",
         "111": "B03-D37",
         "112": "B03-C168",
-        "113": "B04-E1-JOURNAL"
+        "113": "B04-E1-JOURNAL",
+        "114": "H2112-OWNER-READS"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4320,6 +4321,22 @@
         "B03-C168": [
           "api.publish_master_attribute",
           "mdm.guard_b03_mdm_insert"
+        ],
+        "H2112-OWNER-READS": [
+          "api.ui_attribute_schemas",
+          "api.ui_b04_books",
+          "api.ui_b04_treasury",
+          "api.ui_business_hierarchy",
+          "api.ui_devices",
+          "api.ui_duplicate_cases",
+          "api.ui_grant_places",
+          "api.ui_item_master",
+          "api.ui_paper_forms",
+          "api.ui_parties",
+          "api.ui_profile_catalog",
+          "api.ui_review_queue",
+          "api.ui_reviewer_roles",
+          "api.ui_staff_authority"
         ]
       },
       "lane_number_map": {
