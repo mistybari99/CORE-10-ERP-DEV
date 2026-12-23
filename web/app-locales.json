@@ -9085,6 +9085,13 @@
    "EN": "Check the start and end times.",
    "ENG_BNG": "শুরু ও শেষের Time দেখুন।"
   },
+  "ap.ledger.bookDate": {
+   "type": "label",
+   "terms": [],
+   "BN": "খাতার তারিখ (ঢাকার দিন আলাদা হতে পারে)",
+   "EN": "Ledger date (may differ in Dhaka)",
+   "ENG_BNG": "Ledger date (ঢাকার দিন ভিন্ন হতে পারে)"
+  },
   "ap.ledger.line": {
    "type": "label",
    "terms": [],

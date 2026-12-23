@@ -343,15 +343,19 @@ const REPORTS = Object.freeze({B18:'receipts', S07:'receipts', B22:'stock_on_han
 // changed report or carry its continuation into another business or site.
 export function ledgerPage(body,input) {
   if (body.page===undefined && body.snapshot===undefined && body.next_page===undefined)
-    return !input.page && !input.snapshot && body.complete ? null : false;
+    return !input.page && !input.snapshot && !input.from_at && !input.as_of && body.from_at==null && body.complete ? null : false;
+  // Date.parse truncates fractional milliseconds. The filters are whole
+  // seconds but a continuation can include all six PostgreSQL digits.
+  const sameTime=(a,b)=>typeof a==='string' && typeof b==='string' && Date.parse(a)===Date.parse(b) &&
+    (a.match(/\.(\d+)/)?.[1]??'').padEnd(6,'0')===(b.match(/\.(\d+)/)?.[1]??'').padEnd(6,'0');
   const page=input.page??0;
   if (body.page!==page || !/^[0-9a-f]{64}$/.test(body.snapshot) ||
       body.business_id!==input.business_id || body.site_id!==(input.site_id??null) ||
       body.rows.length>500 || body.complete!==(page===0 && body.next_page===null) ||
       (body.next_page!==null && (body.next_page!==page+1 || body.rows.length!==500)) ||
       (input.snapshot && (body.snapshot!==input.snapshot || body.as_of!==input.as_of || !body.rows.length)) ||
-      (input.from_at ? Date.parse(body.from_at)!==Date.parse(input.from_at) : body.from_at!=null) ||
-      (input.as_of && Date.parse(body.as_of)!==Date.parse(input.as_of))) return false;
+      (input.from_at ? !sameTime(body.from_at,input.from_at) : body.from_at!=null) ||
+      (input.as_of && !sameTime(body.as_of,input.as_of))) return false;
   return {page,next:body.next_page,as_of:body.as_of,snapshot:body.snapshot};
 }
 function reportState(catalog, op) {
@@ -1506,7 +1510,8 @@ export function mountApp(root, options = {}) {
               : row.is_reversal ? t('ap.ledger.reversal') : '';
             const details=[publicName(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
               relation,publicName(row.site_label),publicName(row.lot_label),
-              formatDay(op === 'receipts' ? row.received_on : op === 'journals' ? row.posted_on : null,prof())].filter(Boolean).join(' · ');
+              op==='journals' ? t('ap.ledger.bookDate')+' '+formatDay(row.posted_on,prof())
+                : formatDay(op==='receipts'?row.received_on:null,prof())].filter(Boolean).join(' · ');
             if (query && !latinDigits(name+' '+details).toLowerCase().includes(query)) continue;
             entries.push({row,name,details});
           }
