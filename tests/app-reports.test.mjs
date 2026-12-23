@@ -1,3 +1,4 @@
+import '../ui/tests/app_ledger.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {MENU,screenState,validReport} from '../web/app-main.js';

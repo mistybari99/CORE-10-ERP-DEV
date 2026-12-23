@@ -331,8 +331,29 @@ export function screenOps(catalog, row) {
 }
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
 // #237, #181, #182. A read becoming available must never enable its corresponding writer.
+// Actual routes used by the app. These descriptors carry no permission facts.
+export const APP_LEDGER_SCREENS=Object.freeze([
+  Object.freeze({id:'B42',group:'B04',read:'journals'}),
+  Object.freeze({id:'B46',group:'B04',read:'trial_balance'})
+]);
 const REPORTS = Object.freeze({B18:'receipts', S07:'receipts', B22:'stock_on_hand', S06:'stock_on_hand',
-  B42:'journals', B46:'trial_balance'});
+  ...Object.fromEntries(APP_LEDGER_SCREENS.map(({id,read})=>[id,read]))});
+
+// Keep the server's exact instant (including microseconds). Never page a
+// changed report or carry its continuation into another business or site.
+export function ledgerPage(body,input) {
+  if (body.page===undefined && body.snapshot===undefined && body.next_page===undefined)
+    return !input.page && !input.snapshot && body.complete ? null : false;
+  const page=input.page??0;
+  if (body.page!==page || !/^[0-9a-f]{64}$/.test(body.snapshot) ||
+      body.business_id!==input.business_id || body.site_id!==(input.site_id??null) ||
+      body.rows.length>500 || body.complete!==(page===0 && body.next_page===null) ||
+      (body.next_page!==null && (body.next_page!==page+1 || body.rows.length!==500)) ||
+      (input.snapshot && (body.snapshot!==input.snapshot || body.as_of!==input.as_of || !body.rows.length)) ||
+      (input.from_at ? Date.parse(body.from_at)!==Date.parse(input.from_at) : body.from_at!=null) ||
+      (input.as_of && Date.parse(body.as_of)!==Date.parse(input.as_of))) return false;
+  return {page,next:body.next_page,as_of:body.as_of,snapshot:body.snapshot};
+}
 function reportState(catalog, op) {
   return catalog?.ops?.[op]?.kind === 'read' && opState(catalog,op) === 'LIVE' ? 'LIVE' : 'BUILT';
 }
@@ -1409,7 +1430,7 @@ export function mountApp(root, options = {}) {
       b ? link({ level:'b', business:b.id, hub:'PACKS' }, 'ap-button', t('ap.packs')) : null);
   }
 
-  function reportPanel(r, ws, catalog) {
+  function reportPanel(r, ws, catalog, sites = []) {
     const op = REPORTS[r.screen];
     const panel = el('section',{className:'ap-card ap-report','aria-live':'polite'},
       el('h3',{className:'ap-h',text:t('ap.report.'+op)}));
@@ -1431,36 +1452,112 @@ export function mountApp(root, options = {}) {
       if (part.rows) badge.textContent=t('ap.reportLive');
       panel.previousElementSibling?.querySelector('.ap-chip')?.replaceWith(badge);
     };
-    void read(ws,op,input).then(body => {
-      if (!active()) return;
-      if (!validReport(body,r,ws.tenant_id)) throw Error('shape');
-      const money = op === 'journals' || op === 'trial_balance';
-      const list = el('ul',{className:'ap-rows'});
-      const render = query => {
-        const entries = [];
-        for (const row of body.rows) {
-          const name = publicName(money ? row.account_label : row.item_label);
-          const details = [publicName(row.document_label),publicName(row.site_label),publicName(row.lot_label),
-            formatDay(op === 'receipts' ? row.received_on : op === 'journals' ? row.posted_on : null,prof())].filter(Boolean).join(' · ');
-          if (query && !latinDigits(name+' '+details).toLowerCase().includes(query)) continue;
-          const amount = n => amountText(n,row.currency,profile === 'BN');
-          const qty = money ? '' : profile === 'BN' ? row.quantity.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]) : row.quantity;
-          entries.push(el('li',{className:'ap-report-row'},
-            el('div',{},el('strong',{text:name}),el('small',{className:'ap-card-note',text:details})),
-            money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
-              el('span',{},t('ap.report.'+side)+' ',el('strong',{text:amount(row[side])}))))
-              : el('strong',{className:'ap-stock-balance',text:qty+' '+unitName(row.unit)})));
+    const money = op === 'journals' || op === 'trial_balance';
+    const signal=routeReads.signal;
+    const scope={...input};
+    const output=el('div',{className:'ap-report-output'});
+    const time=id=>el('input',{type:'datetime-local',step:1,id});
+    const from=time('ap-from'),until=time('ap-until');
+    let generation=0;
+    const action=(key,onclick)=>el('button',{className:'ap-button',type:'button',text:t(key),onclick});
+    if (money) {
+      if (!r.site && sites.length) panel.insertBefore(el('details',{className:'ap-ledger-sites'},
+        el('summary',{text:t('ap.site')}),sites.map(site=>
+          link({...r,level:'s',site:site.id},'ap-row',displayName(site.name,'ap.site')))),status);
+      const form=el('form',{className:'ap-report-period'},
+        el('label',{className:'ap-field'},t('ap.ledger.start'),from),
+        el('label',{className:'ap-field'},t('ap.ledger.end'),until),
+        el('button',{className:'ap-button',type:'submit',text:t('ap.ledger.show')}));
+      const error=el('p',{role:'alert'});
+      form.addEventListener('submit',event=>{
+        event.preventDefault();
+        const a=from.value && dhakaInstant(from.value), z=until.value && dhakaInstant(until.value);
+        if ((from.value && !a) || (until.value && !z) || (a && z && a>z)) {
+          error.textContent=t('ap.ledger.range');
+          return;
         }
-        list.replaceChildren(...(entries.length ? entries : [el('li',{text:t(body.complete ? 'ap.empty' : 'ap.fig.cappedUnknown')})]));
-      };
-      render('');
-      record({rows:[]});
-      status.replaceChildren(asOfRow(new Date(body.as_of)));
-      if (!body.complete) panel.append(el('p',{className:'ap-note',text:t('ap.list.bound')}));
-      if (body.rows.length) panel.append(el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),
-        'aria-label':t('ap.screen.O28'),oninput:e=>render(latinDigits(e.target.value.trim().toLowerCase()))}));
-      panel.append(list);
-    }).catch(e=>{ if (active()) { record(failureOf(e)); status.replaceChildren(failNote(failureOf(e),true,op)); } });
+        error.textContent='';
+        load({...scope,...(a?{from_at:a.toISOString()}:{}),...(z?{as_of:z.toISOString()}:{})});
+      });
+      panel.insertBefore(el('details',{},el('summary',{text:t('ap.ledger.period')}),form,error),status);
+    }
+    panel.append(output);
+    function load(request) {
+      const serial=++generation;
+      const live=()=>active() && !signal.aborted && generation===serial;
+      const {cutoff,...params}=request;
+      const windowEnd=params.snapshot ? cutoff : params.as_of;
+      const restart=()=>load({...scope,...(params.from_at?{from_at:params.from_at}:{}),
+        ...(windowEnd?{as_of:windowEnd}:{})});
+      output.replaceChildren();
+      status.replaceChildren(t('ap.loading'));
+      void read(ws,op,params,undefined,signal).then(body => {
+        if (!live()) return;
+        if (!validReport(body,r,ws.tenant_id)) throw Error('shape');
+        const page=money && ledgerPage(body,params);
+        if (money && page===false) throw Error('page');
+        const list=el('ul',{className:'ap-rows'});
+        const render=query=>{
+          const entries=[];
+          for (const row of body.rows) {
+            const name=publicName(money ? row.account_label : row.item_label);
+            const relation=row.reversal_of_label ? t('ap.ledger.undo')+' '+publicName(row.reversal_of_label)
+              : row.reversed_by_label ? t('ap.ledger.reversed')+' '+publicName(row.reversed_by_label)
+              : row.is_reversal ? t('ap.ledger.reversal') : '';
+            const details=[publicName(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
+              relation,publicName(row.site_label),publicName(row.lot_label),
+              formatDay(op === 'receipts' ? row.received_on : op === 'journals' ? row.posted_on : null,prof())].filter(Boolean).join(' · ');
+            if (query && !latinDigits(name+' '+details).toLowerCase().includes(query)) continue;
+            entries.push({row,name,details});
+          }
+          list.replaceChildren();
+          let shown=0;
+          const add=()=>{
+            const end=money ? Math.min(shown+25,entries.length) : entries.length;
+            while (shown<end) {
+              const {row,name,details}=entries[shown++];
+              const amount=n=>amountText(n,row.currency,profile==='BN');
+              const qty=money ? '' : profile==='BN' ? row.quantity.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]) : row.quantity;
+              list.append(el('li',{className:'ap-report-row'},
+                el('div',{},el('strong',{text:name}),el('small',{className:'ap-card-note',text:details})),
+                money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
+                  el('span',{},t('ap.report.'+side)+' ',el('strong',{text:amount(row[side])}))))
+                  : el('strong',{className:'ap-stock-balance',text:qty+' '+unitName(row.unit)})));
+            }
+            if (shown<entries.length) {
+              const more=el('li',{},el('button',{className:'ap-button',type:'button',
+                text:t('ap.moreRows',{n:entries.length-shown}),onclick:()=>{more.remove();add();}}));
+              list.append(more);
+            }
+          };
+          add();
+          if (!entries.length) list.append(el('li',{text:t(body.complete ? 'ap.empty' : 'ap.fig.cappedUnknown')}));
+        };
+        render('');
+        record({rows:[]});
+        status.replaceChildren(asOfRow(new Date(body.as_of),money?restart:refresh));
+        if (page && !body.complete) {
+          const move=n=>load({...scope,...(params.from_at?{from_at:params.from_at}:{}),
+            page:n,snapshot:page.snapshot,as_of:page.as_of,cutoff:windowEnd});
+          output.append(el('div',{className:'ap-ledger-pages'},
+            el('span',{text:t('ap.ledger.page')+' '+num(page.page+1)}),
+            page.page ? action('ap.ledger.previous',()=>move(page.page-1)) : null,
+            page.next ? action('ap.ledger.next',()=>move(page.next)) : null));
+        } else if (!body.complete) output.append(el('p',{className:'ap-note',text:t('ap.list.bound')}));
+        if (body.rows.length) output.append(el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),
+          'aria-label':t('ap.screen.O28'),oninput:e=>render(latinDigits(e.target.value.trim().toLowerCase()))}));
+        output.append(list);
+      }).catch(e=>{
+        if (!live()) return;
+        const failure=failureOf(e);
+        output.replaceChildren();
+        record(failure);
+        status.replaceChildren(money && failure.reason==='REPORT_CHANGED'
+          ? el('div',{role:'alert',className:'ap-note'},t('ap.ledger.changed'),action('ap.again',restart))
+          : failNote(failure,true,op,money?restart:refresh));
+      });
+    }
+    load(input);
     return panel;
   }
 
@@ -1738,6 +1835,16 @@ export function mountApp(root, options = {}) {
   }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
+    // Site drill-down is a read only view. Never inherit business command links.
+    if (r.site && APP_LEDGER_SCREENS.some(s=>s.id===r.screen)) {
+      const report=MENU.find(x=>x.id===r.screen && x.group.toUpperCase()===r.hub);
+      if (report) {
+        const ws=b.workspace, catalog=data.catalogs.get(ws.tenant_id);
+        return [appBar(r,t('ap.screen.'+report.id),{...r,level:'b',site:undefined}),
+          el('div',{className:'ap-company'},displayName(b.sites.find(s=>s.id===r.site)?.name,'ap.site'),
+            chip(capability(ws,report,r))),reportPanel(r,ws,catalog)];
+      }
+    }
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
     const group = rows.find(x => x.group.toUpperCase() === r.hub)?.group;
     const row = rows.find(x => x.id === r.screen && (x.group === group || r.hub === 'PACKS'));
@@ -1809,7 +1916,7 @@ export function mountApp(root, options = {}) {
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
       } else if (!planned) page.push(el('div', { className: 'ap-company' }, b ? null : displayName(ws.name), chip(capability(ws,row,r))));
-      if (b && REPORTS[row.id]) page.push(reportPanel(r,ws,catalog));
+      if (b && REPORTS[row.id]) page.push(reportPanel(r,ws,catalog,b.sites));
       if (b && ['B22','S06'].includes(row.id) && !shown.length) {
         page.push(...stockHome(r,b,catalog,rows));
       } else if (row.id === 'O14') {

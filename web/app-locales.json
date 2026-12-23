@@ -9050,6 +9050,97 @@
    "BN": "বর্তমান মজুত",
    "ENG_BNG": "বর্তমান Stock"
   },
+  "ap.ledger.period": {
+   "type": "label",
+   "terms": [],
+   "BN": "সময় বাছুন · ঢাকা",
+   "EN": "Choose period · Dhaka",
+   "ENG_BNG": "সময় বাছুন · Dhaka"
+  },
+  "ap.ledger.start": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরু",
+   "EN": "From",
+   "ENG_BNG": "শুরু · From"
+  },
+  "ap.ledger.end": {
+   "type": "label",
+   "terms": [],
+   "BN": "শেষ",
+   "EN": "Through",
+   "ENG_BNG": "শেষ · Through"
+  },
+  "ap.ledger.show": {
+   "type": "label",
+   "terms": [],
+   "BN": "রিপোর্ট দেখুন",
+   "EN": "Show report",
+   "ENG_BNG": "Report দেখুন"
+  },
+  "ap.ledger.range": {
+   "type": "label",
+   "terms": [],
+   "BN": "শুরুর পরের সময় বাছুন।",
+   "EN": "Check the start and end times.",
+   "ENG_BNG": "শুরু ও শেষের Time দেখুন।"
+  },
+  "ap.ledger.line": {
+   "type": "label",
+   "terms": [],
+   "BN": "সারি",
+   "EN": "Line",
+   "ENG_BNG": "Line"
+  },
+  "ap.ledger.undo": {
+   "type": "label",
+   "terms": [],
+   "BN": "যে জাবেদা বাতিল হয়েছে",
+   "EN": "Reverses",
+   "ENG_BNG": "বাতিল হয়েছে"
+  },
+  "ap.ledger.reversed": {
+   "type": "label",
+   "terms": [],
+   "BN": "বাতিলের জাবেদা",
+   "EN": "Reversed by",
+   "ENG_BNG": "বাতিলের Journal"
+  },
+  "ap.ledger.reversal": {
+   "type": "label",
+   "terms": [],
+   "BN": "বাতিলের এন্ট্রি",
+   "EN": "Reversal",
+   "ENG_BNG": "Reversal"
+  },
+  "ap.ledger.page": {
+   "type": "label",
+   "terms": [],
+   "BN": "পৃষ্ঠা",
+   "EN": "Page",
+   "ENG_BNG": "Page"
+  },
+  "ap.ledger.previous": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগের পৃষ্ঠা",
+   "EN": "Previous page",
+   "ENG_BNG": "আগের Page"
+  },
+  "ap.ledger.next": {
+   "type": "label",
+   "terms": [],
+   "BN": "পরের পৃষ্ঠা",
+   "EN": "Next page",
+   "ENG_BNG": "পরের Page"
+  },
+  "ap.ledger.changed": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাব বদলেছে। প্রথম পৃষ্ঠা থেকে আবার দেখুন।",
+   "EN": "The report changed. Restart from the first page.",
+   "ENG_BNG": "Report বদলেছে। প্রথম Page থেকে আবার দেখুন।"
+  },
   "ap.report.journals": {
    "type": "label",
    "terms": [],
