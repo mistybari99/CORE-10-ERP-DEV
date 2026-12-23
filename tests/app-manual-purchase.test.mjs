@@ -163,6 +163,27 @@ async function exercise(socketDir,database) {
     assert.equal((await call('staff',read,{site_id})).status,403);
     assert.equal((await call('outsider',read,{site_id})).status,403);
     assert.equal((await call('maker',read,{site_id},{tenant_id:B.T,scope_id:B.R})).status,403);
+    // The candidate list is not an access decision. A grant to a different
+    // member, an ancestor-only ALLOW, or a historical row cannot open a site.
+    await A.grant('staff','RecordPurchaseRequestSynthetic');
+    await A.grant('owner','RevokeAuthority');
+    const staffOptions=()=>call('staff','manual_purchase_options',{});
+    assert.equal((await staffOptions()).status,403);
+    const temporary=await call('owner','grant_authority_below_root',{subject_id:H.P.staff,place_id:sibling,
+      action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
+      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+      {idempotency_key:key('temporary')});
+    assert.equal(temporary.body.status,'COMMITTED',JSON.stringify(temporary.body));
+    const staffList=await staffOptions();
+    assert.equal(staffList.status,200);
+    assert.deepEqual(staffList.body.rows.filter(x=>x.kind==='SITE').map(x=>x.site_id),[other]);
+    assert.equal((await call('staff',read,{site_id})).status,403);
+    const revoke=await call('owner','revoke_authority',{grant_id:temporary.body.receipt.grant_id,
+      reason:'Synthetic assignment ended'},{idempotency_key:key('end')});
+    assert.equal(revoke.body.status,'COMMITTED',JSON.stringify(revoke.body));
+    assert.equal((await staffOptions()).status,403);
+    assert.equal((await call('staff',read,{site_id:other})).status,403);
+    assert.equal((await call('buyer','manual_purchase_options',{})).status,200);
     // The lookahead row signals truncation only. Site and item limits are independent.
     async function options(who,sites,items,complete){
       const r=await call(who,'manual_purchase_options',{});

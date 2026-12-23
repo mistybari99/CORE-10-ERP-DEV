@@ -13,6 +13,7 @@ DECLARE
     member_id uuid;
     anchor_at timestamptz;
     selected_site_scope uuid;
+    narrow_staff boolean;
     skip_sites bigint:=p_page::bigint*200;
     result jsonb;
 BEGIN
@@ -34,14 +35,27 @@ BEGIN
     -- siblings before expanding chains, never use this lookup as a grant.
     SELECT id INTO selected_site_scope FROM iam.scope_registry
      WHERE tenant_id=p_tenant AND id=p_scope AND scope_kind='SITE';
+    -- 051 requires a leaf ALLOW while inheritance is OFF. Only narrow broad
+    -- staff lists. Historical, denied and delegated candidates still need
+    -- the full live proof. Owner visibility and exact-site calls stay intact.
+    narrow_staff:=NOT owner_read AND selected_site_scope IS NULL
+        AND p_site IS NULL AND p_option_site IS NULL AND iam.scope_inheritance_mode()='OFF';
     FOR leaf IN
-        SELECT s.id,s.business_id,s.entity_id,s.site_id,o.name FROM iam.scope_registry s
+        WITH candidates AS MATERIALIZED (
+            SELECT sr.id,sr.tenant_id,sr.business_id,sr.entity_id,sr.site_id
+              FROM iam.scope_registry sr
+             WHERE sr.tenant_id=p_tenant AND sr.scope_kind='SITE'
+               AND (selected_site_scope IS NULL OR sr.id=selected_site_scope)
+               AND (p_site IS NULL OR sr.site_id=p_site)
+               AND (p_option_site IS NULL OR sr.site_id=p_option_site)
+               AND (NOT narrow_staff OR sr.id IN (
+                   SELECT g.scope_id FROM iam._tenant_actor(p_subject,p_tenant) a
+                     JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.membership_id=a.membership_id
+                    WHERE g.action_key='RecordPurchaseRequestSynthetic' AND g.effect='ALLOW'))
+        )
+        SELECT s.id,s.business_id,s.entity_id,s.site_id,o.name FROM candidates s
           JOIN org.site o ON o.tenant_id=s.tenant_id AND o.id=s.site_id AND o.business_id=s.business_id
-         WHERE s.tenant_id=p_tenant AND s.scope_kind='SITE'
-           AND (selected_site_scope IS NULL OR s.id=selected_site_scope)
-           AND (p_site IS NULL OR s.site_id=p_site)
-           AND (p_option_site IS NULL OR s.site_id=p_option_site)
-           AND EXISTS (SELECT FROM iam.scope_chain(p_tenant,s.id) c WHERE c.scope_id=p_scope)
+         WHERE EXISTS (SELECT FROM iam.scope_chain(p_tenant,s.id) c WHERE c.scope_id=p_scope)
          ORDER BY o.name,s.site_id
     LOOP
         -- Owner read access alone does not confer the site action. Prove the
