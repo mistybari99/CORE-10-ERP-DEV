@@ -12,6 +12,7 @@ DECLARE
     can_request boolean;
     member_id uuid;
     anchor_at timestamptz;
+    selected_site_scope uuid;
     skip_sites bigint:=p_page::bigint*200;
     result jsonb;
 BEGIN
@@ -29,10 +30,15 @@ BEGIN
         RAISE EXCEPTION 'conflicting purchase selectors' USING ERRCODE='22023';
     END IF;
     -- The catalog supplies no site. Offer only the sites the caller can read and the minimal goods picker.
+    -- A SITE in a SITE chain can only be the leaf itself (051). Exclude
+    -- siblings before expanding chains, never use this lookup as a grant.
+    SELECT id INTO selected_site_scope FROM iam.scope_registry
+     WHERE tenant_id=p_tenant AND id=p_scope AND scope_kind='SITE';
     FOR leaf IN
         SELECT s.id,s.business_id,s.entity_id,s.site_id,o.name FROM iam.scope_registry s
           JOIN org.site o ON o.tenant_id=s.tenant_id AND o.id=s.site_id AND o.business_id=s.business_id
          WHERE s.tenant_id=p_tenant AND s.scope_kind='SITE'
+           AND (selected_site_scope IS NULL OR s.id=selected_site_scope)
            AND (p_site IS NULL OR s.site_id=p_site)
            AND (p_option_site IS NULL OR s.site_id=p_option_site)
            AND EXISTS (SELECT FROM iam.scope_chain(p_tenant,s.id) c WHERE c.scope_id=p_scope)

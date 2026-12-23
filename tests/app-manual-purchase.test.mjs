@@ -188,11 +188,22 @@ async function exercise(socketDir,database) {
     const first=await options('maker',200,200,false);
     assert.deepEqual(await options('maker',200,200,false),first);
     await options('buyer',1,200,false);
+    // The selected SITE is the last of 201 at root. Filtering must precede
+    // paging and must not turn a caller-supplied SITE into an authorization.
+    const scopedOptions=(scope_id,page=0)=>call('buyer','manual_purchase_options',{page},{scope_id});
+    const atSite=await scopedOptions(place_id);
+    assert.equal(atSite.status,200);
+    assert.deepEqual(atSite.body.rows.filter(x=>x.kind==='SITE'),places);
+    assert.equal(atSite.body.next_page,1);
+    assert.deepEqual((await scopedOptions(place_id,1)).body.rows.map(x=>x.kind),['ITEM']);
+    assert.equal((await scopedOptions(sibling)).status,403);
+    assert.equal((await scopedOptions(B.R)).status,403);
     const buyerTail=await call('buyer','manual_purchase_options',{page:1});
     assert.equal(buyerTail.status,200);
     assert.deepEqual(buyerTail.body.rows.map(r=>r.kind),['ITEM']);
     assert.equal(buyerTail.body.next_page,null);
     await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
+    assert.equal((await scopedOptions(place_id)).status,403);
     assert.equal((await submit(A.R)).status,403);
     assert.equal((await call('buyer',read,{site_id})).status,403);
     const [{requests,audit}]=await admin`SELECT (SELECT count(*)::int FROM pur.purchase_request WHERE tenant_id=${A.T}) requests,
