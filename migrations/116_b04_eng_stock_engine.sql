@@ -36,7 +36,8 @@
 --     nothing; a changed basis for the same slot is 23505. The replay is decided first, against the stored rows only, before any check of
 --     master data that may have changed since. The movement and its replay read the conversions published up to the movement's
 --     created_at. Disclosed: a conversion whose own transaction was still open at that moment is seen by the replay only, so a true retry can be
---     refused (23505) or a changed quantity be answered as the replay; never a second effect. Closing it needs a stored digest of the request.
+--     refused (23505) or a changed quantity be answered as the replay; never a second effect. A clock stepped back
+--     before a conversion is published has the same effect. Closing it needs a stored digest of the request, due before the first calling command.
 --   * Reversal by link only: a reversal names the original movement and is mirrored from it (endpoints swapped, the same quantity, unit and
 --     value, original_movement_id set) with the E1 reversal of the original journal; never dated before it; one per movement; a receipt reversal the pool
 --     can no longer absorb at its own value, or that would leave units worth zero, is HELD (revaluation is K-141).
@@ -116,7 +117,7 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := curr
         q numeric; qs numeric; val numeric; cur text; siteid uuid; prof mdm.business_item_profile; cv record; x numeric; d numeric;
         old record; orig record; acct uuid; mid uuid := gen_random_uuid(); lid uuid := gen_random_uuid(); jid uuid; at timestamptz;
         oh_q numeric; oh_v numeric; at_q numeric; last_at timestamptz; n_mv bigint; n_cl bigint;
-        accts uuid[]; last_mv uuid; pool_acct uuid; basis jsonb; stored jsonb; inbound boolean; ojid uuid;
+        accts uuid[]; last_mv uuid; last_mvat timestamptz; pool_acct uuid; basis jsonb; stored jsonb; inbound boolean; ojid uuid;
 BEGIN
     IF p_tenant IS NULL OR p_occurrence IS NULL OR p_policy_version IS NULL OR p_occurred_at IS NULL OR NOT isfinite(p_occurred_at)
        OR p_slot IS NULL OR p_slot COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,120}$' OR (p_request IS NULL) = (p_original_movement IS NULL) THEN
@@ -271,8 +272,29 @@ BEGIN
     IF p_original_movement IS NOT NULL
        AND EXISTS (SELECT FROM inv.movement m WHERE m.tenant_id = p_tenant AND m.original_movement_id = p_original_movement) THEN
         RAISE EXCEPTION 'stock_movement_already_reversed' USING ERRCODE='23505'; END IF;
-    -- the movement's own time: under the pool lock, so created_at follows the valuation order of the pool
-    at := clock_timestamp();
+    -- the pool's stock accounts (every location of the business), and the one physically here, which an outbound movement may never exceed
+    SELECT coalesce(array_agg(a.id), '{}') INTO accts
+      FROM inv.stock_account a
+      JOIN org.location l ON l.tenant_id = a.tenant_id AND l.id = a.location_id
+      JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
+     WHERE a.tenant_id = p_tenant AND a.title_entity_id = ent AND a.item_id = itm AND s.business_id = biz;
+    SELECT a.id INTO acct FROM inv.stock_account a
+     WHERE a.tenant_id = p_tenant AND a.location_id = loc AND a.title_entity_id = ent AND a.external_owner_party_id IS NULL AND a.item_id = itm
+       AND a.variant_id IS NULL AND a.lot_id IS NULL AND a.status = 'AVAILABLE' AND a.custodian_ref_kind = 'org.location' AND a.custodian_ref = loc;
+    -- quantity and value of the pool, and the quantity at this location, in one read over the movements of those accounts only
+    SELECT count(*), count(c.id), coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END), 0),
+           coalesce(sum(CASE WHEN m.inbound THEN c.base_value ELSE -c.base_value END), 0), max(m.occurred_at),
+           coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END) FILTER (WHERE m.account_id = acct), 0),
+           (array_agg(m.id ORDER BY m.created_at DESC))[1], max(m.created_at)
+      INTO n_mv, n_cl, oh_q, oh_v, last_at, at_q, last_mv, last_mvat
+      FROM (SELECT i.id, i.qty, i.occurred_at, i.created_at, i.to_account_id AS account_id, true AS inbound
+              FROM inv.movement i WHERE i.tenant_id = p_tenant AND i.to_account_id = ANY (accts)
+            UNION ALL
+            SELECT o.id, o.qty, o.occurred_at, o.created_at, o.from_account_id, false
+              FROM inv.movement o WHERE o.tenant_id = p_tenant AND o.from_account_id = ANY (accts)) m
+      LEFT JOIN fin.cost_layer c ON c.tenant_id = p_tenant AND c.movement_id = m.id AND c.method_version_ref = mref;
+    -- the movement's own time, always after the pool's latest movement (also when the server clock steps back): created_at is the valuation order
+    at := greatest(clock_timestamp(), last_mvat + interval '1 microsecond');
     -- exact conversion into the stock unit, among the conversions published up to that time: a replay reads the same ones
     IF p_request IS NOT NULL THEN
         IF uom = prof.stock_uom_id THEN qs := q;
@@ -289,27 +311,6 @@ BEGIN
         END IF;
         uom := prof.stock_uom_id;
     END IF;
-    -- the pool's stock accounts (every location of the business), and the one physically here, which an outbound movement may never exceed
-    SELECT coalesce(array_agg(a.id), '{}') INTO accts
-      FROM inv.stock_account a
-      JOIN org.location l ON l.tenant_id = a.tenant_id AND l.id = a.location_id
-      JOIN org.site s ON s.tenant_id = l.tenant_id AND s.id = l.site_id
-     WHERE a.tenant_id = p_tenant AND a.title_entity_id = ent AND a.item_id = itm AND s.business_id = biz;
-    SELECT a.id INTO acct FROM inv.stock_account a
-     WHERE a.tenant_id = p_tenant AND a.location_id = loc AND a.title_entity_id = ent AND a.external_owner_party_id IS NULL AND a.item_id = itm
-       AND a.variant_id IS NULL AND a.lot_id IS NULL AND a.status = 'AVAILABLE' AND a.custodian_ref_kind = 'org.location' AND a.custodian_ref = loc;
-    -- quantity and value of the pool, and the quantity at this location, in one read over the movements of those accounts only
-    SELECT count(*), count(c.id), coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END), 0),
-           coalesce(sum(CASE WHEN m.inbound THEN c.base_value ELSE -c.base_value END), 0), max(m.occurred_at),
-           coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END) FILTER (WHERE m.account_id = acct), 0),
-           (array_agg(m.id ORDER BY m.created_at DESC))[1]
-      INTO n_mv, n_cl, oh_q, oh_v, last_at, at_q, last_mv
-      FROM (SELECT i.id, i.qty, i.occurred_at, i.created_at, i.to_account_id AS account_id, true AS inbound
-              FROM inv.movement i WHERE i.tenant_id = p_tenant AND i.to_account_id = ANY (accts)
-            UNION ALL
-            SELECT o.id, o.qty, o.occurred_at, o.created_at, o.from_account_id, false
-              FROM inv.movement o WHERE o.tenant_id = p_tenant AND o.from_account_id = ANY (accts)) m
-      LEFT JOIN fin.cost_layer c ON c.tenant_id = p_tenant AND c.movement_id = m.id AND c.method_version_ref = mref;
     IF n_mv <> n_cl THEN
         RAISE EXCEPTION 'HELD: STOCK_METHOD_CHANGE_HELD: the pool holds movements valued under another method version; a change of valuation method needs its own revaluation card'
             USING ERRCODE='55000'; END IF;

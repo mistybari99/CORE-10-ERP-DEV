@@ -338,7 +338,7 @@ await test('ES-06',async(o,ok)=>{
     const oa=await occ(),ob=await occ(),oc=await occ();let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);
     const ta=refusal(()=>d1.begin(async tx=>{await call({o:oa,slot:'i',req:rq('ISSUE','1',{item:ctx.tin,uom:ctx.U.pc})},tx);held();await next;
       const r=await call({o:ob,slot:'rv',req:null,original:D1.movement_id},tx);return 'reversed '+r.qty;}));
-    await ready;const tb=refusal(()=>d2.begin(tx=>call({o:oc,slot:'rv',req:null,original:D1.movement_id},tx)));
+    await Promise.race([ready,ta]);const tb=refusal(()=>d2.begin(tx=>call({o:oc,slot:'rv',req:null,original:D1.movement_id},tx)));
     let w=0;for(let i=0;i<100&&!w;i++){w=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!w)await sleep(50);}
     go();const [a,b]=await Promise.all([ta,tb]);o.issue_then_reverse=[w>0,a,b];
     ok(w>0&&a==='reversed 5'&&b==='23505:stock_movement_already_reversed','issue then reverse against the same reversal: the second waits and is refused, no deadlock');
@@ -380,13 +380,19 @@ await test('ES-07',async(o,ok)=>{
   try{
     let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);const OW=await occ(),ww=at(),qw=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});
     const a=h1.begin(async tx=>{await receive('1','1',{item:ctx.pack,uom:ctx.U.pc},tx);held();await next;});
-    await ready;const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));
+    await Promise.race([ready,a]);const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));
     let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
     await conv(ctx.U.box,ctx.U.pc,'40','1',ctx.pack);go();await a;const m=await b;
     const same=await nw(async()=>{const x=await call({o:OW,slot:'r1',when:ww,req:qw});return [x.movement_id===m.movement_id,x.qty===m.qty,x.replayed].join();});
     const less=await nw(()=>call({o:OW,slot:'r1',when:ww,req:{...qw,qty:'1'}}));o.conversion_during_wait=[n>0,m.qty,same.out,less.out];
     ok(n>0&&same.out==='true,true,true'&&less.out===R.conflict&&empty(same.changed)&&empty(less.changed),'a conversion published while the movement waited: the retry returns that movement, half the boxes is 23505');
   }finally{await h1.end();await h2.end();}
+  // a conversion stamped after the movement (the clock stepped back in between) is used by neither the movement nor its retry
+  await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+    const moved=await tx`UPDATE mdm.conversion SET created_at=created_at+interval '1 hour',updated_at=updated_at+interval '1 hour' WHERE item_id=${ctx.pack} AND numerator=40 RETURNING id`;
+    await tx`SET LOCAL session_replication_role=origin`;const OF=await occ(A.T,tx),wf=at(),qf=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});const f1=await call({o:OF,slot:'r1',when:wf,req:qf},tx);
+    o.later_conversion=[moved.length,f1.qty,await refusal(()=>tx.savepoint(async s=>{const f2=await call({o:OF,slot:'r1',when:wf,req:qf},s);return [f2.movement_id===f1.movement_id,f2.replayed].join();}))];});
+  ok(o.later_conversion.join()==='1,40,true,true','a conversion stamped after the movement is read by neither: 2 boxes at 20, and the retry returns it');
   // the replay converts exactly too: a long quantity retried is the same movement, one that differs only in the last places is a changed request
   await rolledBack(async tx=>{const OL=await occ(A.T,tx),wl=at(),ql=rq('RECEIPT','200000000123.456789012',{value:'1',item:ctx.bulk,uom:ctx.U.g});const l1=await call({o:OL,slot:'r1',when:wl,req:ql},tx);
     const same=await refusal(()=>tx.savepoint(async s=>{const l2=await call({o:OL,slot:'r1',when:wl,req:ql},s);return [l2.movement_id===l1.movement_id,l2.replayed,l2.qty].join(' ');}));
@@ -471,6 +477,22 @@ await test('ES-09',async(o,ok)=>{
     JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_slot='inv.movement:'||m.movement_slot JOIN fin.journal_line x ON x.journal_id=j.id JOIN fin.account a ON a.id=x.account_id
     WHERE s.item_id=${ctx.jar} AND x.account_id IN (${ctx.INV},${ctx.INV9}) GROUP BY 1`).map(r=>[r.c,r.v]));
   ok(JSON.stringify(Object.values(o.jar_ledger).sort((a,b)=>a-b))==='[0,40]','the item stands on one account at its pool value, the other is back to zero');
+  // the pool's latest movement is the last one valued, not the last one called: a receipt that waits while the pool is emptied comes after it
+  const g1=session(),g2=session();
+  try{
+    let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);
+    const h=g1.begin(async tx=>{await issue('2',J({inv:ctx.INV9}),tx);held();await next;await issue('2',J({inv:ctx.INV9}),tx);});
+    await Promise.race([ready,h]);const wt=g2.begin(tx=>receive('4','40',J(),tx));
+    let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
+    go();await h;const got=await wt;const x=await nw(()=>receive('1','10',J({inv:ctx.INV9})));o.waited_receipt=[n>0,got.qty,x.out];
+    ok(n>0&&got.qty==='4'&&x.out===R.account&&same(x.changed,{'ops.occurrence':1}),'a receipt that waited while the pool was emptied sets its account; the old account is HELD');
+  }finally{await g1.end();await g2.end();}
+  // the server clock stepped back (emulated: the pool's rows carry a later time): the order of the pool still holds
+  await rolledBack(async tx=>{await issue('4',J(),tx);await tx`SET LOCAL session_replication_role=replica`;
+    await tx`UPDATE inv.movement m SET created_at=m.created_at+interval '1 hour',updated_at=m.updated_at+interval '1 hour' FROM inv.stock_account s WHERE s.item_id=${ctx.jar} AND s.id=coalesce(m.to_account_id,m.from_account_id)`;
+    await tx`SET LOCAL session_replication_role=origin`;await receive('5','50',J({inv:ctx.INV9}),tx);
+    const go1=async f=>refusal(()=>tx.savepoint(f));o.clock_step=[await go1(s=>issue('1',J({inv:ctx.INV9}),s)),await go1(s=>receive('1','10',J(),s))];});
+  ok(!/^(23|42|55)/.test(String(o.clock_step[0]))&&o.clock_step[1]===R.account,'after a step back of the clock the pool stays on the account it was started on');
   const sameAcct=await nw(()=>receive('1','1',{off:ctx.INV}));ok(sameAcct.out===R.invalid,'inventory and offset the same account: 23514');
 });
 
