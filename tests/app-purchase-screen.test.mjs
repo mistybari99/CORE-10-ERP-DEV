@@ -1,7 +1,8 @@
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
-import {invalidatePurchaseResults} from '../web/app-buying.js';
+import {actionResult} from '../web/app-actions.js';
+import {nextPurchaseDraft,invalidatePurchaseResults,purchaseOptions,currentPurchaseSelection} from '../web/app-buying.js';
 import {opState,screenOps,MENU} from '../web/app-main.js';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
@@ -31,6 +32,41 @@ if (process.argv.length===2) test('Late purchase completion keeps drafts opened 
   await completion;
   assert.deepEqual([...cache.keys()],['next draft','same site draft','other tenant']);
   assert.equal(cache.get('next draft').lines[0].qty,'3.25');
+});
+if (process.argv.length===2) test('New request at B preserves unsent A while discarding B, permission and receipt',()=>{
+  const a={reason:'A',when:'2026-12-21',lines:[{qty:'3.5'}]};
+  const fresh=nextPurchaseDraft({tenant:'T',site:'B',done:true,receipt:{},places:[{}],goods:[{}],
+    drafts:new Map([['A',a],['B',{reason:'B'}]])});
+  assert.deepEqual(fresh,{tenant:'T',lines:[{}],drafts:new Map([['A',a]])});
+});
+if (process.argv.length===2) test('B15 follows independent item and site pages and rejects stale or missing grants',async()=>{
+  const as_of='2026-12-23T00:00:00Z';
+  const site={kind:'SITE',site_id:'one',business_id:'business',entity_id:'entity',site_label:'A',can_request:true};
+  const item={kind:'ITEM',item_id:'flour',uom_id:'unit',unit:'kg',item_label:'Flour',precision:3};
+  const first={as_of,page:0,next_page:1,complete:false,rows:[item]};
+  const last={as_of,page:1,next_page:null,complete:false,rows:[site]};
+  const calls=[];
+  const response=await purchaseOptions(async input=>{calls.push(input); return input.page ? last : first;});
+  assert.deepEqual(calls,[{},{page:1}]);
+  const valid=(rows,complete=true)=>currentPurchaseSelection({...response,rows,complete},site,[item],[{item_id:'flour',uom_id:'unit'}]);
+  assert.ok(valid(response.rows));
+  for (const change of [{can_request:false},{can_request:undefined},{can_request:'true'},{site_id:'other'},{entity_id:'two'},{business_id:'two'}])
+    assert.equal(valid([item,{...site,...change}]),false);
+  for (const change of [{precision:2},{uom_id:'other'},{unit:'g'},{item_label:'Other'}])
+    assert.equal(valid([site,{...item,...change}]),false);
+  for (const rows of [[site],[item],[site,site,item],[site,item,item]]) assert.equal(valid(rows),false);
+  assert.equal(valid(response.rows,false),false);
+  for (const next_page of [0,2,null,undefined,'1']) await assert.rejects(purchaseOptions(async()=>({...first,next_page})));
+  const signal=new AbortController();
+  await assert.rejects(purchaseOptions(async()=>{signal.abort();return first;},signal.signal));
+});
+if (process.argv.length===2) test('B15 needs both receipt IDs and the stored request state',()=>{
+  const id='11111111-1111-4111-8111-111111111111';
+  const result=extra=>actionResult(op,{status:200,body:{status:'COMMITTED',receipt:{
+    state:'REQUESTED',purchase_request_id:id,command_receipt_id:id,...extra}}});
+  assert.equal(result({}),'ap.saved');
+  for (const extra of [{state:null},{command_receipt_id:'bad'},{purchase_request_id:undefined}])
+    assert.equal(result(extra),null);
 });
 if (process.argv.length===2 && CONSOLE_OPS[op]) {
   test('Site-only buyer submits once and sees the stored quantities on the signed screen', () => {
@@ -109,10 +145,41 @@ def exercise(browser, info, psql):
     expect(form.locator('[role=alert]')).not_to_be_empty()
     assert not writes
     page.fill('#line-0-qty','12.125')
+    form.locator('[type=submit]').click()
+    review=page.locator('.ap-demand-review')
+    expect(review).to_be_visible()
+    expect(review).to_contain_text('Synthetic ONE')
+    expect(review).to_contain_text('12.125')
+    expect(review).to_contain_text('Second delivery')
+    assert not writes
+    check('confirm')
+    review.locator('button').first.click()
+    expect(page.locator('#line-1-qty')).to_have_value('0.5')
+    page.goto(base+'purchase_requests')
+    page.wait_for_selector('#site_id')
+    page.go_back()
+    expect(page.locator('#line-0-qty')).to_have_value('12.125')
+    expect(page.locator('#line-1-description')).to_have_value('Second delivery')
+    expect(page.locator('#reason')).to_have_value('Synthetic purchase')
+    form.locator('[type=submit]').click()
+    submit=review.locator('.ap-buy-send')
+    page.context.set_offline(True)
+    expect(submit).to_be_disabled()
+    page.context.set_offline(False)
+    expect(submit).to_be_enabled()
+    assert not writes
+    # Isolated negative fault on the final options read. No command may follow.
+    page.route(endpoint+'manual_purchase_options',lambda route:route.fulfill(status=403,json={}),times=1)
+    submit.click()
+    expect(page.locator('.ap-purchase [role=alert]')).to_be_visible()
+    assert not writes
+    page.locator('.ap-purchase button.ap-button').click()
+    expect(page.locator('#line-1-description')).to_have_value('Second delivery')
+    form.locator('[type=submit]').click()
     # Lose only the first readback. The retry must not resubmit a committed request.
     page.route(endpoint+'purchase_requests',lambda route:route.fulfill(status=503,json={}),times=1)
     with page.expect_response(endpoint+'record_purchase_request_synthetic') as sent, page.expect_response(endpoint+'purchase_requests') as read:
-        form.locator('[type=submit]').click()
+        submit.evaluate('b=>{b.click();b.click()}')
     assert sent.value.status==200
     body=sent.value.request.post_data_json
     assert body['idempotency_key'] and body['input']['site_id']==info['site']

@@ -15,6 +15,14 @@ const validTime = value => typeof value==='string' && /T.*(Z|[+-]\d\d:\d\d)$/.te
 const report = body => Array.isArray(body?.rows) && typeof body.complete==='boolean' && validTime(body.as_of);
 const decimal = value => value.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
 
+// New request clears the completed attempt, not other sites' unsent work.
+// No picker, permission, receipt or idempotency data survives the reset.
+export function nextPurchaseDraft(state) {
+  const drafts=new Map(state.drafts);
+  drafts.delete(state.site);
+  return {tenant:state.tenant,lines:[{}],drafts};
+}
+
 // A write can finish after navigation. Only the affected readback can be stale.
 export function invalidatePurchaseResults(cache,tenant,site) {
   for (const [key,entry] of cache)
@@ -60,11 +68,52 @@ export function productFinder({el,t,latinDigits},select,quantity,codes) {
   return panel;
 }
 
+// Each response is a separate server decision. A site and its items can be
+// on different pages. Never grant a write from a truncated or looping list.
+export async function purchaseOptions(fetchPage,signal) {
+  const rows=[];
+  let as_of;
+  for (let page=0;page<50;page++) {
+    if (signal?.aborted) throw Error();
+    const body=await fetchPage(page?{page}:{});
+    if (signal?.aborted || !report(body) || body.page!==page ||
+        body.complete!==(page===0 && body.next_page===null) || body.rows.length>400) throw Error();
+    as_of ??= body.as_of;
+    rows.push(...body.rows);
+    if (body.next_page===null) return {rows,as_of,complete:true};
+    if (body.next_page!==page+1 || !body.rows.length) throw Error();
+  }
+  throw Error();
+}
+
+// Use only the server's scoped write decision, never the presence of a readable site.
+export function currentPurchaseSelection(body,site,goods,lines) {
+  if (!report(body) || !body.complete || site?.can_request!==true || !lines.length) return false;
+  const matches=body.rows.filter(row=>row?.kind==='SITE' && row.site_id===site.site_id);
+  if (matches.length!==1 || matches[0].can_request!==true || matches[0].business_id!==site.business_id ||
+      matches[0].entity_id!==site.entity_id || matches[0].site_label!==site.site_label) return false;
+  return lines.every(line=>{
+    const before=goods.find(g=>g.item_id===line.item_id && g.uom_id===line.uom_id);
+    const items=body.rows.filter(row=>row?.kind==='ITEM' && row.item_id===line.item_id);
+    return before && items.length===1 && ['uom_id','unit','item_label','precision'].every(k=>items[0][k]===before[k]);
+  });
+}
+
 export function purchasePage(ctx) {
   const {el,t,info,num,ws,r,bar,place,catalog,marker,read,post,current,draw,chip,asOfRow,uuid,
     displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
   const key=[ws.tenant_id,ws.scope_id,r.business,r.site,r.op].join('/');
-  const state=cache.get(key) ?? {lines:[{}],tenant:ws.tenant_id,list:r.op!==requestOp};
+  const previous=cache.get(key);
+  // Keep only this form's editable draft on re-entry. Picker and readback data
+  // must be acquired again. Never create another attempt during a pending send.
+  const stale=previous?.signal?.aborted && !previous.busy;
+  const state=stale && previous.done
+    ? {...previous,at:null,loading:false,error:null,rows:null}
+    : stale
+    ? {lines:previous.lines,when:previous.when,reason:previous.reason,site:previous.site,
+       tenant:ws.tenant_id,list:previous.list,drafts:previous.drafts}
+    : previous ?? {lines:[{}],tenant:ws.tenant_id,list:r.op!==requestOp};
+  state.signal=ctx.signal;
   cache.set(key,state);
   const active=()=>current() && cache.get(key)===state;
   const writing=r.op===requestOp;
@@ -76,13 +125,15 @@ export function purchasePage(ctx) {
   if (!synthetic(marker,ws) || ![optionsOp,resultsOp].every(op=>catalog?.ops?.[op]?.kind==='read' &&
       catalog.ops[op].outcome==='SUPPORTED') || (writing && !permitted())) return wrap(chip('BUILT'),t('ap.buyOff'));
   const site=()=>state.places?.find(x=>x.site_id===state.site);
+  const writable=()=>site()?.can_request===true;
+  const loadOptions=()=>purchaseOptions(input=>read(ws,optionsOp,input,undefined,ctx.signal),ctx.signal);
   const refresh=async()=>{
     if (!active() || state.loading || state.busy) return;
     state.loading=true;
     state.error=null;
     try {
-      const result=state.done || (!writing && site());
-      const body=await read(ws,result?resultsOp:optionsOp,result?{site_id:state.site}:{});
+      const result=(state.done && site()) || (!writing && site());
+      const body=result ? await read(ws,resultsOp,{site_id:state.site},undefined,ctx.signal) : await loadOptions();
       if (!report(body)) throw Error();
       state.at=new Date(body.as_of);
       state.partial=!body.complete;
@@ -99,7 +150,9 @@ export function purchasePage(ctx) {
           uuid.test(x.business_id) && (!r.business || x.business_id===r.business) && (!r.site || x.site_id===r.site));
         state.goods=body.rows.filter(x=>x?.kind==='ITEM' && uuid.test(x.item_id) && uuid.test(x.uom_id) &&
           Number.isInteger(x.precision) && x.precision>=0 && unitName(x.unit));
-        if (!site()) state.site='';
+        if (new Set(state.places.map(x=>x.site_id)).size!==state.places.length ||
+            new Set(state.goods.map(x=>x.item_id)).size!==state.goods.length) throw Error();
+        if (writing && r.site && !state.site && state.places.length===1) state.site=state.places[0].site_id;
       }
     } catch (e) { state.error=e?.failure?.failed===403?'ap.denied':'ws.err.unavailable'; }
     state.loading=false;
@@ -107,12 +160,16 @@ export function purchasePage(ctx) {
   };
   const reload=()=>{ void refresh(); draw(); };
   if (!state.at && !state.error && !state.loading) void refresh();
-  if (state.busy || state.loading) return wrap(el('p',{role:'status',text:t('ap.loading')}));
-  const proof=state.done ? info([state.receipt.purchase_request_id,state.receipt.command_receipt_id].join(' · ')) : null;
+  if (state.busy || state.loading || state.checking) return wrap(el('p',{role:'status',text:t('ap.loading')}));
+  const proof=state.done && state.error!=='ap.denied' ? info([state.receipt.purchase_request_id,state.receipt.command_receipt_id].join(' · ')) : null;
   if (state.error) return wrap(state.done?t('ap.buyWait'):null,proof,
     el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload));
   const head=[asOfRow(state.at,reload),state.partial?el('p',{text:t('ap.list.bound')}):null];
-  const again=button(writing?'ap.buyNew':'ap.site',()=>{ cache.delete(key); draw(); });
+  const again=button(writing?'ap.buyNew':'ap.site',()=>{
+    if (writing) cache.set(key,nextPurchaseDraft(state));
+    else cache.delete(key);
+    draw();
+  });
   if (state.rows) {
     const matches=state.done ? state.rows.filter(row=>row.purchase_request_id===state.receipt.purchase_request_id &&
       Date.parse(row.needed_at)===Date.parse(state.input.needed_at) && row.lines.length===state.input.lines.length &&
@@ -120,6 +177,7 @@ export function purchasePage(ctx) {
         const sent=state.input.lines[i];
         return line.item_id===sent.item_id && line.uom_id===sent.uom_id && decimal(line.quantity)===sent.qty;
       })) : state.rows;
+    if (state.done && matches.length!==1) return wrap(...head,t('ap.buyWait'),proof);
     const cards=matches.map(row=>el('article',{className:'ap-card ap-buy-result'},
       el('strong',{text:t('ap.buyRequested')+' · '+displayName(site().site_label)}),
       el('span',{text:t('ws.field.needed_at')+' · '+stamp(row.needed_at)+' · '+t('ap.dhaka')}),
@@ -135,8 +193,25 @@ export function purchasePage(ctx) {
       selected:selected===value(row),text:num(i+1)+' · '+title(row)})));
   if (!state.places.length || (writing && !state.goods.length)) return wrap(...head,t('ap.empty'));
   const location=field('site_id',t('ap.site'),select('site_id',state.places,state.site,x=>x.site_id,
-    x=>displayName(x.site_label),id=>{state.site=id; if (!writing && id) reload();}));
+    x=>displayName(x.site_label),id=>{
+      if (!writing) {
+        state.site=id;
+        if (id) reload();
+        return;
+      }
+      if (id===state.site) return;
+      const drafts=state.drafts ??= new Map();
+      if (state.site) drafts.set(state.site,{lines:state.lines,when:state.when,reason:state.reason});
+      Object.assign(state,{site:id,refused:null,lines:[{}],when:'',reason:''},drafts.get(id));
+      draw();
+    }));
   if (!writing) return wrap(...head,location);
+  if (!state.site) return wrap(...head,el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},location));
+  if (!writable()) return wrap(...head,location,
+    chip(site()?.can_request===false?'READ_ONLY':'VERIFICATION_FAILED'),
+    el('p',{role:'alert',text:t(!site()?'ap.buy.omitted':site().can_request===false?'ap.noMasterWrite':'ap.mstate.VERIFICATION_FAILED')}));
+
+  if (!groups) return wrap(chip('VERIFICATION_FAILED'),t('ws.err.unavailable'));
   const boxes=groups.map(k=>el('fieldset',{},el('legend',{text:t('ux.formGroup.'+k)})));
   boxes[0].append(location);
   const needed=el('input',{type:'datetime-local',id:'needed_at',required:true,value:state.when??'',
@@ -171,27 +246,73 @@ export function purchasePage(ctx) {
   });
   if (state.lines.length<1000) boxes[1].append(button('ap.addItem',()=>{state.lines.push({});draw();}));
   const warning=el('p',{role:'alert',text:state.refused?t(state.refused):''});
-  const submit=el('button',{className:'ap-button',type:'submit',text:t('ap.buyNew'),disabled:options.offline?.()});
+  // The summary is a local review of entered lines. Only an explicit, fresh
+  // confirmation may invoke the native command. Never infer a supplier.
+  const submit=el('button',{className:'ap-button',type:'submit',text:t('ap.buy.review'),disabled:options.offline?.()});
   const form=el('form',{className:'ap-form'},boxes.filter(x=>x.children.length>1),warning,submit);
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();
-    if (!active() || !form.isConnected || !permitted() || state.loading || state.busy || state.done || options.offline?.()) return;
+  const sync=()=>{
+    const denied=!writable();
+    submit.disabled=!!options.offline?.() || !!denied;
+    warning.textContent=denied?t('ap.noMasterWrite'):options.offline?.()?t('ws.offline'):state.refused?t(state.refused):'';
+  };
+  sync();
+  form.addEventListener('connectivity',sync);
+  const payload=()=>{
     const target=site(), when=dhakaInstant(needed.value);
-    const fail=k=>{warning.textContent=t(k);};
-    if (!target || !when || when<=state.at || !reason.value.trim()) return fail('ws.err.invalid_request');
+    const fail=(key,node,params)=>{
+      warning.textContent=t(key,params);
+      node.focus();
+      node.setAttribute('aria-invalid','true');
+      node.addEventListener('input',()=>node.removeAttribute('aria-invalid'),{once:true});
+      return null;
+    };
+    if (!target || !writable()) return fail('ap.choose',location.querySelector('select'));
+    if (!when || when<=state.at) return fail('ap.buy.when',needed);
+    if (!reason.value.trim()) return fail('ws.err.invalid_request',reason);
     const lines=[];
-    for (const line of state.lines) {
+    for (const [i,line] of state.lines.entries()) {
       const item=product(line);
-      if (!item || !line.description?.trim()) return fail('ws.err.invalid_request');
-      if (!validRequestQuantity(line.qty)) return fail('ap.qtyRule');
-      if (!validRequestQuantity(line.qty,item.precision)) {
-        warning.textContent=t('ap.unitScale',{n:item.precision});
-        return;
-      }
-      lines.push({line_no:lines.length+1,item_id:item.item_id,uom_id:item.uom_id,qty:line.qty,description:line.description.trim()});
+      const control=key=>form.querySelector('#line-'+i+'-'+key);
+      if (!item) return fail('ap.choose',control('item'));
+      if (!line.description?.trim()) return fail('ap.descRule',control('description'));
+      if (!validRequestQuantity(line.qty)) return fail('ap.qtyRule',control('qty'));
+      if (!validRequestQuantity(line.qty,item.precision)) return fail('ap.unitScale',control('qty'),{n:item.precision});
+      lines.push({line_no:i+1,item_id:item.item_id,uom_id:item.uom_id,qty:line.qty,description:line.description.trim()});
     }
-    const input={entity_id:target.entity_id,site_id:target.site_id,reason:reason.value.trim(),needed_at:when.toISOString(),lines};
-    state.input=input;
+    return {entity_id:target.entity_id,site_id:target.site_id,reason:reason.value.trim(),needed_at:when.toISOString(),lines};
+  };
+  const canSend=()=>active() && permitted() && !ctx.signal?.aborted && !state.loading && !state.checking && !state.busy && !state.done && !options.offline?.();
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if (!canSend() || !form.isConnected) return;
+    const input=payload();
+    if (!input) return;
+    state.review=JSON.stringify(input);
+    draw();
+  });
+  if (!state.review) return wrap(...head,form);
+  const input=payload();
+  if (!input || JSON.stringify(input)!==state.review) {
+    delete state.review;
+    return wrap(...head,form);
+  }
+  const back=button('ap.buy.change',()=>{delete state.review;draw();});
+  const send=button('ap.buy.send',async()=>{
+    if (!canSend() || !writable() || !send.isConnected || send.disabled) return;
+    send.disabled=true;
+    delete state.review;
+    state.checking=true;
+    draw();
+    let fresh;
+    try { fresh=await loadOptions(); }
+    catch (error) { state.error=error?.failure?.failed===403?'ap.denied':'ws.err.unavailable'; }
+    state.checking=false;
+    if (!active() || ctx.signal?.aborted) return;
+    if (!canSend() || !currentPurchaseSelection(fresh,site(),state.goods,input.lines)) {
+      state.error ??= options.offline?.()?'ws.offline':'ap.buy.recheck';
+      draw();
+      return;
+    }
     const pending=sendAttempt(state,post,requestOp,ws,input,attempts);
     draw();
     const reply=await pending;
@@ -199,14 +320,33 @@ export function purchasePage(ctx) {
       state.receipt=reply.body.receipt;
       state.at=null;
       state.lines=[];
-      state.input={needed_at:input.needed_at,lines:lines.map(({item_id,uom_id,qty})=>({item_id,uom_id,qty}))};
+      state.input={needed_at:input.needed_at,lines:input.lines.map(({item_id,uom_id,qty})=>({item_id,uom_id,qty}))};
       delete state.reason;
+      state.drafts?.delete(input.site_id);
       invalidatePurchaseResults(cache,ws.tenant_id,input.site_id);
     } else {
       state.done=false;
+      if ([401,403].includes(reply?.status)) state.error='ap.denied';
       state.refused=reply?.status===403?'ap.denied':reply?.status===422?'ws.err.invalid_request':'ws.err.unavailable';
     }
     if (active() || (state.done && ctx.purchaseOpen())) draw();
   });
-  return wrap(chip('LIVE'),...head,form);
+  send.classList.add('ap-buy-send');
+  const review=el('section',{className:'ap-card ap-demand-review',tabindex:'-1'},
+    el('h3',{text:t('ap.buy.review')}),
+    el('strong',{text:displayName(site().site_label)}),
+    el('span',{text:stamp(input.needed_at)+' · '+t('ap.dhaka')}),
+    el('p',{text:input.reason}),
+    state.lines.map((line,i)=>el('div',{className:'ap-buy-summary'},
+      el('strong',{text:num(i+1)+' · '+displayName(product(line).item_label)}),
+      el('span',{text:ctx.digits(line.qty)+' '+unitName(product(line).unit)}),
+      el('small',{text:line.description}))),
+    el('p',{className:'ap-note',text:t('ap.buy.scope')}),warning,back,send);
+  review.addEventListener('connectivity',()=>{
+    send.disabled=!!options.offline?.();
+    warning.textContent=send.disabled?t('ws.offline'):'';
+  });
+  send.disabled=!!options.offline?.();
+  queueMicrotask(()=>{ if (review.isConnected) review.focus(); });
+  return wrap(review);
 }

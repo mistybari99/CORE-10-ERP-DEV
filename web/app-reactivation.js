@@ -1,14 +1,8 @@
 import {sendAttempt,synthetic} from './app-actions.js';
 
-export const reactivationRead='business_reactivation',reactivationWrite='set_business_reactivation';
+import {reactivationRead,reactivationReady,reactivationWrite} from './app-actions.js';
+export {reactivationRead,reactivationReady,reactivationWrite};
 const modes=['REFUSE','SUPERSEDE'];
-
-export function reactivationReady(catalog) {
-  const command=catalog?.ops?.[reactivationWrite];
-  return command?.kind==='command' && command.action==='ConfigureBusinessReactivation' && command.outcome==='SUPPORTED' &&
-    catalog.screens?.reactivation?.ops?.includes(reactivationWrite) &&
-    [reactivationRead,'my_authority'].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED');
-}
 
 export function matchesSetting(row,receipt,input) {
   return !!receipt?.setting_id && row?.setting_id===receipt.setting_id && row.business_id===input.business_id &&

@@ -19,8 +19,17 @@ if (!consoleMode) {
   night?.addEventListener?.('change',sync);
 }
 let workspaceMount = null, workspaceSession = null;
+// Start only public static resources once the server confirms a workspace.
+// The app takes these promises on mount. Neither permissions nor API results are prefetched.
+let earlyAssets;
 const workspaceScreens = {
-  connect(next) { workspaceSession = next; workspaceMount?.connect(next); },
+  connect(next) {
+    workspaceSession = next;
+    if (next && !consoleMode && !workspaceMount) {
+      earlyAssets ??= staticAssets().catch(()=>null);
+    }
+    workspaceMount?.connect(next);
+  },
   setProfile(id) { return workspaceMount?.setProfile(id); },
 };
 // Public language assets only. Keep the JSON path for older browsers.
@@ -31,35 +40,44 @@ function deadline() {
   setTimeout(()=>controller.abort(),20000);
   return controller.signal;
 }
-async function labels() {
+async function unpack(payload) {
+  const bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).json();
+}
+async function staticAssets() {
   const signal=deadline();
   try {
     if (typeof DecompressionStream==='function') {
       const packed=await fetch('/app-text.js',{signal});
       if (packed.ok) {
         const text=await packed.text();
-        const payload=text.match(/export default '([A-Za-z0-9+/=]+)';/);
-        if (payload) {
-          const bytes=Uint8Array.from(atob(payload[1]),c=>c.charCodeAt(0));
-          const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-          return await new Response(stream).json();
-        }
+        const labels=text.match(/export default '([A-Za-z0-9+/=]+)';/);
+        const layout=text.match(/export const layout='([A-Za-z0-9+/=]+)';/);
+        if (labels && layout) return await Promise.all([unpack(labels[1]),unpack(layout[1])]);
       }
     }
   } catch (error) {
     if (signal.aborted) throw error;
-    // One fallback to the original sources within the same deadline.
   }
-  return Promise.all(['/app-locales.json','/workspace-locales.json'].map(async url=>{
-    const res=await fetch(url,{signal});
+  // One fallback within the same deadline. Missing layouts leave lists readable.
+  const get=async url=>{
+    const res=await fetch(url,{signal,cache:'no-store'});
     if (!res.ok) throw Error('locale');
     return res.json();
-  }));
+  };
+  return Promise.all([Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]),
+    get('/preview-registry.json').catch(()=>null)]);
 }
 const mountFrontEnd = m => {
   workspaceMount = consoleMode ? m.mountWorkspace(document.querySelector('#workspace'))
     : m.mountApp(document.querySelector('#app'), {
-      labels, loadingText:()=>lang.t('loading'),
+      staticAssets() {
+        const pending=earlyAssets;
+        earlyAssets=null;
+        return pending ?? staticAssets();
+      },
+      loadingText:()=>lang.t('loading'),
       languagePicker() {
         const picker = selector.cloneNode(true);
         picker.id = 'ap-form-language';

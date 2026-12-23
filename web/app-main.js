@@ -1,10 +1,10 @@
-import {reactivationPage,reactivationRead,reactivationWrite,reactivationReady} from './app-reactivation.js';
+import {reactivationRead,reactivationReady,reactivationWrite} from './app-actions.js';
 // Match routes without downloading the report and simulation editors.
 const scenarioRead='scenario_runs',scenarioWrite='run_scenario';
 const impactRead='impact_previews',impactWrite='create_impact_preview';
 const trackingRead='tracking_versions',trackingWrite='enable_tracking_synthetic';
 const projectionRead='read_scoped_projection',projectionWrite='refresh_projection',reportWrite='publish_report',metricWrite='publish_metric_definition';
-import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.js';
+import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -14,8 +14,8 @@ import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
-import {activationPage,activationRead,activationWrite,activationReady} from './app-activation.js';
-import {placesRead,stageRead,stageWrite,stageReady,artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
+import {activationRead,activationReady,activationWrite} from './app-actions.js';
+import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchasePage,purchaseReady,requestOp,optionsOp,resultsOp} from './app-buying.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
@@ -767,8 +767,9 @@ export function mountApp(root, options = {}) {
         return await r.json();
       } finally { clearTimeout(timer); }
     };
-    const labels=options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]);
-    const [[app,ws],preview]=await Promise.all([labels,get('/preview-registry.json').catch(()=>null)]);
+    const [[app,ws],preview]=await (options.staticAssets?.() ?? Promise.all([
+      options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]),
+      get('/preview-registry.json').catch(()=>null)]));
     registry = preview;
     actionNames = new Set([...Object.keys(preview?.commands ?? {}), ...Object.values(preview?.operations ?? {}).map(x => x.action)]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
@@ -1275,7 +1276,8 @@ export function mountApp(root, options = {}) {
     const counts=()=>[
       kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
       kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' })];
-    const slots=['ap.kpi.reviews','ap.kpi.requests'].map(key=>el('div',{className:'ap-kpi',role:'status'},t(key),' ',t('ap.loading')));
+    const slots=['ap.kpi.reviews','ap.kpi.requests'].map(key=>el('div',{className:'ap-kpi ap-count-wait',role:'status'},
+      el('span',{className:'ap-kpi-label',text:t(key)}),el('span',{className:'ap-kpi-note',text:t('ap.loading')})));
     if (f.reviews.kind==='pending') {
       data.updateCounts=()=>{
         if (!slots[0].replaceWith) { draw(); return; }
@@ -1852,7 +1854,9 @@ export function mountApp(root, options = {}) {
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
       else destination.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
-          el('span', { className: 'ap-row-name', text: op===activationWrite ? opLabel(op) : label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }), chip(opState(catalog, op)))))));
+          el('span', { className: 'ap-row-name', text: op===activationWrite ? opLabel(op) : label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }),
+          [requestOp,resultsOp].includes(op) && opState(catalog,op)==='LIVE'
+            ? el('span',{className:'ap-kpi-note',text:t('ap.work.open')}) : chip(opState(catalog, op)))))));
     }
     const designs = designsFor(row.id).filter(action => !bound.has(action));
     if (planned && designs.length) page.push(el('ul',{className:'ap-rows'},
@@ -2248,6 +2252,12 @@ export function mountApp(root, options = {}) {
       if (r.op==='parties' && r.screen==='B11' && activeSuppliers([row]).length && publicName(row.name)) {
         // Demand has no supplier field. Pass the reference only to held
         // supplier pickers, never as qualification or authority to order.
+        const demand=purchaseReady(catalog) ? requestOp : 'b04_record_purchase_request';
+        if (opState(catalog,demand)) page.push(el('div',{className:'ap-card ap-supplier-demand'},
+          el('p',{text:t('ap.buy.scope')}),
+          link({...r,hub:'BUYING',screen:'B15',op:demand,record:undefined},'ap-row',
+            el('span',{className:'ap-row-name',text:t('ap.screen.B15')}),
+            demand===requestOp ? el('span',{text:t('ap.work.open')}) : chip('BUILT_HELD'))));
         const steps=[['B11','b04_approve_supplier_qualification'],['B16','b04_publish_rfq'],
           ['B16','b04_record_supplier_quote'],['B17','b04_authorize_purchase'],['B19','b04_match_supplier_invoice']];
         const links=steps.filter(([,op])=>opState(catalog,op)==='BUILT').map(([screen,op])=>
@@ -2601,7 +2611,7 @@ export function mountApp(root, options = {}) {
       optional('expiry_date','ap.expiryDay',validExpiry,'ap.badExpiry',{maxlength:10,placeholder:t('ap.dateHint')})];
   }
 
-  function purchaseLines(b, id, name) {
+  function purchaseLines(b, id, name, draft) {
     const receiving = name !== 'lines';
     const valid = receiving ? validReceiptQuantity : validRequestQuantity;
     const title = !receiving ? 'ap.requestItems' : name === 'receipt_lines' ? 'ap.receivePurchase' : 'ap.receiveTransfer';
@@ -2621,7 +2631,7 @@ export function mountApp(root, options = {}) {
           line.querySelector('.ap-line-remove').disabled = list.children.length === 1;
         });
       };
-      const appendLine = () => {
+      const appendLine = (saved) => {
         const key = id+'-'+(++serial);
         const field = (name,input) => {
           input.id = key+'-'+name;
@@ -2664,19 +2674,44 @@ export function mountApp(root, options = {}) {
           el('div',{className:'ap-field-title'},t('ws.field.base_unit'),unit,info('uom_id')),
           field('qty',qty),warning,receiving ? null : [field('description',description),descWarning],
           name === 'receipt_lines' ? lotFields(key,product) : null, remove);
-        remove.onclick = () => { line.remove(); refresh(); add.focus(); };
+        const remember=()=>{
+          if (!draft || !host.isConnected) return;
+          draft.lines=Array.from(list.children,row=>row.readDraft());
+        };
+        if (draft) {
+          line.readDraft=()=>({
+            item:product.value, unit:items.find(x=>x.id===product.value)?.base_uom_id,
+            qty:latinDigits(qty.value),description:description.value
+          });
+          line.addEventListener('input',remember);
+          line.addEventListener('change',remember);
+          if (saved) {
+            // Restore only an unambiguous match in the new authorized picker.
+            if (!saved.item || items.filter(x=>x.id===saved.item && x.base_uom_id===saved.unit).length===1) {
+              product.value=saved.item;
+              qty.value=saved.qty;
+              description.value=saved.description;
+              product.onchange();
+              if (description.value) description.oninput();
+            } else line.append(el('small',{role:'alert',text:t('ap.itemFlow.noMatch')}));
+          }
+        }
+        remove.onclick = () => { line.remove(); refresh(); remember(); add.focus(); };
         list.append(line);
-        refresh();
-        if (serial > 1) product.focus();
+        if (!saved) {
+          refresh();
+          if (serial > 1) { remember(); product.focus(); }
+        }
       };
-      add.onclick = appendLine;
-      appendLine();
+      add.onclick = ()=>appendLine();
+      if (draft?.lines?.length) { draft.lines.forEach(appendLine); refresh(); }
+      else appendLine();
       return el('div',{},el('div',{className:'ap-field-title'},el('strong',{text:t(title)}),info(name)),list,add);
     });
     return host;
   }
 
-  function previewField([name, type, group], b, index, site, screen, command, record) {
+  function previewField([name, type, group], b, index, site, screen, command, record, draft) {
     const production = ['PB1','PB2','PB3'].includes(screen);
     const source = production && name === 'output_item_id' ? 'items'
       : screen === 'PB6' && name === 'customer_id' ? 'parties' : null;
@@ -2685,7 +2720,7 @@ export function mountApp(root, options = {}) {
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
     if (type === 'array' && group === 1) {
-      if (command === 'RecordPurchaseRequest' && name === 'lines') return purchaseLines(b,id,name);
+      if (command === 'RecordPurchaseRequest' && name === 'lines') return purchaseLines(b,id,name,draft);
       if ((command === 'RecordReceiptEvidence' && name === 'receipt_lines') ||
           (command === 'ConfirmReceipt' && name === 'received_lines'))
         return el('div',{className:'ap-field'},el('p',{className:'ap-note',text:t('ap.receiveNote')}),purchaseLines(b,id,name));
@@ -2702,7 +2737,7 @@ export function mountApp(root, options = {}) {
     const picker = /^(uuid|select|choice|bool|boolean|key|array|list|object|structured|hash|values|confirm)/.test(type)
       || /(_ids?|_refs?|_key|_hash|_digest)$/.test(name);
     if (picker) {
-      const options = type === 'boolean' ? [{id:'yes',name:t('ws.yes')},{id:'no',name:t('ws.no')}] : name === 'business_id' && b?.id ? [b] : name === 'site_id' ? b?.sites ?? [] : [];
+      const options = type === 'boolean' ? [{id:'yes',name:t('ws.yes')},{id:'no',name:t('ws.no')}] : name === 'business_id' && b?.id ? [b] : name === 'site_id' ? (b?.sites ?? []).filter(s=>!draft || !site || s.id===site) : [];
       control = el('select', { ...attrs, disabled: group === 0 || !options.length },
         el('option', { value: '', text: t(options.length ? 'ap.choose' : 'ap.noPicker') }),
         options.map(x => el('option', { value: x.id, text: displayName(x.name) })));
@@ -2723,9 +2758,22 @@ export function mountApp(root, options = {}) {
         }
       }
     } else {
-      const kind = profile === 'BN' ? 'text' : type === 'date' ? 'date' : ['instant','date-time','start'].includes(type) ? 'datetime-local' : 'text';
+      const kind = draft && type==='date-time' ? 'datetime-local' : profile === 'BN' ? 'text' : type === 'date' ? 'date' : ['instant','date-time','start'].includes(type) ? 'datetime-local' : 'text';
       control = el('input', { ...attrs, type: kind, inputmode: ['int','integer','decimal'].includes(type) ? 'decimal' : 'text',
         readOnly: group === 0 });
+    }
+    if (draft && name==='site_id') {
+      control.value=draft.site_id;
+      if (site) control.disabled=true;
+      else control.addEventListener('change',()=>{
+        if (control.isConnected) draft.selectSite(control.value);
+      });
+    }
+    if (draft && ['needed_at','reason'].includes(name) && !control.disabled) {
+      if (draft[name]) control.value=draft[name];
+      const remember=()=>{ if (control.isConnected) draft[name]=control.value; };
+      control.addEventListener('input',remember);
+      control.addEventListener('change',remember);
     }
     return el('div', { className: 'ap-field' }, el('div', { className: 'ap-field-title' },
       el('label', { for: id, text: title }), info(label('ux.infoText.' + name, label('ws.hint.' + name, title)) + ' · ' + name)), control,
@@ -2959,7 +3007,11 @@ export function mountApp(root, options = {}) {
   function settingsPage(r, ws, catalog, bar) {
     const form = el('form',{ className:'ap-form' });
     const result = el('div',{ className:'ap-note',role:'status',text:t('ap.loading') });
-    const keys = catalog.configuration_settings ?? [];
+    const keys = catalog.configuration_settings;
+    const sheet=content=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,content))];
+    if (!Array.isArray(keys) || keys.some(k=>typeof k!=='string' || !k || k.trim()!==k) ||
+        new Set(keys).size!==keys.length) return sheet(failNote({failed:200},true));
+    if (!keys.length) return sheet(el('p',{className:'ap-note',role:'status',text:t('ap.empty')}));
     const key = el('select',{ id:'ap-setting',required:true },el('option',{value:'',text:t('ap.choose')}),
       keys.map((k,i) => el('option',{ value:k,text:label('ap.setting.'+k,t('ws.field.setting_key')+' '+num(i+1)) })));
     const context = el('p');
@@ -3062,7 +3114,7 @@ export function mountApp(root, options = {}) {
       } catch (e) { if (serial === request) result.replaceChildren(e.failure ? failNote(e.failure) : t('ws.err.unavailable')); }
       finally { if (serial === request) { busy = false; enable(); } }
     };
-    return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];
+    return sheet(form);
   }
 
   // The connector's APPROVED rows are scoped to the caller and exclude consumed requests.
@@ -3246,6 +3298,8 @@ export function mountApp(root, options = {}) {
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     if (b && [activationRead,activationWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const activationPage=editors.get('activation')?.activationPage;
+      if (!activationPage) return loadEditor(r,bar,'activation',()=>import('./app-activation.js'));
       return activationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         activationOpen:()=>owner===data && [activationRead,activationWrite].includes(parseRoute(location.hash).op),
@@ -3255,6 +3309,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && ([placesRead,intentRead,intentWrite,stageRead,stageWrite].includes(r.op) || evidencePair(r.op))) {
       const ws=b.workspace, owner=data;
+      const evidencePage=editors.get('evidence')?.evidencePage;
+      if (!evidencePage) return loadEditor(r,bar,'evidence',()=>import('./app-evidence.js'));
       return evidencePage({el,t,info,ws,r,place,bar,entity:data.parents.get(ws.tenant_id+'/'+r.business),historyOpen:(op=intentRead)=>data===owner && parseRoute(location.hash).op===op,cache:data.evidence ??= new Map(),read,
         post:(op,body)=>session.post(op,body),draw,active:()=>data===owner && routeHash(parseRoute(location.hash))===routeHash(r),
         chip,marker:data.markers.get(ws.tenant_id),catalog,options,asOfRow,uuid:UUID,displayName,
@@ -3269,13 +3325,15 @@ export function mountApp(root, options = {}) {
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
         digits:value=>profile==='BN'?value.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):value,
         purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
-        attempts,groups:registry.groups,options,cache:data.purchases ??= new Map()});
+        attempts,groups:registry?.groups,signal:routeReads.signal,options,cache:data.purchases ??= new Map()});
     }
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (b && [reactivationRead,reactivationWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const reactivationPage=editors.get('reactivation')?.reactivationPage;
+      if (!reactivationPage) return loadEditor(r,bar,'reactivation',()=>import('./app-reactivation.js'));
       return reactivationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         readOpen:()=>owner===data && parseRoute(location.hash).op===reactivationRead,
@@ -3305,6 +3363,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && [subjectRead,subjectWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const subjectPage=editors.get('subjects')?.subjectPage;
+      if (!subjectPage) return loadEditor(r,bar,'subjects',()=>import('./app-subjects.js'));
       return subjectPage({ws,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         listOpen:()=>owner===data && parseRoute(location.hash).op===subjectRead,
@@ -3347,8 +3407,29 @@ export function mountApp(root, options = {}) {
         el('button',{className:'ap-button ap-held-control',type:'button',disabled:true,text:title+' · '+t('ws.outcome.HELD')}),
         el('p',{text:label('ws.hold.'+meta.reason,t('ws.holdUnnamed'))})) : null,
       fields.length ? null : el('p', { text: t('ap.noLayout') }));
+    let draft;
+    if (b && r.op==='b04_record_purchase_request' && state==='BUILT') {
+      // No local storage. A new session, reload or workspace refresh drops this held draft.
+      const drafts=data.demandDrafts ??= new Map();
+      const key=JSON.stringify([b.workspace.tenant_id,b.workspace.scope_id,r.business,r.site]);
+      if (!drafts.has(key)) drafts.set(key,{selected:r.site ?? '',bySite:new Map()});
+      const scope=drafts.get(key);
+      const selected=scope.selected;
+      if (!scope.bySite.has(selected)) scope.bySite.set(selected,{
+        site_id:selected,
+        selectSite(id) {
+          if (r.site || (id && !b.sites?.some(s=>s.id===id))) return;
+          scope.selected=id;
+          draw();
+          document.getElementById('ap-field-0')?.focus();
+        }
+      });
+      draft=scope.bySite.get(selected);
+      if (options.languagePicker) bar.append(options.languagePicker());
+      form.append(el('p',{className:'ap-note',text:t('ap.buy.draft')}));
+    }
     for (const [i, key] of (registry?.groups ?? []).entries()) {
-      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command, r.record)] : []);
+      const inputs = fields.flatMap((f, j) => f[2] === i ? [previewField(f, b, j, r.site, r.screen, command, r.record, draft)] : []);
       form.append(el('fieldset', {}, el('legend', { text: t('ux.formGroup.' + key) }),
         i === 0 ? el('p', { text: place }) : null, inputs.length ? inputs : i ? el('small', { text: t('ap.noneFields') }) : null));
     }
@@ -3449,7 +3530,7 @@ export function mountApp(root, options = {}) {
   const connectivity = () => {
     root.querySelector?.('.ap-sheet .ap-publication-form')?.dispatchEvent(new Event('connectivity'));
     root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
-    for (const panel of root.querySelectorAll?.('.ap-support,.ap-work-index') ?? []) panel.dispatchEvent(new Event('connectivity'));
+    for (const panel of root.querySelectorAll?.('.ap-support,.ap-work-index,.ap-purchase form,.ap-demand-review') ?? []) panel.dispatchEvent(new Event('connectivity'));
   };
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);

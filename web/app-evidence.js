@@ -1,36 +1,9 @@
 // A file stays on the device when opening an intent. Only its SHA-256 goes to the writer.
 import {sendAttempt,synthetic} from './app-actions.js';
 
-export const placesRead='evidence_places';
-const hasPlaces=catalog=>catalog?.ops?.[placesRead]?.kind==='read' && catalog.ops[placesRead].outcome==='SUPPORTED';
-export const intentRead='evidence_intents', intentWrite='open_evidence_intent';
-export function intentReady(catalog) {
-  const write=catalog?.ops?.[intentWrite], read=catalog?.ops?.[intentRead];
-  return write?.kind==='command' && write.action==='OpenEvidenceIntent' && write.outcome==='SUPPORTED' &&
-    read?.kind==='read' && read.outcome==='SUPPORTED' && catalog.screens?.evidence?.ops?.includes(intentWrite) &&
-    catalog.ops.my_authority?.kind==='read' && catalog.ops.my_authority.outcome==='SUPPORTED' &&
-    catalog.screens.evidence.authority?.includes('OpenEvidenceIntent');
-}
-export const stageRead='opening_staging',stageWrite='stage_opening_r1';
-export function stageReady(catalog) {
-  const command=catalog?.ops?.[stageWrite],screen=catalog?.screens?.[stageRead];
-  return command?.kind==='command' && command.outcome==='SUPPORTED' && command.action==='StageOpeningR1' &&
-    screen?.ops?.includes(stageWrite) && screen.authority?.includes('StageOpeningR1') &&
-    [stageRead,'my_authority'].every(name=>catalog.ops[name]?.kind==='read' && catalog.ops[name].outcome==='SUPPORTED');
-}
-export const evidencePairs=[
-  {list:'opening_evidence',write:'register_opening_source_evidence',action:'RegisterOpeningSourceEvidence',
-    kind:'OPENING_IMPORT',document:'OPENING_SOURCE_DOCUMENT'},
-  {list:'rule_evidence',write:'register_rule_definition_evidence',action:'RegisterRuleDefinitionEvidence',
-    kind:'RULE_DEFINITION',document:'RULE_DEFINITION_DOCUMENT'}
-];
-export const evidencePair=op=>evidencePairs.find(x=>x.list===op || x.write===op);
-export function artifactReady(catalog,pair) {
-  const command=catalog?.ops?.[pair.write], screen=catalog?.screens?.[pair.list];
-  return command?.kind==='command' && command.action===pair.action && command.outcome==='SUPPORTED' &&
-    screen?.ops?.includes(pair.write) && screen.authority?.includes(pair.action) &&
-    [pair.list,pair.kind==='OPENING_IMPORT' && hasPlaces(catalog)?placesRead:intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
-}
+import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite,hasPlaces} from './app-actions.js';
+export {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite};
+
 const targets=[
   ['RULE_DEFINITION','APPROVAL','approval'], ['RULE_DEFINITION','method_version_ref','method'],
   ['RULE_DEFINITION','account_definition_ref','account'], ['RULE_DEFINITION','formula_ref','formula'],

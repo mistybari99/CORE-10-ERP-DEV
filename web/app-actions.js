@@ -121,6 +121,9 @@ export function actionResult(op, reply) {
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
   const receipt=reply.body.receipt;
+  if (op==='record_purchase_request_synthetic' &&
+      (receipt.state!=='REQUESTED' || ![receipt.purchase_request_id,receipt.command_receipt_id]
+        .every(id=>typeof id==='string' && receiptId.test(id)))) return null;
   if (op==='register_item' || op==='register_barcode') {
     const id=op==='register_item' ? receipt.item_id : receipt.barcode_id;
     if (typeof id!=='string' || !receiptId.test(id) ||
@@ -556,4 +559,64 @@ export function actionSheet(ctx) {
     output.scrollIntoView({ block:'nearest' });
   });
   return form;
+}
+
+// Catalog checks stay available before the subjects editor is requested.
+export const subjectRead='approval_subjects',subjectWrite='register_approval_subject';
+export const subjectGrant='approval_settings.register_action';
+export function subjectReady(catalog) {
+  const c=catalog?.ops?.[subjectWrite];
+  return c?.kind==='command' && c.action===subjectGrant && c.outcome==='SUPPORTED' &&
+    [subjectRead,'my_authority'].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED');
+}
+
+// Catalog checks stay available before the reactivation editor is requested.
+export const reactivationRead='business_reactivation',reactivationWrite='set_business_reactivation';
+
+export function reactivationReady(catalog) {
+  const command=catalog?.ops?.[reactivationWrite];
+  return command?.kind==='command' && command.action==='ConfigureBusinessReactivation' && command.outcome==='SUPPORTED' &&
+    catalog.screens?.reactivation?.ops?.includes(reactivationWrite) &&
+    [reactivationRead,'my_authority'].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED');
+}
+
+// Catalog checks stay available before the activation editor is requested.
+export const activationRead='activation_status',activationWrite='activate_profile_verified';
+export function activationReady(catalog) {
+  const command=catalog?.ops?.[activationWrite], screen=catalog?.screens?.verified_profile;
+  return command?.kind==='command' && command.action==='ActivateProfile' && command.outcome==='SUPPORTED' &&
+    screen?.ops?.includes(activationWrite) && screen.authority?.includes('ActivateProfile') &&
+    [activationRead,'my_authority','profile'].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED');
+}
+
+// Catalog checks stay available before the evidence editor is requested.
+export const placesRead='evidence_places';
+export const hasPlaces=catalog=>catalog?.ops?.[placesRead]?.kind==='read' && catalog.ops[placesRead].outcome==='SUPPORTED';
+export const intentRead='evidence_intents', intentWrite='open_evidence_intent';
+export function intentReady(catalog) {
+  const write=catalog?.ops?.[intentWrite], read=catalog?.ops?.[intentRead];
+  return write?.kind==='command' && write.action==='OpenEvidenceIntent' && write.outcome==='SUPPORTED' &&
+    read?.kind==='read' && read.outcome==='SUPPORTED' && catalog.screens?.evidence?.ops?.includes(intentWrite) &&
+    catalog.ops.my_authority?.kind==='read' && catalog.ops.my_authority.outcome==='SUPPORTED' &&
+    catalog.screens.evidence.authority?.includes('OpenEvidenceIntent');
+}
+export const stageRead='opening_staging',stageWrite='stage_opening_r1';
+export function stageReady(catalog) {
+  const command=catalog?.ops?.[stageWrite],screen=catalog?.screens?.[stageRead];
+  return command?.kind==='command' && command.outcome==='SUPPORTED' && command.action==='StageOpeningR1' &&
+    screen?.ops?.includes(stageWrite) && screen.authority?.includes('StageOpeningR1') &&
+    [stageRead,'my_authority'].every(name=>catalog.ops[name]?.kind==='read' && catalog.ops[name].outcome==='SUPPORTED');
+}
+export const evidencePairs=[
+  {list:'opening_evidence',write:'register_opening_source_evidence',action:'RegisterOpeningSourceEvidence',
+    kind:'OPENING_IMPORT',document:'OPENING_SOURCE_DOCUMENT'},
+  {list:'rule_evidence',write:'register_rule_definition_evidence',action:'RegisterRuleDefinitionEvidence',
+    kind:'RULE_DEFINITION',document:'RULE_DEFINITION_DOCUMENT'}
+];
+export const evidencePair=op=>evidencePairs.find(x=>x.list===op || x.write===op);
+export function artifactReady(catalog,pair) {
+  const command=catalog?.ops?.[pair.write], screen=catalog?.screens?.[pair.list];
+  return command?.kind==='command' && command.action===pair.action && command.outcome==='SUPPORTED' &&
+    screen?.ops?.includes(pair.write) && screen.authority?.includes(pair.action) &&
+    [pair.list,pair.kind==='OPENING_IMPORT' && hasPlaces(catalog)?placesRead:intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
 }

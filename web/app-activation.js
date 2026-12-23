@@ -1,12 +1,7 @@
 // #285. Keep the original held path independent. The verified action uses only current release PASS references.
 import {sendAttempt,synthetic} from './app-actions.js';
-export const activationRead='activation_status',activationWrite='activate_profile_verified';
-export function activationReady(catalog) {
-  const command=catalog?.ops?.[activationWrite], screen=catalog?.screens?.verified_profile;
-  return command?.kind==='command' && command.action==='ActivateProfile' && command.outcome==='SUPPORTED' &&
-    screen?.ops?.includes(activationWrite) && screen.authority?.includes('ActivateProfile') &&
-    [activationRead,'my_authority','profile'].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED');
-}
+import {activationRead,activationReady,activationWrite} from './app-actions.js';
+export {activationRead,activationReady,activationWrite};
 
 export function samePreview(plan,fresh,release,proofs) {
   const row=fresh?.rows?.find(x=>x.activation_plan_id===plan.activation_plan_id);
