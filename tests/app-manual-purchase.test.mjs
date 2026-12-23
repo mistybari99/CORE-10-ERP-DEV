@@ -259,7 +259,44 @@ async function exercise(socketDir,database) {
     assert.equal(buyerTail.status,200);
     assert.deepEqual(buyerTail.body.rows.map(r=>r.kind),['ITEM']);
     assert.equal(buyerTail.body.next_page,null);
-    await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
+    // Suspend real signed calls after their selector transactions have closed.
+    // One would create demand and one would replay the buyer's existing receipt.
+    // Neither may rely on the selector's earlier authorization after a new DENY.
+    const resume=Promise.withResolvers();
+    const arrivals=[];
+    const attempts=[];
+    for(const visibility of ['BUILT','RELEASED_ONLY']){
+      const live=createWorkspaceConsole(w,verify,{visibility});
+      const ready=Promise.withResolvers();
+      const handle=createWorkspaceConsoleRoute({...live,command:async(...args)=>{
+        ready.resolve(args[0]);
+        await resume.promise;
+        return live.command(...args);
+      }});
+      const attempt=handle({method:'POST',path:'/api/v1/workspace/'+write,
+        authorization:await bearer('buyer'),body:{tenant_id:A.T,scope_id:place_id,
+          input:{...input,business_id:business},
+          idempotency_key:visibility==='BUILT'?key('fresh'):id.idempotency_key}});
+      // If a preflight fails, fail the test rather than wait for a command
+      // callback that will never be reached.
+      arrivals.push(Promise.race([ready.promise,attempt]));
+      attempts.push(attempt);
+    }
+    let beforeDispatch;
+    try{
+      assert.deepEqual(await Promise.all(arrivals),[write,write]);
+      await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
+      beforeDispatch=await H.census();
+    }finally{
+      resume.resolve();
+    }
+    for(const denied of await Promise.all(attempts)){
+      assert.equal(denied.status,403);
+      assert.equal(denied.body.code,'not_authorized');
+      assert.equal(denied.body.receipt,undefined);
+      assert.deepEqual(denied.body.effect_refs,[]);
+    }
+    assert.deepEqual(H.delta(beforeDispatch,await H.census()),{});
     assert.equal((await scopedOptions(place_id)).status,403);
     assert.equal((await submit(A.R)).status,403);
     assert.equal((await call('buyer',read,{site_id})).status,403);
