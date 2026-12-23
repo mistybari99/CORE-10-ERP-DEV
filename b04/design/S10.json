@@ -167,7 +167,8 @@
     "qty": "1",
     "base_value": "1",
     "method_version_ref": "gen_random_uuid()"
-   }
+   },
+   "produced_by": "api._post_stock_movement (E2 private engine, migration 116)"
   },
   "fin.cost_allocation_line": {
    "columns": [
@@ -612,5 +613,14 @@
  "no_route": {},
  "built": {},
  "schemas_created": [],
- "fk_count": 26
+ "fk_count": 26,
+ "engines": {
+  "_post_stock_movement": {
+   "migration": "116",
+   "card": "#170 E2",
+   "produces": [
+    "fin.cost_layer"
+   ]
+  }
+ }
 }

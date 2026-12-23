@@ -247,7 +247,8 @@
     "custodian_ref": "gen_random_uuid()",
     "custodian_ref_kind": "'iam.principal'",
     "variant_id": "NULL"
-   }
+   },
+   "produced_by": "api._post_stock_movement (E2 private engine, migration 116)"
   },
   "inv.custody_record": {
    "columns": [
@@ -501,7 +502,8 @@
     "uom_id": "gen_random_uuid()",
     "original_movement_id": "gen_random_uuid()",
     "occurred_at": "now()"
-   }
+   },
+   "produced_by": "api._post_stock_movement (E2 private engine, migration 116)"
   },
   "inv.movement_reversal": {
    "columns": [
@@ -876,5 +878,15 @@
  "schemas_created": [
   "inv"
  ],
- "fk_count": 32
+ "fk_count": 32,
+ "engines": {
+  "_post_stock_movement": {
+   "migration": "116",
+   "card": "#170 E2",
+   "produces": [
+    "inv.stock_account",
+    "inv.movement"
+   ]
+  }
+ }
 }
