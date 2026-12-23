@@ -22,6 +22,7 @@ def supplier_journey(open_page,info,server):
     write=endpoint+'record_purchase_request_synthetic'
     results=endpoint+'purchase_requests'
     options=endpoint+'manual_purchase_options'
+    assert control('supplier')=='ready'
     before=control('counts')
     def prepare():
         page=open_page('buyer')

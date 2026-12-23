@@ -159,11 +159,6 @@ async function serve(socketDir,database) {
         oldest ??=saved.body.receipt.purchase_request_id;
       }
     }
-    await A.grant('owner','RegisterParty');
-    await A.grant('buyer','RegisterParty');
-    const supplier=await call('owner','register_party',{party_name:'Synthetic Wholesale Ltd',role_key:'supplier'},
-      {idempotency_key:key('supplier')});
-    assert.equal(supplier.status,200);
     // Replace provider lookup only. The server and database verify locally signed subjects.
     const auth={getUser:async jwt=>({data:{user:{
       id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false
@@ -194,6 +189,18 @@ async function serve(socketDir,database) {
     for(const k of ['buyer','staff','maker']) users[k]={token:await H.token(k),subject:H.S(k)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,site:site_id,other,users,business,oldest}));
     for await (const message of createInterface({input:process.stdin})) {
+      if (message==='supplier') {
+        // Preserve the preceding site-only purchase tests. Only the separate
+        // supplier journey also needs the party register grant (read 070).
+        assert.equal((await call('buyer','parties',{})).status,403);
+        await A.grant('owner','RegisterParty');
+        await A.grant('buyer','RegisterParty');
+        const supplier=await call('owner','register_party',{party_name:'Synthetic Wholesale Ltd',role_key:'supplier'},
+          {idempotency_key:key('supplier')});
+        assert.equal(supplier.status,200);
+        console.log(JSON.stringify('ready'));
+        continue;
+      }
       if (message==='arm') {
         armed=true;
         console.log(JSON.stringify('armed'));
