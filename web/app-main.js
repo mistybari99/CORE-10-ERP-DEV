@@ -16,7 +16,7 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
 import {activationRead,activationReady,activationWrite} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
-import {productFinder,purchasePage,purchaseReady,requestOp,optionsOp,resultsOp} from './app-buying.js';
+import {productFinder,purchaseReady,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -3319,6 +3319,8 @@ export function mountApp(root, options = {}) {
     if (b && [requestOp,optionsOp,resultsOp].includes(r.op)) {
       const ws=b.workspace, owner=data;
       const current=()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r);
+      const purchasePage=editors.get('buying')?.purchasePage;
+      if (!purchasePage) return loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       return purchasePage({el,t,info,num,ws,r,bar,place,catalog,marker:data.markers.get(ws.tenant_id),
         read,post:(op,body)=>session.post(op,body),current,draw,chip,asOfRow,uuid:UUID,
         displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,

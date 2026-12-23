@@ -620,3 +620,53 @@ export function artifactReady(catalog,pair) {
     screen?.ops?.includes(pair.write) && screen.authority?.includes(pair.action) &&
     [pair.list,pair.kind==='OPENING_IMPORT' && hasPlaces(catalog)?placesRead:intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
 }
+
+// Shared by the held form, module menu and the on-demand purchase editor.
+export const requestOp = 'record_purchase_request_synthetic';
+export const optionsOp = 'manual_purchase_options';
+export const resultsOp = 'purchase_requests';
+export function purchaseReady(catalog) {
+  const op=catalog?.ops?.[requestOp];
+  return op?.kind==='command' && op.action==='RecordPurchaseRequestSynthetic' && op.outcome==='SUPPORTED' &&
+    catalog.screens?.b04_purchase?.ops?.includes(requestOp) && [optionsOp,resultsOp].every(key=>
+      catalog.ops[key]?.kind==='read' && catalog.ops[key].outcome==='SUPPORTED');
+}
+
+// Search the authorized options already bound to this line. Choosing a
+// result runs the same change handler as choosing it from the full list.
+export function productFinder({el,t,latinDigits},select,quantity,codes) {
+  const hint=t(codes?'ap.findBarcode':'ap.screen.O28');
+  const label=t('ws.field.item_id')+' · '+hint;
+  const panel=el('details',{className:'ap-product-find'},el('summary',{text:label}));
+  const results=el('div',{className:'ap-product-matches'});
+  const search=el('input',{type:'search',autocomplete:'off','aria-label':label,placeholder:hint});
+  function filter() {
+    const query=latinDigits(search.value.trim().toLowerCase());
+    results.replaceChildren();
+    if (!query) return;
+    for (const option of select.options) {
+      if (!option.value || option.disabled || !(latinDigits(option.text.toLowerCase()).includes(query) ||
+          codes?.get(option.value)?.has(query))) continue;
+      results.append(el('button',{type:'button',className:'ap-row',text:option.text,onclick:()=>{
+        if (!panel.isConnected || select.disabled) return;
+        if (!option.selected) {
+          select.selectedIndex=option.index;
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        panel.open=false;
+        quantity.focus();
+      }}));
+    }
+    if (!results.childElementCount) results.append(el('p',{role:'status',text:t('ap.empty')}));
+  }
+  search.addEventListener('input',filter);
+  search.addEventListener('keydown',e=>{
+    if (e.key==='Enter') e.preventDefault();
+  });
+  panel.addEventListener('toggle',()=>{
+    if (panel.open) search.focus();
+    else { search.value=''; results.replaceChildren(); }
+  });
+  panel.append(search,results);
+  return panel;
+}

@@ -1,15 +1,5 @@
 // #264. The site grant supplies the entity. No demand reference or user-entered keys.
-import {sendAttempt, synthetic} from './app-actions.js';
-
-export const requestOp = 'record_purchase_request_synthetic';
-export const optionsOp = 'manual_purchase_options';
-export const resultsOp = 'purchase_requests';
-export function purchaseReady(catalog) {
-  const op=catalog?.ops?.[requestOp];
-  return op?.kind==='command' && op.action==='RecordPurchaseRequestSynthetic' && op.outcome==='SUPPORTED' &&
-    catalog.screens?.b04_purchase?.ops?.includes(requestOp) && [optionsOp,resultsOp].every(key=>
-      catalog.ops[key]?.kind==='read' && catalog.ops[key].outcome==='SUPPORTED');
-}
+import {sendAttempt, synthetic, requestOp,optionsOp,resultsOp,purchaseReady,productFinder} from './app-actions.js';
 
 const validTime = value => typeof value==='string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
 const report = body => Array.isArray(body?.rows) && typeof body.complete==='boolean' && validTime(body.as_of);
@@ -29,43 +19,21 @@ export function invalidatePurchaseResults(cache,tenant,site) {
     if (entry.list && entry.tenant===tenant && entry.site===site) cache.delete(key);
 }
 
-// Search the authorized options already bound to this line. Choosing a
-// result runs the same change handler as choosing it from the full list.
-export function productFinder({el,t,latinDigits},select,quantity,codes) {
-  const hint=t(codes?'ap.findBarcode':'ap.screen.O28');
-  const label=t('ws.field.item_id')+' · '+hint;
-  const panel=el('details',{className:'ap-product-find'},el('summary',{text:label}));
-  const results=el('div',{className:'ap-product-matches'});
-  const search=el('input',{type:'search',autocomplete:'off','aria-label':label,placeholder:hint});
-  function filter() {
-    const query=latinDigits(search.value.trim().toLowerCase());
-    results.replaceChildren();
-    if (!query) return;
-    for (const option of select.options) {
-      if (!option.value || option.disabled || !(latinDigits(option.text.toLowerCase()).includes(query) ||
-          codes?.get(option.value)?.has(query))) continue;
-      results.append(el('button',{type:'button',className:'ap-row',text:option.text,onclick:()=>{
-        if (!panel.isConnected || select.disabled) return;
-        if (!option.selected) {
-          select.selectedIndex=option.index;
-          select.dispatchEvent(new Event('change',{bubbles:true}));
-        }
-        panel.open=false;
-        quantity.focus();
-      }}));
-    }
-    if (!results.childElementCount) results.append(el('p',{role:'status',text:t('ap.empty')}));
-  }
-  search.addEventListener('input',filter);
-  search.addEventListener('keydown',e=>{
-    if (e.key==='Enter') e.preventDefault();
-  });
-  panel.addEventListener('toggle',()=>{
-    if (panel.open) search.focus();
-    else { search.value=''; results.replaceChildren(); }
-  });
-  panel.append(search,results);
-  return panel;
+// Keep tenant and workspace on the transport. The business filter never
+// substitutes a business or site identifier for a workspace scope.
+export function purchaseScope(route,input) {
+  return route.business ? {...input,business_id:route.business} : input;
+}
+
+// Keep one server page. The next cursor must be the last visible request,
+// never a page offset or a caller-supplied route parameter.
+export function historyCursor(body,after,receipt) {
+  const ids=body.rows.map(row=>row.purchase_request_id);
+  const next=body.next_after_request_id;
+  if (ids.length>200 || new Set(ids).size!==ids.length || (after && (!ids.length || ids.includes(after))) ||
+      (next!=null && (!next || next!==ids.at(-1) || body.complete)) ||
+      (receipt && (!body.complete || next!=null || ids.some(id=>id!==receipt)))) throw Error();
+  return next ?? null;
 }
 
 // Each response is a separate server decision. A site and its items can be
@@ -126,14 +94,18 @@ export function purchasePage(ctx) {
       catalog.ops[op].outcome==='SUPPORTED') || (writing && !permitted())) return wrap(chip('BUILT'),t('ap.buyOff'));
   const site=()=>state.places?.find(x=>x.site_id===state.site);
   const writable=()=>site()?.can_request===true;
-  const loadOptions=()=>purchaseOptions(input=>read(ws,optionsOp,input,undefined,ctx.signal),ctx.signal);
+  const loadOptions=()=>purchaseOptions(input=>read(ws,optionsOp,purchaseScope(r,input),undefined,ctx.signal),ctx.signal);
   const refresh=async()=>{
     if (!active() || state.loading || state.busy) return;
     state.loading=true;
     state.error=null;
     try {
       const result=(state.done && site()) || (!writing && site());
-      const body=result ? await read(ws,resultsOp,{site_id:state.site},undefined,ctx.signal) : await loadOptions();
+      const receipt=state.done ? state.receipt.purchase_request_id : null;
+      const selector=receipt ? {purchase_request_id:receipt} : state.after ? {after_request_id:state.after} : {};
+      const body=result ? await read(ws,resultsOp,purchaseScope(r,{site_id:state.site,...selector}),undefined,ctx.signal)
+        : await loadOptions();
+      if (!active() || ctx.signal?.aborted) { state.loading=false; return; }
       if (!report(body)) throw Error();
       state.at=new Date(body.as_of);
       state.partial=!body.complete;
@@ -144,6 +116,10 @@ export function purchasePage(ctx) {
             uuid.test(line.item_id) && uuid.test(line.uom_id) && typeof line.quantity==='string' &&
             validRequestQuantity(decimal(line.quantity))));
         if (rows.length!==body.rows.length) throw Error();
+        state.next=historyCursor(body,state.after,receipt);
+        if (state.next && state.trail?.includes(state.next)) throw Error();
+        state.offset=state.fromEnd && rows.length ? Math.floor((rows.length-1)/20)*20 : 0;
+        state.fromEnd=false;
         state.rows=rows;
       } else {
         state.places=body.rows.filter(x=>x?.kind==='SITE' && uuid.test(x.site_id) && uuid.test(x.entity_id) &&
@@ -154,7 +130,10 @@ export function purchasePage(ctx) {
             new Set(state.goods.map(x=>x.item_id)).size!==state.goods.length) throw Error();
         if (writing && r.site && !state.site && state.places.length===1) state.site=state.places[0].site_id;
       }
-    } catch (e) { state.error=e?.failure?.failed===403?'ap.denied':'ws.err.unavailable'; }
+    } catch (e) {
+      state.rows=null;
+      state.error=[401,403].includes(e?.failure?.failed)?'ap.denied':'ws.err.unavailable';
+    }
     state.loading=false;
     if (active()) draw();
   };
@@ -162,9 +141,21 @@ export function purchasePage(ctx) {
   if (!state.at && !state.error && !state.loading) void refresh();
   if (state.busy || state.loading || state.checking) return wrap(el('p',{role:'status',text:t('ap.loading')}));
   const proof=state.done && state.error!=='ap.denied' ? info([state.receipt.purchase_request_id,state.receipt.command_receipt_id].join(' · ')) : null;
+  // Keep only cursor IDs across server pages. Read the page again on back.
+  const goToPage=(trail,fromEnd=false)=>{
+    if (!active() || state.loading || state.done) return;
+    state.trail=trail;
+    state.after=trail.at(-1);
+    state.fromEnd=fromEnd;
+    state.rows=null;
+    state.next=null;
+    reload();
+  };
   if (state.error) return wrap(state.done?t('ap.buyWait'):null,proof,
-    el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload));
-  const head=[asOfRow(state.at,reload),state.partial?el('p',{text:t('ap.list.bound')}):null];
+    el('p',{role:'alert',text:t(state.error)}),button('ap.retry',reload),
+    state.after ? button('ap.buy.latest',()=>goToPage([])) : null);
+  const head=[asOfRow(state.at,state.after?()=>goToPage([]):reload),
+    state.partial && !state.after && !state.next ? el('p',{text:t('ap.list.bound')}) : null];
   const again=button(writing?'ap.buyNew':'ap.site',()=>{
     if (writing) cache.set(key,nextPurchaseDraft(state));
     else cache.delete(key);
@@ -178,13 +169,34 @@ export function purchasePage(ctx) {
         return line.item_id===sent.item_id && line.uom_id===sent.uom_id && decimal(line.quantity)===sent.qty;
       })) : state.rows;
     if (state.done && matches.length!==1) return wrap(...head,t('ap.buyWait'),proof);
-    const cards=matches.map(row=>el('article',{className:'ap-card ap-buy-result'},
-      el('strong',{text:t('ap.buyRequested')+' · '+displayName(site().site_label)}),
+    const offset=state.offset;
+    const cards=matches.slice(offset,offset+20).map(row=>el('article',{className:'ap-card ap-buy-result'},
+      el('strong',{text:t('ap.buyRequested')+' · '+displayName(row.site_label)}),
       el('span',{text:t('ws.field.needed_at')+' · '+stamp(row.needed_at)+' · '+t('ap.dhaka')}),
       row.lines.map(line=>el('p',{text:displayName(line.item_label)+' · '+ctx.digits(decimal(line.quantity))+' '+unitName(line.unit)})),
       info(row.purchase_request_id)));
-    return wrap(...head,...cards, cards.length?null:t(state.done?'ap.buyWait':'ap.empty'),proof,
-      !state.done || cards.length ? again : null);
+    if (state.done) return wrap(...head,...cards,proof,again);
+    const trail=state.trail ?? [];
+    const move=direction=>{
+      if (!active() || state.loading) return;
+      const start=offset+direction*20;
+      if (start<0) goToPage(trail.slice(0,-1),true);
+      else if (start>=matches.length) goToPage([...trail,state.next]);
+      else { state.offset=start; draw(); }
+    };
+    const newer=offset>0 || trail.length;
+    const older=offset+20<matches.length || state.next;
+    const pager=(newer || older) ? el('div',{className:'ap-buy-pager'},
+      newer?button('ap.buy.newer',()=>move(-1)):null,
+      older?button('ap.buy.older',()=>move(1)):null) : null;
+    if (pager) queueMicrotask(()=>{
+      if (active() && pager.isConnected) {
+        pager.tabIndex=-1;
+        pager.focus({preventScroll:true});
+      }
+    });
+    return wrap(...head,pager,...cards,cards.length?null:t('ap.empty'),
+      newer?button('ap.buy.latest',()=>goToPage([])):null,again);
   }
   const field=(key,label,input)=>el('div',{className:'ap-field'},
     el('div',{className:'ap-field-title'},el('label',{for:key,text:label}),info(label+' · '+key)),input);
@@ -279,7 +291,7 @@ export function purchasePage(ctx) {
       if (!validRequestQuantity(line.qty,item.precision)) return fail('ap.unitScale',control('qty'),{n:item.precision});
       lines.push({line_no:i+1,item_id:item.item_id,uom_id:item.uom_id,qty:line.qty,description:line.description.trim()});
     }
-    return {entity_id:target.entity_id,site_id:target.site_id,reason:reason.value.trim(),needed_at:when.toISOString(),lines};
+    return purchaseScope(r,{entity_id:target.entity_id,site_id:target.site_id,reason:reason.value.trim(),needed_at:when.toISOString(),lines});
   };
   const canSend=()=>active() && permitted() && !ctx.signal?.aborted && !state.loading && !state.checking && !state.busy && !state.done && !options.offline?.();
   form.addEventListener('submit',event=>{
