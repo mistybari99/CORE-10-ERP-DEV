@@ -127,6 +127,10 @@ async function exercise(socketDir,database) {
     assert.deepEqual(pair.map(r=>r.body.status).sort(),['COMMITTED','REPLAYED'],JSON.stringify(pair));
     const response=pair.find(r=>r.body.status==='COMMITTED');
     assert.equal(pair[0].body.receipt.purchase_request_id,pair[1].body.receipt.purchase_request_id);
+    for(const field of ['manual_demand_id','command_receipt_id','audit_seq']){
+      assert.ok(pair[0].body.receipt[field]);
+      assert.equal(pair[0].body.receipt[field],pair[1].body.receipt[field]);
+    }
     assert.equal((await submit(A.R,{...input,reason:'different'})).status,409);
     assert.equal(response.body.status,'COMMITTED',JSON.stringify(response.body));
     assert.equal((await call('buyer',write,input,id)).body.status,'REPLAYED');
@@ -152,6 +156,31 @@ async function exercise(socketDir,database) {
     assert.equal((await call('staff',read,{site_id})).status,403);
     assert.equal((await call('outsider',read,{site_id})).status,403);
     assert.equal((await call('maker',read,{site_id},{tenant_id:B.T,scope_id:B.R})).status,403);
+    // The lookahead row signals truncation only. Site and item limits are independent.
+    async function options(who,sites,items,complete){
+      const r=await call(who,'manual_purchase_options',{});
+      assert.equal(r.status,200);
+      assert.equal(r.body.complete,complete);
+      const places=r.body.rows.filter(row=>row.kind==='SITE');
+      const goods=r.body.rows.filter(row=>row.kind==='ITEM');
+      assert.equal(places.length,sites);
+      assert.equal(goods.length,items);
+      assert.equal(new Set(goods.map(row=>row.item_id)).size,items);
+      assert.equal(new Set(places.map(row=>row.site_id)).size,sites);
+      if(who==='buyer')assert.deepEqual(places.map(x=>x.site_id),[site_id]);
+      return r.body.rows;
+    }
+    for(let count=2;count<=201;count++){
+      if(count>2)await site('Z'+count);
+      if(count===201)await options('buyer',1,200,true);
+      const item=await call('owner','register_item',{item_name:'Z goods '+count,item_kind:'GOODS',base_uom_id:uom_id},
+        {idempotency_key:key('goods')});
+      assert.equal(item.status,200,JSON.stringify(item.body));
+      if(count===199||count===200)await options('maker',count,count,true);
+    }
+    const first=await options('maker',200,200,false);
+    assert.deepEqual(await options('maker',200,200,false),first);
+    await options('buyer',1,200,false);
     await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
     assert.equal((await submit(A.R)).status,403);
     assert.equal((await call('buyer',read,{site_id})).status,403);

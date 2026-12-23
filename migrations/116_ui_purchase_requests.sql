@@ -8,6 +8,7 @@ DECLARE
     leaf record;
     allowed boolean:=false;
     sites jsonb:='[]';
+    more_sites boolean:=false;
     result jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant','',true);
@@ -33,9 +34,13 @@ BEGIN
             END;
         END IF;
         EXIT WHEN p_site IS NOT NULL;
+        -- Only authorized sites count toward the cap, and the probe is never returned.
+        IF jsonb_array_length(sites)=200 THEN
+            more_sites:=true;
+            EXIT;
+        END IF;
         sites:=sites||jsonb_build_array(jsonb_build_object('kind','SITE','site_id',leaf.site_id,
             'entity_id',leaf.entity_id,'business_id',leaf.business_id,'site_label',leaf.name));
-        EXIT WHEN jsonb_array_length(sites)>200;
     END LOOP;
     IF NOT allowed THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     IF p_site IS NULL THEN
@@ -45,11 +50,13 @@ BEGIN
              WHERE i.tenant_id=p_tenant AND i.kind='GOODS' AND i.state='ACTIVE'
                AND u.synthetic_marker_id=sas.live_synthetic_marker()
              ORDER BY i.name,i.id LIMIT 201
+        ), selected_goods AS (
+            SELECT * FROM goods ORDER BY name,id LIMIT 200
         )
-        SELECT jsonb_build_object('as_of',stamp,'complete',jsonb_array_length(sites)<=200 AND count(*)<=200,
+        SELECT jsonb_build_object('as_of',stamp,'complete',NOT more_sites AND (SELECT count(*)<=200 FROM goods),
             'rows',sites||coalesce(jsonb_agg(jsonb_build_object('kind','ITEM','item_id',id,
               'item_label',name,'uom_id',uom_id,'unit',unit_code,'precision',precision) ORDER BY name,id),'[]'::jsonb))
-          INTO result FROM goods;
+          INTO result FROM selected_goods;
     ELSE
         WITH headers AS (
             SELECT r.id,r.state,r.requested_at,r.needed_at,s.name,d.line_count
