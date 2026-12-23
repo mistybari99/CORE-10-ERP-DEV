@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 66,
+    "count": 67,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1463,6 +1463,24 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b03-c168-postgres.mjs"
+        ]
+      },
+      "mdm.business_item_profile": {
+        "migration": "migrations/115_b03_business_item_profile.sql",
+        "line": 69,
+        "purpose": "Append-only per-business operating profile revisions of one tenant-wide item (roles, capabilities, accounting class, tracking, valuation, negative stock, units, ACTIVE or SUSPENDED), read through api._item_profile_at by the engines",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-133 (Owner approval E-125, 2026-12-22): one item identity (T mdm.item, 062) with a per-business operating profile, command C-311 SetBusinessItemProfile",
+          "C-311 SetBusinessItemProfile (K-133 section 2, not a Master command index), K-1 iam.grantable_action registry row HELD at birth (048 staff authority)"
+        ],
+        "package": "B03",
+        "writers": [
+          "api.set_business_item_profile"
+        ],
+        "sole_writer": "api.set_business_item_profile",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b03-itemprofile-postgres.mjs"
         ]
       }
     }

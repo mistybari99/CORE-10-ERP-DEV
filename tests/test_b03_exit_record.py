@@ -884,9 +884,12 @@ M103 = 'migrations/103_b04_manual_purchase_demand.sql'
 M107 = 'migrations/107_h21_demo_marker.sql'
 # control ruling K-130 (card #117; K-3 slice B03-C168): the append-only history of the standard HELD -> SUPPORTED registry path
 M112 = 'migrations/112_b03_c168_publish_master_attribute.sql'
+# Center K-133 (Owner approval E-125; K-3 slice B03-K133-ITEM-PROFILE): the per-business item profile revisions of 115
+M115 = 'migrations/115_b03_business_item_profile.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
-                      M112: ('B03', ('iam.grantable_action_history',))}
+                      M112: ('B03', ('iam.grantable_action_history',)),
+                      M115: ('B03', ('mdm.business_item_profile',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):
@@ -1310,7 +1313,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertEqual(SUPPORT_SUCCESSORS[M103], ('B04', ('pur.manual_demand', 'pur.purchase_request_line')))
         self.assertEqual((now['count'], len(now['tables'])), (62 + sum(len(ts) for _, ts in SUPPORT_SUCCESSORS.values()),) * 2)
         self.assertEqual(SUPPORT_SUCCESSORS[M107], ('B04', ('foundation.demo_environment_binding',)))
-        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['foundation.demo_environment_binding', 'iam.grantable_action_history', 'pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['foundation.demo_environment_binding', 'iam.grantable_action_history', 'mdm.business_item_profile', 'pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M103), ['pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M107), ['foundation.demo_environment_binding'])
         self.assertTrue(_gates.check_support_tables(*self.support))
@@ -1384,7 +1387,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         # one of the two not listed at all, or the count not moved with the register
         dropped = lambda s, tx: (s['tables'].pop('pur.purchase_request_line'), s.__setitem__('count', s['count'] - 1))
         self.current_rejects(dropped, 'support tables added after the accepted exit')
-        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 4')
+        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 5')
         # a successor pinned to a package that does not own its K-3 slice (103 is B04-S7-MD1)
         self.current_rejects(lambda s, tx: None, "%s is K-3 slice 'B04-S7-MD1', not a B03 slice" % M103,
                              successors={M103: ('B03', SUPPORT_SUCCESSORS[M103][1])})
@@ -1960,6 +1963,9 @@ class B03TrIntegration(unittest.TestCase):
     # C10-OWNER-MASTER H-17.2 (card #117) and control ruling K-130: Q-D-060-C168 is added by its own ADD entry for 112 (K-3 B03-C168), after d37;
     # the suite key is c168 (Owner, 2026-12-21: hyphen-free, since tests/postgres.py names each suite's database b03_<key>)
     C168 = (('112_b03_c168_publish_master_attribute.sql', 'c168', 'SA-041'),)
+    # Center K-133 (Owner approval E-125, Directive 04 Phase A1): the per-business item profile suite is added by its own ADD entry for 115
+    # (K-3 B03-K133-ITEM-PROFILE), after c168; the suite key is itemprofile (hyphen-free, as tests/postgres.py names each suite's database b03_<key>)
+    K133 = (('115_b03_business_item_profile.sql', 'itemprofile', 'SA-046'),)
 
     def test_q04_01_migrations_byte_identical_and_renumbered(self):
         for new, lane, _, digest in self.TR:
@@ -1972,13 +1978,13 @@ class B03TrIntegration(unittest.TestCase):
                          ['migrations/' + t[0] for t in self.TR])
 
     def test_q04_02_suites_registered_in_order(self):
-        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER] + [t[1] for t in self.C21] + [t[1] for t in self.D37] + [t[1] for t in self.C168]
+        keys = [t[2] for t in self.TR] + [t[1] for t in self.LATER] + [t[1] for t in self.C21] + [t[1] for t in self.D37] + [t[1] for t in self.C168] + [t[1] for t in self.K133]
         self.assertEqual(list(rev_b03_suites('HEAD')), list(rev_b03_suites(EXIT_COMMIT)) + keys)
         problems, view = amendment_view('HEAD')
         self.assertEqual(problems, [])
         self.assertEqual(view['added'], [(k, 'tests/b03-%s-postgres.mjs' % k) for k in keys])
         adds = [e for e in register_entries('HEAD') if e['change'] == 'ADD']
-        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER + self.C21 + self.D37 + self.C168])
+        self.assertEqual([e['required_by'] for e in adds], ['migrations/' + t[0] for t in self.TR + self.LATER + self.C21 + self.D37 + self.C168 + self.K133])
         self.assertEqual([e['suite'] for e in view['successors']], ['tr001'])
         run_commit = json.loads(head_file('governance/B03.json'))['package_gate']['exit']['scoped_proofs']['evidence_manifest']['run']['commit']
         self.assertEqual(manifest_input_problems(run_commit, 'HEAD'), [])
@@ -2080,6 +2086,27 @@ class B03TrIntegration(unittest.TestCase):
         later = [n for n in git('ls-tree', '--name-only', 'HEAD', 'migrations/').split() if n[len('migrations/'):][:3] > '112']
         for n in later:
             self.assertNotIn('DISABLE TRIGGER preserve_grantable_action', rev_file('HEAD', n).decode(), n)
+
+    def test_q04_14_k133_item_profile_suite_and_115(self):
+        # Center K-133 (Owner approval E-125), Directive 04 Phase A1: 115 creates only new objects under its own K-3 slice (no may_replace entry,
+        # no function of an earlier migration changes); the suite is added by SA-046 and tr001 is amended by SA-047 for the nine FKs 115 adds;
+        # SetBusinessItemProfile is born HELD (handler_migration 115) and 115 promotes nothing and never disables the registry guard
+        k3 = json.loads(head_file('governance/B02.json'))['thread_contracts']['K-3']
+        self.assertEqual(k3['migrations']['115'], 'B03-K133-ITEM-PROFILE')
+        self.assertNotIn('B03-K133-ITEM-PROFILE', k3['may_replace'])
+        entries = register_entries('HEAD')
+        for mig, key, sid in self.K133:
+            path = 'tests/b03-%s-postgres.mjs' % key
+            add = [e for e in entries if e['path'] == path and e['change'] == 'ADD']
+            self.assertEqual([(e['id'], e['sha256_before'], e['required_by']) for e in add], [(sid, None, 'migrations/' + mig)], path)
+            self.assertIn('K-133', add[0]['ruling_section'])
+        mods = [(e['id'], e['path']) for e in entries if e['required_by'] == 'migrations/115_b03_business_item_profile.sql' and e['change'] == 'MODIFY']
+        self.assertEqual(mods, [('SA-047', 'tests/b03-tr001-postgres.mjs')])
+        mig = rev_file('HEAD', 'migrations/115_b03_business_item_profile.sql').decode()
+        self.assertIn("('SetBusinessItemProfile','NONMONETARY','set_business_item_profile','115','HELD',false)", mig)
+        self.assertNotIn('SELECT iam._promote_grantable_action(', mig)
+        self.assertNotIn('DISABLE TRIGGER preserve_grantable_action', mig)
+        self.assertNotIn('CREATE OR REPLACE FUNCTION', mig)
 
     def test_q04_08_tr_suites_wait_for_the_registered_instant(self):
         """Q04 CI (run 49154507253): future(ms) rounds up to the next whole second, so a definition registered 'in 2 s' may take effect

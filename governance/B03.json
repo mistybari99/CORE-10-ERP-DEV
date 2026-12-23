@@ -20203,6 +20203,26 @@
         "required_by": "migrations/113_b04_eng_journal_engine.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER H-21.2(a) and H-21.4 E1 (B04 engine: the shared native journal engine, business and site on every journal line), card #169, K-3 slice B04-E1-JOURNAL, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 113 adds exactly three FKs (fin.journal.synthetic_marker_id -> foundation.synthetic_isolation_marker, fin.journal_line (tenant_id, business_id) -> org.business and (tenant_id, business_id, site_id) -> org.site), so the pin moves 0/1400 -> 0/1403, the total measured on 001..113 on PostgreSQL 17.12, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-046",
+        "path": "tests/b03-itemprofile-postgres.mjs",
+        "change": "ADD",
+        "sha256_before": null,
+        "sha256_after": "e0a96bc709235f9417f6c1a9b082a41ac8e0a5fb563355b3cc5d2d4af47b548b",
+        "required_by": "migrations/115_b03_business_item_profile.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-133 (per-business item profile, Owner approval E-125 2026-12-22 22:18Z: one item identity with a per-business operating profile, C-311 SetBusinessItemProfile on hold at birth), Owner Directive 04 (2026-12-23) Phase A1, K-3 slice B03-K133-ITEM-PROFILE, synthetic-only",
+        "reason": "New B03 suite (absent at the accepted exit) for K-133. On the chain through 114 mdm.business_item_profile, api._item_profile_at and api.set_business_item_profile do not exist, so every case fails; with 115 all fifteen pass. IP-15a: the K-1 row is on hold at birth and the writer refuses 55000 even for a granted member, nothing written; IP-15b: promotion only through iam._promote_grantable_action (112, K-130), one history row, c10_app_writer cannot promote (on the throwaway database only); IP-02: the same item is stock in one business and equipment in another and the resolver returns each; IP-03: no profile or an instant before revision 1 refuses 55000, never a silent default; IP-04: the compatibility matrix (forbidden pairs 23514, branches on hold 55000, nothing written); IP-05: a class, stock-keeping or stock-unit change refuses 55000, a same-class successor is revision 2; IP-06: the revision in force at an instant; IP-07: idempotency (same key and payload replays, changed payload or another actor 23505, stale expected_revision 23514); IP-08: another tenant's business or item refused and the app role reads no row; IP-09: authorization before field refusal, the root Owner without the grant refused, a root-only grant does not admit a business write, a grant in one business does not admit a sibling business (zero rows) while the same actor writes its own; IP-10: no direct INSERT (the producer guard refuses even the superuser), UPDATE or DELETE, one audit row per command; IP-11: effective_from rules; IP-13: unit rules; IP-14: suspension and resumption; IP-16: every row carries the live synthetic marker. The B03 loop of tests/postgres.py runs it after c168 and tools/b02_gates.py pins its fifteen cases PASS. Synthetic data only; the canonical registry row stays on hold."
+      },
+      {
+        "id": "SA-047",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "06fcc21441be2888893c3d728409d6405afe2ee77b8aae865aa5c8a0e13bb8f7",
+        "sha256_after": "3b0b7b0aaa89ca1509763d0c782941cce9284edf79550dccdb68722b0a67fd81",
+        "required_by": "migrations/115_b03_business_item_profile.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-133 (per-business item profile, Owner approval E-125 2026-12-22 22:18Z: one item identity with a per-business operating profile, C-311 SetBusinessItemProfile on hold at birth), Owner Directive 04 (2026-12-23) Phase A1, K-3 slice B03-K133-ITEM-PROFILE, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 114 adds none and 115 adds exactly nine FKs on mdm.business_item_profile (tenant, synthetic marker, business, item, stock / purchase / sales units, predecessor revision, command receipt), so the pin moves 0/1403 -> 0/1412, the total measured on 001..115 on PostgreSQL 17.12, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
