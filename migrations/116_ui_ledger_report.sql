@@ -1,11 +1,13 @@
 -- R2 #182. E1 supplies dimensions. H-21.12 supplies the current Owner proof.
 -- No posting rights. Staff require explicit journal authority at the selected scope.
 CREATE FUNCTION api.ui_ledger_report(p_subject text, p_tenant uuid, p_scope uuid,
-    p_business uuid, p_site uuid, p_report text) RETURNS jsonb
+    p_business uuid, p_site uuid, p_report text,
+    p_from timestamptz DEFAULT NULL, p_as_of timestamptz DEFAULT NULL,
+    p_page integer DEFAULT 0, p_snapshot text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     previous_context text := current_setting('c10.aud_tenant',true);
-    as_of_time timestamptz := statement_timestamp();
+    as_of_time timestamptz := coalesce(p_as_of,statement_timestamp());
     result jsonb;
     place iam.scope_registry;
     is_owner boolean;
@@ -22,6 +24,13 @@ BEGIN
       WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind IN ('TENANT','ENTITY','BUSINESS','SITE');
     IF NOT FOUND OR p_report IS NULL OR p_report NOT IN ('journals','trial_balance') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
+    END IF;
+    -- Inclusive posted instants, never a future cutoff. Continuations re-prove
+    -- current authority and must present the original exact timestamp and digest.
+    IF p_page IS NULL OR p_page<0 OR (p_page>0 AND p_snapshot IS NULL)
+       OR (p_snapshot IS NOT NULL AND p_as_of IS NULL) OR NOT isfinite(as_of_time)
+       OR as_of_time>statement_timestamp() OR NOT isfinite(p_from) OR p_from>as_of_time THEN
+        RAISE EXCEPTION 'invalid report interval or continuation' USING ERRCODE='22023';
     END IF;
     -- A catalog probe has no business. It proves authority without reading any amounts.
     IF p_business IS NULL AND p_site IS NULL THEN
@@ -42,7 +51,7 @@ BEGIN
     END IF;
 
     -- One statement snapshot. Base amounts always use the entity currency, never the transaction currency.
-    WITH lines AS (
+    WITH lines AS MATERIALIZED (
         SELECT j.id, j.posted_at, l.line_no, l.site_id, l.account_id, l.debit_base, l.credit_base,
                a.account_code, e.base_currency, e.legal_name
           FROM fin.journal j
@@ -51,7 +60,15 @@ BEGIN
           JOIN fin.account a ON a.tenant_id=l.tenant_id AND a.id=l.account_id AND a.entity_id=j.entity_id
          WHERE j.tenant_id=p_tenant AND l.business_id=p_business AND (p_site IS NULL OR l.site_id=p_site)
            AND (place.entity_id IS NULL OR place.entity_id=j.entity_id)
-           AND j.posted_at<=as_of_time AND j.synthetic_marker_id=sas.live_synthetic_marker()
+           AND j.posted_at<=as_of_time AND (p_from IS NULL OR j.posted_at>=p_from)
+           AND j.synthetic_marker_id=(SELECT sas.live_synthetic_marker())
+    ), basis AS (
+        -- Both reports use the same ordered immutable journal-line identities.
+        -- A late posting within the window invalidates the whole traversal.
+        SELECT encode(sha256(convert_to(jsonb_build_array(p_tenant,p_scope,p_business,p_site,
+            extract(epoch FROM p_from),extract(epoch FROM as_of_time),
+            string_agg(id::text||':'||line_no::text,',' ORDER BY id,line_no))::text,'UTF8')),'hex') AS fingerprint
+          FROM lines
     ), entries AS (
         SELECT CASE WHEN p_report='journals' THEN site_id ELSE p_site END AS site_id,
                account_id, account_code, base_currency, legal_name,
@@ -64,9 +81,12 @@ BEGIN
     ), page AS (
         SELECT *, dense_rank() OVER (ORDER BY legal_name, account_code, account_id) AS account_no,
                dense_rank() OVER (ORDER BY posted DESC, document) AS document_no
-          FROM entries ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id LIMIT 501
+          FROM entries ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id LIMIT 501 OFFSET p_page::bigint*500
     )
-    SELECT jsonb_build_object('as_of',as_of_time,'complete',(SELECT count(*)<=500 FROM page),
+    SELECT jsonb_build_object('as_of',as_of_time,'from_at',p_from,'page',p_page,
+        'snapshot',(SELECT fingerprint FROM basis),
+        'next_page',CASE WHEN (SELECT count(*)>500 FROM page) THEN p_page::bigint+1 END,
+        'complete',p_page=0 AND (SELECT count(*)<=500 FROM page),
         'business_id',p_business,'site_id',p_site,'rows',coalesce(jsonb_agg(
           jsonb_build_object('business_id',p_business,'site_id',site_id,
             'account_label',CASE
@@ -78,8 +98,11 @@ BEGIN
           ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id),'[]'::jsonb))
       INTO result FROM (SELECT * FROM page ORDER BY posted DESC, document, seq, legal_name, account_code, account_id, site_id LIMIT 500) shown;
     PERFORM set_config('c10.aud_tenant',coalesce(previous_context,''),true);
+    IF p_snapshot IS NOT NULL AND p_snapshot IS DISTINCT FROM result->>'snapshot' THEN
+        RAISE EXCEPTION 'HELD: REPORT_CHANGED: restart the report' USING ERRCODE='55000';
+    END IF;
     RETURN result;
 END $$;
-ALTER FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text) OWNER TO c10_definer;
-REVOKE ALL ON FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text) TO c10_app_writer;
+ALTER FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,integer,text) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,integer,text) TO c10_app_writer;

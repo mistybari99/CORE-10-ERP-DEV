@@ -210,6 +210,11 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.journals||spec===CONSOLE_OPS.trial_balance){
+    const page=(input.page as number|undefined)??0;
+    return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
+      (input.snapshot===undefined||input.as_of!==undefined);
+  }
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';

@@ -105,6 +105,60 @@ async function exercise(socketDir,database) {
         assert.equal(sum([row],side),sum(reports.journals.filter(l=>l.account_label===row.account_label),side));
     }
     await verifyLedgerScreens(H,business);
+    // 4 visible lines plus 247 balanced pairs, then one line in this site
+    // per split journal. Equal posting instants exercise deterministic ties.
+    const pair=(other)=>[['DEBIT',dr,first],['CREDIT',cr,other]].map(([side,account_id,site_id])=>
+      ({side,account_id,business_id:business,site_id,transaction_amount:'1',currency:'USD',fx_rate:'2'}));
+    await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic','boundary.'||n,
+      ${policy},now(),${admin.json(pair(first))}) FROM generate_series(1,247) n`;
+    async function split(n,at=null) {
+      await admin`SELECT api._post_native_journal(${A.T},${entity},${occurrence},'Synthetic',${'split.'+n},
+        ${policy},coalesce(${at}::timestamptz,now()),${admin.json(pair(second))})`;
+    }
+    let firstPage;
+    for(const count of [499,500,501]) {
+      await split(count);
+      const response=await call('maker','journals',input);
+      assert.equal(response.status,200,JSON.stringify(response.body).slice(0,120));
+      firstPage=response.body;
+      assert.equal(firstPage.rows.length,Math.min(500,count));
+      assert.equal(firstPage.complete,count<=500);
+      assert.equal(firstPage.next_page,count>500?1:null);
+      assert.equal(validReport(firstPage,{screen:'B42',business,level:'s',site:first},A.T),true);
+    }
+    const {snapshot,as_of}=firstPage;
+    const pinned={...input,as_of,snapshot};
+    const next={...pinned,page:firstPage.next_page};
+    assert.equal((await call('maker','journals',{...input,page:1})).status,400);
+    assert.equal((await call('maker','journals',{...input,snapshot})).status,400);
+    assert.equal((await call('maker','journals',{...pinned,from_at:'2099-01-01T00:00:00Z'})).status,422);
+    assert.equal((await call('staff','journals',next)).status,403);
+    assert.equal((await call('maker','journals',next,{tenant_id:B.T,scope_id:B.R})).status,403);
+    assert.equal((await call('maker','journals',{...next,site_id:second})).status,409);
+    await post(first,'newer','9');
+    const tail=await call('maker','journals',next);
+    assert.equal(tail.status,200,JSON.stringify(tail.body));
+    assert.equal(tail.body.complete,false);
+    assert.equal(tail.body.next_page,null);
+    assert.equal(tail.body.snapshot,snapshot);
+    const joined=[...firstPage.rows,...tail.body.rows];
+    assert.equal(joined.length,501);
+    assert.equal(new Set(joined.map(row=>row.document_label+'/'+row.account_label)).size,501);
+    const trial=await call('maker','trial_balance',pinned);
+    assert.equal(trial.status,200);
+    assert.equal(trial.body.snapshot,snapshot);
+    for(const row of trial.body.rows)for(const side of ['debit','credit'])
+      assert.equal(sum([row],side),sum(joined.filter(l=>l.account_label===row.account_label),side));
+    const interval=await call('maker','journals',{...input,from_at:as_of});
+    assert.equal(interval.body.rows.length,2);
+    await split('late',as_of);
+    for(const op of ['journals','trial_balance']){
+      const stale=await call('maker',op,next);
+      assert.equal(stale.status,409);
+      assert.equal(stale.body.reason,'REPORT_CHANGED');
+      assert.equal(stale.body.rows,undefined);
+    }
+    assert.equal((await call('maker','journals',{...input,from_at:as_of,as_of})).body.rows.length,1);
     console.log(JSON.stringify({ledger:'pass',journalLines:6,siteLines:4,siteAccounts:2}));
   } finally { await w.end(); await admin.end(); }
 }
