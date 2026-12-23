@@ -2663,7 +2663,7 @@ export function mountApp(root, options = {}) {
       });
     }
     const deciding = ['reviews','my_requests'].includes(plan.context?.[0]);
-    if ((deciding || r.op==='capture_occurrence' || masterOps.has(r.op) || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
+    if ((deciding || r.op==='capture_occurrence' || ['register_item','register_barcode','register_party','grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
