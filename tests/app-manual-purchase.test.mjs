@@ -102,7 +102,7 @@ async function exercise(socketDir,database) {
     const goods=picker.body.rows.find(r=>r.kind==='ITEM');
     assert.equal(goods.item_label,'Synthetic flour');
     const line={line_no:1,item_id:goods.item_id,uom_id:goods.uom_id,description:'Synthetic flour',qty:'12.125'};
-    const input={site_id:places[0].site_id,entity_id:places[0].entity_id,needed_at:new Date(Date.now()+3600000).toISOString(),reason:'Synthetic demand',lines:[line]};
+    const input={site_id:places[0].site_id,entity_id:places[0].entity_id,needed_at:new Date(Date.now()+3600000).toISOString(),reason:'ক'.repeat(4000),lines:[line]};
     const write='record_purchase_request_synthetic',read='purchase_requests';
     const id={idempotency_key:key('request')};
     assert.equal((await call('staff','manual_purchase_options',{})).status,403);
@@ -114,6 +114,11 @@ async function exercise(socketDir,database) {
     const submit=async(scope_id,request=input)=>built({method:'POST',path:'/api/v1/workspace/'+write,
       authorization:await bearer('buyer'),body:{tenant_id:A.T,scope_id,input:request,...id}});
     const [{id:sibling}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${other} AND scope_kind='SITE'`;
+    assert.equal((await submit(A.R,{...input,reason:input.reason+'ক'})).status,400);
+    assert.equal((await submit(A.R,{...input,reason:' '})).status,400);
+    assert.equal((await submit(A.R,{...input,supplier_id:B.T})).status,400);
+    assert.equal((await submit(A.R,{...input,lines:[{...line,item_id:B.T}]})).status,422);
+    assert.equal((await submit(A.R,{...input,lines:[{...line,uom_id:B.T}]})).status,422);
     assert.equal((await submit(sibling)).status,403);
     assert.equal((await submit(A.R,{...input,site_id:other})).status,403);
     assert.equal((await submit(A.R,{...input,entity_id:B.T})).status,403);

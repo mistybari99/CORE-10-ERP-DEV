@@ -198,6 +198,7 @@ function check(rule:Rule,v:unknown):boolean{
     // a calendar day that exists (2027-02-30 does not): the request writer takes any payload, so the shape is checked here
     case 'date':return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
     case 'selectors':return validSelectors(v);
+    case 'purchase_reason':return typeof v==='string'&&v.length>=1&&v.length<=4000&&v===v.trim();
     case 'purchase_time':return typeof v==='string'&&/T\d\d:\d\d:\d\d/.test(v)&&check('as_of',v);
     case 'purchase_lines':return validPurchaseLines(v);
     case 'as_of':return typeof v==='string'&&INSTANT.test(v)&&check('date',v.slice(0,10))&&!v.startsWith('0000-')&&

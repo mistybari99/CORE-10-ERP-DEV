@@ -7,7 +7,7 @@ export const MANUAL_PURCHASE_OPS = {
   purchase_requests:{kind:'read', outcome:'SUPPORTED', fields:{site_id:'uuid'}},
   record_purchase_request_synthetic:{
     kind:'command',requiresReads:['manual_purchase_options','purchase_requests'], outcome:'SUPPORTED', action:'RecordPurchaseRequestSynthetic',
-    fields:{entity_id:'uuid',site_id:'uuid',needed_at:'purchase_time',reason:'text',lines:'purchase_lines'}
+    fields:{entity_id:'uuid',site_id:'uuid',needed_at:'purchase_time',reason:'purchase_reason',lines:'purchase_lines'}
   }
 } satisfies Record<string,OpSpec>;
 
