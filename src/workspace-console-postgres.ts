@@ -107,7 +107,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
-  manual_purchase_options:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,NULL::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
+  manual_purchase_options:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,NULL::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.page as number|undefined)??0}::integer) AS report`).report,
   purchase_requests:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };

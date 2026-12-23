@@ -218,6 +218,7 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.manual_purchase_options&&typeof input.page==='number'&&input.page>2147483647)return false;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
@@ -298,7 +299,7 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       if(op==='record_purchase_request_synthetic'){
         const options=await deps.read('manual_purchase_options',req.authorization,b.tenant_id,b.scope_id,{site_id:input.site_id});
         if(!plain(options)||!Array.isArray(options.rows))return refuse(503,'unavailable');
-        if(!options.rows.some(row=>plain(row)&&row.kind==='SITE'&&
+        if(!options.rows.some(row=>plain(row)&&row.kind==='SITE'&&row.can_request===true&&
           row.site_id===(input.site_id as string).toLowerCase()&&
           row.entity_id===(input.entity_id as string).toLowerCase()))return refuse(403,'not_authorized');
       }

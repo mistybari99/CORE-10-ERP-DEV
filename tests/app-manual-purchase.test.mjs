@@ -100,6 +100,12 @@ async function exercise(socketDir,database) {
     const places=picker.body.rows.filter(r=>r.kind==='SITE');
     assert.equal(places.length,1);
     assert.equal(places[0].site_id,site_id);
+    assert.equal(places[0].can_request,true);
+    assert.equal(picker.body.page,0);
+    assert.equal(picker.body.next_page,null);
+    for(const page of [-1,0.1,'1',2147483648]){
+      assert.equal((await call('buyer','manual_purchase_options',{page})).status,400);
+    }
     const goods=picker.body.rows.find(r=>r.kind==='ITEM');
     assert.equal(goods.item_label,'Synthetic flour');
     const line={line_no:1,item_id:goods.item_id,uom_id:goods.uom_id,description:'Synthetic flour',qty:'12.125'};
@@ -182,6 +188,10 @@ async function exercise(socketDir,database) {
     const first=await options('maker',200,200,false);
     assert.deepEqual(await options('maker',200,200,false),first);
     await options('buyer',1,200,false);
+    const buyerTail=await call('buyer','manual_purchase_options',{page:1});
+    assert.equal(buyerTail.status,200);
+    assert.deepEqual(buyerTail.body.rows.map(r=>r.kind),['ITEM']);
+    assert.equal(buyerTail.body.next_page,null);
     await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
     assert.equal((await submit(A.R)).status,403);
     assert.equal((await call('buyer',read,{site_id})).status,403);
@@ -191,11 +201,29 @@ async function exercise(socketDir,database) {
     // Root Owner visibility includes every site. The write still needs a site grant.
     // Start at the exact leaf, then retry from root where the target is off-page.
     assert.ok(!first.some(row=>row.site_id===site_id));
+    const next=async(who,page)=>{
+      const res=await call(who,'manual_purchase_options',{page});
+      assert.equal(res.status,200);
+      assert.equal(res.body.page,page);
+      return res.body;
+    };
+    const rootFirst=await next('maker',0);
+    assert.equal(rootFirst.next_page,1);
+    const second=await next('maker',rootFirst.next_page);
+    assert.equal(second.next_page,null);
+    assert.equal(second.complete,false);
+    assert.deepEqual(second.rows.map(r=>r.kind),['SITE','ITEM']);
+    assert.equal(second.rows[0].site_id,site_id);
+    assert.equal(second.rows[0].can_request,false);
+    assert.ok(!first.some(r=>r.item_id===second.rows[1].item_id));
+    assert.equal((await call('maker',write,input,{idempotency_key:key('no-grant')})).status,403);
+    assert.equal((await call('buyer','manual_purchase_options',{page:1})).status,403);
     const permission=await call('owner','grant_authority_below_root',{subject_id:H.P.maker,place_id,
       action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
       valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
       {idempotency_key:key('maker-grant')});
     assert.equal(permission.status,200,JSON.stringify(permission.body));
+    assert.equal((await next('maker',1)).rows[0].can_request,true);
     const retryKey={idempotency_key:key('off-page')};
     const leafWrite=await call('maker',write,input,{...retryKey,scope_id:place_id});
     assert.equal(leafWrite.body.status,'COMMITTED',JSON.stringify(leafWrite.body));

@@ -1,5 +1,5 @@
 -- #237. A site-scoped selector for migration 103, independent of the held PO path.
-CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid,p_option_site uuid DEFAULT NULL)
+CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid,p_option_site uuid DEFAULT NULL,p_page integer DEFAULT 0)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     old_context text:=current_setting('c10.aud_tenant',true);
@@ -9,6 +9,9 @@ DECLARE
     allowed boolean:=false;
     sites jsonb:='[]';
     more_sites boolean:=false;
+    can_request boolean;
+    member_id uuid;
+    skip_sites bigint:=p_page::bigint*200;
     result jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant','',true);
@@ -18,7 +21,8 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     -- Server-side preflight can narrow the picker to one exact site. Never
     -- infer authority from membership in the first page of a bounded list.
-    IF p_site IS NOT NULL AND p_option_site IS NOT NULL THEN
+    IF p_page IS NULL OR p_page<0 OR (p_page<>0 AND (p_site IS NOT NULL OR p_option_site IS NOT NULL))
+       OR (p_site IS NOT NULL AND p_option_site IS NOT NULL) THEN
         RAISE EXCEPTION 'conflicting purchase selectors' USING ERRCODE='22023';
     END IF;
     -- The catalog supplies no site. Offer only the sites the caller can read and the minimal goods picker.
@@ -31,22 +35,46 @@ BEGIN
            AND EXISTS (SELECT FROM iam.scope_chain(p_tenant,s.id) c WHERE c.scope_id=p_scope)
          ORDER BY o.name,s.site_id
     LOOP
-        IF owner_read THEN allowed:=true;
-        ELSE
+        -- Owner read access alone does not confer the site action. Prove the
+        -- action on every returned choice without minting a decision.
+        member_id:=NULL;
+        IF NOT owner_read THEN
             BEGIN
-                PERFORM api._prove_scoped(p_subject,p_tenant,leaf.id,'RecordPurchaseRequestSynthetic');
-                allowed:=true;
+                SELECT proof.membership_id INTO member_id
+                  FROM api._prove_scoped(p_subject,p_tenant,leaf.id,'RecordPurchaseRequestSynthetic') proof;
             EXCEPTION WHEN insufficient_privilege THEN CONTINUE;
             END;
         END IF;
+        allowed:=true;
         EXIT WHEN p_site IS NOT NULL;
+        IF skip_sites>0 THEN
+            skip_sites:=skip_sites-1;
+            CONTINUE;
+        END IF;
         -- Only authorized sites count toward the cap, and the probe is never returned.
         IF jsonb_array_length(sites)=200 THEN
             more_sites:=true;
             EXIT;
         END IF;
+        can_request:=false;
+        BEGIN
+            IF owner_read THEN
+                SELECT proof.membership_id INTO member_id
+                  FROM api._prove_scoped(p_subject,p_tenant,leaf.id,'RecordPurchaseRequestSynthetic') proof;
+            END IF;
+            -- Reuse 103 for live site, business, resource and membership checks.
+            -- A refusal of the action does not remove an authorized history read.
+            PERFORM pur.require_manual_authority(p_subject,p_tenant,leaf.entity_id,leaf.site_id,
+                leaf.id,member_id,sas.live_synthetic_marker());
+            can_request:=true;
+        EXCEPTION
+            WHEN insufficient_privilege THEN can_request:=false;
+            WHEN object_not_in_prerequisite_state THEN
+                IF p_option_site IS NOT NULL THEN RAISE; END IF;
+                can_request:=false;
+        END;
         sites:=sites||jsonb_build_array(jsonb_build_object('kind','SITE','site_id',leaf.site_id,
-            'entity_id',leaf.entity_id,'business_id',leaf.business_id,'site_label',leaf.name));
+            'entity_id',leaf.entity_id,'business_id',leaf.business_id,'site_label',leaf.name,'can_request',can_request));
     END LOOP;
     IF NOT allowed THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     IF p_option_site IS NOT NULL THEN
@@ -57,11 +85,13 @@ BEGIN
               FROM mdm.item i JOIN mdm.unit u ON u.tenant_id=i.tenant_id AND u.id=i.base_uom_id
              WHERE i.tenant_id=p_tenant AND i.kind='GOODS' AND i.state='ACTIVE'
                AND u.synthetic_marker_id=sas.live_synthetic_marker()
-             ORDER BY i.name,i.id LIMIT 201
+             ORDER BY i.name,i.id LIMIT 201 OFFSET p_page::bigint*200
         ), selected_goods AS (
             SELECT * FROM goods ORDER BY name,id LIMIT 200
         )
-        SELECT jsonb_build_object('as_of',stamp,'complete',NOT more_sites AND (SELECT count(*)<=200 FROM goods),
+        SELECT jsonb_build_object('as_of',stamp,'page',p_page,
+            'complete',p_page=0 AND NOT more_sites AND (SELECT count(*)<=200 FROM goods),
+            'next_page',CASE WHEN more_sites OR (SELECT count(*)>200 FROM goods) THEN p_page::bigint+1 END,
             'rows',sites||coalesce(jsonb_agg(jsonb_build_object('kind','ITEM','item_id',id,
               'item_label',name,'uom_id',uom_id,'unit',unit_code,'precision',precision) ORDER BY name,id),'[]'::jsonb))
           INTO result FROM selected_goods;
@@ -97,6 +127,6 @@ BEGIN
     PERFORM set_config('c10.aud_tenant',coalesce(old_context,''),true);
     RETURN result;
 END $$;
-ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid) OWNER TO c10_definer;
-REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid) TO c10_app_writer;
+ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer) TO c10_app_writer;
