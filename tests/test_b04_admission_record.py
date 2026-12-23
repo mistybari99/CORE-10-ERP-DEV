@@ -683,12 +683,18 @@ class B04SlicesReceiptGate(unittest.TestCase):
 
     def test_b04_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
     def test_b04_gate_registered(self): self.assertIn('b04_slices_postgres', self.gates.SPEC)
-    def test_b04_suites_are_s1_to_s12_and_s7md(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)) + ('s7md', 'ej'))  # Q07: S4-S12; G-FIN-02: S7MD; E1 (113): EJ
+    def test_b04_suites_are_s1_to_s12_and_s7md(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)) + ('s7md', 'ej', 'es'))  # Q07: S4-S12; G-FIN-02: S7MD; E1 (113): EJ; E2 (116 provisional): ES
     # E1 (migration 113, card #169): the journal engine integrity suite is required, every case kept, its NOT_RUN case keeps a re-entry
     def test_b04_ej_missing(self): self.rejects(lambda r: self.s(r).pop('b04_ej_postgres'))
     def test_b04_ej_replay_case_failed(self): self.rejects(lambda r: self.s(r)['b04_ej_cases'].__setitem__('EJ-05', 'FAIL'))
     def test_b04_ej_never_promoted_case_dropped(self): self.rejects(lambda r: self.s(r)['b04_ej_cases'].pop('EJ-10'))
     def test_b04_ej_not_run_without_reentry(self): self.rejects(lambda r: self.s(r)['b04_ej_not_run'].__setitem__('EJ-13', []))
+    # E2 (migration 116 provisional, card #170): the stock engine integrity suite is required, every case kept, its NOT_RUN case keeps a re-entry
+    def test_b04_es_missing(self): self.rejects(lambda r: self.s(r).pop('b04_es_postgres'))
+    def test_b04_es_worked_example_failed(self): self.rejects(lambda r: self.s(r)['b04_es_cases'].__setitem__('ES-03', 'FAIL'))
+    def test_b04_es_contention_case_dropped(self): self.rejects(lambda r: self.s(r)['b04_es_cases'].pop('ES-06'))
+    def test_b04_es_rollback_downgraded(self): self.rejects(lambda r: self.s(r)['b04_es_cases'].__setitem__('ES-11', 'NOT_RUN'))
+    def test_b04_es_not_run_without_reentry(self): self.rejects(lambda r: self.s(r)['b04_es_not_run'].__setitem__('ES-16', []))
     def test_b04_gate_absent(self): self.rejects(lambda r: r.pop('b04_slices_postgres'))
     def test_b04_failed_case(self): self.rejects(lambda r: self.s(r)['b04_s2_cases'].__setitem__('P-02', 'FAIL'))
     def test_b04_missing_key(self): self.rejects(lambda r: self.s(r).pop('b04_s3_cases'))
