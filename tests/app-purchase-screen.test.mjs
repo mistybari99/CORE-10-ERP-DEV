@@ -96,6 +96,11 @@ if (process.argv.length===2) test('History follows only a server-issued boundary
   assert.equal(historyCursor(page(['a','b'],'b')),'b');
   assert.equal(historyCursor(page(['c']),'b'),null);
   assert.equal(historyCursor(page(['a']),null,'a'),null);
+  assert.throws(()=>historyCursor({...page(['a']),complete:false}));
+  assert.throws(()=>historyCursor(page(['a','c'],'c'),'b',null,['a','b']));
+  assert.throws(()=>historyCursor({...page(['a']),page:1}));
+  assert.throws(()=>historyCursor({...page(['c']),page:0},'b'));
+  assert.equal(historyCursor({...page(['c']),page:null,complete:false},'b'),null);
   for (const bad of [page(['a','b'],'a'),page(['a','a']),page([],'x'),page([]),page(['b','c']),page(Array(201).fill('c'))])
     assert.throws(()=>historyCursor(bad,'b'));
   for (const bad of [page(['x']),page(['a','x']),page(['a'],'a'),{...page(['a']),complete:false}])
@@ -112,7 +117,7 @@ if (process.argv.length===2 && CONSOLE_OPS[op]) {
 // Only the disposable, socket-only database created above.
 async function serve(socketDir,database) {
   let server;
-  const members=['maker','owner','staff','buyer'];
+  const members=['maker','owner','staff','buyer','dual'];
   const H=await uiHarness('purread',[...members,'outsider'],{socketDir,database});
   const {admin,w,bearer,verify,key,trust}=H;
   try {
@@ -134,12 +139,17 @@ async function serve(socketDir,database) {
     const site_id=await site('ONE'),other=await site('TWO');
     await A.grant('owner','GrantAuthority');
     await A.grant('owner','RegisterItem');
-    const [{id:place_id}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${site_id} AND scope_kind='SITE'`;
-    const grant=await call('owner','grant_authority_below_root',{subject_id:H.P.buyer,place_id,
-      action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
-      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
-      {idempotency_key:key('grant')});
-    assert.equal(grant.status,200,JSON.stringify(grant.body));
+    async function grantSite(actor,target) {
+      const [{id:place_id}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${target} AND scope_kind='SITE'`;
+      const grant=await call('owner','grant_authority_below_root',{subject_id:H.P[actor],place_id,
+        action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
+        valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+        {idempotency_key:key('grant-'+actor+'-'+target)});
+      assert.equal(grant.status,200,JSON.stringify(grant.body));
+    }
+    await grantSite('buyer',site_id);
+    await grantSite('dual',site_id);
+    await grantSite('dual',other);
     const [{id:uom_id}]=await admin`SELECT api._publish_synthetic_unit(${A.T},'kg','WEIGHT',3) id`;
     const item=await call('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:uom_id},
       {idempotency_key:key('item')});
@@ -186,7 +196,7 @@ async function serve(socketDir,database) {
     server=runtime.app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for(const k of ['buyer','staff','maker']) users[k]={token:await H.token(k),subject:H.S(k)};
+    for(const k of ['buyer','staff','maker','dual']) users[k]={token:await H.token(k),subject:H.S(k)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,site:site_id,other,users,business,oldest}));
     for await (const message of createInterface({input:process.stdin})) {
       if (message==='supplier') {
