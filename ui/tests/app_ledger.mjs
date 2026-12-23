@@ -19,6 +19,16 @@ if (process.argv[2]==='ledger-fixture') {
     const input={business_id:'a',site_id:'b',page:1,as_of:'2026-12-23T02:01:00.000001Z',snapshot:'f'.repeat(64)};
     const ok={...input,rows:[{}],next_page:null,complete:false};
     assert.equal(ledgerPage(ok,input).page,1);
+    const legacy={rows:[{}],complete:true,as_of:'2026-12-23T00:00:00Z'};
+    const scope={business_id:'a',site_id:'b'};
+    const from_at='2026-10-01T00:00:00.000Z';
+    assert.equal(ledgerPage(legacy,scope),null);
+    assert.equal(ledgerPage(legacy,{...scope,from_at}),false);
+    assert.equal(ledgerPage(legacy,{...scope,as_of:from_at}),false);
+    const first={...legacy,...scope,page:0,next_page:null,snapshot:input.snapshot};
+    assert.equal(ledgerPage(first,{...scope,from_at}),false);
+    assert.equal(ledgerPage({...first,from_at:'2026-10-01T00:00:00.000001Z'},{...scope,from_at}),false);
+    assert.equal(ledgerPage({...first,from_at:'2026-10-01T06:00:00+06:00'},{...scope,from_at}).page,0);
     for (const change of [{as_of:'2026-12-23T02:01:00.000002Z'},{business_id:'z'},{site_id:null},
       {snapshot:'e'.repeat(64)},{complete:true},{rows:[]},{page:0},{next_page:1},{next_page:3}])
       assert.equal(ledgerPage({...ok,...change},input),false);
@@ -62,6 +72,7 @@ def exercise(browser,p):
         assert reply.value.status==200 and reply.value.request.post_data_json['input']==scope
         expect(rows).to_have_count(count)
         if op=='journals':
+            expect(report).to_contain_text('Ledger date (may differ in Dhaka)')
             expect(report).to_contain_text('Reverses')
             expect(report).to_contain_text('Reversed by')
         for lang in ('BN','ENG_BNG','EN'):
