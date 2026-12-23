@@ -1,5 +1,5 @@
 -- #237. A site-scoped selector for migration 103, independent of the held PO path.
-CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid,p_option_site uuid DEFAULT NULL,p_page integer DEFAULT 0)
+CREATE FUNCTION api.ui_purchase_requests(p_subject text,p_tenant uuid,p_scope uuid,p_site uuid,p_option_site uuid DEFAULT NULL,p_page integer DEFAULT 0,p_request uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     old_context text:=current_setting('c10.aud_tenant',true);
@@ -21,7 +21,8 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     -- Server-side preflight can narrow the picker to one exact site. Never
     -- infer authority from membership in the first page of a bounded list.
-    IF p_page IS NULL OR p_page<0 OR (p_page<>0 AND (p_site IS NOT NULL OR p_option_site IS NOT NULL))
+    IF p_page IS NULL OR p_page<0 OR (p_page<>0 AND p_option_site IS NOT NULL)
+       OR (p_request IS NOT NULL AND (p_site IS NULL OR p_page<>0))
        OR (p_site IS NOT NULL AND p_option_site IS NOT NULL) THEN
         RAISE EXCEPTION 'conflicting purchase selectors' USING ERRCODE='22023';
     END IF;
@@ -104,11 +105,16 @@ BEGIN
              WHERE r.tenant_id=p_tenant AND r.site_id=p_site AND r.entity_id=leaf.entity_id
                AND s.business_id=leaf.business_id AND r.synthetic_marker_id=sas.live_synthetic_marker()
                AND r.requested_at<=stamp
-             ORDER BY r.requested_at DESC,r.id LIMIT 201
+               -- Match inside the authorized site before limiting. An old replay
+               -- must still find its lines after newer requests fill the page.
+               AND (p_request IS NULL OR r.id=p_request)
+             ORDER BY r.requested_at DESC,r.id LIMIT 201 OFFSET p_page::bigint*200
         ), selected AS (
             SELECT * FROM headers ORDER BY requested_at DESC,id LIMIT 200
         )
-        SELECT jsonb_build_object('as_of',stamp,'complete',(SELECT count(*)<=200 FROM headers)
+        SELECT jsonb_build_object('as_of',stamp,'page',p_page,
+            'next_page',CASE WHEN (SELECT count(*)>200 FROM headers) THEN p_page::bigint+1 END,
+            'complete',p_page=0 AND (SELECT count(*)<=200 FROM headers)
              AND coalesce(bool_and(lines.n=h.line_count),true),'rows',coalesce(jsonb_agg(jsonb_build_object(
                 'purchase_request_id',h.id,'state',h.state,'site_id',p_site,'business_id',leaf.business_id,
                 'site_label',h.name,'document_label','Request '||to_char(h.requested_at AT TIME ZONE 'UTC','DD Mon YYYY HH24:MI:SS.US'),
@@ -127,6 +133,6 @@ BEGIN
     PERFORM set_config('c10.aud_tenant',coalesce(old_context,''),true);
     RETURN result;
 END $$;
-ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer) OWNER TO c10_definer;
-REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer) TO c10_app_writer;
+ALTER FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid) TO c10_app_writer;

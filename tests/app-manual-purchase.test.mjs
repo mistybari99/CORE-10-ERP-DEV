@@ -231,6 +231,52 @@ async function exercise(socketDir,database) {
     assert.equal(replay.body.status,'REPLAYED',JSON.stringify(replay.body));
     assert.equal(replay.body.receipt.command_receipt_id,leafWrite.body.receipt.command_receipt_id);
     assert.equal((await call('maker',write,input,{...retryKey,scope_id:sibling})).status,403);
+    // The oldest request has fallen outside the first page when replayed.
+    // Use the native writer throughout, never manufacture request rows.
+    const oldest=response.body.receipt.purchase_request_id;
+    const exact={site_id,purchase_request_id:oldest};
+    for(const bad of [{...exact,page:1},{site_id,page:-1},{site_id,page:0.1},
+      {site_id,page:2147483648},{purchase_request_id:oldest},{site_id,purchase_request_id:'bad'}]){
+      assert.equal((await call('maker',read,bad)).status,400);
+    }
+    const history=async(page)=>{
+      const res=await call('maker',read,{site_id,page});
+      assert.equal(res.status,200,JSON.stringify(res.body.code));
+      assert.equal(res.body.page,page);
+      return res.body;
+    };
+    for(let count=3;count<=201;count++){
+      const saved=await call('maker',write,{...input,reason:'Synthetic history '+count},
+        {idempotency_key:key('history')});
+      assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
+      if(count===199||count===200){
+        const all=await history(0);
+        assert.equal(all.rows.length,count);
+        assert.equal(all.complete,true);
+        assert.equal(all.next_page,null);
+      }
+    }
+    const recent=await history(0);
+    assert.equal(recent.rows.length,200);
+    assert.equal(recent.complete,false);
+    assert.equal(recent.next_page,1);
+    assert.ok(!recent.rows.some(r=>r.purchase_request_id===oldest));
+    const tail=await history(recent.next_page);
+    assert.equal(tail.complete,false);
+    assert.equal(tail.next_page,null);
+    assert.deepEqual(tail.rows.map(row=>row.purchase_request_id),[oldest]);
+    const found=await call('maker',read,exact);
+    assert.equal(found.status,200);
+    assert.equal(found.body.complete,true);
+    assert.equal(found.body.next_page,null);
+    assert.deepEqual(found.body.rows,tail.rows);
+    assert.equal(found.body.rows[0].lines[0].quantity,'12.125000000000');
+    const elsewhere=await call('maker',read,{...exact,site_id:other});
+    assert.equal(elsewhere.status,200);
+    assert.deepEqual(elsewhere.body.rows,[]);
+    assert.equal((await call('buyer',read,exact)).status,403);
+    assert.equal((await call('maker',read,exact,{scope_id:sibling})).status,403);
+    assert.equal((await call('maker',read,exact,{tenant_id:B.T,scope_id:B.R})).status,403);
     console.log(JSON.stringify({purchase:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

@@ -218,7 +218,10 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
-  if(spec===CONSOLE_OPS.manual_purchase_options&&typeof input.page==='number'&&input.page>2147483647)return false;
+  if(spec===CONSOLE_OPS.manual_purchase_options||spec===CONSOLE_OPS.purchase_requests){
+    if(typeof input.page==='number'&&input.page>2147483647)return false;
+    if(input.purchase_request_id!==undefined&&input.page!==undefined&&input.page!==0)return false;
+  }
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
