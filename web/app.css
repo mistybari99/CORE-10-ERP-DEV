@@ -463,3 +463,10 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 
 .ap-buy-pager{display:flex;gap:var(--s2);flex-wrap:wrap}
 #app .ap-sheet .ap-purchase .ap-buy-pager button.ap-button:enabled{flex:1 1 8rem;background:var(--surface);color:var(--link)}
+.ap-report-output,.ap-report-period{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);min-width:0}
+.ap-report summary{min-height:44px;padding:.65rem 0;color:var(--link);cursor:pointer}
+.ap-report-period :is(label,input){width:100%;min-width:0;box-sizing:border-box}
+.ap-report-period + p:empty{display:none}
+.ap-ledger-pages{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.ap-ledger-pages button{flex:1 1 auto}
+@media(min-width:768px){.ap-report-period{grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));align-items:end}}
