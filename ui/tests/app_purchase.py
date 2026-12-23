@@ -106,6 +106,60 @@ def supplier_journey(open_page,info,server):
     assert control('denied')==after
     page.close()
 
+def separate_drafts(open_page,info):
+    # A second principal has explicit leaf grants on both sites. The original
+    # buyer stays restricted. Saving TWO must not overwrite a draft on ONE.
+    page=open_page('dual')
+    endpoint=info['origin']+'/api/v1/workspace/'
+    form=info['origin']+'/#/o/buying/B15/'+info['tenant']+'/f/record_purchase_request_synthetic'
+    writes=[]
+    page.on('request',lambda r:writes.append(r.post_data_json) if r.url==endpoint+'record_purchase_request_synthetic' else None)
+    page.goto(form)
+    expect(page.locator('#site_id option')).to_have_count(3)
+    page.select_option('#ap-form-language','EN')
+    for site,reason,qty,days in [('site','Keep at ONE','7.25',4),('other','Save at TWO','2.75',5)]:
+        page.select_option('#site_id',value=info[site])
+        expect(page.locator('#reason')).to_have_value('')
+        expect(page.locator('#line-0-qty')).to_have_value('')
+        page.select_option('#line-0-item',index=1)
+        page.fill('#reason',reason)
+        page.fill('#line-0-qty',qty)
+        when=(datetime.now(timezone.utc)+timedelta(days=days,hours=6)).strftime('%Y-%m-%dT%H:%M')
+        page.fill('#needed_at',when)
+        if site=='site':
+            first=when
+    page.select_option('#site_id',value=info['site'])
+    expect(page.locator('#reason')).to_have_value('Keep at ONE')
+    expect(page.locator('#needed_at')).to_have_value(first)
+    page.select_option('#site_id',value=info['other'])
+    expect(page.locator('#line-0-qty')).to_have_value('2.75')
+    page.locator('.ap-purchase form [type=submit]').click()
+    expect(page.locator('.ap-demand-review')).not_to_contain_text('Keep at ONE')
+    with page.expect_response(endpoint+'purchase_requests') as saved:
+        page.locator('.ap-buy-send').click()
+    assert saved.value.status==200 and saved.value.request.post_data_json['input']['site_id']==info['other']
+    assert len(writes)==1 and writes[0]['input']['site_id']==info['other']
+    expect(page.locator('.ap-buy-result')).to_contain_text('Synthetic TWO')
+    with page.expect_response(endpoint+'manual_purchase_options'):
+        page.locator('.ap-purchase').get_by_role('button',name='Request a purchase').click()
+    page.select_option('#site_id',value=info['other'])
+    expect(page.locator('#reason')).to_have_value('')
+    expect(page.locator('#line-0-qty')).to_have_value('')
+    page.select_option('#site_id',value=info['site'])
+    page.goto(info['origin']+'/#/o')
+    with page.expect_response(endpoint+'manual_purchase_options'):
+        page.goto(form)
+    expect(page.locator('#site_id')).to_have_value(info['site'])
+    expect(page.locator('#reason')).to_have_value('Keep at ONE')
+    expect(page.locator('#needed_at')).to_have_value(first)
+    for lang,qty in [('BN','৭.২৫'),('ENG_BNG','7.25'),('EN','7.25')]:
+        page.select_option('#ap-form-language',lang)
+        expect(page.locator('#line-0-qty')).to_have_value(qty)
+        expect(page.locator('.ap-buy-result')).to_have_count(0)
+    assert len(writes)==1
+    page.close()
+
+
 def exercise(browser, info, server):
     origin = info['origin']
 
@@ -299,6 +353,7 @@ def exercise(browser, info, server):
     expect(staff.locator('.ap-purchase form')).to_have_count(0)
     staff.close()
     supplier_journey(open_page,info,server)
+    separate_drafts(open_page,info)
 
 
 def run(sock,db):
