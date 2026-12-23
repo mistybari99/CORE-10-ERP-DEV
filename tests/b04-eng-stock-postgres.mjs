@@ -175,16 +175,16 @@ await period(A.T,EA,ym(NOW0,0),endOf(NOW0,0));await period(A.T,EA,ym(NOW0,1),end
 ctx.INV=await account(A.T,EA,'1300');ctx.GRNI=await account(A.T,EA,'2100','LIABILITY');ctx.COGS=await account(A.T,EA,'5000','EXPENSE');
 ctx.NOTASSET=await account(A.T,EA,'1301','EXPENSE');ctx.INV2=await account(A.T,EA2,'1300');ctx.INVB=await account(B.T,EB,'1300');ctx.GRNIB=await account(B.T,EB,'2100','LIABILITY');
 const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c}, ${d}, ${p}::integer) AS id`.then(r=>r[0].id);
-ctx.U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),pc:await unit(A.T,'pc','COUNT',0),third:await unit(A.T,'third','COUNT',0),box:await unit(A.T,'box','COUNT',0)};
+ctx.U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),pc:await unit(A.T,'pc','COUNT',0),third:await unit(A.T,'third','COUNT',0),box:await unit(A.T,'box','COUNT',0),crate:await unit(A.T,'crate','COUNT',0)};
 const UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
 ctx.flour=await regItem('setter',A.T,'Synthetic flour',ctx.U.kg);ctx.sugar=await regItem('setter',A.T,'Synthetic sugar',ctx.U.kg);
 ctx.bolt=await regItem('setter',A.T,'Synthetic bolt',ctx.U.pc);ctx.neg=await regItem('setter',A.T,'Synthetic negative-allowed salt',ctx.U.kg);
 ctx.bare=await regItem('setter',A.T,'Synthetic unprofiled item',ctx.U.kg);
 ctx.oil=await regItem('setter',A.T,'Synthetic oil',ctx.U.kg);ctx.dust=await regItem('setter',A.T,'Synthetic dust',ctx.U.kg);ctx.rice=await regItem('setter',A.T,'Synthetic rice',ctx.U.kg);
-ctx.bulk=await regItem('setter',A.T,'Synthetic bulk grain',ctx.U.kg);ctx.pack=await regItem('setter',A.T,'Synthetic packed goods',ctx.U.pc);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
-const conv=(from,to,n,d,item=null)=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
-  rounding:'HALF_EVEN',effective_from:new Date(Date.now()-1000).toISOString(),...(item?{item_id:item}:{})})}, ${key('c')})`);
+ctx.bulk=await regItem('setter',A.T,'Synthetic bulk grain',ctx.U.kg);ctx.pack=await regItem('setter',A.T,'Synthetic packed goods',ctx.U.pc);ctx.tin=await regItem('setter',A.T,'Synthetic tins',ctx.U.pc);ctx.itemB=await regItem('other',B.T,'Synthetic other tenant item',UB);
+const conv=(from,to,n,d,item=null,from_at=new Date(Date.now()-1000))=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
+  rounding:'HALF_EVEN',effective_from:from_at.toISOString(),...(item?{item_id:item}:{})})}, ${key('c')})`);
 await conv(ctx.U.g,ctx.U.kg,'1','1000');                     // generic: 1 g = 0.001 kg
 await conv(ctx.U.third,ctx.U.pc,'1','3');                    // generic: 1 third = 1/3 pc (inexact for most quantities)
 await conv(ctx.U.box,ctx.U.pc,'10','1');                     // generic: 1 box = 10 pc
@@ -199,7 +199,7 @@ const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FR
   effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const b of [BA,BA2])for(const [it,u] of [[ctx.flour,ctx.U.kg],[ctx.sugar,ctx.U.kg],[ctx.bolt,ctx.U.pc]])await profile(b,it,u);
-await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);await profile(BA,ctx.bulk,ctx.U.kg);await profile(BA,ctx.pack,ctx.U.pc);
+await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);await profile(BA,ctx.bulk,ctx.U.kg);await profile(BA,ctx.pack,ctx.U.pc);await profile(BA,ctx.tin,ctx.U.pc);
 await profile(BA,ctx.neg,ctx.U.kg,{negative_stock_allowed:true});await profile(BX,ctx.flour,ctx.U.kg);
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${B.T},1,${B.vf},${B.vf},${B.m.other},'SetBusinessItemProfile',${await scopeOf(B.T,BB)},NULL,NULL,${B.vf},NULL,NULL,'ALLOW')`;
@@ -265,6 +265,10 @@ await test('ES-04',async(o,ok)=>{
     const big=await refusal(()=>rolledBackValue(tx=>receive(entered,'1',{item:uom===ctx.U.g?ctx.bulk:ctx.pack,uom},tx).then(async r=>{
       const [s]=await tx`SELECT trim_scale(m.qty)::text q, trim_scale(c.qty)::text l FROM inv.movement m JOIN fin.cost_layer c ON c.movement_id=m.id WHERE m.id=${r.movement_id}`;return [r.qty,s.q,s.l].join();})));
     o['long_'+entered]=big;ok(big===[want,want,want].join(),entered+' converts to exactly '+want+' in the result, the movement and the layer');}
+  // two versions of one conversion: each movement uses the one in force at its own date, not the oldest and not the newest
+  await conv(ctx.U.crate,ctx.U.pc,'20','1');const change=new Date(Date.parse(at())+60_000);tick+=2;await conv(ctx.U.crate,ctx.U.pc,'24','1',null,change);
+  const v1=await receive('1','20',{item:ctx.tin,uom:ctx.U.crate,when:new Date(change.getTime()-1000).toISOString()}),v2=await receive('1','24',{item:ctx.tin,uom:ctx.U.crate,when:change.toISOString()});
+  o.versions=[v1.qty,v2.qty];ok(v1.qty==='20'&&v2.qty==='24','a crate received one second before the change is 20 pc, at the change 24 pc');
   o.sugar=await pool({item:ctx.sugar});ok(num(o.sugar.q)===2.501&&num(o.sugar.v)===150.06,'the sugar pool: 2.501 kg worth 150.06');
 });
 
@@ -452,6 +456,11 @@ await test('ES-10',async(o,ok)=>{
   ok(zero.out===R.revalue&&same(zero.changed,{'ops.occurrence':1}),'a receipt reversal that would leave units worth zero: HELD (K-141), nothing written');
   ok(JSON.stringify(await counts())===JSON.stringify(c0)&&JSON.stringify(await pool({Bz:BA2,item:ctx.oil}))===JSON.stringify(p2),
     'independent readback: stock, layers, journals, lines, accounts and effect slots unchanged; the pool is still 2 units worth 300');
+  // the units must still be at the place they came in at: 10 received here, 10 at the second site, 5 issued here. The pool (15 worth 150) could
+  // absorb the first receipt, this location (5) cannot
+  const T1=await receive('10','100',{item:ctx.bulk});await receive('10','100',{item:ctx.bulk,L:LA2});await issue('5',{item:ctx.bulk});
+  const gone=await nw(()=>rv(T1.movement_id,'revgone'));o.reversal_not_at_location=gone.out;
+  ok(gone.out===R.revalue&&same(gone.changed,{'ops.occurrence':1}),'a receipt whose units have left its location: HELD although the pool holds enough, nothing written');
   // the valid controls stay open: an issue of the remaining 2 takes exactly 300 (exact depletion)
   const last=await issue('2',{item:ctx.oil,B:BA2,L:LB2});ok(last.value==='300','the remaining 2 units can still be issued at exactly 300');
   // ---- invariants over a seeded sequence (strengthening after MC07 8002762981)
