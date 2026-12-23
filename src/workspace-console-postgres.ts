@@ -339,20 +339,49 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // or hidden by a read. Each call is still refused by the database exactly as before. Functions are matched by name: if only one overload of a
   // name were executable the op would be listed and its call would still fail closed (42501 -> 403, 42883 -> 503), as with released().
   let deployed:{at:number;fns:ReadonlySet<string>}|null=null;
-  const built=async(authorization:string):Promise<ReadonlySet<string>>=>{
+  // Same 30 s lifetime for direct deployment probes in a long-lived server.
+  // Only static op names and deployment facts. Caller verification runs on every hit.
+  const partial=new Map<string,{at:number;present:boolean}>();
+  const built=async(authorization:string,only?:string):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
+    if(only!==undefined&&!Object.hasOwn(OP_FUNCTIONS,only))return new Set<string>();
     if(!deployed||Date.now()-deployed.at>30_000){
-      const rows=await sql.begin(async q=>q<{f:string}[]>`SELECT p.proname AS f FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE') GROUP BY p.proname`) as {f:string}[];
-      deployed={at:Date.now(),fns:new Set(rows.map(r=>'api.'+r.f))};
+      // Worker instances construct a new adapter per request. A single metadata SELECT
+      // has its own implicit transaction. Keep the explicit boundary for transaction-only
+      // clients. Never populate the full catalog cache with a partial lookup.
+      if(only!==undefined){
+        const hit=partial.get(only);
+        if(hit&&Date.now()-hit.at<=30_000)return new Set(hit.present?[only]:[]);
+      }
+      const required=only===undefined?Object.values(OP_FUNCTIONS).flat():OP_FUNCTIONS[only];
+      if(!required?.length)return new Set<string>();
+      const names=[...new Set(required.map(f=>f.slice('api.'.length)))];
+      const catalog=async(q:postgres.Sql|Q)=>q<{f:string}[]>`SELECT DISTINCT p.proname AS f
+        FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='api' AND p.proname=ANY(${names}::name[])
+        AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')`;
+      const client:postgres.Sql|Pick<postgres.Sql,'begin'>=sql;
+      const rows=typeof client==='function'?await catalog(client):await client.begin(catalog);
+      const fns=new Set(rows.map(r=>'api.'+r.f));
+      if(only!==undefined){
+        const present=required.every(f=>fns.has(f));
+        partial.set(only,{at:Date.now(),present});
+        return new Set(present?[only]:[]);
+      }
+      partial.clear();
+      deployed={at:Date.now(),fns};
     }
     const fns=deployed.fns;
+    if(only!==undefined){
+      const required=OP_FUNCTIONS[only];
+      return new Set(required.length&&required.every(f=>fns.has(f))?[only]:[]);
+    }
     return new Set(Object.entries(OP_FUNCTIONS).filter(([,fs])=>fs.length>0&&fs.every(f=>fns.has(f))).map(([op])=>op));
   };
   return {
     ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
-    ...(options.visibility==='BUILT'?{visibility:'BUILT' as const,built}:{}),
+    ...(options.visibility==='BUILT'?{visibility:'BUILT' as const,built,builtFor:built}:{}),
     read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},
     command:(op,authorization,tenantId,scopeId,input,key)=>{const f=COMMANDS[op];return f?run(authorization,tenantId,scopeId,input,key,true,f):Promise.reject(new Error('unavailable'));},
   };
