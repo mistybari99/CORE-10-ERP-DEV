@@ -1,5 +1,6 @@
--- 116 PROVISIONAL NUMBER (card W2 #178, lane L2; the final number is set on issue #113 at review, in integration order; no reservation).
--- The non-posting core of C-026 MatchSupplierInvoice: the Master wire contract and the three-way matching arithmetic, as two PRIVATE
+-- 116 PROVISIONAL NUMBER (card W2 #178, lane L2). Issue #113 orders 116-118 for #403, #263 and #265 (comment 8009483355); this file takes
+-- the next free number after them when it comes up for integration and is renamed then. No reservation.
+-- The non-posting core of C-026 MatchSupplierInvoice: the Master wire contract and the three-way matching arithmetic, as PRIVATE
 -- functions. It opens nothing.
 -- Sources: Center BP_Command_Fields C-026 (request_schema, guard, pre_state, idempotency, 07E32R OD-05), BP_Tables T-327 / T-328 / T-329,
 -- governance/B04.json B04-EG-03 ("exact match by default (tolerance is a setting with no default value)", "mismatch refused, nothing
@@ -7,11 +8,15 @@
 -- ("If posting is gated, implement permitted non-posting validation and deterministic refusal/rollback tests within the card ... No
 -- shadow ledger ... Preserve 091 and all HELD boundaries").
 --
--- What 116 adds, and only that:
---   * api._supplier_invoice_request(jsonb): the C-026 request_schema, enforced exactly (additionalProperties false at every level, the
---     Master decimal patterns as JSON strings, bounds, unique receipt ids), and normalized to one canonical form (lower-case uuids,
---     trim_scale decimals, receipt ids and each line's allocations sorted bytewise), so one semantic payload has one hash (the Master idempotency
+-- What this migration adds, and only that:
+--   * api._supplier_invoice_request(jsonb): the C-026 request_schema (additionalProperties false at every level, the Master decimal
+--     patterns as JSON strings, bounds, unique receipt ids), with these disclosed tightenings: a zero quantity is refused (it matches
+--     nothing); one receipt line at most once inside one invoice line (the T-329 key); a value outside the T-328 storage range is
+--     refused; year 0000 is refused (a date cannot hold it). It is normalized to one canonical form (lower-case uuids, trim_scale
+--     decimals, receipt ids and each line's allocations sorted bytewise), so one semantic payload has one hash (the Master idempotency
 --     rule: "normalized payload hash"). Pure: it reads no table.
+--   * api._base_conversion_at(...): the one place that picks a conversion row into an item's base unit: the item's own row before the
+--     generic row, the newest in force at the given instant, and only a row that already existed at a second instant.
 --   * api._plan_supplier_invoice_match(tenant, request): under a transaction lock on the purchase order and on the duplicate invoice key
 --     it reads the order, its receipts and their lines and decides the whole match, or refuses it:
 --       - duplicate invoice key (tenant, supplier, entity, invoice_number), the T-327 key;
@@ -19,9 +24,10 @@
 --       - every receipt is a RECORDED receipt of that order and is used; every allocation names a line of a listed receipt that received
 --         the invoiced order line;
 --       - exact price: the invoiced unit price equals the order line's (B04-EG-03; no tolerance setting exists, so none is applied);
---       - exact quantity in the item's base unit ("certified base units", E8): each quantity is converted through mdm.conversion (the
---         item's own row first, then the generic row, the newest in force when the goods were received; the E2 rule), a result with more
---         than 12 places is refused and never rounded; a line's allocations add up to its invoiced quantity exactly;
+--       - exact quantity in the item's base unit ("certified base units", E8): each quantity is converted through mdm.conversion with
+--         rows in force when the goods were received AND published before the receipt was recorded (so what a receipt line received
+--         never changes under matches already stored); a result with more than 12 places is refused and never rounded; a line's
+--         allocations add up to its invoiced quantity exactly;
 --       - excessive match: what earlier matches already took from a receipt line plus this invoice never exceeds what that line received;
 --       - business and site of every allocation come from the receipt line's location, and that business belongs to the order's legal
 --         entity when the goods were received.
@@ -29,12 +35,21 @@
 --     site, totals, the payload hash, and the posting facts). It writes nothing.
 --   * Fail closed where the approved sources are silent (55000 HELD, each with its re-entry): an order line without an item (no certified
 --     base unit), an amount that is not exact at 8 places (rounding, K-141 undecided), a conversion that changed between two receipts of
---     one invoice line.
--- Not opened here, on purpose (the remaining gates of W2 are listed in the card and the pull request):
+--     one invoice line, and an invoice of more than 10000 receipt allocations (the Master admits 1000 x 1000; this plan is not built
+--     for that size).
+-- The lock: C-026 says "lock receipt and original purchase line". c10_definer holds SELECT only on the 091 storage, so no row lock can
+-- be taken; this core serializes on the advisory key 'pur.invoice_match:po:<tenant>:<po_id>' (then 'pur.invoice_match:key:...'). Every
+-- later writer of pur.purchase_order, pur.purchase_line, pur.receipt_evidence or pur.receipt_line of an order must take the same order
+-- key first, or control replaces it with row locks when a writer slice receives the grant.
+-- Not interpreted here (open contract points, listed in the card and the pull request): the C-026 guard clause "matched eligible
+-- amount" (no ceiling against the ordered quantity or purchase_order.approved_limit, no rule by receipt condition, tax carried
+-- unchecked); a reversed stock receipt or a supplier return (no approved link to pur.receipt_line); a conversion published only in the
+-- other direction (not read, as in the E2 draft); the item profile of 115 (its W2 use, the debit class, is not approved for build).
+-- Not opened here, on purpose:
 --   * api.match_supplier_invoice stays the 091 HELD stub, byte for byte; MatchSupplierInvoice stays K-1 HELD at '073' with no K-5 row.
---   * No table is created or altered; every pur.* table keeps its CHECK (false); no INSERT grant and no write policy is added.
+--   * No table is created or altered; the 25 held pur.* tables keep their CHECK (false); no INSERT grant and no write policy is added.
 --   * Nothing is posted: no journal, open item, effect slot, receipt or audit row. The engines are not called.
---   * No public route: both functions are EXECUTE for c10_definer only, like the 113 engine. No K-1 / K-5 row.
+--   * No public route: the three functions are EXECUTE for c10_definer only, like the 113 engine. No K-1 / K-5 row.
 
 DO $$ BEGIN
     IF to_regclass('pur.invoice_match') IS NULL OR to_regclass('pur.invoice_receipt_allocation') IS NULL OR to_regclass('pur.receipt_line') IS NULL
@@ -42,16 +57,18 @@ DO $$ BEGIN
        OR to_regclass('fin.fiscal_period') IS NULL OR to_regprocedure('sas.live_synthetic_marker()') IS NULL
        OR to_regprocedure('pol.require_read_committed()') IS NULL OR to_regprocedure('api._payload_hash(jsonb)') IS NULL THEN
         RAISE EXCEPTION 'the invoice match core requires 001-115 (091 PUR storage, 062 conversions, 050 locations, 084 periods)' USING ERRCODE='55000'; END IF;
-    IF to_regprocedure('api._supplier_invoice_request(jsonb)') IS NOT NULL OR to_regprocedure('api._plan_supplier_invoice_match(uuid,jsonb)') IS NOT NULL THEN
-        RAISE EXCEPTION 'the invoice match core expects no earlier definition of its two functions' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._supplier_invoice_request(jsonb)') IS NOT NULL OR to_regprocedure('api._plan_supplier_invoice_match(uuid,jsonb)') IS NOT NULL
+       OR to_regprocedure('api._base_conversion_at(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NOT NULL THEN
+        RAISE EXCEPTION 'the invoice match core expects no earlier definition of its functions' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. the C-026 wire contract, normalized
--- Every fault is 23514 supplier_invoice_request_invalid; DETAIL names the first offending path (lines and allocations are numbered from 1).
+-- Every fault is 23514 supplier_invoice_request_invalid; DETAIL names the first offending path (lines and allocations are numbered from 1,
+-- as they were sent).
 CREATE FUNCTION api._supplier_invoice_request(p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE q jsonb := p_request; l jsonb; a jsonb; n int := 0; m int; ids text[]; rids text[] := '{}'; lines jsonb := '[]'::jsonb; allocs jsonb;
-        d date; qty numeric; price numeric; tax numeric; aq numeric; bad text;
+DECLARE q jsonb := p_request; l jsonb; a jsonb; n int := 0; m int; ids text[]; rids text[] := '{}'; lines jsonb[] := '{}'; allocs jsonb[];
+        d date; qty numeric; price numeric; tax numeric; aq numeric; bad text; dup int;
         uu  CONSTANT text := '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$';
         d12 CONSTANT text := '^(0|[1-9][0-9]*)(\.[0-9]{1,12})?$';
         d8  CONSTANT text := '^(0|[1-9][0-9]*)(\.[0-9]{1,8})?$';
@@ -95,7 +112,7 @@ BEGIN
             IF qty <= 0 OR qty >= 100000000000000000000000000 THEN bad := format('invoice_lines[%s].qty: out of range', n); EXIT; END IF;
             IF price >= 100000000000000000000 THEN bad := format('invoice_lines[%s].unit_price: out of range', n); EXIT; END IF;
             IF tax >= 100000000000000000000 THEN bad := format('invoice_lines[%s].tax_amount: out of range', n); EXIT; END IF;
-            m := 0; ids := '{}'; allocs := '[]'::jsonb;
+            m := 0; ids := '{}'; allocs := '{}';
             FOR a IN SELECT e FROM jsonb_array_elements(l->'receipt_allocations') e LOOP
                 m := m + 1;
                 IF jsonb_typeof(a) <> 'object' OR EXISTS (SELECT FROM jsonb_object_keys(a) k WHERE k NOT IN ('receipt_line_id','quantity','uom_id')) THEN
@@ -109,46 +126,71 @@ BEGIN
                 END IF;
                 aq := (a->>'quantity')::numeric;
                 IF aq <= 0 OR aq >= 100000000000000000000000000 THEN bad := format('invoice_lines[%s].receipt_allocations[%s].quantity: out of range', n, m); EXIT; END IF;
-                IF lower(a->>'receipt_line_id') = ANY (ids) THEN bad := format('invoice_lines[%s].receipt_allocations[%s].receipt_line_id: duplicate', n, m); EXIT; END IF;
                 ids := ids || lower(a->>'receipt_line_id');
-                allocs := allocs || jsonb_build_array(jsonb_build_object('receipt_line_id', lower(a->>'receipt_line_id'),
-                          'quantity', trim_scale(aq)::text, 'uom_id', lower(a->>'uom_id')));
+                allocs := allocs || jsonb_build_object('receipt_line_id', lower(a->>'receipt_line_id'), 'quantity', trim_scale(aq)::text, 'uom_id', lower(a->>'uom_id'));
             END LOOP;
             EXIT WHEN bad IS NOT NULL;
-            lines := lines || jsonb_build_array(jsonb_build_object('line_no', n, 'po_line_id', lower(l->>'po_line_id'), 'qty', trim_scale(qty)::text,
+            -- one receipt line at most once in a line (the T-329 key): the first repeated entry, as it was sent
+            SELECT min(t.o) INTO dup FROM (SELECT u.o, row_number() OVER (PARTITION BY u.id ORDER BY u.o) AS rn FROM unnest(ids) WITH ORDINALITY AS u(id, o)) t WHERE t.rn > 1;
+            IF dup IS NOT NULL THEN bad := format('invoice_lines[%s].receipt_allocations[%s].receipt_line_id: duplicate', n, dup); EXIT; END IF;
+            lines := lines || jsonb_build_object('line_no', n, 'po_line_id', lower(l->>'po_line_id'), 'qty', trim_scale(qty)::text,
                      'unit_price', trim_scale(price)::text, 'tax_amount', trim_scale(tax)::text,
-                     'receipt_allocations', (SELECT jsonb_agg(e ORDER BY (e->>'receipt_line_id') COLLATE "C") FROM jsonb_array_elements(allocs) e)));
+                     'receipt_allocations', (SELECT jsonb_agg(e ORDER BY (e->>'receipt_line_id') COLLATE "C") FROM unnest(allocs) e));
         END LOOP;
     END IF;
     IF bad IS NOT NULL THEN
         RAISE EXCEPTION 'supplier_invoice_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
     RETURN jsonb_build_object('po_id', lower(q->>'po_id'), 'supplier_id', lower(q->>'supplier_id'), 'invoice_number', q->>'invoice_number',
            'invoice_date', q->>'invoice_date', 'currency', q->>'currency',
-           'receipt_ids', (SELECT coalesce(jsonb_agg(x ORDER BY x COLLATE "C"), '[]'::jsonb) FROM unnest(rids) x), 'invoice_lines', lines);
+           'receipt_ids', (SELECT coalesce(jsonb_agg(x ORDER BY x COLLATE "C"), '[]'::jsonb) FROM unnest(rids) x), 'invoice_lines', to_jsonb(lines));
 END $$;
 
--- ---------------------------------------------------------------- 2. the match plan (reads only)
--- Refusals, in this order of kind, each kind in document order:
+-- ---------------------------------------------------------------- 2. the conversion row into an item's base unit
+-- The item's own row before the generic row, the newest in force at p_in_force_at (H-20.3, the E2 draft's order), and only a row
+-- published by p_known_at. Only the direction "from the unit into the base unit" is read. Runs as its caller (the plan, as c10_definer).
+CREATE FUNCTION api._base_conversion_at(p_tenant uuid, p_item uuid, p_from uuid, p_base uuid, p_in_force_at timestamptz, p_known_at timestamptz)
+RETURNS TABLE (id uuid, numerator numeric, denominator numeric)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT c.id, c.numerator, c.denominator FROM mdm.conversion c
+     WHERE c.tenant_id = p_tenant AND c.from_uom_id = p_from AND c.to_uom_id = p_base AND (c.item_id = p_item OR c.item_id IS NULL)
+       AND c.effective_from <= p_in_force_at AND c.created_at <= p_known_at
+     ORDER BY (c.item_id IS NULL), c.effective_from DESC LIMIT 1
+$$;
+
+-- ---------------------------------------------------------------- 3. the match plan (reads only)
+-- Refusals, in this order of kind. Inside a kind the first offender wins: invoice lines in the order sent; receipt ids and a line's
+-- allocations in their canonical (sorted) order.
+--   55000 HELD: INVOICE_SIZE_HELD                                  more than 10000 receipt allocations (checked before anything else)
 --   23514 supplier_invoice_request_invalid                         the wire contract (above), or no tenant
+--   C1E03 (pol.require_read_committed)                             not READ COMMITTED
 --   55000 HELD: INVOICE_MATCH_NOT_ADMITTED                         no live synthetic marker
 --   55000 HELD: tenant unknown or not ACTIVE
 --   23503 supplier_invoice_po_unknown                              no such order in the tenant
---   23514 supplier_invoice_supplier_mismatch / _po_state / _currency_mismatch
+--   23514 supplier_invoice_supplier_mismatch, then _po_state, then _currency_mismatch
 --   23505 supplier_invoice_duplicate                               the T-327 key already holds this invoice
---   23503 supplier_invoice_receipt_unknown, 23514 supplier_invoice_receipt_state
---   23503 supplier_invoice_po_line_unknown, 23514 supplier_invoice_price_mismatch, 55000 HELD: INVOICE_BASE_UNIT_HELD
---   23503 supplier_invoice_receipt_line_unknown, 23514 supplier_invoice_receipt_line_mismatch, 23514 supplier_invoice_receipt_not_allocated
+--   23503 supplier_invoice_receipt_unknown, then 23514 supplier_invoice_receipt_state
+--   23503 supplier_invoice_po_line_unknown, then 23514 supplier_invoice_price_mismatch, then 55000 HELD: INVOICE_BASE_UNIT_HELD
+--   23503 supplier_invoice_receipt_line_unknown, then 23514 supplier_invoice_receipt_line_mismatch, then 23514 supplier_invoice_receipt_not_allocated
 --   23514 supplier_invoice_scope_mismatch
---   23514 supplier_invoice_conversion_missing / _conversion_inexact, 55000 HELD: INVOICE_CONVERSION_REVISION_HELD
---   23514 supplier_invoice_allocation_mismatch, 23514 supplier_invoice_allocation_basis_conflict, 23514 supplier_invoice_over_allocated
---   55000 HELD: INVOICE_ROUNDING_HELD
+--   23514 supplier_invoice_conversion_missing, then _conversion_inexact, then 55000 HELD: INVOICE_CONVERSION_REVISION_HELD
+--   23514 supplier_invoice_allocation_mismatch
+--   23514 supplier_invoice_allocation_basis_conflict, then 23514 supplier_invoice_over_allocated
+--   23514 supplier_invoice_amount_out_of_range, then 55000 HELD: INVOICE_ROUNDING_HELD
 CREATE FUNCTION api._plan_supplier_invoice_match(p_tenant uuid, p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
         q jsonb; po record; ent record; r record; rows jsonb; out_lines jsonb; fp record; pid uuid; pstate text;
         net numeric; tax numeric; idn int;
-        E12 CONSTANT numeric := 1000000000000; QMAX CONSTANT numeric := 100000000000000000000000000; MMAX CONSTANT numeric := 100000000000000000000;
+        E12 CONSTANT numeric := 1000000000000; U12 CONSTANT numeric := 0.000000000001;   -- times U12 is exact; a division by E12 would round
+        QMAX CONSTANT numeric := 100000000000000000000000000;                            -- numeric(38,12): T-328 qty, T-329 base_qty
+        AMAX CONSTANT numeric := 1000000000000000000000000000000;                        -- numeric(38,8): fin.journal_line, fin.open_item amounts
+        NAN CONSTANT numeric := 'NaN';
 BEGIN
+    IF jsonb_typeof(p_request) = 'object' AND jsonb_typeof(p_request->'invoice_lines') = 'array'
+       AND (SELECT coalesce(sum(CASE WHEN jsonb_typeof(e->'receipt_allocations') = 'array' THEN jsonb_array_length(e->'receipt_allocations') ELSE 0 END), 0)
+              FROM jsonb_array_elements(p_request->'invoice_lines') e WHERE jsonb_typeof(e) = 'object') > 10000 THEN
+        RAISE EXCEPTION 'HELD: INVOICE_SIZE_HELD: an invoice of more than 10000 receipt allocations is not planned by this core (the C-026 request_schema admits 1000 lines of 1000 allocations); re-entry a control ruling on the size the command must support and a plan built for it'
+            USING ERRCODE='55000'; END IF;
     IF p_tenant IS NULL THEN RAISE EXCEPTION 'supplier_invoice_request_invalid' USING ERRCODE='23514', DETAIL='tenant'; END IF;
     q := api._supplier_invoice_request(p_request);
     PERFORM set_config('c10.aud_tenant', '', true);
@@ -199,8 +241,9 @@ BEGIN
             USING ERRCODE='55000', DETAIL=format('invoice_lines[%s]', r.line_no);
     END IF;
 
-    -- every allocation, with its receipt line, receipt, place and the three conversions into the item's base unit, all in force when
-    -- the goods were received (the item's own conversion row first, then the generic one, the newest; identity when the units are equal)
+    -- every allocation, with its receipt line, receipt, place and the three conversions into the item's base unit (the allocation's
+    -- unit, the receipt line's unit, the order line's unit): identity when the unit is the base unit, otherwise api._base_conversion_at
+    -- with the receipt's actual_at (in force) and the receipt's created_at (already published)
     SELECT jsonb_agg(to_jsonb(x) ORDER BY x.line_no, x.ord) INTO rows FROM (
         SELECT l.line_no, a.ord, l.po_line_id, l.qty, l.unit_price, l.tax_amount, pl.item_id, pl.uom_id AS po_uom_id, i.base_uom_id,
                a.receipt_line_id, a.quantity, a.uom_id,
@@ -220,15 +263,9 @@ BEGIN
           LEFT JOIN pur.receipt_evidence re ON re.tenant_id = p_tenant AND re.id = rl.parent_id AND re.po_id = po.id
           LEFT JOIN org.location loc ON loc.tenant_id = p_tenant AND loc.id = rl.location_id
           LEFT JOIN org.site s ON s.tenant_id = p_tenant AND s.id = loc.site_id
-          LEFT JOIN LATERAL (SELECT c.id, c.numerator, c.denominator FROM mdm.conversion c
-                              WHERE c.tenant_id = p_tenant AND c.from_uom_id = a.uom_id AND c.to_uom_id = i.base_uom_id AND (c.item_id = pl.item_id OR c.item_id IS NULL)
-                                AND c.effective_from <= re.actual_at ORDER BY (c.item_id IS NULL), c.effective_from DESC LIMIT 1) ca ON a.uom_id <> i.base_uom_id
-          LEFT JOIN LATERAL (SELECT c.id, c.numerator, c.denominator FROM mdm.conversion c
-                              WHERE c.tenant_id = p_tenant AND c.from_uom_id = rl.uom_id AND c.to_uom_id = i.base_uom_id AND (c.item_id = pl.item_id OR c.item_id IS NULL)
-                                AND c.effective_from <= re.actual_at ORDER BY (c.item_id IS NULL), c.effective_from DESC LIMIT 1) cr ON rl.uom_id <> i.base_uom_id
-          LEFT JOIN LATERAL (SELECT c.id, c.numerator, c.denominator FROM mdm.conversion c
-                              WHERE c.tenant_id = p_tenant AND c.from_uom_id = pl.uom_id AND c.to_uom_id = i.base_uom_id AND (c.item_id = pl.item_id OR c.item_id IS NULL)
-                                AND c.effective_from <= re.actual_at ORDER BY (c.item_id IS NULL), c.effective_from DESC LIMIT 1) cp ON pl.uom_id <> i.base_uom_id
+          LEFT JOIN LATERAL api._base_conversion_at(p_tenant, pl.item_id, a.uom_id, i.base_uom_id, re.actual_at, re.created_at) ca ON a.uom_id <> i.base_uom_id
+          LEFT JOIN LATERAL api._base_conversion_at(p_tenant, pl.item_id, rl.uom_id, i.base_uom_id, re.actual_at, re.created_at) cr ON rl.uom_id <> i.base_uom_id
+          LEFT JOIN LATERAL api._base_conversion_at(p_tenant, pl.item_id, pl.uom_id, i.base_uom_id, re.actual_at, re.created_at) cp ON pl.uom_id <> i.base_uom_id
     ) x;
 
     -- references: a line of a listed receipt of this order, received against the invoiced order line; every listed receipt is used
@@ -249,15 +286,15 @@ BEGIN
      WHERE x.site_id IS NULL OR x.business_id IS NULL OR NOT x.in_entity ORDER BY x.line_no, x.ord LIMIT 1;
     IF FOUND THEN RAISE EXCEPTION 'supplier_invoice_scope_mismatch' USING ERRCODE='23514', DETAIL=format('invoice_lines[%s] receipt_line %s', r.line_no, r.receipt_line_id); END IF;
 
-    -- exact conversion into the base unit: missing, then inexact (more than 12 places, or out of the storage range)
+    -- exact conversion into the base unit: missing first, then inexact (more than 12 places, or outside the storage range)
     SELECT x.line_no, x.receipt_line_id,
            ((NOT x.a_same AND x.a_conv IS NULL) OR (NOT x.r_same AND x.r_conv IS NULL) OR (NOT x.p_same AND x.p_conv IS NULL)) AS missing INTO r
       FROM jsonb_to_recordset(rows) AS x(line_no int, ord int, receipt_line_id uuid, qty numeric, quantity numeric, qty_received numeric,
                                          a_same boolean, a_conv uuid, a_num numeric, a_den numeric, r_same boolean, r_conv uuid, r_num numeric, r_den numeric,
                                          p_same boolean, p_conv uuid, p_num numeric, p_den numeric)
-     WHERE (NOT x.a_same AND (x.a_conv IS NULL OR mod(x.quantity * x.a_num * E12, x.a_den) <> 0 OR div(x.quantity * x.a_num * E12, x.a_den) / E12 >= QMAX))
-        OR (NOT x.r_same AND (x.r_conv IS NULL OR mod(x.qty_received * x.r_num * E12, x.r_den) <> 0 OR div(x.qty_received * x.r_num * E12, x.r_den) / E12 >= QMAX))
-        OR (NOT x.p_same AND (x.p_conv IS NULL OR mod(x.qty * x.p_num * E12, x.p_den) <> 0 OR div(x.qty * x.p_num * E12, x.p_den) / E12 >= QMAX))
+     WHERE (NOT x.a_same AND (x.a_conv IS NULL OR mod(x.quantity * x.a_num * E12, x.a_den) <> 0 OR div(x.quantity * x.a_num * E12, x.a_den) * U12 >= QMAX))
+        OR (NOT x.r_same AND (x.r_conv IS NULL OR mod(x.qty_received * x.r_num * E12, x.r_den) <> 0 OR div(x.qty_received * x.r_num * E12, x.r_den) * U12 >= QMAX))
+        OR (NOT x.p_same AND (x.p_conv IS NULL OR mod(x.qty * x.p_num * E12, x.p_den) <> 0 OR div(x.qty * x.p_num * E12, x.p_den) * U12 >= QMAX))
      ORDER BY ((NOT x.a_same AND x.a_conv IS NULL) OR (NOT x.r_same AND x.r_conv IS NULL) OR (NOT x.p_same AND x.p_conv IS NULL)) DESC, x.line_no, x.ord LIMIT 1;
     IF FOUND THEN
         IF r.missing THEN RAISE EXCEPTION 'supplier_invoice_conversion_missing' USING ERRCODE='23514', DETAIL=format('invoice_lines[%s] receipt_line %s', r.line_no, r.receipt_line_id); END IF;
@@ -270,12 +307,12 @@ BEGIN
         RAISE EXCEPTION 'HELD: INVOICE_CONVERSION_REVISION_HELD: the conversion of the order unit changed between two receipts of one invoice line and no approved rule says which one measures the invoiced quantity (C-026 E8); re-entry a Master rule for an invoice line across conversion revisions'
             USING ERRCODE='55000', DETAIL=format('invoice_lines[%s]', r.line_no); END IF;
 
-    -- the base quantities
+    -- the base quantities (exact: an integer times 10^-12)
     SELECT jsonb_agg(to_jsonb(y) ORDER BY y.line_no, y.ord) INTO rows FROM (
         SELECT x.*,
-               CASE WHEN x.a_same THEN x.quantity ELSE div(x.quantity * x.a_num * E12, x.a_den) / E12 END AS a_base,
-               CASE WHEN x.r_same THEN x.qty_received ELSE div(x.qty_received * x.r_num * E12, x.r_den) / E12 END AS r_base,
-               CASE WHEN x.p_same THEN x.qty ELSE div(x.qty * x.p_num * E12, x.p_den) / E12 END AS line_base
+               CASE WHEN x.a_same THEN x.quantity ELSE div(x.quantity * x.a_num * E12, x.a_den) * U12 END AS a_base,
+               CASE WHEN x.r_same THEN x.qty_received ELSE div(x.qty_received * x.r_num * E12, x.r_den) * U12 END AS r_base,
+               CASE WHEN x.p_same THEN x.qty ELSE div(x.qty * x.p_num * E12, x.p_den) * U12 END AS line_base
           FROM jsonb_to_recordset(rows) AS x(line_no int, ord int, po_line_id uuid, qty numeric, unit_price numeric, tax_amount numeric, item_id uuid,
                  po_uom_id uuid, base_uom_id uuid, receipt_line_id uuid, quantity numeric, uom_id uuid, receipt_id uuid, qty_received numeric,
                  rl_uom_id uuid, location_id uuid, condition text, actual_at timestamptz, site_id uuid, business_id uuid,
@@ -287,23 +324,25 @@ BEGIN
      GROUP BY x.line_no HAVING sum(x.a_base) <> min(x.line_base) ORDER BY x.line_no LIMIT 1;
     IF FOUND THEN RAISE EXCEPTION 'supplier_invoice_allocation_mismatch' USING ERRCODE='23514', DETAIL=format('invoice_lines[%s]', r.line_no); END IF;
 
-    -- excessive match: earlier matches of a receipt line plus this invoice never exceed what the line received
+    -- excessive match: earlier matches of a receipt line plus this invoice never exceed what the line received. A quantity that is
+    -- not a number (the storage CHECKs admit NaN) refuses: NaN compares greater than every number.
     SELECT x.receipt_line_id, p.conflict INTO r
       FROM (SELECT y.receipt_line_id, min(y.base_uom_id::text)::uuid AS base_uom_id, sum(y.a_base) AS asked, min(y.r_base) AS received, min(y.line_no) AS line_no
               FROM jsonb_to_recordset(rows) AS y(line_no int, receipt_line_id uuid, base_uom_id uuid, a_base numeric, r_base numeric) GROUP BY y.receipt_line_id) x
       CROSS JOIN LATERAL (SELECT coalesce(sum(ira.base_qty), 0) AS taken, coalesce(bool_or(ira.base_uom_id <> x.base_uom_id), false) AS conflict
                             FROM pur.invoice_receipt_allocation ira WHERE ira.tenant_id = p_tenant AND ira.receipt_line_id = x.receipt_line_id) p
-     WHERE p.conflict OR p.taken + x.asked > x.received
+     WHERE p.conflict OR p.taken + x.asked > x.received OR x.received = NAN OR p.taken = NAN OR x.asked = NAN
      ORDER BY p.conflict DESC, x.line_no, x.receipt_line_id LIMIT 1;
     IF FOUND THEN
         IF r.conflict THEN RAISE EXCEPTION 'supplier_invoice_allocation_basis_conflict' USING ERRCODE='23514', DETAIL=r.receipt_line_id::text; END IF;
         RAISE EXCEPTION 'supplier_invoice_over_allocated' USING ERRCODE='23514', DETAIL=r.receipt_line_id::text;
     END IF;
 
-    -- amounts: exact at 8 places or held (no approved rounding rule, K-141)
-    SELECT x.line_no INTO r FROM jsonb_to_recordset(q->'invoice_lines') AS x(line_no int, qty numeric, unit_price numeric)
-     WHERE scale(trim_scale(x.qty * x.unit_price)) > 8 OR x.qty * x.unit_price >= MMAX ORDER BY x.line_no LIMIT 1;
+    -- amounts: inside the range a journal line can hold, and exact at 8 places or held (no approved rounding rule, K-141)
+    SELECT x.line_no, (x.qty * x.unit_price >= AMAX) AS big INTO r FROM jsonb_to_recordset(q->'invoice_lines') AS x(line_no int, qty numeric, unit_price numeric)
+     WHERE x.qty * x.unit_price >= AMAX OR scale(trim_scale(x.qty * x.unit_price)) > 8 ORDER BY (x.qty * x.unit_price >= AMAX) DESC, x.line_no LIMIT 1;
     IF FOUND THEN
+        IF r.big THEN RAISE EXCEPTION 'supplier_invoice_amount_out_of_range' USING ERRCODE='23514', DETAIL=format('invoice_lines[%s]', r.line_no); END IF;
         RAISE EXCEPTION 'HELD: INVOICE_ROUNDING_HELD: an invoice line whose quantity times unit price is not exact at 8 places needs the undecided rounding rule (K-141); re-entry the approved rounding rule and its account'
             USING ERRCODE='55000', DETAIL=format('invoice_lines[%s]', r.line_no); END IF;
 
@@ -325,6 +364,7 @@ BEGIN
                          po_uom_id uuid, base_uom_id uuid, receipt_line_id uuid, quantity numeric, uom_id uuid, receipt_id uuid, location_id uuid, condition text,
                          actual_at timestamptz, site_id uuid, business_id uuid, a_conv uuid, a_base numeric, line_base numeric)
                  GROUP BY y.line_no) x) z;
+    IF net + tax >= AMAX THEN RAISE EXCEPTION 'supplier_invoice_amount_out_of_range' USING ERRCODE='23514', DETAIL='totals'; END IF;
     SELECT count(*) INTO idn FROM jsonb_to_recordset(rows) AS y(a_same boolean) WHERE y.a_same;
     SELECT f.id, f.state INTO fp FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = po.entity_id
        AND (q->>'invoice_date')::date BETWEEN f.starts_on AND f.ends_on;
@@ -342,10 +382,10 @@ BEGIN
                                             'period_at_invoice_date', CASE WHEN pid IS NULL THEN NULL ELSE jsonb_build_object('id', pid, 'state', pstate) END));
 END $$;
 
--- ---------------------------------------------------------------- 3. ownership: private, definer only, no client EXECUTE
+-- ---------------------------------------------------------------- 4. ownership: private, definer only, no client EXECUTE
 DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT p.oid::regprocedure AS sig, p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-             WHERE n.nspname='api' AND p.proname IN ('_supplier_invoice_request','_plan_supplier_invoice_match') LOOP
+             WHERE n.nspname='api' AND p.proname IN ('_supplier_invoice_request','_base_conversion_at','_plan_supplier_invoice_match') LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
