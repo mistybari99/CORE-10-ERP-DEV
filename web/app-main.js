@@ -2663,7 +2663,7 @@ export function mountApp(root, options = {}) {
       });
     }
     const deciding = ['reviews','my_requests'].includes(plan.context?.[0]);
-    if ((deciding || r.op==='capture_occurrence' || r.op==='register_party' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
+    if ((deciding || r.op==='capture_occurrence' || masterOps.has(r.op) || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
@@ -2705,6 +2705,33 @@ export function mountApp(root, options = {}) {
         saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
+      }
+      if (entry.attempt.masterReceipt) {
+        const {id,receipt}=entry.attempt.masterReceipt;
+        const item=r.op==='register_item';
+        const record={...r,op:item?'items':'barcodes',record:id};
+        const result=el('section',{className:'ap-card ap-master-result'},saved,info([id,receipt].filter(Boolean).join(' · ')),
+          link(record,'ap-button ap-record-link',t(item?'ap.itemFlow.viewItem':'ap.itemFlow.viewCode')));
+        if (item && actionPlan('register_barcode',registry.operations.register_barcode,catalog,marker,ws) &&
+            catalog.ops?.barcodes?.kind==='read' && opState(catalog,'barcodes')==='LIVE') {
+          // Recheck both the action and its picker. The destination rechecks again before accepting input.
+          const signal=routeReads.signal;
+          const next=el('div',{role:'status',text:t('ap.loading')});
+          result.append(next);
+          void Promise.all([masterAuthority(ws,catalog,'register_barcode'),readPart(ws,'barcodes',undefined,signal)])
+            .then(([authority,part])=>{
+              if (signal.aborted || !active() || !next.isConnected) return;
+              const ctx=context(ws,r);
+              ctx.reads.barcodes=part;
+              const state=operationCapability(catalog,'register_barcode',{...ctx,authority});
+              const matches=part.rows?.filter(x=>x.kind==='ITEM' && x.state==='ACTIVE' && x.id===id);
+              const target={...r,hub:'ITEMS',screen:'B09',op:'register_barcode',record:id};
+              next.replaceChildren(state==='OPERATIONAL' && matches?.length===1
+                ? link(target,'ap-button ap-next-code',t('ap.itemFlow.addCode'))
+                : state==='VERIFICATION_FAILED' ? chip(state) : '');
+            });
+        }
+        return wrap(result);
       }
       if (entry.attempt.captureId) return wrap(el('section',{className:'ap-card ap-capture-result'},saved,
         info(entry.attempt.captureId),link({...r,op:'forms',record:undefined},'ap-button',opLabel('forms'))));
@@ -2795,7 +2822,7 @@ export function mountApp(root, options = {}) {
           if (active()) { go({...r,op:'duplicates',record:undefined}); return; }
         }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.captureId || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.masterReceipt || entry.attempt.captureId || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }

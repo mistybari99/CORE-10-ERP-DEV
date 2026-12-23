@@ -46,6 +46,48 @@
    "BN": "মালিকের বোর্ডে যান",
    "ENG_BNG": "Owner Board-এ যান"
   },
+ "ap.itemFlow.goods": {
+  "type": "label",
+  "terms": [],
+  "BN": "পণ্য",
+  "EN": "Goods",
+  "ENG_BNG": "পণ্য (Goods)"
+ },
+ "ap.itemFlow.service": {
+  "type": "label",
+  "terms": [],
+  "BN": "সেবা",
+  "EN": "Service",
+  "ENG_BNG": "সেবা (Service)"
+ },
+ "ap.itemFlow.viewItem": {
+  "type": "label",
+  "terms": [],
+  "BN": "পণ্যটি দেখুন",
+  "EN": "View saved item",
+  "ENG_BNG": "Saved পণ্য দেখুন"
+ },
+ "ap.itemFlow.viewCode": {
+  "type": "label",
+  "terms": [],
+  "BN": "বারকোডটি দেখুন",
+  "EN": "View saved barcode",
+  "ENG_BNG": "Saved Barcode দেখুন"
+ },
+ "ap.itemFlow.addCode": {
+  "type": "label",
+  "terms": [],
+  "BN": "এই পণ্যে বারকোড যোগ করুন",
+  "EN": "Add a barcode to this item",
+  "ENG_BNG": "এই পণ্যে Barcode যোগ করুন"
+ },
+ "ap.itemFlow.noMatch": {
+  "type": "label",
+  "terms": [],
+  "BN": "এই পণ্যটি বর্তমান তালিকায় পাওয়া যায়নি। পণ্যের তালিকা আবার দেখুন।",
+  "EN": "This item is no longer in the available list. Check the item list again.",
+  "ENG_BNG": "এই Item বর্তমান তালিকায় নেই। Item list আবার দেখুন।"
+ },
  "ap.ds.theme": {
   "type": "label",
   "terms": [],

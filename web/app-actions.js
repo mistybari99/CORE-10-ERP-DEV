@@ -115,10 +115,18 @@ export function eligibleRows(plan, data, route) {
     return true;
   });
 }
+const receiptId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function actionResult(op, reply) {
   if (reply?.status !== 200 || !['COMMITTED','REPLAYED'].includes(reply.body?.status) ||
       !reply.body.receipt || typeof reply.body.receipt !== 'object') return null;
   if (reply.body.receipt.state === 'HELD') return 'ap.waiting';
+  const receipt=reply.body.receipt;
+  if (op==='register_item' || op==='register_barcode') {
+    const id=op==='register_item' ? receipt.item_id : receipt.barcode_id;
+    if (typeof id!=='string' || !receiptId.test(id) ||
+        typeof receipt.command_receipt_id!=='string' || !receiptId.test(receipt.command_receipt_id) ||
+        (op==='register_barcode' && receipt.state!=='ACTIVE')) return null;
+  }
   if (op === 'capture_occurrence' && reply.body.receipt.state === 'CONFLICT') return 'ap.conflict';
   if (['publish_budget','grant_authority','grant_authority_below_root','define_attribute','compose_profile','preview_activation'].includes(op)) return 'ws.value.COMMITTED';
   if (op !== 'check_scope') return 'ap.saved';
@@ -183,6 +191,7 @@ export function actionSheet(ctx) {
   const siteTime = op==='create_site' || op==='resume_site';
   const deviceAction = plan.context?.[0]==='devices';
   const party = op==='register_party';
+  const item = op==='register_item', barcode = op==='register_barcode';
   const paper = op==='capture_occurrence';
   const useClock = ['b04_request_period_approval','b04_request_chart_approval'].includes(op) || paper || op==='publish_conversion' || party || timed || siteTime || deviceAction || op==='delegate_authority';
   const now = useClock && ctx.serverNow ? el('input',{type:'checkbox',id:'ap-start-now'}) : null;
@@ -276,11 +285,23 @@ export function actionSheet(ctx) {
           !(read === 'grant_places' && route.site && row.site_id !== route.site));
         control = picker(entries.map((row,i) => [row[key],rowTitle(row,i)]),type === 'multi',optional,title);
         if (type !== 'multi') extra = selectedInfo(control,entries);
+        // An item link is a request for that exact record, never a fallback to the first item.
+        if (barcode && name==='item_id' && route.record) {
+          if (entries.filter(row=>row.id===route.record).length===1) {
+            control.value=route.record;
+            control.disabled=true;
+            control.dispatchEvent(new Event('change'));
+          } else {
+            incomplete=true;
+            extra=el('p',{role:'alert',text:t('ap.itemFlow.noMatch')});
+          }
+        }
       } else if (type === 'enum') {
         control = picker((fact.allowed_values ?? []).map((v,i) => [v,label('ws.value.'+v,t('ap.choice.ENUM') + ' ' + num(i+1))]),false,optional,title);
       } else if ((name==='rounding' && op==='publish_conversion') || (name==='scheme' && op==='register_barcode') ||
-                 (name==='role_key' && party)) {
+                 (name==='role_key' && party) || (name==='item_kind' && item)) {
         const keys = party ? [['customer',t('ap.screen.B10')],['supplier',t('ap.screen.B11')]]
+          : item ? [['GOODS',t('ap.itemFlow.goods')],['SERVICE',t('ap.itemFlow.service')]]
           : name==='rounding' ? [['HALF_EVEN',t('ap.roundEven')]] : [['EAN13','EAN-13']];
         const other = t(party ? 'ap.otherRole' : 'ap.customValue');
         control = picker([...keys,['*',other]],false,false,title);
@@ -356,7 +377,7 @@ export function actionSheet(ctx) {
   }
   renderFields();
   form.append(...groups, submit, output);
-  if (timed || pinnedReview || party || paper) {
+  if (timed || pinnedReview || party || paper || item || barcode) {
     // Only this workspace and form's in-memory attempt survives a language redraw.
     if (paper && state.draft?.formId) {
       const {formId,hash} = state.draft;
@@ -369,7 +390,7 @@ export function actionSheet(ctx) {
     }
     if (state.draft) {
       for (const {name,control,type} of fields) {
-        if (type==='confirm') continue;
+        if (type==='confirm' || (barcode && route.record && name==='item_id')) continue;
         control.value = state.draft.values[name] ?? '';
         control.dispatchEvent(new Event('change'));
       }
@@ -383,7 +404,7 @@ export function actionSheet(ctx) {
     form.addEventListener('input',remember);
     form.addEventListener('change',remember);
   }
-  if (useClock || pinnedReview || roleAction) {
+  if (useClock || pinnedReview || roleAction || item || barcode) {
     // Native validation stops submit before it fires. Collect only localized labels.
     const missing = () => [...fields,{control:target}].filter(f=>f.control.isConnected && f.control.validity.valueMissing)
       .map(f=>f.control.getAttribute('aria-label')).filter(Boolean);
@@ -409,8 +430,9 @@ export function actionSheet(ctx) {
     if (submit.disabled || !active() || !form.isConnected || !form.reportValidity() || state.busy || state.done) return;
     const input = { ...bound };
     for (const { name, type, control, fact } of fields) {
+      if (barcode && route.record && name==='item_id' && control.value!==route.record) return;
       if (type==='customKey') continue;
-      if (['role_key','rounding','scheme'].includes(name) && control.value==='*') {
+      if (['role_key','rounding','scheme','item_kind'].includes(name) && control.value==='*') {
         const custom = fields.find(f=>f.type==='customKey').control;
         if (!custom.value.trim()) { custom.value=''; custom.reportValidity(); return; }
         input[name] = custom.value.trim();
@@ -425,7 +447,8 @@ export function actionSheet(ctx) {
         return;
       }
       if (!raw) continue;
-      const value = type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
+      const value = barcode && name==='code' ? raw.replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+        : type === 'int' || type === 'decimal' ? numericInput(type,raw,!!fact)
         : type === 'bool' ? raw === 'yes'
         : type === 'list' ? raw.split('\n').map(s => s.trim()).filter(Boolean)
         : (useClock || roleAction) && ['instant','start'].includes(type) ? ctx.dhakaInstant(raw)?.toISOString() ?? null
@@ -487,6 +510,13 @@ export function actionSheet(ctx) {
     if (op==='publish_conversion' && state.result==='ap.saved' && reply.body.receipt.conversion_id) {
       state.result='ws.value.COMMITTED';
       state.conversionId=reply.body.receipt.conversion_id;
+    }
+    if ((item || barcode) && state.result==='ap.saved') {
+      const receipt=reply.body.receipt;
+      const id=item ? receipt.item_id : receipt.barcode_id;
+      state.masterReceipt={id,receipt:receipt.command_receipt_id};
+      state.result='ws.value.COMMITTED';
+      delete state.draft;
     }
     if (party && state.result==='ap.saved' && reply.body.receipt.party_id) {
       state.result='ws.value.COMMITTED';

@@ -370,7 +370,7 @@ with sync_playwright() as p:
             if width in (390,1280) and os.getenv('APP_SHOTS'):
                 page.screenshot(path=f"{os.environ['APP_SHOTS']}/item-{profile}-{width}.png")
     page.fill('#ap-input-item_name','Synthetic flour')
-    page.fill('#ap-input-item_kind','GOODS')
+    page.select_option('#ap-input-item_kind','GOODS')
     page.evaluate('window.completeWrite=null')
     page.click('.ap-sheet [type=submit]')
     page.wait_for_function('typeof window.completeWrite === "function"')
