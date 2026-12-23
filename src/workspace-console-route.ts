@@ -220,6 +220,7 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
   if(spec===CONSOLE_OPS.manual_purchase_options||spec===CONSOLE_OPS.purchase_requests){
     if(typeof input.page==='number'&&input.page>2147483647)return false;
+    if(input.after_request_id!==undefined&&(input.page!==undefined||input.purchase_request_id!==undefined))return false;
     if(input.purchase_request_id!==undefined&&input.page!==undefined&&input.page!==0)return false;
   }
   if(spec===CONSOLE_OPS.resolve_effective_configuration){

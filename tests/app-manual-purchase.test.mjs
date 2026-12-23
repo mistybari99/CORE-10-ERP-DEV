@@ -277,6 +277,44 @@ async function exercise(socketDir,database) {
     assert.equal((await call('buyer',read,exact)).status,403);
     assert.equal((await call('maker',read,exact,{scope_id:sibling})).status,403);
     assert.equal((await call('maker',read,exact,{tenant_id:B.T,scope_id:B.R})).status,403);
+    // A new header between calls shifts OFFSET. Continue after the stored
+    // (requested_at DESC, id ASC) boundary without repeating the last row.
+    const after_request_id=recent.rows.at(-1).purchase_request_id;
+    assert.equal(recent.next_after_request_id,after_request_id);
+    const secondItem=second.rows.find(r=>r.kind==='ITEM');
+    const twoLines={...input,reason:'Synthetic intervening order',lines:[line,
+      {...line,line_no:2,description:secondItem.item_label,item_id:secondItem.item_id,qty:'0.001'}]};
+    const multiKey={idempotency_key:key('multi')};
+    const badSecond={...twoLines,lines:[line,{...twoLines.lines[1],uom_id:B.T}]};
+    assert.equal((await call('maker',write,badSecond,multiKey)).status,422);
+    const saved=await call('maker',write,twoLines,multiKey);
+    assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
+    assert.equal((await call('maker',write,twoLines,multiKey)).body.status,'REPLAYED');
+    const persisted=await call('maker',read,{site_id,purchase_request_id:saved.body.receipt.purchase_request_id});
+    assert.equal(persisted.body.rows.length,1);
+    assert.deepEqual(persisted.body.rows[0].lines.map(l=>[l.line_no,l.item_id,l.quantity]),
+      [[1,line.item_id,'12.125000000000'],[2,secondItem.item_id,'0.001000000000']]);
+    const shifted=await history(1);
+    assert.deepEqual(shifted.rows.map(r=>r.purchase_request_id),[after_request_id,oldest]);
+    const after={site_id,after_request_id};
+    const rest=await call('maker',read,after);
+    assert.equal(rest.status,200);
+    assert.equal(rest.body.complete,false);
+    assert.equal(rest.body.page,null);
+    assert.equal(rest.body.next_after_request_id,null);
+    assert.deepEqual(rest.body.rows,tail.rows);
+    for(const bad of [{...after,page:0},{...after,page:1},{...exact,after_request_id},{...after,after_request_id:'bad'}]){
+      assert.equal((await call('maker',read,bad)).status,400);
+    }
+    for(const selector of [{...after,site_id:other},{...after,after_request_id:B.T}]){
+      const hidden=await call('maker',read,selector);
+      assert.equal(hidden.status,200);
+      assert.equal(hidden.body.complete,false);
+      assert.deepEqual(hidden.body.rows,[]);
+    }
+    assert.equal((await call('buyer',read,after)).status,403);
+    assert.equal((await call('maker',read,after,{scope_id:sibling})).status,403);
+    assert.equal((await call('maker',read,after,{tenant_id:B.T,scope_id:B.R})).status,403);
     console.log(JSON.stringify({purchase:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }
