@@ -2,10 +2,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import text from '../web/app-text.js';
+import text,{layout} from '../web/app-text.js';
 
 test('P0 signed-in static pack matches both locale sources and stays below 160 KiB',()=>{
   assert.ok(text.length<160*1024);
+  assert.ok(readFileSync(new URL('../web/app-text.js',import.meta.url)).length<160*1024);
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(layout,'base64'))),
+    JSON.parse(readFileSync(new URL('../web/preview-registry.json',import.meta.url))));
   const sources=['app-locales.json','workspace-locales.json'].map(name=>
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
   assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))),sources,
@@ -31,7 +34,17 @@ def measure(info,browser,lang,width,slow):
     page=browser.new_page(viewport=dict(width=width,height=844),is_mobile=width<768,has_touch=width<768)
     page.set_default_timeout(45000)
     page.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(auth))+");localStorage.setItem('core10.language',"+json.dumps(lang)+");")
-    page.add_init_script("""window.timings={}; new MutationObserver(()=>{
+    page.add_init_script("""window.timings={lcp:0,cls:0,shifts:[]};
+    new PerformanceObserver(list=>{for(const e of list.getEntries()) timings.lcp=Math.round(e.startTime)})
+      .observe({type:'largest-contentful-paint',buffered:true});
+    new PerformanceObserver(list=>{for(const e of list.getEntries()) {
+      if(e.hadRecentInput) continue;
+      const shifts=timings.shifts;
+      if(shifts.length && (e.startTime-shifts[0].startTime>5000 || e.startTime-shifts.at(-1).startTime>1000)) shifts.length=0;
+      shifts.push(e);
+      timings.cls=Math.max(timings.cls,shifts.reduce((n,x)=>n+x.value,0));
+    }}).observe({type:'layout-shift',buffered:true});
+    new MutationObserver(()=>{
       if(!timings.board && document.querySelector('a.ap-card[href^="#/b/"]')) timings.board=performance.now()
     }).observe(document,{childList:true,subtree:true})""")
     cdp=page.context.new_cdp_session(page)
@@ -42,7 +55,9 @@ def measure(info,browser,lang,width,slow):
         page.goto(origin+'/#/o') if not warm else page.reload()
         page.wait_for_selector('a.ap-card')
         page.wait_for_timeout(650)
-        result=page.evaluate("""()=>({board:Math.round(timings.board),paint:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime),waterfall:performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname.split('/').pop(),Math.round(r.startTime),Math.round(r.responseStart-r.startTime),Math.round(r.duration),r.transferSize])})""")
+        result=page.evaluate("""()=>({board:Math.round(timings.board),lcp:timings.lcp,cls:timings.cls,
+          document:performance.getEntriesByType('navigation').map(n=>[n.domainLookupEnd-n.domainLookupStart,n.connectEnd-n.connectStart,n.responseStart,n.responseEnd]),
+          paint:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime),waterfall:performance.getEntriesByType('resource').map(r=>[new URL(r.name).pathname.split('/').pop(),Math.round(r.startTime),Math.round(r.responseStart-r.startTime),Math.round(r.duration),r.transferSize])})""")
         result.update(width=width,lang=lang,slow=slow,warm=warm)
         result.update({v['name']:round(v['value']*1000) for v in cdp.send('Performance.getMetrics')['metrics'] if v['name'] in ['ScriptDuration','LayoutDuration','TaskDuration']})
         print(json.dumps(result),flush=True)
@@ -50,6 +65,11 @@ def measure(info,browser,lang,width,slow):
         page.evaluate("path=>{window.start=performance.now();location.hash=path}",path)
         page.wait_for_selector(selector)
         return round(page.evaluate("performance.now()-start"))
+        requests=[row[0] for row in result['waterfall']]
+        assert not set(requests).intersection({'app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
+          'app-activation.js','app-reactivation.js','preview-registry.json','workspace-locales.json','app-locales.json'})
+        for key in ('session','app-text.js','catalog','hierarchy','status','locales.json'):
+            assert requests.count(key)==1, key
     if os.getenv('APP_SHOTS') and not slow:
         page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'board-{lang}-{width}.png'))
     b='#/b/'+info['hierarchy']['business']

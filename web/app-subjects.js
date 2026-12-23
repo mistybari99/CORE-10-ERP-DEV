@@ -1,13 +1,8 @@
 // #286. Registration has a unique key, but repeating a commit returns conflict.
 // After any ambiguous response, read the registry again before allowing another choice.
 import {sendAttempt,synthetic} from './app-actions.js';
-export const subjectRead='approval_subjects',subjectWrite='register_approval_subject';
-const grant='approval_settings.register_action';
-export function subjectReady(catalog) {
-  const c=catalog?.ops?.[subjectWrite];
-  return c?.kind==='command' && c.action===grant && c.outcome==='SUPPORTED' &&
-    [subjectRead,'my_authority'].every(k=>catalog.ops[k]?.kind==='read' && catalog.ops[k].outcome==='SUPPORTED');
-}
+import {subjectRead,subjectReady,subjectWrite,subjectGrant as grant} from './app-actions.js';
+export {subjectRead,subjectReady,subjectWrite};
 
 export function subjectPage(ctx) {
   const {ws,bar,place,el,info,chip,read,post,active,cache,catalog,marker,options,draw,asOfRow,

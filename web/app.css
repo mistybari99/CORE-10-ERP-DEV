@@ -440,3 +440,16 @@ header .bar:has(.ap-context) .ap-find{flex:none}
 @media(max-width:359px){
  .ap-work-index .ap-group .ap-row{grid-template-columns:1fr;gap:var(--s1)}
 }
+
+/* Reserve the access heading lines while the shared language file arrives. */
+main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
+/* Keep the language picker and deferred approval cards stable on first load. */
+:root[data-theme] header .bar{min-height:56px}
+:root[data-theme] header .lang-switch{margin-block:0}
+#app .ap-kpi-error:has(.ap-infobox){grid-template-columns:minmax(0,1fr) auto}
+#app .ap-kpi-error .ap-infobox{grid-column:2;grid-row:1}
+#app .ap-kpi-error .ap-kpi-note{grid-column:1/-1}
+#app .ap-count-wait{min-block-size:6.5rem}
+@media(max-width:480px){
+ #app .ap-count-wait{min-block-size:7.5rem}
+}

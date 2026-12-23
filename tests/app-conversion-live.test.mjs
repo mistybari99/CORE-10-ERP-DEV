@@ -31,7 +31,7 @@ def exercise(info,browser,count):
         p.allow=None
         def guard(route):
             req=route.request
-            if no_registry and req.url==origin+'/preview-registry.json': return route.abort()
+            if no_registry and req.url in [origin+'/preview-registry.json',origin+'/app-text.js']: return route.abort()
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]

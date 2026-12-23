@@ -1,10 +1,10 @@
-import {reactivationPage,reactivationRead,reactivationWrite,reactivationReady} from './app-reactivation.js';
+import {reactivationRead,reactivationReady,reactivationWrite} from './app-actions.js';
 // Match routes without downloading the report and simulation editors.
 const scenarioRead='scenario_runs',scenarioWrite='run_scenario';
 const impactRead='impact_previews',impactWrite='create_impact_preview';
 const trackingRead='tracking_versions',trackingWrite='enable_tracking_synthetic';
 const projectionRead='read_scoped_projection',projectionWrite='refresh_projection',reportWrite='publish_report',metricWrite='publish_metric_definition';
-import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.js';
+import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
 //
@@ -14,8 +14,8 @@ import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
-import {activationPage,activationRead,activationWrite,activationReady} from './app-activation.js';
-import {placesRead,stageRead,stageWrite,stageReady,artifactReady,evidencePairs,evidencePair,intentRead,intentWrite,intentReady,evidencePage} from './app-evidence.js';
+import {activationRead,activationReady,activationWrite} from './app-actions.js';
+import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchasePage,purchaseReady,requestOp,optionsOp,resultsOp} from './app-buying.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
@@ -767,8 +767,9 @@ export function mountApp(root, options = {}) {
         return await r.json();
       } finally { clearTimeout(timer); }
     };
-    const labels=options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]);
-    const [[app,ws],preview]=await Promise.all([labels,get('/preview-registry.json').catch(()=>null)]);
+    const [[app,ws],preview]=await (options.staticAssets?.() ?? Promise.all([
+      options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]),
+      get('/preview-registry.json').catch(()=>null)]));
     registry = preview;
     actionNames = new Set([...Object.keys(preview?.commands ?? {}), ...Object.values(preview?.operations ?? {}).map(x => x.action)]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
@@ -1275,7 +1276,8 @@ export function mountApp(root, options = {}) {
     const counts=()=>[
       kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
       kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' })];
-    const slots=['ap.kpi.reviews','ap.kpi.requests'].map(key=>el('div',{className:'ap-kpi',role:'status'},t(key),' ',t('ap.loading')));
+    const slots=['ap.kpi.reviews','ap.kpi.requests'].map(key=>el('div',{className:'ap-kpi ap-count-wait',role:'status'},
+      el('span',{className:'ap-kpi-label',text:t(key)}),el('span',{className:'ap-kpi-note',text:t('ap.loading')})));
     if (f.reviews.kind==='pending') {
       data.updateCounts=()=>{
         if (!slots[0].replaceWith) { draw(); return; }
@@ -3246,6 +3248,8 @@ export function mountApp(root, options = {}) {
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
     if (b && [activationRead,activationWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const activationPage=editors.get('activation')?.activationPage;
+      if (!activationPage) return loadEditor(r,bar,'activation',()=>import('./app-activation.js'));
       return activationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         activationOpen:()=>owner===data && [activationRead,activationWrite].includes(parseRoute(location.hash).op),
@@ -3255,6 +3259,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && ([placesRead,intentRead,intentWrite,stageRead,stageWrite].includes(r.op) || evidencePair(r.op))) {
       const ws=b.workspace, owner=data;
+      const evidencePage=editors.get('evidence')?.evidencePage;
+      if (!evidencePage) return loadEditor(r,bar,'evidence',()=>import('./app-evidence.js'));
       return evidencePage({el,t,info,ws,r,place,bar,entity:data.parents.get(ws.tenant_id+'/'+r.business),historyOpen:(op=intentRead)=>data===owner && parseRoute(location.hash).op===op,cache:data.evidence ??= new Map(),read,
         post:(op,body)=>session.post(op,body),draw,active:()=>data===owner && routeHash(parseRoute(location.hash))===routeHash(r),
         chip,marker:data.markers.get(ws.tenant_id),catalog,options,asOfRow,uuid:UUID,displayName,
@@ -3276,6 +3282,8 @@ export function mountApp(root, options = {}) {
     const meta = catalog?.ops?.[r.op] ?? catalog?.explore?.ops?.[r.op];
     if (b && [reactivationRead,reactivationWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const reactivationPage=editors.get('reactivation')?.reactivationPage;
+      if (!reactivationPage) return loadEditor(r,bar,'reactivation',()=>import('./app-reactivation.js'));
       return reactivationPage({ws,r,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         readOpen:()=>owner===data && parseRoute(location.hash).op===reactivationRead,
@@ -3305,6 +3313,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && [subjectRead,subjectWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const subjectPage=editors.get('subjects')?.subjectPage;
+      if (!subjectPage) return loadEditor(r,bar,'subjects',()=>import('./app-subjects.js'));
       return subjectPage({ws,bar,place,el,info,chip,read,post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         listOpen:()=>owner===data && parseRoute(location.hash).op===subjectRead,
