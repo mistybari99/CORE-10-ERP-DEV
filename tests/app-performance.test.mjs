@@ -61,15 +61,15 @@ def measure(info,browser,lang,width,slow):
         result.update(width=width,lang=lang,slow=slow,warm=warm)
         result.update({v['name']:round(v['value']*1000) for v in cdp.send('Performance.getMetrics')['metrics'] if v['name'] in ['ScriptDuration','LayoutDuration','TaskDuration']})
         print(json.dumps(result),flush=True)
-    def navigate(path,selector):
-        page.evaluate("path=>{window.start=performance.now();location.hash=path}",path)
-        page.wait_for_selector(selector)
-        return round(page.evaluate("performance.now()-start"))
         requests=[row[0] for row in result['waterfall']]
         assert not set(requests).intersection({'app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
           'app-activation.js','app-reactivation.js','preview-registry.json','workspace-locales.json','app-locales.json'})
         for key in ('session','app-text.js','catalog','hierarchy','status','locales.json'):
             assert requests.count(key)==1, key
+    def navigate(path,selector):
+        page.evaluate("path=>{window.start=performance.now();location.hash=path}",path)
+        page.wait_for_selector(selector)
+        return round(page.evaluate("performance.now()-start"))
     if os.getenv('APP_SHOTS') and not slow:
         page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'board-{lang}-{width}.png'))
     b='#/b/'+info['hierarchy']['business']
