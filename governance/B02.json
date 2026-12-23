@@ -3952,7 +3952,8 @@
         "111": "B03-D37",
         "112": "B03-C168",
         "113": "B04-E1-JOURNAL",
-        "114": "H2112-OWNER-READS"
+        "114": "H2112-OWNER-READS",
+        "115": "B03-K133-ITEM-PROFILE"
       },
       "handover": {
         "pol.require_native_request": [

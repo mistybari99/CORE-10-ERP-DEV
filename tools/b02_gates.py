@@ -1378,7 +1378,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/1403',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397; B04-H21-DEMO-MARKER (H-2.1, Owner H-13.5): +1 at 107 (foundation.demo_environment_binding.marker_id), measured on 001..107 = 0/1398; B03-C168 (K-130): +2 at 112 (mdm.attribute_version.synthetic_marker_id, iam.grantable_action_history.action_key), measured on 001..112 = 0/1400; B04-E1-JOURNAL (card #169): +3 at 113 (fin.journal.synthetic_marker_id, fin.journal_line business and site of business), measured on 001..113 = 0/1403
+ 'fk_unvalidated_over_total': '0/1412',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397; B04-H21-DEMO-MARKER (H-2.1, Owner H-13.5): +1 at 107 (foundation.demo_environment_binding.marker_id), measured on 001..107 = 0/1398; B03-C168 (K-130): +2 at 112 (mdm.attribute_version.synthetic_marker_id, iam.grantable_action_history.action_key), measured on 001..112 = 0/1400; B04-E1-JOURNAL (card #169): +3 at 113 (fin.journal.synthetic_marker_id, fin.journal_line business and site of business), measured on 001..113 = 0/1403; +0 at 114; +9 at 115 (K-133 mdm.business_item_profile: tenant, synthetic marker, business, item, stock / purchase / sales units, predecessor, command receipt), measured on 001..115 = 0/1412
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -4432,7 +4432,7 @@ register('guards_postgres', [], {
 # exactly the keys of b03_<slice>_not_run and each names a non-empty re-entry list; the b03_exit restore has the restricted_restore
 # shape plus b03_row_counts (pinned table set, non-negative counts, receipts and occurrences present) and
 # committed_receipts_slots_bindings_consumption '0/0/0/0', with 0 unvalidated foreign keys.
-B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2', 'hw3', 'hw4', 'hw5', 'hw6', 'tr001', 's4w', 'c21ne', 'c21ff', 'd37', 'c168')
+B03_SUITES = ('s1', 's1r', 's2', 's3a', 's3b', 's4', 's5', 'exit', 'hw1', 'hw2', 'hw3', 'hw4', 'hw5', 'hw6', 'tr001', 's4w', 'c21ne', 'c21ff', 'd37', 'c168', 'itemprofile')
 B03_CASES = {"s1": {"S1-00": "PASS", "S1-01": "PASS", "S1-02": "PASS", "S1-03": "PASS", "S1-04": "PASS", "S1-05": "PASS", "S1-06": "PASS", "S1-07": "PASS", "S1-08": "PASS", "S1-09": "PASS", "S1-10": "PASS", "S1-11": "PASS", "S1-12": "PASS", "S1-13": "PASS", "S1-14": "PASS", "setup_mode": "PASS"}, "s1r": {"R-00": "PASS", "R-01": "PASS", "R-02": "PASS", "R-03": "PASS", "R-04": "PASS", "R-05": "PASS", "R-06": "PASS", "R-07": "PASS", "R-08": "PASS", "R-NOT-RUN": "NOT_RUN", "setup_mode": "PASS"}, "s2": {"P-01": "PASS", "P-02": "PASS", "P-03": "PASS", "P-04": "PASS", "P-05": "PASS", "P-06": "PASS", "P-07": "PASS", "P-08": "PASS", "P-09": "PASS", "P-10": "PASS", "P-11": "PASS", "P-12": "PASS"}, "s3a": {"U-01": "PASS", "U-02": "PASS", "U-03": "PASS", "U-04": "PASS", "U-05": "PASS", "U-06": "PASS", "U-07": "PASS", "U-08": "PASS"}, "s3b": {"I-01": "PASS", "I-02": "PASS", "I-03": "PASS", "I-04": "PASS", "I-05": "PASS", "I-06": "PASS", "I-07": "PASS", "I-08": "PASS", "I-09": "PASS", "I-10": "PASS", "I-11": "PASS", "I-12": "PASS", "I-13": "PASS", "I-14": "PASS", "I-15": "PASS"}, "s4": {"O-01": "PASS", "O-02": "PASS", "O-03": "PASS", "O-04": "PASS", "O-05": "PASS", "O-06": "PASS", "O-07": "PASS", "O-08": "PASS", "O-09": "PASS", "O-10": "PASS", "O-11": "PASS", "O-12": "PASS", "O-13": "PASS"}, "s5": {"O5-01": "PASS", "O5-02": "PASS", "O5-03": "PASS", "O5-04": "PASS", "O5-05": "PASS", "O5-06": "PASS", "O5-07": "PASS", "O5-08": "PASS", "O5-09": "PASS", "O5-10": "PASS", "O5-11": "PASS", "O5-12": "PASS", "O5-13": "PASS"}, "exit": {"X-01": "PASS", "X-01N": "NOT_RUN", "X-02": "PASS", "X-03": "PASS", "X-03N": "NOT_RUN", "X-04": "PASS", "X-05": "PASS"}, "hw1": {"HW1-00": "PASS", "HW1-01": "PASS", "HW1-02": "PASS", "HW1-03": "PASS", "HW1-03T": "PASS", "HW1-12": "PASS", "HW1-13": "PASS", "HW1-R00": "PASS", "HW1-R03": "PASS", "HW1-R04": "PASS", "HW1-R05": "PASS", "HW1-R06": "PASS", "HW1-R07": "PASS", "HW1-R07R": "PASS", "HW1-R08": "PASS", "HW1-R09": "PASS", "HW1-R10": "PASS", "HW1-R11": "PASS", "setup_mode": "PASS", "setup_route": "PASS"}, "hw2": {"HW2-01": "PASS", "HW2-02": "PASS", "HW2-03": "PASS", "HW2-04": "PASS", "HW2-05": "PASS", "HW2-06": "PASS", "HW2-07": "PASS", "setup_mode": "PASS"}, "hw3": {"HW3-01": "PASS", "HW3-02": "PASS", "HW3-03": "PASS", "HW3-04": "PASS", "HW3-05": "PASS", "HW3-R01": "PASS", "HW3-R02": "PASS", "HW3-R03": "PASS", "HW3-R04": "PASS", "HW3-R05": "PASS", "setup_mode": "PASS", "setup_route": "PASS"}, "hw4": {"HW4-01": "PASS", "HW4-02": "PASS", "HW4-03": "PASS", "HW4-04": "PASS", "HW4-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "HW4-05": "PASS", "tr02_definition": "PASS", "HW4-06": "PASS", "HW4-07": "PASS"}, "hw5": {"HW5-01": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_sources": "PASS", "HW5-02": "PASS", "HW5-03": "PASS", "HW5-04": "PASS", "HW5-05": "PASS", "HW5-06": "PASS", "HW5-07": "PASS"}, "hw6": {"HW6-00": "PASS", "setup_mode": "PASS", "setup_route": "PASS", "setup_definition": "PASS", "HW6-01": "PASS", "HW6-02": "PASS", "HW6-03": "PASS", "HW6-04": "PASS", "HW6-05": "PASS", "HW6-06": "PASS"}}
 # TR-001 pins the actual outcomes, including the scoped policy dependency.
 B03_CASES['tr001'] = {
@@ -4530,6 +4530,26 @@ B03_CASES['c168'] = {
   "C-04": "PASS",
   "C-05": "PASS",
   "C-06": "PASS"
+}
+# Center K-133 (Owner approval E-125, 2026-12-22; migration 115, K-3 slice B03-K133-ITEM-PROFILE; C-311 SetBusinessItemProfile, K-1 HELD at birth):
+# structure, RLS, guards and registry (IP-02..IP-04), the HELD refusal (IP-05), revisions, suspension and the resolver (IP-06..IP-11, IP-13,
+# IP-14, IP-16), the sibling-business and cross-tenant refusals (IP-09, IP-15a), idempotent replay (IP-15b).
+B03_CASES['itemprofile'] = {
+  "IP-02": "PASS",
+  "IP-03": "PASS",
+  "IP-04": "PASS",
+  "IP-05": "PASS",
+  "IP-06": "PASS",
+  "IP-07": "PASS",
+  "IP-08": "PASS",
+  "IP-09": "PASS",
+  "IP-10": "PASS",
+  "IP-11": "PASS",
+  "IP-13": "PASS",
+  "IP-14": "PASS",
+  "IP-15a": "PASS",
+  "IP-15b": "PASS",
+  "IP-16": "PASS"
 }
 B03_ROW_COUNT_TABLES = ["mdm.party", "mdm.party_role", "mdm.party_contact", "mdm.item", "mdm.item_variant", "mdm.unit", "mdm.conversion", "mdm.barcode_alias", "mdm.attribute_version", "mdm.identity_crosswalk", "mdm.opening_batch", "ops.occurrence", "ops.command_receipt", "ops.dedup_case", "ops.paper_form_version", "ops.offline_envelope", "ops.offline_dependency", "rpt.source_snapshot", "rpt.projection_cursor"]
 
