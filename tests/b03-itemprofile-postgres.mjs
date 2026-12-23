@@ -15,7 +15,8 @@
 //          actor with the same key -> 23505; roles in another order are the same request; a stale expected_revision -> 23514.
 //   IP-08  isolation: a business or an item of another tenant is refused (42501 / 23503); the app role reads no profile row.
 //   IP-09  authorization before field refusal: a member without the grant gets 42501 even for an invalid request; the root Owner without the
-//          action grant is refused (reading never gives writing); a grant at the root only does not admit a business-scope write.
+//          action grant is refused (reading never gives writing); a grant at the root only does not admit a business-scope write; a grant in one
+//          business does not admit a write in a sibling business of the same tenant (zero rows written), while the same actor writes its own.
 //   IP-10  no direct INSERT (even the superuser is refused by the producer guard), UPDATE or DELETE; one audit row per command.
 //   IP-11  effective_from: strict ISO with an offset, live (not more than 5 s in the past), at most 366 days ahead, after the previous revision.
 //   IP-13  units: the stock unit must be the item's base unit; a purchase or sales unit needs a published conversion in force.
@@ -244,6 +245,17 @@ try {
         ok(o.owner.startsWith('42501:'), 'the root Owner without the action grant is refused (reading never gives writing)');
         o.rootonly = await trySet('rootonly', A.T, equipment(BZ1, mixer));
         ok(o.rootonly.startsWith('42501:'), 'a grant at the root alone does not admit a business-scope write');
+        // IR05-K133-01: setter2 holds the grant at BZ2 only; a well-formed request for the sibling BZ1 in the same tenant is refused, nothing written
+        const sib = await rows(A.T, BZ1, mixer), before = await census();
+        o.sibling = await trySet('setter2', A.T, stock(BZ1, mixer, {expected_revision: sib.length, effective_from: iso(200_000),
+            stock_uom_id: U.pc, purchase_uom_id: U.pc, sales_uom_id: U.pc}));
+        o.sibling_delta = delta(before, await census());
+        o.sibling_rows = (await rows(A.T, BZ1, mixer)).length;
+        ok(o.sibling.startsWith('42501:'), 'a grant in one business does not admit a write in a sibling business of the same tenant');
+        ok(Object.keys(o.sibling_delta).length === 0 && o.sibling_rows === sib.length, 'no revision, receipt, occurrence or audit row from the refused sibling write');
+        o.own = await set('setter2', A.T, {business_id: BZ2, item_id: mixer, expected_revision: (await rows(A.T, BZ2, mixer)).length,
+            effective_from: iso(210_000), state: 'SUSPENDED'});
+        ok(o.own && o.own.replayed === false, 'the same actor writes in its own business (the refusal is the scope, not the actor)');
     });
 
     await test('IP-10', async (o, ok) => {
