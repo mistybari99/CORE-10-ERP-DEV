@@ -9,8 +9,8 @@
 //   O-03  RecognizeReceivable / AllocateOpenItem / ReverseTenderAllocation HELD 55000 before authority with the exact re-entry; unbound 42501;
 //         malformed 23514; K-1 rows MONETARY HELD (069); no K-5 row.
 //   O-04  history and direct writes refused (owner hits the physical hold; app role 42501; UPDATE / DELETE / TRUNCATE refused).
-//   O-05  hold_lifted_preview (acceptance:false; D-14): in ONE rolled-back transaction with ONLY the four *_unadmitted CHECKs dropped (journal,
-//         journal line, open item, allocation), a balanced journal names the REAL PostJournal policy version (B02 pipeline) and its open item
+//   O-05  hold_lifted_preview (acceptance:false; D-14): in ONE rolled-back transaction with ONLY the two open-item *_unadmitted CHECKs dropped
+//         (since 113 the balanced journal is posted by the private engine api._post_native_journal, business and site on every line), it names the REAL PostJournal policy version (B02 pipeline) and its open item
 //         names a REAL party (the B03 RegisterParty writer). Second item on one line, entity or currency other than the line's (D-17), zero
 //         amount, unknown or cross-tenant party / line, duplicate slot, over-allocation, over-reversal, reversal of a reversal, reversal of
 //         another item's allocation, self reference, cross-tenant allocation: all refused; a reversal frees its amount; outstanding derived.
@@ -20,6 +20,7 @@
 // Usage: node tests/b04-s3-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,one,refusal,UNBOUND,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
+import {decideFor} from './lib-settings-flow.mjs';
 
 const H=await harness('b04s3',['clerk','other']);
 const {admin,w,P,S,key,as,unbound,census,delta,nw,test,notRun,setup,finish}=H;
@@ -118,6 +119,20 @@ const period=(T,E,s,e)=>admin`SELECT api._publish_synthetic_fiscal_period(${T}::
 const account=(T,E,code,kind)=>admin`SELECT api._publish_synthetic_account(${T}::uuid,${E}::uuid,${code},${kind},NULL::text) AS id`.then(r=>r[0].id);
 const PJAN=await period(A.T,EA,'2026-01-01','2026-01-31');
 const AR=await account(A.T,EA,'1100','ASSET'),REV=await account(A.T,EA,'4000','INCOME');
+// 113 (card #169 E1): a journal is written only by the private engine api._post_native_journal, every line with a business linked to the
+// journal's entity and one of its sites; the fixture business (linked to EA from 2025-01-01) and site are direct synthetic rows (b02-exit shape)
+const PROFILE=uuid(),BA=uuid(),SA=uuid();
+await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),${'b04s3-'+PROFILE.slice(0,8)},
+  ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2025-01-01T00:00:00Z',
+    parameters:{profile_key:'b04s3-'+PROFILE.slice(0,8),required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
+await A.grant('owner','CreateSite');
+{const d=await decideFor(admin,A,P)('owner','CreateSite');
+  await admin`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key)
+    VALUES (${BA},${A.T},1,now(),now(),'Synthetic business',${PROFILE},'ACTIVE',${'setup-b04s3-'+BA.slice(0,8)})`;
+  await admin`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
+    VALUES (${uuid()},${A.T},1,now(),now(),${BA},${EA},'2025-01-01T00:00:00Z',NULL)`;
+  await admin`INSERT INTO org.site (id,tenant_id,version,created_at,updated_at,business_id,site_code,name,site_kind,state,effective_from,actor_id,authority_decision_id,idempotency_key,payload_hash)
+    VALUES (${SA},${A.T},1,now(),now(),${BA},${'s3-'+SA.slice(0,8)},'Synthetic shop','SHOP','ACTIVE',now(),${P.owner},${d},${'k-s3-'+SA.slice(0,8)},${'0'.repeat(64)})`;}
 const regParty=(who,X,name)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.register_party($1,$2::uuid,$3::jsonb,$4)`,
   [S(who),X.T,{party_name:name,party_kind:'ORGANIZATION',roles:[{scope_id:X.R,role_key:'customer'}]},key('party-'+X.T.slice(0,8))]).then(one));
 const PA=(await regParty('clerk',A,'Synthetic Customer A')).party_id,PB=(await regParty('other',B,'Synthetic Customer B')).party_id;
@@ -135,17 +150,16 @@ await test('O-05',async(o,ok)=>{
     VALUES (${id},${s.tenant??A.T},1,now(),now(),${s.item},${s.occ},${s.slot??'s'},${s.amount},${s.original??null})`.then(()=>id);};
   const r={};const ids={};
   try{await admin.begin(async tx=>{
-    for(const [t,c] of [['journal','journal_unadmitted'],['journal_line','journal_line_unadmitted'],['open_item','open_item_unadmitted'],['open_item_allocation','open_item_allocation_unadmitted']])
+    // 113: the journal holds are gone (the private engine writes it); only the two open-item holds are dropped here
+    for(const [t,c] of [['open_item','open_item_unadmitted'],['open_item_allocation','open_item_allocation_unadmitted']])
       await tx.unsafe(`ALTER TABLE fin.${t} DROP CONSTRAINT ${c}`);
     await tx`SET CONSTRAINTS ALL DEFERRED`;
     // a balanced journal of entity EA (067 invariants), lines in the posting transaction
-    const J=uuid(),L1=uuid(),L2=uuid(),jo=await occ(tx,'fin.journal');
+    let L1,L2;const jo=await occ(tx,'fin.journal');
     r.journal=await probe(tx,async()=>{
-      await tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,posted_at,posting_route,posting_basis_digest)
-        VALUES (${J},${A.T},1,now(),now(),${EA},${PJAN},${jo},'FIN_JOURNAL','s3',${POLICY},'2026-01-15T10:00:00Z','SUBLEDGER',${'e'.repeat(64)})`;
-      for(const [id,n,acc,dr,cr] of [[L1,1,AR,100,0],[L2,2,REV,0,100]])
-        await tx`INSERT INTO fin.journal_line (id,tenant_id,version,created_at,updated_at,journal_id,line_no,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate)
-          VALUES (${id},${A.T},1,now(),now(),${J},${n},${acc},${dr},${cr},100,'XTS',1)`;});
+      const lines=[[AR,'DEBIT'],[REV,'CREDIT']].map(([a,side])=>({account_id:a,business_id:BA,site_id:SA,side,transaction_amount:'100',currency:'XTS',fx_rate:'1'}));
+      const [{id:J}]=await tx`SELECT api._post_native_journal(${A.T}::uuid,${EA}::uuid,${jo}::uuid,'FIN_JOURNAL','s3',${POLICY}::uuid,'2026-01-15T10:00:00Z'::timestamptz,${tx.json(lines)}::jsonb,NULL::uuid) AS id`;
+      [L1,L2]=(await tx`SELECT id FROM fin.journal_line WHERE journal_id=${J} ORDER BY line_no`).map(x=>x.id);});
     r.item=await probe(tx,async()=>{ids.I1=await item(tx,{line:L1});});
     r.item_second_on_line=await probe(tx,()=>item(tx,{line:L1}));
     r.item_other_entity=await probe(tx,()=>item(tx,{line:L2,entity:EA2}));
@@ -195,8 +209,8 @@ await test('O-05',async(o,ok)=>{
   ok(r.self_reference?.includes('"open_item_allocation_not_self"'),'self reference refused by open_item_allocation_not_self');
   ok(JSON.stringify(r.outstanding)===JSON.stringify([40,0]),'outstanding derived: item 2 = 50 - 10, item 1 = 100 - (60+40+60) + (30+30) (got '+JSON.stringify(r.outstanding)+')');
   const after=await census();o.changed=delta(before,after);ok(empty(o.changed),'nothing survives the preview');
-  const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname IN ('journal_unadmitted','journal_line_unadmitted','open_item_unadmitted','open_item_allocation_unadmitted') AND contype='c'`;
-  ok(c.n===4,'every hold is back after the rollback');
+  const [c]=await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname IN ('open_item_unadmitted','open_item_allocation_unadmitted') AND contype='c'`;
+  ok(c.n===2,'both open-item holds are back after the rollback');
 });
 
 notRun('O-06','RecognizeReceivable, AllocateOpenItem and ReverseTenderAllocation are HELD: recognition from a certified basis (server-derived amount, C024), allocation of a verified tender, concurrent allocation of one open item from two sessions under the D-18 lock (one wins, no over-allocation), replay / conflict, and the reversal through the PAY line writer need their HELD sources.',

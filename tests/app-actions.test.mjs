@@ -122,3 +122,22 @@ test('start now uses one server instant and key across transport failure and ret
   assert.equal(seen[0].input.valid_from,'1970-01-01T00:00:01.000Z');
   assert.deepEqual(seen[1],seen[0]);
 });
+
+test('missing item or inactive barcode receipts retain the attempt for a verified replay',async()=>{
+  const id='12345678-1234-1234-1234-123456789abc';
+  for (const op of ['register_item','register_barcode']) {
+    const state={}, keys=[];
+    const post=async(_,body)=>{
+      keys.push(body.idempotency_key);
+      const receipt={command_receipt_id:id,barcode_id:id,state:'UNKNOWN'};
+      if (keys.length===2) Object.assign(receipt,{item_id:id,state:'ACTIVE'});
+      return {status:200,body:{status:keys.length===1?'COMMITTED':'REPLAYED',receipt}};
+    };
+    await sendAttempt(state,post,op,ws,{});
+    assert.equal(state.result,null);
+    assert.ok(!state.done);
+    await sendAttempt(state,post,op,ws,{});
+    assert.equal(state.done,true);
+    assert.equal(keys[0],keys[1]);
+  }
+});

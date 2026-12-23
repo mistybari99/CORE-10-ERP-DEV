@@ -16,7 +16,7 @@ def exercise(info,browser,count):
     endpoint=origin+'/api/v1/workspace/'
     words=json.loads(Path('web/workspace-locales.json').read_text())['messages']
 
-    def open_page(actor,lang):
+    def open_page(actor,lang,no_registry=False):
         user=info['users'][actor]
         session=dict(access_token=user['token'],token_type='bearer',expires_in=1800,expires_at=4102444800,
                      refresh_token='synthetic-not-used',user=dict(id=user['subject'],aud='authenticated',
@@ -25,11 +25,13 @@ def exercise(info,browser,count):
         p.set_default_timeout(12000)
         p.add_init_script("localStorage.setItem('core10.auth."+origin+"/auth/v1',"+json.dumps(json.dumps(session))+");"+
                           "localStorage.setItem('core10.language',"+json.dumps(lang)+");")
+        p.check_index=False
         p.posts=[]
         p.writes=[]
         p.allow=None
         def guard(route):
             req=route.request
+            if no_registry and req.url==origin+'/preview-registry.json': return route.abort()
             if req.url.startswith(origin+'/') and req.method=='GET': return route.continue_()
             if req.url.startswith(endpoint) and req.method=='POST':
                 op=req.url[len(endpoint):]
@@ -37,7 +39,8 @@ def exercise(info,browser,count):
                 if op=='my_authority':
                     body=req.post_data_json
                     assert set(body)=={'tenant_id','scope_id','input'} and body['tenant_id']==info['tenant']
-                    assert body['input'] in [dict(actions=[key]) for key in ['PublishConversion','RegisterBarcode']]
+                    assert body['input'] in [dict(actions=[key]) for key in ['PublishConversion','RegisterBarcode','RegisterItem']] or (
+                        p.check_index and body['input']==dict(actions=['RegisterItem','RegisterParty','PublishConversion','RegisterBarcode']))
                     return route.continue_()
                 if op in ['catalog','status','hierarchy','reviews','my_requests','items','units','barcodes'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
@@ -48,6 +51,10 @@ def exercise(info,browser,count):
                         assert data['rounding']=='HALF_EVEN' and data['effective_from']
                         assert data['from_uom_id']==info['units']['box'] and data['to_uom_id']==info['units']['kg']
                         assert data['item_id']==info['items']['rice'] and data['numerator']=='2.5' and data['denominator']=='1'
+                    elif op=='register_item':
+                        assert data==dict(item_name='Synthetic flour',item_kind='GOODS',base_uom_id=info['units']['kg'])
+                    elif op=='register_barcode' and hasattr(p,'created_item'):
+                        assert data==dict(code='2000000000024',item_id=p.created_item,scheme='EAN13')
                     else:
                         assert op=='register_barcode' and data['code']=='2000000000017'
                         assert data['item_id']==info['items']['lentil'] and data['scheme']=='EAN13'
@@ -59,7 +66,7 @@ def exercise(info,browser,count):
         return p
 
     def layout(p,lang,shot=None):
-        for width in (320,360,390,768,1280):
+        for width in (320,360,390,411,768,1024,1280,1440):
             p.set_viewport_size(dict(width=width,height=860))
             p.locator('#app details').evaluate_all('els=>els.forEach(e=>e.open=true)')
             assert p.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
@@ -106,6 +113,113 @@ def exercise(info,browser,count):
         row.evaluate("el=>el.scrollIntoView({block:'center'})")
         layout(p,lang,'conversion')
         p.close()
+
+    p=open_page('owner','EN',no_registry=True)
+    p.goto(origin+'/#/o/system/O19')
+    expect(p.locator('.ap-work-index .ap-rows').first).to_be_visible()
+    expect(p.locator('.ap-work-check,.ap-work-index .ap-chip-operational')).to_have_count(0)
+    assert 'my_authority' not in p.posts and not p.writes
+    p.close()
+
+    # O19: check only on explicit request. The real form must verify again.
+    for actor,lang in [('staff','BN'),('owner','BN'),('owner','ENG_BNG'),('owner','EN')]:
+        p=open_page(actor,lang)
+        p.check_index=True
+        p.goto(origin+'/#/o/system/O19')
+        index=p.locator('.ap-work-index')
+        check=index.locator('.ap-work-check')
+        expect(check).to_be_visible()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
+        assert 'my_authority' not in p.posts
+        check.click()
+        expect(check).to_be_enabled()
+        assert p.posts.count('my_authority')==1 and not p.writes
+        if actor=='staff':
+            expect(index.locator('.ap-chip-operational')).to_have_count(0)
+            p.close()
+            continue
+        expect(index.locator('.ap-chip-operational')).to_have_count(4)
+        expect(index.locator('.ap-chip-live')).to_have_count(0)
+        expect(index.locator('.ap-chip-built_held').first).to_be_visible()
+        layout(p,lang,'access')
+        pick=index.locator('a[href$="/register_item"]')
+        name=pick.locator('.ap-row-name').inner_text()
+        p.context.set_offline(True)
+        expect(check).to_be_disabled()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
+        p.context.set_offline(False)
+        expect(check).to_be_enabled()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
+        index.locator('input').fill(name)
+        expect(pick).to_be_visible()
+        pick.click()
+        expect(p.locator('#ap-input-item_name')).to_be_visible()
+        assert p.posts.count('my_authority')==2 and not p.writes
+        p.fill('#ap-input-item_name','Draft flour')
+        p.go_back()
+        expect(check).to_be_visible()
+        expect(index.locator('.ap-chip-operational')).to_have_count(0)
+        index.locator('input').fill(name)
+        pick.click()
+        expect(p.locator('#ap-input-item_name')).to_have_value('Draft flour')
+        assert p.posts.count('my_authority')==3 and not p.writes
+        p.close()
+
+    # Real receipts, separately authorized picker, linked write and both master reads.
+    p=open_page('owner','BN')
+    p.goto(base+'register_item')
+    p.fill('#ap-input-item_name','Synthetic flour')
+    p.select_option('#ap-input-item_kind','GOODS')
+    p.select_option('#ap-input-base_uom_id',info['units']['kg'])
+    for lang in ['BN','ENG_BNG','EN']:
+        p.select_option('#ap-form-language',lang)
+        expect(p.locator('#ap-input-item_name')).to_have_value('Synthetic flour')
+        expect(p.locator('#ap-input-item_kind')).to_have_value('GOODS')
+        layout(p,lang,'new-item')
+    p.allow='register_item'
+    with p.expect_response(endpoint+'register_item') as answer:
+        p.locator('.ap-sheet [type=submit]').click()
+    assert answer.value.ok
+    p.created_item=answer.value.json()['receipt']['item_id']
+    receipt=p.locator('.ap-master-result')
+    expect(receipt.locator('.ap-next-code')).to_be_visible()
+    assert count()==before+2
+    saved=receipt.locator('.ap-record-link').get_attribute('href')
+    assert saved.endswith('/items/'+p.created_item)
+    for lang in ['BN','ENG_BNG','EN']:
+        p.select_option('#ap-form-language',lang)
+        expect(receipt.locator('.ap-next-code')).to_be_visible()
+        layout(p,lang,'item-done')
+    receipt.locator('.ap-next-code').click()
+    item=p.locator('#ap-input-item_id')
+    expect(item).to_have_value(p.created_item)
+    expect(item).to_be_disabled()
+    p.fill('#ap-input-code','২০০০০০০০০০০২৪')
+    p.select_option('#ap-input-scheme','EAN13')
+    for lang in ['BN','ENG_BNG','EN']:
+        p.select_option('#ap-form-language',lang)
+        expect(item).to_have_value(p.created_item)
+        expect(p.locator('#ap-input-code')).to_have_value('২০০০০০০০০০০২৪')
+        layout(p,lang,'add-code')
+    p.allow='register_barcode'
+    with p.expect_response(endpoint+'register_barcode') as answer:
+        p.locator('.ap-sheet [type=submit]').click()
+    assert answer.value.ok
+    code=answer.value.json()['receipt']['barcode_id']
+    record=receipt.locator('.ap-record-link')
+    expect(record).to_be_visible()
+    assert record.get_attribute('href').endswith('/barcodes/'+code)
+    record.click()
+    expect(p.locator('.ap-card').first).to_contain_text('Synthetic flour')
+    expect(p.locator('#app')).to_contain_text('2000000000024')
+    p.goto(origin+'/'+saved)
+    expect(p.locator('.ap-card').first).to_contain_text('Synthetic flour')
+    expect(p.locator('#app')).to_contain_text('2000000000024')
+    assert p.writes==['register_item','register_barcode'] and count()==before+3
+    p.goto(base+'register_barcode/'+info['tenant'])
+    expect(p.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+    assert count()==before+3
+    p.close()
 
 with tempfile.TemporaryDirectory(prefix='core10-app-') as tmp:
     sock=Path(tmp)/'socket'

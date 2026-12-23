@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "8da5ebdae60505ff637d540cc7c3ea72dce683507977892a2ec5087dc1993bff",
- "inputs": 155,
+ "source_sha256": "7984e840cd4e2156d22ef2514d13ffc4c8e4ec5a8311548698d3ea719965d1d2",
+ "inputs": 157,
  "viewports": [
   320,
   360,
@@ -8982,7 +8982,7 @@
   },
   {
    "function": "api.set_business_item_profile",
-   "migration": "113_b03_business_item_profile.sql"
+   "migration": "115_b03_business_item_profile.sql"
   }
  ]
 }

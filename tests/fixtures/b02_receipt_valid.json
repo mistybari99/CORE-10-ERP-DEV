@@ -1731,7 +1731,9 @@
    "109_uib02a_grant_places.sql",
    "110_search_path_pg_temp.sql",
    "111_b03_d37_capture_authority.sql",
-   "112_b03_c168_publish_master_attribute.sql"
+   "112_b03_c168_publish_master_attribute.sql",
+   "113_b04_eng_journal_engine.sql",
+   "114_h2112_owner_reads_all_scopes.sql"
   ],
   "violations": [],
   "changed": {
@@ -1934,6 +1936,23 @@
    "112_b03_c168_publish_master_attribute.sql": [
     "api.publish_master_attribute(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "mdm.guard_b03_mdm_insert()"
+   ],
+   "113_b04_eng_journal_engine.sql": [],
+   "114_h2112_owner_reads_all_scopes.sql": [
+    "api.ui_attribute_schemas(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_b04_books(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_b04_treasury(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_business_hierarchy(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_devices(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_duplicate_cases(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_grant_places(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_item_master(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_paper_forms(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_parties(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_profile_catalog(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_review_queue(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_reviewer_roles(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.ui_staff_authority(p_subject text, p_tenant uuid, p_scope uuid)"
    ]
   }
  },
@@ -5895,7 +5914,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1400",
+   "fk_unvalidated_over_total": "0/1403",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -9982,7 +10001,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1400",
+   "fk_unvalidated_over_total": "0/1403",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10241,6 +10260,29 @@
    "MC04-S7MD-03": "PASS",
    "MC04-S7MD-04": "PASS",
    "MC04-S7MD-05": "PASS"
+  },
+  "b04_ej_postgres": "pass",
+  "b04_ej_not_run": {
+   "EJ-13": [
+    "E2 stock movement writer (card #170) calling api._post_native_journal in the same transaction",
+    "E4 ConfirmReceipt Dr Inventory / Cr GRNI (card #172) with its K-1 / K-5 rows and the FIN_JOURNAL effect kind",
+    "E7 TR-D lot / expiry with FEFO (card #175)"
+   ]
+  },
+  "b04_ej_cases": {
+   "EJ-01": "PASS",
+   "EJ-02": "PASS",
+   "EJ-03": "PASS",
+   "EJ-04": "PASS",
+   "EJ-05": "PASS",
+   "EJ-06": "PASS",
+   "EJ-07": "PASS",
+   "EJ-08": "PASS",
+   "EJ-09": "PASS",
+   "EJ-10": "PASS",
+   "EJ-11": "PASS",
+   "EJ-12": "PASS",
+   "EJ-13": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
@@ -10372,6 +10414,20 @@
    "H111-T06": "PASS"
   },
   "h111_search_path_postgres": "pass"
+ },
+ "h2112_owner_reads_postgres": {
+  "h2112_owner_reads_cases": {
+   "H2112-T01": "PASS",
+   "H2112-T02": "PASS",
+   "H2112-T03": "PASS",
+   "H2112-T04": "PASS",
+   "H2112-T05": "PASS",
+   "H2112-T06": "PASS",
+   "H2112-T07": "PASS",
+   "H2112-T08": "PASS",
+   "H2112-T09": "PASS"
+  },
+  "h2112_owner_reads_postgres": "pass"
  },
  "runtime_bound_session": {
   "ui_f1_runtime_bound_session": "pass",

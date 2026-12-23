@@ -1,6 +1,8 @@
--- PROVISIONAL NUMBER (CLAUDE-DUET-MST-BUILD-01; Center K-133, Owner approval E-125 2026-12-22 22:18Z). 113 only makes this patch contiguous
--- with canonical 16bcee2 so it tests alone; it is NOT reserved. The integrator assigns the real number at rehearsal on the Migration numbers
--- issue #113. The suite finds the file by name (NNN_b03_business_item_profile.sql). Creates new objects only; replaces no function.
+-- PROVISIONAL NUMBER (CLAUDE-DUET-MST-BUILD-01; Center K-133, Owner approval E-125 2026-12-22 22:18Z). 115 only makes this patch contiguous
+-- with canonical (ledger ends at 114: 113 E1 journal engine, 114 Owner reads) so it tests alone; it is NOT reserved and it competes with no
+-- admitted number. The integrator assigns the real number at rehearsal on the Migration numbers issue #113 (the 2026-12-23 L0 rehearsal
+-- placed it at 135; illustrative only). Never apply it as 113.
+-- The suite finds the file by name (NNN_b03_business_item_profile.sql). Creates new objects only; replaces no function.
 --
 -- K-133 sections 1, 2 and 4: one item identity (062 mdm.item, tenant-wide) with a per-business operating profile, so the same thing can be
 -- stock for sale in one business and equipment in another, without rewriting history.
@@ -42,7 +44,7 @@
 -- Revision 1 may start up to 5 s before the database clock (as 062); every later revision and every suspension starts at or after the clock,
 -- so nothing an engine has already read is replaced (prospective only). Disclosed choice: a revision scheduled ahead is final; nothing may start
 -- before it, and cancelling a scheduled revision is not built (it needs its own reviewed branch). Schedule far ahead only deliberately.
--- Renumbering: the integrator changes the file name AND handler_migration '113' in both registry INSERTs at the end (the promotion
+-- Renumbering: the integrator changes the file name AND handler_migration '115' in both registry INSERTs at the end (the promotion
 -- function matches it exactly).
 -- The resolver checks the profile only; each engine caller (E2/E3/E4/W2) still proves its own business scope is current.
 -- Not here (other lanes): K-134 Master edits (Lead), engine preconditions in E2/E3/E4/W2 (their writers call the resolver), the read
@@ -341,6 +343,6 @@ GRANT EXECUTE ON FUNCTION api.set_business_item_profile(text, uuid, jsonb, text)
 
 -- ---------------------------------------------------------------- 5. registry (K-1 HELD at birth, K-5)
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('SetBusinessItemProfile','NONMONETARY','set_business_item_profile','113','HELD',false);
+    ('SetBusinessItemProfile','NONMONETARY','set_business_item_profile','115','HELD',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('SetBusinessItemProfile','MANDATORY','{set_business_item_profile}','113','K-133 C-311 per-business item profile (Owner E-125); an engine precondition for E2/E3/E4/W2');
+    ('SetBusinessItemProfile','MANDATORY','{set_business_item_profile}','115','K-133 C-311 per-business item profile (Owner E-125); an engine precondition for E2/E3/E4/W2');
