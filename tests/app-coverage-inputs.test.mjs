@@ -28,3 +28,26 @@ test('coverage fingerprint includes every split operation source in stable order
   assert.equal(report.inputs,inputs.length);
   assert.equal(report.source_sha256,hash.digest('hex'));
 });
+
+// While every operation sat in one literal, a repeated key did not compile. Across spread modules the last one would win silently, with its own
+// hold reason or field rules. So each operation is defined once, and only in the route itself or in a fingerprinted ops- module.
+test('every console operation is defined exactly once, in the route or in one ops module',async()=>{
+  const root=new URL('../',import.meta.url);
+  const route=readFileSync(new URL('src/workspace-console-route.ts',root),'utf8');
+  const literal=/export const CONSOLE_OPS\b[^{]*\{([\s\S]*?)\n\}\);/.exec(route)?.[1];
+  assert.ok(literal,'the CONSOLE_OPS literal');
+  const owners=new Map();
+  const own=(op,where)=>owners.set(op,[...(owners.get(op)??[]),where]);
+  for(const [,op] of literal.matchAll(/^\s*([a-z][a-z0-9_]*)\s*:/gm))own(op,'route');
+  const spread=[...literal.matchAll(/\.\.\.([A-Z_]+)/g)].map(match=>match[1]);
+  const imported=new Map([...route.matchAll(/import \{([^}]+)\} from '\.\/([^']+)'/g)]
+    .flatMap(([,names,file])=>names.split(',').map(name=>[name.trim(),file])));
+  for(const name of spread){
+    const file=imported.get(name);
+    assert.match(file??'',/^ops-[a-z0-9-]+\.ts$/,name+' comes from a fingerprinted ops- module');
+    for(const op of Object.keys((await import(new URL('src/'+file,root)))[name]))own(op,file);
+  }
+  assert.deepEqual([...owners].filter(([,where])=>where.length!==1),[],'an operation defined more than once');
+  const {CONSOLE_OPS}=await import(new URL('src/workspace-console-route.ts',root));
+  assert.deepEqual([...owners.keys()].sort(),Object.keys(CONSOLE_OPS).sort());
+});
