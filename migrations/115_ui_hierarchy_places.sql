@@ -1,8 +1,10 @@
--- PROVISIONAL NUMBER (CLAUDE-DUET-MST-BUILD-01, issue #381, Owner directive BUILD RESUMPTION 01, 2026-12-22). The number 113 only makes this
--- draft contiguous with canonical 16bcee2 (ledger ends at 112) so it can be tested alone; it is NOT reserved. The integrator assigns the real
--- number at local rehearsal on the Migration numbers issue #113 (it lands after #337/#378/#379 (113) and #248 (114) and the 115..133 drafts).
--- The suite finds the file by name (NNN_ui_hierarchy_places.sql), so renumbering needs no test change. Creates three new functions; replaces,
+-- PROVISIONAL NUMBER (CLAUDE-DUET-MST-BUILD-01, issue #381). 115 only makes this draft contiguous with canonical (ledger ends at 114: 113 E1
+-- journal engine, 114 Owner reads); it is NOT reserved and it competes with no admitted number. The integrator assigns the real number at
+-- rehearsal on the Migration numbers issue #113 (the 2026-12-23 L0 rehearsal placed it at 134 after the 115..133 drafts; illustrative only).
+-- The suite finds the file by name (NNN_ui_hierarchy_places.sql), so renumbering needs no test change. Creates two new functions; replaces,
 -- drops and changes nothing (no applied migration and no existing function is touched).
+-- Reuse (Directive 03, 2026-12-23): the Owner rule is 114 api._ui_owner_reads itself, called as every 114 read calls it; this draft adds
+-- no Owner predicate of its own (the earlier private api._hp_owner duplicated it and is gone).
 --
 -- What it is: the "hierarchy_places" read proposed by CODEX-ENGINE-01 on #381 (2026-12-22 08:48Z): the businesses and sites the caller may
 -- navigate to, filtered by the server, for the business/site selector. It is a separate read beside 074 api.ui_business_hierarchy (UI-09),
@@ -49,22 +51,6 @@
 -- Not here (other lanes): the route op /api/v1/workspace/hierarchy_places, its strict input (only {} accepted) and its catalog entry
 -- (src/workspace-console-*.ts, L4 codex-connector, H-21.15); the selector (L3 codex-screens); CI wiring and the K-3 slice (L0).
 -- Tests: tests/ui-hierarchy-places-postgres.mjs.
-
--- The tenant's root Owner (same predicate as #248 api._ui_owner_reads, without the scope argument; kept separate so this read does not
--- depend on the order in which #248 lands). Called only inside the definer context of the read. Writes nothing.
-CREATE FUNCTION api._hp_owner(p_subject text, p_tenant uuid) RETURNS boolean
-LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-BEGIN
-    PERFORM api._require_bound_subject(p_subject);   -- direct guard first (CODEX-ENGINE-01 note on #389: verified-only subject census)
-    IF p_tenant IS NULL THEN RETURN false; END IF;
-    PERFORM pol.authority_barrier_shared(p_tenant);
-    RETURN EXISTS (SELECT FROM iam._tenant_actor(p_subject, p_tenant) a
-                     JOIN sas.tenant t ON t.id=p_tenant AND t.bootstrap_principal_id=a.principal_id
-                    WHERE a.principal_id IS NOT NULL);
-END $$;
-REVOKE ALL ON FUNCTION api._hp_owner(text, uuid) FROM PUBLIC;
-ALTER FUNCTION api._hp_owner(text, uuid) OWNER TO c10_definer;
-GRANT EXECUTE ON FUNCTION api._hp_owner(text, uuid) TO c10_definer;
 
 -- Rows for an already authorized set of scopes. p_read: registry scope ids the caller may navigate to (BUSINESS or SITE; others ignored).
 -- p_context: BUSINESS registry scope ids whose name may be shown as the parent of a returned site. p_limit: at most this many rows (1..1000).
@@ -132,7 +118,7 @@ BEGIN
     PERFORM api._require_bound_subject(p_subject);
     IF p_tenant IS NULL OR p_scope IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     -- Owner only (AC-381-1: the staff predicate is not approved, so staff fail closed). Rechecked on every call under the shared barrier.
-    IF NOT api._hp_owner(p_subject, p_tenant) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    IF NOT api._ui_owner_reads(p_subject, p_tenant, p_scope) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     SELECT c.scope_kind INTO k FROM iam.scope_chain(p_tenant, p_scope) c WHERE c.depth=0;
     IF k IS NULL OR k NOT IN ('TENANT','BUSINESS','SITE') THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     SELECT * INTO s FROM iam.scope_registry r WHERE r.tenant_id=p_tenant AND r.id=p_scope;

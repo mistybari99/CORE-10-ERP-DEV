@@ -20,6 +20,7 @@ const resources = new Map([
   ['/provider-fetch.js', ['provider-fetch.js','text/javascript; charset=utf-8']],
   ['/workspace.js', ['workspace.js','text/javascript; charset=utf-8']],
   ['/workspace-locales.json', ['workspace-locales.json','application/json']],
+  ['/app-text.js', ['app-text.js','text/javascript; charset=utf-8']],
   ['/app-main.js', ['app-main.js','text/javascript; charset=utf-8']], ['/app-locales.json', ['app-locales.json','application/json']],
   ['/preview-registry.json', ['preview-registry.json','application/json']],
   ['/app-reactivation.js', ['app-reactivation.js','text/javascript; charset=utf-8']],

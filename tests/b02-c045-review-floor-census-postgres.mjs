@@ -30,7 +30,8 @@
 //                          CORE review and request tables, the platform, resource and inventory review tables, the AUD check and resolution, and
 //                          any table with a word starting 'review' in its name; that set of review tables is itself pinned), each pinned to a class:
 //                          CORE, RECEIPT, CONSUMER, AUD, PLATFORM, STORAGE (no writer), EVIDENCE (review_id is a pinned evidence-artifact FK, not
-//                          a decision) or NAME_ONLY ('preview' columns, pinned exactly, no review FK).
+//                          a decision), NAME_ONLY ('preview' columns, pinned exactly, no review FK) or NULL_REVIEW (113: a review_id pinned
+//                          NULL by a named CHECK with no FK, any other review FK pinned with the CHECK that holds it NULL, one pinned writer).
 //   CF-02 write paths      every function whose body INSERTs/UPDATEs/DELETEs/MERGEs/TRUNCATEs a surface or EFFECT table (ops.command_receipt and
 //                          NAME_ONLY excepted: CF-04 pins the receipt's CHECK and adoption trigger) equals the pinned writer map, table for table;
 //                          STORAGE tables have no writer at all. EFFECT is the set of tables the ADOPT, PLATFORM_CONSUMER and HELD paths write
@@ -127,7 +128,7 @@ const PLATFORM=['pol.capability','pol.capability_registration_review','sas.activ
   'sas.synthetic_lane_transition'];
 // tables that reference a review but have no writer function (held producers; B03/B04/B06 later parts): only the database owner can write them
 const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset_source_event_basis','fin.asset_source_member','fin.certified_source_line',
-  'fin.consolidation_perimeter','fin.journal','fin.period_allocation_schedule','fin.period_reopen','fin.source_attribution_correction','fin.supplier_claim_recognition_basis',
+  'fin.consolidation_perimeter','fin.period_allocation_schedule','fin.period_reopen','fin.source_attribution_correction','fin.supplier_claim_recognition_basis',
   'inv.count_adjustment','inv.count_adjustment_line','inv.count_session','inv.fefo_exception','inv.movement_reversal','inv.quality_inspection_review','inv.recall_case',
   'inv.recall_closure_event','inv.recall_disposition_event','inv.recall_scope_revision','mdm.identity_crosswalk','pay.bank_match_allocation',
   'pay.payroll_payment_reversal','pay.refund_attribution_correction','pol.configuration_assignment_event','pur.noninvoice_credit_basis','pur.purchase_advance_case',
@@ -140,6 +141,11 @@ const EVIDENCE={'org.business_lifecycle':{review_id:'ops.evidence_artifact'},'or
   'sas.tenant_lifecycle':{review_id:'ops.evidence_artifact'}};
 // the column pattern matches 'preview': a simulation preview, no review reference (exact matched columns pinned; no FK into a review table)
 const NAME_ONLY={'pol.tracking_version':['preview_id'],'sim.impact_preview':['preview_evidence_id']};
+// 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key. The
+// table's one FK into a review table, posting_basis_request_id -> pol.action_request (the Q-2 MANUAL route), is NULL on every row while the MANUAL
+// route is held by journal_manual_route_held (with journal_manual_names_request: a SUBLEDGER journal names no request). It is no longer STORAGE
+// because the private journal engine writes it (writer and floor role pinned in CF-02 / CF-03: SYNTHETIC_ENGINE).
+const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.action_request'],held:['journal_manual_route_held',"CHECK ((posting_route = 'SUBLEDGER'::text))"]}};
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
@@ -148,8 +154,9 @@ const EFFECT=['fin.account','fin.fiscal_period','ops.committed_effect_slot','ops
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
   ...PLATFORM.map(t=>[t,'PLATFORM']),...STORAGE.map(t=>[t,'STORAGE']),...Object.keys(EVIDENCE).map(t=>[t,'EVIDENCE']),...Object.keys(NAME_ONLY).map(t=>[t,'NAME_ONLY']),
+  ...Object.keys(NULL_REVIEW).map(t=>[t,'NULL_REVIEW']),
   ...EFFECT.map(t=>[t,'EFFECT'])]);
-const CLASSES=['CORE','RECEIPT','CONSUMER','AUD','PLATFORM','STORAGE','EVIDENCE','NAME_ONLY','EFFECT'];
+const CLASSES=['CORE','RECEIPT','CONSUMER','AUD','PLATFORM','STORAGE','EVIDENCE','NAME_ONLY','NULL_REVIEW','EFFECT'];
 // CF-01 column pattern and the review tables a foreign key is followed into (pinned, plus every table whose name has a word starting 'review';
 // 'preview' is not one)
 const REVIEW_COL='(review|approv|adopt|observer|decided_by)';
@@ -166,6 +173,7 @@ const WRITERS={
   'api._adopt_request/10':['pol.action_request','pol.review_intent_consumption'],
   'api._enforce_native_effect/8':['pol.effect_enforcement'],
   'api._open_request/10':['pol.action_request','pol.approval_stage_assignment','pol.review_intent_binding'],
+  'api._post_native_journal/9':['fin.journal'],                         // 113 E1: the private SUBLEDGER journal engine (review_id always NULL)
   'api._provision_business/11':['org.locale_policy'],
   'api._publish_locale/12':['org.locale_policy'],
   'api._publish_synthetic_account/5':['fin.account'],
@@ -243,6 +251,9 @@ const ROLE={
   PLATFORM_RESOURCE:['api.request_resource_policy/8','api.review_resource_policy/4','api.apply_resource_policy/2'],
   // private DEMO fixtures of the two S1 effects: no app role, no caller, HELD outside a live synthetic isolation marker (b04-s1 F-05/F-10)
   SYNTHETIC_GENESIS:['api._publish_synthetic_account/5','api._publish_synthetic_fiscal_period/4'],
+  // 113 (card #169 E1): the private SUBLEDGER journal engine: no app role, no caller yet (its first callers are the E2 / E4 subledger writers,
+  // each pinned here when it lands), HELD outside a live synthetic isolation marker, the journal it writes names no request and no review
+  SYNTHETIC_ENGINE:['api._post_native_journal/9'],
   // ReleaseCommitment: returns the unspent remainder of a commitment reserved through the ADOPT-gated ReserveHeadroom (lowers exposure, consumes no
   // approval); it never writes the commitment or the envelope, and CONSUME (actual spend) is HELD
   RELEASE:['api.release_commitment/4'],
@@ -442,6 +453,13 @@ await test('CF-01',async(o,ok)=>{
   // NAME_ONLY: exactly the pinned matched columns and no foreign key into a review table; EVIDENCE: the matched columns reference exactly the pinned table
   o.name_only=Object.fromEntries(Object.keys(NAME_ONLY).map(t=>[t,row[t]?{cols:row[t].cols,fks:row[t].fks}:null]));
   for(const [t,cols] of Object.entries(NAME_ONLY))ok(!!row[t]&&eq(row[t].cols,cols)&&row[t].fks.length===0,t+': a preview column only, no review reference');
+  // NULL_REVIEW: exactly one matched column, review_id, with no foreign key at all and the pinned CHECK (review_id IS NULL)
+  o.null_review={};
+  for(const [t,m] of Object.entries(NULL_REVIEW)){const con=async n=>(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid=to_regclass(${t}) AND conname=${n}`)[0]?.d??null;
+    const k=await con(m.check),h=await con(m.held[0]);
+    o.null_review[t]=row[t]?{cols:row[t].cols,fks:row[t].fks,col_fks:row[t].col_fks,check:k,held:h}:null;
+    ok(!!row[t]&&eq(row[t].cols,['review_id'])&&row[t].col_fks.length===0&&k==='CHECK ((review_id IS NULL))',t+': review_id is NULL-only by CHECK, never a review reference');
+    ok(!!row[t]&&eq(row[t].fks,m.fks)&&h===m.held[1],t+': its only review-table FK is the held MANUAL route request (pinned CHECK '+m.held[0]+')');}
   o.evidence=Object.fromEntries(Object.keys(EVIDENCE).map(t=>[t,row[t]?{cols:row[t].cols,fks:row[t].fks,col_fks:row[t].col_fks}:null]));
   for(const [t,m] of Object.entries(EVIDENCE))ok(!!row[t]&&eq(row[t].cols,Object.keys(m).sort())&&row[t].fks.length===0
     &&eq(row[t].col_fks,Object.entries(m).map(([c,r])=>c+'>'+r).sort()),t+': review_id is an evidence artifact, never a review decision');
@@ -532,6 +550,9 @@ await test('CF-03',async(o,ok)=>{
   // the approval primitives: every caller pinned exactly
   for(const [g,cs] of Object.entries(PRIMITIVE_CALLERS)){const got=callersOf(g);o['callers '+g]=got;chk(eq(got,cs),g,'callers are exactly the pinned ones: '+JSON.stringify(diff(new Set(got),new Set(cs))));}
   // synthetic genesis fixtures: private, uncalled, HELD without a live synthetic isolation marker, the row carries the marker
+  for(const f of ROLE.SYNTHETIC_ENGINE){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');
+    chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f)),f,'HELD outside a live synthetic marker');
+    chk(/'SUBLEDGER',\s*NULL,\s*NULL,\s*mk\)/.test(body(f))&&![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'writes a SUBLEDGER journal with no request, no review, the live marker; consumes no approval');}
   for(const f of ROLE.SYNTHETIC_GENESIS){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');
     chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f))&&/'(OPEN|ACTIVE)',\s*mk\)/.test(body(f)),f,'HELD outside a live synthetic marker');}
   // release: only the unspent remainder of an existing reservation, never the commitment or the envelope; CONSUME is HELD

@@ -39,6 +39,55 @@
  ],
  "terms": {},
  "messages": {
+  "ap.work.check": {
+   "type": "label",
+   "terms": [],
+   "BN": "পণ্য, একক, বারকোড ও প্রতিষ্ঠানের অনুমতি দেখুন",
+   "EN": "Check items, units, barcodes and parties",
+   "ENG_BNG": "Item, unit, barcode ও party যাচাই"
+  },
+  "ap.work.explain": {
+   "type": "label",
+   "terms": [],
+   "BN": "তালিকায় থাকা সব কাজ সবার জন্য খোলা নয়। আপনার অনুমতি দেখে নিন।",
+   "EN": "Listed tasks depend on your access. Check what you can do here.",
+   "ENG_BNG": "সব কাজের access সবার নেই। আপনার permission দেখুন।"
+  },
+  "ap.work.checked": {
+   "type": "label",
+   "terms": [],
+   "BN": "এইমাত্র যাচাই করা হয়েছে। সেভ করার সময় আবার অনুমতি দেখা হবে।",
+   "EN": "Just checked. Access is checked again when you save.",
+   "ENG_BNG": "এখন যাচাই করা হয়েছে। Save করার সময় আবার যাচাই হবে।"
+  },
+  "ap.work.search": {
+   "type": "label",
+   "terms": [],
+   "BN": "কাজ খুঁজুন",
+   "EN": "Find a task",
+   "ENG_BNG": "কাজ খুঁজুন"
+  },
+  "ap.work.open": {
+   "type": "label",
+   "terms": [],
+   "BN": "খুলে যাচাই করুন",
+   "EN": "Open to check access",
+   "ENG_BNG": "খুলে access দেখুন"
+  },
+  "ap.work.denied": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখানে অনুমতি পাওয়া যায়নি",
+   "EN": "Access unavailable here",
+   "ENG_BNG": "এখানে access নেই"
+  },
+  "ap.work.needs": {
+   "type": "label",
+   "terms": [],
+   "BN": "আগে পণ্য বা একক যোগ করুন",
+   "EN": "Add an item or unit first",
+   "ENG_BNG": "আগে item বা unit যোগ করুন"
+  },
   "ap.brandHome": {
    "type": "accessibility",
    "terms": [],
@@ -46,6 +95,125 @@
    "BN": "মালিকের বোর্ডে যান",
    "ENG_BNG": "Owner Board-এ যান"
   },
+ "ap.itemFlow.goods": {
+  "type": "label",
+  "terms": [],
+  "BN": "পণ্য",
+  "EN": "Goods",
+  "ENG_BNG": "পণ্য (Goods)"
+ },
+ "ap.itemFlow.service": {
+  "type": "label",
+  "terms": [],
+  "BN": "সেবা",
+  "EN": "Service",
+  "ENG_BNG": "সেবা (Service)"
+ },
+ "ap.itemFlow.viewItem": {
+  "type": "label",
+  "terms": [],
+  "BN": "পণ্যটি দেখুন",
+  "EN": "View saved item",
+  "ENG_BNG": "Saved পণ্য দেখুন"
+ },
+ "ap.itemFlow.viewCode": {
+  "type": "label",
+  "terms": [],
+  "BN": "বারকোডটি দেখুন",
+  "EN": "View saved barcode",
+  "ENG_BNG": "Saved Barcode দেখুন"
+ },
+ "ap.itemFlow.addCode": {
+  "type": "label",
+  "terms": [],
+  "BN": "এই পণ্যে বারকোড যোগ করুন",
+  "EN": "Add a barcode to this item",
+  "ENG_BNG": "এই পণ্যে Barcode যোগ করুন"
+ },
+ "ap.itemFlow.noMatch": {
+  "type": "label",
+  "terms": [],
+  "BN": "এই পণ্যটি বর্তমান তালিকায় পাওয়া যায়নি। পণ্যের তালিকা আবার দেখুন।",
+  "EN": "This item is no longer in the available list. Check the item list again.",
+  "ENG_BNG": "এই Item বর্তমান তালিকায় নেই। Item list আবার দেখুন।"
+ },
+ "ap.ds.theme": {
+  "type": "label",
+  "terms": [],
+  "EN": "Appearance",
+  "BN": "থিম",
+  "ENG_BNG": "Theme"
+ },
+ "ap.ds.system": {
+  "type": "label",
+  "terms": [],
+  "EN": "Device",
+  "BN": "ফোনের মতো",
+  "ENG_BNG": "Device"
+ },
+ "ap.ds.light": {
+  "type": "label",
+  "terms": [],
+  "EN": "Light",
+  "BN": "হালকা",
+  "ENG_BNG": "Light"
+ },
+ "ap.ds.dark": {
+  "type": "label",
+  "terms": [],
+  "EN": "Dark",
+  "BN": "গাঢ়",
+  "ENG_BNG": "Dark"
+ },
+ "ap.ds.pin": {
+  "type": "label",
+  "terms": [],
+  "EN": "Add to favorites",
+  "BN": "পছন্দের তালিকায় রাখুন",
+  "ENG_BNG": "Favorite করুন"
+ },
+ "ap.ds.unpin": {
+  "type": "label",
+  "terms": [],
+  "EN": "Remove from favorites",
+  "BN": "পছন্দের তালিকা থেকে সরান",
+  "ENG_BNG": "Favorite সরান"
+ },
+ "ap.ds.favorites": {
+  "type": "label",
+  "terms": [],
+  "EN": "Favorites",
+  "BN": "পছন্দের কাজ",
+  "ENG_BNG": "Favorites"
+ },
+ "ap.ds.recent": {
+  "type": "label",
+  "terms": [],
+  "EN": "Recent",
+  "BN": "সাম্প্রতিক",
+  "ENG_BNG": "Recent"
+ },
+ "ap.ds.sidebar": {
+  "type": "label",
+  "terms": [],
+  "EN": "Toggle navigation",
+  "BN": "মেনু ছোট বা বড় করুন",
+  "ENG_BNG": "Menu ছোট বা বড় করুন"
+ },
+ "ap.ds.overview": {
+  "type": "label",
+  "terms": [],
+  "EN": "Overview",
+  "BN": "এক নজরে",
+  "ENG_BNG": "Overview"
+ },
+ "ap.ds.tasks": {
+  "type": "label",
+  "terms": [],
+  "EN": "Workspaces",
+  "BN": "কাজের বিভাগ",
+  "ENG_BNG": "কাজের বিভাগ"
+ },
   "ap.board.title": {
    "type": "heading",
    "terms": [],
@@ -80,6 +248,14 @@
    "EN": "Sales, money and stock figures will show here once they are live.",
    "BN": "বিক্রি, টাকা আর স্টকের হিসাব চালু হলে এখানে দেখা যাবে।",
    "ENG_BNG": "Sales, Money আর Stock-এর হিসাব চালু হলে এখানে দেখা যাবে।"
+  },
+  "ap.moreRows": {
+   "type": "label",
+   "terms": [],
+   "EN": "Show more · {n} remaining",
+   "BN": "আরও দেখুন · বাকি {n}টি",
+   "ENG_BNG": "আরও দেখুন · {n} remaining",
+   "params": {"n": "count"}
   },
   "ap.count.sites": {
    "type": "label",
@@ -1482,9 +1658,9 @@
   "ap.screen.O19": {
    "type": "label",
    "terms": [],
-   "EN": "Available actions",
-   "BN": "কী কী চালু (প্রজেক্ট অবস্থা)",
-   "ENG_BNG": "Available actions"
+   "EN": "Tasks and access",
+   "BN": "কাজ ও আমার অনুমতি",
+   "ENG_BNG": "Tasks and access"
   },
   "ap.screen.O20": {
    "type": "label",

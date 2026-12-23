@@ -106,10 +106,14 @@ try {
         ok(f.ui_hierarchy_places?.owner === 'c10_definer' && f.ui_hierarchy_places.d === true
            && f.ui_hierarchy_places.acl === '{c10_definer=X/c10_definer,c10_app_writer=X/c10_definer}',
            'the read is SECURITY DEFINER, owned by c10_definer, executable by c10_app_writer');
-        ok(['_hp_rows', '_hp_owner'].every(k => f[k]?.owner === 'c10_definer' && f[k].d === false && f[k].acl === '{c10_definer=X/c10_definer}'),
-           'the two helpers run as invoker and only c10_definer may execute them');
+        ok(f._hp_rows?.owner === 'c10_definer' && f._hp_rows.d === false && f._hp_rows.acl === '{c10_definer=X/c10_definer}',
+           'the row helper runs as invoker and only c10_definer may execute it');
+        ok(!f._hp_owner, 'no Owner predicate of its own: the read reuses 114 api._ui_owner_reads (Directive 03)');
+        o.reuse = (await admin`SELECT position('api._ui_owner_reads(p_subject, p_tenant, p_scope)' IN prosrc) > 0 AS r FROM pg_proc
+            WHERE oid='api.ui_hierarchy_places(text,uuid,uuid)'::regprocedure`)[0].r;
+        ok(o.reuse === true, 'the Owner gate is the 114 predicate');
         o.app_rows = await refusal(() => w.begin(tx => tx`SELECT * FROM api._hp_rows(${A.T}::uuid, ${[sc.s1a]}::uuid[], ${[]}::uuid[], 10)`));
-        o.app_owner = await refusal(() => w.begin(tx => tx`SELECT api._hp_owner(${S('maker')}, ${A.T}::uuid)`));
+        o.app_owner = await refusal(() => w.begin(tx => tx`SELECT api._ui_owner_reads(${S('maker')}, ${A.T}::uuid, ${A.R}::uuid)`));
         ok(o.app_rows.startsWith('42501:') && o.app_owner.startsWith('42501:'), 'c10_app_writer may not call the helpers directly');
         o.unbound = await refusal(() => w.begin(tx => tx`SELECT api.ui_hierarchy_places(${S('maker')}, ${A.T}::uuid, ${A.R}::uuid)`));
         ok(o.unbound.startsWith('42501:'), 'without a bound signed subject the read is refused');

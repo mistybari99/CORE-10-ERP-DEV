@@ -1,6 +1,9 @@
 import {reactivationPage,reactivationRead,reactivationWrite,reactivationReady} from './app-reactivation.js';
-import {scenarioPage,scenarioRead,scenarioWrite,impactRead,impactWrite,trackingRead,trackingWrite} from './app-scenarios.js';
-import {projectionPage,projectionRead,projectionWrite,reportWrite,metricWrite} from './app-projections.js';
+// Match routes without downloading the report and simulation editors.
+const scenarioRead='scenario_runs',scenarioWrite='run_scenario';
+const impactRead='impact_previews',impactWrite='create_impact_preview';
+const trackingRead='tracking_versions',trackingWrite='enable_tracking_synthetic';
+const projectionRead='read_scoped_projection',projectionWrite='refresh_projection',reportWrite='publish_report',metricWrite='publish_metric_definition';
 import {subjectPage,subjectRead,subjectWrite,subjectReady} from './app-subjects.js';
 // CORE 10 app (card S1, Center H-21.1..H-21.6, Owner E-117): the Owner's own app, built fresh, separate from the old
 // workspace console (web/workspace.js), which now opens only in the hidden test mode (/?console).
@@ -371,6 +374,19 @@ export function operationCapability(catalog, op, ctx) {
     if (Array.isArray(part?.rows)) return 'READ_ONLY';
     return catalog.visibility==='RELEASED_ONLY' && !ctx.scoped ? 'READ_ONLY' : 'BUILT_HELD';
   }
+  const grant=commandGrant(catalog,op,ctx);
+  if (!grant.plan) return grant;
+  const {plan}=grant;
+  for (const source of plan.reads) {
+    if (catalog.ops?.[source]?.kind!=='read') return 'BUILT_HELD';
+    const state=operationCapability(catalog,source,ctx);
+    if (state!=='READ_ONLY') return state;
+  }
+  return 'OPERATIONAL';
+}
+// A grant permits checking picker dependencies. It cannot establish readiness by itself.
+function commandGrant(catalog,op,ctx) {
+  const meta=catalog.ops[op];
   if (meta.kind!=='command' || !meta.action) return 'VERIFICATION_FAILED';
   if (ctx.offline || !ctx.ws || !synthetic(ctx.marker,ctx.ws) || ctx.pack) return 'BUILT_HELD';
   const plan=actionPlan(op,ctx.registry?.operations?.[op],catalog,ctx.marker,ctx.ws);
@@ -388,12 +404,7 @@ export function operationCapability(catalog, op, ctx) {
     if (publicationInstant(grant.valid_to)===null || !Number.isFinite(facts.now?.())) return 'VERIFICATION_FAILED';
     if (Date.parse(grant.valid_to)<=facts.now()) return 'BUILT_HELD';
   }
-  for (const source of plan.reads) {
-    if (catalog.ops?.[source]?.kind!=='read') return 'BUILT_HELD';
-    const state=operationCapability(catalog,source,ctx);
-    if (state!=='READ_ONLY') return state;
-  }
-  return 'OPERATIONAL';
+  return {plan};
 }
 export function capabilitySummary(states) {
   // One successful read cannot hide another failure or establish write access.
@@ -718,7 +729,7 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
-const workspaceKey = s => JSON.stringify(s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind]));
+const workspaceKey = s => JSON.stringify([s.subject,s.workspaces.map(w => [w.tenant_id, w.scope_id, w.scope_kind])]);
 // Compare exact instants, including PostgreSQL microseconds. Keep the approved text unchanged.
 function publicationInstant(value) {
   const stamp=typeof value==='string' && /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.(\d{1,6}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(value);
@@ -748,9 +759,16 @@ export function mountApp(root, options = {}) {
     return bundlesLoading;
   }
   async function fetchBundles() {
-    const get = async path => { const r = await fetch(path, { cache: 'no-store' }); if (!r.ok) throw new Error('locale'); return r.json(); };
-    const [app, ws, preview] = await Promise.all([get('/app-locales.json'), get('/workspace-locales.json'),
-      get('/preview-registry.json').catch(() => null)]);
+    const get = async path => {
+      const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),20000);
+      try {
+        const r=await fetch(path,{cache:'no-store',signal:controller.signal});
+        if (!r.ok) throw new Error('locale');
+        return await r.json();
+      } finally { clearTimeout(timer); }
+    };
+    const labels=options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]);
+    const [[app,ws],preview]=await Promise.all([labels,get('/preview-registry.json').catch(()=>null)]);
     registry = preview;
     actionNames = new Set([...Object.keys(preview?.commands ?? {}), ...Object.values(preview?.operations ?? {}).map(x => x.action)]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
@@ -760,17 +778,47 @@ export function mountApp(root, options = {}) {
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
-  async function read(ws, op, input = {}, onDate) {
+  let lifetime=new AbortController(), routeReads=new AbortController();
+  const pending=new Map();
+  function invalidateReads() {
+    lifetime.abort();
+    lifetime=new AbortController();
+    pending.clear();
+  }
+  async function read(ws, op, input = {}, onDate, routeSignal) {
+    const client=session, epoch=lifetime;
+    const body={tenant_id:ws.tenant_id,scope_id:ws.scope_id,...(op==='catalog'?{}:{input})};
+    // Only overlapping display reads can share work. Never coalesce authority,
+    // session checks, commands or confirmation reads after a write.
+    const key=routeSignal && LIST_READS.has(op) ? JSON.stringify([op,body,location.hash]) : null;
+    let flight=key && pending.get(key);
+    if (!flight) {
+      const controller=new AbortController();
+      const cancel=()=>controller.abort();
+      const timer=setTimeout(cancel,op==='catalog'?30000:15000);
+      epoch.signal.addEventListener('abort',cancel);
+      routeSignal?.addEventListener('abort',cancel);
+      flight=new Promise((resolve,reject)=>{
+        controller.signal.addEventListener('abort',()=>reject(new Error('read interrupted')),{once:true});
+        Promise.resolve(client.post(op,body,controller.signal)).then(resolve,reject);
+      }).finally(()=>{
+        clearTimeout(timer);
+        epoch.signal.removeEventListener('abort',cancel);
+        routeSignal?.removeEventListener('abort',cancel);
+      });
+      if (key) pending.set(key,flight);
+    }
     let r;
-    try { r = await session.post(op, { tenant_id: ws.tenant_id, scope_id: ws.scope_id, ...(op === 'catalog' ? {} : { input }) }); }
-    catch { r = { status: 0, body: null }; }
+    try { r=await flight; } catch { r=null; }
+    finally { if (key && pending.get(key)===flight) pending.delete(key); }
+    if (epoch!==lifetime) throw new Error('obsolete');
     if (r?.status === 200 && r.body && typeof r.body === 'object') { onDate?.(r.date); return r.body; }
     const b = r?.body && typeof r.body === 'object' ? r.body : {};
     throw Object.assign(new Error('read'), { failure: { failed: Number(r?.status) || 0, ...(str(b.code) ? { code: b.code } : {}), ...(str(b.reason) ? { reason: b.reason } : {}) } });
   }
   const failureOf = e => e?.failure ?? { failed: 0 };
-  async function readPart(ws, op, onDate) {
-    try { const body = await read(ws, op, {}, onDate); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
+  async function readPart(ws, op, onDate, routeSignal) {
+    try { const body = await read(ws, op, {}, onDate, routeSignal); return Array.isArray(body.rows) ? { rows: body.rows } : { failed: 200, code: 'shape' }; }
     catch (e) { return failureOf(e); }
   }
   async function authorityRows(ws,catalog) {
@@ -814,17 +862,20 @@ export function mountApp(root, options = {}) {
   const masterOps=new Set(['register_item','register_party','publish_conversion','register_barcode']);
   // A list or a deep link is never proof of write permission. Read just the
   // relevant fact, in this session and scope, even if the menu was bypassed.
-  async function masterAuthority(ws,catalog,op) {
-    const action=catalog.ops?.[op]?.action;
-    if (!action || catalog.ops?.my_authority?.kind!=='read' || opState(catalog,'my_authority')!=='LIVE')
+  async function masterAuthority(ws,catalog,op,signal) {
+    return actionFacts(ws,catalog,[catalog.ops?.[op]?.action],signal);
+  }
+  async function actionFacts(ws,catalog,actions,signal) {
+    if (!actions.length || actions.some(key=>!key) || catalog.ops?.my_authority?.kind!=='read' || opState(catalog,'my_authority')!=='LIVE')
       return {failed:403};
     try {
       let now;
-      const result=await read(ws,'my_authority',{actions:[action]},date=>{
+      const result=await read(ws,'my_authority',{actions},date=>{
         const stamp=Date.parse(date), received=performance.now();
         if (Number.isFinite(stamp)) now=()=>stamp+performance.now()-received;
-      });
-      if (!Array.isArray(result.rows) || result.rows.length!==1 || result.rows[0]?.action_key!==action)
+      },signal);
+      if (!Array.isArray(result.rows) || result.rows.length!==actions.length ||
+          !actions.every(action=>result.rows.filter(row=>row?.action_key===action).length===1))
         return {failed:200};
       return {rows:result.rows,now};
     } catch(e) { return failureOf(e); }
@@ -842,20 +893,39 @@ export function mountApp(root, options = {}) {
   }
   async function load() {
     const mine = ++version;
-    // 'Check again' starts from nothing: what was read before is dropped first, so a failed re-read never shows old figures (S1 NIT).
-    loading = true; failed = null; data = null; draw();
+    invalidateReads();
+    loading = true; failed = null; data = null;
+    if (lang) draw();
+    else if (options.loadingText) {
+      root.hidden=false;
+      root.replaceChildren(el('p',{role:'status',text:options.loadingText()}));
+    }
+    const texts=loadBundles().catch(()=>null);
     try {
       const roots = session.workspaces.filter(w => w.scope_kind === 'TENANT');
-      const per = [];
-      for (const ws of roots) {
-        let catalog = null, catFail = null;
-        try { catalog = await read(ws, 'catalog'); } catch (e) { catFail = failureOf(e); }
-        const parts = {};
-        for (const op of READS) parts[op] = catFail ? catFail : opState(catalog, op) === 'LIVE' ? await readPart(ws, op) : 'off';
-        if (mine!==version) return;
-        per.push({ ws, catalog, catFail, parts });
+      // One catalog per root, at most two roots and two dependent reads
+      // per root in progress. A failed catalog cannot trigger probes.
+      const per=roots.map(ws=>({ws,catalog:null,catFail:null,parts:{}}));
+      async function eachRoot(work) {
+        let next=0;
+        async function worker() {
+          while (mine===version && next<per.length) await work(per[next++]);
+        }
+        await Promise.all([worker(),worker()]);
       }
-      if (mine !== version) return;
+      async function part(p,op) {
+        const meta=p.catalog?.ops?.[op];
+        p.parts[op]=p.catFail ?? (meta?.kind==='read' && opState(p.catalog,op)==='LIVE'
+          ? await readPart(p.ws,op) : 'off');
+      }
+      await eachRoot(async p=>{
+        try { p.catalog=await read(p.ws,'catalog'); } catch(e) { p.catFail=failureOf(e); }
+        if (mine===version) await Promise.all([part(p,'hierarchy'),part(p,'status')]);
+      });
+      if (mine!==version) return;
+      const labels=await texts;
+      if (mine!==version || !labels) return;
+      if (!lang) lang=createLanguage(labels,profile);
       // No company-level workspace: there is no access (review of #196, NIT 5). No catalog readable: the whole page could not be read.
       if (!roots.length) failed = { failed: 403 };
       else if (per.every(p => p.catFail)) failed = per[0].catFail;
@@ -877,10 +947,20 @@ export function mountApp(root, options = {}) {
             businesses: countFigure(hier, r => r?.kind === 'BUSINESS'),
             sites: countFigure(hier, r => r?.kind === 'SITE'),
             company: countFigure(per.map(p => p.parts.status)),
-            reviews: countFigure(per.map(p => p.parts.reviews), undefined, ROW_CAP),
-            // Only the person's own requests (kind MINE); LAPSED rows are other people's expired requests shown for expiry (review of #202, MUST 1).
-            requests: countFigure(per.map(p => p.parts.my_requests), r => r?.kind === 'MINE' && (r.state === 'SUBMITTED' || r.state === 'PENDING'), ROW_CAP),
+            reviews:{kind:'pending'},requests:{kind:'pending'},
           } };
+        const owner=data;
+        owner.loadCounts=()=>{
+          owner.loadCounts=null;
+          void eachRoot(p=>Promise.all([part(p,'reviews'),part(p,'my_requests')])).then(()=>{
+            if (mine!==version || owner!==data) return;
+            owner.figures.reviews=countFigure(per.map(p=>p.parts.reviews),undefined,ROW_CAP);
+            owner.figures.requests=countFigure(per.map(p=>p.parts.my_requests),
+              r=>r?.kind==='MINE' && (r.state==='SUBMITTED' || r.state==='PENDING'),ROW_CAP);
+            owner.updateCounts?.();
+            owner.updateCounts=null;
+          });
+        };
       }
     } catch (e) { if (mine === version) failed = failureOf(e); }
     finally { if (mine === version) { loading = false; draw(); } }
@@ -1026,7 +1106,7 @@ export function mountApp(root, options = {}) {
     const canChoose=!r.op && data?.businesses.length && data.figures.hierarchy.kind!=='error';
     const contextChip=canChoose ? el('button',{type:'button',className:'ap-context','aria-haspopup':'dialog',
       'aria-label':place+' · '+t('ap.pick.title'),text:place,onclick:()=>choosePlace(r)}) : link(home,'ap-context',place);
-    brand.after(contextChip, el('button', { type:'button',className:'ap-find','aria-label':t('ap.screen.O28'),
+    brand.after(contextChip, el('button', { type:'button',className:'ap-find','aria-keyshortcuts':'Control+k Meta+k','aria-label':t('ap.screen.O28'),
       onclick:() => {
         const search = root.querySelector('.ap-search');
         if (search) { search.scrollIntoView({block:'center'}); search.focus(); }
@@ -1036,16 +1116,78 @@ export function mountApp(root, options = {}) {
         }
       } }));
   }
-  const account = () => el('section', { className:'ap-account' }, el('h3',{className:'ap-h',text:t('ap.account')}),
-    el('button', { type:'button',className:'ap-signout',text:t('ap.signOut'),onclick:() => options.signOut?.() }));
+  // CORE 10 Design System 01. Icons supplement text, never replace its accessible name.
+  const paths={
+    home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
+    business:'M3 21H21M5 21V4H15V21M15 10H20V21M9 8H11M9 12H11M9 16H11',
+    stock:'M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22M8 5L17 9',
+    sales:'M2 4H5L8 16H19L22 8H6M10 20H9M19 20H18',
+    approvals:'M8 4H4V21H20V4H16M8 2H16V6H8ZM8 13L11 16L16 10',
+    reports:'M3 3V21H21M8 16V12M13 16V6M18 16V9',
+    money:'M3 6H20V20H3ZM4 6L17 2V6M20 11H14V15H20',
+    more:'M4 4H9V9H4ZM15 4H20V9H15ZM4 15H9V20H4ZM15 15H20V20H15Z',
+    star:'M12 3L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z',
+    sidebar:'M3 4H21V20H3ZM9 4V20M13 9L16 12L13 15'
+  };
+  function icon(key) {
+    if (!document.createElementNS) return null;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('class','ap-icon');
+    svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',paths[key]??paths.more);
+    svg.append(path);
+    return svg;
+  }
+  const account = () => {
+    const theme=el('select',{'aria-label':t('ap.ds.theme'),onchange:e=>{
+      document.documentElement.dataset.theme=e.target.value;
+      try { localStorage.setItem('core10.theme',e.target.value); } catch {}
+    }},['system','light','dark'].map(k=>el('option',{value:k,text:t('ap.ds.'+k),
+      selected:k===document.documentElement?.dataset?.theme})));
+    return el('section', { className:'ap-account' }, el('h3',{className:'ap-h',text:t('ap.account')}),
+      el('label',{},t('ap.ds.theme'),' ',theme),
+      el('button', { type:'button', className:'ap-signout',text:t('ap.signOut'),onclick:() => options.signOut?.() }));
+  };
+  // Shortcuts contain menu destinations only, scoped to this authorized snapshot.
+  function shortcuts(r) {
+    const map=data.shortcuts ??= new Map();
+    const key=[r.level,r.business,r.site].join('/');
+    if (!map.has(key)) map.set(key,{pins:new Map(),recent:new Map()});
+    return map.get(key);
+  }
+  function shortcutLists(r) {
+    const {pins,recent}=shortcuts(r);
+    return [['favorites',pins],['recent',recent]].filter(([,items])=>items.size).map(([k,items])=>
+      el('select',{className:'ap-jump','data-jump':k,'aria-label':t('ap.ds.'+k),
+        onchange:e=>{const target=items.get(e.target.value); if (target) go(target);}},
+        el('option',{value:'',text:t('ap.ds.'+k)}),
+        [...items].reverse().map(([id])=>el('option',{value:id,text:t('ap.screen.'+id)}))));
+  }
+  let collapsed=false;
   function bottomBar(r) {
     const home = { level: r.level, business: r.business, site: r.site };
     const tabs = r.level === 'o' ? ['home','business','approvals','reports','more'] : ['home','sales','stock','money','more'];
-    return el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label') }, tabs.map(k => {
-      const hub = k === 'home' ? undefined : k.toUpperCase();
-      return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
-        'aria-current': r.hub === hub && !r.view ? 'page' : null, text: t('ap.nav.' + k) });
-    }));
+    const side=el('div',{className:'ap-side'});
+    const nav=el('nav', { className: 'ap-tabs', 'aria-label': t('ap.nav.label'),'data-collapsed':String(collapsed) },
+      side,tabs.map(k => {
+        const hub = k === 'home' ? undefined : k.toUpperCase();
+        return el('a', { className: 'ap-tab', 'data-tab': k, href: routeHash({ ...home, hub }),
+          'aria-label':t('ap.nav.'+k),'aria-current': r.hub === hub && !r.view ? 'page' : null },
+          icon(k),el('span',{text:t('ap.nav.'+k)}));
+      }),el('div',{className:'ap-side ap-shortcuts'},data?shortcutLists(r):null));
+    const title=t('ap.ds.sidebar');
+    const toggle=el('summary',{'aria-label':title,title});
+    const control=el('details',{className:'ap-collapse',open:!collapsed},toggle);
+    toggle.append(...[icon('sidebar'),el('span',{text:'CORE 10'})].filter(Boolean));
+    control.addEventListener('toggle',()=>{
+      if (!control.isConnected) return;
+      collapsed=!control.open;
+      nav.setAttribute('data-collapsed',String(collapsed));
+    });
+    side.append(control);
+    return nav;
   }
   function stateBlock() {
     if (failed) return failNote(failed, true);
@@ -1127,14 +1269,24 @@ export function mountApp(root, options = {}) {
     const reports=session.workspaces.filter(ws=>ws.scope_kind==='TENANT').map(ws=>
       boardReport(ws,'owner_board',{},['businesses','sites','active_sites','locations'],
         displayName(data.markers.get(ws.tenant_id)?.tenant_name || ws.name,'ap.companyInfo'))).filter(Boolean);
-    page.push(...reports,asOfRow());
+    page.push(...reports,el('div',{className:'ap-overview'},el('h3',{text:t('ap.ds.overview')}),asOfRow()));
     const f = data.figures;
     const owner = (hub, screen) => ({ level: 'o', hub, screen });
+    const counts=()=>[
+      kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
+      kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' })];
+    const slots=['ap.kpi.reviews','ap.kpi.requests'].map(key=>el('div',{className:'ap-kpi',role:'status'},t(key),' ',t('ap.loading')));
+    if (f.reviews.kind==='pending') {
+      data.updateCounts=()=>{
+        if (!slots[0].replaceWith) { draw(); return; }
+        counts().forEach((node,i)=>slots[i].replaceWith(node));
+      };
+      data.loadCounts?.();
+    }
     page.push(el('div', { className: 'ap-kpis' },
       kpi('ap.kpi.businesses', f.businesses, { to: owner('BUSINESS','O02'), noneKey: 'ap.board.none' }),
       f.hierarchy.status === 403 ? null : kpi('ap.kpi.sites', f.sites, { to: owner('BUSINESS','O02'), noneKey: 'ap.fig.none.sites' }),
-      kpi('ap.kpi.reviews', f.reviews, { to: owner('APPROVALS','O06'), noneKey: 'ap.fig.none.reviews' }),
-      kpi('ap.kpi.requests', f.requests, { to: owner('APPROVALS','O07'), noneKey: 'ap.fig.none.requests' }),
+      ...(f.reviews.kind==='pending' ? slots : counts()),
       kpi('ap.available', f.available, { to: owner('SYSTEM','O19'), noneKey: 'ap.noneAvailable' }),
       reports.length ? null : kpi('ap.kpi.money', { kind: 'off' }, { offKey: 'ap.fig.moneyOff', ref: 'api.ui_owner_board' })));
     return f.hierarchy.kind === 'error' ? page : [...page, ...businessCards()];
@@ -1193,13 +1345,24 @@ export function mountApp(root, options = {}) {
     const list = el('div', { className: 'ap-directory' });
     const search = el('input', { className: 'ap-search', type: 'search', placeholder: t('ap.screen.O28'),
       'aria-label': t('ap.screen.O28'), oninput: e => render(e.target.value.trim().toLowerCase()) });
+    // Only index menu labels for this context. No background record enumeration.
+    const aliases=new Map();
+    function matchesLabel(row,query) {
+      if (!query) return true;
+      if (!aliases.has(row)) {
+        const keys=['ap.group.'+row.group,'ap.screen.'+row.id];
+        const names=keys.flatMap(k=>['BN','ENG_BNG','EN'].map(code=>bundles.messages[k]?.[code]));
+        aliases.set(row,names.filter(name=>typeof name==='string').join(' ').toLowerCase());
+      }
+      return aliases.get(row).includes(query);
+    }
     function render(query) {
       const sections = [];
       for (const [group, rows] of groups) {
         const hub = group.toUpperCase();
         if (!query && r.hub && !['MORE','PACKS'].includes(r.hub) && r.hub !== hub) continue;
         const title = t('ap.group.' + group);
-        const matches = rows.filter(row => (title + ' ' + t('ap.screen.' + row.id)).toLowerCase().includes(query));
+        const matches = rows.filter(row => matchesLabel(row,query));
         if (!matches.length) continue;
         const links = matches.map(row => {
           const target = ['O01','B01','S01'].includes(row.id) ? home : row.id === 'B03' ? { ...home, view: 'sites' }
@@ -1213,13 +1376,13 @@ export function mountApp(root, options = {}) {
     }
     if (r.hub) render('');
     const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
-      el('span', { className: 'ap-tile-name', text: t('ap.group.' + group) }), badge(rows))));
+      el('span', { className: 'ap-tile-name' },icon(({Buying:'sales',Items:'stock',Parties:'business',Setup:'more'})[group]??group.toLowerCase()),t('ap.group.' + group)), badge(rows))));
     function updateBadges() {
       workflow?.refreshBadges();
       for (const node of listRoot.querySelectorAll('[data-coverage]')) node.replaceWith(badge(node.capabilityRows));
     }
     const listRoot=el('div', { className: 'ap-browser' }, r.hub ? search : null,
-      !r.hub ? el('ul', { className: 'ap-tiles' }, entries) : null,
+      !r.hub ? el('ul', { className: 'ap-tiles','aria-label':t('ap.ds.tasks') }, entries) : null,
       r.level === 'b' && !packs ? link({ ...home, hub: 'PACKS' }, 'ap-button', t('ap.packs')) : null, r.hub ? list : null);
     return listRoot;
   }
@@ -1462,6 +1625,115 @@ export function mountApp(root, options = {}) {
     if (state!=='OPERATIONAL') return chip('READ_ONLY');
     return link({...base,op},'ap-button ap-add','+',el('span',{className:'ap-sr',text:opLabel(op)}));
   }
+  // O19 is an inventory. Check the four master forms on demand, never at startup.
+  // No grant, picker rows or success flag is copied into a destination form.
+  function workIndex(ws,catalog,base,ops) {
+    const owner=data, signal=routeReads.signal;
+    const box=el('div',{className:'ap-work-index'});
+    const current=()=>box.isConnected && owner===data && !signal.aborted;
+    const marker=owner.markers.get(ws.tenant_id);
+    const candidates=[...masterOps].filter(op=>ops.includes(op) && opState(catalog,op)==='LIVE' &&
+      actionPlan(op,registry?.operations?.[op],catalog,marker,ws));
+    const names=new Map(ops.map(op=>[op,op===activationWrite ? opLabel(op) :
+      label('ap.design.'+(catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action,opLabel(op))]));
+    const result=el('div',{className:'ap-work-groups'});
+    const status=el('p',{className:'ap-lead',role:'status',text:t('ap.work.explain')});
+    const search=el('input',{className:'ap-search',type:'search',placeholder:t('ap.work.search'),
+      'aria-label':t('ap.work.search'),oninput:render});
+    const check=el('button',{type:'button',className:'ap-button ap-work-check',text:t('ap.work.check'),onclick:verify});
+    const verified=new Map();
+    let expiry, generation=0;
+    check.disabled=!!options.offline?.();
+    box.addEventListener('connectivity',()=>{
+      generation++;
+      check.disabled=!!options.offline?.();
+      reset();
+      if (check.disabled) status.textContent=t('ws.offline');
+    });
+    function reset() {
+      clearTimeout(expiry);
+      verified.clear();
+      status.textContent=t('ap.work.explain');
+      render();
+    }
+    function render() {
+      const groups=new Map(['OPERATIONAL','READ_ONLY','VERIFICATION_FAILED','open','denied','needs','BUILT_HELD'].map(k=>[k,[]]));
+      const query=search.value.trim().toLowerCase();
+      for (const op of ops) {
+        if (!names.get(op).toLowerCase().includes(query)) continue;
+        const initial=owner.initial.get(ws.tenant_id)?.[op];
+        const state=opState(catalog,op)!=='LIVE' ? 'BUILT_HELD' : verified.get(op) ??
+          (initial && catalog.ops[op].kind==='read' ? operationCapability(catalog,op,{reads:{[op]:initial},scoped:true}) : 'open');
+        groups.get(state).push(op);
+      }
+      result.replaceChildren();
+      for (const [state,items] of groups) {
+        if (!items.length) continue;
+        const title=t(state==='open'||state==='denied'||state==='needs'?'ap.work.'+state:'ap.mstate.'+state);
+        const list=el('ul',{className:'ap-rows'});
+        const more=el('button',{type:'button',className:'ap-button',onclick:()=>append(true)});
+        const section=el('section',{className:'ap-group'},el('h3',{className:'ap-h',text:title+' · '+num(items.length)}),list);
+        let index=0;
+        function append(focus) {
+          const before=index;
+          for (const op of items.slice(index,index+8)) {
+            const badge=['open','denied','needs'].includes(state) ? null : chip(state);
+            list.append(el('li',{},link({...base,op},'ap-row',el('span',{className:'ap-row-name',text:names.get(op)}),badge)));
+            index++;
+          }
+          if (focus) list.children[before].firstChild.focus();
+          if (index<items.length) {
+            more.textContent=t('ap.moreRows',{n:items.length-index});
+            section.append(more);
+          } else more.remove();
+        }
+        append(false);
+        result.append(section);
+      }
+      if (!result.childElementCount) result.append(el('p',{text:t('ap.empty')}));
+    }
+    async function verify() {
+      if (check.disabled || !current() || options.offline?.()) return;
+      const request=++generation;
+      check.disabled=true;
+      reset();
+      status.textContent=t('ap.loading');
+      const actions=candidates.map(op=>catalog.ops[op].action);
+      const authority=await actionFacts(ws,catalog,actions,signal);
+      if (!current() || request!==generation) return;
+      const reads={};
+      const sources={register_item:'items',publish_conversion:'units',register_barcode:'barcodes'};
+      const ctx={ws,marker,registry,authority,reads,scoped:true,offline:options.offline?.()};
+      // Confirm the grant before fetching a selector. At most two reads at once.
+      const allowed=candidates.filter(op=>commandGrant(catalog,op,ctx).plan);
+      const required=allowed.map(op=>sources[op]).filter(key=>key && catalog.ops[key]?.kind==='read' && opState(catalog,key)==='LIVE');
+      for (let i=0;i<required.length;i+=2) {
+        await Promise.all(required.slice(i,i+2).map(async key=>{reads[key]=await readPart(ws,key,undefined,signal);}));
+        if (!current() || request!==generation) return;
+      }
+      for (const key of required) verified.set(key,operationCapability(catalog,key,ctx));
+      for (const op of candidates) {
+        let state=operationCapability(catalog,op,{...ctx,offline:options.offline?.()});
+        if (state==='OPERATIONAL' && sources[op]) {
+          const codes=new Set(reads[sources[op]].rows.filter(row=>UUID.test(row?.id ?? '') &&
+            (op==='register_barcode' ? row.kind==='ITEM' && row.state==='ACTIVE' : row.kind==='UNIT')).map(row=>row.id));
+          if (codes.size<(op==='publish_conversion'?2:1)) state='needs';
+        }
+        verified.set(op,state==='BUILT_HELD'?'denied':state);
+      }
+      const remaining=authority.rows?.filter(row=>row.valid_to && row.allowed).map(row=>Date.parse(row.valid_to)-authority.now?.())
+        .filter(ms=>Number.isFinite(ms) && ms>0) ?? [];
+      expiry=setTimeout(()=>{if(current()) reset();},Math.min(60000,...remaining));
+      check.disabled=false;
+      status.textContent=t([...verified.values()].includes('VERIFICATION_FAILED')?'ap.mstate.VERIFICATION_FAILED':'ap.work.checked');
+      render();
+    }
+    box.append(status);
+    if (candidates.length) box.append(check);
+    box.append(search,result);
+    render();
+    return box;
+  }
   function modulePage(r, b, place) {
     const home = { level: r.level, business: r.business, site: r.site };
     const rows = menuFor(r.level, b?.type, r.hub === 'PACKS');
@@ -1470,7 +1742,23 @@ export function mountApp(root, options = {}) {
     const title = row ? t('ap.screen.' + row.id) : r.hub === 'PACKS' ? t('ap.packs') : group ? t('ap.group.' + group) : t('ap.menu');
     const page = [appBar(r, title, row ? { ...home, hub: r.hub } : home)];
     if (r.screen && !row) return [...page, el('p', { text: t('ap.err.notFound') })];
-    if (!row) return [...page, r.hub === 'MORE' ? account() : null, directory(r, b)];
+    if (!row) return [...page, ...(r.hub === 'MORE' ? [account(),...shortcutLists(r)] : []), directory(r, b)];
+    const {pins,recent}=shortcuts(r);
+    recent.delete(row.id);
+    recent.set(row.id,{...home,hub:r.hub,screen:row.id});
+    if (recent.size>6) recent.delete(recent.keys().next().value);
+    const pin=el('button',{type:'button',className:'ap-pin'},icon('star'));
+    const sync=()=>{
+      pin.setAttribute('aria-pressed',String(pins.has(row.id)));
+      pin.setAttribute('aria-label',t(pins.has(row.id)?'ap.ds.unpin':'ap.ds.pin'));
+    };
+    pin.addEventListener('click',()=>{
+      if (pins.has(row.id)) pins.delete(row.id); else pins.set(row.id,recent.get(row.id));
+      sync();
+      root.querySelector?.('.ap-shortcuts')?.replaceChildren(...shortcutLists(r));
+    });
+    sync();
+    page[0].append(pin);
     if (lang.has('ap.bakery.'+row.id)) page.push(el('p',{className:'ap-lead',text:t('ap.bakery.'+row.id)}));
     const planned = (lang.has('ap.plan.'+row.id) || designsFor(row.id).length && row.id.startsWith('P')) &&
       ![...data.catalogs.values()].some(c => screenState(c,row) !== 'DESIGN');
@@ -1497,6 +1785,10 @@ export function mountApp(root, options = {}) {
       let shown = ops.filter(op => opState(catalog, op));
       for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
       const base = { ...r, tenant: b ? undefined : ws.tenant_id };
+      if (row.id==='O19') {
+        page.push(el('h2',{className:'ap-h',text:displayName(ws.name)}),workIndex(ws,catalog,base,shown));
+        continue;
+      }
       const readOp = row.ops[0];
       const inline = row.id !== 'O04' && LIST_READS.has(readOp) && catalog.ops?.[readOp]?.kind === 'read' && opState(catalog,readOp) === 'LIVE';
       const destination = inline ? actions : page;
@@ -1743,9 +2035,10 @@ export function mountApp(root, options = {}) {
       page.push(fallback);
     }
     if (!part) {
-      cache.set(key, { loading: true });
-      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op)).then(answer => {
-        if (data?.lists !== cache) return;
+      const signal=routeReads.signal;
+      cache.set(key, { loading: true, signal });
+      void (r.op === 'my_authority' ? authorityRows(ws,catalog) : r.op==='work_context' ? workplaceRows(ws,catalog) : readPart(ws, r.op,undefined,signal)).then(answer => {
+        if (signal.aborted || data?.lists !== cache || cache.get(key)?.signal!==signal) return;
         cache.set(key, { ...answer, at: new Date() });
         const current = parseRoute(location.hash);
         // B10 and B11 (and B06/B07) share a pending read across navigation.
@@ -2033,9 +2326,15 @@ export function mountApp(root, options = {}) {
     const list = el('ul', { className: 'ap-rows' });
     const codes = r.op === 'items' ? itemBarcodes(part.rows) : null;
     const hint = t(codes || r.op === 'barcodes' ? 'ap.findBarcode' : 'ap.screen.O28');
-    const filter = query => {
+    const more=el('button',{type:'button',className:'ap-button',text:t('ap.moreActions'),hidden:true});
+    const indexed=new Map();
+    function searchable(row) {
+      if (!indexed.has(row)) indexed.set(row,latinDigits(title(row).toLowerCase()));
+      return indexed.get(row);
+    }
+    const filter = (query,limit=50) => {
       const needle = latinDigits(query);
-      const matches = rows.filter(row => latinDigits(title(row).toLowerCase()).includes(needle)
+      const matches = rows.filter(row => !needle || searchable(row).includes(needle)
         || (r.op === 'units' && unitCodes(row).some(code => safe(code) &&
           [code,unitName(code)].some(name => latinDigits(name.toLowerCase()).includes(needle))))
         || codes?.get(row.id)?.has(needle) || (r.op === 'barcodes' && numericBarcode(row) && row.code === needle));
@@ -2057,7 +2356,13 @@ export function mountApp(root, options = {}) {
         return;
       }
       if (receipts.size) fallback.append(...receipts.values());
-      list.replaceChildren(...matches.map(row => {
+      const paged=['items','units','barcodes','parties'].includes(r.op) && matches.length>limit;
+      more.hidden=!paged;
+      if (paged) {
+        more.textContent=t('ap.moreRows',{n:matches.length-limit});
+        more.onclick=()=>filter(query,limit+50);
+      }
+      list.replaceChildren(...(paged ? matches.slice(0,limit) : matches).map(row => {
         const name = el('span', { className: 'ap-row-name', text: title(row) });
         if (r.op==='items' && row.base_unit && unitName(row.base_unit))
           name.append(el('small',{className:'ap-unit-name',text:unitName(row.base_unit)}));
@@ -2229,7 +2534,7 @@ export function mountApp(root, options = {}) {
       });
     }
     filter(initial.trim().toLowerCase());
-    return [...page,search,list];
+    return [...page,search,list,more];
   }
 
   // Held forms can inspect only the reads listed for this workspace.
@@ -2242,7 +2547,7 @@ export function mountApp(root, options = {}) {
       return;
     }
     host.textContent = t('ap.loading');
-    void readPart(ws,source).then(answer => {
+    void readPart(ws,source,undefined,routeReads.signal).then(answer => {
       if (current !== data || !host.isConnected) return;
       if (!answer.rows) { host.textContent = t('ws.err.unavailable'); return; }
       const limited = possiblyLimited(source, answer.rows);
@@ -2406,7 +2711,7 @@ export function mountApp(root, options = {}) {
         const current = data;
         const cat = current.catalogs.get(ws.tenant_id);
         if (opState(cat,source) === 'LIVE' && cat.ops[source].kind === 'read') {
-          void readPart(ws,source).then(answer => {
+          void readPart(ws,source,undefined,routeReads.signal).then(answer => {
             if (current !== data || !control.isConnected) return;
             const titleOf = row => publicName(source === 'items' ? row.label : row.name);
             const items = answer.rows?.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) && titleOf(row) &&
@@ -2444,9 +2749,14 @@ export function mountApp(root, options = {}) {
     const key = [ws.tenant_id,ws.scope_id,route].join('/');
     const active = () => current === data && routeHash(parseRoute(location.hash)) === route;
     const cache = data.actions;
-    const entry = cache.get(key);
+    const cached = cache.get(key);
+    // A return from the index needs fresh grants and picker rows. Keep the input
+    // and idempotent attempt, including any command still awaiting its receipt.
+    const stale=cached?.signal?.aborted && !cached.attempt?.busy && !cached.attempt?.done;
+    const entry = stale ? null : cached;
     if (!entry) {
-      const pending = { loading:true };
+      const signal=masterOps.has(r.op) ? routeReads.signal : undefined;
+      const pending = { loading:true, signal, attempt:cached?.attempt ?? {} };
       cache.set(key,pending);
       // Staff is visible to either a grantor or a revoker. It cannot prove grant permission.
       const reads = ['grant_authority','grant_authority_below_root'].includes(r.op) ? [...plan.reads,'my_authority']
@@ -2454,7 +2764,7 @@ export function mountApp(root, options = {}) {
       if (masterOps.has(r.op)) reads.push('my_authority');
       void Promise.all(reads.map(async op => {
         if (op==='my_authority' && masterOps.has(r.op)) {
-          pending.authority=await masterAuthority(ws,catalog,r.op);
+          pending.authority=await masterAuthority(ws,catalog,r.op,signal);
           return [op,pending.authority];
         }
         if (op === 'my_authority') {
@@ -2473,16 +2783,16 @@ export function mountApp(root, options = {}) {
           if (!['staff','status','hierarchy','devices','work_context','units'].includes(op) || !Number.isFinite(Date.parse(date))) return;
           const at = Date.parse(date), received = performance.now();
           pending.serverNow = () => new Date(at + performance.now() - received).toISOString();
-        })];
+        },signal)];
       })).then(parts => {
         if (current !== data || cache.get(key) !== pending) return;
         const failure = parts.find(([,answer]) => 'failed' in answer);
-        cache.set(key,{ authority:pending.authority,serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:{} });
+        cache.set(key,{ signal,authority:pending.authority,serverNow:pending.serverNow,error:failure?.[1], rows:Object.fromEntries(parts.map(([op,x]) => [op,x.rows])), attempt:pending.attempt });
         if (active()) draw();
       });
     }
     const deciding = ['reviews','my_requests'].includes(plan.context?.[0]);
-    if ((deciding || r.op==='capture_occurrence' || r.op==='register_party' || ['grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
+    if ((deciding || r.op==='capture_occurrence' || ['register_item','register_barcode','register_party','grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
     const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
     if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
@@ -2524,6 +2834,33 @@ export function mountApp(root, options = {}) {
         saved.append(el('span',{className:'ap-work-count'},t('ws.field.open_obligations'),
           el('strong',{text:entry.attempt.openWork==null ? t('ap.empty') : num(entry.attempt.openWork)})));
         return wrap(saved);
+      }
+      if (entry.attempt.masterReceipt) {
+        const {id,receipt}=entry.attempt.masterReceipt;
+        const item=r.op==='register_item';
+        const record={...r,op:item?'items':'barcodes',record:id};
+        const result=el('section',{className:'ap-card ap-master-result'},saved,info([id,receipt].filter(Boolean).join(' · ')),
+          link(record,'ap-button ap-record-link',t(item?'ap.itemFlow.viewItem':'ap.itemFlow.viewCode')));
+        if (item && actionPlan('register_barcode',registry.operations.register_barcode,catalog,marker,ws) &&
+            catalog.ops?.barcodes?.kind==='read' && opState(catalog,'barcodes')==='LIVE') {
+          // Recheck both the action and its picker. The destination rechecks again before accepting input.
+          const signal=routeReads.signal;
+          const next=el('div',{role:'status',text:t('ap.loading')});
+          result.append(next);
+          void Promise.all([masterAuthority(ws,catalog,'register_barcode',signal),readPart(ws,'barcodes',undefined,signal)])
+            .then(([authority,part])=>{
+              if (signal.aborted || !active() || !next.isConnected) return;
+              const ctx=context(ws,r);
+              ctx.reads.barcodes=part;
+              const state=operationCapability(catalog,'register_barcode',{...ctx,authority});
+              const matches=part.rows?.filter(x=>x.kind==='ITEM' && x.state==='ACTIVE' && x.id===id);
+              const target={...r,hub:'ITEMS',screen:'B09',op:'register_barcode',record:id};
+              next.replaceChildren(state==='OPERATIONAL' && matches?.length===1
+                ? link(target,'ap-button ap-next-code',t('ap.itemFlow.addCode'))
+                : state==='VERIFICATION_FAILED' ? chip(state) : '');
+            });
+        }
+        return wrap(result);
       }
       if (entry.attempt.captureId) return wrap(el('section',{className:'ap-card ap-capture-result'},saved,
         info(entry.attempt.captureId),link({...r,op:'forms',record:undefined},'ap-button',opLabel('forms'))));
@@ -2614,7 +2951,7 @@ export function mountApp(root, options = {}) {
           if (active()) { go({...r,op:'duplicates',record:undefined}); return; }
         }
         if (entry.attempt.siteId) void reloadSite();
-        if (active()) { if (!attached || entry.attempt.captureId || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
+        if (active()) { if (!attached || entry.attempt.masterReceipt || entry.attempt.captureId || entry.attempt.conversionId || entry.attempt.partyId || entry.attempt.workReceipt || entry.attempt.deviceReceipt || entry.attempt.roleReceipt || entry.attempt.review || entry.attempt.grant || r.op==='preview_activation') draw(); }
         else if (!parseRoute(location.hash).op) refresh();
       } }));
   }
@@ -2880,6 +3217,22 @@ export function mountApp(root, options = {}) {
       choices.length ? form : el('p',{className:'ap-note',text:t(asking?'ap.masterNoSchema':'ap.masterNone')}),...results);
   }
 
+  const editors=new Map();
+  function loadEditor(r,bar,key,fetchModule) {
+    const owner=data, address=routeHash(r);
+    const active=()=>data===owner && routeHash(parseRoute(location.hash))===address;
+    const host=el('p',{role:'status',text:t('ap.loading')});
+    if (!editors.has(key)) editors.set(key,fetchModule());
+    editors.get(key).then(module=>{
+      editors.set(key,module);
+      if (active() && host.isConnected) draw();
+    },()=>{
+      if (!active()) return;
+      host.replaceChildren(t('ws.err.unavailable'),el('button',{className:'ap-button',text:t('ap.retry'),
+        onclick:()=>{ editors.delete(key); draw(); }}));
+    });
+    return [bar,host];
+  }
   function formPage(r, b, place) {
     const catalog = b && data.catalogs.get(b.workspace.tenant_id);
     const design = designsFor(r.screen).includes(r.op);
@@ -2931,6 +3284,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && [scenarioRead,scenarioWrite,impactRead,impactWrite,trackingRead,trackingWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const scenarioPage=editors.get('scenario')?.scenarioPage;
+      if (!scenarioPage) return loadEditor(r,bar,'scenario',()=>import('./app-scenarios.js'));
       return scenarioPage({ws,bar,place,el,info,chip,read,business:r.business,targets:data.trackingTargets ??= new Map(),post:(op,body)=>session.post(op,body),
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
         dhakaInstant,historyOpen:()=>owner===data && [scenarioRead,impactRead,trackingRead,trackingWrite,impactWrite].includes(parseRoute(location.hash).op),
@@ -2939,6 +3294,8 @@ export function mountApp(root, options = {}) {
     }
     if (b && [projectionRead,projectionWrite,reportWrite,metricWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
+      const projectionPage=editors.get('projection')?.projectionPage;
+      if (!projectionPage) return loadEditor(r,bar,'projection',()=>import('./app-projections.js'));
       return projectionPage({ws,discover:reportState(catalog,'projection_choices')==='LIVE',bar,place,el,info,chip,read,business:r.business,writing:r.op===projectionWrite,publishing:r.op===reportWrite || r.op===metricWrite,metricMode:r.op===metricWrite,
         post:(op,body)=>session.post(op,body),attempts,
         active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
@@ -3001,6 +3358,7 @@ export function mountApp(root, options = {}) {
     return [el('div', { className: 'ap-shade' }, el('section', { className: 'ap-sheet', 'aria-label': title,
       onkeydown: e => { if (e.key === 'Escape') go(back); } }, bar, form))];
   }
+  const listContext=r=>[r.level,r.business,r.site,r.tenant].join('/');
   function draw() {
     if (!root) return;
     // A response may finish behind the picker. Defer only for this exact view.
@@ -3026,6 +3384,7 @@ export function mountApp(root, options = {}) {
     }
     root.hidden = false;
     const r = parseRoute(location.hash);
+    if (data) data.listContext ??= listContext(r);
     if (data?.search) {
       const op=r.op ?? MENU.find(row=>row.id===r.screen)?.ops[0];
       if (routeHash({...r,op,record:undefined})!==data.search.address) data.search=null;
@@ -3079,14 +3438,32 @@ export function mountApp(root, options = {}) {
     if (r.op) root.querySelector?.('.ap-sheet .ap-back')?.focus();
   }
   // Only update the attached sheet. Redrawing would discard unsent inputs.
+  globalThis.addEventListener?.('keydown',event=>{
+    if (root.hidden || !session || picker || event.defaultPrevented || event.isComposing ||
+        !(event.ctrlKey || event.metaKey) || event.key?.toLowerCase()!=='k' ||
+        event.target?.closest?.('form,[contenteditable],input,textarea,select') ||
+        root.querySelector?.('.ap-sheet,dialog[open]')) return;
+    const find=document.querySelector?.('header .ap-find');
+    if (find) { event.preventDefault(); find.click(); }
+  });
   const connectivity = () => {
     root.querySelector?.('.ap-sheet .ap-publication-form')?.dispatchEvent(new Event('connectivity'));
     root.querySelector?.('.ap-sheet .ap-form')?.dispatchEvent(new Event('connectivity'));
-    for (const panel of root.querySelectorAll?.('.ap-support') ?? []) panel.dispatchEvent(new Event('connectivity'));
+    for (const panel of root.querySelectorAll?.('.ap-support,.ap-work-index') ?? []) panel.dispatchEvent(new Event('connectivity'));
   };
   globalThis.addEventListener?.('online', connectivity);
   globalThis.addEventListener?.('offline', connectivity);
   globalThis.addEventListener?.('hashchange', () => {
+    const next=parseRoute(location.hash);
+    const contextKey=listContext(next);
+    if (data && data.listContext!==contextKey) {
+      data.lists.clear();
+      data.listContext=contextKey;
+    }
+    routeReads.abort();
+    routeReads=new AbortController();
+    pending.clear();
+    for (const [key,entry] of data?.lists ?? []) if (entry.signal?.aborted) data.lists.delete(key);
     // Re-check permissions and fresh approvals on re-entry. Preserve pending writes and their receipts.
     for (const [key,entry] of data?.publications ?? []) {
       if (!entry.busy && !entry.done && !entry.loading) data.publications.delete(key);
@@ -3099,16 +3476,20 @@ export function mountApp(root, options = {}) {
       if (!next || !was || !Array.isArray(next.workspaces) || workspaceKey(was) !== workspaceKey(next)) { attempts = new Map(); decisions.clear(); resolutions.clear(); bookReceipts.clear(); }
       session = next && Array.isArray(next.workspaces) && next.workspaces.length && typeof next.post === 'function' ? next : null;
       // The same signed-in workspaces again (a page refresh check): keep what was read, redraw only (review of #196, MUST 1).
-      if (session && was && data && workspaceKey(was) === workspaceKey(session)) { draw(); return; }
-      data = null; failed = null; ++version;
-      if (session && !lang && profile) void this_.setProfile(profile);
-      else if (session && lang) void load(); else draw();
+      if (session && was && workspaceKey(was)===workspaceKey(session)) {
+        if (loading) return;
+        if (data) { draw(); return; }
+      }
+      invalidateReads(); loading=false; data = null; failed = null; ++version;
+      if (session && profile) void load(); else draw();
     },
     async setProfile(id) {
       if (!isProfileId(id)) return;
+      if (profile===id && session && (loading || (lang && (data || failed)))) return;
       profile = id;
       // Texts are fetched only for a signed-in session with workspaces: a visitor who is not signed in loads nothing extra.
       if (!session) { if (lang && lang.profile !== id) lang = null; return; }
+      if (!data && !loading && !failed && !lang) return load();
       try { const b = await loadBundles(); if (profile !== id) return; lang = createLanguage(b, id); }
       catch { lang = null; }
       if (session && lang && !data && !loading && !failed) void load(); else draw();

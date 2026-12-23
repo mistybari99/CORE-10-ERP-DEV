@@ -39,6 +39,7 @@ with sync_playwright() as p:
               const front=mountApp(document.querySelector('#app'));
               window.writes=[];
               window.reads=0;
+              window.postWriteReads=0;
               const read={kind:'read',outcome:'SUPPORTED'};
               const command='publish_master_attribute';
               const catalog={screens:{publications:{ops:mode==='ungranted'?[]:[command]}},ops:{status:read,my_authority:read,hierarchy:read,parties:read,
@@ -63,10 +64,13 @@ with sync_playwright() as p:
                 if(op==='master_attributes'){
                   reads++;
                   if(mode==='denied') return {status:403,body:{}};
-                  if(mode==='failed'&&reads===2) return {status:403,body:{}};
                   if(mode==='cross'&&reads===1) await new Promise(resolve=>window.releaseRead=resolve);
-                  if(writes.length && !(mode==='cross' && window.releaseWrite)) return result(mode==='delayed'&&reads===2?[{...version,id:uuid(6)},{...version,scope_id:uuid(7)},
-                    {...version,effective_from:'2027-04-01T04:30:00.123457Z'},{...version,state:'PENDING'}]:[version]);
+                  if(writes.length && !(mode==='cross' && window.releaseWrite)){
+                    const first=++window.postWriteReads===1;
+                    if(mode==='failed' && first) return {status:403,body:{}};
+                    return result(mode==='delayed' && first?[{...version,id:uuid(6)},{...version,scope_id:uuid(7)},
+                      {...version,effective_from:'2027-04-01T04:30:00.123457Z'},{...version,state:'PENDING'}]:[version]);
+                  }
                   return result([schema,row,...[{mine:false},{used:true},{kind:'VERSION'},{action_key:'Other'},{attribute_schema_id:uuid(4)},{attribute_key:'other'},{scope_id:uuid(7)},
                     {tenant_id:uuid(8)},{state:'PENDING'},{effective_from:'2027-02-31T00:00:00Z'},
                     {effective_from:'2026-01-02T00:00:00Z'},{effective_from:null},{review_id:null},
@@ -102,6 +106,11 @@ with sync_playwright() as p:
                 continue
             pick=sheet.locator('select')
             expect(pick.locator('option')).to_have_count(2)
+            if mode in ('delayed','failed'):
+                # A preview refresh before submit must not consume the receipt verification.
+                sheet.locator('.ap-again').click()
+                expect(pick.locator('option')).to_have_count(2)
+                assert page.evaluate('reads>=2 && writes.length===0')
             expect(sheet.locator('input,textarea')).to_have_count(0)
             submit=sheet.locator('[type=submit]')
             expect(submit).to_be_disabled()
@@ -127,14 +136,18 @@ with sync_playwright() as p:
                 page.goto(url)
             if mode=='failed':
                 expect(sheet.locator('[role=alert]')).to_be_visible()
+                assert page.evaluate('postWriteReads===1')
                 sheet.locator('.ap-button').click()
             result=sheet.locator('.ap-publication-result')
             expect(result).to_be_visible()
             if mode=='delayed':
                 expect(result.locator('.ap-publication')).to_have_count(0)
+                assert page.evaluate('postWriteReads===1')
                 sheet.locator('.ap-again').click()
             expect(result.locator('.ap-publication')).to_contain_text('১২' if lang=='BN' else '12',use_inner_text=True)
             expect(result).to_contain_text('১০:৩০' if lang=='BN' else '10:30',use_inner_text=True)
+            if mode in ('failed','delayed'):
+                assert page.evaluate('postWriteReads===2')
             assert page.evaluate('writes.length===1 && !!writes[0].idempotency_key')
             assert page.evaluate('writes[0].input')==page.evaluate('terms')
             layout('published')
