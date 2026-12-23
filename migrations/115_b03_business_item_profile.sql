@@ -1,7 +1,6 @@
--- PROVISIONAL NUMBER (CLAUDE-DUET-MST-BUILD-01; Center K-133, Owner approval E-125 2026-12-22 22:18Z). 115 only makes this patch contiguous
--- with canonical (ledger ends at 114: 113 E1 journal engine, 114 Owner reads) so it tests alone; it is NOT reserved and it competes with no
--- admitted number. The integrator assigns the real number at rehearsal on the Migration numbers issue #113 (the 2026-12-23 L0 rehearsal
--- placed it at 135; illustrative only). Never apply it as 113.
+-- MIGRATION 115 (CLAUDE-DUET-MST-BUILD-01 as acting L0 under Owner Directive 04, 2026-12-23; Center K-133, Owner approval E-125
+-- 2026-12-22 22:18Z). Assigned on the Migration numbers issue #113 as the next contiguous number after 113 E1 journal engine and 114 Owner
+-- reads, matching the CODEX-ENGINE-01 offline rehearsal there (#390 at 115, the codex drafts after it). K-3 slice B03-K133-ITEM-PROFILE.
 -- The suite finds the file by name (NNN_b03_business_item_profile.sql). Creates new objects only; replaces no function.
 --
 -- K-133 sections 1, 2 and 4: one item identity (062 mdm.item, tenant-wide) with a per-business operating profile, so the same thing can be
