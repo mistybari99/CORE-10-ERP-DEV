@@ -257,6 +257,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
 // UI-B06 checks that these names are exactly the calls in this file.
 // The earlier and current report contracts have the same SQL names. Match
 // the executable overload, not a different function in the same namespace.
+const PURCHASE_SIGNATURE='api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid,uuid)';
 const LEDGER_SIGNATURE='api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,integer,text)';
 export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.freeze({
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
@@ -332,6 +333,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
           bool_or(CASE WHEN p.prokind='f' THEN pg_catalog.pg_get_functiondef(p.oid) ~ '_require_bound_subject[[:space:]]*[(]' ELSE false END) AS bound
         FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')
+        AND (p.proname<>'ui_purchase_requests' OR p.oid=pg_catalog.to_regprocedure(${PURCHASE_SIGNATURE}))
         AND (p.proname<>'ui_ledger_report' OR p.oid=pg_catalog.to_regprocedure(${LEDGER_SIGNATURE})) GROUP BY p.proname`};
       const rows=facts.rows;
       const have=new Set(rows.filter(r=>bound||!r.bound).map(r=>'api.'+r.f));
@@ -383,6 +385,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
         FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='api' AND p.proname=ANY(${names}::name[])
         AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')
+        AND (p.proname<>'ui_purchase_requests' OR p.oid=pg_catalog.to_regprocedure(${PURCHASE_SIGNATURE}))
         AND (p.proname<>'ui_ledger_report' OR p.oid=pg_catalog.to_regprocedure(${LEDGER_SIGNATURE}))`;
       const client:postgres.Sql|Pick<postgres.Sql,'begin'>=sql;
       const rows=typeof client==='function'?await catalog(client):await client.begin(catalog);
