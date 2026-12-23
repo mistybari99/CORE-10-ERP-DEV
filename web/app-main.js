@@ -3000,7 +3000,11 @@ export function mountApp(root, options = {}) {
   function settingsPage(r, ws, catalog, bar) {
     const form = el('form',{ className:'ap-form' });
     const result = el('div',{ className:'ap-note',role:'status',text:t('ap.loading') });
-    const keys = catalog.configuration_settings ?? [];
+    const keys = catalog.configuration_settings;
+    const sheet=content=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,content))];
+    if (!Array.isArray(keys) || keys.some(k=>typeof k!=='string' || !k || k.trim()!==k) ||
+        new Set(keys).size!==keys.length) return sheet(failNote({failed:200},true));
+    if (!keys.length) return sheet(el('p',{className:'ap-note',role:'status',text:t('ap.empty')}));
     const key = el('select',{ id:'ap-setting',required:true },el('option',{value:'',text:t('ap.choose')}),
       keys.map((k,i) => el('option',{ value:k,text:label('ap.setting.'+k,t('ws.field.setting_key')+' '+num(i+1)) })));
     const context = el('p');
@@ -3103,7 +3107,7 @@ export function mountApp(root, options = {}) {
       } catch (e) { if (serial === request) result.replaceChildren(e.failure ? failNote(e.failure) : t('ws.err.unavailable')); }
       finally { if (serial === request) { busy = false; enable(); } }
     };
-    return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,form))];
+    return sheet(form);
   }
 
   // The connector's APPROVED rows are scoped to the caller and exclude consumed requests.

@@ -511,6 +511,22 @@ with sync_playwright() as p:
     page.select_option('#ap-setting','accounting.chart')
     assert page.is_disabled('.ap-sheet [type=submit]')
     assert '1970' not in page.inner_text('.ap-sheet')
+    for bad in [{},[None],['x','x'],[' '],[]]:
+        page.evaluate('''async bad=>{
+          const cat=(await demoSession.post('catalog')).body;
+          window.realKeys ??= cat.configuration_settings;
+          cat.configuration_settings=bad;
+          front.connect(null);
+          front.connect(demoSession);
+        }''',bad)
+        page.wait_for_selector('.ap-sheet .ap-note[role='+('status' if bad==[] else 'alert')+']')
+        assert not page.locator('#ap-setting, .ap-sheet [type=submit]').count()
+    page.evaluate('''async ()=>{
+      (await demoSession.post('catalog')).body.configuration_settings=realKeys;
+      front.connect(null);
+      front.connect(demoSession);
+    }''')
+    page.wait_for_selector('#ap-setting')
     page.goto('https://screen.invalid/#/o/people/O10/'+business+'/f/my_authority')
     page.wait_for_selector('.ap-rows .ap-card')
     check_visible(page)
