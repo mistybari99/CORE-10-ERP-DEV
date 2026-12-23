@@ -123,6 +123,27 @@
    "EN": "Choose a future date and time in Dhaka.",
    "ENG_BNG": "ঢাকার সময় অনুযায়ী ভবিষ্যতের Date ও Time দিন।"
   },
+  "ap.buy.newer": {
+   "type": "label",
+   "terms": [],
+   "BN": "নতুনের দিকে",
+   "EN": "Newer requests",
+   "ENG_BNG": "নতুন Request"
+  },
+  "ap.buy.older": {
+   "type": "label",
+   "terms": [],
+   "BN": "পুরোনোর দিকে",
+   "EN": "Older requests",
+   "ENG_BNG": "পুরোনো Request"
+  },
+  "ap.buy.latest": {
+   "type": "label",
+   "terms": [],
+   "BN": "সর্বশেষ অনুরোধে ফিরুন",
+   "EN": "Back to latest requests",
+   "ENG_BNG": "সর্বশেষ Request-এ ফিরুন"
+  },
   "ap.buy.draft": {
    "type": "label",
    "terms": [],

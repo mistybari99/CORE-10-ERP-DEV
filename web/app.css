@@ -460,3 +460,6 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 #app .ap-buy-send{background:var(--action);color:#fff}
 #app .ap-buy-send:disabled{background:var(--soft);color:var(--muted)}
 #app .ap-sheet .ap-demand-review .ap-button:not(.ap-buy-send):enabled{color:var(--link);background:var(--surface)}
+
+.ap-buy-pager{display:flex;gap:var(--s2);flex-wrap:wrap}
+#app .ap-sheet .ap-purchase .ap-buy-pager button.ap-button:enabled{flex:1 1 8rem;background:var(--surface);color:var(--link)}
