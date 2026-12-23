@@ -467,7 +467,9 @@ await test('PIM-07b',async(o,ok)=>{
   o.inverse_only=(await out(invoice(pk,[rk],[{qty:'10',price:'5',alloc:[[rk.lines[0],'10000',ml]]}]))).out;
   ok(o.inverse_only===R.cmiss,'1 litre = 1000 ml is published, millilitres to litres is not: an allocation in ml is conversion missing (open contract point)');
   // a result outside the T-329 storage range
-  ok((await out(invoice(pg,[rg],[{qty:'1',price:'60',alloc:[[rg.lines[0],'9000000000000000000000000',U.sack]]}]))).out===R.cinexact,'9x10^24 sacks are 4.5x10^26 kg, beyond numeric(38,12): refused');
+  const pq=await order({lines:[{item:I.flour,qty:'10',uom:U.kg,price:'60'}]}),rq=await receipt(pq,{lines:[{qty:'10',uom:U.kg}]});
+  o.beyond_storage=(await out(invoice(pq,[rq],[{qty:'1',price:'60',alloc:[[rq.lines[0],'9000000000000000000000000',U.sack]]}]))).out;
+  ok(o.beyond_storage===R.cinexact,'9x10^24 sacks are 4.5x10^26 kg, beyond numeric(38,12): refused as not representable');
   // exact, never rounded, far above everyday sizes (a division would round from 2x10^8 base units)
   const big=await order({lines:[{item:I.flour,qty:'900000000',uom:U.kg,price:'1000'}]}),rbig=await receipt(big,{lines:[{qty:'300000000.000000001',uom:U.kg}]});
   const wrong=await out(invoice(big,[rbig],[{qty:'300000000',price:'1000',alloc:[[rbig.lines[0],'300000000000.000001',U.g]]}]));o.big_unequal=wrong.out;
@@ -583,7 +585,8 @@ await test('PIM-10',async(o,ok)=>{
   // a stored allocation of a receipt line in another base unit than the item's: refused before the quantity test
   const rc=await receipt(po,{lines:[{line:0,qty:'7',uom:U.kg}]});
   await admin.begin(async tx=>{const p=await plan(A.T,invoice(po,[rc],[{line:0,qty:'1',price:'60',alloc:[[rc.lines[0],'1000',U.g]]}]),tx);p.lines[0].allocations[0].base_uom_id=U.g;await store(A.T,p,tx);});
-  await deny('a stored allocation in another base unit',invoice(po,[rc],[{line:0,qty:'100',price:'60',alloc:[[rc.lines[0],'100000',U.g]]}]),R.basis,rc.lines[0]);
+  await deny('a stored allocation in another base unit, even when the quantity would fit',invoice(po,[rc],[{line:0,qty:'1',price:'60',alloc:[[rc.lines[0],'1000',U.g]]}]),R.basis,rc.lines[0]);
+  await deny('and before the quantity test when it would not fit',invoice(po,[rc],[{line:0,qty:'100',price:'60',alloc:[[rc.lines[0],'100000',U.g]]}]),R.basis,rc.lines[0]);
   // one receipt line shared by two invoice lines of the same order line is added up
   const split=invoice(po,[r2],[{line:0,qty:'25',price:'60',alloc:[[r2.lines[0],'25',U.kg]]},{line:0,qty:'16',price:'60',alloc:[[r2.lines[0],'16',U.kg]]}]);
   await deny('two lines taking 25 kg and 16 kg of a 40 kg receipt line',split,R.over,r2.lines[0]);
