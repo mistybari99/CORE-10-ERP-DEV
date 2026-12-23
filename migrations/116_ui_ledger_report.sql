@@ -51,17 +51,31 @@ BEGIN
     END IF;
 
     -- One statement snapshot. Base amounts always use the entity currency, never the transaction currency.
-    WITH lines AS MATERIALIZED (
+    -- Bound each scan before the joins. Otherwise a journal/account nested
+    -- loop can re-run the journal_line parent RLS proof for every combination.
+    -- Keep all four sources under the same definer, forced RLS and snapshot.
+    WITH scoped_lines AS MATERIALIZED (
+        SELECT tenant_id,journal_id,line_no,site_id,account_id,debit_base,credit_base
+          FROM fin.journal_line
+         WHERE tenant_id=p_tenant AND business_id=p_business AND (p_site IS NULL OR site_id=p_site)
+    ), headers AS MATERIALIZED (
+        SELECT tenant_id,id,entity_id,posted_at FROM fin.journal
+         WHERE tenant_id=p_tenant AND (place.entity_id IS NULL OR place.entity_id=entity_id)
+           AND posted_at<=as_of_time AND (p_from IS NULL OR posted_at>=p_from)
+           AND synthetic_marker_id=(SELECT sas.live_synthetic_marker())
+    ), accounts AS MATERIALIZED (
+        SELECT tenant_id,id,entity_id,account_code FROM fin.account
+         WHERE tenant_id=p_tenant AND (place.entity_id IS NULL OR place.entity_id=entity_id)
+    ), entities AS MATERIALIZED (
+        SELECT tenant_id,id,base_currency,legal_name FROM org.legal_entity
+         WHERE tenant_id=p_tenant AND (place.entity_id IS NULL OR place.entity_id=id)
+    ), lines AS MATERIALIZED (
         SELECT j.id, j.posted_at, l.line_no, l.site_id, l.account_id, l.debit_base, l.credit_base,
                a.account_code, e.base_currency, e.legal_name
-          FROM fin.journal j
-          JOIN fin.journal_line l ON l.tenant_id=j.tenant_id AND l.journal_id=j.id
-          JOIN org.legal_entity e ON e.tenant_id=j.tenant_id AND e.id=j.entity_id
-          JOIN fin.account a ON a.tenant_id=l.tenant_id AND a.id=l.account_id AND a.entity_id=j.entity_id
-         WHERE j.tenant_id=p_tenant AND l.business_id=p_business AND (p_site IS NULL OR l.site_id=p_site)
-           AND (place.entity_id IS NULL OR place.entity_id=j.entity_id)
-           AND j.posted_at<=as_of_time AND (p_from IS NULL OR j.posted_at>=p_from)
-           AND j.synthetic_marker_id=(SELECT sas.live_synthetic_marker())
+          FROM headers j
+          JOIN scoped_lines l ON l.tenant_id=j.tenant_id AND l.journal_id=j.id
+          JOIN entities e ON e.tenant_id=j.tenant_id AND e.id=j.entity_id
+          JOIN accounts a ON a.tenant_id=l.tenant_id AND a.id=l.account_id AND a.entity_id=j.entity_id
     ), basis AS (
         -- Both reports use the same ordered immutable journal-line identities.
         -- A late posting within the window invalidates the whole traversal.
