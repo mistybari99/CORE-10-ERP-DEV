@@ -91,7 +91,7 @@ CREATE TABLE mdm.business_item_profile (
     sales_uom_id uuid NOT NULL,
     account_override_id uuid CHECK (account_override_id IS NULL),          -- ACCOUNT_OVERRIDE_HELD
     predecessor_id uuid,
-    review_id uuid CHECK (review_id IS NULL),                              -- CLASS_CHANGE_HELD (a class change needs a review)
+    -- no review reference column: a class change is CLASS_CHANGE_HELD; the review branch adds its own column and C045 census class
     command_receipt_id uuid NOT NULL,
     synthetic_marker_id uuid NOT NULL REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT,
     -- K-133 section 4 compatibility, also enforced here so no producer can store a forbidden pair
@@ -318,18 +318,18 @@ BEGIN
     IF st = 'SUSPENDED' THEN
         INSERT INTO mdm.business_item_profile (id,tenant_id,version,created_at,updated_at,business_id,item_id,variant_id,revision,effective_from,state,roles,
             can_buy,can_sell,can_stock,can_manufacture,can_rent,can_maintain,accounting_class,tracking_mode,expiry_required,valuation_method,
-            negative_stock_allowed,stock_uom_id,purchase_uom_id,sales_uom_id,account_override_id,predecessor_id,review_id,command_receipt_id,synthetic_marker_id)
+            negative_stock_allowed,stock_uom_id,purchase_uom_id,sales_uom_id,account_override_id,predecessor_id,command_receipt_id,synthetic_marker_id)
           VALUES (pid,p_tenant,1,at,at,biz,itm,NULL,prev.revision+1,ef,'SUSPENDED',prev.roles,prev.can_buy,prev.can_sell,prev.can_stock,prev.can_manufacture,
             prev.can_rent,prev.can_maintain,prev.accounting_class,prev.tracking_mode,prev.expiry_required,prev.valuation_method,prev.negative_stock_allowed,
-            prev.stock_uom_id,prev.purchase_uom_id,prev.sales_uom_id,NULL,prev.id,NULL,rcp,mk);
+            prev.stock_uom_id,prev.purchase_uom_id,prev.sales_uom_id,NULL,prev.id,rcp,mk);
     ELSE
         INSERT INTO mdm.business_item_profile (id,tenant_id,version,created_at,updated_at,business_id,item_id,variant_id,revision,effective_from,state,roles,
             can_buy,can_sell,can_stock,can_manufacture,can_rent,can_maintain,accounting_class,tracking_mode,expiry_required,valuation_method,
-            negative_stock_allowed,stock_uom_id,purchase_uom_id,sales_uom_id,account_override_id,predecessor_id,review_id,command_receipt_id,synthetic_marker_id)
+            negative_stock_allowed,stock_uom_id,purchase_uom_id,sales_uom_id,account_override_id,predecessor_id,command_receipt_id,synthetic_marker_id)
           VALUES (pid,p_tenant,1,at,at,biz,itm,NULL,coalesce(prev.revision,0)+1,ef,'ACTIVE',rl,(q->>'can_buy')::boolean,(q->>'can_sell')::boolean,
             (q->>'can_stock')::boolean,(q->>'can_manufacture')::boolean,(q->>'can_rent')::boolean,(q->>'can_maintain')::boolean,q->>'accounting_class',
             q->>'tracking_mode',(q->>'expiry_required')::boolean,q->>'valuation_method',(q->>'negative_stock_allowed')::boolean,
-            (q->>'stock_uom_id')::uuid,(q->>'purchase_uom_id')::uuid,(q->>'sales_uom_id')::uuid,NULL,prev.id,NULL,rcp,mk);
+            (q->>'stock_uom_id')::uuid,(q->>'purchase_uom_id')::uuid,(q->>'sales_uom_id')::uuid,NULL,prev.id,rcp,mk);
     END IF;
     s := api._append_audit(p_tenant, bscope, w.actor_id, occ, 'SetBusinessItemProfile', 'mdm.business_item_profile', pid, h);
     RETURN QUERY SELECT pid, coalesce(prev.revision, 0) + 1, st, rcp, s, false;

@@ -251,7 +251,7 @@ try {
         o.insert = await refusal(() => admin`INSERT INTO mdm.business_item_profile SELECT ${crypto.randomUUID()}::uuid, tenant_id, version, created_at, updated_at,
             business_id, item_id, variant_id, revision + 10, effective_from + interval '1 day', state, roles, can_buy, can_sell, can_stock, can_manufacture, can_rent,
             can_maintain, accounting_class, tracking_mode, expiry_required, valuation_method, negative_stock_allowed, stock_uom_id, purchase_uom_id, sales_uom_id,
-            account_override_id, id, review_id, command_receipt_id, synthetic_marker_id FROM mdm.business_item_profile WHERE id=${x.id}`);
+            account_override_id, id, command_receipt_id, synthetic_marker_id FROM mdm.business_item_profile WHERE id=${x.id}`);
         o.update = await refusal(() => admin`UPDATE mdm.business_item_profile SET can_buy = NOT can_buy WHERE id=${x.id}`);
         o.delete = await refusal(() => admin`DELETE FROM mdm.business_item_profile WHERE id=${x.id}`);
         ok(o.insert.startsWith('55000:HELD: ITEM_PROFILE_PRODUCER_ONLY'), 'direct INSERT refused by the producer guard (superuser too)');
