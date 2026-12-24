@@ -251,8 +251,9 @@ const ROLE={
   PLATFORM_RESOURCE:['api.request_resource_policy/8','api.review_resource_policy/4','api.apply_resource_policy/2'],
   // private DEMO fixtures of the two S1 effects: no app role, no caller, HELD outside a live synthetic isolation marker (b04-s1 F-05/F-10)
   SYNTHETIC_GENESIS:['api._publish_synthetic_account/5','api._publish_synthetic_fiscal_period/4'],
-  // 113 (card #169 E1): the private SUBLEDGER journal engine: no app role, no caller yet (its first callers are the E2 / E4 subledger writers,
-  // each pinned here when it lands), HELD outside a live synthetic isolation marker, the journal it writes names no request and no review
+  // 113 (card #169 E1): the private SUBLEDGER journal engine: no app role, its callers pinned in ENGINE_CALLERS (116 E2: the private stock engine;
+  // each later subledger writer is pinned there when it lands), HELD outside a live synthetic isolation marker, the journal it writes names no
+  // request and no review
   SYNTHETIC_ENGINE:['api._post_native_journal/9'],
   // ReleaseCommitment: returns the unspent remainder of a commitment reserved through the ADOPT-gated ReserveHeadroom (lowers exposure, consumes no
   // approval); it never writes the commitment or the envelope, and CONSUME (actual spend) is HELD
@@ -299,6 +300,9 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'api._require_platform_review','api._publish_locale','api._provision_business','fin._request_chart_definition','fin._register_chart_definition',
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
+// the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
+// the stock engine itself is private, has no caller and writes no review column)
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7']};
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
@@ -550,9 +554,11 @@ await test('CF-03',async(o,ok)=>{
   // the approval primitives: every caller pinned exactly
   for(const [g,cs] of Object.entries(PRIMITIVE_CALLERS)){const got=callersOf(g);o['callers '+g]=got;chk(eq(got,cs),g,'callers are exactly the pinned ones: '+JSON.stringify(diff(new Set(got),new Set(cs))));}
   // synthetic genesis fixtures: private, uncalled, HELD without a live synthetic isolation marker, the row carries the marker
-  for(const f of ROLE.SYNTHETIC_ENGINE){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');
+  for(const f of ROLE.SYNTHETIC_ENGINE){const got=callersOf(BY.get(f)?.nm);o['callers '+f]=got;
+    chk(privateOk(f)&&eq(got,ENGINE_CALLERS[f]??[]),f,'private and called only by its pinned subledger writers: '+JSON.stringify(diff(new Set(got),new Set(ENGINE_CALLERS[f]??[]))));
     chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f)),f,'HELD outside a live synthetic marker');
     chk(/'SUBLEDGER',\s*NULL,\s*NULL,\s*mk\)/.test(body(f))&&![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'writes a SUBLEDGER journal with no request, no review, the live marker; consumes no approval');}
+  {const f='api._post_stock_movement/7',got=callersOf(BY.get(f)?.nm);chk(BY.has(f)&&got.length===0,f,'the stock engine is called by no function yet: '+JSON.stringify(got));}
   for(const f of ROLE.SYNTHETIC_GENESIS){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');
     chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f))&&/'(OPEN|ACTIVE)',\s*mk\)/.test(body(f)),f,'HELD outside a live synthetic marker');}
   // release: only the unspent remainder of an existing reservation, never the commitment or the envelope; CONSUME is HELD

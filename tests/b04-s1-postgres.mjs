@@ -15,8 +15,8 @@
 //         posting_basis_request_id -> pol.action_request (MANUAL only, indexed), basis digest required. Q-3: journal_line.dimension_ref uuid,
 //         NULL-only (journal_line_dimension_ref_closed), no FK (CLOSED_OPTIONAL_LINK, C037); fin.journal has no dimension_ref.
 //   F-02  fiscal_period and account: bound to the live synthetic marker (NOT NULL + FK + both RLS predicates, the 061 precedent), producer guard.
-//   F-03  no public writer: the only functions that write any fin table are the two private synthetic publishers; nothing writes the journal,
-//         its lines, the account plan or FX rates; both publishers are definer-only; no K-1 / K-5 row for them; no SECURITY DEFINER outside api.
+//   F-03  the writers of every fin table are exactly the pinned list: the two private synthetic publishers, the two private engines (113 journal,
+//         116 stock: cost layers) and the two commands DefineFiscalPeriod and PublishChartOfAccounts; both publishers are definer-only; no K-1 / K-5 row for them; no SECURITY DEFINER outside api.
 //   F-04  the four public commands are HELD 55000 before authority, with the exact re-entry; unbound 42501; K-1 rows HELD (067); no K-5 row.
 //   F-05  unarmed database: both publishers refuse 55000 *_GENESIS_NOT_ADMITTED, nothing written.
 //   F-06  armed: periods and accounts are published under the marker; overlap 23P01, inverted dates / bad code / bad currency 23514, duplicate
@@ -236,8 +236,8 @@ await test('F-03',async(o,ok)=>{
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* '(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.'
       OR EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_class'::regclass
         AND d.refobjid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace m ON m.oid=c.relnamespace WHERE m.nspname='fin'))) ORDER BY 1`).map(r=>r.f);
-  ok(JSON.stringify(o.writers)===JSON.stringify(['api._post_native_journal','api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
-    'only the two private publishers, the two native S1 writers and the private 113 journal engine write fin');
+  ok(JSON.stringify(o.writers)===JSON.stringify(['api._post_native_journal','api._post_stock_movement','api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
+    'only the two private publishers, the two native S1 writers, the private 113 journal engine and the private 116 stock engine (fin.cost_layer) write fin');
   o.acl=(await admin`SELECT p.proname, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, p.prosecdef def, pg_get_userbyid(p.proowner) owner,
       p.proconfig::text cfg FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_publish_synthetic_account','_publish_synthetic_fiscal_period') ORDER BY 1`);

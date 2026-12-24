@@ -99,7 +99,7 @@ const src = list('src/', /\.ts$/).map(read).join('\n');
 const gap = [...defined].filter(([fn]) => !new RegExp(`api\\.${fn}\\b|b03\\('${fn}'\\)`).test(src) && !fn.startsWith('ui_') && !fn.startsWith('_'))
   .map(([fn, file]) => ({function: 'api.' + fn, migration: file.replace('migrations/', '')}));
 
-const inputs = ['src/workspace-console-route.ts', 'src/workspace-console-postgres.ts', 'web/workspace.js', 'web/workspace-locales.json', ...tests, ...migs];
+const inputs = [...list('src/', /^ops-.*\.ts$/), 'src/workspace-console-route.ts', 'src/workspace-console-postgres.ts', 'src/contract.ts', 'src/subject-assertion.ts', 'web/workspace.js', 'web/workspace-locales.json', ...tests, ...migs];
 const digest = createHash('sha256').update(inputs.map(f => f + '\0' + read(f)).join('\0')).digest('hex');
 const manifest = {
   manifest: 'CORE10-UI-COVERAGE', ruling: 'MC04 2026-12-11 UI acceptance', branch: 'ui/workspace', status: 'LOCAL_CANDIDATE',
