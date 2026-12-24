@@ -137,11 +137,23 @@ async function exercise(socketDir,database){
     // A fresh business-only reader can enter via tenant root without publisher or context-switch rights.
     const choices='projection_choices';
     assert.equal((await call('nob',choices,{},root)).status,403);
-    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+    // H-21.12: the root Owner is not refused. He sees what is published under the tenant, and each row says whether he may open it.
+    const ownerChoices=await call('maker',choices,{},root);
+    assert.equal(ownerChoices.status,200,JSON.stringify(ownerChoices.body));
+    assert.ok(ownerChoices.body.rows.some(r=>r.projection_key===input.report_key&&r.scope_id===place.scope_id));
+    assert.ok(ownerChoices.body.rows.every(r=>typeof r.can_read==='boolean'));
+    // A reader with a place and nothing published there gets an empty list, not a refusal: the grant is at the root, the reports are not.
+    const grantAt=scope=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
         parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ReadScopedProjection',${place.scope_id},NULL,NULL,now(),NULL,NULL,'ALLOW'
+      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ReadScopedProjection',${scope},NULL,NULL,now(),NULL,NULL,'ALLOW'
         FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id
         WHERE m.tenant_id=${place.tenant_id} AND p.auth_subject='synthetic-nob'`;
+    await grantAt(root.scope_id);
+    const nothing=await call('nob',choices,{},root);
+    assert.equal(nothing.status,200,JSON.stringify(nothing.body));
+    assert.deepEqual(nothing.body.rows,[]);
+    assert.equal(nothing.body.complete,true);
+    await grantAt(place.scope_id);
     assert.equal(opState((await submit('nob',undefined,root)).body,choices),'LIVE');
     const picked=await call('nob',choices,{},root);
     assert.equal(picked.status,200,JSON.stringify(picked.body));
@@ -149,7 +161,8 @@ async function exercise(socketDir,database){
     assert.ok(picked.body.rows.every(r=>r.scope_id===place.scope_id&&r.label&&r.scope_kind==='BUSINESS'));
     const choice=picked.body.rows.find(r=>r.projection_key===query.projection_key);
     assert.ok(choice.dimension);
-    assert.deepEqual(Object.keys(choice).sort(),['dimension','label','projection_key','published_at','revision','scope_id','scope_kind']);
+    assert.equal(choice.can_read,true);
+    assert.deepEqual(Object.keys(choice).sort(),['can_read','dimension','label','projection_key','published_at','revision','scope_id','scope_kind']);
     assert.equal((await submit('nob',{projection_key:choice.projection_key},{scope_id:choice.scope_id})).status,200);
     // A new revision of the same key must supersede its old snapshot watermark.
     const forKey=report=>report.rows.filter(r=>r.projection_key===input.report_key);
