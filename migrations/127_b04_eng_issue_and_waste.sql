@@ -360,6 +360,7 @@ BEGIN
             b := api._stock_base_quantity(p_tenant, (ln->>'item_id')::uuid, (ln->>'uom_id')::uuid, (ln->>'qty')::numeric, act, at);
             SELECT * INTO bs FROM api._stock_pool_basis(p_tenant, ent, biz, (ln->>'item_id')::uuid, sit);
             IF bs.inventory_account_id IS NULL THEN RAISE EXCEPTION 'stock_negative_not_allowed' USING ERRCODE='23514'; END IF;   -- nothing ever came in
+            PERFORM api._item_profile_at(p_tenant, biz, (ln->>'item_id')::uuid, at);   -- set aside since that day: refused by name; the engine asks for the day itself
             out := api._post_stock_movement(p_tenant, occ, 'inv.stock_issue:' || n, pv, act,
                      jsonb_build_object('direction', 'ISSUE', 'entity_id', ent, 'business_id', biz, 'location_id', loc, 'item_id', ln->>'item_id', 'qty', b->>'base_qty',
                         'uom_id', b->>'base_uom_id', 'inventory_account_id', bs.inventory_account_id, 'offset_account_id', cogs, 'method_version_ref', bs.method_version_ref), NULL);
