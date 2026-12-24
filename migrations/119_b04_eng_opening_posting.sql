@@ -24,13 +24,19 @@
 --   stock.site_code KEY, stock.location_code KEY          the place (org.site by its code, org.location by its code in that site)
 --   stock.item_code KEY, stock.uom_code KEY               the item (mdm.item) and the unit the quantity is written in (mdm.unit)
 --   stock.qty DECIMAL                                     > 0, at most the unit's decimal places
---   stock.value DECIMAL                                   > 0, the TOTAL value of the row in the entity's base currency, at most 8 places
---   stock.inventory_account_code KEY                      an ASSET account of the batch's legal entity (checked by the stock engine)
+--   stock.value DECIMAL                                   > 0, the TOTAL value of the row in the entity's base currency, at most 6 places
+--                                                         (what the approval route 056 can hold)
+--   stock.inventory_account_code KEY                      an ASSET account of the batch's legal entity
 --   stock.offset_account_code KEY                         an EQUITY account of that entity (opening balance equity)
 -- Business and site come from the place, never from the request: a row posts in the business of its site, and every journal line carries
--- that business and site (H-21.2a). The same item may be stock in one business and equipment in another: the stock engine asks the 115
--- profile of the row's business and refuses a row whose profile is missing, suspended or not stock (ITEM_PROFILE_MISSING,
+-- that business and site (H-21.2a). The same item may be stock in one business and equipment in another: the 115 profile of the row's
+-- business decides, and a row whose profile is missing, suspended or not stock refuses the batch (ITEM_PROFILE_MISSING,
 -- ITEM_PROFILE_SUSPENDED, stock_item_not_stockable).
+-- At the opening date AND at the moment of posting: the site must be ACTIVE and the profile ACTIVE and stock at both, so a pause, a closing
+-- or a suspension that comes after the opening date, or after the approval, still stops the posting.
+-- What the plan proves: every rule above, the row's business belonging to the batch's entity, the accounts and their kinds, with the row
+-- named, so nobody reviews a batch that cannot be posted for one of these. What only the posting finds, in the engines and with nothing
+-- kept: a missing or inexact unit conversion, a fiscal period that is missing or not open, and stock that is not the first of its pool.
 --
 -- Command order: READ COMMITTED, bound subject, the 064 request shape (batch_id, review_receipt_id; 23514
 -- opening_approval_request_invalid), the K-1 state and the live marker (55000, the 064 text), tenant ACTIVE, authority ApproveOpening at
@@ -66,8 +72,9 @@
 -- Decisions taken here for control to confirm or change (G-15.1): the r1 row vocabulary above; accounts named per row by code (no
 -- account-role map exists); authority at the tenant root; review_receipt_id = an APPROVE review decision; D1 as "first movement of the
 -- pool" (not per site); D2 whole batch refused; D4 no automatic balancing line (every row balances by itself against its equity account);
--- D7 reversal not built; at most 1000 rows in one posting (measured about 20 ms a row when the rows are different items; many rows of ONE item
--- cost more, because each reads its whole pool: K-143 (b)) (55000 OPENING_SIZE_HELD above that).
+-- D7 reversal not built; site and profile must stand at the opening date and at the moment of posting; at most 1000 rows in one posting
+-- (measured about 20 ms a row when the rows are different items; many rows of ONE item cost more, because each reads its whole pool: K-143
+-- (b)) (55000 OPENING_SIZE_HELD above that).
 -- K-3: replaces api.approve_opening (created by 064, checked by hash first). Creates api._opening_posting_plan.
 -- Renumbering: the integrator changes the file name AND the '119' in the promotion call and in the K-5 row at the end.
 -- Tests: tests/b04-eng-opening-postgres.mjs (receipt key b04_eo_postgres).
@@ -97,7 +104,8 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
         keys constant text[] := ARRAY['stock.inventory_account_code','stock.item_code','stock.location_code','stock.offset_account_code','stock.qty',
                                       'stock.site_code','stock.uom_code','stock.value'];
         b mdm.opening_batch; cur text; mrefs uuid[]; r record; f jsonb; got text[]; lines jsonb := '[]'::jsonb; total numeric := 0; tt text;
-        st record; loc uuid; itm uuid; un record; inv record; off record; q numeric; v numeric; n int := 0;
+        st record; loc uuid; itm uuid; un record; inv record; off record; pr record; ts timestamptz; at timestamptz := clock_timestamp();
+        q numeric; v numeric; n int := 0;
 BEGIN
     IF p_tenant IS NULL OR p_batch IS NULL THEN RAISE EXCEPTION 'opening_batch_unknown' USING ERRCODE='23503'; END IF;
     PERFORM api._aud_context(p_tenant);
@@ -128,13 +136,13 @@ BEGIN
         IF got IS DISTINCT FROM keys
            OR EXISTS (SELECT FROM unnest(keys) k WHERE f->k->>'kind' <> CASE WHEN k IN ('stock.qty','stock.value') THEN 'DECIMAL' ELSE 'KEY' END) THEN
             RAISE EXCEPTION 'opening_row_not_stock' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
-        IF (f->'stock.qty'->>'value') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,12})?$' OR (f->'stock.value'->>'value') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,8})?$' THEN
+        IF (f->'stock.qty'->>'value') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,12})?$' OR (f->'stock.value'->>'value') COLLATE "C" !~ '^[0-9]{1,26}(\.[0-9]{1,6})?$' THEN
             RAISE EXCEPTION 'opening_row_amount_invalid' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
         q := (f->'stock.qty'->>'value')::numeric; v := (f->'stock.value'->>'value')::numeric;
         IF q <= 0 OR v <= 0 THEN RAISE EXCEPTION 'opening_row_amount_invalid' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
         SELECT s.id, s.business_id INTO st FROM org.site s WHERE s.tenant_id = p_tenant AND s.site_code = f->'stock.site_code'->>'value';
         IF NOT FOUND THEN RAISE EXCEPTION 'opening_site_unknown' USING ERRCODE='23503', DETAIL=r.row_key; END IF;
-        IF org.site_state(p_tenant, st.id, b.as_of) IS DISTINCT FROM 'ACTIVE' THEN
+        IF org.site_state(p_tenant, st.id, b.as_of) IS DISTINCT FROM 'ACTIVE' OR org.site_state(p_tenant, st.id, at) IS DISTINCT FROM 'ACTIVE' THEN
             RAISE EXCEPTION 'opening_site_not_active' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
         SELECT l.id INTO loc FROM org.location l WHERE l.tenant_id = p_tenant AND l.site_id = st.id
            AND l.location_code = f->'stock.location_code'->>'value' AND l.state = 'ACTIVE' AND l.effective_from <= b.as_of;
@@ -150,6 +158,19 @@ BEGIN
            AND a.account_code = f->'stock.offset_account_code'->>'value' AND a.state = 'ACTIVE';
         IF inv.id IS NULL OR off.id IS NULL THEN RAISE EXCEPTION 'opening_account_unknown' USING ERRCODE='23503', DETAIL=r.row_key; END IF;
         IF off.account_kind <> 'EQUITY' THEN RAISE EXCEPTION 'opening_offset_not_equity' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
+        IF inv.account_kind <> 'ASSET' THEN RAISE EXCEPTION 'stock_account_invalid' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
+        -- the engine's own rules on business and profile, asked here first with the row named; the profile also as it stands now
+        IF NOT EXISTS (SELECT FROM org.business_entity be WHERE be.tenant_id = p_tenant AND be.business_id = st.business_id AND be.entity_id = b.entity_id
+                       AND be.association_period @> b.as_of) THEN
+            RAISE EXCEPTION 'stock_business_not_of_entity' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
+        FOREACH ts IN ARRAY ARRAY[b.as_of, at] LOOP
+            SELECT x.state, x.can_stock INTO pr FROM mdm.business_item_profile x
+             WHERE x.tenant_id = p_tenant AND x.business_id = st.business_id AND x.item_id = itm AND x.effective_from <= ts
+             ORDER BY x.effective_from DESC, x.revision DESC LIMIT 1;
+            IF NOT FOUND THEN RAISE EXCEPTION 'ITEM_PROFILE_MISSING' USING ERRCODE='55000', DETAIL=r.row_key; END IF;
+            IF pr.state = 'SUSPENDED' THEN RAISE EXCEPTION 'ITEM_PROFILE_SUSPENDED' USING ERRCODE='55000', DETAIL=r.row_key; END IF;
+            IF NOT pr.can_stock THEN RAISE EXCEPTION 'stock_item_not_stockable' USING ERRCODE='23514', DETAIL=r.row_key; END IF;
+        END LOOP;
         total := total + v;
         lines := lines || jsonb_build_array(jsonb_build_object('row_key', r.row_key, 'slot', 'opening:' || r.row_key, 'business_id', st.business_id,
                    'site_id', st.id, 'location_id', loc, 'item_id', itm, 'uom_id', un.id, 'qty', trim_scale(q)::text, 'value', trim_scale(v)::text,
