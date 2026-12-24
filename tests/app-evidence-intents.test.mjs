@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='core10-evidence-') as tmp:
 }
 
 async function exercise(socketDir,database) {
-  const members=['maker','author','staff','peer'];
+  const members=['maker','author','staff','peer','entityAuthor','registrar'];
   const H=await uiHarness('evint',[...members,'outsider'],{socketDir,database});
   const {admin,w,bearer,verify,key}=H;
   try {
@@ -172,7 +172,46 @@ async function exercise(socketDir,database) {
       }
       assert.equal((await call('outsider',list,{},place)).status,403);
     }
+    // #350: neither of these users has SwitchContext, GrantAuthority or root action grants.
+    const places='evidence_places';
+    const here={scope_id:scope};
+    assert.equal((await call('staff',places,{})).status,403);
+    for(const [who,action] of [['entityAuthor','OpenEvidenceIntent'],['registrar','RegisterOpeningSourceEvidence']]){
+      const grant=await call('maker','grant_authority_below_root',{subject_id:H.P[who],place_id:scope,
+        action_key:action,effect:'ALLOW',delegable:false,
+        valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+        {idempotency_key:key('grant')});
+      assert.equal(grant.status,200,JSON.stringify(grant.body));
+      const atRoot=await call(who,places,{});
+      assert.equal(atRoot.status,200,JSON.stringify(atRoot.body));
+      assert.deepEqual(atRoot.body.opening_intents,[]);
+      assert.equal(atRoot.body.rows.length,1);
+      const [choice]=atRoot.body.rows;
+      assert.equal(choice.scope_id,scope);
+      assert.ok(choice.label);
+      assert.deepEqual(choice.ops,[who==='registrar'?'register_opening_source_evidence':write]);
+      assert.equal((await call(who,places,{},{tenant_id:B.T,scope_id:B.R})).status,403);
+      assert.equal((await call(who,places,{},{scope_id:B.R})).status,403);
+    }
+    const fresh=await call('entityAuthor',write,{...opening,intent_key:key('handoff')},
+      {...here,idempotency_key:key('handoff')});
+    assert.equal(fresh.status,200,JSON.stringify(fresh.body));
+    const ref=fresh.body.receipt.intent_id;
+    assert.deepEqual((await call('entityAuthor',places,{},here)).body.opening_intents,[]);
+    const picks=async()=> (await call('registrar',places,{},here)).body.opening_intents;
+    const selectedIntent=(await picks()).find(row=>row.intent_id===ref);
+    assert.deepEqual(Object.keys(selectedIntent).sort(),['expires_at','intent_id','intent_key','version_key']);
+    const transfer={intent_id:ref,quarantine_id:randomUUID(),expected_content_hash:digest(document),
+      captured_at:new Date(Date.now()-1000).toISOString().replace(/\.\d+Z$/,'Z'),
+      source_description:'Synthetic handoff',content_base64:Buffer.from(document).toString('base64')};
+    const received=await call('registrar','register_opening_source_evidence',transfer,
+      {...here,idempotency_key:key('register')});
+    assert.equal(received.status,200,JSON.stringify(received.body));
+    assert.equal(received.body.receipt.state,'QUARANTINED');
+    assert.ok(!(await picks()).some(row=>row.intent_id===ref));
+    assert.ok((await call('registrar','opening_evidence',{},here)).body.rows.some(row=>row.intent_id===ref));
     await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND id=${scope}`;
+    assert.equal((await call('registrar',places,{},here)).status,403);
     assert.equal((await call('author',read,{},{scope_id:scope})).status,403);
     const history=await call('maker',read,{});
     assert.ok(history.body.rows.some(r=>r.intent_id===recorded.body.receipt.intent_id));
