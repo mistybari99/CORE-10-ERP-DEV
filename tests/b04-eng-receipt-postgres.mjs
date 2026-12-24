@@ -240,6 +240,8 @@ await test('EG-05',async(o,ok)=>{
   let halted;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
     const conn=tx;halted=await refusal(async()=>{await as('shop',z=>z`SELECT * FROM api.record_receipt_evidence(${S('shop')},${A.T}::uuid,${z.json(q)},${key('t')})`,{begin:f=>conn.savepoint(f)});});throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   o.halted=halted;ok(halted==='55000:HELD: tenant not ACTIVE','a stopped tenant: HELD');
+  {let r;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM sas.action_work_class WHERE action_key='RecordReceiptEvidence'`;await tx`SET LOCAL session_replication_role=origin`;
+    r=await refusal(async()=>{await as('shop',z=>z`SELECT * FROM api.record_receipt_evidence(${S('shop')},${A.T}::uuid,${z.json(q)},${key('wc')})`,{begin:f=>tx.savepoint(f)});});throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});o.no_class_record_receipt_evidence=r;ok(r.startsWith('55000:HELD: resource admission'),'RecordReceiptEvidence asks the resource gate');}
   o.after=(await nw(()=>receive('shop',A,q))).out;ok(o.after==='OK','the same request by the shop\'s own receiver');
 });
 
