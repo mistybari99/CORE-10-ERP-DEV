@@ -20223,6 +20223,36 @@
         "required_by": "migrations/115_b03_business_item_profile.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-133 (per-business item profile, Owner approval E-125 2026-12-22 22:18Z: one item identity with a per-business operating profile, C-311 SetBusinessItemProfile on hold at birth), Owner Directive 04 (2026-12-23) Phase A1, K-3 slice B03-K133-ITEM-PROFILE, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 114 adds none and 115 adds exactly nine FKs on mdm.business_item_profile (tenant, synthetic marker, business, item, stock / purchase / sales units, predecessor revision, command receipt), so the pin moves 0/1403 -> 0/1412, the total measured on 001..115 on PostgreSQL 17.12, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-048",
+        "path": "tests/b03-s5-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "47c9ade36d5a436005e51c32cc8db32955fcdb5daf79af7d50483714c674bbf1",
+        "sha256_after": "ce03a7a070b4abea7201243440ba7cb29de63ba07700b039d67991cec33252e3",
+        "required_by": "migrations/119_b04_eng_opening_posting.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), card #171 E3 (H-21.4), synthetic-only",
+        "reason": "O5-08 pinned the three 064 rows on hold. 119 promotes ApproveOpening only, through the K-130 function and with its K-5 row MANDATORY; StageOpening and RegisterIdentityCrosswalk stay on hold without a K-5 row. The case reads the promotion history (from 064) as well. No case id changes."
+      },
+      {
+        "id": "SA-049",
+        "path": "tests/b03-c21ff-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "f107236ef0919d3ae83d23b3daa296abcc1c1f597f127483cba35e96e1c1cc95",
+        "sha256_after": "8050d2b515c0a9b90d43e5c8774c5e6b1e8e0916cb16b3d53594bf60e88de6bd",
+        "required_by": "migrations/119_b04_eng_opening_posting.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), card #171 E3 (H-21.4), synthetic-only",
+        "reason": "The suite pinned ApproveOpening on hold. 119 makes C-023 r1 live inside the synthetic context: an unknown batch is refused 23503, a staged VALIDATED batch without a registered valuation method is still refused and nothing is written, and the K-1 pin names ApproveOpening SUPPORTED. No case id changes."
+      },
+      {
+        "id": "SA-050",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "ef1d3ae346e66671663c1a5d2a76a407d246e4538cba7bf8a155acdb9ee9e8cd",
+        "sha256_after": "fea668e0244457082dee04bbfa5a933a6ef5bc53f8371859078d1073b1b850b8",
+        "required_by": "migrations/119_b04_eng_opening_posting.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), card #171 E3 (H-21.4), synthetic-only",
+        "reason": "The suite pinned the whole K-130 history to the one promotion of 112. 119 adds its own row, so the case reads the rows of 112 only and still requires exactly one. No case id changes."
       }
     ]
   },

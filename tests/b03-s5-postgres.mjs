@@ -263,11 +263,13 @@ await test('O5-07',async(o,ok)=>{
 });
 
 await test('O5-08',async(o,ok)=>{
-  o.k1=(await admin`SELECT action_key||':'||state||':'||subject_kind||':'||handler k FROM iam.grantable_action WHERE handler_migration='064' ORDER BY 1`).map(r=>r.k);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:HELD:MONETARY:approve_opening','RegisterIdentityCrosswalk:HELD:NONMONETARY:register_identity_crosswalk',
-    'StageOpening:HELD:NONMONETARY:stage_opening']),'K-1: three HELD rows');
-  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='064' OR action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk')`)[0].n;
-  ok(o.k5===0,'no K-5 row (held before admission)');
+  // E3 (card #171, K-130): ApproveOpening was moved HELD -> SUPPORTED by its B04 posting migration; the other two 064 rows stay HELD
+  o.k1=(await admin`SELECT g.action_key||':'||g.state||':'||g.subject_kind||':'||g.handler||coalesce(':from '||h.from_migration,'') k FROM iam.grantable_action g
+      LEFT JOIN iam.grantable_action_history h ON h.action_key=g.action_key WHERE g.action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk') ORDER BY 1`).map(r=>r.k);
+  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:SUPPORTED:MONETARY:approve_opening:from 064','RegisterIdentityCrosswalk:HELD:NONMONETARY:register_identity_crosswalk',
+    'StageOpening:HELD:NONMONETARY:stage_opening']),'K-1: ApproveOpening promoted from 064 through K-130, two HELD rows');
+  o.k5=(await admin`SELECT action_key||':'||work_class k FROM sas.action_work_class WHERE handler_migration='064' OR action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk') ORDER BY 1`).map(r=>r.k);
+  ok(JSON.stringify(o.k5)===JSON.stringify(['ApproveOpening:MANDATORY']),'K-5: ApproveOpening only (the two held rows have none)');
   o.handlers=(await admin`SELECT p.proname, p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp'] AND pg_get_userbyid(p.proowner)='c10_definer'
       AND has_function_privilege('c10_app_writer',p.oid,'EXECUTE') AND NOT has_function_privilege('public',p.oid,'EXECUTE') AS ok
     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='api' AND p.proname IN ('stage_opening','approve_opening','register_identity_crosswalk') ORDER BY 1`);

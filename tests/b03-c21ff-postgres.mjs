@@ -150,7 +150,8 @@ await test('C21-FF-03',async(o,ok)=>{
 await test('C21-FF-04',async(o,ok)=>{
   await A.grant('rev','ApproveOpening');
   const r=await nw(()=>approve('rev',A,{batch_id:uuid(),review_receipt_id:uuid()},key('ap')));o.out=r.out;
-  ok(HELD_KEY(r.out,'OPENING_POSTING_HELD')&&empty(r.changed),'C22 ApproveOpening stays HELD, nothing written');
+  // E3 (card #171): C22 ApproveOpening r1 is live inside the synthetic context; with the grant, a batch that does not exist is 23503
+  ok(r.out==='23503:opening_batch_unknown'&&empty(r.changed),'C22 ApproveOpening r1: an unknown batch is refused 23503, nothing written');
 });
 
 await test('C21-FF-05',async(o,ok)=>{
@@ -263,16 +264,17 @@ await test('C21-FF-13',async(o,ok)=>{
   o.fin_inv=await FINV();o.slots=(await admin`SELECT count(*)::int n FROM ops.committed_effect_slot`)[0].n;ok(o.fin_inv.length===0&&o.slots===0,'no fin / inv row, no committed effect slot');
 });
 
-// C22 stays HELD on a real staged batch; the PARTY_CONSENT pair stays refused inside the synthetic context with a complete request
+// C22 r1 (E3, card #171) posts nothing for a staged batch without its B04 posting basis; the PARTY_CONSENT pair stays refused inside the
+// synthetic context with a complete request
 await test('C21-FF-14',async(o,ok)=>{
-  const [b]=await admin`SELECT id FROM mdm.opening_batch WHERE tenant_id=${A.T} LIMIT 1`;o.batch=!!b;ok(!!b,'a staged batch exists');
+  const [b]=await admin`SELECT id FROM mdm.opening_batch WHERE tenant_id=${A.T} AND state='VALIDATED' LIMIT 1`;o.batch=!!b;ok(!!b,'a staged VALIDATED batch exists');
   const r=await nw(()=>approve('rev',A,{batch_id:b?.id??uuid(),review_receipt_id:uuid()},key('ff14')));o.approve=r.out;
-  ok(HELD_KEY(r.out,'OPENING_POSTING_HELD')&&empty(r.changed),'C22 ApproveOpening on a real batch: OPENING_POSTING_HELD, nothing written');
+  ok(HELD_KEY(r.out,'OPENING_METHOD_NOT_REGISTERED')&&empty(r.changed),'C22 ApproveOpening r1 on a real batch with no valuation method registered: HELD, nothing written');
   const body=JSON.stringify({consent:true}),h=sha(Buffer.from(body));
   const p=await nw(()=>c299('req',A,{...artReq(A,uuid(),{kind:'PARTY_CONSENT_EVIDENCE',subject_kind:'PARTY'}),expected_content_hash:h,content_base64:Buffer.from(body).toString('base64')},key('ff14p')));
   o.party=p.out;ok(HELD_KEY(p.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&p.out.includes('RD-082')&&empty(p.changed),'PARTY_CONSENT_EVIDENCE / PARTY: the RD-082 hold, nothing written');
   o.k1=(await admin`SELECT action_key||':'||state r FROM iam.grantable_action WHERE action_key IN ('StageOpening','StageOpeningR1','ApproveOpening','RegisterEvidenceArtifact','RegisterOpeningSourceEvidence') ORDER BY 1`).map(x=>x.r);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:HELD','RegisterEvidenceArtifact:HELD','RegisterOpeningSourceEvidence:SUPPORTED','StageOpening:HELD','StageOpeningR1:SUPPORTED']),'K-1: only the two successor keys are SUPPORTED');
+  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:SUPPORTED','RegisterEvidenceArtifact:HELD','RegisterOpeningSourceEvidence:SUPPORTED','StageOpening:HELD','StageOpeningR1:SUPPORTED']),'K-1: the two successor keys and ApproveOpening (E3, K-130) are SUPPORTED');
 });
 
 // REJECT_REQUIRED_BLANK quarantines the row and names the required key; a blank optional cell stays unknown
