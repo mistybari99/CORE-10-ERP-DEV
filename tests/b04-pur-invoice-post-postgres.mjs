@@ -31,6 +31,8 @@
 //           allocation in the base unit posts (K-144 (1)).
 //   PIP-07b a mismatch is stored HELD, never posted (K-144 (4)): price, quantity, above the order, above the limit; no allocation, journal or
 //           payable; it takes no quantity and does not hold its number; it replays; the corrected bill posts.
+//   PIP-07c a number that resembles another bill's is stored HELD with that bill named (K-151); it posts when exactly those bills are
+//           confirmed as other bills, not with one missing or one too many; strictly equal is refused whatever is confirmed.
 //   PIP-08  idempotent replay: every field of the first result, nothing written, also after the master data changed; another basis, instant,
 //           policy or payload on that occurrence is 23505; one bill however its number is typed; two concurrent callers make one effect.
 //   PIP-09  period and accounts: no period, a CLOSED period, a payable account that is not an active liability of the entity, a due date
@@ -81,7 +83,7 @@ const R={
   invalid:'23514:supplier_invoice_post_invalid',request:'23514:supplier_invoice_request_invalid',
   unarmed:'55000:HELD: INVOICE_POST_NOT_ADMITTED: supplier invoices are posted only inside a live synthetic isolation context (H-20.3, 084 Q-1(a))',
   po:'23503:supplier_invoice_po_unknown',dup:'23505:supplier_invoice_duplicate',conflict:'23505:supplier_invoice_effect_conflict',over:'23514:supplier_invoice_over_allocated',
-  account:'23514:supplier_invoice_account_invalid',due:'23514:supplier_invoice_due_date_invalid',
+  account:'23514:supplier_invoice_account_invalid',confirm:'23514:supplier_invoice_confirmation_mismatch',due:'23514:supplier_invoice_due_date_invalid',
   notPosted:'23514:supplier_invoice_receipt_not_posted',mismatch:'23514:supplier_invoice_receipt_movement_mismatch',reversed:'23514:supplier_invoice_receipt_reversed',
   fx:"55000:HELD: INVOICE_FX_HELD: an order in another currency than the entity's base currency needs the rate source and the FX storage; re-entry the FX rate rule",
   tax:'55000:HELD: INVOICE_TAX_HELD: a tax amount needs the input tax account and the tax rule version (B07); re-entry the tax posting rule',
@@ -144,7 +146,8 @@ await test('PIP-01',async(o,ok)=>{
     invoice_match_held_has_reason:"CHECK (((state = 'HELD'::text) = (hold_reason IS NOT NULL)))",invoice_match_one_per_occurrence:'UNIQUE (tenant_id, occurrence_id)'}),
     'no conversion row exactly for a same-unit allocation; MATCHED or HELD, a reason exactly when HELD; one invoice per occurrence; the as-written key is gone');
   o.once=(await admin`SELECT pg_get_indexdef('pur.invoice_match_number_once'::regclass) d`)[0].d;
-  ok(o.once.startsWith('CREATE UNIQUE INDEX')&&o.once.includes('(tenant_id, supplier_id, api._invoice_number_key(invoice_number))')&&o.once.endsWith("WHERE (state = 'MATCHED'::text)"),'one MATCHED invoice per supplier and normalized number');
+  ok(o.once.startsWith('CREATE UNIQUE INDEX')&&o.once.includes('(tenant_id, supplier_id, api._invoice_number_key(invoice_number))')&&o.once.endsWith("WHERE (state = 'MATCHED'::text)"),'one MATCHED invoice per supplier and strict number key (K-151)');
+  o.similar=(await admin`SELECT pg_get_indexdef('pur.invoice_match_number_similar'::regclass) d`)[0].d;ok(o.similar.startsWith('CREATE INDEX')&&o.similar.includes('api._invoice_number_loose_key(invoice_number)'),'the loose key is indexed, not unique');
   o.order=(await admin`SELECT tgname n FROM pg_trigger WHERE tgrelid='fin.open_item'::regclass AND NOT tgisinternal AND tgtype & 7 = 7 ORDER BY tgname`).map(r=>r.n);
   ok(eq(o.order,['a_guard_b04_producer','check_b04_open_item']),'on fin.open_item the producer guard fires before 087\'s own check');
   o.tables=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity forced,
@@ -496,7 +499,7 @@ await test('PIP-07b',async(o,ok)=>{
   ok(await bal(ctx.GRNI)===String(Number(g0)-1320),'goods received not invoiced moved by the two receipts only, by none of the four bills');
   // no effect: the quantity and the number are free, the corrected bill posts
   const fixed=await send(bill('10','60','10000',{invoice_number:'INV-HELD-1'}));ok(fixed.state==='MATCHED'&&fixed.totals.net==='600','the corrected bill with the same number posts in full');
-  ok((await refusal(()=>send(bill('10','60.01','10000',{invoice_number:'inv held 1'}))))===R.dup,'after that the number is taken, also for a bill that would be held');
+  ok((await refusal(()=>send(bill('10','60.01','10000',{invoice_number:' inv-held-1 '}))))===R.dup,'after that the number is taken, also for a bill that would be held');
   // a held bill on an occurrence: another payload or basis there is a conflict, never a second row
   const O2=await occ(),w2=at(),d=await simple(),bad=invoice(d.po,[d.r],[{qty:'10',price:'61',alloc:[[d.r.lines[0],'10000',U.g]]}]);await post({o:O2,when:w2,req:bad});
   for(const [label,over] of [['the corrected bill',{req:d.inv()}],['another due date',{basis:{payable_account_id:ctx.AP,due_date:TODAY}}]]){const x=await nw(()=>post({o:O2,when:w2,req:bad,...over}));ok(x.out===R.conflict&&empty(x.changed),label+' on the occurrence of a held bill: 23505');}
@@ -513,6 +516,37 @@ await test('PIP-07b',async(o,ok)=>{
     const t1=s1.begin(async tx=>{const r=await send(invoice(e.po,[e.r],[{qty:'10',price:'61',alloc:[[e.r.lines[0],'10000',U.g]]}]),{},tx);go();await gate;return r.state;});t1.catch(()=>go());await started;
     const t2=why(()=>s2.begin(tx=>send(e.inv(),{},tx)));o.waited=await blocked();free();
     ok(o.waited&&(await t1)==='HELD'&&(await t2).value?.state==='MATCHED','a bill of the same order waits for a held one still open, then posts');
+  }finally{await s1.end();await s2.end();}
+});
+
+// ======================================================================== a number that resembles another bill's
+await test('PIP-07c',async(o,ok)=>{
+  o.evidence=SIM;
+  const held=async(req,ids,basis)=>{let r;const x=await nw(async()=>{r=await send(req,basis?{basis}:{});});
+    ok(x.out==='OK'&&same(x.changed,{'ops.occurrence':1,'pur.invoice_match':1,'pur.invoice_match_line':1})&&r.state==='HELD'&&r.hold_reason==='supplier_invoice_number_similar: '+[...ids].sort().join(', ')&&eq([r.journal_ids,r.open_item_ids],[[],[]]),
+      req.invoice_number+': stored HELD, '+ids.length+' bill(s) named, no journal, no payable');return r;};
+  const B0={payable_account_id:ctx.AP,due_date:DUE},ok_=(...ids)=>({...B0,confirmed_other_bills:ids});
+  for(const [n1,n2] of [['INV-1-21','INV-12-1'],['2026-1-12','2026-11-2']]){
+    const a=await simple(),b=await simple(),first=await send(a.inv('10000',{invoice_number:n1}));ok(first.state==='MATCHED',n1+' posts');
+    const q=b.inv('10000',{invoice_number:n2});await held(q,[first.match_id]);
+    const done=await send(q,{basis:ok_(first.match_id.toUpperCase())});ok(done.state==='MATCHED'&&done.totals.net==='600'&&done.open_items.length===1,n2+' posts after a second person confirmed that it is another bill');
+    if(n1==='INV-1-21'){o.pair=[first.match_id,done.match_id];
+      const c=await simple(),r=c.inv('10000',{invoice_number:'INV 121'});await held(r,o.pair);
+      await held(r,[done.match_id],ok_(first.match_id));                                                     // one of two confirmed: the other still holds it
+      const odd=await nw(()=>send(r,{basis:ok_(...o.pair,uuid())}));ok(odd.out===R.confirm&&same(odd.changed,{'ops.occurrence':1}),'a confirmed bill that this one does not resemble: refused, nothing stored');
+      const O=await occ(),when=at(),p=await post({o:O,when,req:r,basis:ok_(...o.pair)});ok(p.state==='MATCHED','both confirmed: INV 121 posts');
+      const again=await nw(()=>post({o:O,when,req:r,basis:ok_(...[...o.pair].reverse(),o.pair[0])}));ok(again.out==='OK'&&empty(again.changed),'the same confirmation in another order is the same call');
+      const less=await nw(()=>post({o:O,when,req:r,basis:ok_(o.pair[0])}));ok(less.out===R.conflict&&empty(less.changed),'another confirmation on that occurrence: 23505');
+      const d=await simple(),dup=await nw(()=>send(d.inv('10000',{invoice_number:'inv 121'}),{basis:ok_(p.match_id)}));ok(dup.out===R.dup&&same(dup.changed,{'ops.occurrence':1}),"'inv 121' is INV 121: refused, whatever is confirmed");
+    }}
+  const e=await simple();ok((await refusal(()=>send(e.inv('10000',{invoice_number:'INV-PLAIN-77'}),{basis:ok_(uuid())})))===R.confirm,'a confirmation for a number that resembles nothing: refused');
+  for(const [label,v] of [['an empty list',[]],['not a list','x'],['a null',null],['an id that is no uuid',['1']],['a number',[1]],['a null among the ids',[null]],['101 ids',Array.from({length:101},uuid)]])
+    ok((await refusal(()=>send(e.inv(),{basis:{...B0,confirmed_other_bills:v}})))===R.invalid,'confirmed_other_bills '+label+': 23514');
+  // two similar numbers at the same moment: the second waits, sees the first, and is held
+  const f=await simple(),g=await simple(),s1=session(),s2=session();
+  try{let go,free;const started=new Promise(z=>go=z),gate=new Promise(z=>free=z);const t1=s1.begin(async tx=>{const r=await send(f.inv('10000',{invoice_number:'INV-9-81'}),{},tx);go();await gate;return r;});t1.catch(()=>go());await started;
+    const t2=why(()=>s2.begin(tx=>send(g.inv('10000',{invoice_number:'INV-98-1'}),{},tx)));o.waited=await blocked();free();const r1=await t1,r2=await t2;
+    ok(o.waited&&r1.state==='MATCHED'&&r2.value?.state==='HELD'&&r2.value.hold_reason.endsWith(r1.match_id),'two similar numbers at the same moment: the second waits, then is held');
   }finally{await s1.end();await s2.end();}
 });
 
@@ -542,7 +576,7 @@ await test('PIP-08',async(o,ok)=>{
   const b=await simple();const other=await nw(()=>post({o:O,when,req:b.inv()}));o.other_payload=other.out;
   ok(other.out===R.conflict&&empty(other.changed),'another invoice on an occurrence that already carries one: 23505, nothing written');
   const dup=await nw(()=>send(req));o.other_occurrence=dup.out;ok(dup.out===R.dup&&same(dup.changed,{'ops.occurrence':1}),'the same invoice on another occurrence: the duplicate invoice key, 23505');
-  const typed=await nw(()=>send({...req,invoice_number:' '+req.invoice_number.toLowerCase().replaceAll('-',' ')}));ok(typed.out===R.dup&&same(typed.changed,{'ops.occurrence':1}),'the same number in small letters with spaces is the same bill: 23505');
+  const typed=await nw(()=>send({...req,invoice_number:' '+req.invoice_number.toLowerCase()+'  '}));ok(typed.out===R.dup&&same(typed.changed,{'ops.occurrence':1}),'the same number in small letters with outer spaces is the same bill: 23505');
   // the replay is decided before any master data: the payable account closed and the period closed since
   await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
     await tx`UPDATE fin.account SET state='INACTIVE' WHERE id=${ctx.AP}`;await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id=${EA}`;await tx`UPDATE pur.purchase_order SET state='CLOSED' WHERE id=${a.po.id}`;
@@ -787,13 +821,13 @@ notRun('PIP-17','the public command MatchSupplierInvoice stays HELD (091): this 
   'one command receipt and one audit row per command in the same transaction as this writer; a retry returns the original receipt (the command that first calls the writer)',
   'the commit-time balance check as the app role: 084 check_b04_journal_balanced is SECURITY INVOKER; the definer checker is PR #416 (EJ-13); every case here commits as the cluster owner',
   'a real order and a real receipt: C-024 AuthorizePurchase r1 and C-025 RecordReceiptEvidence (K-149, lane L1), which posts its stock movements at (receipt occurrence, pur.receipt_line:<line_no>) and credits goods received not invoiced',
-  'the review of a HELD invoice by a second person (K-144 (3)); today the corrected bill is entered again',
+  'the review of a HELD invoice by a second person (K-144 (3), K-151): the command must check who confirmed; here the writer only gets the confirmed bills, and a corrected bill is entered again',
   'reversal by link of a posted match: T-327 has no reversal link; credit note C-298 has no route; a contract for it is for control',
   'tax (input tax account, tax rule version), another currency (rate source, FX storage), a value that differs from what the receipt credited (K-140) and rounding (K-141): each HELD with its re-entry',
   'ops.committed_effect_slot FIN_JOURNAL / FIN_OPEN_ITEM and the FE-070 effect binding (095 guard unchanged, as in 116)',
   'the account roles (K-149 (1), fin.account_role_assignment, lane L1): until then the payable account and the due date are given by the caller',
 ]);
-H.OUT['PIP-17'].observed.simulated_cases=['PIP-04','PIP-05','PIP-06','PIP-07','PIP-07b','PIP-08','PIP-09','PIP-10','PIP-11','PIP-11b','PIP-12','PIP-13','PIP-14','PIP-15','PIP-16'];
+H.OUT['PIP-17'].observed.simulated_cases=['PIP-04','PIP-05','PIP-06','PIP-07','PIP-07b','PIP-07c','PIP-08','PIP-09','PIP-10','PIP-11','PIP-11b','PIP-12','PIP-13','PIP-14','PIP-15','PIP-16'];
 H.OUT['PIP-17'].observed.acceptance=false;
 
 await finish('b04_pip_postgres');
