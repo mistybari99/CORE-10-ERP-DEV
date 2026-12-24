@@ -313,6 +313,8 @@ await test('AR-13',async(o,ok)=>{
   // first accounts need nobody: a business before its entity has a default, and the default itself
   const b1=await set('acct',A,q(a2,0,{business_id:BF.id}));ok(b1.revision==='1','a business\'s first account while the entity has none');
   const e1=await set('acct',A,q(a1,0,{review_id:null}));ok(e1.revision==='1','the entity\'s first account; review_id null is no review');
+  // neither the entity's default of another role nor another business's own account makes it a change
+  o.firsts=[];for(const b of [BF,BG])o.firsts.push((await set('acct',A,rq('STOCK_COUNT_DIFFERENCE',a2,0,{entity_id:F.E,business_id:b.id}))).revision);ok(o.firsts.join()==='1,1','the first account of a role in each of two businesses');
   // every kind of change is HELD without a review
   await held('next_revision',q(a3,1));await held('own_over_default',q(a3,0,{business_id:BG.id}));await held('business_revision',q(a3,1,{business_id:BF.id}));await held('back_to_default',q(null,1,{business_id:BF.id}));
   const G=await account('EXPENSE',{E:F.E});await set('acct',A,rq('COST_OF_GOODS',G,0,{entity_id:F.E,...far}));
