@@ -692,3 +692,21 @@ export const stepOps=Object.freeze(['request_opening_approval','request_purchase
   'request_receipt_approval','request_stock_reversal']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence']);
+// The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
+export function placeScope(rows,kind,id) {
+  const field={SITE:'site_id',BUSINESS:'business_id',ENTITY:'entity_id'}[kind];
+  return rows.find(x=>x?.kind==='PLACE' && x.scope_kind===kind && x[field]===id)?.scope_id ?? null;
+}
+// A permission given at one place is used at that place, not at the company (R-08). Null: neither list names such a place.
+export async function ownScope(ask,catalog,kind,id) {
+  let failed;
+  for (const op of ['grant_places','work_context']) {
+    if (catalog.ops[op]?.outcome!=='SUPPORTED') continue;
+    try {
+      const found=placeScope((await ask(op)).rows ?? [],kind,id);
+      if (found) return found;
+    } catch (error) { if (error?.failure?.failed!==403) failed=error; }
+  }
+  if (failed) throw failed;
+  return null;
+}

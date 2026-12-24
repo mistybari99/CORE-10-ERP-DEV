@@ -17,7 +17,7 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 import {activationRead,activationReady,activationWrite,packRead,packWrites} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
-import {deskOps,deskReady,stepOps,placeOps} from './app-actions.js';
+import {deskOps,deskReady,ownScope,stepOps,placeOps} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -1557,6 +1557,19 @@ export function mountApp(root, options = {}) {
       panel.insertBefore(el('div',{className:'ap-stock-views',role:'group','aria-label':t('ap.report.stock_on_hand')},buttons),status);
     } else if (stock) current.stockView.op=op;
     panel.append(output);
+    // Who works at one site or business holds the permission there, so a refusal at the company is asked once more at that place.
+    let seat=ws;
+    async function ask(name,params) {
+      try { return await read(seat,name,params,undefined,signal); }
+      catch (error) {
+        if (seat!==ws || failureOf(error).failed!==403) throw error;
+        const scope_id=await ownScope(op=>read(ws,op,{},undefined,signal),catalog,r.site?'SITE':'BUSINESS',r.site ?? r.business).catch(()=>null);
+        if (!scope_id) throw error;
+        const body=await read({...ws,scope_id},name,params,undefined,signal);
+        seat={...ws,scope_id};
+        return body;
+      }
+    }
     function load(request) {
       const serial=++generation;
       const live=()=>active() && !signal.aborted && generation===serial;
@@ -1569,7 +1582,7 @@ export function mountApp(root, options = {}) {
         ...(windowEnd?{as_of:windowEnd}:{})} : input);
       output.replaceChildren();
       status.replaceChildren(t('ap.loading'));
-      void read(ws,reading,params,undefined,signal).then(body => {
+      void ask(reading,params).then(body => {
         if (!live()) return;
         if (!validReport(body,r,ws.tenant_id,reading)) throw Error('shape');
         const page=money ? ledgerPage(body,params) : stockPage(body,params);

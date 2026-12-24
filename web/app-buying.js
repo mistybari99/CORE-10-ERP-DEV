@@ -1,5 +1,5 @@
 // #264. The site grant supplies the entity. No demand reference or user-entered keys.
-import {deskOps, sendAttempt, synthetic, requestOp,optionsOp,resultsOp,purchaseReady,productFinder} from './app-actions.js';
+import {deskOps, ownScope, sendAttempt, synthetic, requestOp,optionsOp,resultsOp,purchaseReady,productFinder} from './app-actions.js';
 
 const validTime = value => typeof value==='string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
 const report = body => Array.isArray(body?.rows) && typeof body.complete==='boolean' && validTime(body.as_of);
@@ -460,12 +460,6 @@ export function roleAccounts(role,accounts,rows) {
     .flatMap(x=>[x.account_id,x.next?.account_id]).filter(Boolean));
   return accounts.filter(a=>kinds.includes(a.account_kind) && !taken.has(a.account_id));
 }
-// The place of a site or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
-export function placeScope(rows,kind,id) {
-  const field=kind==='SITE'?'site_id':'entity_id';
-  return rows.find(x=>x?.kind==='PLACE' && x.scope_kind===kind && x[field]===id)?.scope_id ?? null;
-}
-
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
@@ -519,18 +513,7 @@ export function deskPage(ctx) {
     return reply.body.receipt;
   }
   const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,undefined,ctx.signal);
-  async function scopeOf(kind,id) {
-    let failed;
-    for (const op of ['grant_places','work_context']) {
-      if (catalog.ops[op]?.outcome!=='SUPPORTED') continue;
-      try {
-        const found=placeScope((await ask(op)).rows ?? [],kind,id);
-        if (found) return found;
-      } catch (error) { if (error?.failure?.failed!==403) failed=error; }
-    }
-    if (failed) throw failed;
-    return null;
-  }
+  const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
   const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
     control,hint?el('small',{text:hint}):null);
   const select=(id,list,value,change)=>el('select',{id,required:true,onchange:e=>{change(e.target.value);}},
@@ -542,7 +525,7 @@ export function deskPage(ctx) {
     input.setSelectionRange(at,at);
   }});
   const moment=(id,fallback)=>el('input',{id,type:'datetime-local',required:true,value:draft[id] ??= wall(Date.now()+fallback),
-    oninput:e=>{ draft[id]=e.target.value; }});
+    oninput:e=>{ draft[id]=e.target.value; draft[id+'Set']=true; }});
   const until=()=>field('until',t('ws.field.valid_until')+' · '+t('ap.dhaka'),moment('until',86400000));
   const instantOf=id=>{
     const at=dhakaInstant(draft[id] ?? '');
@@ -617,6 +600,7 @@ export function deskPage(ctx) {
       if (!entity) return;
       state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
       state.book=await ask('account_roles',{entity_id:entity},state.scope);
+      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
       if (!Array.isArray(state.book.rows) || !Array.isArray(state.book.accounts) || !Array.isArray(state.book.businesses)) throw Error();
     },
     view() {
@@ -636,26 +620,28 @@ export function deskPage(ctx) {
             el('small',{className:'ap-card-note',text:[main?.account_id ? accountName(main.account_id,main.account_code) : t('ap.desk.roleNone'),
               main?.next ? t('ap.desk.roleNext',{time:stamp(main.next.effective_from),name:accountName(main.next.account_id,main.next.account_code)}) : '',
               ...own.map(x=>publicName(x.business_label)+': '+accountName(x.account_id,x.account_code))].filter(Boolean).join(' · ')})),
-            on('set_account_role') ? button('ap.desk.change',()=>{ Object.assign(draft,{role,forBusiness:'',account:'',from:undefined}); state.saved=null; draw(); },
+            on('set_account_role') ? button('ap.desk.change',()=>{ Object.assign(draft,{role,forBusiness:'',account:'',from:undefined,fromSet:false}); state.saved=null; draw(); },
               {'aria-label':t('ap.desk.change')+' · '+t('ap.role.'+role)}) : null);
         })));
       const now=row(draft.role,draft.forBusiness || null);
+      // The first account of a use may start at once, so goods can be received today. Every later change starts later.
+      const first=!now && !draft.forBusiness;
       const choices=roleAccounts(draft.role,accounts,rows).map(a=>[a.account_id,[code(a.account_code),kindWord(a.account_kind)].filter(Boolean).join(' · ')]);
       if (draft.forBusiness && now) choices.push(['default',t('ap.desk.roleDefault')]);
       return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),
-        field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; draw(); }},
+        field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; if (!draft.fromSet) draft.from=undefined; draw(); }},
           el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
           businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id})))),
         choices.length ? field('account',t('ap.desk.account'),select('account',choices,draft.account,id=>{ draft.account=id; }))
           : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),
-        field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',300000)),
+        field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 300000)),
         choices.length ? submit('ap.desk.save',()=>{
-          const from=later('from');
           if (!draft.account) return say('ap.choose');
+          const from=first && !draft.fromSet ? once('now '+[state.entity,draft.role,draft.account],()=>new Date(Date.now()+state.skew-1000).toISOString()) : later('from');
           if (!from) return say('ap.desk.fromRule');
           const input={entity_id:state.entity,...(draft.forBusiness?{business_id:draft.forBusiness}:{}),role_key:draft.role,
             account_id:draft.account==='default'?null:draft.account,expected_revision:Number(now?.revision ?? 0),effective_from:from};
-          void work(async()=>{ await send('set_account_role',input,state.scope); state.draft={}; await roles.load(); });
+          void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={}; await roles.load(); });
         }) : null,button('ap.back',()=>{ state.draft={}; state.error=null; draw(); }));
     }};
 
@@ -796,7 +782,7 @@ export function deskPage(ctx) {
       const body=await ask('purchase_orders',{po_id:po},state.scope);
       if (!Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places)) throw Error();
       if (draft.po!==po) Object.assign(draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
-        note:body.notes.length===1?body.notes[0].note_id:'',noteNo:'',above:false,actual:undefined});
+        note:body.notes.length===1?body.notes[0].note_id:'',noteNo:'',above:false,actual:undefined,actualSet:false});
       state.order=body;
     },
     view() {
@@ -818,7 +804,8 @@ export function deskPage(ctx) {
       const head=[siteField,el('h3',{className:'ap-h',text:code(state.order.order_code)+' · '+displayName(state.order.supplier_label,'ap.desk.supplier')})];
       if (!places.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
       const build=()=>{
-        const at=instantOf('actual');
+        // The field has minutes only. Untouched it means now: a cut minute would lie before an order given seconds ago.
+        const at=draft.actualSet ? instantOf('actual') : new Date(Date.now()-2000).toISOString();
         if (!at || Date.parse(at)>Date.now()) return say('ap.no.future');
         if (!draft.note && !validNoteNumber(draft.noteNo)) return say('ap.desk.noteRule');
         const used=draft.lines.filter(x=>x.qty);
@@ -864,7 +851,7 @@ export function deskPage(ctx) {
         notes.length ? field('note',t('ap.desk.note'),el('select',{id:'note',onchange:e=>{ draft.note=e.target.value; draw(); }},el('option',{value:'',text:t('ap.desk.newNote'),selected:!draft.note}),
           notes.map(x=>el('option',{value:x.note_id,text:code(x.note_no)+' · '+stamp(x.registered_at),selected:draft.note===x.note_id})))) : null,
         draft.note ? null : field('noteNo',t('ap.desk.noteNo'),el('input',{id:'noteNo',type:'text',maxlength:160,autocomplete:'off',value:draft.noteNo ?? '',oninput:e=>{ draft.noteNo=latinDigits(e.target.value.trim()); }}),t('ap.desk.noteRule')),
-        field('actual',t('ap.desk.arrived')+' · '+t('ap.dhaka'),moment('actual',-60000)),
+        field('actual',t('ap.desk.arrived')+' · '+t('ap.dhaka'),moment('actual',0)),
         draft.lines.map((x,i)=>{
           const line=byLine(x.line), id='got-'+i+'-';
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(line.item_label)}),

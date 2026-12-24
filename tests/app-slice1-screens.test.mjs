@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {approvalLimit,orderTotal,placeScope,refusalText,roleAccounts,validNoteNumber,validPrice} from '../web/app-buying.js';
-import {deskOps,deskReady,placeOps,stepOps} from '../web/app-actions.js';
+import {approvalLimit,orderTotal,refusalText,roleAccounts,validNoteNumber,validPrice} from '../web/app-buying.js';
+import {deskOps,deskReady,placeOps,placeScope,stepOps} from '../web/app-actions.js';
 import {APP_REPORTS,MENU,operationCapability,screenOps,validReport} from '../web/app-main.js';
 
 test('The total a person approves is exact, and the asked limit is never below it',()=>{
