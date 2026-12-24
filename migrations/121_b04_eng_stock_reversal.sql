@@ -77,7 +77,8 @@ ALTER FUNCTION api._reversible_stock_sources() OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api._reversible_stock_sources() TO c10_definer;
 
 -- ---------------------------------------------------------------- 3. C-210 ReverseStockMovement r1
--- Request {movement_id, reason, evidence_id, review_id}; review_id = the final APPROVE of the typed request whose payload is the first three.
+-- Request {movement_id, reason, evidence_id, review_id}; review_id = an APPROVE of the typed request whose payload is the first three
+-- (stored as given; whether the request is fully approved is judged by its adoption, not by which of its approvals is named).
 -- Result: result_id = the inv.movement_reversal row, the COMMITTED receipt, the audit seq, replayed.
 CREATE OR REPLACE FUNCTION api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
