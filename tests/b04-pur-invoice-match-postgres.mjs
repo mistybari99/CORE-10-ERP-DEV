@@ -637,7 +637,7 @@ await test('PIM-09',async(o,ok)=>{
   const e=await nw(()=>plan(A.T,inv(e2,'INV-DUP-9')));ok(e.out===R.dup&&empty(e.changed),'the same supplier number on an order of another legal entity: the check is per supplier (K-144 (5)), 23505');
   ok((await plan(A.T,inv(a,'INV-DUP-10'))).match.invoice_number==='INV-DUP-10','one supplier, a second invoice with its own number');
   // one bill however it is typed (K-144 (5)): letter case, spaces, dashes, full-width letters
-  o.typed={};for(const n of ['inv-dup-9','INV-DUP-9 ',' inv dup 9','INVDUP9','INV\u2013DUP\u20119','INV\u00a0DUP\u00a09','\uff29\uff2e\uff36-DUP-9','--INV-DUP-9--']){
+  o.typed={};for(const n of ['inv-dup-9','INV-DUP-9 ',' inv dup 9','INVDUP9','INV\u2013DUP\u20119','INV\u00a0DUP\u00a09','\uff29\uff2e\uff36-DUP-9','--INV-DUP-9--','INV\tDUP\n9','INV\u200bDUP9']){
     const x=await nw(()=>plan(A.T,inv(a,n)));o.typed[JSON.stringify(n)]=x.out;ok(x.out===R.dup&&empty(x.changed),JSON.stringify(n)+' is the same bill: 23505');}
   for(const n of ['INV-DUP-90','INV/DUP/9','INV.DUP.9'])ok((await why(()=>plan(A.T,inv(a,n)))).out==='OK',n+' is another bill');
   ok((await plan(A.T,inv(a,' inv 77 '))).match.invoice_number===' inv 77 ','the number is kept exactly as written');
