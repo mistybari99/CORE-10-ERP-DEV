@@ -100,6 +100,10 @@ const REQ=(over={})=>({po_id:uuid(),supplier_id:uuid(),invoice_number:'INV-PIP-0
 const FN=['_allocation_reversal_request','_bank_tender_request','_open_item_allocation_request','_open_item_position','_payment_allocation_list','_payment_effects','_plan_payment_allocations','_plan_supplier_payment','_post_payment_effects','_post_supplier_payment','_reverse_supplier_payment_allocation','_w3_advance_item','_w3_field_fault','_w3_two_lines'];
 const PAY_HELD=['pay.bank_account','pay.cash_custody','pay.cash_shift','pay.payment_attempt','pay.clearing_item','pay.tender_allocation','pay.tender_allocation_line'];
 const tenderReq=(o={})=>({bank_account_id:uuid(),party_id:uuid(),amount:'1000',currency:'XTS',direction:'OUTFLOW',actual_at:at(),external_ref:'TXN-'+uuid().slice(0,12),evidence_id:uuid(),...o});
+// what later migrations opened: each of the three commands in front of this engine, and the bank accounts of RegisterBankAccount
+const PUBLIC=Object.fromEntries((await admin`SELECT action_key a, handler_migration m, state s FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation')`).map(r=>[r.a,r]));
+const OPEN=Object.values(PUBLIC).filter(r=>r.s==='SUPPORTED').map(r=>r.a).sort(),BANKS=(await admin`SELECT 1 FROM pg_attribute WHERE attrelid='pay.bank_account'::regclass AND attname='ledger_account_id'`).length===1;
+if(BANKS)PAY_HELD.shift();
 const planPay=(T,tender,allocs,tx=admin)=>tx`SELECT api._plan_supplier_payment(${T}::uuid,${tender===null?null:tx.json(tender)}::jsonb,${allocs===null?null:tx.json(allocs)}::jsonb) AS r`.then(r=>r[0].r);
 const pay=({T=A.T,o,policy=POLICY,t,al,basis},tx=admin)=>tx`SELECT api._post_supplier_payment(${T}::uuid,${o}::uuid,${policy}::uuid,${t===null?null:tx.json(t)}::jsonb,${al===null?null:tx.json(al)}::jsonb,
   ${basis===null?null:tx.json(basis??{bank_ledger_account_id:ctx.BK})}::jsonb) AS r`.then(r=>r[0].r);
@@ -122,14 +126,14 @@ await test('PSP-01',async(o,ok)=>{
   ok(by('_open_item_position').vol==='s'&&by('_bank_tender_request').vol==='s'&&by('_payment_effects').vol==='s'&&['_w3_field_fault','_payment_allocation_list','_open_item_allocation_request','_allocation_reversal_request','_w3_two_lines'].every(n=>by(n).vol==='i'),
     'the position and the tender contract are STABLE, the other contracts IMMUTABLE');
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation')) k5`)[0];
-  ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
+  ok(o.k.k1===0&&o.k.k5===OPEN.length,'no K-1 row of its own, and a K-5 row only for a command that is SUPPORTED: the core is not a command');
   o.cmds=await admin`SELECT action_key,handler_migration,state FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation') ORDER BY 1`;
-  ok(eq(o.cmds,[{action_key:'AllocateOpenItem',handler_migration:'069',state:'HELD'},{action_key:'RecordManualBankTender',handler_migration:'074',state:'HELD'},{action_key:'ReverseTenderAllocation',handler_migration:'069',state:'HELD'}]),
-    'RecordManualBankTender, AllocateOpenItem and ReverseTenderAllocation stay K-1 HELD at their own migrations');
+  ok(o.cmds.length===3&&o.cmds.every(c=>c.state==='SUPPORTED'||(c.state==='HELD'&&c.handler_migration===(c.action_key==='RecordManualBankTender'?'074':'069')))&&PUBLIC.ReverseTenderAllocation.s==='HELD','each of the three commands is HELD at its own migration or opened by a later one; ReverseTenderAllocation is HELD');
   o.holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${PAY_HELD}::regclass[]) AND conname LIKE '%\_unadmitted' AND pg_get_constraintdef(oid)='CHECK (false)'`).map(r=>r.t).sort();
-  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account included');
+  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account until RegisterBankAccount');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+("?pay"?\\s*\\.|"?fin"?\\s*\\.\\s*"?open_item)'} ORDER BY 1`).map(r=>r.f);
+  o.writers=o.writers.filter(f=>!(BANKS&&f==='api.register_bank_account')&&!(OPEN.includes('AllocateOpenItem')&&f==='api._post_advance_use'));
   ok(eq(o.writers,['api._post_payment_effects','api._post_supplier_invoice_match','api._post_supplier_payment','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers and their two helpers write a pay.* table, an open item or an allocation');
   // the ruled storage (K-145 (2), (3))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
@@ -294,7 +298,7 @@ await test('PSP-03b',async(o,ok)=>{
     e5=await refusal(()=>w`SELECT api._reverse_supplier_payment_allocation(${A.T}::uuid,${uuid()}::uuid,${POLICY}::uuid,now(),${w.json({})}::jsonb,${w.json({})}::jsonb)`);
   o.app=[e1,e2,e3,e4,e5];ok(o.app.every(e=>e.startsWith('42501:')),'the app role and a bound subject cannot execute a writer, the plan, a contract or the position');
   const stubs=[];for(const [fn,req] of [['record_manual_bank_tender',tenderReq()],['allocate_open_item',{open_item_id:uuid(),tender_id:uuid(),amount:'1',currency:'XTS',allocation_basis_id:uuid()}],['reverse_tender_allocation',{allocation_id:uuid(),reversal_amount:'1',currency:'XTS',reason:'Synthetic',evidence_id:uuid(),review_id:uuid(),allocation_kind:'FIN_OPEN_ITEM'}]]){
-    const x2=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+fn)}(${S('clerk')},${A.T}::uuid,${tx.json(req)},${key('w3')})`));stubs.push(x2.out);ok(x2.out.startsWith('55000:HELD: ')&&empty(x2.changed),'api.'+fn+' is still HELD, nothing written');}
+    const x2=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+fn)}(${S('clerk')},${A.T}::uuid,${tx.json(req)},${key('w3')})`));stubs.push(x2.out);ok((x2.out.startsWith('55000:HELD: ')||(OPEN.length&&/^(42501|23514):/.test(x2.out)))&&empty(x2.changed),'api.'+fn+' is HELD, or refuses this request when a later migration opened it; nothing written');}
   o.stubs=stubs;
 });
 // ======================================================================== SIMULATED ADMISSION of orders and receipts (this throwaway database only)
@@ -336,7 +340,8 @@ const simple=async({item=I.nails,qty='10',price='60',loc=MAIN.loc,posted=true}={
 
 
 // more simulated admission for this card: bank accounts (no producer exists)
-await admin.unsafe('ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted');
+// with the bank accounts of RegisterBankAccount in the chain their own ledger account is lifted here: this suite judges the engine below it
+await admin.unsafe(BANKS?`ALTER TABLE pay.tender DROP CONSTRAINT tender_credits_its_bank; ALTER TABLE pay.bank_account ALTER COLUMN ledger_account_id DROP NOT NULL; DROP TRIGGER guard_b04_producer ON pay.bank_account`:'ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted');
 ctx.BK=await account(A.T,EA,'1000');ctx.ADV=await account(A.T,EA,'1500');ctx.BK2=await account(A.T,EA2,'1000');ctx.ADV2=await account(A.T,EA2,'1500');ctx.BKB=await account(B.T,EB,'1000');
 const bank=async(X,E,cur='XTS',state='ACTIVE')=>{const id=uuid();await admin`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state)
   VALUES (${id},${X.T},${E},${'bank-'+id.slice(0,8)},${cur},'****0001',${state})`;return id;};

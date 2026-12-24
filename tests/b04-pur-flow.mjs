@@ -107,6 +107,28 @@ export const purchaseWorld=async(H,A,B)=>{
   // an order of one line, received whole at one shop; bill(over) is the bill that agrees with it
   W.delivered=async({item=W.I.flour,qty=10,price=60,s=MAIN,E=EA,sup}={})=>{const po=await W.order([[item,qty,price]],{E,sup}),r=await W.receive(po,[[0,qty]],{s});
     return {po,r,bill:(over={},l={})=>W.bill(po,[r],[{qty,price,alloc:[[r.lines[0],l.qty??qty]],...l}],over)};};
+  // ---------------------------------------------------------------- a bank account, the bank's document and a payment of bills (RegisterBankAccount, C-261)
+  let ba=0,tx0=0;
+  W.registerBank=(who,X,req,ik=key('ba'))=>as(who,tx=>tx`SELECT * FROM api.register_bank_account(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  W.bankReq=(E,ledger_account_id,over={})=>({entity_id:E.E,account_alias:'bank-'+(++ba),currency:'XTS',masked_reference:'**** 0001',ledger_account_id,...over});
+  W.adviceText=(t,over={})=>JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',bank_account_id:t.bank_account_id,external_ref:t.external_ref,amount:t.amount,currency:t.currency,actual_at:t.actual_at,...over});
+  W.bankIntent=(who,X,E,text,over={})=>as(who,tx=>tx`SELECT * FROM api.open_evidence_intent(${S(who)},${X.T}::uuid,${tx.json({scope_id:E.L,intent_kind:'BANK_PAYMENT',intent_key:'bp-'+uuid().slice(0,12),target_key:'bank_payment',version_key:'c261-r1',target_digest:sha(text),expires_at:iso(3_600_000),...over})}::jsonb,${key('intent')})`.then(one)).then(r=>r.intent_id);
+  W.bankArtifact=(who,X,E,intent,text,over={})=>as(who,tx=>tx`SELECT * FROM api.register_evidence_artifact(${S(who)},${X.T}::uuid,${tx.json({scope_id:E.L,kind:'BANK_PAYMENT_ADVICE',subject_kind:'BANK_PAYMENT_INTENT',subject_id:intent,quarantined_object_ref:`${X.T}/${uuid()}`,
+    expected_content_hash:sha(text),captured_at:iso(-1000),source_description:'SYNTHETIC bank document (NOT OPERATIONAL)',content_base64:Buffer.from(text).toString('base64'),...over})}::jsonb,${key('art')})`.then(one)).then(r=>r.artifact_id);
+  W.advice=async(t,{who='payer',X=A,E=EA,over={}}={})=>{const text=W.adviceText(t,over);return W.bankArtifact(who,X,E,await W.bankIntent(who,X,E,text),text);};
+  // pairs: [payable, amount]; the document is registered with the payment's own facts unless evidence_id is given
+  W.payment=async(bank_account_id,pairs,{amount,party_id=W.MILL,who='payer',X=A,E=EA,...over}={})=>{
+    const t={bank_account_id,party_id,amount:String(amount??pairs.reduce((n,[,a])=>n+Number(a),0)),currency:'XTS',direction:'OUTFLOW',actual_at:iso(-50),external_ref:'TXN-'+(++tx0),...over};
+    return {...t,evidence_id:over.evidence_id??await W.advice(t,{who,X,E}),allocations:pairs.map(([open_item_id,a])=>({open_item_id,amount:String(a)}))};};
+  W.payPlan=async(X,req)=>(await admin`SELECT api._manual_bank_tender_plan(${X.T}::uuid,api._manual_bank_tender_request(${admin.json(req)}::jsonb)) p`)[0].p;
+  W.payApproved=async(req,{who='payer',X=A,reviewers}={})=>{const p=await W.payPlan(X,req);await W.approve(X,who,'RecordManualBankTender',{amount:p.amount,currency:p.currency,digest:p.effect_digest},reviewers);return p;};
+  W.pay=(who,X,req,ik=key('pay'))=>as(who,tx=>tx`SELECT * FROM api.record_manual_bank_tender(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  W.usePlan=async(X,req)=>(await admin`SELECT api._advance_use_plan(${X.T}::uuid,api._open_item_allocation_request(${admin.json(req)}::jsonb)) p`)[0].p;
+  W.useApproved=async(req,{who='payer',X=A,reviewers}={})=>{const p=await W.usePlan(X,req);await W.approve(X,who,'AllocateOpenItem',{amount:p.amount,currency:p.currency,digest:p.effect_digest},reviewers);return p;};
+  W.use=(who,X,req,ik=key('use'))=>as(who,tx=>tx`SELECT * FROM api.allocate_open_item(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  // a posted bill of one order received at one shop: its payable
+  W.payable=async(o={},who='clerk')=>{const d=await W.delivered(o),v=await W.match(who,A,d.bill());return (await W.projection(v)).open_item_ids[0];};
+  W.position=(X,id)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${X.T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT api._open_item_position(${X.T}::uuid,${id}::uuid) r`)[0].r;});
   W.projection=async v=>(await admin`SELECT result_projection p FROM ops.command_receipt WHERE id=${v.command_receipt_id}`)[0].p;
   W.balance=async acc=>(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${acc}`)[0].b;
   return W;
