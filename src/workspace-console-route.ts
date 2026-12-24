@@ -15,6 +15,7 @@ import {PROJECTION_OPS} from './ops-projection.ts';
 import {SCENARIO_OPS} from './ops-scenario.ts';
 import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 import {OPENING_STAGING_OPS,validOpeningMappings} from './ops-opening-r1.ts';
+import {SUBJECT_OPS} from './ops-subjects.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -46,6 +47,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...EVIDENCE_OPS,
   ...ARTIFACT_OPS,
   ...OPENING_STAGING_OPS,
+  ...SUBJECT_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -82,6 +84,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   reactivation:{group:'B02',read:'business_reactivation',authority:['ConfigureBusinessReactivation'],ops:{set_business_reactivation:[]}},
   pack_retirement:{group:'B02',read:'pack_assignments',authority:['RetirePack'],ops:{retire_pack:['pack_assignments'],transition_capability_assignment:[]}},
   verified_profile:{group:'B02',read:'activation_status',authority:['ActivateProfile'],ops:{activate_profile_verified:[]}},
+  approval_subjects:{group:'B02',read:'approval_subjects',authority:['approval_settings.register_action'],ops:{register_approval_subject:[]}},
   profile:{group:'B02',read:'profile',authority:['ComposeProfile','PreviewActivation','ActivateProfile'],ops:{compose_profile:['profile'],activate_profile:[],preview_activation:[]}},
   approval:{group:'B02',link:true,ops:{}},
   reviews:{group:'B02',read:'reviews',authority:['ReviewAction'],ops:{review_approve:[],review_reject:[],review_return:[],review_acknowledge:[]}},
@@ -363,7 +366,16 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
       // 106 takes its scope from the source document, not from the request. The chosen source must belong to the workspace scope before the
       // writer runs: the staging read in its for-stage mode refuses otherwise (42501), and its refusal is the answer.
       if(op==='stage_opening_r1')await deps.read('opening_staging',req.authorization,b.tenant_id,b.scope_id,{artifact_id:input.artifact_id,for_stage:true});
-      const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,input,b.idempotency_key);
+      // The caller picks an action key only. Its review classification (MONETARY or NONMONETARY) is taken here from the registry read for
+      // this caller, never from the request: 034 stores whatever kind it is handed. An action the read does not list is refused.
+      let sent:Readonly<Record<string,unknown>>=input;
+      if(op==='register_approval_subject'){
+        const list=await deps.read('approval_subjects',req.authorization,b.tenant_id,b.scope_id,{});
+        const row=plain(list)&&Array.isArray(list.rows)?list.rows.find(x=>plain(x)&&x.action_key===input.action_key):undefined;
+        if(!plain(row)||typeof row.subject_kind!=='string')return refuse(422,'refused_invalid',{reason:'approval_subject_unavailable'});
+        sent={action_key:input.action_key,subject_kind:row.subject_kind};
+      }
+      const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,sent,b.idempotency_key);
       return {status:200,body:{status:r.replayed===true?'REPLAYED':'COMMITTED',receipt:receiptOf(r),effect_refs:[]}};
     }catch(e){return classifyRefusal(e);}
   };

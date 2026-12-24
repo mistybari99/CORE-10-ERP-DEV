@@ -87,6 +87,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     return {rows:[row]};
   },
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
+  // Approval settings (#286): the supported actions with their native review classification and whether this tenant registered them.
+  approval_subjects:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_approval_subjects(${s},${t}::uuid,${sc}::uuid)`}),
   // 043 business reactivation mode (tenant root): the current mode and the sequence the writer expects.
   business_reactivation:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_reactivation(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // Pack membership before and after retirement (tenant root; the Owner proof or RetirePack).
@@ -173,6 +175,12 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
       source_timezone:i.source_timezone,blank_policy:i.blank_policy,mappings:i.mappings};
     return one(await q<Record<string,unknown>[]>`SELECT * FROM api.stage_opening(${s},${t}::uuid,${json(q,{artifact_id:(i.artifact_id as string|undefined)?.toLowerCase(),
       as_of:i.as_of,source_hash:i.source_hash,row_mapping})}::jsonb,${k})`);
+  },
+  // approval_settings.register_action (034): one row per tenant and action (032). subject_kind is never a request field: the route takes it
+  // from the approval_subjects read before calling this adapter.
+  register_approval_subject:async({q,s,t,sc,i})=>{
+    await q`SELECT api.register_action(${s},${t}::uuid,${sc}::uuid,${i.action_key as string},${i.subject_kind as string}) AS done`;
+    return {action_key:i.action_key,subject_kind:i.subject_kind};
   },
   register_rule_definition_evidence:registerEvidence(false),
   register_opening_source_evidence:registerEvidence(true),
@@ -389,6 +397,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  approval_subjects:['api.ui_approval_subjects'],register_approval_subject:['api.register_action'],
   business_reactivation:['api.ui_business_reactivation'],set_business_reactivation:['api.set_business_reactivation'],
   pack_assignments:['api.ui_pack_assignments'],
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
