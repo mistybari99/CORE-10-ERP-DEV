@@ -15,24 +15,26 @@
 //          known and with an unknown batch alike (no existence oracle); only then 23503 for the unknown batch; shape is 23514 first.
 //   EO-05  maker-checker: the stager cannot approve its own batch nor be one of its reviewers; the requester cannot review; a half-reviewed
 //          approval and an executor who reviewed are refused; nothing written in any case; the stager may ask for the approval.
-//   EO-06  the approval is bound to the plan: an understated amount, another digest, another batch's approval: refused, nothing written.
+//   EO-06  the approval is bound to the plan: an understated amount, another digest, another batch's approval, a REJECT decision, another
+//          tenant's ApproveOpening decision: refused, nothing written.
 //   EO-07  single effect: a retry with the same key returns the stored result and writes nothing; a changed payload or another actor on
 //          the key is 23505; a second posting of the batch under another key is 23505; two concurrent calls post once; the same key in
 //          another tenant is another command; the caller's tenant context is the same after a posting and after a replay.
 //   EO-08  the plan refuses the whole batch and names the row: a quarantined batch, an unknown blank, a row that is not a stock row
 //          (missing, extra or mistyped fact), amounts (zero, negative, too many places, unit precision), unknown site, location, item, unit
-//          or account, an offset account that is not EQUITY; a paused site, a location not yet in force at as_of; more than 1000 rows and
-//          two methods in force are HELD; the lines come in source row order; the digest binds what the lines resolve to; nothing written.
-//   EO-09  one transaction: when the LAST row is refused by the engine after earlier rows were written (no item profile; the item is
-//          equipment in that business while it is stock in another, K-133; an inventory account that is not an asset; an inexact or missing
-//          conversion; no open fiscal period), nothing of the batch survives, seen by an independent session; the approval stays unused.
+//          or account, an offset account that is not EQUITY, an inventory account that is not an ASSET, a business of another entity, no
+//          item profile, an item that is equipment in that business while it is stock in another (K-133); a site paused at as_of or since, a
+//          location not yet in force at as_of; an item suspended after the approval; more than 1000 rows and two methods in force are HELD; the lines come in source row order; the digest binds what the lines resolve to; nothing written.
+//   EO-09  one transaction: when the LAST row is refused by the engine after earlier rows were written (an inexact or missing conversion; no
+//          open fiscal period), nothing of the batch survives, seen by an independent session; the approval stays unused.
 //   EO-10  first movement: a pool that already holds a movement refuses the batch (23514, rows named); two rows of one pool in one batch
 //          both post; with the K-147 setting "cost per site" ON each site is its own pool, so a second site opens later in its own batch; a
-//          first movement that is still uncommitted makes the opening wait and then refuses it.
+//          first movement that is still uncommitted makes the opening wait and then refuses it, per business and per site; the opening takes
+//          the profile locks before any pool lock.
 //   EO-11  exact conversion: a row written in grams is stored in the item's stock unit exactly.
 //   EO-12  tenant isolation: another tenant's approver cannot post or see this tenant's batch; each tenant posts its own; the definer in
 //          the other tenant's context sees none of it.
-//   EO-13  one writer: the application role cannot call the plan or either engine; a staged batch and its rows cannot be updated.
+//   EO-13  one writer: the application role cannot call the plan, the stock engine or the journal engine; a staged batch and its rows cannot be updated.
 //   EO-14  synthetic never promoted: with the marker dead the command is the 064 hold again and nothing is written.
 //   EO-15  the moving-average worked example on an opened pool: opened 100 at 50, receive 100 at 70, issue 50: 3000 issued, 150 units worth
 //          9000 left.
@@ -152,7 +154,7 @@ const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c},
 const U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),pc:await unit(A.T,'pc','COUNT',0),third:await unit(A.T,'third','COUNT',0)},UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>{const id=(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
   return {id,code:(await admin`SELECT item_code c FROM mdm.item WHERE id=${id}`)[0].c};};
-const I={};for(const [k,u] of [['flour','kg'],['sugar','kg'],['rice','kg'],['oil','kg'],['salt','kg'],['yeast','kg'],['mixer','pc'],['bare','kg'],['tray','pc'],['ghee','kg'],['milk','kg'],['nuts','kg'],['cocoa','kg'],['soda','kg'],['cup','pc'],['honey','kg'],['jam','kg'],['basil','kg']])I[k]=await regItem('setter',A.T,'Synthetic '+k,U[u]);
+const I={};for(const [k,u] of [['flour','kg'],['sugar','kg'],['rice','kg'],['oil','kg'],['salt','kg'],['yeast','kg'],['mixer','pc'],['bare','kg'],['tray','pc'],['ghee','kg'],['milk','kg'],['nuts','kg'],['cocoa','kg'],['soda','kg'],['cup','pc'],['honey','kg'],['jam','kg'],['basil','kg'],['mint','kg'],['dill','kg'],['anise','kg']])I[k]=await regItem('setter',A.T,'Synthetic '+k,U[u]);
 const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
 const conv=(from,to,n,d)=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
   rounding:'HALF_EVEN',effective_from:new Date(Date.now()-1000).toISOString()})}, ${key('c')})`);
@@ -166,7 +168,7 @@ for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.s
 const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json({business_id:b.id,item_id:item.id,expected_revision:0,
   effective_from:new Date(Date.now()+300).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
-for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil'])await profile(BA,I[k],U.kg);
+for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint','dill'])await profile(BA,I[k],U.kg);await profile(BA,I.anise,U.kg,{stock_cost_per_site:true});
 await profile(BA2,I.flour,U.kg);await profile(BA2,I.sugar,U.kg);await profile(BX,I.flour,U.kg);await profile(BA,I.tray,U.pc);await profile(BA,I.cup,U.pc);await profile(BA,I.honey,U.kg,{stock_cost_per_site:true});
 // the same thing: stock for sale in business BA, equipment (an asset, not stock) in business BA2 (K-133)
 await profile(BA,I.mixer,U.pc,{roles:['SELLABLE'],can_sell:true});
@@ -311,8 +313,11 @@ await test('EO-06',async(o,ok)=>{
   const b=await nw(()=>approve('boss',A,{batch_id:st.batch_id,review_receipt_id:dg.review},key('b')));o.digest=b.out;ok(b.out.startsWith('C1E01:')&&noEffect(b.changed),'an approval for another digest: refused');
   const other=await ready([row(I.tray,'6','60',{uom:'pc'})]);
   const c=await nw(()=>approve('boss',A,{batch_id:st.batch_id,review_receipt_id:other.ap.review},key('b')));o.other_batch=c.out;ok(c.out.startsWith('C1E01:')&&noEffect(c.changed),'the approval of another batch: refused');
-  const pub=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${B.T} LIMIT 1`;
-  const d=await nw(()=>approve('boss',A,{batch_id:st.batch_id,review_receipt_id:pub[0]?.id??uuid()},key('b')));o.foreign=d.out;ok(d.out==='23514:opening_review_invalid'&&noEffect(d.changed),'another tenant\'s review decision: 23514');
+  const bst=await stage([row(IB,'1','10',{site:SB.code,loc:LB.code})],{X:B,leaf:EB.L,who:'bstager'}),bap=await approval(B,await planOf(bst.batch_id,B),{requester:'other'});
+  ok(Boolean(bap.review),'tenant B has an APPROVE decision of its own ApproveOpening request');
+  const d=await nw(()=>approve('boss',A,{batch_id:st.batch_id,review_receipt_id:bap.review},key('b')));o.foreign=d.out;ok(d.out==='23514:opening_review_invalid'&&noEffect(d.changed),'another tenant\'s review decision: 23514');
+  const rj=await approval(A,plan,{reviewers:[]}),[rd]=await as('rev1',tx=>tx`SELECT * FROM api.cast_review(${S('rev1')},${A.T}::uuid,${rj.request}::uuid,'REJECT','synthetic independent review')`).then(()=>admin`SELECT id FROM pol.review_decision WHERE request_id=${rj.request} AND decision='REJECT'`);
+  const rx=await nw(()=>approve('boss',A,{batch_id:st.batch_id,review_receipt_id:rd.id},key('b')));o.reject=rx.out;ok(rx.out==='23514:opening_review_invalid'&&noEffect(rx.changed),'a REJECT decision is not a review receipt: 23514');
   const plan2=await planOf(st.batch_id);ok(plan2.effect_digest===plan.effect_digest&&plan2.total===plan.total,'the plan of an unposted batch is stable');
   const right=await approval(A,plan);
   const e=await nw(()=>approve('boss',A,{batch_id:st.batch_id,review_receipt_id:right.review},key('b')));o.exact=e.out;ok(e.out==='OK'&&e.changed['inv.movement']===1&&e.changed['pol.effect_enforcement']===1,'the approval of exactly this plan: posted');
@@ -363,9 +368,13 @@ await test('EO-08',async(o,ok)=>{
     qty_zero:[row(I.salt,'0','10'),'23514:opening_row_amount_invalid [row:2]'],
     qty_negative:[row(I.salt,'-1','10'),'23514:opening_row_amount_invalid [row:2]'],
     value_zero:[row(I.salt,'1','0'),'23514:opening_row_amount_invalid [row:2]'],
-    value_nine_places:[row(I.salt,'1','1.123456789'),'23514:opening_row_amount_invalid [row:2]'],
+    value_seven_places:[row(I.salt,'1','1.1234567'),'23514:opening_row_amount_invalid [row:2]'],
     qty_finer_than_the_unit:[row(I.tray,'1.5','10',{uom:'pc'}),'23514:opening_qty_precision [row:2]'],
-    total_seven_places:[row(I.salt,'1','1.1234567'),'23514:opening_total_not_enforceable'],
+    total_too_long:[row(I.salt,'1','1000000000000000000'),'23514:opening_total_not_enforceable'],
+    inventory_account_not_an_asset:[row(I.oil,'1','10',{inv:'5000'}),'23514:stock_account_invalid [row:2]'],
+    business_of_another_entity:[row(I.flour,'1','10',AT(SX,LX)),'23514:stock_business_not_of_entity [row:2]'],
+    no_item_profile:[row(I.bare,'1','10'),'55000:ITEM_PROFILE_MISSING [row:2]'],
+    equipment_in_that_business:[row(I.mixer,'1','450',{uom:'pc',...AT(SB2,LB2)}),'23514:stock_item_not_stockable [row:2]'],
   };
   for(const [k,[bad,want]] of Object.entries(plain)){const st=await stage([good,bad]);
     const p=await withDetail(()=>planOf(st.batch_id));const x=await nw(()=>approve('boss',A,{batch_id:st.batch_id,review_receipt_id:uuid()},key('p')));o[k]=p;
@@ -392,6 +401,15 @@ await test('EO-08',async(o,ok)=>{
   o.paused=await inTx(two,tx=>tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
     VALUES (${uuid()},${A.T},${SA.id},1,'PAUSE',now()-interval '5 minutes','synthetic pause',${uuid()},${P.owner},${uuid()},now(),${key('pause')},${'0'.repeat(64)})`);
   ok(o.paused==='23514:opening_site_not_active [row:1]','a site paused at the opening date: 23514 (got '+JSON.stringify(o.paused)+')');
+  o.paused_since=await inTx(two,tx=>tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
+    VALUES (${uuid()},${A.T},${SA.id},1,'PAUSE',now(),'synthetic pause',${uuid()},${P.owner},${uuid()},now(),${key('pause')},${'0'.repeat(64)})`);
+  ok(o.paused_since==='23514:opening_site_not_active [row:1]','a site paused after the opening date: 23514 too');
+  // the item is suspended after the batch was reviewed: the posting is refused; resumed, the same approval posts
+  const mint=await ready([row(I.mint,'1','10')]);await profile(BA,I.mint,U.kg,{expected_revision:1,...Object.fromEntries(['roles','can_buy','can_sell','can_stock','can_manufacture','can_rent','can_maintain','accounting_class',
+    'tracking_mode','expiry_required','valuation_method','negative_stock_allowed','stock_uom_id','purchase_uom_id','sales_uom_id'].map(k=>[k,undefined])),state:'SUSPENDED'});await sleep(600);
+  const ms=await nw(()=>approve('boss',A,mint.q,key('p')));o.suspended_since=[ms.out,await withDetail(()=>planOf(mint.st.batch_id))];
+  ok(ms.out==='55000:ITEM_PROFILE_SUSPENDED'&&noEffect(ms.changed)&&o.suspended_since[1]==='55000:ITEM_PROFILE_SUSPENDED [row:1]','an item suspended after the approval: refused, nothing posted, the row named');
+  await profile(BA,I.mint,U.kg,{expected_revision:2});await sleep(600);const mr=await nw(()=>approve('boss',A,mint.q,key('p')));o.resumed=mr.out;ok(mr.out==='OK'&&mr.changed['inv.movement']===1,'resumed: the same approval posts');
   o.location_later=await inTx(two,tx=>tx`UPDATE org.location SET effective_from=now(), created_at=now(), updated_at=now() WHERE id=${LA.id}`);ok(o.location_later==='23503:opening_location_unknown [row:1]','a location not yet in force at the opening date: 23503');
   o.two_methods=await inTx(two,tx=>tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
     VALUES (${uuid()},${A.T},'method_version_ref','moving-average/2',${A.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`);
@@ -407,9 +425,6 @@ await test('EO-08',async(o,ok)=>{
 await test('EO-09',async(o,ok)=>{
   const first=row(I.oil,'3','30');
   const cases={
-    no_item_profile:[[first,row(I.bare,'1','10')],{},'55000:ITEM_PROFILE_MISSING'],
-    equipment_in_that_business:[[row(I.mixer,'2','900',{uom:'pc'}),row(I.mixer,'1','450',{uom:'pc',...AT(SB2,LB2)})],{},'23514:stock_item_not_stockable'],
-    inventory_account_not_an_asset:[[first,row(I.oil,'1','10',{inv:'5000'})],{},'23514:stock_account_invalid'],
     inexact_conversion:[[row(I.cup,'4','40',{uom:'pc'}),row(I.cup,'1','10',{uom:'third'})],{},'23514:stock_conversion_inexact'],
     missing_conversion:[[first,row(I.oil,'1','10',{uom:'pc'})],{},'23514:stock_conversion_missing'],
   };
@@ -452,13 +467,20 @@ await test('EO-10',async(o,ok)=>{
   const h3=await ready([row(I.honey,'1','100',AT(SA2,LA2)),row(I.jam,'1','10')]);o.site_pool_again=await withDetail(()=>approve('boss',A,h3.q,key('f')));
   ok(o.site_pool_again==='23514:opening_stock_not_first [row:1]','but not twice: only the row of the opened site pool is named');
   // the first movement of the pool is written by somebody else and not yet committed: the opening waits for it and is then refused
-  const wq=await ready([row(I.jam,'3','30')]),s1=session();let late1,waited=false;
-  try{await s1.begin(async tx=>{const oc=await occ(A.T,tx);await tx`SELECT api._post_stock_movement(${A.T}::uuid,${oc}::uuid,'m1',${POLICY}::uuid,now(),${tx.json({direction:'RECEIPT',entity_id:EA.E,business_id:BA.id,location_id:LA.id,item_id:I.jam.id,
-      qty:'1',uom_id:U.kg,inventory_account_id:ACC.INV,offset_account_id:ACC.GRNI,method_version_ref:MREF,value:'10'})}::jsonb,NULL::uuid)`;
-      late1=refusal(()=>approve('boss',A,wq.q,key('f')));
-      for(let i=0;i<100&&!waited;i++){waited=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n>0;if(!waited)await sleep(50);}});
-    o.waited=[waited,await late1];}finally{await s1.end();}
-  ok(o.waited[0]&&o.waited[1]==='23514:opening_stock_not_first'&&Number((await pool(BA,I.jam)).q)===1,'an uncommitted first movement: the opening waits for the pool, then is refused; the pool holds the other movement only');
+  const waiting=async()=>{for(let i=0;i<100;i++){if((await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n>0)return true;await sleep(50);}return false;};
+  for(const [it,scope] of [['jam','one cost for the business'],['anise','cost per site']]){const wq=await ready([row(I[it],'3','30')]),s1=session();let late1,waited=false;
+    try{await s1.begin(async tx=>{const oc=await occ(A.T,tx);await tx`SELECT api._post_stock_movement(${A.T}::uuid,${oc}::uuid,'m1',${POLICY}::uuid,now(),${tx.json({direction:'RECEIPT',entity_id:EA.E,business_id:BA.id,location_id:LA.id,item_id:I[it].id,
+        qty:'1',uom_id:U.kg,inventory_account_id:ACC.INV,offset_account_id:ACC.GRNI,method_version_ref:MREF,value:'10'})}::jsonb,NULL::uuid)`;
+        late1=refusal(()=>approve('boss',A,wq.q,key('f')));waited=await waiting();});
+      o['waited_'+it]=[waited,await late1];}finally{await s1.end();}
+    ok(o['waited_'+it][0]&&o['waited_'+it][1]==='23514:opening_stock_not_first'&&Number((await pool(BA,I[it])).q)===1,scope+': an uncommitted first movement makes the opening wait for the pool, then it is refused; the pool holds the other movement only');}
+  // the profile lock comes before the pool lock: while somebody holds the profile, the opening waits and holds no pool
+  const dq=await ready([row(I.dill,'2','20')]),s2=session();let post,dw=false,held=null;
+  const lockOf=k=>admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND granted AND objsubid=1 AND ((classid::bigint<<32)|objid::bigint)=hashtextextended(${k},0)`.then(r=>r[0].n);
+  try{await s2.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'mdm.business_item_profile:'+A.T+':'+BA.id+':'+I.dill.id},0))`;
+      post=refusal(()=>approve('boss',A,dq.q,key('f')));dw=await waiting();held=await lockOf('inv.pool:'+A.T+':'+EA.E+':'+BA.id+':'+I.dill.id);});
+    o.profile_first=[dw,held,await post];}finally{await s2.end();}
+  ok(dw&&held===0&&o.profile_first[2]==='OK','the opening waits on the profile lock without holding the pool lock, then posts');
 });
 
 // ======================================================================== exact conversion
@@ -491,6 +513,7 @@ await test('EO-12',async(o,ok)=>{
 await test('EO-13',async(o,ok)=>{
   o.plan=await refusal(()=>w`SELECT api._opening_posting_plan(${A.T}::uuid,${FIRST.st.batch_id}::uuid)`);ok(o.plan.startsWith('42501:'),'the application role cannot call the plan');
   o.engine=await refusal(()=>w`SELECT api._post_stock_movement(${A.T}::uuid,${uuid()}::uuid,'x',${POLICY}::uuid,now(),'{}'::jsonb,NULL::uuid)`);ok(o.engine.startsWith('42501:'),'nor the stock engine');
+  o.journal=await refusal(()=>w`SELECT api._post_native_journal(${A.T}::uuid,${EA.E}::uuid,${uuid()}::uuid,'FIN_JOURNAL','x',${POLICY}::uuid,now(),'[]'::jsonb,NULL::uuid)`);ok(o.journal.startsWith('42501:'),'nor the journal engine');
   o.batch=await refusal(()=>admin`UPDATE mdm.opening_batch SET state='QUARANTINED' WHERE id=${FIRST.st.batch_id}`);o.rows=await refusal(()=>admin`DELETE FROM mdm.import_row WHERE batch_id=${FIRST.st.batch_id}`);
   ok(o.batch!=='OK'&&o.rows!=='OK','a posted batch and its rows cannot be updated or deleted, by the owner either');
   o.movement=await refusal(()=>admin`UPDATE inv.movement SET qty=qty WHERE id=${FIRST.v.movement_ids[0]}`);ok(o.movement!=='OK','an opening movement cannot be updated');
