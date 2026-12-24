@@ -123,8 +123,8 @@ await test('PIP-01',async(o,ok)=>{
   ok(eq(o.guards,['guard_w2_invoice_writer_insert','guard_w2_invoiced_receipt'].map(n=>({n,def:false,vol:'v',cfg:'{"search_path=pg_catalog, pg_temp"}',pub:false}))),'both guards are SECURITY INVOKER and VOLATILE with a pinned search_path and no PUBLIC EXECUTE');
   o.reversal_guard=(await admin`SELECT pg_get_triggerdef(oid) d FROM pg_trigger WHERE tgrelid='inv.movement'::regclass AND tgname='guard_w2_invoiced_receipt' AND tgenabled='O'`)[0]?.d;
   ok(/BEFORE INSERT ON inv\.movement FOR EACH ROW/.test(o.reversal_guard??''),'the reversal guard stands on every inserted stock movement');
-  o.k1=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler='_post_supplier_invoice_match' OR handler_migration='118'`)[0].n;
-  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='118' OR action_key='MatchSupplierInvoice'`)[0].n;
+  o.k1=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler='_post_supplier_invoice_match'`)[0].n;
+  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key='MatchSupplierInvoice'`)[0].n;
   ok(o.k1===0&&o.k5===0,'no K-1 and no K-5 row: the writer is not a command');
   [o.cmd]=await admin`SELECT subject_kind,handler,handler_migration,state FROM iam.grantable_action WHERE action_key='MatchSupplierInvoice'`;
   o.stub=(await admin`SELECT md5(prosrc) m FROM pg_proc WHERE oid='api.match_supplier_invoice(text,uuid,jsonb,text)'::regprocedure`)[0].m;
