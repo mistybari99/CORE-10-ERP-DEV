@@ -101,7 +101,7 @@ async function exercise(socketDir,database) {
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
         VALUES (${method},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     for(const t of ['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line','pay.bank_account'])
-      await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+      await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${t.split('.')[1]}_unadmitted`);
     const bank=randomUUID(),paper=await evidence();
     await admin`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state) VALUES (${bank},${A.T},${entity},'synthetic-bank','XTS','****0001','ACTIVE')`;
     await new Promise(resolve=>setTimeout(resolve,700));
@@ -112,16 +112,20 @@ async function exercise(socketDir,database) {
     const DUE=new Date(Date.now()+30*86400000).toISOString().slice(0,10),TODAY=now().slice(0,10);
     const bill=async(number,supplier,parts)=>{       // parts: [site, kg]; 60 a kilogram
       const po=randomUUID(),line=randomUUID(),receipt=randomUUID(),got=await occ(),qty=parts.reduce((n,[,q])=>n+q,0),rows=[];
-      await admin`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
+      // the engine's own writers (131, 133) are tested in app-goods-receipt; here the rows only stand there for the bill
+      await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+        await tx`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
         VALUES (${po},${A.T},1,now(),now(),${supplier},${entity},${'PO-'+number},'XTS','1000000','PART_RECEIVED')`;
-      await admin`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
+        await tx`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
         VALUES (${line},${A.T},1,now(),now(),${po},1,${flour},'Synthetic order line',${qty},${kg},'60')`;
-      await admin`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
-        VALUES (${receipt},${A.T},1,clock_timestamp(),clock_timestamp(),${po},${got},clock_timestamp(),${paper},'RECORDED')`;
+        await tx`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
+        VALUES (${receipt},${A.T},1,clock_timestamp(),clock_timestamp(),${po},${got},clock_timestamp(),${randomUUID()},'RECORDED')`;
+        for(const [n,[place,q]] of parts.entries()){
+          const id=randomUUID();rows.push({receipt_line_id:id,quantity:String(q),uom_id:kg});
+          await tx`INSERT INTO pur.receipt_line (id,tenant_id,parent_id,line_no,po_line_id,qty_received,uom_id,lot_code,inspection_ref,location_id,condition,base_qty)
+            VALUES (${id},${A.T},${receipt},${n+1},${line},${q},${kg},NULL,NULL,${place.shelf},'ACCEPTED',${q})`;
+        }});
       for(const [n,[place,q]] of parts.entries()){
-        const id=randomUUID();rows.push({receipt_line_id:id,quantity:String(q),uom_id:kg});
-        await admin`INSERT INTO pur.receipt_line (id,tenant_id,parent_id,line_no,po_line_id,qty_received,uom_id,lot_code,inspection_ref,location_id,condition)
-          VALUES (${id},${A.T},${receipt},${n+1},${line},${q},${kg},NULL,NULL,${place.shelf},'ACCEPTED')`;
         await admin`SELECT api._post_stock_movement(${A.T}::uuid,${got}::uuid,${'pur.receipt_line:'+(n+1)},${policy}::uuid,clock_timestamp(),${admin.json({direction:'RECEIPT',entity_id:entity,business_id:business,
           location_id:place.shelf,item_id:flour,qty:String(q),uom_id:kg,inventory_account_id:inventory,offset_account_id:grni,method_version_ref:method,value:String(q*60)})}::jsonb,NULL::uuid)`;
       }
