@@ -18,7 +18,7 @@ DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
         IS DISTINCT FROM '56e626044fbf00fa8c95aa0905b1617a1752d26845f5882a54b4bf8e3cd15d18'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)'::regprocedure)
-        IS DISTINCT FROM 'fea1999b5eeafae8727bec3ca07ce550681b58380f7618cc43fbf26138ae4a5a' THEN
+        IS DISTINCT FROM 'e95a5492097a0f40cdb55f0fd025b31e2d08145fae77ce565a5286f32ccbc275' THEN
         RAISE EXCEPTION 'the base differs from the reviewed 134 body of api.ui_b04_effect_basis or api.ui_stock_documents' USING ERRCODE='55000'; END IF;
 END $check$;
 
@@ -207,7 +207,7 @@ BEGIN
             'location_code', x.location_code, 'item_id', x.item_id, 'item_label', i.name, 'unit', u.unit_code, 'quantity', trim_scale(x.qty)::text, 'entity_label', e.legal_name,
             'movement_id', x.movement_id, 'reversed_at', x.undone_at)
           || CASE WHEN p_report='receipts' THEN jsonb_build_object('receipt_id', x.doc_id, 'line_no', x.line_no, 'document_label', x.order_code||' / '||x.nth, 'note_no', x.note_no,
-               'received_on', to_char(x.happened AT TIME ZONE 'UTC','YYYY-MM-DD'), 'received_at', x.happened,
+               'received_on', to_char(x.happened AT TIME ZONE api._ui_time_zone(p_tenant, p_business, x.happened),'YYYY-MM-DD'), 'received_at', x.happened,
                'recorded_at', x.created_at, 'po_id', x.po_id, 'order_code', x.order_code, 'supplier_label', y.name, 'condition', x.condition)
              ELSE jsonb_build_object('occurred_at', x.happened, 'recorded_at', x.created_at, 'direction', CASE WHEN x.goes_in THEN 'IN' ELSE 'OUT' END,
                'source', CASE x.source WHEN 'mdm.opening_posting' THEN 'OPENING' WHEN 'pur.receipt_evidence' THEN 'RECEIPT' WHEN 'inv.movement_reversal' THEN 'REVERSAL'
