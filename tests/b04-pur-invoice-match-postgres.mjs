@@ -4,18 +4,20 @@
 // H-21.5, MC07 M-556 revision 3 addendum. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain.
 //
 // TWO KINDS OF EVIDENCE, kept apart (observed.evidence on every case):
-//   SHIPPED_SCHEMA        the database exactly as the migrations leave it. Every pur.* hold stands, so no order, receipt or match can exist.
+//   SHIPPED_SCHEMA        the database exactly as the migrations leave it. Orders and receipts are held, so no order, receipt or match can exist.
 //   SIMULATED_ADMISSION   acceptance:false. After PIM-04 this suite drops, in THIS throwaway database only, the physical CHECK (false) of the
-//                         seven tables the matcher reads or a writer would fill, and inserts synthetic orders and receipts as the owner, because
-//                         their producers (AuthorizePurchase, RecordReceiptEvidence) are HELD. A test helper then stores a plan's rows the way
-//                         a future writer would. Nothing here admits anything: no migration, grant, policy or K-1 row changes.
+//                         four order and receipt tables and inserts synthetic orders and receipts as the owner, because their producers
+//                         (AuthorizePurchase, RecordReceiptEvidence) are HELD. A test helper then stores a plan's rows: since 118 opened the
+//                         three match tables for its posting writer only, the helper passes the producer guard as the definer with the
+//                         writer flag. It is a helper of this suite, not the writer; the writer is proven in tests/b04-pur-invoice-post-postgres.mjs.
+//                         Nothing here admits anything: no migration, grant, policy or K-1 row changes.
 //                         Unlike T-05 / F-08 / P-05 (one rolled-back transaction) the lift is committed, because the two-session cases
 //                         of PIM-13 need committed rows; the database is the throwaway one the runner drops. The pinned case map
 //                         carries status only (as for T-05, F-08, P-05); the label is in every case and again in PIM-15's observed block.
 //
 //   PIM-01  structure and authority: the three functions private (c10_definer only, pinned search_path, no app / reader / PUBLIC EXECUTE), no K-1 /
-//           K-5 row; MatchSupplierInvoice still K-1 HELD at '073' with the 091 stub byte for byte; every pur.* hold of 091 still in place; no
-//           function writes the seven tables; c10_definer has no INSERT and no write policy on them.
+//           K-5 row; MatchSupplierInvoice still K-1 HELD at '073' with the 091 stub byte for byte; the holds of orders and receipts in place;
+//           since 118 the three match tables are opened for one function, api._post_supplier_invoice_match, and for nothing else.
 //   PIM-02  unarmed database: a malformed request is 23514 first; a well-formed one is 55000 INVOICE_MATCH_NOT_ADMITTED; more than 10000
 //           receipt allocations is 55000 INVOICE_SIZE_HELD before anything else; nothing written.
 //   PIM-03  the C-026 wire contract: every required field, additionalProperties false at three levels, JSON string decimals with the Master
@@ -94,6 +96,8 @@ const R={
   round:'55000:HELD: INVOICE_ROUNDING_HELD: an invoice line whose quantity times unit price is not exact at 8 places needs the undecided rounding rule (K-141); re-entry the approved rounding rule and its account',
 };
 const W2=['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line','pur.invoice_match','pur.invoice_match_line','pur.invoice_receipt_allocation'];
+// since 118 (the posting writer): the three match tables are opened for api._post_supplier_invoice_match only; orders and receipts stay held
+const HELD4=W2.slice(0,4),OPEN3=W2.slice(4);
 const canon=(req,tx=admin)=>tx`SELECT api._supplier_invoice_request(${tx.json(req)}::jsonb) AS r`.then(r=>r[0].r);
 const plan=(T,req,tx=admin)=>tx`SELECT api._plan_supplier_invoice_match(${T}::uuid,${tx.json(req)}::jsonb) AS r`.then(r=>r[0].r);
 // a refusal with its DETAIL (the first offending path)
@@ -120,9 +124,10 @@ await test('PIM-01',async(o,ok)=>{
   o.rls=Object.fromEntries((await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity f,
       (SELECT pg_get_expr(q.polqual,q.polrelid) FROM pg_policy q WHERE q.polrelid=c.oid AND q.polname='c10_definer_select') u
     FROM pg_class c WHERE c.oid = ANY(${[...W2,'mdm.conversion','mdm.item','org.location','fin.fiscal_period']}::regclass[])`).map(r=>[r.t,r.f?r.u:'NOT FORCED']));
-  ok([...W2,'mdm.conversion','mdm.item','org.location'].every(t=>o.rls[t]==='(tenant_id = aud.rls_tenant())')
+  ok([...HELD4,'mdm.conversion','mdm.item','org.location'].every(t=>o.rls[t]==='(tenant_id = aud.rls_tenant())')
+    &&OPEN3.every(t=>o.rls[t]==='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))')
     &&o.rls['fin.fiscal_period']==='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))',
-    'forced row security with the definer tenant policy on the ten tenant tables the plan reads, and the marker-bound policy on fiscal periods');
+    'forced row security with the definer tenant policy on the tenant tables the plan reads; the three match tables (118) and fiscal periods are bound to the live marker too');
   o.k1_new=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler LIKE '%supplier_invoice%' AND handler<>'match_supplier_invoice'`)[0].n;
   ok(o.k1_new===0,'no K-1 row: the core is not a command');
   [o.k1]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key='MatchSupplierInvoice'`;
@@ -132,16 +137,19 @@ await test('PIM-01',async(o,ok)=>{
   ok(o.stub==='e8b673d78d356cb85feefadeada80eba','api.match_supplier_invoice is the 091 HELD stub, byte for byte');
   o.unheld=(await admin`SELECT c.oid::regclass::text t FROM pg_class c WHERE c.relnamespace='pur'::regnamespace AND c.relkind='r'
       AND NOT EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.conname LIKE '%\_unadmitted')`).map(r=>r.t).sort();
-  ok(eq(o.unheld,['pur.manual_demand','pur.purchase_request','pur.purchase_request_line']),'only the three 103 tables are without a physical hold; every other pur.* table keeps its CHECK (false)');
+  ok(eq(o.unheld,[...OPEN3,'pur.manual_demand','pur.purchase_request','pur.purchase_request_line'].sort()),'without a physical hold: the three 103 tables and, since 118, the three match tables; every other pur.* table keeps its CHECK (false)');
   o.holds=(await admin`SELECT conrelid::regclass::text t, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid = ANY(${W2}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t+' '+r.d).sort();
-  ok(eq(o.holds,W2.map(t=>t+' CHECK (false)').sort()),'the seven tables of the match keep CHECK (false)');
+  ok(eq(o.holds,HELD4.map(t=>t+' CHECK (false)').sort()),'orders, order lines, receipts and receipt lines keep CHECK (false)');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pur"?\\s*\\.\\s*"?('+W2.map(t=>t.split('.')[1]).join('|')+')\\M'}`).map(r=>r.f);
-  ok(o.writers.length===0,'no function writes the seven tables');
+  ok(eq(o.writers,['api._post_supplier_invoice_match']),'one function writes the match tables, the 118 posting writer; none writes orders or receipts');
   o.priv=await admin`SELECT c.oid::regclass::text t, has_table_privilege('c10_definer',c.oid,'INSERT,UPDATE,DELETE') definer_write,
       has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE') app,
       (SELECT count(*)::int FROM pg_policies q WHERE q.schemaname='pur' AND q.tablename=c.relname AND q.cmd<>'SELECT') write_policies FROM pg_class c WHERE c.oid = ANY(${W2}::regclass[])`;
-  ok(o.priv.length===7&&o.priv.every(x=>!x.definer_write&&!x.app&&x.write_policies===0),'c10_definer has no write privilege and no write policy on them; the app role has nothing');
+  o.ins=await admin`SELECT c.oid::regclass::text t, has_table_privilege('c10_definer',c.oid,'INSERT') i, has_table_privilege('c10_definer',c.oid,'UPDATE') u, has_table_privilege('c10_definer',c.oid,'DELETE') d
+      FROM pg_class c WHERE c.oid = ANY(${W2}::regclass[])`;
+  ok(o.priv.length===7&&o.priv.every(x=>!x.app&&x.write_policies===(OPEN3.includes(x.t)?1:0))&&o.ins.every(x=>x.i===OPEN3.includes(x.t)&&!x.u&&!x.d),
+    'c10_definer may INSERT only into the three match tables (one insert policy each, 118) and may update or delete nothing; the app role has nothing');
   o.key=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='pur.invoice_match'::regclass AND conname='invoice_match_key1'`)[0]?.d;
   ok(o.key==='UNIQUE (tenant_id, supplier_id, entity_id, invoice_number)','the T-327 duplicate invoice key');
   o.rows=(await admin`SELECT (SELECT count(*)::int FROM pur.invoice_match) m,(SELECT count(*)::int FROM pur.purchase_order) po,(SELECT count(*)::int FROM pur.receipt_evidence) r`)[0];
@@ -261,14 +269,17 @@ await test('PIM-04',async(o,ok)=>{
   o.app=[e1,e2];ok(e1.startsWith('42501:')&&e2.startsWith('42501:'),'the app role cannot execute the private functions');
   const e3=await refusal(()=>as('clerk',tx=>tx`SELECT api._plan_supplier_invoice_match(${A.T}::uuid,${tx.json(full)}::jsonb)`));ok(e3.startsWith('42501:'),'a bound, granted subject cannot either');
   for(const t of W2){const r=await refusal(()=>w`SELECT count(*) FROM ${w.unsafe(t)}`);ok(r.startsWith('42501:'),t+': the app role cannot read it');}
-  const ins=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
-    await tx`INSERT INTO pur.invoice_match (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,invoice_number,invoice_date,currency,state)
-      VALUES (${uuid()},${A.T},1,now(),now(),${uuid()},${uuid()},'INV-X','2026-01-10','XTS','MATCHED')`;}));
-  o.owner_insert=ins.out;ok(ins.out.startsWith('23514:')&&ins.out.includes('invoice_match_unadmitted')&&empty(ins.changed),'the owner cannot insert a valid match row: the physical hold refuses it');
+  const ins=await nw(()=>admin`INSERT INTO pur.invoice_match (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,invoice_number,invoice_date,currency,state)
+      VALUES (${uuid()},${A.T},1,now(),now(),${uuid()},${uuid()},'INV-X','2026-01-10','XTS','MATCHED')`);
+  o.owner_insert=ins.out;ok(ins.out==='55000:HELD: pur.invoice_match is produced only by its B04 S7 writer (D-30)'&&empty(ins.changed),'the owner cannot insert a match row: the producer guard of 118 refuses it');
+  const po=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+    await tx`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
+      VALUES (${uuid()},${A.T},1,now(),now(),${uuid()},${uuid()},'PO-X','XTS','1','RECEIVED')`;}));
+  o.owner_order=po.out;ok(po.out.startsWith('23514:')&&po.out.includes('purchase_order_unadmitted')&&empty(po.changed),'the owner cannot insert an order: the physical hold refuses it');
 });
 
 // ======================================================================== SIMULATED ADMISSION (this throwaway database only)
-for(const t of W2)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
 
 // fixtures: legal entities, businesses, sites, locations (direct synthetic rows), units, items, conversions, suppliers (their own writers)
 const entity=async(T,cur='XTS')=>{const E=uuid();
@@ -345,6 +356,8 @@ const invoice=(po,receipts,lines,over={})=>({po_id:po.id,supplier_id:po.supplier
     receipt_allocations:l.alloc.map(([receipt_line_id,quantity,uom_id])=>({receipt_line_id,quantity,uom_id}))})),...over});
 // what a future writer would store from a plan (T-327, T-328, T-329), under every key, CHECK and foreign key
 const store=async(T,p,tx)=>{const id=uuid(),O=await occ(T,tx);
+  const [{c:ctx0}]=await tx`SELECT current_setting('c10.aud_tenant',true) c`;
+  await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${T},true), set_config('c10.w2_invoice_writer','1',true)`;
   await tx`INSERT INTO pur.invoice_match (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,invoice_number,invoice_date,currency,state)
     VALUES (${id},${T},1,now(),now(),${p.match.supplier_id},${p.match.entity_id},${p.match.invoice_number},${p.match.invoice_date},${p.match.currency},'MATCHED')`;
   for(const l of p.lines){const lid=uuid();
@@ -352,6 +365,7 @@ const store=async(T,p,tx)=>{const id=uuid(),O=await occ(T,tx);
       VALUES (${lid},${T},${id},${l.line_no},${l.po_line_id},${l.qty},${l.unit_price},${l.tax_amount},${tx.json(l.receipt_line_ids)})`;
     for(const a of l.allocations)await tx`INSERT INTO pur.invoice_receipt_allocation (id,tenant_id,invoice_line_id,receipt_line_id,base_qty,base_uom_id,conversion_version_ref,occurrence_id)
       VALUES (${uuid()},${T},${lid},${a.receipt_line_id},${a.base_qty},${a.base_uom_id},${a.conversion_version_ref},${O})`;}
+  await tx`SELECT set_config('c10.aud_tenant',${ctx0??''},true), set_config('c10.w2_invoice_writer','',true)`;await tx`RESET ROLE`;
   return id;};
 const match=(T,req)=>admin.begin(async tx=>{const p=await plan(T,req,tx);return {plan:p,id:await store(T,p,tx)};});
 const rows=async()=>(await admin`SELECT (SELECT count(*)::int FROM pur.invoice_match) m,(SELECT count(*)::int FROM pur.invoice_match_line) l,(SELECT count(*)::int FROM pur.invoice_receipt_allocation) a`)[0];
