@@ -3957,7 +3957,9 @@
         "116": "B04-E2-STOCK",
         "117": "B04-E1-COMMIT-CHECK",
         "118": "B04-E2-R2",
-        "119": "B04-E3-OPENING"
+        "119": "B04-E3-OPENING",
+        "120": "UI-R2-LEDGER",
+        "121": "UI-B15-PURCHASE"
       },
       "handover": {
         "pol.require_native_request": [
