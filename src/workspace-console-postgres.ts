@@ -206,9 +206,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${s},${t}::uuid,${sc}::uuid,${i.assignment_id as string}::uuid,${i.effective_from as string}::timestamptz,${i.disposition_plan_id as string}::uuid)`),
   // ActivateProfile, verified form (049): the native writer compares plan, actor, preview hash, proofs and effective instant, and replays by
   // them. No supersede approval is supplied here, so the SUPERSEDE branch stays held by 056. The proof-free activate_profile stays HELD.
-  activate_profile_verified:async({q,s,t,sc,i})=>one(await q<Record<string,unknown>[]>`SELECT activation_plan_id,state,replayed FROM api.activate_profile(${s},${t}::uuid,${sc}::uuid,
+  activate_profile_verified:async({q,s,t,sc,i})=>{const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.activate_profile(${s},${t}::uuid,${sc}::uuid,
     ${i.activation_plan_id as string}::uuid,${i.preview_hash as string},${i.proof_ids as string[]}::uuid[],
-    ${i.effective_from as string}::timestamptz,NULL::uuid,NULL::uuid,NULL::uuid)`),
+    ${i.effective_from as string}::timestamptz,NULL::uuid,NULL::uuid,NULL::uuid)`);
+    return {activation_plan_id:r.activation_plan_id,state:r.state,replayed:r.replayed};},
   // ComposeProfile (043): the plan for the workspace's root scope; the result and the writer's reasons as plain strings.
   compose_profile:async({q,s,t,sc,i,k})=>{const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.compose_profile(${s},${t}::uuid,${sc}::uuid,
     ${i.business_id as string}::uuid,${i.profile_version_id as string}::uuid,${i.pack_version_ids as string[]}::uuid[],${i.method_version_ids as string[]}::uuid[],${k})`);
