@@ -226,7 +226,8 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
     if(input.after_request_id!==undefined&&(input.page!==undefined||input.purchase_request_id!==undefined))return false;
     if(input.purchase_request_id!==undefined&&input.page!==undefined&&input.page!==0)return false;
   }
-  if(spec===CONSOLE_OPS.journals||spec===CONSOLE_OPS.trial_balance){
+  // Paged reports: a later page names the snapshot and the instant of the first one.
+  if(spec===CONSOLE_OPS.journals||spec===CONSOLE_OPS.trial_balance||spec===CONSOLE_OPS.stock_on_hand||spec===CONSOLE_OPS.stock_valuation){
     const page=(input.page as number|undefined)??0;
     return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
       (input.snapshot===undefined||input.as_of!==undefined);
