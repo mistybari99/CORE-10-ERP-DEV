@@ -189,6 +189,7 @@ const ROLL=new Error('rollback');
 await test('AR-07',async(o,ok)=>{
   const good=rq('INVENTORY',await account('ASSET'),1),bad={...good,role_key:7};
   const u=await nw(()=>w.begin(tx=>tx`SELECT * FROM api.set_account_role(${S('acct')},${A.T}::uuid,${tx.json(good)},${key('u')})`));o.unbound=u.out;ok(u.out===UNBOUND&&empty(u.changed),'an unbound subject: 42501');
+  o.unbound_shape=await refusal(()=>w.begin(tx=>tx`SELECT * FROM api.set_account_role(${S('acct')},${A.T}::uuid,'[]'::jsonb,${key('u')})`));ok(o.unbound_shape===UNBOUND,'also before the shape');
   await grantAt(A,'nob',A.R);await grantAt(A,'nob',BA.scope);
   for(const [k,who,q] of [['no_grant','nob',good],['no_grant_malformed','nob',bad],['unknown_entity','acct',{...good,entity_id:uuid()}],['foreign_entity','acct',{...good,entity_id:EB.E}],['foreign_malformed','acct',{...bad,entity_id:EB.E}]]){
     const x=await nw(()=>set(who,A,q));o[k]=x.out;ok(x.out===AUTH&&effect(x.changed)===NONE,k+': 42501');}
@@ -256,6 +257,12 @@ await test('AR-10',async(o,ok)=>{
   o.context=[await ctx(),await ctx()];ok(o.context.join(' ')==='false,sentinel true,sentinel','the caller\'s tenant context is given back after a change and after a replay');
   const qr=await approved(rq('COST_OF_GOODS',await account('EXPENSE'),0,{business_id:BA.id})),kr=key('race'),call=(who,ik)=>set(who,A,qr,ik).then(v1=>v1.replayed?'replay':'set',e=>fmt(e));
   o.race_key=(await Promise.all([call('acct',kr),call('acct',kr)])).sort();ok(o.race_key.join()==='replay,set','two calls at once with one key: one revision, one replay');
+  // the same with a first account, the second call arriving while the first is still open: it waits for the key and replays
+  {const qf=rq('STOCK_WASTE',await account('EXPENSE',{E:E4.E}),0,{entity_id:E4.E}),kf=key('open');let release,p2;const gate=new Promise(r=>{release=r;});let set1;const isSet=new Promise(r=>{set1=r;});
+    const open=as('acct',async tx=>{const v1=one(await tx`SELECT * FROM api.set_account_role(${S('acct')},${A.T}::uuid,${tx.json(qf)},${kf})`);set1();await gate;return v1.replayed;});
+    try{await Promise.race([isSet,open]);p2=set('acct',A,qf,kf).then(v1=>v1.replayed,e=>fmt(e));
+      o.same_key_waited=await until(async()=>(await admin`SELECT count(*)::int n FROM pg_locks l JOIN pg_stat_activity a ON a.pid=l.pid WHERE l.locktype='advisory' AND NOT l.granted AND a.datname=current_database()`)[0].n===1);}finally{release();}
+    o.same_key_open=[await open,await p2];ok(o.same_key_waited&&o.same_key_open.join()==='false,true','a retry while the first call is still open waits and gets the stored result');}
   const qs=rq('COST_OF_GOODS',qr.account_id,0,{business_id:BA2.id,effective_from:now(DUE)}),two={acct:await approved(qs),acct2:await approved(qs,{who:'acct2'})},call2=(who,ik)=>set(who,A,two[who],ik).then(v1=>v1.replayed?'replay':'set',e=>fmt(e));
   o.race_two=(await Promise.all([call2('acct',key('r')),call2('acct2',key('r'))])).sort();ok(o.race_two.join()==='23514:account_role_revision_conflict,set','two people at once: one revision, the other is told the revision moved');
 });
