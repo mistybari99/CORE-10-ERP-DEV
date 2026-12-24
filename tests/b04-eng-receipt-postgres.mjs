@@ -69,6 +69,7 @@ await test('EG-01',async(o,ok)=>{
     FROM pg_class c WHERE c.oid=${t}::regclass`;o[t]=x;const ord=t==='pur.purchase_order';
     ok(x.rls&&x.ins&&!x.upd&&!x.app&&x.holds===0&&['guard_b04_producer:O','preserve:O'].every(g=>x.trg.includes(g))&&x.pol.every(p=>p.endsWith(':c10_definer:true')),t+': forced row security, producer guard, append-only guard, tenant and live marker in every policy, nothing for the application');
     ok(ord?x.cols?.join()==='state,updated_at,version'&&x.trg.includes('guard_purchase_order_state:O')&&x.pol.some(p=>p.startsWith('c10_definer_update:')):x.cols===null&&x.pol.length===2,t+(ord?': only the state, version and time may be updated, behind their own guard':': no update path at all'));}
+  o.one_note=(await admin`SELECT i.indisunique AND i.indisvalid AND i.indpred IS NULL u, pg_get_indexdef(i.indexrelid,1,true)||','||pg_get_indexdef(i.indexrelid,2,true) c, i.indnkeyatts::int n FROM pg_index i WHERE i.indexrelid='pur.receipt_evidence_one_note'::regclass`)[0];ok(o.one_note?.u===true&&o.one_note.n===2&&o.one_note.c==='tenant_id,evidence_ref','one receipt per note, also below the command');
   o.lots=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='inv.stock_lot'::regclass AND conname='stock_lot_unadmitted'`)[0]?.d;ok(o.lots==='CHECK (false)','lots stay held');
 });
 
@@ -291,6 +292,11 @@ await test('EG-08',async(o,ok)=>{
       VALUES (${uuid()},${A.T},'method_version_ref','moving-average/2',${A.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;more=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pol.registered_definition SET effective_to=now()-interval '1 hour' WHERE id=${MREF}`;noMethod=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   o.methods=[more,noMethod].map(s=>s.slice(0,40)+s.match(/, (\d+) found/)?.[1]);ok([more,noMethod].every(s=>s.startsWith('55000:HELD: RECEIPT_METHOD_HELD'))&&more.includes(' 2 found')&&noMethod.includes(' 0 found'),'two methods or none in force: HELD');
+  const tamper=async f=>{let r;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx);await tx`SET LOCAL session_replication_role=origin`;r=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});return r;};
+  o.untouched=await tamper(async()=>{});ok(o.untouched==='OK','the plan as it is');
+  o.paused_since=await tamper(tx=>tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
+      VALUES (${uuid()},${A.T},${SA.id},1,'PAUSE',clock_timestamp(),'synthetic',${uuid()},${P.owner},${uuid()},clock_timestamp(),${'p-'+uuid().slice(0,8)},${'0'.repeat(64)})`);ok(o.paused_since==='23514:receipt_site_not_active','the shop was open that day and is paused now');
+  o.business_left=await tamper(tx=>tx`UPDATE org.business_entity SET valid_to=now()-interval '1 hour' WHERE tenant_id=${A.T} AND business_id=${BA.id}`);ok(o.business_left==='23514:receipt_site_not_of_order_entity','the business had left the legal entity by that day');
   const px=await order([[I.flour,5,10]],{E:EA2});o.x_role=await withDetail(async()=>receive('head',A,await Q(px,[L(px.l[0],1,{location_id:LX})],{no:{who:'head',s:SX}})));ok(o.x_role.startsWith('55000:HELD: ACCOUNT_ROLE_UNASSIGNED: GOODS_RECEIVED_NOT_INVOICED'),'an entity without the second account: HELD');
   o.other_entity=(await nw(async()=>receive('head',A,await Q(po,[L(po.l[0],1,{location_id:LX})],{no:{who:'head',s:SX}})))).out;ok(o.other_entity==='23514:receipt_site_not_of_order_entity','a shop of another legal entity cannot receive the order');
   const v=await receive('head',A,await Q(await (async()=>{o.p2=await order([[I.flour,5,10]]);return o.p2;})(),[L(o.p2.l[0],2,{location_id:LB2})],{no:{who:'head',s:SB2}}));delete o.p2;
@@ -323,6 +329,10 @@ await test('EG-10',async(o,ok)=>{
   o.grams=await got(await receive('shop',A,await Q(po,[L(po.l[2],'1'),L(po.l[2],'500',{uom_id:U.g})])));ok(o.grams==='1=0.12345,0.5=0.061725','ordered in grams, received in kg');
   o.thirds=await got(await receive('shop',A,await Q(po,[L(po.l[3],'3',{uom_id:U.third}),L(po.l[3],1)])));ok(o.thirds==='1=0.3,1=0.3','thirds of a kilo, three at a time');
   const [{e}]=await admin`SELECT string_agg(trim_scale(num)::text||'/'||trim_scale(den)::text,',') e FROM api._unit_to_base(${A.T}::uuid,${I.flour}::uuid,${U.bag}::uuid,${U.kg}::uuid,now(),now())`;ok(e==='50/1','the item\'s own factor before the general one');
+  const sack=await unit(A.T,'sack','MASS',0),since=[];for(const n of ['30','35']){await conv(sack,U.kg,n,'1',{effective_from:iso(300)});await sleep(500);since.push(iso(-50));}
+  o.newest=await Promise.all(since.map(async t=>(await admin`SELECT trim_scale(num)::text n FROM api._unit_to_base(${A.T}::uuid,${I.salt}::uuid,${sack}::uuid,${U.kg}::uuid,${t}::timestamptz,clock_timestamp())`)[0]?.n));ok(o.newest.join()==='30,35','of two factors the newest of that day');
+  const bags=await order([[I.flour,'2','50',U.bag]]),grams=await order([[I.salt,'500','0.01',U.g]]);await receive('shop',A,await Q(bags,[L(bags.l[0],1,{uom_id:U.bag})]));await receive('shop',A,await Q(grams,[L(grams.l[0],'0.5')]));
+  o.states=[await ostate(bags),await ostate(grams)];ok(o.states.join()==='PART_RECEIVED,RECEIVED','one bag of two is a part, half a kilo of 500 grams is all: the state compares in one unit');
   const early=await admin`SELECT num FROM api._unit_to_base(${A.T}::uuid,${I.flour}::uuid,${U.bag}::uuid,${U.kg}::uuid,now(),${new Date(Date.now()-DAY)})`;ok(early.length===0,'a factor published later is not read');
 });
 
@@ -371,6 +381,13 @@ await test('EG-13',async(o,ok)=>{
   o.one_key=t1.map(t=>t.result_id?'OK':t);ok(t1[0].result_id&&t1[0].result_id===t1[1].result_id&&t1.filter(t=>t.replayed).length===1&&delta(b1,await census())['pur.receipt_evidence']===1,'two calls at once with one key: one receipt');
   const p2=await order([[I.rice,10,10]]),qa=await Q(p2,[L(p2.l[0],6)]),qb=await Q(p2,[L(p2.l[0],6)]),t2=(await both(p2,[()=>receive('shop',A,qa),()=>receive('clerk',A,qb)])).map(t=>t.result_id?'OK':t.slice(0,40)).sort();
   o.two_people=t2;ok(t2[0].startsWith('55000:HELD: RECEIPT_ABOVE_ORDER')&&t2[1]==='OK','two people receive 6 of 10 at once: one is recorded, the other is HELD');
+  // both wait behind the goods, not behind the order: whoever has the order lock has read what stands, the other reads it afterwards
+  const p5=await order([[I.rice,10,10]]),qc=await Q(p5,[L(p5.l[0],6)]),qd=await Q(p5,[L(p5.l[0],6)]),s5=session();let t5;await s5.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`inv.pool:${A.T}:${EA.E}:${BA.id}:${I.rice}:${SA.id}`},0))`;t5=Promise.all([()=>receive('shop',A,qc),()=>receive('clerk',A,qd)].map(value));await sleep(1200);});await s5.end();
+  o.behind_goods=(await t5).map(t=>t.result_id?'OK':t.slice(0,40)).sort();ok(o.behind_goods[0].startsWith('55000:HELD: RECEIPT_ABOVE_ORDER')&&o.behind_goods[1]==='OK','the same when both wait for the goods: still one of the two');
+  const p6=await order([[I.sugar,5,10],[I.rice,5,10]]),qe=await Q(p6,[L(p6.l[0],1),L(p6.l[1],1)]);
+  // the settings of every item are held before any stock: whoever changes a setting never waits for someone who waits for them
+  {const s=session(),z=session();let f,free;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`mdm.business_item_profile:${A.T}:${BA.id}:`+[I.sugar,I.rice].sort()[1]},0))`;f=value(()=>receive('shop',A,qe));await sleep(1200);
+    free=await z.begin(async t=>(await t`SELECT pg_try_advisory_xact_lock(hashtextextended(${`inv.pool:${A.T}:${EA.E}:${BA.id}:`+[I.sugar,I.rice].sort()[0]+':'+SA.id},0)) l`)[0].l);});await s.end();await z.end();o.settings_first=[free,(await f).result_id?'OK':await f];ok(o.settings_first.join()==='true,OK','while one item\'s setting is being changed, no stock is locked yet; then it goes through');}
   const p3=await order([[I.sugar,40,10],[I.rice,40,10]]),p4=await order([[I.rice,40,10],[I.sugar,40,10]]),qs=[];for(let i=0;i<4;i++){qs.push(await Q(p3,[L(p3.l[0],1),L(p3.l[1],1)]));qs.push(await Q(p4,[L(p4.l[0],1),L(p4.l[1],1)]));}
   const t3=await Promise.all(qs.map((q,i)=>value(()=>receive(i%2?'shop':'clerk',A,q))));o.crossing=t3.map(t=>t.result_id?'OK':t);ok(t3.every(t=>t.result_id),'eight receipts of two orders with the same goods in crossing order: no deadlock, all recorded');
 });
