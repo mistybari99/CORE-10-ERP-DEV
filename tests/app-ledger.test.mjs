@@ -272,6 +272,83 @@ async function exercise(socketDir,database) {
       }
       assert.equal(codes.size,0);
     }
+    // Names keep their meaning (C10-REVIEW on #409). 'Account N' is the place in the whole chart and 'Journal N' the place among all journals
+    // of the business, both in the order they were written: the same in every period, at every site and after every new posting.
+    const chart=await admin`SELECT id,account_code AS code,row_number() OVER (ORDER BY created_at,id)::int AS n FROM fin.account WHERE tenant_id=${A.T} AND entity_id=${entity}`;
+    const masked=id=>'Account '+chart.find(a=>a.id===id).n;
+    const early=await call('maker','journals',{...input,as_of});
+    const late=await call('maker','journals',{business_id:business,from_at:asOf});
+    assert.deepEqual([...new Set(early.body.rows.map(r=>r.account_label))].sort(),[masked(dr),masked(cr)].sort());
+    assert.deepEqual(late.body.rows,[]);
+    const [{id:dashed}]=await admin`SELECT api._publish_synthetic_account(${A.T},${entity},'1000-02','ASSET',null) AS id`;
+    const [{id:underscored}]=await admin`SELECT api._publish_synthetic_account(${A.T},${entity},'cash_box','ASSET',null) AS id`;
+    const named=await instant();
+    const write=async(entity_id,site_id,slot,debit,credit)=>(await admin`SELECT api._post_native_journal(${A.T},${entity_id},${occurrence},'Synthetic',${slot},${policy},now(),
+      ${admin.json([['DEBIT',debit],['CREDIT',credit]].map(([side,account_id])=>({side,account_id,business_id:business,site_id,transaction_amount:'3',currency:'USD',fx_rate:'2'})))}) AS id`)[0].id;
+    const labelled=await write(entity,second,'names.1',dashed,underscored);
+    const one=await call('maker','journals',{business_id:business,from_at:named});
+    assert.deepEqual(one.body.rows.map(r=>r.account_label),['1000-02','Account '+(chart.length+2)]);
+    assert.ok(one.body.rows.every(r=>r.entity_label==='Synthetic legal name'));
+    const numberOf=async id=>'Journal '+(await admin`SELECT n FROM (SELECT j.id,row_number() OVER (ORDER BY j.created_at,j.id)::int AS n FROM fin.journal j WHERE j.tenant_id=${A.T}) x WHERE id=${id}`)[0].n;
+    assert.equal(one.body.rows[0].document_label,await numberOf(labelled));
+    // The same journal through a site and a longer period, and again after a newer posting, keeps its name.
+    await write(entity,first,'names.2',dashed,underscored);
+    for(const query of [{business_id:business,from_at:named},{business_id:business,site_id:second,from_at:named},{business_id:business,site_id:second,from_at:asOf}])
+      assert.equal((await call('maker','journals',query)).body.rows.filter(r=>r.document_label===one.body.rows[0].document_label).length,2);
+    assert.equal(linked.body.rows[2].document_label,await numberOf(original));
+    assert.equal(linked.body.rows[0].document_label,await numberOf(reversal));
+
+    // The staff rule (R-08). PostJournal is HELD, so no staff member can open this read today; promoted in this throwaway database only
+    // (112), a grant opens exactly the scope it was given at: a business grant the business, a site grant the site, neither the other.
+    const [{m:heldAt}]=await admin`SELECT handler_migration AS m FROM iam.grantable_action WHERE action_key='PostJournal'`;
+    await admin`SELECT iam._promote_grantable_action('PostJournal','post_journal',${heldAt},'117')`;
+    const [{id:businessScope}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND business_id=${business} AND scope_kind='BUSINESS'`;
+    const grantAt=scope=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      VALUES (gen_random_uuid(),${A.T},1,${A.vf},${A.vf},${A.m.staff},'PostJournal',${scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
+    const whole={business_id:business,from_at:named}, part={...whole,site_id:first};
+    const staffAt=async(query,scope_id)=>(await call('staff','journals',query,{scope_id}));
+    assert.equal((await staffAt(whole,businessScope)).status,403);
+    await grantAt(businessScope);
+    assert.deepEqual((await staffAt(whole,businessScope)).body.rows,(await call('maker','journals',whole)).body.rows);
+    assert.equal((await staffAt(part,businessScope)).status,403);
+    assert.equal((await staffAt(part,leaf)).status,403);
+    assert.equal((await staffAt(whole,A.R)).status,403);
+    await grantAt(leaf);
+    assert.deepEqual((await staffAt(part,leaf)).body.rows,(await call('maker','journals',part)).body.rows);
+    assert.equal((await staffAt(whole,leaf)).status,403);
+    assert.equal((await staffAt({...whole,site_id:second},leaf)).status,403);
+
+    // A business moved to a second legal entity. No product command can do that yet, so the link and the entity are direct synthetic rows.
+    // The Owner still reads both books at every scope, and the entity's name tells two equal account codes apart. Staff keep their entity.
+    const later=(await admin`SELECT gen_random_uuid() AS id`)[0].id;
+    await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
+      VALUES (${later},${A.T},1,now(),now(),'Second legal name',NULL,'BDT','ACTIVE','legal-second','BD',${A.vf})`;
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`UPDATE org.business_entity SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND business_id=${business}`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
+        VALUES (gen_random_uuid(),${A.T},1,now(),now(),${business},${later},clock_timestamp(),NULL)`;});
+    await fixture.period(later,'2020-01-01','2035-12-31');
+    const [{id:sameCode}]=await admin`SELECT api._publish_synthetic_account(${A.T},${later},'1000-02','ASSET',null) AS id`;
+    const [{id:counter}]=await admin`SELECT api._publish_synthetic_account(${A.T},${later},'2000','LIABILITY',null) AS id`;
+    await write(later,first,'names.3',sameCode,counter);
+    for(const scope_id of [A.R,businessScope,leaf]){
+      const both=await call('maker','trial_balance',part,{scope_id});
+      assert.equal(both.status,200,JSON.stringify(both.body));
+      assert.deepEqual(both.body.rows.filter(r=>r.account_label==='1000-02').map(r=>r.entity_label).sort(),['Second legal name','Synthetic legal name']);
+    }
+    assert.ok((await staffAt(part,leaf)).body.rows.every(r=>r.entity_label==='Synthetic legal name'));
+
+    // Without a live synthetic marker every row is hidden: the read says HELD, never 'no postings, complete'. A stranger is still refused first.
+    await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
+    try{
+      for(const op of ['journals','trial_balance']){
+        const dead=await call('maker',op,input);
+        assert.equal(dead.status,409,JSON.stringify(dead.body));
+        assert.equal(dead.body.reason,'SYNTHETIC_CONTEXT_REQUIRED');
+        assert.equal((await call('outsider',op,input)).status,403);
+      }
+    }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
+    assert.equal((await call('maker','journals',input)).status,200);
     console.log(JSON.stringify({ledger:'pass',periodLines:identities.size,journalLines:6,siteLines:4,siteAccounts:2}));
   } finally { await w.end(); await admin.end(); }
 }
@@ -322,7 +399,8 @@ with sync_playwright() as pw:
         expect(page.locator('.ap-company')).to_contain_text('চালু')
         numbers=page.locator('.ap-report-row .ap-balances strong').all_inner_texts()
         normalized=[n.translate(str.maketrans('০১২৩৪৫৬৭৮৯','0123456789')).replace(',','').replace('৳','').strip() for n in numbers]
-        assert normalized.count(amount)==2, normalized
+        # the screens drop padding zeros after the second decimal; every real decimal stays (C10-SCREENS, #411)
+        assert [n.rstrip('0') for n in normalized].count(amount.rstrip('0'))==2, normalized
     browser.close()
 `],{stdio:['pipe','inherit','inherit']});
     const done=new Promise((resolve,reject)=>{
