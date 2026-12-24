@@ -15,24 +15,34 @@
 --     business is HELD (55000 COST_SCOPE_CHANGE_HELD, re-entry the revaluation card K-141). C-311 stays K-1 HELD: nothing is promoted here.
 --   * The engine's pool is (tenant, entity, business, item), and with the setting ON that and the site: quantity, value, average, the
 --     one-inventory-account rule, the back-dating rule and the lock. The scope is read from the LATEST revision of the profile: it cannot
---     change once a movement exists, so every movement and every reversal of a pool reads the same one.
+--     change once a movement exists, so every movement and every reversal of a pool reads the same one. Disclosed: the scope of the latest
+--     revision counts from the first movement on, also when that revision's effective_from is still ahead (the other settings wait for it).
 --   * Locks: the profile lock of (tenant, business, item) in SHARE mode, then the pool lock, always in that order; C-311 takes the same
 --     profile lock exclusively (115). A change of the setting and the first movement of the item can therefore never both pass. A caller that
---     locks pools itself (the opening posting) takes the profile locks first too.
+--     locks pools itself (the opening posting) takes the profile locks first too. The caller's rule of 116 gets the site: more than one
+--     movement in one transaction is ordered by (entity, business, item, SITE), then slot. With the setting ON two documents that move one
+--     item at two sites in opposite order would otherwise deadlock (40P01, everything rolled back).
 -- 2. K-143 (a), the request digest: inv.movement.request_digest is the digest of the canonical request as it was entered (decimals trimmed,
 --     uuids and instants normalized, the policy version, or the original for a reversal). A retry is that same request, or it is refused 23505;
 --     nothing is converted or derived again. This replaces the 116 comparison, which read the unit conversions again and could refuse a true
 --     retry, or take a changed quantity for the replay, when a conversion was being published at that moment or the clock had stepped back.
 --     The same amount written in another unit (1000 g for 1 kg) is another request.
--- 3. A stock movement and its journal are one thing: only the stock engine may post in, or reverse, a journal slot 'inv.movement:...'. The
---     journal engine refuses anybody else 23514 (journal_slot_of_stock_movement, journal_reversal_of_stock_movement). Before, a writer could
---     reverse the journal alone: the units stayed, the inventory account went to zero, and the movement could never be reversed again.
--- 4. A movement dated by mistake into a later period no longer holds the pool once it is reversed: a reversed movement and its reversal
---     moved nothing together and no longer count as the pool's latest business date. How far ahead a movement may be dated is a rule of each
---     command (the opening posting is dated in the past by 106; E4 and later refuse a date after now).
+-- 3. A stock movement and its journal are one thing. The journal engine takes a slot 'inv.movement:<slot>' only for a movement that exists with
+--     that occurrence, slot and title entity (23514 journal_slot_of_stock_movement), and reverses the journal of a movement only into such a
+--     slot (23514 journal_reversal_of_stock_movement). The stock engine writes the movement first and its journal in the same call, so every
+--     movement already has its one journal and nobody else can add one or reverse one alone. The rule reads the data, not a session setting,
+--     which any session could set. Before, a writer could reverse the journal alone: the units stayed, the inventory account went to zero,
+--     and the movement could never be reversed again.
+-- 4. A movement dated by mistake into a later period no longer holds the pool once it is reversed INSIDE that period: the two moved nothing
+--     together in any period, so they no longer count as the pool's latest business date. A pair whose two dates stand in different periods
+--     still counts: each period's end carries one half of it. (Counted out, an issue of this month reversed next month would let this month
+--     issue the same units again and end below zero.) How far ahead a movement may be dated is a rule of each command (the opening posting is
+--     dated in the past by 106; E4 and later refuse a date after now).
 -- 5. The method version: a pool starts, and starts again once it is empty, on a version in force. While it holds units it goes on with its own
 --     version, also after that version's end: the rule that valued the units does not change, and stock never gets stuck. Another version on a
---     pool that holds units stays HELD (STOCK_METHOD_CHANGE_HELD, revaluation, K-141).
+--     pool that holds units stays HELD (STOCK_METHOD_CHANGE_HELD, revaluation, K-141). Disclosed: a reversal carries its original's version,
+--     so the reversal of an issue into an emptied pool brings the units back under the old version, ended or not, and the pool goes on with
+--     that one until it is empty again.
 -- Unchanged: signature, request and result of both engines, every other rule of 113 and 116, all holds. No public command, no K-1 / K-5 row, no
 -- foreign key. inv.movement gets one column beyond the Master's list (as 113 did on fin.journal_line): b04/design/S4.json follows (L0).
 -- Helpers (private, the definer only): api._stock_pool_site(tenant, business, item, site) = the site when the cost is per site, else NULL;
@@ -310,7 +320,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN
         RAISE EXCEPTION 'HELD: tenant unknown or not ACTIVE' USING ERRCODE='55000'; END IF;
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
-    -- lock order, always: the effect slot, then the valuation pool
+    -- lock order, always: the effect slot, then the item's profile (shared), then the valuation pool
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.movement:'||p_tenant::text||':'||p_occurrence::text||':'||p_slot, 0));
 
     -- ---------------------------------------------------------- idempotent replay on the effect slot, before any master-data check
@@ -410,8 +420,9 @@ BEGIN
      WHERE a.tenant_id = p_tenant AND a.location_id = loc AND a.title_entity_id = ent AND a.external_owner_party_id IS NULL AND a.item_id = itm
        AND a.variant_id IS NULL AND a.lot_id IS NULL AND a.status = 'AVAILABLE' AND a.custodian_ref_kind = 'org.location' AND a.custodian_ref = loc;
     -- quantity and value of the pool, and the quantity at this location, in one read over the movements of those accounts only. last_at, the
-    -- latest business date the pool holds, leaves out a movement that was reversed and its reversal: together they moved nothing, so a
-    -- movement dated by mistake into a later period no longer holds the pool once it is reversed
+    -- latest business date the pool holds, leaves out a movement and its reversal when both stand in one fiscal period: together they moved
+    -- nothing in any period, so a movement dated by mistake into a later period no longer holds the pool once it is reversed there. A pair
+    -- across two periods counts: each period's end carries one half of it
     WITH mv AS (SELECT i.id, i.qty, i.occurred_at, i.created_at, i.original_movement_id, i.to_account_id AS account_id, true AS inbound
                   FROM inv.movement i WHERE i.tenant_id = p_tenant AND i.to_account_id = ANY (accts)
                 UNION ALL
@@ -419,12 +430,16 @@ BEGIN
                   FROM inv.movement o WHERE o.tenant_id = p_tenant AND o.from_account_id = ANY (accts))
     SELECT count(*), count(c.id), coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END), 0),
            coalesce(sum(CASE WHEN m.inbound THEN c.base_value ELSE -c.base_value END), 0),
-           max(m.occurred_at) FILTER (WHERE m.original_movement_id IS NULL AND rv.id IS NULL),
+           max(m.occurred_at) FILTER (WHERE coalesce(rv.id, og.id) IS NULL OR NOT EXISTS (
+               SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ent
+                  AND (m.occurred_at AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on
+                  AND (coalesce(rv.occurred_at, og.occurred_at) AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on)),
            coalesce(sum(CASE WHEN m.inbound THEN m.qty ELSE -m.qty END) FILTER (WHERE m.account_id = acct), 0),
            (array_agg(m.id ORDER BY m.created_at DESC))[1], max(m.created_at), (array_agg(c.method_version_ref ORDER BY m.created_at DESC))[1]
       INTO n_mv, n_cl, oh_q, oh_v, last_at, at_q, last_mv, last_mvat, pool_mref
       FROM mv m
       LEFT JOIN mv rv ON rv.original_movement_id = m.id
+      LEFT JOIN mv og ON og.id = m.original_movement_id
       LEFT JOIN fin.cost_layer c ON c.tenant_id = p_tenant AND c.movement_id = m.id;
     -- the movement's own time, always after the pool's latest movement (also when the server clock steps back): created_at is the valuation order
     at := greatest(clock_timestamp(), last_mvat + interval '1 microsecond');
@@ -516,8 +531,9 @@ BEGIN
               p_original_movement,p_occurred_at,digest);
     INSERT INTO fin.cost_layer (id,tenant_id,version,created_at,updated_at,entity_id,movement_id,qty,base_value,method_version_ref)
       VALUES (lid,p_tenant,1,at,at,ent,mid,qs,val,mref);
+    PERFORM set_config('c10.e2_stock_engine', coalesce(flag0, ''), true);
 
-    -- the engine flag stays on for the journal: only under it may a journal stand in, or reverse, the slot of a stock movement
+    -- after the movement: the journal engine takes the slot of a stock movement only for a movement that is there
     IF p_original_movement IS NOT NULL THEN
         jid := api._post_native_journal(p_tenant, ent, p_occurrence, 'FIN_JOURNAL', 'inv.movement:'||p_slot, p_policy_version, p_occurred_at,
                                         NULL, ojid);
@@ -529,7 +545,6 @@ BEGIN
                    jsonb_build_object('account_id', CASE WHEN dir = 'RECEIPT' THEN off_acct ELSE inv_acct END, 'business_id', biz, 'site_id', siteid,
                                       'side', 'CREDIT', 'transaction_amount', trim_scale(val)::text, 'currency', cur, 'fx_rate', '1')), NULL);
     END IF;
-    PERFORM set_config('c10.e2_stock_engine', coalesce(flag0, ''), true);
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN jsonb_build_object('movement_id', mid, 'journal_id', jid, 'cost_layer_id', lid, 'stock_account_id', acct, 'qty', trim_scale(qs)::text,
                               'stock_uom_id', uom, 'value', trim_scale(val)::text, 'replayed', false);
@@ -542,7 +557,7 @@ RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.e1_native_journal', true);
         mk uuid; jid uuid := gen_random_uuid(); pid uuid; at timestamptz; lines jsonb; l jsonb; n int := 0; digest text; old record;
-        amt numeric; fx numeric; base numeric; stock boolean := coalesce(current_setting('c10.e2_stock_engine', true), '') = '1';
+        amt numeric; fx numeric; base numeric; slotted boolean := starts_with(p_effect_slot, 'inv.movement:');
 BEGIN
     IF p_tenant IS NULL OR p_entity IS NULL OR p_occurrence IS NULL OR p_policy_version IS NULL OR p_posted_at IS NULL OR NOT isfinite(p_posted_at)
        OR p_effect_kind IS NULL OR p_effect_kind COLLATE "C" !~ '^[A-Za-z0-9_.:/-]{1,160}$'
@@ -557,8 +572,6 @@ BEGIN
             USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN
         RAISE EXCEPTION 'HELD: tenant unknown or not ACTIVE' USING ERRCODE='55000'; END IF;
-    -- the journal of a stock movement is written and reversed only with the movement, by the stock engine: never the books alone
-    IF starts_with(p_effect_slot, 'inv.movement:') AND NOT stock THEN RAISE EXCEPTION 'journal_slot_of_stock_movement' USING ERRCODE='23514'; END IF;
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
     PERFORM pg_advisory_xact_lock(hashtextextended('fin.journal:'||p_tenant::text||':'||p_entity::text||':'||p_occurrence::text||':'
                                                    ||p_effect_kind||':'||p_effect_slot, 0));
@@ -567,7 +580,7 @@ BEGIN
     IF p_original_journal IS NOT NULL THEN
         SELECT o.entity_id, o.effect_slot INTO old FROM fin.journal o WHERE o.tenant_id = p_tenant AND o.id = p_original_journal;
         IF NOT FOUND THEN RAISE EXCEPTION 'journal_reversal_original_unknown' USING ERRCODE='23503'; END IF;
-        IF starts_with(old.effect_slot, 'inv.movement:') AND NOT stock THEN RAISE EXCEPTION 'journal_reversal_of_stock_movement' USING ERRCODE='23514'; END IF;
+        IF starts_with(old.effect_slot, 'inv.movement:') AND NOT slotted THEN RAISE EXCEPTION 'journal_reversal_of_stock_movement' USING ERRCODE='23514'; END IF;
         SELECT jsonb_agg(jsonb_build_object('account_id', x.account_id, 'business_id', x.business_id, 'site_id', x.site_id,
                          'side', CASE WHEN x.debit_base > 0 THEN 'CREDIT' ELSE 'DEBIT' END, 'transaction_amount', trim_scale(x.transaction_amount)::text,
                          'currency', x.currency, 'fx_rate', trim_scale(x.fx_rate)::text) ORDER BY x.line_no)
@@ -615,6 +628,14 @@ BEGIN
                              original_journal_id,posted_at,posting_basis_digest,posting_route,posting_basis_request_id,review_id,synthetic_marker_id)
       VALUES (jid,p_tenant,1,at,at,p_entity,pid,p_occurrence,p_effect_kind,p_effect_slot,p_policy_version,
               p_original_journal,p_posted_at,digest,'SUBLEDGER',NULL,NULL,mk);
+    -- the journal of a stock movement is written and reversed only with the movement: its slot belongs to a movement that exists. The stock
+    -- engine writes the movement and, in the same call, this one journal, so nobody else ever finds a movement whose slot is still free.
+    -- Read after the insert, because the row policy of inv.movement (116) shows a movement only with its journal
+    IF slotted AND (p_effect_kind <> 'FIN_JOURNAL' OR NOT EXISTS (
+           SELECT FROM inv.movement m JOIN inv.stock_account a ON a.tenant_id = m.tenant_id AND a.id = coalesce(m.to_account_id, m.from_account_id)
+            WHERE m.tenant_id = p_tenant AND m.occurrence_id = p_occurrence AND 'inv.movement:'||m.movement_slot = p_effect_slot
+              AND a.title_entity_id = p_entity)) THEN
+        RAISE EXCEPTION 'journal_slot_of_stock_movement' USING ERRCODE='23514'; END IF;
     FOR l IN SELECT e FROM jsonb_array_elements(lines) e LOOP
         n := n + 1;
         amt := (l->>'transaction_amount')::numeric; fx := (l->>'fx_rate')::numeric; base := round(amt * fx, 8);
