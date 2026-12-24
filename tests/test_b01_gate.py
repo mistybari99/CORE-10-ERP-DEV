@@ -1,10 +1,11 @@
 """b01.yml release gate as parallel parts (H-4.1, H-10.3; Owner yes 2026-12-18 10:21, REPO-READY).
 
-The full PostgreSQL suite runs as the parts of tools/ci_part.py (the #93 pilot design) next to one job that runs everything else
-b01 checks. One final job, 'gate', joins the parts with tools/ci_shards.py (strict b02_gates validator) and must pass too;
-the old single job 'verify' keeps running beside it, unchanged and still required (control N-078 M1): its
-failure fails the run, and its time limit (60 minutes since Train A #195) still cancels the run (run 50236795257, at the earlier 45). These tests prove that no check is lost:
-every step of 'verify' is present, byte for byte, on the required path, and the required path cannot pass with a part missing.
+The full PostgreSQL suite runs as the parts of tools/ci_part.py (the #93 pilot design) next to one job, 'rest',
+that runs everything else b01 checks. One final job, 'gate', joins the parts with tools/ci_shards.py (strict b02_gates validator).
+E-131 (Owner yes 2026-12-24): 'gate' replaces the former single job 'verify', which ran the same checks a second time, and a short job
+'preflight' repeats the quick checks first. These tests prove that no check is lost: every step of the former 'verify' is written out
+below and must stand in 'rest' whole and in order, tools/verify.py is expanded command by command, and the required path cannot pass
+with a part, 'rest' or 'preflight' missing.
 Stdlib plus PyYAML, installed by hash from tools/ci_requirements.txt.
 """
 from pathlib import Path
@@ -15,6 +16,57 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github' / 'workflows' / 'b01.yml'
+
+
+# The steps of the former job 'verify' after the candidate tree check, except 'Verify B02 (tools/verify.py)', exactly as canonical 24fd01f ran
+# them. A deliberate change of such a step changes this list in the same commit, in plain sight.
+FORMER_VERIFY_STEPS = [
+    {'name': 'Lane rules for pattern-admitted files (card U4',
+     'run': (
+         'python3 -m unittest tests.test_ci_lanes\n'
+         'python3 tools/ci_lanes.py "$PRODUCT_SHA"\n')},
+    {'name': 'Install pinned CI toolchain',
+     'run': 'bash .github/ci/b01-tools.sh'},
+    {'name': 'Preload immutable test images on this VM',
+     'run': (
+         'for image in \\\n'
+         '  postgres@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 \\\n'
+         '  supabase/gotrue@sha256:85c8323c05854ba911a8b2968c513e7e1b4cf7ebf75a30124ae923e7127cf01f \\\n'
+         '  node@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 \\\n'
+         '  ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 \\\n'
+         '  supabase/postgres@sha256:1fe65f6411963e7aee04b9bbf4dbec784879cf179e447ca54b040454bb01e6a7\n'
+         'do\n'
+         '  docker --host=unix:///var/run/docker.sock pull "$image"\n'
+         '  docker --host=unix:///var/run/docker.sock image inspect --format \'{{json .RepoDigests}}\' "$image"\n'
+         'done\n'
+         'docker --host=unix:///var/run/docker.sock version\n')},
+    {'name': 'Install pinned development tools',
+     'run': 'npm ci --ignore-scripts --no-audit --no-fund'},
+    {'name': 'Package gate self-test and B02 exit / B03 admission / B03 exit report (tools/package_gate.py; a check only, admits nothing)',
+     'run': (
+         'python3 tools/package_gate.py self-test\n'
+         'python3 tools/package_gate.py show B02:exit B03:admission B03:exit B04:admission\n')},
+    {'name': 'B03 exit record gate (Owner instruction 2026-12-11 step 1; fails while package_gate.exit of governance/B03.json is incomplete; records only, admits nothing)',
+     'run': 'python3 tools/package_gate.py exit B03 > /dev/null'},
+    {'name': 'B03 exit scoped proofs (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1; records only, admits nothing)',
+     'run': 'python3 -m unittest tests.test_b03_exit_record'},
+    {'name': 'B04 admission gate and record proofs (MC04 final ruling CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 section 4; records only, admits nothing)',
+     'run': (
+         'python3 tools/package_gate.py admission B04 > /dev/null\n'
+         'python3 -m unittest tests.test_b04_admission_record\n')},
+    {'name': 'Build and typecheck the Worker adapter (no credentials; dry run only)',
+     'working-directory': 'deploy/worker',
+     'run': (
+         'npm ci --ignore-scripts --no-audit --no-fund\n'
+         'chmod +x node_modules/@cloudflare/workerd-linux-64/bin/workerd\n'
+         'node build-assets.mjs\n'
+         '../../node_modules/.bin/tsc -p tsconfig.json\n'
+         'npx wrangler deploy --dry-run --outdir dist\n')},
+    {'name': 'Release tooling self-test (batch renderer, Protected DEV deploy and database workflows; no credentials)',
+     'run': 'python3 -m unittest deploy/release_tooling_test.py'},
+    {'name': 'Supabase release rehearsal and Worker equivalence (deploy/release-check.py)',
+     'run': 'python3 deploy/release-check.py'},
+]
 
 
 def load():
@@ -37,21 +89,35 @@ class B01GateTest(unittest.TestCase):
         self.jobs = self.wf['jobs']
 
     def test_jobs_present(self):
-        self.assertEqual(set(self.jobs), {'verify', 'part', 'rest', 'gate'})
+        self.assertEqual(set(self.jobs), {'preflight', 'part', 'rest', 'gate'})
 
-    def test_old_verify_runs_and_stays_required(self):
-        # Control N-078 M1: no continue-on-error, so a failed or timed-out verify can never conclude the run as success.
-        verify = self.jobs['verify']
-        self.assertNotIn('continue-on-error', verify)
-        for step in steps(verify):
-            self.assertNotIn('continue-on-error', step, step.get('name'))
-        self.assertNotIn('needs', verify)
-        self.assertNotIn('if', verify)
-        # It still runs the full suite exactly as before.
-        self.assertIn('python3 tools/verify.py', runs(verify))
+    def test_preflight_only_repeats_checks_of_rest(self):
+        # E-131: it may stop a run early; it may not be the only place of a check.
+        pre, rest = steps(self.jobs['preflight']), steps(self.jobs['rest'])
+        for step in pre[:-1]:
+            self.assertIn(step, rest, step['name'])
+        have = '\n'.join(runs(self.jobs['rest'])).splitlines()
+        for line in pre[-1]['run'].splitlines():
+            self.assertIn(line, have, line)
+        self.assertEqual(set(pre[-1]), {'name', 'run'})
+        self.assertNotIn('needs', self.jobs['preflight'])
+        self.assertNotIn('if', self.jobs['preflight'])
+        for name in ('part', 'rest'):
+            self.assertEqual(self.jobs[name]['needs'], 'preflight')
+            self.assertNotIn('if', self.jobs[name])
+
+    def test_a_dispatch_run_is_never_cancelled(self):
+        self.assertEqual(self.wf['concurrency'], {'group': 'b01-${{ github.event.pull_request.number || github.run_id }}',
+                                                  'cancel-in-progress': "${{ github.event_name == 'pull_request' }}"})
+        for name, job in self.jobs.items():
+            self.assertNotIn('concurrency', job, name)
+
+    def test_shard_pilot_runs_by_hand_only(self):
+        pilot = yaml.safe_load((WORKFLOW.parent / 'b01-shard-pilot.yml').read_text())
+        self.assertEqual(set(pilot.get(True, pilot.get('on'))), {'workflow_dispatch'})
 
     def test_required_path_has_no_escape(self):
-        for name in ('part', 'rest', 'gate'):
+        for name in ('preflight', 'part', 'rest', 'gate'):
             job = self.jobs[name]
             self.assertNotIn('continue-on-error', job, name)
             for step in steps(job):
@@ -70,41 +136,33 @@ class B01GateTest(unittest.TestCase):
 
     def test_gate_joins_every_part_and_requires_success(self):
         gate = self.jobs['gate']
-        self.assertEqual(sorted(gate['needs']), ['part', 'rest'])
+        self.assertEqual(sorted(gate['needs']), ['part', 'preflight', 'rest'])
         self.assertEqual(gate.get('if'), 'always()')
         body = '\n'.join(runs(gate))
         self.assertIn('python3 tools/ci_shards.py join parts', body)
         self.assertIn('test "$REST_RESULT" = success', body)
         self.assertIn('test "$PART_RESULT" = success', body)
+        self.assertIn('test "$PREFLIGHT_RESULT" = success', body)
         self.assertIn('python3 -m unittest tests.test_ci_shards', body)
         env = {}
         for step in steps(gate):
             env.update(step.get('env', {}))
         self.assertEqual(env.get('PART_RESULT'), '${{ needs.part.result }}')
         self.assertEqual(env.get('REST_RESULT'), '${{ needs.rest.result }}')
+        self.assertEqual(env.get('PREFLIGHT_RESULT'), '${{ needs.preflight.result }}')
 
     def test_safety_time_limits(self):
         for name, job in self.jobs.items():
             limit = job.get('timeout-minutes')
             self.assertIsInstance(limit, int, name)
-            # verify keeps canonical's own limit, pinned exactly (Train A #195: 45 -> 60, a time bound only); every new job stays at 45 or less
-            self.assertLessEqual(limit, 60 if name == 'verify' else 45, name)
-        self.assertEqual(self.jobs['verify']['timeout-minutes'], 60)
+            self.assertLessEqual(limit, 45, name)
         # Each part has headroom: the largest part took 925 s in the pilot (PR #93) and 992 s with every suite through migration 112
         # (part core, run 50755148137); 45 minutes is the safety limit.
         self.assertEqual(self.jobs['part']['timeout-minutes'], 45)
 
     def test_every_verify_check_is_on_the_required_path(self):
-        verify = self.jobs['verify']
-        required = runs(self.jobs['part']) + runs(self.jobs['rest']) + runs(self.jobs['gate'])
-        joined = '\n'.join(required)
-        for step in steps(verify):
-            run = step.get('run')
-            if run is None:
-                continue
-            if run.strip() == 'python3 tools/verify.py':
-                continue  # expanded below, command by command
-            self.assertIn(run, required, f'verify step missing from the required path: {step.get("name")}')
+        joined = '\n'.join(runs(self.jobs['part']) + runs(self.jobs['rest']) + runs(self.jobs['gate']))
+        self.assertNotIn('python3 tools/verify.py\n', joined + '\n')   # expanded here, command by command
         # tools/verify.py, command by command: the PostgreSQL suite runs in the parts (joined and validated by the gate); every
         # other command runs in 'rest' together with verify.py's pinned toolchain check.
         source = (ROOT / 'tools' / 'verify.py').read_text()
@@ -124,25 +182,24 @@ class B01GateTest(unittest.TestCase):
         self.assertIn('python3 -m unittest tests.test_b02_gates', rest)
 
     def test_rest_holds_every_other_verify_step_whole(self):
-        # review of PR #98 (SHOULD 3): not only the run text. Every verify step except the tools/verify.py one is in 'rest' as the
+        # review of PR #98 (SHOULD 3): not only the run text. Every former verify step except the tools/verify.py one is in 'rest' as the
         # identical whole step (name, env, working-directory, shell, run), in the same order.
-        verify = [s for s in steps(self.jobs['verify']) if s.get('run') != 'python3 tools/verify.py']
-        names = {s['name'] for s in verify}
-        rest = [s for s in steps(self.jobs['rest']) if s.get('name') in names]
-        self.assertEqual(rest, verify)
+        names = {s['name'] for s in FORMER_VERIFY_STEPS}
+        self.assertEqual(len(names), 11)
+        self.assertEqual([s for s in steps(self.jobs['rest']) if s.get('name') in names], FORMER_VERIFY_STEPS)
 
-    def test_candidate_tree_check_is_identical_in_rest(self):
+    def test_candidate_tree_check_is_identical_in_preflight_and_rest(self):
         def find(job):
             found = [s for s in steps(job) if s.get('name') == 'Confirm independently tested candidate tree']
             self.assertEqual(len(found), 1)
             return found[0]
-        self.assertEqual(find(self.jobs['verify']), find(self.jobs['rest']))
+        self.assertEqual(find(self.jobs['preflight']), find(self.jobs['rest']))
 
-    def test_rest_has_the_job_environment_of_verify(self):
+    def test_the_candidate_tree_check_sees_its_job_environment(self):
         # PR #98 run 50229785327: 'rest' copied verify's steps but not its job-level env, so the candidate-tree step read an empty
-        # PRODUCT_SHA and failed. The copied steps must see the same job environment.
-        self.assertEqual(self.jobs['rest'].get('env'), self.jobs['verify'].get('env'))
-        self.assertTrue(self.jobs['verify'].get('env', {}).get('PRODUCT_SHA'))
+        # PRODUCT_SHA and failed. Both jobs that run it carry the same job environment.
+        for name in ('preflight', 'rest'):
+            self.assertEqual(self.jobs[name].get('env'), {'PRODUCT_SHA': '8ab15779081a588b05016a25bb5cc4ee775e15d6'}, name)
 
     def test_gate_shape_runs_with_a_hash_pinned_parser(self):
         # PR #98 run 50230344116: the runner's Python has no PyYAML, so this module could not even be imported there. 'rest'
@@ -167,7 +224,7 @@ class B01GateTest(unittest.TestCase):
             found = [s for s in steps(job) if s.get('name') == 'Check trigger and runner identity']
             self.assertEqual(len(found), 1)
             return found[0]
-        first = find(self.jobs['verify'])
+        first = find(self.jobs['preflight'])
         for name in ('part', 'rest', 'gate'):
             self.assertEqual(find(self.jobs[name]), first, name)
 
@@ -182,7 +239,7 @@ class B01GateTest(unittest.TestCase):
             self.assertNotIn('secrets', yaml.safe_dump(job))
 
     def test_every_job_checks_out_and_tests_the_head_itself(self):
-        for name in ('part', 'rest', 'gate'):
+        for name in ('preflight', 'part', 'rest', 'gate'):
             names = [s.get('name') for s in steps(self.jobs[name])]
             self.assertIn('Check out the commit under test', names, name)
             self.assertTrue(any(n in ('Confirm independently tested candidate tree', 'Test the head itself (for a pull request, the merge commit must carry the head\'s tree)') for n in names), name)
