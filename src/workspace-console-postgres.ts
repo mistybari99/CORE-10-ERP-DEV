@@ -147,6 +147,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   // C-301 / C-299 (#270, #280): the caller's evidence intents and the registered evidence of the two admitted 105 pairs; metadata only.
+  // #350 (#352): the legal entities where the caller may open an intent or register evidence, and the open opening intents of a chosen one.
+  evidence_places:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_places(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   rule_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'RULE_DEFINITION') AS report`).report,
   opening_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'OPENING_IMPORT') AS report`).report,
@@ -348,6 +350,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   supplier_bills:['api.ui_supplier_report'],supplier_payables:['api.ui_supplier_report'],supplier_payments:['api.ui_supplier_report'],
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  evidence_places:['api.ui_evidence_places'],
   evidence_intents:['api.ui_evidence_intents'],open_evidence_intent:['api.open_evidence_intent'],
   rule_evidence:['api.ui_registered_evidence'],opening_evidence:['api.ui_registered_evidence'],
   register_rule_definition_evidence:['api.register_evidence_artifact'],register_opening_source_evidence:['api.register_evidence_artifact'],

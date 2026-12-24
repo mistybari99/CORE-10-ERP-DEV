@@ -1,6 +1,7 @@
 import type {OpSpec} from './ops-spec.ts';
 
 export const EVIDENCE_OPS = {
+  evidence_places:{kind:'read',outcome:'SUPPORTED',fields:{}},
   evidence_intents:{kind:'read',outcome:'SUPPORTED',fields:{}},
   open_evidence_intent:{
     kind:'command',requiresReads:['evidence_intents'],action:'OpenEvidenceIntent',outcome:'SUPPORTED',
