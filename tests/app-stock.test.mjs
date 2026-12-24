@@ -276,12 +276,14 @@ async function exercise(socketDir,database) {
       jsonb_build_object('item_name','Bulk '||lpad(n::text,4,'0'),'item_kind','GOODS','base_uom_id',${kg}::text),'bulk-item-'||n) r`);
     const bulk=(await admin`SELECT id FROM mdm.item WHERE tenant_id=${A.T} AND name LIKE 'Bulk %' ORDER BY name`).map(r=>r.id);
     assert.equal(bulk.length,many);
+    // The start lies well ahead: all of them are written in one transaction, and a slow machine must not reach it before the last one.
+    const live=new Date(Date.now()+20000).toISOString();
     await H.as('owner',tx=>tx`SELECT count(*) FROM unnest(${bulk}::uuid[]) WITH ORDINALITY i(id,n),
       LATERAL api.set_business_item_profile(${S('owner')},${A.T}::uuid,jsonb_build_object('business_id',${business}::text,'item_id',i.id,'expected_revision',0,
-        'effective_from',${new Date(Date.now()+3000).toISOString()}::text,'roles',jsonb_build_array('RAW_MATERIAL'),'can_buy',true,'can_sell',false,'can_stock',true,'can_manufacture',false,
+        'effective_from',${live}::text,'roles',jsonb_build_array('RAW_MATERIAL'),'can_buy',true,'can_sell',false,'can_stock',true,'can_manufacture',false,
         'can_rent',false,'can_maintain',false,'accounting_class','INVENTORY','tracking_mode','BULK','expiry_required',false,'valuation_method','MOVING_AVERAGE',
         'negative_stock_allowed',false,'stock_uom_id',${kg}::text,'purchase_uom_id',${kg}::text,'sales_uom_id',${kg}::text),'bulk-profile-'||i.n) r`);
-    await new Promise(resolve=>setTimeout(resolve,3000));
+    while((await admin`SELECT clock_timestamp()<=${live}::timestamptz AS early`)[0].early)await new Promise(resolve=>setTimeout(resolve,200));
     await move('RECEIPT',shelf,salt,kg,'100','5000');
     await move('RECEIPT',other,salt,kg,'100','7000');
     await move('ISSUE',shelf,salt,kg,'100');

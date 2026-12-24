@@ -269,6 +269,37 @@ def separate_drafts(open_page,info):
     assert len(writes)==1
     page.close()
 
+def typed_names(open_page,info):
+    # People type names such as Tin_5L or WH-1. The form shows and stores them as typed:
+    # two products must never look the same, and a stored line cannot be corrected later.
+    page=open_page('buyer')
+    endpoint=info['origin']+'/api/v1/workspace/'
+    base=info['origin']+'/#/o/system/O19/'+info['tenant']+'/f/'
+    page.goto(base+'record_purchase_request_synthetic')
+    page.select_option('#site_id',value=info['site'])
+    item=page.locator('#line-0-item')
+    for lang in ('BN','ENG_BNG','EN'):
+        page.select_option('#ap-form-language',lang)
+        shown=item.locator('option').all_inner_texts()
+        assert [sum(name in x for x in shown) for name in ('Tin_1L','Tin_5L')]==[1,1],shown
+        page.select_option('#line-0-item',label=next(x for x in shown if 'Tin_5L' in x))
+        expect(page.locator('#line-0-description')).to_have_value('Tin_5L')
+    page.fill('#line-0-qty','3')
+    page.fill('#reason','Synthetic typed names')
+    page.fill('#needed_at',(datetime.now(timezone.utc)+timedelta(days=2,hours=6)).strftime('%Y-%m-%dT%H:%M'))
+    page.locator('.ap-purchase form [type=submit]').click()
+    expect(page.locator('.ap-demand-review')).to_contain_text('Tin_5L')
+    with page.expect_response(endpoint+'record_purchase_request_synthetic') as sent:
+        page.locator('.ap-buy-send').click()
+    assert sent.value.status==200
+    assert [x['description'] for x in sent.value.request.post_data_json['input']['lines']]==['Tin_5L']
+    expect(page.locator('.ap-buy-result')).to_contain_text('Tin_5L')
+    page.close()
+    owner=open_page('maker')
+    owner.goto(info['origin']+'/#/b/'+info['business']+'/buying/B15/f/purchase_requests')
+    expect(owner.locator('#site_id')).to_contain_text('Synthetic WH-1')
+    owner.close()
+
 
 def exercise(browser, info, server):
     origin = info['origin']
@@ -462,6 +493,7 @@ def exercise(browser, info, server):
     expect(staff.locator('.ap-purchase [role=alert], .ap-purchase .ap-chip')).to_be_visible()
     expect(staff.locator('.ap-purchase form')).to_have_count(0)
     staff.close()
+    typed_names(open_page,info)   # before supplier_journey, whose race test denies the buyer for good
     supplier_journey(open_page,info,server)
     separate_drafts(open_page,info)
 
@@ -521,6 +553,7 @@ async function serve(socketDir,database) {
       return r.body.receipt.site_id;
     }
     const site_id=await site('ONE'),other=await site('TWO');
+    await site('WH-1');
     await A.grant('owner','GrantAuthority');
     await A.grant('owner','RegisterItem');
     async function grantSite(actor,target) {
@@ -538,6 +571,10 @@ async function serve(socketDir,database) {
     const item=await call('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:uom_id},
       {idempotency_key:key('item')});
     assert.equal(item.status,200,JSON.stringify(item.body));
+    for (const item_name of ['Tin_1L','Tin_5L']) {
+      const tin=await call('owner','register_item',{item_name,item_kind:'GOODS',base_uom_id:uom_id},{idempotency_key:key(item_name)});
+      assert.equal(tin.status,200,JSON.stringify(tin.body));
+    }
     // Optional slow history exercise. All 200 rows use the scoped writer in the disposable DB.
     let oldest=null;
     if (process.env.CORE10_BUY_HISTORY==='1') {

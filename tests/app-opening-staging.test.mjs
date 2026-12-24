@@ -228,6 +228,27 @@ async function exercise(socketDir,database) {
     assert.deepEqual(blanks[0].typed_facts.values,[]);
     assert.equal((await call('peer',staged,{},selected)).status,403);
     assert.equal((await call('outsider',staged,{},selected)).status,403);
+    // A second legal entity: it lists only its own sources, and a source of the first cannot be staged there.
+    const other=randomUUID(),elsewhere={scope_id:randomUUID()};
+    await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
+      VALUES (${other},${A.T},1,now(),now(),'Second legal name',NULL,'BDT','ACTIVE','legal-second','BD',${A.vf})`;
+    await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${elsewhere.scope_id},${A.T},'ENTITY',${other},${A.vf})`;
+    const grantStage=(who,place)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
+      VALUES (${randomUUID()},${A.T},1,${A.vf},${A.vf},${A.m[who]},'StageOpeningR1',${place},${A.vf},'ALLOW')`;
+    await grantStage('author',elsewhere.scope_id);
+    for(const who of ['author','maker']){
+      const there=await call(who,staged,{},elsewhere);
+      assert.equal(there.status,200,JSON.stringify(there.body));
+      assert.deepEqual([there.body.sources,there.body.rows,there.body.complete],[[],[],true],who);
+    }
+    assert.equal((await call('author',stage,{...form,as_of:new Date(Date.now()-30000).toISOString()},{...elsewhere,idempotency_key:key('elsewhere')})).status,403);
+    assert.equal((await admin`SELECT count(*)::int n FROM mdm.opening_batch WHERE tenant_id=${A.T}`)[0].n,2);
+    // Another person who may stage here sees the source, not the batches of the first.
+    await grantStage('peer',scope);
+    const peers=await call('peer',staged,{},selected);
+    assert.equal(peers.status,200,JSON.stringify(peers.body));
+    assert.deepEqual(peers.body.sources.map(s=>s.artifact_id),[artifact_id]);
+    assert.deepEqual(peers.body.rows,[]);
     await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND id=${scope}`;
     assert.equal((await call('author',read,{},{scope_id:scope})).status,403);
     const history=await call('maker',read,{});
