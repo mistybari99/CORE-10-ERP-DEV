@@ -8,4 +8,6 @@ const ledgerRead = ():OpSpec => ({
 const stockRead = ():OpSpec => ({
   kind:'read', outcome:'SUPPORTED', fields:{business_id:'uuid',site_id:'uuid?',as_of:'as_of?',page:'int?',snapshot:'hash?'}
 });
-export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead(), stock_on_hand:stockRead(), stock_valuation:stockRead()};
+// R3 (#183): what the business owes its suppliers. Same shape as the stock reads.
+export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead(), stock_on_hand:stockRead(), stock_valuation:stockRead(),
+  supplier_bills:stockRead(), supplier_payables:stockRead(), supplier_payments:stockRead()};
