@@ -8,6 +8,7 @@
 import {isUuid} from './contract.ts';
 import {R, type OpSpec, type Rule} from './ops-spec.ts';
 export type {OpSpec, Outcome} from './ops-spec.ts';
+import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -31,6 +32,8 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // Board reads stay explicit here for the read-only surface contract (S2-10).
   status:R(),
   ...WORKSPACE_OPS,
+  ...EVIDENCE_OPS,
+  ...ARTIFACT_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -79,6 +82,9 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],request_opening_approval:['opening_plan'],approve_opening:['opening_plan'],register_identity_crosswalk:[]}},
+  evidence:{group:'B03',read:'evidence_intents',authority:['OpenEvidenceIntent'],ops:{open_evidence_intent:[]}},
+  rule_evidence:{group:'B03',read:'rule_evidence',authority:['RegisterRuleDefinitionEvidence'],ops:{register_rule_definition_evidence:[]}},
+  opening_evidence:{group:'B03',read:'opening_evidence',authority:['RegisterOpeningSourceEvidence'],ops:{register_opening_source_evidence:[]}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
   b04_close:{group:'B04',authority:['ClosePeriod','ReopenPeriod'],ops:{b04_close_period:[],b04_reopen_period:[]}},
@@ -194,6 +200,12 @@ function check(rule:Rule,v:unknown):boolean{
   if(optional&&v===undefined)return true;
   switch((rule as string).replace('?','')){
     case 'ledger_lines':return balancedLines(v,isUuid);
+    // C-301 / C-299 (#270, #280): intent words, an expiry with seconds, a source note and base64 bytes of at most 1 MiB decoded.
+    case 'intent_text':return typeof v==='string'&&v.trim().length>0&&[...v].length<=160&&!v.includes('\0');
+    case 'source_description':return typeof v==='string'&&v.length>0&&v.length<=8000&&[...v].length<=4000&&!v.includes('\0');
+    case 'evidence_bytes':return typeof v==='string'&&v.length>0&&v.length<=1398104&&v.length%4===0&&
+      /^[A-Za-z0-9+/]+={0,2}$/.test(v);
+    case 'expiry':return typeof v==='string'&&v[16]===':'&&check('as_of',v);
     case 'uuid':return isUuid(v);
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);

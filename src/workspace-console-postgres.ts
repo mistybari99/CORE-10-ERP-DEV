@@ -121,12 +121,35 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   trial_balance:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'trial_balance',
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  // C-301 / C-299 (#270, #280): the caller's evidence intents and the registered evidence of the two admitted 105 pairs; metadata only.
+  evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  rule_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'RULE_DEFINITION') AS report`).report,
+  opening_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'OPENING_IMPORT') AS report`).report,
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
+// C-299 (#280): only the two pairs admitted by 105. A retry must keep its original quarantine object id.
+const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
+  const request={scope_id:sc.toLowerCase(),kind:opening?'OPENING_SOURCE_DOCUMENT':'RULE_DEFINITION_DOCUMENT',
+    subject_kind:opening?'OPENING_IMPORT_INTENT':'RULE_DEFINITION_INTENT',subject_id:(i.intent_id as string|undefined)?.toLowerCase(),
+    quarantined_object_ref:t.toLowerCase()+'/'+(i.quarantine_id as string|undefined)?.toLowerCase(),
+    expected_content_hash:i.expected_content_hash,captured_at:i.captured_at,source_description:i.source_description,
+    content_base64:i.content_base64};
+  const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+  return {...row,state:'QUARANTINED'};
+};
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  register_rule_definition_evidence:registerEvidence(false),
+  register_opening_source_evidence:registerEvidence(true),
+  // C-301 OpenEvidenceIntent (058): the workspace scope is the intent scope.
+  open_evidence_intent:async({q,s,t,sc,i,k})=>{
+    const request={scope_id:sc.toLowerCase(),intent_kind:i.intent_kind,intent_key:i.intent_key,target_key:i.target_key,
+      version_key:i.version_key,target_digest:i.target_digest,expires_at:i.expires_at};
+    const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+    return {intent_id:row.intent_id,command_receipt_id:row.command_receipt_id,audit_seq:row.audit_seq,replayed:row.replayed,state:'RECORDED'};
+  },
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
   // at the workspace's root scope. ASSIGN carries no reason and REVOKE no end time, exactly as the writer requires.
   add_member:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.add_member(${s},${t}::uuid,${i.principal_id as string}::uuid,
@@ -284,6 +307,9 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   stock_on_hand:['api.ui_stock_report'],stock_valuation:['api.ui_stock_report'],
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  evidence_intents:['api.ui_evidence_intents'],open_evidence_intent:['api.open_evidence_intent'],
+  rule_evidence:['api.ui_registered_evidence'],opening_evidence:['api.ui_registered_evidence'],
+  register_rule_definition_evidence:['api.register_evidence_artifact'],register_opening_source_evidence:['api.register_evidence_artifact'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
   revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],
@@ -335,6 +361,8 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
   const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+    // Separate probe cache keys: the two 105 pairs need different grants.
+    rule_evidence:{pair:'RULE_DEFINITION'},opening_evidence:{pair:'OPENING_IMPORT'},
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
