@@ -1,6 +1,6 @@
 import type {OpSpec} from './ops-spec.ts';
 
-export const OPENING_R1_OPS={
+export const OPENING_STAGING_OPS={
   opening_staging:{kind:'read',outcome:'SUPPORTED',fields:{artifact_id:'uuid?'}},
   stage_opening_r1:{kind:'command',requiresReads:['opening_staging'],action:'StageOpeningR1',outcome:'SUPPORTED',
     fields:{artifact_id:'uuid',source_hash:'hash',as_of:'expiry',template_version_id:'uuid',source_timezone:'key',
