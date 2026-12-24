@@ -141,6 +141,17 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // C-74 RefreshProjection (081): records one server-derived snapshot for the workspace scope. The output column never leaves the server.
+  refresh_projection:async({q,s,t,sc,i,k})=>{
+    const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.refresh_scoped_projection(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),projection_key:i.projection_key})}::jsonb,${k})`);
+    // 081 returns UNKNOWN without issuing a receipt when the report is absent.
+    if(!row.snapshot_id||!row.command_receipt_id){
+      if(row.reason_key==='NO_METRIC_DEFINITION')
+        throw Object.assign(new Error('HELD: NO_METRIC_DEFINITION: no snapshot recorded'),{code:'55000'});
+      return unavailable();
+    }
+    return {snapshot_id:row.snapshot_id,coverage_state:row.coverage_state,reason_key:row.reason_key,command_receipt_id:row.command_receipt_id,replayed:row.replayed};
+  },
   // C-75 PublishReport (081): the workspace scope is the report scope; the writer checks the expected revision.
   publish_report:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_report(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),report_key:i.report_key,
     metric_version_id:(i.metric_version_id as string|undefined)?.toLowerCase(),expected_revision:i.expected_revision})}::jsonb,${k})`),
@@ -311,7 +322,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
   report_definitions:['api.ui_report_definitions'],publish_report:['api.publish_report'],
   projection_choices:['api.ui_projection_choices'],
-  read_scoped_projection:['api.ui_current_projection'],
+  read_scoped_projection:['api.ui_current_projection'],refresh_projection:['api.refresh_scoped_projection'],
   owner_board:['api.ui_owner_board'],business_board:['api.ui_business_board'],site_board:['api.ui_site_board'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],

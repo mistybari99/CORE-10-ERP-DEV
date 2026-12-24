@@ -6,6 +6,7 @@ export const PROJECTION_OPS={
   publish_report:{kind:'command',requiresReads:['report_definitions'],action:'PublishReport',outcome:'SUPPORTED',
     fields:{report_key:'key',metric_version_id:'uuid',expected_revision:'int'}},
   projection_choices:{kind:'read',outcome:'SUPPORTED',fields:{}},
+  refresh_projection:{kind:'command',requiresReads:['read_scoped_projection'],action:'RefreshProjection',outcome:'SUPPORTED',fields:{projection_key:'key'}},
   read_scoped_projection:{kind:'read',action:'ReadScopedProjection',outcome:'SUPPORTED',
     fields:{projection_key:'key',page_size:'int?'}}
 } satisfies Record<string,OpSpec>;

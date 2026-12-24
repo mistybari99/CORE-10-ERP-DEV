@@ -92,7 +92,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
   report_publication:{group:'B03',read:'report_definitions',authority:['PublishReport'],ops:{publish_report:[]}},
   projection_choices:{group:'B03',read:'projection_choices',authority:['ReadScopedProjection'],ops:{}},
-  projection:{group:'B03',read:'read_scoped_projection',authority:['ReadScopedProjection'],ops:{}},
+  projection:{group:'B03',read:'read_scoped_projection',authority:['ReadScopedProjection','RefreshProjection'],ops:{refresh_projection:[]}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
   b04_close:{group:'B04',authority:['ClosePeriod','ReopenPeriod'],ops:{b04_close_period:[],b04_reopen_period:[]}},
