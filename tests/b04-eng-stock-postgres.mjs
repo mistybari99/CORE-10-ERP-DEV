@@ -3,8 +3,8 @@
 // PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, slice key es).
 //   ES-01  structure and authority: the engine is a private SECURITY DEFINER function owned by c10_definer with a pinned search_path, no app,
 //          reader or PUBLIC EXECUTE, no K-1 / K-5 row; the producer guard is SECURITY INVOKER; exactly stock_account, movement and cost_layer
-//          lost their hold (stock_lot, custody_record, movement_reversal, reservation, reservation_event and the other costing tables keep
-//          theirs); the restricted stock commands keep their HELD K-1 rows and no K-5 row.
+//          lost their hold, and movement_reversal by 121 (stock_lot, custody_record, reservation, reservation_event and the other costing tables
+//          keep theirs); ReverseStockMovement is admitted by 121, the other stock commands keep their HELD K-1 rows and no K-5 row.
 //   ES-02  unarmed database: an invalid request is 23514 first; a valid one is 55000 STOCK_NOT_ADMITTED; nothing written.
 //   ES-03  the moving-average worked example in one pool: receive 100 at 50 and 100 at 70, issue 50: 3000 issued, 150 units worth 9000 left;
 //          each call writes exactly one movement, one cost layer and one two-line balanced journal (and the stock account once); the journal is
@@ -95,13 +95,13 @@ await test('ES-01',async(o,ok)=>{
         'fin.cost_layer','fin.actual_cost_pool','fin.cost_allocation_line','fin.cost_allocation_source_line','fin.landed_cost_basis','fin.period_allocation_schedule','fin.period_allocation_line')
       GROUP BY 1 ORDER BY 1`).map(r=>[r.t,r.n]));
   ok(JSON.stringify(Object.keys(o.holds))===JSON.stringify(['fin.actual_cost_pool','fin.cost_allocation_line','fin.cost_allocation_source_line','fin.landed_cost_basis',
-    'fin.period_allocation_line','fin.period_allocation_schedule','inv.custody_record','inv.movement_reversal','inv.reservation','inv.reservation_event','inv.stock_lot']),
-    'exactly stock_account, movement and cost_layer lost their hold; every other stock and costing table keeps it');
+    'fin.period_allocation_line','fin.period_allocation_schedule','inv.custody_record','inv.reservation','inv.reservation_event','inv.stock_lot']),
+    'exactly stock_account, movement and cost_layer (116) and movement_reversal (121) lost their hold; every other stock and costing table keeps it');
   o.guards=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='guard_b04_producer' AND tgfoid='inv.guard_e2_stock_engine_insert'::regproc ORDER BY 1`).map(r=>r.t);
   ok(JSON.stringify(o.guards)===JSON.stringify(['fin.cost_layer','inv.movement','inv.stock_account']),'the producer guard sits on the three opened tables');
   o.cmds=(await admin`SELECT action_key k, state, (SELECT count(*)::int FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g
       WHERE action_key IN ('IssueStock','ConfirmReceipt','ReverseStockMovement','ReserveStock','DispatchStock','MoveStockWithinSite') ORDER BY 1`);
-  ok(o.cmds.length===6&&o.cmds.every(c=>c.state==='HELD'&&c.k5===0),'the restricted stock commands stay HELD with no K-5 row');
+  ok(o.cmds.length===6&&o.cmds.every(c=>c.k==='ReverseStockMovement'?c.state==='SUPPORTED'&&c.k5===1:c.state==='HELD'&&c.k5===0),'ReverseStockMovement is admitted (121); the other stock commands stay HELD with no K-5 row');
   o.rows=(await admin`SELECT (SELECT count(*)::int FROM inv.movement) m,(SELECT count(*)::int FROM fin.cost_layer) c,(SELECT count(*)::int FROM inv.stock_account) a`)[0];
   ok(o.rows.m===0&&o.rows.c===0&&o.rows.a===0,'no stock row yet');
 });
@@ -197,9 +197,10 @@ await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_b
 const scopeOf=async(T,b)=>(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='BUSINESS' AND business_id=${b}`)[0].id;
 for(const b of [BA,BA2,BX])await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${A.T},1,${A.vf},${A.vf},${A.m.setter},'SetBusinessItemProfile',${await scopeOf(A.T,b)},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
+// this suite tests one pool for the business (116): since K-148 a business has to say so; one pool per site is b04-eng-pool-postgres
 const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json({business_id:b,item_id:item,expected_revision:0,
   effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
-  tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
+  tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_cost_per_site:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const b of [BA,BA2])for(const [it,u] of [[ctx.flour,ctx.U.kg],[ctx.sugar,ctx.U.kg],[ctx.bolt,ctx.U.pc]])await profile(b,it,u);
 await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);await profile(BA,ctx.bulk,ctx.U.kg);await profile(BA,ctx.pack,ctx.U.pc);await profile(BA,ctx.tin,ctx.U.pc);await profile(BA,ctx.jar,ctx.U.pc);
 await profile(BA,ctx.neg,ctx.U.kg,{negative_stock_allowed:true});await profile(BX,ctx.flour,ctx.U.kg);
@@ -380,7 +381,7 @@ await test('ES-07',async(o,ok)=>{
   try{
     let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);const OW=await occ(),ww=at(),qw=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});
     const a=h1.begin(async tx=>{await receive('1','1',{item:ctx.pack,uom:ctx.U.pc},tx);held();await next;});
-    await Promise.race([ready,a]);const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));
+    await Promise.race([ready,a]);const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));b.catch(()=>{});   // K-143 (c): a refused waiting call is a failed case at its await below, never a crash of the suite
     let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
     await conv(ctx.U.box,ctx.U.pc,'40','1',ctx.pack);go();await a;const m=await b;
     const same=await nw(async()=>{const x=await call({o:OW,slot:'r1',when:ww,req:qw});return [x.movement_id===m.movement_id,x.qty===m.qty,x.replayed].join();});
@@ -482,7 +483,7 @@ await test('ES-09',async(o,ok)=>{
   try{
     let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);
     const h=g1.begin(async tx=>{await issue('2',J({inv:ctx.INV9}),tx);held();await next;await issue('2',J({inv:ctx.INV9}),tx);});
-    await Promise.race([ready,h]);const wt=g2.begin(tx=>receive('4','40',J(),tx));
+    await Promise.race([ready,h]);const wt=g2.begin(tx=>receive('4','40',J(),tx));wt.catch(()=>{});   // K-143 (c), as in ES-07
     let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
     go();await h;const got=await wt;const x=await nw(()=>receive('1','10',J({inv:ctx.INV9})));o.waited_receipt=[n>0,got.qty,x.out];
     ok(n>0&&got.qty==='4'&&x.out===R.account&&same(x.changed,{'ops.occurrence':1}),'a receipt that waited while the pool was emptied sets its account; the old account is HELD');
