@@ -108,17 +108,17 @@ async function exercise(socketDir,database) {
       await done('owner','configure_location',{site_id:id,location_code:'STORE-'+code,location_kind:'STORE',effective_from:now()});
       const [{scope}]=await admin`SELECT id scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${id}`,[{place}]=await admin`SELECT id place FROM org.location WHERE tenant_id=${A.T} AND site_id=${id}`;
       return {id,scope,place};};
-    const one=await newSite(bakery,'ONE'),two=await newSite(bakery,'TWO'),afar=await newSite(far,'FAR');
+    const one=await newSite(bakery,'ONE'),two=await newSite(bakery,'TWO'),afar=await newSite(far,'FAR'),shop3=await newSite(cafe,'CAF');
     const [{id:kg}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`;
     const items={};
     for(const name of ['Synthetic flour','Synthetic salt','Synthetic sugar'])items[name]=(await done('owner','register_item',{item_name:name,item_kind:'GOODS',base_uom_id:kg})).item_id;
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
     await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
-    for(const b of [bakery,far]){await grantAt('owner','SetBusinessItemProfile',b.scope);
+    for(const b of [bakery,far,cafe]){await grantAt('owner','SetBusinessItemProfile',b.scope);
       for(const id of Object.values(items))
         await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:b.id,item_id:id,expected_revision:0,
           effective_from:now(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,
-          accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:kg,purchase_uom_id:kg,sales_uom_id:kg})},${key('p')})`);}
+          accounting_class:'INVENTORY',tracking_mode:'BULK',stock_cost_per_site:id!==items['Synthetic salt'],expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:kg,purchase_uom_id:kg,sales_uom_id:kg})},${key('p')})`);}
     await fixture.period(entity,'2020-01-01','2035-12-31');
     const [{id:bag}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'bag','COUNT',0) AS id`,[{id:sack}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'sack','COUNT',0) AS id`;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
@@ -144,12 +144,13 @@ async function exercise(socketDir,database) {
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
     // goods come in through the engine itself (116, 118); how goods are received is tested in app-goods-receipt
     const policy=(await admin`SELECT x.policy_version_id p FROM pol.effective_approval_settings(${A.T}::uuid,${A.R}::uuid,'IssueStock',clock_timestamp()) x`)[0].p;
-    const bring=async(site,item,qty,value)=>{const occ=randomUUID();
+    const bring=async(site,item,qty,value,b=bakery)=>{const occ=randomUUID();
       await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
         VALUES (${occ},${A.T},1,now(),now(),'inv.synthetic',${occ},${'0'.repeat(64)},${P.owner},now(),now(),'RECORDED')`;
-      await admin`SELECT api._post_stock_movement(${A.T}::uuid,${occ}::uuid,'inv.synthetic:1',${policy}::uuid,clock_timestamp(),${admin.json({direction:'RECEIPT',entity_id:entity,business_id:bakery.id,
+      await admin`SELECT api._post_stock_movement(${A.T}::uuid,${occ}::uuid,'inv.synthetic:1',${policy}::uuid,clock_timestamp(),${admin.json({direction:'RECEIPT',entity_id:entity,business_id:b.id,
         location_id:site.place,item_id:items[item],qty,uom_id:kg,inventory_account_id:account['1300'],offset_account_id:account['2100'],method_version_ref:method,value})}::jsonb,NULL::uuid)`;};
     await bring(one,'Synthetic flour','100','5000');await bring(one,'Synthetic sugar','10','900');await bring(one,'Synthetic salt','4','80');await bring(two,'Synthetic flour','30','1800');
+    await bring(shop3,'Synthetic salt','7','700',cafe);
 
     const reviewBy=async(who,request_id)=>{const r=(await read(who,'reviews',{},A.R)).rows.find(x=>x.id===request_id||x.request_id===request_id);assert.ok(r,who+' sees the request');
       return send(who,'review_approve',{request_id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
@@ -178,7 +179,7 @@ async function exercise(socketDir,database) {
     assert.deepEqual([at1.sheets.map(x=>[x.sheet_id,x.sheet_no,x.sheet_kind,x.site_label]),at1.places.map(x=>[x.location_id,x.location_code,x.location_kind,x.site_id]),at1.rows,at1.next_after],
       [[[issueSheet,'IS-1','ISSUE','Synthetic ONE']],[[one.place,'STORE-ONE','STORE',one.id]],[],null]);
     const all=await read('head','stock_places',{});
-    assert.deepEqual([all.sheets.map(x=>x.sheet_id),all.places.map(x=>x.location_code)],[[farSheet,issueSheet],['STORE-FAR','STORE-ONE','STORE-TWO']]);
+    assert.deepEqual([all.sheets.map(x=>x.sheet_id),all.places.map(x=>x.location_code)],[[farSheet,issueSheet],['STORE-CAF','STORE-FAR','STORE-ONE','STORE-TWO']]);
     assert.deepEqual((await read('maker','stock_places',{},bakery.scope)).places.map(x=>x.location_code),['STORE-ONE','STORE-TWO']);
     assert.deepEqual((await read('maker','stock_places',{},far.scope)).sheets,[]);
     const shelf=await read('counter','stock_places',{location_id:one.place},one.scope);
@@ -315,6 +316,12 @@ async function exercise(socketDir,database) {
     assert.deepEqual(await stock(),{flour:'50',salt:'4.25',sugar:'8.5'});
     assert.equal((await line3()).moved_since,true);
     await quiet(async()=>refused(send('head','b04_approve_count_adjustment',third),409,'COUNT_STOCK_MOVED'));
+    assert.deepEqual((await read('head','stock_places',{})).sheets.map(x=>[x.sheet_id,x.sheet_no]),[[farSheet,'CT-9']],'only the sheet no command has used');
+    // the average cost is the engine's own, after goods went out and came in at other prices, for one cost per site and for one per business
+    await bring(one,'Synthetic flour','10','1000');await bring(two,'Synthetic salt','6','240');
+    for(const x of (await read('head','stock_places',{location_id:one.place})).rows){
+      const [e]=await admin`SELECT trim_scale(round(t.value/t.qty,8))::text a,t.qty::text q FROM api._stock_pool_totals(${A.T}::uuid,${entity}::uuid,${bakery.id}::uuid,${x.item_id}::uuid,${one.id}::uuid) t`;
+      assert.equal(x.average_cost,e.a,x.item_label);if(x.item_id===salt)assert.equal(Number(e.q),10.25);}
     const [{d,c}]=await admin`SELECT sum(debit_base)::text d,sum(credit_base)::text c FROM fin.journal_line WHERE tenant_id=${A.T}`;
     assert.equal(d,c);
 
