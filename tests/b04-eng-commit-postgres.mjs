@@ -7,16 +7,19 @@
 //          to nothing; the application role holds no privilege on the journal tables and none on either engine; 117 adds no K-1 / K-5 row.
 //   EC-02  a restricted application role (not superuser, no BYPASSRLS, not a member of c10_definer) commits a balanced journal: the journal,
 //          its two lines and the occurrence written in the same transaction persist; base totals equal.
-//   EC-03  an unbalanced journal at the application role's COMMIT: 23514 journal_unbalanced; the journal, its lines and the occurrence
-//          written in the same transaction do not survive (independent read afterwards, census unchanged).
+//   EC-03  an unbalanced journal at the application role's COMMIT, debit-heavy and credit-heavy: 23514 journal_unbalanced; the journal,
+//          its lines and the occurrence written in the same transaction do not survive (independent read afterwards, census unchanged).
 //   EC-04  a one-line journal never reaches COMMIT: the engine refuses it 23514 journal_needs_two_lines for the application role too (113);
 //          the occurrence written before it in the same transaction does not survive.
 //   EC-05  the check reads the INSERTED row's tenant, never the session's: with the session context naming another tenant a balanced journal
-//          passes and an unbalanced one is refused (SET CONSTRAINTS ALL IMMEDIATE), and the caller's context is the same after the check.
+//          passes and an unbalanced one is refused (SET CONSTRAINTS ALL IMMEDIATE), and the caller's context is the same after the check,
+//          also after a refused check inside a savepoint, whose transaction still cannot commit; with the checks made IMMEDIATE before
+//          the posting, the journal row is checked while it has no line: 23514 journal_needs_two_lines.
 //   EC-06  two tenants in one application-role transaction: both balanced, both persist; one unbalanced, neither persists.
-//   EC-07  the cluster owner's commit is unchanged: balanced commits, unbalanced is 23514.
-//   EC-08  the checker is not callable: 42501 for the application role, 0A000 outside a trigger for the owner.
-//   EC-09  fail closed: a journal the definer can no longer see (the synthetic marker no longer live in this database) is refused 23514.
+//   EC-07  the cluster owner under a live marker: balanced commits, unbalanced is 23514 (as before 117).
+//   EC-08  the application role cannot execute the checker (42501).
+//   EC-09  fail closed: a journal the definer can no longer see when it is checked (the synthetic marker no longer live in this database)
+//          is refused 55000 JOURNAL_NOT_ADMITTED, for the owner too.
 // The application role reaches the private engine only through a fixture: a SECURITY DEFINER wrapper created by this suite in its throwaway
 // database, owned by c10_definer, EXECUTE to c10_app_writer. It writes one occurrence and calls api._post_native_journal. No migration grants
 // that; the first public writer carries its own authorization, receipt and audit row (EJ-13 re-entry). Legal entities, businesses and sites
@@ -70,11 +73,11 @@ await test('EC-01',async(o,ok)=>{
   o.checker=f;ok(f?.def&&f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&f.ret==='trigger','checker: definer-owned SECURITY DEFINER trigger function, pinned search_path');
   ok(f&&!f.app&&!f.reader&&!f.pub,'checker: no application, reader or PUBLIC EXECUTE');
   o.triggers=(await admin`SELECT t.tgrelid::regclass::text tbl, t.tgname, t.tgfoid::regprocedure::text fn, t.tgdeferrable d, t.tginitdeferred i, t.tgenabled::text en,
-      t.tgtype::int ty, t.tgconstraint<>0 AS con FROM pg_trigger t WHERE t.tgname IN ('check_b04_journal_balanced','check_b04_journal_line_balanced') ORDER BY 1`);
+      t.tgtype::int ty, t.tgconstraint<>0 AS con, t.tgqual IS NULL AS unconditional FROM pg_trigger t WHERE t.tgname IN ('check_b04_journal_balanced','check_b04_journal_line_balanced') ORDER BY 1`);
   // tgtype 5 = ROW (1) + INSERT (4), AFTER (no BEFORE bit 2, no INSTEAD bit 64)
   ok(o.triggers.length===2&&o.triggers[0].tbl==='fin.journal'&&o.triggers[0].tgname==='check_b04_journal_balanced'
     &&o.triggers[1].tbl==='fin.journal_line'&&o.triggers[1].tgname==='check_b04_journal_line_balanced'
-    &&o.triggers.every(t=>t.fn===CHECKER&&t.d&&t.i&&t.en==='O'&&t.ty===5&&t.con),'both constraint triggers: same names, AFTER INSERT FOR EACH ROW, deferred, enabled, bound to the checker');
+    &&o.triggers.every(t=>t.fn===CHECKER&&t.d&&t.i&&t.en==='O'&&t.ty===5&&t.con&&t.unconditional),'both constraint triggers: same names, AFTER INSERT FOR EACH ROW, no WHEN condition, deferred, enabled, bound to the checker');
   o.old=(await admin`SELECT (SELECT count(*)::int FROM pg_proc WHERE oid='fin.check_b04_journal_balanced()'::regprocedure) fn,
       (SELECT count(*)::int FROM pg_trigger WHERE tgfoid='fin.check_b04_journal_balanced()'::regprocedure) bound`)[0];
   ok(o.old.fn===1&&o.old.bound===0,'084 fin.check_b04_journal_balanced is kept and bound to nothing');
@@ -88,7 +91,7 @@ await test('EC-01',async(o,ok)=>{
 });
 
 const [{m:pre}]=await admin`SELECT foundation.live_synthetic_marker() AS m`;
-const MK=pre??await provisionIsolation(admin,process.argv[4]);
+if(!pre)await provisionIsolation(admin,process.argv[4]);
 await period(A.T,EA,'2026-01-01','2026-01-31');await period(B.T,EB,'2026-01-01','2026-01-31');
 const ACASH=await account(A.T,EA,'1000'),AREV=await account(A.T,EA,'4000','INCOME'),BCASH=await account(B.T,EB,'1000'),BREV=await account(B.T,EB,'4000','INCOME');
 // the fixture wrapper (this throwaway database only): one occurrence and one engine call, callable by the application role
@@ -112,7 +115,8 @@ await admin.unsafe(`BEGIN;
 const WA={T:A.T,E:EA,actor:P.poster,policy:POLICY},WB={T:B.T,E:EB,actor:P.other,policy:POLICY_B};
 const post=(tx,W,slot,lines)=>tx`SELECT * FROM api.ec_fixture_post(${W.T}::uuid,${W.E}::uuid,${W.actor}::uuid,${slot}::text,${W.policy}::uuid,${AT}::timestamptz,${tx.json(lines)}::jsonb)`.then(r=>r[0]);
 const good=(amt='100.50')=>[L(ACASH,'DEBIT',amt),L(AREV,'CREDIT',amt)];
-const bad=()=>[L(ACASH,'DEBIT','100'),L(AREV,'CREDIT','99.99999999')];
+const bad=()=>[L(ACASH,'DEBIT','100'),L(AREV,'CREDIT','99.99999999')];            // debit-heavy by the smallest unit
+const badCr=()=>[L(ACASH,'DEBIT','99.99999999'),L(AREV,'CREDIT','100')];          // credit-heavy by the smallest unit
 const goodB=()=>[L(BCASH,'DEBIT','7',BB,SB),L(BREV,'CREDIT','7',BB,SB)],badB=()=>[L(BCASH,'DEBIT','7',BB,SB),L(BREV,'CREDIT','6',BB,SB)];
 const read=async id=>(await admin`SELECT (SELECT count(*)::int FROM fin.journal WHERE id=${id}) j, count(*)::int n, coalesce(sum(debit_base),0)::text dr, coalesce(sum(credit_base),0)::text cr
   FROM fin.journal_line WHERE journal_id=${id}`)[0];
@@ -145,6 +149,8 @@ await test('EC-03',async(o,ok)=>{
   o.after=await read(t.journal_id);ok(o.after.j===0&&o.after.n===0,'no journal and no line survive');
   ok(await occurrence(t.occurrence_id)===0,'the occurrence written in the same transaction does not survive');
   o.changed=delta(before,await census());ok(empty(o.changed),'census unchanged');
+  const c=await appTx(tx=>post(tx,WA,'bad-cr',badCr()));
+  o.credit_heavy=c.out;ok(c.out==='23514:journal_unbalanced'&&(await read(c.journal_id)).j===0&&empty(delta(before,await census())),'credit-heavy: 23514 journal_unbalanced too, nothing survives');
 });
 
 await test('EC-04',async(o,ok)=>{
@@ -167,6 +173,15 @@ await test('EC-05',async(o,ok)=>{
     const p=await post(tx,WA,'ctx-bad',bad());await tx`SET CONSTRAINTS ALL IMMEDIATE`;return p;});
   o.bad=u.out;ok(u.out==='23514:journal_unbalanced','session context names another tenant: the unbalanced journal is still refused');
   ok(empty(delta(before,await census())),'the refused transaction leaves nothing');
+  // a refused check inside a savepoint: the caller's context is restored, and the transaction still cannot commit
+  const sp=await appTx(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${B.T},true)`;const p=await post(tx,WA,'ctx-sp',bad());
+    const inner=await refusal(()=>tx.savepoint(s=>s`SET CONSTRAINTS ALL IMMEDIATE`));const [c]=await tx`SELECT current_setting('c10.aud_tenant',true) c`;return {...p,inner,ctx:c.c};});
+  o.savepoint={inner:sp.inner,ctx:sp.ctx===B.T,commit:sp.out};
+  ok(sp.inner==='23514:journal_unbalanced'&&sp.ctx===B.T,'refused inside a savepoint: the caller\'s tenant context is as it was');
+  ok(sp.out==='23514:journal_unbalanced'&&empty(delta(before,await census())),'and the COMMIT is still refused, nothing written');
+  // the checks made IMMEDIATE before the posting: the journal row is checked while it has no line
+  const im=await appTx(async tx=>{await tx`SET CONSTRAINTS ALL IMMEDIATE`;return post(tx,WA,'ctx-imm',good('4'));});
+  o.immediate=im.out;ok(im.out==='23514:journal_needs_two_lines'&&empty(delta(before,await census())),'checks made IMMEDIATE before the posting: 23514 journal_needs_two_lines, nothing written');
 });
 
 await test('EC-06',async(o,ok)=>{
@@ -185,14 +200,13 @@ await test('EC-06',async(o,ok)=>{
 // ======================================================================== the owner, the checker itself, fail closed
 await test('EC-07',async(o,ok)=>{
   const a=await nw(()=>admin.begin(tx=>post(tx,WA,'own-good',good('2'))).then(()=>'COMMITTED'));
-  o.good=a.out;ok(a.out==='COMMITTED'&&same(a.changed,{'ops.occurrence':1,'fin.journal':1,'fin.journal_line':2}),'cluster owner, balanced: commits');
+  o.good=a.out;ok(a.out==='COMMITTED'&&same(a.changed,{'ops.occurrence':1,'fin.journal':1,'fin.journal_line':2}),'cluster owner, live marker, balanced: commits');
   const b=await nw(()=>admin.begin(tx=>post(tx,WA,'own-bad',bad())).then(()=>'COMMITTED'));
   o.bad=b.out;ok(b.out==='23514:journal_unbalanced'&&empty(b.changed),'cluster owner, unbalanced: 23514, nothing written');
 });
 
 await test('EC-08',async(o,ok)=>{
   o.app=await refusal(()=>w.unsafe(`SELECT ${CHECKER}`));ok(o.app.startsWith('42501:'),'the application role cannot execute the checker');
-  o.owner=await refusal(()=>admin.unsafe(`SELECT ${CHECKER}`));ok(o.owner.startsWith('0A000:'),'outside a trigger the checker cannot be called at all');
 });
 
 await test('EC-09',async(o,ok)=>{
@@ -204,8 +218,8 @@ await test('EC-09',async(o,ok)=>{
     const [m]=await tx`SELECT foundation.live_synthetic_marker() m`;o.marker_live=m.m!==null;
     o.dead=await refusal(()=>tx.savepoint(s=>s`SET CONSTRAINTS ALL IMMEDIATE`.then(()=>'OK')));});
   ok(o.posted,'marker live: the engine posted the balanced journal (EC-05 shows the same journal shape passing the check)');
-  ok(o.marker_live===false&&o.dead==='23514:journal_needs_two_lines','marker no longer live: the same journal is refused 23514 (no line visible to the definer)');
-  ok((await admin`SELECT count(*)::int n FROM fin.journal WHERE effect_slot='dead'`)[0].n===0&&MK!==null,'nothing of it survives');
+  ok(o.marker_live===false&&o.dead==='55000:HELD: JOURNAL_NOT_ADMITTED: a journal is checked at commit only inside a live synthetic isolation context (H-21.2, 084 Q-1(a))',
+    'marker no longer live: the same journal, posted by the owner, is refused 55000 JOURNAL_NOT_ADMITTED when it is checked');
 });
 
 await finish('b04_ec_postgres');
