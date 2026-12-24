@@ -146,8 +146,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // C-74 RefreshProjection (081): records one server-derived snapshot for the workspace scope. The output column never leaves the server.
   refresh_projection:async({q,s,t,sc,i,k})=>{
     const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.refresh_scoped_projection(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),projection_key:i.projection_key})}::jsonb,${k})`);
-    // 081 returns UNKNOWN without issuing a receipt when the report is absent.
-    if(!row.snapshot_id||!row.command_receipt_id){
+    // 081 returns UNKNOWN with a NULL snapshot and a NULL receipt when the report is absent; that is its only path without a receipt.
+    if(row.snapshot_id===null||row.command_receipt_id===null){
       if(row.reason_key==='NO_METRIC_DEFINITION')
         throw Object.assign(new Error('HELD: NO_METRIC_DEFINITION: no snapshot recorded'),{code:'55000'});
       return unavailable();
