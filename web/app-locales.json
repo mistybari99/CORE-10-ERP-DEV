@@ -2969,7 +2969,7 @@
    "terms": [],
    "EN": "Retire pack",
    "BN": "প্যাক বন্ধ",
-   "ENG_BNG": "Retire pack"
+   "ENG_BNG": "Pack বন্ধ"
   },
   "ap.design.RegisterBaselineEvidence": {
    "type": "label",
@@ -3856,9 +3856,9 @@
   "ap.design.TransitionCapabilityAssignment": {
    "type": "label",
    "terms": [],
-   "EN": "Transition capability assignment",
-   "BN": "সুবিধা বরাদ্দ বদল",
-   "ENG_BNG": "Transition capability assignment"
+   "EN": "Pause or resume a pack feature",
+   "BN": "প্যাকের সুবিধা থামান বা চালু করুন",
+   "ENG_BNG": "Pack-এর সুবিধা থামান বা চালু করুন"
   },
   "ap.design.RecordScenarioReviewAndMonitor": {
    "type": "label",
