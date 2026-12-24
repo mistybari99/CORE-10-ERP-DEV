@@ -2,7 +2,7 @@
 -- PROVISIONAL number 135: the final number is given by C10-INTEGRATOR when the train is composed (H-21.33 (1)); nothing here names its own number.
 --
 -- What it writes, only into the demo workspace made by deploy/supabase/preview/bootstrap-owner.sql (sas.tenant.setup_key 'demo-preview-owner'):
---   one legal entity (BDT), one bakery business, two sites with one store each, units kg and pcs (kept if they are there), the fiscal year that
+--   one legal entity (BDT), one bakery business, two sites with one store each, units kg and pc (kept if they are there), the fiscal year that
 --   contains today, ten accounts, nine account roles (K-149), ten items with their business profile (K-133), one supplier.
 -- Everything is fictitious. No stock, no journal, no order, no money: those come only from the real commands (tests/flow-slice1.test.mjs).
 --
@@ -137,7 +137,7 @@ BEGIN
     END LOOP;
 
     -- units (061): a unit code is one per workspace, so one that is already there is used, if it measures the same thing
-    FOR r IN SELECT * FROM (VALUES ('kg','MASS',3),('pcs','COUNT',0)) v(code,dimension,digits) LOOP
+    FOR r IN SELECT * FROM (VALUES ('kg','MASS',3),('pc','COUNT',0)) v(code,dimension,digits) LOOP
         SELECT u.id INTO rid FROM mdm.unit u WHERE u.tenant_id=p_tenant AND u.unit_code=r.code AND u.dimension=r.dimension;
         units := units || jsonb_build_object(r.code, coalesce(rid, api._publish_synthetic_unit(p_tenant,r.code,r.dimension,r.digits)));
         PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
@@ -166,8 +166,8 @@ BEGIN
     -- ten items (062 RegisterItem) with what the bakery does with each (115/120 SetBusinessItemProfile)
     FOR r IN SELECT * FROM (VALUES
         ('flour','ডেমো ময়দা','kg','RAW_MATERIAL'),('sugar','ডেমো চিনি','kg','RAW_MATERIAL'),('butter','ডেমো মাখন','kg','RAW_MATERIAL'),
-        ('yeast','ডেমো ইস্ট','kg','RAW_MATERIAL'),('egg','ডেমো ডিম','pcs','RAW_MATERIAL'),('cake-box','ডেমো কেকের বাক্স','pcs','PACKAGING'),
-        ('bread-bag','ডেমো পাউরুটির প্যাকেট','pcs','PACKAGING'),('bread','ডেমো পাউরুটি','pcs','SELLABLE'),('cake','ডেমো কেক','pcs','SELLABLE'),
+        ('yeast','ডেমো ইস্ট','kg','RAW_MATERIAL'),('egg','ডেমো ডিম','pc','RAW_MATERIAL'),('cake-box','ডেমো কেকের বাক্স','pc','PACKAGING'),
+        ('bread-bag','ডেমো পাউরুটির প্যাকেট','pc','PACKAGING'),('bread','ডেমো পাউরুটি','pc','SELLABLE'),('cake','ডেমো কেক','pc','SELLABLE'),
         ('biscuit','ডেমো বিস্কুট','kg','SELLABLE')) v(code,name,unit,role) LOOP
         itm := gen_random_uuid(); nm := normalize(r.name, NFC);
         SELECT * INTO c FROM api._demo_seed_open(p_tenant,p_principal,mem,'RegisterItem',root,c_key||'/item/'||r.code,
