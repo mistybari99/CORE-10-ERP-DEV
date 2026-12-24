@@ -12,17 +12,20 @@
 --   * api._supplier_invoice_request(jsonb): the C-026 request_schema (additionalProperties false at every level, the Master decimal
 --     patterns as JSON strings, bounds, unique receipt ids), with these disclosed tightenings: a zero quantity is refused (it matches
 --     nothing); one receipt line at most once inside one invoice line (the T-329 key); a value outside the T-328 storage range is
---     refused; year 0000 is refused (a date cannot hold it); an invoice number of spaces and dashes only, or longer than 1000 bytes,
+--     refused; year 0000 is refused (a date cannot hold it); an invoice number of separators only, or longer than 1000 bytes,
 --     is refused (it has no duplicate key, or no index can hold it). It is normalized to one canonical form (lower-case uuids, trim_scale
 --     decimals, receipt ids and each line's allocations sorted bytewise), so one semantic payload has one hash (the Master idempotency
 --     rule: "normalized payload hash"). Pure: it reads no table.
---   * api._invoice_number_key(text): the key one bill has however it is typed (K-144 (5)): compatibility form, ASCII letters in lower case,
---     spaces and dashes removed. The number itself is kept exactly as written.
+--   * the two keys of an invoice number (K-151, which amends K-144 (5)); the number itself is kept exactly as written:
+--     api._invoice_number_key(text), strict: compatibility form, trimmed, inner spaces to one, ASCII letters in lower case. Equal = the
+--     same bill. api._invoice_number_loose_key(text): the strict key without spaces, dashes, slashes and dots. Equal only here = perhaps
+--     the same bill ('INV-1-21', 'INV-12-1'): the plan names such bills and a second person decides.
 --   * api._base_conversion_at(...): where this core picks a conversion row into an item's base unit: the item's own row before the
 --     generic row, the newest in force at the given instant, and only a row that already existed at a second instant.
 --   * api._plan_supplier_invoice_match(tenant, request): under a transaction lock on the purchase order and on the duplicate invoice key
 --     it reads the order, its receipts and their lines and decides the whole match, or refuses it:
---       - one bill of a supplier is matched once: the normalized number, per supplier, over all its orders and legal entities (K-144 (5));
+--       - one bill of a supplier is matched once: the strict key, per supplier, over all its orders and legal entities (K-151); bills equal
+--         only on the loose key are listed in posting_facts.similar_bills, for the writer to hold;
 --         only a MATCHED row counts (a HELD one has no effect, K-144 (4));
 --       - the order is the supplier's, RECEIVED or PART_RECEIVED (the Master pre_state), in the invoice currency;
 --       - every receipt is a RECORDED receipt of that order and is used; every allocation names a line of a listed receipt that received
@@ -73,17 +76,22 @@ DO $$ BEGIN
         RAISE EXCEPTION 'the invoice match core requires 001-115 (091 PUR storage, 062 conversions, 050 locations, 084 periods)' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._supplier_invoice_request(jsonb)') IS NOT NULL OR to_regprocedure('api._plan_supplier_invoice_match(uuid,jsonb)') IS NOT NULL
        OR to_regprocedure('api._base_conversion_at(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NOT NULL
-       OR to_regprocedure('api._invoice_number_key(text)') IS NOT NULL THEN
+       OR to_regprocedure('api._invoice_number_key(text)') IS NOT NULL OR to_regprocedure('api._invoice_number_loose_key(text)') IS NOT NULL THEN
         RAISE EXCEPTION 'the invoice match core expects no earlier definition of its functions' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 1. the C-026 wire contract, normalized
--- NFKC first (full-width letters, no-break spaces and the non-breaking hyphen take their plain form), then spaces and dashes out, then
--- ASCII lower case ("C": the same on every server; a letter outside ASCII keeps its case). IMMUTABLE: it carries a unique index in 118.
+-- NFKC first (full-width letters, no-break spaces and the non-breaking hyphen take their plain form), zero-width spaces out, every run of
+-- spaces to one, trimmed, then ASCII lower case ("C": the same on every server; a letter outside ASCII keeps its case). Both keys are
+-- IMMUTABLE: they carry indexes in 118.
 CREATE FUNCTION api._invoice_number_key(p_number text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
-    SELECT lower(regexp_replace(normalize(p_number, NFKC),
-                 '[\u0009-\u000D\u0020\u0085\u1680\u2028\u2029\u200B\uFEFF\u2010-\u2015\u2212\u002D]', '', 'g') COLLATE "C")
+    SELECT lower(btrim(regexp_replace(regexp_replace(normalize(p_number, NFKC), '[\u200B\uFEFF]', '', 'g'),
+                 '[\u0009-\u000D\u0020\u0085\u1680\u2028\u2029]+', ' ', 'g'), ' ') COLLATE "C")
+$$;
+CREATE FUNCTION api._invoice_number_loose_key(p_number text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT regexp_replace(api._invoice_number_key(p_number), '[ ./\\\u2010-\u2015\u2212\u002D]', '', 'g')
 $$;
 
 -- Every fault is 23514 supplier_invoice_request_invalid; DETAIL names the first offending path (lines and allocations are numbered from 1,
@@ -102,7 +110,7 @@ BEGIN
     ELSIF jsonb_typeof(q->'supplier_id') IS DISTINCT FROM 'string' OR (q->>'supplier_id') COLLATE "C" !~ uu THEN bad := 'supplier_id';
     ELSIF jsonb_typeof(q->'invoice_number') IS DISTINCT FROM 'string' OR char_length(q->>'invoice_number') NOT BETWEEN 1 AND 4000 THEN bad := 'invoice_number';
     ELSIF octet_length(q->>'invoice_number') > 1000 THEN bad := 'invoice_number: too long';
-    ELSIF api._invoice_number_key(q->>'invoice_number') = '' THEN bad := 'invoice_number: blank';
+    ELSIF api._invoice_number_loose_key(q->>'invoice_number') = '' THEN bad := 'invoice_number: blank';
     ELSIF jsonb_typeof(q->'invoice_date') IS DISTINCT FROM 'string' OR (q->>'invoice_date') COLLATE "C" !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN bad := 'invoice_date';
     ELSIF jsonb_typeof(q->'currency') IS DISTINCT FROM 'string' OR (q->>'currency') COLLATE "C" !~ '^[A-Z]{3}$' THEN bad := 'currency';
     ELSIF jsonb_typeof(q->'receipt_ids') IS DISTINCT FROM 'array' OR jsonb_array_length(q->'receipt_ids') > 1000 THEN bad := 'receipt_ids';
@@ -195,7 +203,7 @@ $$;
 --   55000 HELD: tenant unknown or not ACTIVE
 --   23503 supplier_invoice_po_unknown                              no such order in the tenant
 --   23514 supplier_invoice_supplier_mismatch, then _po_state, then _currency_mismatch
---   23505 supplier_invoice_duplicate                               a MATCHED invoice of this supplier has this number (normalized)
+--   23505 supplier_invoice_duplicate                               a MATCHED invoice of this supplier has this number (strict key)
 --   23503 supplier_invoice_receipt_unknown, then 23514 supplier_invoice_receipt_state
 --   23503 supplier_invoice_po_line_unknown, then 55000 HELD: INVOICE_BASE_UNIT_HELD
 --   23503 supplier_invoice_receipt_line_unknown, then 23514 supplier_invoice_receipt_line_mismatch, then 23514 supplier_invoice_receipt_not_allocated
@@ -208,7 +216,8 @@ $$;
 --   55000 HELD: INVOICE_ROUNDING_HELD
 CREATE FUNCTION api._plan_supplier_invoice_match(p_tenant uuid, p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
+DECLARE similar_bills jsonb;
+        ctx0 text := current_setting('c10.aud_tenant', true);
         q jsonb; po record; ent record; r record; rows jsonb; out_lines jsonb; fp record; pid uuid; pstate text;
         net numeric; tax numeric; idn int; billed numeric;
         E12 CONSTANT numeric := 1000000000000; U12 CONSTANT numeric := 0.000000000001;   -- times U12 is exact; a division by E12 would round
@@ -242,12 +251,16 @@ BEGIN
     IF po.currency <> (q->>'currency') THEN RAISE EXCEPTION 'supplier_invoice_currency_mismatch' USING ERRCODE='23514'; END IF;
     SELECT e.base_currency INTO ent FROM org.legal_entity e WHERE e.tenant_id = p_tenant AND e.id = po.entity_id;
 
-    -- one bill of a supplier once (K-144 (5)), under its own lock so that two orders cannot carry one invoice
+    -- one bill of a supplier once (K-151), under its own lock so that two orders cannot carry one invoice; the lock is on the loose key,
+    -- which covers the strict one, so two similar bills cannot pass each other unseen either
     PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:key:'||p_tenant::text||':'||po.supplier_id::text||':'
-                                                   ||api._invoice_number_key(q->>'invoice_number'), 0));
+                                                   ||api._invoice_number_loose_key(q->>'invoice_number'), 0));
     IF EXISTS (SELECT FROM pur.invoice_match im WHERE im.tenant_id = p_tenant AND im.supplier_id = po.supplier_id AND im.state = 'MATCHED'
                  AND api._invoice_number_key(im.invoice_number) = api._invoice_number_key(q->>'invoice_number')) THEN
         RAISE EXCEPTION 'supplier_invoice_duplicate' USING ERRCODE='23505'; END IF;
+    SELECT coalesce(jsonb_agg(im.id ORDER BY im.id), '[]'::jsonb) INTO similar_bills FROM pur.invoice_match im
+     WHERE im.tenant_id = p_tenant AND im.supplier_id = po.supplier_id AND im.state = 'MATCHED'
+       AND api._invoice_number_loose_key(im.invoice_number) = api._invoice_number_loose_key(q->>'invoice_number');
 
     -- the receipts: RECORDED receipts of this order
     SELECT x.id, re.state INTO r FROM jsonb_array_elements_text(q->'receipt_ids') WITH ORDINALITY AS x(id, ord)
@@ -437,14 +450,14 @@ BEGIN
         'payload_hash', api._payload_hash(q),
         -- facts a posting writer needs; none of them is a decision of this function
         'posting_facts', jsonb_build_object('entity_base_currency', ent.base_currency, 'fx_required', po.currency <> ent.base_currency,
-                                            'tax_total', trim_scale(tax)::text, 'identity_allocations', idn,
+                                            'tax_total', trim_scale(tax)::text, 'identity_allocations', idn, 'similar_bills', similar_bills,
                                             'period_at_invoice_date', CASE WHEN pid IS NULL THEN NULL ELSE jsonb_build_object('id', pid, 'state', pstate) END));
 END $$;
 
 -- ---------------------------------------------------------------- 4. ownership: private, definer only, no client EXECUTE
 DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT p.oid::regprocedure AS sig, p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-             WHERE n.nspname='api' AND p.proname IN ('_invoice_number_key','_supplier_invoice_request','_base_conversion_at','_plan_supplier_invoice_match') LOOP
+             WHERE n.nspname='api' AND p.proname IN ('_invoice_number_key','_invoice_number_loose_key','_supplier_invoice_request','_base_conversion_at','_plan_supplier_invoice_match') LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
