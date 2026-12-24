@@ -10,6 +10,7 @@ import {R, type OpSpec, type Rule} from './ops-spec.ts';
 export type {OpSpec, Outcome} from './ops-spec.ts';
 import {BOARD_OPS} from './ops-boards.ts';
 import {REACTIVATION_OPS} from './ops-reactivation.ts';
+import {ACTIVATION_OPS} from './ops-activation.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -35,6 +36,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...BOARD_OPS,
   ...WORKSPACE_OPS,
   ...REACTIVATION_OPS,
+  ...ACTIVATION_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -69,6 +71,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   resource:{group:'B02',read:'resource',ops:{}},
   configuration:{group:'B02',read:'configuration',lookup:'resolve_effective_configuration',authority:['ResolveEffectiveConfiguration','DefineAttribute','EnableTracking'],ops:{define_attribute:[],define_attribute_reference:[],define_attribute_units:[],enable_tracking:[],publish_configuration_assignment:[],reset_configuration_assignment:[]}},
   reactivation:{group:'B02',read:'business_reactivation',authority:['ConfigureBusinessReactivation'],ops:{set_business_reactivation:[]}},
+  verified_profile:{group:'B02',read:'activation_status',authority:['ActivateProfile'],ops:{activate_profile_verified:[]}},
   profile:{group:'B02',read:'profile',authority:['ComposeProfile','PreviewActivation','ActivateProfile'],ops:{compose_profile:['profile'],activate_profile:[],preview_activation:[]}},
   approval:{group:'B02',link:true,ops:{}},
   reviews:{group:'B02',read:'reviews',authority:['ReviewAction'],ops:{review_approve:[],review_reject:[],review_return:[],review_acknowledge:[]}},

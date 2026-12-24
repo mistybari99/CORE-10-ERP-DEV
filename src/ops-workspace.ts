@@ -46,6 +46,6 @@ export const WORKSPACE_OPS = {
   compose_profile:C('ComposeProfile',{business_id:'uuid',profile_version_id:'uuid',pack_version_ids:'uuid[]',method_version_ids:'uuid[]'}),
   // PreviewActivation records the preview on the plan (state PREVIEWED, preview hash): a command; repeating it recomputes the same preview.
   preview_activation:C('PreviewActivation',{activation_plan_id:'uuid'}),
-  // 043 kept hold B-15: no evidence receipt can PASS, so ActivateProfile cannot complete; the key is the console's name for that hold.
+  // The proof-free form stays held (043 B-15); only activate_profile_verified (ops-activation.ts) supplies the 049 release evidence. The key is the console's name for that hold.
   activate_profile:H('ActivateProfile','PROFILE_ACTIVATION_PROOF_HELD'),
 };

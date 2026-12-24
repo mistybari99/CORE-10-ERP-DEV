@@ -89,6 +89,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
   // 043 business reactivation mode (tenant root): the current mode and the sequence the writer expects.
   business_reactivation:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_reactivation(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  // C-106 (#285): tenant-root plan states and the exact-release PASS references; never evidence bytes.
+  activation_status:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_activation_status(${s},${t}::uuid,${sc}::uuid,${(i.activation_plan_id as string|undefined)??null}::uuid) AS report`).report,
   profile:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_profile_catalog(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-04 readers: RegisterParty; RegisterItem, PublishConversion or RegisterBarcode (one read serves the item, unit and barcode screens).
   parties:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_parties(${s},${t}::uuid,${sc}::uuid)`}),
@@ -197,6 +199,11 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   define_attribute:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.define_attribute(${s},${t}::uuid,${sc}::uuid,
     ${i.entity_kind as string},${i.attribute_key as string},${i.value_type as string},${i.sensitivity as string},${(i.allowed_values as string[]|undefined)??null}::text[],
     NULL::text,${(i.precision as number|undefined)??null}::integer,NULL::text,${i.effective_from as string}::timestamptz,${(i.expected_version as number|undefined)??null}::bigint,${k})`),
+  // ActivateProfile, verified form (049): the native writer compares plan, actor, preview hash, proofs and effective instant, and replays by
+  // them. No supersede approval is supplied here, so the SUPERSEDE branch stays held by 056. The proof-free activate_profile stays HELD.
+  activate_profile_verified:async({q,s,t,sc,i})=>one(await q<Record<string,unknown>[]>`SELECT activation_plan_id,state,replayed FROM api.activate_profile(${s},${t}::uuid,${sc}::uuid,
+    ${i.activation_plan_id as string}::uuid,${i.preview_hash as string},${i.proof_ids as string[]}::uuid[],
+    ${i.effective_from as string}::timestamptz,NULL::uuid,NULL::uuid,NULL::uuid)`),
   // ComposeProfile (043): the plan for the workspace's root scope; the result and the writer's reasons as plain strings.
   compose_profile:async({q,s,t,sc,i,k})=>{const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.compose_profile(${s},${t}::uuid,${sc}::uuid,
     ${i.business_id as string}::uuid,${i.profile_version_id as string}::uuid,${i.pack_version_ids as string[]}::uuid[],${i.method_version_ids as string[]}::uuid[],${k})`);
@@ -281,6 +288,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
   business_reactivation:['api.ui_business_reactivation'],set_business_reactivation:['api.set_business_reactivation'],
+  activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
   owner_board:['api.ui_owner_board'],business_board:['api.ui_business_board'],site_board:['api.ui_site_board'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
