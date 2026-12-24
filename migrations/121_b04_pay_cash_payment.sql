@@ -58,7 +58,7 @@ BEGIN
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION pay.check_w4_cash_tender() FROM PUBLIC;
-CREATE TRIGGER check_w4_cash_tender BEFORE INSERT ON pay.tender FOR EACH ROW WHEN (NEW.cash_shift_id IS NOT NULL) EXECUTE FUNCTION pay.check_w4_cash_tender();
+CREATE TRIGGER tender_fits_its_drawer BEFORE INSERT ON pay.tender FOR EACH ROW WHEN (NEW.cash_shift_id IS NOT NULL) EXECUTE FUNCTION pay.check_w4_cash_tender();
 
 -- ---------------------------------------------------------------- 1. the request (pure: it reads no table)
 CREATE FUNCTION api._cash_payment_request(p_request jsonb) RETURNS jsonb
@@ -80,7 +80,7 @@ END $$;
 --   {advance_account_id}.
 -- Result: {tender_id, cash_shift_id, state 'RECORDED', allocations, advance, totals, payload_hash, replayed} (allocations and advance as in 119).
 -- Refusals, in this order: 23514 cash_payment_post_invalid (arguments, basis), 23514 cash_payment_request_invalid, 23514
---   supplier_payment_request_invalid (the list), 23514 cash_payment_same_person; under the occurrence lock the stored result, or 23505
+--   supplier_payment_request_invalid (the list), 23514 cash_payment_same_person; those of api._w4_enter; under the occurrence lock the stored result, or 23505
 --   cash_payment_effect_conflict; 55000 HELD: PAYMENT_WITHOUT_BILL_HELD; 23514 cash_payment_in_future; 23503 cash_payment_actor_unknown,
 --   cash_payment_approver_unknown, cash_payment_custodian_unknown, cash_payment_party_unknown, cash_payment_evidence_unknown; under the custodian's lock 23503
 --   cash_payment_no_shift, 23514 cash_payment_shift_state, cash_payment_currency_mismatch, cash_payment_before_last_event,

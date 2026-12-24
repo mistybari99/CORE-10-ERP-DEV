@@ -115,7 +115,7 @@ await test('PSP-01',async(o,ok)=>{
   ok(eq(o.fns.filter(f=>f.def).map(f=>[f.n,f.vol]),[['_plan_supplier_payment','v'],['_post_supplier_payment','v'],['_reverse_supplier_payment_allocation','v']]),'the plan and the two writers are SECURITY DEFINER and VOLATILE, the rest SECURITY INVOKER');
   ok(by('_open_item_position').vol==='s'&&by('_bank_tender_request').vol==='s'&&by('_payment_effects').vol==='s'&&['_w3_field_fault','_payment_allocation_list','_open_item_allocation_request','_allocation_reversal_request','_w3_two_lines'].every(n=>by(n).vol==='i'),
     'the position and the tender contract are STABLE, the other contracts IMMUTABLE');
-  o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler_migration='119' OR handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handler_migration='119') k5`)[0];
+  o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation')) k5`)[0];
   ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
   o.cmds=await admin`SELECT action_key,handler_migration,state FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation') ORDER BY 1`;
   ok(eq(o.cmds,[{action_key:'AllocateOpenItem',handler_migration:'069',state:'HELD'},{action_key:'RecordManualBankTender',handler_migration:'074',state:'HELD'},{action_key:'ReverseTenderAllocation',handler_migration:'069',state:'HELD'}]),
@@ -139,8 +139,10 @@ await test('PSP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
-  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','check_w3_allocation_tender'],'pay.tender':['check_w4_cash_ledger_use','guard_b04_producer']}),
+  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation'],'pay.tender':['check_w4_cash_ledger_use','guard_b04_producer','tender_fits_its_drawer']}),
     'each has its producer guard, which fires before 087\'s own check');
+  o.after=(await admin`SELECT pg_get_triggerdef(g.oid) d, g.tgenabled e FROM pg_trigger g WHERE g.tgname='check_w3_allocation_tender'`)[0];
+  ok(o.after?.e==='O'&&/ AFTER INSERT ON fin\.open_item_allocation REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT /.test(o.after.d),'allocations are checked against their tender once per statement');
 });
 
 // ======================================================================== the three Master wire contracts (pure)
@@ -485,14 +487,15 @@ await test('PSP-05b',async(o,ok)=>{
 // ======================================================================== earlier allocations and reversals
 await test('PSP-06',async(o,ok)=>{
   o.evidence=SIM;
-  // the writer never stores a partial reversal, but 087 can hold one: that row goes in as the definer, with the writer's flag
-  const part=async(item,amount,original,tid)=>admin.begin(async tx=>{const O=await occ(A.T,tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+  // the writer never stores a partial reversal, but 087 can hold one: its journal by the 113 engine and the row as the definer, with the writer's flag
+  const part=async(item,amount,original,tid)=>admin.begin(async tx=>{const O=await occ(A.T,tx),l=(account_id,side)=>({account_id,business_id:BAKERY,site_id:MAIN.site,side,transaction_amount:amount,currency:'XTS',fx_rate:'1'});
+    await tx`SELECT api._post_native_journal(${A.T}::uuid,${EA}::uuid,${O}::uuid,'FIN_JOURNAL','fin.partial',${POLICY}::uuid,${at()}::timestamptz,${tx.json([l(ctx.GRNI,'DEBIT'),l(ctx.AP,'CREDIT')])}::jsonb,NULL)`;await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
     await tx`INSERT INTO fin.open_item_allocation (id,tenant_id,version,created_at,updated_at,open_item_id,occurrence_id,allocation_slot,amount,original_allocation_id,tender_id) VALUES (${uuid()},${A.T},1,now(),now(),${item},${O},'fin.partial',${amount},${original},${tid})`;});
   const p=await payable();const s1=await settle([[p,'200']]),a1=s1.allocations[0].allocation_id;
   o.after_200=await position(A.T,p);ok(eq([o.after_200.allocated,o.after_200.reversed,o.after_200.outstanding,o.after_200.state],['200','0','400','PARTIAL']),'after an allocation of 200: 400 outstanding, PARTIAL');
   const over=await why(()=>planPay(A.T,tender(),[{open_item_id:p,amount:'400.00000001'}]));ok(over.out===R.over,'one hundred-millionth above the 400 still outstanding: refused');
   const fit=await planPay(A.T,tender(),[{open_item_id:p,amount:'400'}]);ok(fit.allocations[0].outstanding_before==='400'&&fit.allocations[0].state_after==='CLEARED','the remaining 400 clears it');
-  await part(p,'50',a1,s1.tender_id);ctx.partial=50;
+  await part(p,'50',a1,s1.tender_id);
   o.after_reversal=await position(A.T,p);ok(eq([o.after_reversal.allocated,o.after_reversal.reversed,o.after_reversal.outstanding,o.after_reversal.state],['200','50','450','PARTIAL']),'after a reversal of 50 of that allocation: 450 outstanding');
   ok((await planPay(A.T,tender(),[{open_item_id:p,amount:'450'}])).allocations[0].state_after==='CLEARED'&&(await why(()=>planPay(A.T,tender(),[{open_item_id:p,amount:'450.01'}]))).out===R.over,'450 fits, 450.01 does not');
   await settle([[p,'450']]);
@@ -545,6 +548,16 @@ await test('PSP-06b',async(o,ok)=>{
   const early=await why(()=>planPay(A.T,tender({amount:'600',actual_at:new Date(new Date(when).getTime()-1).toISOString()}),[{open_item_id:p,amount:'600'}]));o.early=[early.out,early.detail];
   ok(eq(o.early,[R.reopened,'allocations[1]'])&&(await why(()=>planPay(A.T,tender({amount:'600',actual_at:when}),[{open_item_id:p,amount:'600'}]))).out==='OK','a payment dated before the correction that reopened the bill: refused; at its instant: accepted');
   ok((await why(()=>planPay(A.T,tender({actual_at:new Date(new Date(t0).getTime()+1).toISOString()}),[{open_item_id:q,amount:'350'}]))).out==='OK','a bill without a reversal takes what it still owes at any date after the bill');
+  // at every moment from its date on, not only today: [bill, date and amount] against its own history
+  const tick=async(b,a,when)=>settle([[b,a]],{t:{actual_at:when}}),back=async(r,a,when)=>undo({o:await occ(),when,req:revReq(r.allocations[0].allocation_id,a)}),fits=async(b,a,when)=>(await why(()=>planPay(A.T,tender({amount:a,actual_at:when}),[{open_item_id:b,amount:a}]))).out;
+  const hist=async f=>{const b=await payable();const base=(await admin`SELECT to_char(j.posted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') t FROM fin.open_item i JOIN fin.journal_line l ON l.id=i.journal_line_id JOIN fin.journal j ON j.id=l.journal_id WHERE i.id=${b}`)[0].t;
+    await sleep(8);const d=k=>new Date(new Date(base).getTime()+1+k).toISOString();return f(b,d);};
+  o.history=await hist(async(b,d)=>{const r=await tick(b,'300',d(1));await back(r,'300',d(3));await tick(b,'300',d(4));return [await fits(b,'300',d(2)),await fits(b,'300.00000001',d(2)),await fits(b,'300',d(0)),(await tick(b,'300',d(2))).state,(await position(A.T,b)).state];});
+  ok(eq(o.history,['OK',R.over,'OK','RECORDED','CLEARED']),'300 paid, reversed, paid again; a payment of 300 dated before the reversal, entered last: the bill owed it all the time, so it is taken');
+  o.later_dip=await hist(async(b,d)=>{await tick(b,'200',d(1));const r=await tick(b,'400',d(3));await back(r,'400',d(4));return [await fits(b,'0.01',d(2)),await fits(b,'0.01',d(3)),await fits(b,'400',d(4)),await fits(b,'400.01',d(4))];});
+  ok(eq(o.later_dip,[R.reopened,R.reopened,'OK',R.over]),'a bill that was cleared for a while after the payment\'s date: refused before that, taken from the reversal on');
+  o.part=await hist(async(b,d)=>{const r=await tick(b,'600',d(1));await back(r,'600',d(3));await tick(b,'300',d(4));return [await fits(b,'300',d(2)),await fits(b,'300',d(3)),await fits(b,'300.01',d(3)),await fits(b,'300',d(0))];});
+  ok(eq(o.part,[R.reopened,'OK',R.over,R.reopened]),'a bill paid whole, reopened and paid in part: only from the reversal on, and only what is left');
   const again=await settle([[p,'600']]);ok(again.state==='RECORDED'&&(await position(A.T,p)).state==='CLEARED','the reopened bill can be paid by another transfer');
 });
 
@@ -567,14 +580,19 @@ await test('PSP-07',async(o,ok)=>{
   try{
     o.opposite={};for(let n=0;n<8;n++)for(const x of await Promise.all([ids,[...ids].reverse()].map((l,i)=>why(()=>[d1,d2][i].begin(tx=>planPay(A.T,tender({amount:'24000'}),l.map(id=>({open_item_id:id,amount:'600'})),tx))))))o.opposite[x.out]=(o.opposite[x.out]??0)+1;
     ok(eq(o.opposite,{OK:16}),'two payments naming the same 40 payables in opposite order, 8 times: all 16 answered, no deadlock');
+    // and the order itself: while the first bill (by id) is busy, a payment naming it last holds no lock on the other
+    const [lo,hi]=ids,key=id=>`fin.open_item:${A.T}:${id}`;let free,go;const gate=new Promise(q=>free=q),busy=new Promise(q=>go=q);
+    const t1=d1.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${key(lo)},0))`;go();await gate;});await busy;
+    const t2=why(()=>d2.begin(tx=>planPay(A.T,tender({amount:'2'}),[hi,lo].map(id=>({open_item_id:id,amount:'1'})),tx)));o.waits=await blocked();
+    o.other_free=(await admin`SELECT pg_try_advisory_xact_lock(hashtextextended(${key(hi)},0)) f`)[0].f;free();await t1;ok(o.waits&&o.other_free===true&&(await t2).out==='OK','bills are locked in id order whatever order the request has');
   }finally{await d1.end();await d2.end();}
 });
 
 // ======================================================================== two writers, one effect
 await test('PSP-07b',async(o,ok)=>{
   o.evidence=SIM;
-  const p=await payable();o.one_bill=await race(tx=>settle([[p,'400']],{},tx),tx=>settle([[p,'400']],{},tx));
-  ok(eq(o.one_bill,[true,'OK',R.over])&&(await position(A.T,p)).outstanding==='200','two payments of 400 against a bill of 600: the second waits, then is refused; 200 left');
+  const p=await payable(),XB=await bank(A,EA),XL=await account(A.T,EA,'1050'),other={t:{bank_account_id:XB},basis:{bank_ledger_account_id:XL}};o.one_bill=await race(tx=>settle([[p,'400']],{},tx),tx=>settle([[p,'400']],other,tx));
+  ok(eq(o.one_bill,[true,'OK',R.over])&&(await position(A.T,p)).outstanding==='200','payments of 400 from two bank accounts against a bill of 600: the second waits, then is refused; 200 left');
   const a=await payable(),b=await payable(),ref='TXN-RACE-'+uuid().slice(0,8);o.one_reference=await race(tx=>settle([[a,'600']],{t:{external_ref:ref}},tx),tx=>settle([[b,'600']],{t:{external_ref:ref}},tx));
   ok(eq(o.one_reference,[true,'OK',R.dup])&&(await position(A.T,b)).state==='OPEN','one bank reference used for two bills at the same time: the second waits, then is refused');
   const c=await payable(),pc=await settle([[c,'600']]),id=pc.allocations[0].allocation_id;o.one_reversal=await race(tx=>occ(A.T,tx).then(O=>undo({o:O,req:revReq(id,'600')},tx)),tx=>occ(A.T,tx).then(O=>undo({o:O,req:revReq(id,'600')},tx)));
@@ -594,6 +612,16 @@ await test('PSP-07b',async(o,ok)=>{
   const u=await payable(),pu=await settle([[u,'600']]),L3=await account(A.T,EA,'1040');
   o.first_use_reversal=await race(tx=>settle([[h,'100']],{t:{bank_account_id:NB3},basis:{bank_ledger_account_id:L3}},tx),tx=>occ(A.T,tx).then(Q=>undo({o:Q,req:revReq(pu.allocations[0].allocation_id,'600'),basis:{advance_account_id:L3}},tx)));
   ok(eq(o.first_use_reversal,[true,'OK',R.rAccount]),'the same with a reversal: refused');
+  // two payments of one bank account in one transaction, and a single one that meets the second bill in between
+  const v=await payable(),w=await payable(),b1=session(),b2=session();try{let go,free;const started=new Promise(q=>go=q),gate=new Promise(q=>free=q);
+    const t1=why(()=>b1.begin(async tx=>{await settle([[v,'100']],{},tx);go();await gate;await settle([[w,'100']],{},tx);}));await started;const t2=why(()=>b2.begin(tx=>settle([[w,'100']],{},tx)));const waited=await blocked();free();o.batch=[waited,(await t1).out,(await t2).out];}finally{await b1.end();await b2.end();}
+  ok(eq(o.batch,[true,'OK','OK'])&&(await position(A.T,w)).outstanding==='400','several payments of one bank account in one transaction beside a single one: both take effect, no deadlock');
+  // a reversal takes the advance account before the bill, as a payment does
+  const y=await payable(),py=await settle([[y,'600']]),r1=session(),r2=session();try{let go,free;const started=new Promise(q=>go=q),gate=new Promise(q=>free=q);
+    const t1=r1.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`pay.ledger_account:${A.T}:${ctx.ADV}`},0))`;go();await gate;});await started;
+    const t2=why(()=>r2.begin(tx=>occ(A.T,tx).then(Q=>undo({o:Q,req:revReq(py.allocations[0].allocation_id,'600')},tx))));const waited=await blocked();
+    const f1=(await admin`SELECT pg_try_advisory_xact_lock(hashtextextended(${`fin.open_item:${A.T}:${y}`},0)) f`)[0].f;free();await t1;o.reversal_order=[waited,f1,(await t2).out];}finally{await r1.end();await r2.end();}
+  ok(eq(o.reversal_order,[true,true,'OK']),'a reversal that waits for the advance account holds no bill');
   // five transfers of 150 against 600, all at once: exactly four fit
   const f=await payable(),ss=Array.from({length:5},session);try{o.five=(await Promise.all(ss.map(c5=>refusal(()=>c5.begin(tx=>settle([[f,'150']],{},tx)))))).sort();}finally{for(const c5 of ss)await c5.end();}
   ok(eq(o.five,[R.over,'OK','OK','OK','OK'].sort())&&(await position(A.T,f)).state==='CLEARED','five transfers of 150 against 600 at the same time: four take effect, the bill is cleared, never overpaid');
@@ -676,6 +704,9 @@ await test('PSP-10',async(o,ok)=>{
   const fx=await refusal(async()=>{const O2=await occ(),id=uuid();return admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
     await tx`INSERT INTO pay.tender ${tx({...rows['pay.tender'],id,occurrence_id:O2,external_ref:'FX-'+id.slice(0,8),currency:'XTT'})}`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(O2,{amount:'1',tender_id:id}))}`;throw new Error('accepted, rolled back');});});
   ok(fx==='23514:open_item_allocation_tender_mismatch','nor a bill in another currency than the tender');
+  const np=await refusal(async()=>{const O2=await occ(),id=uuid();return admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+    await tx`INSERT INTO pay.tender ${tx({...rows['pay.tender'],id,occurrence_id:O2,kind:'OTHER',external_ref:null,bank_account_id:null,party_id:null,direction:null,actual_at:null,evidence_id:null,bank_ledger_account_id:null})}`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(O2,{amount:'1',tender_id:id}))}`;throw new Error('accepted, rolled back');});});
+  ok(np==='23514:open_item_allocation_tender_mismatch','nor any bill under a tender that names no supplier');
   // two bills, one tender with 100 free: the bills have different locks, so only the tender's own lock keeps them apart
   const q2=await payable(),oo=[await occ(),await occ()],raw=(id,o2)=>async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(o2,{open_item_id:id,amount:'70'}))}`;await tx`RESET ROLE`;};
   const s1=session(),s2=session();let two;try{let go,free;const started=new Promise(z=>go=z),gate=new Promise(z=>free=z);const t1=why(()=>s1.begin(async tx=>{await raw(q,oo[0])(tx);go();await gate;throw ROLL;}));await started;const t2=why(()=>s2.begin(async tx=>{await raw(q2,oo[1])(tx);throw ROLL;}));two=await blocked();free();await t1;await t2;}finally{await s1.end();await s2.end();}
@@ -716,8 +747,7 @@ await test('PSP-12',async(o,ok)=>{
   const pos=await admin`SELECT x.account_id a, trim_scale(sum(i.original_amount - coalesce((SELECT sum(CASE WHEN o.original_allocation_id IS NULL THEN o.amount ELSE -o.amount END) FROM fin.open_item_allocation o WHERE o.open_item_id=i.id),0)))::text v
     FROM fin.open_item i JOIN fin.journal_line x ON x.id=i.journal_line_id WHERE x.account_id = ANY(${[ctx.AP,ctx.ADV]}::uuid[]) GROUP BY 1`;const of=a=>Number(pos.find(r=>r.a===a).v);
   o.payable={ledger:await bal(ctx.AP),open_items:of(ctx.AP)};o.advance={ledger:await bal(ctx.ADV),open_items:of(ctx.ADV)};
-  // PSP-06 stored one partial reversal of 50 without a journal, on purpose
-  ok(ctx.partial===50&&-Number(o.payable.ledger)===of(ctx.AP)-ctx.partial,'the payable account equals what the open bills still owe (but for the 50 PSP-06 placed without a journal)');
+  ok(-Number(o.payable.ledger)===of(ctx.AP),'the payable account equals what the open bills still owe');
   ok(Number(o.advance.ledger)===of(ctx.ADV)&&of(ctx.ADV)>0,'the supplier advance account equals the open advances');
   const neg=await admin`SELECT i.id FROM fin.open_item i JOIN fin.open_item_allocation o ON o.open_item_id=i.id GROUP BY i.id,i.original_amount HAVING sum(CASE WHEN o.original_allocation_id IS NULL THEN o.amount ELSE -o.amount END) NOT BETWEEN 0 AND i.original_amount`;
   ok(neg.length===0,'no bill is paid beyond its amount or below zero');

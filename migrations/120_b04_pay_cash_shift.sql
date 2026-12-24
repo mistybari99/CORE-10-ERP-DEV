@@ -262,6 +262,8 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 $$;
 
 -- the start of every writer and of the read: READ COMMITTED, a live marker, an ACTIVE tenant; it sets the tenant context
+-- Refusals: C1E03 (not READ COMMITTED), 55000 HELD: CASH_NOT_ADMITTED (no live marker), 55000 HELD: tenant unknown or not ACTIVE. Every writer
+--   gives them after the refusals of its arguments and before it looks for a stored result.
 CREATE FUNCTION api._w4_enter(p_tenant uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN

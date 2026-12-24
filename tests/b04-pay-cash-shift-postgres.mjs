@@ -56,12 +56,12 @@ const R={
   caseHeld:'55000:HELD: CASH_HANDOVER_CASE_HELD: a handover that settles a diversion belongs to ResolveDiversion (C-056); re-entry its discrepancy record',
   evHeld:'55000:HELD: CASH_HANDOVER_EVIDENCE_HELD: a handover stores one evidence document (T-298 evidence_ref); re-entry storage for several',
   several:'55000:HELD: CASH_HANDOVER_SEVERAL_SHIFTS_HELD: this person has an active shift at more than one site, and C-052 names no site; re-entry a site on the request',
-  noShift:'55000:HELD: CASH_HANDOVER_WITHOUT_SHIFT_HELD: neither end has an active cash shift, so nothing shows that the cash is there; re-entry a rule for cash outside a drawer (safe, courier)',
+  noShift:'55000:HELD: CASH_HANDOVER_WITHOUT_SHIFT_HELD: cash is handed over between two drawers, or a drawer and a safe; what a person without an active shift holds is on no count and at no site; re-entry a rule for cash outside a drawer (courier, bank deposit)',
   sites:"55000:HELD: CASH_HANDOVER_BETWEEN_SITES_HELD: cash that changes its site needs a journal (H-21.2a: every site's cash is its own); re-entry the transfer rule",
   party:'23503:cash_handover_party_unknown',cash:'23514:cash_shift_not_enough_cash',posted:'23505:cash_difference_already_posted',zero:'23514:cash_difference_zero',dAccount:'23514:cash_difference_account_invalid',
   use:'23514:cash_ledger_account_in_other_use',day:'23514:cash_day_invalid',guard:t=>`55000:HELD: ${t} is produced only by its B04 S8 cash writer (D-30)`,rr:'C1E03:',
 };
-const FN=['_cash_day','_cash_handover_request','_cash_shift_position','_cash_shift_request','_post_cash_count_difference','_record_cash_handover','_record_cash_shift_action','_w4_current_member','_w4_enter','_w4_field_fault','_w4_instant'];
+const FN=['_cash_day','_cash_handover_request','_cash_shift_lowest','_cash_shift_position','_cash_shift_request','_post_cash_count_difference','_record_cash_handover','_record_cash_shift_action','_w4_current_member','_w4_enter','_w4_field_fault','_w4_instant'];
 const TABLES=['pay.cash_custody','pay.cash_shift','pay.cash_shift_event'];
 let last=0;const at=()=>new Date(last=Math.max(last+1,Date.now()-1)).toISOString();   // now, strictly increasing
 const ctx={};
@@ -87,9 +87,9 @@ await test('PCS-01',async(o,ok)=>{
       has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, has_function_privilege('c10_definer',p.oid,'EXECUTE') definer
     FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname = ANY(${FN}) ORDER BY 1`;
-  ok(eq(o.fns.map(f=>f.n),FN)&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),'the eleven functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
+  ok(eq(o.fns.map(f=>f.n),FN)&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),'the twelve functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
   ok(eq(o.fns.filter(f=>f.def).map(f=>[f.n,f.vol]),[['_cash_day','v'],['_post_cash_count_difference','v'],['_record_cash_handover','v'],['_record_cash_shift_action','v']]),'the three writers and the day read are SECURITY DEFINER, the rest SECURITY INVOKER');
-  o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler_migration='120' OR handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handler_migration='120') k5`)[0];
+  o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handlers && ${FN}::text[]) k5`)[0];
   ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
   o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('ManageCashShift','RecordCashHandover','RecordCashTender','ResolveDiversion') ORDER BY 1`;
   ok(o.cmds.length===4&&o.cmds.every(c=>c.state==='HELD'),'the four public cash commands stay K-1 HELD');
@@ -182,7 +182,8 @@ const safe=async(X,who,SI,from=START)=>{const L=uuid(),d=await decideFor(admin,X
     VALUES (${L},${X.T},1,now(),now(),${SI},${'SAFE-'+L.slice(0,8)},'SAFE','ACTIVE',NULL,${from},${P[who]},${d},${O})`;return L;};
 const EA=await entity(A.T),EA2=await entity(A.T),EB=await entity(B.T);
 const BAKERY=await business(A,EA,'Synthetic bakery'),PAINT=await business(A,EA2,'Synthetic paint and hardware'),BB=await business(B,EB,'Synthetic other tenant');
-const newSite=()=>site(A,'owner',BAKERY);
+const SAFES={};const siteWithSafe=async()=>{const s=await site(A,'owner',BAKERY);SAFES[s]=await safe(A,'owner',s);return s;};
+const newSite=siteWithSafe;
 const MAIN=await newSite(),BRANCH=await newSite(),STORE=await site(A,'owner',PAINT),SITEB=await site(B,'other',BB),SAFE=await safe(A,'owner',MAIN),SAFE2=await safe(A,'owner',BRANCH),SAFEB=await safe(B,'other',SITEB);
 const account=(T,E,code,kind='ASSET')=>admin`SELECT api._publish_synthetic_account(${T}::uuid,${E}::uuid,${code},${kind},NULL::text) AS id`.then(r=>r[0].id);
 const NOW0=new Date(),ym=(d,k)=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k,1)).toISOString().slice(0,10),endOf=(d,k)=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k+1,0)).toISOString().slice(0,10);
@@ -198,7 +199,9 @@ const close=(amount,{s=MAIN,who=KARIM,limit,...o}={},r={},tx=admin)=>act({actor:
 const hold=({s=MAIN,who=KARIM,by=BOSS,...o}={},r={},tx=admin)=>act({actor:by,...o,req:sreq('HOLD',{site_id:s,custodian_id:who,...r})},tx);
 const release=({s=MAIN,who=KARIM,by=RINA,...o}={},r={},tx=admin)=>act({actor:by,...o,req:sreq('RELEASE',{site_id:s,custodian_id:who,...r})},tx);
 const hreq=(from,to,amount,o={})=>({from_custodian_id:from,to_custodian_id:to,amount,currency:'XTS',actual_at:at(),evidence_ids:[EV],...o});
-const hand=(from,to,amount,r={},o={},tx=admin)=>give({...o,req:hreq(from,to,amount,r)},tx);
+// OUT stands for the safe of the site where the other person's drawer runs: cash leaves a drawer for a safe or another drawer, never for a pocket
+const OUT='OUT',safeOf=async(who,tx)=>SAFES[(await tx`SELECT s.site_id FROM pay.cash_shift s WHERE s.tenant_id=${A.T} AND s.custodian_id=${who} AND NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.shift_id=s.id AND e.kind='CLOSE') ORDER BY s.created_at DESC LIMIT 1`)[0].site_id];
+const hand=async(from,to,amount,r={},o={},tx=admin)=>give({...o,req:hreq(from===OUT?await safeOf(to,tx):from,to===OUT?await safeOf(from,tx):to,amount,r)},tx);
 const settle=(shift,o={},tx=admin)=>diffPost({...o,req:{cash_shift_id:shift,evidence_id:EV,...o.req}},tx);
 const expected=async id=>(await position(id)).expected;
 const bal=async(acct,s=null)=>(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${acct} AND (${s}::uuid IS NULL OR site_id=${s})`)[0].b;
@@ -270,15 +273,15 @@ await test('PCS-05',async(o,ok)=>{
 await test('PCS-06',async(o,ok)=>{
   o.evidence=SYN;const no=noOf(ok);
   const s=await newSite();await no('CLOSE without a shift',R.none,()=>close('0',{s}));await no('HOLD without a shift',R.none,()=>hold({s}));await no('RELEASE without a shift',R.none,()=>release({s}));
-  const t0=at(),r=await open('500',{s},{actual_at:t0}),id=r.cash_shift_id;await hand(KARIM,BOSS,'120',{});
+  const t0=at(),r=await open('500',{s},{actual_at:t0}),id=r.cash_shift_id;await hand(KARIM,OUT,'120',{});
   await no('RELEASE of a running shift',R.none,()=>release({s}));
   await no('CLOSE before the last handover',R.before,()=>close('380',{s},{actual_at:t0}));await no('CLOSE in another currency',R.cur,()=>close('380',{s},{currency:'XTT'}));
   await no('CLOSE in the future',R.future,()=>close('380',{s},{actual_at:new Date(Date.now()+60_000).toISOString()}));await no('CLOSE by someone who is no member',R.actor,()=>close('380',{s,actor:P.other}));await no('CLOSE with unknown evidence',R.evidence,()=>close('380',{s},{evidence_id:uuid()}));
   const h=await hold({s},{counted_amount:'379'});o.hold=h;ok(h.state==='HELD'&&h.counted==='379'&&h.expected==='380'&&h.difference==='-1'&&h.action==='HOLD','a HOLD with a surprise count keeps it beside the expected amount');
-  await no('CLOSE of a held shift',R.state,()=>close('380',{s}));await no('HOLD of a held shift',R.state,()=>hold({s}));await no('a handover out of a held drawer',R.state,()=>hand(KARIM,BOSS,'1'));await no('a handover into a held drawer',R.state,()=>hand(BOSS,KARIM,'1'));
+  await no('CLOSE of a held shift',R.state,()=>close('380',{s}));await no('HOLD of a held shift',R.state,()=>hold({s}));await no('a handover out of a held drawer',R.state,()=>hand(KARIM,OUT,'1'));await no('a handover into a held drawer',R.state,()=>hand(OUT,KARIM,'1'));
   await no('RELEASE by the one who held it',R.same,()=>release({s,by:BOSS}));await no('RELEASE by the custodian',R.same,()=>release({s,by:KARIM}));
   const tr=at(),u=await release({s},{actual_at:tr});ok(u.state==='OPEN'&&u.counted===null&&u.expected===null&&u.difference===null,'another person releases it: the shift runs again');
-  await no('a handover dated into the hold',R.before,()=>hand(KARIM,BOSS,'1',{actual_at:new Date(Date.parse(tr)-1).toISOString()}));await no('CLOSE dated into the hold',R.before,()=>close('380',{s},{actual_at:new Date(Date.parse(tr)-1).toISOString()}));
+  await no('a handover dated into the hold',R.before,()=>hand(KARIM,OUT,'1',{actual_at:new Date(Date.parse(tr)-1).toISOString()}));await no('CLOSE dated into the hold',R.before,()=>close('380',{s},{actual_at:new Date(Date.parse(tr)-1).toISOString()}));
   const h2=await hold({s,by:KARIM});ok(h2.state==='HELD'&&h2.counted===null&&h2.expected===null,'the custodian may ask for a hold, without a count');await release({s,by:BOSS});
   const c=await close('380',{s,actor:BOSS});ok(c.state==='CLOSED'&&c.difference==='0','an independent person may close it');
   o.trail=(await admin`SELECT event_no n,kind k,state s,actor_id a FROM pay.cash_shift_event WHERE shift_id=${id} ORDER BY event_no`).map(e=>({...e}));
@@ -294,7 +297,9 @@ await test('PCS-07',async(o,ok)=>{
   const r=await hand(KARIM,RINA,'120');o.between=r;ok(r.cash_shift_id===a&&r.to_cash_shift_id===b&&await expected(a)==='180'&&await expected(b)==='170','between two drawers: one row, out of the one and into the other');
   await no('more than the drawer holds',R.cash,()=>hand(KARIM,L,'180.00000001'));const all=await hand(KARIM,L,'180');ok(all.cash_shift_id===a&&await expected(a)==='0','the last unit may go');
   await no('out of an empty drawer',R.cash,()=>hand(KARIM,L,'0.00000001'));
-  await hand(L,RINA,'5');const m=await hand(MINA,KARIM,'40');ok(m.cash_shift_id===null&&m.to_cash_shift_id===a&&await expected(a)==='40','a member without a drawer may bring cash');
+  await hand(L,RINA,'5');const m=await hand(L,KARIM,'40');ok(m.cash_shift_id===null&&m.to_cash_shift_id===a&&await expected(a)==='40','a safe may give cash to a drawer');
+  // a pocket is no drawer: cash that a person without a shift takes or brings would be on no count and could change its site unseen
+  await no('to a person without a drawer',R.noShift,()=>hand(KARIM,MINA,'1'));await no('from a person without a drawer',R.noShift,()=>hand(MINA,KARIM,'999999'));await no('from a safe to a person without a drawer',R.noShift,()=>hand(L,MINA,'1'));
   await no('between two people without a drawer',R.noShift,()=>hand(MINA,BOSS,'1'));await no('between two safes',R.noShift,()=>hand(L,SAFE,'1'));
   await no('from an unknown holder',R.party,()=>hand(uuid(),KARIM,'1'));await no('to an unknown holder',R.party,()=>hand(KARIM,uuid(),'1'));await no('to another tenant\'s person',R.party,()=>hand(KARIM,P.other,'1'));await no('to another tenant\'s safe',R.party,()=>hand(KARIM,SAFEB,'1'));
   o.detail=[(await why(()=>hand(uuid(),KARIM,'1'))).detail,(await why(()=>hand(KARIM,uuid(),'1'))).detail];ok(eq(o.detail,['from','to']),'the refusal says which end');
@@ -305,27 +310,29 @@ await test('PCS-07',async(o,ok)=>{
   await no('for a diversion case',R.caseHeld,()=>hand(KARIM,L,'1',{case_id:uuid()}));await no('with two evidence documents',R.evHeld,()=>hand(KARIM,L,'1',{evidence_ids:[EV,EVB]}));await no('with another tenant\'s evidence',R.evidence,()=>hand(KARIM,L,'1',{evidence_ids:[EVB]}));
   await no('in another currency',R.cur,()=>hand(KARIM,L,'1',{currency:'XTT'}));await no('in the future',R.future,()=>hand(KARIM,L,'1',{actual_at:new Date(Date.now()+60_000).toISOString()}));await no('recorded by someone who is no member',R.actor,()=>hand(KARIM,L,'1',{},{actor:P.other}));
   const opened=(await admin`SELECT opened_at o FROM pay.cash_shift WHERE id=${a}`)[0].o;await no('before the shift opened',R.before,()=>hand(KARIM,L,'1',{actual_at:new Date(+opened-1).toISOString()}));
-  const late=await hand(KARIM,L,'1',{actual_at:opened.toISOString()});ok(late.cash_shift_id===a,'a handover written down later keeps its own time');
+  const atOpen={actual_at:opened.toISOString()},late=await hand(L,KARIM,'1.5',atOpen);ok(late.to_cash_shift_id===a&&await expected(a)==='41.5','a handover written down later keeps its own time');
+  // since the opening this drawer once held nothing but the 1.5 just added: only that much may leave it dated then, though it holds 41.5 now
+  await no('dated when the drawer did not have it afterwards',R.cash,()=>hand(KARIM,L,'1.50000001',atOpen));await hand(KARIM,L,'1.5',atOpen);
   await hold({s,who:RINA});await no('into a drawer on hold',R.state,()=>hand(KARIM,RINA,'1'));await release({s,who:RINA,by:JAMAL});
-  await close('39',{s});await close('175',{s,who:RINA});
+  await close('40',{s});await close('175',{s,who:RINA});
 });
 
 // ======================================================================== a difference above the setting
 await test('PCS-08',async(o,ok)=>{
   o.evidence=SYN;const no=noOf(ok);
   const run=async(counted,limit)=>{const f=await fresh('100');const c=await close(counted,{s:f.s,limit});return {...f,c};};
-  o.limits=[];for(const [counted,limit,want] of [['95','5','CLOSED'],['94.99999999','5','HELD'],['105','5','CLOSED'],['105.00000001','5','HELD'],['99.99999999','0','HELD'],['100','0','CLOSED'],['0',undefined,'CLOSED']]){const x=await run(counted,limit);o.limits.push([counted,limit??null,x.c.state]);ok(x.c.state===want,`counted ${counted} of 100 with the limit ${limit??'empty'}: ${want}`);if(want==='HELD')await release({s:x.s});}
+  o.limits=[];for(const [counted,limit,want] of [['95','5','CLOSED'],['94.99999999','5','HELD'],['105','5','CLOSED'],['105.00000001','5','HELD'],['99.99999999','0','HELD'],['100','0','CLOSED'],['0',undefined,'CLOSED']]){const x=await run(counted,limit);o.limits.push([counted,limit??null,x.c.state]);ok(x.c.state===want,`counted ${counted} of 100 with the limit ${limit??'empty'}: ${want}`);if(want==='HELD')await release({s:x.s,basis:{cash_shift_id:x.id}});}
   const x=await run('60','10'),t=at();ok(x.c.state==='HELD'&&x.c.difference==='-40','a CLOSE above the setting is stored HELD, with the same facts');
   ok((await day(x.s,START,'2100-01-01T00:00:00Z')).closed===false,'a HELD close keeps the day open');
   await no('its posting before the release',R.state,()=>settle(x.id));await no('a second CLOSE',R.none,()=>close('100',{s:x.s}));await no('a HOLD',R.none,()=>hold({s:x.s}));await no('a handover',R.noShift,()=>hand(KARIM,BOSS,'1'));
-  await no('its release by the one who closed it',R.same,()=>release({s:x.s,by:KARIM}));
+  await no('its release without its id',R.ambiguous,()=>release({s:x.s}));await no('its release by the one who closed it',R.same,()=>release({s:x.s,by:KARIM,basis:{cash_shift_id:x.id}}));
   // the ruling lets the custodian open again after a CLOSE; two HELD shifts are then told apart by their id
   await open('20',{s:x.s});const n=(await admin`SELECT id FROM pay.cash_shift WHERE site_id=${x.s} AND id<>${x.id}`)[0].id;await hold({s:x.s});
   await no('RELEASE with two HELD shifts and no id',R.ambiguous,()=>release({s:x.s}));const f=await fresh('1',JAMAL);await no('RELEASE naming another site\'s shift',R.none,()=>release({s:x.s,basis:{cash_shift_id:f.id}}));await close('1',{s:f.s,who:JAMAL});
   const one=await release({s:x.s,basis:{cash_shift_id:x.id.toUpperCase()}});ok(one.cash_shift_id===x.id&&one.state==='CLOSED','the released close is CLOSED');
-  const two=await release({s:x.s});ok(two.cash_shift_id===n&&two.state==='OPEN','the other one runs again');await close('20',{s:x.s});
+  const two=await release({s:x.s});o.two=two;ok(two.cash_shift_id===n&&two.state==='OPEN','the other one runs again');await close('20',{s:x.s});
   const d=await day(x.s,START,'2100-01-01T00:00:00Z');ok(d.closed&&d.shifts.length===2,'now the day is closed');
-  const y=await fresh('100');const yc=await close('10',{s:y.s,actor:BOSS,limit:'1'});ok(yc.state==='HELD','closed by an independent person, above the setting');await no('release by that closer',R.same,()=>release({s:y.s,by:BOSS}));await no('release by the custodian',R.same,()=>release({s:y.s,by:KARIM}));await release({s:y.s});
+  const y=await fresh('100');const yc=await close('10',{s:y.s,actor:BOSS,limit:'1'});ok(yc.state==='HELD','closed by an independent person, above the setting');await no('release by that closer',R.same,()=>release({s:y.s,by:BOSS,basis:{cash_shift_id:y.id}}));await no('release by the custodian',R.same,()=>release({s:y.s,by:KARIM,basis:{cash_shift_id:y.id}}));await release({s:y.s,basis:{cash_shift_id:y.id}});
   const p=await settle(x.id);ok(p.difference==='-40','after the release it can be posted');
 });
 
@@ -358,10 +365,10 @@ await test('PCS-10',async(o,ok)=>{
   const s=await newSite(),O=[await occ(),await occ()];
   o.opens=await race(tx=>open('1',{s,o:O[0]},{},tx),tx=>open('2',{s,o:O[1]},{},tx));ok(eq(o.opens,[true,'OK',R.active]),'two OPENs of one drawer: the second waits and is refused');
   await close('1',{s});const f=await fresh('100');
-  o.close_then_hand=await race(tx=>close('100',{s:f.s},{},tx),tx=>hand(KARIM,BOSS,'10',{},{},tx));ok(o.close_then_hand[0]&&o.close_then_hand[1]==='OK'&&o.close_then_hand[2]===R.noShift,'a handover while the drawer is being closed waits and finds no running shift');
+  o.close_then_hand=await race(tx=>close('100',{s:f.s},{},tx),tx=>hand(KARIM,OUT,'10',{},{},tx));ok(o.close_then_hand[0]&&o.close_then_hand[1]==='OK'&&o.close_then_hand[2]===R.noShift,'a handover while the drawer is being closed waits and finds no running shift');
   const g=await fresh('100');
-  o.hand_then_close=await race(tx=>hand(KARIM,BOSS,'10',{},{},tx),async tx=>{const r=await close('100',{s:g.s},{},tx);if(r.expected!=='90')throw new Error('expected '+r.expected);});ok(eq(o.hand_then_close,[true,'OK','OK']),'a close waits for a handover in progress and counts it');
-  const h=await fresh('100');o.same_cash=await race(tx=>hand(KARIM,BOSS,'60',{},{},tx),tx=>hand(KARIM,MINA,'60',{},{},tx));ok(eq(o.same_cash,[true,'OK',R.cash])&&await expected(h.id)==='40','the same cash cannot be handed over twice');
+  o.hand_then_close=await race(tx=>hand(KARIM,OUT,'10',{},{},tx),async tx=>{const r=await close('100',{s:g.s},{},tx);if(r.expected!=='90')throw new Error('expected '+r.expected);});ok(eq(o.hand_then_close,[true,'OK','OK']),'a close waits for a handover in progress and counts it');
+  const h=await fresh('100');o.same_cash=await race(tx=>hand(KARIM,OUT,'60',{},{},tx),tx=>hand(KARIM,OUT,'60',{},{},tx));ok(eq(o.same_cash,[true,'OK',R.cash])&&await expected(h.id)==='40','the same cash cannot be handed over twice');
   await open('100',{s:h.s,who:RINA});const outs=[];
   for(let i=0;i<8;i++){const s1=session(),s2=session();try{const oo=[await occ(),await occ()];outs.push(...(await Promise.all([why(()=>s1.begin(tx=>hand(KARIM,RINA,'1',{},{o:oo[0]},tx))),why(()=>s2.begin(tx=>hand(RINA,KARIM,'1',{},{o:oo[1]},tx)))])).map(r=>r.out));}finally{await s1.end();await s2.end();}}
   o.opposite=outs;ok(outs.length===16&&outs.every(x=>x==='OK')&&await expected(h.id)==='40','handovers in opposite directions at once: no deadlock, nothing lost');
@@ -376,7 +383,7 @@ await test('PCS-10',async(o,ok)=>{
   const z=await newSite();o.site_ledger=await race(tx=>open('1',{s:z,who:JAMAL},{},tx),tx=>open('1',{s:z,who:MINA,led:ctx.CASH_X},{},tx));ok(eq(o.site_ledger,[true,'OK',R.siteLedger]),'two people open the first drawers of one site: one cash account');
   // the same call twice at once: the second waits and gets the stored answer
   const w=await newSite(),oo=[await occ(),await occ(),await occ()],tt=[at(),at(),at()],twice=async f=>{let r;const v=await race(f,async tx=>{r=await f(tx);});return [...v,r?.replayed];};
-  o.same_call=[await twice(tx=>open('10',{s:w,who:BOSS,o:oo[0]},{actual_at:tt[0]},tx)),await twice(tx=>hand(BOSS,MINA,'1',{actual_at:tt[1]},{o:oo[1]},tx)),await twice(tx=>close('5',{s:w,who:BOSS,o:oo[2]},{actual_at:tt[2]},tx))];
+  o.same_call=[await twice(tx=>open('10',{s:w,who:BOSS,o:oo[0]},{actual_at:tt[0]},tx)),await twice(tx=>hand(BOSS,OUT,'1',{actual_at:tt[1]},{o:oo[1]},tx)),await twice(tx=>close('5',{s:w,who:BOSS,o:oo[2]},{actual_at:tt[2]},tx))];
   const ws=(await admin`SELECT id FROM pay.cash_shift WHERE site_id=${w}`)[0].id,wo=await occ();o.same_call.push(await twice(tx=>settle(ws,{o:wo,actor:RINA},tx)));
   ok(o.same_call.every(v=>eq(v,[true,'OK','OK',true])),'one call sent twice at the same moment is done once and answered twice: shift, handover, posting');
   await close('1',{s:x});await close('1',{s:y,who:RINA});await close('1',{s:z,who:JAMAL});
@@ -390,16 +397,16 @@ await test('PCS-11',async(o,ok)=>{
   ok((await open('100',{s,o:O1,led:ctx.CASH.toUpperCase()},{actual_at:t1})).replayed,'another spelling is the same call');
   await no('OPEN with another count on that occurrence',R.conflict,()=>open('101',{s,o:O1},{actual_at:t1}));await no('OPEN by another actor',R.conflict,()=>open('100',{s,o:O1,actor:BOSS},{actual_at:t1}));await no('OPEN on another account',R.conflict,()=>open('100',{s,o:O1,led:ctx.CASH_X},{actual_at:t1}));
   await no('a CLOSE on the OPEN\'s occurrence',R.conflict,()=>close('100',{s,o:O1}));
-  const [O2,t2]=await twice('a handover',(o,t)=>hand(KARIM,BOSS,'40',{actual_at:t},{o}));await no('another handover there',R.conflict,()=>hand(KARIM,BOSS,'41',{actual_at:t2},{o:O2}));await no('the same handover by another actor',R.conflict,()=>hand(KARIM,BOSS,'40',{actual_at:t2},{o:O2,actor:BOSS}));
+  const [O2,t2]=await twice('a handover',(o,t)=>hand(KARIM,OUT,'40',{actual_at:t},{o}));await no('another handover there',R.conflict,()=>hand(KARIM,OUT,'41',{actual_at:t2},{o:O2}));await no('the same handover by another actor',R.conflict,()=>hand(KARIM,OUT,'40',{actual_at:t2},{o:O2,actor:BOSS}));
   await twice('HOLD',(o,t)=>hold({s,o},{actual_at:t}));await twice('RELEASE',(o,t)=>release({s,o},{actual_at:t}));
-  const [O3,t3]=await twice('CLOSE',(o,t)=>close('55',{s,o,limit:'10.0'},{actual_at:t}));ok((await close('55',{s,o:O3,limit:'10'},{actual_at:t3})).replayed,'the limit is compared as an amount');await no('CLOSE with another limit there',R.conflict,()=>close('55',{s,o:O3,limit:'11'},{actual_at:t3}));await no('CLOSE without the limit there',R.conflict,()=>close('55',{s,o:O3},{actual_at:t3}));
+  const [O3,t3]=await twice('CLOSE',(o,t)=>close('55',{s,o,limit:'10.0'},{actual_at:t}));for(const limit of ['1','11',undefined]){const y=await close('55',{s,o:O3,limit},{actual_at:t3});ok(y.replayed&&y.state==='CLOSED',`the limit is a setting: a retry with the limit ${limit??'empty'} gets the stored answer`);}await no('CLOSE with another count there',R.conflict,()=>close('54',{s,o:O3,limit:'10'},{actual_at:t3}));
   ok((await open('100',{s,o:O1},{actual_at:t1})).state==='OPEN','an OPEN replayed after the close still gives its own answer');
   const [O4]=await twice('the posting',o=>settle(r1.cash_shift_id,{o}));await no('another approver on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,actor:RINA}));await no('another policy version on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,policy:uuid()}));await no('another account on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,basis:{over_short_account_id:ctx.INC}}));await no('a HOLD on the posting\'s occurrence',R.conflict,()=>hold({s,o:O4}));
 });
 
 // ======================================================================== one writer per effect, and the second lines
 await test('PCS-12',async(o,ok)=>{
-  o.evidence=SYN;const f=await fresh('100'),h=await hand(KARIM,BOSS,'10');await hold({s:f.s});await release({s:f.s});await close('80',{s:f.s});await settle(f.id);
+  o.evidence=SYN;const f=await fresh('100'),h=await hand(KARIM,OUT,'10');await hold({s:f.s});await release({s:f.s});await close('80',{s:f.s});await settle(f.id);
   const rows={'pay.cash_shift':(await admin`SELECT * FROM pay.cash_shift WHERE id=${f.id}`)[0],'pay.cash_shift_event':(await admin`SELECT * FROM pay.cash_shift_event WHERE shift_id=${f.id} AND kind='HOLD'`)[0],'pay.cash_custody':(await admin`SELECT * FROM pay.cash_custody WHERE id=${h.custody_id}`)[0]};
   const freshOf={'pay.cash_shift':()=>({opened_at:new Date()}),'pay.cash_shift_event':()=>({event_no:9}),'pay.cash_custody':()=>({})};
   const ins=async(t,{role='c10_definer',flag=null,T=A.T,pre=null,x={}}={})=>{const O2=await occ();return refusal(()=>admin.begin(async tx=>{if(pre)await pre(tx);if(role)await tx.unsafe('SET LOCAL ROLE '+role);await tx`SELECT set_config('c10.aud_tenant',${T},true)`;if(flag!==null)await tx`SELECT set_config('c10.w4_cash_writer',${flag},true)`;
@@ -412,9 +419,9 @@ await test('PCS-12',async(o,ok)=>{
   o.lines={closed:await con('pay.cash_shift',{closed_at:new Date()}),state:await con('pay.cash_shift',{state:'CLOSED'}),occ:await con('pay.cash_shift',{occurrence_id:rows['pay.cash_shift'].occurrence_id}),
     pair:await con('pay.cash_shift_event',{kind:'HOLD',state:'OPEN'}),close_twice:await con('pay.cash_shift_event',{kind:'CLOSE',state:'CLOSED',counted_amount:'1',expected_amount:'1'}),close_no_count:await con('pay.cash_shift_event',{kind:'CLOSE',state:'CLOSED'}),half:await con('pay.cash_shift_event',{counted_amount:'1'}),
     release_count:await con('pay.cash_shift_event',{kind:'RELEASE',state:'OPEN',counted_amount:'1',expected_amount:'1'}),diff_twice:await con('pay.cash_shift_event',{kind:'DIFFERENCE',state:'CLOSED'}),order:await con('pay.cash_shift_event',{event_no:1}),
-    no_shift:await con('pay.cash_custody',{cash_shift_id:null,to_cash_shift_id:null}),self:await con('pay.cash_custody',{to_custodian_ref:KARIM}),one_drawer:await con('pay.cash_custody',{to_cash_shift_id:f.id}),zero:await con('pay.cash_custody',{amount:'0'}),done:await con('pay.cash_custody',{state:'DISPUTED'})};
+    no_shift:await con('pay.cash_custody',{cash_shift_id:null,to_cash_shift_id:null}),self:await con('pay.cash_custody',{to_custodian_ref:KARIM,to_custodian_ref_kind:'iam.principal',to_cash_shift_id:ctx.first}),pocket:await con('pay.cash_custody',{to_custodian_ref:MINA,to_custodian_ref_kind:'iam.principal'}),pocket_from:await con('pay.cash_custody',{from_custodian_ref:SAFE,from_custodian_ref_kind:'org.location',to_custodian_ref:KARIM,to_custodian_ref_kind:'iam.principal'}),one_drawer:await con('pay.cash_custody',{to_cash_shift_id:f.id}),zero:await con('pay.cash_custody',{amount:'0'}),done:await con('pay.cash_custody',{state:'DISPUTED'})};
   ok(eq(o.lines,{closed:'cash_shift_written_at_open',state:'cash_shift_written_at_open',occ:'cash_shift_occurrence_once',pair:'cash_shift_event_kind_state',close_twice:'cash_shift_event_one_close',close_no_count:'cash_shift_event_count',half:'cash_shift_event_count',release_count:'cash_shift_event_count',
-    diff_twice:'cash_shift_event_one_difference',order:'cash_shift_event_in_order',no_shift:'cash_custody_of_a_shift',self:'cash_custody_two_parties',one_drawer:'cash_custody_of_a_shift',zero:'cash_custody_recorded',done:'cash_custody_recorded'}),'the tables themselves refuse what the writers never write');
+    diff_twice:'cash_shift_event_one_difference',order:'cash_shift_event_in_order',no_shift:'cash_custody_of_a_shift',self:'cash_custody_two_parties',pocket:'cash_custody_person_has_shift',pocket_from:'cash_custody_person_has_shift',one_drawer:'cash_custody_of_a_shift',zero:'cash_custody_recorded',done:'cash_custody_recorded'}),'the tables themselves refuse what the writers never write');
   const later=await refusal(()=>admin.begin(async tx=>{const s=await newSite();await open('1',{s,who:JAMAL},{},tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.cash_shift ${tx(rows['pay.cash_shift'])}`;}));
   ok(later===R.guard('pay.cash_shift'),'after the writer ran, a direct insert in the same transaction is still refused');
   // one use per ledger account, from both sides; the bank account is a synthetic row (its producer does not exist)
@@ -442,7 +449,7 @@ await test('PCS-13',async(o,ok)=>{
   o.suspended=[];o.dead=[];for(const g of all){o.suspended.push(await state(susp,g));o.dead.push(await state(deadSql,g));}
   ok(o.suspended.every(x=>x===R.tenant)&&o.dead.every(x=>x===R.unarmed),'a suspended tenant and a dead marker stop every function before anything else');
   await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${B.T},true)`;const see=async()=>(await tx`SELECT current_setting('c10.aud_tenant',true) t, coalesce(current_setting('c10.w4_cash_writer',true),'') f`)[0];const s=await newSite(),O=[];for(let i=0;i<4;i++)O.push(await occ());
-    const r=await open('10',{s,who:JAMAL,o:O[0]},{},tx);o.ctx=[await see()];await hand(JAMAL,BOSS,'1',{},{o:O[1]},tx);o.ctx.push(await see());await close('8',{s,who:JAMAL,o:O[2]},{},tx);o.ctx.push(await see());await settle(r.cash_shift_id,{o:O[3]},tx);o.ctx.push(await see());
+    const r=await open('10',{s,who:JAMAL,o:O[0]},{},tx);o.ctx=[await see()];await hand(JAMAL,OUT,'1',{},{o:O[1]},tx);o.ctx.push(await see());await close('8',{s,who:JAMAL,o:O[2]},{},tx);o.ctx.push(await see());await settle(r.cash_shift_id,{o:O[3]},tx);o.ctx.push(await see());
     await tx`SELECT api._cash_day(${A.T}::uuid,${s}::uuid,now()-interval '1 day',now())`;o.ctx.push(await see());});
   ok(o.ctx.length===5&&o.ctx.every(c=>c.t===B.T&&c.f===''),'the caller\'s tenant context and flag are handed back every time');
   const boom=await nw(()=>admin.begin(async tx=>{await close('90',{s:f.s},{},tx);await settle(f.id,{},tx);throw Object.assign(new Error('later step'),{code:'XX999'});}));ok(boom.out==='XX999:later step'&&Object.keys(boom.changed).every(k=>k==='ops.occurrence'),'a caller that fails afterwards leaves nothing: no event, no journal');
@@ -464,6 +471,8 @@ await test('PCS-14',async(o,ok)=>{
   const act2=await admin`SELECT site_id,custodian_id FROM pay.cash_shift s WHERE NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.shift_id=s.id AND e.kind='CLOSE') GROUP BY 1,2 HAVING count(*)>1`;ok(act2.length===0,'nobody has two active shifts at one site');
   const self=await admin`SELECT r.id FROM pay.cash_shift_event r JOIN pay.cash_shift s ON s.id=r.shift_id WHERE r.kind IN ('RELEASE','DIFFERENCE') AND (r.actor_id=s.custodian_id OR (r.kind='RELEASE' AND r.actor_id=(SELECT h.actor_id FROM pay.cash_shift_event h WHERE h.shift_id=r.shift_id AND h.event_no=r.event_no-1)))`;ok(self.length===0,'no release and no posting by the person concerned');
   const gaps=await admin`SELECT shift_id FROM pay.cash_shift_event GROUP BY 1 HAVING max(event_no)<>count(*)`;ok(gaps.length===0,'no gap in any shift\'s events');
+  const pocket=await admin`SELECT c.id FROM pay.cash_custody c LEFT JOIN pay.cash_shift f ON f.id=c.cash_shift_id LEFT JOIN pay.cash_shift t ON t.id=c.to_cash_shift_id LEFT JOIN org.location lf ON lf.id=c.from_custodian_ref LEFT JOIN org.location lt ON lt.id=c.to_custodian_ref
+      WHERE coalesce(f.site_id,lf.site_id) IS DISTINCT FROM coalesce(t.site_id,lt.site_id)`;ok(pocket.length===0,'both ends of every handover are at one site');
 });
 
 // ======================================================================== what is held
