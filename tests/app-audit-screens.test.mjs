@@ -16,7 +16,8 @@ test('Center audit: 135 screens × three languages × five widths', () => {
     explore:{ops:Object.fromEntries(ops.filter(([,o])=>o.outcome!=='SUPPORTED'))}
   };
   // Screens that open for reading as soon as the server has their list. Until then they stay in the "built, not on" group.
-  const lists = [['B15','purchase_requests'],['B42','journals'],['B46','trial_balance']].filter(([,op])=>CONSOLE_OPS[op]?.outcome==='SUPPORTED').map(([id])=>id);
+  const lists = [['B15','purchase_requests'],['B42','journals'],['B46','trial_balance'],
+    ['O20','read_scoped_projection'],['O25','evidence_intents'],['O27','scenario_runs']].filter(([,op])=>CONSOLE_OPS[op]?.outcome==='SUPPORTED').map(([id])=>id);
   const rows = MENU.map(r=>[r.id,r.group.toLowerCase(),screenState(catalog,r)]);
   execFileSync('python3',['-c',String.raw`
 import json,os,sys
@@ -78,7 +79,7 @@ with sync_playwright() as p:
             check(coverage.get(path)===state,'deployment coverage '+coverage.get(path));
             const expectedBadge=readOnly.has(code)?'READ_ONLY':state==='DESIGN'?'PLANNED':'BUILT_HELD';
             // A report counts as open only after it was read once here.
-            const report=code!=='B15' && lists.includes(code), first=report && !read.has(code);
+            const report=['B42','B46'].includes(code) && lists.includes(code), first=report && !read.has(code);
             if(report) read.add(code);
             check(links.get(path)===labels['ap.mstate.'+(first?'BUILT_HELD':expectedBadge)][lang],'menu badge '+links.get(path));
             await open(path);

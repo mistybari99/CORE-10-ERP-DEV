@@ -14,7 +14,7 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 // 'catalog' answer); no number is made up; a task that is not live opens and says so in plain words, never sends anything
 // (H-21.6 b); technical names appear only behind the ⓘ button. Engine, permission, review and audit rules are unchanged
 // (H-21.6 c): only confirmed synthetic actions can submit through the existing workspace route.
-import {activationRead,activationReady,activationWrite} from './app-actions.js';
+import {activationRead,activationReady,activationWrite,packRead,packWrites} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
@@ -310,7 +310,7 @@ export function screenOps(catalog, row) {
     ops.add(opState(catalog,'master_attributes')==='LIVE' ? 'master_attributes' : 'publish_master_attribute');
   if (row.id==='O20') {ops.add(projectionRead);ops.add(projectionWrite);ops.add(metricWrite);}
   if (row.id==='O14') {ops.add(subjectRead);ops.add(subjectWrite);}
-  if (['O04','B02'].includes(row.id)) {ops.add(activationRead);ops.add(activationWrite);}
+  if (['O04','B02'].includes(row.id)) for (const op of [activationRead,activationWrite,packRead,...packWrites]) ops.add(op);
   if (['O25','B12'].includes(row.id)) {ops.add(stageRead);ops.add(stageWrite);}
   if (row.id==='O25') {
     ops.add(intentRead); ops.add(intentWrite); ops.add(placesRead);
@@ -2843,7 +2843,8 @@ export function mountApp(root, options = {}) {
     const source = production && name === 'output_item_id' ? 'items'
       : screen === 'PB6' && name === 'customer_id' ? 'parties' : null;
     const fallback = label('ws.field.' + name,t('ap.task'));
-    const title = production || ['PB4','PB5','PB6','PB7'].includes(screen) ? label('ap.field.'+name,fallback)
+    const title = production || ['PB4','PB5','PB6','PB7'].includes(screen) || ['RetirePack','TransitionCapabilityAssignment'].includes(command)
+      ? label('ap.field.'+name,fallback)
       : command === 'PostJournal' && name === 'lines' ? t('ap.journalLines') : fallback;
     const id = 'ap-field-' + index;
     if (type === 'array' && group === 1) {
@@ -3434,6 +3435,14 @@ export function mountApp(root, options = {}) {
         options,draw,asOfRow,t,label,num,uuid:UUID,stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),
         publicName,profileName:key=>t('ap.btype.'+typeOf(key)),attempts});
     }
+    if (b && r.op===packRead) {
+      const ws=b.workspace, owner=data;
+      const packPage=editors.get('activation')?.packPage;
+      if (!packPage) return loadEditor(r,bar,'activation',()=>import('./app-activation.js'));
+      return packPage({ws,r,bar,place,el,info,chip,read,active:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),
+        cache:data.activations ??= new Map(),catalog,options,draw,asOfRow,t,label,num,uuid:UUID,publicName,
+        stamp:value=>formatAsOf(new Date(value),prof(),'numeric')});
+    }
     if (b && ([placesRead,intentRead,intentWrite,stageRead,stageWrite].includes(r.op) || evidencePair(r.op))) {
       const ws=b.workspace, owner=data;
       const evidencePage=editors.get('evidence')?.evidencePage;
@@ -3528,7 +3537,7 @@ export function mountApp(root, options = {}) {
       'resolve_duplicate_distinct','publish_form_version','capture_with_evidence','offline_replay','register_item_variant','register_item_alias','retire_master_identity',
       'publish_unit','register_barcode_scheme','register_barcode_pack','register_barcode_variant','register_party_person','register_party_alias','register_party_contact','publish_master_attribute',
       'return_request','adopt_request','suspend_tenant','resume_tenant','define_attribute_reference',
-      'define_attribute_units','enable_tracking','publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
+      'define_attribute_units','enable_tracking',...packWrites,'publish_configuration_assignment','reset_configuration_assignment','activate_profile'].includes(r.op);
     const form = el('form', { className: 'ap-form', novalidate: true, onsubmit: explain },
       el('div', { className: 'ap-field-title' }, chip(state), info([r.op, meta?.reason].filter(Boolean).join(' · '))),
       heldBooks ? el('p',{className:'ap-note',role:'note'},el('strong',{text:t('ws.provisionalMark')}),' ',t('ws.provisional')) : null,

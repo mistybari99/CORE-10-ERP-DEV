@@ -12461,6 +12461,76 @@
    "BN": "রসিদ পাওয়া গেছে। বর্তমান নিয়মের সঙ্গে মিল নিশ্চিত হয়নি।",
    "EN": "Receipt received. The current rule could not be matched.",
    "ENG_BNG": "Receipt received. The current rule could not be matched."
+  },
+  "ap.read.pack_assignments": {
+   "type": "label",
+   "terms": [],
+   "BN": "ব্যবসার প্যাক ও সুবিধা",
+   "EN": "Packs and their features",
+   "ENG_BNG": "ব্যবসার Pack ও সুবিধা"
+  },
+  "ap.pack.note": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্যাক চালু হলে তার সুবিধাগুলো এখানে দেখা যাবে।",
+   "EN": "Once a pack is on, its features are listed here.",
+   "ENG_BNG": "Pack চালু হলে তার সুবিধাগুলো এখানে দেখা যাবে।"
+  },
+  "ap.pack.off": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্যাকের তালিকা এখনো সার্ভারে চালু হয়নি।",
+   "EN": "The pack list is not on the server yet.",
+   "ENG_BNG": "Pack-এর তালিকা এখনো server-এ চালু হয়নি।"
+  },
+  "ws.op.retire_pack": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্যাক বন্ধ",
+   "EN": "Retire pack",
+   "ENG_BNG": "Pack বন্ধ"
+  },
+  "ws.op.transition_capability_assignment": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্যাকের সুবিধা থামান বা চালু করুন",
+   "EN": "Pause or resume a pack feature",
+   "ENG_BNG": "Pack-এর সুবিধা থামান বা চালু করুন"
+  },
+  "ws.hold.ASSIGNMENT_ISSUANCE_BLOCKED": {
+   "type": "label",
+   "terms": [],
+   "BN": "এখনো কোনো ব্যবসায় প্যাকের সুবিধা চালু করা যায় না। তাই বন্ধ করার মতো প্যাকও নেই।",
+   "EN": "No business can be given a pack's features yet, so there is no pack to retire.",
+   "ENG_BNG": "এখনো কোনো ব্যবসায় Pack-এর সুবিধা চালু করা যায় না। তাই বন্ধ করার মতো Pack-ও নেই।"
+  },
+  "ws.hold.EFFECT_BASIS_NOT_NATIVE": {
+   "type": "label",
+   "terms": [],
+   "BN": "এই বদলের অনুমোদন মিলিয়ে দেখার ব্যবস্থা সার্ভারে এখনো চালু হয়নি।",
+   "EN": "The server cannot check an approval for this change yet.",
+   "ENG_BNG": "এই বদলের approval মিলিয়ে দেখার ব্যবস্থা server-এ এখনো চালু হয়নি।"
+  },
+  "ap.field.assignment_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "প্যাকের সুবিধা",
+   "EN": "Pack feature",
+   "ENG_BNG": "Pack-এর সুবিধা"
+  },
+  "ap.field.disposition_plan_id": {
+   "type": "label",
+   "terms": [],
+   "BN": "চলমান কাজ গোছানোর পরিকল্পনা",
+   "EN": "Plan for work still open",
+   "ENG_BNG": "চলমান কাজ গোছানোর Plan"
+  },
+  "ap.field.effective_from": {
+   "type": "label",
+   "terms": [],
+   "BN": "কবে থেকে কার্যকর",
+   "EN": "Takes effect from",
+   "ENG_BNG": "কবে থেকে কার্যকর"
   }
  }
 }

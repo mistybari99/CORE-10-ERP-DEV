@@ -14,6 +14,7 @@ const legacyOps=new Set(SCREENS.flatMap(s=>[s.read,...[...(s.actions??[]),...(s.
   ...(s.extraLists??[]).flatMap(l=>l.rowActions??[])].map(a=>a.op)]).filter(Boolean));
 // The commands and the permission each one needs. Everything else that is placed is a read.
 const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSynthetic',activate_profile_verified:'ActivateProfile',
+  retire_pack:'RetirePack',transition_capability_assignment:'TransitionCapabilityAssignment',
   set_business_reactivation:'ConfigureBusinessReactivation',register_approval_subject:'approval_settings.register_action',
   open_evidence_intent:'OpenEvidenceIntent',register_rule_definition_evidence:'RegisterRuleDefinitionEvidence',
   register_opening_source_evidence:'RegisterOpeningSourceEvidence',stage_opening_r1:'StageOpeningR1',run_scenario:'RunScenario',
@@ -60,7 +61,8 @@ test('every placement has its words in the three languages, and the app shows th
 test('every placement names an app test that uses the operation',()=>{
   for (const {op,test:name} of APP_PLACEMENTS) {
     const text=read(`tests/${name}.test.mjs`);
-    assert.ok(text.includes(`'${op}'`) || text.includes('/'+op) || new RegExp(`\\b${op}\\b`).test(text),`${name} uses ${op}`);
+    // The coverage gate counts a test only when it names the operation like this, so ask for the same here.
+    assert.ok([`'${op}'`,`=${op}]`,'/'+op].some(x=>text.includes(x)),`${name} uses ${op}`);
   }
 });
 

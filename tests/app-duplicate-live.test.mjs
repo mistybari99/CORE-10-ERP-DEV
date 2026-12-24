@@ -43,7 +43,7 @@ def exercise(info,browser,count):
                     assert isinstance(actions,list) and 1<=len(actions)<=64 and len(set(actions))==len(actions)
                     assert all(isinstance(k,str) and k.isascii() and k.isalnum() for k in actions)
                     return route.continue_()
-                if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','openings'] and 'idempotency_key' not in req.post_data_json:
+                if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','openings','owner_board'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
                 if actor=='owner' and op=='resolve_duplicate' and p.allow:

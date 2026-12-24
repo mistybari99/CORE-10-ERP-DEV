@@ -27,6 +27,11 @@ export const APP_PLACEMENTS = Object.freeze([
     activation_status: 'ap.read.activation_status',
     activate_profile_verified: 'ap.read.activate_profile_verified ap.profilePlan ap.actProof ws.field.effective_from',
   }),
+  ...at('task', 'app-actions.js', 'app-pack-screen', 'O04 B02', {
+    pack_assignments: 'ap.read.pack_assignments ap.pack.note',
+    retire_pack: 'ap.design.RetirePack ws.op.retire_pack ap.field.assignment_id ap.field.effective_from ap.field.disposition_plan_id ws.hold.ASSIGNMENT_ISSUANCE_BLOCKED',
+    transition_capability_assignment: 'ap.design.TransitionCapabilityAssignment ws.op.transition_capability_assignment ap.field.assignment_id ws.field.transition ws.field.effective_at ws.hold.EFFECT_BASIS_NOT_NATIVE',
+  }),
   ...at('task', 'app-actions.js', 'app-business-reactivation', 'O04 B02', {
     business_reactivation: 'ap.read.business_reactivation',
     set_business_reactivation: 'ap.read.set_business_reactivation ws.field.business_id ap.ra.mode ws.field.reason',
@@ -79,6 +84,7 @@ const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {
 export const APP_SCREENS = Object.freeze({
   b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic', {record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
+  pack_retirement: group('B02', 'pack_assignments', 'RetirePack', {retire_pack: ['pack_assignments'], transition_capability_assignment: []}),
   reactivation: group('B02', 'business_reactivation', 'ConfigureBusinessReactivation', {set_business_reactivation: []}),
   approval_subjects: group('B02', 'approval_subjects', 'approval_settings.register_action', {register_approval_subject: []}),
   evidence: group('B03', 'evidence_intents', 'OpenEvidenceIntent', {open_evidence_intent: []}),
