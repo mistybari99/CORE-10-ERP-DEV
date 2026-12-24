@@ -88,7 +88,9 @@ def exercise(browser, info, psql):
         editor=open_page('editor')
         editor.goto(origin+'/#/o/reports/O20')
         editor.locator('a[href$="/f/publish_metric_definition"]').click()
-        editor.select_option('#projection-place',value=info['root'])
+        with editor.expect_response(endpoint+'metric_definitions') as formulas:
+            editor.select_option('#projection-place',value=info['root'])
+        assert formulas.value.status==200
         form=editor.locator('.ap-publish-metric')
         expect(form).to_be_visible()
         def capture_metric(prefix):
