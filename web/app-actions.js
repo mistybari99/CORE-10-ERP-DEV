@@ -582,6 +582,8 @@ export function reactivationReady(catalog) {
 
 // Catalog checks stay available before the activation editor is requested.
 export const activationRead='activation_status',activationWrite='activate_profile_verified';
+// The packs a business has, and the two changes to them that the server still holds (#281).
+export const packRead='pack_assignments',packWrites=Object.freeze(['retire_pack','transition_capability_assignment']);
 export function activationReady(catalog) {
   const command=catalog?.ops?.[activationWrite], screen=catalog?.screens?.verified_profile;
   return command?.kind==='command' && command.action==='ActivateProfile' && command.outcome==='SUPPORTED' &&
