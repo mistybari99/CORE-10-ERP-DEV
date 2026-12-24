@@ -1,0 +1,86 @@
+// Throwaway synthetic database only. The restricted application login handles every report.
+import assert from 'node:assert/strict';
+import {opState} from '../web/app-main.js';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+
+import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
+import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+
+import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+
+if (process.argv.length===2) {
+  test('Signed projection returns the native snapshot or explicit UNKNOWN',()=>{
+    const result=JSON.parse(execFileSync('python3',['-c',String.raw`
+import sys, subprocess, tempfile
+from pathlib import Path
+sys.path.insert(0,'ui/tests')
+import run_pg
+with tempfile.TemporaryDirectory(prefix='core10-projection-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_projection')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_projection')
+        subprocess.run(['node','tests/app-projection.test.mjs',str(sock),'app_projection'],check=True)
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{encoding:'utf8'}));
+    assert.equal(result.projection,'pass');
+  });
+} else {
+  await exercise(...process.argv.slice(2));
+}
+
+async function exercise(socketDir,database){
+  // Use the real HW5 production path in this disposable database, including the reviewed formula and refresh.
+  const hw=JSON.parse(execFileSync(process.execPath,['tests/b03-hw5-postgres.mjs','local',socketDir,database],{encoding:'utf8'}));
+  assert.equal(hw.b03_hw5_postgres,'pass',JSON.stringify(hw.failed));
+  const expected=hw.tests['HW5-06'].observed.read;
+  const {admin,w,verify}=await uiHarness('proj',[],{socketDir,database});
+  try {
+    const {randomUUID,generateKeyPairSync}=await import('node:crypto');
+    const {SignJWT}=await import('jose');
+    const {publicKey,privateKey}=generateKeyPairSync('ec',{namedCurve:'P-256'});
+    const jwk=publicKey.export({format:'jwk'});
+    const iss='https://synthetic-idp.invalid/auth/v1',kid=randomUUID();
+    await admin`INSERT INTO iam.subject_trust_key(issuer,audience,kid,algorithm,public_x,public_y)
+      VALUES(${iss},'authenticated',${kid},'ES256',${Buffer.from(jwk.x,'base64url')},${Buffer.from(jwk.y,'base64url')})`;
+    const signed=async who=>'Bearer '+await new SignJWT({session_id:randomUUID()}).setProtectedHeader({alg:'ES256',kid})
+      .setIssuer(iss).setAudience('authenticated').setSubject('synthetic-'+who).setIssuedAt().setExpirationTime('5m').sign(privateKey);
+    const [place]=await admin`SELECT tenant_id,scope_id FROM rpt.source_snapshot WHERE id=${expected.snapshot_id}`;
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));
+    const op='read_scoped_projection';
+    const submit=async(who,input,extra={})=>route({method:'POST',authorization:await signed(who),
+      path:'/api/v1/workspace/'+(input?op:'catalog'),body:{...place,...extra,...(input?{input}:{})}});
+    const catalog=await submit('op');
+    assert.equal(catalog.status,200,JSON.stringify(catalog.body));
+    assert.ok(catalog.body.screens.projection.authority.includes('ReadScopedProjection'));
+    assert.equal(opState(catalog.body,op),'LIVE');
+    const query={projection_key:expected.projection_key};
+    const result=await submit('op',query);
+    assert.deepEqual(result.body,expected);
+    const upper={scope_id:place.scope_id.toUpperCase()};
+    const mixed=await submit('op',undefined,upper);
+    assert.equal(mixed.status,200);
+    assert.equal(opState(mixed.body,op),'LIVE');
+    assert.deepEqual((await submit('op',query,upper)).body,expected);
+    assert.equal(result.body.coverage_state,'COMPLETE');
+    const unknown=await submit('op',{projection_key:'tracking-coverage-SYNTH',page_size:500});
+    assert.equal(unknown.body.coverage_state,'UNKNOWN');
+    assert.equal(unknown.body.reason_key,'TRACKING_MANDATORY_SOURCE_ABSENT');
+    const absent=await submit('op',{projection_key:'never-defined',page_size:1});
+    assert.equal(absent.body.reason_key,'NO_METRIC_DEFINITION');
+    assert.deepEqual(absent.body.rows,[]);
+    for(const page_size of [0,501,-1,1.5,'10',null])assert.equal((await submit('op',{...query,page_size})).status,400);
+    assert.equal((await submit('op',{...query,scope_id:place.scope_id})).status,400);
+    const denied=await submit('nob');
+    assert.equal(denied.status,200);
+    assert.equal(denied.body.ops[op],undefined);
+    assert.equal(denied.body.screens.projection,undefined);
+    assert.equal((await submit('nob',query)).status,403);
+    assert.equal((await submit('op',query,{tenant_id:randomUUID()})).status,403);
+    console.log(JSON.stringify({projection:'pass'}));
+  } finally { await w.end(); await admin.end(); }
+}

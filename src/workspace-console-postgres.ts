@@ -125,6 +125,11 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   owner_board:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_owner_board(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   business_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   site_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_site_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
+  // C-190 (#271): one latest scoped snapshot, or an explicit UNKNOWN; the scope is the workspace scope, never the caller's choice.
+  read_scoped_projection:async({q,s,t,sc,i})=>{
+    const request={scope_id:sc.toLowerCase(),projection_key:i.projection_key,page_size:i.page_size??50};
+    return one(await q<{report:unknown}[]>`SELECT api.read_scoped_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS report`).report;
+  },
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
@@ -296,6 +301,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   business_reactivation:['api.ui_business_reactivation'],set_business_reactivation:['api.set_business_reactivation'],
   pack_assignments:['api.ui_pack_assignments'],
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
+  read_scoped_projection:['api.read_scoped_projection'],
   owner_board:['api.ui_owner_board'],business_board:['api.ui_business_board'],site_board:['api.ui_site_board'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
@@ -316,7 +322,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
 });
-const GATED_READS=new Set(['resolve_effective_configuration']);
+const GATED_READS=new Set(['resolve_effective_configuration','read_scoped_projection']);
 
 export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'|'BUILT'}
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
@@ -347,7 +353,11 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
-  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={
+    my_authority:{actions:['GrantAuthority']},
+    // 081 proves scope before returning UNKNOWN for an absent key. Probe only after the DEMO gate.
+    read_scoped_projection:{projection_key:'ui.catalog.probe',page_size:1}
+  };
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -376,7 +386,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
       const answered=new Map<string,boolean>();
       if(place)for(const op of [...out]){
         const f=READS[op];
-        if(!f||GATED_READS.has(op))continue;
+        if(!f||(GATED_READS.has(op)&&!PROBE_INPUT[op]))continue;
         const key=OP_FUNCTIONS[op].join(',')+'|'+JSON.stringify(PROBE_INPUT[op]??{});
         if(!answered.has(key)){
           try{await q.savepoint(async sp=>{await f({q:sp,s,t:place.tenantId,sc:place.scopeId,i:PROBE_INPUT[op]??{},k:''});throw ROLLED_BACK;});}
