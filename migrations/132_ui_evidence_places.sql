@@ -5,11 +5,13 @@ DECLARE
     prior text:=current_setting('c10.aud_tenant',true);
     stamp timestamptz:=statement_timestamp();
     member record;
+    owner_read boolean;
     places jsonb;
     candidates jsonb:='[]';
 BEGIN
     PERFORM pol.require_read_committed();
     PERFORM api._require_bound_subject(p_subject);
+    owner_read:=coalesce(api._ui_owner_reads(p_subject,p_tenant,p_scope),false);
     PERFORM set_config('c10.aud_tenant','',true);
     SELECT * INTO member FROM iam._tenant_actor(p_subject,p_tenant);
     IF member.principal_id IS NULL OR p_scope IS NULL THEN
@@ -37,7 +39,12 @@ BEGIN
     )
     SELECT jsonb_agg(jsonb_build_object('scope_id',id,'label',legal_name,'ops',operations)
                      ORDER BY legal_name COLLATE "C",id) INTO places FROM allowed;
-    IF places IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    -- H-21.12: the tenant's root Owner is never refused his own read. Where he holds none of the three evidence actions he has no place
+    -- to act in, and the answer is an empty list; reading never gives the action. Anyone else without a place is refused.
+    IF places IS NULL THEN
+        IF NOT owner_read THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+        places:='[]'::jsonb;
+    END IF;
 
     -- Only after the caller selects an entity. 105 permits a different registrar,
     -- checks the exact scope, expiry, digest and absence of provenance under lock.
