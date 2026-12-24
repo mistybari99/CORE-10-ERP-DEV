@@ -595,7 +595,7 @@ export function activationReady(catalog) {
 
 // Catalog checks stay available before the evidence editor is requested.
 export const placesRead='evidence_places';
-export const hasPlaces=catalog=>catalog?.ops?.[placesRead]?.kind==='read' && catalog.ops[placesRead].outcome==='SUPPORTED';
+export const hasPlaces=catalog=>!!catalog?.screens?.evidence_places && catalog.ops?.[placesRead]?.kind==='read' && catalog.ops[placesRead].outcome==='SUPPORTED';
 export const intentRead='evidence_intents', intentWrite='open_evidence_intent';
 export function intentReady(catalog) {
   const write=catalog?.ops?.[intentWrite], read=catalog?.ops?.[intentRead];
@@ -606,7 +606,7 @@ export function intentReady(catalog) {
 }
 export const stageRead='opening_staging',stageWrite='stage_opening_r1';
 export function stageReady(catalog) {
-  const command=catalog?.ops?.[stageWrite],screen=catalog?.screens?.[stageRead];
+  const command=catalog?.ops?.[stageWrite],screen=catalog?.screens?.opening_staging;
   return command?.kind==='command' && command.outcome==='SUPPORTED' && command.action==='StageOpeningR1' &&
     screen?.ops?.includes(stageWrite) && screen.authority?.includes('StageOpeningR1') &&
     [stageRead,'my_authority'].every(name=>catalog.ops[name]?.kind==='read' && catalog.ops[name].outcome==='SUPPORTED');
@@ -619,7 +619,7 @@ export const evidencePairs=[
 ];
 export const evidencePair=op=>evidencePairs.find(x=>x.list===op || x.write===op);
 export function artifactReady(catalog,pair) {
-  const command=catalog?.ops?.[pair.write], screen=catalog?.screens?.[pair.list];
+  const command=catalog?.ops?.[pair.write], screen=pair.kind==='OPENING_IMPORT' ? catalog?.screens?.opening_evidence : catalog?.screens?.rule_evidence;
   return command?.kind==='command' && command.action===pair.action && command.outcome==='SUPPORTED' &&
     screen?.ops?.includes(pair.write) && screen.authority?.includes(pair.action) &&
     [pair.list,pair.kind==='OPENING_IMPORT' && hasPlaces(catalog)?placesRead:intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
@@ -687,6 +687,8 @@ export const deskOps=Object.freeze({opening_plan:'opening',request_opening_appro
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
   receive:['purchase_orders'],reverse:['stock_movements']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
+// The menu places where each of these pages opens.
+export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30']});
 // Steps inside a page. They are never a task of their own in a list.
 export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal']);

@@ -17,7 +17,7 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 import {activationRead,activationReady,activationWrite,packRead,packWrites} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
-import {deskOps,deskReady,ownScope,stepOps,placeOps} from './app-actions.js';
+import {deskMenu,deskOps,deskReady,ownScope,stepOps,placeOps} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -328,8 +328,15 @@ export function screenOps(catalog, row) {
         if (meta?.kind === 'command' && actions.has(meta.action)) ops.add(op);
     }
   }
-  return [...ops].filter(op => !stepOps.includes(op) && opState(catalog, op));
+  // The report a screen shows by itself, and the pages with several steps.
+  if (REPORTS[row.id]) ops.add(REPORTS[row.id]);
+  if (['B22','S06'].includes(row.id)) for (const op of APP_STOCK_VIEWS) ops.add(op);
+  for (const op of Object.keys(deskOps)) if (deskMenu[deskOps[op]].includes(row.id)) ops.add(op);
+  return [...ops].filter(op => opState(catalog, op));
 }
+// What a screen lists as tasks: not the report it shows by itself, and not a step inside a page.
+export const taskOps = (catalog, row) => screenOps(catalog, row)
+  .filter(op => !stepOps.includes(op) && op !== REPORTS[row.id] && !APP_STOCK_VIEWS.includes(op));
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
 // #237, #181, #182. A read becoming available must never enable its corresponding writer.
 // Actual routes used by the app. These descriptors carry no permission facts.
@@ -468,7 +475,7 @@ export function screenCapability(catalog,row,ctx) {
   if (coverage==='DESIGN') return 'PLANNED';
   if (coverage==='BUILT') return 'BUILT_HELD';
   if (['O19','O28'].includes(row.id)) return 'READ_ONLY';
-  const states=screenOps(catalog,row).map(op=>operationCapability(catalog,op,{...ctx,pack:row.id.startsWith('P')}));
+  const states=taskOps(catalog,row).map(op=>operationCapability(catalog,op,{...ctx,pack:row.id.startsWith('P')}));
   if (row.id==='O14' && (catalog.approvalOverview || catalog.support)) states.push('READ_ONLY');
   return capabilitySummary(states);
 }
@@ -478,10 +485,10 @@ export function screenState(catalog, row) {
   if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ||
     [subjectRead,subjectWrite].some(op=>opState(catalog,op)==='LIVE') ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
-  const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
+  const state = bestState(taskOps(catalog, row).map(op => opState(catalog, op)));
   // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.
   if (['PB4','PB5'].includes(row.id) && state === 'BUILT' &&
-      screenOps(catalog,row).some(op => Object.hasOwn(catalog?.explore?.ops ?? {},op))) return 'BUILT';
+      taskOps(catalog,row).some(op => Object.hasOwn(catalog?.explore?.ops ?? {},op))) return 'BUILT';
   // A held shared operation alone does not establish that a pack is built.
   return row.id.startsWith('P') && state !== 'LIVE' ? 'DESIGN' : state;
 }
@@ -2020,7 +2027,7 @@ export function mountApp(root, options = {}) {
     for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
       if (!catalog) { page.push(el('p', { text: t('ap.fig.error') })); continue; }
-      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : screenOps(catalog, row);
+      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : taskOps(catalog, row);
       let shown = ops.filter(op => opState(catalog, op));
       for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
       const base = { ...r, tenant: b ? undefined : ws.tenant_id };

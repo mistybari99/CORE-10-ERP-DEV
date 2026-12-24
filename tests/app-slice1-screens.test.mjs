@@ -5,7 +5,7 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {approvalLimit,orderTotal,refusalText,roleAccounts,validNoteNumber,validPrice} from '../web/app-buying.js';
 import {deskOps,deskReady,placeOps,placeScope,stepOps} from '../web/app-actions.js';
-import {APP_REPORTS,MENU,operationCapability,screenOps,validReport} from '../web/app-main.js';
+import {APP_REPORTS,MENU,operationCapability,screenOps,taskOps,validReport} from '../web/app-main.js';
 
 test('The total a person approves is exact, and the asked limit is never below it',()=>{
   const line=(qty,unit_price)=>({qty,unit_price});
@@ -50,8 +50,9 @@ test('A place is used only when the server lists it, and a scoped command says t
 test('A step inside a page is not a task of its own, and a page opens only with the lists it reads',()=>{
   const ops=Object.fromEntries(Object.keys(deskOps).map(op=>[op,{kind:'command',outcome:'SUPPORTED',action:'AuthorizePurchase'}]));
   const b17=MENU.find(x=>x.id==='B17');
-  for (const op of stepOps) assert.ok(!screenOps({ops},b17).includes(op),op);
-  assert.ok(screenOps({ops},b17).includes('b04_authorize_purchase'));
+  for (const op of stepOps) assert.ok(!taskOps({ops},b17).includes(op),op);
+  assert.ok(screenOps({ops},b17).includes('request_purchase_approval'),'the screen still reaches the step');
+  assert.ok(taskOps({ops},b17).includes('b04_authorize_purchase'));
   const read={kind:'read',outcome:'SUPPORTED'};
   assert.equal(deskReady({ops:{}},'b04_authorize_purchase'),false);
   assert.equal(deskReady({ops:{purchase_orders:read}},'b04_authorize_purchase'),true);

@@ -12725,6 +12725,12 @@
   "ap.read.b04_record_receipt_evidence": {"type": "label", "terms": [], "EN": "Receive goods", "BN": "মাল গ্রহণ করুন", "ENG_BNG": "মাল receive করুন"},
   "ap.read.b04_reverse_stock_movement": {"type": "label", "terms": [], "EN": "Reverse a stock entry", "BN": "মজুতের এন্ট্রি বাতিল", "ENG_BNG": "Stock entry reverse"},
   "ap.read.approve_opening": {"type": "label", "terms": [], "EN": "Post the opening stock", "BN": "শুরুর মজুত খাতায় তুলুন", "ENG_BNG": "Opening stock post করুন"},
-  "ap.desk.pickMovement": {"type": "label", "terms": [], "EN": "Choose the wrong entry from the list.", "BN": "তালিকা থেকে ভুল এন্ট্রিটি বাছুন।", "ENG_BNG": "List থেকে ভুল entry-টা বাছুন।"}
+  "ap.desk.pickMovement": {"type": "label", "terms": [], "EN": "Choose the wrong entry from the list.", "BN": "তালিকা থেকে ভুল এন্ট্রিটি বাছুন।", "ENG_BNG": "List থেকে ভুল entry-টা বাছুন।"},
+  "ap.read.request_opening_approval": {"type": "label", "terms": [], "EN": "Ask to approve the opening stock", "BN": "শুরুর মজুতের অনুমোদন চান", "ENG_BNG": "Opening stock-এর approval চান"},
+  "ap.read.request_purchase_approval": {"type": "label", "terms": [], "EN": "Ask to approve a purchase order", "BN": "ক্রয় আদেশের অনুমোদন চান", "ENG_BNG": "Purchase order-এর approval চান"},
+  "ap.read.open_delivery_note": {"type": "label", "terms": [], "EN": "Enter a delivery note", "BN": "চালানের নম্বর লিখুন", "ENG_BNG": "Delivery note number দিন"},
+  "ap.read.register_delivery_note": {"type": "label", "terms": [], "EN": "Register a delivery note", "BN": "চালান জমা দিন", "ENG_BNG": "Delivery note জমা দিন"},
+  "ap.read.request_receipt_approval": {"type": "label", "terms": [], "EN": "Ask to approve goods above the order", "BN": "বেশি মাল নেওয়ার অনুমোদন চান", "ENG_BNG": "বেশি মাল receive-এর approval চান"},
+  "ap.read.request_stock_reversal": {"type": "label", "terms": [], "EN": "Ask to approve a stock reversal", "BN": "মজুতের এন্ট্রি বাতিলের অনুমোদন চান", "ENG_BNG": "Stock entry reverse-এর approval চান"}
  }
 }
