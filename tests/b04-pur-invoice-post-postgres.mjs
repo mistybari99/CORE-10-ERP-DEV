@@ -785,15 +785,15 @@ await test('PIP-16',async(o,ok)=>{
 notRun('PIP-17','the public command MatchSupplierInvoice stays HELD (091): this card builds the private writer only. Orders and receipts were simulated (their producers are HELD), so nothing here is an acceptance of a real purchase.',[
   'authorization before field refusal, wrong scope and no grant, a grant revoked between request and commit (K-1 MatchSupplierInvoice HELD at 073; promotion through iam._promote_grantable_action with its K-5 work class)',
   'one command receipt and one audit row per command in the same transaction as this writer; a retry returns the original receipt (the command that first calls the writer)',
-  'the commit-time balance check as the app role: 084 check_b04_journal_balanced is SECURITY INVOKER, so a writer called by an app role needs the definer checker of EJ-13 / #379 before its first commit; every case here commits as the cluster owner',
-  'a real order and a real receipt: W1 #177 AuthorizePurchase (MASTER_CONTRACT_GAP) or the direct purchase K-138; the receipt writer E4 #172 / C-025 must post its stock movements at (receipt occurrence, pur.receipt_line:<line_no>) and credit goods received not invoiced',
-  'an allocation already in the base unit: T-329 conversion_version_ref is NOT NULL and has no identity row (K-144 item 1); the commonest invoice stays HELD until ruled',
-  'reversal by link of a posted match: T-327 has no reversal link and one invoice key; credit note C-298 has no route; a contract for it is for control',
-  'tax (input tax account, tax rule version B07), another currency (rate source, FX storage), price variance (K-140) and rounding (K-141): each HELD with its re-entry',
+  'the commit-time balance check as the app role: 084 check_b04_journal_balanced is SECURITY INVOKER; the definer checker is PR #416 (EJ-13); every case here commits as the cluster owner',
+  'a real order and a real receipt: C-024 AuthorizePurchase r1 and C-025 RecordReceiptEvidence (K-149, lane L1), which posts its stock movements at (receipt occurrence, pur.receipt_line:<line_no>) and credits goods received not invoiced',
+  'the review of a HELD invoice by a second person (K-144 (3)); today the corrected bill is entered again',
+  'reversal by link of a posted match: T-327 has no reversal link; credit note C-298 has no route; a contract for it is for control',
+  'tax (input tax account, tax rule version), another currency (rate source, FX storage), a value that differs from what the receipt credited (K-140) and rounding (K-141): each HELD with its re-entry',
   'ops.committed_effect_slot FIN_JOURNAL / FIN_OPEN_ITEM and the FE-070 effect binding (095 guard unchanged, as in 116)',
-  'the account-role map: the payable account and the due date are given by the caller; no payment terms exist',
+  'the account roles (K-149 (1), fin.account_role_assignment, lane L1): until then the payable account and the due date are given by the caller',
 ]);
-H.OUT['PIP-17'].observed.simulated_cases=['PIP-04','PIP-05','PIP-06','PIP-07','PIP-08','PIP-09','PIP-10','PIP-11','PIP-12','PIP-13','PIP-14','PIP-15','PIP-16'];
+H.OUT['PIP-17'].observed.simulated_cases=['PIP-04','PIP-05','PIP-06','PIP-07','PIP-07b','PIP-08','PIP-09','PIP-10','PIP-11','PIP-11b','PIP-12','PIP-13','PIP-14','PIP-15','PIP-16'];
 H.OUT['PIP-17'].observed.acceptance=false;
 
 await finish('b04_pip_postgres');
