@@ -26,8 +26,8 @@
 --   * the unallocated remainder at once: one journal Dr supplier advance / Cr bank at the business and site the caller names, and an open
 --     item of the supplier on the advance line. So the bank ledger account falls by exactly what left the bank.
 --   * a bank account always posts to the ledger account of its first payment, and no ledger account is both a bank and one that carries
---     open items (an advance), in either order. A bank account whose ledger account was wrong or is made INACTIVE takes no more payments:
---     moving it to another account is a matter of fin.account_role_assignment (re-entry K-149 (1)). Two bank accounts may share one
+--     open items (an advance), in either order. A bank account whose first payment named a wrong ledger account cannot be moved to the
+--     right one here, and one whose ledger account is made INACTIVE takes no more payments: moving it is a matter of fin.account_role_assignment (re-entry K-149 (1)). Two bank accounts may share one
 --     ledger account. Beyond that the engine believes the caller: that the account IS this bank's, or IS the
 --     supplier advance account, only fin.account_role_assignment (K-149 (1), lane L1) can say.
 -- api._reverse_supplier_payment_allocation, one transaction (C-263, FIN_OPEN_ITEM):
@@ -45,8 +45,9 @@
 -- another currency than the entity's base; a part of an allocation; allocation_kind PAY_TENDER_LINE (customer orders, B05).
 -- For the caller: the ledger accounts of the bank and of the supplier advance come from the caller until fin.account_role_assignment
 -- (K-149 (1)); both must be ACTIVE ASSET accounts of the entity. Payments of one bank account, and all that touch
--- one ledger account, wait for each other until commit; several payments of one bank account may share a transaction. A transaction with
--- payments of several bank accounts may end 40P01, with everything rolled back. review_id of a reversal is only checked for its form: the review belongs to the command.
+-- one ledger account, wait for each other until commit. One call per transaction does not deadlock. A transaction with more than one
+-- payment or reversal may end 40P01, or make another session end so, with everything of that one rolled back: the caller tries again.
+-- review_id of a reversal is only checked for its form: the review belongs to the command.
 -- Still HELD here, on purpose:
 --   * RecordManualBankTender, AllocateOpenItem and ReverseTenderAllocation stay their stubs, K-1 HELD, no K-5 row. Authorization, the
 --     receipt, the audit row (with the reason, evidence and review of a reversal, which T-103 does not store) and the second person belong
