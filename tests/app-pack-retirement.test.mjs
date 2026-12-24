@@ -114,6 +114,9 @@ async function exercise(socketDir,database) {
     const assignments=async who=>{
       const result=await call(who,'pack_assignments',{});
       assert.equal(result.status,200,JSON.stringify(result.body));
+      // an empty list still says when it was read and that it is complete
+      assert.ok(Date.parse(result.body.as_of)>0);
+      assert.equal(result.body.complete,true);
       return result.body.rows;
     };
     for(const who of ['maker','author'])assert.equal((await assignments(who)).length,0);

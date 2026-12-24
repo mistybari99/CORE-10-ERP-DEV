@@ -90,7 +90,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // 043 business reactivation mode (tenant root): the current mode and the sequence the writer expects.
   business_reactivation:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_reactivation(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // Pack membership before and after retirement (tenant root; the Owner proof or RetirePack).
-  pack_assignments:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_pack_assignments(${s},${t}::uuid,${sc}::uuid)`}),
+  pack_assignments:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_pack_assignments(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // C-106 (#285): tenant-root plan states and the exact-release PASS references; never evidence bytes.
   activation_status:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_activation_status(${s},${t}::uuid,${sc}::uuid,${(i.activation_plan_id as string|undefined)??null}::uuid) AS report`).report,
   profile:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_profile_catalog(${s},${t}::uuid,${sc}::uuid)`}),
