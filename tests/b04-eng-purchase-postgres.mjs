@@ -60,7 +60,8 @@ await test('EQ-01',async(o,ok)=>{
       (SELECT array_agg(p.polname::text||':'||p.polcmd::text||':'||pg_get_userbyid(p.polroles[1])||':'||(coalesce(pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid)) LIKE '%rls_tenant%live_synthetic_marker%')::text ORDER BY p.polname) FROM pg_policy p WHERE p.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid=${t}::regclass`;o[t]=x;
     ok(x.rls&&x.force&&x.ins&&!x.upd&&!x.app&&x.holds===0,t+': forced row security, no physical hold, INSERT for the definer only, nothing for the application');
-    ok(JSON.stringify(x.trg)==='["guard_b04_producer:O","preserve:O"]'&&JSON.stringify(x.pol)==='["c10_definer_insert:a:c10_definer:true","c10_definer_select:r:c10_definer:true"]',t+': producer guard, append-only guard, both policies on tenant and live marker');}
+    ok(['guard_b04_producer:O','preserve:O'].every(g=>x.trg.includes(g))&&['c10_definer_insert:a:c10_definer:true','c10_definer_select:r:c10_definer:true'].every(g=>x.pol.includes(g))&&x.pol.every(g=>g.endsWith(':c10_definer:true')),
+      t+': producer guard, append-only guard, the policies on tenant and live marker (a later card may add its own to move the state of an order)');}
   o.held=(await admin`SELECT count(*)::int n FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid WHERE t.relnamespace='pur'::regnamespace AND c.conname IN ('receipt_evidence_unadmitted','receipt_line_unadmitted','invoice_match_unadmitted') AND pg_get_constraintdef(c.oid)='CHECK (false)'`)[0].n;
   o.moves=(await admin`SELECT p.prosrc ~* '(_post_stock_movement|_post_native_journal|spend_commitment|commitment_event)' x FROM pg_proc p WHERE p.oid='api.authorize_purchase(text,uuid,jsonb,text)'::regprocedure`)[0].x;ok(!o.moves,'the command calls no stock engine, journal engine or budget writer');
 });
@@ -158,6 +159,7 @@ await test('EQ-03',async(o,ok)=>{
 await test('EQ-04',async(o,ok)=>{
   const good=Q([L(I.flour,1,1)],10),bad=Q([L(uuid(),1,1)],10,{entity_id:uuid(),supplier_id:uuid()});
   const u=await nw(()=>w.begin(tx=>tx`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${tx.json(good)},${key('u')})`));o.unbound=u.out;ok(u.out===UNBOUND&&empty(u.changed),'an unbound subject: 42501');
+  o.unbound_shape=await refusal(()=>w.begin(tx=>tx`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,'[]'::jsonb,${key('u')})`));ok(o.unbound_shape===UNBOUND,'also before the shape of the request');
   for(const [k,who,X,q] of [['entity_grant','nob',A,good],['unknown_ids','nob',A,bad],['other_tenant','other',A,good],['no_grant','setter',A,good]]){const x=await nw(()=>order(who,X,q));o[k]=x.out;ok(x.out===AUTH&&effect(x.changed)===NONE,k+': 42501');}
   const b4=await census();let halted;await as('buyer',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
     halted=await refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${z.json(good)},${key('t')})`));throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
