@@ -71,8 +71,8 @@ await test('ER-01',async(o,ok)=>{
   [o.table]=await admin`SELECT c.relrowsecurity rls, c.relforcerowsecurity force, has_table_privilege('c10_definer',c.oid,'INSERT') ins, has_table_privilege('c10_definer',c.oid,'UPDATE') upd,
       has_table_privilege('c10_definer',c.oid,'DELETE') del, has_table_privilege('c10_app_writer',c.oid,'SELECT') app,
       (SELECT count(*)::int FROM pg_constraint k WHERE k.conrelid=c.oid AND pg_get_constraintdef(k.oid)='CHECK (false)') held,
-      (SELECT array_agg(t.tgname::text||':'||t.tgenabled ORDER BY t.tgname) FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal) trg,
-      (SELECT array_agg(p.polname::text||':'||p.polcmd||':'||(coalesce(pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid)) LIKE '%live_synthetic_marker%')::text ORDER BY p.polname) FROM pg_policy p WHERE p.polrelid=c.oid) pol
+      (SELECT array_agg(t.tgname::text||':'||t.tgenabled::text ORDER BY t.tgname) FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal) trg,
+      (SELECT array_agg(p.polname::text||':'||p.polcmd::text||':'||(coalesce(pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid)) LIKE '%live_synthetic_marker%')::text ORDER BY p.polname) FROM pg_policy p WHERE p.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid='inv.movement_reversal'::regclass`;
   const t=o.table;ok(t.rls&&t.force&&t.ins&&!t.upd&&!t.del&&!t.app&&t.held===0,'inv.movement_reversal: hold lifted, forced row security, INSERT for the definer only, no update or delete, nothing for the application');
   ok(JSON.stringify(t.trg)==='["guard_b04_producer:O","preserve_b04_movement_reversal_history:O"]'&&JSON.stringify(t.pol)==='["c10_definer_insert:a:true","c10_definer_select:r:true"]','one producer guard, the append-only guard, both policies on the live marker ('+JSON.stringify([t.trg,t.pol])+')');
@@ -331,7 +331,8 @@ await test('ER-08',async(o,ok)=>{
 // ======================================================================== a correction stays possible
 await test('ER-09',async(o,ok)=>{
   // the profile is suspended and the site paused after the posting; the reversal still runs
-  const {m:[m]}=await opened([row(I.basil,'2','20')]);await profile(BA,I.basil,U.kg,{expected_revision:1,state:'SUSPENDED',reason:'synthetic suspension'}).catch(e=>{o.suspend_error=fmt(e);});await sleep(600);
+  const {m:[m]}=await opened([row(I.basil,'2','20')]);await profile(BA,I.basil,U.kg,{expected_revision:1,...Object.fromEntries(['roles','can_buy','can_sell','can_stock','can_manufacture','can_rent','can_maintain','accounting_class',
+    'tracking_mode','expiry_required','valuation_method','negative_stock_allowed','stock_uom_id','purchase_uom_id','sales_uom_id'].map(k=>[k,undefined])),state:'SUSPENDED'}).catch(e=>{o.suspend_error=fmt(e);});await sleep(600);
   o.profile=(await admin`SELECT state FROM mdm.business_item_profile WHERE business_id=${BA.id} AND item_id=${I.basil.id} ORDER BY revision DESC LIMIT 1`)[0].state;ok(o.profile==='SUSPENDED','the profile is suspended ('+(o.suspend_error??'')+')');
   const a=await approvedFor(body(m)),ROLL=new Error('rollback');let paused;
   await as('clerk',async tx=>{await tx`SET LOCAL session_replication_role=replica`;
