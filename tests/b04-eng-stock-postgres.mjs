@@ -197,9 +197,10 @@ await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_b
 const scopeOf=async(T,b)=>(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='BUSINESS' AND business_id=${b}`)[0].id;
 for(const b of [BA,BA2,BX])await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${A.T},1,${A.vf},${A.vf},${A.m.setter},'SetBusinessItemProfile',${await scopeOf(A.T,b)},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
+// this suite tests one pool for the business (116): since K-148 a business has to say so; one pool per site is b04-eng-pool-postgres
 const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json({business_id:b,item_id:item,expected_revision:0,
   effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
-  tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
+  tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_cost_per_site:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const b of [BA,BA2])for(const [it,u] of [[ctx.flour,ctx.U.kg],[ctx.sugar,ctx.U.kg],[ctx.bolt,ctx.U.pc]])await profile(b,it,u);
 await profile(BA2,ctx.oil,ctx.U.kg);await profile(BA2,ctx.dust,ctx.U.kg);await profile(BA,ctx.rice,ctx.U.kg);await profile(BA,ctx.bulk,ctx.U.kg);await profile(BA,ctx.pack,ctx.U.pc);await profile(BA,ctx.tin,ctx.U.pc);await profile(BA,ctx.jar,ctx.U.pc);
 await profile(BA,ctx.neg,ctx.U.kg,{negative_stock_allowed:true});await profile(BX,ctx.flour,ctx.U.kg);
@@ -380,7 +381,7 @@ await test('ES-07',async(o,ok)=>{
   try{
     let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);const OW=await occ(),ww=at(),qw=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});
     const a=h1.begin(async tx=>{await receive('1','1',{item:ctx.pack,uom:ctx.U.pc},tx);held();await next;});
-    await Promise.race([ready,a]);const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));
+    await Promise.race([ready,a]);const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));b.catch(()=>{});   // K-143 (c): a refused waiting call is a failed case at its await below, never a crash of the suite
     let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
     await conv(ctx.U.box,ctx.U.pc,'40','1',ctx.pack);go();await a;const m=await b;
     const same=await nw(async()=>{const x=await call({o:OW,slot:'r1',when:ww,req:qw});return [x.movement_id===m.movement_id,x.qty===m.qty,x.replayed].join();});
@@ -482,7 +483,7 @@ await test('ES-09',async(o,ok)=>{
   try{
     let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);
     const h=g1.begin(async tx=>{await issue('2',J({inv:ctx.INV9}),tx);held();await next;await issue('2',J({inv:ctx.INV9}),tx);});
-    await Promise.race([ready,h]);const wt=g2.begin(tx=>receive('4','40',J(),tx));
+    await Promise.race([ready,h]);const wt=g2.begin(tx=>receive('4','40',J(),tx));wt.catch(()=>{});   // K-143 (c), as in ES-07
     let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
     go();await h;const got=await wt;const x=await nw(()=>receive('1','10',J({inv:ctx.INV9})));o.waited_receipt=[n>0,got.qty,x.out];
     ok(n>0&&got.qty==='4'&&x.out===R.account&&same(x.changed,{'ops.occurrence':1}),'a receipt that waited while the pool was emptied sets its account; the old account is HELD');
