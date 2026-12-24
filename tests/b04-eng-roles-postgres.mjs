@@ -39,7 +39,7 @@ const NONE='',ONE='fin.account_role_assignment:1,ops.command_receipt:1,ops.occur
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'acct','acct2','nob'],b:['other']},{});
 const A=worlds.a,B=worlds.b;
-const set=(who,X,q,ik=key('ar'),conn)=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
+const set=(who,X,q,ik=key('ar'),conn)=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn).then(async r=>{const ms=Date.parse(q.effective_from)-Date.now();if(q.business_id&&ms>0&&ms<1000)await new Promise(z=>setTimeout(z,ms+20));return r;});   // a business's row starts at or after the clock
 const grantAt=(X,who,scope,action='SetAccountRole')=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${X.T},1,${X.vf},${X.vf},${X.m[who]},${action},${scope},NULL,NULL,${X.vf},NULL,NULL,'ALLOW')`;
 
@@ -74,7 +74,7 @@ const entity=async X=>{const E=uuid(),L=uuid();
 const EA=await entity(A),EA2=await entity(A),EA3=await entity(A),EB=await entity(B);
 for(const x of [EA,EA2,EA3])for(const k of ['acct','acct2'])await grantAt(A,k,x.L);await grantAt(B,'other',EB.L);
 const now=(ms=0)=>new Date(Date.now()+ms).toISOString();
-const rq=(role,acct,rev=0,over={})=>({entity_id:EA.E,role_key:role,account_id:acct,expected_revision:rev,effective_from:now(rev?400:-1000),...over});
+const rq=(role,acct,rev=0,over={})=>({entity_id:EA.E,role_key:role,account_id:acct,expected_revision:rev,effective_from:now(rev||over.business_id?400:-1000),...over});
 
 // ======================================================================== no live marker
 await test('AR-02',async(o,ok)=>{
@@ -166,6 +166,7 @@ await test('AR-06',async(o,ok)=>{
     ['same_start',2,late,'effective_time_not_after_previous_revision'],['past',2,now(-1000),'effective_time_not_live']]){
     const x=await nw(()=>set('acct',A,q(a1,rev,from)));o[k]=x.out;ok(x.out==='23514:'+want&&effect(x.changed)===NONE,k+': 23514 '+want);}
   ok(await rows(E)===2,'two revisions, nothing else');
+  {const x=await nw(()=>set('acct',A,rq('COST_OF_GOODS',ACC.COST_OF_GOODS,0,{business_id:BA2.id,effective_from:now(-300)})));o.business_back=x.out;ok(x.out==='23514:effective_time_not_live'&&effect(x.changed)===NONE,'a business\'s first row never starts in the past: the entity\'s account may have been posted to already');}
   // a business's own account has its date too: scheduled for tomorrow, today it is still the entity's default
   const BD=await business(A,EA.E),a1w=await account('EXPENSE'),own=await account('ASSET');await set('acct',A,rq('SUPPLIER_ADVANCE',own,0,{business_id:BD.id,effective_from:late}));
   o.business_scheduled=[await at('SUPPLIER_ADVANCE',BD.id)===ACC.SUPPLIER_ADVANCE,await at('SUPPLIER_ADVANCE',BD.id,{when:late})===own];ok(o.business_scheduled.every(Boolean),'a business\'s own account starts at its date, the default stands until then');
@@ -241,7 +242,7 @@ await test('AR-10',async(o,ok)=>{
   o.context=[await ctx(),await ctx()];ok(o.context.join(' ')==='false,sentinel true,sentinel','the caller\'s tenant context is given back after a change and after a replay');
   const qr=rq('COST_OF_GOODS',await account('EXPENSE'),0,{business_id:BA.id}),kr=key('race'),call=(who,ik)=>set(who,A,qr,ik).then(v1=>v1.replayed?'replay':'set',e=>fmt(e));
   o.race_key=(await Promise.all([call('acct',kr),call('acct',kr)])).sort();ok(o.race_key.join()==='replay,set','two calls at once with one key: one revision, one replay');
-  const qs={...qr,business_id:BA2.id},call2=(who,ik)=>set(who,A,qs,ik).then(v1=>v1.replayed?'replay':'set',e=>fmt(e));
+  const qs={...qr,business_id:BA2.id,effective_from:now(600)},call2=(who,ik)=>set(who,A,qs,ik).then(v1=>v1.replayed?'replay':'set',e=>fmt(e));
   o.race_two=(await Promise.all([call2('acct',key('r')),call2('acct2',key('r'))])).sort();ok(o.race_two.join()==='23514:account_role_revision_conflict,set','two people at once: one revision, the other is told the revision moved');
 });
 
@@ -259,7 +260,7 @@ await test('AR-11',async(o,ok)=>{
     const a2=await account('EXPENSE');let release;const gate=new Promise(r=>{release=r;});
     const hold=H.as('acct',async tx=>{await tx`SELECT * FROM api.set_account_role(${S('acct')},${A.T}::uuid,${tx.json(rq('STOCK_WASTE',a2,0,{business_id:BA2.id}))},${key('h')})`;await gate;});
     try{o.change_open=await until(async()=>(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND granted AND mode='ExclusiveLock' AND objsubid=1 AND ((classid::bigint<<32)|objid::bigint)=hashtextextended(${'fin.account_role:'+A.T+':'+EA.E},0)`)[0].n===1);
-      p=s2.begin(tx=>at('STOCK_WASTE',BA2.id,{tx}));o.command_waited=await until(async()=>await waits()===1);}finally{release();}
+      p=s2.begin(tx=>at('STOCK_WASTE',BA2.id,{tx,when:now(600)}));o.command_waited=await until(async()=>await waits()===1);}finally{release();}
     await hold;ok(o.change_open&&o.command_waited&&await p===a2,'the command waits for the open change and then posts to the new account');
   }finally{await s1.end();await s2.end();}
 });
