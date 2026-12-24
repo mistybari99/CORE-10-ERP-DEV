@@ -302,7 +302,7 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
-// the stock engine itself is private, has no caller and writes no review column)
+// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 only, 119)
 const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4']};   // 119 E3: the first public writer on the stock engine
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],

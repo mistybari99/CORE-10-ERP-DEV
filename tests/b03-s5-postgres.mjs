@@ -16,7 +16,8 @@
 //          every structural CHECK and stops only at <table>_unadmitted (CHECK (false)); with <table>_unadmitted dropped in the same
 //          rolled-back transaction a well-formed row of each table is accepted, and a bad version or an updated_at before created_at
 //          fails its own CHECK (CHECKs fire in name order, so some sort after <table>_unadmitted); target_id is generated.
-//   O5-08  registry: K-1 StageOpening, RegisterIdentityCrosswalk (NONMONETARY) and ApproveOpening (MONETARY) HELD (064), no K-5 row;
+//   O5-08  registry: K-1 StageOpening and RegisterIdentityCrosswalk (NONMONETARY) HELD (064) without a K-5 row, ApproveOpening (MONETARY)
+//          SUPPORTED since 119 (K-130, promoted from 064) with K-5 MANDATORY; no other 064 row;
 //          handlers definer-owned with a pinned search_path; no SECURITY DEFINER outside api; no committed effect slot anywhere.
 //   O5-09  (lessons 058-063) exact catalog: the constraint set of each table (both sides in code-unit order), CHECK (false)
 //          <table>_unadmitted on all five tables (no producer in B03), exact triggers and policies, every foreign key led by an index; the
@@ -37,7 +38,7 @@
 //   and, with triggers bypassed, the r1 state CHECK refusing a non-r1 state; O5-07 proves the r1 state CHECK; O5-10 names api.stage_opening
 //   as their only writer; O5-02 / O5-11 / O5-12 pin the exact r1 SYNTHETIC_CONTEXT_REQUIRED hold (this suite never arms a synthetic marker)
 //   and O5-02 the r1 conversion hold; O5-13: D3 refuses one source column to two targets 23514 with nothing written. Every assertion on the
-//   three crosswalk / manifest tables, ApproveOpening and RegisterIdentityCrosswalk is unchanged.
+//   three crosswalk / manifest tables, ApproveOpening and RegisterIdentityCrosswalk is unchanged by 106.
 // Usage: node tests/b03-s5-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,UNBOUND} from './lib-b03.mjs';
 
@@ -264,10 +265,10 @@ await test('O5-07',async(o,ok)=>{
 
 await test('O5-08',async(o,ok)=>{
   // E3 (card #171, K-130): ApproveOpening was moved HELD -> SUPPORTED by its B04 posting migration; the other two 064 rows stay HELD
-  o.k1=(await admin`SELECT g.action_key||':'||g.state||':'||g.subject_kind||':'||g.handler||coalesce(':from '||h.from_migration,'') k FROM iam.grantable_action g
-      LEFT JOIN iam.grantable_action_history h ON h.action_key=g.action_key WHERE g.action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk') ORDER BY 1`).map(r=>r.k);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:SUPPORTED:MONETARY:approve_opening:from 064','RegisterIdentityCrosswalk:HELD:NONMONETARY:register_identity_crosswalk',
-    'StageOpening:HELD:NONMONETARY:stage_opening']),'K-1: ApproveOpening promoted from 064 through K-130, two HELD rows');
+  o.k1=(await admin`SELECT g.action_key||':'||g.state||':'||g.subject_kind||':'||g.handler||':'||g.handler_migration||coalesce(':from '||h.from_migration,'') k FROM iam.grantable_action g
+      LEFT JOIN iam.grantable_action_history h ON h.action_key=g.action_key WHERE g.handler_migration='064' OR g.action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk') ORDER BY 1`).map(r=>r.k);
+  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:SUPPORTED:MONETARY:approve_opening:119:from 064','RegisterIdentityCrosswalk:HELD:NONMONETARY:register_identity_crosswalk:064',
+    'StageOpening:HELD:NONMONETARY:stage_opening:064']),'K-1: ApproveOpening promoted from 064 through K-130, two HELD rows');
   o.k5=(await admin`SELECT action_key||':'||work_class k FROM sas.action_work_class WHERE handler_migration='064' OR action_key IN ('StageOpening','ApproveOpening','RegisterIdentityCrosswalk') ORDER BY 1`).map(r=>r.k);
   ok(JSON.stringify(o.k5)===JSON.stringify(['ApproveOpening:MANDATORY']),'K-5: ApproveOpening only (the two held rows have none)');
   o.handlers=(await admin`SELECT p.proname, p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp'] AND pg_get_userbyid(p.proowner)='c10_definer'

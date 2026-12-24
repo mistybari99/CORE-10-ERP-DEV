@@ -9966,18 +9966,14 @@
    "C21-NE-07": "NOT_RUN"
   },
   "b03_c21ff_postgres": "pass",
-  "b03_c21ff_not_run": {
-   "C21-FF-06": [
-    "C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)"
-   ]
-  },
+  "b03_c21ff_not_run": {},
   "b03_c21ff_cases": {
    "C21-FF-01": "PASS",
    "C21-FF-02": "PASS",
    "C21-FF-03": "PASS",
    "C21-FF-04": "PASS",
    "C21-FF-05": "PASS",
-   "C21-FF-06": "NOT_RUN",
+   "C21-FF-06": "PASS",
    "C21-FF-07": "PASS",
    "C21-FF-08": "PASS",
    "C21-FF-09": "PASS",
