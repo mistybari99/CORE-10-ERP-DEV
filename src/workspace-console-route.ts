@@ -12,6 +12,7 @@ import {BOARD_OPS} from './ops-boards.ts';
 import {REACTIVATION_OPS} from './ops-reactivation.ts';
 import {ACTIVATION_OPS} from './ops-activation.ts';
 import {PROJECTION_OPS} from './ops-projection.ts';
+import {SCENARIO_OPS} from './ops-scenario.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -39,6 +40,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...REACTIVATION_OPS,
   ...ACTIVATION_OPS,
   ...PROJECTION_OPS,
+  ...SCENARIO_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -90,6 +92,10 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
+  tracking_history:{group:'B03',read:'tracking_versions',authority:['EnableTracking'],ops:{enable_tracking_synthetic:['impact_previews']}},
+  preview_targets:{group:'B03',read:'preview_targets',authority:['CreateImpactPreview'],ops:{}},
+  impact:{group:'B03',read:'impact_previews',authority:['CreateImpactPreview'],ops:{create_impact_preview:['scenario_runs']}},
+  scenarios:{group:'B03',read:'scenario_runs',authority:['RunScenario'],ops:{run_scenario:[]}},
   metric_publication:{group:'B03',read:'metric_definitions',authority:['PublishMetricDefinition'],ops:{publish_metric_definition:[]}},
   report_publication:{group:'B03',read:'report_definitions',authority:['PublishReport'],ops:{publish_report:[]}},
   projection_choices:{group:'B03',read:'projection_choices',authority:['ReadScopedProjection'],ops:{}},
@@ -209,6 +215,8 @@ function check(rule:Rule,v:unknown):boolean{
   if(optional&&v===undefined)return true;
   switch((rule as string).replace('?','')){
     case 'ledger_lines':return balancedLines(v,isUuid);
+    // 082 hashes the original text: forwarded as it is, at most 1 MiB, never parsed here.
+    case 'model_input':return typeof v==='string'&&v.length>0&&!v.includes('\0')&&new TextEncoder().encode(v).length<=1048576;
     case 'uuid':return isUuid(v);
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);

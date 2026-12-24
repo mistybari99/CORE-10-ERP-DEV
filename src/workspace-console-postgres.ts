@@ -125,6 +125,11 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   owner_board:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_owner_board(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   business_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   site_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_site_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
+  // C-78 / C-300 / EnableTracking (#277, #278, #284, #369): scoped histories and the targets a preview may name; aggregates only.
+  scenario_runs:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_scenario_runs(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  impact_previews:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_impact_previews(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  preview_targets:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_preview_targets(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  tracking_versions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_tracking_versions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // C-192 (#275): the formulas in effect at this scope and the published metric versions; never a source document.
   metric_definitions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_metric_definitions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // C-75 (#274): published report versions and the metric versions this scope may choose; never formula or manifest content.
@@ -143,6 +148,33 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // C-78 RunScenario (082): the workspace scope is the scenario scope. The receipt carries the aggregate counts only; the outcome document
+  // stays on the server.
+  run_scenario:async({q,s,t,sc,i,k})=>{
+    const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.run_scenario(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),scenario_key:i.scenario_key,
+      formula_version_id:(i.formula_version_id as string|undefined)?.toLowerCase(),model_input:i.model_input})}::jsonb,${k})`);
+    const rec=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
+    const int=(v:unknown):number|null=>typeof v==='number'&&Number.isInteger(v)?v:null;
+    const result=rec(rec(r.outcome).result),counts=rec(result.results),share=rec(counts.changed_share);
+    return {run_id:r.run_id,scenario_id:r.scenario_id,assumption_set_id:r.assumption_set_id,command_receipt_id:r.command_receipt_id,replayed:r.replayed,
+      coverage:typeof result.state==='string'?result.state:null,comparable:int(counts.comparable),changed:int(counts.changed),unknown:int(counts.unknown),
+      changed_numerator:int(share.numerator),changed_denominator:int(share.denominator)};
+  },
+  // C-300 CreateImpactPreview (082/083): the only target this console builds is EnableTracking at the workspace scope. 083 returns the same
+  // preview_id on a retry and gives no replay flag.
+  create_impact_preview:async({q,s,t,sc,i,k})=>{
+    const scope_id=sc.toLowerCase();
+    const target_payload={scope_id,policy_version_id:(i.policy_version_id as string|undefined)?.toLowerCase(),
+      dimension:i.dimension,mode:i.mode,effective_from:i.effective_from};
+    const request={scope_id,run_id:(i.run_id as string|undefined)?.toLowerCase(),target_action_key:'EnableTracking',target_payload};
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.create_impact_preview(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+  },
+  // EnableTracking, synthetic form (083): the writer selects the exact unexpired preview by target hash and rechecks authority and mode.
+  enable_tracking_synthetic:async({q,s,t,sc,i,k})=>{
+    const request={scope_id:sc.toLowerCase(),policy_version_id:(i.policy_version_id as string|undefined)?.toLowerCase(),
+      dimension:i.dimension,mode:i.mode,effective_from:i.effective_from,expected_version:i.expected_version};
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.enable_tracking(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+  },
   // C-74 RefreshProjection (081): records one server-derived snapshot for the workspace scope. The output column never leaves the server.
   refresh_projection:async({q,s,t,sc,i,k})=>{
     const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.refresh_scoped_projection(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),projection_key:i.projection_key})}::jsonb,${k})`);
@@ -325,6 +357,10 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   business_reactivation:['api.ui_business_reactivation'],set_business_reactivation:['api.set_business_reactivation'],
   pack_assignments:['api.ui_pack_assignments'],
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
+  scenario_runs:['api.ui_scenario_runs'],run_scenario:['api.run_scenario'],
+  impact_previews:['api.ui_impact_previews'],create_impact_preview:['api.create_impact_preview'],
+  preview_targets:['api.ui_preview_targets'],
+  tracking_versions:['api.ui_tracking_versions'],enable_tracking_synthetic:['api.enable_tracking'],
   metric_definitions:['api.ui_metric_definitions'],publish_metric_definition:['api.publish_metric_definition'],
   report_definitions:['api.ui_report_definitions'],publish_report:['api.publish_report'],
   projection_choices:['api.ui_projection_choices'],
@@ -349,7 +385,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
 });
-const GATED_READS=new Set(['projection_choices','resolve_effective_configuration','read_scoped_projection']);
+const GATED_READS=new Set(['preview_targets','projection_choices','resolve_effective_configuration','read_scoped_projection']);
 
 export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'|'BUILT'}
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
@@ -381,6 +417,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
   const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={
+    preview_targets:{},
     projection_choices:{},
     my_authority:{actions:['GrantAuthority']},
     // 081 proves scope before returning UNKNOWN for an absent key. Probe only after the DEMO gate.
