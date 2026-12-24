@@ -14,27 +14,37 @@
 --     refused 55000 by a producer guard trigger. fin.open_item, opened by 118 for the invoice writer, takes this engine as its second
 --     producer (the supplier advance).
 --   * Columns, on empty tables (K-145 (2), (3)): pay.tender gets bank_account_id, party_id, direction, actual_at, external_ref and
---     evidence_id, all or none; one tender per bank account and bank reference; and basis_digest for the replay.
---     fin.open_item_allocation gets tender_id (NOT NULL: a tender is the only basis there is; another basis relaxes it with its card).
+--     evidence_id, all or none; one tender per bank account and bank reference; bank_ledger_account_id, the ledger account the payment
+--     credited (with the bank facts, all or none); and basis_digest for the replay.
+--     fin.open_item_allocation gets tender_id (NOT NULL: a tender is the only basis there is; another basis relaxes it with its card), and a check
+--     behind the writers: an allocation has its tender's supplier and currency, a tender is never allocated above its amount, and a
+--     reversal names the tender of its original.
 -- api._post_supplier_payment, one transaction (K-145, posting):
 --   * the tender, once per bank reference;
 --   * per bill paid: one allocation and ONE journal, Dr payable / Cr bank at the payable's own business and site, dated actual_at. One
 --     journal per allocation, because each can be reversed by itself;
 --   * the unallocated remainder at once: one journal Dr supplier advance / Cr bank at the business and site the caller names, and an open
---     item of the supplier on the advance line. So the bank account in the books always equals the bank's own statement.
+--     item of the supplier on the advance line. So the bank ledger account falls by exactly what left the bank.
+--   * a bank account always posts to the ledger account of its first payment, and no ledger account is both a bank and one that carries
+--     open items (an advance), in either order. Beyond that the engine believes the caller: that the account IS this bank's, or IS the
+--     supplier advance account, only fin.account_role_assignment (K-149 (1), lane L1) can say.
 -- api._reverse_supplier_payment_allocation, one transaction (C-263, FIN_OPEN_ITEM):
 --   * the money left the bank and does not come back by a correction. So the allocation's journal is reversed by link (H-20.3) and, at the
 --     same instant, business, site and amount, posted again as Dr supplier advance / Cr bank: the bank balance does not move, the bill is
 --     open again and the supplier owes the amount;
 --   * the allocation is reversed whole. A part of it stays HELD: reversal is by link only, and a link mirrors a whole journal.
--- Both are idempotent on the occurrence: the same call returns the stored result and writes nothing, anything else there is 23505.
--- Never: a payment above what a bill still owes (087's own trigger checks it again under the same lock), of another supplier's or legal
--- entity's bill, dated before the bill or in the future, or twice for one bank reference.
--- Fail closed (55000 HELD, each with its re-entry): an INFLOW (customer collection, B05); another currency than the entity's base; a part
--- of an allocation; allocation_kind PAY_TENDER_LINE (customer orders, B05).
+-- Both are idempotent on the occurrence. An occurrence holds at most one payment and one reversal; the same call returns its stored result
+-- and writes nothing, another payment there, or another reversal, is 23505.
+-- Never: a payment above what a bill still owes, now (087's own trigger checks it again under the same lock) or at the payment's own
+-- date (what a later reversal reopened cannot be paid with an earlier date: that money was an advance on its day); of another
+-- supplier's or legal entity's bill; dated before the bill or in the future; or twice for one bank reference, compared as written
+-- (K-145 (2)).
+-- Fail closed (55000 HELD, each with its re-entry): an INFLOW (customer collection, B05); a payment that names no bill (a pure advance);
+-- another currency than the entity's base; a part of an allocation; allocation_kind PAY_TENDER_LINE (customer orders, B05).
 -- For the caller: the ledger accounts of the bank and of the supplier advance come from the caller until fin.account_role_assignment
 -- (K-149 (1)); both must be ACTIVE ASSET accounts of the entity. A caller that posts more than one payment in one transaction orders them
--- by bank account and reference, or expects 40P01 with everything rolled back.
+-- by bank account and reference, or expects 40P01 with everything rolled back. Payments that touch one ledger account wait for each
+-- other until commit. review_id of a reversal is only checked for its form: the review belongs to the command.
 -- Still HELD here, on purpose:
 --   * RecordManualBankTender, AllocateOpenItem and ReverseTenderAllocation stay their stubs, K-1 HELD, no K-5 row. Authorization, the
 --     receipt, the audit row (with the reason, evidence and review of a reversal, which T-103 does not store) and the second person belong
@@ -61,14 +71,17 @@ ALTER TABLE pay.tender DROP CONSTRAINT tender_unadmitted,
     ADD COLUMN actual_at timestamptz CONSTRAINT tender_actual_at_check CHECK (isfinite(actual_at)),
     ADD COLUMN external_ref text CONSTRAINT tender_external_ref_check CHECK (external_ref COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'),
     ADD COLUMN evidence_id uuid,
+    ADD COLUMN bank_ledger_account_id uuid,
     ADD COLUMN basis_digest char(64) CONSTRAINT tender_basis_digest_check CHECK (basis_digest COLLATE "C" ~ '^[0-9a-f]{64}$'),
-    ADD CONSTRAINT tender_bank_facts_all_or_none CHECK (num_nonnulls(bank_account_id, party_id, direction, actual_at, external_ref, evidence_id) IN (0, 6)),
+    ADD CONSTRAINT tender_bank_facts_all_or_none CHECK (num_nonnulls(bank_account_id, party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id) IN (0, 7)),
     ADD CONSTRAINT tender_bank_reference_once UNIQUE (tenant_id, bank_account_id, external_ref),
     ADD CONSTRAINT tender_bank_account_id_fkey FOREIGN KEY (tenant_id, bank_account_id) REFERENCES pay.bank_account(tenant_id, id) ON DELETE RESTRICT,
     ADD CONSTRAINT tender_party_id_fkey FOREIGN KEY (tenant_id, party_id) REFERENCES mdm.party(tenant_id, id) ON DELETE RESTRICT,
-    ADD CONSTRAINT tender_evidence_id_fkey FOREIGN KEY (tenant_id, evidence_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT;
+    ADD CONSTRAINT tender_evidence_id_fkey FOREIGN KEY (tenant_id, evidence_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT,
+    ADD CONSTRAINT tender_bank_ledger_account_id_fkey FOREIGN KEY (tenant_id, bank_ledger_account_id) REFERENCES fin.account(tenant_id, id) ON DELETE RESTRICT;
 CREATE INDEX tender_party_id_idx ON pay.tender(tenant_id, party_id);
 CREATE INDEX tender_evidence_id_idx ON pay.tender(tenant_id, evidence_id);
+CREATE INDEX tender_bank_ledger_account_id_idx ON pay.tender(tenant_id, bank_ledger_account_id);
 ALTER TABLE fin.open_item_allocation DROP CONSTRAINT open_item_allocation_unadmitted,
     ADD COLUMN tender_id uuid NOT NULL,
     ADD CONSTRAINT open_item_allocation_tender_id_fkey FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT;
@@ -86,6 +99,28 @@ CREATE TRIGGER guard_b04_producer BEFORE INSERT ON pay.tender FOR EACH ROW EXECU
 CREATE TRIGGER a_guard_b04_producer BEFORE INSERT ON fin.open_item_allocation FOR EACH ROW EXECUTE FUNCTION pay.guard_w3_payment_writer_insert('S3', '');
 DROP TRIGGER a_guard_b04_producer ON fin.open_item;
 CREATE TRIGGER a_guard_b04_producer BEFORE INSERT ON fin.open_item FOR EACH ROW EXECUTE FUNCTION pay.guard_w3_payment_writer_insert('S3', 'and W2');
+
+-- an allocation against its tender, whoever writes it: the second line behind the writers, as 087's check is for the open item
+CREATE FUNCTION pay.check_w3_allocation_tender() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE t record; used numeric;
+BEGIN
+    SELECT x.amount, x.currency, x.party_id INTO t FROM pay.tender x WHERE x.tenant_id = NEW.tenant_id AND x.id = NEW.tender_id;
+    IF NOT FOUND THEN RETURN NEW; END IF;                                            -- the foreign key refuses it
+    IF NEW.original_allocation_id IS NOT NULL THEN
+        IF EXISTS (SELECT FROM fin.open_item_allocation a WHERE a.tenant_id = NEW.tenant_id AND a.id = NEW.original_allocation_id AND a.tender_id <> NEW.tender_id) THEN
+            RAISE EXCEPTION 'open_item_allocation_reversal_other_tender' USING ERRCODE='23514'; END IF;
+        RETURN NEW;
+    END IF;
+    IF EXISTS (SELECT FROM fin.open_item i WHERE i.tenant_id = NEW.tenant_id AND i.id = NEW.open_item_id AND (i.party_id <> t.party_id OR i.currency <> t.currency)) THEN
+        RAISE EXCEPTION 'open_item_allocation_tender_mismatch' USING ERRCODE='23514'; END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('pay.tender_allocation:'||NEW.tenant_id::text||':'||NEW.tender_id::text, 0));
+    SELECT coalesce(sum(CASE WHEN a.original_allocation_id IS NULL THEN a.amount ELSE -a.amount END), 0) INTO used
+      FROM fin.open_item_allocation a WHERE a.tenant_id = NEW.tenant_id AND a.tender_id = NEW.tender_id;
+    IF used + NEW.amount > t.amount THEN RAISE EXCEPTION 'open_item_allocation_exceeds_tender' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER check_w3_allocation_tender BEFORE INSERT ON fin.open_item_allocation FOR EACH ROW EXECUTE FUNCTION pay.check_w3_allocation_tender();
 
 GRANT INSERT ON pay.tender, fin.open_item_allocation TO c10_definer;
 DO $$ DECLARE t text; BEGIN
@@ -134,7 +169,7 @@ BEGIN
            OR (q->>'actual_at') COLLATE "C" !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$'
            OR (q->>'actual_at') COLLATE "C" < '0001') THEN bad := 'actual_at'; END IF;
         IF bad IS NULL THEN
-            BEGIN at := (q->>'actual_at')::timestamptz; EXCEPTION WHEN datetime_field_overflow THEN bad := 'actual_at'; END;
+            BEGIN at := (q->>'actual_at')::timestamptz; EXCEPTION WHEN data_exception THEN bad := 'actual_at'; END;   -- a day the month does not have, an offset beyond 15:59
         END IF;
     END IF;
     IF bad IS NOT NULL THEN RAISE EXCEPTION 'bank_tender_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
@@ -197,17 +232,18 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 $$;
 
 -- ---------------------------------------------------------------- 3. the plan of a whole supplier payment (writes nothing)
--- p_tender: the C-261 request. p_allocations: [{open_item_id, amount}], 1 to 1000 entries, each open item once.
+-- p_tender: the C-261 request. p_allocations: [{open_item_id, amount}], at most 1000 entries, each open item once; none is HELD.
 -- Refusals, in this order:
 --   23514 bank_tender_request_invalid (the C-261 contract), 23514 supplier_payment_request_invalid (the allocation list)
 --   C1E03 (not READ COMMITTED), 55000 HELD: PAYMENT_NOT_ADMITTED (no live marker), 55000 HELD: tenant unknown or not ACTIVE
---   55000 HELD: PAYMENT_INFLOW_HELD, 23514 supplier_payment_in_future
+--   55000 HELD: PAYMENT_INFLOW_HELD, 55000 HELD: PAYMENT_WITHOUT_BILL_HELD, 23514 supplier_payment_in_future
 --   23503 supplier_payment_bank_account_unknown, 23514 supplier_payment_bank_account_state, 23514 supplier_payment_currency_mismatch
 --   23503 supplier_payment_party_unknown, 23503 supplier_payment_evidence_unknown, 55000 HELD: PAYMENT_FX_HELD
 --   23505 supplier_payment_duplicate_reference (this bank account already has a tender with this bank reference)
 --   per allocation, the first in document order: 23503 supplier_payment_open_item_unknown, 23514 supplier_payment_entity_mismatch,
 --     23514 supplier_payment_party_mismatch, 23514 supplier_payment_side_mismatch, 23514 supplier_payment_currency_mismatch,
---     23514 supplier_payment_before_bill, 23514 supplier_payment_over_allocated
+--     23514 supplier_payment_before_bill, 23514 supplier_payment_over_allocated, 23514 supplier_payment_before_reversal (it fits only what a
+--     reversal dated after the payment reopened)
 --   23514 supplier_payment_exceeds_tender
 CREATE FUNCTION api._plan_supplier_payment(p_tenant uuid, p_tender jsonb, p_allocations jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -217,7 +253,7 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
         amt numeric; total numeric := 0; tender_amt numeric; fp record; lid text;
 BEGIN
     t := api._bank_tender_request(p_tender);                                         -- 23514 bank_tender_request_invalid
-    IF p_allocations IS NULL OR jsonb_typeof(p_allocations) <> 'array' OR jsonb_array_length(p_allocations) NOT BETWEEN 1 AND 1000 THEN bad := 'allocations';
+    IF p_allocations IS NULL OR jsonb_typeof(p_allocations) <> 'array' OR jsonb_array_length(p_allocations) > 1000 THEN bad := 'allocations';
     ELSE
         FOR a IN SELECT e FROM jsonb_array_elements(p_allocations) e LOOP
             n := n + 1;
@@ -241,6 +277,9 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
     IF t->>'direction' <> 'OUTFLOW' THEN
         RAISE EXCEPTION 'HELD: PAYMENT_INFLOW_HELD: an INFLOW is a customer collection and belongs to the receivable side (B05); re-entry the receivable producer and its allocation rule'
+            USING ERRCODE='55000'; END IF;
+    IF al = '[]'::jsonb THEN
+        RAISE EXCEPTION 'HELD: PAYMENT_WITHOUT_BILL_HELD: a payment that names no bill is a pure advance to the supplier; re-entry a control ruling on advances without a bill'
             USING ERRCODE='55000'; END IF;
     IF (t->>'actual_at')::timestamptz > clock_timestamp() THEN RAISE EXCEPTION 'supplier_payment_in_future' USING ERRCODE='23514'; END IF;
 
@@ -274,6 +313,12 @@ BEGIN
         IF pos->>'currency' <> t->>'currency' THEN RAISE EXCEPTION 'supplier_payment_currency_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
         IF (t->>'actual_at')::timestamptz < (pos->>'posted_at')::timestamptz THEN RAISE EXCEPTION 'supplier_payment_before_bill' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
         IF amt > (pos->>'outstanding')::numeric THEN RAISE EXCEPTION 'supplier_payment_over_allocated' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        -- at the payment's own date: what a later reversal reopened was not owed yet
+        IF (pos->>'reversed')::numeric > 0 AND amt > (pos->>'outstanding')::numeric - (
+             SELECT coalesce(sum(o.amount), 0) FROM fin.open_item_allocation o
+               JOIN fin.journal j ON j.tenant_id = o.tenant_id AND j.occurrence_id = o.occurrence_id AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = o.allocation_slot
+              WHERE o.tenant_id = p_tenant AND o.open_item_id = (a->>'open_item_id')::uuid AND o.original_allocation_id IS NOT NULL AND j.posted_at > (t->>'actual_at')::timestamptz) THEN
+            RAISE EXCEPTION 'supplier_payment_before_reversal' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
         total := total + amt;
         outs := outs || jsonb_build_object('open_item_id', a->>'open_item_id', 'amount', a->>'amount', 'payable_account_id', pos->>'account_id',
                  'business_id', pos->>'business_id', 'site_id', pos->>'site_id', 'journal_id', pos->>'journal_id', 'due_date', pos->>'due_date',
@@ -307,13 +352,15 @@ END $$;
 -- Refusals, in this order: 23514 supplier_payment_post_invalid (arguments, basis shape), 23514 bank_tender_request_invalid; under the
 --   occurrence lock the stored result, or 23505 supplier_payment_effect_conflict; every refusal of the plan above; 23514
 --   supplier_payment_basis_mismatch (an advance basis without a remainder, or a remainder without it); 23514 supplier_payment_account_invalid
---   (DETAIL names the member), 23514 supplier_payment_scope_mismatch (the advance's site, business and entity); then the 113 engine's own.
+--   (DETAIL names the member; also an account in the other use, bank or advance), 23514 supplier_payment_bank_ledger_mismatch (this bank
+--   account posts to another ledger account), 23514 supplier_payment_scope_mismatch (the advance's site, business and entity); then the 113
+--   engine's own.
 CREATE FUNCTION api._post_supplier_payment(p_tenant uuid, p_occurrence uuid, p_policy_version uuid, p_tender jsonb, p_allocations jsonb, p_basis jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.w3_payment_writer', true);
         t jsonb; b jsonb := p_basis; k text; digest text; old record; plan jsonb; ent uuid; cur text; paid_at timestamptz; tid uuid := gen_random_uuid(); at timestamptz;
-        a jsonb; aid uuid; jid uuid; done jsonb := '[]'::jsonb; adv jsonb := 'null'::jsonb; rest numeric;
+        a jsonb; aid uuid; jid uuid; done jsonb := '[]'::jsonb; adv jsonb := 'null'::jsonb; rest numeric; led uuid;
 BEGIN
     IF p_tenant IS NULL OR p_occurrence IS NULL OR p_policy_version IS NULL OR p_allocations IS NULL OR b IS NULL OR jsonb_typeof(b) <> 'object'
        OR EXISTS (SELECT FROM jsonb_object_keys(b) x WHERE x NOT IN ('bank_ledger_account_id','advance_account_id','business_id','site_id'))
@@ -327,8 +374,8 @@ BEGIN
     -- the canonical allocations decide the digest: another order or spelling is the same payment; a malformed list is the plan's refusal
     digest := api._payload_hash(jsonb_build_object('tender', t, 'basis', (SELECT jsonb_object_agg(e.key, lower(e.value)) FROM jsonb_each_text(b) e),
                 'policy_version_id', p_policy_version,
-                'allocations', CASE WHEN jsonb_typeof(p_allocations) = 'array' THEN (SELECT jsonb_agg(jsonb_build_object('open_item_id', lower(e->>'open_item_id'),
-                                 'amount', CASE WHEN api._w3_field_fault(e, 'amount', 'amount') IS NULL THEN trim_scale((e->>'amount')::numeric)::text ELSE e->>'amount' END)
+                'allocations', CASE WHEN jsonb_typeof(p_allocations) = 'array' THEN (SELECT jsonb_agg(CASE WHEN api._w3_field_fault(e, 'open_item_id', 'uuid') IS NULL AND api._w3_field_fault(e, 'amount', 'amount') IS NULL
+                                 THEN e || jsonb_build_object('open_item_id', lower(e->>'open_item_id'), 'amount', trim_scale((e->>'amount')::numeric)::text) ELSE e END
                                  ORDER BY lower(e->>'open_item_id') COLLATE "C") FROM jsonb_array_elements(p_allocations) e) ELSE p_allocations END));
 
     PERFORM set_config('c10.aud_tenant', '', true);
@@ -339,7 +386,8 @@ BEGIN
     IF NOT EXISTS (SELECT FROM sas.tenant x WHERE x.id = p_tenant AND x.state = 'ACTIVE') THEN
         RAISE EXCEPTION 'HELD: tenant unknown or not ACTIVE' USING ERRCODE='55000'; END IF;
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
-    -- lock order, always: the occurrence, then inside the plan the bank reference and the open items in id order
+    -- lock order, always: the occurrence, then inside the plan the bank reference and the open items in id order, then the bank account
+    -- and the ledger accounts in id order
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.payment_post:'||p_tenant::text||':'||p_occurrence::text, 0));
 
     -- ---------------------------------------------------------- idempotent replay on the occurrence, before any other read
@@ -372,6 +420,19 @@ BEGIN
             OR (x.key = 'advance_account_id' AND x.value::uuid = (b->>'bank_ledger_account_id')::uuid))
      ORDER BY (x.key = 'advance_account_id') LIMIT 1;
     IF FOUND THEN RAISE EXCEPTION 'supplier_payment_account_invalid' USING ERRCODE='23514', DETAIL=k; END IF;
+    -- one use per ledger account: every tender of a bank account names the same one, so any earlier tender answers for all of them
+    PERFORM pg_advisory_xact_lock(hashtextextended('pay.bank_account:'||p_tenant::text||':'||(t->>'bank_account_id'), 0));
+    FOR k IN SELECT DISTINCT lower(x.value) FROM jsonb_each_text(b) x WHERE x.key IN ('bank_ledger_account_id','advance_account_id') ORDER BY 1 LOOP
+        PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||k, 0));
+    END LOOP;
+    SELECT x.bank_ledger_account_id INTO led FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.bank_account_id = (t->>'bank_account_id')::uuid LIMIT 1;
+    IF led <> (b->>'bank_ledger_account_id')::uuid THEN RAISE EXCEPTION 'supplier_payment_bank_ledger_mismatch' USING ERRCODE='23514'; END IF;
+    IF NOT EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.bank_ledger_account_id = (b->>'bank_ledger_account_id')::uuid)
+       AND EXISTS (SELECT FROM fin.journal_line x JOIN fin.open_item i ON i.tenant_id = x.tenant_id AND i.journal_line_id = x.id
+                    WHERE x.tenant_id = p_tenant AND x.account_id = (b->>'bank_ledger_account_id')::uuid) THEN
+        RAISE EXCEPTION 'supplier_payment_account_invalid' USING ERRCODE='23514', DETAIL='bank_ledger_account_id'; END IF;
+    IF EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.bank_ledger_account_id = (b->>'advance_account_id')::uuid) THEN
+        RAISE EXCEPTION 'supplier_payment_account_invalid' USING ERRCODE='23514', DETAIL='advance_account_id'; END IF;
     IF rest > 0 AND NOT EXISTS (SELECT FROM org.site s JOIN org.business_entity be ON be.tenant_id = p_tenant AND be.business_id = s.business_id AND be.entity_id = ent AND be.association_period @> paid_at
                                  WHERE s.tenant_id = p_tenant AND s.id = (b->>'site_id')::uuid AND s.business_id = (b->>'business_id')::uuid) THEN
         RAISE EXCEPTION 'supplier_payment_scope_mismatch' USING ERRCODE='23514'; END IF;
@@ -379,9 +440,9 @@ BEGIN
     -- ---------------------------------------------------------- write: the tender, then per bill its journal and allocation, then the advance
     at := clock_timestamp();
     PERFORM set_config('c10.w3_payment_writer', '1', true);
-    INSERT INTO pay.tender (id,tenant_id,version,created_at,updated_at,attempt_id,occurrence_id,tender_slot,amount,currency,kind,bank_account_id,party_id,direction,actual_at,external_ref,evidence_id,basis_digest)
+    INSERT INTO pay.tender (id,tenant_id,version,created_at,updated_at,attempt_id,occurrence_id,tender_slot,amount,currency,kind,bank_account_id,party_id,direction,actual_at,external_ref,evidence_id,bank_ledger_account_id,basis_digest)
       VALUES (tid,p_tenant,1,at,at,NULL,p_occurrence,'pay.tender',(t->>'amount')::numeric,cur,'MANUAL_BANK',(t->>'bank_account_id')::uuid,(t->>'party_id')::uuid,t->>'direction',paid_at,
-              t->>'external_ref',(t->>'evidence_id')::uuid,digest);
+              t->>'external_ref',(t->>'evidence_id')::uuid,(b->>'bank_ledger_account_id')::uuid,digest);
     FOR a IN SELECT e FROM jsonb_array_elements(plan->'allocations') e ORDER BY (e->>'open_item_id') COLLATE "C" LOOP
         aid := gen_random_uuid();
         jid := api._post_native_journal(p_tenant, ent, p_occurrence, 'FIN_JOURNAL', 'pay.allocation:'||(a->>'open_item_id'), p_policy_version, paid_at,
@@ -490,7 +551,9 @@ BEGIN
     IF p_posted_at > clock_timestamp() THEN RAISE EXCEPTION 'allocation_reversal_in_future' USING ERRCODE='23514'; END IF;
     IF p_posted_at < j0.posted_at THEN RAISE EXCEPTION 'allocation_reversal_before_original' USING ERRCODE='23514'; END IF;
     SELECT x.account_id AS bank, x.business_id, x.site_id INTO STRICT ln FROM fin.journal_line x WHERE x.tenant_id = p_tenant AND x.journal_id = j0.id AND x.credit_base > 0;
-    IF acct = ln.bank OR NOT EXISTS (SELECT FROM fin.account c WHERE c.tenant_id = p_tenant AND c.id = acct AND c.entity_id = o.entity_id AND c.state = 'ACTIVE' AND c.account_kind = 'ASSET') THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||acct::text, 0));
+    IF EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.bank_ledger_account_id = acct)      -- this bank's account, or another's
+       OR NOT EXISTS (SELECT FROM fin.account c WHERE c.tenant_id = p_tenant AND c.id = acct AND c.entity_id = o.entity_id AND c.state = 'ACTIVE' AND c.account_kind = 'ASSET') THEN
         RAISE EXCEPTION 'allocation_reversal_account_invalid' USING ERRCODE='23514'; END IF;
 
     at := clock_timestamp();
@@ -518,4 +581,4 @@ DO $$ DECLARE r record; BEGIN
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
     END LOOP;
 END $$;
-REVOKE ALL ON FUNCTION pay.guard_w3_payment_writer_insert() FROM PUBLIC;
+REVOKE ALL ON FUNCTION pay.guard_w3_payment_writer_insert(), pay.check_w3_allocation_tender() FROM PUBLIC;

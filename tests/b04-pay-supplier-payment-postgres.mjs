@@ -66,7 +66,8 @@ const R={
   entity:'23514:supplier_payment_entity_mismatch',partyMismatch:'23514:supplier_payment_party_mismatch',side:'23514:supplier_payment_side_mismatch',
   over:'23514:supplier_payment_over_allocated',exceeds:'23514:supplier_payment_exceeds_tender',future:'23514:supplier_payment_in_future',early:'23514:supplier_payment_before_bill',
   dup:'23505:supplier_payment_duplicate_reference',post:'23514:supplier_payment_post_invalid',basis:'23514:supplier_payment_basis_mismatch',account:'23514:supplier_payment_account_invalid',
-  scope:'23514:supplier_payment_scope_mismatch',conflict:'23505:supplier_payment_effect_conflict',
+  scope:'23514:supplier_payment_scope_mismatch',ledger:'23514:supplier_payment_bank_ledger_mismatch',reopened:'23514:supplier_payment_before_reversal',
+  noBill:'55000:HELD: PAYMENT_WITHOUT_BILL_HELD: a payment that names no bill is a pure advance to the supplier; re-entry a control ruling on advances without a bill',conflict:'23505:supplier_payment_effect_conflict',
   unarmedPost:'55000:HELD: PAYMENT_NOT_ADMITTED: supplier payments are posted only inside a live synthetic isolation context (H-20.3, 084 Q-1(a))',
   rPost:'23514:allocation_reversal_post_invalid',rConflict:'23505:allocation_reversal_effect_conflict',rUnknown:'23503:allocation_reversal_original_unknown',rOfRev:'23514:allocation_reversal_of_reversal',
   rDone:'23505:allocation_reversal_already_reversed',rCur:'23514:allocation_reversal_currency_mismatch',rAbove:'23514:allocation_reversal_above_original',rEvidence:'23503:allocation_reversal_evidence_unknown',
@@ -126,8 +127,10 @@ await test('PSP-01',async(o,ok)=>{
   ok(eq(o.writers,['api._post_supplier_invoice_match','api._post_supplier_payment','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers and their advance helper write a pay.* table, an open item or an allocation');
   // the ruled storage (K-145 (2), (3))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
-  ok(eq(o.cons,{tender_bank_facts_all_or_none:'CHECK ((num_nonnulls(bank_account_id, party_id, direction, actual_at, external_ref, evidence_id) = ANY (ARRAY[0, 6])))',tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
+  ok(eq(o.cons,{tender_bank_facts_all_or_none:'CHECK ((num_nonnulls(bank_account_id, party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id) = ANY (ARRAY[0, 7])))',tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
     tender_direction_known:"CHECK ((direction = ANY (ARRAY['INFLOW'::text, 'OUTFLOW'::text])))",open_item_allocation_tender_id_fkey:'FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT'}),'the bank facts all or none, one tender per bank reference, every allocation linked to its tender');
+  o.more=(await admin`SELECT conname n FROM pg_constraint WHERE conrelid='pay.tender'::regclass AND convalidated AND conname = ANY(${['tender_actual_at_check','tender_external_ref_check','tender_basis_digest_check',
+    'tender_bank_account_id_fkey','tender_party_id_fkey','tender_evidence_id_fkey','tender_bank_ledger_account_id_fkey']}) ORDER BY 1`).map(r=>r.n);ok(o.more.length===7,'three column checks and the four links of a tender (bank account, party, evidence, ledger account)');
   o.notnull=(await admin`SELECT attnotnull n FROM pg_attribute WHERE attrelid='fin.open_item_allocation'::regclass AND attname='tender_id'`)[0].n;ok(o.notnull,'an allocation without a tender cannot be stored');
   const MARK='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))';
   o.tables=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity forced, has_table_privilege('c10_definer',c.oid,'INSERT') ins, has_table_privilege('c10_definer',c.oid,'UPDATE') upd,
@@ -136,7 +139,7 @@ await test('PSP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
-  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation'],'pay.tender':['guard_b04_producer']}),
+  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','check_w3_allocation_tender'],'pay.tender':['guard_b04_producer']}),
     'each has its producer guard, which fires before 087\'s own check');
 });
 
@@ -151,7 +154,7 @@ await test('PSP-02',async(o,ok)=>{
     ['an amount as a number',{...t,amount:1000},'amount'],['an amount with 9 places',{...t,amount:'1.000000001'},'amount'],['a leading zero',{...t,amount:'01'},'amount'],['a negative amount',{...t,amount:'-1'},'amount'],
     ['a zero amount',{...t,amount:'0'},'amount: out of range'],['an amount of 10^26',{...t,amount:'1'+'0'.repeat(26)},'amount: out of range'],['an amount of 37 characters',{...t,amount:'1'.repeat(28)+'.'+'1'.repeat(8)},'amount'],
     ['a lower-case currency',{...t,currency:'xts'},'currency'],['another direction',{...t,direction:'OUT'},'direction'],['an instant without offset',{...t,actual_at:'2026-12-24T15:30:00'},'actual_at'],
-    ['a date only',{...t,actual_at:'2026-12-24'},'actual_at'],['the 30th of February',{...t,actual_at:'2026-02-30T10:00:00Z'},'actual_at'],['a bank reference with a space',{...t,external_ref:'TXN 1'},'external_ref'],
+    ['a date only',{...t,actual_at:'2026-12-24'},'actual_at'],['the 30th of February',{...t,actual_at:'2026-02-30T10:00:00Z'},'actual_at'],['an offset of 16 hours',{...t,actual_at:'2026-12-24T10:00:00+16:00'},'actual_at'],['an offset of -23:59',{...t,actual_at:'2026-12-24T10:00:00-23:59'},'actual_at'],['a bank reference with a space',{...t,external_ref:'TXN 1'},'external_ref'],
     ['an empty bank reference',{...t,external_ref:''},'external_ref'],['a bank reference of 161 characters',{...t,external_ref:'x'.repeat(161)},'external_ref'],['a party that is not a uuid',{...t,party_id:'mills'},'party_id']];
   o.tender_refused={};for(const [label,req,d] of T){const [out,detail]=await dOf('_bank_tender_request',req);o.tender_refused[label]=detail;ok(out===R.tender&&detail===d,'C-261 '+label+': 23514, path '+d);}
   ok((await dOf('_bank_tender_request',null))[0]===R.tender,'C-261 a null request: 23514');
@@ -174,7 +177,7 @@ await test('PSP-03',async(o,ok)=>{
   o.evidence=SHIPPED;o.armed_before=Boolean(pre);ok(!pre,'the database is not armed yet');
   const one=[{open_item_id:uuid(),amount:'1'}];
   const a=await nw(()=>planPay(A.T,{...tenderReq(),amount:'0'},one));ok(a.out===R.tender&&empty(a.changed),'a malformed tender: 23514 first, nothing written');
-  for(const [label,al] of [['no allocation',[]],['a null list',null],['an allocation with an unknown key',[{...one[0],currency:'XTS'}]],['an open item named twice',[one[0],{...one[0],amount:'2'}]],['a zero allocation',[{...one[0],amount:'0'}]]]){
+  for(const [label,al] of [['a null list',null],['an allocation with an unknown key',[{...one[0],currency:'XTS'}]],['an open item named twice',[one[0],{...one[0],amount:'2'}]],['a zero allocation',[{...one[0],amount:'0'}]]]){
     const x=await nw(()=>planPay(A.T,tenderReq(),al));ok(x.out===R.request&&empty(x.changed),label+': 23514 before the marker check');}
   ctx.BK=uuid();const full={o:uuid(),t:tenderReq(),al:one,basis:{bank_ledger_account_id:uuid()}},b3={advance_account_id:uuid(),business_id:uuid(),site_id:uuid()};
   for(const [label,over] of [['no occurrence',{o:null}],['no policy version',{policy:null}],['no allocations argument',{al:null}],['no basis',{basis:null}],['an empty basis',{basis:{}}],['an unknown basis key',{basis:{...full.basis,due_date:TODAY}}],
@@ -428,6 +431,8 @@ await test('PSP-05',async(o,ok)=>{
   const [{b:billed}]=await admin`SELECT j.posted_at b FROM fin.open_item i JOIN fin.journal_line x ON x.id=i.journal_line_id JOIN fin.journal j ON j.id=x.journal_id WHERE i.id=${p}`;
   await no('a payment a millisecond before its bill',R.early,tender({actual_at:new Date(new Date(billed).getTime()-1).toISOString()}),[{open_item_id:p,amount:'1'}],'allocations[1]');
   ok((await why(()=>planPay(A.T,tender({actual_at:new Date(billed).toISOString()}),[{open_item_id:p,amount:'1'}]))).out==='OK','a payment at the very instant of its bill is accepted');
+  await no('a payment that names no bill',R.noBill,tender(),[]);
+  await no('1001 allocations',R.request,tender(),Array.from({length:1001},()=>({open_item_id:uuid(),amount:'1'})),'allocations');
   await no('an INFLOW',R.inflow,tender({direction:'INFLOW'}),[{open_item_id:p,amount:'1'}]);
   // an open item that is not a payable: one put on the DEBIT line of an invoice journal (through the producer guard's door, as the definer)
   const [dl]=await admin`SELECT x.id FROM fin.journal_line x JOIN fin.open_item i ON i.tenant_id=x.tenant_id WHERE i.id=${p} AND x.journal_id=(SELECT journal_id FROM fin.journal_line WHERE id=i.journal_line_id) AND x.debit_base>0`;
@@ -452,6 +457,12 @@ await test('PSP-05b',async(o,ok)=>{
   await no('a bank ledger account of another tenant',R.account,{basis:rest({bank_ledger_account_id:ctx.BKB})},'bank_ledger_account_id');
   await no('an advance account that is a liability',R.account,{basis:rest({advance_account_id:ctx.AP})},'advance_account_id');
   await no('the bank account as its own advance account',R.account,{basis:rest({advance_account_id:ctx.BK})},'advance_account_id');
+  await no('one new ledger account for both the bank and the advance',R.account,{t:tender({amount:'700',bank_account_id:await bank(A,EA)}),basis:(n=>rest({bank_ledger_account_id:n,advance_account_id:n}))(await account(A.T,EA,'1011'))},'advance_account_id');
+  // one use per ledger account (this bank already posts to BK, and ADV already carries advances: PSP-04b)
+  await no('another ledger account for the same bank account',R.ledger,{basis:rest({bank_ledger_account_id:ctx.NOTLIAB})});
+  await no('the advance account as the ledger account of a new bank account',R.account,{t:tender({amount:'600',bank_account_id:await bank(A,EA)}),basis:{bank_ledger_account_id:ctx.ADV}},'bank_ledger_account_id');
+  const nb=await bank(A,EA),NL=await account(A.T,EA,'1010');await settle([[await payable(),'600']],{t:{bank_account_id:nb},basis:{bank_ledger_account_id:NL}});ctx.OTHERBANK=NL;
+  await no('the ledger account of another bank account as the advance account',R.account,{basis:rest({advance_account_id:NL})},'advance_account_id');
   await no('both accounts wrong: the bank is named',R.account,{basis:rest({bank_ledger_account_id:ctx.AP,advance_account_id:ctx.AP})},'bank_ledger_account_id');
   await no('an advance at a site of another business',R.scope,{basis:rest({business_id:SWEETS})});
   await no('an advance in a business of another entity',R.scope,{basis:rest({business_id:PAINT,site_id:STORE.site})});
@@ -462,6 +473,10 @@ await test('PSP-05b',async(o,ok)=>{
     closed=await refusal(()=>tx.savepoint(async q=>pay({o:await occ(A.T,q),t:tender({amount:'600'}),al:[{open_item_id:p,amount:'600'}]},q)));});o.closed=closed;ok(closed==='23514:journal_period_not_open','a CLOSED period: refused by the journal engine');
   let susp;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
     susp=await refusal(()=>tx.savepoint(async q=>pay({o:await occ(A.T,q),t:tender({amount:'600'}),al:[{open_item_id:p,amount:'600'}]},q)));});ok(susp==='55000:HELD: tenant unknown or not ACTIVE','a tenant that is not ACTIVE: refused');
+  const under=async(sql,f)=>{let e;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;e=await refusal(()=>tx.savepoint(q=>f(q)));});return e;};
+  o.later=await under(`UPDATE org.business_entity SET valid_from=now()+interval '1 day' WHERE business_id='${SWEETS}'`,async q=>pay({o:await occ(A.T,q),t:tender({amount:'700'}),al:[{open_item_id:p,amount:'600'}],basis:rest({business_id:SWEETS,site_id:SHOP.site})},q));
+  ok(o.later===R.scope,'an advance in a business that joins the entity only after the payment: refused');
+  ok(await under(`UPDATE sas.tenant SET state='SUSPENDED' WHERE id='${A.T}'`,q=>planPay(A.T,tender({amount:'600'}),[{open_item_id:p,amount:'600'}],q))==='55000:HELD: tenant unknown or not ACTIVE','the plan by itself, for a tenant that is not ACTIVE: refused');
   ok((await position(A.T,p)).outstanding==='600','after all of them the bill still owes 600');
   // another business of the entity pays from the same bank: its own site carries the journal
   const ps=await payable({loc:SHOP.loc}),r=await settle([[ps,'600']]);o.shop=await jl(r.allocations[0].journal_id);ok(eq(o.shop,[['AP','600','0','shop','sweets'],['BK','0','600','shop','sweets']]),'a bill of the sweet shop paid from the same bank account is posted at the sweet shop');
@@ -496,6 +511,8 @@ await test('PSP-06b',async(o,ok)=>{
   o.moved=[await bal(ctx.BK),await bal(ctx.AP),await bal(ctx.ADV)].map((v,i)=>Number(v)-Number(b0[i]));ok(eq(o.moved,[0,-600,600]),'the bank does not move; we owe the bill again, and the supplier owes us the 600');
   o.journals=[await jl(r.reversal_journal_id),await jl(r.advance.journal_id)];
   ok(eq(o.journals[0].map(l=>l.slice(0,4)).sort(),[['AP','0','600','main'],['BK','600','0','main']])&&eq(o.journals[1],[['ADV','600','0','main','bakery'],['BK','0','600','main','bakery']]),'the payment journal is mirrored, then the amount stands as an advance at the same place');
+  o.dated=(await admin`SELECT count(*)::int n FROM fin.journal WHERE id = ANY(${[r.reversal_journal_id,r.advance.journal_id]}::uuid[]) AND posted_at=${when}::timestamptz`)[0].n;ok(o.dated===2,'both journals are dated when the correction was made, not when the bank paid');
+  o.same_tender=(await admin`SELECT tender_id=${pd.tender_id} s FROM fin.open_item_allocation WHERE id=${r.allocation_id}`)[0].s;ok(o.same_tender,'the reversing row names the tender of its original');
   o.link=(await admin`SELECT original_journal_id l FROM fin.journal WHERE id=${r.reversal_journal_id}`)[0].l;ok(o.link===a.journal_id,'the first journal is a reversal by link of the payment journal');
   ok((await position(A.T,p)).state==='OPEN'&&(await position(A.T,p)).outstanding==='600'&&(await position(A.T,q)).outstanding==='350','that bill is open again in full; the other bill of the same transfer is untouched');
   const adv=await position(A.T,r.advance.open_item_id);ok(adv.side==='RECEIVABLE'&&adv.party_id===MILLS&&adv.outstanding==='600','the advance is an open claim on the same supplier');
@@ -509,18 +526,25 @@ await test('PSP-06b',async(o,ok)=>{
   await no('an unknown evidence artifact',R.rEvidence,revReq(aq.allocation_id,'250',{evidence_id:uuid()}));
   await no('another tenant\'s evidence',R.rEvidence,revReq(aq.allocation_id,'250',{evidence_id:EVB}));
   await no('a line of a customer order',R.rLine,revReq(aq.allocation_id,'250',{allocation_kind:'PAY_TENDER_LINE'}));
+  await no('dated infinity',R.rPost,revReq(aq.allocation_id,'250'),{when:'infinity'});
   await no('dated in the future',R.rFuture,revReq(aq.allocation_id,'250'),{when:new Date(Date.now()+60_000).toISOString()});
   const [{t0}]=await admin`SELECT posted_at t0 FROM fin.journal WHERE id=${aq.journal_id}`;
   await no('dated before the payment',R.rBefore,revReq(aq.allocation_id,'250'),{when:new Date(new Date(t0).getTime()-1).toISOString()});
   await no('the bank as the advance account',R.rAccount,revReq(aq.allocation_id,'250'),{basis:{advance_account_id:ctx.BK}});
+  await no('the ledger account of another bank account as the advance account',R.rAccount,revReq(aq.allocation_id,'250'),{basis:{advance_account_id:ctx.OTHERBANK}});
   await no('an advance account that is a liability',R.rAccount,revReq(aq.allocation_id,'250'),{basis:{advance_account_id:ctx.AP}});
   await no('an advance account of another entity',R.rAccount,revReq(aq.allocation_id,'250'),{basis:{advance_account_id:ctx.ADV2}});
-  const altered=async sql=>{let e;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;
-    e=await refusal(()=>tx.savepoint(async z=>undo({o:await occ(A.T,z),req:revReq(aq.allocation_id,'250')},z)));});return e;};
+  const altered=async(sql,id=aq.allocation_id)=>{let e;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;
+    e=await refusal(()=>tx.savepoint(async z=>undo({o:await occ(A.T,z),req:revReq(id,'250')},z)));});return e;};
   o.altered=[await altered(`UPDATE fin.account SET state='INACTIVE' WHERE id='${ctx.ADV}'`),await altered(`UPDATE sas.tenant SET state='SUSPENDED' WHERE id='${A.T}'`),await altered(`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id='${EA}'`)];
   ok(eq(o.altered,[R.rAccount,'55000:HELD: tenant unknown or not ACTIVE','23514:journal_period_not_open']),'an inactive advance account, a tenant that is not ACTIVE, a CLOSED period: each refused');
+  ok(await altered(`UPDATE sas.tenant SET state='SUSPENDED' WHERE id='${A.T}'`,uuid())==='55000:HELD: tenant unknown or not ACTIVE','the tenant is judged before the allocation is looked up');
   const cross=await nw(async()=>undo({T:B.T,policy:POLICY_B,o:await occ(B.T),req:revReq(aq.allocation_id,'250',{evidence_id:EVB})}));ok(cross.out===R.rUnknown,'tenant B naming tenant A\'s allocation: no such allocation');
   const rr=await refusal(async()=>{const O2=await occ();return admin.begin('isolation level repeatable read',tx=>undo({o:O2,req:revReq(aq.allocation_id,'250')},tx));});ok(rr.startsWith('C1E03:'),'REPEATABLE READ refused');
+  // the reopened bill was not owed before the correction: a payment dated between the two is refused, one at the instant of the correction fits
+  const early=await why(()=>planPay(A.T,tender({amount:'600',actual_at:new Date(new Date(when).getTime()-1).toISOString()}),[{open_item_id:p,amount:'600'}]));o.early=[early.out,early.detail];
+  ok(eq(o.early,[R.reopened,'allocations[1]'])&&(await why(()=>planPay(A.T,tender({amount:'600',actual_at:when}),[{open_item_id:p,amount:'600'}]))).out==='OK','a payment dated before the correction that reopened the bill: refused; at its instant: accepted');
+  ok((await why(()=>planPay(A.T,tender({actual_at:new Date(new Date(t0).getTime()+1).toISOString()}),[{open_item_id:q,amount:'350'}]))).out==='OK','a bill without a reversal takes what it still owes at any date after the bill');
   const again=await settle([[p,'600']]);ok(again.state==='RECORDED'&&(await position(A.T,p)).state==='CLEARED','the reopened bill can be paid by another transfer');
 });
 
@@ -538,11 +562,11 @@ await test('PSP-07',async(o,ok)=>{
     release();const [r1,r2]=await Promise.all([t1,t2]);
     ok(r1.totals.allocated==='600'&&r2.out==='OK'&&r2.value.totals.allocated==='600','both plans are answered once the first transaction ends (a plan reserves nothing)');
   }finally{await c1.end();await c2.end();}
-  // two payments naming the same two payables in opposite order do not deadlock (locks are taken in id order)
-  const pa=await payable(),pb=await payable(),d1=session(),d2=session();
+  // two payments naming the same 40 payables in opposite order do not deadlock (locks are taken in id order); 8 rounds, so they really cross
+  const ids=[];for(let i=0;i<40;i++)ids.push(await payable());ids.sort();const d1=session(),d2=session();
   try{
-    const outs=await Promise.all([[pa,pb],[pb,pa]].map((ids,i)=>why(()=>[d1,d2][i].begin(async tx=>{const r=await planPay(A.T,tender({amount:'1200'}),ids.map(id=>({open_item_id:id,amount:'600'})),tx);await sleep(300);return r.totals.allocated;}))));
-    o.opposite=outs.map(x=>x.out==='OK'?x.value:x.out);ok(eq(o.opposite,['1200','1200']),'two payments naming the same payables in opposite order: both answered, no deadlock');
+    o.opposite={};for(let n=0;n<8;n++)for(const x of await Promise.all([ids,[...ids].reverse()].map((l,i)=>why(()=>[d1,d2][i].begin(tx=>planPay(A.T,tender({amount:'24000'}),l.map(id=>({open_item_id:id,amount:'600'})),tx))))))o.opposite[x.out]=(o.opposite[x.out]??0)+1;
+    ok(eq(o.opposite,{OK:16}),'two payments naming the same 40 payables in opposite order, 8 times: all 16 answered, no deadlock');
   }finally{await d1.end();await d2.end();}
 });
 
@@ -559,6 +583,17 @@ await test('PSP-07b',async(o,ok)=>{
   ok(eq(o.reversal_then_payment,[true,'OK','OK'])&&(await position(A.T,d)).state==='CLEARED','a payment waits for the open reversal of the same bill, then pays the reopened bill');
   const e=await payable(),O=await occ(),t=tender({amount:'600'}),call=tx=>pay({o:O,t,al:[{open_item_id:e,amount:'600'}]},tx);o.same_call=await race(call,call);
   o.same_call_rows=(await admin`SELECT count(*)::int n FROM pay.tender WHERE occurrence_id=${O}`)[0].n;ok(eq(o.same_call,[true,'OK','OK'])&&o.same_call_rows===1,'the same call twice at the same time: one tender, the second is its replay');
+  const g=await payable(),pg=await settle([[g,'600']]),Og=await occ(),rq=revReq(pg.allocations[0].allocation_id,'600'),wg=at(),und=tx=>undo({o:Og,when:wg,req:rq},tx);o.same_reversal=await race(und,und);
+  ok(eq(o.same_reversal,[true,'OK','OK'])&&(await position(A.T,g)).outstanding==='600','the same reversal twice at the same time: one effect, the second is its replay');
+  // the use of a ledger account is decided once, also when two first uses meet
+  const h=await payable(),h2=await payable(),NB=await bank(A,EA),L1=await account(A.T,EA,'1020'),L2=await account(A.T,EA,'1030'),NB2=await bank(A,EA),NB3=await bank(A,EA);
+  o.first_ledger=await race(tx=>settle([[h,'100']],{t:{bank_account_id:NB},basis:{bank_ledger_account_id:L1}},tx),tx=>settle([[h2,'100']],{t:{bank_account_id:NB},basis:{bank_ledger_account_id:L2}},tx));
+  ok(eq(o.first_ledger,[true,'OK',R.ledger]),'two first payments of one bank account with two ledger accounts: the second waits, then is refused');
+  o.first_use=await race(tx=>settle([[h,'100']],{t:{bank_account_id:NB2},basis:{bank_ledger_account_id:L2}},tx),tx=>settle([[h2,'100']],{amount:'150',basis:rest({advance_account_id:L2})},tx));
+  ok(eq(o.first_use,[true,'OK',R.account]),'one ledger account taken as a bank and as the advance account at the same time: the second waits, then is refused');
+  const u=await payable(),pu=await settle([[u,'600']]),L3=await account(A.T,EA,'1040');
+  o.first_use_reversal=await race(tx=>settle([[h,'100']],{t:{bank_account_id:NB3},basis:{bank_ledger_account_id:L3}},tx),tx=>occ(A.T,tx).then(Q=>undo({o:Q,req:revReq(pu.allocations[0].allocation_id,'600'),basis:{advance_account_id:L3}},tx)));
+  ok(eq(o.first_use_reversal,[true,'OK',R.rAccount]),'the same with a reversal: refused');
   // five transfers of 150 against 600, all at once: exactly four fit
   const f=await payable(),ss=Array.from({length:5},session);try{o.five=(await Promise.all(ss.map(c5=>refusal(()=>c5.begin(tx=>settle([[f,'150']],{},tx)))))).sort();}finally{for(const c5 of ss)await c5.end();}
   ok(eq(o.five,[R.over,'OK','OK','OK','OK'].sort())&&(await position(A.T,f)).state==='CLEARED','five transfers of 150 against 600 at the same time: four take effect, the bill is cleared, never overpaid');
@@ -590,7 +625,7 @@ await test('PSP-08b',async(o,ok)=>{
   const first=await pay(c);let again;const x=await nw(async()=>{again=await pay(c);});ok(x.out==='OK'&&empty(x.changed)&&eq(again,{...first,replayed:true})&&eq(again.allocations,first.allocations),'the same call again: every field of the first result, nothing written');
   const spelled=await pay({...c,t:{...t,amount:'1300.00',party_id:MILLS.toUpperCase()},al:[{open_item_id:q.toUpperCase(),amount:'600.0'},al[0]],basis:rest({advance_account_id:ctx.ADV.toUpperCase()})});ok(spelled.replayed&&spelled.payload_hash===first.payload_hash,'another order and spelling of the same payment is the same payment');
   for(const [label,over] of [['another amount',{t:{...t,amount:'1301'}}],['another instant',{t:{...t,actual_at:at()}}],['another bank reference',{t:{...t,external_ref:'TXN-OTHER'}}],['another evidence',{t:{...t,evidence_id:uuid()}}],['another allocation',{al:[{open_item_id:p,amount:'599'},al[1]]}],['one allocation less',{al:[al[0]]}],
-      ['another bank ledger account',{basis:rest({bank_ledger_account_id:ctx.NOTLIAB})}],['another place of the advance',{basis:rest({site_id:BRANCH.site})}],['another policy version',{policy:uuid()}],['no advance basis',{basis:{bank_ledger_account_id:ctx.BK}}],['a malformed list of allocations',{al:[{}]}],['a list that is no list',{al:{}}]]){
+      ['another bank ledger account',{basis:rest({bank_ledger_account_id:ctx.NOTLIAB})}],['another place of the advance',{basis:rest({site_id:BRANCH.site})}],['another policy version',{policy:uuid()}],['no advance basis',{basis:{bank_ledger_account_id:ctx.BK}}],['a malformed list of allocations',{al:[{}]}],['an extra member in an allocation',{al:[{...al[0],note:'x'},al[1]]}],['an amount given as a number',{al:[{...al[0],amount:600},al[1]]}],['a list that is no list',{al:{}}]]){
     const n=await nw(()=>pay({...c,...over}));ok(n.out===R.conflict&&empty(n.changed),label+' on that occurrence: 23505');}
   const other=await payable(),dup=await nw(async()=>settle([[other,'600']],{t:{external_ref:t.external_ref}}));ok(dup.out===R.dup&&same(dup.changed,{'ops.occurrence':1}),'the same bank reference on another occurrence: 23505, one bank transaction is one payment');
   const b2=await bank(A,EA);ok((await settle([[other,'600']],{t:{external_ref:t.external_ref,bank_account_id:b2}})).state==='RECORDED','the same reference at another bank account is another payment');
@@ -615,7 +650,7 @@ await test('PSP-10',async(o,ok)=>{
   const p=await payable(),r=await settle([[p,'600']],{amount:'700'}),pick=async(t,id)=>(await admin`SELECT * FROM ${admin.unsafe(t)} WHERE id=${id}`)[0];
   const q=await payable(),[ln]=await admin`SELECT x.id FROM fin.journal_line x WHERE x.journal_id=${r.allocations[0].journal_id} AND x.debit_base>0`;
   const rows={'pay.tender':{...await pick('pay.tender',r.tender_id),id:uuid(),occurrence_id:await occ(),external_ref:'TXN-DIRECT'},
-    'fin.open_item_allocation':{...await pick('fin.open_item_allocation',r.allocations[0].allocation_id),id:uuid(),occurrence_id:await occ(),open_item_id:q},
+    'fin.open_item_allocation':{...await pick('fin.open_item_allocation',r.allocations[0].allocation_id),id:uuid(),occurrence_id:await occ(),open_item_id:q,amount:'100'},
     'fin.open_item':{...await pick('fin.open_item',r.advance.open_item_id),id:uuid(),journal_line_id:ln.id}};
   const ins=(t,{role='c10_definer',flag=null,name='c10.w3_payment_writer',T=A.T,pre=null}={})=>refusal(()=>admin.begin(async tx=>{if(pre)await pre(tx);if(role)await tx.unsafe('SET LOCAL ROLE '+role);await tx`SELECT set_config('c10.aud_tenant',${T},true)`;
     if(flag!==null)await tx`SELECT set_config(${name},${flag},true)`;await tx`INSERT INTO ${tx.unsafe(t)} ${tx(rows[t])}`;throw new Error('accepted, rolled back');}));
@@ -626,7 +661,24 @@ await test('PSP-10',async(o,ok)=>{
     ok(v.invoice===(t==='fin.open_item'?'accepted, rolled back':R.guard(t)),t+(t==='fin.open_item'?': the invoice writer may also write open items':': the invoice writer\'s flag opens nothing here'));
     ok([v.tenant,v.dead].every(e=>e.startsWith('42501:new row violates row-level security policy')),t+': another tenant context or a dead marker is refused by the INSERT policy');
     for(const sql of [`UPDATE ${t} SET version=version+1`,`DELETE FROM ${t}`]){const e=await refusal(()=>admin.unsafe(sql));ok(e!=='OK',t+': '+sql.split(' ')[0]+' is refused, also for the owner');}}
-  const later=await refusal(()=>admin.begin(async tx=>{await settle([[q,'600']],{},tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.tender ${tx(rows['pay.tender'])}`;}));
+  // behind the writers: an allocation against its tender (100 of the 700 are free: they are the advance)
+  const row=(o2,extra)=>({...rows['fin.open_item_allocation'],id:uuid(),occurrence_id:o2,...extra}),direct=async(...extras)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
+    await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;for(const [i,x] of extras.entries())await tx`INSERT INTO fin.open_item_allocation ${tx(row([O2,O3][i],x))}`;throw new Error('accepted, rolled back');}));};
+  const tq=await settle([[q,'100']]),pt=await payable({supplier:TRADERS}),orig=r.allocations[0].allocation_id;
+  o.second_line={whole:await direct({amount:'100'}),above:await direct({amount:'100.00000001'}),together:await direct({amount:'60'},{amount:'41'}),party:await direct({amount:'1',open_item_id:pt}),
+    reversal:await direct({open_item_id:p,amount:'600',original_allocation_id:orig}),other_tender:await direct({open_item_id:p,amount:'600',original_allocation_id:orig,tender_id:tq.tender_id}),
+    freed:await direct({open_item_id:p,amount:'600',original_allocation_id:orig},{amount:'400'})};
+  ok(eq(o.second_line,{whole:'accepted, rolled back',above:'23514:open_item_allocation_exceeds_tender',together:'23514:open_item_allocation_exceeds_tender',party:'23514:open_item_allocation_tender_mismatch',
+    reversal:'accepted, rolled back',other_tender:'23514:open_item_allocation_reversal_other_tender',freed:'accepted, rolled back'}),
+    'even the definer with the flag: never above the tender, never another supplier\'s bill, a reversal only under its original\'s tender; what a reversal freed can be allocated again');
+  const fx=await refusal(async()=>{const O2=await occ(),id=uuid();return admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+    await tx`INSERT INTO pay.tender ${tx({...rows['pay.tender'],id,occurrence_id:O2,external_ref:'FX-'+id.slice(0,8),currency:'XTT'})}`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(O2,{amount:'1',tender_id:id}))}`;throw new Error('accepted, rolled back');});});
+  ok(fx==='23514:open_item_allocation_tender_mismatch','nor a bill in another currency than the tender');
+  // two bills, one tender with 100 free: the bills have different locks, so only the tender's own lock keeps them apart
+  const q2=await payable(),oo=[await occ(),await occ()],raw=(id,o2)=>async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(o2,{open_item_id:id,amount:'70'}))}`;await tx`RESET ROLE`;};
+  const s1=session(),s2=session();let two;try{let go,free;const started=new Promise(z=>go=z),gate=new Promise(z=>free=z);const t1=why(()=>s1.begin(async tx=>{await raw(q,oo[0])(tx);go();await gate;throw ROLL;}));await started;const t2=why(()=>s2.begin(async tx=>{await raw(q2,oo[1])(tx);throw ROLL;}));two=await blocked();free();await t1;await t2;}finally{await s1.end();await s2.end();}
+  ok(two,'two allocations of one tender to two bills wait for each other');
+  const later=await refusal(()=>admin.begin(async tx=>{await settle([[q,'500']],{},tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.tender ${tx(rows['pay.tender'])}`;}));
   ok(later===R.guard('pay.tender'),'after the writer ran, a direct insert in the same transaction is still refused');
 });
 
@@ -653,8 +705,9 @@ await test('PSP-11',async(o,ok)=>{
 await test('PSP-12',async(o,ok)=>{
   o.evidence=SIM;
   const bad=await admin`SELECT l.journal_id FROM fin.journal_line l GROUP BY l.journal_id,l.business_id,l.site_id HAVING sum(l.debit_base)<>sum(l.credit_base)`;ok(bad.length===0,'every journal in the database balances at every business and site');
-  const [t]=await admin`SELECT count(*)::int n, trim_scale(sum(amount))::text paid FROM pay.tender WHERE tenant_id=${A.T}`;o.tenders=t;
-  ok(t.n>20&&Number(await bal(ctx.BK))===-Number(t.paid),'the bank account in the books equals what left the bank, tender by tender; no reversal moved it');
+  const byLedger=await admin`SELECT bank_ledger_account_id a, count(*)::int n, trim_scale(sum(amount))::text paid FROM pay.tender WHERE tenant_id=${A.T} GROUP BY 1`;o.tenders=byLedger;const books=[];for(const l of byLedger)books.push(Number(await bal(l.a))===-Number(l.paid));
+  ok(byLedger.length===5&&byLedger.reduce((n,l)=>n+l.n,0)>20&&books.every(Boolean),'every bank ledger account fell by exactly what left the bank, tender by tender; no reversal moved it');
+  const two=await admin`SELECT bank_account_id FROM pay.tender GROUP BY 1 HAVING count(DISTINCT bank_ledger_account_id)>1`;ok(two.length===0,'no bank account posts to two ledger accounts');
   const off=await admin`SELECT t.id FROM pay.tender t WHERE t.amount <> (SELECT sum(a.amount) FROM fin.open_item_allocation a WHERE a.tender_id=t.id AND a.original_allocation_id IS NULL)
       + coalesce((SELECT sum(i.original_amount) FROM fin.journal j JOIN fin.journal_line x ON x.journal_id=j.id JOIN fin.open_item i ON i.journal_line_id=x.id WHERE j.occurrence_id=t.occurrence_id AND j.effect_slot='pay.advance'),0)`;
   ok(off.length===0,'every tender equals its allocations plus its advance');
