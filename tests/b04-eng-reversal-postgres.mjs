@@ -232,7 +232,7 @@ await test('ER-03',async(o,ok)=>{
   ok(Object.keys(c).every(t=>[...EFFECT,'iam.scope_decision','iam.authority_decision'].includes(t)),'and nothing else ('+Object.keys(c).join(',')+')');
   const [rv]=await admin`SELECT r.*, oc.origin_namespace ns, oc.origin_id oid, oc.actor_id oa FROM inv.movement_reversal r JOIN ops.occurrence oc ON oc.id=r.occurrence_id WHERE r.id=${v.result_id}`;
   ok(rv?.movement_id===m0&&rv.reason===pl.reason&&rv.evidence_id===pl.evidence_id&&rv.review_id===ap.review&&rv.state==='REVERSED'&&rv.ns==='inv.movement_reversal'&&rv.oid===m0&&rv.oa===P.clerk,'the reversal row: movement, reason, evidence, review, its occurrence');
-  const [m]=await admin`SELECT m.id, m.qty::text q, m.uom_id=${U.kg} kg, m.from_account_id f, m.to_account_id t, m.movement_slot slot, m.occurred_at>=(SELECT occurred_at FROM inv.movement WHERE id=${m0}) later,
+  const [m]=await admin`SELECT m.id, m.qty::text q, m.uom_id=${U.kg} kg, m.from_account_id f, m.to_account_id t, m.movement_slot slot, m.occurred_at>(SELECT occurred_at FROM inv.movement WHERE id=${m0}) AND m.occurred_at=(SELECT x.occurred_at FROM ops.occurrence x WHERE x.id=m.occurrence_id) later,
       (SELECT to_account_id FROM inv.movement WHERE id=${m0}) o_to, c.base_value::text v, c.method_version_ref=${MREF} mref FROM inv.movement m JOIN fin.cost_layer c ON c.movement_id=m.id WHERE m.original_movement_id=${m0}`;o.movement=m;
   ok(m&&Number(m.q)===10&&m.kg&&m.f===m.o_to&&m.t===null&&m.slot==='reversal'&&m.later&&Number(m.v)===8000&&m.mref,'the opposite movement: the whole 10 kg out of the same place at the original 8000, linked to the original');
   const [j]=await admin`SELECT j.id, j.original_journal_id oj, j.effect_slot s, j.policy_version_id p, j.entity_id=${EA.E} ent FROM fin.journal j WHERE j.occurrence_id=${rv.occurrence_id}`;
@@ -258,6 +258,10 @@ await test('ER-04',async(o,ok)=>{
   const u=await nw(()=>w.begin(tx=>tx`SELECT * FROM api.reverse_stock_movement(${S('clerk')},${A.T}::uuid,${tx.json(q(real))},${key('a')})`));o.unbound=u.out;ok(u.out===UNBOUND&&empty(u.changed),'an unbound subject: 42501');
   for(const [k,m] of [['known',real],['unknown',uuid()]]){const x=await nw(()=>reverse('nob',A,q(m)));o['nogrant_'+k]=x.out;ok(x.out===AUTH&&noEffect(x.changed),`no grant, ${k} movement: 42501`);}
   await grantAt(A,'nob','ReverseStockMovement',BA.scope);const l=await nw(()=>reverse('nob',A,q(real)));o.business_grant=l.out;ok(l.out===AUTH&&noEffect(l.changed),'a grant at the business only: 42501 (the action lives at the tenant root)');
+  const ROLL=new Error('rollback');const b4=await census();let sus;
+  await as('clerk',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
+    sus=await refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.reverse_stock_movement(${S('clerk')},${A.T}::uuid,${z.json(q(real))},${key('t')})`));throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
+  o.tenant_suspended=sus;ok(sus==='55000:HELD: tenant not ACTIVE'&&noEffect(delta(b4,await census())),'a suspended tenant: HELD');
   const r=await nw(()=>reverse('clerk',A,q(real)));o.review=r.out;ok(r.out==='23514:stock_reversal_review_invalid'&&noEffect(r.changed),'with authority, an unknown review: 23514');
 });
 
@@ -269,6 +273,11 @@ await test('ER-05',async(o,ok)=>{
   const d2=await review('rev2',r.request_id),good={...pl,review_id:d2.review_id};
   const no=await ask('clerk',pl);const rj=await review('rev1',no.request_id,'REJECT');const x=await nw(()=>reverse('clerk',A,{...pl,review_id:rj.review_id}));o.rejected=x.out;ok(x.out==='23514:stock_reversal_review_invalid'&&noEffect(x.changed),'a rejection is no approval');
   const oth=await approvedFor(pl,{action:'DefineFiscalPeriod'});const y=await nw(()=>reverse('clerk',A,oth.q));o.other_action=y.out;ok(y.out==='23514:stock_reversal_review_invalid'&&noEffect(y.changed),'an approval of another action');
+  // an approval that was given below the tenant root (this tenant registered the action at the root, so its request is moved in a rolled-back transaction)
+  const ROLL=new Error('rollback'),lo=await approvedFor(pl);let low;
+  await as('clerk',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pol.action_request SET scope_id=${BA.scope} WHERE id=${lo.request}`;await tx`SET LOCAL session_replication_role=origin`;
+    low=await refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.reverse_stock_movement(${S('clerk')},${A.T}::uuid,${z.json(lo.q)},${key('l')})`));throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
+  o.below_root=low;ok(low==='23514:stock_reversal_review_invalid','an approval given at the business scope: 23514');
   const op=(await admin`SELECT d.id FROM pol.review_decision d JOIN pol.action_request q ON q.id=d.request_id WHERE q.action_key='ApproveOpening' AND q.tenant_id=${A.T} LIMIT 1`)[0].id;
   const z=await nw(()=>reverse('clerk',A,{...pl,review_id:op}));o.opening_review=z.out;ok(z.out==='23514:stock_reversal_review_invalid'&&noEffect(z.changed),'the approval of an opening');
   const st2=await stage([row(I.salt,'1','1')]);const ev2=(await admin`SELECT a.id FROM ops.evidence_artifact a WHERE a.tenant_id=${A.T} AND a.id<>${pl.evidence_id} LIMIT 1`)[0].id;
