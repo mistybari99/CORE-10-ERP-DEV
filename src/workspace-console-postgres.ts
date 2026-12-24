@@ -122,6 +122,9 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   // C-301 / C-299 (#270, #280): the caller's evidence intents and the registered evidence of the two admitted 105 pairs; metadata only.
+  // C-21 StageOpeningR1 (#282): the opening sources of this scope and the batches staged from them. for_stage is set only by the route's own
+  // check before the writer: the read then refuses unless the exact source belongs to the workspace scope.
+  opening_staging:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)?.toLowerCase()??null}::uuid,${i.for_stage===true}::boolean) AS report`).report,
   // #350 (#352): the legal entities where the caller may open an intent or register evidence, and the open opening intents of a chosen one.
   evidence_places:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_places(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
@@ -143,6 +146,13 @@ const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
   return {...row,state:'QUARANTINED'};
 };
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // C-21 StageOpeningR1 (106): header row 1 and one-to-one mappings only; the writer takes the scope from the source and proves authority there.
+  stage_opening_r1:async({q,s,t,i,k})=>{
+    const row_mapping={template_version_id:(i.template_version_id as string|undefined)?.toLowerCase(),header_row:1,
+      source_timezone:i.source_timezone,blank_policy:i.blank_policy,mappings:i.mappings};
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.stage_opening(${s},${t}::uuid,${json(q,{artifact_id:(i.artifact_id as string|undefined)?.toLowerCase(),
+      as_of:i.as_of,source_hash:i.source_hash,row_mapping})}::jsonb,${k})`);
+  },
   register_rule_definition_evidence:registerEvidence(false),
   register_opening_source_evidence:registerEvidence(true),
   // C-301 OpenEvidenceIntent (058): the workspace scope is the intent scope.
@@ -309,6 +319,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   stock_on_hand:['api.ui_stock_report'],stock_valuation:['api.ui_stock_report'],
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  opening_staging:['api.ui_opening_staging'],stage_opening_r1:['api.stage_opening'],
   evidence_places:['api.ui_evidence_places'],
   evidence_intents:['api.ui_evidence_intents'],open_evidence_intent:['api.open_evidence_intent'],
   rule_evidence:['api.ui_registered_evidence'],opening_evidence:['api.ui_registered_evidence'],
