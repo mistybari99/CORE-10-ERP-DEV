@@ -101,7 +101,8 @@ test('UI-B06 every SUPPORTED console op names the api functions it calls; no HEL
   // review round 1 F3: run every op against a recording database and compare the api functions it actually reaches with its named list.
   // An approval request names the writer that would use the approval (not called by the request itself): only those extras are allowed.
   const extras = {request_budget_approval: ['api.publish_budget'], request_reserve_approval: ['api.reserve_headroom'], request_credit_approval: ['api.publish_credit_policy'],
-    request_opening_approval: ['api.approve_opening'], request_purchase_approval: ['api.authorize_purchase'], request_receipt_approval: ['api.record_receipt_evidence']};
+    request_opening_approval: ['api.approve_opening'], request_purchase_approval: ['api.authorize_purchase'], request_receipt_approval: ['api.record_receipt_evidence'],
+    request_waste_approval: ['api.record_disposition'], request_count_approval: ['api.approve_count_adjustment']};
   for (const op of Object.keys(OP_FUNCTIONS)) {
     const seen = [];
     const row = {subject: 'subject-1', f: true, amount: '1', currency: 'XTS', effect_digest: 'd', request: {}, request_id: 'r', result: {}};
