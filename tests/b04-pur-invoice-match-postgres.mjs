@@ -32,6 +32,9 @@
 //           newest in force when the goods were received, only rows published before the receipt was recorded; inexact, missing and
 //           inverse-only conversions refused; exact (never rounded) above 2x10^8 and 2x10^16 base units; a conversion that changed
 //           between two receipts of one line is HELD; a conversion published after a stored match cannot enlarge a receipt.
+//   PIM-07c the second review round's cases for the lookup: only a row into the item's base unit; the item's own row although the generic
+//           one is newer; the publication bound at the allocation unit; exactness at the order unit; the storage range at the receipt
+//           and order units and just below it; a row stamped at the receipt's own instant; missing before inexact in document order.
 //   PIM-08  exact price and quantity (B04-EG-03): any price difference refused, another decimal spelling of the same price accepted;
 //           allocations above or below the invoiced quantity refused; more than received refused.
 //   PIM-09  duplicate invoice key (T-327): refused for the same supplier and entity on any order; the same number for another supplier or
@@ -103,7 +106,7 @@ await test('PIM-01',async(o,ok)=>{
       has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, has_function_privilege('c10_definer',p.oid,'EXECUTE') definer
     FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_plan_supplier_invoice_match','_supplier_invoice_request','_base_conversion_at') ORDER BY 1`;
-  const [cv,pl,rq]=o.fns;
+  const byName=n=>o.fns.find(f=>f.n===n),cv=byName('_base_conversion_at'),pl=byName('_plan_supplier_invoice_match'),rq=byName('_supplier_invoice_request');
   ok(o.fns.length===3&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),
     'the three functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
   ok(pl?.def&&pl.vol==='v','the plan is SECURITY DEFINER and VOLATILE (it takes transaction locks)');
@@ -159,6 +162,15 @@ await test('PIM-02',async(o,ok)=>{
   const big=many(10);big.invoice_lines.push({...big.invoice_lines[0],receipt_allocations:[big.invoice_lines[0].receipt_allocations[0]]});
   const s1=await nw(()=>plan(A.T,big));o.size=s1.out;ok(s1.out===R.size&&empty(s1.changed),'10001 receipt allocations: 55000 INVOICE_SIZE_HELD, nothing written');
   const s2=await nw(()=>plan(A.T,{...big,currency:'xts'}));ok(s2.out===R.size,'the size is refused before the wire contract is read');
+  // the size check must not get in the way of the wire contract on malformed shapes
+  {const q0=REQ(),L0=q0.invoice_lines[0];
+   for(const [label,req,path] of [['receipt_allocations a string',{...q0,invoice_lines:[{...L0,receipt_allocations:'x'}]},'invoice_lines[1].receipt_allocations'],
+       ['receipt_allocations an object',{...q0,invoice_lines:[{...L0,receipt_allocations:{}}]},'invoice_lines[1].receipt_allocations'],
+       ['receipt_allocations a number',{...q0,invoice_lines:[{...L0,receipt_allocations:7}]},'invoice_lines[1].receipt_allocations'],
+       ['invoice_lines a string',{...q0,invoice_lines:'x'},'invoice_lines'],['invoice_lines an object',{...q0,invoice_lines:{}},'invoice_lines'],
+       ['a line that is a string',{...q0,invoice_lines:['x']},'invoice_lines[1]'],['a line that is an array',{...q0,invoice_lines:[[L0]]},'invoice_lines[1]'],
+       ['request a string','x','request'],['request an array',[q0],'request'],['request null',null,'request']]){
+     const x=await why(()=>plan(A.T,req));ok(x.out===R.invalid&&x.detail===path,label+' through the plan: 23514 at '+path+' (got '+x.out+' / '+x.detail+')');}}
   const s3=await nw(()=>plan(A.T,many(10)));o.at_limit=s3.out;ok(s3.out===R.unarmed&&empty(s3.changed),'exactly 10000 allocations pass the size check (and stop at the marker here)');
 });
 
@@ -205,6 +217,13 @@ await test('PIM-03',async(o,ok)=>{
   await bad('tax_amount above numeric(28,8)',line({tax_amount:'1'+'0'.repeat(20)}),'invoice_lines[1].tax_amount: out of range');
   await bad('one receipt line twice in a line',line({receipt_allocations:[AL,{...AL,receipt_line_id:AL.receipt_line_id.toUpperCase(),quantity:'1'}]}),
     'invoice_lines[1].receipt_allocations[2].receipt_line_id: duplicate');
+  // the first offending path
+  {const AL2={...AL,receipt_line_id:uuid()};
+   await bad('two repeated receipt lines: the first repeat is named',line({receipt_allocations:[AL,AL2,{...AL,quantity:'1'},{...AL2,quantity:'2'}]}),'invoice_lines[1].receipt_allocations[3].receipt_line_id: duplicate');
+   await bad('a repeated receipt line before a later fault of the same line',line({receipt_allocations:[AL,{...AL,quantity:'1'},{...AL2,quantity:'-1'}]}),'invoice_lines[1].receipt_allocations[2].receipt_line_id: duplicate');
+   await bad('an earlier fault before a repeated receipt line',line({receipt_allocations:[{...AL2,quantity:'-1'},AL,{...AL,quantity:'1'}]}),'invoice_lines[1].receipt_allocations[1].quantity');
+   await bad('an allocation fault on line 1 before a fault on line 2',{...q,invoice_lines:[{...L,receipt_allocations:[{...AL,quantity:'-1'}]},{...L,qty:'-1'}]},'invoice_lines[1].receipt_allocations[1].quantity');
+   await bad('an allocation fault on line 1 with a good line 2',{...q,invoice_lines:[{...L,receipt_allocations:[{...AL,quantity:'-1'}]},L]},'invoice_lines[1].receipt_allocations[1].quantity');}
   // one canonical form, one hash
   const r2=uuid(),rl2=uuid();
   const base={...q,receipt_ids:[q.receipt_ids[0],r2],invoice_lines:[{...L,receipt_allocations:[{...AL,quantity:'60'},{receipt_line_id:rl2,quantity:'40',uom_id:AL.uom_id}]}]};
@@ -497,6 +516,53 @@ await test('PIM-07b',async(o,ok)=>{
   const [st]=await admin`SELECT sum(base_qty)::text q FROM pur.invoice_receipt_allocation WHERE receipt_line_id=${rf.lines[0]}`;ok(st.q==='500.000000000000','stored for that receipt: 500 kg, the 10 drums received');
 });
 
+// the second review round's cases for the conversion lookup (written by the non-author reviewer, adapted)
+await test('PIM-07c',async(o,ok)=>{
+  o.evidence=SIM;
+  const out=async req=>(await why(()=>plan(A.T,req)));
+  // only a row from the unit INTO the item's base unit is used (a litre -> ml row exists since PIM-07b; there is no litre -> kg row)
+  const pa=await order({lines:[{item:I.flour,qty:'1000',uom:U.kg,price:'60'}]}),ra=await receipt(pa,{lines:[{qty:'1000',uom:U.kg}]});
+  o.other_target=(await out(invoice(pa,[ra],[{qty:'1000',price:'60',alloc:[[ra.lines[0],'1',U.ltr]]}]))).out;
+  ok(o.other_target===R.cmiss,'1 litre allocated against 1000 kg of flour: a row into another unit than the base is not used');
+  // the item's own row wins even when the generic row is newer
+  const box=await unit(A.T,'box','MASS',0),own=await conv(box,U.kg,'20','1',I.sugar,-2000);await sleep(50);await conv(box,U.kg,'30','1',null,-500);await sleep(600);
+  const pb=await order({lines:[{item:I.sugar,qty:'200',uom:U.kg,price:'60'}]}),rb=await receipt(pb,{lines:[{qty:'200',uom:U.kg}]});
+  const b=await out(invoice(pb,[rb],[{qty:'200',price:'60',alloc:[[rb.lines[0],'10',box]]}]));
+  ok(b.out==='OK'&&b.value.lines[0].allocations[0].conversion_version_ref===own,"10 boxes of sugar are 200 kg by sugar's own row although the generic row (30 kg) is newer");
+  // the publication bound at the allocation unit; a row in force at a future receipt date and published before the receipt was recorded
+  const pail=await unit(A.T,'pail','MASS',0),keg=await unit(A.T,'keg','MASS',0);await conv(keg,U.kg,'10','1',null,3_600_000);
+  const pc=await order({lines:[{item:I.nails,qty:'100',uom:U.kg,price:'60'},{item:I.nails,qty:'100',uom:U.kg,price:'60'}]});
+  const rc=await receipt(pc,{at:new Date(Date.now()+7_200_000),lines:[{line:0,qty:'100',uom:U.kg},{line:1,qty:'10',uom:keg}]});
+  await conv(pail,U.kg,'5','1',null,3_600_000);
+  ok((await out(invoice(pc,[rc],[{line:0,qty:'5',price:'60',alloc:[[rc.lines[0],'1',pail]]}]))).out===R.cmiss,'allocation in pails, the pail row published after the receipt was recorded: conversion missing');
+  ok((await out(invoice(pc,[rc],[{line:1,qty:'100',price:'60',alloc:[[rc.lines[1],'100',U.kg]]}]))).out==='OK','10 kegs received (row in force at the receipt date, published before it was recorded) are 100 kg: accepted');
+  // exact at the ORDER unit above 2x10^16
+  const pe=await order({lines:[{item:I.flour,qty:'900000000000000',uom:U.sack,price:'1'}]}),re3=await receipt(pe,{lines:[{qty:'30000000000000000',uom:U.kg}]});
+  const e=await out(invoice(pe,[re3],[{qty:'400000000000000.01',price:'1',alloc:[[re3.lines[0],'20000000000000000.5',U.kg]]}]));
+  ok(e.out==='OK'&&e.value.lines[0].base_qty==='20000000000000000.5','400000000000000.01 sacks invoiced are 20000000000000000.5 kg: the equal allocation is accepted');
+  ok((await out(invoice(pe,[re3],[{qty:'400000000000000.01',price:'1',alloc:[[re3.lines[0],'20000000000000001',U.kg]]}]))).out===R.sum,'and half a kilogram more does not add up');
+  // the storage range at the receipt unit and at the order unit, and just below it at the allocation unit
+  const pn=await order({lines:[{item:I.flour,qty:'10',uom:U.kg,price:'60'}]}),rn=await receipt(pn,{lines:[{qty:'9000000000000000000000000',uom:U.sack}]});
+  ok((await out(invoice(pn,[rn],[{qty:'1',price:'60',alloc:[[rn.lines[0],'1',U.kg]]}]))).out===R.cinexact,'9x10^24 sacks received are 4.5x10^26 kg: not representable');
+  const N='90000000000000000000000000';
+  const po2=await order({lines:[{item:I.flour,qty:'9000000000000000000000000',uom:U.sack,price:'0.00000001'}]}),ro2=await receipt(po2,{lines:[1,2,3,4,5].map(()=>({qty:N,uom:U.kg}))});
+  ok((await out(invoice(po2,[ro2],[{qty:'9000000000000000000000000',price:'0.00000001',alloc:ro2.lines.map(l=>[l,N,U.kg])}]))).out===R.cinexact,'9x10^24 sacks invoiced are 4.5x10^26 kg: not representable');
+  const K='99999999999999999999999999.6';
+  const pk=await order({lines:[{item:I.flour,qty:K,uom:U.kg,price:'0.00000001'}]}),rk=await receipt(pk,{lines:[{qty:K,uom:U.kg}]});
+  const k=await out(invoice(pk,[rk],[{qty:'99999999999999999999999999',price:'0.00000001',alloc:[[rk.lines[0],'1999999999999999999999999.98',U.sack]]}]));o.below_limit=k.out;
+  ok(k.out==='OK'&&k.value.lines[0].allocations[0].base_qty==='99999999999999999999999999','1999999999999999999999999.98 sacks are 99999999999999999999999999 kg, inside numeric(38,12): accepted');
+  // a row stamped at the very instant the receipt was recorded counts as published by then (simulated, rolled back)
+  const pt=await order({lines:[{item:I.flour,qty:'10',uom:U.kg,price:'60'}]}),rt=await receipt(pt,{lines:[{qty:'10',uom:U.kg}]});
+  try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+    await tx`UPDATE pur.receipt_evidence SET created_at=(SELECT created_at FROM mdm.conversion WHERE id=${CV.tola}), updated_at=now(), actual_at=now() WHERE id=${rt.id}`;await tx`SET LOCAL session_replication_role=origin`;
+    o.same_instant=(await why(()=>tx.savepoint(sp=>plan(A.T,invoice(pt,[rt],[{qty:'1',price:'60',alloc:[[rt.lines[0],'3',U.tola]]}]),sp)))).out;throw ROLL;});}catch(err){if(err!==ROLL)throw err;}
+  ok(o.same_instant==='OK','receipt recorded at the very instant the tola row was stamped: the row is read');
+  // missing before inexact, and the first offender in document order
+  const pq=await order({lines:[1,2,3].map(()=>({item:I.flour,qty:'10',uom:U.kg,price:'60'}))}),rq=await receipt(pq,{lines:[0,1,2].map(line=>({line,qty:'10',uom:U.kg}))});
+  const q=await out(invoice(pq,[rq],[{line:0,qty:'1',price:'60',alloc:[[rq.lines[0],'1',U.tola]]},{line:1,qty:'1',price:'60',alloc:[[rq.lines[1],'1',U.pc]]},{line:2,qty:'1',price:'60',alloc:[[rq.lines[2],'1',U.pc]]}]));
+  ok(q.out===R.cmiss&&q.detail==='invoice_lines[2] receipt_line '+rq.lines[1],'inexact on line 1, missing on lines 2 and 3: missing, line 2 named');
+});
+
 // ---------------------------------------------------------------- PIM-08 exact price and quantity (B04-EG-03)
 await test('PIM-08',async(o,ok)=>{
   o.evidence=SIM;
@@ -589,6 +655,18 @@ await test('PIM-10',async(o,ok)=>{
   await admin.begin(async tx=>{const p=await plan(A.T,invoice(po,[rc],[{line:0,qty:'1',price:'60',alloc:[[rc.lines[0],'1000',U.g]]}]),tx);p.lines[0].allocations[0].base_uom_id=U.g;await store(A.T,p,tx);});
   await deny('a stored allocation in another base unit, even when the quantity would fit',invoice(po,[rc],[{line:0,qty:'1',price:'60',alloc:[[rc.lines[0],'1000',U.g]]}]),R.basis,rc.lines[0]);
   await deny('and before the quantity test when it would not fit',invoice(po,[rc],[{line:0,qty:'100',price:'60',alloc:[[rc.lines[0],'100000',U.g]]}]),R.basis,rc.lines[0]);
+  // more first-offender rules of the refusal list
+  {const u1=await receipt(po,{lines:[{line:0,qty:'1',uom:U.kg}]}),u2=await receipt(po,{lines:[{line:0,qty:'1',uom:U.kg}]});
+   await deny('two listed receipts that nothing uses: the first in canonical order is named',invoice(po,[u1,r,u2],[{line:0,qty:'10',price:'60',alloc:[[r.lines[0],'10',U.kg]]}]),R.unused,[u1.id,u2.id].sort()[0]);
+   const ra=await receipt(po,{lines:[{line:0,qty:'5',uom:U.kg}]});
+   await deny('an over-allocation on line 1 and a basis conflict on line 2: the conflict first',
+     invoice(po,[ra,rc],[{line:0,qty:'6',price:'60',alloc:[[ra.lines[0],'6000',U.g]]},{line:0,qty:'1',price:'60',alloc:[[rc.lines[0],'1000',U.g]]}]),R.basis,rc.lines[0]);
+   const un=uuid();
+   await deny('an unknown receipt line on line 2 before a receipt line of another order line on line 1',
+     invoice(po,[r],[{line:0,qty:'1',price:'60',alloc:[[r.lines[1],'1',U.kg]]},{line:1,qty:'1',price:'90',alloc:[[un,'1',U.kg]]}]),R.rline,'invoice_lines[2] receipt_line '+un);
+   const ps=await order({lines:[{item:null,description:'Synthetic charge',qty:'1',uom:U.pc,price:'500'},{item:I.flour,qty:'10',uom:U.kg,price:'60'}]}),rs2=await receipt(ps,{lines:[{line:0,qty:'1',uom:U.pc},{line:1,qty:'10',uom:U.kg}]});
+   await deny('a price fault on line 2 before an order line without an item on line 1',
+     invoice(ps,[rs2],[{line:0,qty:'1',price:'500',alloc:[[rs2.lines[0],'1',U.pc]]},{line:1,qty:'1',price:'61',alloc:[[rs2.lines[1],'1',U.kg]]}]),R.price,'invoice_lines[2]');}
   // one receipt line shared by two invoice lines of the same order line is added up
   const split=invoice(po,[r2],[{line:0,qty:'25',price:'60',alloc:[[r2.lines[0],'25',U.kg]]},{line:0,qty:'16',price:'60',alloc:[[r2.lines[0],'16',U.kg]]}]);
   await deny('two lines taking 25 kg and 16 kg of a 40 kg receipt line',split,R.over,r2.lines[0]);
@@ -611,14 +689,25 @@ await test('PIM-11',async(o,ok)=>{
   o.nine_places=(await why(()=>plan(A.T,invoice(pe,[re2],[{qty:'0.1',price:'0.00000001',alloc:[[re2.lines[0],'0.1',U.kg]]}])))).out;
   ok(o.nine_places===R.round,'0.1 kg at 0.00000001 is 0.000000001 (9 places): HELD');
   ok((await plan(A.T,invoice(pe,[re2],[{qty:'1',price:'0.00000001',alloc:[[re2.lines[0],'1',U.kg]]}]))).totals.net==='0.00000001','1 kg at 0.00000001 is exact at 8 places: accepted');
-  // an amount no journal line can hold (numeric(38,8)): its own refusal, for a line and for the total
-  const E20='100000000000000000000',E10='10000000000',H19='50000000000000000000';
-  const px=await order({lines:[{item:I.nails,qty:E20,uom:U.kg,price:E10},{item:I.nails,qty:E20,uom:U.kg,price:E10}]}),rx=await receipt(px,{lines:[{line:0,qty:E20,uom:U.kg},{line:1,qty:E20,uom:U.kg}]});
-  const line30=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:E20,price:E10,alloc:[[rx.lines[0],E20,U.kg]]}])));o.amount_line=line30.out;
-  ok(line30.out===R.amount&&line30.detail==='invoice_lines[1]','10^20 kg at 10^10 is 10^30: amount out of range, named line');
-  const tot30=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:H19,price:E10,alloc:[[rx.lines[0],H19,U.kg]]},{line:1,qty:H19,price:E10,alloc:[[rx.lines[1],H19,U.kg]]}])));o.amount_total=tot30.out;
-  ok(tot30.out===R.amount&&tot30.detail==='totals','two lines of 5x10^29: the total is out of range');
-  ok((await plan(A.T,invoice(px,[rx],[{line:0,qty:H19,price:E10,alloc:[[rx.lines[0],H19,U.kg]]}]))).totals.net==='500000000000000000000000000000','one line of 5x10^29 is inside the range');
+  // an amount no journal line can hold (transaction_amount numeric(38,12), the 113 engine: below 10^26): its own refusal, for a line
+  // and for net plus tax, each before the rounding hold
+  const E16='10000000000000000',E10='10000000000',H15='5000000000000000',N16='9999999999999999';
+  const px=await order({lines:[{item:I.nails,qty:E16,uom:U.kg,price:E10},{item:I.nails,qty:E16,uom:U.kg,price:E10},{item:I.nails,qty:'10',uom:U.kg,price:'0.333'}]});
+  const rx=await receipt(px,{lines:[{line:0,qty:E16,uom:U.kg},{line:1,qty:E16,uom:U.kg},{line:2,qty:'10',uom:U.kg}]});
+  const nineL={line:2,qty:'0.333333333',price:'0.333',alloc:[[rx.lines[2],'0.333333333',U.kg]]};
+  const line26=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:E16,price:E10,alloc:[[rx.lines[0],E16,U.kg]]}])));o.amount_line=line26.out;
+  ok(line26.out===R.amount&&line26.detail==='invoice_lines[1]','10^16 kg at 10^10 is 10^26: amount out of range, named line');
+  const tot26=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:H15,price:E10,alloc:[[rx.lines[0],H15,U.kg]]},{line:1,qty:H15,price:E10,alloc:[[rx.lines[1],H15,U.kg]]}])));o.amount_total=tot26.out;
+  ok(tot26.out===R.amount&&tot26.detail==='totals','two lines of 5x10^25: net plus tax is out of range');
+  ok((await plan(A.T,invoice(px,[rx],[{line:0,qty:H15,price:E10,alloc:[[rx.lines[0],H15,U.kg]]}]))).totals.net==='50000000000000000000000000','one line of 5x10^25 is inside the range');
+  const taxed=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:N16,price:E10,tax:E10,alloc:[[rx.lines[0],N16,U.kg]]}])));o.amount_tax=taxed.out;
+  ok(taxed.out===R.amount&&taxed.detail==='totals','net 10^26 - 10^10 plus tax 10^10 is 10^26: the tax counts in the total');
+  const under=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:N16,price:E10,tax:'9999999999.99999999',alloc:[[rx.lines[0],N16,U.kg]]}])));
+  ok(under.out==='OK'&&under.value.totals.gross==='99999999999999999999999999.99999999','one hundred-millionth below 10^26: accepted');
+  const rangeFirst=await why(()=>plan(A.T,invoice(px,[rx],[nineL,{line:1,qty:E16,price:E10,alloc:[[rx.lines[1],E16,U.kg]]}])));o.range_before_rounding=rangeFirst.out;
+  ok(rangeFirst.out===R.amount&&rangeFirst.detail==='invoice_lines[2]','an amount out of range on line 2 before a rounding hold on line 1');
+  const totFirst=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:H15,price:E10,alloc:[[rx.lines[0],H15,U.kg]]},{line:1,qty:H15,price:E10,alloc:[[rx.lines[1],H15,U.kg]]},nineL])));
+  ok(totFirst.out===R.amount&&totFirst.detail==='totals','a total out of range before a rounding hold on a later line');
   // posting facts (facts, not decisions)
   const fx=await order({currency:'XTT',lines:[{item:I.flour,qty:'10',uom:U.kg,price:'2'}]}),rf=await receipt(fx,{lines:[{qty:'10',uom:U.kg}]});
   const pf=await plan(A.T,invoice(fx,[rf],[{qty:'10',price:'2',tax:'1.5',alloc:[[rf.lines[0],'10000',U.g]]}]));o.fx=pf.posting_facts;
@@ -629,6 +718,12 @@ await test('PIM-11',async(o,ok)=>{
   const pp=await plan(A.T,invoice(fx,[rf],[{qty:'10',price:'2',alloc:[[rf.lines[0],'10000',U.g]]}]));
   ok(eq(pp.posting_facts.period_at_invoice_date,{id:pid,state:'OPEN'}),'the OPEN fiscal period of the invoice date is reported');
   ok((await plan(A.T,invoice(fx,[rf],[{qty:'10',price:'2',alloc:[[rf.lines[0],'10000',U.g]]}],{invoice_date:'2026-02-01'}))).posting_facts.period_at_invoice_date===null,'a date outside it: none');
+  const fact=async(d,tx=admin)=>(await plan(A.T,invoice(fx,[rf],[{qty:'10',price:'2',alloc:[[rf.lines[0],'10000',U.g]]}],{invoice_date:d}),tx)).posting_facts.period_at_invoice_date;
+  ok(await fact('2025-12-31')===null,'the day before the period starts: none');
+  ok((await fact('2026-01-01'))?.state==='OPEN'&&(await fact('2026-01-31'))?.state==='OPEN','the first and the last day of the period: reported');
+  try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE id=${pid}`;await tx`SET LOCAL session_replication_role=origin`;
+    o.closed=await fact('2026-01-10',tx);throw ROLL;});}catch(e){if(e!==ROLL)throw e;}
+  ok(o.closed?.state==='CLOSED','a CLOSED period is reported as CLOSED (simulated, rolled back): a fact for the writer, which must refuse it');
   const p2=await order({supplier:TRADERS,entity:EA2,lines:[{item:I.paint,qty:'10',uom:U.ltr,price:'5'}]}),r2=await receipt(p2,{lines:[{qty:'10',uom:U.ltr,loc:STORE.loc}]});
   ok((await plan(A.T,invoice(p2,[r2],[{qty:'10',price:'5',alloc:[[r2.lines[0],'10',U.ltr]]}]))).posting_facts.period_at_invoice_date===null,"an order of the second legal entity: the first entity's period is not reported");
 });
@@ -744,12 +839,12 @@ notRun('PIM-15','the public command MatchSupplierInvoice is HELD (091) and stays
   'closed period refused at posting and reversal by link only (inherit from the 113 engine once the writer posts)',
   'a real order and receipt: W1 #177 AuthorizePurchase (MASTER_CONTRACT_GAP) or the proposed direct purchase K-138; the supplier receipt producer is C-025 RecordReceiptEvidence in the Master (EVIDENCE_PRODUCER_HELD), while the Center card E4 #172 carries the Master name of the transfer receipt C-030: which command produces pur.receipt_evidence / receipt_line and the GRNI credit is for control',
   'T-329 conversion_version_ref for a same-unit allocation (K-122 makes it a NOT NULL foreign key to mdm.conversion, which has no identity row): shown in PIM-05',
-  'reversed or returned receipts: the plan reduces what can be matched only by earlier matches; no approved link exists from a reversed stock movement (inv.movement_reversal HELD) or a supplier return (C-205, pur.supplier_return_line HELD) to pur.receipt_line; whether they reduce the matchable quantity is undecided (OD-05)',
+  'reversed or returned receipts: the plan reduces what can be matched only by earlier matches; a reversed stock movement (inv.movement_reversal, HELD) has no approved path to pur.receipt_line; a supplier return (C-205, pur.supplier_return_line, HELD) carries receipt_line_id and base_qty in 091, but no rule says whether it reduces what can be matched (OD-05)',
   "the C-026 guard 'matched eligible amount' is not interpreted: no ceiling against the ordered quantity or purchase_order.approved_limit, no rule by receipt condition, tax carried unchecked",
-  'the base quantity a receipt line received is not stored (C-025); the plan derives it from conversion rows published before the receipt was recorded',
+  'the base quantity a receipt line received is not stored (C-025); the plan derives it from conversion rows stamped before the receipt was recorded; a publish still uncommitted while the receipt is first matched, or a clock set back, can still change it; the receipt writer must stamp created_at with clock_timestamp()',
 ]);
 // the split of the evidence, once more, where the pinned not-run block carries it
-H.OUT['PIM-15'].observed.simulated_cases=['PIM-05','PIM-06','PIM-07','PIM-07b','PIM-08','PIM-09','PIM-10','PIM-11','PIM-12','PIM-13','PIM-14'];
+H.OUT['PIM-15'].observed.simulated_cases=['PIM-05','PIM-06','PIM-07','PIM-07b','PIM-07c','PIM-08','PIM-09','PIM-10','PIM-11','PIM-12','PIM-13','PIM-14'];
 H.OUT['PIM-15'].observed.acceptance=false;
 
 await finish('b04_pim_postgres');

@@ -25,9 +25,12 @@
 --         the invoiced order line;
 --       - exact price: the invoiced unit price equals the order line's (B04-EG-03; no tolerance setting exists, so none is applied);
 --       - exact quantity in the item's base unit ("certified base units", E8): each quantity is converted through mdm.conversion with
---         rows in force when the goods were received AND published before the receipt was recorded (so what a receipt line received
---         never changes under matches already stored); a result with more than 12 places is refused and never rounded; a line's
---         allocations add up to its invoiced quantity exactly;
+--         rows in force when the goods were received AND stamped before the receipt was recorded, so a row published later never
+--         changes what a receipt line received under matches already stored. The stamp (created_at) is the publisher's clock at
+--         insert, not its commit: a publish still uncommitted while the receipt is first matched, or a clock set back, can still
+--         change it; that is closed for good only when the receipt writer stores the base quantity it received (C-025), and that
+--         writer must stamp created_at with clock_timestamp(). A result with more than 12 places is refused and never rounded; a
+--         line's allocations add up to its invoiced quantity exactly;
 --       - excessive match: what earlier matches already took from a receipt line plus this invoice never exceeds what that line received;
 --       - business and site of every allocation come from the receipt line's location, and that business belongs to the order's legal
 --         entity when the goods were received.
@@ -43,8 +46,10 @@
 -- key first, or control replaces it with row locks when a writer slice receives the grant.
 -- Not interpreted here (open contract points, listed in the card and the pull request): the C-026 guard clause "matched eligible
 -- amount" (no ceiling against the ordered quantity or purchase_order.approved_limit, no rule by receipt condition, tax carried
--- unchecked); a reversed stock receipt or a supplier return (no approved link to pur.receipt_line); a conversion published only in the
--- other direction (not read, as in the E2 draft); the item profile of 115 (its W2 use, the debit class, is not approved for build).
+-- unchecked); a reversed stock receipt (inv.movement_reversal, HELD: no approved path from a stock movement to pur.receipt_line) and
+-- a supplier return (pur.supplier_return_line, HELD: 091 gives it receipt_line_id and base_qty; no rule says whether it reduces what
+-- can be matched); a conversion published only in the other direction (not read, as in the E2 draft); the item profile of 115 (its
+-- W2 use, the debit class, is not approved for build).
 -- Not opened here, on purpose:
 --   * api.match_supplier_invoice stays the 091 HELD stub, byte for byte; MatchSupplierInvoice stays K-1 HELD at '073' with no K-5 row.
 --   * No table is created or altered; the 25 held pur.* tables keep their CHECK (false); no INSERT grant and no write policy is added.
@@ -64,7 +69,7 @@ END $$;
 
 -- ---------------------------------------------------------------- 1. the C-026 wire contract, normalized
 -- Every fault is 23514 supplier_invoice_request_invalid; DETAIL names the first offending path (lines and allocations are numbered from 1,
--- as they were sent).
+-- as they were sent; a repeated receipt line counts at its second entry).
 CREATE FUNCTION api._supplier_invoice_request(p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; l jsonb; a jsonb; n int := 0; m int; ids text[]; rids text[] := '{}'; lines jsonb[] := '{}'; allocs jsonb[];
@@ -129,10 +134,11 @@ BEGIN
                 ids := ids || lower(a->>'receipt_line_id');
                 allocs := allocs || jsonb_build_object('receipt_line_id', lower(a->>'receipt_line_id'), 'quantity', trim_scale(aq)::text, 'uom_id', lower(a->>'uom_id'));
             END LOOP;
-            EXIT WHEN bad IS NOT NULL;
-            -- one receipt line at most once in a line (the T-329 key): the first repeated entry, as it was sent
+            -- one receipt line at most once in a line (the T-329 key): the first repeated entry, as it was sent. It comes before a
+            -- fault of a later entry of the same line (ids holds the entries before that fault).
             SELECT min(t.o) INTO dup FROM (SELECT u.o, row_number() OVER (PARTITION BY u.id ORDER BY u.o) AS rn FROM unnest(ids) WITH ORDINALITY AS u(id, o)) t WHERE t.rn > 1;
-            IF dup IS NOT NULL THEN bad := format('invoice_lines[%s].receipt_allocations[%s].receipt_line_id: duplicate', n, dup); EXIT; END IF;
+            IF dup IS NOT NULL THEN bad := format('invoice_lines[%s].receipt_allocations[%s].receipt_line_id: duplicate', n, dup); END IF;
+            EXIT WHEN bad IS NOT NULL;
             lines := lines || jsonb_build_object('line_no', n, 'po_line_id', lower(l->>'po_line_id'), 'qty', trim_scale(qty)::text,
                      'unit_price', trim_scale(price)::text, 'tax_amount', trim_scale(tax)::text,
                      'receipt_allocations', (SELECT jsonb_agg(e ORDER BY (e->>'receipt_line_id') COLLATE "C") FROM unnest(allocs) e));
@@ -177,7 +183,7 @@ $$;
 --   23514 supplier_invoice_conversion_missing, then _conversion_inexact, then 55000 HELD: INVOICE_CONVERSION_REVISION_HELD
 --   23514 supplier_invoice_allocation_mismatch
 --   23514 supplier_invoice_allocation_basis_conflict, then 23514 supplier_invoice_over_allocated
---   23514 supplier_invoice_amount_out_of_range, then 55000 HELD: INVOICE_ROUNDING_HELD
+--   23514 supplier_invoice_amount_out_of_range (a line, then net plus tax), then 55000 HELD: INVOICE_ROUNDING_HELD
 CREATE FUNCTION api._plan_supplier_invoice_match(p_tenant uuid, p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
@@ -185,7 +191,7 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
         net numeric; tax numeric; idn int;
         E12 CONSTANT numeric := 1000000000000; U12 CONSTANT numeric := 0.000000000001;   -- times U12 is exact; a division by E12 would round
         QMAX CONSTANT numeric := 100000000000000000000000000;                            -- numeric(38,12): T-328 qty, T-329 base_qty
-        AMAX CONSTANT numeric := 1000000000000000000000000000000;                        -- numeric(38,8): fin.journal_line, fin.open_item amounts
+        AMAX CONSTANT numeric := 100000000000000000000000000;                            -- fin.journal_line.transaction_amount numeric(38,12) and the 113 engine: below 10^26
         NAN CONSTANT numeric := 'NaN';
 BEGIN
     IF jsonb_typeof(p_request) = 'object' AND jsonb_typeof(p_request->'invoice_lines') = 'array'
@@ -340,11 +346,16 @@ BEGIN
         RAISE EXCEPTION 'supplier_invoice_over_allocated' USING ERRCODE='23514', DETAIL=r.receipt_line_id::text;
     END IF;
 
-    -- amounts: inside the range a journal line can hold, and exact at 8 places or held (no approved rounding rule, K-141)
-    SELECT x.line_no, (x.qty * x.unit_price >= AMAX) AS big INTO r FROM jsonb_to_recordset(q->'invoice_lines') AS x(line_no int, qty numeric, unit_price numeric)
-     WHERE x.qty * x.unit_price >= AMAX OR scale(trim_scale(x.qty * x.unit_price)) > 8 ORDER BY (x.qty * x.unit_price >= AMAX) DESC, x.line_no LIMIT 1;
+    -- amounts: inside the range a journal line can hold (a line, then net plus tax), then exact at 8 places or held (no approved
+    -- rounding rule, K-141)
+    SELECT x.line_no INTO r FROM jsonb_to_recordset(q->'invoice_lines') AS x(line_no int, qty numeric, unit_price numeric)
+     WHERE x.qty * x.unit_price >= AMAX ORDER BY x.line_no LIMIT 1;
+    IF FOUND THEN RAISE EXCEPTION 'supplier_invoice_amount_out_of_range' USING ERRCODE='23514', DETAIL=format('invoice_lines[%s]', r.line_no); END IF;
+    IF (SELECT sum(x.qty * x.unit_price + x.tax_amount) FROM jsonb_to_recordset(q->'invoice_lines') AS x(qty numeric, unit_price numeric, tax_amount numeric)) >= AMAX THEN
+        RAISE EXCEPTION 'supplier_invoice_amount_out_of_range' USING ERRCODE='23514', DETAIL='totals'; END IF;
+    SELECT x.line_no INTO r FROM jsonb_to_recordset(q->'invoice_lines') AS x(line_no int, qty numeric, unit_price numeric)
+     WHERE scale(trim_scale(x.qty * x.unit_price)) > 8 ORDER BY x.line_no LIMIT 1;
     IF FOUND THEN
-        IF r.big THEN RAISE EXCEPTION 'supplier_invoice_amount_out_of_range' USING ERRCODE='23514', DETAIL=format('invoice_lines[%s]', r.line_no); END IF;
         RAISE EXCEPTION 'HELD: INVOICE_ROUNDING_HELD: an invoice line whose quantity times unit price is not exact at 8 places needs the undecided rounding rule (K-141); re-entry the approved rounding rule and its account'
             USING ERRCODE='55000', DETAIL=format('invoice_lines[%s]', r.line_no); END IF;
 
@@ -366,7 +377,6 @@ BEGIN
                          po_uom_id uuid, base_uom_id uuid, receipt_line_id uuid, quantity numeric, uom_id uuid, receipt_id uuid, location_id uuid, condition text,
                          actual_at timestamptz, site_id uuid, business_id uuid, a_conv uuid, a_base numeric, line_base numeric)
                  GROUP BY y.line_no) x) z;
-    IF net + tax >= AMAX THEN RAISE EXCEPTION 'supplier_invoice_amount_out_of_range' USING ERRCODE='23514', DETAIL='totals'; END IF;
     SELECT count(*) INTO idn FROM jsonb_to_recordset(rows) AS y(a_same boolean) WHERE y.a_same;
     SELECT f.id, f.state INTO fp FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = po.entity_id
        AND (q->>'invoice_date')::date BETWEEN f.starts_on AND f.ends_on;
