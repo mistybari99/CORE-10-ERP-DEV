@@ -1,17 +1,22 @@
 -- 118 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): the stock engine, second revision,
 -- everything control and the review of #407 want in place before the first command calls it (E3 #171, E4 #172, E5 #173).
--- Sources: Center K-147 (cost per site, ruled 2026-12-24 under H-21.28 / E-130), K-143 (a) and (c) (ruled 2026-12-24), the C10-REVIEW verdict on
+-- Sources: Center K-147 (cost per site, ruled 2026-12-24 under H-21.28 / E-130), K-148 (its default is ON, ruled 2026-12-24 17:20Z), K-143 (a) and (c) (ruled 2026-12-24), the C10-REVIEW verdict on
 -- #407 (comment 8031515908: journal-only reversal, a movement dated into a later period, the end of a method version), H-20.3 (never relaxed),
 -- H-21.2(a), H-21.5, K-133 / 115 (the profile is where a business sets how it keeps an item), K-141 (revaluation, not built), D-03 (a business
 -- choice is a setting that works both ways).
 --
--- 1. K-147, the cost scope of a stock item: mdm.business_item_profile.stock_cost_per_site, default OFF.
---   * OFF: one moving-average cost for all sites of the business, as 116. Disclosed (measured by C10-REVIEW and C10-INTEGRATOR on #407): the
---     business totals are right, but a site's own inventory line and cost of goods carry the business average, so a site that bought dearer or
---     cheaper than the average can stand at 0 units with a value that is not 0. ON: each site is its own pool and holds what it paid.
+-- 1. K-147, the cost scope of a stock item: mdm.business_item_profile.stock_cost_per_site, ON unless the business says otherwise (K-148).
+--   * ON: each site is its own pool and holds what it paid, so a site's stock value and profit are its own (H-21.2(a)).
+--   * OFF, a business's choice: one moving-average cost for all sites of the business, as 116. Disclosed (measured by C10-REVIEW and
+--     C10-INTEGRATOR on #407): the business totals are right, but a site's own inventory line and cost of goods carry the business average, so
+--     a site that bought dearer or cheaper than the average can stand at 0 units with a value that is not 0. Reads and screens label every
+--     per-site value and profit of such an item 'business average', never as final (K-148).
+--   * A transfer between two sites (its command is a later card) carries its value: out at the sending site's average, in at that same value,
+--     no profit inside a business (K-148). The engine already gives the caller what this needs: an ISSUE returns its value, a RECEIPT takes one.
 --   * C-311 api.set_business_item_profile accepts the optional member stock_cost_per_site (boolean). Absent or null keeps the previous
---     revision's value (false on the first revision), so a caller that does not know the setting never changes it. A suspension carries it.
---     Only a stock item can set it (23514 item_profile_cost_per_site_needs_stock). Changing it once the item has ANY stock movement in the
+--     revision's value, so a caller that does not know the setting never changes it; on the first revision it is ON for a stock item and off
+--     for any other. A suspension carries it. The column has no default: the one writer always states the value.
+--     Only a stock item can have it ON (23514 item_profile_cost_per_site_needs_stock). Changing it once the item has ANY stock movement in the
 --     business is HELD (55000 COST_SCOPE_CHANGE_HELD, re-entry the revaluation card K-141). C-311 stays K-1 HELD: nothing is promoted here.
 --   * The engine's pool is (tenant, entity, business, item), and with the setting ON that and the site: quantity, value, average, the
 --     one-inventory-account rule, the back-dating rule and the lock. The scope is read from the LATEST revision of the profile: it cannot
@@ -49,7 +54,8 @@
 -- api._business_item_has_movement(tenant, business, item).
 -- Not here: the revaluation (K-141); K-143 (b), the row policy of fin.journal, its own card; a default per business type.
 -- K-3: replaces api.set_business_item_profile (115), api._post_stock_movement (116) and api._post_native_journal (113), each checked by hash.
--- Tests: tests/b04-eng-pool-postgres.mjs (receipt key b04_ep_postgres); b04_es_postgres and b04_ej_postgres run unchanged on it.
+-- Tests: tests/b04-eng-pool-postgres.mjs (receipt key b04_ep_postgres); b04_ej_postgres runs unchanged on it;
+-- b04_es_postgres, written for one pool per business, now says stock_cost_per_site false in its profiles and is otherwise unchanged.
 
 DO $check$ BEGIN
     IF to_regclass('mdm.business_item_profile') IS NULL OR to_regprocedure('api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)') IS NULL THEN
@@ -60,6 +66,8 @@ DO $check$ BEGIN
         RAISE EXCEPTION '118 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM inv.movement) THEN
         RAISE EXCEPTION '118 expects no stock movement before it (no command calls the engine yet): a movement cannot get its request digest afterwards' USING ERRCODE='55000'; END IF;
+    IF EXISTS (SELECT FROM mdm.business_item_profile) THEN
+        RAISE EXCEPTION '118 expects no item profile before it (C-311 is HELD): the cost scope of an existing profile would have to be guessed' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_business_item_profile(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '1e6e67c9420256c038e2d1a1f93f01133fdc1ec9bcc2963207c27cf1059b974d'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)'::regprocedure)
@@ -70,7 +78,7 @@ DO $check$ BEGIN
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the setting (K-147) and the request digest (K-143 a)
-ALTER TABLE mdm.business_item_profile ADD COLUMN stock_cost_per_site boolean NOT NULL DEFAULT false;
+ALTER TABLE mdm.business_item_profile ADD COLUMN stock_cost_per_site boolean NOT NULL;
 ALTER TABLE mdm.business_item_profile ADD CONSTRAINT bip_cost_per_site_needs_stock CHECK (NOT stock_cost_per_site OR can_stock);
 ALTER TABLE inv.movement ADD COLUMN request_digest char(64) NOT NULL CONSTRAINT movement_request_digest_check CHECK (request_digest COLLATE "C" ~ '^[0-9a-f]{64}$');
 
@@ -215,8 +223,8 @@ BEGIN
     IF ef > at + interval '366 days' OR ef < at - (CASE WHEN prev.id IS NULL THEN interval '5 seconds' ELSE interval '0' END) THEN
         RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     IF prev.id IS NOT NULL AND ef <= prev.effective_from THEN RAISE EXCEPTION 'effective_time_not_after_previous_revision' USING ERRCODE='23514'; END IF;
-    -- K-147 the cost scope: absent (or null) keeps the previous revision's value, false on the first revision
-    cps := coalesce((q->>'stock_cost_per_site')::boolean, prev.stock_cost_per_site, false);
+    -- the cost scope: absent (or null) keeps the previous revision's value; on the first revision a stock item starts per site (K-148)
+    cps := coalesce((q->>'stock_cost_per_site')::boolean, prev.stock_cost_per_site, (q->>'can_stock')::boolean);
     IF st = 'SUSPENDED' THEN
         IF prev.id IS NULL THEN RAISE EXCEPTION 'item_profile_nothing_to_suspend' USING ERRCODE='23514'; END IF;
         IF prev.state = 'SUSPENDED' THEN RAISE EXCEPTION 'item_profile_already_suspended' USING ERRCODE='23514'; END IF;
@@ -403,7 +411,7 @@ BEGIN
     END IF;
 
     -- ---------------------------------------------------------- the valuation pool, under its lock
-    -- K-147: one pool for the business (default), or one pool per site when the item's profile in this business says so
+    -- K-147 / K-148: one pool per site (default), or one pool for the business when the item's profile in this business says so
     psite := api._stock_pool_site(p_tenant, biz, itm, siteid);
     PERFORM pg_advisory_xact_lock(hashtextextended('inv.pool:'||p_tenant::text||':'||ent::text||':'||biz::text||':'||itm::text||coalesce(':'||psite::text, ''), 0));
     -- a movement and its reversal always share one pool, so the pool lock alone decides which of two reversals is first
