@@ -115,6 +115,10 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   trial_balance:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'trial_balance',
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  // #220 board measures (H-21.4 S7): counts from the authorized hierarchy only; money, stock, sales and tasks answer "not available".
+  owner_board:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_owner_board(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  business_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
+  site_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_site_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
@@ -272,6 +276,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  owner_board:['api.ui_owner_board'],business_board:['api.ui_business_board'],site_board:['api.ui_site_board'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
   revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],

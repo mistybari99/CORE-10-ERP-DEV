@@ -8,6 +8,7 @@
 import {isUuid} from './contract.ts';
 import {R, type OpSpec, type Rule} from './ops-spec.ts';
 export type {OpSpec, Outcome} from './ops-spec.ts';
+import {BOARD_OPS} from './ops-boards.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -30,6 +31,7 @@ import {CONSOLIDATION_OPS} from './ops-consolidation.ts';
 export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   // Board reads stay explicit here for the read-only surface contract (S2-10).
   status:R(),
+  ...BOARD_OPS,
   ...WORKSPACE_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
