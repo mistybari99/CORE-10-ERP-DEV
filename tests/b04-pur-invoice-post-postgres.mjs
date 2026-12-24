@@ -135,7 +135,7 @@ await test('PIP-01',async(o,ok)=>{
   ok(eq(o.unheld_pur,['pur.invoice_match','pur.invoice_match_line','pur.invoice_receipt_allocation','pur.manual_demand','pur.purchase_request','pur.purchase_request_line']),
     'of the pur.* tables only the three match tables (118) and the three 103 tables are without a physical hold');
   o.fin_holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${['fin.open_item','fin.open_item_allocation']}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t);
-  ok(eq(o.fin_holds,['fin.open_item_allocation']),'fin.open_item is opened, fin.open_item_allocation keeps its CHECK (false)');
+  ok(eq(o.fin_holds,[]),'fin.open_item (118) and fin.open_item_allocation (119) are opened');
   // the ruled storage (K-144 (1), (4), (5))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN
     ('invoice_receipt_allocation_identity','invoice_match_state_known','invoice_match_held_has_reason','invoice_match_one_per_occurrence','invoice_match_key1')`).map(r=>[r.n,r.d]));
@@ -155,7 +155,7 @@ await test('PIP-01',async(o,ok)=>{
     FROM pg_class c WHERE c.oid = ANY(${OPENED}::regclass[])`;
   const MARK='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))';
   ok(o.tables.length===4&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})
-      &&x.guard?.includes('BEFORE INSERT')&&x.guard.includes('FOR EACH ROW')&&x.guard.includes(`pur.guard_w2_invoice_writer_insert('${x.t==='fin.open_item'?'S3':'S7'}')`)),
+      &&x.guard?.includes('BEFORE INSERT')&&x.guard.includes('FOR EACH ROW')&&x.guard.includes(x.t==='fin.open_item'?`pay.guard_w3_payment_writer_insert('S3', 'and W2')`:`pur.guard_w2_invoice_writer_insert('S7')`)),
     'each of the four opened tables: forced row security, the producer guard before every inserted row, INSERT for the definer only (no update, no delete), one insert and one select policy bound to tenant and live marker, nothing for the app role');
   o.held4=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${HELD4}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t).sort();
   ok(eq(o.held4,[...HELD4].sort()),'orders, order lines, receipts and receipt lines keep CHECK (false)');
