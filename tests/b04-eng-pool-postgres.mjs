@@ -37,6 +37,10 @@
 //          their own; a movement in one business does not hold the change in the other; a change of scope scheduled ahead counts from the
 //          first movement on (disclosed in 118).
 //   EP-14  ON, two issues of one site at the same time: the second waits on the site's pool lock, then finds the units gone (23514).
+//   EP-15  nine single conditions of a movement (C10-REVIEW on #418), each with everything else in order, so that only the named rule can refuse:
+//          the business linked to the entity on the movement's date; a definition of another family as the valuation method; an item that is not
+//          stock in this business; an entity that is not active; an issue worth zero; a reversal that would empty the pool at another value; an
+//          offset account that is not active; the item profile as of the movement's date, not of now; an infinite date.
 // Fixture rows that no admitted writer can produce yet (legal entity, businesses, sites, locations, the method definition) are direct
 // synthetic rows, disclosed here (the b04-eng-stock shape); the engine is private and is called as the owner; the item profile goes through
 // C-311 after its in-test promotion (the 115 IP-15b precedent).
@@ -120,7 +124,7 @@ const INV=await account('1300'),INV9=await account('1399'),GRNI=await account('2
 await A.grant('setter','RegisterItem');
 const KG=(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`)[0].id;
 const regItem=async name=>(await as('setter',tx=>tx`SELECT * FROM api.register_item(${S('setter')}, ${A.T}::uuid, ${tx.json({item_name:'Synthetic '+name,item_kind:'GOODS',base_uom_id:KG})}, ${key('i')})`))[0].item_id;
-const I={};for(const k of ['flour','sugar','tea','rice','bean','oil','salt','soap','ghee','milk','nuts','jam','corn','yam','pea','hay','wax','fig','oat'])I[k]=await regItem(k);
+const I={};for(const k of ['flour','sugar','tea','rice','bean','oil','salt','soap','ghee','milk','nuts','jam','corn','yam','pea','hay','wax','fig','oat','egg','dal','gum'])I[k]=await regItem(k);
 const G=(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'g','MASS',0) AS id`)[0].id;
 await A.grant('setter','PublishConversion');
 const conv=(tx,n,d,item)=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:G,to_uom_id:KG,numerator:n,denominator:d,rounding:'HALF_EVEN',
@@ -143,6 +147,9 @@ for(const k of ['ghee','milk','nuts','jam','corn','yam','pea','hay','wax'])await
 await setProfile(body(I.hay,1));await setProfile(body(I.hay,0,{business_id:BB.id,stock_cost_per_site:true}));await setProfile(body(I.wax,0,{business_id:BB.id,...OFF}));
 await setProfile(body(I.fig,0,OFF));await setProfile(body(I.fig,1,{stock_cost_per_site:true,effective_from:new Date(Date.now()+200*86400000).toISOString()}));
 await setProfile(body(I.oat,0,{stock_cost_per_site:true}));
+// EP-15: egg and dal live, gum suspended from one hour ahead
+for(const k of ['egg','dal','gum'])await setProfile(body(I[k],0));
+await setProfile({business_id:BA.id,item_id:I.gum,expected_revision:1,effective_from:new Date(Date.now()+3600000).toISOString(),state:'SUSPENDED'});
 const MREF=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -417,6 +424,43 @@ await test('EP-14',async(o,ok)=>{
   }finally{await s1.end();await s2.end();}
   const p=await held(I.oat,S1);o.pool=p;ok(o.second_waited&&o.second==='23514:stock_negative_not_allowed','ON: the second issue waits on the pool lock of the site, then finds 2 left');
   ok(p.q===2&&p.v===20,'2 worth 20 stay');
+});
+
+// ======================================================================== nine single conditions, each alone
+const ROLL15=new Error('rollback');
+const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw ROLL15;});}catch(e){if(e!==ROLL15)throw e;}};
+await test('EP-15',async(o,ok)=>{
+  // a world in which the same receipt is taken first, then one stored fact is changed (as the owner, rolled back) and it is refused
+  const changed=async(label,want,change,go)=>{let before,after,n;await rolledBack(async tx=>{
+      const count=async()=>(await tx`SELECT count(*)::int n FROM inv.movement`)[0].n;
+      before=await refusal(()=>tx.savepoint(s=>receive(I.egg,L1,'1','10',undefined,s).then(()=>{throw ROLL15;})).catch(e=>{if(e!==ROLL15)throw e;}));
+      const extra=await change(tx);n=await count();after=await refusal(()=>tx.savepoint(s=>go(s,extra)));n=await count()-n;});
+    o[label]=after;ok(!/^(23|42|55|C1)/.test(String(before))&&after===want&&n===0,label+': '+want+'; the same receipt before the change is taken');};
+  const replica=(tx,f)=>tx`SET LOCAL session_replication_role=replica`.then(f).then(()=>tx`SET LOCAL session_replication_role=origin`);
+  await changed('the business left the entity an hour ago','23514:stock_business_not_of_entity',
+    tx=>replica(tx,()=>tx`UPDATE org.business_entity SET valid_to=now()-interval '1 hour' WHERE business_id=${BA.id}`),s=>receive(I.egg,L1,'1','10',undefined,s));
+  await changed('the legal entity is not active','23514:stock_business_not_of_entity',
+    tx=>replica(tx,()=>tx`UPDATE org.legal_entity SET state='SUSPENDED' WHERE id=${EA}`),s=>receive(I.egg,L1,'1','10',undefined,s));
+  await changed('the offset account is not active','23514:stock_account_invalid',
+    tx=>replica(tx,()=>tx`UPDATE fin.account SET state='INACTIVE' WHERE id=${GRNI}`),s=>receive(I.egg,L1,'1','10',undefined,s));
+  await changed('a definition of another family as the method','23514:stock_method_not_in_force',
+    async tx=>{const id=uuid();await replica(tx,()=>tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+      VALUES (${id},${A.T},'method_ref','other/1',${A.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`);return id;},(s,id)=>receive(I.egg,L1,'1','10',{mref:id},s));
+  // soap is ACTIVE in this business and not kept as stock (EP-04)
+  const ns=await nw(()=>receive(I.soap,L1,'1','10'));o.not_stock=ns.out;ok(ns.out==='23514:stock_item_not_stockable'&&!ns.changed['inv.movement'],'an item that is not stock in this business: 23514, nothing written');
+  // 1000 units worth 0.00000001 together: one of them rounds to nothing
+  await receive(I.egg,L1,'1000','0.00000001');const zero=await nw(()=>issue(I.egg,L1,'1'));o.zero_value=zero.out;
+  ok(zero.out==='55000:HELD: STOCK_ZERO_VALUE_HELD: an issue valued at zero needs the undecided rounding account (K-141)'&&!zero.changed['inv.movement'],'an issue worth zero: HELD, nothing written');
+  // 10 at 100 and 10 at 200, 10 issued at 150: the 10 left are worth 150, and taking the first receipt back at 100 would leave 50 on no unit
+  const r1=await receive(I.dal,L1,'10','100');await receive(I.dal,L1,'10','200');const i1=await issue(I.dal,L1,'10');
+  const rv=await nw(()=>call(null,r1.movement_id)),p=await held(I.dal);o.reversal=[i1.value,rv.out,p];
+  ok(Number(i1.value)===150&&rv.out==='55000:HELD: STOCK_REVERSAL_REVALUE_HELD: the pool can no longer absorb this receipt at its own value; a revaluation is K-141'&&!rv.changed['inv.movement']&&p.q===10&&p.v===150,
+    'a reversal that would empty the pool at another value: HELD, 10 worth 150 stay');
+  // gum: suspended from an hour ahead; today it moves, dated next month it does not
+  const g0=await receive(I.gum,L1,'1','10'),g1=await nw(()=>dated(I.gum,'RECEIPT','1','10',next));o.profile_date=[g0.value,g1.out];
+  ok(Number(g0.value)===10&&g1.out==='55000:ITEM_PROFILE_SUSPENDED'&&!g1.changed['inv.movement'],'the profile of the movement\'s date decides, not the one of now');
+  o.infinite=[];for(const when of ['infinity','-infinity']){const x=await nw(()=>occ().then(oc=>admin`SELECT api._post_stock_movement(${A.T}::uuid,${oc}::uuid,'m1',${POLICY}::uuid,${when}::text::timestamptz,${admin.json(rq('RECEIPT',I.egg,L1,'1','10'))}::jsonb,NULL::uuid)`));
+    o.infinite.push(x.out);ok(x.out==='23514:stock_request_invalid'&&!x.changed['inv.movement'],when+': 23514, nothing written');}
 });
 
 await finish('b04_ep_postgres');
