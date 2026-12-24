@@ -7,13 +7,15 @@
 --   * RegisterBankAccount (api.register_bank_account; the Master names no command that makes a bank account; its Center number is assigned by control).
 --     One row of pay.bank_account: legal entity, alias, currency, masked reference, ledger account. K-1 NONMONETARY SUPPORTED at birth, K-5 MANDATORY, authority
 --     at the ENTITY scope. No second person: it posts nothing and says nothing of where money goes; a change of an account does not exist.
---   * pay.bank_account loses its CHECK (false) and takes the ledger account: one bank account, one ledger account, and that one serves nothing else: no other
---     bank account, no account role (in either order), no supplier advance. A payment must credit the ledger account of its own bank account (foreign key).
+--   * pay.bank_account loses its CHECK (false) and takes the ledger account: one bank account, one ledger account, and that one is new to the
+--     books and gets no other use here: no journal line yet, no other bank account, no account role (in either order). That other writers of journals leave it
+--     alone (an opening may name any asset account) is not checked in r1. A payment must credit the ledger account of its own bank account (foreign key).
 --   * the pair BANK_PAYMENT_ADVICE / BANK_PAYMENT_INTENT on C/301 and C/299 (K-145 (6)), authority key RegisterBankPaymentEvidence, synthetic only.
 --
 -- The document, c261.bank-payment-advice.synthetic.r1: ONE UTF-8 JSON object, 1 byte .. 64 KiB, with exactly the members schema, label, bank_account_id,
 --   external_ref, amount, currency and actual_at and no member twice. What it says is compared with the payment when that is recorded (132).
--- The number of a real account is never stored: masked_reference holds at most four digits (23514 otherwise).
+-- No account number in the bank account's row: masked_reference and account_alias each hold at most four digits, in the command and in the table (23514). The free
+--   text of a document (label, source description) is not searched for one.
 -- Still HELD: a bank account in another currency than the legal entity's base; another ledger account for a bank account; closing one.
 -- Every other kind, pair, hold and message of C/301 and C/299 is the 124 text.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (124), checked by hash first. A later migration that replaces them too (E5 and
@@ -37,7 +39,8 @@ END $check$;
 -- ---------------------------------------------------------------- 1. the bank account and its ledger account
 ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted,
     ADD COLUMN ledger_account_id uuid NOT NULL,
-    ADD CONSTRAINT bank_account_reference_is_masked CHECK (char_length(masked_reference) <= 64 AND length(regexp_replace(masked_reference, '[^0-9]', '', 'g')) <= 4),
+    ADD CONSTRAINT bank_account_reference_is_masked CHECK (masked_reference COLLATE "C" ~ '^[A-Za-z0-9* .-]{1,64}$' AND account_alias COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'
+        AND length(regexp_replace(masked_reference, '[^0-9]', '', 'g')) <= 4 AND length(regexp_replace(account_alias, '[^0-9]', '', 'g')) <= 4),
     ADD CONSTRAINT bank_account_ledger_account_id_fkey FOREIGN KEY (tenant_id, ledger_account_id) REFERENCES fin.account(tenant_id, id) ON DELETE RESTRICT,
     ADD CONSTRAINT bank_account_own_ledger_account UNIQUE (tenant_id, ledger_account_id),
     ADD CONSTRAINT bank_account_with_ledger UNIQUE (tenant_id, id, ledger_account_id);
@@ -58,8 +61,7 @@ BEGIN
                       AND (a.currency IS NULL OR a.currency = NEW.currency)) THEN
         RAISE EXCEPTION 'bank_account_ledger_account_invalid' USING ERRCODE='23514'; END IF;
     IF EXISTS (SELECT FROM fin.account_role_assignment x WHERE x.tenant_id = NEW.tenant_id AND x.account_id = NEW.ledger_account_id)
-       OR EXISTS (SELECT FROM fin.journal_line l JOIN fin.open_item i ON i.tenant_id = l.tenant_id AND i.journal_line_id = l.id
-                   WHERE l.tenant_id = NEW.tenant_id AND l.account_id = NEW.ledger_account_id) THEN
+       OR EXISTS (SELECT FROM fin.journal_line l WHERE l.tenant_id = NEW.tenant_id AND l.account_id = NEW.ledger_account_id) THEN
         RAISE EXCEPTION 'bank_account_ledger_account_in_use' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
@@ -100,7 +102,8 @@ BEGIN
               AND (q->>'masked_reference') COLLATE "C" ~ '^[A-Za-z0-9* .-]{1,64}$';
     END IF;
     IF NOT coalesce(ok, false) THEN RAISE EXCEPTION 'bank_account_request_invalid' USING ERRCODE='23514'; END IF;
-    IF length(regexp_replace(q->>'masked_reference', '[^0-9]', '', 'g')) > 4 THEN RAISE EXCEPTION 'bank_account_reference_not_masked' USING ERRCODE='23514'; END IF;
+    IF length(regexp_replace(q->>'masked_reference', '[^0-9]', '', 'g')) > 4 OR length(regexp_replace(q->>'account_alias', '[^0-9]', '', 'g')) > 4 THEN
+        RAISE EXCEPTION 'bank_account_reference_not_masked' USING ERRCODE='23514'; END IF;
     IF sas.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterBankAccount acts only inside a live synthetic isolation context (H-20.3); re-entry Operational Activation'
             USING ERRCODE='55000'; END IF;

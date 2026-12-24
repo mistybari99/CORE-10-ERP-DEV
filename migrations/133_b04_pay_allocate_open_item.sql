@@ -22,6 +22,7 @@
 --     tenant's root too (K-157 (1)), because the approval of money sits there.
 --   * SECOND PERSON: always (056 route, MONETARY). Using the same amount again is another decision and needs another approval.
 --   * SAME supplier, legal entity, currency, business and shop. An advance of another shop is HELD: it would move money between shops (H-21.2 (a)).
+--   * NOT IN THE APPROVAL: which advances of the payment are used; a reversal in between can add one. Payment, supplier, bill and amount are fixed.
 --   * Never more than the advance still holds, nor than the bill still owes. DATED at the moment it is recorded.
 -- Lock order: request key, then the bill and the advances in id order (087's key).
 -- Still HELD: taking such a use back (it goes with ReverseTenderAllocation, C-263), refund of an advance (C-027, B06), receivables (B05).
@@ -79,6 +80,14 @@ BEGIN
            > (SELECT t.amount FROM pay.tender t WHERE t.tenant_id = k.tenant_id AND t.id = k.tender_id) THEN
             RAISE EXCEPTION 'open_item_allocation_exceeds_tender' USING ERRCODE='23514'; END IF;
     END LOOP;
+    -- what a bill gets from an advance is in the ledger too: the journal of the same occurrence and slot takes this amount off the bill's own account
+    IF EXISTS (SELECT FROM new_rows n JOIN pay.tender t ON t.tenant_id = n.tenant_id AND t.id = n.tender_id JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id
+                 JOIN fin.journal_line l ON l.tenant_id = i.tenant_id AND l.id = i.journal_line_id
+                WHERE n.original_allocation_id IS NULL AND n.occurrence_id <> t.occurrence_id AND l.credit_base > 0
+                  AND NOT EXISTS (SELECT FROM fin.journal j JOIN fin.journal_line d ON d.tenant_id = j.tenant_id AND d.journal_id = j.id
+                                   WHERE j.tenant_id = n.tenant_id AND j.occurrence_id = n.occurrence_id AND j.effect_slot = n.allocation_slot AND d.account_id = l.account_id
+                                     AND d.site_id = l.site_id AND d.debit_base = n.amount)) THEN
+        RAISE EXCEPTION 'open_item_allocation_without_journal' USING ERRCODE='23514'; END IF;
     RETURN NULL;
 END $$;
 
@@ -96,26 +105,30 @@ $$;
 CREATE FUNCTION api._advance_use_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); amt numeric := (p_q->>'amount')::numeric; tid uuid := (p_q->>'tender_id')::uuid; bill jsonb; t record; id uuid; pos jsonb;
-        lft numeric := amt; there numeric := 0; take numeric; uses jsonb := '[]'::jsonb; root uuid; rep int := 0; dg text;
+        lft numeric := amt; held uuid[]; there numeric := 0; take numeric; uses jsonb := '[]'::jsonb; root uuid; rep int := 0; dg text;
 BEGIN
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
-    -- the bill and every advance of the tender, in id order (the key of 087); a reversal that is not yet committed adds its advance for the next request
-    FOR id IN SELECT x.i FROM (SELECT a.open_item_id AS i FROM api._advance_items(p_tenant, tid) a UNION SELECT (p_q->>'open_item_id')::uuid) x ORDER BY x.i::text COLLATE "C" LOOP
+    -- the bill and every advance the tender has now, in id order (the key of 087). Only these are used: an advance that a reversal commits while this waits
+    -- is the youngest, was not locked here, and serves the next request
+    SELECT array_agg(x.i ORDER BY x.i::text COLLATE "C") INTO held FROM (SELECT a.open_item_id AS i FROM api._advance_items(p_tenant, tid) a UNION SELECT (p_q->>'open_item_id')::uuid) x;
+    FOREACH id IN ARRAY held LOOP
         PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item:'||p_tenant::text||':'||id::text, 0));
     END LOOP;
     bill := api._open_item_position(p_tenant, (p_q->>'open_item_id')::uuid);
     IF bill IS NULL THEN RAISE EXCEPTION 'allocate_open_item_unknown' USING ERRCODE='23503'; END IF;
     IF bill->>'side' IS DISTINCT FROM 'PAYABLE' THEN
         RAISE EXCEPTION 'HELD: ALLOCATION_SIDE_HELD: only a supplier''s bill takes an advance in r1; re-entry the receivable producer (B05)' USING ERRCODE='55000'; END IF;
-    SELECT x.id, x.party_id, x.currency INTO t FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.id = tid;
+    -- a payment of another legal entity is answered like one that does not exist
+    SELECT x.id, x.party_id, x.currency INTO t FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.id = tid
+       AND EXISTS (SELECT FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.occurrence_id = x.occurrence_id AND j.entity_id = (bill->>'entity_id')::uuid);
     IF NOT FOUND THEN RAISE EXCEPTION 'allocate_open_item_tender_unknown' USING ERRCODE='23503'; END IF;
     IF t.party_id IS DISTINCT FROM (bill->>'party_id')::uuid THEN RAISE EXCEPTION 'allocate_open_item_party_mismatch' USING ERRCODE='23514'; END IF;
     IF p_q->>'currency' <> bill->>'currency' OR p_q->>'currency' <> t.currency THEN RAISE EXCEPTION 'allocate_open_item_currency_mismatch' USING ERRCODE='23514'; END IF;
     IF (p_q->>'amount') COLLATE "C" !~ '^[0-9]{1,18}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'allocate_open_item_amount_not_enforceable' USING ERRCODE='23514'; END IF;
     IF amt > (bill->>'outstanding')::numeric THEN RAISE EXCEPTION 'allocate_open_item_above_bill' USING ERRCODE='23514'; END IF;
-    FOR id IN SELECT a.open_item_id FROM api._advance_items(p_tenant, tid) a ORDER BY a.posted_at, a.open_item_id LOOP
+    FOR id IN SELECT a.open_item_id FROM api._advance_items(p_tenant, tid) a WHERE a.open_item_id = ANY (held) ORDER BY a.posted_at, a.open_item_id LOOP
         pos := api._open_item_position(p_tenant, id);
-        CONTINUE WHEN (pos->>'outstanding')::numeric = 0 OR pos->>'entity_id' <> bill->>'entity_id';
+        CONTINUE WHEN (pos->>'outstanding')::numeric = 0;
         IF pos->>'business_id' <> bill->>'business_id' OR pos->>'site_id' <> bill->>'site_id' THEN there := there + (pos->>'outstanding')::numeric; CONTINUE; END IF;
         take := least(lft, (pos->>'outstanding')::numeric);
         IF take > 0 THEN

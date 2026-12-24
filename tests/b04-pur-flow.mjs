@@ -129,6 +129,7 @@ export const purchaseWorld=async(H,A,B)=>{
   // a posted bill of one order received at one shop: its payable
   W.payable=async(o={},who='clerk')=>{const d=await W.delivered(o),v=await W.match(who,A,d.bill());return (await W.projection(v)).open_item_ids[0];};
   W.position=(X,id)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${X.T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT api._open_item_position(${X.T}::uuid,${id}::uuid) r`)[0].r;});
+  W.whileSuspended=async(X,f)=>{const set=s=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state=${s} WHERE id=${X.T}`;});await set('SUSPENDED');try{return await f();}finally{await set('ACTIVE');}};
   W.projection=async v=>(await admin`SELECT result_projection p FROM ops.command_receipt WHERE id=${v.command_receipt_id}`)[0].p;
   W.balance=async acc=>(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${acc}`)[0].b;
   return W;

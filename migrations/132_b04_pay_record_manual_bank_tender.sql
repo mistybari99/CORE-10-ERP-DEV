@@ -22,9 +22,12 @@
 --     amount, date, reference, document, bills and what each gets. The person who records holds the grant at the root too (K-157 (1)).
 --   * DOCUMENT: one BANK_PAYMENT_ADVICE (131) registered at that legal entity. Its bank account, reference, amount, currency and time must equal the payment's.
 --   * ADVANCE: it belongs to the business and shop of the bills paid. When they are of several shops nobody has said whose it is: HELD.
+--   * BEFORE THE BILL: a bill is in the books from the moment it is entered (129). When the bank paid earlier, the payment is HELD: until payments on account
+--     exist (K-161 (1)) it cannot be recorded against that bill, and the books of the bank stay behind the bank by it.
+--   * NOT IN THE APPROVAL, because it follows from the request and the settings at the payment's date: the advance account, its business and shop.
 --   * Bills, dates, over-payment, currency, one tender for each bank reference: judged by 128, with its own refusals.
 -- Lock order: request key, account roles (shared), 'pay.bank_account', 'pay.ledger_account' in id order, the bills in id order (128).
--- Still HELD: INFLOW (B05), a payment without a bill, another currency, refund of an advance.
+-- Still HELD: INFLOW (B05), a payment without a bill or before it, another currency, refund of an advance.
 -- K-3: replaces api.record_manual_bank_tender (092), checked by hash first.
 -- Renumbering: the file name and the '132' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
 
@@ -64,13 +67,22 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'supplier_payment_bank_account_unknown' USING ERRCODE='23503'; END IF;
     -- the bank's document, registered at this legal entity, says the same payment
     SELECT convert_from(a.object_bytes, 'UTF8')::jsonb INTO doc FROM ops.artifact_provenance p JOIN ops.evidence_artifact a ON a.tenant_id = p.tenant_id AND a.id = p.artifact_id
-     WHERE p.tenant_id = p_tenant AND p.artifact_id = (t->>'evidence_id')::uuid AND p.kind = 'BANK_PAYMENT_ADVICE' AND p.scope_id = api._entity_scope(p_tenant, ba.entity_id);
+     WHERE p.tenant_id = p_tenant AND p.artifact_id = (t->>'evidence_id')::uuid AND p.kind = 'BANK_PAYMENT_ADVICE'
+       AND EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id = p_tenant AND r.id = p.scope_id AND r.scope_kind = 'ENTITY' AND r.entity_id = ba.entity_id);
     IF NOT FOUND THEN RAISE EXCEPTION 'supplier_payment_evidence_unknown' USING ERRCODE='23503'; END IF;
     doc := api._bank_tender_request((doc - 'schema' - 'label') || jsonb_build_object('party_id', t->'party_id', 'evidence_id', t->'evidence_id', 'direction', t->'direction'));
     SELECT string_agg(e.key, ',' ORDER BY e.key) INTO k FROM jsonb_each(t) e WHERE doc->e.key IS DISTINCT FROM e.value;
     IF k IS NOT NULL THEN RAISE EXCEPTION 'supplier_payment_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
     IF (t->>'amount') COLLATE "C" !~ '^[0-9]{1,18}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'supplier_payment_amount_not_enforceable' USING ERRCODE='23514'; END IF;
 
+    -- a bill of another legal entity is answered like one that does not exist: the grant of this command says nothing about that entity
+    IF EXISTS (SELECT FROM jsonb_array_elements(al) e JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid WHERE i.entity_id <> ba.entity_id) THEN
+        RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503'; END IF;
+    IF EXISTS (SELECT FROM jsonb_array_elements(al) e JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid
+                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = i.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
+                WHERE i.party_id = (t->>'party_id')::uuid AND l.credit_base > 0 AND j.posted_at > paid_at) THEN
+        RAISE EXCEPTION 'HELD: PAYMENT_BEFORE_BILL_HELD: the bank paid before this bill was entered; re-entry a payment on account for a named shop, used for the bill afterwards (C-202)'
+            USING ERRCODE='55000'; END IF;
     b := jsonb_build_object('bank_ledger_account_id', ba.ledger_account_id);
     SELECT (t->>'amount')::numeric - coalesce(sum((e->>'amount')::numeric), 0) INTO rest FROM jsonb_array_elements(al) e;
     IF rest > 0 AND al <> '[]'::jsonb AND t->>'direction' = 'OUTFLOW' THEN

@@ -344,7 +344,7 @@ const simple=async({item=I.nails,qty='10',price='60',loc=MAIN.loc,posted=true}={
 await admin.unsafe(BANKS?`ALTER TABLE pay.tender DROP CONSTRAINT tender_credits_its_bank; ALTER TABLE pay.bank_account ALTER COLUMN ledger_account_id DROP NOT NULL; DROP TRIGGER guard_b04_producer ON pay.bank_account`:'ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted');
 ctx.BK=await account(A.T,EA,'1000');ctx.ADV=await account(A.T,EA,'1500');ctx.BK2=await account(A.T,EA2,'1000');ctx.ADV2=await account(A.T,EA2,'1500');ctx.BKB=await account(B.T,EB,'1000');
 const bank=async(X,E,cur='XTS',state='ACTIVE')=>{const id=uuid();await admin`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state)
-  VALUES (${id},${X.T},${E},${'bank-'+id.slice(0,8)},${cur},'****0001',${state})`;return id;};
+  VALUES (${id},${X.T},${E},${'bank-'+id.replace(/[^a-f0-9]/g,'').replace(/[0-9]/g,d=>'ghijklmnop'[d])},${cur},'****0001',${state})`;return id;};
 const evidence=async X=>(await seedEvidence(X.T,X.R,X.vf,{key:'bank-'+uuid().slice(0,8),body:JSON.stringify({synthetic_bank_statement_line:uuid()})})).artifact;
 const BANK=await bank(A,EA),BANK2=await bank(A,EA2),BANK_XTT=await bank(A,EA,'XTT'),BANK_OFF=await bank(A,EA,'XTS','CLOSED'),BANKB=await bank(B,EB),EV=await evidence(A),EVB=await evidence(B);
 const tender=(o={})=>tenderReq({bank_account_id:BANK,party_id:MILLS,evidence_id:EV,...o});

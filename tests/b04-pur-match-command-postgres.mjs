@@ -223,6 +223,7 @@ await test('PMC-12',async(o,ok)=>{
   for(const [k,q] of [['update',"UPDATE pur.invoice_match_resolution SET reason='x'"],['delete','DELETE FROM pur.invoice_match_resolution']]){const r=await refusal(()=>admin.unsafe(q));o[k]=r;ok(r!=='OK','append-only, also for the owner: '+k);}
   o.app=await refusal(()=>w`SELECT count(*) FROM pur.invoice_match_resolution`);ok(o.app.startsWith('42501:'),'the application cannot read the table');
   // a bill the command did not enter keeps no request
+  const sd=await F.delivered();await F.whileSuspended(A,async()=>{for(const [k,f] of [['a bill',()=>match(sd.bill())],['a release',()=>resolve('chief',A,release(c.held,[c.first]))]]){const x=await nw(f);o['suspended: '+k]=x.out;ok(x.out==='55000:HELD: tenant not ACTIVE'&&empty(x.changed),k+' in a suspended workspace: held | '+x.out);}});
   const m=await refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE ops.command_receipt SET action_key='Other' WHERE occurrence_id=${await occOf(c.held)}`;await tx`SET LOCAL session_replication_role=origin`;
     await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SET LOCAL ROLE c10_definer`;const [x]=await tx`SELECT c.result_projection->'request' r FROM pur.invoice_match m LEFT JOIN ops.command_receipt c ON c.occurrence_id=m.occurrence_id AND c.action_key='MatchSupplierInvoice' WHERE m.id=${c.held}`;throw new Error(x.r===null?'none':'kept');}));ok(m==='none','without its command receipt a bill has no request to release');
 });
