@@ -1,4 +1,4 @@
--- 138 (PROVISIONAL number, set on #113; lane L4). The reads behind the four commands of C10-ENGINE's E5 and E6 (135 to 137): IssueStock, RecordDisposition,
+-- Lane L4; the number is final only when the train is composed. The reads behind the four commands of C10-ENGINE's E5 and E6 (139 to 141): IssueStock, RecordDisposition,
 -- RecordCount, ApproveCountAdjustment (Center K-152, proposed and not ruled yet: this file follows the engine and changes with the ruling).
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_stock_places: the sheets no command has used, the places, and at one place the stock accounts with their item and the units a quantity
@@ -14,12 +14,12 @@
 DO $check$ BEGIN
     IF to_regprocedure('api._disposition_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._count_adjustment_plan(uuid,jsonb)') IS NULL
        OR to_regprocedure('api._approved_ceiling(uuid,uuid,text,uuid,text,text)') IS NULL OR to_regprocedure('api._stock_pool_totals(uuid,uuid,uuid,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '138 requires 135, 136 and 137' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'the issue, waste and count reads require the stock sheet, issue and count engines (139 to 141)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
         IS DISTINCT FROM '56e626044fbf00fa8c95aa0905b1617a1752d26845f5882a54b4bf8e3cd15d18'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)'::regprocedure)
         IS DISTINCT FROM 'fea1999b5eeafae8727bec3ca07ce550681b58380f7618cc43fbf26138ae4a5a' THEN
-        RAISE EXCEPTION '138 base differs from the reviewed 134 body of api.ui_b04_effect_basis or api.ui_stock_documents' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'the base differs from the reviewed 134 body of api.ui_b04_effect_basis or api.ui_stock_documents' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
@@ -227,7 +227,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- what the pools of many items hold, in one pass (private; it writes nothing)
--- The same sums as the engine's api._stock_pool_totals (137), which asks for one item at a time: a page of 200 or a count of 1,000 lines needs one pass.
+-- The same sums as the engine's api._stock_pool_totals (141), which asks for one item at a time: a page of 200 or a count of 1,000 lines needs one pass.
 CREATE FUNCTION api._ui_pool_totals(p_tenant uuid, p_entity uuid, p_business uuid, p_site uuid, p_items uuid[]) RETURNS TABLE (item_id uuid, qty numeric, value numeric)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
     WITH want AS MATERIALIZED (SELECT i AS item_id, api._stock_pool_site(p_tenant, p_business, i, p_site) AS site_id FROM (SELECT DISTINCT x AS i FROM unnest(p_items) x) d),
