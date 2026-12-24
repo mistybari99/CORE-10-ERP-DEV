@@ -261,6 +261,13 @@ await test('EI-07',async(o,ok)=>{
   x=await fresh({actual_at:iso(60_000)});o.future=x.out;ok(x.out==='23514:issue_date_in_future','never in the future');
   x=await fresh({actual_at:iso(-DAY)});o.before_site=x.out;ok(x.out==='23514:stock_site_not_active','a day on which the shop did not exist');
   x=await fresh({actual_at:iso(-300_000)});o.before_role=x.out;ok(x.out.startsWith('55000:HELD: ACCOUNT_ROLE_UNASSIGNED: COST_OF_GOODS'),'a day on which the account had no role: HELD, never a guess');
+  const tamper=async f=>{const q=await Q([L(I.salt,'0.1')]);let r;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx);await tx`SET LOCAL session_replication_role=origin`;
+    r=await refusal(()=>tx.savepoint(z=>z`SELECT api._stock_sheet_place(${A.T}::uuid,${q.evidence_id}::uuid,'ISSUE',${LA}::uuid,${q.actual_at}::timestamptz,clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});return r;};
+  o.untouched=await tamper(async()=>{});ok(o.untouched==='OK','the place as it is');
+  o.paused_since=await tamper(tx=>tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
+      VALUES (${uuid()},${A.T},${SA.id},1,'PAUSE',clock_timestamp(),'synthetic',${uuid()},${P.owner},${uuid()},clock_timestamp(),${'p-'+uuid().slice(0,8)},${'0'.repeat(64)})`);ok(o.paused_since==='23514:stock_site_not_active','the shop was open that day and is paused now');
+  o.business_left=await tamper(tx=>tx`UPDATE org.business_entity SET valid_to=now()-interval '1 hour' WHERE tenant_id=${A.T} AND business_id=${BA.id}`);ok(o.business_left==='23514:stock_business_not_of_entity','the business had left the legal entity by that day');
+  o.place_later=await tamper(tx=>tx`UPDATE org.location SET effective_from=clock_timestamp() WHERE id=${LA}`);ok(o.place_later==='23503:stock_location_unknown','a place that came later than that day');
   {const q=IQ([L(I.flour,1)],{location_id:LX,purpose_ref:SX.id,evidence_id:await sheet('ISSUE',{s:SX})});x=await nw(()=>issue('head',A,q));o.x_role=x.out;ok(x.out.startsWith('55000:HELD: ACCOUNT_ROLE_UNASSIGNED: COST_OF_GOODS'),'an entity without the account: HELD');}
   {const q=IQ([{...L(IB,1),uom_id:UB}],{location_id:LB,purpose_ref:SB.id,evidence_id:await sheet('ISSUE',{who:'other',X:B,s:SB})});x=await nw(()=>issue('other',B,q));o.no_policy=x.out;ok(x.out.startsWith('55000:HELD: ISSUE_POLICY_HELD')&&effect(x.changed)===NONE,'a tenant without a policy for IssueStock: HELD');}
 });
@@ -364,6 +371,10 @@ await test('EI-13',async(o,ok)=>{
   const left=Number(await at(I.rice)),most=String(left-10),qa=await Q([L(I.rice,most)]),qb=await Q([L(I.rice,most)]),t2=(await gate(I.rice,[()=>issue('shop',A,qa),()=>issue('clerk',A,qb)])).map(t=>t.result_id?'OK':t).sort();o.two_people=t2;ok(t2.join()==='23514:stock_negative_not_allowed,OK'&&await at(I.rice)==='10','two people take more than half at once: one is issued, the other refused');
   const same=await sheet('ISSUE',{who:'shop'}),t3=(await gate(I.rice,[()=>issue('shop',A,IQ([L(I.rice,1)],{evidence_id:same})),()=>issue('clerk',A,IQ([L(I.rice,2)],{evidence_id:same}))])).map(t=>t.result_id?'OK':t).sort();o.one_sheet=t3;ok(t3.join()==='23505:stock_sheet_already_used,OK','one sheet used twice at once: one issue');
   const dq=await D(I.rice,1);await allow(dq,'500');const t4=(await gate(I.rice,[()=>waste('head',A,dq),()=>waste('clerk',A,dq)])).map(t=>t.result_id?'OK':t).sort();o.one_waste=t4;ok(t4.join()==='23505:stock_sheet_already_used,OK','one approved waste posted twice at once: once');
+  const qe=await Q([L(I.sugar,'0.1'),L(I.rice,'0.1')]);
+  // the settings of every item are held before any stock: whoever changes a setting never waits for someone who waits for them
+  {const s=session(),z=session();let f,free;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`mdm.business_item_profile:${A.T}:${BA.id}:`+[I.sugar,I.rice].sort()[1]},0))`;f=value(()=>issue('shop',A,qe));await sleep(1200);
+    free=await z.begin(async t=>(await t`SELECT pg_try_advisory_xact_lock(hashtextextended(${`inv.pool:${A.T}:${EA.E}:${BA.id}:`+[I.sugar,I.rice].sort()[0]+':'+SA.id},0)) l`)[0].l);});await s.end();await z.end();o.settings_first=[free,(await f).result_id?'OK':await f];ok(o.settings_first.join()==='true,OK','while one item\'s setting is being changed, no stock is locked yet; then it goes through');}
   const qs=[];for(let i=0;i<8;i++)qs.push(await Q(i%2?[L(I.salt,'0.1'),L(I.sugar,'0.1')]:[L(I.sugar,'0.1'),L(I.salt,'0.1')]));const t5=await Promise.all(qs.map((z,i)=>value(()=>issue(i%3?'shop':'clerk',A,z))));o.crossing=t5.map(t=>t.result_id?'OK':t);ok(t5.every(t=>t.result_id),'eight issues of the same goods in crossing order: no deadlock, all recorded');
 });
 
