@@ -45,6 +45,7 @@
 // Usage: node tests/b04-eng-opening-postgres.mjs local <unix-socket-dir> <database>
 import {createHash} from 'node:crypto';
 import postgres from 'postgres';
+import {readdirSync,readFileSync} from 'node:fs';
 import {harness,uuid,refusal,fmt,one,DAY,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
 
@@ -90,10 +91,14 @@ await test('EO-01',async(o,ok)=>{
   o.guard=(await admin`SELECT tgenabled::text e FROM pg_trigger WHERE tgrelid='iam.grantable_action'::regclass AND tgname='preserve_grantable_action'`)[0]?.e;
   ok(o.guard==='O','the registry guard is enabled after the promotion');
   o.plain=await refusal(()=>admin`UPDATE iam.grantable_action SET state='HELD' WHERE action_key='ApproveOpening'`);ok(o.plain!=='OK','a plain UPDATE of the registry is still refused');
+  // the holds of other cards (open items, movement reversals) are lifted by their own migrations, so they are not pinned here (C10-REVIEW on #415);
+  // what this card answers for: its own migration lifts none, the tables it posts to are open, and lots stay held
+  const own=readdirSync(new URL('../migrations/',import.meta.url)).filter(f=>f.endsWith('_b04_eng_opening_posting.sql'));
+  const code=own.map(f=>readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8')).join('\n').replace(/^\s*--.*$/gm,'');o.lifts=code.match(/\b(ALTER\s+TABLE|DROP\s+\w+)/gi);
+  ok(own.length===1&&code.includes('_opening_posting_plan')&&o.lifts===null,'the migration of this card changes no table and drops nothing: no hold is lifted by it');
   o.holds=(await admin`SELECT c.conrelid::regclass::text||'.'||c.conname t FROM pg_constraint c WHERE pg_get_constraintdef(c.oid)='CHECK (false)' AND c.conrelid::regclass::text IN
-      ('inv.stock_account','inv.movement','fin.cost_layer','fin.journal','fin.journal_line','fin.open_item','inv.stock_lot','inv.movement_reversal','mdm.opening_batch','mdm.import_row') ORDER BY 1`).map(r=>r.t);
-  ok(JSON.stringify(o.holds)===JSON.stringify(['fin.open_item.open_item_unadmitted','inv.stock_lot.stock_lot_unadmitted']),
-    'open items and lots stay physically held; the hold of movement reversals was lifted by 121 ('+o.holds.join(',')+')');
+      ('inv.stock_account','inv.movement','fin.cost_layer','fin.journal','fin.journal_line','inv.stock_lot','mdm.opening_batch','mdm.import_row') ORDER BY 1`).map(r=>r.t);
+  ok(JSON.stringify(o.holds)===JSON.stringify(['inv.stock_lot.stock_lot_unadmitted']),'the tables an opening writes are open; lots stay physically held ('+o.holds.join(',')+')');
   o.staging=(await admin`SELECT c.relname t, has_table_privilege('c10_definer',c.oid,'UPDATE') u, has_table_privilege('c10_definer',c.oid,'DELETE') d
     FROM pg_class c WHERE c.oid IN ('mdm.opening_batch'::regclass,'mdm.import_row'::regclass) ORDER BY 1`);
   ok(o.staging.every(x=>!x.u&&!x.d),'the staged batch and its rows stay append-only for the definer');
