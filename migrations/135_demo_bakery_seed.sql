@@ -4,7 +4,7 @@
 -- What it writes, only into the demo workspace made by deploy/supabase/preview/bootstrap-owner.sql (sas.tenant.setup_key 'demo-preview-owner'):
 --   one legal entity (BDT), one bakery business, two sites with one store each, units kg and pc (kept if they are there), the fiscal year that
 --   contains today, ten accounts, nine account roles (K-149), ten items with their business profile (K-133), one supplier.
--- Everything is fictitious. No stock, no journal, no order, no money: those come only from the real commands (tests/flow-slice1.test.mjs).
+-- Everything is fictitious. No stock, no journal, no order, no money: those come only from the real commands (tests/app-demo-slice1.test.mjs).
 --
 -- Where it does nothing (a NOTICE, no row, no refusal): a database without the live synthetic marker, or without the demo workspace. So the
 -- chain on a clean database, CI and a production-shaped database get no row from it. Synthetic is never promoted (H-20.3).
@@ -24,7 +24,7 @@
 -- NOT here: the valuation method definition (family method_version_ref). Its guard (085) asks for a request that another person reviewed, and
 -- a migration must not invent that review. Until it is registered, opening and receipt answer HELD: OPENING_METHOD_NOT_REGISTERED /
 -- RECEIPT_METHOD_HELD. The way to register it is put to control in K_Corrections.
--- Tests: tests/flow-demo-seed.test.mjs.
+-- Tests: tests/app-demo-seed.test.mjs.
 
 DO $check$ BEGIN
     IF to_regclass('fin.account_role_assignment') IS NULL OR to_regclass('mdm.business_item_profile') IS NULL

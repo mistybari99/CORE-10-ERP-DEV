@@ -1,7 +1,7 @@
 // Slice 1 on the demo bakery, end to end through the public route (Center H-21.32 (3), H-21.33 (7)); run after every release:
 //   opening stock -> purchase order -> goods receipt -> supplier bill -> payment -> stock, ledger, trial balance, what is owed.
 // Everything a person does goes through createWorkspaceConsoleRoute with a signed token, on the demo workspace as Protected DEV has it
-// (tests/flow-lib.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo seed through the protected batch). Six different people:
+// (tests/app-demo-lib.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo seed through the protected batch). Six different people:
 // the Owner gives the grants; one stages the opening, another posts it; a buyer; a shop keeper of site 1; two reviewers.
 // A step the product does not do yet is asserted HELD, never skipped and never called passed. When it is wired this test fails there: then the
 // step is written for real and the checklist on #112 changes with it.
@@ -20,13 +20,13 @@ import {createApp} from '../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
-import {DEMO_KEY,demoWorkspace,moneyPolicies,withPostgres} from './flow-lib.mjs';
+import {DEMO_KEY,demoWorkspace,moneyPolicies,withPostgres} from './app-demo-lib.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
 const STEPS={opening_without_method:'HELD',opening:'DONE',order:'DONE',receipt:'DONE',bill:'HELD',payment:'HELD',stock:'DONE',ledger:'DONE',trial_balance:'DONE',owed:'EMPTY'};
 if (process.argv.length===2) {
   test('Slice 1 on the demo bakery: opening, order, receipt, stock and ledger agree; bill and payment are still HELD',()=>{
-    assert.deepEqual(withPostgres('tests/flow-slice1.test.mjs',[]),STEPS);
+    assert.deepEqual(withPostgres('tests/app-demo-slice1.test.mjs',[]),STEPS);
   });
 } else await exercise(process.argv[2]);
 

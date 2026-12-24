@@ -1,4 +1,4 @@
-// The demo seed (migrations/NNN_demo_bakery_seed.sql) through the protected batch, on the hosted shape (tests/flow-lib.mjs). Checked here:
+// The demo seed (migrations/NNN_demo_bakery_seed.sql) through the protected batch, on the hosted shape (tests/app-demo-lib.mjs). Checked here:
 //   * a clean database, and a database that is armed but has no demo workspace: the batch applies and the seed writes nothing but its ledger row;
 //   * the demo workspace: exactly the bakery below, nothing else (no stock, no journal, no order, no money, no method definition);
 //   * nothing usable stays: every grant of the seed principal is revoked, no helper function is left, c10_definer is ADMIN only again;
@@ -8,11 +8,11 @@
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import test from 'node:test';
-import {demoWorkspace,withPostgres,BATCH,DEMO_KEY,SEED_NUMBER} from './flow-lib.mjs';
+import {demoWorkspace,withPostgres,BATCH,DEMO_KEY,SEED_NUMBER} from './app-demo-lib.mjs';
 
 if (process.argv.length===2) {
   test('The demo bakery is written once, through the protected batch, and only into the demo workspace',()=>{
-    assert.deepEqual(withPostgres('tests/flow-demo-seed.test.mjs',[],['flow','bare','armed']),{seed:'pass'});
+    assert.deepEqual(withPostgres('tests/app-demo-seed.test.mjs',[],['flow','bare','armed']),{seed:'pass'});
   });
 } else await exercise(process.argv[2]);
 
