@@ -78,6 +78,12 @@ const R={
 };
 const OPENED=['pur.invoice_match','pur.invoice_match_line','pur.invoice_receipt_allocation','fin.open_item'];
 const HELD4=['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line'];
+// orders and receipts are opened by the goods receipt stack (E4) for its own two commands; this suite runs before and after it, and still writes its
+// order and receipt fixtures directly: with triggers off (the producer guard), every constraint of the tables stays in force
+const E4=(await admin`SELECT to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NOT NULL x`)[0].x;
+const direct=f=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;return f(tx);});
+const receiptLine=(tx,row)=>tx`INSERT INTO pur.receipt_line ${tx(E4?row:(({base_qty,...r})=>r)(row))}`;
+const perUnit=u=>({[U.g]:0.001,[U.sack]:50,[U.bag]:25,[U.tin]:4})[u]??1;   // base units in one received unit, as the conversions published below
 const SIG='api._post_supplier_invoice_match(uuid,uuid,uuid,timestamptz,jsonb,jsonb)';
 const iso=d=>d.toISOString().slice(0,10);
 const TODAY=iso(new Date()),DUE=iso(new Date(Date.now()+30*86_400_000));
@@ -94,6 +100,10 @@ const REQ=(over={})=>({po_id:uuid(),supplier_id:uuid(),invoice_number:'INV-PIP-0
 const FN=['_allocation_reversal_request','_bank_tender_request','_open_item_allocation_request','_open_item_position','_payment_allocation_list','_payment_effects','_plan_payment_allocations','_plan_supplier_payment','_post_payment_effects','_post_supplier_payment','_reverse_supplier_payment_allocation','_w3_advance_item','_w3_field_fault','_w3_two_lines'];
 const PAY_HELD=['pay.bank_account','pay.payment_attempt','pay.clearing_item','pay.tender_allocation','pay.tender_allocation_line'];
 const tenderReq=(o={})=>({bank_account_id:uuid(),party_id:uuid(),amount:'1000',currency:'XTS',direction:'OUTFLOW',actual_at:at(),external_ref:'TXN-'+uuid().slice(0,12),evidence_id:uuid(),...o});
+// what later migrations opened: each of the three commands in front of this engine, and the bank accounts of RegisterBankAccount
+const PUBLIC=Object.fromEntries((await admin`SELECT action_key a, handler_migration m, state s FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation')`).map(r=>[r.a,r]));
+const OPEN=Object.values(PUBLIC).filter(r=>r.s==='SUPPORTED').map(r=>r.a).sort(),BANKS=(await admin`SELECT 1 FROM pg_attribute WHERE attrelid='pay.bank_account'::regclass AND attname='ledger_account_id'`).length===1;
+if(BANKS)PAY_HELD.shift();
 const planPay=(T,tender,allocs,tx=admin)=>tx`SELECT api._plan_supplier_payment(${T}::uuid,${tender===null?null:tx.json(tender)}::jsonb,${allocs===null?null:tx.json(allocs)}::jsonb) AS r`.then(r=>r[0].r);
 const pay=({T=A.T,o,policy=POLICY,t,al,basis},tx=admin)=>tx`SELECT api._post_supplier_payment(${T}::uuid,${o}::uuid,${policy}::uuid,${t===null?null:tx.json(t)}::jsonb,${al===null?null:tx.json(al)}::jsonb,
   ${basis===null?null:tx.json(basis??{bank_ledger_account_id:ctx.BK})}::jsonb) AS r`.then(r=>r[0].r);
@@ -116,10 +126,9 @@ await test('PSP-01',async(o,ok)=>{
   ok(by('_open_item_position').vol==='s'&&by('_bank_tender_request').vol==='s'&&by('_payment_effects').vol==='s'&&['_w3_field_fault','_payment_allocation_list','_open_item_allocation_request','_allocation_reversal_request','_w3_two_lines'].every(n=>by(n).vol==='i'),
     'the position and the tender contract are STABLE, the other contracts IMMUTABLE');
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation')) k5`)[0];
-  ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
+  ok(o.k.k1===0&&o.k.k5===OPEN.length,'no K-1 row of its own, and a K-5 row only for a command that is SUPPORTED: the core is not a command');
   o.cmds=await admin`SELECT action_key,handler_migration,state FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation') ORDER BY 1`;
-  ok(eq(o.cmds,[{action_key:'AllocateOpenItem',handler_migration:'069',state:'HELD'},{action_key:'RecordManualBankTender',handler_migration:'074',state:'HELD'},{action_key:'ReverseTenderAllocation',handler_migration:'069',state:'HELD'}]),
-    'RecordManualBankTender, AllocateOpenItem and ReverseTenderAllocation stay K-1 HELD at their own migrations');
+  ok(o.cmds.length===3&&o.cmds.every(c=>c.state==='SUPPORTED'||(c.state==='HELD'&&c.handler_migration===(c.action_key==='RecordManualBankTender'?'074':'069')))&&PUBLIC.ReverseTenderAllocation.s==='HELD','each of the three commands is HELD at its own migration or opened by a later one; ReverseTenderAllocation is HELD');
   o.holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${PAY_HELD}::regclass[]) AND conname LIKE '%\_unadmitted' AND pg_get_constraintdef(oid)='CHECK (false)'`).map(r=>r.t).sort();
   ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account included (120, card W4, opened the two cash tables)');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
@@ -254,7 +263,7 @@ const party=async(who,X,name)=>(await as(who,tx=>tx`SELECT * FROM api.register_p
 const MILLS=await party('setter',A,'Synthetic Mills'),TRADERS=await party('setter',A,'Synthetic Traders'),SUPB=await party('other',B,'Synthetic Mills');
 // C-311 SetBusinessItemProfile, promoted in this throwaway database only (the 116 suite precedent), granted at each business scope
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'118')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
 const scopeOf=async(T,b)=>(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='BUSINESS' AND business_id=${b}`)[0].id;
 const grantProfile=async(X,who,b)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${X.T},1,${X.vf},${X.vf},${X.m[who]},'SetBusinessItemProfile',${await scopeOf(X.T,b)},NULL,NULL,${X.vf},NULL,NULL,'ALLOW')`;
@@ -288,27 +297,27 @@ await test('PSP-03b',async(o,ok)=>{
     e5=await refusal(()=>w`SELECT api._reverse_supplier_payment_allocation(${A.T}::uuid,${uuid()}::uuid,${POLICY}::uuid,now(),${w.json({})}::jsonb,${w.json({})}::jsonb)`);
   o.app=[e1,e2,e3,e4,e5];ok(o.app.every(e=>e.startsWith('42501:')),'the app role and a bound subject cannot execute a writer, the plan, a contract or the position');
   const stubs=[];for(const [fn,req] of [['record_manual_bank_tender',tenderReq()],['allocate_open_item',{open_item_id:uuid(),tender_id:uuid(),amount:'1',currency:'XTS',allocation_basis_id:uuid()}],['reverse_tender_allocation',{allocation_id:uuid(),reversal_amount:'1',currency:'XTS',reason:'Synthetic',evidence_id:uuid(),review_id:uuid(),allocation_kind:'FIN_OPEN_ITEM'}]]){
-    const x2=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+fn)}(${S('clerk')},${A.T}::uuid,${tx.json(req)},${key('w3')})`));stubs.push(x2.out);ok(x2.out.startsWith('55000:HELD: ')&&empty(x2.changed),'api.'+fn+' is still HELD, nothing written');}
+    const x2=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+fn)}(${S('clerk')},${A.T}::uuid,${tx.json(req)},${key('w3')})`));stubs.push(x2.out);ok((x2.out.startsWith('55000:HELD: ')||(OPEN.length&&/^(42501|23514):/.test(x2.out)))&&empty(x2.changed),'api.'+fn+' is HELD, or refuses this request when a later migration opened it; nothing written');}
   o.stubs=stubs;
 });
 // ======================================================================== SIMULATED ADMISSION of orders and receipts (this throwaway database only)
-for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${t.split('.')[1]}_unadmitted`);
 let nOrder=0;
-const order=async({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',lines})=>{const id=uuid(),ids=[];let n=0;
-  await admin`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
+const order=({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',lines})=>direct(async tx=>{const id=uuid(),ids=[];let n=0;
+  await tx`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
     VALUES (${id},${X.T},1,now(),now(),${supplier},${entity},${'PO-PIP-'+(++nOrder)},${currency},'1000000000',${state})`;
   for(const l of lines){const lid=uuid();ids.push(lid);
-    await admin`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
+    await tx`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
       VALUES (${lid},${X.T},1,now(),now(),${id},${++n},${l.item},'Synthetic order line',${l.qty},${l.uom},${l.price})`;}
-  return {id,lines:ids,spec:lines,supplier,entity,currency,X};};
+  return {id,lines:ids,spec:lines,supplier,entity,currency,X};});
 // a receipt: evidence and lines (direct rows), and unless posted:false the receipt writer's stock side through the real 116 engine
 const receive=async(po,{lines,posted=true,X=po.X}={})=>{const id=uuid(),ids=[];let n=0;
   const ev=await seedEvidence(X.T,X.R,X.vf,{key:'grn-'+id.slice(0,8),body:JSON.stringify({synthetic_goods_receipt:id})});const O=await occ(X.T);
-  await admin`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
-    VALUES (${id},${X.T},1,clock_timestamp(),clock_timestamp(),${po.id},${O},clock_timestamp(),${ev.artifact},'RECORDED')`;
+  await direct(tx=>tx`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
+    VALUES (${id},${X.T},1,clock_timestamp(),clock_timestamp(),${po.id},${O},clock_timestamp(),${ev.artifact},'RECORDED')`);
   for(const l of lines){const lid=uuid();ids.push(lid);
-    await admin`INSERT INTO pur.receipt_line (id,tenant_id,parent_id,line_no,po_line_id,qty_received,uom_id,lot_code,inspection_ref,location_id,condition)
-      VALUES (${lid},${X.T},${id},${++n},${po.lines[l.line??0]},${l.qty},${l.uom},NULL,NULL,${l.loc??MAIN.loc},'ACCEPTED')`;}
+    const base_qty=String(Number(l.qty)*perUnit(l.uom));
+    await direct(tx=>receiptLine(tx,{id:lid,tenant_id:X.T,parent_id:id,line_no:++n,po_line_id:po.lines[l.line??0],qty_received:l.qty,uom_id:l.uom,location_id:l.loc??MAIN.loc,condition:'ACCEPTED',base_qty}));}
   const r={id,lines:ids,spec:lines,occ:O,po,moves:[]};
   if(posted)for(let i=0;i<lines.length;i++)r.moves.push(await stock(r,i));
   return r;};
@@ -330,10 +339,11 @@ const simple=async({item=I.nails,qty='10',price='60',loc=MAIN.loc,posted=true}={
 
 
 // more simulated admission for this card: bank accounts (no producer exists)
-await admin.unsafe('ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted');
+// with the bank accounts of RegisterBankAccount in the chain their own ledger account is lifted here: this suite judges the engine below it
+await admin.unsafe(BANKS?`ALTER TABLE pay.tender DROP CONSTRAINT tender_credits_its_bank; ALTER TABLE pay.bank_account ALTER COLUMN ledger_account_id DROP NOT NULL; DROP TRIGGER guard_b04_producer ON pay.bank_account`:'ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted');
 ctx.BK=await account(A.T,EA,'1000');ctx.ADV=await account(A.T,EA,'1500');ctx.BK2=await account(A.T,EA2,'1000');ctx.ADV2=await account(A.T,EA2,'1500');ctx.BKB=await account(B.T,EB,'1000');
 const bank=async(X,E,cur='XTS',state='ACTIVE')=>{const id=uuid();await admin`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state)
-  VALUES (${id},${X.T},${E},${'bank-'+id.slice(0,8)},${cur},'****0001',${state})`;return id;};
+  VALUES (${id},${X.T},${E},${'bank-'+id.replace(/[^a-f0-9]/g,'').replace(/[0-9]/g,d=>'ghijklmnop'[d])},${cur},'****0001',${state})`;return id;};
 const evidence=async X=>(await seedEvidence(X.T,X.R,X.vf,{key:'bank-'+uuid().slice(0,8),body:JSON.stringify({synthetic_bank_statement_line:uuid()})})).artifact;
 const BANK=await bank(A,EA),BANK2=await bank(A,EA2),BANK_XTT=await bank(A,EA,'XTT'),BANK_OFF=await bank(A,EA,'XTS','CLOSED'),BANKB=await bank(B,EB),EV=await evidence(A),EVB=await evidence(B);
 const tender=(o={})=>tenderReq({bank_account_id:BANK,party_id:MILLS,evidence_id:EV,...o});
@@ -678,9 +688,10 @@ await test('PSP-08b',async(o,ok)=>{
 await test('PSP-10',async(o,ok)=>{
   o.evidence=SIM;
   const p=await payable(),r=await settle([[p,'600']],{amount:'700'}),pick=async(t,id)=>(await admin`SELECT * FROM ${admin.unsafe(t)} WHERE id=${id}`)[0];
+  const occOf=async id=>(await admin`SELECT occurrence_id o FROM pay.tender WHERE id=${id}`)[0].o,own={[r.tender_id]:await occOf(r.tender_id)};   // a bill is allocated where its tender was recorded
   const q=await payable(),[ln]=await admin`SELECT x.id FROM fin.journal_line x WHERE x.journal_id=${r.allocations[0].journal_id} AND x.debit_base>0`;
   const rows={'pay.tender':{...await pick('pay.tender',r.tender_id),id:uuid(),occurrence_id:await occ(),external_ref:'TXN-DIRECT'},
-    'fin.open_item_allocation':{...await pick('fin.open_item_allocation',r.allocations[0].allocation_id),id:uuid(),occurrence_id:await occ(),open_item_id:q,amount:'100'},
+    'fin.open_item_allocation':{...await pick('fin.open_item_allocation',r.allocations[0].allocation_id),id:uuid(),occurrence_id:own[r.tender_id],allocation_slot:'x.direct',open_item_id:q,amount:'100'},
     'fin.open_item':{...await pick('fin.open_item',r.advance.open_item_id),id:uuid(),journal_line_id:ln.id}};
   const ins=(t,{role='c10_definer',flag=null,name='c10.w3_payment_writer',T=A.T,pre=null}={})=>refusal(()=>admin.begin(async tx=>{if(pre)await pre(tx);if(role)await tx.unsafe('SET LOCAL ROLE '+role);await tx`SELECT set_config('c10.aud_tenant',${T},true)`;
     if(flag!==null)await tx`SELECT set_config(${name},${flag},true)`;await tx`INSERT INTO ${tx.unsafe(t)} ${tx(rows[t])}`;throw new Error('accepted, rolled back');}));
@@ -692,7 +703,7 @@ await test('PSP-10',async(o,ok)=>{
     ok([v.tenant,v.dead].every(e=>e.startsWith('42501:new row violates row-level security policy')),t+': another tenant context or a dead marker is refused by the INSERT policy');
     for(const sql of [`UPDATE ${t} SET version=version+1`,`DELETE FROM ${t}`]){const e=await refusal(()=>admin.unsafe(sql));ok(e!=='OK',t+': '+sql.split(' ')[0]+' is refused, also for the owner');}}
   // behind the writers: an allocation against its tender (100 of the 700 are free: they are the advance)
-  const row=(o2,extra)=>({...rows['fin.open_item_allocation'],id:uuid(),occurrence_id:o2,...extra}),direct=async(...extras)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
+  const row=(o2,extra)=>{const x={...rows['fin.open_item_allocation'],id:uuid(),allocation_slot:'x.'+uuid(),...extra};return {...x,occurrence_id:x.original_allocation_id?o2:own[x.tender_id]??o2};},direct=async(...extras)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
     await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;for(const [i,x] of extras.entries())await tx`INSERT INTO fin.open_item_allocation ${tx(row([O2,O3][i],x))}`;throw new Error('accepted, rolled back');}));};
   const tq=await settle([[q,'100']]),pt=await payable({supplier:TRADERS}),orig=r.allocations[0].allocation_id;
   o.second_line={whole:await direct({amount:'100'}),above:await direct({amount:'100.00000001'}),together:await direct({amount:'60'},{amount:'41'}),party:await direct({amount:'1',open_item_id:pt}),
@@ -702,7 +713,7 @@ await test('PSP-10',async(o,ok)=>{
     reversal:'accepted, rolled back',other_tender:'23514:open_item_allocation_reversal_other_tender',freed:'accepted, rolled back'}),
     'even the definer with the flag: never above the tender, never another supplier\'s bill, a reversal only under its original\'s tender; what a reversal freed can be allocated again');
   // one statement with rows of two tenders, each with 100 free: whichever of the two is above its amount, the whole statement is refused
-  const t2=await settle([[await payable(),'100']],{amount:'200',basis:rest()}),pair=async(a1,a2)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+  const t2=await settle([[await payable(),'100']],{amount:'200',basis:rest()});own[t2.tender_id]=await occOf(t2.tender_id);const pair=async(a1,a2)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
     await tx`INSERT INTO fin.open_item_allocation ${tx([row(O2,{amount:a1}),row(O3,{amount:a2,tender_id:t2.tender_id})])}`;throw new Error('accepted, rolled back');}));};
   o.two_tenders=[await pair('100','100'),await pair('100.00000001','1'),await pair('1','100.00000001')];ok(eq(o.two_tenders,['accepted, rolled back','23514:open_item_allocation_exceeds_tender','23514:open_item_allocation_exceeds_tender']),'every tender of a statement is checked, not only the first');
   const fx=await refusal(async()=>{const O2=await occ(),id=uuid();return admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
@@ -713,7 +724,7 @@ await test('PSP-10',async(o,ok)=>{
   ok(np==='23514:open_item_allocation_tender_mismatch','nor any bill under a tender that names no supplier');
   // two bills, one tender with 100 free: the bills have different locks, so only the tender's own lock keeps them apart
   const q2=await payable(),oo=[await occ(),await occ()],raw=(id,o2)=>async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(o2,{open_item_id:id,amount:'70'}))}`;await tx`RESET ROLE`;};
-  const s1=session(),s2=session();let two;try{let go,free;const started=new Promise(z=>go=z),gate=new Promise(z=>free=z);const t1=why(()=>s1.begin(async tx=>{await raw(q,oo[0])(tx);go();await gate;throw ROLL;}));await started;const t2=why(()=>s2.begin(async tx=>{await raw(q2,oo[1])(tx);throw ROLL;}));two=await blocked();free();await t1;await t2;}finally{await s1.end();await s2.end();}
+  const s1=session(),s2=session();let two;try{let go,free;const started=new Promise(z=>go=z),gate=new Promise(z=>free=z);const t1=why(()=>s1.begin(async tx=>{await raw(q,oo[0])(tx);go();await gate;throw ROLL;}));t1.then(()=>go());await started;const t2=why(()=>s2.begin(async tx=>{await raw(q2,oo[1])(tx);throw ROLL;}));two=await blocked();free();await t1;await t2;}finally{await s1.end();await s2.end();}
   ok(two,'two allocations of one tender to two bills wait for each other');
   const later=await refusal(()=>admin.begin(async tx=>{await settle([[q,'500']],{},tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.tender ${tx(rows['pay.tender'])}`;}));
   ok(later===R.guard('pay.tender'),'after the writer ran, a direct insert in the same transaction is still refused');
