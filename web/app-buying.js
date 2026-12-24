@@ -83,7 +83,9 @@ export function currentPurchaseSelection(body,site,goods,lines) {
 
 export function purchasePage(ctx) {
   const {el,t,info,num,ws,r,bar,place,catalog,marker,read,post,current,draw,chip,asOfRow,uuid,
-    displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
+    unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
+  // People typed these names. Show and store them exactly as the server sends them: Oil_5L and WH-1 are names, not codes.
+  const displayName=name=>typeof name==='string' && name.trim() ? name : t('ap.task');
   const key=[ws.tenant_id,ws.scope_id,r.business,r.site,r.op].join('/');
   const previous=cache.get(key);
   // Keep only this form's editable draft on re-entry. Picker and readback data
@@ -264,7 +266,7 @@ export function purchasePage(ctx) {
         const selected=state.goods.find(x=>x.item_id===id);
         line.item=id;
         line.unit=selected?.uom_id;
-        description.value=line.description=selected?displayName(selected.item_label):'';
+        description.value=line.description=selected?.item_label?.trim()?selected.item_label:'';
       });
     const qty=el('input',{id:prefix+'qty',type:'text',required:true,inputmode:'decimal',value:ctx.digits(line.qty??''),
       oninput:e=>{

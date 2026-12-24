@@ -270,6 +270,42 @@ def separate_drafts(open_page,info):
     page.close()
 
 
+def typed_names(open_page,info,server):
+    # Names people typed look like codes to a filter. The form must show them and store them letter for letter.
+    server.stdin.write('names\n')
+    server.stdin.flush()
+    names=json.loads(server.stdout.readline())
+    page=open_page('dual')
+    page.goto(info['origin']+'/#/o/buying/B15/'+info['tenant']+'/f/record_purchase_request_synthetic')
+    page.select_option('#site_id',value=info['site'])
+    for lang in ('EN','ENG_BNG','BN'):
+        page.select_option('#ap-form-language',lang)
+        for name,item in names.items():
+            expect(page.locator(f'#line-0-item option[value="{item}"]')).to_contain_text(name)
+    form=page.locator('.ap-purchase form')
+    page.fill('#reason','Synthetic names')
+    page.fill('#needed_at',(datetime.now(timezone.utc)+timedelta(days=3,hours=6)).strftime('%Y-%m-%dT%H:%M'))
+    for i,(name,item) in enumerate(names.items()):
+        if i:
+            form.locator('button[type=button].ap-button').last.click()
+        page.select_option(f'#line-{i}-item',value=item)
+        page.fill(f'#line-{i}-qty',str(i+1))
+        expect(page.locator(f'#line-{i}-description')).to_have_value(name)
+    form.locator('[type=submit]').click()
+    for name in names:
+        expect(page.locator('.ap-demand-review')).to_contain_text(name)
+    with page.expect_response(info['origin']+'/api/v1/workspace/purchase_requests') as read:
+        page.locator('.ap-buy-send').click()
+    assert [x['item_label'] for x in read.value.json()['rows'][0]['lines']]==list(names)
+    for name in names:
+        expect(page.locator('.ap-buy-result')).to_contain_text(name)
+    server.stdin.write('descriptions\n')
+    server.stdin.flush()
+    stored=json.loads(server.stdout.readline())
+    assert stored==[[name,name] for name in names],stored
+    page.close()
+
+
 def exercise(browser, info, server):
     origin = info['origin']
 
@@ -464,6 +500,7 @@ def exercise(browser, info, server):
     staff.close()
     supplier_journey(open_page,info,server)
     separate_drafts(open_page,info)
+    typed_names(open_page,info,server)
 
 
 def run(sock,db):
@@ -593,6 +630,22 @@ async function serve(socketDir,database) {
           {idempotency_key:key('supplier')});
         assert.equal(supplier.status,200);
         console.log(JSON.stringify('ready'));
+        continue;
+      }
+      if (message==='names') {
+        const names={};
+        for (const item_name of ['Oil_1L','Oil_5L','T20 biscuit','চাল 25']) {
+          const saved=await call('owner','register_item',{item_name,item_kind:'GOODS',base_uom_id:uom_id},{idempotency_key:key('name')});
+          assert.equal(saved.status,200,JSON.stringify(saved.body));
+          names[item_name]=saved.body.receipt.item_id;
+        }
+        console.log(JSON.stringify(names));
+        continue;
+      }
+      if (message==='descriptions') {
+        const rows=await admin`SELECT i.name,l.description FROM pur.purchase_request_line l JOIN pur.purchase_request r ON r.id=l.purchase_request_id AND r.tenant_id=l.tenant_id
+          JOIN mdm.item i ON i.id=l.item_id AND i.tenant_id=l.tenant_id WHERE r.tenant_id=${A.T} AND r.reason='Synthetic names' ORDER BY l.line_no`;
+        console.log(JSON.stringify(rows.map(x=>[x.name,x.description])));
         continue;
       }
       if (message==='arm') {
