@@ -547,10 +547,16 @@ await test('PIM-07c',async(o,ok)=>{
   const N='90000000000000000000000000';
   const po2=await order({lines:[{item:I.flour,qty:'9000000000000000000000000',uom:U.sack,price:'0.00000001'}]}),ro2=await receipt(po2,{lines:[1,2,3,4,5].map(()=>({qty:N,uom:U.kg}))});
   ok((await out(invoice(po2,[ro2],[{qty:'9000000000000000000000000',price:'0.00000001',alloc:ro2.lines.map(l=>[l,N,U.kg])}]))).out===R.cinexact,'9x10^24 sacks invoiced are 4.5x10^26 kg: not representable');
-  const K='99999999999999999999999999.6';
-  const pk=await order({lines:[{item:I.flour,qty:K,uom:U.kg,price:'0.00000001'}]}),rk=await receipt(pk,{lines:[{qty:K,uom:U.kg}]});
-  const k=await out(invoice(pk,[rk],[{qty:'99999999999999999999999999',price:'0.00000001',alloc:[[rk.lines[0],'1999999999999999999999999.98',U.sack]]}]));o.below_limit=k.out;
-  ok(k.out==='OK'&&k.value.lines[0].allocations[0].base_qty==='99999999999999999999999999','1999999999999999999999999.98 sacks are 99999999999999999999999999 kg, inside numeric(38,12): accepted');
+  // just below the storage limit a converted quantity is representable at each unit (a division by 10^12 would round it up to the limit)
+  const K='99999999999999999999999999.6',KS='1999999999999999999999999.992';        // KS sacks of 50 kg are exactly K kg
+  const pk=await order({lines:[{item:I.flour,qty:K,uom:U.kg,price:'1'},{item:I.flour,qty:'10',uom:U.kg,price:'60'},{item:I.flour,qty:KS,uom:U.sack,price:'1'}]});
+  const rk=await receipt(pk,{lines:[{line:0,qty:K,uom:U.kg},{line:1,qty:KS,uom:U.sack},{line:2,qty:K,uom:U.kg}]});
+  const k1=await out(invoice(pk,[rk],[{line:0,qty:K,price:'1',alloc:[[rk.lines[0],KS,U.sack]]}]));o.below_limit=[k1.out];
+  ok(k1.out==='OK'&&k1.value.lines[0].allocations[0].base_qty===K,KS+' sacks allocated are '+K+' kg, inside numeric(38,12): accepted');
+  const k2=await out(invoice(pk,[rk],[{line:1,qty:'1',price:'60',alloc:[[rk.lines[1],'1',U.kg]]}]));o.below_limit.push(k2.out);
+  ok(k2.out==='OK','the same quantity as a receipt in sacks: representable, 1 kg of it is matched');
+  const k3=await out(invoice(pk,[rk],[{line:2,qty:KS,price:'1',alloc:[[rk.lines[2],K,U.kg]]}]));o.below_limit.push(k3.out);
+  ok(k3.out==='OK'&&k3.value.lines[0].base_qty===K,'and as an invoiced quantity in sacks: representable, it adds up to '+K+' kg');
   // a row stamped at the very instant the receipt was recorded counts as published by then (simulated, rolled back)
   const pt=await order({lines:[{item:I.flour,qty:'10',uom:U.kg,price:'60'}]}),rt=await receipt(pt,{lines:[{qty:'10',uom:U.kg}]});
   try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
