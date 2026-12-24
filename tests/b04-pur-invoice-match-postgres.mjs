@@ -29,12 +29,14 @@
 //   PIM-06  partial delivery and partial invoices over two branches, one supplier with several invoices: earlier matches are respected to the
 //           last unit; one unit too many is refused; the stored rows satisfy every key and foreign key of T-327 / T-328 / T-329.
 //   PIM-07  exact conversion, at each of the three units (allocation, receipt line, order line): the item's own row before the generic one, the
-//           newest in force when the goods were received, only rows published before the receipt was recorded; inexact, missing and
-//           inverse-only conversions refused; exact (never rounded) above 2x10^8 and 2x10^16 base units; a conversion that changed
-//           between two receipts of one line is HELD; a conversion published after a stored match cannot enlarge a receipt.
+//           newest in force when the goods were received; inexact, missing and inverse-only conversions refused; a conversion that
+//           changed between two receipts of one line is HELD.
+//   PIM-07b the first review round's cases: exact (never rounded) above 2x10^8 and 2x10^16 base units; only rows stamped at or before the
+//           instant the receipt was recorded; a conversion published after a stored match cannot enlarge a receipt.
 //   PIM-07c the second review round's cases for the lookup: only a row into the item's base unit; the item's own row although the generic
 //           one is newer; the publication bound at the allocation unit; exactness at the order unit; the storage range at the receipt
-//           and order units and just below it; a row stamped at the receipt's own instant; missing before inexact in document order.
+//           and order units, just below it and exactly at it (10^26) at each unit; a row stamped at the receipt's own instant; missing
+//           before inexact in document order.
 //   PIM-08  exact price and quantity (B04-EG-03): any price difference refused, another decimal spelling of the same price accepted;
 //           allocations above or below the invoiced quantity refused; more than received refused.
 //   PIM-09  duplicate invoice key (T-327): refused for the same supplier and entity on any order; the same number for another supplier or
@@ -557,6 +559,17 @@ await test('PIM-07c',async(o,ok)=>{
   ok(k2.out==='OK','the same quantity as a receipt in sacks: representable, 1 kg of it is matched');
   const k3=await out(invoice(pk,[rk],[{line:2,qty:KS,price:'1',alloc:[[rk.lines[2],K,U.kg]]}]));o.below_limit.push(k3.out);
   ok(k3.out==='OK'&&k3.value.lines[0].base_qty===K,'and as an invoiced quantity in sacks: representable, it adds up to '+K+' kg');
+  // exactly at the storage limit (third review round): 2x10^24 sacks of 50 kg are exactly 10^26 kg, which numeric(38,12) cannot hold
+  const TW='2000000000000000000000000',HF='50000000000000000000000000';
+  const pl1=await order({lines:[{item:I.flour,qty:'10',uom:U.kg,price:'1'}]}),rl1=await receipt(pl1,{lines:[{qty:'99999999999999999999999999',uom:U.kg}]});
+  const l1=await out(invoice(pl1,[rl1],[{qty:'10',price:'1',alloc:[[rl1.lines[0],TW,U.sack]]}]));o.at_limit=[l1.out];
+  ok(l1.out===R.cinexact,'2x10^24 sacks allocated are exactly 10^26 kg: not representable');
+  const pl2=await order({lines:[{item:I.flour,qty:'10',uom:U.kg,price:'1'}]}),rl2=await receipt(pl2,{lines:[{qty:TW,uom:U.sack}]});
+  const l2=await out(invoice(pl2,[rl2],[{qty:'1',price:'1',alloc:[[rl2.lines[0],'1',U.kg]]}]));o.at_limit.push(l2.out);
+  ok(l2.out===R.cinexact,'2x10^24 sacks received are exactly 10^26 kg: not representable');
+  const pl3=await order({lines:[{item:I.flour,qty:TW,uom:U.sack,price:'0.00000001'}]}),rl3=await receipt(pl3,{lines:[{qty:HF,uom:U.kg},{qty:HF,uom:U.kg}]});
+  const l3=await out(invoice(pl3,[rl3],[{qty:TW,price:'0.00000001',alloc:[[rl3.lines[0],HF,U.kg],[rl3.lines[1],HF,U.kg]]}]));o.at_limit.push(l3.out);
+  ok(l3.out===R.cinexact,'2x10^24 sacks invoiced are exactly 10^26 kg: not representable');
   // a row stamped at the very instant the receipt was recorded counts as published by then (simulated, rolled back)
   const pt=await order({lines:[{item:I.flour,qty:'10',uom:U.kg,price:'60'}]}),rt=await receipt(pt,{lines:[{qty:'10',uom:U.kg}]});
   try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
@@ -698,9 +711,10 @@ await test('PIM-11',async(o,ok)=>{
   // an amount no journal line can hold (transaction_amount numeric(38,12), the 113 engine: below 10^26): its own refusal, for a line
   // and for net plus tax, each before the rounding hold
   const E16='10000000000000000',E10='10000000000',H15='5000000000000000',N16='9999999999999999';
-  const px=await order({lines:[{item:I.nails,qty:E16,uom:U.kg,price:E10},{item:I.nails,qty:E16,uom:U.kg,price:E10},{item:I.nails,qty:'10',uom:U.kg,price:'0.333'}]});
-  const rx=await receipt(px,{lines:[{line:0,qty:E16,uom:U.kg},{line:1,qty:E16,uom:U.kg},{line:2,qty:'10',uom:U.kg}]});
-  const nineL={line:2,qty:'0.333333333',price:'0.333',alloc:[[rx.lines[2],'0.333333333',U.kg]]};
+  const px=await order({lines:[{item:I.nails,qty:E16,uom:U.kg,price:E10},{item:I.nails,qty:E16,uom:U.kg,price:E10},{item:I.nails,qty:'10',uom:U.kg,price:'0.333'},{item:I.nails,qty:'10',uom:U.kg,price:'0.333'}]});
+  const rx=await receipt(px,{lines:[{line:0,qty:E16,uom:U.kg},{line:1,qty:E16,uom:U.kg},{line:2,qty:'10',uom:U.kg},{line:3,qty:'10',uom:U.kg}]});
+  const nineAt=l=>({line:l,qty:'0.333333333',price:'0.333',alloc:[[rx.lines[l],'0.333333333',U.kg]]}),nineL=nineAt(2);
+  const bigAt=l=>({line:l,qty:E16,price:E10,alloc:[[rx.lines[l],E16,U.kg]]});
   const line26=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:E16,price:E10,alloc:[[rx.lines[0],E16,U.kg]]}])));o.amount_line=line26.out;
   ok(line26.out===R.amount&&line26.detail==='invoice_lines[1]','10^16 kg at 10^10 is 10^26: amount out of range, named line');
   const tot26=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:H15,price:E10,alloc:[[rx.lines[0],H15,U.kg]]},{line:1,qty:H15,price:E10,alloc:[[rx.lines[1],H15,U.kg]]}])));o.amount_total=tot26.out;
@@ -714,6 +728,11 @@ await test('PIM-11',async(o,ok)=>{
   ok(rangeFirst.out===R.amount&&rangeFirst.detail==='invoice_lines[2]','an amount out of range on line 2 before a rounding hold on line 1');
   const totFirst=await why(()=>plan(A.T,invoice(px,[rx],[{line:0,qty:H15,price:E10,alloc:[[rx.lines[0],H15,U.kg]]},{line:1,qty:H15,price:E10,alloc:[[rx.lines[1],H15,U.kg]]},nineL])));
   ok(totFirst.out===R.amount&&totFirst.detail==='totals','a total out of range before a rounding hold on a later line');
+  // of two offenders the first in document order is named (third review round)
+  const twoBig=await why(()=>plan(A.T,invoice(px,[rx],[bigAt(0),bigAt(1)])));
+  ok(twoBig.out===R.amount&&twoBig.detail==='invoice_lines[1]','two lines out of range: the first is named');
+  const twoNine=await why(()=>plan(A.T,invoice(px,[rx],[nineAt(2),nineAt(3)])));o.two_rounding=twoNine.detail;
+  ok(twoNine.out===R.round&&twoNine.detail==='invoice_lines[1]','two lines that need rounding: the first is named');
   // posting facts (facts, not decisions)
   const fx=await order({currency:'XTT',lines:[{item:I.flour,qty:'10',uom:U.kg,price:'2'}]}),rf=await receipt(fx,{lines:[{qty:'10',uom:U.kg}]});
   const pf=await plan(A.T,invoice(fx,[rf],[{qty:'10',price:'2',tax:'1.5',alloc:[[rf.lines[0],'10000',U.g]]}]));o.fx=pf.posting_facts;
@@ -845,9 +864,9 @@ notRun('PIM-15','the public command MatchSupplierInvoice is HELD (091) and stays
   'closed period refused at posting and reversal by link only (inherit from the 113 engine once the writer posts)',
   'a real order and receipt: W1 #177 AuthorizePurchase (MASTER_CONTRACT_GAP) or the proposed direct purchase K-138; the supplier receipt producer is C-025 RecordReceiptEvidence in the Master (EVIDENCE_PRODUCER_HELD), while the Center card E4 #172 carries the Master name of the transfer receipt C-030: which command produces pur.receipt_evidence / receipt_line and the GRNI credit is for control',
   'T-329 conversion_version_ref for a same-unit allocation (K-122 makes it a NOT NULL foreign key to mdm.conversion, which has no identity row): shown in PIM-05',
-  'reversed or returned receipts: the plan reduces what can be matched only by earlier matches; a reversed stock movement (inv.movement_reversal, HELD) has no approved path to pur.receipt_line; a supplier return (C-205, pur.supplier_return_line, HELD) carries receipt_line_id and base_qty in 091, but no rule says whether it reduces what can be matched (OD-05)',
+  'reversed or returned receipts: the plan reduces what can be matched only by earlier matches; a reversed stock movement (inv.movement_reversal, HELD) is tied to a receipt line in 091 only for serialized goods (inv.serial_receipt_origin) or through a lot (inv.lot_receipt_origin), both HELD, and no rule says whether it reduces what can be matched; a supplier return (C-205, pur.supplier_return_line, HELD) carries receipt_line_id and base_qty in 091, but no rule says whether it reduces what can be matched (OD-05)',
   "the C-026 guard 'matched eligible amount' is not interpreted: no ceiling against the ordered quantity or purchase_order.approved_limit, no rule by receipt condition, tax carried unchecked",
-  'the base quantity a receipt line received is not stored (C-025); the plan derives it from conversion rows stamped before the receipt was recorded; a publish still uncommitted while the receipt is first matched, or a clock set back, can still change it; the receipt writer must stamp created_at with clock_timestamp()',
+  'the base quantity a receipt line received is not stored (C-025); the plan derives it from conversion rows stamped at or before the instant the receipt was recorded; a publish still uncommitted while the receipt is first matched, or a clock set back, can still change it; the receipt writer must stamp created_at with clock_timestamp()',
 ]);
 // the split of the evidence, once more, where the pinned not-run block carries it
 H.OUT['PIM-15'].observed.simulated_cases=['PIM-05','PIM-06','PIM-07','PIM-07b','PIM-07c','PIM-08','PIM-09','PIM-10','PIM-11','PIM-12','PIM-13','PIM-14'];

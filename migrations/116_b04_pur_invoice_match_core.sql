@@ -5,8 +5,8 @@
 -- Sources: Center BP_Command_Fields C-026 (request_schema, guard, pre_state, idempotency, 07E32R OD-05), BP_Tables T-327 / T-328 / T-329,
 -- governance/B04.json B04-EG-03 ("exact match by default (tolerance is a setting with no default value)", "mismatch refused, nothing
 -- posted"), H-20.3 (exact conversion), H-21.2(a) (business and site on every effect), H-21.4 W2, H-21.5, MC07 M-556 revision 3 addendum
--- ("If posting is gated, implement permitted non-posting validation and deterministic refusal/rollback tests within the card ... No
--- shadow ledger ... Preserve 091 and all HELD boundaries").
+-- ("Preserve 091 and all HELD boundaries ... If posting is gated, implement permitted non-posting validation and deterministic
+-- refusal/rollback tests within the card ... No shadow ledger").
 --
 -- What this migration adds, and only that:
 --   * api._supplier_invoice_request(jsonb): the C-026 request_schema (additionalProperties false at every level, the Master decimal
@@ -25,8 +25,8 @@
 --         the invoiced order line;
 --       - exact price: the invoiced unit price equals the order line's (B04-EG-03; no tolerance setting exists, so none is applied);
 --       - exact quantity in the item's base unit ("certified base units", E8): each quantity is converted through mdm.conversion with
---         rows in force when the goods were received AND stamped before the receipt was recorded, so a row published later never
---         changes what a receipt line received under matches already stored. The stamp (created_at) is the publisher's clock at
+--         rows in force when the goods were received AND stamped at or before the instant the receipt was recorded, so a row stamped
+--         later is never read and cannot change what a receipt line received. The stamp (created_at) is the publisher's clock at
 --         insert, not its commit: a publish still uncommitted while the receipt is first matched, or a clock set back, can still
 --         change it; that is closed for good only when the receipt writer stores the base quantity it received (C-025), and that
 --         writer must stamp created_at with clock_timestamp(). A result with more than 12 places is refused and never rounded; a
@@ -46,10 +46,11 @@
 -- key first, or control replaces it with row locks when a writer slice receives the grant.
 -- Not interpreted here (open contract points, listed in the card and the pull request): the C-026 guard clause "matched eligible
 -- amount" (no ceiling against the ordered quantity or purchase_order.approved_limit, no rule by receipt condition, tax carried
--- unchecked); a reversed stock receipt (inv.movement_reversal, HELD: no approved path from a stock movement to pur.receipt_line) and
--- a supplier return (pur.supplier_return_line, HELD: 091 gives it receipt_line_id and base_qty; no rule says whether it reduces what
--- can be matched); a conversion published only in the other direction (not read, as in the E2 draft); the item profile of 115 (its
--- W2 use, the debit class, is not approved for build).
+-- unchecked); a reversed stock receipt (inv.movement_reversal, HELD: 091 ties a stock movement to a receipt line only for serialized
+-- goods (inv.serial_receipt_origin) and a lot to a receipt line (inv.lot_receipt_origin), both HELD; no rule says whether a reversal
+-- reduces what can be matched) and a supplier return (pur.supplier_return_line, HELD: 091 gives it receipt_line_id and base_qty; no
+-- rule says whether it reduces what can be matched); a conversion published only in the other direction (not read, as in the E2
+-- draft); the item profile of 115 (its W2 use, the debit class, is not approved for build).
 -- Not opened here, on purpose:
 --   * api.match_supplier_invoice stays the 091 HELD stub, byte for byte; MatchSupplierInvoice stays K-1 HELD at '073' with no K-5 row.
 --   * No table is created or altered; the 25 held pur.* tables keep their CHECK (false); no INSERT grant and no write policy is added.
