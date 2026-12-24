@@ -324,6 +324,8 @@ const master = 'master/experience/07E37R/01_CURRENT_SCREEN_FIELD_LAYOUT_BINDINGS
 if (existsSync(new URL(master, root))) throw new Error('Master layout is now available. Replace the fallback with its verified bindings.');
 const coverage = JSON.parse(read('ui/reports/COVERAGE.json'));
 const words = JSON.parse(read('web/workspace-locales.json')).messages;
+// The console's words are frozen. The name of an operation that only the app has is in the app's own words.
+for (const [key, value] of Object.entries(JSON.parse(read('web/app-locales.json')).messages)) if (key.startsWith('ws.op.')) words[key] ??= value;
 const groups = ['CONTEXT_READBACK', 'REQUIRED_INPUT', 'CONDITIONAL_INPUT', 'OPTIONAL_DETAILS'];
 const commands = Object.fromEntries(Object.entries(design).map(([name, spec]) => [name, {
   fields: spec.split(' ').filter(Boolean).map(token => {
