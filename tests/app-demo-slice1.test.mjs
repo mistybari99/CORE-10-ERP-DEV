@@ -5,8 +5,10 @@
 // the Owner gives the grants; one stages the opening, another posts it; a buyer; a shop keeper of site 1; two reviewers.
 // A step the product does not do yet is asserted HELD, never skipped and never called passed. When it is wired this test fails there: then the
 // step is written for real and the checklist on #112 changes with it.
-// FIXTURE setup, not product (named in the result): the approval policies' first genesis route, NORMAL resource mode, and the valuation
-// method definition (K_Corrections: how the demo workspace gets it). The test first proves that without that definition the opening is HELD.
+// The valuation method definition is not in the seed (K-159 (1)): the test first proves that without it the opening is HELD, then registers it by the
+// native route with real reviews by other members (tests/app-demo-lib.mjs registerMethod says which part has no console op yet).
+// FIXTURE setup, not product: the approval policies' first genesis route, NORMAL resource mode, the platform root, the release row, and the paper of
+// the valuation method (the console refuses that family, asserted).
 // The console at 390 px is opened after every step, in Bangla, and must show the screen asked for and the figures of that step;
 // UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
 import assert from 'node:assert/strict';
@@ -20,10 +22,10 @@ import {createApp} from '../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
-import {DEMO_KEY,demoWorkspace,moneyPolicies,withPostgres} from './app-demo-lib.mjs';
+import {DEMO_KEY,demoWorkspace,moneyPolicies,registerMethod,withPostgres} from './app-demo-lib.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
-const STEPS={opening_without_method:'HELD',opening:'DONE',order:'DONE',receipt:'DONE',bill:'HELD',payment:'HELD',stock:'DONE',ledger:'DONE',trial_balance:'DONE',owed:'EMPTY'};
+const STEPS={opening_without_method:'HELD',method:'DONE',opening:'DONE',order:'DONE',receipt:'DONE',bill:'HELD',payment:'HELD',stock:'DONE',ledger:'DONE',trial_balance:'DONE',owed:'EMPTY'};
 if (process.argv.length===2) {
   test('Slice 1 on the demo bakery: opening, order, receipt, stock and ledger agree; bill and payment are still HELD',()=>{
     assert.deepEqual(withPostgres('tests/app-demo-slice1.test.mjs',[]),STEPS);
@@ -32,7 +34,7 @@ if (process.argv.length===2) {
 
 async function exercise(host) {
   const members=['opener','approver','buyer','keeper','req','sign','publisher','adopter','rev1','rev2'];
-  const H=await uiHarness('flow',members,{socketDir:host,database:'flow'}),{admin,w,verify,bearer,key,P,S}=H,result={};
+  const H=await uiHarness('flow',[...members,'registrar','checker'],{socketDir:host,database:'flow'}),{admin,w,verify,bearer,key,P,S}=H,result={};
   const D=await demoWorkspace(host,'flow',S('owner'));let app,pictures;
   try {
     // ======================================================================== the workspace and its people
@@ -66,9 +68,12 @@ async function exercise(host) {
     await grant('approver','ApproveOpening');await grant('buyer','AuthorizePurchase');
     for(const a of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'])await grant('keeper',a,one.scope);
     const m=Object.fromEntries((await admin`SELECT principal_id,id FROM iam.membership WHERE tenant_id=${T}`).map(r=>[Object.keys(P).find(k=>P[k]===r.principal_id),r.id])),vf=new Date();
-    // The approval policies' own rights are not in the console yet (O14 is a design): given here as setup.
-    await moneyPolicies(H,{T,R,m,vf,grant:(who,action)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-      VALUES (${uuid()},${T},1,${vf},${vf},${m[who]},${action},${R},NULL,NULL,${vf},NULL,NULL,'ALLOW')`},['ApproveOpening','AuthorizePurchase'],'BDT');
+    // The approval policies' own rights, and RecordEvidence, are not in the grant registry, so the console refuses them: given here as setup.
+    const setup=(who,action)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      VALUES (${uuid()},${T},1,${vf},${vf},${m[who]},${action},${R},NULL,NULL,${vf},NULL,NULL,'ALLOW')`;
+    await moneyPolicies(H,{T,R,m,vf,grant:setup},['ApproveOpening','AuthorizePurchase'],'BDT');
+    for(const a of ['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'])await grant('req',a);
+    await setup('req','RecordEvidence');
     const review=async request=>{for(const who of ['rev1','rev2']){const r=(await read(who,'reviews')).rows.find(x=>x.id===request||x.request_id===request);assert.ok(r,who+' sees the request');
       await done(who,'review_approve',{request_id:request,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
         route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});}};
@@ -96,10 +101,12 @@ async function exercise(host) {
     assert.match(JSON.stringify(blocked.body),/OPENING_METHOD_NOT_REGISTERED/);
     await quiet(async()=>assert.notEqual((await send('approver','request_opening_approval',{batch_id:early.batch_id,valid_until:until()})).status,200));
     result.opening_without_method='HELD';
-    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;      // FIXTURE: see the header
-      await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${uuid()},${T},'method_version_ref','moving-average/1',${R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},clock_timestamp(),NULL)`;});
-    await new Promise(r=>setTimeout(r,400));
+    // the method, by the native route: 'req' asks, 'rev1' and 'rev2' review, 'req' registers what they approved
+    const method=await registerMethod(H,{T,R,who:'req',registrar:'registrar',checker:'checker',done,send,review});
+    assert.deepEqual(await admin`SELECT family_key,(approval_id IS NOT NULL) approved FROM pol.registered_definition WHERE id=${method.definition_id}`.then(r=>r.map(x=>({...x}))),[{family_key:'method_version_ref',approved:true}]);
+    assert.deepEqual([new Set(method.reviewers).size,method.reviewers.includes(method.requester)],[2,false]);
+    for(const op of ['request_method_definition','register_method_definition'])assert.equal(CONSOLE_OPS[op],undefined,op+' is in the console now: walk it here instead of the database function');
+    result.method='DONE';
     const batch_id=(await done('opener','stage_opening_r1',sheet(),leaf)).batch_id,plan=()=>read('approver','opening_plan',{batch_id});
     const ready=await plan();
     assert.deepEqual([ready.state,ready.total,ready.currency,ready.rows.length],['READY','12260','BDT',3]);

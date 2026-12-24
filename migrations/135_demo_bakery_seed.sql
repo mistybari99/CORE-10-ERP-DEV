@@ -21,9 +21,11 @@
 -- the receipts say contract_version 'demo-seed.synthetic.r1', so a seeded row is always told apart from a person's command.
 -- No trigger, guard, policy or constraint is switched off or changed. The four functions below are dropped at the end: nothing callable remains.
 --
--- NOT here: the valuation method definition (family method_version_ref). Its guard (085) asks for a request that another person reviewed, and
--- a migration must not invent that review. Until it is registered, opening and receipt answer HELD: OPENING_METHOD_NOT_REGISTERED /
--- RECEIPT_METHOD_HELD. The way to register it is put to control in K_Corrections.
+-- No approval is invented (K-159 (2)): a person's own chart of accounts and fiscal year need a review, these two have none, and their receipts
+-- say so: result_projection.review = 'NOT_REVIEWED_DEMO', note 'not reviewed (demo)'.
+--
+-- NOT here: the valuation method definition (family method_version_ref). It comes only through the native 053 route, with real reviews by other
+-- members (K-159 (1)). Until it is registered, opening and receipt answer HELD: OPENING_METHOD_NOT_REGISTERED / RECEIPT_METHOD_HELD.
 -- Tests: tests/app-demo-seed.test.mjs.
 
 DO $check$ BEGIN
@@ -78,7 +80,8 @@ END $$;
 
 CREATE FUNCTION api._demo_seed_bakery(p_tenant uuid, p_principal uuid) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); c_key constant text := 'demo-seed/bakery'; c_receipts constant integer := 34;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); c_key constant text := 'demo-seed/bakery'; c_receipts constant integer := 36;
+        c_note constant jsonb := '{"review":"NOT_REVIEWED_DEMO","note":"not reviewed (demo)"}'; -- K-159 (2)
         mk uuid := sas.live_synthetic_marker(); st constant timestamptz := statement_timestamp(); root uuid; mem uuid := gen_random_uuid(); at timestamptz; c record; r record; b record; s record;
         ent uuid; escope uuid; biz uuid; bscope uuid; prof uuid; sup uuid; itm uuid; rid uuid; k text; nm text; h char(64); today date; units jsonb := '{}'; accounts jsonb := '{}'; q jsonb;
 BEGIN
@@ -146,7 +149,12 @@ BEGIN
     -- the fiscal year (July to June) that contains today, and the accounts (084)
     today := (clock_timestamp() AT TIME ZONE 'Asia/Dhaka')::date;
     today := make_date(extract(year FROM today)::integer - CASE WHEN extract(month FROM today) < 7 THEN 1 ELSE 0 END, 7, 1);
-    PERFORM api._publish_synthetic_fiscal_period(p_tenant,ent,today,(today + interval '1 year' - interval '1 day')::date);
+    rid := api._publish_synthetic_fiscal_period(p_tenant,ent,today,(today + interval '1 year' - interval '1 day')::date);
+    PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
+    SELECT * INTO c FROM api._demo_seed_open(p_tenant,p_principal,mem,'DefineFiscalPeriod',escope,c_key||'/year',
+        jsonb_build_object('entity_id',ent,'starts_on',today,'ends_on',(today + interval '1 year' - interval '1 day')::date));
+    PERFORM api._demo_seed_close(p_tenant,p_principal,'DefineFiscalPeriod',escope,c_key||'/year',c,'fin.fiscal_period',rid,
+        c_note || jsonb_build_object('fiscal_period_id',rid));
     FOR r IN SELECT * FROM (VALUES ('1100','ASSET',NULL),('1300','ASSET','INVENTORY'),('1400','ASSET','SUPPLIER_ADVANCE'),
         ('2100','LIABILITY','GOODS_RECEIVED_NOT_INVOICED'),('2200','LIABILITY','SUPPLIER_PAYABLE'),('3100','EQUITY','OPENING_EQUITY'),
         ('5100','EXPENSE','COST_OF_GOODS'),('5200','EXPENSE','STOCK_WASTE'),('5300','EXPENSE','STOCK_COUNT_DIFFERENCE'),('5400','EXPENSE','CASH_OVER_SHORT')) v(code,kind,role) LOOP
@@ -162,6 +170,11 @@ BEGIN
             predecessor_id,command_receipt_id,synthetic_marker_id)
           VALUES (rid,p_tenant,1,at,at,ent,NULL,r.role,(accounts->>r.code)::uuid,1,at,NULL,c.receipt_id,mk);
     END LOOP;
+
+    -- one record for the chart, as for the fiscal year: a person's own chart needs a review, this one says that nobody gave one
+    SELECT * INTO c FROM api._demo_seed_open(p_tenant,p_principal,mem,'PublishChartOfAccounts',escope,c_key||'/chart',jsonb_build_object('entity_id',ent,'accounts',accounts));
+    PERFORM api._demo_seed_close(p_tenant,p_principal,'PublishChartOfAccounts',escope,c_key||'/chart',c,'org.legal_entity',ent,
+        c_note || jsonb_build_object('account_ids',accounts));
 
     -- ten items (062 RegisterItem) with what the bakery does with each (115/120 SetBusinessItemProfile)
     FOR r IN SELECT * FROM (VALUES

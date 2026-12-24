@@ -38,9 +38,9 @@ async function exercise(host) {
     const [{id:T}]=await admin`SELECT id FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const before=await D.census(),notices=await D.apply(D.batch()),after=await D.census();
     assert.ok(notices.some(n=>n.includes('one bakery, two sites, ten items, one supplier written')),notices.join(' | '));
-    assert.deepEqual(D.delta(before,after),{'aud.audit_record':34,'fin.account':10,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':BATCH,
-      'iam.authority_grant':8,'iam.membership':1,'iam.principal':1,'iam.scope_decision':36,'iam.scope_registry':6,'mdm.business_item_profile':10,'mdm.item':10,
-      'mdm.party':1,'mdm.party_role':1,'mdm.unit':2,'ops.command_receipt':34,'ops.occurrence':34,'org.business':1,'org.business_entity':1,'org.legal_entity':1,
+    assert.deepEqual(D.delta(before,after),{'aud.audit_record':36,'fin.account':10,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':BATCH,
+      'iam.authority_grant':10,'iam.membership':1,'iam.principal':1,'iam.scope_decision':38,'iam.scope_registry':6,'mdm.business_item_profile':10,'mdm.item':10,
+      'mdm.party':1,'mdm.party_role':1,'mdm.unit':2,'ops.command_receipt':36,'ops.occurrence':36,'org.business':1,'org.business_entity':1,'org.legal_entity':1,
       'org.locale_policy':1,'org.location':2,'org.site':2});
     assert.equal(Number((await admin`SELECT max(sequence) n FROM foundation.migration`)[0].n)>=SEED_NUMBER,true);
 
@@ -62,7 +62,14 @@ async function exercise(host) {
     const [w]=await admin`SELECT count(*)::int n,count(DISTINCT actor_id)::int actors,bool_and(p.auth_subject='synthetic-seed/demo-bakery') seed,bool_and(c.contract_version='demo-seed.synthetic.r1') said,
         bool_and((SELECT count(*) FROM aud.audit_record a WHERE a.tenant_id=c.tenant_id AND a.occurrence_id=c.occurrence_id)=1) audited
       FROM ops.command_receipt c JOIN iam.principal p ON p.id=c.actor_id WHERE c.tenant_id=${T}`;
-    assert.deepEqual(w,{n:34,actors:1,seed:true,said:true,audited:true});
+    assert.deepEqual(w,{n:36,actors:1,seed:true,said:true,audited:true});
+    // the chart and the fiscal year have no review, and say so (K-159 (2)); nothing in the workspace looks like an approval
+    assert.deepEqual(await names(admin`SELECT action_key,result_projection->>'review' AS review,result_projection->>'note' AS note,
+        CASE action_key WHEN 'PublishChartOfAccounts' THEN (SELECT count(*) FROM jsonb_each(result_projection->'account_ids')) END accounts
+      FROM ops.command_receipt WHERE tenant_id=${T} AND result_projection ? 'review' ORDER BY 1`),
+      ['DefineFiscalPeriod|NOT_REVIEWED_DEMO|not reviewed (demo)|','PublishChartOfAccounts|NOT_REVIEWED_DEMO|not reviewed (demo)|10']);
+    assert.deepEqual((await admin`SELECT (SELECT count(*)::int FROM pol.review_decision) reviews,(SELECT count(*)::int FROM pol.action_request) requests,
+      (SELECT count(*)::int FROM pol.registered_definition) definitions,(SELECT count(*)::int FROM fin.account_plan) plans`)[0],{reviews:0,requests:0,definitions:0,plans:0});
     const [left]=await admin`SELECT (SELECT count(*)::int FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id JOIN iam.principal p ON p.id=m.principal_id
         WHERE p.auth_subject='synthetic-seed/demo-bakery' AND g.revoked_at IS NULL) grants,
       (SELECT count(*)::int FROM pg_proc WHERE proname LIKE '%demo_seed%') functions,
