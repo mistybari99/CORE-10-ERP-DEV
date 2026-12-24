@@ -92,7 +92,7 @@ const REQ=(over={})=>({po_id:uuid(),supplier_id:uuid(),invoice_number:'INV-PIP-0
 
 
 const FN=['_allocation_reversal_request','_bank_tender_request','_open_item_allocation_request','_open_item_position','_plan_supplier_payment','_post_supplier_payment','_reverse_supplier_payment_allocation','_w3_advance_item','_w3_field_fault','_w3_two_lines'];
-const PAY_HELD=['pay.bank_account','pay.cash_custody','pay.cash_shift','pay.payment_attempt','pay.clearing_item','pay.tender_allocation','pay.tender_allocation_line'];
+const PAY_HELD=['pay.bank_account','pay.payment_attempt','pay.clearing_item','pay.tender_allocation','pay.tender_allocation_line'];
 const tenderReq=(o={})=>({bank_account_id:uuid(),party_id:uuid(),amount:'1000',currency:'XTS',direction:'OUTFLOW',actual_at:at(),external_ref:'TXN-'+uuid().slice(0,12),evidence_id:uuid(),...o});
 const planPay=(T,tender,allocs,tx=admin)=>tx`SELECT api._plan_supplier_payment(${T}::uuid,${tender===null?null:tx.json(tender)}::jsonb,${allocs===null?null:tx.json(allocs)}::jsonb) AS r`.then(r=>r[0].r);
 const pay=({T=A.T,o,policy=POLICY,t,al,basis},tx=admin)=>tx`SELECT api._post_supplier_payment(${T}::uuid,${o}::uuid,${policy}::uuid,${t===null?null:tx.json(t)}::jsonb,${al===null?null:tx.json(al)}::jsonb,
@@ -121,10 +121,10 @@ await test('PSP-01',async(o,ok)=>{
   ok(eq(o.cmds,[{action_key:'AllocateOpenItem',handler_migration:'069',state:'HELD'},{action_key:'RecordManualBankTender',handler_migration:'074',state:'HELD'},{action_key:'ReverseTenderAllocation',handler_migration:'069',state:'HELD'}]),
     'RecordManualBankTender, AllocateOpenItem and ReverseTenderAllocation stay K-1 HELD at their own migrations');
   o.holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${PAY_HELD}::regclass[]) AND conname LIKE '%\_unadmitted' AND pg_get_constraintdef(oid)='CHECK (false)'`).map(r=>r.t).sort();
-  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account included');
+  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account included (120, card W4, opened the two cash tables)');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+("?pay"?\\s*\\.|"?fin"?\\s*\\.\\s*"?open_item)'} ORDER BY 1`).map(r=>r.f);
-  ok(eq(o.writers,['api._post_supplier_invoice_match','api._post_supplier_payment','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers and their advance helper write a pay.* table, an open item or an allocation');
+  ok(eq(o.writers,['api._post_cash_count_difference','api._post_supplier_invoice_match','api._post_supplier_payment','api._record_cash_handover','api._record_cash_shift_action','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers, their advance helper and the three cash writers of 120 write a pay.* table, an open item or an allocation');
   // the ruled storage (K-145 (2), (3))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
   ok(eq(o.cons,{tender_bank_facts_all_or_none:'CHECK ((num_nonnulls(bank_account_id, party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id) = ANY (ARRAY[0, 7])))',tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
@@ -139,7 +139,7 @@ await test('PSP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
-  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','check_w3_allocation_tender'],'pay.tender':['guard_b04_producer']}),
+  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','check_w3_allocation_tender'],'pay.tender':['check_w4_cash_ledger_use','guard_b04_producer']}),
     'each has its producer guard, which fires before 087\'s own check');
 });
 
