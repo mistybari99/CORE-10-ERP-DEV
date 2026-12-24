@@ -51,8 +51,9 @@
 --   * A reversal of a posted match: T-327 has no reversal link; the credit note C-298 has no route. The journal is never reversed alone.
 --   * ops.committed_effect_slot FIN_JOURNAL / FIN_OPEN_ITEM and the FE-070 effect binding (095 guard unchanged, as in 116).
 --   * Orders and receipts: their producers are HELD (C-024, C-025; K-149), so in the shipped database no invoice can be posted yet.
--- Cost, measured (PostgreSQL 17.12, one receipt, statistics absent): 0.3 s at 100 allocations, 2.6 s at 1000; the order lock is held
--- that long. At the 10000 limit about 45 s, nearly all of it the 113 row policy that reads the marker once per row (K-143 (b)).
+-- Cost, measured on PostgreSQL 17.12, one receipt, with and without statistics: about 0.5 s at 100 allocations, 3.3 s at 1000, 44 to 50 s
+-- at the 10000 limit; the order lock is held that long. Nearly all of it is the 113 row policy that reads the marker once per journal
+-- row (K-143 (b), lane L1); the plan itself takes 0.04, 0.2 and 2 s.
 
 DO $$ BEGIN
     IF to_regprocedure('api._plan_supplier_invoice_match(uuid,jsonb)') IS NULL OR to_regprocedure('api._supplier_invoice_request(jsonb)') IS NULL
@@ -274,7 +275,11 @@ BEGIN
           CROSS JOIN LATERAL jsonb_to_recordset(l.allocations) AS a(receipt_line_id uuid, base_qty numeric, business_id uuid, site_id uuid)
           JOIN mdm.item i ON i.tenant_id = p_tenant AND i.id = l.item_id
           JOIN pur.receipt_line rl ON rl.tenant_id = p_tenant AND rl.id = a.receipt_line_id
-          JOIN pur.receipt_evidence re ON re.tenant_id = p_tenant AND re.id = rl.parent_id)
+          JOIN pur.receipt_evidence re ON re.tenant_id = p_tenant AND re.id = rl.parent_id),
+    jr AS MATERIALIZED (                                                             -- each receipt line's stock journal, by its whole unique key
+        SELECT s.occurrence_id, s.jslot, (SELECT j.id FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.entity_id = ent AND j.occurrence_id = s.occurrence_id
+                                             AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = s.jslot) AS jid
+          FROM (SELECT DISTINCT k.occurrence_id, k.jslot FROM k) s)
     SELECT jsonb_agg(to_jsonb(x) ORDER BY x.line_no, x.receipt_line_id) INTO rows FROM (
         SELECT k.line_no, k.receipt_line_id, k.amount AS line_amount, k.line_base, k.a_base, k.business_id, k.site_id, mv.id AS mv_id,
                (mv.to_account_id IS NOT NULL AND mv.original_movement_id IS NULL AND mv.uom_id = k.base_uom_id AND sa.location_id = k.location_id
@@ -286,14 +291,13 @@ BEGIN
                EXISTS (SELECT FROM pur.supplier_return_line sr WHERE sr.tenant_id = p_tenant AND sr.receipt_line_id = k.receipt_line_id) AS returned,
                (mv.occurred_at > p_posted_at) AS early, g.account_id AS grni, g.credit_base AS mv_value,
                (g.account_id = pay_acct OR g.account_kind <> 'LIABILITY') AS bad_account
-          FROM k
+          FROM k JOIN jr ON jr.occurrence_id = k.occurrence_id AND jr.jslot = k.jslot
           LEFT JOIN inv.movement mv ON mv.tenant_id = p_tenant AND mv.occurrence_id = k.occurrence_id AND mv.movement_slot = k.mslot
           LEFT JOIN inv.stock_account sa ON sa.tenant_id = p_tenant AND sa.id = mv.to_account_id
-          LEFT JOIN LATERAL (SELECT jx.account_id, jx.credit_base, ac.account_kind FROM fin.journal j
-                               JOIN fin.journal_line jx ON jx.tenant_id = j.tenant_id AND jx.journal_id = j.id AND jx.credit_base > 0
-                               JOIN fin.account ac ON ac.tenant_id = jx.tenant_id AND ac.id = jx.account_id
-                              WHERE j.tenant_id = p_tenant AND j.entity_id = ent AND j.occurrence_id = k.occurrence_id AND j.effect_kind = 'FIN_JOURNAL'
-                                AND j.effect_slot = k.jslot ORDER BY jx.line_no LIMIT 1) g ON mv.id IS NOT NULL
+          LEFT JOIN LATERAL (SELECT jx.account_id, jx.credit_base,
+                                    (SELECT ac.account_kind FROM fin.account ac WHERE ac.tenant_id = p_tenant AND ac.id = jx.account_id) AS account_kind
+                               FROM fin.journal_line jx WHERE jx.tenant_id = p_tenant AND jx.journal_id = jr.jid AND jx.credit_base > 0
+                              ORDER BY jx.line_no LIMIT 1) g ON mv.id IS NOT NULL
           LEFT JOIN LATERAL api._base_conversion_at(p_tenant, k.item_id, k.rl_uom_id, k.base_uom_id, k.actual_at, k.created_at) cr ON k.rl_uom_id <> k.base_uom_id
     ) x;
     -- the first allocation in document order that does not hold, and of its faults the first in the order of the header
