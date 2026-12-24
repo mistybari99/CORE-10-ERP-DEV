@@ -33,10 +33,13 @@
 -- business decides, and a row whose profile is missing, suspended or not stock refuses the batch (ITEM_PROFILE_MISSING,
 -- ITEM_PROFILE_SUSPENDED, stock_item_not_stockable).
 -- At the opening date AND at the moment of posting: the site must be ACTIVE and the profile ACTIVE and stock at both, so a pause, a closing
--- or a suspension that comes after the opening date, or after the approval, still stops the posting.
+-- or a suspension that comes after the opening date, or after the approval, still stops the posting. "The moment of posting" is the plan's
+-- read inside this command: a change that commits in the milliseconds between that read and the pool locks counts as made after the posting.
 -- What the plan proves: every rule above, the row's business belonging to the batch's entity, the accounts and their kinds, with the row
 -- named, so nobody reviews a batch that cannot be posted for one of these. What only the posting finds, in the engines and with nothing
--- kept: a missing or inexact unit conversion, a fiscal period that is missing or not open, and stock that is not the first of its pool.
+-- kept: a missing or inexact unit conversion, a fiscal period that is missing or not open, stock that is not the first of its pool, two rows
+-- of one pool on two inventory accounts (STOCK_ACCOUNT_CHANGE_HELD), and a new sheet dated before a movement its pool still remembers
+-- (STOCK_BACKDATED_HELD).
 --
 -- Command order: READ COMMITTED, bound subject, the 064 request shape (batch_id, review_receipt_id; 23514
 -- opening_approval_request_invalid), the K-1 state and the live marker (55000, the 064 text), tenant ACTIVE, authority ApproveOpening at

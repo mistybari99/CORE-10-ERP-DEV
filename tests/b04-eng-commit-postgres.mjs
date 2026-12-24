@@ -15,6 +15,7 @@
 //          passes and an unbalanced one is refused (SET CONSTRAINTS ALL IMMEDIATE), and the caller's context is the same after the check,
 //          also after a refused check inside a savepoint, whose transaction still cannot commit; with the checks made IMMEDIATE before
 //          the posting, the journal row is checked while it has no line: 23514 journal_needs_two_lines.
+//          Each trigger decides alone: a line added after the journal was checked, and a journal without lines, are refused at COMMIT.
 //   EC-06  two tenants in one application-role transaction: both balanced, both persist; one unbalanced, neither persists.
 //   EC-07  the cluster owner under a live marker: balanced commits, unbalanced is 23514 (as before 117).
 //   EC-08  the application role cannot execute the checker (42501).
@@ -182,6 +183,19 @@ await test('EC-05',async(o,ok)=>{
   // the checks made IMMEDIATE before the posting: the journal row is checked while it has no line
   const im=await appTx(async tx=>{await tx`SET CONSTRAINTS ALL IMMEDIATE`;return post(tx,WA,'ctx-imm',good('4'));});
   o.immediate=im.out;ok(im.out==='23514:journal_needs_two_lines'&&empty(delta(before,await census())),'checks made IMMEDIATE before the posting: 23514 journal_needs_two_lines, nothing written');
+  // each of the two triggers decides alone (C10-REVIEW on #416): rows written as the definer with the engine's own flag, past the engine
+  const engineRow=async(tx,f)=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.e1_native_journal','1',true)`;const r=await f();
+    await tx`SELECT set_config('c10.e1_native_journal','',true)`;await tx`RESET ROLE`;return r.count;};
+  let added=0;const late=await refusal(()=>admin.begin(async tx=>{const p=await post(tx,WA,'line-late',good('6'));await tx`SET CONSTRAINTS ALL IMMEDIATE`;await tx`SET CONSTRAINTS ALL DEFERRED`;
+    added=await engineRow(tx,()=>tx`INSERT INTO fin.journal_line (id,tenant_id,version,created_at,updated_at,journal_id,line_no,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate,dimension_ref,business_id,site_id)
+      SELECT gen_random_uuid(),tenant_id,1,now(),now(),journal_id,3,account_id,debit_base,credit_base,transaction_amount,currency,fx_rate,dimension_ref,business_id,site_id FROM fin.journal_line WHERE journal_id=${p.journal_id} AND line_no=1`);}).then(()=>'COMMITTED'));
+  o.late_line=[added,late];ok(added===1&&late==='23514:journal_unbalanced'&&empty(delta(before,await census())),'a line added after the journal was checked and found good: the line is checked itself, 23514 at COMMIT');
+  let bare=0;const noLines=await refusal(()=>admin.begin(async tx=>{
+    bare=await engineRow(tx,()=>tx`INSERT INTO fin.journal (id,tenant_id,version,created_at,updated_at,entity_id,period_id,occurrence_id,effect_kind,effect_slot,policy_version_id,original_journal_id,posted_at,posting_basis_digest,
+        posting_route,posting_basis_request_id,review_id,synthetic_marker_id)
+      SELECT gen_random_uuid(),tenant_id,1,now(),now(),entity_id,period_id,occurrence_id,effect_kind,'no-lines',policy_version_id,NULL,posted_at,posting_basis_digest,posting_route,NULL,NULL,synthetic_marker_id
+        FROM fin.journal WHERE id=${t.journal_id}`);}).then(()=>'COMMITTED'));
+  o.no_lines=[bare,noLines];ok(bare===1&&noLines==='23514:journal_needs_two_lines'&&empty(delta(before,await census())),'a journal without any line: 23514 at COMMIT');
 });
 
 await test('EC-06',async(o,ok)=>{
