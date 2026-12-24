@@ -28,6 +28,7 @@ const H=await harness('b04eq',['buyer','buyer2','setter','nob','other']);
 const {admin,w,P,S,key,as,census,delta,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const withDetail=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
+const refusal2=async f=>{try{return await f();}catch(e){return fmt(e);}};
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const INVALID='23514:authorize_purchase_request_invalid',NO_APPROVAL='C1E01:enforcement_held:APPROVAL_INVALID';
 const TABLES=['pur.purchase_order','pur.purchase_line','ops.command_receipt','ops.occurrence','aud.audit_record','pol.effect_enforcement'];
@@ -258,8 +259,9 @@ await test('EQ-10',async(o,ok)=>{
   const x=await nw(async()=>{r=await order('buyer',A,q,k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===v.result_id&&r.command_receipt_id===v.command_receipt_id&&r.audit_seq===v.audit_seq&&effect(x.changed)===NONE,'a retry with the same key: the stored result, nothing written, no second approval asked');
   const y=await nw(()=>order('buyer',A,{...q,approved_limit:'8'},k));o.payload=y.out;ok(y.out==='23505:idempotency_key_reused_with_different_payload'&&effect(y.changed)===NONE,'the key with another payload: 23505');
   const z=await nw(()=>order('buyer2',A,q,k));o.actor=z.out;ok(z.out==='23505:idempotency_key_reused_by_another_actor'&&effect(z.changed)===NONE,'the key by another actor: 23505');
-  const q2=await approved(Q([L(I.flour,1,8)],8)),k2=key('two'),b4=await census();const both=await Promise.all([order('buyer',A,q2,k2),order('buyer',A,q2,k2)]);
-  ok(both[0].result_id===both[1].result_id&&both.filter(b=>b.replayed).length===1&&delta(b4,await census())['pur.purchase_order']===1,'two calls at once with one key: one order');
+  const q2=await approved(Q([L(I.flour,1,8)],8)),k2=key('two'),b4=await census();const gate=session();let both;
+  await gate.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'pur.purchase_order.entity:'+A.T+':'+EA.E},0))`;both=Promise.all([refusal2(()=>order('buyer',A,q2,k2)),refusal2(()=>order('buyer',A,q2,k2))]);await sleep(800);});both=await both;await gate.end();   // both are under way before either can write
+  o.both=both.map(b=>b.result_id?'OK':b);ok(both[0].result_id&&both[0].result_id===both[1].result_id&&both.filter(b=>b.replayed).length===1&&delta(b4,await census())['pur.purchase_order']===1,'two calls at once with one key: one order');
   const q3=await approved(Q([L(I.flour,1,9)],9)),c4=await census(),two=await Promise.all([refusal(()=>order('buyer',A,q3)),refusal(()=>order('buyer2',A,q3))]);
   o.two_keys=two.sort();ok(o.two_keys.join()===[NO_APPROVAL,'OK'].sort().join()&&delta(c4,await census())['pur.purchase_order']===1,'two orders at once on one approval: one order, the other finds none');
 });
