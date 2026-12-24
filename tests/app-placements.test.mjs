@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync,readdirSync} from 'node:fs';
 import {APP_PLACEMENTS,APP_SCREENS,servedScreens} from '../web/app-placements.js';
-import {APP_LEDGER_SCREENS,MENU,screenOps} from '../web/app-main.js';
+import {APP_LEDGER_SCREENS,APP_STOCK_VIEWS,MENU,screenOps} from '../web/app-main.js';
 import {createLanguage,PROFILE_IDS} from '../web/language.js';
 import {SCREENS} from '../web/workspace.js';
 import {CONSOLE_OPS,CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
@@ -34,7 +34,8 @@ test('every placement is a real place in the app: its screens reach the operatio
     for (const id of menu) {
       const row=MENU.find(r=>r.id===id);
       assert.ok(row,op+': screen '+id);
-      if (as==='task') assert.ok(screenOps(catalog,row).includes(op) || APP_LEDGER_SCREENS.some(s=>s.id===id && s.read===op),`${op} is on ${id}`);
+      if (as==='task') assert.ok(screenOps(catalog,row).includes(op) || APP_LEDGER_SCREENS.some(s=>s.id===id && s.read===op) ||
+        (['B22','S06'].includes(id) && APP_STOCK_VIEWS.includes(op)),`${op} is on ${id}`);
     }
     assert.ok(['task','board','choices'].includes(as),op);
   }

@@ -45,7 +45,7 @@ test('every console operation is defined exactly once, in the route or in one op
   const owners=new Map(),defined=new Map();
   const own=(op,where)=>owners.set(op,[...(owners.get(op)??[]),where]);
   for(const [,op] of literal.matchAll(/^\s*([a-z][a-z0-9_]*)\s*:/gm))own(op,'route');
-  const spread=[...literal.matchAll(/\.\.\.([A-Z][A-Z0-9_]*)/g)].map(match=>match[1]);
+  const spread=[...literal.matchAll(/\.\.\.([A-Z_]+)/g)].map(match=>match[1]);
   const imported=new Map([...route.matchAll(/import \{([^}]+)\} from '\.\/([^']+)'/g)]
     .flatMap(([,names,file])=>names.split(',').map(name=>[name.trim(),file])));
   for(const name of spread){

@@ -475,7 +475,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
             page.goto(origin+'/'+path)
             if read.status==403:
                 expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.readPending'][lang])
-                expect(page.locator('.ap-pending').first).to_contain_text(labels['ap.pending.businesses'][lang])
+                expect(page.locator('.ap-pending',has_text=labels['ap.pending.businesses'][lang]).first).to_be_visible()
                 expect(page.locator('.ap-infotext').first).to_be_hidden()
             else:
                 companies = [r for r in read.json()['rows'] if r['kind']=='BUSINESS']
@@ -953,9 +953,15 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     expect(branch).to_be_disabled()
     expect(branch).to_have_value(hierarchy['main'])
     expect(branch.locator('option[value="'+hierarchy['paused']+'"]')).to_have_count(0)
+    def no_stock():
+        # Until the server has the stock report the screen says there is nothing yet. With it, this person's read is refused and no number is shown.
+        if 'stock_on_hand' in reads:
+            expect(page.locator('.ap-report [role=alert]')).to_contain_text(labels['ap.pending.data'][lang])
+            expect(page.locator('.ap-report-row')).to_have_count(0)
+        else: expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
     stock = business+'/stock/B22'
     page.goto(origin+stock)
-    expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
+    no_stock()
     expect(link(site+'/stock/S06')).to_contain_text('Synthetic Main Branch')
     expect(link(business+'/s/'+hierarchy['paused']+'/stock/S06')).to_contain_text('Synthetic Lake Road Branch')
     expect(link(business+'/buying/B18')).to_be_visible()
@@ -966,7 +972,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     favorite=page.locator('.ap-side [data-jump=favorites]')
     expect(favorite.locator('option')).to_have_count(2)
     link(site+'/stock/S06').click()
-    expect(page.locator('.ap-stock-balance')).to_have_text(labels['ap.empty'][lang])
+    no_stock()
     expect(link(stock)).to_be_visible()
     expect(favorite).to_have_count(0)
     for code in ('S07','S08','S09','S10','S11'):

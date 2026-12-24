@@ -403,6 +403,13 @@
    "BN": "শুধু দেখা যায়",
    "ENG_BNG": "Read only"
   },
+  "ap.mstate.OPEN": {
+   "type": "label",
+   "terms": [],
+   "EN": "Open to see",
+   "BN": "খুলে দেখুন",
+   "ENG_BNG": "খুলে দেখুন"
+  },
   "ap.mstate.BUILT_HELD": {
    "type": "label",
    "terms": [],
@@ -9050,6 +9057,26 @@
    "BN": "বর্তমান মজুত",
    "ENG_BNG": "বর্তমান Stock"
   },
+  "ap.ledger.account": {
+   "type": "label",
+   "terms": [],
+   "EN": "Account {n}",
+   "BN": "হিসাব {n}",
+   "ENG_BNG": "Account {n}",
+   "params": {
+    "n": "text"
+   }
+  },
+  "ap.ledger.journal": {
+   "type": "label",
+   "terms": [],
+   "EN": "Journal {n}",
+   "BN": "জাবেদা {n}",
+   "ENG_BNG": "Journal {n}",
+   "params": {
+    "n": "text"
+   }
+  },
   "ap.ledger.period": {
    "type": "label",
    "terms": [],
@@ -9560,6 +9587,13 @@
    "EN": "Attribute publications",
    "BN": "বৈশিষ্ট্য প্রকাশ",
    "ENG_BNG": "বৈশিষ্ট্য Publication"
+  },
+  "ws.op.request_attribute_publication": {
+   "type": "label",
+   "terms": [],
+   "EN": "Request publication approval",
+   "BN": "প্রকাশের অনুমোদন চান",
+   "ENG_BNG": "Publication approval চান"
   },
   "ap.masterRequest": {
    "type": "label",
@@ -12531,6 +12565,20 @@
    "BN": "কবে থেকে কার্যকর",
    "EN": "Takes effect from",
    "ENG_BNG": "কবে থেকে কার্যকর"
+  },
+  "ap.stockValue": {
+   "type": "label",
+   "terms": [],
+   "BN": "মজুতের দাম",
+   "EN": "Stock value",
+   "ENG_BNG": "Stock-এর দাম"
+  },
+  "ap.stockValueNote": {
+   "type": "label",
+   "terms": [],
+   "BN": "হিসাবের খাতায় যে দাম লেখা আছে, শাখা ধরে। খাতার বাইরে কিছু যোগ করা হয়নি।",
+   "EN": "The value written in the books, by site. Nothing is added to it here.",
+   "ENG_BNG": "হিসাবের খাতায় যে দাম লেখা আছে, Site ধরে। খাতার বাইরে কিছু যোগ করা হয়নি।"
   }
  }
 }
