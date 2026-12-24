@@ -31,12 +31,14 @@
 --     business receives it, and as what, is decided at the receipt.
 --   * The unit is the item's base unit, or a conversion from it to the base unit is in force (only that direction, K-144); the quantity has at
 --     most the unit's decimals. Whether a received quantity converts exactly is asked at the receipt, of the quantity really received.
+--   * Quantity x price of a line is exact at 8 places (what the books hold) or the order is HELD; a price is below 1e20 (what a bill takes).
 --   * Quantity above zero. A price of zero is HELD: goods without a price need their own rule for the value of stock.
 --   * approved_limit is the ceiling later bills are held to (C-026), so it is what people approve: at least the total of the lines, and at most
 --     6 decimals and 18 digits (what the approval route can hold).
 -- Approval (056, 041, 035): an approved request for exactly this order: amount = approved_limit, the currency, effect digest = the plan digest,
 --   by the policy's quorum of independent people. The one who asked for the approval cannot review it and no reviewer can give the order. The
---   request carries no review member, so the newest approved request for this digest and amount is taken (as 095 ReserveHeadroom).
+--   request carries no review member, so the newest approved request for this digest and amount that is valid now for this person is taken; when
+--   none is, the newest approved one is judged, and refused, by the route itself (api._approved_request).
 -- Equal orders: the same goods at the same price are ordered every week, and an effect digest is enforced once for ever (035). The digest
 --   therefore also carries which equal order this is (1, 2, ...), read under the entity's lock. Each needs its own approval, asked after the
 --   one before it was given; two approvals of the same equal order still give one order.
@@ -113,7 +115,7 @@ BEGIN
               AND (ops._s4_uuid(l->'item_id') OR (coalesce(jsonb_typeof(l->'item_id'), 'null') = 'null' AND coalesce(jsonb_typeof(l->'service_ref'), 'null') <> 'null'))
               AND ops._s4_uuid(l->'uom_id')
               AND jsonb_typeof(l->'qty') = 'string' AND (l->>'qty') COLLATE "C" ~ '^(0|[1-9][0-9]{0,25})([.][0-9]{1,12})?$'
-              AND jsonb_typeof(l->'unit_price') = 'string' AND (l->>'unit_price') COLLATE "C" ~ '^(0|[1-9][0-9]{0,29})([.][0-9]{1,8})?$';
+              AND jsonb_typeof(l->'unit_price') = 'string' AND (l->>'unit_price') COLLATE "C" ~ '^(0|[1-9][0-9]{0,19})([.][0-9]{1,8})?$';
         IF NOT coalesce(ok, false) OR (l->>'qty')::numeric = 0 THEN RAISE EXCEPTION 'authorize_purchase_request_invalid' USING ERRCODE='23514'; END IF;
         FOREACH k IN ARRAY ARRAY['service_ref','tax_class_ref','project_spend_basis'] LOOP
             IF l ? k AND jsonb_typeof(l->k) <> 'null' AND k <> ALL (held) THEN held := held || k; END IF;
@@ -173,6 +175,9 @@ BEGIN
         IF (l->>'unit_price')::numeric = 0 THEN
             RAISE EXCEPTION 'HELD: PURCHASE_FREE_GOODS_HELD: goods without a price are not admitted in r1; re-entry a ruled value for stock that costs nothing'
                 USING ERRCODE='55000', DETAIL=l->>'line_key'; END IF;
+        IF scale(trim_scale((l->>'qty')::numeric * (l->>'unit_price')::numeric)) > 8 THEN
+            RAISE EXCEPTION 'HELD: PURCHASE_ROUNDING_HELD: quantity x price of a line is not exact at 8 places; re-entry the approved rounding rule and its account (K-141)'
+                USING ERRCODE='55000', DETAIL=l->>'line_key'; END IF;
         total := total + (l->>'qty')::numeric * (l->>'unit_price')::numeric;
         lines := lines || jsonb_build_array(l || jsonb_build_object('line_no', n, 'description', it.name));
     END LOOP;
@@ -192,8 +197,20 @@ BEGIN
         'lines', lines, 'equal_order_no', rep, 'effect_digest', dg);
 END $$;
 
+-- which approval a MONETARY command uses when its request names none: of the approved requests for exactly this effect the newest that 056 accepts
+-- now for this person, else the newest, which 056 then refuses. It decides nothing: api._enforce_native_effect judges the one it returns.
+CREATE FUNCTION api._approved_request(p_tenant uuid, p_scope uuid, p_action text, p_actor uuid, p_amount text, p_currency text, p_digest text) RETURNS uuid
+LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT r.id FROM pol.action_request r
+      LEFT JOIN LATERAL pol.effective_approval_settings(p_tenant, p_scope, p_action, clock_timestamp()) s ON true
+     WHERE r.tenant_id = p_tenant AND r.scope_id = p_scope AND r.action_key = p_action AND r.state = 'APPROVED'
+       AND r.payload->>'effect_digest' = p_digest AND r.payload->>'amount' = p_amount
+     ORDER BY coalesce(pol.effect_approval_valid(p_tenant, p_scope, p_action, r.id, p_digest, p_amount, p_currency, s.policy_version_id, p_actor,
+                                                 (s.parameters->>'expiry_minutes')::integer, true, clock_timestamp()), false) DESC, r.created_at DESC, r.id LIMIT 1
+$$;
+
 DO $$ DECLARE r record; BEGIN
-    FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_purchase_order_request','_purchase_order_plan') LOOP
+    FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_purchase_order_request','_purchase_order_plan','_approved_request') LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
@@ -239,10 +256,7 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('pur.purchase_order.entity:' || p_tenant::text || ':' || (q->>'entity_id'), 0));
     plan := api._purchase_order_plan(p_tenant, q);
     PERFORM api._aud_context(p_tenant);
-    SELECT r.id INTO reqid FROM pol.action_request r
-     WHERE r.tenant_id = p_tenant AND r.scope_id = root AND r.action_key = 'AuthorizePurchase' AND r.state = 'APPROVED' AND r.payload->>'effect_digest' = plan->>'effect_digest'
-       AND r.payload->>'amount' = plan->>'approved_limit'
-     ORDER BY r.created_at DESC, r.id LIMIT 1;
+    reqid := api._approved_request(p_tenant, root, 'AuthorizePurchase', w.actor_id, plan->>'approved_limit', plan->>'currency', plan->>'effect_digest');
     IF reqid IS NULL THEN RAISE EXCEPTION 'enforcement_held:APPROVAL_INVALID' USING ERRCODE='C1E01'; END IF;
     SELECT * INTO e FROM api._enforce_native_effect(p_subject, p_tenant, root, 'AuthorizePurchase', plan->>'approved_limit', plan->>'currency', plan->>'effect_digest', reqid);
     PERFORM api._aud_context(p_tenant);
