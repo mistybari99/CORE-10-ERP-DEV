@@ -84,7 +84,7 @@ const EA=uuid();
 await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
   VALUES (${EA},${A.T},1,now(),now(),'Synthetic legal entity',NULL,'XTS','ACTIVE',${'le-'+EA.slice(0,8)},'XX',now()-interval '600 days')`;
 await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${uuid()},${A.T},'ENTITY',${EA},now()-interval '600 days')`;
-// a second legal entity of the tenant, with its own period: only EP-09 names it
+// a second legal entity of the tenant, whose one period covers this month and the next: EP-09 names it, and EP-10 must not read its period
 const EB=uuid();
 await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
   VALUES (${EB},${A.T},1,now(),now(),'Synthetic legal entity B',NULL,'XTS','ACTIVE',${'le-'+EB.slice(0,8)},'XX',now()-interval '600 days')`;
@@ -114,7 +114,7 @@ const period=(s,e)=>admin`SELECT api._publish_synthetic_fiscal_period(${A.T}::uu
 const account=(code,kind='ASSET')=>admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${EA}::uuid,${code},${kind},NULL::text) AS id`.then(r=>r[0].id);
 const N0=new Date(),first=k=>new Date(Date.UTC(N0.getUTCFullYear(),N0.getUTCMonth()+k,1)).toISOString().slice(0,10),last=k=>new Date(Date.UTC(N0.getUTCFullYear(),N0.getUTCMonth()+k+1,0)).toISOString().slice(0,10);
 await period(first(-1),last(0));await period(first(1),last(1));
-await admin`SELECT api._publish_synthetic_fiscal_period(${A.T}::uuid,${EB}::uuid,${first(0)}::date,${last(0)}::date)`;
+await admin`SELECT api._publish_synthetic_fiscal_period(${A.T}::uuid,${EB}::uuid,${first(0)}::date,${last(1)}::date)`;
 const INV=await account('1300'),INV9=await account('1399'),GRNI=await account('2100','LIABILITY'),COGS=await account('5000','EXPENSE');
 await A.grant('setter','RegisterItem');
 const KG=(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`)[0].id;
