@@ -622,13 +622,15 @@ export function artifactReady(catalog,pair) {
 }
 
 // Shared by the held form, module menu and the on-demand purchase editor.
-export const requestOp = 'record_purchase_request_synthetic';
-export const optionsOp = 'manual_purchase_options';
-export const resultsOp = 'purchase_requests';
+export const APP_REQUEST_SCREEN=Object.freeze({
+  id:'B15',source:'b04_purchase',action:'RecordPurchaseRequestSynthetic',
+  requestOp:'record_purchase_request_synthetic',optionsOp:'manual_purchase_options',resultsOp:'purchase_requests'
+});
+export const {requestOp,optionsOp,resultsOp}=APP_REQUEST_SCREEN;
 export function purchaseReady(catalog) {
   const op=catalog?.ops?.[requestOp];
-  return op?.kind==='command' && op.action==='RecordPurchaseRequestSynthetic' && op.outcome==='SUPPORTED' &&
-    catalog.screens?.b04_purchase?.ops?.includes(requestOp) && [optionsOp,resultsOp].every(key=>
+  return op?.kind==='command' && op.action===APP_REQUEST_SCREEN.action && op.outcome==='SUPPORTED' &&
+    catalog.screens?.[APP_REQUEST_SCREEN.source]?.ops?.includes(requestOp) && [optionsOp,resultsOp].every(key=>
       catalog.ops[key]?.kind==='read' && catalog.ops[key].outcome==='SUPPORTED');
 }
 

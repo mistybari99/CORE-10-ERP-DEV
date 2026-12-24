@@ -677,12 +677,18 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         layout('supplier-links')
         ref=order.get_attribute('href').split('/')[-1]
         demand=page.locator('.ap-supplier-demand a')
-        assert demand.get_attribute('href').endswith('/f/b04_record_purchase_request')
+        # With the synthetic request on the server the link opens it, else the held form.
+        native='record_purchase_request_synthetic'
+        direct=catalog.get(native,{}).get('outcome')=='SUPPORTED'
+        assert demand.get_attribute('href').endswith('/f/'+(native if direct else 'b04_record_purchase_request'))
         assert ref not in demand.get_attribute('href')
-        expect(demand.locator('.ap-chip-built_held')).to_be_visible()
+        expect(demand.locator('.ap-chip-built_held')).to_have_count(0 if direct else 1)
         demand.click()
-        expect(page.locator('.ap-request-line')).to_have_count(1)
-        expect(page.locator('.ap-sheet')).to_contain_text(labels['ap.buy.draft'][lang])
+        if direct:
+            expect(page.locator('.ap-purchase')).to_be_visible()
+        else:
+            expect(page.locator('.ap-request-line')).to_have_count(1)
+            expect(page.locator('.ap-sheet')).to_contain_text(labels['ap.buy.draft'][lang])
         page.go_back()
         expect(order).to_be_visible()
         order.click()
