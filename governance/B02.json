@@ -3954,7 +3954,12 @@
         "113": "B04-E1-JOURNAL",
         "114": "H2112-OWNER-READS",
         "115": "B03-K133-ITEM-PROFILE",
-        "116": "B04-E2-STOCK"
+        "116": "B04-E2-STOCK",
+        "117": "B04-E1-COMMIT-CHECK",
+        "118": "B04-E2-R2",
+        "119": "B04-E3-OPENING",
+        "120": "UI-R2-LEDGER",
+        "121": "UI-B15-PURCHASE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4339,6 +4344,14 @@
           "api.ui_review_queue",
           "api.ui_reviewer_roles",
           "api.ui_staff_authority"
+        ],
+        "B04-E2-R2": [
+          "api._post_native_journal",
+          "api._post_stock_movement",
+          "api.set_business_item_profile"
+        ],
+        "B04-E3-OPENING": [
+          "api.approve_opening"
         ]
       },
       "lane_number_map": {

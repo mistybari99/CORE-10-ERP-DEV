@@ -73,7 +73,7 @@ with sync_playwright() as p:
       const id='11111111-1111-4111-8111-111111111111',site='22222222-2222-4222-8222-222222222222';
       window.calls=[];window.fail=false;window.value=true;
       const app=window.front=mountApp(document.querySelector('#app'));
-      const row=(n,extra)=>({business_id:id,site_id:site,site_label:'North',item_id:site,item_label:n<500?'Rice':'Lentil',unit:'kg',quantity:'20.5',...(n===500?{cost_basis:'BUSINESS_AVERAGE'}:{}),...extra});
+      const row=(n,extra)=>({business_id:id,site_id:site,site_label:'North',item_id:site,item_label:n<500?'Rice':'Oil_5L',unit:'kg',quantity:'20.5',...(n===500?{cost_basis:'BUSINESS_AVERAGE'}:{}),...extra});
       window.connect=()=>app.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input})=>{
         const reads=['hierarchy','status','stock_on_hand',...(value?['stock_valuation']:[])];
         if (op==='catalog') return {status:200,body:{ops:Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),explore:{ops:{}}}};
@@ -102,7 +102,7 @@ with sync_playwright() as p:
         expect(rows.first).to_contain_text('২০.৫')
         page.get_by_role('button',name=words['ap.ledger.next']['BN']).click()
         expect(rows).to_have_count(1)
-        expect(rows).to_contain_text('Lentil')
+        expect(rows).to_contain_text('Oil_৫L')
         expect(rows).to_contain_text(words['ap.avgCost']['BN'])
         for lang in ('BN','ENG_BNG','EN'):
             page.evaluate('l=>front.setProfile(l)',lang)

@@ -3,9 +3,10 @@
  "ruling": "MC04 2026-12-11 UI acceptance",
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
- "pinned_to": "the commit that contains this file; source_sha256 covers every input below",
- "source_sha256": "afdc203f2b676ea29e1910a2c761b54ea900e6d1765535f356d9dfda98c9323e",
- "inputs": 175,
+ "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
+ "source_sha256": "145ac793693f71a3c886935bfb758011c3d29827b6c0f9bcb9be07d2249b2bc8",
+ "inputs": 182,
+ "app_places_sha256": "8ed6e5d8a3cbd9a286665c92951bcdf7168de83a53372b3d99445fb7b319c2c5",
  "viewports": [
   320,
   360,
@@ -20,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 173,
-  "covered": 173,
+  "ops": 178,
+  "covered": 178,
   "held": 100,
-  "gap_functions": 138
+  "gap_functions": 137
  },
  "ops": [
   {
@@ -7445,6 +7446,200 @@
    "covered": true
   },
   {
+   "op": "journals",
+   "route": "POST /api/v1/workspace/journals",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B42",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_ledger_report",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.report.journals",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.ledger.start",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.ledger.end",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-ledger-browser.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "trial_balance",
+   "route": "POST /api/v1/workspace/trial_balance",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B46",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_ledger_report",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.report.trial_balance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.ledger.start",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.ledger.end",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-ledger-browser.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "manual_purchase_options",
+   "route": "POST /api/v1/workspace/manual_purchase_options",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B15",
+     "as": "choices"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_purchase_requests",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-purchase-screen.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "purchase_requests",
+   "route": "POST /api/v1/workspace/purchase_requests",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B15",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_purchase_requests",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.purchase_requests",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-purchase-screen.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "record_purchase_request_synthetic",
+   "route": "POST /api/v1/workspace/record_purchase_request_synthetic",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordPurchaseRequestSynthetic",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B15",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.record_purchase_request_synthetic",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.record_purchase_request_synthetic",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.needed_at",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.description",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-purchase-screen.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "b04_record_cash_handover",
    "route": "POST /api/v1/workspace/b04_record_cash_handover",
    "kind": "command",
@@ -8971,10 +9166,6 @@
   {
    "function": "api.publish_asset_book_version",
    "migration": "096_b04_fin_consolidation_assets_tax.sql"
-  },
-  {
-   "function": "api.record_purchase_request_synthetic",
-   "migration": "103_b04_manual_purchase_demand.sql"
   },
   {
    "function": "api.demo_environment_status",

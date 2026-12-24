@@ -9,9 +9,10 @@
 //              the content delta stays inside the staging / receipt / audit set, no fin / inv row, no committed effect slot (no economic
 //              effect) (today 55000 OPENING_EVIDENCE_PAIR_NOT_ADMITTED, 064).
 // Guards that PASS today and must keep passing after the successor:
-//   C21-FF-04  C/22 ApproveOpening keeps its exact OPENING_POSTING_HELD hold (C22 stays HELD; no posting from staging).
+//   C21-FF-04  C/22 ApproveOpening (r1 since 119): a batch that does not exist is refused 23503 opening_batch_unknown, nothing written.
 //   C21-FF-05  the other RD-082 pair (PARTY_CONSENT_EVIDENCE / PARTY) and an unknown OPENING_* intent kind stay refused 55000.
-//   C21-FF-06  OD-A3 INDEPENDENT_REVIEWER_REQUIRED for the approval of a staged batch: NOT_RUN, re-entry C22 admission.
+//   C21-FF-06  OD-A3 INDEPENDENT_REVIEWER_REQUIRED (runs since 119 admitted C22): the stager, holding the ApproveOpening grant, is refused
+//              23514 opening_stager_cannot_approve on its own batch; another granted actor passes that step on the same batch.
 // Lead 5 extension (C3-08 order step 3; written and shown failing on 105 before 106), each with nothing written on refusal:
 //   C21-FF-07  D3 one source column to two targets (both orders) 23514; header_row other than 1 23514; a conversion_version_id 55000
 //              OPENING_CONVERSION_NOT_ADMITTED -- all before authority (an ungranted actor gets the same answer).
@@ -23,8 +24,9 @@
 //   C21-FF-11  a tenant that is not ACTIVE: 55000 HELD: tenant not ACTIVE.
 //   C21-FF-12  REPEATABLE READ refused C1E03 first.
 //   C21-FF-13  no economic effect on row CONTENT (fingerprint of every table): only the allowed tables change; RECORDED no-effect receipt.
-//   C21-FF-14  C22 ApproveOpening on a REAL staged batch stays OPENING_POSTING_HELD; PARTY_CONSENT_EVIDENCE / PARTY with a complete request
-//              inside the synthetic context stays refused; K-1: only the successor keys are SUPPORTED.
+//   C21-FF-14  C22 ApproveOpening on a REAL staged batch without a registered valuation method: OPENING_METHOD_NOT_REGISTERED, nothing
+//              written; PARTY_CONSENT_EVIDENCE / PARTY with a complete request inside the synthetic context stays refused; K-1: only the
+//              successor keys and ApproveOpening (119) are SUPPORTED.
 //   C21-FF-15  REJECT_REQUIRED_BLANK quarantines the row naming the required key; a blank optional cell stays unknown (absent, not zero).
 //   C21-FF-16  after authority: unknown artifact 23503 (authority at the tenant root: a leaf-only actor gets 42501); source_hash
 //              mismatch, as_of in the future, a mapped column missing from the header (both orders) 23514.
@@ -150,7 +152,8 @@ await test('C21-FF-03',async(o,ok)=>{
 await test('C21-FF-04',async(o,ok)=>{
   await A.grant('rev','ApproveOpening');
   const r=await nw(()=>approve('rev',A,{batch_id:uuid(),review_receipt_id:uuid()},key('ap')));o.out=r.out;
-  ok(HELD_KEY(r.out,'OPENING_POSTING_HELD')&&empty(r.changed),'C22 ApproveOpening stays HELD, nothing written');
+  // E3 (card #171): C22 ApproveOpening r1 is live inside the synthetic context; with the grant, a batch that does not exist is 23503
+  ok(r.out==='23503:opening_batch_unknown'&&empty(r.changed),'C22 ApproveOpening r1: an unknown batch is refused 23503, nothing written');
 });
 
 await test('C21-FF-05',async(o,ok)=>{
@@ -263,16 +266,17 @@ await test('C21-FF-13',async(o,ok)=>{
   o.fin_inv=await FINV();o.slots=(await admin`SELECT count(*)::int n FROM ops.committed_effect_slot`)[0].n;ok(o.fin_inv.length===0&&o.slots===0,'no fin / inv row, no committed effect slot');
 });
 
-// C22 stays HELD on a real staged batch; the PARTY_CONSENT pair stays refused inside the synthetic context with a complete request
+// C22 r1 (E3, card #171) posts nothing for a staged batch without its B04 posting basis; the PARTY_CONSENT pair stays refused inside the
+// synthetic context with a complete request
 await test('C21-FF-14',async(o,ok)=>{
-  const [b]=await admin`SELECT id FROM mdm.opening_batch WHERE tenant_id=${A.T} LIMIT 1`;o.batch=!!b;ok(!!b,'a staged batch exists');
+  const [b]=await admin`SELECT id FROM mdm.opening_batch WHERE tenant_id=${A.T} AND state='VALIDATED' LIMIT 1`;o.batch=!!b;ok(!!b,'a staged VALIDATED batch exists');
   const r=await nw(()=>approve('rev',A,{batch_id:b?.id??uuid(),review_receipt_id:uuid()},key('ff14')));o.approve=r.out;
-  ok(HELD_KEY(r.out,'OPENING_POSTING_HELD')&&empty(r.changed),'C22 ApproveOpening on a real batch: OPENING_POSTING_HELD, nothing written');
+  ok(HELD_KEY(r.out,'OPENING_METHOD_NOT_REGISTERED')&&empty(r.changed),'C22 ApproveOpening r1 on a real batch with no valuation method registered: HELD, nothing written');
   const body=JSON.stringify({consent:true}),h=sha(Buffer.from(body));
   const p=await nw(()=>c299('req',A,{...artReq(A,uuid(),{kind:'PARTY_CONSENT_EVIDENCE',subject_kind:'PARTY'}),expected_content_hash:h,content_base64:Buffer.from(body).toString('base64')},key('ff14p')));
   o.party=p.out;ok(HELD_KEY(p.out,'EVIDENCE_PAIR_NOT_ADMITTED')&&p.out.includes('RD-082')&&empty(p.changed),'PARTY_CONSENT_EVIDENCE / PARTY: the RD-082 hold, nothing written');
   o.k1=(await admin`SELECT action_key||':'||state r FROM iam.grantable_action WHERE action_key IN ('StageOpening','StageOpeningR1','ApproveOpening','RegisterEvidenceArtifact','RegisterOpeningSourceEvidence') ORDER BY 1`).map(x=>x.r);
-  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:HELD','RegisterEvidenceArtifact:HELD','RegisterOpeningSourceEvidence:SUPPORTED','StageOpening:HELD','StageOpeningR1:SUPPORTED']),'K-1: only the two successor keys are SUPPORTED');
+  ok(JSON.stringify(o.k1)===JSON.stringify(['ApproveOpening:SUPPORTED','RegisterEvidenceArtifact:HELD','RegisterOpeningSourceEvidence:SUPPORTED','StageOpening:HELD','StageOpeningR1:SUPPORTED']),'K-1: the two successor keys and ApproveOpening (E3, K-130) are SUPPORTED');
 });
 
 // REJECT_REQUIRED_BLANK quarantines the row and names the required key; a blank optional cell stays unknown
@@ -447,6 +451,17 @@ await test('C21-FF-22',async(o,ok)=>{
   ok(d.out==='42501:authority held'&&empty(d.changed),'after a DENY at the leaf its replay is 42501 (refused at step 3), nothing written');
 });
 
-OUT['C21-FF-06']={status:'NOT_RUN',observed:{not_run_reentry:['C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)']}};
+// OD-A3 (E3, card #171: 119 admits C22): the stager may not approve its own batch, even with the grant. Last, so that no other case sees the
+// stager holding ApproveOpening; the same call by another granted actor passes the step and stops at the next hold
+await test('C21-FF-06',async(o,ok)=>{
+  const {artifact,hash}=await mkArtifact({...DOC,label:'SYNTHETIC stager-approves probe'});
+  const b=await stage('adm',A,{as_of:past(5_400_000),artifact_id:artifact,source_hash:hash,row_mapping:MAPPING},key('ff06'));o.state=b.state;
+  ok(b.state==='VALIDATED','a VALIDATED batch staged by adm');
+  await A.grant('adm','ApproveOpening');
+  const own=await nw(()=>approve('adm',A,{batch_id:b.batch_id,review_receipt_id:uuid()},key('ff06a')));o.stager=own.out;
+  ok(own.out==='23514:opening_stager_cannot_approve'&&empty(own.changed),'the stager is refused on its own batch, nothing written');
+  const other=await nw(()=>approve('rev',A,{batch_id:b.batch_id,review_receipt_id:uuid()},key('ff06b')));o.other=other.out;
+  ok(HELD_KEY(other.out,'OPENING_METHOD_NOT_REGISTERED')&&empty(other.changed),'another granted actor passes that step and stops at the valuation method');
+});
 }catch(e){OUT.setup={status:'FAIL',failed:['exception: '+(e?.message??e)]};}
 await finish('b03_c21ff_postgres');

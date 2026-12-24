@@ -388,7 +388,7 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
       typeof body.as_of !== 'string' || !calendarDay(body.as_of.slice(0,10)) ||
       !/T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(body.as_of) || !Number.isFinite(Date.parse(body.as_of))) return false;
   const exact = v => typeof v === 'string' && /^-?\d+(?:\.\d+)?$/.test(v);
-  const named = v => !!readableName(v);
+  const named = v => !!typedName(v);
   return body.rows.every(row => {
     if (row?.business_id !== route.business || (row.tenant_id !== undefined && row.tenant_id !== tenant) ||
         (route.site && row.site_id !== route.site) || (row.site_id !== null && !UUID.test(row.site_id))) return false;
@@ -494,6 +494,12 @@ export function readableName(value, bangla = false, actions = new Set()) {
   if (typeof value !== 'string' || !value.trim() ||
     /[\da-f]{8}-[\da-f]{4}-|\d{4}-\d\d-\d\d|\bUTC\b|\b(?:WH-|FAC-|T)\d+\b|\bapi\.|_/i.test(value) ||
     value.split(/[^a-zA-Z0-9]+/).some(word => actions.has(word))) return null;
+  return bangla ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value;
+}
+// The name of a business, site, product, supplier or shelf was typed by a person, so Oil_5L, T20 biscuit and WH-1 are names, not codes.
+// Hiding one makes two products look the same. Only a missing name or a machine identifier has nothing to show.
+export function typedName(value, bangla = false) {
+  if (typeof value !== 'string' || !value.trim() || /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-/i.test(value)) return null;
   return bangla ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value;
 }
 export function humanLabel(op, row) {
@@ -1051,6 +1057,7 @@ export function mountApp(root, options = {}) {
   const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
     ? t('ap.unit.'+unit) : publicName(unit);
   const publicName = name => readableName(name,profile === 'BN',actionNames);
+  const nameOf = name => typedName(name,profile === 'BN');
   const paperName = row => row.form_name==='synthetic-goods-received-v1' ? t('ap.goodsForm')
     : publicName(row.form_name)?.replaceAll('-',' ') || t('ws.screen.forms');
   // The server numbers an entry, and an account whose own name it does not send. Say the number in the reader's language.
@@ -1058,7 +1065,7 @@ export function mountApp(root, options = {}) {
     const [,kind,n]=/^(Account|Journal) (\d+)$/.exec(name ?? '') ?? [];
     return kind ? t('ap.ledger.'+kind.toLowerCase(),{n:profile==='BN' ? publicName(n) : n}) : publicName(name);
   };
-  const displayName = (name, fallback = 'ap.task') => publicName(name) || t(fallback);
+  const displayName = (name, fallback = 'ap.task') => nameOf(name) || t(fallback);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
   // A workspace has no reliable role flag. A refused read cannot establish missing membership.
   const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
@@ -1571,12 +1578,12 @@ export function mountApp(root, options = {}) {
         const render=query=>{
           const entries=[];
           for (const row of body.rows) {
-            const name=money ? ledgerName(row.account_label) : publicName(row.supplier_label && plain && op!=='receipts' ? row.supplier_label : row.item_label);
+            const name=money ? ledgerName(row.account_label) : nameOf(row.supplier_label && plain && op!=='receipts' ? row.supplier_label : row.item_label);
             const relation=row.reversal_of_label ? t('ap.ledger.undo')+' '+ledgerName(row.reversal_of_label)
               : row.reversed_by_label ? t('ap.ledger.reversed')+' '+ledgerName(row.reversed_by_label)
               : row.is_reversal ? t('ap.ledger.reversal') : '';
-            const details=plain ? documentFacts(op,row) : [money ? ledgerName(row.document_label) : publicName(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
-              relation,publicName(row.site_label),publicName(row.lot_label),
+            const details=plain ? documentFacts(op,row) : [money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
+              relation,nameOf(row.site_label),nameOf(row.lot_label),
               row.cost_basis==='BUSINESS_AVERAGE' ? t('ap.avgCost') : '',
               op==='journals' ? t('ap.ledger.bookDate')+' '+formatDay(row.posted_on,prof()) : ''].filter(Boolean).join(' · ');
             if (query && !latinDigits(name+' '+details).toLowerCase().includes(query)) continue;
@@ -1649,11 +1656,11 @@ export function mountApp(root, options = {}) {
   // The second line of one document: what it is, where and when. A document number is what people wrote on the paper.
   function documentFacts(op,row) {
     const supplier=op.startsWith('supplier_');
-    return [op==='receipts' ? publicName(row.document_label) : '',
+    return [op==='receipts' ? nameOf(row.document_label) : '',
       op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
       supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
       row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : '',
-      op==='receipts' ? publicName(row.supplier_label) : '', publicName(row.site_label), publicName(row.location_code),
+      op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
       row.condition && row.condition!=='ACCEPTED' ? t('ap.desk.condition.'+row.condition) : '',
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
@@ -2349,7 +2356,7 @@ export function mountApp(root, options = {}) {
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
         label('ap.design.'+row.action_key,opLabel(action)));
       return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
-        || safe(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
+        || nameOf(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
     };
     const details = row => {
       const pairs = [];
@@ -2470,7 +2477,7 @@ export function mountApp(root, options = {}) {
           ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
         ].filter(Boolean).join(' · '))));
-      if (r.op==='parties' && r.screen==='B11' && activeSuppliers([row]).length && publicName(row.name)) {
+      if (r.op==='parties' && r.screen==='B11' && activeSuppliers([row]).length && nameOf(row.name)) {
         // Demand has no supplier field. Pass the reference only to held
         // supplier pickers, never as qualification or authority to order.
         const demand=purchaseReady(catalog) ? requestOp : 'b04_record_purchase_request';
@@ -2792,16 +2799,16 @@ export function mountApp(root, options = {}) {
   function supplierField(b, name, title, id, record) {
     const host = el('div', { className:'ap-suppliers' });
     previewChoices(b, 'parties', host, rows => {
-      const suppliers = activeSuppliers(rows).filter(row => publicName(row.name));
+      const suppliers = activeSuppliers(rows).filter(row => nameOf(row.name));
       if (!suppliers.length) return null;
       const selected=suppliers.filter(row=>row.id===record).length===1 ? record : null;
       if (name === 'supplier_ids') {
         return el('div', { className:'ap-supplier-list', role:'group', 'aria-labelledby':id },
-          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id,checked:row.id===selected}), publicName(row.name))));
+          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id,checked:row.id===selected}), nameOf(row.name))));
       }
       return el('select', { 'aria-labelledby':id, 'aria-required':'true' },
         el('option',{value:'',text:t('ap.choose')}),
-        suppliers.map(row => el('option', {value:row.id,selected:row.id===selected,text:publicName(row.name)})));
+        suppliers.map(row => el('option', {value:row.id,selected:row.id===selected,text:nameOf(row.name)})));
     });
     return el('div', { className:'ap-field' }, el('div',{className:'ap-field-title'},
       el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
@@ -2839,7 +2846,7 @@ export function mountApp(root, options = {}) {
     const host = el('div',{className:receiving ? 'ap-field ap-receive' : 'ap-field ap-request'});
     previewChoices(b,'items',host,rows => {
       const items = requestGoods(rows).filter(item =>
-        UUID.test(item.id) && UUID.test(item.base_uom_id) && publicName(item.label) && unitName(item.base_unit));
+        UUID.test(item.id) && UUID.test(item.base_uom_id) && nameOf(item.label) && unitName(item.base_unit));
       if (!items.length) return null;
       const list = el('div');
       const codes=itemBarcodes(rows);
@@ -2862,7 +2869,7 @@ export function mountApp(root, options = {}) {
         };
         const unit = el('strong',{className:'ap-unit'});
         const product = el('select',{},el('option',{text:t('ap.choose'),value:''}),
-          items.map(item => el('option',{text:publicName(item.label),value:item.id})));
+          items.map(item => el('option',{text:nameOf(item.label),value:item.id})));
         let precision = null;
         product.onchange = () => {
           const item = items.find(item => item.id === product.value);
@@ -2970,7 +2977,7 @@ export function mountApp(root, options = {}) {
         if (opState(cat,source) === 'LIVE' && cat.ops[source].kind === 'read') {
           void readPart(ws,source,undefined,routeReads.signal).then(answer => {
             if (current !== data || !control.isConnected) return;
-            const titleOf = row => publicName(source === 'items' ? row.label : row.name);
+            const titleOf = row => nameOf(source === 'items' ? row.label : row.name);
             const items = answer.rows?.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) && titleOf(row) &&
               (source === 'items' ? row.kind === 'ITEM' : Array.isArray(row.roles) && row.roles.includes('customer')));
             control.replaceChildren(el('option',{value:'',text:t(items?.length ? 'ap.choose' : items ? 'ap.empty' : 'ws.err.unavailable')}));
@@ -3565,7 +3572,7 @@ export function mountApp(root, options = {}) {
       if (!deskPage) return loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
       return deskPage({el,t,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
-        current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName,unitName,
+        current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
         entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? [],

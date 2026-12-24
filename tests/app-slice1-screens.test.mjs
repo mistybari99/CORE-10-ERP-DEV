@@ -70,6 +70,11 @@ test('Movements and supplier accounts are shown only when every row is whole',()
   for (const change of [{direction:'UP'},{movement_id:'x'},{can_reverse:undefined},{quantity:5}]) assert.equal(check('stock_movements',{...move,...change}),false);
   for (const change of [{state:'NEW'},{open:undefined},{amount:10},{currency:'taka'},{supplier_label:null},{kind:'OTHER'}]) assert.equal(check('supplier_payables',{...bill,...change}),false);
   assert.equal(check('supplier_payments',{...paid,kind:'BILL'}),false);
+  // One product or site with an underscore or a number in its name must not close the whole report.
+  const hand={business_id:business,site_id:site,site_label:'WH-1',item_label:'Oil_5L',unit:'kg',quantity:'5'};
+  const paged=row=>({...envelope([row]),page:0,next_page:null,snapshot:'a'.repeat(64),business_id:business,site_id:null});
+  assert.ok(validReport(paged(hand),route,'t','stock_on_hand') && check('stock_movements',{...move,item_label:'T20 biscuit',site_label:'FAC-2'}) && check('supplier_bills',{...bill,supplier_label:'ACI_2'}));
+  assert.equal(validReport(paged({...hand,item_label:' '}),route,'t','stock_on_hand'),false);
 });
 test('Order, receipt, reversal, account role and opening run from the screen, each step once and at its own place',()=>{
   execFileSync('python3',['-c',String.raw`
@@ -98,26 +103,26 @@ SCRIPT=r'''async()=>{
     request_stock_reversal:'ReverseStockMovement',b04_reverse_stock_movement:'ReverseStockMovement'};
   const order=()=>({po_id:PO,order_code:'PO-000001',state:'ORDERED',ordered_at:at,supplier_id:SUP,supplier_label:'Synthetic mill',entity_id:E,entity_label:'Synthetic company'});
   const answers={
-    hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},{kind:'SITE',id:S,parent_id:B,label:'North shop',state:'ACTIVE'}]}),
+    hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},{kind:'SITE',id:S,parent_id:B,label:'North WH-1',state:'ACTIVE'}]}),
     status:()=>({rows:[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]}),
     my_authority:input=>({rows:(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}),
-    items:()=>({rows:[{kind:'UNIT',id:KG,code:'kg',label:'kg',unit_precision:3},{kind:'ITEM',id:ITEM,label:'Synthetic flour',item_kind:'GOODS',state:'ACTIVE',base_uom_id:KG,base_unit:'kg'}]}),
+    items:()=>({rows:[{kind:'UNIT',id:KG,code:'kg',label:'kg',unit_precision:3},{kind:'ITEM',id:ITEM,label:'T20 flour',item_kind:'GOODS',state:'ACTIVE',base_uom_id:KG,base_unit:'kg'}]}),
     parties:()=>({rows:[{id:SUP,label:'Synthetic mill',state:'ACTIVE',roles:['supplier']}]}),
-    grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E},{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North shop',entity_id:E,business_id:B,site_id:S}]}),
+    grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E},{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North WH-1',entity_id:E,business_id:B,site_id:S}]}),
     my_requests:()=>({rows:[{kind:'MINE',id:REQ,state:world.approved?'APPROVED':'SUBMITTED'}]}),
     openings:()=>({rows:[{kind:'BATCH',id:BATCH,as_of:at,state:'VALIDATED',row_count:1}]}),
     opening_plan:()=>({batch_id:BATCH,as_of:at,entity_label:'Synthetic company',staged_by_me:false,...(world.posted?{state:'POSTED',posted_at:at,rows:[]}:{state:'READY',total:'1250.50',currency:'BDT',approval:world.opening,
-      rows:[{row_key:'1',business_label:'Bakery',site_label:'North shop',location_code:'SHELF-1',item_label:'Synthetic flour',unit:'kg',quantity:'25',value:'1250.50'}]})}),
+      rows:[{row_key:'1',business_label:'Bakery',site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'25',value:'1250.50'}]})}),
     account_roles:()=>({as_of:at,entity_id:E,accounts:[{account_id:ACC,account_code:'1300',account_kind:'ASSET'}],businesses:[{business_id:B,business_label:'Bakery'}],
       rows:world.role?[{business_id:null,role_key:'INVENTORY',revision:1,account_id:null,account_code:null,effective_from:null,next:{account_id:ACC,account_code:'1300',effective_from:'2026-12-25T10:00:00Z'}}]:[]}),
-    purchase_orders:(input,scope)=>input.po_id?{...order(),rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'Synthetic flour',uom_id:KG,unit:'kg',base_uom_id:KG,base_unit:'kg',ordered:'10',received:'0',remaining:'10',...(scope===T?{unit_price:'50.25'}:{})}],
+    purchase_orders:(input,scope)=>input.po_id?{...order(),rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'T20 flour',uom_id:KG,unit:'kg',base_uom_id:KG,base_unit:'kg',ordered:'10',received:'0',remaining:'10',...(scope===T?{unit_price:'50.25'}:{})}],
       notes:[],places:scope===SS?[{location_id:PLACE,location_code:'SHELF-1',location_kind:'STORE'}]:[],...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}
       :{rows:world.given?[{...order(),...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}]:[],next_after:null},
-    receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',location_code:'SHELF-1',item_label:'Synthetic flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-24',supplier_label:'Synthetic mill',condition:'DAMAGED'}]),
-    stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',location_code:'SHELF-1',item_label:'Synthetic flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement}]),
-    supplier_bills:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',supplier_label:'Synthetic mill',currency:'BDT',amount:'502.50000000',paid:'100.00000000',open:'402.50000000',kind:'BILL',state:'PARTIAL',bill_number:'INV-9',bill_date:'2026-12-20',due_date:'2026-12-30'}]),
+    receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-24',supplier_label:'Synthetic mill',condition:'DAMAGED'}]),
+    stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement}]),
+    supplier_bills:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'502.50000000',paid:'100.00000000',open:'402.50000000',kind:'BILL',state:'PARTIAL',bill_number:'INV-9',bill_date:'2026-12-20',due_date:'2026-12-30'}]),
     supplier_payables:input=>list(input,[{business_id:B,site_id:null,supplier_label:'Synthetic mill',currency:'BDT',amount:'300',paid:'0',open:'300',kind:'ADVANCE',state:'OPEN'}]),
-    supplier_payments:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',supplier_label:'Synthetic mill',currency:'BDT',amount:'100',kind:'PAYMENT',paid_at:at,bank_reference:'TRX-55',bill_number:'INV-9'}]),
+    supplier_payments:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'100',kind:'PAYMENT',paid_at:at,bank_reference:'TRX-55',bill_number:'INV-9'}]),
     request_purchase_approval:()=>ok({approval_request_id:REQ,state:'SUBMITTED'}),
     b04_authorize_purchase:()=>world.approved?(world.given=true,ok({result_id:PO})):no(409,'not_approved','APPROVAL_INVALID'),
     open_delivery_note:()=>ok({intent_id:REQ}),register_delivery_note:()=>ok({artifact_id:NOTE}),

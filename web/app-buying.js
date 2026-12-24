@@ -83,7 +83,10 @@ export function currentPurchaseSelection(body,site,goods,lines) {
 
 export function purchasePage(ctx) {
   const {el,t,info,num,ws,r,bar,place,catalog,marker,read,post,current,draw,chip,asOfRow,uuid,
-    displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
+    unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
+  // Items and sites carry names typed by people (Oil_5L, WH-1). Show and store them as typed:
+  // the app's displayName drops such names as technical codes, and a stored line is append-only.
+  const displayName=name=>typeof name==='string' && name.trim() ? name : t('ap.task');
   const key=[ws.tenant_id,ws.scope_id,r.business,r.site,r.op].join('/');
   const previous=cache.get(key);
   // Keep only this form's editable draft on re-entry. Picker and readback data
@@ -264,7 +267,7 @@ export function purchasePage(ctx) {
         const selected=state.goods.find(x=>x.item_id===id);
         line.item=id;
         line.unit=selected?.uom_id;
-        description.value=line.description=selected?displayName(selected.item_label):'';
+        description.value=line.description=selected?.item_label?.trim()?selected.item_label:'';
       });
     const qty=el('input',{id:prefix+'qty',type:'text',required:true,inputmode:'decimal',value:ctx.digits(line.qty??''),
       oninput:e=>{
