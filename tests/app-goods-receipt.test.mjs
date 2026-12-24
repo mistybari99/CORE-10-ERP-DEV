@@ -279,6 +279,20 @@ async function exercise(socketDir,database) {
       [first.result_id,'PO-000001 / 1','DN-1',2,'Synthetic flour','1','kg','DAMAGED','STORE-ONE','Synthetic mill',false,null],
       [first.result_id,'PO-000001 / 1','DN-1',3,'Synthetic sugar','2.5','kg','ACCEPTED','STORE-ONE','Synthetic mill',true,null]]);
     assert.ok(receipts.complete&&receipts.rows.every(r=>/^\d{4}-\d\d-\d\d$/.test(r.received_on)&&r.site_id===one.id&&r.business_id===bakery.id));
+    // the day a receipt counts for is the day where the business is; UTC while it has no time zone, and a later zone does not move an earlier receipt
+    const days=async zone=>{const r=await read('shop','receipts',here,one.scope);
+      for(const x of r.rows)assert.equal(x.received_on,new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x.received_at)),zone);
+      return r.rows[0].received_on;};
+    const utc=await days('UTC'),east=new Date(receipts.rows[0].received_at).getUTCHours()>=11,[zoneThen,zoneNow]=east?['Pacific/Kiritimati','Pacific/Pago_Pago']:['Pacific/Pago_Pago','Pacific/Kiritimati'];
+    const zone=(version,name,from)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,
+          language_profile_key,language_resource_manifest_digest,terminology_bundle_digest,fallback_profile_keys,change_mode,prior_id,actor_id,authority_decision_id)
+        SELECT gen_random_uuid(),${A.T},gen_random_uuid(),${version},now(),'EFFECTIVE',${bakery.scope},${bakery.id},${entity},p.formatter,${name},'XTS','XX',${from},${version===1?null:randomUUID()},
+          p.profile_key,p.manifest_digest,p.terminology_bundle_digest,p.fallback_profile_keys,${version===1?'BOOTSTRAP':'BUSINESS_TIMEZONE'},${version===1?null:randomUUID()},(SELECT id FROM iam.principal LIMIT 1),gen_random_uuid()
+          FROM org.language_profile p WHERE p.profile_key='EN'`;});
+    await zone(1,zoneThen,'2025-01-01T00:00:00Z');assert.notEqual(await days(zoneThen),utc);
+    await zone(2,zoneNow,now());assert.notEqual(await days(zoneThen),utc);
+    receipts.rows=(await read('shop','receipts',here,one.scope)).rows;
     assert.ok(validReport(receipts,{level:'s',business:bakery.id,site:one.id,screen:'S07'},A.T),'the screen accepts it');
     assert.deepEqual((await read('maker','receipts',{business_id:bakery.id})).rows,receipts.rows);
     assert.deepEqual((await read('head','receipts',{business_id:bakery.id})).rows,receipts.rows);          // the grant at the root
