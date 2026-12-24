@@ -10,7 +10,8 @@
 -- What 129 opens, and only that:
 --   * api.match_supplier_invoice (091 signature, owner, ACL and search_path unchanged), contract c26.match-supplier-invoice.synthetic.r1; K-1
 --     HELD -> SUPPORTED through iam._promote_grantable_action; K-5 MANDATORY.
---   * private helpers: api._supplier_invoice_scope (which scope a bill is judged at), api._supplier_invoice_basis (payable account, due date, policy version).
+--   * private helpers: api._supplier_invoice_scope (which scope a bill is judged at), api._supplier_invoice_basis (payable account, due date, policy version),
+--     api._supplier_invoice_as_sent (a kept request in its wire form).
 --
 -- Request: the C-026 fields, by the wire contract of 126. Result: result_id (the match, MATCHED or HELD), command_receipt_id, audit_seq, replayed. The
 --   receipt's projection carries the Master result (match_id, journal_ids, open_item_ids), the state and the hold reason; for a HELD bill also the
@@ -56,6 +57,12 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
        AND EXISTS (SELECT FROM iam.scope_chain(p_tenant, r.id))
 $$;
 
+-- a normalized request (126) in the wire form again: 126 numbers the lines, the wire form has no number. Normalizing it once more gives p_q.
+CREATE FUNCTION api._supplier_invoice_as_sent(p_q jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT jsonb_set(p_q, '{invoice_lines}', (SELECT jsonb_agg(l - 'line_no' ORDER BY o) FROM jsonb_array_elements(p_q->'invoice_lines') WITH ORDINALITY t(l, o)))
+$$;
+
 -- ---------------------------------------------------------------- 2. what the writer needs and nobody types: the payable account, the due date, the policy version
 -- p_q is a normalized request (126). Runs as the definer with the tenant context set, under the order's lock.
 CREATE FUNCTION api._supplier_invoice_basis(p_tenant uuid, p_q jsonb, p_at timestamptz) RETURNS jsonb
@@ -82,7 +89,7 @@ BEGIN
         acct := one;
     END LOOP;
     IF acct IS NULL THEN                                                             -- no allocation names a receipt line that exists: the plan says which
-        PERFORM api._plan_supplier_invoice_match(p_tenant, jsonb_set(p_q, '{invoice_lines}', (SELECT jsonb_agg(l - 'line_no' ORDER BY o) FROM jsonb_array_elements(p_q->'invoice_lines') WITH ORDINALITY t(l, o))));
+        PERFORM api._plan_supplier_invoice_match(p_tenant, api._supplier_invoice_as_sent(p_q));
         RAISE EXCEPTION 'supplier_invoice_receipt_line_unknown' USING ERRCODE='23503';
     END IF;
     RETURN jsonb_build_object('payable_account_id', acct, 'due_date', p_q->>'invoice_date', 'policy_version_id', pv);
@@ -153,10 +160,11 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 4. ownership: the helpers are private
-REVOKE ALL ON FUNCTION api._supplier_invoice_scope(uuid,uuid), api._supplier_invoice_basis(uuid,jsonb,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api._supplier_invoice_scope(uuid,uuid), api._supplier_invoice_as_sent(jsonb), api._supplier_invoice_basis(uuid,jsonb,timestamptz) FROM PUBLIC;
 ALTER FUNCTION api._supplier_invoice_scope(uuid,uuid) OWNER TO c10_definer;
+ALTER FUNCTION api._supplier_invoice_as_sent(jsonb) OWNER TO c10_definer;
 ALTER FUNCTION api._supplier_invoice_basis(uuid,jsonb,timestamptz) OWNER TO c10_definer;
-GRANT EXECUTE ON FUNCTION api._supplier_invoice_scope(uuid,uuid), api._supplier_invoice_basis(uuid,jsonb,timestamptz) TO c10_definer;
+GRANT EXECUTE ON FUNCTION api._supplier_invoice_scope(uuid,uuid), api._supplier_invoice_as_sent(jsonb), api._supplier_invoice_basis(uuid,jsonb,timestamptz) TO c10_definer;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
 SELECT iam._promote_grantable_action('MatchSupplierInvoice', 'match_supplier_invoice', '073', '129');
