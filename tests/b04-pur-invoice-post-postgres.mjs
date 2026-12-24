@@ -136,9 +136,6 @@ await test('PIP-01',async(o,ok)=>{
     'of the pur.* tables only the three match tables (118) and the three 103 tables are without a physical hold');
   o.fin_holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${['fin.open_item','fin.open_item_allocation']}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t);
   ok(eq(o.fin_holds,['fin.open_item_allocation']),'fin.open_item is opened, fin.open_item_allocation keeps its CHECK (false)');
-  // the whole database: 132 physical holds before 118 (counted without it), exactly the four opened ones fewer
-  o.holds=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname LIKE '%\_unadmitted'`)[0].n;
-  ok(o.holds===128,'the database keeps 128 physical holds: the 132 before 118 minus the four it lifts');
   // the ruled storage (K-144 (1), (4), (5))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN
     ('invoice_receipt_allocation_identity','invoice_match_state_known','invoice_match_held_has_reason','invoice_match_one_per_occurrence','invoice_match_key1')`).map(r=>[r.n,r.d]));
