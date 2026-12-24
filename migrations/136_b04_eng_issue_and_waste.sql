@@ -1,4 +1,4 @@
--- 127 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E5 #173, second part, lane L1, C10-ENGINE): goods leave the stock.
+-- 136 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E5 #173, second part, lane L1, C10-ENGINE): goods leave the stock.
 -- C-206 IssueStock r1 (used up at the site) and C-033 RecordDisposition r1 (waste).
 -- Sources: Center K-152 (1)-(5), (8) (proposed by C10-ENGINE 2026-12-24, NOT RULED YET: this file is built on the proposal and changes with the ruling);
 -- K-149 (1) (account roles); BP_Commands / BP_Command_Fields C-206, C-033; 088 / 089 (tables and stubs); 116 / 118 (stock engine); 121 (reversal);
@@ -42,7 +42,7 @@
 --   actor or payload 23505), plan, approval, writes.
 -- Not here: issues for an order, a work order or a project (their own cards); reservations; a waste limit without a second person (a setting, K-152 (4)).
 -- K-3: replaces api.issue_stock (089), api.record_disposition (088) and api._reversible_stock_sources (125), each checked by hash first.
--- Renumbering: the file name and the '127' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
+-- Renumbering: the file name and the '136' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('ops.stock_sheet_violation(bytea)') IS NULL OR to_regprocedure('api._unit_to_base(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NULL
@@ -360,6 +360,7 @@ BEGIN
             b := api._stock_base_quantity(p_tenant, (ln->>'item_id')::uuid, (ln->>'uom_id')::uuid, (ln->>'qty')::numeric, act, at);
             SELECT * INTO bs FROM api._stock_pool_basis(p_tenant, ent, biz, (ln->>'item_id')::uuid, sit);
             IF bs.inventory_account_id IS NULL THEN RAISE EXCEPTION 'stock_negative_not_allowed' USING ERRCODE='23514'; END IF;   -- nothing ever came in
+            PERFORM api._item_profile_at(p_tenant, biz, (ln->>'item_id')::uuid, at);   -- set aside since that day: refused by name; the engine asks for the day itself
             out := api._post_stock_movement(p_tenant, occ, 'inv.stock_issue:' || n, pv, act,
                      jsonb_build_object('direction', 'ISSUE', 'entity_id', ent, 'business_id', biz, 'location_id', loc, 'item_id', ln->>'item_id', 'qty', b->>'base_qty',
                         'uom_id', b->>'base_uom_id', 'inventory_account_id', bs.inventory_account_id, 'offset_account_id', cogs, 'method_version_ref', bs.method_version_ref), NULL);
@@ -465,8 +466,8 @@ CREATE OR REPLACE FUNCTION api._reversible_stock_sources() RETURNS text[]
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$ SELECT ARRAY['mdm.opening_posting','pur.receipt_evidence','inv.stock_issue','inv.disposition'] $$;
 
 -- ---------------------------------------------------------------- 7. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('IssueStock', 'issue_stock', '071', '127');
-SELECT iam._promote_grantable_action('RecordDisposition', 'record_disposition', '070', '127');
+SELECT iam._promote_grantable_action('IssueStock', 'issue_stock', '071', '136');
+SELECT iam._promote_grantable_action('RecordDisposition', 'record_disposition', '070', '136');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('IssueStock','MANDATORY','{issue_stock}','127','B04 E5 C-206 IssueStock r1 (K-152): synthetic-only issue of goods used at a site, stock and journal in one transaction'),
-    ('RecordDisposition','MANDATORY','{record_disposition}','127','B04 E5 C-033 RecordDisposition r1 (K-152): synthetic-only waste with another person''s approval, stock and journal in one transaction');
+    ('IssueStock','MANDATORY','{issue_stock}','136','B04 E5 C-206 IssueStock r1 (K-152): synthetic-only issue of goods used at a site, stock and journal in one transaction'),
+    ('RecordDisposition','MANDATORY','{record_disposition}','136','B04 E5 C-033 RecordDisposition r1 (K-152): synthetic-only waste with another person''s approval, stock and journal in one transaction');

@@ -1,4 +1,4 @@
--- 126 PROVISIONAL NUMBER (cards E5 #173 and E6 #174, first part; lane L1, C10-ENGINE), stacked on 125. The final number is set on issue #113 by the
+-- 135 PROVISIONAL NUMBER (cards E5 #173 and E6 #174, first part; lane L1, C10-ENGINE), stacked on 125. The final number is set on issue #113 by the
 -- Integrator. The stock sheet as evidence of an issue, a waste or a count: C/301 intent kind STOCK_SHEET and the C/299 pair
 -- STOCK_SHEET / STOCK_SHEET_INTENT.
 -- Sources: Center K-152 (3) (proposed by C10-ENGINE 2026-12-24, NOT RULED YET: this file is built on the proposal and changes with the ruling);
@@ -16,7 +16,7 @@
 --      successor key RegisterStockSheetEvidence; K-1 RegisterEvidenceArtifact stays HELD.
 -- Every other kind, pair, hold and message is the 124 text. No stock and no journal is touched. No row carries real data.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact; both installed bodies are checked by hash first.
--- Renumbering: the file name and the '126' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
+-- Renumbering: the file name and the '135' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
 
 DO $check$
 BEGIN
@@ -331,9 +331,9 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. registry (K-1 successor key, K-5) and grants
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterStockSheetEvidence','NONMONETARY','register_evidence_artifact','126','SUPPORTED',false);
+    ('RegisterStockSheetEvidence','NONMONETARY','register_evidence_artifact','135','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterStockSheetEvidence','MANDATORY','{register_evidence_artifact}','126',
+    ('RegisterStockSheetEvidence','MANDATORY','{register_evidence_artifact}','135',
      'B04 E5 / E6 stock sheet (Center K-152 (3)): C/299 STOCK_SHEET / STOCK_SHEET_INTENT, synthetic-only e5.stock-sheet.synthetic.r1');
 
 REVOKE ALL ON FUNCTION ops.stock_sheet_schema(), ops.stock_sheet_violation(bytea) FROM PUBLIC;

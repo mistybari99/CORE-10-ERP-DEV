@@ -101,7 +101,7 @@ await test('ES-01',async(o,ok)=>{
   ok(JSON.stringify(o.guards)===JSON.stringify(['fin.cost_layer','inv.movement','inv.stock_account']),'the producer guard sits on the three opened tables');
   o.cmds=(await admin`SELECT action_key k, state, (SELECT count(*)::int FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g
       WHERE action_key IN ('IssueStock','ConfirmReceipt','ReverseStockMovement','ReserveStock','DispatchStock','MoveStockWithinSite') ORDER BY 1`);
-  ok(o.cmds.length===6&&o.cmds.every(c=>c.k==='ReverseStockMovement'?c.state==='SUPPORTED'&&c.k5===1:c.state==='HELD'&&c.k5===0),'ReverseStockMovement is admitted (121); the other stock commands stay HELD with no K-5 row');
+  ok(o.cmds.length===6&&o.cmds.every(c=>['ReverseStockMovement','IssueStock'].includes(c.k)?c.state==='SUPPORTED'&&c.k5===1:c.state==='HELD'&&c.k5===0),'ReverseStockMovement (121) and IssueStock (127) are admitted; the other stock commands stay HELD with no K-5 row');
   o.rows=(await admin`SELECT (SELECT count(*)::int FROM inv.movement) m,(SELECT count(*)::int FROM fin.cost_layer) c,(SELECT count(*)::int FROM inv.stock_account) a`)[0];
   ok(o.rows.m===0&&o.rows.c===0&&o.rows.a===0,'no stock row yet');
 });

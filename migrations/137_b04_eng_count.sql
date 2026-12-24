@@ -1,4 +1,4 @@
--- 128 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E6 #174, lane L1, C10-ENGINE): counting the stock.
+-- 137 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E6 #174, lane L1, C10-ENGINE): counting the stock.
 -- C-031 RecordCount r1 (what was counted) and C-209 ApproveCountAdjustment r1 (the difference is booked).
 -- Sources: Center K-152 (3)-(8) (proposed by C10-ENGINE 2026-12-24, NOT RULED YET: this file is built on the proposal and changes with the ruling);
 -- K-149 (1) (role STOCK_COUNT_DIFFERENCE); BP_Command_Fields C-031, C-209 (E12, E21R: evidence-only count, watermark for every account, exact
@@ -45,7 +45,7 @@
 -- Not here: serials and lots (E7 and later), a count of goods owned by somebody else, a limit without a second person (K-152 (4)), and the list of
 --   accounts to count for a screen (a read of the connect lane; it must not show the quantity of the books).
 -- K-3: replaces api.record_count and api.approve_count_adjustment (089), each checked by hash first.
--- Renumbering: the file name and the '128' in the last section. Tests: tests/b04-eng-count-postgres.mjs (receipt key b04_ec_postgres).
+-- Renumbering: the file name and the '137' in the last section. Tests: tests/b04-eng-count-postgres.mjs (receipt key b04_ec_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._stock_sheet_place(uuid,uuid,text,uuid,timestamptz,timestamptz)') IS NULL OR to_regprocedure('api._stock_pool_basis(uuid,uuid,uuid,uuid,uuid)') IS NULL
@@ -412,8 +412,8 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordCount', 'record_count', '071', '128');
-SELECT iam._promote_grantable_action('ApproveCountAdjustment', 'approve_count_adjustment', '071', '128');
+SELECT iam._promote_grantable_action('RecordCount', 'record_count', '071', '137');
+SELECT iam._promote_grantable_action('ApproveCountAdjustment', 'approve_count_adjustment', '071', '137');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordCount','MANDATORY','{record_count}','128','B04 E6 C-031 RecordCount r1 (K-152): synthetic-only blind count with the movement watermark of every account; no stock moves'),
-    ('ApproveCountAdjustment','MANDATORY','{approve_count_adjustment}','128','B04 E6 C-209 ApproveCountAdjustment r1 (K-152): synthetic-only count difference with other people''s approval, stock and journal in one transaction');
+    ('RecordCount','MANDATORY','{record_count}','137','B04 E6 C-031 RecordCount r1 (K-152): synthetic-only blind count with the movement watermark of every account; no stock moves'),
+    ('ApproveCountAdjustment','MANDATORY','{approve_count_adjustment}','137','B04 E6 C-209 ApproveCountAdjustment r1 (K-152): synthetic-only count difference with other people''s approval, stock and journal in one transaction');
