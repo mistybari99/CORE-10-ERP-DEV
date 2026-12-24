@@ -134,6 +134,46 @@ async function exercise(socketDir,database){
     assert.ok(owner.body.rows.some(r=>r.report_definition_id===rows[0].id));
     assert.ok(owner.body.metrics.some(m=>m.metric_version_id===metric.metric_version_id&&!m.compatible));
     assert.equal((await call('maker',write,input,id)).status,403);
+    // A fresh business-only reader can enter via tenant root without publisher or context-switch rights.
+    const choices='projection_choices';
+    assert.equal((await call('nob',choices,{},root)).status,403);
+    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,
+        parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      SELECT gen_random_uuid(),m.tenant_id,1,now(),now(),m.id,'ReadScopedProjection',${place.scope_id},NULL,NULL,now(),NULL,NULL,'ALLOW'
+        FROM iam.membership m JOIN iam.principal p ON p.id=m.principal_id
+        WHERE m.tenant_id=${place.tenant_id} AND p.auth_subject='synthetic-nob'`;
+    assert.equal(opState((await submit('nob',undefined,root)).body,choices),'LIVE');
+    const picked=await call('nob',choices,{},root);
+    assert.equal(picked.status,200,JSON.stringify(picked.body));
+    assert.ok(picked.body.complete&&Date.parse(picked.body.as_of)>0);
+    assert.ok(picked.body.rows.every(r=>r.scope_id===place.scope_id&&r.label&&r.scope_kind==='BUSINESS'));
+    const choice=picked.body.rows.find(r=>r.projection_key===query.projection_key);
+    assert.ok(choice.dimension);
+    assert.deepEqual(Object.keys(choice).sort(),['dimension','label','projection_key','published_at','revision','scope_id','scope_kind']);
+    assert.equal((await submit('nob',{projection_key:choice.projection_key},{scope_id:choice.scope_id})).status,200);
+    // A new revision of the same key must supersede its old snapshot watermark.
+    const forKey=report=>report.rows.filter(r=>r.projection_key===input.report_key);
+    assert.equal(forKey(picked.body)[0].published_at,row.published_at);
+    const next=await call('publisher',write,{...input,expected_revision:1},{idempotency_key:'publish-two'});
+    assert.equal(next.body.status,'COMMITTED',JSON.stringify(next.body));
+    const revised=forKey((await call('nob',choices,{},root)).body);
+    assert.equal(revised.length,1);
+    assert.equal(revised[0].revision,2);
+    const [proof]=await admin`SELECT created_at=${revised[0].published_at}::timestamptz AS exact,
+        created_at>${row.published_at}::timestamptz AS newer FROM rpt.report_definition
+      WHERE tenant_id=${place.tenant_id} AND scope_id=${place.scope_id} AND id=${next.body.receipt.report_definition_id}`;
+    assert.ok(proof.exact&&proof.newer);
+    // Republishing even the same metric invalidates the preceding report's snapshot.
+    const republish=await call('publisher',write,{report_key:choice.projection_key,
+      metric_version_id:metric.metric_version_id,expected_revision:choice.revision},{idempotency_key:'supersede'});
+    assert.equal(republish.body.status,'COMMITTED',JSON.stringify(republish.body));
+    const stale=await submit('nob',query);
+    assert.equal(stale.status,200);
+    assert.deepEqual(stale.body,{scope_id:place.scope_id,projection_key:choice.projection_key,
+      coverage_state:'UNKNOWN',reason_key:'NO_SNAPSHOT',rows:[],next_cursor:null});
+    assert.equal((await call('nob',read,{})).status,403);
+    assert.equal((await call('nob',choices,{},{tenant_id:randomUUID()})).status,403);
+    assert.equal((await call('nob',choices,{},{scope_id:randomUUID()})).status,403);
     console.log(JSON.stringify({projection:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

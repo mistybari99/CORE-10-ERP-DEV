@@ -127,10 +127,13 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   site_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_site_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
   // C-75 (#274): published report versions and the metric versions this scope may choose; never formula or manifest content.
   report_definitions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_report_definitions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
-  // C-190 (#271): one latest scoped snapshot, or an explicit UNKNOWN; the scope is the workspace scope, never the caller's choice.
+  // #357 (#368): the published projections the caller may read, found from the tenant entry; each scope's grant is checked in the read.
+  projection_choices:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_projection_choices(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  // C-190 (#271): one latest scoped snapshot, or an explicit UNKNOWN; the scope is the workspace scope, never the caller's choice. The read
+  // goes through api.ui_current_projection (#368), which answers UNKNOWN when the snapshot belongs to an earlier revision of the report.
   read_scoped_projection:async({q,s,t,sc,i})=>{
     const request={scope_id:sc.toLowerCase(),projection_key:i.projection_key,page_size:i.page_size??50};
-    return one(await q<{report:unknown}[]>`SELECT api.read_scoped_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS report`).report;
+    return one(await q<{report:unknown}[]>`SELECT api.ui_current_projection(${s},${t}::uuid,${json(q,request)}::jsonb) AS report`).report;
   },
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
@@ -307,7 +310,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   pack_assignments:['api.ui_pack_assignments'],
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
   report_definitions:['api.ui_report_definitions'],publish_report:['api.publish_report'],
-  read_scoped_projection:['api.read_scoped_projection'],
+  projection_choices:['api.ui_projection_choices'],
+  read_scoped_projection:['api.ui_current_projection'],
   owner_board:['api.ui_owner_board'],business_board:['api.ui_business_board'],site_board:['api.ui_site_board'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
@@ -328,7 +332,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
 });
-const GATED_READS=new Set(['resolve_effective_configuration','read_scoped_projection']);
+const GATED_READS=new Set(['projection_choices','resolve_effective_configuration','read_scoped_projection']);
 
 export interface ConsoleOptions{readonly visibility?:'RELEASED_ONLY'|'BUILT'}
 export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:ConsoleOptions={}):WorkspaceConsoleDeps{
@@ -360,6 +364,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
   const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={
+    projection_choices:{},
     my_authority:{actions:['GrantAuthority']},
     // 081 proves scope before returning UNKNOWN for an absent key. Probe only after the DEMO gate.
     read_scoped_projection:{projection_key:'ui.catalog.probe',page_size:1}
