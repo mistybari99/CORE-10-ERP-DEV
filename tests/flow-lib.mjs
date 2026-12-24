@@ -18,6 +18,8 @@ import {provisionIsolation} from './lib-synthetic-root.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
 export const SEED=readdirSync(join(root,'migrations')).find(f=>/^\d{3}_demo_bakery_seed\.sql$/.test(f));
 export const SEED_NUMBER=Number(SEED.slice(0,3));
+const LAST=readdirSync(join(root,'migrations')).filter(f=>f.endsWith('.sql')).length;
+export const BATCH=LAST-SEED_NUMBER+1;
 export const seedSql=()=>readFileSync(join(root,'migrations',SEED),'utf8');
 export const DEMO_KEY='demo-preview-owner',ISSUER='https://demo.flow.test/auth/v1',AUDIENCE='authenticated';
 
@@ -77,7 +79,7 @@ export async function demoWorkspace(host,database) {
   const signIn=()=>admin`INSERT INTO auth.users (id,email,created_at,last_sign_in_at) VALUES (${owner},'owner@shop.synthetic',now(),now())`;
   const bootstrap=()=>apply(readFileSync(join(root,'deploy/supabase/preview/bootstrap-owner.sql'),'utf8'));
   // The seed and whatever follows it, as the protected batch renders it.
-  const batch=()=>{const last=readdirSync(join(root,'migrations')).filter(f=>f.endsWith('.sql')).length,out=join(tmp,'unit.sql'),
+  const batch=()=>{const last=LAST,out=join(tmp,'unit.sql'),
     r=spawnSync('python3',['deploy/supabase/render_increment.py',SEED_NUMBER===last?String(last):`${SEED_NUMBER}-${last}`,out],{cwd:root,encoding:'utf8'});
     if(r.status)throw new Error(r.stderr);return readFileSync(out,'utf8');};
   // The same file once more, outside the ledger, with the grant the batch gives for the unit only.

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import test from 'node:test';
-import {demoWorkspace,withPostgres,DEMO_KEY,SEED_NUMBER} from './flow-lib.mjs';
+import {demoWorkspace,withPostgres,BATCH,DEMO_KEY,SEED_NUMBER} from './flow-lib.mjs';
 
 if (process.argv.length===2) {
   test('The demo bakery is written once, through the protected batch, and only into the demo workspace',()=>{
@@ -17,7 +17,7 @@ if (process.argv.length===2) {
 } else await exercise(process.argv[2]);
 
 async function exercise(host) {
-  const LEDGER={'foundation.migration':1};
+  const LEDGER={'foundation.migration':BATCH};     // the seed and the files after it, one ledger row each
   for (const [db,armed,said] of [['bare',false,'no live synthetic marker'],['armed',true,'no demo workspace']]) {
     const D=await demoWorkspace(host,db);
     try {
@@ -38,7 +38,7 @@ async function exercise(host) {
     const [{id:T}]=await admin`SELECT id FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const before=await D.census(),notices=await D.apply(D.batch()),after=await D.census();
     assert.ok(notices.some(n=>n.includes('one bakery, two sites, ten items, one supplier written')),notices.join(' | '));
-    assert.deepEqual(D.delta(before,after),{'aud.audit_record':34,'fin.account':10,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':1,
+    assert.deepEqual(D.delta(before,after),{'aud.audit_record':34,'fin.account':10,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':BATCH,
       'iam.authority_grant':8,'iam.membership':1,'iam.principal':1,'iam.scope_decision':36,'iam.scope_registry':6,'mdm.business_item_profile':10,'mdm.item':10,
       'mdm.party':1,'mdm.party_role':1,'mdm.unit':2,'ops.command_receipt':34,'ops.occurrence':34,'org.business':1,'org.business_entity':1,'org.legal_entity':1,
       'org.locale_policy':1,'org.location':2,'org.site':2});
