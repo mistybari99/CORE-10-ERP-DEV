@@ -104,13 +104,14 @@ export const APP_FIELD_WORDS = Object.freeze({
 });
 
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
-const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ')), ops: Object.freeze(ops)});
+const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ').filter(Boolean)), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
   b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic AuthorizePurchase RecordReceiptEvidence', {
     record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
     open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
   }),
-  openings: group('B03', 'openings', 'ApproveOpening', {request_opening_approval: ['opening_plan']}),
+  // The old console's entry names the permissions of this group already.
+  openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles']}),
   b04_stock: group('B04', null, 'ReverseStockMovement', {request_stock_reversal: ['stock_movements']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
