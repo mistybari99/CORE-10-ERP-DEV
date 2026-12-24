@@ -245,6 +245,8 @@ await test('EI-06',async(o,ok)=>{
   let halted;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
     halted=await refusal(async()=>{await as('shop',z=>z`SELECT * FROM api.issue_stock(${S('shop')},${A.T}::uuid,${z.json(q)},${key('t')})`,{begin:f=>tx.savepoint(f)});});throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   o.halted=halted;ok(halted==='55000:HELD: tenant not ACTIVE','a stopped tenant: HELD');
+  {let r;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM sas.action_work_class WHERE action_key='IssueStock'`;await tx`SET LOCAL session_replication_role=origin`;
+    r=await refusal(async()=>{await as('shop',z=>z`SELECT * FROM api.issue_stock(${S('shop')},${A.T}::uuid,${z.json(q)},${key('wc')})`,{begin:f=>tx.savepoint(f)});});throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});o.no_class_issue_stock=r;ok(r.startsWith('55000:HELD: resource admission'),'IssueStock asks the resource gate');}
   o.after=(await nw(()=>issue('shop',A,q))).out;ok(o.after==='OK','the same request by the shop\'s own keeper');delete o.waste1;ok(Boolean(waste1),'a waste sheet for later');
 });
 
@@ -276,7 +278,7 @@ await test('EI-07',async(o,ok)=>{
 await test('EI-08',async(o,ok)=>{
   const first=await at(I.salt);const by=async(l,line=2)=>{const q=await Q([L(I.salt,'0.1'),l]);return nw(()=>withDetail(()=>issue('shop',A,q)));};
   const cases={unknown_item:[L(uuid(),1),'23503:stock_item_unknown'],item_of_b:[L(IB,1),'23503:stock_item_unknown'],unknown_unit:[L(I.sugar,1,{uom_id:uuid()}),'23503:stock_unit_unknown'],unit_of_b:[L(I.sugar,1,{uom_id:UB}),'23503:stock_unit_unknown'],
-    decimals:[L(I.sugar,'0.0001'),'23514:stock_qty_precision'],half_gram:[L(I.sugar,'0.5',{uom_id:U.g}),'23514:stock_qty_precision'],no_way_back:[L(I.sugar,1,{uom_id:U.back}),'23514:stock_conversion_missing'],later_factor:[L(I.sugar,1,{uom_id:U.late}),'23514:stock_conversion_missing'],third:[L(I.sugar,1,{uom_id:U.third}),'23514:stock_conversion_inexact'],
+    decimals:[L(I.sugar,'0.0001'),'23514:stock_qty_precision'],half_gram:[L(I.sugar,'0.5',{uom_id:U.g}),'23514:stock_qty_precision'],no_way_back:[L(I.sugar,1,{uom_id:U.back}),'23514:stock_conversion_missing'],later_factor:[L(I.sugar,1,{uom_id:U.late}),'23514:stock_conversion_missing'],third:[L(I.sugar,1,{uom_id:U.third}),'23514:stock_conversion_inexact'],beyond:[L(I.sugar,'9'.repeat(26),{uom_id:U.bag}),'23514:stock_conversion_inexact'],
     never_came:[L(I.never,1),'23514:stock_negative_not_allowed'],no_profile:[L(I.late,1),'23514:stock_negative_not_allowed'],asset:[L(I.mixer,1),'23514:stock_negative_not_allowed'],paused:[L(I.paused,1),'55000:ITEM_PROFILE_SUSPENDED'],too_much:[L(I.ghee,'10.001'),'23514:stock_negative_not_allowed'],
     elsewhere:[L(I.flour,'49.501'),'23514:stock_negative_not_allowed'],zero_value:[L(I.yeast,'0.001'),'OK']};
   for(const [k,[l,want]] of Object.entries(cases)){const x=await by(l);o[k]=x.out;if(want==='OK'){ok(x.out==='OK',k+': exact');continue;}ok(x.out===want+' [2]'&&effect(x.changed)===NONE,k+': '+want+', line 2 named, nothing written');}
@@ -317,6 +319,9 @@ await test('EI-10',async(o,ok)=>{
   const self=await D(I.oil,1);await allow(self,'300');x=await try1(self,'rev1');o.reviewer=x.out;ok(x.out==='C1E01:enforcement_held:APPROVAL_INVALID'&&effect(x.changed)===NONE,'a reviewer cannot post what they approved');
   x=await try1(self,'clerk');o.other_actor=x.out;ok(x.out==='OK','another person with the right can');
   const cur=await D(I.oil,1);await allow(cur,'300',{currency:'XXX'});x=await try1(cur);o.currency=x.out;ok(x.out==='C1E01:enforcement_held:APPROVAL_INVALID','an approval in another currency');
+  await allow(cur,'300');await allow(cur,'301',{currency:'XXX'});x=await try1(cur);o.valid_one=x.out;ok(x.out==='OK','a newer approval that does not hold does not hide the older one that does');
+  {let r;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM sas.action_work_class WHERE action_key='RecordDisposition'`;await tx`SET LOCAL session_replication_role=origin`;
+    r=await refusal(async()=>{await as('head',z=>z`SELECT * FROM api.record_disposition(${S('head')},${A.T}::uuid,${z.json(q)},${key('wc')})`,{begin:f=>tx.savepoint(f)});});throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});o.no_class_record_disposition=r;ok(r.startsWith('55000:HELD: resource admission'),'RecordDisposition asks the resource gate');}
 });
 
 // ======================================================================== the rest of a waste
