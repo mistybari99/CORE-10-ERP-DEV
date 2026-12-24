@@ -22,10 +22,11 @@
 --     an EXPENSE or an INCOME (one account takes both the shortage and the excess).
 --   * The account is an ACTIVE account of that entity, without a currency of its own or in the entity's base currency.
 --   * A balance-sheet role has its accounts for itself: an account that served INVENTORY, SUPPLIER_ADVANCE, GOODS_RECEIVED_NOT_INVOICED,
---     SUPPLIER_PAYABLE or OPENING_EQUITY in any revision never serves another role of the entity, so each of these balances can always be
---     proved by its own movements (H-20.3). The expense roles may share an account.
---   * effective_from as in 115: at most 366 days ahead, later than the previous revision's; the first revision may start up to 5 s before the
---     clock, every later one starts at or after it. Prospective only.
+--     SUPPLIER_PAYABLE or OPENING_EQUITY in any revision never serves another role of the entity: what the engine posts by role never mixes two
+--     of these balances (H-20.3). An opening (119) names its accounts by code and is not judged by role here. The expense roles may share one.
+--   * effective_from as in 115: at most 366 days ahead, later than the previous revision's; the entity's first revision may start up to 5 s before
+--     the clock (until then nothing could be posted by that role); every later one, and every row of a business, starts at or after it: a posting
+--     may already have taken the entity's account. Prospective only.
 -- For the commands that use it (disclosed): a clearing entry (invoice against goods received, payment against payable) takes the account of the
 -- line it clears, never the role again: the role may have moved to another account in between. A change of the INVENTORY account while a pool
 -- holds units stays HELD by the stock engine (STOCK_ACCOUNT_CHANGE_HELD, 116).
@@ -199,7 +200,7 @@ BEGIN
     SELECT x.* INTO prev FROM fin.account_role_assignment x
      WHERE x.tenant_id=p_tenant AND x.entity_id=ent AND x.business_id IS NOT DISTINCT FROM biz AND x.role_key=rk ORDER BY x.revision DESC LIMIT 1;
     IF coalesce(prev.revision, 0) <> exp THEN RAISE EXCEPTION 'account_role_revision_conflict' USING ERRCODE='23514'; END IF;
-    IF ef > at + interval '366 days' OR ef < at - (CASE WHEN prev.id IS NULL THEN interval '5 seconds' ELSE interval '0' END) THEN
+    IF ef > at + interval '366 days' OR ef < at - (CASE WHEN prev.id IS NULL AND biz IS NULL THEN interval '5 seconds' ELSE interval '0' END) THEN
         RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
     IF prev.id IS NOT NULL AND ef <= prev.effective_from THEN RAISE EXCEPTION 'effective_time_not_after_previous_revision' USING ERRCODE='23514'; END IF;
     IF biz IS NOT NULL AND NOT EXISTS (SELECT FROM org.business_entity be WHERE be.tenant_id=p_tenant AND be.business_id=biz AND be.entity_id=ent

@@ -138,16 +138,16 @@ const projection=id=>admin`SELECT result_projection r FROM ops.command_receipt W
 
 // ======================================================================== the worked example
 await test('EQ-03',async(o,ok)=>{
-  // 3 bags at 2300.50 = 6901.5; 12.5 kg at 110.25 = 1378.125; 0.001 kg at 0.00000001: the exact total has 11 decimals
-  const q=await approved(Q([L(I.flour,3,'2300.50',{uom_id:U.bag,line_key:'flour'}),L(I.sugar,'12.500','110.25',{line_key:'sugar'}),L(I.sugar,'0.001','0.00000001',{line_key:'sugar/2'})],'9000.50'));
+  // 3 bags at 2300.50 = 6901.5; 12.5 kg at 110.25 = 1378.125; 0.001 kg at 0.00001: the exact total has 8 decimals
+  const q=await approved(Q([L(I.flour,3,'2300.50',{uom_id:U.bag,line_key:'flour'}),L(I.sugar,'12.500','110.25',{line_key:'sugar'}),L(I.sugar,'0.001','0.00001',{line_key:'sugar/2'})],'9000.50'));
   let r;const x=await nw(async()=>{r=await order('buyer',A,q);});o.out=x.out;o.changed=x.changed;
   ok(x.out==='OK'&&r.replayed===false&&JSON.stringify(Object.entries(x.changed).sort())===JSON.stringify([['aud.audit_record',1],['iam.scope_decision',x.changed['iam.scope_decision']],['ops.command_receipt',1],['ops.occurrence',1],['pol.effect_enforcement',1],['pur.purchase_line',3],['pur.purchase_order',1]].filter(e=>e[1]).sort()),
     'one order, three lines, one occurrence, receipt, enforcement and audit row, and nothing else: no stock, no journal, no commitment');
   const h=o.order=await head(r.result_id);ok(h.supplier_id===SUP&&h.entity_id===EA.E&&h.currency==='XTS'&&h.lim==='9000.50000000'&&h.state==='ORDERED'&&h.order_code==='PO-000001'&&h.version==='1','the order as asked: supplier, entity, currency, ceiling, ORDERED, the first code of the entity');
   const ln=o.lines=await admin`SELECT line_no::int n, item_id, description d, trim_scale(qty)::text q, uom_id, trim_scale(unit_price)::text p, id FROM pur.purchase_line WHERE po_id=${r.result_id} ORDER BY line_no`;
-  ok(JSON.stringify(ln.map(l=>[l.n,l.item_id,l.d,l.q,l.uom_id,l.p]))===JSON.stringify([[1,I.flour,'Synthetic flour','3',U.bag,'2300.5'],[2,I.sugar,'Synthetic sugar','12.5',U.kg,'110.25'],[3,I.sugar,'Synthetic sugar','0.001',U.kg,'0.00000001']]),'each line exactly, in the order of the request, described by the name of its item');
+  ok(JSON.stringify(ln.map(l=>[l.n,l.item_id,l.d,l.q,l.uom_id,l.p]))===JSON.stringify([[1,I.flour,'Synthetic flour','3',U.bag,'2300.5'],[2,I.sugar,'Synthetic sugar','12.5',U.kg,'110.25'],[3,I.sugar,'Synthetic sugar','0.001',U.kg,'0.00001']]),'each line exactly, in the order of the request, described by the name of its item');
   const pr=o.projection=await projection(r.command_receipt_id);
-  ok(pr.po_id===r.result_id&&pr.total==='8279.62500000001'&&pr.commitment_id===null&&JSON.stringify(pr.lines.map(l=>[l.line_key,l.line_no,l.po_line_id]))===JSON.stringify([['flour',1,ln[0].id],['sugar',2,ln[1].id],['sugar/2',3,ln[2].id]]),'the receipt: the exact total, no commitment, every line by its key');
+  ok(pr.po_id===r.result_id&&pr.total==='8279.62500001'&&pr.commitment_id===null&&JSON.stringify(pr.lines.map(l=>[l.line_key,l.line_no,l.po_line_id]))===JSON.stringify([['flour',1,ln[0].id],['sugar',2,ln[1].id],['sugar/2',3,ln[2].id]]),'the receipt: the exact total, no commitment, every line by its key');
   const [m]=o.meta=await admin`SELECT c.state, c.action_key, c.contract_version v, c.actor_id, c.scope_id, c.effect_refs::text e, oc.origin_namespace ns, oc.origin_id oi, au.seq::text seq, en.amount, en.currency cur, en.outcome
     FROM ops.command_receipt c JOIN ops.occurrence oc ON oc.id=c.occurrence_id JOIN aud.audit_record au ON au.subject_id=${r.result_id} AND au.action_key=c.action_key JOIN pol.effect_enforcement en ON en.id=${pr.enforcement_id} WHERE c.id=${r.command_receipt_id}`;
   ok(m.state==='RECORDED'&&m.v==='c24.authorize-purchase.synthetic.r1'&&m.actor_id===P.buyer&&m.scope_id===A.R&&m.e==='[]'&&m.ns==='pur.purchase_order'&&m.oi===r.result_id&&m.seq===r.audit_seq&&m.amount==='9000.5'&&m.cur==='XTS'&&m.outcome==='PERMITTED_WITH_APPROVAL','receipt, occurrence, audit and the enforcement of the ceiling');
@@ -176,10 +176,10 @@ await test('EQ-05',async(o,ok)=>{
     limit_9dp:{...q,approved_limit:'1.123456789'},limit_exp:{...q,approved_limit:'1e3'},limit_zeros:{...q,approved_limit:'010'},lines_empty:{...q,lines:[]},lines_object:{...q,lines:{}},line_text:{...q,lines:['x']},
     line_extra:line({note:'x'}),key_space:line({line_key:'a b'}),key_empty:line({line_key:''}),key_long:line({line_key:'k'.repeat(161)}),key_number:line({line_key:1}),key_twice:{...q,lines:[l,{...l}]},
     no_item:{...q,lines:[drop(l,'item_id')]},item_null:line({item_id:null}),item_text:line({item_id:'flour'}),no_unit:{...q,lines:[drop(l,'uom_id')]},qty_zero:line({qty:'0'}),qty_zero_dp:line({qty:'0.000'}),qty_minus:line({qty:'-1'}),
-    qty_number:line({qty:1}),qty_13dp:line({qty:'1.1234567890123'}),price_minus:line({unit_price:'-1'}),price_9dp:line({unit_price:'1.123456789'}),price_number:line({unit_price:1}),no_price:{...q,lines:[drop(l,'unit_price')]},
+    qty_number:line({qty:1}),qty_13dp:line({qty:'1.1234567890123'}),price_minus:line({unit_price:'-1'}),price_9dp:line({unit_price:'1.123456789'}),price_1e20:line({unit_price:'1'+'0'.repeat(20)}),price_number:line({unit_price:1}),no_price:{...q,lines:[drop(l,'unit_price')]},
     lines_1001:{...q,lines:Array.from({length:1001},(_,i)=>({...l,line_key:'k'+i}))}};
   for(const [k,v] of Object.entries(cases)){const x=await nw(()=>order('buyer',A,v));o.shape[k]=x.out+(empty(x.changed)?'':JSON.stringify(x.changed));}
-  ok(Object.keys(o.shape).length===40&&Object.values(o.shape).every(x=>x===INVALID),'40 malformed requests: 23514, nothing written ('+Object.entries(o.shape).filter(([,v])=>v!==INVALID).map(([k])=>k)+')');
+  ok(Object.keys(o.shape).length===41&&Object.values(o.shape).every(x=>x===INVALID),'41 malformed requests: 23514, nothing written ('+Object.entries(o.shape).filter(([,v])=>v!==INVALID).map(([k])=>k)+')');
   for(const k of ['',' ','k'.repeat(161),null]){const x=await nw(()=>order('buyer',A,q,k));ok(x.out===INVALID&&empty(x.changed),'key '+JSON.stringify(k)?.slice(0,6)+': 23514');}
   const held=(x)=>`55000:HELD: PURCHASE_MEMBER_HELD: AuthorizePurchase r1 does not carry ${x}; re-entry the card that gives it a place to be stored and a rule`;
   for(const [k,v,want] of [['case',{...q,case_id:uuid()},'case_id'],['buyer',{...q,buyer_id:uuid()},'buyer_id'],['tax',line({tax_class_ref:'vat'}),'tax_class_ref'],['project',line({project_spend_basis:{project_id:uuid()}}),'project_spend_basis'],
@@ -202,10 +202,12 @@ await test('EQ-06',async(o,ok)=>{
   await reach('at_the_entity',[{scope_id:EA.L}],NO_APPROVAL);await reach('customer_and_supplier',[{role_key:'customer'},{}],NO_APPROVAL);
   const short=await reach('role_ends',[{valid_to:iso(6000)}],NO_APPROVAL);await sleep(6200);await no('role_ended',Q(ln(),10,{supplier_id:short}),NOT);
   // facts no writer can change yet, changed for one rolled-back transaction: the same order is first good, then refused
-  const flip=async(k,f,want)=>{const q=Q(ln(),10),seen=[];await as('buyer',async tx=>{const go=()=>refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${z.json(q)},${key('f')})`));seen.push(await go());
-      await tx`SET LOCAL session_replication_role=replica`;await f(tx);await tx`SET LOCAL session_replication_role=origin`;seen.push(await go());throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
+  const flip=async(k,f,want,...ddl)=>{const q=Q(ln(),10),seen=[];await as('buyer',async tx=>{const go=()=>refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${z.json(q)},${key('f')})`));seen.push(await go());
+      await tx`SET LOCAL session_replication_role=replica`;for(const c of ddl)await tx.unsafe(c);await f(tx);await tx`SET LOCAL session_replication_role=origin`;seen.push(await go());throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
     o[k]=seen;ok(seen[0]===NO_APPROVAL&&seen[1]===want,k+': '+want);};
   await flip('entity_stopped',tx=>tx`UPDATE org.legal_entity SET state='SUSPENDED' WHERE id=${EA.E}`,'23514:purchase_entity_not_active');
+  await flip('supplier_stopped',tx=>tx`UPDATE mdm.party SET state='SUSPENDED' WHERE id=${SUP}`,NOT,'ALTER TABLE mdm.party DROP CONSTRAINT party_state_check');   // ACTIVE is the only state either table admits yet
+  await flip('item_stopped',tx=>tx`UPDATE mdm.item SET state='SUSPENDED' WHERE id=${I.flour}`,'23514:purchase_item_not_bought_here','ALTER TABLE mdm.item DROP CONSTRAINT item_state_check');
   await flip('entity_scope_ended',tx=>tx`UPDATE iam.scope_registry SET valid_to=now()-interval '1 second' WHERE id=${EA.L}`,'23514:purchase_entity_not_active');
 });
 
@@ -219,6 +221,8 @@ await test('EQ-07',async(o,ok)=>{
   await no('kg_4dp',L(I.flour,'1.0001',1),'23514:purchase_qty_precision');await no('half_bag',L(I.flour,'0.5',1,{uom_id:U.bag}),'23514:purchase_qty_precision');
   const NC='23514:purchase_unit_without_conversion';await no('no_conversion',L(I.flour,1,1,{uom_id:U.pc}),NC);await no('only_backwards',L(I.flour,1,1,{uom_id:U.back}),NC);await no('of_another_item',L(I.sugar,1,1,{uom_id:U.bag}),NC);await no('conversion_later',L(I.flour,1,1,{uom_id:U.late}),NC);
   await no('free',L(I.flour,1,0),'55000:HELD: PURCHASE_FREE_GOODS_HELD: goods without a price are not admitted in r1; re-entry a ruled value for stock that costs nothing');
+  const RH='55000:HELD: PURCHASE_ROUNDING_HELD: quantity x price of a line is not exact at 8 places; re-entry the approved rounding rule and its account (K-141)';
+  await no('eleven_places',L(I.flour,'0.001','0.00000001'),RH);await no('thirds',L(I.flour,'0.333','0.33333333'),RH);
   const yes=await nw(()=>order('buyer',A,Q([L(I.rice,'1.001',1)],'1000')));o.one_of_two=yes.out;ok(yes.out===NO_APPROVAL,'an item that one of two businesses buys passes the plan');
 });
 
@@ -251,6 +255,10 @@ await test('EQ-09',async(o,ok)=>{
   o.receipts=await Promise.all([a,b,c].map(async x=>(await projection(x.command_receipt_id)).equal_order_no));
   ok(o.numbers.join()==='2,3'&&o.receipts.join()==='1,2,3'&&new Set([a,b,c].map(x=>x.result_id)).size===3,'the same order three times, each with its own approval; two approvals of one of them give one order');
   await no('all_used',q1);
+  // an older approval that holds for this person is used even when a newer one of the same order does not (its reviewer cannot give the order)
+  await A.grant('buyer','ReviewAction').catch(()=>{});const q6=fresh('61'),p6=await plan(q6),older=await ask(A,p6,{requester:'buyer2'}),newer=await ask(A,p6,{requester:'buyer2',reviewers:['buyer','rev2']});
+  const v6=await order('buyer',A,q6);o.older=(await projection(v6.command_receipt_id)).approval_request_id===older;ok(o.older&&older!==newer,'the older approval, valid for this person, is used');
+  const q7=fresh('62'),p7=await plan(q7);await ask(A,p7);const last=await ask(A,p7);o.newest=(await projection((await order('buyer',A,q7)).command_receipt_id)).approval_request_id===last;ok(o.newest,'of two valid approvals the newest');
 });
 
 // ======================================================================== single effect
