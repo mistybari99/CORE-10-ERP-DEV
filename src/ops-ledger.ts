@@ -1,9 +1,35 @@
 import {R, C, H} from './ops-spec.ts';
 
+// E1 (#169, #345): the PostJournal request lines, checked before any database call. Money stays in decimal strings; each line's base amount is
+// transaction_amount x fx_rate rounded half up to 8 places, the way PostgreSQL numeric round(_,8) rounds a positive product, so the two sides
+// are compared exactly, never as floats. Two lines or more, 200 at most, every line positive, debits equal credits (H-20.3).
+export function balancedLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  if(!Array.isArray(value)||value.length<2||value.length>200)return false;
+  let net=0n;
+  function scaled(x:unknown){
+    if(typeof x!=='string'||!/^\d{1,26}(\.\d{1,12})?$/.test(x))return 0n;
+    const [whole,fraction='']=x.split('.');
+    return BigInt(whole+fraction.padEnd(12,'0'));
+  }
+  for(const l of value){
+    if(!l||typeof l!=='object'||Array.isArray(l)||Object.keys(l).length!==7||
+       !uuid(l.account_id)||!uuid(l.business_id)||!uuid(l.site_id)||
+       typeof l.currency!=='string'||!/^[A-Z]{3}$/.test(l.currency)||
+       (l.side!=='DEBIT'&&l.side!=='CREDIT'))return false;
+    const base=(scaled(l.transaction_amount)*scaled(l.fx_rate)+5000000000000000n)/10000000000000000n;
+    if(base===0n||base>=10n**38n)return false;
+    net+=l.side==='DEBIT'?base:-base;
+  }
+  return net===0n;
+}
+
 export const LEDGER_OPS = {
-  // UI-B04-S1 (067): every command HELD by its writer; the key is the writer's own hold key
-  b04_post_journal:H('PostJournal','POSTING_NOT_ADMITTED'),
-  b04_reverse_journal:H('ReverseJournal','POSTING_NOT_ADMITTED'),
+  // UI-B04-S1 (067): every command HELD by its writer; the key is the writer's own hold key.
+  // E1 (#169, #345): the two journal commands carry their request fields now, so admission is one change here (HELD -> SUPPORTED) plus the
+  // writer's name in OP_FUNCTIONS, made only after the public writers are genuinely admitted (#344). Until then the route refuses both before
+  // any database call, and the 084 writers refuse again (55000 POSTING_NOT_ADMITTED).
+  b04_post_journal:{...C('PostJournal',{entity_id:'uuid',period_id:'uuid',posting_basis_id:'uuid',posting_basis_digest:'hash',lines:'ledger_lines',evidence_ids:'uuid[]',review_id:'uuid'}),outcome:'HELD' as const,reason:'POSTING_NOT_ADMITTED'},
+  b04_reverse_journal:{...C('ReverseJournal',{journal_id:'uuid',reason:'text',correction_period_id:'uuid',evidence_ids:'uuid[]'}),outcome:'HELD' as const,reason:'POSTING_NOT_ADMITTED'},
   // UI-B04-S1 (PROVISIONAL; reads UI-13): fiscal periods and the chart of accounts through the native S1 writers (067, D-36). Each step is a
   // 052 request for exactly the payload the writer will adopt, two independent reviews on the Reviews screen, then the writer with the
   // final review. Registering a chart document needs C/299 RegisterEvidenceArtifact, which is HELD (058).

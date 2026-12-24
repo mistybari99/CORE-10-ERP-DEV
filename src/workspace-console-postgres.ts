@@ -97,6 +97,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
+  opening_plan:async({q,s,t,sc,i})=>one(await q<{plan:Record<string,unknown>}[]>`SELECT api.ui_opening_plan(${s},${t}::uuid,${sc}::uuid,${(i.batch_id as string|undefined)??null}::uuid) AS plan`).plan,
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-10 reader (B02-F): RegisterRoleKey or AssignRoleKey at the scope.
@@ -109,18 +110,58 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
   manual_purchase_options:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,NULL::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.page as number|undefined)??0}::integer,NULL::uuid,NULL::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   purchase_requests:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,NULL::uuid,${(i.page as number|undefined)??0}::integer,${(i.purchase_request_id as string|undefined)??null}::uuid,${(i.after_request_id as string|undefined)??null}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
+  // R1 (#181): stock on hand and stock value per site and item, from the rows the 116 stock engine wrote.
+  stock_on_hand:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_on_hand',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  stock_valuation:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_valuation',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   journals:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'journals',
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   trial_balance:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'trial_balance',
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  // C-301 / C-299 (#270, #280): the caller's evidence intents and the registered evidence of the two admitted 105 pairs; metadata only.
+  // C-21 StageOpeningR1 (#282): the opening sources of this scope and the batches staged from them. for_stage is set only by the route's own
+  // check before the writer: the read then refuses unless the exact source belongs to the workspace scope.
+  opening_staging:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)?.toLowerCase()??null}::uuid,${i.for_stage===true}::boolean) AS report`).report,
+  // #350 (#352): the legal entities where the caller may open an intent or register evidence, and the open opening intents of a chosen one.
+  evidence_places:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_places(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  rule_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'RULE_DEFINITION') AS report`).report,
+  opening_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'OPENING_IMPORT') AS report`).report,
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
+// C-299 (#280): only the two pairs admitted by 105. A retry must keep its original quarantine object id.
+const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
+  const request={scope_id:sc.toLowerCase(),kind:opening?'OPENING_SOURCE_DOCUMENT':'RULE_DEFINITION_DOCUMENT',
+    subject_kind:opening?'OPENING_IMPORT_INTENT':'RULE_DEFINITION_INTENT',subject_id:(i.intent_id as string|undefined)?.toLowerCase(),
+    quarantined_object_ref:t.toLowerCase()+'/'+(i.quarantine_id as string|undefined)?.toLowerCase(),
+    expected_content_hash:i.expected_content_hash,captured_at:i.captured_at,source_description:i.source_description,
+    content_base64:i.content_base64};
+  const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+  return {...row,state:'QUARANTINED'};
+};
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // C-21 StageOpeningR1 (106): header row 1 and one-to-one mappings only; the writer takes the scope from the source and proves authority there.
+  stage_opening_r1:async({q,s,t,i,k})=>{
+    const row_mapping={template_version_id:(i.template_version_id as string|undefined)?.toLowerCase(),header_row:1,
+      source_timezone:i.source_timezone,blank_policy:i.blank_policy,mappings:i.mappings};
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.stage_opening(${s},${t}::uuid,${json(q,{artifact_id:(i.artifact_id as string|undefined)?.toLowerCase(),
+      as_of:i.as_of,source_hash:i.source_hash,row_mapping})}::jsonb,${k})`);
+  },
+  register_rule_definition_evidence:registerEvidence(false),
+  register_opening_source_evidence:registerEvidence(true),
+  // C-301 OpenEvidenceIntent (058): the workspace scope is the intent scope.
+  open_evidence_intent:async({q,s,t,sc,i,k})=>{
+    const request={scope_id:sc.toLowerCase(),intent_kind:i.intent_kind,intent_key:i.intent_key,target_key:i.target_key,
+      version_key:i.version_key,target_digest:i.target_digest,expires_at:i.expires_at};
+    const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+    return {intent_id:row.intent_id,command_receipt_id:row.command_receipt_id,audit_seq:row.audit_seq,replayed:row.replayed,state:'RECORDED'};
+  },
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
   // at the workspace's root scope. ASSIGN carries no reason and REVOKE no end time, exactly as the writer requires.
   add_member:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.add_member(${s},${t}::uuid,${i.principal_id as string}::uuid,
@@ -215,6 +256,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   capture_occurrence:async({q,s,t,i,k})=>b03('capture_occurrence')(q,s,t,{form_version_id:i.form_version_id,origin_id:i.origin_id,occurred_at:i.occurred_at,
     actual_facts:{form_schema_version_id:i.form_version_id,values:i.values,form_hash:i.form_hash},evidence_ids:[]},k),
   resolve_duplicate:async({q,s,t,i,k})=>b03('resolve_duplicate')(q,s,t,{dedup_case_id:i.dedup_case_id,decision:i.decision,reason:i.reason,evidence_ids:[]},k),
+  // ApproveOpening (122): two independent reviewers decide on the server's own amount and digest; then a holder posts the batch, whole.
+  request_opening_approval:askApproval('ApproveOpening',i=>({batch_id:i.batch_id})),
+  approve_opening:b04(async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.approve_opening(${s},${t}::uuid,
+    ${json(q,{batch_id:i.batch_id,review_receipt_id:i.review_receipt_id})}::jsonb,${k})`)),
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
   review_approve:review('APPROVE'),
   review_reject:review('REJECT'),
@@ -243,6 +288,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // request without review_id). The request writer is merged on canonical, so the S1 writer's presence is checked first: without it the
   // step is HELD B04_NOT_ON_CANONICAL like every other B04 step.
   b04_request_period_approval:askRequest('DefineFiscalPeriod','define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on})),
+  // E1 (#169, #345): the 084 public journal writers take the typed request as it is. Both ops are HELD on the route, so nothing reaches these
+  // adapters today and neither is named in OP_FUNCTIONS (UI-B06: no HELD op names a function).
+  b04_post_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.post_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
+  b04_reverse_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.reverse_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
   b04_define_fiscal_period:native('define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on,review_id:i.review_id})),
   b04_request_chart_approval:askRequest('PublishChartOfAccounts','publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
@@ -263,11 +312,18 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
-  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],
+  request_opening_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
+  stock_on_hand:['api.ui_stock_report'],stock_valuation:['api.ui_stock_report'],
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  opening_staging:['api.ui_opening_staging'],stage_opening_r1:['api.stage_opening'],
+  evidence_places:['api.ui_evidence_places'],
+  evidence_intents:['api.ui_evidence_intents'],open_evidence_intent:['api.open_evidence_intent'],
+  rule_evidence:['api.ui_registered_evidence'],opening_evidence:['api.ui_registered_evidence'],
+  register_rule_definition_evidence:['api.register_evidence_artifact'],register_opening_source_evidence:['api.register_evidence_artifact'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
   revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],
@@ -318,7 +374,9 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
-  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']},
+    // Separate probe cache keys: the two 105 pairs need different grants.
+    rule_evidence:{pair:'RULE_DEFINITION'},opening_evidence:{pair:'OPENING_IMPORT'}};
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');

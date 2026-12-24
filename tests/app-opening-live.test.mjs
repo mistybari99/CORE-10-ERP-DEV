@@ -58,7 +58,7 @@ def exercise(info,browser,count):
         expect(p.locator('.ap-asof')).to_be_visible()
         assert 'openings' in p.posts
         layout(p,lang)
-        for op in ('stage_opening','approve_opening','register_identity_crosswalk'):
+        for op in ('stage_opening','register_identity_crosswalk'):
             p.goto(base+op)
             control=p.locator('.ap-held-control')
             expect(control).to_be_disabled()
@@ -66,6 +66,13 @@ def exercise(info,browser,count):
             layout(p,lang,'opening' if op=='stage_opening' else None)
             p.locator('.ap-sheet button[type=submit]').click()
             expect(p.locator('.ap-form [role=status]')).to_be_visible()
+        # ApproveOpening is open (C-22, 122): no held control. The form says that sending from it is still to come, and sends nothing.
+        p.goto(base+'approve_opening')
+        expect(p.locator('.ap-form')).to_be_visible()
+        expect(p.locator('.ap-held-control')).to_have_count(0)
+        expect(p.locator('#app')).to_contain_text({'EN':'Submission from this form is pending','ENG_BNG':'Submission from this form is pending','BN':'এই ফর্ম থেকে জমা দেওয়ার সুবিধা এখনো'}[lang])
+        expect(p.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+        layout(p,lang)
         assert not p.writes
         p.close()
         p=open_page('owner',lang)

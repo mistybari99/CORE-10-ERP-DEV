@@ -3959,7 +3959,13 @@
         "118": "B04-E2-R2",
         "119": "B04-E3-OPENING",
         "120": "UI-R2-LEDGER",
-        "121": "UI-B15-PURCHASE"
+        "121": "UI-B15-PURCHASE",
+        "122": "UI-R1-STOCK",
+        "123": "UI-B12-OPENING-PLAN",
+        "124": "UI-EVIDENCE-INTENTS",
+        "125": "UI-EVIDENCE-REGISTERED",
+        "126": "UI-EVIDENCE-PLACES",
+        "127": "UI-B12-OPENING-STAGING"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4352,6 +4358,9 @@
         ],
         "B04-E3-OPENING": [
           "api.approve_opening"
+        ],
+        "UI-B12-OPENING-PLAN": [
+          "api.ui_b04_effect_basis"
         ]
       },
       "lane_number_map": {
