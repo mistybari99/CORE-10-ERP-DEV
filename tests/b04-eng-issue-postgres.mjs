@@ -375,6 +375,9 @@ await test('EI-13',async(o,ok)=>{
   // the settings of every item are held before any stock: whoever changes a setting never waits for someone who waits for them
   {const s=session(),z=session();let f,free;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`mdm.business_item_profile:${A.T}:${BA.id}:`+[I.sugar,I.rice].sort()[1]},0))`;f=value(()=>issue('shop',A,qe));await sleep(1200);
     free=await z.begin(async t=>(await t`SELECT pg_try_advisory_xact_lock(hashtextextended(${`inv.pool:${A.T}:${EA.E}:${BA.id}:`+[I.sugar,I.rice].sort()[0]+':'+SA.id},0)) l`)[0].l);});await s.end();await z.end();o.settings_first=[free,(await f).result_id?'OK':await f];ok(o.settings_first.join()==='true,OK','while one item\'s setting is being changed, no stock is locked yet; then it goes through');}
+  // every stock of the document is taken before the first line is posted, in one order whatever the order of the lines
+  {const [lo,hi]=[I.sugar,I.rice].sort(),qf=await Q([L(hi,'0.1'),L(lo,'0.1')]),s=session(),z=session();let f,free;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${pool(lo)},0))`;f=value(()=>issue('shop',A,qf));await sleep(1200);
+    free=await z.begin(async t=>(await t`SELECT pg_try_advisory_xact_lock(hashtextextended(${pool(hi)},0)) l`)[0].l);});await s.end();await z.end();const r=await f;o.one_order=[free,r.result_id?'OK':r];ok(o.one_order.join()==='true,OK','while the first stock in that order is busy, the later one is not taken');}
   const qs=[];for(let i=0;i<8;i++)qs.push(await Q(i%2?[L(I.salt,'0.1'),L(I.sugar,'0.1')]:[L(I.sugar,'0.1'),L(I.salt,'0.1')]));const t5=await Promise.all(qs.map((z,i)=>value(()=>issue(i%3?'shop':'clerk',A,z))));o.crossing=t5.map(t=>t.result_id?'OK':t);ok(t5.every(t=>t.result_id),'eight issues of the same goods in crossing order: no deadlock, all recorded');
 });
 
@@ -400,8 +403,11 @@ await test('EI-15',async(o,ok)=>{
       VALUES (${uuid()},${A.T},'method_version_ref','moving-average/2',${A.R},'v1',${uuid()},${'e'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;await tx`SET LOCAL session_replication_role=origin`;other=(await tx`SELECT method_version_ref m, inventory_account_id i FROM api._stock_pool_basis(${A.T}::uuid,${EA.E}::uuid,${BA.id}::uuid,${I.flour}::uuid,${SA.id}::uuid)`)[0];throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   o.basis=other;ok(other.m===MREF&&other.i===ACC.INV,'the pool\'s own method and account');
   const [none]=await admin`SELECT method_version_ref m, inventory_account_id i FROM api._stock_pool_basis(${A.T}::uuid,${EA.E}::uuid,${BA.id}::uuid,${I.never}::uuid,${SA.id}::uuid)`;ok(none.m===null&&none.i===null,'an item that never moved has none');
+  // an emptied stock starts again on another account: from then on goods leave from that one
+  await issue('shop',A,await Q([L(I.yeast,await at(I.yeast))]));o.emptied=await at(I.yeast);await stockIn(I.yeast,4,8,{inv:ACC.INV2});const [y]=await books(await issue('shop',A,await Q([L(I.yeast,1)])));ok(o.emptied==='0'&&y.v==='2'&&y.jl.includes(`C:${ACC.INV2}:2:`),'the account of the latest movement, not of the first');
   // two shops, two averages (K-147)
-  await stockIn(I.rice,10,1000,{loc:LA2});const v3=await issue('head',A,await Q([L(I.rice,1)],{location_id:LA2,purpose_ref:SA2.id,no:{s:SA2}})),v4=await issue('head',A,await Q([L(I.rice,1)]));o.per_site=[(await books(v3))[0].v,(await books(v4))[0].v];ok(o.per_site.join()==='100,60','each shop at its own average');
+  await stockIn(I.rice,10,1000,{loc:LA2,inv:ACC.INV2});const v3=await issue('head',A,await Q([L(I.rice,1)],{location_id:LA2,purpose_ref:SA2.id,no:{s:SA2}})),v4=await issue('head',A,await Q([L(I.rice,1)]));o.per_site=[(await books(v3))[0].v,(await books(v4))[0].v];ok(o.per_site.join()==='100,60','each shop at its own average');
+  o.per_site_account=[(await books(v3))[0].jl.includes(`C:${ACC.INV2}:`),(await books(v4))[0].jl.includes(`C:${ACC.INV}:`)];ok(o.per_site_account.every(Boolean),'and out of the account its own stock stands on');
 });
 
 // ======================================================================== the books at the end
