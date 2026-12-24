@@ -14,6 +14,7 @@ import {ACTIVATION_OPS} from './ops-activation.ts';
 import {PROJECTION_OPS} from './ops-projection.ts';
 import {SCENARIO_OPS} from './ops-scenario.ts';
 import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
+import {OPENING_R1_OPS,validOpeningMappings} from './ops-opening-r1.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -44,6 +45,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...SCENARIO_OPS,
   ...EVIDENCE_OPS,
   ...ARTIFACT_OPS,
+  ...OPENING_R1_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -99,6 +101,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   evidence:{group:'B03',read:'evidence_intents',authority:['OpenEvidenceIntent'],ops:{open_evidence_intent:[]}},
   rule_evidence:{group:'B03',read:'rule_evidence',authority:['RegisterRuleDefinitionEvidence'],ops:{register_rule_definition_evidence:[]}},
   opening_evidence:{group:'B03',read:'opening_evidence',authority:['RegisterOpeningSourceEvidence'],ops:{register_opening_source_evidence:[]}},
+  opening_staging:{group:'B03',read:'opening_staging',authority:['StageOpeningR1'],ops:{stage_opening_r1:[]}},
   tracking_history:{group:'B03',read:'tracking_versions',authority:['EnableTracking'],ops:{enable_tracking_synthetic:['impact_previews']}},
   preview_targets:{group:'B03',read:'preview_targets',authority:['CreateImpactPreview'],ops:{}},
   impact:{group:'B03',read:'impact_previews',authority:['CreateImpactPreview'],ops:{create_impact_preview:['scenario_runs']}},
@@ -228,6 +231,7 @@ function check(rule:Rule,v:unknown):boolean{
     case 'evidence_bytes':return typeof v==='string'&&v.length>0&&v.length<=1398104&&v.length%4===0&&
       /^[A-Za-z0-9+/]+={0,2}$/.test(v);
     case 'expiry':return typeof v==='string'&&v[16]===':'&&check('as_of',v);
+    case 'opening_mappings':return validOpeningMappings(v);
     // 082 hashes the original text: forwarded as it is, at most 1 MiB, never parsed here.
     case 'model_input':return typeof v==='string'&&v.length>0&&!v.includes('\0')&&new TextEncoder().encode(v).length<=1048576;
     case 'uuid':return isUuid(v);
@@ -356,6 +360,9 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
           (input.business_id===undefined||row.business_id===(input.business_id as string).toLowerCase())&&
           row.entity_id===(input.entity_id as string).toLowerCase()))return refuse(403,'not_authorized');
       }
+      // 106 takes its scope from the source document, not from the request. The chosen source must belong to the workspace scope before the
+      // writer runs: the staging read in its for-stage mode refuses otherwise (42501), and its refusal is the answer.
+      if(op==='stage_opening_r1')await deps.read('opening_staging',req.authorization,b.tenant_id,b.scope_id,{artifact_id:input.artifact_id,for_stage:true});
       const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,input,b.idempotency_key);
       return {status:200,body:{status:r.replayed===true?'REPLAYED':'COMMITTED',receipt:receiptOf(r),effect_refs:[]}};
     }catch(e){return classifyRefusal(e);}
