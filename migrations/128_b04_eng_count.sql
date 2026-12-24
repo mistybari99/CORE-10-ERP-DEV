@@ -41,7 +41,7 @@
 --     count again.
 --   * More goods than the books where the pool holds nothing have no average: HELD (K-141).
 --   * CORRECTION: C-210 does not reverse a count difference (its source is not in api._reversible_stock_sources); a new count corrects it.
--- Lock order: request key, sheet number (C-031) or the count (C-209), account roles (shared), item profiles (shared), pools, each sorted (as 125 and 127).
+-- Lock order: request key, sheet number and then the moment (C-031) or the count (C-209), account roles (shared), item profiles (shared), pools, each sorted (as 125 and 127).
 -- Not here: serials and lots (E7 and later), a count of goods owned by somebody else, a limit without a second person (K-152 (4)), and the list of
 --   accounts to count for a screen (a read of the connect lane; it must not show the quantity of the books).
 -- K-3: replaces api.record_count and api.approve_count_adjustment (089), each checked by hash first.
@@ -259,6 +259,8 @@ BEGIN
     IF EXISTS (SELECT FROM inv.count_session x WHERE x.tenant_id = p_tenant AND x.evidence_id = eid) THEN RAISE EXCEPTION 'stock_sheet_already_used' USING ERRCODE='23505'; END IF;
     IF EXISTS (SELECT FROM inv.count_session x JOIN org.location l ON l.tenant_id = p_tenant AND l.id = x.location_id AND l.site_id = sit
                 WHERE x.tenant_id = p_tenant AND x.sheet_no = pl->>'sheet_no') THEN RAISE EXCEPTION 'stock_sheet_no_already_recorded' USING ERRCODE='23505'; END IF;
+    -- one count per place and moment: two entered together would otherwise meet at the unique key and read as a fault
+    PERFORM pg_advisory_xact_lock(hashtextextended('inv.count_moment:' || p_tenant::text || ':' || loc::text || ':' || (q->>'snapshot_at'), 0));
     IF EXISTS (SELECT FROM inv.count_session x WHERE x.tenant_id = p_tenant AND x.location_id = loc AND x.snapshot_at = snap) THEN
         RAISE EXCEPTION 'count_already_recorded_for_moment' USING ERRCODE='23505'; END IF;
     -- nothing moves on these stocks while the books are read
