@@ -54,9 +54,11 @@
 -- One posting per batch: the posting occurrence is (origin mdm.opening_posting, the batch id), unique per tenant (001). An approval is
 -- single use (035). A retry with the same key replays; a second posting of the batch with another key is 23505.
 -- First movement (D1): an opening row is the FIRST movement of its valuation pool: (tenant, entity, business, item), or with the K-147
--- setting "cost per site" ON (118) that and the site. A pool that already holds a movement refuses the batch (23514
--- opening_stock_not_first): stock that exists is corrected by a count or a receipt, not opened twice. Checked under the pool locks, which
--- this command takes for all its pools in one order before any posting, after the profile locks (the 118 lock order).
+-- setting "cost per site" ON (118) that and the site. A pool that holds a movement which still stands refuses the batch (23514
+-- opening_stock_not_first): stock that exists is corrected by a count or a receipt, not opened twice. A pool whose every movement has been
+-- reversed holds nothing and opens again: that is how a wrong opening is put right (reverse it, E8, then post the right sheet; the engine's
+-- period rule still applies, so the new sheet cannot be dated into a period before the reversal's). Checked under the pool locks, which this
+-- command takes for all its pools in one order before any posting, after the profile locks (the 118 lock order).
 -- Date: every movement and journal is dated the batch's as_of (never in the future, 106). Its fiscal period must be OPEN (084), and the item
 -- profile and the unit conversion must be in force at as_of (115 / 062 allow no back-dating beyond 5 s), so an opening cannot be dated
 -- before its item profiles exist. Disclosed limit of r1.
@@ -259,7 +261,7 @@ BEGIN
         plan->>'effect_digest', d.request_id);
     PERFORM api._aud_context(p_tenant);
     -- first movement: the profile locks first (the 118 lock order: the cost scope of an item cannot change under us), then every pool of
-    -- the plan, locked in one order under the engine's own pool key; each pool must hold no movement yet
+    -- the plan, locked in one order under the engine's own pool key; each pool must hold no movement that still stands
     FOR pk IN SELECT DISTINCT x->>'business_id' AS biz, x->>'item_id' AS itm FROM jsonb_array_elements(plan->'lines') x ORDER BY 1, 2 LOOP
         PERFORM pg_advisory_xact_lock_shared(hashtextextended('mdm.business_item_profile:' || p_tenant::text || ':' || pk.biz || ':' || pk.itm, 0));
     END LOOP;
@@ -273,7 +275,9 @@ BEGIN
                      JOIN org.site st ON st.tenant_id = l.tenant_id AND st.id = l.site_id
                     WHERE a.tenant_id = p_tenant AND a.title_entity_id = b.entity_id AND a.item_id = pk.itm::uuid AND st.business_id = pk.biz::uuid
                       AND (pk.psite IS NULL OR st.id = pk.psite::uuid)
-                      AND EXISTS (SELECT FROM inv.movement m WHERE m.tenant_id = p_tenant AND (m.to_account_id = a.id OR m.from_account_id = a.id))) THEN
+                      AND EXISTS (SELECT FROM inv.movement m WHERE m.tenant_id = p_tenant AND (m.to_account_id = a.id OR m.from_account_id = a.id)
+                                  AND m.original_movement_id IS NULL
+                                  AND NOT EXISTS (SELECT FROM inv.movement rv WHERE rv.tenant_id = p_tenant AND rv.original_movement_id = m.id))) THEN
             RAISE EXCEPTION 'opening_stock_not_first' USING ERRCODE='23514',
                 DETAIL = (SELECT string_agg(x->>'row_key', ',' ORDER BY o) FROM jsonb_array_elements(plan->'lines') WITH ORDINALITY t(x, o)
                            WHERE x->>'business_id' = pk.biz AND x->>'item_id' = pk.itm AND (pk.psite IS NULL OR x->>'site_id' = pk.psite)); END IF;

@@ -154,7 +154,7 @@ const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c},
 const U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),pc:await unit(A.T,'pc','COUNT',0),third:await unit(A.T,'third','COUNT',0)},UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>{const id=(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
   return {id,code:(await admin`SELECT item_code c FROM mdm.item WHERE id=${id}`)[0].c};};
-const I={};for(const [k,u] of [['flour','kg'],['sugar','kg'],['rice','kg'],['oil','kg'],['salt','kg'],['yeast','kg'],['mixer','pc'],['bare','kg'],['tray','pc'],['ghee','kg'],['milk','kg'],['nuts','kg'],['cocoa','kg'],['soda','kg'],['cup','pc'],['honey','kg'],['jam','kg'],['basil','kg'],['mint','kg'],['dill','kg'],['anise','kg']])I[k]=await regItem('setter',A.T,'Synthetic '+k,U[u]);
+const I={};for(const [k,u] of [['flour','kg'],['sugar','kg'],['rice','kg'],['oil','kg'],['salt','kg'],['yeast','kg'],['mixer','pc'],['bare','kg'],['tray','pc'],['ghee','kg'],['milk','kg'],['nuts','kg'],['cocoa','kg'],['soda','kg'],['cup','pc'],['honey','kg'],['jam','kg'],['basil','kg'],['mint','kg'],['dill','kg'],['anise','kg'],['thyme','kg']])I[k]=await regItem('setter',A.T,'Synthetic '+k,U[u]);
 const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
 const conv=(from,to,n,d)=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,
   rounding:'HALF_EVEN',effective_from:new Date(Date.now()-1000).toISOString()})}, ${key('c')})`);
@@ -168,7 +168,7 @@ for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.s
 const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json({business_id:b.id,item_id:item.id,expected_revision:0,
   effective_from:new Date(Date.now()+300).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
-for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint','dill'])await profile(BA,I[k],U.kg);await profile(BA,I.anise,U.kg,{stock_cost_per_site:true});
+for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint','dill','thyme'])await profile(BA,I[k],U.kg);await profile(BA,I.anise,U.kg,{stock_cost_per_site:true});
 await profile(BA2,I.flour,U.kg);await profile(BA2,I.sugar,U.kg);await profile(BX,I.flour,U.kg);await profile(BA,I.tray,U.pc);await profile(BA,I.cup,U.pc);await profile(BA,I.honey,U.kg,{stock_cost_per_site:true});
 // the same thing: stock for sale in business BA, equipment (an asset, not stock) in business BA2 (K-133)
 await profile(BA,I.mixer,U.pc,{roles:['SELLABLE'],can_sell:true});
@@ -404,6 +404,11 @@ await test('EO-08',async(o,ok)=>{
   o.paused_since=await inTx(two,tx=>tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
     VALUES (${uuid()},${A.T},${SA.id},1,'PAUSE',now(),'synthetic pause',${uuid()},${P.owner},${uuid()},now(),${key('pause')},${'0'.repeat(64)})`);
   ok(o.paused_since==='23514:opening_site_not_active [row:1]','a site paused after the opening date: 23514 too');
+  o.resumed_since=await inTx(two,async tx=>{await tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
+      VALUES (${uuid()},${A.T},${SA.id},1,'PAUSE',now()-interval '5 minutes','synthetic pause',${uuid()},${P.owner},${uuid()},now(),${key('pause')},${'0'.repeat(64)})`;
+    await tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,review_id,reconciliation_ids,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
+      VALUES (${uuid()},${A.T},${SA.id},2,'RESUME',now(),${uuid()},${[uuid()]}::uuid[],${P.owner},${uuid()},now(),${key('resume')},${'0'.repeat(64)})`;});
+  ok(o.resumed_since==='23514:opening_site_not_active [row:1]','a site paused at the opening date and open again now: 23514 too (got '+JSON.stringify(o.resumed_since)+')');
   // the item is suspended after the batch was reviewed: the posting is refused; resumed, the same approval posts
   const mint=await ready([row(I.mint,'1','10')]);await profile(BA,I.mint,U.kg,{expected_revision:1,...Object.fromEntries(['roles','can_buy','can_sell','can_stock','can_manufacture','can_rent','can_maintain','accounting_class',
     'tracking_mode','expiry_required','valuation_method','negative_stock_allowed','stock_uom_id','purchase_uom_id','sales_uom_id'].map(k=>[k,undefined])),state:'SUSPENDED'});await sleep(600);
@@ -466,6 +471,14 @@ await test('EO-10',async(o,ok)=>{
   ok(hv.out==='OK'&&Number(await onhand(LA,I.honey))===10&&Number(await onhand(LA2,I.honey))===10,'cost per site: the second site opens later in its own batch');
   const h3=await ready([row(I.honey,'1','100',AT(SA2,LA2)),row(I.jam,'1','10')]);o.site_pool_again=await withDetail(()=>approve('boss',A,h3.q,key('f')));
   ok(o.site_pool_again==='23514:opening_stock_not_first [row:1]','but not twice: only the row of the opened site pool is named');
+  // a wrong opening is put right: once every movement of the pool is reversed it opens again; while one stands it does not
+  const w1=await ready([row(I.thyme,'10','8000'),row(I.thyme,'1','800',AT(SA2,LA2))]);const wv=await approve('boss',A,w1.q,key('f'));
+  const undo=async(m)=>{const oc=await occ();return admin`SELECT api._post_stock_movement(${A.T}::uuid,${oc}::uuid,'m1',${POLICY}::uuid,now(),NULL::jsonb,${m}::uuid)`;};
+  await undo(wv.movement_ids[0]);const w2=await ready([row(I.thyme,'10','800')]);o.half_reversed=await withDetail(()=>approve('boss',A,w2.q,key('f')));
+  ok(o.half_reversed==='23514:opening_stock_not_first [row:1]','one of two opening movements reversed: the pool still holds the other, 23514');
+  await undo(wv.movement_ids[1]);const w3=await nw(()=>approve('boss',A,w2.q,key('f')));o.reopened=[w3.out,await pool(BA,I.thyme)];
+  ok(w3.out==='OK'&&Number(o.reopened[1].q)===10&&Number(o.reopened[1].v)===800,'every movement reversed: the right sheet posts, 10 worth 800');
+  const w4=await ready([row(I.thyme,'1','80')]);o.reopened_stands=await withDetail(()=>approve('boss',A,w4.q,key('f')));ok(o.reopened_stands==='23514:opening_stock_not_first [row:1]','and it stands: another one is refused');
   // the first movement of the pool is written by somebody else and not yet committed: the opening waits for it and is then refused
   const waiting=async()=>{for(let i=0;i<100;i++){if((await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n>0)return true;await sleep(50);}return false;};
   for(const [it,scope] of [['jam','one cost for the business'],['anise','cost per site']]){const wq=await ready([row(I[it],'3','30')]),s1=session();let late1,waited=false;
