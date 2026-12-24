@@ -92,8 +92,8 @@ await test('EO-01',async(o,ok)=>{
   o.plain=await refusal(()=>admin`UPDATE iam.grantable_action SET state='HELD' WHERE action_key='ApproveOpening'`);ok(o.plain!=='OK','a plain UPDATE of the registry is still refused');
   o.holds=(await admin`SELECT c.conrelid::regclass::text||'.'||c.conname t FROM pg_constraint c WHERE pg_get_constraintdef(c.oid)='CHECK (false)' AND c.conrelid::regclass::text IN
       ('inv.stock_account','inv.movement','fin.cost_layer','fin.journal','fin.journal_line','fin.open_item','inv.stock_lot','inv.movement_reversal','mdm.opening_batch','mdm.import_row') ORDER BY 1`).map(r=>r.t);
-  ok(JSON.stringify(o.holds)===JSON.stringify(['fin.open_item.open_item_unadmitted','inv.movement_reversal.movement_reversal_unadmitted','inv.stock_lot.stock_lot_unadmitted']),
-    'no hold lifted by 118: open items, lots and movement reversals stay physically held ('+o.holds.join(',')+')');
+  ok(JSON.stringify(o.holds)===JSON.stringify(['fin.open_item.open_item_unadmitted','inv.stock_lot.stock_lot_unadmitted']),
+    'open items and lots stay physically held; the hold of movement reversals was lifted by 121 ('+o.holds.join(',')+')');
   o.staging=(await admin`SELECT c.relname t, has_table_privilege('c10_definer',c.oid,'UPDATE') u, has_table_privilege('c10_definer',c.oid,'DELETE') d
     FROM pg_class c WHERE c.oid IN ('mdm.opening_batch'::regclass,'mdm.import_row'::regclass) ORDER BY 1`);
   ok(o.staging.every(x=>!x.u&&!x.d),'the staged batch and its rows stay append-only for the definer');
@@ -558,7 +558,7 @@ await test('EO-15',async(o,ok)=>{
   ok(Number(bal.b)===Number(val.v),'the inventory account equals the value of all stock of the tenant');
 });
 
-notRun('EO-16','Opening lines other than untracked stock are not built: receivables and payables need fin.open_item (CHECK (false)), cash and other ledger opening lines need an account-role map that does not exist; lots and expiry are E7; an opening is not reversed before E8; the 058 effect slots INV_MOVEMENT / FIN_JOURNAL stay closed.',
-  ['fin.open_item producer admitted (W2 / W3) and an approved account-role map: opening receivable, payable, cash and ledger lines in the same command','E7 TR-D lot / expiry with FEFO (card #175): tracked opening stock','E8 ReverseStockMovement (card #176): reversal of a posted opening by link','K-3 handover of INV_MOVEMENT / FIN_JOURNAL on ops.guard_b03_effect_insert (095): COMMITTED receipts with committed effect slots']);
+notRun('EO-16','Opening lines other than untracked stock are not built: receivables and payables need fin.open_item (CHECK (false)), cash and other ledger opening lines need an account-role map that does not exist; lots and expiry are E7; the 058 effect slots INV_MOVEMENT / FIN_JOURNAL stay closed.',
+  ['fin.open_item producer admitted (W2 / W3) and an approved account-role map: opening receivable, payable, cash and ledger lines in the same command','E7 TR-D lot / expiry with FEFO (card #175): tracked opening stock','K-3 handover of INV_MOVEMENT / FIN_JOURNAL on ops.guard_b03_effect_insert (095): COMMITTED receipts with committed effect slots']);
 
 await finish('b04_eo_postgres');

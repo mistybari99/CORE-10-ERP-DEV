@@ -151,7 +151,7 @@ for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.s
 const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json({business_id:b.id,item_id:item.id,expected_revision:0,
   effective_from:new Date(Date.now()+300).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
-for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint'])await profile(BA,I[k],U.kg);await profile(BA,I.anise,U.kg,{stock_cost_per_site:true});
+for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint'])await profile(BA,I[k],U.kg,k==='nuts'?{stock_cost_per_site:false}:{});await profile(BA,I.anise,U.kg);   // per site is the default (K-148); nuts: one cost for the business
 await profile(BB,IB,UB,{},'other',B.T);
 // the moving-average method definition: a direct synthetic pol.registered_definition row (no admitted producer of the family yet; disclosed)
 const MREF=uuid(),MREFB=uuid();
