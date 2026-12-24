@@ -166,8 +166,16 @@ await test('AR-06',async(o,ok)=>{
     ['same_start',2,late,'effective_time_not_after_previous_revision'],['past',2,now(-1000),'effective_time_not_live']]){
     const x=await nw(()=>set('acct',A,q(a1,rev,from)));o[k]=x.out;ok(x.out==='23514:'+want&&effect(x.changed)===NONE,k+': 23514 '+want);}
   ok(await rows(E)===2,'two revisions, nothing else');
+  // a business's own account has its date too: scheduled for tomorrow, today it is still the entity's default
+  const BD=await business(A,EA.E),a1w=await account('EXPENSE'),own=await account('ASSET');await set('acct',A,rq('SUPPLIER_ADVANCE',own,0,{business_id:BD.id,effective_from:late}));
+  o.business_scheduled=[await at('SUPPLIER_ADVANCE',BD.id)===ACC.SUPPLIER_ADVANCE,await at('SUPPLIER_ADVANCE',BD.id,{when:late})===own];ok(o.business_scheduled.every(Boolean),'a business\'s own account starts at its date, the default stands until then');
+  // the business leaves the entity in 36 hours: the entity can still name an account for it before that, not after
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.business_entity SET valid_to=${now(36*3600_000)}::timestamptz WHERE business_id=${BD.id}`;});
+  const gone=await nw(()=>set('acct',A,rq('STOCK_WASTE',a1w,0,{business_id:BD.id,effective_from:now(48*3600_000)}))),still=await nw(()=>set('acct',A,rq('STOCK_WASTE',a1w,0,{business_id:BD.id,effective_from:now(24*3600_000)})));o.link=[gone.out,still.out];
+  ok(gone.out==='23514:account_role_business_not_of_entity'&&effect(gone.changed)===NONE&&still.out==='OK','the business must belong to the entity at the start of the revision');
 });
 
+const ROLL=new Error('rollback');
 // ======================================================================== authorization before field refusal
 await test('AR-07',async(o,ok)=>{
   const good=rq('INVENTORY',await account('ASSET'),1),bad={...good,role_key:7};
@@ -176,6 +184,10 @@ await test('AR-07',async(o,ok)=>{
   for(const [k,who,q] of [['no_grant','nob',good],['no_grant_malformed','nob',bad],['unknown_entity','acct',{...good,entity_id:uuid()}],['foreign_entity','acct',{...good,entity_id:EB.E}],['foreign_malformed','acct',{...bad,entity_id:EB.E}]]){
     const x=await nw(()=>set(who,A,q));o[k]=x.out;ok(x.out===AUTH&&effect(x.changed)===NONE,k+': 42501');}
   const x=await nw(()=>set('other',A,good));o.other_tenant=x.out;ok(x.out.startsWith('42501:')&&effect(x.changed)===NONE,'a member of another tenant: 42501');
+  // the tenant stops while the call is on its way (rolled back)
+  let halted;await as('acct',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
+    halted=await refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.set_account_role(${S('acct')},${A.T}::uuid,${z.json(good)},${key('t')})`));throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
+  o.tenant=halted;ok(halted==='55000:HELD: tenant not ACTIVE','a tenant that is not ACTIVE: HELD');
   const f=await nw(()=>set('acct',A,bad));o.with_authority=f.out;ok(f.out===INVALID&&effect(f.changed)===NONE,'with authority the malformed field is named: 23514');
 });
 
@@ -190,7 +202,7 @@ await test('AR-08',async(o,ok)=>{
   for(const [k,q,want] of [['unknown',rq('INVENTORY',uuid(),1),'23503:account_unknown'],['other_entity',rq('INVENTORY',E3.ASSET,1),'23503:account_unknown'],['inactive',rq('INVENTORY',dead,1),'23514:account_role_account_not_active'],
     ['foreign_currency',rq('INVENTORY',cur,1),'23514:account_role_account_currency'],['business_of_other_entity',rq('INVENTORY',kinds.ASSET,0,{business_id:BX.id}),'23514:account_role_business_not_of_entity'],
     ['business_unknown',rq('INVENTORY',kinds.ASSET,0,{business_id:uuid()}),'23514:account_role_business_not_of_entity'],['role_unknown',rq('PETTY_CASH',kinds.ASSET),'23514:account_role_unknown'],['role_case',rq('inventory',kinds.ASSET),'23514:account_role_unknown']]){
-    const x=await nw(()=>set('acct',A,q));o[k]=x.out;ok(x.out===want&&effect(x.changed)===NONE,k+': '+want);}
+    const x=await nw(()=>set('acct',A,{...q,effective_from:now(400)}));o[k]=x.out;ok(x.out===want&&effect(x.changed)===NONE,k+': '+want);}
   const good=rq('INVENTORY',base,1);const {account_id:_,...noacct}=good;o.shape={};
   for(const [k,q] of [['extra',{...good,note:'x'}],['no_account_member',noacct],['account_number',{...good,account_id:5}],['account_text',{...good,account_id:'cash'}],['business_text',{...good,business_id:'x'}],['revision_text',{...good,expected_revision:'1'}],
     ['revision_negative',{...good,expected_revision:-1}],['revision_fraction',{...good,expected_revision:1.5}],['date_only',{...good,effective_from:'2026-12-24'}],['date_no_offset',{...good,effective_from:'2026-12-24T10:00:00'}],
