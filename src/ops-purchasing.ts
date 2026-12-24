@@ -1,14 +1,43 @@
-import {H} from './ops-spec.ts';
+import {R,C,H} from './ops-spec.ts';
+
+// The lines of an order and of a goods receipt, checked before any database call. Amounts stay decimal strings; the digits are the writer's own
+// (131, 133). What a line may name but the writers hold (services, lots, serials, inspection) is not offered here.
+const objects=(value:unknown,keys:string)=>Array.isArray(value)&&value.length>=1&&value.length<=1000&&
+  value.every(l=>!!l&&typeof l==='object'&&!Array.isArray(l)&&Object.keys(l).sort().join()===keys);
+const amount=(v:unknown,shape:RegExp)=>typeof v==='string'&&shape.test(v)&&/[1-9]/.test(v);
+const QTY=/^(0|[1-9]\d{0,25})(\.\d{1,12})?$/,PRICE=/^(0|[1-9]\d{0,19})(\.\d{1,8})?$/;
+export function validOrderLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  if(!objects(value,'item_id,line_key,qty,unit_price,uom_id'))return false;
+  const lines=value as Record<string,unknown>[];
+  return lines.every(l=>typeof l.line_key==='string'&&/^[A-Za-z0-9_.:/-]{1,160}$/.test(l.line_key)&&uuid(l.item_id)&&uuid(l.uom_id)&&
+    amount(l.qty,QTY)&&amount(l.unit_price,PRICE))&&new Set(lines.map(l=>l.line_key)).size===lines.length;
+}
+export function validReceiptLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  return objects(value,'condition,location_id,po_line_id,qty_received,uom_id')&&(value as Record<string,unknown>[]).every(l=>
+    uuid(l.po_line_id)&&uuid(l.uom_id)&&uuid(l.location_id)&&amount(l.qty_received,QTY)&&
+    typeof l.condition==='string'&&['ACCEPTED','DAMAGED','REJECTED','HOLD'].includes(l.condition));
+}
+
+const order={entity_id:'uuid',supplier_id:'uuid',currency:'key',approved_limit:'decimal',lines:'order_lines'} as const;
+const receipt={po_id:'uuid',note_id:'uuid',actual_at:'instant',receipt_lines:'receipt_lines'} as const;
 
 export const PURCHASING_OPS = {
   // UI-B04-S7 (073): every command HELD by its writer; the key is the writer's own hold key
   b04_approve_supplier_qualification:H('ApproveSupplierQualification','EVIDENCE_PRODUCER_HELD'),
-  b04_authorize_purchase:H('AuthorizePurchase','MASTER_CONTRACT_GAP'),
+  // E4 (131): an order. The approval is for the highest amount and the digest the server computes; the same request is then sent to the writer.
+  purchase_orders:R({po_id:'uuid?',after_po_id:'uuid?'}),
+  request_purchase_approval:{...C('AuthorizePurchase',{...order,valid_until:'instant'}),requiresReads:['purchase_orders']},
+  b04_authorize_purchase:{...C('AuthorizePurchase',order),requiresReads:['purchase_orders']},
   b04_certify_grower_delivery:H('CertifyGrowerDelivery','FORWARD_LINK_HELD'),
   b04_close_purchase_order:H('ClosePurchaseOrder','POSTING_NOT_ADMITTED'),
   b04_match_supplier_invoice:H('MatchSupplierInvoice','POSTING_NOT_ADMITTED'),
   b04_publish_rfq:H('PublishRFQ','PURCHASE_REQUEST_SOURCE_HELD'),
-  b04_record_receipt_evidence:H('RecordReceiptEvidence','EVIDENCE_PRODUCER_HELD'),
+  // E4 (132, 133): goods arrive at a site. The delivery note is opened, then registered with the same two facts; the receipt names the note.
+  // Goods above the order need the approval of exactly this receipt at the tenant root (request_receipt_approval).
+  open_delivery_note:{...C('OpenEvidenceIntent',{po_id:'uuid',note_no:'key',expires_at:'instant'}),requiresReads:['purchase_orders']},
+  register_delivery_note:{...C('RegisterGoodsReceiptEvidence',{intent_id:'uuid',po_id:'uuid',note_no:'key',captured_at:'instant'}),requiresReads:['purchase_orders']},
+  request_receipt_approval:{...C('RecordReceiptEvidence',{...receipt,valid_until:'instant'}),requiresReads:['purchase_orders']},
+  b04_record_receipt_evidence:{...C('RecordReceiptEvidence',receipt),requiresReads:['purchase_orders']},
   b04_record_supplier_quote:H('RecordSupplierQuote','EVIDENCE_PRODUCER_HELD'),
   b04_record_trade_document:H('RecordTradeDocument','FORWARD_LINK_HELD'),
   b04_register_trade_shipment:H('RegisterTradeShipment','FORWARD_LINK_HELD'),
