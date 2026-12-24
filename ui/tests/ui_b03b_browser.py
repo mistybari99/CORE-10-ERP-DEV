@@ -208,8 +208,13 @@ try:
                 ws = page.locator('#workspace')
                 expect(ws.locator('.ws-list .ws-empty')).to_have_count(1)
                 o[lang + '-empty'] = ws.locator('.ws-list .ws-empty').inner_text()
-                for op in ('stage_opening', 'approve_opening', 'register_identity_crosswalk'):
+                for op in ('stage_opening', 'register_identity_crosswalk'):
                     expect(ws.locator(f'details.ws-action[data-op={op}] summary')).to_contain_text(held)
+                # ApproveOpening is open (C-22, 122): this member holds no such action, so it is not his, and it is no longer called held
+                approve = ws.locator('details.ws-action[data-op=approve_opening] summary')
+                expect(approve).to_have_count(1)
+                expect(approve).not_to_contain_text(held)
+                o[lang + '-approve'] = approve.inner_text()
                 card = ws.locator('details.ws-action[data-op=stage_opening]')
                 card.locator('summary').click()
                 expect(card.locator('button')).to_be_disabled()
