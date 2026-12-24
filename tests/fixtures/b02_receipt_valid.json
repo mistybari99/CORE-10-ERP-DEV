@@ -4206,8 +4206,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 73,
-   "screens": 23,
+   "ops": 78,
+   "screens": 24,
    "status_read": "held",
    "visibility": "BUILT"
   }
