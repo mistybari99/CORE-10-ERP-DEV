@@ -17,6 +17,8 @@ import {MEMBERSHIP_OPS} from './ops-membership.ts';
 import {TREASURY_OPS} from './ops-treasury.ts';
 import {LEDGER_OPS} from './ops-ledger.ts';
 import {STOCK_OPS} from './ops-stock.ts';
+import {REPORT_OPS} from './ops-reports.ts';
+import {MANUAL_PURCHASE_OPS,validPurchaseLines} from './ops-manual-purchase.ts';
 import {PURCHASING_OPS} from './ops-purchasing.ts';
 import {PAYMENTS_OPS} from './ops-payments.ts';
 import {COSTING_OPS} from './ops-costing.ts';
@@ -42,6 +44,8 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...LEDGER_OPS,
   ...STOCK_OPS,
   ...PURCHASING_OPS,
+  ...REPORT_OPS,
+  ...MANUAL_PURCHASE_OPS,
   ...PAYMENTS_OPS,
   ...COSTING_OPS,
   ...FUNDING_OPS,
@@ -82,7 +86,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   b04_stock:{group:'B04',authority:['ReserveStock','ReleaseReservation','ReverseStockMovement','RecordDisposition'],ops:{b04_reserve_stock:[],b04_release_reservation:[],b04_reverse_stock_movement:[],b04_record_disposition:[]}},
   b04_transfer:{group:'B04',authority:['DispatchStock','ConfirmReceipt','IssueStock','MoveStockWithinSite','RecordCount','ApproveCountAdjustment'],ops:{b04_dispatch_stock:[],b04_confirm_receipt:[],b04_issue_stock:[],b04_move_stock_within_site:[],b04_record_count:[],b04_approve_count_adjustment:[]}},
   b04_quality:{group:'B04',authority:['PlaceQualityHold','RecordInspection','ReleaseQuality','OpenRecall','PrepareRecallTraceSnapshot','TraceLotGenealogy','PackStock','ApproveFEFOException','ValidateMaterialCompatibility'],ops:{b04_place_quality_hold:[],b04_record_inspection:[],b04_release_quality:[],b04_open_recall:[],b04_prepare_recall_trace_snapshot:[],b04_trace_lot_genealogy:[],b04_pack_stock:[],b04_approve_fefo_exception:[],b04_validate_material_compatibility:[]}},
-  b04_purchase:{group:'B04',authority:['RecordPurchaseRequest','PublishRFQ','RecordSupplierQuote','ApproveSupplierQualification','AuthorizePurchase','RecordReceiptEvidence','MatchSupplierInvoice','ClosePurchaseOrder','ReturnSupplierGoods','RegisterNonInvoiceSupplierCreditBasis','ResolveAdvance','CertifyGrowerDelivery','RecordTradeDocument','RegisterTradeShipment'],ops:{b04_record_purchase_request:[],b04_publish_rfq:[],b04_record_supplier_quote:[],b04_approve_supplier_qualification:[],b04_authorize_purchase:[],b04_record_receipt_evidence:[],b04_match_supplier_invoice:[],b04_close_purchase_order:[],b04_return_supplier_goods:[],b04_register_non_invoice_supplier_credit_basis:[],b04_resolve_advance:[],b04_certify_grower_delivery:[],b04_record_trade_document:[],b04_register_trade_shipment:[]}},
+  b04_purchase:{group:'B04',authority:['RecordPurchaseRequestSynthetic','RecordPurchaseRequest','PublishRFQ','RecordSupplierQuote','ApproveSupplierQualification','AuthorizePurchase','RecordReceiptEvidence','MatchSupplierInvoice','ClosePurchaseOrder','ReturnSupplierGoods','RegisterNonInvoiceSupplierCreditBasis','ResolveAdvance','CertifyGrowerDelivery','RecordTradeDocument','RegisterTradeShipment'],ops:{record_purchase_request_synthetic:['manual_purchase_options','purchase_requests'],b04_record_purchase_request:[],b04_publish_rfq:[],b04_record_supplier_quote:[],b04_approve_supplier_qualification:[],b04_authorize_purchase:[],b04_record_receipt_evidence:[],b04_match_supplier_invoice:[],b04_close_purchase_order:[],b04_return_supplier_goods:[],b04_register_non_invoice_supplier_credit_basis:[],b04_resolve_advance:[],b04_certify_grower_delivery:[],b04_record_trade_document:[],b04_register_trade_shipment:[]}},
   b04_tenders:{group:'B04',authority:['RecordCashTender','RecordManualBankTender','RecordVerifiedCapture','ManageCashShift','RecordCashHandover','ResolveDiversion'],ops:{b04_record_cash_tender:[],b04_record_manual_bank_tender:[],b04_record_verified_capture:[],b04_manage_cash_shift:[],b04_record_cash_handover:[],b04_resolve_diversion:[]}},
   b04_bank:{group:'B04',authority:['ImportBankStatement','MatchBankStatement','MatchSettlement','SplitTender','AuthorizeRefund','RecordVerifiedRefund','RecordPayrollPayment','ReversePayrollPayment'],ops:{b04_import_bank_statement:[],b04_match_bank_statement:[],b04_match_settlement:[],b04_split_tender:[],b04_authorize_refund:[],b04_record_verified_refund:[],b04_record_payroll_payment:[],b04_reverse_payroll_payment:[]}},
   b04_costing:{group:'B04',authority:['AllocateCost','AllocateLandedCost','PublishPeriodAllocationSchedule','ExecutePeriodAllocationSlot'],ops:{b04_allocate_cost:[],b04_allocate_landed_cost:[],b04_publish_period_allocation_schedule:[],b04_execute_period_allocation_slot:[]}},
@@ -116,14 +120,19 @@ export interface WorkspaceConsoleDeps{
 async function visibleOps(deps:WorkspaceConsoleDeps,authorization:string,place?:{readonly tenantId:string;readonly scopeId:string},only?:string):Promise<ReadonlySet<string>>{
   const all=Object.keys(CONSOLE_OPS);
   if(deps.visibility===undefined||deps.visibility==='ALL')return new Set(all);
+  const available=(ops:ReadonlySet<string>)=>new Set(all.filter(op=>{
+    const spec=CONSOLE_OPS[op];
+    return spec.outcome==='SUPPORTED'&&ops.has(op)&&
+      (spec.requiresReads??[]).every(k=>CONSOLE_OPS[k]?.kind==='read'&&CONSOLE_OPS[k].outcome==='SUPPORTED'&&ops.has(k));
+  }));
   if(deps.visibility==='BUILT'){
     if(typeof deps.built!=='function')throw new Error('unavailable');
-    const b=await (only!==undefined&&deps.builtFor?deps.builtFor(authorization,only):deps.built(authorization));
-    return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&b.has(op)));
+    const b=await (only!==undefined&&!CONSOLE_OPS[only].requiresReads&&deps.builtFor?deps.builtFor(authorization,only):deps.built(authorization));
+    return available(b);
   }
   if(deps.visibility!=='RELEASED_ONLY'||typeof deps.released!=='function')throw new Error('unavailable');
   const r=await (place===undefined?deps.released(authorization):deps.released(authorization,place));
-  return new Set(all.filter(op=>CONSOLE_OPS[op].outcome==='SUPPORTED'&&r.has(op)));
+  return available(r);
 }
 // Screens shown (M1b P1 rework, Owner 2026-12-14 02:00): the Workspace overview and the link screen (approval settings, its own route) are
 // always listed; any other screen with a list needs that read (listed only when it answers here); a screen without a list needs one shown
@@ -191,6 +200,9 @@ function check(rule:Rule,v:unknown):boolean{
     // a calendar day that exists (2027-02-30 does not): the request writer takes any payload, so the shape is checked here
     case 'date':return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
     case 'selectors':return validSelectors(v);
+    case 'purchase_reason':return typeof v==='string'&&v.length>=1&&v.length<=4000&&v===v.trim();
+    case 'purchase_time':return typeof v==='string'&&/T\d\d:\d\d:\d\d/.test(v)&&check('as_of',v);
+    case 'purchase_lines':return validPurchaseLines(v);
     case 'as_of':return typeof v==='string'&&INSTANT.test(v)&&check('date',v.slice(0,10))&&!v.startsWith('0000-')&&
       Number(v.slice(11,13))<24&&Number.isFinite(Date.parse(v))&&(!/[+-]\d\d:\d\d$/.test(v)||Number(v.slice(-5,-3))<=15);
     case 'instant':return typeof v==='string'&&INSTANT.test(v)&&!Number.isNaN(Date.parse(v));
@@ -208,6 +220,16 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
   if(!plain(input))return false;
   if(!Object.keys(input).every(k=>Object.hasOwn(spec.fields,k)))return false;
   if(!Object.entries(spec.fields).every(([k,rule])=>check(rule,input[k])))return false;
+  if(spec===CONSOLE_OPS.manual_purchase_options||spec===CONSOLE_OPS.purchase_requests){
+    if(typeof input.page==='number'&&input.page>2147483647)return false;
+    if(input.after_request_id!==undefined&&(input.page!==undefined||input.purchase_request_id!==undefined))return false;
+    if(input.purchase_request_id!==undefined&&input.page!==undefined&&input.page!==0)return false;
+  }
+  if(spec===CONSOLE_OPS.journals||spec===CONSOLE_OPS.trial_balance){
+    const page=(input.page as number|undefined)??0;
+    return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
+      (input.snapshot===undefined||input.as_of!==undefined);
+  }
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
@@ -282,6 +304,18 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     try{
       if(spec.kind==='read')return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,input)};
       if(typeof b.idempotency_key!=='string'||!KEY.test(b.idempotency_key))return invalid;
+      // 103 re-proves tenant and site authority inside the write. It has no workspace
+      // parameter. Check the specific site even if it moved off the picker page.
+      // Only the internal preflight can select an exact site. A supplied business
+      // narrows the accepted match without changing the 103 command identity.
+      if(op==='record_purchase_request_synthetic'){
+        const options=await deps.read('manual_purchase_options',req.authorization,b.tenant_id,b.scope_id,{site_id:input.site_id});
+        if(!plain(options)||!Array.isArray(options.rows))return refuse(503,'unavailable');
+        if(!options.rows.some(row=>plain(row)&&row.kind==='SITE'&&row.can_request===true&&
+          row.site_id===(input.site_id as string).toLowerCase()&&
+          (input.business_id===undefined||row.business_id===(input.business_id as string).toLowerCase())&&
+          row.entity_id===(input.entity_id as string).toLowerCase()))return refuse(403,'not_authorized');
+      }
       const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,input,b.idempotency_key);
       return {status:200,body:{status:r.replayed===true?'REPLAYED':'COMMITTED',receipt:receiptOf(r),effect_refs:[]}};
     }catch(e){return classifyRefusal(e);}

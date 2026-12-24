@@ -36,10 +36,15 @@ export function purchasePayload(route,target,input) {
 
 // Keep one server page. The next cursor must be the last visible request,
 // never a page offset or a caller-supplied route parameter.
-export function historyCursor(body,after,receipt) {
+export function historyCursor(body,after,receipt,trail=[]) {
   const ids=body.rows.map(row=>row.purchase_request_id);
   const next=body.next_after_request_id;
-  if (ids.length>200 || new Set(ids).size!==ids.length || (after && (!ids.length || ids.includes(after))) ||
+  // The first request never uses an offset. A missing boundary on an
+  // incomplete first page must not look like the end of history.
+  const anchors=new Set(trail);
+  if (after) anchors.add(after);
+  if ((body.page!==undefined && body.page!==(after?null:0)) || (!after && !body.complete && next==null) ||
+      ids.length>200 || new Set(ids).size!==ids.length || (after && !ids.length) || ids.some(id=>anchors.has(id)) ||
       (next!=null && (!next || next!==ids.at(-1) || body.complete)) ||
       (receipt && (!body.complete || next!=null || ids.some(id=>id!==receipt)))) throw Error();
   return next ?? null;
@@ -125,8 +130,7 @@ export function purchasePage(ctx) {
             uuid.test(line.item_id) && uuid.test(line.uom_id) && typeof line.quantity==='string' &&
             validRequestQuantity(decimal(line.quantity))));
         if (rows.length!==body.rows.length) throw Error();
-        state.next=historyCursor(body,state.after,receipt);
-        if (state.next && state.trail?.includes(state.next)) throw Error();
+        state.next=historyCursor(body,state.after,receipt,state.trail);
         state.offset=state.fromEnd && rows.length ? Math.floor((rows.length-1)/20)*20 : 0;
         state.fromEnd=false;
         state.rows=rows;

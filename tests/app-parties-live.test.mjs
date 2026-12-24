@@ -1,5 +1,10 @@
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
+import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
+
+// Publishing an attribute leaves this list when the server admits it. tests/app-master-publication-signed.test.mjs proves the live form.
+const held=['register_party_person','register_party_alias','register_party_contact',
+  ...(CONSOLE_OPS.publish_master_attribute.outcome==='HELD'?['publish_master_attribute']:[])];
 
 test('signed party list shows organizations, current roles and held controls in all three languages',()=>{
   execFileSync('python3',['-c',String.raw`
@@ -76,7 +81,7 @@ def exercise(info,browser,count):
             expect(item).to_contain_text(role)
             expect(item).to_contain_text(labels['ap.screen.'+screen][lang],use_inner_text=True)
         layout(p,lang,'parties')
-        for op in ('register_party_person','register_party_alias','register_party_contact','publish_master_attribute'):
+        for op in ${JSON.stringify(held)}:
             p.goto(base+op)
             held=p.locator('.ap-held-control')
             expect(held).to_have_count(1)
