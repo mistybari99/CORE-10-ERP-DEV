@@ -9,6 +9,7 @@ import {isUuid} from './contract.ts';
 import {R, type OpSpec, type Rule} from './ops-spec.ts';
 export type {OpSpec, Outcome} from './ops-spec.ts';
 import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
+import {OPENING_R1_OPS,validOpeningMappings} from './ops-opening-r1.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -34,6 +35,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...WORKSPACE_OPS,
   ...EVIDENCE_OPS,
   ...ARTIFACT_OPS,
+  ...OPENING_R1_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -86,6 +88,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   evidence:{group:'B03',read:'evidence_intents',authority:['OpenEvidenceIntent'],ops:{open_evidence_intent:[]}},
   rule_evidence:{group:'B03',read:'rule_evidence',authority:['RegisterRuleDefinitionEvidence'],ops:{register_rule_definition_evidence:[]}},
   opening_evidence:{group:'B03',read:'opening_evidence',authority:['RegisterOpeningSourceEvidence'],ops:{register_opening_source_evidence:[]}},
+  opening_staging:{group:'B03',read:'opening_staging',authority:['StageOpeningR1'],ops:{stage_opening_r1:[]}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
   account_roles:{group:'B04',read:'account_roles',authority:['SetAccountRole'],ops:{set_account_role:['account_roles']}},
@@ -211,6 +214,7 @@ function check(rule:Rule,v:unknown):boolean{
     case 'evidence_bytes':return typeof v==='string'&&v.length>0&&v.length<=1398104&&v.length%4===0&&
       /^[A-Za-z0-9+/]+={0,2}$/.test(v);
     case 'expiry':return typeof v==='string'&&v[16]===':'&&check('as_of',v);
+    case 'opening_mappings':return validOpeningMappings(v);
     case 'uuid':return isUuid(v);
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);
@@ -335,6 +339,9 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
           (input.business_id===undefined||row.business_id===(input.business_id as string).toLowerCase())&&
           row.entity_id===(input.entity_id as string).toLowerCase()))return refuse(403,'not_authorized');
       }
+      // 106 takes its scope from the source document, not from the request. The chosen source must belong to the workspace scope before the
+      // writer runs: the staging read in its for-stage mode refuses otherwise (42501), and its refusal is the answer.
+      if(op==='stage_opening_r1')await deps.read('opening_staging',req.authorization,b.tenant_id,b.scope_id,{artifact_id:input.artifact_id,for_stage:true});
       const r=await deps.command(op,req.authorization,b.tenant_id,b.scope_id,input,b.idempotency_key);
       return {status:200,body:{status:r.replayed===true?'REPLAYED':'COMMITTED',receipt:receiptOf(r),effect_refs:[]}};
     }catch(e){return classifyRefusal(e);}
