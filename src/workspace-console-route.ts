@@ -334,7 +334,10 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined,op==='catalog'?undefined:op);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
-    if(deps.canPublish&&((op==='catalog'&&deps.visibility!=='BUILT')||op==='publish_master_attribute'||op==='request_attribute_publication')){
+    // Hosted visibilities only. The default visibility keeps every op and every hold key (PV-01): there the approval-free form of
+    // publish_master_attribute still answers ATTRIBUTE_PUBLICATION_HELD below, as it did while the op was held (ui-b03a UD-01).
+    const hosted=deps.visibility==='RELEASED_ONLY'||deps.visibility==='BUILT';
+    if(hosted&&deps.canPublish&&((op==='catalog'&&deps.visibility!=='BUILT')||op==='publish_master_attribute'||op==='request_attribute_publication')){
       const visible=new Set(ops);
       try{
         if(!visible.has('master_attributes')||!visible.has('publish_master_attribute')||
