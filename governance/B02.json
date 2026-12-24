@@ -3959,7 +3959,10 @@
         "118": "B04-E2-R2",
         "119": "B04-E3-OPENING",
         "120": "UI-R2-LEDGER",
-        "121": "UI-B15-PURCHASE"
+        "121": "UI-B15-PURCHASE",
+        "122": "B04-K143B-MARKER",
+        "123": "B04-E8-REVERSAL",
+        "124": "B04-K149-ACCOUNT-ROLES"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4352,6 +4355,9 @@
         ],
         "B04-E3-OPENING": [
           "api.approve_opening"
+        ],
+        "B04-E8-REVERSAL": [
+          "api.reverse_stock_movement"
         ]
       },
       "lane_number_map": {

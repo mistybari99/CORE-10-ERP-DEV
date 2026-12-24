@@ -118,7 +118,7 @@ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 // ================================================================ pinned census (the whole migration chain) ================================================================
 const CORE=['pol.action_request','pol.approval_stage_assignment','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption','pol.request_transition'];
-const CONSUMER=['fin.account_plan','mdm.attribute_version','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
+const CONSUMER=['fin.account_plan','inv.movement_reversal','mdm.attribute_version','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
   'pol.settings_adoption','pol.typed_definition_command','pro.capability_assignment_event','pro.capability_transition','sas.entitlement','sas.subscription_term_history',
   'sas.subscription_transition','sas.support_lifecycle_setting','sas.tenant_class_history','tre.credit_policy'];
 const AUD=['aud.discrepancy','aud.discrepancy_correction','aud.discrepancy_resolution','aud.verification_case'];
@@ -129,7 +129,7 @@ const PLATFORM=['pol.capability','pol.capability_registration_review','sas.activ
 // tables that reference a review but have no writer function (held producers; B03/B04/B06 later parts): only the database owner can write them
 const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset_source_event_basis','fin.asset_source_member','fin.certified_source_line',
   'fin.consolidation_perimeter','fin.period_allocation_schedule','fin.period_reopen','fin.source_attribution_correction','fin.supplier_claim_recognition_basis',
-  'inv.count_adjustment','inv.count_adjustment_line','inv.count_session','inv.fefo_exception','inv.movement_reversal','inv.quality_inspection_review','inv.recall_case',
+  'inv.count_adjustment','inv.count_adjustment_line','inv.count_session','inv.fefo_exception','inv.quality_inspection_review','inv.recall_case',
   'inv.recall_closure_event','inv.recall_disposition_event','inv.recall_scope_revision','mdm.identity_crosswalk','pay.bank_match_allocation',
   'pay.payroll_payment_reversal','pay.refund_attribution_correction','pol.configuration_assignment_event','pur.noninvoice_credit_basis','pur.purchase_advance_case',
   'pur.purchase_close','pur.purchase_order','pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding',
@@ -149,7 +149,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['fin.account','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
+const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -209,6 +209,7 @@ const WRITERS={
   'api.reserve_headroom/4':['ops.committed_effect_slot','ops.effect_binding','tre.commitment_event','tre.spend_commitment'],
   'api.resolve_discrepancy/8':['aud.discrepancy','aud.discrepancy_correction','aud.discrepancy_resolution'],
   'api.retire_pack/6':['pro.capability_assignment','pro.capability_assignment_event','pro.capability_transition'],
+  'api.reverse_stock_movement/4':['inv.movement_reversal'],             // 123 E8 (K-130): the approved reversal, one row per reversed movement
   'api.review_action/12':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
   'api.review_capability_registration/6':['pol.capability_registration_review'],
   'api.review_platform_command/6':['sas.platform_command_review'],
@@ -219,6 +220,7 @@ const WRITERS={
   'api.transition_platform_subscription/14':['sas.entitlement','sas.platform_subscription','sas.subscription_term_history','sas.subscription_transition'],
   'api.transition_request/7':['pol.action_request','pol.approval_stage_assignment','pol.request_transition'],
   'fin._register_chart_definition/8':['pol.registered_definition'],
+  'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
 };
 
 // floor gates, as regexes over a function body
@@ -283,6 +285,8 @@ const ADOPT={
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
+  'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester
+  'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
   'api.transition_platform_subscription/14':{via:'api._consume_native_effect_approval'},
@@ -302,8 +306,8 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
-// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 only, 119)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4']};   // 119 E3: the first public writer on the stock engine
+// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119) and C-210 ReverseStockMovement r1 (123) only)
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4','api.reverse_stock_movement/4']};   // 119 E3 and 123 E8: the public writers on the stock engine
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',

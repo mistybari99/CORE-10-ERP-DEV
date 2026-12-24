@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 67,
+    "count": 68,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1481,6 +1481,24 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b03-itemprofile-postgres.mjs"
+        ]
+      },
+      "fin.account_role_assignment": {
+        "migration": "migrations/124_b04_eng_account_roles.sql",
+        "line": 50,
+        "purpose": "Append-only revisions of which account of a legal entity's chart plays each posting role (inventory, goods received not invoiced, cost of goods, waste, count difference, opening equity, supplier payable and advance, cash over and short), per entity with an own row for a business, read through api._account_role_at by the engine commands",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-149 (1) (ruled 2026-12-24): fin.account_role_assignment and one command SetAccountRole, business first, then entity, HELD when unassigned",
+          "SetAccountRole (K-149 (1), not a Master command index), K-1 iam.grantable_action registry row SUPPORTED at birth, synthetic marker required"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.set_account_role"
+        ],
+        "sole_writer": "api.set_account_role",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-roles-postgres.mjs"
         ]
       }
     }
