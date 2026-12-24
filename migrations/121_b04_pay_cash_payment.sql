@@ -106,6 +106,7 @@ BEGIN
                 'allocations', (SELECT jsonb_agg(e - 'n' ORDER BY (e->>'open_item_id') COLLATE "C") FROM jsonb_array_elements(al) e)));
     PERFORM api._w4_enter(p_tenant);
     -- lock order, always: the occurrence, the custodian, the voucher, the ledger account of the advance, the open items in id order
+    -- (one call per transaction does not deadlock; a transaction with several calls of this engine may end 40P01, or make another end so)
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.payment_post:'||p_tenant::text||':'||p_occurrence::text, 0));
 
     -- ---------------------------------------------------------- idempotent replay on the occurrence, before any other read

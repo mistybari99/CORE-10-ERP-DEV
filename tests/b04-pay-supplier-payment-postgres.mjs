@@ -615,7 +615,7 @@ await test('PSP-07b',async(o,ok)=>{
   // two payments of one bank account in one transaction, and a single one that meets the second bill in between
   const v=await payable(),w=await payable(),b1=session(),b2=session();try{let go,free;const started=new Promise(q=>go=q),gate=new Promise(q=>free=q);
     const t1=why(()=>b1.begin(async tx=>{await settle([[v,'100']],{},tx);go();await gate;await settle([[w,'100']],{},tx);}));await started;const t2=why(()=>b2.begin(tx=>settle([[w,'100']],{},tx)));const waited=await blocked();free();o.batch=[waited,(await t1).out,(await t2).out];}finally{await b1.end();await b2.end();}
-  ok(eq(o.batch,[true,'OK','OK'])&&(await position(A.T,w)).outstanding==='400','several payments of one bank account in one transaction beside a single one: both take effect, no deadlock');
+  ok(eq(o.batch,[true,'OK','OK'])&&(await position(A.T,w)).outstanding==='400','two payments of one bank account in one transaction beside a single one of the same account: both take effect');
   // a reversal takes the advance account before the bill, as a payment does
   const y=await payable(),py=await settle([[y,'600']]),r1=session(),r2=session();try{let go,free;const started=new Promise(q=>go=q),gate=new Promise(q=>free=q);
     const t1=r1.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`pay.ledger_account:${A.T}:${ctx.ADV}`},0))`;go();await gate;});await started;
@@ -701,6 +701,10 @@ await test('PSP-10',async(o,ok)=>{
   ok(eq(o.second_line,{whole:'accepted, rolled back',above:'23514:open_item_allocation_exceeds_tender',together:'23514:open_item_allocation_exceeds_tender',party:'23514:open_item_allocation_tender_mismatch',
     reversal:'accepted, rolled back',other_tender:'23514:open_item_allocation_reversal_other_tender',freed:'accepted, rolled back'}),
     'even the definer with the flag: never above the tender, never another supplier\'s bill, a reversal only under its original\'s tender; what a reversal freed can be allocated again');
+  // one statement with rows of two tenders, each with 100 free: whichever of the two is above its amount, the whole statement is refused
+  const t2=await settle([[await payable(),'100']],{amount:'200',basis:rest()}),pair=async(a1,a2)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+    await tx`INSERT INTO fin.open_item_allocation ${tx([row(O2,{amount:a1}),row(O3,{amount:a2,tender_id:t2.tender_id})])}`;throw new Error('accepted, rolled back');}));};
+  o.two_tenders=[await pair('100','100'),await pair('100.00000001','1'),await pair('1','100.00000001')];ok(eq(o.two_tenders,['accepted, rolled back','23514:open_item_allocation_exceeds_tender','23514:open_item_allocation_exceeds_tender']),'every tender of a statement is checked, not only the first');
   const fx=await refusal(async()=>{const O2=await occ(),id=uuid();return admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
     await tx`INSERT INTO pay.tender ${tx({...rows['pay.tender'],id,occurrence_id:O2,external_ref:'FX-'+id.slice(0,8),currency:'XTT'})}`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(O2,{amount:'1',tender_id:id}))}`;throw new Error('accepted, rolled back');});});
   ok(fx==='23514:open_item_allocation_tender_mismatch','nor a bill in another currency than the tender');
