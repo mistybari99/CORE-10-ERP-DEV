@@ -1,7 +1,7 @@
 -- 118 PROVISIONAL NUMBER (card W2 #178, lane L2, C10-PURCHASE), stacked on 117 (the invoice match core, #406) and 116 (the E2 stock
 -- engine, #407). The final number is set on issue #113 by the Integrator.
 -- The private posting writer of C-026 MatchSupplierInvoice: api._post_supplier_invoice_match. It opens no public command.
--- Sources: control's rulings K-144 (all points) and K-149 of 2026-12-24; Center BP_Command_Fields C-026 (effects "PUR invoice/receipt
+-- Sources: control's rulings K-144 (all points), K-149 and K-151 of 2026-12-24; Center BP_Command_Fields C-026 (effects "PUR invoice/receipt
 -- allocation evidence; existing certified FIN AP recognition once; no actual settlement"; result_state "MATCHED or HELD"; 07E32R OD-05
 -- "No fictitious payable"); H-20.3 (never relaxed); H-21.2(a) (business and site on every journal line); H-21.4 W2; H-21.5; the 116
 -- engine as the pattern for a private writer (producer guard, definer only, marker-bound rows).
@@ -18,6 +18,10 @@
 --     line is above the order or the total above its limit, the match and its lines are stored HELD with the reason the 117 plan
 --     names. No allocation, no journal, no payable; it takes no quantity and does not hold its number, so the corrected bill can be
 --     entered. Every other fault is refused and stores nothing.
+--   * A NUMBER THAT RESEMBLES ANOTHER BILL'S (K-151): equal on the strict key is refused as a duplicate; equal only without spaces,
+--     dashes, slashes and dots is stored HELD in the same way, and the reason names the bills it resembles. When a second person has
+--     confirmed 'another bill', the caller posts it with exactly those bills in the basis (confirmed_other_bills). A bill that is not
+--     named there still holds it, and naming a bill it does not resemble is refused. Who confirmed is the calling command's to check.
 --   * The journal: for every allocation, debit the account the receipt's own stock movement credited (goods received not invoiced) with
 --     the invoiced share of that movement's value; credit the payable account, per business and site, with the same amounts. So every
 --     business and every site balances on its own, and an invoice that spans two sites has two open items (one per journal line).
@@ -39,7 +43,7 @@
 --   * T-329: conversion_version_ref may be NULL, exactly when the allocation is in the item's base unit (K-144 (1)). The table did not
 --     keep the allocation's unit, so uom_id is added and the CHECK compares it. N-195 adds the K-122 foreign key for the other rows.
 --   * T-327: occurrence_id, basis_digest (the replay), hold_reason (HELD rows only). Its Master key (supplier, entity, number as
---     written) becomes the ruled key: one MATCHED invoice per supplier and normalized number (K-144 (5)).
+--     written) becomes the ruled key: one MATCHED invoice per supplier and strict number key (K-151).
 -- Fail closed where a rule does not exist yet (55000 HELD, each with its re-entry): tax, another currency, a value that differs from
 -- what the receipt credited (K-140), an allocation's share that is not exact at 8 places (K-141), more than 10000 allocations (K-144 (7)).
 -- For the caller: a caller that posts more than one invoice in one transaction orders them by order id, or expects 40P01 with
@@ -91,6 +95,7 @@ ALTER TABLE pur.invoice_match
     DROP CONSTRAINT invoice_match_key1;
 CREATE INDEX invoice_match_supplier_id_idx ON pur.invoice_match(tenant_id, supplier_id);
 CREATE UNIQUE INDEX invoice_match_number_once ON pur.invoice_match(tenant_id, supplier_id, api._invoice_number_key(invoice_number)) WHERE state = 'MATCHED';
+CREATE INDEX invoice_match_number_similar ON pur.invoice_match(tenant_id, supplier_id, api._invoice_number_loose_key(invoice_number)) WHERE state = 'MATCHED';
 
 CREATE FUNCTION pur.guard_w2_invoice_writer_insert() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
@@ -136,7 +141,8 @@ DO $$ DECLARE t text; BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 3. the writer
--- p_request: the C-026 request (117 api._supplier_invoice_request). p_basis: {payable_account_id, due_date 'YYYY-MM-DD'}.
+-- p_request: the C-026 request (117 api._supplier_invoice_request). p_basis: {payable_account_id, due_date 'YYYY-MM-DD'
+--   [, confirmed_other_bills: 1 to 100 match ids]}.
 -- Result: the Master result_schema {match_id, journal_ids, open_item_ids} and {state, hold_reason, open_items [{open_item_id,
 --   business_id, site_id, amount}], totals {net, tax, gross}, payload_hash, replayed}. HELD: no journal, no open item.
 -- Refusals, in this order:
@@ -145,6 +151,7 @@ END $$;
 --   C1E03 (not READ COMMITTED), 55000 HELD: INVOICE_POST_NOT_ADMITTED (no live marker), 55000 HELD: tenant unknown or not ACTIVE
 --   under the occurrence lock: the stored result, or 23505 supplier_invoice_effect_conflict (another payload or basis there)
 --   every refusal of the 117 plan; its four mismatches store the invoice HELD instead
+--   23514 supplier_invoice_confirmation_mismatch (a confirmed bill this one does not resemble); a resembled bill not confirmed: stored HELD
 --   55000 HELD: INVOICE_FX_HELD, INVOICE_TAX_HELD
 --   23514 supplier_invoice_account_invalid (the payable account), 23514 supplier_invoice_due_date_invalid
 --   per allocation, the first in document order: 23514 supplier_invoice_receipt_not_posted, 23514 supplier_invoice_receipt_movement_mismatch,
@@ -160,7 +167,7 @@ DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := curr
         uuid_re constant text := '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$';
         E12 CONSTANT numeric := 1000000000000; U12 CONSTANT numeric := 0.000000000001;   -- times U12 is exact; a division by E12 would round
         E8 CONSTANT numeric := 100000000; U8 CONSTANT numeric := 0.00000001;
-        q jsonb; h text; slot text; basis text; hold text; hold_at text; pay_acct uuid; due date; plan jsonb; ent uuid; sup uuid; cur text;
+        q jsonb; h text; slot text; basis text; hold text; hold_at text; other_bills jsonb := '[]'::jsonb; pay_acct uuid; due date; plan jsonb; ent uuid; sup uuid; cur text;
         old record; r record; rows jsonb; jlines jsonb; items jsonb; net numeric; tax numeric;
         jid uuid; mid uuid := gen_random_uuid(); at timestamptz;
 BEGIN
@@ -175,15 +182,22 @@ BEGIN
        OR jsonb_typeof(p_basis->'payable_account_id') IS DISTINCT FROM 'string' OR (p_basis->>'payable_account_id') COLLATE "C" !~ uuid_re
        OR jsonb_typeof(p_basis->'due_date') IS DISTINCT FROM 'string'
        OR (p_basis->>'due_date') COLLATE "C" !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' OR (p_basis->>'due_date') COLLATE "C" < '0001'
-       OR EXISTS (SELECT FROM jsonb_object_keys(p_basis) k WHERE k NOT IN ('payable_account_id','due_date')) THEN
+       OR EXISTS (SELECT FROM jsonb_object_keys(p_basis) k WHERE k NOT IN ('payable_account_id','due_date','confirmed_other_bills'))
+       OR (p_basis ? 'confirmed_other_bills' AND (jsonb_typeof(p_basis->'confirmed_other_bills') <> 'array' OR jsonb_array_length(p_basis->'confirmed_other_bills') NOT BETWEEN 1 AND 100
+           OR jsonb_path_exists(p_basis->'confirmed_other_bills', '$[*] ? (@.type() != "string")'))) THEN
         RAISE EXCEPTION 'supplier_invoice_post_invalid' USING ERRCODE='23514'; END IF;
     BEGIN due := (p_basis->>'due_date')::date;                                       -- a day the month does not have
     EXCEPTION WHEN datetime_field_overflow THEN RAISE EXCEPTION 'supplier_invoice_post_invalid' USING ERRCODE='23514'; END;
     pay_acct := (p_basis->>'payable_account_id')::uuid;
+    IF p_basis ? 'confirmed_other_bills' THEN
+        IF EXISTS (SELECT FROM jsonb_array_elements_text(p_basis->'confirmed_other_bills') x WHERE x COLLATE "C" !~ uuid_re) THEN
+            RAISE EXCEPTION 'supplier_invoice_post_invalid' USING ERRCODE='23514'; END IF;
+        SELECT jsonb_agg(DISTINCT lower(x)) INTO other_bills FROM jsonb_array_elements_text(p_basis->'confirmed_other_bills') x;
+    END IF;
     q := api._supplier_invoice_request(p_request);                                   -- 23514 supplier_invoice_request_invalid
     h := api._payload_hash(q);
     slot := 'pur.invoice_match:' || h;
-    basis := api._payload_hash(jsonb_build_object('payload', h, 'payable_account_id', pay_acct, 'due_date', due, 'policy_version_id', p_policy_version,
+    basis := api._payload_hash(jsonb_build_object('payload', h, 'payable_account_id', pay_acct, 'due_date', due, 'confirmed_other_bills', other_bills, 'policy_version_id', p_policy_version,
                                                   'posted_at', to_char(p_posted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')));
 
     PERFORM set_config('c10.aud_tenant', '', true);
@@ -218,7 +232,7 @@ BEGIN
     -- ---------------------------------------------------------- the match, decided by the 117 plan
     -- the plan's own two locks first (same keys, same order): locks taken inside the block below are released when it catches a mismatch
     PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:po:'||p_tenant::text||':'||(q->>'po_id'), 0));
-    PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:key:'||p_tenant::text||':'||(q->>'supplier_id')||':'||api._invoice_number_key(q->>'invoice_number'), 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:key:'||p_tenant::text||':'||(q->>'supplier_id')||':'||api._invoice_number_loose_key(q->>'invoice_number'), 0));
     at := clock_timestamp();
     BEGIN
         plan := api._plan_supplier_invoice_match(p_tenant, p_request);
@@ -227,6 +241,12 @@ BEGIN
         IF hold NOT IN ('supplier_invoice_price_mismatch','supplier_invoice_allocation_mismatch','supplier_invoice_over_ordered','supplier_invoice_over_limit') THEN RAISE; END IF;
     END;
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);                      -- the plan hands the caller's context back
+    IF hold IS NULL THEN                                                             -- K-151: a number that resembles another bill's
+        IF NOT other_bills <@ (plan->'posting_facts'->'similar_bills') THEN
+            RAISE EXCEPTION 'supplier_invoice_confirmation_mismatch' USING ERRCODE='23514'; END IF;
+        SELECT string_agg(x, ', ' ORDER BY x) INTO hold_at FROM jsonb_array_elements_text(plan->'posting_facts'->'similar_bills') x WHERE NOT other_bills ? x;
+        IF hold_at IS NOT NULL THEN hold := 'supplier_invoice_number_similar'; END IF;
+    END IF;
     IF hold IS NOT NULL THEN                                                         -- K-144 (4): stored HELD, no allocation, no journal, no payable
         IF hold_at <> '' THEN hold := hold || ': ' || hold_at; END IF;
         SELECT o.entity_id INTO ent FROM pur.purchase_order o WHERE o.tenant_id = p_tenant AND o.id = (q->>'po_id')::uuid;
