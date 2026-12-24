@@ -15,7 +15,7 @@ import {REVIEW_OPS, REQUEST_OPS} from './ops-review.ts';
 import {ORGANIZATION_OPS} from './ops-organization.ts';
 import {MEMBERSHIP_OPS} from './ops-membership.ts';
 import {TREASURY_OPS} from './ops-treasury.ts';
-import {LEDGER_OPS} from './ops-ledger.ts';
+import {LEDGER_OPS, balancedLines} from './ops-ledger.ts';
 import {STOCK_OPS} from './ops-stock.ts';
 import {REPORT_OPS} from './ops-reports.ts';
 import {MANUAL_PURCHASE_OPS,validPurchaseLines} from './ops-manual-purchase.ts';
@@ -193,6 +193,7 @@ function check(rule:Rule,v:unknown):boolean{
   const optional=typeof rule==='string'&&rule.endsWith('?');
   if(optional&&v===undefined)return true;
   switch((rule as string).replace('?','')){
+    case 'ledger_lines':return balancedLines(v,isUuid);
     case 'uuid':return isUuid(v);
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);

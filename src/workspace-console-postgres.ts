@@ -243,6 +243,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // request without review_id). The request writer is merged on canonical, so the S1 writer's presence is checked first: without it the
   // step is HELD B04_NOT_ON_CANONICAL like every other B04 step.
   b04_request_period_approval:askRequest('DefineFiscalPeriod','define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on})),
+  // E1 (#169, #345): the 084 public journal writers take the typed request as it is. Both ops are HELD on the route, so nothing reaches these
+  // adapters today and neither is named in OP_FUNCTIONS (UI-B06: no HELD op names a function).
+  b04_post_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.post_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
+  b04_reverse_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.reverse_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
   b04_define_fiscal_period:native('define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on,review_id:i.review_id})),
   b04_request_chart_approval:askRequest('PublishChartOfAccounts','publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
