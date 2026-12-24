@@ -107,6 +107,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
+  manual_purchase_options:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,NULL::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.page as number|undefined)??0}::integer,NULL::uuid,NULL::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
+  purchase_requests:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,NULL::uuid,${(i.page as number|undefined)??0}::integer,${(i.purchase_request_id as string|undefined)??null}::uuid,${(i.after_request_id as string|undefined)??null}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   journals:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'journals',
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
@@ -163,6 +165,13 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.site_id as string}::uuid,${i.effective_at as string}::timestamptz,${i.reason as string},${i.review_evidence_id as string}::uuid,
     ${i.reconciliation_ids as string[]}::uuid[],${i.expected_version as number}::integer,${k})`),
   // GrantAuthority (048/051): the workspace scope is the grant scope; SCOPE_ALL and the registered field default are the only supported narrowing.
+  record_purchase_request_synthetic:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.record_purchase_request_synthetic(${s},${t}::uuid,${json(q,{
+      needed_at:i.needed_at,reason:i.reason,
+      entity_id:(i.entity_id as string|undefined)?.toLowerCase(),site_id:(i.site_id as string|undefined)?.toLowerCase(),
+      lines:(i.lines as {item_id:string;uom_id:string}[]|undefined)?.map(line=>({
+        ...line,item_id:line.item_id.toLowerCase(),uom_id:line.uom_id.toLowerCase()
+      }))
+    })}::jsonb,${k})`),
   grant_authority:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.grant_authority(${s},${t}::uuid,${json(q,{
     subject_id:i.subject_id,action_key:i.action_key,scope_id:sc,valid_from:i.valid_from,valid_to:i.valid_to,effect:i.effect,delegable:i.delegable,
     record_selector_kind:'SCOPE_ALL',field_mode:'REGISTERED_ACTION_DEFAULT'})}::jsonb,${k})`),
@@ -248,6 +257,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
 // UI-B06 checks that these names are exactly the calls in this file.
 // The earlier and current report contracts have the same SQL names. Match
 // the executable overload, not a different function in the same namespace.
+const PURCHASE_SIGNATURE='api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid,uuid)';
 const LEDGER_SIGNATURE='api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,integer,text)';
 export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.freeze({
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
@@ -256,6 +266,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
+  manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
+  record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
   revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],
@@ -321,6 +333,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
           bool_or(CASE WHEN p.prokind='f' THEN pg_catalog.pg_get_functiondef(p.oid) ~ '_require_bound_subject[[:space:]]*[(]' ELSE false END) AS bound
         FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')
+        AND (p.proname<>'ui_purchase_requests' OR p.oid=pg_catalog.to_regprocedure(${PURCHASE_SIGNATURE}))
         AND (p.proname<>'ui_ledger_report' OR p.oid=pg_catalog.to_regprocedure(${LEDGER_SIGNATURE})) GROUP BY p.proname`};
       const rows=facts.rows;
       const have=new Set(rows.filter(r=>bound||!r.bound).map(r=>'api.'+r.f));
@@ -372,6 +385,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
         FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='api' AND p.proname=ANY(${names}::name[])
         AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')
+        AND (p.proname<>'ui_purchase_requests' OR p.oid=pg_catalog.to_regprocedure(${PURCHASE_SIGNATURE}))
         AND (p.proname<>'ui_ledger_report' OR p.oid=pg_catalog.to_regprocedure(${LEDGER_SIGNATURE}))`;
       const client:postgres.Sql|Pick<postgres.Sql,'begin'>=sql;
       const rows=typeof client==='function'?await catalog(client):await client.begin(catalog);

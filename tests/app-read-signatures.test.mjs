@@ -31,6 +31,9 @@ with tempfile.TemporaryDirectory(prefix='core10-signatures-') as tmp:
           CREATE FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text)
             RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'obsolete ledger'; END $$;
           GRANT EXECUTE ON FUNCTION api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text) TO c10_app_writer;
+          CREATE FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid)
+            RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'obsolete purchase'; END $$;
+          GRANT EXECUTE ON FUNCTION api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid) TO c10_app_writer;
         """,db='sig_old')
         psql('CREATE DATABASE sig_current TEMPLATE sig_old')
         psql(run_pg.migration_sql(Path('migrations')),db='sig_current')
@@ -51,7 +54,15 @@ with tempfile.TemporaryDirectory(prefix='core10-signatures-') as tmp:
     await H.normalMode();
     await H.demoMarker();
     const auth=await bearer('maker');
-    const ops=['journals','trial_balance'];
+    const {business}=await H.profileCatalog(A,'probe');
+    await A.grant('maker','CreateSite');
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'BUILT'}));
+    const site=await route({method:'POST',path:'/api/v1/workspace/create_site',authorization:auth,
+      body:{tenant_id:A.T,scope_id:A.R,idempotency_key:H.key('probe'),input:{business_id:business,
+        site_code:'ONE',site_kind:'SHOP',site_name:'Synthetic ONE',effective_from:new Date().toISOString()}}});
+    assert.equal(site.status,200,JSON.stringify(site.body.code));
+    const ops=['journals','trial_balance','manual_purchase_options','purchase_requests'];
+    const writer='record_purchase_request_synthetic';
     for(const visibility of ['BUILT','RELEASED_ONLY']){
       const deps=createWorkspaceConsole(w,verify,{visibility});
       const run=createWorkspaceConsoleRoute(deps);
@@ -60,11 +71,15 @@ with tempfile.TemporaryDirectory(prefix='core10-signatures-') as tmp:
       if(visibility==='BUILT'){
         for(const op of ops)assert.equal((await deps.builtFor(auth,op)).has(op),current,'cold '+op);
       }
+      // Migration 103 is already installed. Its writer still requires both
+      // current selectors through the route even with an executable old read.
+      if(!current)assert.equal((await call(writer)).body.reason,'NOT_RELEASED');
       if(!current){
         for(const op of ops)assert.equal((await call(op)).body.reason,'NOT_RELEASED',visibility+' '+op);
       }
       const catalog=await call('catalog');
       assert.equal(catalog.status,200,JSON.stringify(catalog.body.code));
+      assert.equal(Object.hasOwn(catalog.body.ops,writer),current,visibility+' '+writer);
       for(const op of ops){
         assert.equal(Object.hasOwn(catalog.body.ops,op),current,visibility+' '+op);
         if(!current)assert.equal((await call(op)).body.reason,'NOT_RELEASED',op);
