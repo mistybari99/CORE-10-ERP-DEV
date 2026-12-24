@@ -90,6 +90,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
+  report_publication:{group:'B03',read:'report_definitions',authority:['PublishReport'],ops:{publish_report:[]}},
   projection:{group:'B03',read:'read_scoped_projection',authority:['ReadScopedProjection'],ops:{}},
   b04_treasury:{group:'B04',read:'treasury',authority:['PublishBudget','ReserveHeadroom','ReleaseCommitment','PublishCreditPolicy','ReviewAction'],ops:{request_budget_approval:['treasury'],request_reserve_approval:['treasury'],request_credit_approval:['parties'],b04_consume_commitment:[],b04_approve_funding_plan:[],b04_assign_restricted_fund:[],b04_close_restricted_fund:[],b04_register_bank_instrument:[],b04_validate_restricted_spend:[],publish_budget:['treasury'],reserve_headroom:['treasury'],publish_credit_policy:['parties'],release_commitment:[]}},
   b04_ledger:{group:'B04',read:'b04_books',authority:['DefineFiscalPeriod','PublishChartOfAccounts','PostJournal','ReverseJournal','PublishFXRate'],ops:{b04_request_period_approval:['b04_books'],b04_register_chart_definition:[],b04_post_journal:[],b04_reverse_journal:[],b04_publish_fx_rate:[],b04_define_fiscal_period:[],b04_publish_chart_of_accounts:[],b04_request_chart_approval:['b04_books']}},
@@ -243,6 +244,7 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
     return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
       (input.snapshot===undefined||input.as_of!==undefined);
   }
+  if(spec===CONSOLE_OPS.publish_report)return (input.expected_revision as number)<=999999999;
   if(spec===CONSOLE_OPS.read_scoped_projection&&input.page_size!==undefined)
     return typeof input.page_size==='number'&&input.page_size>=1&&input.page_size<=500;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){

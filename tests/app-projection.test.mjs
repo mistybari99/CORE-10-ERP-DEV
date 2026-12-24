@@ -10,6 +10,18 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 
 if (process.argv.length===2) {
+  test('The writer alone cannot expose or execute publish_report',async()=>{
+    const writerOnly=async()=>new Set(['publish_report']);
+    const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
+    for(const visibility of ['BUILT','RELEASED_ONLY']){
+      const handle=createWorkspaceConsoleRoute({visibility,built:writerOnly,released:writerOnly});
+      const post=op=>handle({method:'POST',path:'/api/v1/workspace/'+op,authorization:'synthetic',body:place});
+      const catalog=await post('catalog');
+      assert.equal(catalog.status,200);
+      assert.equal(catalog.body.ops.publish_report,undefined);
+      assert.equal((await post('publish_report')).body.reason,'NOT_RELEASED');
+    }
+  });
   test('Signed projection returns the native snapshot or explicit UNKNOWN',()=>{
     const result=JSON.parse(execFileSync('python3',['-c',String.raw`
 import sys, subprocess, tempfile
@@ -81,6 +93,47 @@ async function exercise(socketDir,database){
     assert.equal(denied.body.screens.projection,undefined);
     assert.equal((await submit('nob',query)).status,403);
     assert.equal((await submit('op',query,{tenant_id:randomUUID()})).status,403);
+    const read='report_definitions',write='publish_report';
+    const call=async(who,operation,input,extra={})=>route({method:'POST',authorization:await signed(who),
+      path:'/api/v1/workspace/'+operation,body:{...place,input,...extra}});
+    const pubCatalog=await submit('publisher');
+    assert.ok(pubCatalog.body.screens.report_publication.ops.includes(write));
+    assert.equal(opState(pubCatalog.body,write),'LIVE');
+    const list=await call('publisher',read,{});
+    assert.equal(list.status,200,JSON.stringify(list.body));
+    assert.equal(list.body.complete,true);
+    const metric=list.body.metrics.find(m=>m.metric_key==='METRIC_COVERAGE:LOT');
+    assert.equal(metric.compatible,true);
+    assert.equal(metric.scope_kind,'BUSINESS');
+    const [root]=await admin`SELECT id AS scope_id FROM iam.scope_registry WHERE tenant_id=${place.tenant_id} AND scope_kind='TENANT'`;
+    const rootList=await call('publisher',read,{},root);
+    assert.deepEqual(rootList.body.metrics,[]);
+    assert.deepEqual(rootList.body.rows,[]);
+    assert.equal((await call('op',read,{})).status,403);
+    assert.equal((await call('publisher',read,{},{tenant_id:randomUUID()})).status,403);
+    const input={report_key:'signed-new',metric_version_id:metric.metric_version_id.toUpperCase(),expected_revision:0};
+    const id={idempotency_key:'publish-one'};
+    assert.equal((await call('op',write,input,id)).status,403);
+    assert.equal((await call('publisher',write,{...input,expected_revision:1000000000},id)).status,400);
+    const saved=await call('publisher',write,input,{...upper,...id});
+    assert.equal(saved.body.status,'COMMITTED',JSON.stringify(saved.body));
+    assert.equal((await call('publisher',write,input,id)).body.status,'REPLAYED');
+    assert.equal((await call('publisher',write,input,{idempotency_key:'stale'})).body.reason,'stale_expected_revision');
+    const rows=await admin`SELECT id FROM rpt.report_definition WHERE tenant_id=${place.tenant_id}
+      AND scope_id=${place.scope_id} AND report_key=${input.report_key} AND state='PUBLISHED'`;
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].id,saved.body.receipt.report_definition_id);
+    const latest=await call('publisher',read,{});
+    const row=latest.body.rows.find(r=>r.report_definition_id===rows[0].id);
+    assert.equal(row.revision,1);
+    assert.equal(row.metric_version_id,metric.metric_version_id);
+    assert.equal((await submit('op',{projection_key:input.report_key})).body.reason_key,'NO_SNAPSHOT');
+    await admin`INSERT INTO iam.membership SELECT gen_random_uuid(),id,1,now(),now(),bootstrap_principal_id,
+      ${root.scope_id}::uuid,now(),NULL,'ACTIVE' FROM sas.tenant WHERE id=${place.tenant_id}`;
+    const owner=await call('maker',read,{},root);
+    assert.ok(owner.body.rows.some(r=>r.report_definition_id===rows[0].id));
+    assert.ok(owner.body.metrics.some(m=>m.metric_version_id===metric.metric_version_id&&!m.compatible));
+    assert.equal((await call('maker',write,input,id)).status,403);
     console.log(JSON.stringify({projection:'pass'}));
   } finally { await w.end(); await admin.end(); }
 }

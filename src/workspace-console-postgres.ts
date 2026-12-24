@@ -125,6 +125,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   owner_board:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_owner_board(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   business_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   site_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_site_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
+  // C-75 (#274): published report versions and the metric versions this scope may choose; never formula or manifest content.
+  report_definitions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_report_definitions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // C-190 (#271): one latest scoped snapshot, or an explicit UNKNOWN; the scope is the workspace scope, never the caller's choice.
   read_scoped_projection:async({q,s,t,sc,i})=>{
     const request={scope_id:sc.toLowerCase(),projection_key:i.projection_key,page_size:i.page_size??50};
@@ -136,6 +138,9 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // C-75 PublishReport (081): the workspace scope is the report scope; the writer checks the expected revision.
+  publish_report:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_report(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),report_key:i.report_key,
+    metric_version_id:(i.metric_version_id as string|undefined)?.toLowerCase(),expected_revision:i.expected_revision})}::jsonb,${k})`),
   set_business_reactivation:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.set_business_reactivation(${s},${t}::uuid,${sc}::uuid,${i.business_id as string}::uuid,
     ${i.mode as string},${i.expected_seq as number}::bigint,${i.reason as string},${k})`),
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
@@ -301,6 +306,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   business_reactivation:['api.ui_business_reactivation'],set_business_reactivation:['api.set_business_reactivation'],
   pack_assignments:['api.ui_pack_assignments'],
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
+  report_definitions:['api.ui_report_definitions'],publish_report:['api.publish_report'],
   read_scoped_projection:['api.read_scoped_projection'],
   owner_board:['api.ui_owner_board'],business_board:['api.ui_business_board'],site_board:['api.ui_site_board'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
