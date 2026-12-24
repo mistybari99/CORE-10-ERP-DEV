@@ -95,10 +95,10 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   devices:{group:'B02',read:'devices',authority:['EnrollDevice','RevokeDevice'],ops:{revoke_device:[],enroll_device:[]}},
   workplace:{group:'B02',read:'work_context',authority:['SwitchContext'],ops:{switch_context:[],check_scope:['work_context'],delegate_authority:['work_context']}},
   business:{group:'B02',read:'hierarchy',authority:['ProvisionLegalEntity','ProvisionBusiness','TransitionBusinessLifecycle','CreateSite','ConfigureLocation','PauseSite','ResumeSite','CloseSite'],ops:{provision_legal_entity:['hierarchy'],provision_business:['hierarchy'],configure_location:['hierarchy'],pause_site:['hierarchy'],resume_site:['hierarchy'],close_site:['hierarchy'],create_site:[],transition_business_lifecycle:['hierarchy']}},
-  // publish_master_attribute stays listed on parties as well: the frozen old console has it there (C10-SCREENS, #262), and PV-C01 compares
-  // each entry with it.
   publications:{group:'B03',read:'master_attributes',authority:['PublishMasterAttribute'],ops:{
     request_attribute_publication:['master_attributes'],publish_master_attribute:['master_attributes']}},
+  // publish_master_attribute stays listed on parties as well as on publications: the frozen old console has it there (C10-SCREENS, #262),
+  // and PV-C01 compares each entry with it.
   parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[],publish_master_attribute:[]}},
   items:{group:'B03',read:'items',authority:['RegisterItem','RetireMasterIdentity'],ops:{register_item:['items'],register_item_variant:[],register_item_alias:[],retire_master_identity:[]}},
   units:{group:'B03',read:'units',authority:['PublishConversion'],ops:{publish_conversion:['units'],publish_unit:[]}},
@@ -336,18 +336,18 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined,op==='catalog'?undefined:op);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
-    // Hosted visibilities only. The default visibility keeps every op and every hold key (PV-01): there the approval-free form of
-    // publish_master_attribute still answers ATTRIBUTE_PUBLICATION_HELD below, as it did while the op was held (ui-b03a UD-01).
-    const hosted=deps.visibility==='RELEASED_ONLY'||deps.visibility==='BUILT';
-    if(hosted&&deps.canPublish&&((op==='catalog'&&deps.visibility!=='BUILT')||op==='publish_master_attribute'||op==='request_attribute_publication')){
+    // The released catalog lists the two publication commands only for a caller who holds PublishMasterAttribute here, so the screen offers
+    // the form to nobody else. It is a listing rule only: a direct call is not hidden behind it, the writers re-prove the grant themselves
+    // and answer not_authorized, and the approval-free form still answers its own key ATTRIBUTE_PUBLICATION_HELD below (ui-b03a UD-01). The
+    // default visibility keeps every op (PV-01); BUILT lists what is deployed, whoever asks.
+    if(deps.canPublish&&op==='catalog'&&deps.visibility==='RELEASED_ONLY'&&ops.has('publish_master_attribute')){
       const visible=new Set(ops);
       try{
-        if(!visible.has('master_attributes')||!visible.has('publish_master_attribute')||
-            !await deps.canPublish(req.authorization,b.tenant_id as string,b.scope_id as string)){
+        if(!await deps.canPublish(req.authorization,b.tenant_id as string,b.scope_id as string)){
           visible.delete('publish_master_attribute');
           visible.delete('request_attribute_publication');
         }
-      }catch(e){return classifyRefusal(e);}
+      }catch{return refuse(503,'unavailable');}
       ops=visible;
     }
     if(op==='catalog'){

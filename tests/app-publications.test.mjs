@@ -100,7 +100,18 @@ async function exercise(socketDir,database) {
     const stored=await admin`SELECT id,version,effective_from FROM mdm.attribute_version WHERE tenant_id=${A.T} AND review_id=${input.review_id}`;
     assert.equal(stored.length,1);
     assert.equal(stored[0].id,result.body.receipt.subject_ref);
+    // The released catalog offers the commands only to a holder of the grant; a direct call by anyone else reaches the writer and is refused
+    // there as not authorized, never as not released. The read says when it was taken, also when it lists nothing new.
+    for(const who of ['maker','staff']){
+      const direct=await call(who,write,input,{idempotency_key:key('direct')});
+      assert.equal(direct.status,403);
+      assert.equal(direct.body.code,'not_authorized');
+    }
+    assert.equal((await call('owner',write,{...fields},{idempotency_key:key('free')})).body.reason,'ATTRIBUTE_PUBLICATION_HELD');
     const ownerRead=await call('maker',read,{});
+    assert.ok(Date.parse(ownerRead.body.as_of)>0);
+    assert.equal(ownerRead.body.complete,true);
+    assert.deepEqual(Object.keys(request.body.receipt).sort(),['action_key','audit_seq','request_id','required_reviewers','state']);
     assert.equal(ownerRead.body.rows.filter(row=>row.state==='ACTIVE').length,1);
     assert.equal((await call('maker','catalog')).body.ops[write],undefined);
     const rows=await list();

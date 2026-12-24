@@ -89,9 +89,9 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
   // C-168 (#340): the attribute schemas of this scope, its published versions and the caller's own approved, unspent publication drafts.
   master_attributes:async({q,s,t,sc})=>{
-    const rows=await q<Record<string,unknown>[]>`SELECT * FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,${false}::boolean)`;
-    return {rows:rows.map(p=>({...p,label:p.attribute_key,kind:p.state==='APPROVED'?'APPROVAL':p.state==='SCHEMA'?'SCHEMA':'VERSION',
-      mine:p.state==='APPROVED',used:p.state==='ACTIVE',action_key:'PublishMasterAttribute'}))};
+    const report=one(await q<{report:{as_of?:unknown;complete?:unknown;rows?:Record<string,unknown>[]}}[]>`SELECT api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,${false}::boolean) AS report`).report??{};
+    return {as_of:report.as_of,complete:report.complete,rows:(report.rows??[]).map(p=>({...p,label:p.attribute_key,
+      kind:p.state==='APPROVED'?'APPROVAL':p.state==='SCHEMA'?'SCHEMA':'VERSION',mine:p.state==='APPROVED',used:p.state==='ACTIVE',action_key:'PublishMasterAttribute'}))};
   },
   // Approval settings (#286): the supported actions with their native review classification and whether this tenant registered them.
   approval_subjects:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_approval_subjects(${s},${t}::uuid,${sc}::uuid)`}),
@@ -190,12 +190,14 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   },
   // C-168 PublishMasterAttribute (112): a 052 request for exactly the payload the writer will adopt, two independent reviews, then the
   // writer with the review id. Reason and validity belong to the request, not to the payload.
+  // The publication scope is always the workspace scope, whatever the request says (the route refuses a request that names another).
   request_attribute_publication:async({q,s,t,sc,i,k})=>{
     const {reason,valid_until,...payload}=i;
-    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_action(${s},${t}::uuid,${sc}::uuid,${'PublishMasterAttribute'},${json(q,payload)}::jsonb,${reason as string},
+    const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_action(${s},${t}::uuid,${sc}::uuid,${'PublishMasterAttribute'},${json(q,{...payload,scope_id:sc.toLowerCase()})}::jsonb,${reason as string},
       ${[] as string[]}::uuid[],NULL::bigint,${valid_until as string}::timestamptz,${k})`);
+    return {request_id:r.request_id,action_key:'PublishMasterAttribute',state:r.state,required_reviewers:r.required_reviewers,audit_seq:r.audit_seq,replayed:r.replayed};
   },
-  publish_master_attribute:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_master_attribute(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
+  publish_master_attribute:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_master_attribute(${s},${t}::uuid,${json(q,{...i,scope_id:sc.toLowerCase()})}::jsonb,${k})`),
   register_rule_definition_evidence:registerEvidence(false),
   register_opening_source_evidence:registerEvidence(true),
   // C-301 OpenEvidenceIntent (058): the workspace scope is the intent scope.
@@ -579,7 +581,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
     canPublish:async(authorization,tenant,scope)=>{
       try{
         return await run(authorization,tenant,scope,{},'',true,async({q,s,t,sc})=>{
-          await q`SELECT * FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,${true}::boolean)`;
+          await q`SELECT api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,${true}::boolean) AS report`;
           return true;
         });
       }catch(e){if(refusal(e)||(e as {code?:string})?.code==='42883')return false;throw e;}

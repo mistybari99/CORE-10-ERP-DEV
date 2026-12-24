@@ -1,9 +1,10 @@
 -- Only the caller's approved, unspent publication drafts and the versions visible at this scope.
+-- Returns {as_of, complete, rows}: the read's own time (H-21.5), at most 500 rows, and whether that is all of them. With the writer flag it
+-- only proves PublishMasterAttribute for the caller and returns no row.
 CREATE FUNCTION api.ui_attribute_publications(p_subject text,p_tenant uuid,p_scope uuid,p_require_writer boolean DEFAULT false)
-RETURNS TABLE(attribute_schema_id uuid,attribute_key text,subject_kind text,scope_id uuid,
-              effective_from text,review_id uuid,version bigint,state text,id uuid)
+RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE previous text:=current_setting('c10.aud_tenant',true); actor uuid; marker uuid;
+DECLARE previous text:=current_setting('c10.aud_tenant',true); actor uuid; marker uuid; stamp timestamptz:=statement_timestamp(); result jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant','',true);
     PERFORM pol.require_read_committed();
@@ -18,12 +19,12 @@ BEGIN
     IF marker IS NULL THEN RAISE EXCEPTION 'synthetic only' USING ERRCODE='55000'; END IF;
     IF p_require_writer IS TRUE THEN
         PERFORM set_config('c10.aud_tenant',coalesce(previous,''),true);
-        RETURN;
+        RETURN jsonb_build_object('as_of',stamp,'complete',true,'rows','[]'::jsonb);
     END IF;
-    RETURN QUERY
-      SELECT a.id,a.attribute_key,a.entity_kind,a.scope_id,
-             to_char(a.effective_from AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-             NULL::uuid,NULL::bigint,'SCHEMA'::text,a.id
+    WITH found AS (
+      SELECT a.id AS attribute_schema_id,a.attribute_key::text AS attribute_key,a.entity_kind::text AS subject_kind,a.scope_id,
+             to_char(a.effective_from AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS effective_from,
+             NULL::uuid AS review_id,NULL::bigint AS version,'SCHEMA'::text AS state,a.id
         FROM pol.attribute_schema a WHERE a.tenant_id=p_tenant AND a.scope_id=p_scope
          AND a.entity_kind IN ('mdm.party','mdm.item_variant') AND a.state='ACTIVE'
       UNION ALL
@@ -58,8 +59,15 @@ BEGIN
                          AND v.attribute_schema_id=a.id AND v.synthetic_marker_id=marker AND v.effective_from>=candidate.ef)
          AND b.valid_until>statement_timestamp() AND b.mode='APPLY_AFTER_REVIEW'
          AND NOT EXISTS (SELECT FROM pol.review_intent_consumption c WHERE c.tenant_id=p_tenant AND c.binding_id=b.id)
-       ORDER BY 8 DESC,2,1,7 DESC;
+    ), page AS (
+      SELECT * FROM found ORDER BY state DESC,attribute_key,attribute_schema_id,version DESC,id LIMIT 501
+    )
+    SELECT jsonb_build_object('as_of',stamp,'complete',(SELECT count(*)<=500 FROM page),
+        'rows',coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.state DESC,p.attribute_key,p.attribute_schema_id,p.version DESC,p.id),'[]'::jsonb))
+      INTO result
+      FROM (SELECT * FROM page ORDER BY state DESC,attribute_key,attribute_schema_id,version DESC,id LIMIT 500) p;
     PERFORM set_config('c10.aud_tenant',coalesce(previous,''),true);
+    RETURN result;
 END $$;
 ALTER FUNCTION api.ui_attribute_publications(text,uuid,uuid,boolean) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api.ui_attribute_publications(text,uuid,uuid,boolean) FROM PUBLIC;
