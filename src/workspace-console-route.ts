@@ -90,6 +90,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
+  metric_publication:{group:'B03',read:'metric_definitions',authority:['PublishMetricDefinition'],ops:{publish_metric_definition:[]}},
   report_publication:{group:'B03',read:'report_definitions',authority:['PublishReport'],ops:{publish_report:[]}},
   projection_choices:{group:'B03',read:'projection_choices',authority:['ReadScopedProjection'],ops:{}},
   projection:{group:'B03',read:'read_scoped_projection',authority:['ReadScopedProjection','RefreshProjection'],ops:{refresh_projection:[]}},
@@ -245,7 +246,7 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
     return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
       (input.snapshot===undefined||input.as_of!==undefined);
   }
-  if(spec===CONSOLE_OPS.publish_report)return (input.expected_revision as number)<=999999999;
+  if(spec===CONSOLE_OPS.publish_report||spec===CONSOLE_OPS.publish_metric_definition)return (input.expected_revision as number)<=999999999;
   if(spec===CONSOLE_OPS.read_scoped_projection&&input.page_size!==undefined)
     return typeof input.page_size==='number'&&input.page_size>=1&&input.page_size<=500;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){

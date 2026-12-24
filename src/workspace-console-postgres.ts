@@ -125,6 +125,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   owner_board:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_owner_board(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   business_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_business_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
   site_board:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_site_board(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS report`).report,
+  // C-192 (#275): the formulas in effect at this scope and the published metric versions; never a source document.
+  metric_definitions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_metric_definitions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // C-75 (#274): published report versions and the metric versions this scope may choose; never formula or manifest content.
   report_definitions:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_report_definitions(${s},${t}::uuid,${sc}::uuid) AS report`).report,
   // #357 (#368): the published projections the caller may read, found from the tenant entry; each scope's grant is checked in the read.
@@ -152,6 +154,9 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     }
     return {snapshot_id:row.snapshot_id,coverage_state:row.coverage_state,reason_key:row.reason_key,command_receipt_id:row.command_receipt_id,replayed:row.replayed};
   },
+  // C-192 PublishMetricDefinition (081): the workspace scope is the registration scope; the writer checks the expected revision.
+  publish_metric_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_metric_definition(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),
+    formula_definition_id:(i.formula_definition_id as string|undefined)?.toLowerCase(),expected_revision:i.expected_revision})}::jsonb,${k})`),
   // C-75 PublishReport (081): the workspace scope is the report scope; the writer checks the expected revision.
   publish_report:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_report(${s},${t}::uuid,${json(q,{scope_id:sc.toLowerCase(),report_key:i.report_key,
     metric_version_id:(i.metric_version_id as string|undefined)?.toLowerCase(),expected_revision:i.expected_revision})}::jsonb,${k})`),
@@ -320,6 +325,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   business_reactivation:['api.ui_business_reactivation'],set_business_reactivation:['api.set_business_reactivation'],
   pack_assignments:['api.ui_pack_assignments'],
   activation_status:['api.ui_activation_status'],activate_profile_verified:['api.activate_profile'],
+  metric_definitions:['api.ui_metric_definitions'],publish_metric_definition:['api.publish_metric_definition'],
   report_definitions:['api.ui_report_definitions'],publish_report:['api.publish_report'],
   projection_choices:['api.ui_projection_choices'],
   read_scoped_projection:['api.ui_current_projection'],refresh_projection:['api.refresh_scoped_projection'],
