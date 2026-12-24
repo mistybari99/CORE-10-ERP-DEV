@@ -319,9 +319,10 @@ await test('EP-09',async(o,ok)=>{
     await tx`SELECT api._post_native_journal(${A.T}::uuid,${ent}::uuid,${oc}::uuid,${kind},${slot},${POLICY}::uuid,now(),${lines===null?null:tx.json(lines)}::jsonb,${original}::uuid)`;}));
   const SLOT='23514:journal_slot_of_stock_movement',f={alone:await forged(O1,'FIN_JOURNAL',EA,'books-only',null,m.journal_id),free_slot:await forged(O1,'FIN_JOURNAL',EA,'inv.movement:m1',pair),
     reversal_free_slot:await forged(O1,'FIN_JOURNAL',EA,'inv.movement:m1',null,m.journal_id),other_kind:await forged(mo.oc,'OTHER',EA,'inv.movement:m1',pair),
-    other_entity:await forged(mo.oc,'FIN_JOURNAL',EB,'inv.movement:m1',pair),own_slot:await forged(mo.oc,'FIN_JOURNAL',EA,'inv.movement:m1',null,m.journal_id)};
+    other_entity:await forged(mo.oc,'FIN_JOURNAL',EB,'inv.movement:m1',pair),own_slot:await forged(mo.oc,'FIN_JOURNAL',EA,'inv.movement:m1',null,m.journal_id),
+    other_slot:await forged(mo.oc,'FIN_JOURNAL',EA,'inv.movement:m2',null,m.journal_id)};
   o.forged=Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.out]));
-  ok(f.alone.out==='23514:journal_reversal_of_stock_movement'&&[f.free_slot,f.reversal_free_slot,f.other_kind,f.other_entity].every(x=>x.out===SLOT)&&f.own_slot.out==='23505:journal_effect_slot_conflict'
+  ok(f.alone.out==='23514:journal_reversal_of_stock_movement'&&[f.free_slot,f.reversal_free_slot,f.other_kind,f.other_entity,f.other_slot].every(x=>x.out===SLOT)&&f.own_slot.out==='23505:journal_effect_slot_conflict'
     &&Object.values(f).every(x=>empty(x.changed)),'with the engine\'s session setting set by hand, all of it is still refused, nothing written');
   const back=await call(null,m.movement_id),z=await held(I.nuts);o.stock_reversal=back.value;ok(Number(back.value)===100&&z.q===0&&z.v===0,'the movement itself is reversed with its journal: 0 units worth 0');
   const O2=await occ(),j=await jr(O2,'plain',pair),O3=await occ(),rj=await nw(()=>jr(O3,'plain-back',null,j));o.plain=rj.changed;
