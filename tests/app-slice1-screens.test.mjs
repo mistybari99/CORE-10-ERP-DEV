@@ -118,7 +118,7 @@ SCRIPT=r'''async()=>{
     purchase_orders:(input,scope)=>input.po_id?{...order(),rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'T20 flour',uom_id:KG,unit:'kg',base_uom_id:KG,base_unit:'kg',ordered:'10',received:'0',remaining:'10',...(scope===T?{unit_price:'50.25'}:{})}],
       notes:[],places:scope===SS?[{location_id:PLACE,location_code:'SHELF-1',location_kind:'STORE'}]:[],...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}
       :{rows:world.given?[{...order(),...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}]:[],next_after:null},
-    receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-24',supplier_label:'Synthetic mill',condition:'DAMAGED'}]),
+    receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-24',received_at:'2026-12-24T23:30:00Z',supplier_label:'Synthetic mill',condition:'DAMAGED'}]),
     stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement}]),
     supplier_bills:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'502.50000000',paid:'100.00000000',open:'402.50000000',kind:'BILL',state:'PARTIAL',bill_number:'INV-9',bill_date:'2026-12-20',due_date:'2026-12-30'}]),
     supplier_payables:input=>list(input,[{business_id:B,site_id:null,supplier_label:'Synthetic mill',currency:'BDT',amount:'300',paid:'0',open:'300',kind:'ADVANCE',state:'OPEN'}]),
@@ -136,7 +136,7 @@ SCRIPT=r'''async()=>{
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
     if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
-      screens:{desk:{ops:Object.keys(commands),authority:Object.values(commands)}},explore:{ops:{}}}};
+      screens:Object.fromEntries(['openings','account_roles','b04_purchase','b04_stock'].map(x=>[x,{ops:Object.keys(commands),authority:Object.values(commands)}])),explore:{ops:{}}}};
     if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key});
     if (world.drop===op) { world.drop=null; answers[op](input,scope_id); throw Error('connection lost'); }
     const answer=answers[op]?.(input??{},scope_id) ?? {rows:[]};
@@ -212,6 +212,7 @@ with sync_playwright() as p:
     # S07: the note and the receipt go to the site's own place; more than ordered waits for an approval at the company.
     page.goto(root+'/s/'+ids['S']+'/stock/S07')
     expect(page.locator('.ap-report-row')).to_contain_text('DN-৭')
+    expect(page.locator('.ap-report-row')).to_contain_text('২৫ ডিসে')   # half past five in the morning in Dhaka is the next day already
     expect(page.locator('.ap-report-row')).to_contain_text(w('ap.desk.condition.DAMAGED'))
     page.locator('#app a[href*="b04_record_receipt_evidence"]').first.click()
     page.locator('.ap-order').click()

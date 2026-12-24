@@ -474,7 +474,9 @@ export function deskPage(ctx) {
   const draft=state.draft;
   const active=()=>current() && cache.get(key)===state;
   const offline=()=>!!options.offline?.();
-  const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED';
+  const group={opening:catalog.screens?.openings,roles:catalog.screens?.account_roles,orders:catalog.screens?.b04_purchase,
+    receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock}[page];
+  const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
   const digits=value=>code(decimalText(value));
   if (options.languagePicker) bar.append(options.languagePicker());

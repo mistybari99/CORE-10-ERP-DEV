@@ -1675,7 +1675,7 @@ export function mountApp(root, options = {}) {
       row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : '',
       op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
       row.condition && row.condition!=='ACCEPTED' ? t('ap.desk.condition.'+row.condition) : '',
-      op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
+      op==='receipts' ? dayOf(row.received_at) || formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
       row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
       row.reversed_at ? t('ap.desk.undone') : ''].filter(Boolean).join(' · ');
