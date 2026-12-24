@@ -117,6 +117,32 @@ async function exercise(socketDir,database) {
     await same();
     assert.equal(sitesOf((await call('maker',options,{business_id:business})).body).filter(r=>r.site_id===site_id).length,1);
 
+    // An open site whose legal entity changed: the buyer of the new entity does not see what was asked for under the old one; the Owner sees it.
+    await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
+      SELECT gen_random_uuid(),${A.T},1,${A.vf},${A.vf},${A.m.buyer},'RecordPurchaseRequestSynthetic',id,${A.vf},'ALLOW'
+        FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${other} AND scope_kind='SITE'`;
+    const {purchase_request_id:old}=await done('buyer',write,{...input,site_id:other});
+    const seen=async who=>{const r=await call(who,read,{site_id:other});assert.equal(r.status,200,JSON.stringify(r.body));
+      assert.equal(r.body.complete,true);return r.body.rows.map(x=>x.purchase_request_id);};
+    assert.ok(old);
+    for(const who of ['buyer','maker'])assert.ok((await seen(who)).includes(old),who);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      const next=uuid();
+      await tx`UPDATE org.business_entity SET valid_to=now() WHERE tenant_id=${A.T} AND business_id=${business}`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
+        VALUES (${uuid()},${A.T},1,now(),now(),${business},${later},now(),NULL)`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${uuid()},${A.T},'ENTITY',${later},now())`;
+      await tx`UPDATE iam.scope_registry SET valid_to=now() WHERE tenant_id=${A.T} AND business_id=${business} AND scope_kind='BUSINESS'`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,business_association_period)
+        VALUES (${uuid()},${A.T},'BUSINESS',${later},${business},now(),tstzrange(now(),NULL,'[)'))`;
+      await tx`UPDATE iam.scope_registry SET valid_to=now() WHERE tenant_id=${A.T} AND site_id=${other} AND scope_kind='SITE'`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,site_id,valid_from,valid_to,business_association_period)
+        VALUES (${next},${A.T},'SITE',${later},${business},${other},now(),NULL,tstzrange(now(),NULL,'[)'))`;
+      await tx`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,valid_from,effect)
+        VALUES (${uuid()},${A.T},1,now(),now(),${A.m.buyer},'RecordPurchaseRequestSynthetic',${next},now(),'ALLOW')`;});
+    assert.deepEqual(await seen('buyer'),[]);
+    assert.ok((await seen('maker')).includes(old));
+
     // Without a live synthetic marker the read says HELD, never 'nothing recorded, complete'.
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
     try{
