@@ -163,9 +163,8 @@ BEGIN
         RETURN api._w3_field_fault(p, p_key, 'amount');
     ELSIF p_kind = 'instant' THEN                                                           -- RFC 3339 with its offset: no session time zone decides it
         IF jsonb_typeof(p->p_key) IS DISTINCT FROM 'string'
-           OR s COLLATE "C" !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$'
-           OR s COLLATE "C" < '0001' THEN RETURN p_key; END IF;
-        BEGIN at := s::timestamptz; EXCEPTION WHEN data_exception THEN RETURN p_key; END;   -- a day the month does not have, an offset beyond 15:59
+           OR s COLLATE "C" !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]{1,6})?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$' THEN RETURN p_key; END IF;
+        BEGIN at := s::timestamptz; EXCEPTION WHEN data_exception THEN RETURN p_key; END;   -- a day the month does not have, the year 0000, an offset beyond 15:59
         RETURN NULL;
     END IF;
     RETURN api._w3_field_fault(p, p_key, p_kind);

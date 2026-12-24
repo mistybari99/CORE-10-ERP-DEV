@@ -96,7 +96,6 @@ await test('PCS-01',async(o,ok)=>{
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pay"?\\s*\\.\\s*"?cash_'} ORDER BY 1`).map(r=>r.f);
   ok(eq(o.writers,['api._post_cash_count_difference','api._record_cash_handover','api._record_cash_shift_action']),'only the three writers write a cash table');
-  o.held=(await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='pay.tender'::regclass AND conname='tender_cash_shift_unadmitted'`)[0];ok(o.held?.d==='CHECK ((cash_shift_id IS NULL))','a cash tender cannot be stored yet');
   const MARK='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))';
   o.tables=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity forced, has_table_privilege('c10_definer',c.oid,'INSERT') ins, has_table_privilege('c10_definer',c.oid,'UPDATE') upd,
       has_table_privilege('c10_definer',c.oid,'DELETE') del, has_table_privilege('c10_app_writer',c.oid,'SELECT') app_r, has_table_privilege('c10_app_writer',c.oid,'INSERT') app_w,
@@ -130,7 +129,7 @@ await test('PCS-02',async(o,ok)=>{
     const [out,detail]=await dOf('_cash_shift_request',req);o.refused[label]=detail;ok(out===R.req&&detail===d,'C-201 '+label+': 23514, path '+d);}
   const h={from_custodian_id:uuid(),to_custodian_id:uuid().toUpperCase(),amount:'300.00',currency:'XTS',actual_at:'2026-12-24T09:00:00Z',evidence_ids:[uuid()]};
   o.hand=await fn1('_cash_handover_request',h);ok(eq(o.hand,{...h,to_custodian_id:h.to_custodian_id.toLowerCase(),amount:'300',actual_at:'2026-12-24T09:00:00.000000Z',case_id:null}),'C-052: normalized');
-  const two=[uuid().toUpperCase(),uuid()];ok(eq((await fn1('_cash_handover_request',{...h,evidence_ids:two})).evidence_ids,two.map(x=>x.toLowerCase()).sort()),'the evidence list has one canonical order');
+  const two=[uuid().toUpperCase(),uuid()];ok(eq([(await fn1('_cash_handover_request',{...h,evidence_ids:two})).evidence_ids,(await fn1('_cash_handover_request',{...h,evidence_ids:[...two].reverse()})).evidence_ids],[0,1].map(()=>two.map(x=>x.toLowerCase()).sort())),'the evidence list has one canonical order');
   for(const [label,req,d] of [['null',null,'request'],['an unknown key',{...h,site_id:uuid()},'request: unknown key'],['a zero amount',{...h,amount:'0'},'amount: out of range'],['the same holder twice',{...h,to_custodian_id:h.from_custodian_id.toUpperCase()},'to_custodian_id: the same holder'],
       ['no evidence list',(({evidence_ids,...r})=>r)(h),'evidence_ids'],['an empty evidence list',{...h,evidence_ids:[]},'evidence_ids'],['1001 evidence ids',{...h,evidence_ids:Array.from({length:1001},uuid)},'evidence_ids'],['an evidence id that is no uuid',{...h,evidence_ids:['x']},'evidence_ids'],['an evidence id twice',{...h,evidence_ids:[two[0],two[0].toLowerCase()]},'evidence_ids: duplicate'],
       ['a case that is no uuid',{...h,case_id:'x'},'case_id'],['a from that is no uuid',{...h,from_custodian_id:'x'},'from_custodian_id'],['no currency',(({currency,...r})=>r)(h),'currency'],['no instant',(({actual_at,...r})=>r)(h),'actual_at']]){
@@ -178,9 +177,9 @@ const START=new Date(Date.now()-3600_000).toISOString();                        
 const site=async(X,who,Bz)=>{const SI=uuid(),d=await decideFor(admin,X,P)(who,'CreateSite');
   await admin`INSERT INTO org.site (id,tenant_id,version,created_at,updated_at,business_id,site_code,name,site_kind,state,effective_from,actor_id,authority_decision_id,idempotency_key,payload_hash)
     VALUES (${SI},${X.T},1,now(),now(),${Bz},${'pcs-'+SI.slice(0,8)},'Synthetic shop','SHOP','ACTIVE',${START},${P[who]},${d},${'k-pcs-'+SI.slice(0,8)},${'0'.repeat(64)})`;return SI;};
-const safe=async(X,who,SI)=>{const L=uuid(),d=await decideFor(admin,X,P)(who,'CreateLocation'),O=await occ(X.T);
+const safe=async(X,who,SI,from=START)=>{const L=uuid(),d=await decideFor(admin,X,P)(who,'CreateLocation'),O=await occ(X.T);
   await admin`INSERT INTO org.location (id,tenant_id,version,created_at,updated_at,site_id,location_code,kind,state,parent_location_id,effective_from,actor_id,authority_decision_id,occurrence_id)
-    VALUES (${L},${X.T},1,now(),now(),${SI},${'SAFE-'+L.slice(0,8)},'SAFE','ACTIVE',NULL,${START},${P[who]},${d},${O})`;return L;};
+    VALUES (${L},${X.T},1,now(),now(),${SI},${'SAFE-'+L.slice(0,8)},'SAFE','ACTIVE',NULL,${from},${P[who]},${d},${O})`;return L;};
 const EA=await entity(A.T),EA2=await entity(A.T),EB=await entity(B.T);
 const BAKERY=await business(A,EA,'Synthetic bakery'),PAINT=await business(A,EA2,'Synthetic paint and hardware'),BB=await business(B,EB,'Synthetic other tenant');
 const newSite=()=>site(A,'owner',BAKERY);
@@ -262,8 +261,9 @@ await test('PCS-05',async(o,ok)=>{
   o.altered=[await inactive(`UPDATE fin.account SET state='INACTIVE' WHERE id='${ctx.CASH}'`,q=>open('5',{s:s3},{},q)),await inactive(`UPDATE iam.principal SET state='SUSPENDED' WHERE id='${JAMAL}'`,q=>open('5',{s:s3,who:JAMAL,actor:KARIM},{},q)),
     await inactive(`UPDATE iam.membership SET state='REVOKED' WHERE tenant_id='${A.T}' AND principal_id='${JAMAL}'`,q=>open('5',{s:s3,who:JAMAL,actor:KARIM},{},q)),await inactive(`UPDATE iam.membership SET valid_to=now()-interval '1 second' WHERE tenant_id='${A.T}' AND principal_id='${JAMAL}'`,q=>open('5',{s:s3,who:JAMAL,actor:KARIM},{},q)),
     await inactive(`UPDATE iam.membership SET valid_from=now()+interval '1 day' WHERE tenant_id='${A.T}' AND principal_id='${JAMAL}'`,q=>open('5',{s:s3,who:JAMAL,actor:KARIM},{},q)),
+    await inactive(`UPDATE iam.membership SET scope_id=(SELECT id FROM iam.scope_registry WHERE tenant_id='${A.T}' AND scope_kind='ENTITY' LIMIT 1) WHERE tenant_id='${A.T}' AND principal_id='${JAMAL}'`,q=>open('5',{s:s3,who:JAMAL,actor:KARIM},{},q)),
     await inactive(`UPDATE org.business_entity SET valid_to=now()-interval '2 hours' WHERE business_id='${BAKERY}'`,q=>open('5',{s:s3},{},q))];
-  ok(eq(o.altered,[R.account,R.custodian,R.custodian,R.custodian,R.custodian,R.currency]),'an inactive ledger account, a suspended person, a revoked, an ended and a future membership, and a business without a legal entity at that time are refused');
+  ok(eq(o.altered,[R.account,R.custodian,R.custodian,R.custodian,R.custodian,R.custodian,R.currency]),'an inactive ledger account, a suspended person, a revoked, an ended, a future and a not tenant-wide membership, and a business without a legal entity at that time are refused');
 });
 
 // ======================================================================== HOLD, RELEASE, CLOSE
@@ -298,6 +298,7 @@ await test('PCS-07',async(o,ok)=>{
   await no('between two people without a drawer',R.noShift,()=>hand(MINA,BOSS,'1'));await no('between two safes',R.noShift,()=>hand(L,SAFE,'1'));
   await no('from an unknown holder',R.party,()=>hand(uuid(),KARIM,'1'));await no('to an unknown holder',R.party,()=>hand(KARIM,uuid(),'1'));await no('to another tenant\'s person',R.party,()=>hand(KARIM,P.other,'1'));await no('to another tenant\'s safe',R.party,()=>hand(KARIM,SAFEB,'1'));
   o.detail=[(await why(()=>hand(uuid(),KARIM,'1'))).detail,(await why(()=>hand(KARIM,uuid(),'1'))).detail];ok(eq(o.detail,['from','to']),'the refusal says which end');
+  const early=at(),newSafe=await safe(A,'owner',s,at());await no('to a safe that did not exist at that moment',R.party,()=>hand(KARIM,newSafe,'1',{actual_at:early}));
   await no('to another site\'s safe',R.sites,()=>hand(KARIM,SAFE,'1'));await no('to another site\'s safe, more than there is',R.sites,()=>hand(KARIM,SAFE,'1000'));
   const s2=await newSite();await open('10',{s:s2,who:JAMAL});await no('to a drawer at another site',R.sites,()=>hand(KARIM,JAMAL,'1'));
   await open('10',{s:s2});await no('by a person with drawers at two sites',R.several,()=>hand(KARIM,RINA,'1'));await close('10',{s:s2});await close('10',{s:s2,who:JAMAL});
@@ -364,11 +365,20 @@ await test('PCS-10',async(o,ok)=>{
   await open('100',{s:h.s,who:RINA});const outs=[];
   for(let i=0;i<8;i++){const s1=session(),s2=session();try{const oo=[await occ(),await occ()];outs.push(...(await Promise.all([why(()=>s1.begin(tx=>hand(KARIM,RINA,'1',{},{o:oo[0]},tx))),why(()=>s2.begin(tx=>hand(RINA,KARIM,'1',{},{o:oo[1]},tx)))])).map(r=>r.out));}finally{await s1.end();await s2.end();}}
   o.opposite=outs;ok(outs.length===16&&outs.every(x=>x==='OK')&&await expected(h.id)==='40','handovers in opposite directions at once: no deadlock, nothing lost');
+  // both persons' locks are taken in id order: while the first is busy, the second is not yet taken
+  const [lo,hi]=[KARIM,RINA].sort(),lock=k=>`pay.cash_custodian:${A.T}:${k}`,l1=session(),l2=session();try{let free,go;const gate=new Promise(q=>free=q),busy=new Promise(q=>go=q);
+    const t1=l1.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${lock(lo)},0))`;go();await gate;});await busy;const t2=why(()=>l2.begin(tx=>hand(hi,lo,'1',{},{},tx)));await sleep(400);
+    o.lock_order=(await admin`SELECT pg_try_advisory_xact_lock(hashtextextended(${lock(hi)},0)) f`)[0].f;free();await t1;o.lock_order_after=(await t2).out;ok(o.lock_order===true&&o.lock_order_after==='OK','the two persons are locked in one order whatever the direction');await hand(lo,hi,'1');}finally{await l1.end();await l2.end();}
   await close('35',{s:h.s});await close('100',{s:h.s,who:RINA});
   o.postings=await race(tx=>settle(h.id,{},tx),tx=>settle(h.id,{actor:RINA},tx));ok(eq(o.postings,[true,'OK',R.posted]),'two postings of one difference: one journal');
   // two sites take the same account for cash at once; an account that becomes a site's cash while another site opens with it
   const [x,y]=[await newSite(),await newSite()];o.ledger=await race(tx=>open('1',{s:x},{},tx),tx=>open('1',{s:y,who:RINA},{},tx));ok(eq(o.ledger,[true,'OK','OK']),'two sites on one cash account wait for each other and both open');
   const z=await newSite();o.site_ledger=await race(tx=>open('1',{s:z,who:JAMAL},{},tx),tx=>open('1',{s:z,who:MINA,led:ctx.CASH_X},{},tx));ok(eq(o.site_ledger,[true,'OK',R.siteLedger]),'two people open the first drawers of one site: one cash account');
+  // the same call twice at once: the second waits and gets the stored answer
+  const w=await newSite(),oo=[await occ(),await occ(),await occ()],tt=[at(),at(),at()],twice=async f=>{let r;const v=await race(f,async tx=>{r=await f(tx);});return [...v,r?.replayed];};
+  o.same_call=[await twice(tx=>open('10',{s:w,who:BOSS,o:oo[0]},{actual_at:tt[0]},tx)),await twice(tx=>hand(BOSS,MINA,'1',{actual_at:tt[1]},{o:oo[1]},tx)),await twice(tx=>close('5',{s:w,who:BOSS,o:oo[2]},{actual_at:tt[2]},tx))];
+  const ws=(await admin`SELECT id FROM pay.cash_shift WHERE site_id=${w}`)[0].id,wo=await occ();o.same_call.push(await twice(tx=>settle(ws,{o:wo,actor:RINA},tx)));
+  ok(o.same_call.every(v=>eq(v,[true,'OK','OK',true])),'one call sent twice at the same moment is done once and answered twice: shift, handover, posting');
   await close('1',{s:x});await close('1',{s:y,who:RINA});await close('1',{s:z,who:JAMAL});
 });
 
@@ -384,7 +394,7 @@ await test('PCS-11',async(o,ok)=>{
   await twice('HOLD',(o,t)=>hold({s,o},{actual_at:t}));await twice('RELEASE',(o,t)=>release({s,o},{actual_at:t}));
   const [O3,t3]=await twice('CLOSE',(o,t)=>close('55',{s,o,limit:'10.0'},{actual_at:t}));ok((await close('55',{s,o:O3,limit:'10'},{actual_at:t3})).replayed,'the limit is compared as an amount');await no('CLOSE with another limit there',R.conflict,()=>close('55',{s,o:O3,limit:'11'},{actual_at:t3}));await no('CLOSE without the limit there',R.conflict,()=>close('55',{s,o:O3},{actual_at:t3}));
   ok((await open('100',{s,o:O1},{actual_at:t1})).state==='OPEN','an OPEN replayed after the close still gives its own answer');
-  const [O4]=await twice('the posting',o=>settle(r1.cash_shift_id,{o}));await no('another approver on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,actor:RINA}));await no('a HOLD on the posting\'s occurrence',R.conflict,()=>hold({s,o:O4}));
+  const [O4]=await twice('the posting',o=>settle(r1.cash_shift_id,{o}));await no('another approver on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,actor:RINA}));await no('another policy version on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,policy:uuid()}));await no('another account on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,basis:{over_short_account_id:ctx.INC}}));await no('a HOLD on the posting\'s occurrence',R.conflict,()=>hold({s,o:O4}));
 });
 
 // ======================================================================== one writer per effect, and the second lines
@@ -462,7 +472,7 @@ notRun('PCS-15','the public cash commands stay HELD: this card builds the privat
   'the evidence pair CASH_COUNT_SHEET on C/299 (K-146 (2), synthetic DEV only, its own small migration on top of the engine lane\'s evidence functions); here an artifact only has to exist',
   'the account role CASH_OVER_SHORT (fin.account_role_assignment, lane L1) and a role for the cash account itself (a ruling is for control); here the caller names both accounts',
   'the setting for a difference above which a close is HELD (it ships empty); here the caller passes its value',
-  'cash paid to a supplier out of a drawer (K-145 (4), the next migration of this card) and cash from customers (B05)',
+  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 121 with its own suite (pcp)',
   'cash that leaves its site, cash outside a drawer (a safe, a courier), several evidence documents, ResolveDiversion (C-056)',
   'a link between the previous closing count and the next opening float: nothing requires them to agree',
 ]);
