@@ -13,6 +13,7 @@ import {REACTIVATION_OPS} from './ops-reactivation.ts';
 import {ACTIVATION_OPS} from './ops-activation.ts';
 import {PROJECTION_OPS} from './ops-projection.ts';
 import {SCENARIO_OPS} from './ops-scenario.ts';
+import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -41,6 +42,8 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...ACTIVATION_OPS,
   ...PROJECTION_OPS,
   ...SCENARIO_OPS,
+  ...EVIDENCE_OPS,
+  ...ARTIFACT_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -92,6 +95,9 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   forms:{group:'B03',read:'forms',authority:['CaptureOccurrence','PublishFormVersion'],ops:{publish_form_version:[],capture_with_evidence:[],offline_replay:[],capture_occurrence:[]}},
   duplicates:{group:'B03',read:'duplicates',authority:['ResolveDuplicate','CaptureOccurrence'],ops:{resolve_duplicate_distinct:[],resolve_duplicate:[]}},
   openings:{group:'B03',read:'openings',authority:['StageOpening','ApproveOpening'],ops:{stage_opening:[],approve_opening:[],register_identity_crosswalk:[]}},
+  evidence:{group:'B03',read:'evidence_intents',authority:['OpenEvidenceIntent'],ops:{open_evidence_intent:[]}},
+  rule_evidence:{group:'B03',read:'rule_evidence',authority:['RegisterRuleDefinitionEvidence'],ops:{register_rule_definition_evidence:[]}},
+  opening_evidence:{group:'B03',read:'opening_evidence',authority:['RegisterOpeningSourceEvidence'],ops:{register_opening_source_evidence:[]}},
   tracking_history:{group:'B03',read:'tracking_versions',authority:['EnableTracking'],ops:{enable_tracking_synthetic:['impact_previews']}},
   preview_targets:{group:'B03',read:'preview_targets',authority:['CreateImpactPreview'],ops:{}},
   impact:{group:'B03',read:'impact_previews',authority:['CreateImpactPreview'],ops:{create_impact_preview:['scenario_runs']}},
@@ -215,6 +221,12 @@ function check(rule:Rule,v:unknown):boolean{
   if(optional&&v===undefined)return true;
   switch((rule as string).replace('?','')){
     case 'ledger_lines':return balancedLines(v,isUuid);
+    // C-301 / C-299 (#270, #280): intent words, an expiry with seconds, a source note and base64 bytes of at most 1 MiB decoded.
+    case 'intent_text':return typeof v==='string'&&v.trim().length>0&&[...v].length<=160&&!v.includes('\0');
+    case 'source_description':return typeof v==='string'&&v.length>0&&v.length<=8000&&[...v].length<=4000&&!v.includes('\0');
+    case 'evidence_bytes':return typeof v==='string'&&v.length>0&&v.length<=1398104&&v.length%4===0&&
+      /^[A-Za-z0-9+/]+={0,2}$/.test(v);
+    case 'expiry':return typeof v==='string'&&v[16]===':'&&check('as_of',v);
     // 082 hashes the original text: forwarded as it is, at most 1 MiB, never parsed here.
     case 'model_input':return typeof v==='string'&&v.length>0&&!v.includes('\0')&&new TextEncoder().encode(v).length<=1048576;
     case 'uuid':return isUuid(v);
