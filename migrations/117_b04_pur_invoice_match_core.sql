@@ -1,5 +1,5 @@
--- 116 PROVISIONAL NUMBER (card W2 #178, lane L2). Issue #113 orders 116-118 for #403, #263 and #265 (comment 8009483355); this file takes
--- the next free number after them when it comes up for integration and is renamed then. No reservation.
+-- 117 PROVISIONAL NUMBER (card W2 #178, lane L2), on top of 116 (the E2 stock engine, #407). The final number is set on issue #113 by
+-- the Integrator in the order the pull requests pass review (note 8025797391); the file is renamed then. No reservation.
 -- The non-posting core of C-026 MatchSupplierInvoice: the Master wire contract and the three-way matching arithmetic, as PRIVATE
 -- functions. It opens nothing.
 -- Sources: Center BP_Command_Fields C-026 (request_schema, guard, pre_state, idempotency, 07E32R OD-05), BP_Tables T-327 / T-328 / T-329,
