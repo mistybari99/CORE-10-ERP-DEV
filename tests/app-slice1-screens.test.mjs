@@ -1,0 +1,291 @@
+// Slice 1 (Center H-21.32): opening stock (B12), account roles (O23), purchase order (B17), goods receipt (B18, S07), stock movements and
+// their reversal (B30), supplier bills, payables and payments (B19, B21, B41). The browser part runs the real app against a scripted server.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {execFileSync} from 'node:child_process';
+import {approvalLimit,orderTotal,placeScope,refusalText,roleAccounts,validNoteNumber,validPrice} from '../web/app-buying.js';
+import {deskOps,deskReady,placeOps,stepOps} from '../web/app-actions.js';
+import {APP_REPORTS,MENU,operationCapability,screenOps,validReport} from '../web/app-main.js';
+
+test('The total a person approves is exact, and the asked limit is never below it',()=>{
+  const line=(qty,unit_price)=>({qty,unit_price});
+  assert.equal(orderTotal([line('1.5','10.25'),line('2','3')]),'21.375');
+  assert.equal(orderTotal([line('0.1','0.2'),line('0.1','0.1')]),'0.03');
+  assert.equal(orderTotal([line('99999999999999999999','99999999999999999999')]),'9999999999999999999800000000000000000001');
+  assert.equal(orderTotal([line('0.000000000001','0.00000001')]),null,'finer than can be reckoned exactly');
+  for (const bad of [[],[line('','1')],[line('0','1')],[line('1','0')],[line('1e3','1')]]) assert.equal(orderTotal(bad),null);
+  assert.equal(approvalLimit('21.375'),'21.375');
+  assert.equal(approvalLimit('21.3750001'),'21.375001');
+  for (const [value,ok] of [['1',true],['0.00000001',true],['0',false],['0.0',false],['01',false],['1.123456789',false],['-1',false],['',false]]) assert.equal(validPrice(value),ok,value);
+  for (const [value,ok] of [['DN-1',true],['A/2026:7',true],['two words',false],['',false],['চালান',false]]) assert.equal(validNoteNumber(value),ok,value);
+});
+test('Every refusal a page can meet has its own words, and an unknown one is still explained',()=>{
+  assert.equal(refusalText('RECEIPT_ABOVE_ORDER_HELD'),'ap.no.above');
+  assert.equal(refusalText('OPENING_METHOD_NOT_REGISTERED'),'ap.no.method');
+  assert.equal(refusalText('something_new'),'ap.no.other');
+  assert.equal(refusalText('something_new',key=>key==='ws.reason.something_new'),'ws.reason.something_new');
+});
+test('A role offers accounts of its own kind only, and never one that serves another balance',()=>{
+  const accounts=[['a','ASSET'],['b','ASSET'],['c','EXPENSE'],['d','INCOME'],['e','LIABILITY']].map(([account_id,account_kind])=>({account_id,account_kind}));
+  const ids=(role,rows=[])=>roleAccounts(role,accounts,rows).map(x=>x.account_id);
+  assert.deepEqual(ids('INVENTORY'),['a','b']);
+  assert.deepEqual(ids('CASH_OVER_SHORT'),['c','d']);
+  assert.deepEqual(ids('SUPPLIER_ADVANCE',[{role_key:'INVENTORY',account_id:'a',next:{account_id:'b'}}]),[]);
+  assert.deepEqual(ids('INVENTORY',[{role_key:'INVENTORY',account_id:'a'}]),['a','b']);
+  assert.deepEqual(ids('STOCK_WASTE',[{role_key:'COST_OF_GOODS',account_id:'c'}]),['c'],'expense roles may share');
+});
+test('A place is used only when the server lists it, and a scoped command says that the page has to be opened',()=>{
+  const rows=[{kind:'PLACE',scope_kind:'BUSINESS',scope_id:'1',site_id:null},{kind:'PLACE',scope_kind:'SITE',scope_id:'2',site_id:'s'},{kind:'PLACE',scope_kind:'LOCATION',scope_id:'3',site_id:'s'}];
+  assert.equal(placeScope(rows,'SITE','s'),'2');
+  assert.equal(placeScope(rows,'SITE','other'),null);
+  const ws={tenant_id:'t',scope_id:'r'},marker={tenant_id:'t',scope_id:'r',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false};
+  const op='b04_record_receipt_evidence',action='RecordReceiptEvidence';
+  const catalog={ops:{[op]:{kind:'command',outcome:'SUPPORTED',action}},screens:{x:{ops:[op]}}};
+  const ctx={ws,marker,registry:{operations:{[op]:{action,fields:[]}}},authority:{rows:[{action_key:action,allowed:false}],now:()=>0}};
+  assert.ok(placeOps.includes(op));
+  assert.equal(operationCapability(catalog,op,ctx),'OPEN');
+  assert.equal(operationCapability(catalog,op,{...ctx,offline:true}),'BUILT_HELD');
+  assert.equal(operationCapability(catalog,op,{...ctx,marker:{...marker,production_allowed:true}}),'BUILT_HELD');
+});
+test('A step inside a page is not a task of its own, and a page opens only with the lists it reads',()=>{
+  const ops=Object.fromEntries(Object.keys(deskOps).map(op=>[op,{kind:'command',outcome:'SUPPORTED',action:'AuthorizePurchase'}]));
+  const b17=MENU.find(x=>x.id==='B17');
+  for (const op of stepOps) assert.ok(!screenOps({ops},b17).includes(op),op);
+  assert.ok(screenOps({ops},b17).includes('b04_authorize_purchase'));
+  const read={kind:'read',outcome:'SUPPORTED'};
+  assert.equal(deskReady({ops:{}},'b04_authorize_purchase'),false);
+  assert.equal(deskReady({ops:{purchase_orders:read}},'b04_authorize_purchase'),true);
+  assert.equal(deskReady({ops:{opening_plan:read}},'approve_opening'),false);
+  assert.equal(deskReady({ops:{opening_plan:read,openings:read}},'approve_opening'),true);
+});
+test('Movements and supplier accounts are shown only when every row is whole',()=>{
+  const business='11111111-1111-4111-8111-111111111111',site='22222222-2222-4222-8222-222222222222';
+  const route={level:'b',business},envelope=rows=>({as_of:'2026-12-24T10:00:00Z',complete:true,rows});
+  const move={business_id:business,site_id:site,site_label:'North',item_label:'Rice',unit:'kg',quantity:'5',direction:'IN',can_reverse:true,movement_id:site};
+  const bill={business_id:business,site_id:null,supplier_label:'Mill',currency:'BDT',amount:'10',paid:'0',open:'10',kind:'BILL',state:'OPEN'};
+  const paid={business_id:business,site_id:site,supplier_label:'Mill',currency:'BDT',amount:'10',kind:'REVERSAL'};
+  const check=(op,row)=>validReport(envelope([row]),route,'t',op);
+  assert.deepEqual([APP_REPORTS.B30,APP_REPORTS.B19,APP_REPORTS.B21,APP_REPORTS.B41],['stock_movements','supplier_bills','supplier_payables','supplier_payments']);
+  assert.ok(check('stock_movements',move) && check('supplier_bills',bill) && check('supplier_payables',{...bill,kind:'ADVANCE'}) && check('supplier_payments',paid));
+  for (const change of [{direction:'UP'},{movement_id:'x'},{can_reverse:undefined},{quantity:5}]) assert.equal(check('stock_movements',{...move,...change}),false);
+  for (const change of [{state:'NEW'},{open:undefined},{amount:10},{currency:'taka'},{supplier_label:null},{kind:'OTHER'}]) assert.equal(check('supplier_payables',{...bill,...change}),false);
+  assert.equal(check('supplier_payments',{...paid,kind:'BILL'}),false);
+});
+test('Order, receipt, reversal, account role and opening run from the screen, each step once and at its own place',()=>{
+  execFileSync('python3',['-c',String.raw`
+import json,os,re
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**json.loads(Path('web/app-locales.json').read_text())['messages']}
+w=lambda key:words[key]['BN']
+def serve(route):
+    name=route.request.url.split('/')[-1]
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
+    route.abort()
+SCRIPT=r'''async()=>{
+  const {mountApp}=await import('/app-main.js');
+  const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
+  const [T,E,ES,B,S,SS,SUP,ITEM,KG]=[1,2,3,4,5,6,7,8,9].map(u);
+  const PO='a1111111-1111-4111-8111-111111111111',LINE='a2222222-2222-4222-8222-222222222222',NOTE='a3333333-3333-4333-8333-333333333333',PLACE='a4444444-4444-4444-8444-444444444444',
+    MOVE='a5555555-5555-4555-8555-555555555555',REVIEW='a6666666-6666-4666-8666-666666666666',REQ='a7777777-7777-4777-8777-777777777777',ACC='a8888888-8888-4888-8888-888888888888',BATCH='a9999999-9999-4999-8999-999999999999';
+  Object.assign(window,{ids:{T,E,ES,B,S,SS,SUP,ITEM,KG,PO,LINE,NOTE,PLACE,MOVE,REVIEW,REQ,ACC,BATCH},sent:[],world:{approved:false,given:false,over:false,overOk:false,movement:null,undone:false,role:null,opening:null,posted:false,drop:null}});
+  const at='2026-12-24T10:00:00Z',hash='f'.repeat(64),ok=(receipt={})=>({status:200,body:{status:'COMMITTED',receipt:{command_receipt_id:REQ,...receipt}}}),no=(status,code,reason)=>({status,body:{code,reason}});
+  const list=(input,rows)=>({as_of:at,snapshot:hash,page:0,next_page:null,complete:true,business_id:input.business_id,site_id:input.site_id??null,rows});
+  const reads=['hierarchy','status','my_authority','items','units','parties','openings','opening_plan','account_roles','purchase_orders','receipts','stock_movements','supplier_bills','supplier_payables','supplier_payments','grant_places','my_requests'];
+  const commands={request_opening_approval:'ApproveOpening',approve_opening:'ApproveOpening',set_account_role:'SetAccountRole',request_purchase_approval:'AuthorizePurchase',b04_authorize_purchase:'AuthorizePurchase',
+    open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence',b04_record_receipt_evidence:'RecordReceiptEvidence',
+    request_stock_reversal:'ReverseStockMovement',b04_reverse_stock_movement:'ReverseStockMovement'};
+  const order=()=>({po_id:PO,order_code:'PO-000001',state:'ORDERED',ordered_at:at,supplier_id:SUP,supplier_label:'Synthetic mill',entity_id:E,entity_label:'Synthetic company'});
+  const answers={
+    hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},{kind:'SITE',id:S,parent_id:B,label:'North shop',state:'ACTIVE'}]}),
+    status:()=>({rows:[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]}),
+    my_authority:input=>({rows:(input.actions??[]).map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}),
+    items:()=>({rows:[{kind:'UNIT',id:KG,code:'kg',label:'kg',unit_precision:3},{kind:'ITEM',id:ITEM,label:'Synthetic flour',item_kind:'GOODS',state:'ACTIVE',base_uom_id:KG,base_unit:'kg'}]}),
+    parties:()=>({rows:[{id:SUP,label:'Synthetic mill',state:'ACTIVE',roles:['supplier']}]}),
+    grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E},{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North shop',entity_id:E,business_id:B,site_id:S}]}),
+    my_requests:()=>({rows:[{kind:'MINE',id:REQ,state:world.approved?'APPROVED':'SUBMITTED'}]}),
+    openings:()=>({rows:[{kind:'BATCH',id:BATCH,as_of:at,state:'VALIDATED',row_count:1}]}),
+    opening_plan:()=>({batch_id:BATCH,as_of:at,entity_label:'Synthetic company',staged_by_me:false,...(world.posted?{state:'POSTED',posted_at:at,rows:[]}:{state:'READY',total:'1250.50',currency:'BDT',approval:world.opening,
+      rows:[{row_key:'1',business_label:'Bakery',site_label:'North shop',location_code:'SHELF-1',item_label:'Synthetic flour',unit:'kg',quantity:'25',value:'1250.50'}]})}),
+    account_roles:()=>({as_of:at,entity_id:E,accounts:[{account_id:ACC,account_code:'1300',account_kind:'ASSET'}],businesses:[{business_id:B,business_label:'Bakery'}],
+      rows:world.role?[{business_id:null,role_key:'INVENTORY',revision:1,account_id:null,account_code:null,effective_from:null,next:{account_id:ACC,account_code:'1300',effective_from:'2026-12-25T10:00:00Z'}}]:[]}),
+    purchase_orders:(input,scope)=>input.po_id?{...order(),rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'Synthetic flour',uom_id:KG,unit:'kg',base_uom_id:KG,base_unit:'kg',ordered:'10',received:'0',remaining:'10',...(scope===T?{unit_price:'50.25'}:{})}],
+      notes:[],places:scope===SS?[{location_id:PLACE,location_code:'SHELF-1',location_kind:'STORE'}]:[],...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}
+      :{rows:world.given?[{...order(),...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}]:[],next_after:null},
+    receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',location_code:'SHELF-1',item_label:'Synthetic flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-24',supplier_label:'Synthetic mill',condition:'DAMAGED'}]),
+    stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',location_code:'SHELF-1',item_label:'Synthetic flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement}]),
+    supplier_bills:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',supplier_label:'Synthetic mill',currency:'BDT',amount:'502.50000000',paid:'100.00000000',open:'402.50000000',kind:'BILL',state:'PARTIAL',bill_number:'INV-9',bill_date:'2026-12-20',due_date:'2026-12-30'}]),
+    supplier_payables:input=>list(input,[{business_id:B,site_id:null,supplier_label:'Synthetic mill',currency:'BDT',amount:'300',paid:'0',open:'300',kind:'ADVANCE',state:'OPEN'}]),
+    supplier_payments:input=>list(input,[{business_id:B,site_id:S,site_label:'North shop',supplier_label:'Synthetic mill',currency:'BDT',amount:'100',kind:'PAYMENT',paid_at:at,bank_reference:'TRX-55',bill_number:'INV-9'}]),
+    request_purchase_approval:()=>ok({approval_request_id:REQ,state:'SUBMITTED'}),
+    b04_authorize_purchase:()=>world.approved?(world.given=true,ok({result_id:PO})):no(409,'not_approved','APPROVAL_INVALID'),
+    open_delivery_note:()=>ok({intent_id:REQ}),register_delivery_note:()=>ok({artifact_id:NOTE}),
+    b04_record_receipt_evidence:()=>world.overOk?ok({result_id:MOVE}):no(409,'held','RECEIPT_ABOVE_ORDER_HELD'),request_receipt_approval:()=>(world.overOk=true,ok({approval_request_id:REQ})),
+    request_stock_reversal:input=>(world.movement={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,reason:input.reason,evidence_id:input.evidence_id,review_id:null},ok({request_id:REQ})),
+    b04_reverse_stock_movement:()=>(world.undone=true,ok({result_id:MOVE})),
+    set_account_role:()=>(world.role=true,ok()),
+    request_opening_approval:()=>(world.opening={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null},ok({approval_request_id:REQ})),
+    approve_opening:()=>(world.posted=true,ok())};
+  const app=window.front=mountApp(document.querySelector('#app'));
+  await app.setProfile('BN');
+  await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input,scope_id,idempotency_key})=>{
+    if (op==='catalog') return {status:200,body:{ops:{...Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),...Object.fromEntries(Object.entries(commands).map(([x,action])=>[x,{kind:'command',outcome:'SUPPORTED',action}]))},
+      screens:{desk:{ops:Object.keys(commands),authority:Object.values(commands)}},explore:{ops:{}}}};
+    if (commands[op]) sent.push({op,input,scope_id,key:idempotency_key});
+    if (world.drop===op) { world.drop=null; answers[op](input,scope_id); throw Error('connection lost'); }
+    const answer=answers[op]?.(input??{},scope_id) ?? {rows:[]};
+    return answer.status ? answer : {status:200,body:answer};
+  }});
+}'''
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+    page=browser.new_page(viewport=dict(width=390,height=844))
+    page.set_default_timeout(10000)
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    page.route('**/*',serve)
+    page.goto('https://screen.invalid/#/o')
+    page.evaluate(SCRIPT)
+    ids=page.evaluate('ids')
+    app=page.locator('#app')
+    root='https://screen.invalid/#/b/'+ids['B']
+    tap=lambda key:page.get_by_role('button',name=w(key),exact=True).click()
+    sent=lambda op:[x for x in page.evaluate('sent') if x['op']==op]
+    def look(name):
+        for lang in ('EN','ENG_BNG','BN'):
+            page.evaluate('l=>front.setProfile(l)',lang)
+            page.wait_for_timeout(60)
+            for width in (320,360,390,768,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(name,lang,width)
+                small=page.evaluate("[...document.querySelectorAll('.ap-desk button:not([hidden]),.ap-desk a,.ap-desk select,.ap-desk input,.ap-report button,.ap-report a')].filter(e=>e.offsetParent).map(e=>[e.textContent.slice(0,30),e.getBoundingClientRect().width,e.getBoundingClientRect().height]).filter(x=>x[1]<44||x[2]<43.5)")
+                assert not small,(name,lang,width,small)
+                text=page.inner_text('#app')
+                bad=[x for x in list(ids.values())+['UTC','undefined','null','NaN','_','ap.','INVENTORY','ORDERED'] if x in text]
+                assert not bad,(name,lang,width,bad,text)
+                if os.getenv('APP_SHOTS') and width in (390,1280): page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{name}-{lang}-{width}.png'),full_page=True)
+        page.set_viewport_size(dict(width=390,height=844))
+
+    # B17: an order is approved for exactly what is on the screen, then given with the very same facts.
+    page.goto(root+'/buying/B17')
+    page.locator('#app a[href*="b04_authorize_purchase"]').first.click()
+    page.locator('#supplier').select_option(ids['SUP'])
+    page.locator('#line-0-item').select_option(ids['ITEM'])
+    page.locator('#line-0-qty').fill('১০')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.priceRule'))
+    assert not sent('request_purchase_approval')
+    page.locator('#line-0-price').fill('50.25')
+    expect(page.locator('.ap-desk-total')).to_contain_text('৳৫০২.৫')
+    look('order-form')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    asked=sent('request_purchase_approval')[0]
+    assert asked['scope_id']==ids['T'] and asked['input'].pop('valid_until')
+    assert asked['input']==dict(entity_id=ids['E'],supplier_id=ids['SUP'],currency='BDT',approved_limit='502.5',lines=[dict(line_key='1',item_id=ids['ITEM'],uom_id=ids['KG'],qty='10',unit_price='50.25')]),asked
+    tap('ap.desk.giveOrder')
+    expect(app).to_contain_text(w('ap.no.approval'))
+    look('order-wait')
+    page.evaluate('world.approved=true')
+    tap('ap.desk.checkApproval')
+    expect(app).to_contain_text(w('ap.desk.approved'))
+    # The answer is lost after the server did the work: the same press again carries the same key.
+    page.evaluate("world.drop='b04_authorize_purchase'")
+    tap('ap.desk.giveOrder')
+    expect(app).to_contain_text(w('ap.desk.unknown'))
+    tap('ap.desk.giveOrder')
+    expect(app).to_contain_text(w('ap.desk.orderGiven'))
+    given=sent('b04_authorize_purchase')
+    assert all(x['input']==asked['input'] for x in given) and given[-1]['key']==given[-2]['key'],given
+    page.goto(root+'/buying/B17')
+    page.locator('#app a[href*="purchase_orders"]').first.click()
+    page.locator('.ap-order').click()
+    expect(app).to_contain_text('৳৫০.২৫')
+    look('order-detail')
+
+    # S07: the note and the receipt go to the site's own place; more than ordered waits for an approval at the company.
+    page.goto(root+'/s/'+ids['S']+'/stock/S07')
+    expect(page.locator('.ap-report-row')).to_contain_text('DN-৭')
+    expect(page.locator('.ap-report-row')).to_contain_text(w('ap.desk.condition.DAMAGED'))
+    page.locator('#app a[href*="b04_record_receipt_evidence"]').first.click()
+    page.locator('.ap-order').click()
+    assert '৳' not in page.inner_text('.ap-desk'),'who receives goods sees no price'
+    page.locator('#noteNo').fill('two words')
+    page.locator('#got-0-qty').fill('12')
+    tap('ap.desk.reviewReceipt')
+    expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w('ap.desk.noteRule'))
+    page.locator('#noteNo').fill('DN-7')
+    look('receipt-form')
+    tap('ap.desk.reviewReceipt')
+    look('receipt-review')
+    tap('ap.desk.saveReceipt')
+    expect(app).to_contain_text(w('ap.desk.aboveTitle'))
+    look('receipt-above')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    tap('ap.desk.saveReceipt')
+    expect(app).to_contain_text(w('ap.desk.receiptSaved'))
+    assert [len(sent(x)) for x in ('open_delivery_note','register_delivery_note','request_receipt_approval','b04_record_receipt_evidence')]==[1,1,1,2]
+    assert {x['scope_id'] for op in ('open_delivery_note','register_delivery_note','b04_record_receipt_evidence') for x in sent(op)}=={ids['SS']}
+    first,last=sent('b04_record_receipt_evidence')
+    assert first['input']==last['input'] and last['input']['receipt_lines']==[dict(po_line_id=ids['LINE'],uom_id=ids['KG'],location_id=ids['PLACE'],qty_received='12',condition='ACCEPTED')],last
+    above=sent('request_receipt_approval')[0]
+    assert above['scope_id']==ids['T'] and above['input'].pop('valid_until') and above['input']==last['input']
+    assert sent('register_delivery_note')[0]['input']['note_no']=='DN-7'
+
+    # B30: the movement goes back once, with the reason the reviewers saw.
+    page.goto(root+'/stock/B30')
+    expect(page.locator('.ap-report-row')).to_contain_text('+১২')
+    look('movements')
+    page.locator('.ap-undo').click()
+    page.locator('#reason').fill('Wrong count')
+    look('undo-form')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    page.evaluate("Object.assign(world.movement,{state:'APPROVED',review_id:ids.REVIEW})")
+    tap('ap.again')
+    tap('ap.desk.undoNow')
+    expect(app).to_contain_text(w('ap.desk.undone'))
+    assert len(sent('request_stock_reversal'))==1
+    assert [x['input'] for x in sent('b04_reverse_stock_movement')]==[dict(movement_id=ids['MOVE'],reason='Wrong count',evidence_id=ids['NOTE'],review_id=ids['REVIEW'])]
+
+    # O23: an account for a use, at the company's own place, with the revision the server showed.
+    page.goto('https://screen.invalid/#/o/money/O23')
+    page.locator('#app a[href*="set_account_role"], #app a[href*="account_roles"]').first.click()
+    expect(app).to_contain_text(w('ap.role.INVENTORY'))
+    look('roles')
+    page.locator('.ap-report-row button').first.click()
+    page.locator('#account').select_option(ids['ACC'])
+    look('role-form')
+    tap('ap.desk.save')
+    expect(app).to_contain_text('১৩০০')
+    [role]=sent('set_account_role')
+    assert role['scope_id']==ids['ES'] and role['input'].pop('effective_from')
+    assert role['input']==dict(entity_id=ids['E'],role_key='INVENTORY',account_id=ids['ACC'],expected_revision=0),role
+
+    # B12: the whole opening is on the screen before anyone asks, and it is posted only after the review.
+    page.goto(root+'/opening/B12')
+    page.locator('#app a[href*="opening_plan"], #app a[href*="approve_opening"]').first.click()
+    expect(app).to_contain_text('৳১,২৫০.৫')
+    expect(page.get_by_role('button',name=w('ap.desk.postOpening'))).to_have_count(0)
+    look('opening')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    assert sent('request_opening_approval')[0]['input']['batch_id']==ids['BATCH']
+    page.evaluate("Object.assign(world.opening,{state:'APPROVED',review_id:ids.REVIEW})")
+    tap('ap.again')
+    look('opening-approved')
+    tap('ap.desk.postOpening')
+    expect(app).to_contain_text(w('ap.desk.openingPosted').split(':')[0])
+    assert [x['input'] for x in sent('approve_opening')]==[dict(batch_id=ids['BATCH'],review_receipt_id=ids['REVIEW'])]
+
+    # B19, B21, B41: what is owed and what was paid, never one total.
+    for path,name,texts in [('buying/B19','bills',['৳৫০২.৫','৳৪০২.৫','INV-৯',w('ap.desk.state.PARTIAL')]),('buying/B21','payables',[w('ap.desk.kind.ADVANCE'),'৳৩০০']),('money/B41','payments',['৳১০০','TRX-৫৫'])]:
+        page.goto(root+'/'+path)
+        for text in texts: expect(page.locator('.ap-report-row')).to_contain_text(text)
+        look(name)
+    assert not errors,errors
+    browser.close()
+`],{stdio:['ignore','inherit','inherit']});
+});

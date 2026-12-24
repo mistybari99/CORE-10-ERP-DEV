@@ -39,14 +39,15 @@ test('A stock value needs an exact amount and its currency, for the selected pla
   assert.equal(check(value,{level:'s',business,site:business,screen:'S06'}),false);
 });
 test('A stock page is used only when it answers the page that was asked',()=>{
-  const full=Array(500).fill(data),body=(page,next,rows=[data])=>({page,next_page:next,complete:page===0 && next===null,rows});
+  const hash='a'.repeat(64),full=Array(500).fill(data),body=(page,next,rows=[data])=>({page,next_page:next,complete:page===0 && next===null,rows,as_of:'2026-12-24T10:00:00Z',snapshot:hash});
+  const at={as_of:'2026-12-24T10:00:00Z',snapshot:hash};
   assert.equal(stockPage({complete:true,rows:[]},{}),null);
   assert.equal(stockPage({complete:true,rows:[]},{page:1}),false);
-  assert.deepEqual(stockPage(body(0,null),{}),{page:0,next:null});
-  assert.deepEqual(stockPage(body(0,1,full),{}),{page:0,next:1});
-  assert.deepEqual(stockPage(body(1,null),{page:1}),{page:1,next:null});
+  assert.deepEqual(stockPage(body(0,null),{}),{page:0,next:null,...at});
+  assert.deepEqual(stockPage(body(0,1,full),{}),{page:0,next:1,...at});
+  assert.deepEqual(stockPage(body(1,null),{page:1}),{page:1,next:null,...at});
   for (const [b,input] of [[body(0,null),{page:1}],[body(0,1),{}],[body(0,2,full),{}],[body(0,null,[...full,data]),{}],
-    [{...body(0,1,full),complete:true},{}],[{...body(1,null),complete:true},{page:1}]]) assert.equal(stockPage(b,input),false);
+    [{...body(0,1,full),complete:true},{}],[{...body(0,null),snapshot:undefined},{}],[body(1,null),{page:1,snapshot:'b'.repeat(64)}],[{...body(1,null),complete:true},{page:1}]]) assert.equal(stockPage(b,input),false);
 });
 test('B22 and S06 change between quantity and value, page by page, and say so when the value cannot be read',()=>{
   execFileSync('python3',['-c',String.raw`
@@ -72,7 +73,7 @@ with sync_playwright() as p:
       const id='11111111-1111-4111-8111-111111111111',site='22222222-2222-4222-8222-222222222222';
       window.calls=[];window.fail=false;window.value=true;
       const app=window.front=mountApp(document.querySelector('#app'));
-      const row=(n,extra)=>({business_id:id,site_id:site,site_label:'North',item_id:site,item_label:n<500?'Rice':'Lentil',unit:'kg',quantity:'20.5',...extra});
+      const row=(n,extra)=>({business_id:id,site_id:site,site_label:'North',item_id:site,item_label:n<500?'Rice':'Lentil',unit:'kg',quantity:'20.5',...(n===500?{cost_basis:'BUSINESS_AVERAGE'}:{}),...extra});
       window.connect=()=>app.connect({workspaces:[{tenant_id:id,scope_id:id,scope_kind:'TENANT',name:'Demo'}],post:async(op,{input})=>{
         const reads=['hierarchy','status','stock_on_hand',...(value?['stock_valuation']:[])];
         if (op==='catalog') return {status:200,body:{ops:Object.fromEntries(reads.map(x=>[x,{kind:'read',outcome:'SUPPORTED'}])),explore:{ops:{}}}};
@@ -82,7 +83,7 @@ with sync_playwright() as p:
         calls.push([op,input]);
         if (fail && op==='stock_valuation') return {status:503,body:{code:'unavailable'}};
         const extra=op==='stock_valuation'?{value:'-1234567.5',currency:'BDT'}:{},n=input.page??0;
-        return {status:200,body:{as_of:'2026-12-24T10:00:00Z',page:n,next_page:n?null:1,complete:false,business_id:id,site_id:input.site_id??null,
+        return {status:200,body:{as_of:'2026-12-24T10:00:00Z',snapshot:'c'.repeat(64),page:n,next_page:n?null:1,complete:false,business_id:id,site_id:input.site_id??null,
           rows:n?[row(500,extra)]:Array.from({length:500},(_,i)=>row(i,extra))}};
       }});
       await app.setProfile('BN');await connect();
@@ -102,6 +103,7 @@ with sync_playwright() as p:
         page.get_by_role('button',name=words['ap.ledger.next']['BN']).click()
         expect(rows).to_have_count(1)
         expect(rows).to_contain_text('Lentil')
+        expect(rows).to_contain_text(words['ap.avgCost']['BN'])
         for lang in ('BN','ENG_BNG','EN'):
             page.evaluate('l=>front.setProfile(l)',lang)
             expect(rows).to_have_count(1)
@@ -122,7 +124,7 @@ with sync_playwright() as p:
         expect(rows).to_have_count(500)
         # A redraw may read the same page again. What was asked, in which order, is what counts.
         sent=[x for i,x in enumerate(page.evaluate('calls')) if not i or x!=page.evaluate('i=>calls[i-1]',i)]
-        assert sent[0]==['stock_on_hand',scope] and sent[1]==['stock_valuation',scope] and sent[2]==['stock_valuation',dict(scope,page=1)] and sent[-1]==['stock_on_hand',scope],sent
+        assert sent[0]==['stock_on_hand',scope] and sent[1]==['stock_valuation',scope] and sent[2]==['stock_valuation',dict(scope,page=1,as_of='2026-12-24T10:00:00Z',snapshot='c'*64)] and sent[-1]==['stock_on_hand',scope],sent
         # Only the value fails: its own message and retry, and the quantity still opens.
         page.evaluate('fail=true')
         views.nth(1).click()

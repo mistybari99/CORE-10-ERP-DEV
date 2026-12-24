@@ -28,6 +28,8 @@ const bindings = {
     entity_id:r.entity_id, revision:Number(r.revision), account_definition_ref:r.definition_id,
     effective_from:r.effective_from, review_id:r.review_id
   }),true),
+  // The pages below (deskOps) read their own lists, so nothing is bound to a row here.
+  set_account_role:null, b04_authorize_purchase:null, b04_record_receipt_evidence:null, b04_reverse_stock_movement:null, approve_opening:null,
   register_party:null, register_item:null, publish_conversion:null, register_barcode:null,
   capture_occurrence:['forms', r => r.kind === 'FORM' && r.can_capture === true && r.in_force === true && Array.isArray(r.fields),
     r => ({ form_version_id:r.id, form_hash:r.form_hash })],
@@ -674,3 +676,19 @@ export function productFinder({el,t,latinDigits},select,quantity,codes) {
   panel.append(search,results);
   return panel;
 }
+
+// Slice 1 (H-21.32): opening stock, account roles, purchase order, goods receipt, reversal. One page serves every step of a task.
+// The value says which page; web/app-buying.js draws it. The reads and commands a page needs are listed once, in deskNeeds.
+export const deskOps=Object.freeze({opening_plan:'opening',request_opening_approval:'opening',approve_opening:'opening',
+  account_roles:'roles',set_account_role:'roles',
+  purchase_orders:'orders',request_purchase_approval:'orders',b04_authorize_purchase:'orders',
+  open_delivery_note:'receive',register_delivery_note:'receive',request_receipt_approval:'receive',b04_record_receipt_evidence:'receive',
+  request_stock_reversal:'reverse',b04_reverse_stock_movement:'reverse'});
+const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
+  receive:['purchase_orders'],reverse:['stock_movements']});
+export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
+// Steps inside a page. They are never a task of their own in a list.
+export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
+  'request_receipt_approval','request_stock_reversal']);
+// Commands whose permission is given at a site or a legal entity, not at the company.
+export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence']);

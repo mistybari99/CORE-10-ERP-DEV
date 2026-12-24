@@ -24,6 +24,23 @@ export const APP_PLACEMENTS = Object.freeze([
     record_purchase_request_synthetic: 'ws.op.record_purchase_request_synthetic ap.site ws.field.needed_at ws.field.reason ws.field.item_id ws.field.qty ws.field.description',
   }),
   ...at('choices', 'app-actions.js', 'app-purchase-screen', 'B15', {manual_purchase_options: 'ap.site ws.field.item_id'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B18 S07', {receipts: 'ap.report.receipts ap.desk.note'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B30', {stock_movements: 'ap.report.stock_movements ap.desk.undo'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B19', {supplier_bills: 'ap.report.supplier_bills ap.desk.bill ap.desk.due ap.desk.open'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B21', {supplier_payables: 'ap.report.supplier_payables ap.desk.open ap.desk.unused'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B41', {supplier_payments: 'ap.report.supplier_payments ap.desk.bankRef'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B12', {opening_plan: 'ap.read.opening_plan ap.desk.batch ap.stageAsOf ap.desk.total'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'O23', {
+    account_roles: 'ap.read.account_roles ap.desk.rolesLead',
+    set_account_role: 'ap.read.set_account_role ap.desk.roleFor ap.desk.account ws.field.effective_from',
+  }),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B17', {purchase_orders: 'ap.read.purchase_orders ap.desk.ordered ap.desk.received ap.desk.left'}),
+  ...at('choices', 'app-buying.js', 'app-slice1-screens', 'B12', {request_opening_approval: 'ap.desk.ask ws.field.valid_until'}),
+  ...at('choices', 'app-buying.js', 'app-slice1-screens', 'B17', {
+    request_purchase_approval: 'ap.desk.ask ap.desk.supplier ws.field.item_id ws.field.qty ap.desk.price ap.desk.limit ws.field.valid_until'}),
+  ...at('choices', 'app-buying.js', 'app-slice1-screens', 'B18 S07', {
+    open_delivery_note: 'ap.desk.noteNo', register_delivery_note: 'ap.desk.noteNo', request_receipt_approval: 'ap.desk.ask ap.desk.aboveTitle ws.field.valid_until'}),
+  ...at('choices', 'app-buying.js', 'app-slice1-screens', 'B30', {request_stock_reversal: 'ap.desk.ask ws.field.reason ws.field.valid_until'}),
   ...at('task', 'app-actions.js', 'app-verified-profile', 'O04 B02', {
     activation_status: 'ap.read.activation_status',
     activate_profile_verified: 'ap.read.activate_profile_verified ap.profilePlan ap.actProof ws.field.effective_from',
@@ -83,7 +100,13 @@ export const APP_PLACEMENTS = Object.freeze([
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
 const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ')), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
-  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic', {record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests']}),
+  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic AuthorizePurchase RecordReceiptEvidence', {
+    record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
+    open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
+  }),
+  openings: group('B03', 'openings', 'ApproveOpening', {request_opening_approval: ['opening_plan']}),
+  account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles']}),
+  b04_stock: group('B04', null, 'ReverseStockMovement', {request_stock_reversal: ['stock_movements']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
   pack_retirement: group('B02', 'pack_assignments', 'RetirePack', {retire_pack: ['pack_assignments'], transition_capability_assignment: []}),
   reactivation: group('B02', 'business_reactivation', 'ConfigureBusinessReactivation', {set_business_reactivation: []}),
