@@ -71,6 +71,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   resource:{group:'B02',read:'resource',ops:{}},
   configuration:{group:'B02',read:'configuration',lookup:'resolve_effective_configuration',authority:['ResolveEffectiveConfiguration','DefineAttribute','EnableTracking'],ops:{define_attribute:[],define_attribute_reference:[],define_attribute_units:[],enable_tracking:[],publish_configuration_assignment:[],reset_configuration_assignment:[]}},
   reactivation:{group:'B02',read:'business_reactivation',authority:['ConfigureBusinessReactivation'],ops:{set_business_reactivation:[]}},
+  pack_retirement:{group:'B02',read:'pack_assignments',authority:['RetirePack'],ops:{retire_pack:['pack_assignments'],transition_capability_assignment:[]}},
   verified_profile:{group:'B02',read:'activation_status',authority:['ActivateProfile'],ops:{activate_profile_verified:[]}},
   profile:{group:'B02',read:'profile',authority:['ComposeProfile','PreviewActivation','ActivateProfile'],ops:{compose_profile:['profile'],activate_profile:[],preview_activation:[]}},
   approval:{group:'B02',link:true,ops:{}},
