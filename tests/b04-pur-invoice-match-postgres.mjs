@@ -42,8 +42,8 @@
 //   PIM-08  exact price and quantity (B04-EG-03): any price difference refused, another decimal spelling of the same price accepted;
 //           allocations above or below the invoiced quantity refused; more than received refused. K-144 (3): never above what was ordered,
 //           earlier bills included; the bills of an order never above its approved limit, tax included; the order of the mismatches.
-//   PIM-09  one bill of a supplier once (K-144 (5)): on any order and any legal entity, however the number is typed (case, spaces, dashes,
-//           full-width letters); another supplier's number is another invoice; a HELD invoice does not hold its number.
+//   PIM-09  one bill of a supplier once (K-151): on any order and any legal entity, in any letter case, outer or repeated spaces, full-width
+//           letters; a number equal but for dashes, slashes, dots or spaces is planned and the bill it resembles is named; another supplier's number is another invoice; a HELD invoice does not hold its number.
 //   PIM-10  references and scope: unknown or foreign order, supplier, order state, currency, receipt, receipt state, order line, receipt line,
 //           unlisted and unused receipts, a condition other than ACCEPTED (K-149 (4)), a receiving business outside the order's legal entity; the first fault in the fixed order wins.
 //   PIM-11  held branches and posting facts: an order line without an item and an amount not exact at 8 places are 55000 HELD; the plan
@@ -111,13 +111,13 @@ await test('PIM-01',async(o,ok)=>{
   o.fns=await admin`SELECT p.proname n, p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.proconfig::text cfg, p.provolatile vol,
       has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, has_function_privilege('c10_definer',p.oid,'EXECUTE') definer
-    FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_plan_supplier_invoice_match','_supplier_invoice_request','_base_conversion_at','_invoice_number_key') ORDER BY 1`;
+    FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_plan_supplier_invoice_match','_supplier_invoice_request','_base_conversion_at','_invoice_number_key','_invoice_number_loose_key') ORDER BY 1`;
   const byName=n=>o.fns.find(f=>f.n===n),cv=byName('_base_conversion_at'),pl=byName('_plan_supplier_invoice_match'),rq=byName('_supplier_invoice_request');
-  ok(o.fns.length===4&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),
-    'the four functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
+  ok(o.fns.length===5&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),
+    'the five functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
   ok(pl?.def&&pl.vol==='v','the plan is SECURITY DEFINER and VOLATILE (it takes transaction locks)');
   ok(rq&&!rq.def&&rq.vol==='i','the wire contract is SECURITY INVOKER and IMMUTABLE (it reads nothing)');
-  ok(byName('_invoice_number_key')&&!byName('_invoice_number_key').def&&byName('_invoice_number_key').vol==='i','the invoice number key is SECURITY INVOKER and IMMUTABLE (118 indexes it)');
+  ok(['_invoice_number_key','_invoice_number_loose_key'].every(n=>byName(n)&&!byName(n).def&&byName(n).vol==='i'),'both invoice number keys are SECURITY INVOKER and IMMUTABLE (118 indexes them)');
   ok(cv&&!cv.def&&cv.vol==='s','the conversion lookup is SECURITY INVOKER and STABLE (it runs as the plan)');
   o.lookup_rows=(await admin`SELECT prorows r FROM pg_proc WHERE oid='api._base_conversion_at(uuid,uuid,uuid,uuid,timestamptz,timestamptz)'::regprocedure`)[0].r;
   ok(o.lookup_rows===1,'the conversion lookup is declared ROWS 1 (a default estimate of 1000 rows makes the planner start JIT compilation for every match)');
@@ -660,17 +660,25 @@ await test('PIM-09',async(o,ok)=>{
   ok((await plan(A.T,inv(t,'INV-DUP-9'))).match.supplier_id===TRADERS,"another supplier's invoice with the same number is another invoice");
   const e=await nw(()=>plan(A.T,inv(e2,'INV-DUP-9')));ok(e.out===R.dup&&empty(e.changed),'the same supplier number on an order of another legal entity: the check is per supplier (K-144 (5)), 23505');
   ok((await plan(A.T,inv(a,'INV-DUP-10'))).match.invoice_number==='INV-DUP-10','one supplier, a second invoice with its own number');
-  // one bill however it is typed (K-144 (5)): letter case, spaces, dashes, full-width letters
-  o.typed={};for(const n of ['inv-dup-9','INV-DUP-9 ',' inv dup 9','INVDUP9','INV\u2013DUP\u20119','INV\u00a0DUP\u00a09','\uff29\uff2e\uff36-DUP-9','--INV-DUP-9--','INV\tDUP\n9','INV\u200bDUP9']){
+  // equal on the strict key (K-151): letter case, outer spaces, runs of spaces, full-width letters: the same bill
+  const id9=(await admin`SELECT id FROM pur.invoice_match WHERE invoice_number='INV-DUP-9'`)[0].id;
+  o.typed={};for(const n of ['inv-dup-9','INV-DUP-9 ','  Inv-Dup-9\n','\uff29\uff2e\uff36-DUP-9','INV-DUP\u200b-9','\ufeffINV-DUP-9']){
     const x=await nw(()=>plan(A.T,inv(a,n)));o.typed[JSON.stringify(n)]=x.out;ok(x.out===R.dup&&empty(x.changed),JSON.stringify(n)+' is the same bill: 23505');}
-  for(const n of ['INV-DUP-90','INV/DUP/9','INV.DUP.9'])ok((await why(()=>plan(A.T,inv(a,n)))).out==='OK',n+' is another bill');
+  const similar=async n=>(await plan(A.T,inv(a,n))).posting_facts.similar_bills;
+  for(const [n1,n2] of [['INV-1-21','INV-12-1'],['2026-1-12','2026-11-2']]){const m=await match(A.T,inv(a,n1));ok(eq(await similar(n2),[m.id]),n1+' and '+n2+': two numbers, one resemblance');}
+  await match(A.T,inv(a,'INV 121'));for(const n of ['inv 121','INV  121','INV\u00a0121','INV\t121'])ok((await why(()=>plan(A.T,inv(a,n)))).out===R.dup,JSON.stringify(n)+' and INV 121 are the same bill');
+  // equal only on the loose key: planned, and the bill it resembles is named for a second person
+  for(const n of ['INVDUP9','inv dup 9','INV\u2013DUP\u20139','INV/DUP/9','INV.DUP.9','INV\\DUP\\9','--INV-DUP-9--','INV-DUP -9','I-N-V-D-U-P-9'])ok(eq(await similar(n),[id9]),JSON.stringify(n)+' may be INV-DUP-9: planned, that bill is named');
+  for(const n of ['INV-DUP-90','INV-DUP-09','INV_DUP_9','INV-DUP-9A'])ok(eq(await similar(n),[]),n+' is another bill (leading zeros and other signs count)');
+  const both=(await admin`SELECT id FROM pur.invoice_match WHERE invoice_number IN ('INV 121','INV-1-21') ORDER BY id`).map(r=>r.id);ok(both.length===2&&eq(await similar('INV121'),both),'every bill it resembles is named, in id order');
+  ok(eq((await plan(A.T,inv(t,'INVDUP9'))).posting_facts.similar_bills,[]),"another supplier's bill is never named");
   ok((await plan(A.T,inv(a,' inv 77 '))).match.invoice_number===' inv 77 ','the number is kept exactly as written');
-  for(const [n,d] of [['- -','invoice_number: blank'],['\u2013\u00a0','invoice_number: blank'],['x'.repeat(1001),'invoice_number: too long'],['\u0995'.repeat(334),'invoice_number: too long']]){
+  for(const [n,d] of [['- -','invoice_number: blank'],[' ./\\','invoice_number: blank'],['\u2013\u00a0','invoice_number: blank'],['x'.repeat(1001),'invoice_number: too long'],['\u0995'.repeat(334),'invoice_number: too long']]){
     const x=await why(()=>plan(A.T,inv(a,n)));ok(x.out===R.invalid&&x.detail===d,'a number '+d.split(': ')[1]+': 23514');}
   ok((await why(()=>plan(A.T,inv(a,'\u0995'.repeat(333))))).out==='OK','333 Bangla letters (999 bytes) are accepted');
   // only a MATCHED invoice holds its number: a HELD one has no effect (K-144 (4))
   await admin.begin(async tx=>{const p=await plan(A.T,inv(a,'INV-HELD-9'),tx);await store(A.T,p,tx,'HELD');});
-  ok((await plan(A.T,inv(a,'INV-HELD-9'))).totals.net==='60','an invoice stored HELD does not block its number');
+  ok((await plan(A.T,inv(a,'INV-HELD-9'))).totals.net==='60'&&eq(await similar('INVHELD9'),[]),'an invoice stored HELD does not block its number and is not named');
 });
 
 // ---------------------------------------------------------------- PIM-10 references and scope
@@ -884,6 +892,9 @@ await test('PIM-13',async(o,ok)=>{
     const h4=hold(inv(e,'1000','INV-RACE-13'),(p,tx)=>store(A.T,p,tx));ok(await h4.planned,'the first order with the number is planned');
     const f2=second(inv(f,'1000','INV-RACE-13'));ok(await until(async()=>await waiting()===1),'the same invoice number on another order waits (invoice key lock)');
     h4.release();const e1=await h4.done,rf=await f2;o.key_race=rf.out;ok(e1.out==='OK'&&rf.out===R.dup,'and is then a duplicate: 23505');
+    const h5=hold(inv(e,'1000','INV-RACE-14'),(p,tx)=>store(A.T,p,tx));ok(await h5.planned,'a first number is planned');
+    const f3=why(()=>s2.begin(tx=>plan(A.T,inv(f,'1000','INV/RACE/14'),tx)));ok(await until(async()=>await waiting()===1),'a number that only resembles it waits too (the lock is on the loose key)');
+    h5.release();await h5.done;const r3=await f3;o.similar_race=r3.out;ok(r3.out==='OK'&&r3.value.posting_facts.similar_bills.length===1,'and then names the bill it resembles');
   }finally{for(const r of open)r();await s1.end();await s2.end();}
 });
 
