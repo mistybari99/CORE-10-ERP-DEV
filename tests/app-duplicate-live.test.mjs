@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 
 test('signed duplicate cases retain the exact resolution and prevent repeat decisions in all three languages',()=>{
   execFileSync('python3',['-c',String.raw`
-import json, os, subprocess, sys, tempfile
+import json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, 'ui/tests')
@@ -41,9 +41,9 @@ def exercise(info,browser,count):
                     actions=body['input']['actions']
                     assert body==dict(tenant_id=info['tenant'],scope_id=info['scope'],input=dict(actions=actions))
                     assert isinstance(actions,list) and 1<=len(actions)<=64 and len(set(actions))==len(actions)
-                    assert all(isinstance(k,str) and k.isascii() and k.isalnum() for k in actions)
+                    assert all(isinstance(k,str) and re.fullmatch('[A-Za-z0-9_.:/-]{1,160}',k) for k in actions)
                     return route.continue_()
-                if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','openings'] and 'idempotency_key' not in req.post_data_json:
+                if op in ['catalog','status','hierarchy','reviews','my_requests','forms','duplicates','openings','owner_board'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
                 if actor=='owner' and op=='resolve_duplicate' and p.allow:

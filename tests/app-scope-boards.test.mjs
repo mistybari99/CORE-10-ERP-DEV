@@ -3,7 +3,7 @@ import test from 'node:test';
 
 test('Owner, business and site measures use the current workspace and server time only',()=>{
   execFileSync('python3',['-c',String.raw`
-import os
+import json,os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 def serve(route):
@@ -47,8 +47,12 @@ with sync_playwright() as p:
     panel=page.locator('.ap-board-report')
     panel.nth(1).locator('time').wait_for()
     assert page.evaluate("calls.length===2 && calls.every(([op,t,s,i])=>op==='owner_board' && t!==s && !Object.keys(i).length)")
+    words=json.loads(Path('web/app-locales.json').read_text())['messages']
+    shown=lambda key,lang:page.locator('.ap-kpi-label').all_inner_texts().count(words[key][lang])
     for lang in ['BN','ENG_BNG','EN']:
         page.evaluate('lang=>front.setProfile(lang)',lang)
+        # One count per company, from the server. The list's own count is not put beside it.
+        assert shown('ap.kpi.businesses',lang)==2 and shown('ap.kpi.sites',lang)==2
         for width in [320,360,390,768,1280]:
             page.set_viewport_size({'width':width,'height':850})
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -64,6 +68,7 @@ with sync_playwright() as p:
         page.evaluate('mode=>start(mode)',mode)
         panel.nth(1).locator('[role=alert]').wait_for()
         assert not panel.locator('.ap-kpi-n,time').count()
+        assert shown('ap.kpi.businesses','EN')==1
     page.evaluate("""()=>{
       const business='33333333-3333-4333-8333-333333333333',site='44444444-4444-4444-8444-444444444444';
       window.businessHash='#/b/'+business;

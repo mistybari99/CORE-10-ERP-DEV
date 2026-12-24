@@ -5,10 +5,13 @@
 // Usage: node ui/tools/coverage.mjs [--check]    writes ui/reports/COVERAGE.json, or with --check fails when that file is stale.
 import {readFileSync, writeFileSync, readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {CONSOLE_OPS} from '../../src/workspace-console-route.ts';
+import {CONSOLE_OPS, CONSOLE_SCREENS} from '../../src/workspace-console-route.ts';
 import {createWorkspaceConsole, OP_FUNCTIONS} from '../../src/workspace-console-postgres.ts';
 import {SCREENS} from '../../web/workspace.js';
 import {createLanguage, PROFILE_IDS} from '../../web/language.js';
+import {APP_FIELD_WORDS, APP_PLACEMENTS} from '../../web/app-placements.js';
+import {APP_LEDGER_SCREENS, MENU, opState, screenOps} from '../../web/app-main.js';
+import {APP_REQUEST_SCREEN} from '../../web/app-actions.js';
 
 const root = new URL('../../', import.meta.url);
 const read = p => readFileSync(new URL(p, root), 'utf8');
@@ -19,7 +22,31 @@ const tests = [...list('ui/tests/', /\.(mjs|py)$/), 'tests/ui-workspace-client.t
 const testText = Object.fromEntries(tests.map(f => [f, read(f)]));
 const shotsOf = Object.fromEntries(tests.map(f => [f, [...testText[f].matchAll(/shot\(\w+,\s*f?'([^']+)'\)/g)].map(m => m[1])]));
 
-const keyOk = k => langs.every(([, l]) => { const r = l.resolve(k, {}); return !r.missing && !r.fallback; });
+const appBundle = JSON.parse(read('web/app-locales.json'));
+const appLangs = PROFILE_IDS.map(p => [p, createLanguage(appBundle, p)]);
+const keyIn = (ls, k) => ls.every(([, l]) => { const r = l.resolve(k, {}); return !r.missing && !r.fallback; });
+const keyOk = k => keyIn(langs, k);
+// The old console is frozen (#168). An operation it never had is on the app instead: web/app-placements.js names its screens, words and
+// test. A screen counts only when the app's own objects reach the operation there (UI-C12 asks the same and fails; here the operation stays
+// uncovered). The three demands stay the same: a screen, words and a test. The app also lists every command that carries a design action of the
+// screen, form or no form, so the action is hidden here: the app has to name the operation itself.
+const appPlace = new Map(APP_PLACEMENTS.map(p => [p.op, p]));
+// everything the server can list, in the shape the browser receives
+const catalog = {ops: CONSOLE_OPS, screens: Object.fromEntries(Object.entries(CONSOLE_SCREENS).map(([id, s]) => [id, {...s, ops: Object.keys(s.ops)}]))};
+const reached = (p, id) => {
+  const row = MENU.find(r => r.id === id);
+  if (!row || (p.as !== 'task' && CONSOLE_OPS[p.op].kind !== 'read')) return false;
+  if (CONSOLE_OPS[p.op].outcome === 'SUPPORTED' && opState(catalog, p.op) !== 'LIVE') return false;
+  const named = {...catalog, ops: {...CONSOLE_OPS, [p.op]: {...CONSOLE_OPS[p.op], action: null}}};
+  if (p.as === 'task') return screenOps(named, row).includes(p.op) || APP_LEDGER_SCREENS.some(s => s.id === id && s.read === p.op);
+  return p.as === 'choices' && APP_REQUEST_SCREEN.id === id && APP_REQUEST_SCREEN.optionsOp === p.op;
+};
+// the words an operation on the app has to have: its own title, and for a command the label of every field
+const titles = (op, spec) => ['ws.op.' + op, 'ap.read.' + op, 'ap.report.' + op, 'ap.design.' + spec.action];
+const labels = (op, spec) => Object.keys(spec.fields ?? {}).filter(f => !['business_id', 'entity_id'].includes(f))
+  .flatMap(f => (APP_FIELD_WORDS[op]?.[f] ?? 'ws.field.' + f).split(' '));
+const worded = (p, spec) => p.words.length > 0 && (p.as !== 'task' || titles(p.op, spec).some(k => p.words.includes(k))) &&
+  (spec.kind !== 'command' || labels(p.op, spec).every(k => p.words.includes(k)));
 const place = op => {
   const at = [];
   for (const s of SCREENS) {
@@ -72,10 +99,13 @@ async function traceOperation(op, spec) {
 const functions = new Map();
 for (const [op, spec] of Object.entries(CONSOLE_OPS)) functions.set(op, await traceOperation(op, spec));
 const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
-  const at = place(op), fields = [...new Map(at.flatMap(p => p.fields ?? []).map(f => [f.name, f])).values()];
+  const old = place(op), own = old.length ? null : appPlace.get(op), at = own ? own.menu.filter(id => reached(own, id)).map(id => ({screen: 'app:' + id, as: own.as})) : old, fields = [...new Map(at.flatMap(p => p.fields ?? []).map(f => [f.name, f])).values()];
   const lookup = op === 'resolve_effective_configuration';
-  const keys = [...(spec.kind === 'command' || lookup ? ['ws.op.' + op] : []), ...fields.map(f => 'ws.field.' + f.name), ...(spec.reason ? ['ws.hold.' + spec.reason.split(':')[0]] : [])];
-  const named = tests.filter(f => testText[f].includes(`'${op}'`) || testText[f].includes(`=${op}]`) || testText[f].includes(`/${op}`));
+  const keys = [...(own ? own.words : spec.kind === 'command' || lookup ? ['ws.op.' + op] : []), ...fields.map(f => 'ws.field.' + f.name), ...(spec.reason ? ['ws.hold.' + spec.reason.split(':')[0]] : [])];
+  const names = (text, op) => text.includes(`'${op}'`) || text.includes(`=${op}]`) || text.includes(`/${op}`);
+  const named = tests.filter(f => names(testText[f], op)), app = own && `tests/${own.test}.test.mjs`;
+  if (app && names(read(app), op)) named.push(app);
+  const wordOk = k => keyOk(k) || (own?.words.includes(k) && keyIn(appLangs, k));
   return {
     op, route: 'POST /api/v1/workspace/' + op, kind: spec.kind, outcome: spec.outcome, action: spec.action ?? null, held_reason: spec.reason ?? null,
     authority: lookup ? '055 proves ResolveEffectiveConfiguration at the selected scope' : op === 'my_requests' ? 'current member at this root, own requests or lapsed rows with TransitionRequest' : spec.kind === 'command' ? 'the writer proves the caller\'s grant for the action at the workspace scope' : 'the UI-xx reader re-proves the caller\'s grant',
@@ -84,9 +114,9 @@ const ops = Object.entries(CONSOLE_OPS).map(([op, spec]) => {
     database_function: functions.get(op),
     demo_gate: (spec.kind === 'command' || lookup) && spec.outcome !== 'HELD' ? 'api.ui_require_demo_environment (UI-06)' : null,
     refusals: 'classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable',
-    language_keys: keys.map(k => ({message: k, all_profiles: keyOk(k)})),
-    tests: named, screenshots: [...new Set(named.flatMap(f => shotsOf[f]))],
-    covered: at.length > 0 && keys.every(keyOk) && named.length > 0,
+    language_keys: keys.map(k => ({message: k, all_profiles: wordOk(k)})),
+    tests: named, screenshots: [...new Set(named.flatMap(f => shotsOf[f] ?? []))],
+    covered: at.length > 0 && (!own || worded(own, spec)) && keys.every(wordOk) && named.length > 0,
   };
 });
 
@@ -101,9 +131,14 @@ const gap = [...defined].filter(([fn]) => !new RegExp(`api\\.${fn}\\b|b03\\('${f
 
 const inputs = [...list('src/', /^ops-.*\.ts$/), 'src/workspace-console-route.ts', 'src/workspace-console-postgres.ts', 'src/contract.ts', 'src/subject-assertion.ts', 'web/workspace.js', 'web/workspace-locales.json', ...tests, ...migs];
 const digest = createHash('sha256').update(inputs.map(f => f + '\0' + read(f)).join('\0')).digest('hex');
+// The app's places, its words and the app tests that the places name are fingerprinted on their own: source_sha256 stays the digest of the
+// files above, which its own test rebuilds.
+const served = APP_PLACEMENTS.filter(p => CONSOLE_OPS[p.op]);
+const placeFiles = ['web/app-locales.json', ...[...new Set(served.map(p => `tests/${p.test}.test.mjs`))].sort()];
+const places = createHash('sha256').update([JSON.stringify(served), JSON.stringify(APP_FIELD_WORDS), ...placeFiles.map(f => f + '\0' + read(f))].join('\0')).digest('hex');
 const manifest = {
   manifest: 'CORE10-UI-COVERAGE', ruling: 'MC04 2026-12-11 UI acceptance', branch: 'ui/workspace', status: 'LOCAL_CANDIDATE',
-  pinned_to: 'the commit that contains this file; source_sha256 covers every input below', source_sha256: digest, inputs: inputs.length,
+  pinned_to: 'the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name', source_sha256: digest, inputs: inputs.length, app_places_sha256: places,
   viewports: [320, 360, 390, 411, 1280], languages: PROFILE_IDS, demo_environment: 'DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06',
   totals: {ops: ops.length, covered: ops.filter(o => o.covered).length, held: ops.filter(o => o.outcome === 'HELD').length, gap_functions: gap.length},
   ops, registry_gap: gap,

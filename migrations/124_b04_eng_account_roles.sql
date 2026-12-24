@@ -1,4 +1,4 @@
--- 122 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): account roles, K-149 (1).
+-- 124 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): account roles, K-149 (1).
 -- Sources: Center K-149 (1) (ruled 2026-12-24 17:20Z under H-21.28), K-145 (5) SUPPLIER_ADVANCE, K-146 (4) CASH_OVER_SHORT, H-21.2(a), H-21.5,
 -- D-03 (a business choice is a setting that works both ways). First user: E4 #172; then E5, E6, W2, W3, W4.
 --
@@ -33,7 +33,7 @@
 -- For the commands that use it (disclosed): a clearing entry (invoice against goods received, payment against payable) takes the account of the
 -- line it clears, never the role again: the role may have moved to another account in between. A change of the INVENTORY account while a pool
 -- holds units stays HELD by the stock engine (STOCK_ACCOUNT_CHANGE_HELD, 116).
--- K-3: replaces no function; creates the two above and the guard. Renumbering: the file name and the two '122' in the registry rows at the end.
+-- K-3: replaces no function; creates the two above and the guard. Renumbering: the file name and the two '124' in the registry rows at the end.
 -- Tests: tests/b04-eng-roles-postgres.mjs (receipt key b04_ar_postgres).
 
 DO $check$ BEGIN
@@ -41,9 +41,9 @@ DO $check$ BEGIN
        OR to_regprocedure('api._adopt_request(text,uuid,uuid,text,bigint,text,text,uuid[],jsonb,text)') IS NULL
        OR to_regprocedure('sas.live_synthetic_marker()') IS NULL OR to_regprocedure('sas.resource_admission(text)') IS NULL
        OR to_regprocedure('api._instant(timestamptz)') IS NULL OR to_regprocedure('iam.reject_identity_retarget()') IS NULL THEN
-        RAISE EXCEPTION '122 requires 038, 050, 051, 052, 054, 061, 062 and 084' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '124 requires 038, 050, 051, 052, 054, 061, 062 and 084' USING ERRCODE='55000'; END IF;
     IF to_regclass('fin.account_role_assignment') IS NOT NULL OR EXISTS (SELECT FROM pg_proc WHERE pronamespace='api'::regnamespace AND proname IN ('set_account_role','_account_role_at')) THEN
-        RAISE EXCEPTION '122 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '124 expects none of its objects before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. table
@@ -267,6 +267,6 @@ GRANT EXECUTE ON FUNCTION api.set_account_role(text, uuid, jsonb, text) TO c10_a
 
 -- ---------------------------------------------------------------- 5. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('SetAccountRole','NONMONETARY','set_account_role','122','SUPPORTED',false);
+    ('SetAccountRole','NONMONETARY','set_account_role','124','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('SetAccountRole','MANDATORY','{set_account_role}','122','K-149 (1) account roles: which account each engine command posts to, an engine precondition for E4, E5, E6, W2, W3 and W4');
+    ('SetAccountRole','MANDATORY','{set_account_role}','124','K-149 (1) account roles: which account each engine command posts to, an engine precondition for E4, E5, E6, W2, W3 and W4');

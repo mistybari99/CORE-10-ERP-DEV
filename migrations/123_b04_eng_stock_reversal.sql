@@ -1,4 +1,4 @@
--- 121 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): E8 (#176), C-210
+-- 123 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): E8 (#176), C-210
 -- ReverseStockMovement r1: a posted stock movement is taken back by one linked, opposite movement with its opposite journal. The first way for
 -- a signed-in user to put right a wrong opening stock row.
 -- Sources: Center BP_Commands C-210 (request movement_id, reason, evidence_id, review_id; result state REVERSED; guard "original movement,
@@ -29,21 +29,21 @@
 -- Not here: serials and lots (E7); a reversal by a site's own grant; a read of reversals (L4).
 -- K-3: replaces api.reverse_stock_movement (created by 088, checked by hash first). Creates api._reversible_stock_sources and
 -- inv.guard_movement_reversal_insert. K-1 ReverseStockMovement HELD (from 070) -> SUPPORTED by K-130; K-5 MANDATORY.
--- Renumbering: the file name AND the '121' in the promotion call and in the K-5 row at the end.
+-- Renumbering: the file name AND the '123' in the promotion call and in the K-5 row at the end.
 -- Tests: tests/b04-eng-reversal-postgres.mjs (receipt key b04_er_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)') IS NULL OR to_regprocedure('api._stock_pool_site(uuid,uuid,uuid,uuid)') IS NULL
        OR to_regprocedure('api._opening_posting_plan(uuid,uuid)') IS NULL OR to_regprocedure('iam._promote_grantable_action(text,text,text,text)') IS NULL
        OR to_regprocedure('api._adopt_request(text,uuid,uuid,text,bigint,text,text,uuid[],jsonb,text)') IS NULL THEN
-        RAISE EXCEPTION '121 requires 052, 112, 116, 118 and 119' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '123 requires 052, 112, 116, 118 and 119' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._reversible_stock_sources()') IS NOT NULL
        OR NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'inv.movement_reversal'::regclass AND conname = 'movement_reversal_unadmitted')
        OR NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='ReverseStockMovement' AND g.state='HELD' AND g.handler='reverse_stock_movement' AND g.handler_migration='070') THEN
-        RAISE EXCEPTION '121 expects ReverseStockMovement HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '123 expects ReverseStockMovement HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.reverse_stock_movement(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '961cb44350101288f78edf8f273114bd72985865c292f6884bda5233b8f6c3bd' THEN
-        RAISE EXCEPTION '121 base differs from the reviewed 088 body of api.reverse_stock_movement' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '123 base differs from the reviewed 088 body of api.reverse_stock_movement' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: the hold lifted, one producer, the definer under the live marker
@@ -156,7 +156,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 4. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('ReverseStockMovement', 'reverse_stock_movement', '070', '121');
+SELECT iam._promote_grantable_action('ReverseStockMovement', 'reverse_stock_movement', '070', '123');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReverseStockMovement','MANDATORY','{reverse_stock_movement}','121',
+    ('ReverseStockMovement','MANDATORY','{reverse_stock_movement}','123',
      'B04 E8 C-210 ReverseStockMovement r1 (Center H-21.4 E8): synthetic-only reversal of one stock movement and its journal through the 116 / 118 stock engine, from an adopted NONMONETARY request (052)');
