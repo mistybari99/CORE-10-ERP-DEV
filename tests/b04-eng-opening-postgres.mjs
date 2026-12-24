@@ -489,11 +489,12 @@ await test('EO-10',async(o,ok)=>{
         late1=refusal(()=>approve('boss',A,wq.q,key('f')));waited=await waiting();});
       o['waited_'+it]=[waited,await late1];}finally{await s1.end();}
     ok(o['waited_'+it][0]&&o['waited_'+it][1]==='23514:opening_stock_not_first'&&Number((await pool(BA,I[it])).q)===1,scope+': an uncommitted first movement makes the opening wait for the pool, then it is refused; the pool holds the other movement only');}
-  // the profile lock comes before the pool lock: while somebody holds the profile, the opening waits and holds no pool
+  // the profile lock comes before the pool lock: while somebody holds the profile, the opening waits and holds no pool (dill has one cost
+  // per site, so the engine's pool key carries the site)
   const dq=await ready([row(I.dill,'2','20')]),s2=session();let post,dw=false,held=null;
   const lockOf=k=>admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND granted AND objsubid=1 AND ((classid::bigint<<32)|objid::bigint)=hashtextextended(${k},0)`.then(r=>r[0].n);
   try{await s2.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'mdm.business_item_profile:'+A.T+':'+BA.id+':'+I.dill.id},0))`;
-      post=refusal(()=>approve('boss',A,dq.q,key('f')));dw=await waiting();held=await lockOf('inv.pool:'+A.T+':'+EA.E+':'+BA.id+':'+I.dill.id);});
+      post=refusal(()=>approve('boss',A,dq.q,key('f')));dw=await waiting();held=await lockOf('inv.pool:'+A.T+':'+EA.E+':'+BA.id+':'+I.dill.id+':'+SA.id);});
     o.profile_first=[dw,held,await post];}finally{await s2.end();}
   ok(dw&&held===0&&o.profile_first[2]==='OK','the opening waits on the profile lock without holding the pool lock, then posts');
 });
