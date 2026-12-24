@@ -22,13 +22,20 @@
 //          date, request against reversal, another original) is 23505 with nothing written; the same amount in another unit is another
 //          request; a conversion published in a transaction that was still open when the movement was written changes nothing for the retry.
 //   EP-09  a stock movement and its journal are one thing: a writer that calls the journal engine alone can neither reverse the journal of a
-//          movement nor post in its slot (23514); the movement itself can still be reversed; other journals are posted and reversed as before.
-//   EP-10  a movement dated by mistake into a later period holds the pool (HELD) until it is reversed; then today's movements run again and
-//          the pool is exact; a later movement that stands still holds it.
+//          movement nor post in its slot (23514), also with the stock engine's own session setting set by hand, under another effect kind or
+//          for another entity; the movement itself can still be reversed; other journals are posted and reversed as before.
+//   EP-10  a movement dated by mistake into a later period holds the pool (HELD) until it is reversed inside that period; then today's
+//          movements run again and the pool is exact; a later movement that stands still holds it; and an issue of this period reversed in
+//          the next one still holds it, so this period can never issue the same units twice and end below zero.
 //   EP-11  the end of a method version: a pool that holds units goes on with its own version; another version on it stays HELD; once empty it
-//          starts only on a version in force; a reversal into a pool that now holds units under another version is HELD.
+//          starts only on a version in force (not ended, and begun); a reversal into a pool that now holds units under another version is
+//          HELD; the reversal of an issue into an emptied pool brings the units back under their old version, and the pool goes on with it.
 //   EP-12  the clock stepped back (K-143 c): the new movement is timed one microsecond after the latest movement of the pool, also when that
 //          one is in another room, so the order of valuation never turns.
+//   EP-13  the setting belongs to one business and one item: two businesses with the same item and opposite settings are each valued by
+//          their own; a movement in one business does not hold the change in the other; a change of scope scheduled ahead counts from the
+//          first movement on (disclosed in 118).
+//   EP-14  ON, two issues of one site at the same time: the second waits on the site's pool lock, then finds the units gone (23514).
 // Fixture rows that no admitted writer can produce yet (legal entity, businesses, sites, locations, the method definition) are direct
 // synthetic rows, disclosed here (the b04-eng-stock shape); the engine is private and is called as the owner; the item profile goes through
 // C-311 after its in-test promotion (the 115 IP-15b precedent).
@@ -77,6 +84,10 @@ const EA=uuid();
 await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
   VALUES (${EA},${A.T},1,now(),now(),'Synthetic legal entity',NULL,'XTS','ACTIVE',${'le-'+EA.slice(0,8)},'XX',now()-interval '600 days')`;
 await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${uuid()},${A.T},'ENTITY',${EA},now()-interval '600 days')`;
+// a second legal entity of the tenant, with its own period: only EP-09 names it
+const EB=uuid();
+await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,registration_ref,base_currency,state,setup_key,jurisdiction_key,effective_from)
+  VALUES (${EB},${A.T},1,now(),now(),'Synthetic legal entity B',NULL,'XTS','ACTIVE',${'le-'+EB.slice(0,8)},'XX',now()-interval '600 days')`;
 const PROFILE=uuid();
 await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),${'b04ep-'+PROFILE.slice(0,8)},
   ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2025-01-01T00:00:00Z',
@@ -98,16 +109,17 @@ const occ=async(tx=admin)=>{const id=uuid();await tx`INSERT INTO ops.occurrence 
 const location=async SI=>{const L=uuid(),d=await decideFor(admin,A,P)('owner','CreateLocation'),O=await occ();
   await admin`INSERT INTO org.location (id,tenant_id,version,created_at,updated_at,site_id,location_code,kind,state,parent_location_id,effective_from,actor_id,authority_decision_id,occurrence_id)
     VALUES (${L},${A.T},1,now(),now(),${SI},${'L-'+L.slice(0,8)},'STORE','ACTIVE',NULL,now(),${P.owner},${d},${O})`;return L;};
-const BA=await business(),S1=await site(BA),S2=await site(BA),L1=await location(S1),L1b=await location(S1),L2=await location(S2);
+const BA=await business(),BB=await business(),S3=await site(BB),S4=await site(BB),L3=await location(S3),L4=await location(S4),S1=await site(BA),S2=await site(BA),L1=await location(S1),L1b=await location(S1),L2=await location(S2);
 const period=(s,e)=>admin`SELECT api._publish_synthetic_fiscal_period(${A.T}::uuid,${EA}::uuid,${s}::date,${e}::date) AS id`.then(r=>r[0].id);
 const account=(code,kind='ASSET')=>admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${EA}::uuid,${code},${kind},NULL::text) AS id`.then(r=>r[0].id);
 const N0=new Date(),first=k=>new Date(Date.UTC(N0.getUTCFullYear(),N0.getUTCMonth()+k,1)).toISOString().slice(0,10),last=k=>new Date(Date.UTC(N0.getUTCFullYear(),N0.getUTCMonth()+k+1,0)).toISOString().slice(0,10);
 await period(first(-1),last(0));await period(first(1),last(1));
+await admin`SELECT api._publish_synthetic_fiscal_period(${A.T}::uuid,${EB}::uuid,${first(0)}::date,${last(0)}::date)`;
 const INV=await account('1300'),INV9=await account('1399'),GRNI=await account('2100','LIABILITY'),COGS=await account('5000','EXPENSE');
 await A.grant('setter','RegisterItem');
 const KG=(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`)[0].id;
 const regItem=async name=>(await as('setter',tx=>tx`SELECT * FROM api.register_item(${S('setter')}, ${A.T}::uuid, ${tx.json({item_name:'Synthetic '+name,item_kind:'GOODS',base_uom_id:KG})}, ${key('i')})`))[0].item_id;
-const I={};for(const k of ['flour','sugar','tea','rice','bean','oil','salt','soap','ghee','milk','nuts','jam','corn'])I[k]=await regItem(k);
+const I={};for(const k of ['flour','sugar','tea','rice','bean','oil','salt','soap','ghee','milk','nuts','jam','corn','yam','pea','hay','wax','fig','oat'])I[k]=await regItem(k);
 const G=(await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'g','MASS',0) AS id`)[0].id;
 await A.grant('setter','PublishConversion');
 const conv=(tx,n,d,item)=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:G,to_uom_id:KG,numerator:n,denominator:d,rounding:'HALF_EVEN',
@@ -116,7 +128,7 @@ await as('setter',tx=>conv(tx,'1','1000'));
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
 await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
 await admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-  VALUES (${uuid()},${A.T},1,${A.vf},${A.vf},${A.m.setter},'SetBusinessItemProfile',${BA.scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
+  SELECT gen_random_uuid(),${A.T},1,${A.vf},${A.vf},${A.m.setter},'SetBusinessItemProfile',s,NULL,NULL,${A.vf},NULL,NULL,'ALLOW' FROM unnest(${[BA.scope,BB.scope]}::uuid[]) s`;
 const body=(item,rev,over={})=>({business_id:BA.id,item_id:item,expected_revision:rev,effective_from:new Date(Date.now()+300).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,
   can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,
   stock_uom_id:KG,purchase_uom_id:KG,sales_uom_id:KG,...over});
@@ -124,7 +136,11 @@ const setProfile=(q,conn)=>as('setter',tx=>tx`SELECT * FROM api.set_business_ite
 const stored=async item=>(await admin`SELECT revision::int r, state, stock_cost_per_site cps FROM mdm.business_item_profile WHERE business_id=${BA.id} AND item_id=${item} ORDER BY revision DESC LIMIT 1`)[0];
 await setProfile(body(I.flour,0));await setProfile(body(I.sugar,0,{stock_cost_per_site:true}));await setProfile(body(I.oil,0,{stock_cost_per_site:true}));
 await setProfile(body(I.salt,0,{stock_cost_per_site:true}));await setProfile(body(I.rice,0));await setProfile(body(I.bean,0));
-for(const k of ['ghee','milk','nuts','jam','corn'])await setProfile(body(I[k],0));
+for(const k of ['ghee','milk','nuts','jam','corn','yam','pea','hay','wax'])await setProfile(body(I[k],0));
+// the second business: hay ON (the first business has it OFF, on a later revision), wax; fig: ON scheduled 200 days ahead; oat: ON
+await setProfile(body(I.hay,1));await setProfile(body(I.hay,0,{business_id:BB.id,stock_cost_per_site:true}));await setProfile(body(I.wax,0,{business_id:BB.id}));
+await setProfile(body(I.fig,0));await setProfile(body(I.fig,1,{stock_cost_per_site:true,effective_from:new Date(Date.now()+200*86400000).toISOString()}));
+await setProfile(body(I.oat,0,{stock_cost_per_site:true}));
 const MREF=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -133,10 +149,15 @@ await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica
 const MEND=uuid(),setEnd=t=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM pol.registered_definition WHERE id=${MEND}`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
     VALUES (${MEND},${A.T},'method_version_ref','moving-average/0',${A.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',${t})`;});
+// a version that has not begun yet
+const MNEXT=uuid();
+await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+  await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+    VALUES (${MNEXT},${A.T},'method_version_ref','moving-average/2',${A.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},${new Date(Date.now()+30*86400000).toISOString()},NULL)`;});
 await sleep(1500);
 // the engine, called as the owner (it runs as c10_definer)
 const call=(req,original=null,tx=admin)=>occ(tx).then(o=>tx`SELECT api._post_stock_movement(${A.T}::uuid,${o}::uuid,'m1',${POLICY}::uuid,now(),${req===null?null:tx.json(req)}::jsonb,${original}::uuid) AS r`.then(r=>r[0].r));
-const rq=(dir,item,loc,qty,value,over={})=>({direction:dir,entity_id:EA,business_id:BA.id,location_id:loc,item_id:item,qty:String(qty),uom_id:KG,inventory_account_id:over.inv??INV,
+const rq=(dir,item,loc,qty,value,over={})=>({direction:dir,entity_id:EA,business_id:over.biz??BA.id,location_id:loc,item_id:item,qty:String(qty),uom_id:KG,inventory_account_id:over.inv??INV,
   offset_account_id:dir==='RECEIPT'?GRNI:COGS,method_version_ref:over.mref??MREF,...(dir==='RECEIPT'?{value:String(value)}:{})});
 const receive=(item,loc,qty,value,over,tx)=>call(rq('RECEIPT',item,loc,qty,value,over),null,tx);
 const issue=(item,loc,qty,over,tx)=>call(rq('ISSUE',item,loc,qty,null,over),null,tx);
@@ -237,12 +258,13 @@ await test('EP-07',async(o,ok)=>{
   const w2=session();let moved,release;const gate=new Promise(r=>{release=r;});
   const hold=H.as('setter',async tx=>{await tx`SELECT * FROM api.set_business_item_profile(${S('setter')}, ${A.T}::uuid, ${tx.json(body(I.bean,1,{stock_cost_per_site:true}))}, ${key('p')})`;await gate;});
   try{
-    await until(async()=>(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND granted AND mode='ExclusiveLock'`)[0].n>0,3000);
+    o.change_holds_lock=await until(async()=>(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND granted AND mode='ExclusiveLock' AND objsubid=1
+      AND ((classid::bigint<<32)|objid::bigint)=hashtextextended(${'mdm.business_item_profile:'+A.T+':'+BA.id+':'+I.bean},0)`)[0].n===1);
     moved=receive(I.bean,L1,'100','5000',undefined,w2).then(()=>'OK',e=>fmt(e));
     o.movement_waited=await until(async()=>await waiters()===1);
   }finally{release();}
   await hold;o.movement=await moved;await w2.end();
-  ok(o.movement_waited,'while the change is uncommitted the first movement waits on the profile lock');
+  ok(o.change_holds_lock&&o.movement_waited,'while the change is uncommitted the first movement waits on the profile lock');
   await sleep(600);await receive(I.bean,L2,'100','7000');const x=await issue(I.bean,L1,'50');o.issue_after=x.value;
   ok(o.movement==='OK'&&(await stored(I.bean)).cps===true&&Number(x.value)===2500,'then it posts under the new scope: per site (an issue of 50 at site 1 is 2500, not 3000)');
 });
@@ -288,9 +310,19 @@ await test('EP-09',async(o,ok)=>{
   ok(alone.out==='23514:journal_reversal_of_stock_movement'&&empty(alone.changed),'the journal of a movement cannot be reversed alone: 23514, nothing written');
   const inSlot=await nw(()=>jr(O1,'inv.movement:m1',pair));o.post_in_slot=inSlot.out;ok(inSlot.out==='23514:journal_slot_of_stock_movement'&&empty(inSlot.changed),'nor can a writer post in the slot of a movement');
   const rvSlot=await nw(()=>jr(O1,'inv.movement:m1',null,m.journal_id));o.reverse_in_slot=rvSlot.out;ok(rvSlot.out==='23514:journal_slot_of_stock_movement'&&empty(rvSlot.changed),'nor reverse it from such a slot');
-  o.flag=(await admin`SELECT coalesce(current_setting('c10.e2_stock_engine',true),'') f`)[0].f;
-  const after=await refusal(()=>admin.begin(async tx=>{const oc=await occ(tx);await receive(I.nuts,L1,'1','10',undefined,tx);await tx`SELECT api._post_native_journal(${A.T}::uuid,${EA}::uuid,${oc}::uuid,'FIN_JOURNAL','x',${POLICY}::uuid,now(),NULL::jsonb,${m.journal_id}::uuid)`;}));o.after_a_movement=after;
-  ok(o.flag===''&&after==='23514:journal_reversal_of_stock_movement','also right after a stock movement in the same transaction: the engine\'s right does not stay on');
+  const after=await refusal(()=>admin.begin(async tx=>{const oc=await occ(tx);const y=await receive(I.nuts,L1,'1','10',undefined,tx);const f=()=>tx`SELECT coalesce(current_setting('c10.e2_stock_engine',true),'') f`.then(r=>r[0].f);
+    o.flag=[await f()];await call(null,y.movement_id,tx);o.flag.push(await f());await tx`SELECT api._post_native_journal(${A.T}::uuid,${EA}::uuid,${oc}::uuid,'FIN_JOURNAL','x',${POLICY}::uuid,now(),NULL::jsonb,${m.journal_id}::uuid)`;}));o.after_a_movement=after;
+  ok(o.flag.join('|')==='|'&&after==='23514:journal_reversal_of_stock_movement','also right after a stock movement and a reversal in the same transaction: the engine\'s session setting does not stay on');
+  // the engine's session setting, set by hand, opens nothing; nor does another effect kind or another entity on the movement's own occurrence
+  const [mo]=await admin`SELECT occurrence_id oc FROM inv.movement WHERE id=${m.movement_id}`;
+  const forged=(oc,kind,ent,slot,lines,original=null)=>nw(()=>admin.begin(async tx=>{await tx`SELECT set_config('c10.e2_stock_engine','1',true)`;
+    await tx`SELECT api._post_native_journal(${A.T}::uuid,${ent}::uuid,${oc}::uuid,${kind},${slot},${POLICY}::uuid,now(),${lines===null?null:tx.json(lines)}::jsonb,${original}::uuid)`;}));
+  const SLOT='23514:journal_slot_of_stock_movement',f={alone:await forged(O1,'FIN_JOURNAL',EA,'books-only',null,m.journal_id),free_slot:await forged(O1,'FIN_JOURNAL',EA,'inv.movement:m1',pair),
+    reversal_free_slot:await forged(O1,'FIN_JOURNAL',EA,'inv.movement:m1',null,m.journal_id),other_kind:await forged(mo.oc,'OTHER',EA,'inv.movement:m1',pair),
+    other_entity:await forged(mo.oc,'FIN_JOURNAL',EB,'inv.movement:m1',pair),own_slot:await forged(mo.oc,'FIN_JOURNAL',EA,'inv.movement:m1',null,m.journal_id)};
+  o.forged=Object.fromEntries(Object.entries(f).map(([k,v])=>[k,v.out]));
+  ok(f.alone.out==='23514:journal_reversal_of_stock_movement'&&[f.free_slot,f.reversal_free_slot,f.other_kind,f.other_entity].every(x=>x.out===SLOT)&&f.own_slot.out==='23505:journal_effect_slot_conflict'
+    &&Object.values(f).every(x=>empty(x.changed)),'with the engine\'s session setting set by hand, all of it is still refused, nothing written');
   const back=await call(null,m.movement_id),z=await held(I.nuts);o.stock_reversal=back.value;ok(Number(back.value)===100&&z.q===0&&z.v===0,'the movement itself is reversed with its journal: 0 units worth 0');
   const O2=await occ(),j=await jr(O2,'plain',pair),O3=await occ(),rj=await nw(()=>jr(O3,'plain-back',null,j));o.plain=rj.changed;
   ok(rj.changed['fin.journal']===1&&rj.changed['fin.journal_line']===2,'a journal that is no stock movement is posted and reversed as before');
@@ -307,6 +339,14 @@ await test('EP-10',async(o,ok)=>{
   const held1=await nw(()=>issue(I.jam,L1,'4'));o.held=held1.out;ok(held1.out===BACK&&!held1.changed['inv.movement'],'while it stands, today\'s issue is HELD');
   const rv=await at(await occ(),'m1',next,null,{original:wrong.movement_id});ok(Number(rv.value)===90,'the mistaken receipt is reversed, dated like it');
   const x=await issue(I.jam,L1,'4'),p=await held(I.jam);o.after=[x.value,p];ok(Number(x.value)===40&&p.q===6&&p.v===60,'after the reversal today\'s issue runs, at the true cost: 4 worth 40, 6 worth 60 left');
+  // an issue of this period, reversed in the next one: this period ends without the units, so it may not issue them again
+  await receive(I.yam,L1,'10','100');const i1=await issue(I.yam,L1,'10');await at(await occ(),'m1',next,null,{original:i1.movement_id});
+  const twice=await nw(()=>issue(I.yam,L1,'10')),more=await nw(()=>receive(I.yam,L1,'1','10'));o.across=[twice.out,more.out];
+  ok(twice.out===BACK&&more.out===BACK&&!twice.changed['inv.movement']&&!more.changed['inv.movement'],'an issue reversed in the next period still holds this one: a second issue of the same units is HELD');
+  const [e]=await admin`SELECT sum(CASE WHEN m.to_account_id IS NOT NULL THEN m.qty ELSE -m.qty END)::float8 q, sum(CASE WHEN m.to_account_id IS NOT NULL THEN c.base_value ELSE -c.base_value END)::float8 v
+    FROM inv.movement m JOIN inv.stock_account a ON a.id=coalesce(m.to_account_id,m.from_account_id) JOIN fin.cost_layer c ON c.movement_id=m.id WHERE a.item_id=${I.yam} AND m.occurred_at<${first(1)+'T00:00:00Z'}::timestamptz`;o.period_end=e;
+  ok(e.q===0&&e.v===0,'this period ends at 0 units worth 0');
+  const n1=await dated(I.yam,'ISSUE','10',null,next);ok(Number(n1.value)===100,'the units are issued in the period that has them: 100');
   await dated(I.jam,'RECEIPT','1','10',next);const h2=await nw(()=>issue(I.jam,L1,'1'));o.standing=h2.out;ok(h2.out===BACK,'a later movement that stands still holds the earlier period');
 });
 
@@ -323,6 +363,10 @@ await test('EP-11',async(o,ok)=>{
   const s=await receive(I.corn,L1,'2','50');ok(Number(s.value)===50,'it starts again on the version in force');
   const x=await issue(I.corn,L1,'1');o.new_average=x.value;ok(Number(x.value)===25,'and values its units alone: 1 of 2 worth 50 is 25');
   const rv=await nw(()=>call(null,i1.movement_id));o.reversal_across=rv.out;ok(rv.out===CHANGE&&!rv.changed['inv.movement'],'a reversal of a movement of the old version into it: HELD');
+  const early=await nw(()=>receive(I.pea,L1,'1','10',{mref:MNEXT}));o.not_begun=early.out;ok(early.out===OUT&&!early.changed['inv.movement'],'a version that has not begun: 23514');
+  await setEnd(null);await receive(I.pea,L1,'10','100',old);const e1=await issue(I.pea,L1,'10',old);await setEnd(new Date(Date.now()-500).toISOString());
+  await call(null,e1.movement_id);const g1=await receive(I.pea,L1,'1','10',old),g2=await nw(()=>receive(I.pea,L1,'1','10'));o.brought_back=[g1.value,g2.out];
+  ok(Number(g1.value)===10&&g2.out===CHANGE,'a reversed issue brings the units back under their old version: the pool goes on with it, the version in force waits until it is empty');
   o.kept=(await admin`SELECT count(*)::int n FROM inv.movement WHERE id=${r0.movement_id}`)[0].n;ok(o.kept===1,'nothing of the old version is changed');
 });
 
@@ -340,6 +384,32 @@ await test('EP-12',async(o,ok)=>{
     o.steps=(await tx`SELECT array_agg((extract(epoch FROM m.created_at-l.created_at)*1000000)::int ORDER BY m.created_at) d FROM inv.movement m, inv.movement l WHERE l.id=${l.id} AND m.id IN (${x.movement_id},${y.movement_id})`)[0].d;
     throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   ok(JSON.stringify(o.steps)==='[1,2]','the next two movements, in another room, are timed 1 and 2 microseconds after it');
+});
+
+// ======================================================================== one business, one item
+await test('EP-13',async(o,ok)=>{
+  const b={biz:BB.id};
+  await receive(I.hay,L1,'100','5000');await receive(I.hay,L2,'100','7000');await receive(I.hay,L3,'100','5000',b);await receive(I.hay,L4,'100','7000',b);
+  const x=await issue(I.hay,L1,'50'),y=await issue(I.hay,L3,'50',b);o.issues=[x.value,y.value];
+  ok(Number(x.value)===3000&&Number(y.value)===2500,'the same item, OFF in one business (3000) and ON in the other (2500)');
+  await receive(I.wax,L3,'10','100',b);const c=await setProfile(body(I.wax,1,{stock_cost_per_site:true}));o.free=(await stored(I.wax)).cps;
+  ok(c.revision==='2'&&o.free===true,'a movement in the other business does not hold the change here');
+  const h=await nw(()=>setProfile(body(I.wax,1,{business_id:BB.id,stock_cost_per_site:true})));o.held=h.out;ok(h.out===HELDCHANGE&&empty(h.changed),'and holds it there');
+  await receive(I.fig,L1,'100','5000');await receive(I.fig,L2,'100','7000');const z=await issue(I.fig,L1,'50');o.scheduled=z.value;
+  ok(Number(z.value)===2500,'ON scheduled 200 days ahead before the first movement: per site from the first movement on');
+});
+
+// ======================================================================== two issues of one site at the same time
+await test('EP-14',async(o,ok)=>{
+  await receive(I.oat,L1,'10','100');const s1=session(),s2=session();let second;
+  try{
+    await s1.begin(async tx=>{await issue(I.oat,L1,'8',undefined,tx);
+      second=issue(I.oat,L1,'8',undefined,s2).then(()=>'OK',e=>fmt(e));
+      o.second_waited=await until(async()=>await waiters()===1);});
+    o.second=await second;
+  }finally{await s1.end();await s2.end();}
+  const p=await held(I.oat,S1);o.pool=p;ok(o.second_waited&&o.second==='23514:stock_negative_not_allowed','ON: the second issue waits on the pool lock of the site, then finds 2 left');
+  ok(p.q===2&&p.v===20,'2 worth 20 stay');
 });
 
 await finish('b04_ep_postgres');
