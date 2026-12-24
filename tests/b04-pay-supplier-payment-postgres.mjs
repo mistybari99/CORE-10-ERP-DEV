@@ -78,6 +78,12 @@ const R={
 };
 const OPENED=['pur.invoice_match','pur.invoice_match_line','pur.invoice_receipt_allocation','fin.open_item'];
 const HELD4=['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line'];
+// orders and receipts are opened by the goods receipt stack (E4) for its own two commands; this suite runs before and after it, and still writes its
+// order and receipt fixtures directly: with triggers off (the producer guard), every constraint of the tables stays in force
+const E4=(await admin`SELECT to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NOT NULL x`)[0].x;
+const direct=f=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;return f(tx);});
+const receiptLine=(tx,row)=>tx`INSERT INTO pur.receipt_line ${tx(E4?row:(({base_qty,...r})=>r)(row))}`;
+const perUnit=u=>({[U.g]:0.001,[U.sack]:50,[U.bag]:25,[U.tin]:4})[u]??1;   // base units in one received unit, as the conversions published below
 const SIG='api._post_supplier_invoice_match(uuid,uuid,uuid,timestamptz,jsonb,jsonb)';
 const iso=d=>d.toISOString().slice(0,10);
 const TODAY=iso(new Date()),DUE=iso(new Date(Date.now()+30*86_400_000));
@@ -254,7 +260,7 @@ const party=async(who,X,name)=>(await as(who,tx=>tx`SELECT * FROM api.register_p
 const MILLS=await party('setter',A,'Synthetic Mills'),TRADERS=await party('setter',A,'Synthetic Traders'),SUPB=await party('other',B,'Synthetic Mills');
 // C-311 SetBusinessItemProfile, promoted in this throwaway database only (the 116 suite precedent), granted at each business scope
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'118')`;
+await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${NUM115},'999')`;
 const scopeOf=async(T,b)=>(await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${T} AND scope_kind='BUSINESS' AND business_id=${b}`)[0].id;
 const grantProfile=async(X,who,b)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
   VALUES (${uuid()},${X.T},1,${X.vf},${X.vf},${X.m[who]},'SetBusinessItemProfile',${await scopeOf(X.T,b)},NULL,NULL,${X.vf},NULL,NULL,'ALLOW')`;
@@ -292,23 +298,23 @@ await test('PSP-03b',async(o,ok)=>{
   o.stubs=stubs;
 });
 // ======================================================================== SIMULATED ADMISSION of orders and receipts (this throwaway database only)
-for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${t.split('.')[1]}_unadmitted`);
 let nOrder=0;
-const order=async({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',lines})=>{const id=uuid(),ids=[];let n=0;
-  await admin`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
+const order=({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',lines})=>direct(async tx=>{const id=uuid(),ids=[];let n=0;
+  await tx`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
     VALUES (${id},${X.T},1,now(),now(),${supplier},${entity},${'PO-PIP-'+(++nOrder)},${currency},'1000000000',${state})`;
   for(const l of lines){const lid=uuid();ids.push(lid);
-    await admin`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
+    await tx`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
       VALUES (${lid},${X.T},1,now(),now(),${id},${++n},${l.item},'Synthetic order line',${l.qty},${l.uom},${l.price})`;}
-  return {id,lines:ids,spec:lines,supplier,entity,currency,X};};
+  return {id,lines:ids,spec:lines,supplier,entity,currency,X};});
 // a receipt: evidence and lines (direct rows), and unless posted:false the receipt writer's stock side through the real 116 engine
 const receive=async(po,{lines,posted=true,X=po.X}={})=>{const id=uuid(),ids=[];let n=0;
   const ev=await seedEvidence(X.T,X.R,X.vf,{key:'grn-'+id.slice(0,8),body:JSON.stringify({synthetic_goods_receipt:id})});const O=await occ(X.T);
-  await admin`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
-    VALUES (${id},${X.T},1,clock_timestamp(),clock_timestamp(),${po.id},${O},clock_timestamp(),${ev.artifact},'RECORDED')`;
+  await direct(tx=>tx`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
+    VALUES (${id},${X.T},1,clock_timestamp(),clock_timestamp(),${po.id},${O},clock_timestamp(),${ev.artifact},'RECORDED')`);
   for(const l of lines){const lid=uuid();ids.push(lid);
-    await admin`INSERT INTO pur.receipt_line (id,tenant_id,parent_id,line_no,po_line_id,qty_received,uom_id,lot_code,inspection_ref,location_id,condition)
-      VALUES (${lid},${X.T},${id},${++n},${po.lines[l.line??0]},${l.qty},${l.uom},NULL,NULL,${l.loc??MAIN.loc},'ACCEPTED')`;}
+    const base_qty=String(Number(l.qty)*perUnit(l.uom));
+    await direct(tx=>receiptLine(tx,{id:lid,tenant_id:X.T,parent_id:id,line_no:++n,po_line_id:po.lines[l.line??0],qty_received:l.qty,uom_id:l.uom,location_id:l.loc??MAIN.loc,condition:'ACCEPTED',base_qty}));}
   const r={id,lines:ids,spec:lines,occ:O,po,moves:[]};
   if(posted)for(let i=0;i<lines.length;i++)r.moves.push(await stock(r,i));
   return r;};
