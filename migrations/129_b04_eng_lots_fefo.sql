@@ -40,13 +40,13 @@ DO $check$ BEGIN
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._goods_receipt_request(jsonb)'::regprocedure)
         IS DISTINCT FROM 'a6ad50b70d7fcf140b22340be66492bc2fad55e6077ba5eb50c71ac17ab893a3'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._goods_receipt_plan(uuid,jsonb,timestamptz)'::regprocedure)
-        IS DISTINCT FROM '486d38b68e559fbdf1ffa86c811307098dace906263dc7138c011f52867a5093'
+        IS DISTINCT FROM 'e3b0d9af22849eaee6ef6eb397052d4c173d263906f41faf8950fe69fb4a7bbf'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.record_receipt_evidence(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM 'f87393217ca74d82ac93864ce155307108eab528b6b00d7ae0cecf8ca5de457c'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._issue_stock_request(jsonb)'::regprocedure)
         IS DISTINCT FROM 'd4e03e0fcda79c33ab79af75af8ebfb7d5cfbeb9e62fddfd5c02f6eb124e51e0'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.issue_stock(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM '92b566588cd054d0e2edcf920f97ecf6454943c46be32f6860e0fec7d551c5ea'
+        IS DISTINCT FROM '2d63e01ccfbf40f139339a18801c12265746dade43e3abcf3fa40a3a4d689617'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._disposition_request(jsonb)'::regprocedure)
         IS DISTINCT FROM 'cdae2170cea38e63e25771cd1a6e1b00de5a2f38a5b5eab60eab1d85018665a1'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._disposition_plan(uuid,jsonb,timestamptz)'::regprocedure)
@@ -823,11 +823,16 @@ BEGIN
         inv_a := api._account_role_at(p_tenant, o.entity_id, si.business_id, 'INVENTORY', act);
         grni_a := api._account_role_at(p_tenant, o.entity_id, si.business_id, 'GOODS_RECEIVED_NOT_INVOICED', act);
     END IF;
+    -- what came in before is known by its stock movements; where they cannot be seen (written under another isolation context) the order cannot be judged
+    IF EXISTS (SELECT FROM pur.receipt_evidence re JOIN pur.receipt_line rl ON rl.tenant_id = p_tenant AND rl.parent_id = re.id AND rl.condition = 'ACCEPTED'
+                WHERE re.tenant_id = p_tenant AND re.po_id = pid
+                  AND NOT EXISTS (SELECT FROM inv.movement m WHERE m.tenant_id = p_tenant AND m.occurrence_id = re.occurrence_id AND m.movement_slot = 'pur.receipt_line:' || rl.line_no)) THEN
+        RAISE EXCEPTION 'HELD: RECEIPT_LEDGER_HELD: an earlier receipt of this order has no stock movement that can be read here; re-entry the isolation context it was written in' USING ERRCODE='55000'; END IF;
     SELECT jsonb_object_agg(z.po_line_id, to_jsonb(z)) INTO prog FROM api._order_progress(p_tenant, pid) z;
     FOR l IN SELECT z FROM jsonb_array_elements(q->'receipt_lines') WITH ORDINALITY t(z, ord) ORDER BY ord LOOP
         n := n + 1;
         IF NOT prog ? (l->>'po_line_id') THEN RAISE EXCEPTION 'receipt_po_line_unknown' USING ERRCODE='23503', DETAIL=n::text; END IF;
-        SELECT * INTO pl FROM jsonb_to_record(prog->(l->>'po_line_id')) AS z(item_id uuid, uom_id uuid, base_uom_id uuid, unit_price numeric);
+        SELECT * INTO pl FROM jsonb_to_record(prog->(l->>'po_line_id')) AS z(item_id uuid, uom_id uuid, base_uom_id uuid, unit_price numeric, num numeric, den numeric);
         IF NOT EXISTS (SELECT FROM org.location lo WHERE lo.tenant_id = p_tenant AND lo.id = (l->>'location_id')::uuid AND lo.site_id = si.id
                          AND lo.state = 'ACTIVE' AND lo.effective_from <= act) THEN
             RAISE EXCEPTION 'receipt_location_unknown' USING ERRCODE='23503', DETAIL=n::text; END IF;
@@ -847,6 +852,7 @@ BEGIN
             SELECT z.state, z.can_buy, z.can_stock INTO pr FROM mdm.business_item_profile z WHERE z.tenant_id = p_tenant AND z.business_id = si.business_id
                AND z.item_id = pl.item_id AND z.effective_from <= act ORDER BY z.effective_from DESC, z.revision DESC LIMIT 1;
             IF NOT FOUND OR pr.state <> 'ACTIVE' OR NOT pr.can_buy THEN RAISE EXCEPTION 'receipt_item_not_bought_here' USING ERRCODE='23514', DETAIL=n::text; END IF;
+            PERFORM api._item_profile_at(p_tenant, si.business_id, pl.item_id, p_at);   -- set aside since that day: refused by name (ITEM_PROFILE_SUSPENDED)
             IF NOT pr.can_stock THEN
                 RAISE EXCEPTION 'HELD: RECEIPT_NOT_STOCK_HELD: this business does not keep the item as stock; goods received as equipment or expense need their own rule; re-entry the asset receipt card'
                     USING ERRCODE='55000', DETAIL=n::text; END IF;
@@ -867,6 +873,10 @@ BEGIN
             -- the order's price is per order unit; its factor is read as the received unit's (same day, same known rows), so equal units give quantity x price
             SELECT * INTO pc FROM api._unit_to_base(p_tenant, pl.item_id, pl.uom_id, pl.base_uom_id, act, p_at);
             IF NOT FOUND THEN RAISE EXCEPTION 'receipt_unit_without_conversion' USING ERRCODE='23514', DETAIL=n::text; END IF;
+            -- the price was agreed for the order unit as it was on the day of the order (a line that had no factor then is above the order, see below)
+            IF pc.num * pl.den <> pc.den * pl.num THEN
+                RAISE EXCEPTION 'HELD: RECEIPT_ORDER_UNIT_HELD: the unit of the order holds another quantity on the day of the receipt than when the order was given, so its price no longer says what these goods cost; re-entry a new order in the present unit'
+                    USING ERRCODE='55000', DETAIL=n::text; END IF;
             x := base * pl.unit_price * pc.den * E8;
             IF mod(x, pc.num) <> 0 THEN
                 RAISE EXCEPTION 'HELD: RECEIPT_ROUNDING_HELD: the value of a received line is not exact at 8 places; re-entry the approved rounding rule and its account (K-141)'
@@ -1101,6 +1111,7 @@ BEGIN
             pt := api._issue_lot_split(p_tenant, ent, biz, (ln->>'item_id')::uuid, loc, (b->>'base_qty')::numeric, (ln->>'lot_id')::uuid, act);
             SELECT * INTO bs FROM api._stock_pool_basis(p_tenant, ent, biz, (ln->>'item_id')::uuid, sit);
             IF bs.inventory_account_id IS NULL THEN RAISE EXCEPTION 'stock_negative_not_allowed' USING ERRCODE='23514'; END IF;   -- nothing ever came in
+            PERFORM api._item_profile_at(p_tenant, biz, (ln->>'item_id')::uuid, at);   -- set aside since that day: refused by name; the engine asks for the day itself
             k := 0; lots := '[]'::jsonb;
             FOR lt IN SELECT x FROM jsonb_array_elements(pt) WITH ORDINALITY t(x, o) ORDER BY o LOOP
                 k := k + 1;
