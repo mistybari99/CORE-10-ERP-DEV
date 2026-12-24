@@ -23,7 +23,8 @@
 --   * A shortage or an excess reaches the ledger only through api._post_cash_count_difference, only after CLOSED, once per shift, approved by a
 --     person other than the custodian: shortage Dr over/short / Cr cash, excess Dr cash / Cr over/short, at the shift's own business and
 --     site, dated at the count.
---   * A handover moves custody, not money: both ends stay in the site's cash account, so it has no journal.
+--   * A handover moves custody, not money: it is between two drawers, or a drawer and a safe, of one site. Both ends stay in the site's cash
+--     account, so it has no journal. No drawer gives more than it held at that moment and ever after, by the dates of its records.
 -- Decisions beyond the ruling (G-15.1), for control to confirm: a fourth event kind DIFFERENCE keeps who approved the posting and makes it one
 --   per shift; a RELEASE is also refused to the custodian; cash_ledger_account_id on the shift (all shifts of a site use one cash account, and that
 --   account is never a bank's or a supplier advance); to_cash_shift_id beside the ruled cash_shift_id, because a handover between two drawers
@@ -32,7 +33,10 @@
 --   end, between two sites, with several evidence documents or for a diversion case; a custodian who is a worker without a login (hr.worker).
 -- For the caller: p_actor is the person the command authenticated; the engine compares persons but proves no authority. The cash and
 --   over/short accounts come from the caller (CASH_OVER_SHORT: fin.account_role_assignment, K-149 (1), lane L1; no role names the cash
---   account yet). Nothing ties a shift's opening float to the previous closing count.
+--   account yet). Each writer answers for its own effects on an occurrence; one occurrence per action is the command's part.
+-- For control, the engine does what the ruling says and no more: the person who counted a drawer may also approve its difference, if it is not
+--   the custodian; the receiver of a handover does not confirm it; a safe has no balance of its own; nothing ties a shift's opening float to the
+--   previous closing count; a difference counted in a period that is closed since cannot be posted.
 -- Still HELD here, on purpose: ManageCashShift, RecordCashHandover, RecordCashTender and ResolveDiversion stay their stubs, K-1 HELD, no K-5
 --   row; the evidence pair CASH_COUNT_SHEET (K-146 (2): until it lands an artifact only has to exist); customer cash (B05).
 
@@ -106,6 +110,7 @@ ALTER TABLE pay.cash_custody DROP CONSTRAINT cash_custody_unadmitted,
     ADD CONSTRAINT cash_custody_recorded CHECK (state = 'RECORDED' AND amount > 0),
     ADD CONSTRAINT cash_custody_two_parties CHECK ((from_custodian_ref_kind, from_custodian_ref) <> (to_custodian_ref_kind, to_custodian_ref)),
     ADD CONSTRAINT cash_custody_of_a_shift CHECK (num_nonnulls(cash_shift_id, to_cash_shift_id) >= 1 AND cash_shift_id <> to_cash_shift_id),
+    ADD CONSTRAINT cash_custody_person_has_shift CHECK ((from_custodian_ref_kind <> 'iam.principal' OR cash_shift_id IS NOT NULL) AND (to_custodian_ref_kind <> 'iam.principal' OR to_cash_shift_id IS NOT NULL)),
     ADD CONSTRAINT cash_custody_cash_shift_id_fkey FOREIGN KEY (tenant_id, cash_shift_id) REFERENCES pay.cash_shift(tenant_id, id) ON DELETE RESTRICT,
     ADD CONSTRAINT cash_custody_to_cash_shift_id_fkey FOREIGN KEY (tenant_id, to_cash_shift_id) REFERENCES pay.cash_shift(tenant_id, id) ON DELETE RESTRICT,
     ADD CONSTRAINT cash_custody_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES iam.principal(id) ON DELETE RESTRICT;
@@ -243,6 +248,19 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      WHERE s.tenant_id = p_tenant AND s.id = p_shift
 $$;
 
+-- the least the drawer ever holds from a moment on, by the dates of its own records: what may still leave it dated then
+CREATE FUNCTION api._cash_shift_lowest(p_tenant uuid, p_shift uuid, p_from timestamptz) RETURNS numeric
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    WITH m AS (SELECT v.at, sum(v.moved) AS moved FROM (
+                   SELECT t.actual_at AS at, CASE t.direction WHEN 'INFLOW' THEN t.amount ELSE -t.amount END AS moved FROM pay.tender t WHERE t.tenant_id = p_tenant AND t.cash_shift_id = p_shift
+                   UNION ALL SELECT g.actual_at, -g.amount FROM pay.cash_custody g WHERE g.tenant_id = p_tenant AND g.cash_shift_id = p_shift
+                   UNION ALL SELECT g.actual_at, g.amount FROM pay.cash_custody g WHERE g.tenant_id = p_tenant AND g.to_cash_shift_id = p_shift) v GROUP BY v.at)
+    SELECT s.opening_amount + (SELECT min(b.balance) FROM (
+               SELECT coalesce(sum(m.moved), 0) AS balance FROM m WHERE m.at <= p_from
+               UNION ALL SELECT (SELECT sum(n.moved) FROM m n WHERE n.at <= m.at) FROM m WHERE m.at > p_from) b)
+      FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = p_shift
+$$;
+
 -- the start of every writer and of the read: READ COMMITTED, a live marker, an ACTIVE tenant; it sets the tenant context
 CREATE FUNCTION api._w4_enter(p_tenant uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
@@ -266,7 +284,8 @@ $$;
 
 -- ---------------------------------------------------------------- 3. OPEN, CLOSE, HOLD and RELEASE
 -- p_basis: OPEN {cash_ledger_account_id}; CLOSE {} or {difference_limit} (the setting's value in force; absent = the setting is empty);
---   HOLD {}; RELEASE {} or {cash_shift_id}, needed only when the custodian has two HELD shifts at the site (a HELD close and a new shift on HOLD).
+--   HOLD {}; RELEASE {} or {cash_shift_id}: a HELD close is accepted only by naming its shift, so nobody accepts a difference by mistake.
+--   The limit is a setting, not the caller's words: a retry after the setting changed still gets the stored answer.
 -- Result: {cash_shift_id, event_id (null for OPEN), action, state, opening, counted, expected, difference, payload_hash, replayed}.
 -- Refusals, in this order: 23514 cash_shift_post_invalid (arguments, basis), 23514 cash_shift_request_invalid; under the occurrence lock the
 --   stored result, or 23505 cash_shift_effect_conflict; 23514 cash_shift_in_future, 23503 cash_shift_actor_unknown,
@@ -290,8 +309,8 @@ BEGIN
        OR (act = 'CLOSE' AND b ? 'difference_limit' AND api._w4_field_fault(b, 'difference_limit', 'count') IS NOT NULL)
        OR (act = 'RELEASE' AND b ? 'cash_shift_id' AND api._w3_field_fault(b, 'cash_shift_id', 'uuid') IS NOT NULL) THEN
         RAISE EXCEPTION 'cash_shift_post_invalid' USING ERRCODE='23514', DETAIL='basis'; END IF;
-    digest := api._payload_hash(jsonb_build_object('request', q, 'actor_id', p_actor, 'basis', CASE WHEN b ? 'difference_limit' THEN jsonb_build_object('difference_limit', trim_scale((b->>'difference_limit')::numeric)::text)
-                ELSE (SELECT coalesce(jsonb_object_agg(e.key, lower(e.value)), '{}'::jsonb) FROM jsonb_each_text(b) e) END));
+    digest := api._payload_hash(jsonb_build_object('request', q, 'actor_id', p_actor, 'basis',
+                (SELECT coalesce(jsonb_object_agg(e.key, lower(e.value)), '{}'::jsonb) FROM jsonb_each_text(b - 'difference_limit') e)));
     acted_at := (q->>'actual_at')::timestamptz; cnt := (q->>'counted_amount')::numeric;
     PERFORM api._w4_enter(p_tenant);
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.payment_post:'||p_tenant::text||':'||p_occurrence::text, 0));
@@ -355,8 +374,8 @@ BEGIN
            AND CASE WHEN act = 'RELEASE' THEN api._cash_shift_position(p_tenant, s.id)->>'state' = 'HELD' AND s.id = coalesce((b->>'cash_shift_id')::uuid, s.id)
                     ELSE NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE') END;
         IF ids IS NULL THEN RAISE EXCEPTION 'cash_shift_none' USING ERRCODE='23503'; END IF;
-        IF cardinality(ids) > 1 THEN RAISE EXCEPTION 'cash_shift_ambiguous' USING ERRCODE='23514'; END IF;
         sid := ids[1]; pos := api._cash_shift_position(p_tenant, sid);
+        IF cardinality(ids) > 1 OR (act = 'RELEASE' AND jsonb_typeof(pos->'close') = 'object' AND NOT b ? 'cash_shift_id') THEN RAISE EXCEPTION 'cash_shift_ambiguous' USING ERRCODE='23514'; END IF;
         IF act <> 'RELEASE' AND pos->>'state' <> 'OPEN' THEN RAISE EXCEPTION 'cash_shift_state' USING ERRCODE='23514', DETAIL=pos->>'state'; END IF;
         IF pos->>'currency' <> q->>'currency' THEN RAISE EXCEPTION 'cash_shift_currency_mismatch' USING ERRCODE='23514'; END IF;
         IF acted_at < (pos->>'last_at')::timestamptz THEN RAISE EXCEPTION 'cash_shift_before_last_event' USING ERRCODE='23514'; END IF;
@@ -427,15 +446,15 @@ BEGIN
             RAISE EXCEPTION 'HELD: CASH_HANDOVER_SEVERAL_SHIFTS_HELD: this person has an active shift at more than one site, and C-052 names no site; re-entry a site on the request' USING ERRCODE='55000'; END IF;
         shifts[i] := r.shift_id; sites[i] := r.site_id;
     END LOOP;
-    IF num_nonnulls(shifts[1], shifts[2]) = 0 THEN
-        RAISE EXCEPTION 'HELD: CASH_HANDOVER_WITHOUT_SHIFT_HELD: neither end has an active cash shift, so nothing shows that the cash is there; re-entry a rule for cash outside a drawer (safe, courier)' USING ERRCODE='55000'; END IF;
+    IF (kinds[1] = 'iam.principal' AND shifts[1] IS NULL) OR (kinds[2] = 'iam.principal' AND shifts[2] IS NULL) OR num_nonnulls(shifts[1], shifts[2]) = 0 THEN
+        RAISE EXCEPTION 'HELD: CASH_HANDOVER_WITHOUT_SHIFT_HELD: cash is handed over between two drawers, or a drawer and a safe; what a person without an active shift holds is on no count and at no site; re-entry a rule for cash outside a drawer (courier, bank deposit)' USING ERRCODE='55000'; END IF;
     FOR i IN 1..2 LOOP
         CONTINUE WHEN shifts[i] IS NULL;
         pos := api._cash_shift_position(p_tenant, shifts[i]);
         IF pos->>'state' <> 'OPEN' THEN RAISE EXCEPTION 'cash_shift_state' USING ERRCODE='23514', DETAIL=pos->>'state'; END IF;
         IF pos->>'currency' <> q->>'currency' THEN RAISE EXCEPTION 'cash_shift_currency_mismatch' USING ERRCODE='23514'; END IF;
         IF acted_at < (pos->>'frozen_until')::timestamptz THEN RAISE EXCEPTION 'cash_shift_before_last_event' USING ERRCODE='23514'; END IF;
-        short := short OR (i = 1 AND (q->>'amount')::numeric > (pos->>'expected')::numeric);
+        short := short OR (i = 1 AND (q->>'amount')::numeric > api._cash_shift_lowest(p_tenant, shifts[i], acted_at));
     END LOOP;
     IF sites[1] <> sites[2] THEN
         RAISE EXCEPTION 'HELD: CASH_HANDOVER_BETWEEN_SITES_HELD: cash that changes its site needs a journal (H-21.2a: every site''s cash is its own); re-entry the transfer rule' USING ERRCODE='55000'; END IF;
@@ -528,7 +547,7 @@ END $$;
 -- ---------------------------------------------------------------- 7. ownership: private, definer only, no client EXECUTE
 DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-             WHERE n.nspname='api' AND p.proname IN ('_w4_field_fault','_w4_instant','_cash_shift_request','_cash_handover_request','_cash_shift_position','_w4_enter','_w4_current_member',
+             WHERE n.nspname='api' AND p.proname IN ('_w4_field_fault','_w4_instant','_cash_shift_request','_cash_handover_request','_cash_shift_position','_cash_shift_lowest','_w4_enter','_w4_current_member',
                     '_record_cash_shift_action','_record_cash_handover','_post_cash_count_difference','_cash_day') LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
