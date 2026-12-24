@@ -689,9 +689,10 @@ await test('PSP-08b',async(o,ok)=>{
 await test('PSP-10',async(o,ok)=>{
   o.evidence=SIM;
   const p=await payable(),r=await settle([[p,'600']],{amount:'700'}),pick=async(t,id)=>(await admin`SELECT * FROM ${admin.unsafe(t)} WHERE id=${id}`)[0];
+  const occOf=async id=>(await admin`SELECT occurrence_id o FROM pay.tender WHERE id=${id}`)[0].o,own={[r.tender_id]:await occOf(r.tender_id)};   // a bill is allocated where its tender was recorded
   const q=await payable(),[ln]=await admin`SELECT x.id FROM fin.journal_line x WHERE x.journal_id=${r.allocations[0].journal_id} AND x.debit_base>0`;
   const rows={'pay.tender':{...await pick('pay.tender',r.tender_id),id:uuid(),occurrence_id:await occ(),external_ref:'TXN-DIRECT'},
-    'fin.open_item_allocation':{...await pick('fin.open_item_allocation',r.allocations[0].allocation_id),id:uuid(),occurrence_id:await occ(),open_item_id:q,amount:'100'},
+    'fin.open_item_allocation':{...await pick('fin.open_item_allocation',r.allocations[0].allocation_id),id:uuid(),occurrence_id:own[r.tender_id],allocation_slot:'x.direct',open_item_id:q,amount:'100'},
     'fin.open_item':{...await pick('fin.open_item',r.advance.open_item_id),id:uuid(),journal_line_id:ln.id}};
   const ins=(t,{role='c10_definer',flag=null,name='c10.w3_payment_writer',T=A.T,pre=null}={})=>refusal(()=>admin.begin(async tx=>{if(pre)await pre(tx);if(role)await tx.unsafe('SET LOCAL ROLE '+role);await tx`SELECT set_config('c10.aud_tenant',${T},true)`;
     if(flag!==null)await tx`SELECT set_config(${name},${flag},true)`;await tx`INSERT INTO ${tx.unsafe(t)} ${tx(rows[t])}`;throw new Error('accepted, rolled back');}));
@@ -703,7 +704,7 @@ await test('PSP-10',async(o,ok)=>{
     ok([v.tenant,v.dead].every(e=>e.startsWith('42501:new row violates row-level security policy')),t+': another tenant context or a dead marker is refused by the INSERT policy');
     for(const sql of [`UPDATE ${t} SET version=version+1`,`DELETE FROM ${t}`]){const e=await refusal(()=>admin.unsafe(sql));ok(e!=='OK',t+': '+sql.split(' ')[0]+' is refused, also for the owner');}}
   // behind the writers: an allocation against its tender (100 of the 700 are free: they are the advance)
-  const row=(o2,extra)=>({...rows['fin.open_item_allocation'],id:uuid(),occurrence_id:o2,...extra}),direct=async(...extras)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
+  const row=(o2,extra)=>{const x={...rows['fin.open_item_allocation'],id:uuid(),allocation_slot:'x.'+uuid(),...extra};return {...x,occurrence_id:x.original_allocation_id?o2:own[x.tender_id]??o2};},direct=async(...extras)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;
     await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;for(const [i,x] of extras.entries())await tx`INSERT INTO fin.open_item_allocation ${tx(row([O2,O3][i],x))}`;throw new Error('accepted, rolled back');}));};
   const tq=await settle([[q,'100']]),pt=await payable({supplier:TRADERS}),orig=r.allocations[0].allocation_id;
   o.second_line={whole:await direct({amount:'100'}),above:await direct({amount:'100.00000001'}),together:await direct({amount:'60'},{amount:'41'}),party:await direct({amount:'1',open_item_id:pt}),
@@ -713,7 +714,7 @@ await test('PSP-10',async(o,ok)=>{
     reversal:'accepted, rolled back',other_tender:'23514:open_item_allocation_reversal_other_tender',freed:'accepted, rolled back'}),
     'even the definer with the flag: never above the tender, never another supplier\'s bill, a reversal only under its original\'s tender; what a reversal freed can be allocated again');
   // one statement with rows of two tenders, each with 100 free: whichever of the two is above its amount, the whole statement is refused
-  const t2=await settle([[await payable(),'100']],{amount:'200',basis:rest()}),pair=async(a1,a2)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+  const t2=await settle([[await payable(),'100']],{amount:'200',basis:rest()});own[t2.tender_id]=await occOf(t2.tender_id);const pair=async(a1,a2)=>{const O2=await occ(),O3=await occ();return refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
     await tx`INSERT INTO fin.open_item_allocation ${tx([row(O2,{amount:a1}),row(O3,{amount:a2,tender_id:t2.tender_id})])}`;throw new Error('accepted, rolled back');}));};
   o.two_tenders=[await pair('100','100'),await pair('100.00000001','1'),await pair('1','100.00000001')];ok(eq(o.two_tenders,['accepted, rolled back','23514:open_item_allocation_exceeds_tender','23514:open_item_allocation_exceeds_tender']),'every tender of a statement is checked, not only the first');
   const fx=await refusal(async()=>{const O2=await occ(),id=uuid();return admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
@@ -724,7 +725,7 @@ await test('PSP-10',async(o,ok)=>{
   ok(np==='23514:open_item_allocation_tender_mismatch','nor any bill under a tender that names no supplier');
   // two bills, one tender with 100 free: the bills have different locks, so only the tender's own lock keeps them apart
   const q2=await payable(),oo=[await occ(),await occ()],raw=(id,o2)=>async tx=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await tx`INSERT INTO fin.open_item_allocation ${tx(row(o2,{open_item_id:id,amount:'70'}))}`;await tx`RESET ROLE`;};
-  const s1=session(),s2=session();let two;try{let go,free;const started=new Promise(z=>go=z),gate=new Promise(z=>free=z);const t1=why(()=>s1.begin(async tx=>{await raw(q,oo[0])(tx);go();await gate;throw ROLL;}));await started;const t2=why(()=>s2.begin(async tx=>{await raw(q2,oo[1])(tx);throw ROLL;}));two=await blocked();free();await t1;await t2;}finally{await s1.end();await s2.end();}
+  const s1=session(),s2=session();let two;try{let go,free;const started=new Promise(z=>go=z),gate=new Promise(z=>free=z);const t1=why(()=>s1.begin(async tx=>{await raw(q,oo[0])(tx);go();await gate;throw ROLL;}));t1.then(()=>go());await started;const t2=why(()=>s2.begin(async tx=>{await raw(q2,oo[1])(tx);throw ROLL;}));two=await blocked();free();await t1;await t2;}finally{await s1.end();await s2.end();}
   ok(two,'two allocations of one tender to two bills wait for each other');
   const later=await refusal(()=>admin.begin(async tx=>{await settle([[q,'500']],{},tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.tender ${tx(rows['pay.tender'])}`;}));
   ok(later===R.guard('pay.tender'),'after the writer ran, a direct insert in the same transaction is still refused');
