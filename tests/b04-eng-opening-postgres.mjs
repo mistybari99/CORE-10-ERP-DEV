@@ -28,7 +28,7 @@
 //   EO-09  one transaction: when the LAST row is refused by the engine after earlier rows were written (an inexact or missing conversion; no
 //          open fiscal period), nothing of the batch survives, seen by an independent session; the approval stays unused.
 //   EO-10  first movement: a pool that already holds a movement refuses the batch (23514, rows named); two rows of one pool in one batch
-//          both post; with the K-147 setting "cost per site" ON each site is its own pool, so a second site opens later in its own batch; a
+//          both post; with "cost per site" (K-147, the default since K-148) each site is its own pool, so a second site opens later in its own batch; a
 //          first movement that is still uncommitted makes the opening wait and then refuses it, per business and per site; the opening takes
 //          the profile locks before any pool lock.
 //   EO-11  exact conversion: a row written in grams is stored in the item's stock unit exactly.
@@ -168,8 +168,10 @@ for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.s
 const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json({business_id:b.id,item_id:item.id,expected_revision:0,
   effective_from:new Date(Date.now()+300).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
-for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint','dill','thyme'])await profile(BA,I[k],U.kg);await profile(BA,I.anise,U.kg,{stock_cost_per_site:true});
-await profile(BA2,I.flour,U.kg);await profile(BA2,I.sugar,U.kg);await profile(BX,I.flour,U.kg);await profile(BA,I.tray,U.pc);await profile(BA,I.cup,U.pc);await profile(BA,I.honey,U.kg,{stock_cost_per_site:true});
+// one cost per site is the default (K-148); these four are kept at one cost for the business, which the first-movement cases need too
+const ONE_COST=['flour','rice','jam','thyme'];
+for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint','dill','thyme'])await profile(BA,I[k],U.kg,ONE_COST.includes(k)?{stock_cost_per_site:false}:{});await profile(BA,I.anise,U.kg);
+await profile(BA2,I.flour,U.kg);await profile(BA2,I.sugar,U.kg);await profile(BX,I.flour,U.kg);await profile(BA,I.tray,U.pc);await profile(BA,I.cup,U.pc);await profile(BA,I.honey,U.kg);
 // the same thing: stock for sale in business BA, equipment (an asset, not stock) in business BA2 (K-133)
 await profile(BA,I.mixer,U.pc,{roles:['SELLABLE'],can_sell:true});
 await profile(BA2,I.mixer,U.pc,{roles:['EQUIPMENT'],can_stock:false,can_maintain:true,accounting_class:'ASSET'});
@@ -463,7 +465,7 @@ await test('EO-10',async(o,ok)=>{
   const two=await ready([row(I.rice,'60','3000'),row(I.rice,'40','2000',AT(SA2,LA2))]);const v=await nw(()=>approve('boss',A,two.q,key('f')));o.two_rows=v.out;
   const p=await pool(BA,I.rice);o.rice=p;
   ok(v.out==='OK'&&Number(p.q)===100&&Number(p.v)===5000&&Number(await onhand(LA,I.rice))===60&&Number(await onhand(LA2,I.rice))===40,'two rows of one pool at two sites open together: 100 worth 5000');
-  // one cost for the business (rice): a second site cannot open later; cost per site (honey, K-147 ON): each site is its own pool
+  // one cost for the business (rice): a second site cannot open later; cost per site (honey, the default, K-148): each site is its own pool
   const late=await ready([row(I.rice,'5','250',AT(SA2,LA2))]);o.late_business_pool=await withDetail(()=>approve('boss',A,late.q,key('f')));
   ok(o.late_business_pool==='23514:opening_stock_not_first [row:1]','one cost for the business: another site of an opened item cannot open later');
   const h1=await ready([row(I.honey,'10','1000')]);await approve('boss',A,h1.q,key('f'));
