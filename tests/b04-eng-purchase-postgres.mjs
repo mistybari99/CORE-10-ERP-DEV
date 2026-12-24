@@ -118,7 +118,7 @@ for(const k of ['flour','sugar','rice','ghee','paused'])await profile(BA,I[k]);
 await profile(BA,I.sold,{roles:['SELLABLE'],can_buy:false,can_sell:true});await profile(BA,I.later,{effective_from:iso(20*DAY)});await profile(BX,I.other);await profile(BL,I.left);await profile(B3,I.flour);await profile(BB,IB,{},'other',B.T,UB);
 await profile(BA2,I.rice,{roles:['SELLABLE'],can_buy:false,can_sell:true});                                       // one business buys rice, the other does not
 await admin`UPDATE org.business_entity SET valid_to=now() WHERE business_id=${BL.id}`.catch(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE org.business_entity SET valid_to=now() WHERE business_id=${BL.id}`;}));   // BL left the entity
-await sleep(700);await profile(BA,I.paused,{expected_revision:1,state:'SUSPENDED'}).catch(async()=>{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE mdm.business_item_profile SET state='SUSPENDED' WHERE item_id=${I.paused}`;});});
+await sleep(700);await as('setter',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('setter')}, ${A.T}::uuid, ${tx.json({business_id:BA.id,item_id:I.paused,expected_revision:1,effective_from:iso(300),state:'SUSPENDED'})}, ${key('p')})`);
 await sleep(700);
 const party=(who,X,roles,name='Synthetic mill')=>as(who,tx=>tx`SELECT * FROM api.register_party(${S(who)},${X.T}::uuid,${tx.json({party_name:name,party_kind:'ORGANIZATION',roles:roles.map(r=>({scope_id:X.R,role_key:'supplier',...r}))})},${key('party')})`).then(r=>r[0].party_id);
 await grantAt(A,'setter','RegisterParty',EA.L);
