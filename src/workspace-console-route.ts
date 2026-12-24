@@ -16,6 +16,7 @@ import {SCENARIO_OPS} from './ops-scenario.ts';
 import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 import {OPENING_STAGING_OPS,validOpeningMappings} from './ops-opening-r1.ts';
 import {SUBJECT_OPS} from './ops-subjects.ts';
+import {PUBLICATION_OPS} from './ops-publications.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
@@ -48,6 +49,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...ARTIFACT_OPS,
   ...OPENING_STAGING_OPS,
   ...SUBJECT_OPS,
+  ...PUBLICATION_OPS,
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
@@ -93,7 +95,9 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   devices:{group:'B02',read:'devices',authority:['EnrollDevice','RevokeDevice'],ops:{revoke_device:[],enroll_device:[]}},
   workplace:{group:'B02',read:'work_context',authority:['SwitchContext'],ops:{switch_context:[],check_scope:['work_context'],delegate_authority:['work_context']}},
   business:{group:'B02',read:'hierarchy',authority:['ProvisionLegalEntity','ProvisionBusiness','TransitionBusinessLifecycle','CreateSite','ConfigureLocation','PauseSite','ResumeSite','CloseSite'],ops:{provision_legal_entity:['hierarchy'],provision_business:['hierarchy'],configure_location:['hierarchy'],pause_site:['hierarchy'],resume_site:['hierarchy'],close_site:['hierarchy'],create_site:[],transition_business_lifecycle:['hierarchy']}},
-  parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[],publish_master_attribute:[]}},
+  publications:{group:'B03',read:'master_attributes',authority:['PublishMasterAttribute'],ops:{
+    request_attribute_publication:['master_attributes'],publish_master_attribute:['master_attributes']}},
+  parties:{group:'B03',read:'parties',authority:['RegisterParty','RegisterPartyContact','PublishMasterAttribute'],ops:{register_party:[],register_party_person:[],register_party_alias:[],register_party_contact:[]}},
   items:{group:'B03',read:'items',authority:['RegisterItem','RetireMasterIdentity'],ops:{register_item:['items'],register_item_variant:[],register_item_alias:[],retire_master_identity:[]}},
   units:{group:'B03',read:'units',authority:['PublishConversion'],ops:{publish_conversion:['units'],publish_unit:[]}},
   barcodes:{group:'B03',read:'barcodes',authority:['RegisterBarcode'],ops:{register_barcode:['barcodes'],register_barcode_scheme:[],register_barcode_pack:[],register_barcode_variant:[]}},
@@ -141,6 +145,8 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
 // refused there by the DEMO gate.
 export type Visibility='ALL'|'RELEASED_ONLY'|'BUILT';
 export interface WorkspaceConsoleDeps{
+  // C-168 (#340): whether this caller holds PublishMasterAttribute at this place; without it both publication commands are not listed.
+  canPublish?(authorization:string,tenant:string,scope:string):Promise<boolean>;
   read(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>):Promise<unknown>;
   command(op:string,authorization:string,tenantId:string,scopeId:string,input:Readonly<Record<string,unknown>>,idempotencyKey:string):Promise<Record<string,unknown>>;
   readonly visibility?:Visibility;
@@ -328,6 +334,17 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     let ops:ReadonlySet<string>;
     // A probe fault is an outage; only a subject that is not signed in is 401 (review round 1 F11).
     try{ops=await visibleOps(deps,req.authorization,op==='catalog'?{tenantId:b.tenant_id as string,scopeId:b.scope_id as string}:undefined,op==='catalog'?undefined:op);}catch(e){return e instanceof TypeError&&e.message==='restricted_unauthenticated'?refuse(401,'unauthenticated'):refuse(503,'unavailable');}
+    if(deps.canPublish&&((op==='catalog'&&deps.visibility!=='BUILT')||op==='publish_master_attribute'||op==='request_attribute_publication')){
+      const visible=new Set(ops);
+      try{
+        if(!visible.has('master_attributes')||!visible.has('publish_master_attribute')||
+            !await deps.canPublish(req.authorization,b.tenant_id as string,b.scope_id as string)){
+          visible.delete('publish_master_attribute');
+          visible.delete('request_attribute_publication');
+        }
+      }catch(e){return classifyRefusal(e);}
+      ops=visible;
+    }
     if(op==='catalog'){
       const all=deps.visibility===undefined||deps.visibility==='ALL';
       const meta=(s:OpSpec)=>({kind:s.kind,outcome:s.outcome,action:s.action??null,reason:s.reason??null});
@@ -347,7 +364,12 @@ export function createWorkspaceConsoleRoute(deps:WorkspaceConsoleDeps){
     if(!Object.keys(b).every(k=>allowed.includes(k)))return invalid;
     if(spec.kind==='command'&&spec.outcome!=='SUPPORTED')return refuse(403,spec.outcome==='HELD'?'held':'real_only',{reason:spec.reason});
     const input=b.input===undefined?{}:b.input;
+    // 112 admits only an approval-bound publication. The old approval-free form remains held.
+    if(op==='publish_master_attribute'&&plain(input)&&!Object.hasOwn(input,'review_id'))return refuse(403,'held',{reason:'ATTRIBUTE_PUBLICATION_HELD'});
     if(!validInput(spec,input))return invalid;
+    // The publication is for the workspace scope only, and its ids are sent exactly as the read returned them (lower case).
+    if((op==='publish_master_attribute'||op==='request_attribute_publication')&&
+       (input.scope_id!==b.scope_id||[input.scope_id,input.attribute_schema_id,input.review_id].some(x=>typeof x==='string'&&x!==x.toLowerCase())))return invalid;
     try{
       if(spec.kind==='read')return {status:200,body:await deps.read(op,req.authorization,b.tenant_id,b.scope_id,input)};
       if(typeof b.idempotency_key!=='string'||!KEY.test(b.idempotency_key))return invalid;

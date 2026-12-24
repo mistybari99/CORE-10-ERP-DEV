@@ -8,7 +8,8 @@ export const MASTER_OPS = {
   register_party_person:H('RegisterParty','PARTY_KIND_HELD'),
   register_party_alias:H('RegisterParty','PARTY_ALIAS_HELD'),
   register_party_contact:H('RegisterPartyContact','CONTACT_CONSENT_HELD'),
-  publish_master_attribute:H('PublishMasterAttribute','ATTRIBUTE_PUBLICATION_HELD'),
+  // publish_master_attribute lives in ops-publications.ts since 112 admitted the approval-bound form (#340); its approval-free form stays held
+  // in the route under the same key, ATTRIBUTE_PUBLICATION_HELD.
   items:R(),
   register_item:C('RegisterItem',{item_name:'text',item_kind:'key',base_uom_id:'uuid'}),
   register_item_variant:H('RegisterItem','VARIANT_BRANCH_HELD'),

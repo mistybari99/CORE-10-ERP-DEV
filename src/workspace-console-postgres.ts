@@ -87,6 +87,12 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     return {rows:[row]};
   },
   configuration:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_attribute_schemas(${s},${t}::uuid,${sc}::uuid)`}),
+  // C-168 (#340): the attribute schemas of this scope, its published versions and the caller's own approved, unspent publication drafts.
+  master_attributes:async({q,s,t,sc})=>{
+    const rows=await q<Record<string,unknown>[]>`SELECT * FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,${false}::boolean)`;
+    return {rows:rows.map(p=>({...p,label:p.attribute_key,kind:p.state==='APPROVED'?'APPROVAL':p.state==='SCHEMA'?'SCHEMA':'VERSION',
+      mine:p.state==='APPROVED',used:p.state==='ACTIVE',action_key:'PublishMasterAttribute'}))};
+  },
   // Approval settings (#286): the supported actions with their native review classification and whether this tenant registered them.
   approval_subjects:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_approval_subjects(${s},${t}::uuid,${sc}::uuid)`}),
   // 043 business reactivation mode (tenant root): the current mode and the sequence the writer expects.
@@ -182,6 +188,14 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     await q`SELECT api.register_action(${s},${t}::uuid,${sc}::uuid,${i.action_key as string},${i.subject_kind as string}) AS done`;
     return {action_key:i.action_key,subject_kind:i.subject_kind};
   },
+  // C-168 PublishMasterAttribute (112): a 052 request for exactly the payload the writer will adopt, two independent reviews, then the
+  // writer with the review id. Reason and validity belong to the request, not to the payload.
+  request_attribute_publication:async({q,s,t,sc,i,k})=>{
+    const {reason,valid_until,...payload}=i;
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_action(${s},${t}::uuid,${sc}::uuid,${'PublishMasterAttribute'},${json(q,payload)}::jsonb,${reason as string},
+      ${[] as string[]}::uuid[],NULL::bigint,${valid_until as string}::timestamptz,${k})`);
+  },
+  publish_master_attribute:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.publish_master_attribute(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
   register_rule_definition_evidence:registerEvidence(false),
   register_opening_source_evidence:registerEvidence(true),
   // C-301 OpenEvidenceIntent (058): the workspace scope is the intent scope.
@@ -397,6 +411,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
   manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
   record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  master_attributes:['api.ui_attribute_publications'],request_attribute_publication:['api.request_action'],publish_master_attribute:['api.publish_master_attribute'],
   approval_subjects:['api.ui_approval_subjects'],register_approval_subject:['api.register_action'],
   business_reactivation:['api.ui_business_reactivation'],set_business_reactivation:['api.set_business_reactivation'],
   pack_assignments:['api.ui_pack_assignments'],
@@ -561,6 +576,14 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
     return new Set(Object.entries(OP_FUNCTIONS).filter(([,fs])=>fs.length>0&&fs.every(f=>fns.has(f))).map(([op])=>op));
   };
   return {
+    canPublish:async(authorization,tenant,scope)=>{
+      try{
+        return await run(authorization,tenant,scope,{},'',true,async({q,s,t,sc})=>{
+          await q`SELECT * FROM api.ui_attribute_publications(${s},${t}::uuid,${sc}::uuid,${true}::boolean)`;
+          return true;
+        });
+      }catch(e){if(refusal(e)||(e as {code?:string})?.code==='42883')return false;throw e;}
+    },
     ...(options.visibility==='RELEASED_ONLY'?{visibility:'RELEASED_ONLY' as const,released}:{}),
     ...(options.visibility==='BUILT'?{visibility:'BUILT' as const,built,builtFor:built}:{}),
     read:(op,authorization,tenantId,scopeId,input)=>{const f=READS[op];return f?run(authorization,tenantId,scopeId,input,'',GATED_READS.has(op),f):Promise.reject(new Error('unavailable'));},
