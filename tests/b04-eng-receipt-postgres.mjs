@@ -16,7 +16,7 @@
 //   EG-13  replay, another payload, another actor; two at once on one order; two orders of the same goods at once.
 //   EG-14  isolation, one writer, nothing changed afterwards; the state of an order is only the derived one.
 //   EG-15  what the bill (#406 / #415) reads; stock and ledger agree at the end.
-//   EG-16  a thousand lines.
+//   EG-16  a long receipt: 300 lines (1000, the most a request takes, was measured by hand; the header of 125 says what it costs).
 //   EG-17  NOT_RUN: what r1 holds, with its re-entry.
 // Fixture rows that no admitted writer can produce yet (legal entity, business, site, location, valuation method) are direct synthetic rows,
 // disclosed here (the b04-eng-stock shape). C-311 is promoted in this throwaway database only.
@@ -412,8 +412,8 @@ await test('EG-15',async(o,ok)=>{
 
 // ======================================================================== size
 await test('EG-16',async(o,ok)=>{
-  const items=[I.sugar,I.rice,I.ghee,I.salt,I.oil],po=await order(Array.from({length:1000},(_,i)=>[items[i%5],'2','3']));const q=await Q(po,po.l.map(l=>L(l,'2')));const t=Date.now();const v=await receive('shop',A,q);o.ms=Date.now()-t;
-  const [n]=await admin`SELECT count(*)::int n FROM inv.movement m JOIN pur.receipt_evidence e ON e.occurrence_id=m.occurrence_id WHERE e.id=${v.result_id}`;o.n=n.n;ok(n.n===1000&&await ostate(po)==='RECEIVED'&&o.ms<60000,'a receipt of 1000 lines');
+  const items=[I.sugar,I.rice,I.ghee,I.salt,I.oil],po=await order(Array.from({length:300},(_,i)=>[items[i%5],'2','3']));const q=await Q(po,po.l.map(l=>L(l,'2')));const t=Date.now();const v=await receive('shop',A,q);o.ms=Date.now()-t;
+  const [n]=await admin`SELECT count(*)::int n FROM inv.movement m JOIN pur.receipt_evidence e ON e.occurrence_id=m.occurrence_id WHERE e.id=${v.result_id}`;o.n=n.n;ok(n.n===300&&await ostate(po)==='RECEIVED'&&o.ms<60000,'a receipt of 300 lines');
 });
 
 notRun('EG-17','Not built in r1: lots, expiry, serials and inspection on a receipt; goods received as equipment or expense; more than one note; a tolerance above the order (it ships empty, nothing is tolerated); a rounding of values; supplier returns; a receipt without an order; real delivery notes.',

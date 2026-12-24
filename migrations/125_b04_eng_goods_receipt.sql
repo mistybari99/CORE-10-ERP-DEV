@@ -43,6 +43,8 @@
 --   someone receives or bills that order in the same moment the reversal is refused 55P03 purchase_order_busy, nothing is written, try again.
 -- Order of checks: READ COMMITTED, bound subject, shape (23514), live marker (55000), tenant ACTIVE, authority at the site, resource admission,
 --   replay (another actor or payload 23505), plan, approval when above the order, writes.
+-- Known limit: a receipt of 1000 lines is right but slow on an almost empty database (measured 50 to 150 s): half of it is one lookup in the stock
+--   engine (118, the account of the pool's latest movement) that then reads every journal of the tenant. The next engine revision (E7) looks it up by key.
 -- Decisions taken here for control to confirm (G-15.1): authority at the site; the policy version; the state trigger's retry; note number rule.
 -- K-3: replaces api.record_receipt_evidence (091) and api._reversible_stock_sources (121), both checked by hash first.
 -- Renumbering: the file name and the '125' in the last section. Tests: tests/b04-eng-receipt-postgres.mjs (receipt key b04_eg_postgres).
