@@ -91,7 +91,7 @@ const REQ=(over={})=>({po_id:uuid(),supplier_id:uuid(),invoice_number:'INV-PIP-0
   invoice_lines:[{po_line_id:uuid(),qty:'100',unit_price:'55.5',tax_amount:'0',receipt_allocations:[{receipt_line_id:uuid(),quantity:'100000',uom_id:uuid()}]}],...over});
 
 
-const FN=['_allocation_reversal_request','_bank_tender_request','_open_item_allocation_request','_open_item_position','_plan_supplier_payment','_post_supplier_payment','_reverse_supplier_payment_allocation','_w3_advance_item','_w3_field_fault','_w3_two_lines'];
+const FN=['_allocation_reversal_request','_bank_tender_request','_open_item_allocation_request','_open_item_position','_payment_allocation_list','_payment_effects','_plan_payment_allocations','_plan_supplier_payment','_post_payment_effects','_post_supplier_payment','_reverse_supplier_payment_allocation','_w3_advance_item','_w3_field_fault','_w3_two_lines'];
 const PAY_HELD=['pay.bank_account','pay.cash_custody','pay.cash_shift','pay.payment_attempt','pay.clearing_item','pay.tender_allocation','pay.tender_allocation_line'];
 const tenderReq=(o={})=>({bank_account_id:uuid(),party_id:uuid(),amount:'1000',currency:'XTS',direction:'OUTFLOW',actual_at:at(),external_ref:'TXN-'+uuid().slice(0,12),evidence_id:uuid(),...o});
 const planPay=(T,tender,allocs,tx=admin)=>tx`SELECT api._plan_supplier_payment(${T}::uuid,${tender===null?null:tx.json(tender)}::jsonb,${allocs===null?null:tx.json(allocs)}::jsonb) AS r`.then(r=>r[0].r);
@@ -110,10 +110,10 @@ await test('PSP-01',async(o,ok)=>{
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, has_function_privilege('c10_definer',p.oid,'EXECUTE') definer
     FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname = ANY(${FN}) ORDER BY 1`;
   ok(eq(o.fns.map(f=>f.n),FN)&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),
-    'the ten functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
+    'all fourteen functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
   const by=n=>o.fns.find(f=>f.n===n);
   ok(eq(o.fns.filter(f=>f.def).map(f=>[f.n,f.vol]),[['_plan_supplier_payment','v'],['_post_supplier_payment','v'],['_reverse_supplier_payment_allocation','v']]),'the plan and the two writers are SECURITY DEFINER and VOLATILE, the rest SECURITY INVOKER');
-  ok(by('_open_item_position').vol==='s'&&by('_bank_tender_request').vol==='s'&&['_w3_field_fault','_open_item_allocation_request','_allocation_reversal_request','_w3_two_lines'].every(n=>by(n).vol==='i'),
+  ok(by('_open_item_position').vol==='s'&&by('_bank_tender_request').vol==='s'&&by('_payment_effects').vol==='s'&&['_w3_field_fault','_payment_allocation_list','_open_item_allocation_request','_allocation_reversal_request','_w3_two_lines'].every(n=>by(n).vol==='i'),
     'the position and the tender contract are STABLE, the other contracts IMMUTABLE');
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler_migration='119' OR handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handler_migration='119') k5`)[0];
   ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
@@ -124,7 +124,7 @@ await test('PSP-01',async(o,ok)=>{
   ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account included');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+("?pay"?\\s*\\.|"?fin"?\\s*\\.\\s*"?open_item)'} ORDER BY 1`).map(r=>r.f);
-  ok(eq(o.writers,['api._post_supplier_invoice_match','api._post_supplier_payment','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers and their advance helper write a pay.* table, an open item or an allocation');
+  ok(eq(o.writers,['api._post_payment_effects','api._post_supplier_invoice_match','api._post_supplier_payment','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers and their two helpers write a pay.* table, an open item or an allocation');
   // the ruled storage (K-145 (2), (3))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
   ok(eq(o.cons,{tender_bank_facts_all_or_none:'CHECK ((num_nonnulls(bank_account_id, party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id) = ANY (ARRAY[0, 7])))',tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
@@ -625,8 +625,10 @@ await test('PSP-08b',async(o,ok)=>{
   const first=await pay(c);let again;const x=await nw(async()=>{again=await pay(c);});ok(x.out==='OK'&&empty(x.changed)&&eq(again,{...first,replayed:true})&&eq(again.allocations,first.allocations),'the same call again: every field of the first result, nothing written');
   const spelled=await pay({...c,t:{...t,amount:'1300.00',party_id:MILLS.toUpperCase()},al:[{open_item_id:q.toUpperCase(),amount:'600.0'},al[0]],basis:rest({advance_account_id:ctx.ADV.toUpperCase()})});ok(spelled.replayed&&spelled.payload_hash===first.payload_hash,'another order and spelling of the same payment is the same payment');
   for(const [label,over] of [['another amount',{t:{...t,amount:'1301'}}],['another instant',{t:{...t,actual_at:at()}}],['another bank reference',{t:{...t,external_ref:'TXN-OTHER'}}],['another evidence',{t:{...t,evidence_id:uuid()}}],['another allocation',{al:[{open_item_id:p,amount:'599'},al[1]]}],['one allocation less',{al:[al[0]]}],
-      ['another bank ledger account',{basis:rest({bank_ledger_account_id:ctx.NOTLIAB})}],['another place of the advance',{basis:rest({site_id:BRANCH.site})}],['another policy version',{policy:uuid()}],['no advance basis',{basis:{bank_ledger_account_id:ctx.BK}}],['a malformed list of allocations',{al:[{}]}],['an extra member in an allocation',{al:[{...al[0],note:'x'},al[1]]}],['an amount given as a number',{al:[{...al[0],amount:600},al[1]]}],['a list that is no list',{al:{}}]]){
+      ['another bank ledger account',{basis:rest({bank_ledger_account_id:ctx.NOTLIAB})}],['another place of the advance',{basis:rest({site_id:BRANCH.site})}],['another policy version',{policy:uuid()}],['no advance basis',{basis:{bank_ledger_account_id:ctx.BK}}],]){
     const n=await nw(()=>pay({...c,...over}));ok(n.out===R.conflict&&empty(n.changed),label+' on that occurrence: 23505');}
+    for(const [label,bad] of [['a malformed list of allocations',[{}]],['an extra member in an allocation',[{...al[0],note:'x'},al[1]]],['an amount given as a number',[{...al[0],amount:600},al[1]]],['a list that is no list',{}]]){
+      const n=await nw(()=>pay({...c,al:bad}));ok(n.out===R.request&&empty(n.changed),label+' is refused as malformed, on a used occurrence too');}
   const other=await payable(),dup=await nw(async()=>settle([[other,'600']],{t:{external_ref:t.external_ref}}));ok(dup.out===R.dup&&same(dup.changed,{'ops.occurrence':1}),'the same bank reference on another occurrence: 23505, one bank transaction is one payment');
   const b2=await bank(A,EA);ok((await settle([[other,'600']],{t:{external_ref:t.external_ref,bank_account_id:b2}})).state==='RECORDED','the same reference at another bank account is another payment');
   // the replay needs no master data any more

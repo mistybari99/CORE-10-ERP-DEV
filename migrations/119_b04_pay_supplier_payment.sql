@@ -231,7 +231,61 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      WHERE i.tenant_id = p_tenant AND i.id = p_open_item
 $$;
 
--- ---------------------------------------------------------------- 3. the plan of a whole supplier payment (writes nothing)
+-- ---------------------------------------------------------------- 3. what a payment may cover, whatever it is paid from
+-- the list of a payment's allocations in one canonical form: [{n, open_item_id, amount}], at most 1000 entries, each open item once
+CREATE FUNCTION api._payment_allocation_list(p_allocations jsonb) RETURNS jsonb
+LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE al jsonb := '[]'::jsonb; a jsonb; n int := 0; bad text;
+BEGIN
+    IF p_allocations IS NULL OR jsonb_typeof(p_allocations) <> 'array' OR jsonb_array_length(p_allocations) > 1000 THEN bad := 'allocations';
+    ELSE
+        FOR a IN SELECT e FROM jsonb_array_elements(p_allocations) e LOOP
+            n := n + 1;
+            IF jsonb_typeof(a) <> 'object' OR EXISTS (SELECT FROM jsonb_object_keys(a) k WHERE k NOT IN ('open_item_id','amount')) THEN bad := format('allocations[%s]', n); EXIT; END IF;
+            bad := coalesce(api._w3_field_fault(a, 'open_item_id', 'uuid'), api._w3_field_fault(a, 'amount', 'amount'));
+            IF bad IS NOT NULL THEN bad := format('allocations[%s].%s', n, bad); EXIT; END IF;
+            IF EXISTS (SELECT FROM jsonb_array_elements(al) e WHERE e->>'open_item_id' = lower(a->>'open_item_id')) THEN bad := format('allocations[%s].open_item_id: duplicate', n); EXIT; END IF;
+            al := al || jsonb_build_object('n', n, 'open_item_id', lower(a->>'open_item_id'), 'amount', trim_scale((a->>'amount')::numeric)::text);
+        END LOOP;
+    END IF;
+    IF bad IS NOT NULL THEN RAISE EXCEPTION 'supplier_payment_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
+    RETURN al;
+END $$;
+-- the bills of that list, locked and judged one by one: this supplier's payables of this entity, owed at the payment's own date, never above
+-- what is still owed. Returns what a writer posts, in the order of the list (runs as its caller, in the tenant's context).
+CREATE FUNCTION api._plan_payment_allocations(p_tenant uuid, p_entity uuid, p_party uuid, p_currency text, p_paid_at timestamptz, p_list jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE lid text; a jsonb; pos jsonb; amt numeric; outs jsonb := '[]'::jsonb;
+BEGIN
+    -- lock every open item named, in id order (the key the 087 insert trigger takes), then read each position
+    FOR lid IN SELECT e->>'open_item_id' FROM jsonb_array_elements(p_list) e ORDER BY (e->>'open_item_id') COLLATE "C" LOOP
+        PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item:'||p_tenant::text||':'||lid, 0));
+    END LOOP;
+    FOR a IN SELECT e FROM jsonb_array_elements(p_list) e ORDER BY (e->>'n')::int LOOP
+        pos := api._open_item_position(p_tenant, (a->>'open_item_id')::uuid); amt := (a->>'amount')::numeric;
+        IF pos IS NULL THEN RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        IF (pos->>'entity_id')::uuid <> p_entity THEN RAISE EXCEPTION 'supplier_payment_entity_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        IF (pos->>'party_id')::uuid <> p_party THEN RAISE EXCEPTION 'supplier_payment_party_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        IF pos->>'side' IS DISTINCT FROM 'PAYABLE' THEN RAISE EXCEPTION 'supplier_payment_side_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        IF pos->>'currency' <> p_currency THEN RAISE EXCEPTION 'supplier_payment_currency_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        IF p_paid_at < (pos->>'posted_at')::timestamptz THEN RAISE EXCEPTION 'supplier_payment_before_bill' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        IF amt > (pos->>'outstanding')::numeric THEN RAISE EXCEPTION 'supplier_payment_over_allocated' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        -- at the payment's own date: what a later reversal reopened was not owed yet
+        IF (pos->>'reversed')::numeric > 0 AND amt > (pos->>'outstanding')::numeric - (
+             SELECT coalesce(sum(o.amount), 0) FROM fin.open_item_allocation o
+               JOIN fin.journal j ON j.tenant_id = o.tenant_id AND j.occurrence_id = o.occurrence_id AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = o.allocation_slot
+              WHERE o.tenant_id = p_tenant AND o.open_item_id = (a->>'open_item_id')::uuid AND o.original_allocation_id IS NOT NULL AND j.posted_at > p_paid_at) THEN
+            RAISE EXCEPTION 'supplier_payment_before_reversal' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
+        outs := outs || jsonb_build_object('open_item_id', a->>'open_item_id', 'amount', a->>'amount', 'payable_account_id', pos->>'account_id',
+                 'business_id', pos->>'business_id', 'site_id', pos->>'site_id', 'journal_id', pos->>'journal_id', 'due_date', pos->>'due_date',
+                 'original', pos->>'original', 'outstanding_before', pos->>'outstanding',
+                 'outstanding_after', trim_scale((pos->>'outstanding')::numeric - amt)::text,
+                 'state_after', CASE WHEN (pos->>'outstanding')::numeric = amt THEN 'CLEARED' ELSE 'PARTIAL' END);
+    END LOOP;
+    RETURN outs;
+END $$;
+
+-- ---------------------------------------------------------------- 4. the plan of a whole supplier payment from a bank account (writes nothing)
 -- p_tender: the C-261 request. p_allocations: [{open_item_id, amount}], at most 1000 entries, each open item once; none is HELD.
 -- Refusals, in this order:
 --   23514 bank_tender_request_invalid (the C-261 contract), 23514 supplier_payment_request_invalid (the allocation list)
@@ -248,23 +302,10 @@ $$;
 CREATE FUNCTION api._plan_supplier_payment(p_tenant uuid, p_tender jsonb, p_allocations jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true);
-        uuid_re constant text := '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$';
-        t jsonb; al jsonb := '[]'::jsonb; a jsonb; n int := 0; bad text; ba record; ent record; r record; pos jsonb; outs jsonb := '[]'::jsonb;
-        amt numeric; total numeric := 0; tender_amt numeric; fp record; lid text;
+        t jsonb; al jsonb; ba record; ent record; outs jsonb; total numeric; tender_amt numeric; fp record;
 BEGIN
     t := api._bank_tender_request(p_tender);                                         -- 23514 bank_tender_request_invalid
-    IF p_allocations IS NULL OR jsonb_typeof(p_allocations) <> 'array' OR jsonb_array_length(p_allocations) > 1000 THEN bad := 'allocations';
-    ELSE
-        FOR a IN SELECT e FROM jsonb_array_elements(p_allocations) e LOOP
-            n := n + 1;
-            IF jsonb_typeof(a) <> 'object' OR EXISTS (SELECT FROM jsonb_object_keys(a) k WHERE k NOT IN ('open_item_id','amount')) THEN bad := format('allocations[%s]', n); EXIT; END IF;
-            bad := coalesce(api._w3_field_fault(a, 'open_item_id', 'uuid'), api._w3_field_fault(a, 'amount', 'amount'));
-            IF bad IS NOT NULL THEN bad := format('allocations[%s].%s', n, bad); EXIT; END IF;
-            IF EXISTS (SELECT FROM jsonb_array_elements(al) e WHERE e->>'open_item_id' = lower(a->>'open_item_id')) THEN bad := format('allocations[%s].open_item_id: duplicate', n); EXIT; END IF;
-            al := al || jsonb_build_object('n', n, 'open_item_id', lower(a->>'open_item_id'), 'amount', trim_scale((a->>'amount')::numeric)::text);
-        END LOOP;
-    END IF;
-    IF bad IS NOT NULL THEN RAISE EXCEPTION 'supplier_payment_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
+    al := api._payment_allocation_list(p_allocations);                               -- 23514 supplier_payment_request_invalid
     tender_amt := (t->>'amount')::numeric;
 
     PERFORM set_config('c10.aud_tenant', '', true);
@@ -296,36 +337,12 @@ BEGIN
         RAISE EXCEPTION 'HELD: PAYMENT_FX_HELD: a payment in another currency than the entity''s base currency needs an explicit FX basis (C-202) and its rate source; re-entry the FX rate rule'
             USING ERRCODE='55000'; END IF;
 
-    -- one tender per bank transaction, under its own lock: the bank reference first, then the open items
+    -- one tender per bank transaction, under its own lock: the bank reference first, then the open items (in the shared rule)
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.tender:'||p_tenant::text||':'||(t->>'bank_account_id')||':'||(t->>'external_ref'), 0));
     IF EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.bank_account_id = ba.id AND x.external_ref = t->>'external_ref') THEN
         RAISE EXCEPTION 'supplier_payment_duplicate_reference' USING ERRCODE='23505'; END IF;
-    -- lock every open item named, in id order (the key the 087 insert trigger takes), then read each position
-    FOR lid IN SELECT e->>'open_item_id' FROM jsonb_array_elements(al) e ORDER BY (e->>'open_item_id') COLLATE "C" LOOP
-        PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item:'||p_tenant::text||':'||lid, 0));
-    END LOOP;
-    FOR a IN SELECT e FROM jsonb_array_elements(al) e ORDER BY (e->>'n')::int LOOP
-        pos := api._open_item_position(p_tenant, (a->>'open_item_id')::uuid); amt := (a->>'amount')::numeric;
-        IF pos IS NULL THEN RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        IF (pos->>'entity_id')::uuid <> ba.entity_id THEN RAISE EXCEPTION 'supplier_payment_entity_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        IF pos->>'party_id' <> t->>'party_id' THEN RAISE EXCEPTION 'supplier_payment_party_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        IF pos->>'side' IS DISTINCT FROM 'PAYABLE' THEN RAISE EXCEPTION 'supplier_payment_side_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        IF pos->>'currency' <> t->>'currency' THEN RAISE EXCEPTION 'supplier_payment_currency_mismatch' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        IF (t->>'actual_at')::timestamptz < (pos->>'posted_at')::timestamptz THEN RAISE EXCEPTION 'supplier_payment_before_bill' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        IF amt > (pos->>'outstanding')::numeric THEN RAISE EXCEPTION 'supplier_payment_over_allocated' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        -- at the payment's own date: what a later reversal reopened was not owed yet
-        IF (pos->>'reversed')::numeric > 0 AND amt > (pos->>'outstanding')::numeric - (
-             SELECT coalesce(sum(o.amount), 0) FROM fin.open_item_allocation o
-               JOIN fin.journal j ON j.tenant_id = o.tenant_id AND j.occurrence_id = o.occurrence_id AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = o.allocation_slot
-              WHERE o.tenant_id = p_tenant AND o.open_item_id = (a->>'open_item_id')::uuid AND o.original_allocation_id IS NOT NULL AND j.posted_at > (t->>'actual_at')::timestamptz) THEN
-            RAISE EXCEPTION 'supplier_payment_before_reversal' USING ERRCODE='23514', DETAIL=format('allocations[%s]', a->>'n'); END IF;
-        total := total + amt;
-        outs := outs || jsonb_build_object('open_item_id', a->>'open_item_id', 'amount', a->>'amount', 'payable_account_id', pos->>'account_id',
-                 'business_id', pos->>'business_id', 'site_id', pos->>'site_id', 'journal_id', pos->>'journal_id', 'due_date', pos->>'due_date',
-                 'original', pos->>'original', 'outstanding_before', pos->>'outstanding',
-                 'outstanding_after', trim_scale((pos->>'outstanding')::numeric - amt)::text,
-                 'state_after', CASE WHEN (pos->>'outstanding')::numeric = amt THEN 'CLEARED' ELSE 'PARTIAL' END);
-    END LOOP;
+    outs := api._plan_payment_allocations(p_tenant, ba.entity_id, (t->>'party_id')::uuid, t->>'currency', (t->>'actual_at')::timestamptz, al);
+    SELECT sum((e->>'amount')::numeric) INTO total FROM jsonb_array_elements(outs) e;
     IF total > tender_amt THEN RAISE EXCEPTION 'supplier_payment_exceeds_tender' USING ERRCODE='23514'; END IF;
 
     SELECT f.id, f.state INTO fp FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = ba.entity_id
@@ -345,22 +362,22 @@ BEGIN
                                             'period_at_actual_at', CASE WHEN fp.id IS NULL THEN NULL ELSE jsonb_build_object('id', fp.id, 'state', fp.state) END));
 END $$;
 
--- ---------------------------------------------------------------- 4. the payment writer
+-- ---------------------------------------------------------------- 5. the payment writer from a bank account
 -- p_basis: {bank_ledger_account_id} and, exactly when the tender is larger than its allocations, {advance_account_id, business_id, site_id}.
 -- Result: {tender_id, state 'RECORDED', allocations [{allocation_id, open_item_id, amount, journal_id}], advance {open_item_id, journal_id,
 --   amount} or null, totals, payload_hash, replayed}.
--- Refusals, in this order: 23514 supplier_payment_post_invalid (arguments, basis shape), 23514 bank_tender_request_invalid; under the
---   occurrence lock the stored result, or 23505 supplier_payment_effect_conflict; every refusal of the plan above; 23514
---   supplier_payment_basis_mismatch (an advance basis without a remainder, or a remainder without it); 23514 supplier_payment_account_invalid
---   (DETAIL names the member; also an account in the other use, bank or advance), 23514 supplier_payment_bank_ledger_mismatch (this bank
---   account posts to another ledger account), 23514 supplier_payment_scope_mismatch (the advance's site, business and entity); then the 113
---   engine's own.
+-- Refusals, in this order: 23514 supplier_payment_post_invalid (arguments, basis shape), 23514 bank_tender_request_invalid, 23514
+--   supplier_payment_request_invalid (the allocation list); under the occurrence lock the stored result, or 23505
+--   supplier_payment_effect_conflict; every other refusal of the plan above; 23514 supplier_payment_basis_mismatch (an advance basis without a
+--   remainder, or a remainder without it); 23514 supplier_payment_account_invalid (DETAIL names the member; also an account in the other
+--   use, bank or advance), 23514 supplier_payment_bank_ledger_mismatch (this bank account posts to another ledger account), 23514
+--   supplier_payment_scope_mismatch (the advance's site, business and entity); then the 113 engine's own.
 CREATE FUNCTION api._post_supplier_payment(p_tenant uuid, p_occurrence uuid, p_policy_version uuid, p_tender jsonb, p_allocations jsonb, p_basis jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.w3_payment_writer', true);
         t jsonb; b jsonb := p_basis; k text; digest text; old record; plan jsonb; ent uuid; cur text; paid_at timestamptz; tid uuid := gen_random_uuid(); at timestamptz;
-        a jsonb; aid uuid; jid uuid; done jsonb := '[]'::jsonb; adv jsonb := 'null'::jsonb; rest numeric; led uuid;
+        al jsonb; eff jsonb; rest numeric; led uuid;
 BEGIN
     IF p_tenant IS NULL OR p_occurrence IS NULL OR p_policy_version IS NULL OR p_allocations IS NULL OR b IS NULL OR jsonb_typeof(b) <> 'object'
        OR EXISTS (SELECT FROM jsonb_object_keys(b) x WHERE x NOT IN ('bank_ledger_account_id','advance_account_id','business_id','site_id'))
@@ -370,13 +387,12 @@ BEGIN
         IF api._w3_field_fault(b, k, 'uuid') IS NOT NULL THEN RAISE EXCEPTION 'supplier_payment_post_invalid' USING ERRCODE='23514', DETAIL=k; END IF;
     END LOOP;
     t := api._bank_tender_request(p_tender);                                          -- 23514 bank_tender_request_invalid
+    al := api._payment_allocation_list(p_allocations);                                -- 23514 supplier_payment_request_invalid
     paid_at := (t->>'actual_at')::timestamptz; cur := t->>'currency';
-    -- the canonical allocations decide the digest: another order or spelling is the same payment; a malformed list is the plan's refusal
+    -- the canonical allocations decide the digest: another order or spelling is the same payment
     digest := api._payload_hash(jsonb_build_object('tender', t, 'basis', (SELECT jsonb_object_agg(e.key, lower(e.value)) FROM jsonb_each_text(b) e),
                 'policy_version_id', p_policy_version,
-                'allocations', CASE WHEN jsonb_typeof(p_allocations) = 'array' THEN (SELECT jsonb_agg(CASE WHEN api._w3_field_fault(e, 'open_item_id', 'uuid') IS NULL AND api._w3_field_fault(e, 'amount', 'amount') IS NULL
-                                 THEN e || jsonb_build_object('open_item_id', lower(e->>'open_item_id'), 'amount', trim_scale((e->>'amount')::numeric)::text) ELSE e END
-                                 ORDER BY lower(e->>'open_item_id') COLLATE "C") FROM jsonb_array_elements(p_allocations) e) ELSE p_allocations END));
+                'allocations', (SELECT jsonb_agg(e - 'n' ORDER BY (e->>'open_item_id') COLLATE "C") FROM jsonb_array_elements(al) e)));
 
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -394,17 +410,10 @@ BEGIN
     SELECT x.id, x.amount, x.basis_digest INTO old FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.occurrence_id = p_occurrence AND x.tender_slot = 'pay.tender';
     IF FOUND THEN
         IF old.basis_digest IS DISTINCT FROM digest THEN RAISE EXCEPTION 'supplier_payment_effect_conflict' USING ERRCODE='23505'; END IF;
-        SELECT jsonb_agg(jsonb_build_object('allocation_id', o.id, 'open_item_id', o.open_item_id, 'amount', trim_scale(o.amount)::text, 'journal_id', j.id)
-                         ORDER BY o.open_item_id), sum(o.amount) INTO done, rest
-          FROM fin.open_item_allocation o
-          JOIN fin.journal j ON j.tenant_id = p_tenant AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = o.allocation_slot
-         WHERE o.tenant_id = p_tenant AND o.occurrence_id = p_occurrence AND o.tender_id = old.id AND o.original_allocation_id IS NULL;
-        SELECT jsonb_build_object('open_item_id', i.id, 'journal_id', j.id, 'amount', trim_scale(i.original_amount)::text) INTO adv
-          FROM fin.journal j JOIN fin.journal_line x ON x.tenant_id = j.tenant_id AND x.journal_id = j.id
-          JOIN fin.open_item i ON i.tenant_id = x.tenant_id AND i.journal_line_id = x.id
-         WHERE j.tenant_id = p_tenant AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = 'pay.advance';
+        eff := api._payment_effects(p_tenant, p_occurrence, old.id);
+        SELECT sum((e->>'amount')::numeric) INTO rest FROM jsonb_array_elements(eff->'allocations') e;
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-        RETURN jsonb_build_object('tender_id', old.id, 'state', 'RECORDED', 'allocations', done, 'advance', coalesce(adv, 'null'::jsonb),
+        RETURN eff || jsonb_build_object('tender_id', old.id, 'state', 'RECORDED',
                                   'totals', jsonb_build_object('tender', trim_scale(old.amount)::text, 'allocated', trim_scale(rest)::text, 'unallocated', trim_scale(old.amount - rest)::text),
                                   'payload_hash', digest, 'replayed', true);
     END IF;
@@ -443,25 +452,48 @@ BEGIN
     INSERT INTO pay.tender (id,tenant_id,version,created_at,updated_at,attempt_id,occurrence_id,tender_slot,amount,currency,kind,bank_account_id,party_id,direction,actual_at,external_ref,evidence_id,bank_ledger_account_id,basis_digest)
       VALUES (tid,p_tenant,1,at,at,NULL,p_occurrence,'pay.tender',(t->>'amount')::numeric,cur,'MANUAL_BANK',(t->>'bank_account_id')::uuid,(t->>'party_id')::uuid,t->>'direction',paid_at,
               t->>'external_ref',(t->>'evidence_id')::uuid,(b->>'bank_ledger_account_id')::uuid,digest);
-    FOR a IN SELECT e FROM jsonb_array_elements(plan->'allocations') e ORDER BY (e->>'open_item_id') COLLATE "C" LOOP
-        aid := gen_random_uuid();
-        jid := api._post_native_journal(p_tenant, ent, p_occurrence, 'FIN_JOURNAL', 'pay.allocation:'||(a->>'open_item_id'), p_policy_version, paid_at,
-                 api._w3_two_lines(a->>'payable_account_id', b->>'bank_ledger_account_id', a->>'business_id', a->>'site_id', a->>'amount', cur), NULL);
-        PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
-        INSERT INTO fin.open_item_allocation (id,tenant_id,version,created_at,updated_at,open_item_id,occurrence_id,allocation_slot,amount,original_allocation_id,tender_id)
-          VALUES (aid,p_tenant,1,at,at,(a->>'open_item_id')::uuid,p_occurrence,'pay.allocation:'||(a->>'open_item_id'),(a->>'amount')::numeric,NULL,tid);
-        done := done || jsonb_build_object('allocation_id', aid, 'open_item_id', a->>'open_item_id', 'amount', a->>'amount', 'journal_id', jid);
-    END LOOP;
-    IF rest > 0 THEN
-        jid := api._post_native_journal(p_tenant, ent, p_occurrence, 'FIN_JOURNAL', 'pay.advance', p_policy_version, paid_at,
-                 api._w3_two_lines(b->>'advance_account_id', b->>'bank_ledger_account_id', b->>'business_id', b->>'site_id', trim_scale(rest)::text, cur), NULL);
-        PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
-        adv := api._w3_advance_item(p_tenant, ent, (t->>'party_id')::uuid, jid, paid_at, at);
-    END IF;
+    PERFORM api._post_payment_effects(p_tenant, ent, p_occurrence, p_policy_version, tid, (t->>'party_id')::uuid, cur, paid_at, at, b->>'bank_ledger_account_id', plan->'allocations', rest, b);
+    eff := api._payment_effects(p_tenant, p_occurrence, tid);
     PERFORM set_config('c10.w3_payment_writer', coalesce(flag0, ''), true);
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-    RETURN jsonb_build_object('tender_id', tid, 'state', 'RECORDED', 'allocations', done, 'advance', adv, 'totals', plan->'totals', 'payload_hash', digest, 'replayed', false);
+    RETURN eff || jsonb_build_object('tender_id', tid, 'state', 'RECORDED', 'totals', plan->'totals', 'payload_hash', digest, 'replayed', false);
 END $$;
+
+-- the effects of a payment under its tender, whatever it was paid from (runs inside a writer, under its flag): per bill, in id order, its
+-- journal Dr payable / Cr p_money_account at the bill's own business and site, and its allocation; the remainder at once as the supplier's
+-- advance at p_basis {advance_account_id, business_id, site_id}
+CREATE FUNCTION api._post_payment_effects(p_tenant uuid, p_entity uuid, p_occurrence uuid, p_policy_version uuid, p_tender uuid, p_party uuid, p_currency text, p_paid_at timestamptz,
+                                          p_at timestamptz, p_money_account text, p_bills jsonb, p_rest numeric, p_basis jsonb) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE a jsonb; jid uuid;
+BEGIN
+    FOR a IN SELECT e FROM jsonb_array_elements(p_bills) e ORDER BY (e->>'open_item_id') COLLATE "C" LOOP
+        PERFORM api._post_native_journal(p_tenant, p_entity, p_occurrence, 'FIN_JOURNAL', 'pay.allocation:'||(a->>'open_item_id'), p_policy_version, p_paid_at,
+                  api._w3_two_lines(a->>'payable_account_id', p_money_account, a->>'business_id', a->>'site_id', a->>'amount', p_currency), NULL);
+        PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
+        INSERT INTO fin.open_item_allocation (id,tenant_id,version,created_at,updated_at,open_item_id,occurrence_id,allocation_slot,amount,original_allocation_id,tender_id)
+          VALUES (gen_random_uuid(),p_tenant,1,p_at,p_at,(a->>'open_item_id')::uuid,p_occurrence,'pay.allocation:'||(a->>'open_item_id'),(a->>'amount')::numeric,NULL,p_tender);
+    END LOOP;
+    IF p_rest > 0 THEN
+        jid := api._post_native_journal(p_tenant, p_entity, p_occurrence, 'FIN_JOURNAL', 'pay.advance', p_policy_version, p_paid_at,
+                 api._w3_two_lines(p_basis->>'advance_account_id', p_money_account, p_basis->>'business_id', p_basis->>'site_id', trim_scale(p_rest)::text, p_currency), NULL);
+        PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
+        PERFORM api._w3_advance_item(p_tenant, p_entity, p_party, jid, p_paid_at, p_at);
+    END IF;
+END $$;
+-- those effects as stored: the first answer and a replay read the same rows
+CREATE FUNCTION api._payment_effects(p_tenant uuid, p_occurrence uuid, p_tender uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object(
+        'allocations', (SELECT jsonb_agg(jsonb_build_object('allocation_id', o.id, 'open_item_id', o.open_item_id, 'amount', trim_scale(o.amount)::text, 'journal_id', j.id) ORDER BY o.open_item_id)
+                          FROM fin.open_item_allocation o
+                          JOIN fin.journal j ON j.tenant_id = p_tenant AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = o.allocation_slot
+                         WHERE o.tenant_id = p_tenant AND o.occurrence_id = p_occurrence AND o.tender_id = p_tender AND o.original_allocation_id IS NULL),
+        'advance', (SELECT jsonb_build_object('open_item_id', i.id, 'journal_id', j.id, 'amount', trim_scale(i.original_amount)::text)
+                      FROM fin.journal j JOIN fin.journal_line x ON x.tenant_id = j.tenant_id AND x.journal_id = j.id
+                      JOIN fin.open_item i ON i.tenant_id = x.tenant_id AND i.journal_line_id = x.id
+                     WHERE j.tenant_id = p_tenant AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = 'pay.advance'))
+$$;
 
 -- one balanced pair: debit account, credit account, the same business, site and amount
 CREATE FUNCTION api._w3_two_lines(p_debit text, p_credit text, p_business text, p_site text, p_amount text, p_currency text) RETURNS jsonb
@@ -483,7 +515,7 @@ BEGIN
     RETURN jsonb_build_object('open_item_id', oid, 'journal_id', p_journal, 'amount', trim_scale(amt)::text);
 END $$;
 
--- ---------------------------------------------------------------- 5. the reversal of one allocation
+-- ---------------------------------------------------------------- 6. the reversal of one allocation
 -- p_request: the C-263 request. p_basis: {advance_account_id}.
 -- Result: {allocation_id (the reversal), original_allocation_id, open_item_id, amount, state 'REVERSED', reversal_journal_id, advance
 --   {open_item_id, journal_id, amount}, payload_hash, replayed}.
@@ -571,11 +603,11 @@ BEGIN
                               'state', 'REVERSED', 'reversal_journal_id', rj, 'advance', adv, 'payload_hash', digest, 'replayed', false);
 END $$;
 
--- ---------------------------------------------------------------- 6. ownership: private, definer only, no client EXECUTE
+-- ---------------------------------------------------------------- 7. ownership: private, definer only, no client EXECUTE
 DO $$ DECLARE r record; BEGIN
     FOR r IN SELECT p.oid::regprocedure AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
              WHERE n.nspname='api' AND p.proname IN ('_w3_field_fault','_bank_tender_request','_open_item_allocation_request','_allocation_reversal_request','_open_item_position','_plan_supplier_payment',
-                    '_post_supplier_payment','_w3_two_lines','_w3_advance_item','_reverse_supplier_payment_allocation') LOOP
+                    '_post_supplier_payment','_payment_allocation_list','_plan_payment_allocations','_post_payment_effects','_payment_effects','_w3_two_lines','_w3_advance_item','_reverse_supplier_payment_allocation') LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', r.sig);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_definer', r.sig);
