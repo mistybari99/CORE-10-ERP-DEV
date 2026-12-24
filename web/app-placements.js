@@ -80,6 +80,12 @@ export const APP_PLACEMENTS = Object.freeze([
   }),
 ]);
 
+// The label of a command's field, where it is not the field's own word ws.field.<name>. The coverage check asks for a label of every field
+// except the business and the legal entity, which come from the place the person has chosen.
+export const APP_FIELD_WORDS = Object.freeze({
+  record_purchase_request_synthetic: Object.freeze({site_id: 'ap.site', lines: 'ws.field.item_id ws.field.qty ws.field.description'}),
+});
+
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
 const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ')), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
