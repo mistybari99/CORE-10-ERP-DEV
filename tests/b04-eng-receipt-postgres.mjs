@@ -70,7 +70,7 @@ await test('EG-01',async(o,ok)=>{
     ok(x.rls&&x.ins&&!x.upd&&!x.app&&x.holds===0&&['guard_b04_producer:O','preserve:O'].every(g=>x.trg.includes(g))&&x.pol.every(p=>p.endsWith(':c10_definer:true')),t+': forced row security, producer guard, append-only guard, tenant and live marker in every policy, nothing for the application');
     ok(ord?x.cols?.join()==='state,updated_at,version'&&x.trg.includes('guard_purchase_order_state:O')&&x.pol.some(p=>p.startsWith('c10_definer_update:')):x.cols===null&&x.pol.length===2,t+(ord?': only the state, version and time may be updated, behind their own guard':': no update path at all'));}
   o.one_note=(await admin`SELECT i.indisunique AND i.indisvalid AND i.indpred IS NULL u, pg_get_indexdef(i.indexrelid,1,true)||','||pg_get_indexdef(i.indexrelid,2,true) c, i.indnkeyatts::int n FROM pg_index i WHERE i.indexrelid='pur.receipt_evidence_one_note'::regclass`)[0];ok(o.one_note?.u===true&&o.one_note.n===2&&o.one_note.c==='tenant_id,evidence_ref','one receipt per note, also below the command');
-  o.lots=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='inv.stock_lot'::regclass AND conname='stock_lot_unadmitted'`)[0]?.d;ok(o.lots==='CHECK (false)','lots stay held');
+  o.lots=(await admin`SELECT count(*)::int n FROM inv.stock_lot`)[0].n;ok(o.lots===0,'no lot in this suite: its items are kept in bulk; lots are tests/b04-eng-lots-postgres.mjs');
 });
 
 // ---------------------------------------------------------------- entities, businesses, sites, places
@@ -253,9 +253,10 @@ await test('EG-06',async(o,ok)=>{
     cond_word:ln({condition:'GOOD'}),cond_case:ln({condition:'accepted'}),cond_null:ln({condition:null}),key_bad:g};
   o.bad={};for(const [k,q] of Object.entries(bad)){const x=await nw(()=>receive('shop',A,q,k==='key_bad'?'bad key':undefined));if(x.out!==INVALID||!empty(x.changed))o.bad[k]=x.out;}ok(empty(o.bad),'every malformed request: 23514, nothing written');
   o.key_null=(await nw(()=>receive('shop',A,g,null))).out;ok(o.key_null===INVALID,'no key: 23514');
-  for(const [k,q,name] of [['lot',ln({lot_code:'L1'}),'lot_code'],['inspection',ln({inspection_ref:uuid()}),'inspection_ref'],['serial',ln({serial_codes:['1']}),'serial_codes'],['two_notes',{...g,evidence_ids:[...g.evidence_ids,uuid()]},'a second evidence_id']]){
+  for(const [k,q,name] of [['inspection',ln({inspection_ref:uuid()}),'inspection_ref'],['serial',ln({serial_codes:['1']}),'serial_codes'],['two_notes',{...g,evidence_ids:[...g.evidence_ids,uuid()]},'a second evidence_id']]){
     const x=await nw(()=>receive('shop',A,q));o[k]=x.out;ok(x.out.startsWith('55000:HELD: RECEIPT_MEMBER_HELD: RecordReceiptEvidence r1 does not carry '+name+';')&&effect(x.changed)===NONE,k+': HELD by name, not dropped');}
-  const k=key('same'),v=await receive('shop',A,ln({qty_received:'1.50',lot_code:null}),k),again=await receive('shop',A,{...ln({qty_received:'1.5'}),actual_at:new Date(g.actual_at).toISOString().replace('Z','+00:00')},k);ok(again.replayed&&again.result_id===v.result_id,'1.50 and 1.5, null and absent, Z and +00:00 are one request');
+  {const x=await nw(()=>receive('shop',A,ln({lot_code:'L1'})));o.lot=x.out;ok(x.out==='23514:receipt_lot_not_tracked'&&effect(x.changed)===NONE,'a lot of goods kept in bulk: refused, not dropped');}
+  const k=key('same'),v=await receive('shop',A,ln({qty_received:'1.50',lot_code:null,expiry_date:null}),k),again=await receive('shop',A,{...ln({qty_received:'1.5'}),actual_at:new Date(g.actual_at).toISOString().replace('Z','+00:00')},k);ok(again.replayed&&again.result_id===v.result_id,'1.50 and 1.5, null and absent, Z and +00:00 are one request');
 });
 
 // ======================================================================== the reversal request (052)
@@ -443,7 +444,7 @@ await test('EG-16',async(o,ok)=>{
   const [n]=await admin`SELECT count(*)::int n FROM inv.movement m JOIN pur.receipt_evidence e ON e.occurrence_id=m.occurrence_id WHERE e.id=${v.result_id}`;o.n=n.n;ok(n.n===300&&await ostate(po)==='RECEIVED'&&o.ms<60000,'a receipt of 300 lines');
 });
 
-notRun('EG-17','Not built in r1: lots, expiry, serials and inspection on a receipt; goods received as equipment or expense; more than one note; a tolerance above the order (it ships empty, nothing is tolerated); a rounding of values; supplier returns; a receipt without an order; real delivery notes.',
-  ['E7 lots, expiry and FEFO','the asset receipt card (K-133)','the setting for a tolerance (K-149 (5)) with the card that first needs it','the approved rounding rule and its account (K-141)','C-205 supplier return','purchase without an order (K-138)','Operational Activation']);
+notRun('EG-17','Not built in r1: serials and inspection on a receipt; goods received as equipment or expense; more than one note; a tolerance above the order (it ships empty, nothing is tolerated); a rounding of values; supplier returns; a receipt without an order; real delivery notes.',
+  ['the serial card','the asset receipt card (K-133)','the setting for a tolerance (K-149 (5)) with the card that first needs it','the approved rounding rule and its account (K-141)','C-205 supplier return','purchase without an order (K-138)','Operational Activation']);
 
 await finish('b04_eg_postgres');

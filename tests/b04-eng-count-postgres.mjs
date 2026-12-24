@@ -381,7 +381,7 @@ await test('EC-14',async(o,ok)=>{
   const a=await allow(AQ(v.result_id,d),'3000');t=Date.now();const r=await adjust('head',A,a);o.adjust_ms=Date.now()-t;ok((await proj(r)).movement_ids.length===300&&(await proj(r)).total==='3000'&&o.count_ms<60000&&o.adjust_ms<60000,'and booked in one adjustment');
 });
 
-notRun('EC-15','Not built in r1: serials and lots in a count; goods of another owner; more than one sheet; a limit below which no second person is asked (K-152 (4)); a surplus where the books hold nothing; the list of accounts to count for a screen; real count sheets.',
-  ['the serial card','E7 lots, expiry and FEFO','the setting for a limit with the card that first needs it','K-141 rounding and revaluation','a read of the connect lane that shows accounts without quantities','Operational Activation']);
+notRun('EC-15','Not built in r1: serials in a count; goods of another owner; more than one sheet; a limit below which no second person is asked (K-152 (4)); a surplus where the books hold nothing; the list of accounts to count for a screen; real count sheets.',
+  ['the serial card','the setting for a limit with the card that first needs it','K-141 rounding and revaluation','a read of the connect lane that shows accounts without quantities','Operational Activation']);
 
 await finish('b04_ec_postgres');
