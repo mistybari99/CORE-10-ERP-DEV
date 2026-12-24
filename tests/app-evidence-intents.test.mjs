@@ -176,6 +176,12 @@ async function exercise(socketDir,database) {
     const places='evidence_places';
     const here={scope_id:scope};
     assert.equal((await call('staff',places,{})).status,403);
+    // H-21.12: the root Owner holds none of the three evidence actions here. He is not refused; he has no place to act in.
+    const ownerPlaces=await call('maker',places,{});
+    assert.equal(ownerPlaces.status,200,JSON.stringify(ownerPlaces.body));
+    assert.deepEqual(ownerPlaces.body.rows,[]);
+    assert.deepEqual(ownerPlaces.body.opening_intents,[]);
+    assert.equal(ownerPlaces.body.complete,true);
     for(const [who,action] of [['entityAuthor','OpenEvidenceIntent'],['registrar','RegisterOpeningSourceEvidence']]){
       const grant=await call('maker','grant_authority_below_root',{subject_id:H.P[who],place_id:scope,
         action_key:action,effect:'ALLOW',delegable:false,
