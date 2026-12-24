@@ -28,9 +28,10 @@
 --     Every location is of that site; the site's business belonged to the order's entity on the day of the receipt.
 --   * WHAT: the note names this order; one note, one receipt; the same note number of one order again only when nothing accepted under it stands.
 --   * WHEN: actual_at is never in the future; the day may lie before the order was entered. The engines refuse a closed period.
---   * An accepted item must be bought and stocked by that business on that day (115). Goods that are no stock there (equipment, K-133) are HELD.
+--   * An accepted item must be bought and stocked by that business on that day, and not be set aside since (115). Goods that are no stock there (equipment, K-133) are HELD.
 --   * QUANTITY: exact in the unit's decimals and, converted (unit -> base unit only), at 12 places; never rounded.
---   * VALUE = received base quantity x the order's unit price per base unit, exact at 8 places or HELD (K-141). Never typed by anyone.
+--   * VALUE = received base quantity x the order's unit price per base unit, exact at 8 places or HELD (K-141). Never typed by anyone. The price belongs
+--     to the order unit as it was when the order was given: when that unit holds another quantity on the day of the receipt, the receipt is HELD.
 --   * ACCOUNTS from 122 by role (business, then entity) on that day; unassigned = HELD. METHOD: the one valuation method in force, or HELD (as 119).
 --   * ABOVE THE ORDER: for each order line the accepted quantity that stands (reversed receipts do not count) plus this one, against the ordered
 --     quantity as it converted when the order was given. More than ordered = HELD until a 056 approval by other people exists for exactly this
@@ -250,11 +251,16 @@ BEGIN
         inv_a := api._account_role_at(p_tenant, o.entity_id, si.business_id, 'INVENTORY', act);
         grni_a := api._account_role_at(p_tenant, o.entity_id, si.business_id, 'GOODS_RECEIVED_NOT_INVOICED', act);
     END IF;
+    -- what came in before is known by its stock movements; where they cannot be seen (written under another isolation context) the order cannot be judged
+    IF EXISTS (SELECT FROM pur.receipt_evidence re JOIN pur.receipt_line rl ON rl.tenant_id = p_tenant AND rl.parent_id = re.id AND rl.condition = 'ACCEPTED'
+                WHERE re.tenant_id = p_tenant AND re.po_id = pid
+                  AND NOT EXISTS (SELECT FROM inv.movement m WHERE m.tenant_id = p_tenant AND m.occurrence_id = re.occurrence_id AND m.movement_slot = 'pur.receipt_line:' || rl.line_no)) THEN
+        RAISE EXCEPTION 'HELD: RECEIPT_LEDGER_HELD: an earlier receipt of this order has no stock movement that can be read here; re-entry the isolation context it was written in' USING ERRCODE='55000'; END IF;
     SELECT jsonb_object_agg(z.po_line_id, to_jsonb(z)) INTO prog FROM api._order_progress(p_tenant, pid) z;
     FOR l IN SELECT z FROM jsonb_array_elements(q->'receipt_lines') WITH ORDINALITY t(z, ord) ORDER BY ord LOOP
         n := n + 1;
         IF NOT prog ? (l->>'po_line_id') THEN RAISE EXCEPTION 'receipt_po_line_unknown' USING ERRCODE='23503', DETAIL=n::text; END IF;
-        SELECT * INTO pl FROM jsonb_to_record(prog->(l->>'po_line_id')) AS z(item_id uuid, uom_id uuid, base_uom_id uuid, unit_price numeric);
+        SELECT * INTO pl FROM jsonb_to_record(prog->(l->>'po_line_id')) AS z(item_id uuid, uom_id uuid, base_uom_id uuid, unit_price numeric, num numeric, den numeric);
         IF NOT EXISTS (SELECT FROM org.location lo WHERE lo.tenant_id = p_tenant AND lo.id = (l->>'location_id')::uuid AND lo.site_id = si.id
                          AND lo.state = 'ACTIVE' AND lo.effective_from <= act) THEN
             RAISE EXCEPTION 'receipt_location_unknown' USING ERRCODE='23503', DETAIL=n::text; END IF;
@@ -271,12 +277,17 @@ BEGIN
             SELECT z.state, z.can_buy, z.can_stock INTO pr FROM mdm.business_item_profile z WHERE z.tenant_id = p_tenant AND z.business_id = si.business_id
                AND z.item_id = pl.item_id AND z.effective_from <= act ORDER BY z.effective_from DESC, z.revision DESC LIMIT 1;
             IF NOT FOUND OR pr.state <> 'ACTIVE' OR NOT pr.can_buy THEN RAISE EXCEPTION 'receipt_item_not_bought_here' USING ERRCODE='23514', DETAIL=n::text; END IF;
+            PERFORM api._item_profile_at(p_tenant, si.business_id, pl.item_id, p_at);   -- set aside since that day: refused by name (ITEM_PROFILE_SUSPENDED)
             IF NOT pr.can_stock THEN
                 RAISE EXCEPTION 'HELD: RECEIPT_NOT_STOCK_HELD: this business does not keep the item as stock; goods received as equipment or expense need their own rule; re-entry the asset receipt card'
                     USING ERRCODE='55000', DETAIL=n::text; END IF;
             -- the order's price is per order unit; its factor is read as the received unit's (same day, same known rows), so equal units give quantity x price
             SELECT * INTO pc FROM api._unit_to_base(p_tenant, pl.item_id, pl.uom_id, pl.base_uom_id, act, p_at);
             IF NOT FOUND THEN RAISE EXCEPTION 'receipt_unit_without_conversion' USING ERRCODE='23514', DETAIL=n::text; END IF;
+            -- the price was agreed for the order unit as it was on the day of the order (a line that had no factor then is above the order, see below)
+            IF pc.num * pl.den <> pc.den * pl.num THEN
+                RAISE EXCEPTION 'HELD: RECEIPT_ORDER_UNIT_HELD: the unit of the order holds another quantity on the day of the receipt than when the order was given, so its price no longer says what these goods cost; re-entry a new order in the present unit'
+                    USING ERRCODE='55000', DETAIL=n::text; END IF;
             x := base * pl.unit_price * pc.den * E8;
             IF mod(x, pc.num) <> 0 THEN
                 RAISE EXCEPTION 'HELD: RECEIPT_ROUNDING_HELD: the value of a received line is not exact at 8 places; re-entry the approved rounding rule and its account (K-141)'
