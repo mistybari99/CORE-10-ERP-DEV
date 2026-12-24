@@ -134,7 +134,7 @@ for(const a of ['RegisterItem','PublishConversion','RegisterParty'])await A.gran
 const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c}, ${d}, ${p}::integer) AS id`.then(r=>r[0].id);
 const U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),bag:await unit(A.T,'bag50','MASS',2),third:await unit(A.T,'third','MASS',0),back:await unit(A.T,'back','MASS',0),late:await unit(A.T,'late','MASS',0)},UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
-const I={};for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','late'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
+const I={};for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside','late'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.bag,U.kg,'50','1',{item_id:I.flour});await conv(U.bag,U.kg,'40','1');await conv(U.g,U.kg,'1','1000');await conv(U.third,U.kg,'1','3');await conv(U.kg,U.back,'1','50');await conv(U.late,U.kg,'5','1',{effective_from:iso(30*DAY)});
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
@@ -143,7 +143,7 @@ for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.s
 const setProfile=(who,T,q)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json(q)}, ${key('p')})`);
 const profile=(b,item,over={},who='setter',T=A.T,uom=U.kg)=>setProfile(who,T,{business_id:b.id,item_id:item,expected_revision:0,effective_from:iso(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over});
-for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused'])await profile(BA,I[k]);await profile(BX,I.flour);await profile(BB,IB,{},'other',B.T,UB);
+for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside'])await profile(BA,I[k]);await profile(BX,I.flour);await profile(BB,IB,{},'other',B.T,UB);
 await profile(BA2,I.flour);await profile(BA2,I.mixer,{roles:['EQUIPMENT'],can_stock:false,can_maintain:true,accounting_class:'ASSET'});await profile(BA2,I.sold,{roles:['SELLABLE'],can_buy:false,can_sell:true});
 await sleep(600);await setProfile('setter',A.T,{business_id:BA.id,item_id:I.paused,expected_revision:1,effective_from:iso(300_000),state:'SUSPENDED'});await profile(BA2,I.paused);
 await sleep(600);await setProfile('setter',A.T,{business_id:BA2.id,item_id:I.paused,expected_revision:1,effective_from:iso(300),state:'SUSPENDED'});
@@ -323,6 +323,8 @@ await test('EG-09',async(o,ok)=>{
   await bad('equipment',[at2(0)],['55000:HELD: RECEIPT_NOT_STOCK_HELD','[1]'],b2);await bad('not_bought',[at2(1)],['23514:receipt_item_not_bought_here','[1]'],b2);await bad('suspended',[at2(2)],['23514:receipt_item_not_bought_here','[1]'],b2);await bad('no_profile',[at2(3)],['23514:receipt_item_not_bought_here','[1]'],b2);
   o.refused_goods=(await nw(async()=>receive('head',A,await Q(pm,[at2(3)].map(l=>({...l,condition:'REJECTED'})),{no:b2.no})))).out;ok(o.refused_goods==='OK','goods sent back need no profile: they are only recorded');
   o.paused_later=(await nw(async()=>receive('shop',A,await Q(po,[L(po.l[1],1)])))).out;ok(o.paused_later==='OK','an item paused from a later day is still received today');
+  const pa=await order([[I.aside,5,10]]),then=iso(-20);await setProfile('setter',A.T,{business_id:BA.id,item_id:I.aside,expected_revision:1,effective_from:iso(200),state:'SUSPENDED'});await sleep(400);
+  {const x=await nw(async()=>withDetail(async()=>receive('shop',A,await Q(pa,[L(pa.l[0],1)],{actual_at:then}))));o.set_aside_since=x.out;ok(x.out==='55000:ITEM_PROFILE_SUSPENDED'&&!x.changed['inv.movement'],'an item set aside since the day of the receipt: refused');}
 });
 
 // ======================================================================== exact quantity and value
@@ -339,6 +341,10 @@ await test('EG-10',async(o,ok)=>{
   o.newest=await Promise.all(since.map(async t=>(await admin`SELECT trim_scale(num)::text n FROM api._unit_to_base(${A.T}::uuid,${I.salt}::uuid,${sack}::uuid,${U.kg}::uuid,${t}::timestamptz,clock_timestamp())`)[0]?.n));ok(o.newest.join()==='30,35','of two factors the newest of that day');
   const bags=await order([[I.flour,'2','50',U.bag]]),grams=await order([[I.salt,'500','0.01',U.g]]);await receive('shop',A,await Q(bags,[L(bags.l[0],1,{uom_id:U.bag})]));await receive('shop',A,await Q(grams,[L(grams.l[0],'0.5')]));
   o.states=[await ostate(bags),await ostate(grams)];ok(o.states.join()==='PART_RECEIVED,RECEIVED','one bag of two is a part, half a kilo of 500 grams is all: the state compares in one unit');
+  // the crate held 40 kg when the order was given and 25 kg when the goods came: 120 kg are three of the old and not worth 4.8 x 80
+  const crate=await unit(A.T,'crate','MASS',0);await conv(crate,U.kg,'40','1');await sleep(1100);const po3=await order([[I.salt,'3','80',crate]]);await receive('shop',A,await Q(po3,[L(po3.l[0],'40')]));await conv(crate,U.kg,'25','1',{item_id:I.salt,effective_from:iso(300)});await sleep(600);
+  for(const [k,l] of [['crate_in_kg',L(po3.l[0],'80')],['crate_in_crates',L(po3.l[0],'1',{uom_id:crate})]]){x=await nw(async()=>withDetail(async()=>receive('shop',A,await Q(po3,[l]))));o[k]=x.out;ok(x.out.startsWith('55000:HELD: RECEIPT_ORDER_UNIT_HELD')&&x.out.endsWith('[1]')&&!x.changed['inv.movement'],k+': the order unit changed since the order: HELD');}
+  o.crate_refused=(await nw(async()=>receive('shop',A,await Q(po3,[L(po3.l[0],'80',{condition:'REJECTED'})])))).out;ok(o.crate_refused==='OK','goods sent back have no value and are written down');
   const early=await admin`SELECT num FROM api._unit_to_base(${A.T}::uuid,${I.flour}::uuid,${U.bag}::uuid,${U.kg}::uuid,now(),${new Date(Date.now()-DAY)})`;ok(early.length===0,'a factor published later is not read');
 });
 
@@ -375,6 +381,10 @@ await test('EG-12',async(o,ok)=>{
   ok(await ostate(po)==='PART_RECEIVED','one line went back: PART_RECEIVED');await applyReverse(r2);ok(await ostate(po)==='ORDERED','both went back: ORDERED');
   const [st]=await admin`SELECT version::int v FROM pur.purchase_order WHERE id=${po.id}`;ok(st.v===4,'three changes of state');
   const again=await receive('shop',A,await Q(po,[L(po.l[0],10),L(po.l[1],1)]));o.again=again.replayed;ok(await ostate(po)==='PART_RECEIVED','the whole quantity may be received again, without another approval');
+  // the same order seen from another isolation context: its earlier receipt is there, its movements cannot be read
+  let dark;const qd=await Q(po,[L(po.l[1],1)]);await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.journal SET synthetic_marker_id=${uuid()} WHERE occurrence_id=(SELECT occurrence_id FROM pur.receipt_evidence WHERE id=${again.result_id})`;await tx`SET LOCAL session_replication_role=origin`;
+    dark=await refusal(()=>as('shop',z=>z`SELECT * FROM api.record_receipt_evidence(${S('shop')},${A.T}::uuid,${z.json(qd)},${key('dk')})`,{begin:f=>tx.savepoint(f)}));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
+  o.dark=dark;ok(dark.startsWith('55000:HELD: RECEIPT_LEDGER_HELD'),'earlier receipts whose stock cannot be read: HELD, never taken for an empty order');
   const [z]=await admin`SELECT trim_scale(sum(CASE WHEN m.to_account_id IS NOT NULL THEN m.qty ELSE -m.qty END))::text q, trim_scale(sum(CASE WHEN m.to_account_id IS NOT NULL THEN c.base_value ELSE -c.base_value END))::text v FROM inv.movement m JOIN inv.stock_account a ON a.id=coalesce(m.to_account_id,m.from_account_id) JOIN fin.cost_layer c ON c.movement_id=m.id WHERE a.item_id=${I.oil}`;o.oil=z;ok(z.q==='10'&&z.v==='200','stock of the item: 10 kg worth 200');
 });
 

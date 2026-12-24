@@ -165,7 +165,7 @@ const stockIn=async(item,qty,val,{X=A,E=EA,Bz=BA,loc=LA,inv=ACC.INV,eq=ACC.EQ,uo
   await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${id},${X.T},1,now(),now(),'inv.movement',${id},${'0'.repeat(64)},${P.setter},now(),now(),'RECORDED')`;
   return (await admin`SELECT api._post_stock_movement(${X.T}::uuid,${id}::uuid,'m1',${pol}::uuid,now(),${admin.json({direction:'RECEIPT',entity_id:E.E,business_id:Bz.id,location_id:loc,item_id:item,qty:String(qty),uom_id:uom,inventory_account_id:inv,offset_account_id:eq,method_version_ref:m,value:String(val)})}::jsonb,NULL::uuid) r`)[0].r;};
 await sleep(900);
-await stockIn(I.flour,100,5000);await stockIn(I.flour,20,1300,{loc:LAb});await stockIn(I.sugar,50,4525);await stockIn(I.rice,40,2400);await stockIn(I.ghee,10,9000);await stockIn(I.salt,30,300);await stockIn(I.oil,100,20000);await stockIn(I.yeast,3,'10');await stockIn(I.paused,5,50);
+await stockIn(I.flour,100,5000);await stockIn(I.flour,20,1300,{loc:LAb});await stockIn(I.sugar,50,4525);await stockIn(I.rice,40,2400);await stockIn(I.ghee,10,9000);await stockIn(I.salt,30,300);await stockIn(I.oil,100,20000);await stockIn(I.yeast,3,'10');await stockIn(I.paused,5,50);const BEFORE_PAUSE=iso();
 await setProfile('setter',A.T,{business_id:BA.id,item_id:I.paused,expected_revision:1,effective_from:iso(300),state:'SUSPENDED'});
 await stockIn(IB,10,70,{X:B,E:EB,Bz:BB,loc:LB,inv:ACCB.INV,eq:ACCB.EQ,uom:UB,pol:POLB,m:MREFB});
 await stockIn(I.flour,10,800,{E:EA2,Bz:BX,loc:LX,inv:ACC.INVX,eq:ACC.EQX});await sleep(500);
@@ -284,6 +284,7 @@ await test('EI-08',async(o,ok)=>{
     elsewhere:[L(I.flour,'49.501'),'23514:stock_negative_not_allowed'],zero_value:[L(I.yeast,'0.001'),'OK']};
   for(const [k,[l,want]] of Object.entries(cases)){const x=await by(l);o[k]=x.out;if(want==='OK'){ok(x.out==='OK',k+': exact');continue;}ok(x.out===want+' [2]'&&effect(x.changed)===NONE,k+': '+want+', line 2 named, nothing written');}
   ok(await at(I.salt)===String(Number((Number(first)-0.1).toFixed(3))),'the good first line of a refused issue moved nothing');
+  {const x=await nw(()=>withDetail(async()=>issue('shop',A,await Q([L(I.paused,1)],{actual_at:BEFORE_PAUSE}))));o.set_aside_since=x.out;ok(x.out==='55000:ITEM_PROFILE_SUSPENDED [1]'&&!x.changed['inv.movement'],'used before the item was set aside, written down after: refused too');}
   let q=await Q([L(I.ghee,6),L(I.ghee,'4.001')]);let x=await nw(()=>withDetail(()=>issue('shop',A,q)));o.together=x.out;ok(x.out==='23514:stock_negative_not_allowed [2]'&&effect(x.changed)===NONE,'two lines of one item count together');
   q=await Q([L(I.ghee,6),L(I.ghee,4)]);x=await nw(()=>issue('shop',A,q));o.all=x.out;ok(x.out==='OK'&&await at(I.ghee)==='0','exactly what is there');
   await stockIn(I.ghee,10,9500);q=await Q([L(I.sugar,3,{uom_id:U.third})]);const v=await issue('shop',A,q);o.thirds=(await books(v))[0].q;ok(o.thirds==='1','three thirds are one kilo');
