@@ -53,8 +53,8 @@
 -- pol.review_decision of that request (the PublishBudget review_id reading: api.cast_review writes no command receipt).
 -- One posting per batch: the posting occurrence is (origin mdm.opening_posting, the batch id), unique per tenant (001). An approval is
 -- single use (035). A retry with the same key replays; a second posting of the batch with another key is 23505.
--- First movement (D1): an opening row is the FIRST movement of its valuation pool: (tenant, entity, business, item), or with the K-147
--- setting "cost per site" ON (118) that and the site. A pool that holds a movement which still stands refuses the batch (23514
+-- First movement (D1): an opening row is the FIRST movement of its valuation pool: (tenant, entity, business, item) and the site,
+-- or without the site when the business keeps one cost for all its sites (118; K-147, K-148). A pool that holds a movement which still stands refuses the batch (23514
 -- opening_stock_not_first): stock that exists is corrected by a count or a receipt, not opened twice. A pool whose every movement has been
 -- reversed holds nothing and opens again: that is how a wrong opening is put right (reverse it, E8, then post the right sheet; the engine's
 -- period rule still applies, so the new sheet cannot be dated into a period before the reversal's). Checked under the pool locks, which this

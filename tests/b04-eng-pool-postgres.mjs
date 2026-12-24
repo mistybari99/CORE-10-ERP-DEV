@@ -1,15 +1,16 @@
 // B04 engine, the stock engine's second revision (migration 118 PROVISIONAL), receipt key b04_ep_postgres: Center K-147 (ruled 2026-12-24: the
 // cost scope of a stock item, a setting on the per-business item profile 115, OFF one moving-average cost for all sites of the business, ON
-// one cost per site), K-143 (a) and (c), and the findings of C10-REVIEW on #407 due before the first command. Center H-20.3, H-21.2(a), H-21.5,
+// one cost per site), K-148 (ruled 2026-12-24: ON is the default), K-143 (a) and (c), and the findings of C10-REVIEW on #407 due before the first command. Center H-20.3, H-21.2(a), H-21.5,
 // K-141. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ep).
-//   EP-01  structure: the column (NOT NULL, default false, only with can_stock); the two helpers private (definer only); the engine and
+//   EP-01  structure: the column (NOT NULL, no default: the writer states it; only with can_stock); the two helpers private (definer only); the engine and
 //          C-311 keep their signature, owner, ACL and pinned search_path; C-311 stays K-1 HELD (nothing promoted); no hold changed.
-//   EP-02  OFF, the default: two sites of one business share one average: 100 at 50 at site 1, 100 at 70 at site 2, an issue of 50 at site 1
+//   EP-02  OFF, set by the business: two sites of one business share one average: 100 at 50 at site 1, 100 at 70 at site 2, an issue of 50 at site 1
 //          is valued 3000 (60 each); the pool is 150 worth 9000.
-//   EP-03  ON: the same movements of another item: the issue of 50 at site 1 is valued 2500 (site 1's own 50 each); site 1 keeps 50 worth
+//   EP-03  ON, the default (the profile does not name it): the same movements of another item: the issue of 50 at site 1 is valued 2500 (site 1's own 50 each); site 1 keeps 50 worth
 //          2500, site 2 keeps 100 worth 7000; two locations of one site share that site's cost; every journal line carries its own site;
 //          the inventory account equals the sum of all pools.
-//   EP-04  the member stock_cost_per_site of C-311: stored when given; absent or null keeps the previous value (false at first); a
+//   EP-04  the member stock_cost_per_site of C-311: stored when given; absent or null keeps the previous value (at first ON for a
+//          stock item, off for any other); a
 //          suspension carries it and may not name it; not a boolean 23514; ON for an item that is not stock 23514; nothing written.
 //   EP-05  changing the scope: free before the first movement (both ways); HELD 55000 COST_SCOPE_CHANGE_HELD once the item has a movement in
 //          the business (both ways), nothing written; other settings can still change on a later revision.
@@ -60,7 +61,7 @@ const A=worlds.a,POLICY=worlds.extra.pa.policyVersionId;
 await test('EP-01',async(o,ok)=>{
   const [c]=await admin`SELECT a.attnotnull nn, pg_get_expr(d.adbin,d.adrelid) def, format_type(a.atttypid,a.atttypmod) ty FROM pg_attribute a
     LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attrelid='mdm.business_item_profile'::regclass AND a.attname='stock_cost_per_site'`;o.column=c;
-  ok(c?.nn&&c.def==='false'&&c.ty==='boolean','the setting: boolean NOT NULL DEFAULT false');
+  ok(c?.nn&&c.def===null&&c.ty==='boolean','the setting: boolean NOT NULL, no column default (the writer always states it)');
   const [k]=await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='mdm.business_item_profile'::regclass AND conname='bip_cost_per_site_needs_stock'`;o.check=k?.d;
   ok(k?.d==='CHECK (((NOT stock_cost_per_site) OR can_stock))','only a stock item can carry it');
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
@@ -134,12 +135,13 @@ const body=(item,rev,over={})=>({business_id:BA.id,item_id:item,expected_revisio
   stock_uom_id:KG,purchase_uom_id:KG,sales_uom_id:KG,...over});
 const setProfile=(q,conn)=>as('setter',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('setter')}, ${A.T}::uuid, ${tx.json(q)}, ${key('p')})`.then(r=>r[0]),conn);
 const stored=async item=>(await admin`SELECT revision::int r, state, stock_cost_per_site cps FROM mdm.business_item_profile WHERE business_id=${BA.id} AND item_id=${item} ORDER BY revision DESC LIMIT 1`)[0];
-await setProfile(body(I.flour,0));await setProfile(body(I.sugar,0,{stock_cost_per_site:true}));await setProfile(body(I.oil,0,{stock_cost_per_site:true}));
-await setProfile(body(I.salt,0,{stock_cost_per_site:true}));await setProfile(body(I.rice,0));await setProfile(body(I.bean,0));
-for(const k of ['ghee','milk','nuts','jam','corn','yam','pea','hay','wax'])await setProfile(body(I[k],0));
+const OFF={stock_cost_per_site:false};   // one cost for the business has to be said (K-148); sugar says nothing and is per site
+await setProfile(body(I.flour,0,OFF));await setProfile(body(I.sugar,0));await setProfile(body(I.oil,0,{stock_cost_per_site:true}));
+await setProfile(body(I.salt,0,{stock_cost_per_site:true}));await setProfile(body(I.rice,0,OFF));await setProfile(body(I.bean,0,OFF));
+for(const k of ['ghee','milk','nuts','jam','corn','yam','pea','hay','wax'])await setProfile(body(I[k],0,OFF));
 // the second business: hay ON (the first business has it OFF, on a later revision), wax; fig: ON scheduled 200 days ahead; oat: ON
-await setProfile(body(I.hay,1));await setProfile(body(I.hay,0,{business_id:BB.id,stock_cost_per_site:true}));await setProfile(body(I.wax,0,{business_id:BB.id}));
-await setProfile(body(I.fig,0));await setProfile(body(I.fig,1,{stock_cost_per_site:true,effective_from:new Date(Date.now()+200*86400000).toISOString()}));
+await setProfile(body(I.hay,1));await setProfile(body(I.hay,0,{business_id:BB.id,stock_cost_per_site:true}));await setProfile(body(I.wax,0,{business_id:BB.id,...OFF}));
+await setProfile(body(I.fig,0,OFF));await setProfile(body(I.fig,1,{stock_cost_per_site:true,effective_from:new Date(Date.now()+200*86400000).toISOString()}));
 await setProfile(body(I.oat,0,{stock_cost_per_site:true}));
 const MREF=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
@@ -170,7 +172,7 @@ const jsites=async jid=>(await admin`SELECT DISTINCT site_id FROM fin.journal_li
 
 // ======================================================================== OFF: one cost for the business
 await test('EP-02',async(o,ok)=>{
-  o.setting=(await stored(I.flour)).cps;ok(o.setting===false,'flour: the setting is OFF by default');
+  o.setting=(await stored(I.flour)).cps;ok(o.setting===false,'flour: the setting is OFF, as the business said');
   await receive(I.flour,L1,'100','5000');await receive(I.flour,L2,'100','7000');
   const x=await issue(I.flour,L1,'50');o.issue=x.value;ok(Number(x.value)===3000,'an issue of 50 at site 1 is valued at the business average: 3000');
   o.pool=await held(I.flour);o.s1=await held(I.flour,S1);o.s2=await held(I.flour,S2);
@@ -179,7 +181,7 @@ await test('EP-02',async(o,ok)=>{
 
 // ======================================================================== ON: one cost per site
 await test('EP-03',async(o,ok)=>{
-  o.setting=(await stored(I.sugar)).cps;ok(o.setting===true,'sugar: the setting is ON');
+  o.setting=(await stored(I.sugar)).cps;ok(o.setting===true,'sugar: the setting is ON by default, its profile never named it');
   const r1=await receive(I.sugar,L1,'100','5000');const r2=await receive(I.sugar,L2,'100','7000');
   const x=await issue(I.sugar,L1,'50');o.issue=x.value;ok(Number(x.value)===2500,'an issue of 50 at site 1 is valued at site 1\'s own cost: 2500');
   o.s1=await held(I.sugar,S1);o.s2=await held(I.sugar,S2);
@@ -196,24 +198,28 @@ await test('EP-03',async(o,ok)=>{
 
 // ======================================================================== the member of C-311
 await test('EP-04',async(o,ok)=>{
-  const t1=await setProfile(body(I.tea,0));o.absent_first=(await stored(I.tea)).cps;ok(t1.revision==='1'&&o.absent_first===false,'absent on the first revision: OFF');
-  await setProfile(body(I.tea,1,{stock_cost_per_site:true}));o.given=(await stored(I.tea)).cps;ok(o.given===true,'given true on a later revision (no movement yet): stored');
-  await setProfile(body(I.tea,2));o.absent_later=(await stored(I.tea)).cps;ok(o.absent_later===true,'absent on a later revision: the previous value is kept');
-  await setProfile(body(I.tea,3,{stock_cost_per_site:null}));o.null_later=(await stored(I.tea)).cps;ok(o.null_later===true,'null: the previous value is kept');
-  const bad=await nw(()=>setProfile(body(I.tea,4,{stock_cost_per_site:'yes'})));o.not_boolean=bad.out;ok(bad.out==='23514:item_profile_request_invalid'&&empty(bad.changed),'not a boolean: 23514, nothing written');
+  const t1=await setProfile(body(I.tea,0));o.absent_first=(await stored(I.tea)).cps;ok(t1.revision==='1'&&o.absent_first===true,'absent on the first revision of a stock item: ON');
+  await setProfile(body(I.tea,1,OFF));o.given_off=(await stored(I.tea)).cps;ok(o.given_off===false,'given false on a later revision (no movement yet): stored');
+  await setProfile(body(I.tea,2));o.absent_after_off=(await stored(I.tea)).cps;ok(o.absent_after_off===false,'absent on a later revision: OFF is kept, the default does not come back');
+  await setProfile(body(I.tea,3,{stock_cost_per_site:null}));o.null_after_off=(await stored(I.tea)).cps;ok(o.null_after_off===false,'null: OFF is kept too');
+  await setProfile(body(I.tea,4,{stock_cost_per_site:true}));o.given=(await stored(I.tea)).cps;ok(o.given===true,'given true: stored');
+  await setProfile(body(I.tea,5));o.absent_later=(await stored(I.tea)).cps;ok(o.absent_later===true,'absent on a later revision: the previous value is kept');
+  await setProfile(body(I.tea,6,{stock_cost_per_site:null}));o.null_later=(await stored(I.tea)).cps;ok(o.null_later===true,'null: the previous value is kept');
+  const bad=await nw(()=>setProfile(body(I.tea,7,{stock_cost_per_site:'yes'})));o.not_boolean=bad.out;ok(bad.out==='23514:item_profile_request_invalid'&&empty(bad.changed),'not a boolean: 23514, nothing written');
   const ns=await nw(()=>setProfile(body(I.soap,0,{can_stock:false,accounting_class:'EXPENSE',stock_cost_per_site:true})));o.not_stock=ns.out;
   ok(ns.out==='23514:item_profile_cost_per_site_needs_stock'&&empty(ns.changed),'ON for an item that is not stock: 23514, nothing written');
-  const susp={business_id:BA.id,item_id:I.tea,expected_revision:4,effective_from:new Date(Date.now()+300).toISOString(),state:'SUSPENDED'};
+  await setProfile(body(I.soap,0,{can_stock:false,accounting_class:'EXPENSE'}));o.not_stock_absent=(await stored(I.soap)).cps;ok(o.not_stock_absent===false,'absent for an item that is not stock: off');
+  const susp={business_id:BA.id,item_id:I.tea,expected_revision:7,effective_from:new Date(Date.now()+300).toISOString(),state:'SUSPENDED'};
   const sx=await nw(()=>setProfile({...susp,stock_cost_per_site:false}));o.suspension_names_it=sx.out;ok(sx.out==='23514:item_profile_request_invalid'&&empty(sx.changed),'a suspension may not name the setting');
-  await setProfile(susp);const s5=await stored(I.tea);o.suspended=s5;ok(s5.r===5&&s5.state==='SUSPENDED'&&s5.cps===true,'a suspension carries the setting');
-  await setProfile(body(I.tea,5));const s6=await stored(I.tea);ok(s6.r===6&&s6.state==='ACTIVE'&&s6.cps===true,'resumed without the member: still ON');
+  await setProfile(susp);const s5=await stored(I.tea);o.suspended=s5;ok(s5.r===8&&s5.state==='SUSPENDED'&&s5.cps===true,'a suspension carries the setting');
+  await setProfile(body(I.tea,8));const s6=await stored(I.tea);ok(s6.r===9&&s6.state==='ACTIVE'&&s6.cps===true,'resumed without the member: still ON');
 });
 
 // ======================================================================== changing the scope
 await test('EP-05',async(o,ok)=>{
-  await setProfile(body(I.tea,6,{stock_cost_per_site:false}));o.before_any_movement=(await stored(I.tea)).cps;ok(o.before_any_movement===false,'before the first movement the scope can be changed back: OFF');
+  await setProfile(body(I.tea,9,{stock_cost_per_site:false}));o.before_any_movement=(await stored(I.tea)).cps;ok(o.before_any_movement===false,'before the first movement the scope can be changed back: OFF');
   await sleep(1200);await receive(I.tea,L1,'10','100');
-  const a=await nw(()=>setProfile(body(I.tea,7,{stock_cost_per_site:true})));o.off_to_on=a.out;ok(a.out===HELDCHANGE&&empty(a.changed),'after a movement, OFF to ON: 55000 COST_SCOPE_CHANGE_HELD, nothing written');
+  const a=await nw(()=>setProfile(body(I.tea,10,{stock_cost_per_site:true})));o.off_to_on=a.out;ok(a.out===HELDCHANGE&&empty(a.changed),'after a movement, OFF to ON: 55000 COST_SCOPE_CHANGE_HELD, nothing written');
   const b=await nw(()=>setProfile(body(I.sugar,1,{stock_cost_per_site:false})));o.on_to_off=b.out;ok(b.out===HELDCHANGE&&empty(b.changed),'after a movement, ON to OFF: HELD too');
   const c=await nw(()=>setProfile(body(I.flour,1,{stock_cost_per_site:true})));o.flour=c.out;ok(c.out===HELDCHANGE&&empty(c.changed),'flour, which has stock in two sites: HELD');
   const same=await setProfile(body(I.sugar,1,{stock_cost_per_site:true,roles:['RAW_MATERIAL','SELLABLE'],can_sell:true}));const s=await stored(I.sugar);o.other_settings={revision:same.revision,cps:s.cps};
