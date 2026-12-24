@@ -83,7 +83,7 @@ END $$;
 CREATE FUNCTION api._invoice_number_key(p_number text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT lower(regexp_replace(normalize(p_number, NFKC),
-                 U&'[\0009-\000D\0020\0085\1680\2028\2029\200B\FEFF\2010-\2015\2212\002D]', '', 'g') COLLATE "C")
+                 '[\u0009-\u000D\u0020\u0085\u1680\u2028\u2029\u200B\uFEFF\u2010-\u2015\u2212\u002D]', '', 'g') COLLATE "C")
 $$;
 
 -- Every fault is 23514 supplier_invoice_request_invalid; DETAIL names the first offending path (lines and allocations are numbered from 1,
