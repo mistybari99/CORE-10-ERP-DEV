@@ -243,7 +243,7 @@ async function exercise(socketDir,database) {
     // R-08, with the held actions promoted in this throwaway database only (112). Each member holds one action at one scope.
     for(const [action,handler] of [['IssueStock','issue_stock'],['RecordCount','record_count'],['PostJournal','post_journal']]){
       const [{m}]=await admin`SELECT handler_migration AS m FROM iam.grantable_action WHERE action_key=${action}`;
-      await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'121')`;
+      await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'122')`;
     }
     const grantAt=(who,action,scope)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
       VALUES (${randomUUID()},${A.T},1,${A.vf},${A.vf},${A.m[who]},${action},${scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;

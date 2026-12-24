@@ -1,11 +1,11 @@
--- 123 (PROVISIONAL number, set on #113; lane L4). The reads behind C-22 ApproveOpening (122, #419) on the Opening screen B12 (Center H-21.27,
+-- Lane L4; the number is final only when C10-INTEGRATOR composes the train. The reads behind C-22 ApproveOpening (119, #419) on the Opening screen B12 (Center H-21.27,
 -- D-05). Two functions, both read only: no table, grant, hold or registry row changes, and no command is opened here.
 --   * api.ui_opening_plan (new): what a staged opening batch would post, before anybody approves it. It asks the writer's own private plan
 --     (api._opening_posting_plan), so a person sees exactly the rows and the total that the command posts. States:
 --       READY      every row can be posted by the rules the plan checks; the rows, the total and the approval that stands for this plan
 --       NOT_READY  the rule that refuses the batch and the row it names (nothing is skipped: one row refuses the whole batch)
 --       POSTED     the batch became stock, and when
---     Not known before posting, as 122 says: a missing conversion, a closed fiscal period, stock that is not the first of its pool.
+--     Not known before posting, as 119 says: a missing conversion, a closed fiscal period, stock that is not the first of its pool.
 --     Who reads: the tenant's root Owner (114, H-21.12), else ApproveOpening or ReviewAction at the tenant root. A reviewer decides on these
 --     rows, so he sees them. The amounts are the values of the business's stock: a member without one of the two is refused.
 --   * api.ui_b04_effect_basis (101): its body unchanged, plus ApproveOpening. An approval is asked for the amount, currency and digest that
@@ -13,10 +13,10 @@
 -- Without the live synthetic marker both answer HELD.
 -- K-3: replaces api.ui_b04_effect_basis (101), checked by hash first.
 DO $check$ BEGIN
-    IF to_regprocedure('api._opening_posting_plan(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '123 requires the opening posting plan (122)' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._opening_posting_plan(uuid,uuid)') IS NULL THEN RAISE EXCEPTION 'the opening plan read requires the opening posting plan (119)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
        <> 'f68337967d8a6bfe27e5d9e64d6fe5a95d50dad1b26081254b8ab6cc563a75ac' THEN
-        RAISE EXCEPTION '123 base differs from the reviewed 101 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'the base differs from the reviewed 101 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)

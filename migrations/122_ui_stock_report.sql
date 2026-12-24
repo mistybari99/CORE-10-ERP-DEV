@@ -1,6 +1,6 @@
 -- R1 #181 (Center H-21.4 R1, H-21.15; K-147, K-148; lane L4). Stock on hand and stock value, read from the rows the private stock engine
--- wrote (116, 120). A read only: no posting rights, no table written, no stock command opened. The number is provisional until reserved
--- on #113; 119 and 120 are #416 and #418.
+-- wrote (116, 118). A read only: no posting rights, no table written, no stock command opened. The number is final only when
+-- C10-INTEGRATOR composes the train.
 --   * stock_on_hand: one row per site, legal entity, item and stock unit, the net of every movement into and out of the site's AVAILABLE
 --     stock accounts. A pair that has moved and now holds nothing is a real zero and is shown as 0.
 --   * stock_valuation: the same rows per valuation method, with the value in the entity's base currency. Quantity and value are plain sums of
@@ -8,15 +8,15 @@
 --     lines; nothing is averaged or apportioned here (H-21.2(a)).
 --   * cost_basis (K-148) says what a site's value means. 'SITE': the item is costed per site (the default), the value is the site's own.
 --     'BUSINESS_AVERAGE': the business chose one average for all its sites, so the business total is right, but the value of one site is not
---     final and can differ from zero while the site holds nothing. A screen labels it so. The scope is the engine's own (120).
+--     final and can differ from zero while the site holds nothing. A screen labels it so. The scope is the engine's own (118).
 --   * Quantities are never added across units, sites or legal entities, and every row names its entity.
 -- Continuations: 'as recorded up to as_of'. A later page presents the instant and the digest of the first one; a movement that was committed
--- into that window in between invalidates the traversal (REPORT_CHANGED), as in 117.
+-- into that window in between invalidates the traversal (REPORT_CHANGED), as in 120.
 -- Authority: the tenant's root Owner at any scope below the tenant (114, H-21.12), over every legal entity of the business unless he selected
 -- one. Otherwise an action at the exact scope selected; a grant does not inherit (R-08):
 --   * stock on hand: an action that takes goods from a shelf. RecordCount is left out on purpose: a counter never sees the book quantity
 --     before the count is stored (K-152 (6), blind count).
---   * stock value: PostJournal, the authority 117 asks for the same amounts. Handling goods does not show what they cost.
+--   * stock value: PostJournal, the authority 120 asks for the same amounts. Handling goods does not show what they cost.
 -- All of these actions are HELD today, so only the Owner can read until one of them is admitted.
 -- Synthetic only by the 116 row policies; without a live marker the read answers HELD, never 'no stock'.
 CREATE FUNCTION api.ui_stock_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text,
