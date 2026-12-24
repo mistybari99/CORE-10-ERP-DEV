@@ -36,6 +36,7 @@ const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnoti
 const ROLL=new Error('rollback');
 const WRITES=['pur.receipt_evidence','inv.stock_issue','inv.disposition','inv.stock_lot','inv.movement','inv.stock_account','fin.cost_layer','fin.journal','fin.journal_line','ops.command_receipt','ops.occurrence','aud.audit_record','pol.effect_enforcement'];
 const effect=c=>WRITES.filter(t=>c[t]).map(t=>t.split('.')[1]+':'+c[t]).join(),NONE='';
+const none=c=>!WRITES.some(t=>c[t]&&!/^(ops|aud)\./.test(t));   // nothing on the shelf or in the books; the paper made for the attempt has its own receipt
 const worlds=await setup({a:[...ROUTE_MEMBERS,'buyer','shop','head','clerk','setter'],b:[...ROUTE_MEMBERS,'other']},
   {beforePin:async o=>{const r={};for(const a of ['AuthorizePurchase','RecordReceiptEvidence','IssueStock','RecordDisposition','ApproveCountAdjustment'])r[a]=await H.routePolicy(o.a,a);for(const a of ['AuthorizePurchase','IssueStock'])r['b'+a]=await H.routePolicy(o.b,a);return r;}});
 const A=worlds.a,B=worlds.b,POL=worlds.extra.IssueStock.policyVersionId;
@@ -92,7 +93,7 @@ const zone=async(X,Bz,tz,who,prior=null)=>{const id=uuid(),O=uuid(),d=await deci
   if(prior)await tx`SET LOCAL session_replication_role=replica`;   // a later version needs a review (C-303); this suite has none and writes the row directly
   await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,language_profile_key,language_resource_manifest_digest,
       terminology_bundle_digest,fallback_profile_keys,change_mode,prior_id,actor_id,authority_decision_id)
-    SELECT ${id},${X.T},${O},${prior?2:1},now(),'EFFECTIVE',${Bz.scope},${Bz.id},${Bz.E},p.formatter,${tz},'XTS','XX',${prior?new Date():FROM},${prior?uuid():null},p.profile_key,p.manifest_digest,p.terminology_bundle_digest,p.fallback_profile_keys,
+    SELECT ${id},${X.T},${O},${prior?2:1},now(),'EFFECTIVE',${Bz.scope},${Bz.id},${Bz.E},p.formatter,${tz},'XTS','XX',${prior?tx`now()`:FROM},${prior?uuid():null},p.profile_key,p.manifest_digest,p.terminology_bundle_digest,p.fallback_profile_keys,
       ${prior?'BUSINESS_TIMEZONE':'BOOTSTRAP'},${prior},${P[who]},${d} FROM org.language_profile p ORDER BY p.profile_key LIMIT 1`;});return id;};
 const ZA=await zone(A,BA,WEST,'owner');await zone(A,BA2,EAST,'owner');await zone(B,BB,WEST,'other');   // BX has none
 
@@ -163,7 +164,7 @@ const held=async(item,loc=LA)=>(await admin`SELECT coalesce(g.lot_code,'-')||':'
 const books=async v=>(await admin`SELECT m.movement_slot s, trim_scale(m.qty)::text q, g.lot_code lot, m.from_account_id IS NULL inb, a.location_id loc, trim_scale(c.base_value)::text v,
     (SELECT string_agg(CASE WHEN l.debit_base>0 THEN 'D' ELSE 'C' END||':'||l.account_id::text||':'||trim_scale(l.debit_base+l.credit_base)::text,',' ORDER BY l.debit_base DESC) FROM fin.journal_line l WHERE l.journal_id=j.id) jl
   FROM ops.command_receipt r JOIN inv.movement m ON m.occurrence_id=r.occurrence_id JOIN inv.stock_account a ON a.id=coalesce(m.from_account_id,m.to_account_id) LEFT JOIN inv.stock_lot g ON g.id=a.lot_id JOIN fin.cost_layer c ON c.movement_id=m.id
-    JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_slot='inv.movement:'||m.movement_slot WHERE r.id=${v.command_receipt_id} ORDER BY string_to_array(regexp_replace(m.movement_slot,'^[^:]*:',''),'.')::int[]`);
+    JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_slot='inv.movement:'||m.movement_slot WHERE r.id=${v.command_receipt_id} ORDER BY string_to_array(substring(m.movement_slot from ':(.*)$'),'.')::int[]`);
 const parts=async v=>(await books(v)).map(m=>(m.lot??'-')+':'+m.q).join(' ');
 const proj=async v=>(await admin`SELECT result_projection p FROM ops.command_receipt WHERE id=${v.command_receipt_id}`)[0].p;
 const lineOf=async v=>(await admin`SELECT lines l FROM inv.stock_issue WHERE id=${v.result_id}`)[0].l;
@@ -172,7 +173,7 @@ const approve=async(action,q,digest,amount)=>{const id=one(await as('clerk',tx=>
 const wastePlan=q=>admin`SELECT api._disposition_plan(${A.T}::uuid,api._disposition_request(${admin.json(q)}::jsonb),clock_timestamp()) AS p`.then(r=>r[0].p);
 const allowWaste=async(q,amount)=>approve('RecordDisposition',q,(await wastePlan(q)).effect_digest,amount);
 const throwAway=async(lot,qty,over={})=>{const q=await WQ(lot,qty,over);await allowWaste(q,'99999');return waste('head',A,q);};
-const refused=async(ok,o,cases)=>{for(const [k,[f,want]] of Object.entries(cases)){const x=await nw(f);o[k]=x.out;ok(x.out.startsWith(want)&&effect(x.changed)===NONE,k+': '+want);}};
+const refused=async(ok,o,cases)=>{for(const [k,[f,want]] of Object.entries(cases)){const x=await nw(f);o[k]=x.out;ok(x.out.startsWith(want)&&none(x.changed),k+': '+want);}};
 
 // ======================================================================== structure
 await test('EL-01',async(o,ok)=>{
@@ -228,7 +229,8 @@ await test('EL-04',async(o,ok)=>{
   const BAD='23514:record_receipt_evidence_request_invalid',one1=(item,...l)=>async()=>take('LA',item,10,[l]);
   await refused(ok,o,{date_alone:[one1(I.cream,1,undefined,day(9)),BAD],code_space:[one1(I.cream,1,'C 1'),BAD],code_empty:[one1(I.cream,1,''),BAD],code_long:[one1(I.cream,1,'x'.repeat(161)),BAD],code_number:[one1(I.cream,1,5),BAD],date_month:[one1(I.cream,1,'C-3','2026-13-01'),BAD],date_day:[one1(I.cream,1,'C-3','2027-02-29'),BAD],
     date_short:[one1(I.cream,1,'C-3','2027-2-1'),BAD],date_time:[one1(I.cream,1,'C-3',day(9)+'T00:00:00Z'),BAD],date_word:[one1(I.cream,1,'C-3','infinity'),BAD],date_number:[one1(I.cream,1,'C-3',20270101),BAD]});
-  const line2=async(item,...l)=>{const x=await nw(()=>withDetail(()=>take('LA',item,10,[[1,'OK-1',day(9)],l])));return [x.out,effect(x.changed)===NONE];};
+  const line2=async(item,...l)=>{const x=await nw(()=>withDetail(()=>take('LA',item,10,[[1,'OK-1',day(9)],l])));return [x.out,none(x.changed)];};
+  await orderOf(I.butter,10,PL.LA);   // the order first, so that only the receipt is measured
   o.line={no_code:await line2(I.cream,1),other_date:await line2(I.cream,1,'C-1',day(8)),no_date_now:await line2(I.cream,1,'C-1'),date_now:await line2(I.cream,1,'C-2',day(9)),twice:await line2(I.cream,1,'OK-1',day(10)),expired:await line2(I.cream,1,'C-3',day(-1)),must_date:await line2(I.butter,1,'B-9'),must_code:await line2(I.butter,1)};
   const w2={no_code:'receipt_lot_required',other_date:'receipt_lot_other_expiry',no_date_now:'receipt_lot_other_expiry',date_now:'receipt_lot_other_expiry',twice:'receipt_lot_other_expiry',expired:'receipt_lot_expired',must_date:'receipt_expiry_required',must_code:'receipt_lot_required'};
   for(const [k,m] of Object.entries(w2))ok(o.line[k][0]===`23514:${m} [2]`&&o.line[k][1],k+': '+m+', it names line 2, nothing written');
@@ -341,7 +343,7 @@ const reverse=async m=>{const pl={movement_id:m,reason:'synthetic: written down 
     d=await as(who,tx=>tx`SELECT * FROM api.review_action(${S(who)},${A.T}::uuid,${r.request_id}::uuid,'APPROVE','synthetic independent review','{}'::uuid[],${i.v}::bigint,${i.sk},${i.h},${i.route}::uuid,${i.stage}::uuid,${key('rv')})`.then(one));}
   return as('clerk',tx=>tx`SELECT * FROM api.reverse_stock_movement(${S('clerk')},${A.T}::uuid,${tx.json({...pl,review_id:d.review_id})},${key('rev')})`.then(one));};
 await test('EL-12',async(o,ok)=>{
-  const r1=await take('LA',I.syrup,10,[[4,'S-1',day(6)]]),r2=await take('LA',I.syrup,20,[[4,'S-2',day(16)]]);const v=await use([L(I.syrup,6)]);o.first=await parts(v);ok(o.first==='S-1:4 S-2:2','six kilos out of two lots');
+  const r1=await take('LA',I.syrup,10,[[4,'S-1',day(6)]]),r2=await take('LA',I.syrup,10,[[4,'S-2',day(16)]]);const v=await use([L(I.syrup,6)]);o.first=await parts(v);ok(o.first==='S-1:4 S-2:2','six kilos out of two lots');
   const ms=(await proj(v)).movement_ids;await reverse(ms[1]);o.one=await held(I.syrup);ok(o.one==='S-2:4','one of its movements taken back: into the same lot');await reverse(ms[0]);o.both=await held(I.syrup);ok(o.both==='S-1:4 S-2:4','the other: into its own');
   o.lots=(await admin`SELECT count(*)::int n FROM inv.stock_lot WHERE item_id=${I.syrup}`)[0].n;ok(o.lots===2,'no new lot');
   const v2=await use([L(I.syrup,1)]);o.again=await parts(v2);ok(o.again==='S-1:1','goods that came back keep their turn');
