@@ -15,36 +15,42 @@
 // the 116 suite); C-311 SetBusinessItemProfile is promoted in this throwaway database only (the 116 suite precedent).
 //
 //   PIP-01  structure: the writer is SECURITY DEFINER, definer-owned, pinned search_path, no app / reader / PUBLIC EXECUTE; no K-1 and no K-5
-//           row; the guard is SECURITY INVOKER; exactly four holds are lifted (three match tables, fin.open_item) and each has the producer
-//           guard, one INSERT policy and a marker-bound SELECT policy; fin.open_item_allocation stays held; the public command is the 091 stub.
-//   PIP-02  unarmed database: shape refusals first, then 55000 INVOICE_POST_NOT_ADMITTED, nothing written.
+//           row; exactly four physical holds fewer in the whole database, by name; each opened table has the producer guard, one INSERT policy
+//           and a marker-bound SELECT policy; the ruled columns and keys (K-144); the public command is the 091 stub.
+//   PIP-02  unarmed database: shape refusals first, then isolation level, marker, tenant; nothing written.
 //   PIP-03  the shipped schema, armed: a complete request finds no order (none can exist); nothing written.
 //   PIP-04  worked example (bakery raw materials): flour by the gram and sugar by the bag against a posted receipt; one balanced journal
 //           (Dr goods received not invoiced / Cr payable), one open item, the exact rows, GRNI back to zero.
 //   PIP-05  two branches, partial invoices: one invoice over two sites is four journal lines and two open items; every site balances on its
-//           own; the second invoice takes the rest to the gram; one gram more is refused and writes nothing.
-//   PIP-06  no fictitious payable: a receipt without its stock movement, a reversed one, one for another quantity or place, one that credited
-//           the payable account, and one valued differently (price variance HELD); each refused, nothing written.
-//   PIP-07  held where the sources are silent: an allocation in the base unit (K-144 item 1), tax, another currency, a share that is not
-//           exact at 8 places; each 55000 with its re-entry, nothing written.
-//   PIP-08  idempotent replay: the same request on the same occurrence returns the first result and writes nothing, also after the master
-//           data changed; another basis, instant, policy or payload on that occurrence is 23505; the same invoice on another occurrence is the
-//           plan's duplicate; two concurrent callers of one occurrence make one effect.
+//           own; the second invoice takes the rest to the gram; one gram more is refused. Two receipts that credited two accounts give two
+//           debit lines. A conversion published after the receipt changes nothing.
+//   PIP-06  no fictitious payable: a receipt without its stock movement, reversed, returned, for another quantity, item, place or account
+//           kind, dated after the invoice, or valued differently (K-140); each refused with the allocation named, nothing written; which fault
+//           is named when two are present.
+//   PIP-07  held where a rule is missing: tax, another currency, a share that is not exact at 8 places, more than 10000 allocations; and an
+//           allocation in the base unit posts (K-144 (1)).
+//   PIP-07b a mismatch is stored HELD, never posted (K-144 (4)): price, quantity, above the order, above the limit; no allocation, journal or
+//           payable; it takes no quantity and does not hold its number; it replays; the corrected bill posts.
+//   PIP-08  idempotent replay: every field of the first result, nothing written, also after the master data changed; another basis, instant,
+//           policy or payload on that occurrence is 23505; one bill however its number is typed; two concurrent callers make one effect.
 //   PIP-09  period and accounts: no period, a CLOSED period, a payable account that is not an active liability of the entity, a due date
 //           before the invoice date; each refused, nothing written.
 //   PIP-10  one transaction: the caller fails after the post, the journal side refuses, the caller's own later statement fails; an independent
 //           observer sees no partial effect; REPEATABLE READ refused.
 //   PIP-11  concurrency: two invoices for the last units of one receipt line serialize, the second is refused when it may look; five racing
 //           invoices of 3 against 10 commit exactly three.
-//   PIP-12  one writer per effect: a direct INSERT is refused for the owner, for the definer without the flag, for the flag without the
-//           definer and for the app role; update and delete are refused; no flag and no context survives a call.
+//   PIP-11b goods and payable never part: a receipt already billed cannot be reversed; an invoice and the reversal of its receipt, in either
+//           order and at the same time, never both take effect; a receipt that was not billed can still be reversed.
+//   PIP-12  one writer per effect: a direct INSERT is refused for the owner, for the definer without the exact flag, for the flag without the
+//           definer and for the app role; both INSERT policy conditions bite; update and delete are refused; no flag and no context survives.
 //   PIP-13  synthetic never promoted: with a dead marker or in a copied database the writer refuses and the definer sees no row; a tenant
 //           that is not ACTIVE is refused.
 //   PIP-14  tenant and entity isolation: another tenant cannot post against this tenant's order or see its rows; an account of another
 //           tenant or entity is refused.
 //   PIP-15  the basis and the request: every malformed argument is 23514 before any read.
-//   PIP-16  reconciliation of everything this suite posted: every journal balanced with two lines or more, every business and site balanced
-//           inside every invoice journal, GRNI equals what was received and not yet invoiced, the payable account equals the open items.
+//   PIP-16  reconciliation of everything the cases above posted (it needs them): every journal balanced with two lines or more, every business
+//           and site balanced inside every invoice journal, no GRNI debit above its receipt's credit on any receipt line, GRNI equals what was
+//           received and not yet invoiced, the payable accounts equal the open items.
 //   PIP-17  NOT_RUN with re-entry: what needs the public command, a reversal contract, and the held rules.
 //
 // Usage: node tests/b04-pur-invoice-post-postgres.mjs local <unix-socket-dir> <database>
@@ -65,6 +71,8 @@ const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw RO
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const why=async f=>{try{return {out:'OK',value:await f()};}catch(e){return {out:e?.code?`${e.code}:${e.message}`:String(e?.message??e),detail:e?.detail??null};}};
+// true once another session waits for an advisory lock in this database (polled, at most 5 s)
+const blocked=async()=>{for(let i=0;i<200;i++){if((await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n)return true;await sleep(25);}return false;};
 const SHIPPED='SHIPPED_SCHEMA',SIM='SIMULATED_ADMISSION of orders, receipts and the receipt stock movement (throwaway database only; acceptance:false); the invoice writer itself is real';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk','setter'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({pa:await H.routePolicy(o.a,'PostJournal'),pb:await H.routePolicy(o.b,'PostJournal')})});
@@ -77,7 +85,9 @@ const R={
   notPosted:'23514:supplier_invoice_receipt_not_posted',mismatch:'23514:supplier_invoice_receipt_movement_mismatch',reversed:'23514:supplier_invoice_receipt_reversed',
   fx:"55000:HELD: INVOICE_FX_HELD: an order in another currency than the entity's base currency needs the rate source and the FX storage; re-entry the FX rate rule",
   tax:'55000:HELD: INVOICE_TAX_HELD: a tax amount needs the input tax account and the tax rule version (B07); re-entry the tax posting rule',
-  identity:"55000:HELD: INVOICE_IDENTITY_ALLOCATION_HELD: an allocation already in the item's base unit has no conversion row to store in T-329 conversion_version_ref (K-144 item 1); re-entry the ruling on that column",
+  size:'55000:HELD: INVOICE_SIZE_HELD: an invoice of more than 10000 receipt allocations is not posted (K-144 (7)); re-entry the performance card for the Master size',
+  returned:'23514:supplier_invoice_receipt_returned',early:'23514:supplier_invoice_posted_before_receipt',cond:'23514:supplier_invoice_receipt_condition',
+  billed:'55000:HELD: INVOICED_RECEIPT_REVERSAL_HELD: a supplier invoice is matched against this receipt; goods already billed go back through a supplier return and its credit note (C-205, C-298), not through a reversal of the receipt',
   variance:'55000:HELD: INVOICE_PRICE_VARIANCE_HELD: the invoiced value differs from what the receipt credited to goods received not invoiced; the price variance rule is undecided (K-140); re-entry that rule and its account',
   rounding:'55000:HELD: INVOICE_ROUNDING_HELD: an allocation whose share of its line amount is not exact at 8 places needs the undecided rounding rule (K-141); re-entry the approved rounding rule and its account',
   guard:t=>`55000:HELD: ${t} is produced only by its B04 ${t==='fin.open_item'?'S3':'S7'} writer (D-30)`,
@@ -106,9 +116,11 @@ await test('PIP-01',async(o,ok)=>{
     FROM pg_proc p WHERE p.oid=${SIG}::regprocedure`;
   ok(eq(o.fn,{def:true,owner:'c10_definer',cfg:'{"search_path=pg_catalog, pg_temp"}',vol:'v',app:false,reader:false,pub:false,definer:true}),
     'the writer: SECURITY DEFINER, owned by c10_definer, pinned search_path, VOLATILE, no app, reader or PUBLIC EXECUTE');
-  [o.guard]=await admin`SELECT p.prosecdef def, p.proconfig::text cfg, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub
-    FROM pg_proc p WHERE p.oid='pur.guard_w2_invoice_writer_insert()'::regprocedure`;
-  ok(eq(o.guard,{def:false,cfg:'{"search_path=pg_catalog, pg_temp"}',pub:false}),'the producer guard is SECURITY INVOKER with a pinned search_path and no PUBLIC EXECUTE');
+  o.guards=await admin`SELECT p.proname n, p.prosecdef def, p.provolatile vol, p.proconfig::text cfg, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub
+    FROM pg_proc p WHERE p.oid IN ('pur.guard_w2_invoice_writer_insert()'::regprocedure,'pur.guard_w2_invoiced_receipt()'::regprocedure) ORDER BY 1`;
+  ok(eq(o.guards,['guard_w2_invoice_writer_insert','guard_w2_invoiced_receipt'].map(n=>({n,def:false,vol:'v',cfg:'{"search_path=pg_catalog, pg_temp"}',pub:false}))),'both guards are SECURITY INVOKER and VOLATILE with a pinned search_path and no PUBLIC EXECUTE');
+  o.reversal_guard=(await admin`SELECT pg_get_triggerdef(oid) d FROM pg_trigger WHERE tgrelid='inv.movement'::regclass AND tgname='guard_w2_invoiced_receipt' AND tgenabled='O'`)[0]?.d;
+  ok(/BEFORE INSERT ON inv\.movement FOR EACH ROW/.test(o.reversal_guard??''),'the reversal guard stands on every inserted stock movement');
   o.k1=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler='_post_supplier_invoice_match' OR handler_migration='118'`)[0].n;
   o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE handler_migration='118' OR action_key='MatchSupplierInvoice'`)[0].n;
   ok(o.k1===0&&o.k5===0,'no K-1 and no K-5 row: the writer is not a command');
@@ -122,8 +134,21 @@ await test('PIP-01',async(o,ok)=>{
     'of the pur.* tables only the three match tables (118) and the three 103 tables are without a physical hold');
   o.fin_holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${['fin.open_item','fin.open_item_allocation']}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t);
   ok(eq(o.fin_holds,['fin.open_item_allocation']),'fin.open_item is opened, fin.open_item_allocation keeps its CHECK (false)');
+  // the whole database: 132 physical holds before 118 (counted without it), exactly the four opened ones fewer
+  o.holds=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE conname LIKE '%\_unadmitted'`)[0].n;
+  ok(o.holds===128,'the database keeps 128 physical holds: the 132 before 118 minus the four it lifts');
+  // the ruled storage (K-144 (1), (4), (5))
+  o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN
+    ('invoice_receipt_allocation_identity','invoice_match_state_known','invoice_match_held_has_reason','invoice_match_one_per_occurrence','invoice_match_key1')`).map(r=>[r.n,r.d]));
+  ok(eq(o.cons,{invoice_receipt_allocation_identity:'CHECK (((conversion_version_ref IS NULL) = (uom_id = base_uom_id)))',invoice_match_state_known:"CHECK ((state = ANY (ARRAY['MATCHED'::text, 'HELD'::text])))",
+    invoice_match_held_has_reason:"CHECK (((state = 'HELD'::text) = (hold_reason IS NOT NULL)))",invoice_match_one_per_occurrence:'UNIQUE (tenant_id, occurrence_id)'}),
+    'no conversion row exactly for a same-unit allocation; MATCHED or HELD, a reason exactly when HELD; one invoice per occurrence; the as-written key is gone');
+  o.once=(await admin`SELECT pg_get_indexdef('pur.invoice_match_number_once'::regclass) d`)[0].d;
+  ok(o.once.startsWith('CREATE UNIQUE INDEX')&&o.once.includes('(tenant_id, supplier_id, api._invoice_number_key(invoice_number))')&&o.once.endsWith("WHERE (state = 'MATCHED'::text)"),'one MATCHED invoice per supplier and normalized number');
+  o.order=(await admin`SELECT tgname n FROM pg_trigger WHERE tgrelid='fin.open_item'::regclass AND NOT tgisinternal AND tgtype & 7 = 7 ORDER BY tgname`).map(r=>r.n);
+  ok(eq(o.order,['a_guard_b04_producer','check_b04_open_item']),'on fin.open_item the producer guard fires before 087\'s own check');
   o.tables=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity forced,
-      (SELECT pg_get_triggerdef(g.oid) FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname='guard_b04_producer') guard,
+      (SELECT pg_get_triggerdef(g.oid) FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname IN ('guard_b04_producer','a_guard_b04_producer') AND g.tgenabled='O') guard,
       has_table_privilege('c10_definer',c.oid,'INSERT') ins, has_table_privilege('c10_definer',c.oid,'UPDATE') upd, has_table_privilege('c10_definer',c.oid,'DELETE') del,
       has_table_privilege('c10_app_writer',c.oid,'SELECT') app_r, has_table_privilege('c10_app_writer',c.oid,'INSERT') app_w,
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
@@ -145,6 +170,11 @@ await test('PIP-02',async(o,ok)=>{
   const O=uuid(),basis={payable_account_id:uuid(),due_date:DUE};
   const a=await nw(()=>post({o:O,req:REQ(),basis:{due_date:DUE}}));o.basis=a.out;ok(a.out===R.invalid&&empty(a.changed),'a basis without the payable account: 23514 first, nothing written');
   const b=await nw(()=>post({o:O,req:{...REQ(),currency:'xts'},basis}));o.request=b.out;ok(b.out===R.request&&empty(b.changed),'a malformed Master request: 23514 before the marker check');
+  const big=REQ();big.invoice_lines=Array.from({length:11},(_,i)=>({...big.invoice_lines[0],receipt_allocations:Array.from({length:i<10?1000:1},()=>({receipt_line_id:'x'}))}));
+  const z=await nw(()=>post({o:O,req:big,basis:null}));o.size=z.out;ok(z.out===R.size&&empty(z.changed),'10001 allocations: held before anything is read or normalized, even before the basis');
+  big.invoice_lines.pop();ok((await refusal(()=>post({o:O,req:big,basis})))===R.request,'10000 allocations pass the size check (and are then malformed here)');
+  const rr=await refusal(()=>admin.begin('isolation level repeatable read',tx=>post({o:O,req:REQ(),basis},tx)));ok(rr.startsWith('C1E03:'),'REPEATABLE READ is named before the missing marker');
+  ok((await refusal(()=>post({T:uuid(),o:O,req:REQ(),basis})))===R.unarmed,'the missing marker is named before an unknown tenant');
   const c=await nw(()=>post({o:O,req:REQ(),basis}));o.unarmed=c.out;ok(c.out===R.unarmed&&empty(c.changed),'no live marker: 55000 INVOICE_POST_NOT_ADMITTED, nothing written');
 });
 
@@ -223,7 +253,7 @@ ctx.MREF=uuid();ctx.MREFB=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   for(const [id,X] of [[ctx.MREF,A],[ctx.MREFB,B]])await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
     VALUES (${id},${X.T},'method_version_ref','moving-average/1',${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
-await sleep(1500);AT0=new Date();
+await sleep(600);AT0=new Date();   // the item profiles are in force 500 ms after they were set
 const lines=jid=>admin`SELECT line_no::int line_no,account_id,trim_scale(debit_base)::text dr,trim_scale(credit_base)::text cr,business_id,site_id,currency FROM fin.journal_line WHERE journal_id=${jid} ORDER BY line_no`;
 const bal=async(acct,where={})=>(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${acct}
   AND (${where.site??null}::uuid IS NULL OR site_id=${where.site??null})`)[0].b;
@@ -247,9 +277,9 @@ await test('PIP-03',async(o,ok)=>{
 // ======================================================================== SIMULATED ADMISSION of orders and receipts (this throwaway database only)
 for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
 let nOrder=0;
-const order=async({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',lines})=>{const id=uuid(),ids=[];let n=0;
+const order=async({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',limit='1000000000',lines})=>{const id=uuid(),ids=[];let n=0;
   await admin`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
-    VALUES (${id},${X.T},1,now(),now(),${supplier},${entity},${'PO-PIP-'+(++nOrder)},${currency},'1000000000',${state})`;
+    VALUES (${id},${X.T},1,now(),now(),${supplier},${entity},${'PO-PIP-'+(++nOrder)},${currency},${limit},${state})`;
   for(const l of lines){const lid=uuid();ids.push(lid);
     await admin`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
       VALUES (${lid},${X.T},1,now(),now(),${id},${++n},${l.item},'Synthetic order line',${l.qty},${l.uom},${l.price})`;}
@@ -261,7 +291,7 @@ const receive=async(po,{lines,posted=true,X=po.X}={})=>{const id=uuid(),ids=[];l
     VALUES (${id},${X.T},1,clock_timestamp(),clock_timestamp(),${po.id},${O},clock_timestamp(),${ev.artifact},'RECORDED')`;
   for(const l of lines){const lid=uuid();ids.push(lid);
     await admin`INSERT INTO pur.receipt_line (id,tenant_id,parent_id,line_no,po_line_id,qty_received,uom_id,lot_code,inspection_ref,location_id,condition)
-      VALUES (${lid},${X.T},${id},${++n},${po.lines[l.line??0]},${l.qty},${l.uom},NULL,NULL,${l.loc??MAIN.loc},'GOOD')`;}
+      VALUES (${lid},${X.T},${id},${++n},${po.lines[l.line??0]},${l.qty},${l.uom},NULL,NULL,${l.loc??MAIN.loc},${l.condition??'ACCEPTED'})`;}
   const r={id,lines:ids,spec:lines,occ:O,po,moves:[]};
   if(posted)for(let i=0;i<lines.length;i++)r.moves.push(await stock(r,i));
   return r;};
@@ -275,6 +305,7 @@ let nInv=0;
 const invoice=(po,receipts,lns,over={})=>({po_id:po.id,supplier_id:po.supplier,invoice_number:'INV-PIP-'+(++nInv),invoice_date:TODAY,currency:po.currency,
   receipt_ids:receipts.map(r=>r.id),invoice_lines:lns.map(l=>({po_line_id:po.lines[l.line??0],qty:l.qty,unit_price:l.price,tax_amount:l.tax??'0',
     receipt_allocations:l.alloc.map(([receipt_line_id,quantity,uom_id])=>({receipt_line_id,quantity,uom_id}))})),...over});
+const reverse=async(r,i=0,tx=admin)=>tx`SELECT api._post_stock_movement(${r.po.X.T}::uuid,${await occ(r.po.X.T,tx)}::uuid,'undo',${POLICY}::uuid,${at()}::timestamptz,NULL::jsonb,${r.moves[i].movement_id}::uuid) AS r`.then(x=>x[0].r);
 const send=async(req,o2={},tx=admin)=>post({o:o2.o??await occ(o2.T??A.T,tx),req,...o2},tx);
 // a simple case used by many tests: 10 kg of an item at MAIN, received and posted, invoiced by the gram
 const simple=async({item=I.nails,qty='10',price='60',loc=MAIN.loc,posted=true}={})=>{const po=await order({lines:[{item,qty,uom:U.kg,price}]});
@@ -288,16 +319,20 @@ await test('PIP-04',async(o,ok)=>{
   const po=await order({state:'RECEIVED',lines:[{item:I.flour,qty:'100',uom:U.kg,price:'55.5'},{item:I.sugar,qty:'40',uom:U.bag,price:'3000'}]});
   const r=await receive(po,{lines:[{line:0,qty:'100',uom:U.kg,val:'5550'},{line:1,qty:'40',uom:U.bag,val:'120000'}]});
   o.receipt_moves=r.moves.map(m=>[m.qty,m.value]);ok(eq(o.receipt_moves,[['100','5550'],['1000','120000']]),'the receipt posted 100 kg worth 5550 and 1000 kg (40 bags) worth 120000');
-  ok(await bal(ctx.GRNI)==='-125550'&&await bal(ctx.INV)==='125550','before the invoice: inventory 125550 debit, goods received not invoiced 125550 credit');
+  const b0={ap:Number(await bal(ctx.AP))};ok(await bal(ctx.GRNI)==='-125550'&&await bal(ctx.INV)==='125550','before the invoice: inventory 125550 debit, goods received not invoiced 125550 credit');
   const req=invoice(po,[r],[{line:0,qty:'100',price:'55.5',alloc:[[r.lines[0],'100000',U.g]]},{line:1,qty:'40',price:'3000',alloc:[[r.lines[1],'40',U.bag]]}]);
-  const O=await occ(),when=at();let res;
-  const x=await nw(async()=>{res=await post({o:O,when,req});});o.changed=x.changed;o.result=res;
+  const O=await occ(),when=at();let res;const t0=Date.now();
+  const x=await nw(async()=>{res=await post({o:O,when,req});});const t1=Date.now();o.changed=x.changed;o.result=res;
   ok(x.out==='OK'&&same(x.changed,{'pur.invoice_match':1,'pur.invoice_match_line':2,'pur.invoice_receipt_allocation':2,'fin.journal':1,'fin.journal_line':2,'fin.open_item':1}),
     'one call writes exactly: 1 match, 2 lines, 2 allocations, 1 journal of 2 lines, 1 open item; nothing else (no receipt, audit or effect row)');
   ok(res.replayed===false&&eq(res.totals,{net:'125550',tax:'0',gross:'125550'})&&res.open_items.length===1&&res.open_items[0].amount==='125550'
     &&res.open_items[0].business_id===BAKERY&&res.open_items[0].site_id===MAIN.site,'the result: net 125550 (100 x 55.5 + 40 x 3000), one open item of 125550 at the bakery main shop');
-  ok(eq(Object.keys(res).sort(),['journal_ids','match_id','open_item_ids','open_items','payload_hash','replayed','totals'])&&res.journal_ids.length===1
+  ok(eq(Object.keys(res).sort(),['hold_reason','journal_ids','match_id','open_item_ids','open_items','payload_hash','replayed','state','totals'])&&res.journal_ids.length===1
     &&eq(res.open_item_ids,res.open_items.map(i=>i.open_item_id)),'the result carries the Master result fields match_id, journal_ids and open_item_ids');
+  ok(res.state==='MATCHED'&&res.hold_reason===null&&res.payload_hash===(await admin`SELECT api._payload_hash(api._supplier_invoice_request(${admin.json(req)}::jsonb))::text h`)[0].h,'MATCHED, and the payload hash is the hash of the canonical request');
+  o.stamps=await admin`SELECT extract(epoch FROM created_at)*1000 c, created_at=updated_at same FROM pur.invoice_match WHERE id=${res.match_id}
+    UNION ALL SELECT extract(epoch FROM created_at)*1000, created_at=updated_at AND version=1 FROM fin.open_item WHERE id=${res.open_items[0].open_item_id}`;
+  ok(o.stamps.length===2&&o.stamps.every(x=>x.same&&Number(x.c)>t0-2000&&Number(x.c)<t1+2000),'the match and the open item are stamped with the time of the call, version 1');
   o.lines=await lines(res.journal_ids[0]);
   ok(eq(o.lines,[{line_no:1,account_id:ctx.GRNI,dr:'125550',cr:'0',business_id:BAKERY,site_id:MAIN.site,currency:'XTS'},
                  {line_no:2,account_id:ctx.AP,dr:'0',cr:'125550',business_id:BAKERY,site_id:MAIN.site,currency:'XTS'}]),
@@ -310,10 +345,10 @@ await test('PIP-04',async(o,ok)=>{
   ok(eq(o.match,{supplier_id:MILLS,entity_id:EA,invoice_number:req.invoice_number,d:TODAY,currency:'XTS',state:'MATCHED',version:1}),
     'T-327: the supplier, entity, number, date and currency of the invoice, state MATCHED');
   o.stored=await admin`SELECT l.line_no::int n, l.po_line_id, trim_scale(l.qty)::text qty, trim_scale(l.unit_price)::text price, trim_scale(l.tax_amount)::text tax, l.receipt_line_ids rl,
-      a.receipt_line_id, trim_scale(a.base_qty)::text base, a.base_uom_id, a.conversion_version_ref cv, a.occurrence_id
+      a.receipt_line_id, trim_scale(a.base_qty)::text base, a.base_uom_id, a.uom_id u, a.conversion_version_ref cv, a.occurrence_id
     FROM pur.invoice_match_line l JOIN pur.invoice_receipt_allocation a ON a.invoice_line_id=l.id WHERE l.parent_id=${res.match_id} ORDER BY l.line_no`;
-  ok(eq(o.stored,[{n:1,po_line_id:po.lines[0],qty:'100',price:'55.5',tax:'0',rl:[r.lines[0]],receipt_line_id:r.lines[0],base:'100',base_uom_id:U.kg,cv:CV.g,occurrence_id:O},
-                  {n:2,po_line_id:po.lines[1],qty:'40',price:'3000',tax:'0',rl:[r.lines[1]],receipt_line_id:r.lines[1],base:'1000',base_uom_id:U.kg,cv:CV.sugarBag,occurrence_id:O}]),
+  ok(eq(o.stored,[{n:1,po_line_id:po.lines[0],qty:'100',price:'55.5',tax:'0',rl:[r.lines[0]],receipt_line_id:r.lines[0],base:'100',base_uom_id:U.kg,u:U.g,cv:CV.g,occurrence_id:O},
+                  {n:2,po_line_id:po.lines[1],qty:'40',price:'3000',tax:'0',rl:[r.lines[1]],receipt_line_id:r.lines[1],base:'1000',base_uom_id:U.kg,u:U.bag,cv:CV.sugarBag,occurrence_id:O}]),
     'T-328 / T-329: the invoiced quantities and prices, 100 kg by the gram row and 1000 kg by sugar\'s own bag row, on the caller\'s occurrence');
   [o.item]=await admin`SELECT i.entity_id,i.party_id,i.due_date::text due,trim_scale(i.original_amount)::text amt,i.currency,i.state,x.account_id,trim_scale(x.credit_base)::text cr
     FROM fin.open_item i JOIN fin.journal_line x ON x.id=i.journal_line_id WHERE i.id=${res.open_items[0].open_item_id}`;
@@ -348,6 +383,16 @@ await test('PIP-05',async(o,ok)=>{
   ok(Number(o.grni.main)-Number(g0.main)===6660&&Number(o.grni.branch)-Number(g0.branch)===4440,'what the two receipts credited to GRNI (6660 and 4440) is debited back exactly, site by site');
   const none=await nw(async()=>send(invoice(po,[r1],[{qty:'0.001',price:'55.5',alloc:[[r1.lines[0],'1',U.g]]}])));
   ok(none.out===R.over&&same(none.changed,{'ops.occurrence':1}),'a fully invoiced receipt line takes nothing more');
+  // two receipt lines at one site that credited two different accounts: two debit lines, one payable
+  const p2=await order({lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'},{item:I.sugar,qty:'10',uom:U.kg,price:'70'}]});
+  const q=await receive(p2,{posted:false,lines:[{line:0,qty:'10',uom:U.kg,val:'600'},{line:1,qty:'10',uom:U.kg,val:'700'}]});await stock(q,0);await stock(q,1,{off:ctx.AP_OTHER});
+  const c=await send(invoice(p2,[q],[{line:0,qty:'10',price:'60',alloc:[[q.lines[0],'10000',U.g]]},{line:1,qty:'10',price:'70',alloc:[[q.lines[1],'10000',U.g]]}]));
+  o.two_accounts=(await lines(c.journal_ids[0])).map(l=>[l.account_id===ctx.GRNI?'grni':l.account_id===ctx.AP_OTHER?'other':l.account_id===ctx.AP?'ap':'?',l.dr,l.cr]).sort();
+  ok(eq(o.two_accounts,[['ap','0','1300'],['grni','600','0'],['other','700','0']]),'each receipt is cleared on the account it credited: Dr 600 and Dr 700, Cr payable 1300');
+  // a conversion published after the receipt does not change what was received
+  const p3=await order({lines:[{item:I.sugar,qty:'4',uom:U.bag,price:'3000'}]}),r3=await receive(p3,{lines:[{qty:'4',uom:U.bag,val:'12000'}]});
+  await conv('setter',A,U.bag,U.kg,'26','1',I.sugar);
+  const d=await send(invoice(p3,[r3],[{qty:'4',price:'3000',alloc:[[r3.lines[0],'4',U.bag]]}]));ok(d.totals.net==='12000','4 bags received at 25 kg are billed at 25 kg although the bag is 26 kg by now: 12000');
 });
 
 // ======================================================================== no fictitious payable
@@ -357,7 +402,7 @@ await test('PIP-06',async(o,ok)=>{
     ok(d.out===want&&d.detail==='invoice_lines[1] receipt_line '+(detailOf??x.r.lines[0])&&same(n.changed,{'ops.occurrence':1}),label+': '+want.split(':').slice(1,2).join('')+', the allocation named, nothing written');};
   const a=await simple({posted:false});await refused('a receipt whose stock was never posted',R.notPosted,a);
   await stock(a.r,0);const fine=await send(a.inv());ok(fine.replayed===false&&fine.totals.net==='600','once its stock movement exists the same receipt is invoiced: 600');
-  const b=await simple();await admin`SELECT api._post_stock_movement(${A.T}::uuid,${await occ()}::uuid,'undo',${POLICY}::uuid,${at()}::timestamptz,NULL::jsonb,${b.r.moves[0].movement_id}::uuid)`;
+  const b=await simple();await reverse(b.r);
   await refused('a receipt whose stock movement was reversed',R.reversed,b);
   const c=await simple({posted:false});await stock(c.r,0,{qty:'9',val:'540'});await refused('a stock movement for another quantity than the receipt line',R.mismatch,c);
   const d=await simple({posted:false});await stock(d.r,0,{loc:BRANCH.loc});await refused('a stock movement into another location than the receipt line',R.mismatch,d);
@@ -370,11 +415,42 @@ await test('PIP-06',async(o,ok)=>{
   await admin`SELECT api._post_stock_movement(${A.T}::uuid,${i.r.occ}::uuid,'pur.receipt_line:1',${POLICY}::uuid,${at()}::timestamptz,
     ${admin.json({direction:'ISSUE',entity_id:EA,business_id:BAKERY,location_id:MAIN.loc,item_id:I.nails,qty:'10',uom_id:U.kg,inventory_account_id:ctx.INV,offset_account_id:ctx.GRNI,method_version_ref:ctx.MREF})}::jsonb,NULL::uuid)`;
   await refused('an issue under the receipt line\'s slot',R.mismatch,i);
+  const raw=(r2,req,original=null)=>admin`SELECT api._post_stock_movement(${A.T}::uuid,${r2.occ}::uuid,'pur.receipt_line:1',${POLICY}::uuid,${at()}::timestamptz,${req===null?null:admin.json(req)}::jsonb,${original}::uuid)`;
+  const mv={direction:'RECEIPT',entity_id:EA,business_id:BAKERY,location_id:MAIN.loc,item_id:I.sugar,qty:'10',uom_id:U.kg,inventory_account_id:ctx.INV,offset_account_id:ctx.GRNI,method_version_ref:ctx.MREF,value:'600'};
+  const j=await simple({posted:false});await raw(j.r,mv);await refused('a stock movement of another item',R.mismatch,j);
+  const k=await simple({posted:false});const [{r:iss}]=await admin`SELECT api._post_stock_movement(${A.T}::uuid,${await occ()}::uuid,'iss',${POLICY}::uuid,${at()}::timestamptz,
+    ${admin.json((({value,...q})=>({...q,direction:'ISSUE',item_id:I.nails}))(mv))}::jsonb,NULL::uuid) r`;await raw(k.r,null,iss.movement_id);
+  await refused('the reversal of an issue under the slot',R.mismatch,k);
+  const l=await simple({posted:false});await stock(l.r,0,{qty:'11',val:'660'});await refused('a stock movement for more than the receipt line',R.mismatch,l);
+  const l2=await simple({posted:false});await stock(l2.r,0,{qty:'11',val:'600'});await refused('11 kg in stock for a receipt line of 10 kg, at the billed value',R.mismatch,l2);
+  const m=await simple({posted:false});await stock(m.r,0,{off:ctx.NOTLIAB});await refused('a receipt that credited an account that is no liability',R.account,m);
+  // a supplier return on the receipt line (its writer is HELD: the row is placed with the holds lifted, in a rolled-back transaction)
+  const n1=await simple();let ret;await rolledBack(async tx=>{await tx.unsafe('ALTER TABLE pur.supplier_return_line DROP CONSTRAINT supplier_return_line_unadmitted');
+    const cols=(await tx`SELECT attname a, format_type(atttypid,atttypmod) t FROM pg_attribute WHERE attrelid='pur.supplier_return_line'::regclass AND attnum>0 AND NOT attisdropped AND attnotnull`);
+    const row={};for(const c of cols)row[c.a]=c.a==='tenant_id'?A.T:c.a==='receipt_line_id'?n1.r.lines[0]:c.t==='uuid'?uuid():/^timestamp/.test(c.t)?new Date():/^(numeric|bigint|integer)/.test(c.t)?1:c.t==='jsonb'?tx.json([]):'X';
+    await tx`SET LOCAL session_replication_role=replica`;await tx`INSERT INTO pur.supplier_return_line ${tx(row)}`;await tx`SET LOCAL session_replication_role=origin`;
+    ret=await why(()=>tx.savepoint(x=>send(n1.inv(),{},x)));});
+  o.returned=ret.out;ok(ret.out===R.returned&&ret.detail==='invoice_lines[1] receipt_line '+n1.r.lines[0],'a receipt line with a supplier return takes no invoice (K-144 (2))');
+  // the payable is never dated before the goods
+  const e1=await simple(),first=(await admin`SELECT occurred_at o FROM inv.movement WHERE id=${e1.r.moves[0].movement_id}`)[0].o,before=new Date(new Date(first).getTime()-1);
+  const ey=await why(()=>send(e1.inv(),{when:before.toISOString()}));o.early=ey.out;ok(ey.out===R.early&&ey.detail==='invoice_lines[1] receipt_line '+e1.r.lines[0],'an invoice dated a millisecond before its receipt movement: refused');
+  ok((await send(e1.inv(),{when:new Date(first).toISOString()})).totals.net==='600','dated at the very instant of the receipt movement: accepted');
+  // of two faults on one allocation the one listed first is named
+  const two1=await simple({posted:false});two1.r.moves=[await stock(two1.r,0,{qty:'9',val:'540'})];await reverse(two1.r);await refused('another quantity and reversed: the mismatch is named',R.mismatch,two1);
+  const two2=await simple({posted:false});two2.r.moves=[await stock(two2.r,0,{off:ctx.AP})];await reverse(two2.r);await refused('credited the payable account and reversed: reversed is named',R.reversed,two2);
+  const two3=await simple({posted:false});await stock(two3.r,0,{off:ctx.AP,val:'599'});await refused('credited the payable account at another value: the account is named',R.account,two3);
+  const late=await simple({posted:false});await stock(late.r,0,{off:ctx.AP});
+  ok((await refusal(()=>send(late.inv(),{when:new Date(AT0.getTime()).toISOString()})))===R.early,'dated before the receipt and credited the payable account: the date is named');
+  const np=await simple({posted:false});const both=await why(()=>send(np.inv(),{basis:{payable_account_id:ctx.NOTLIAB,due_date:DUE}}));
+  ok(both.out===R.account&&both.detail==='payable_account_id','a wrong payable account is named before a receipt without its stock movement');
   // the first offender in document order: line 1 is fine, line 2 names a receipt line that was never posted
   const po=await order({lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'},{item:I.sugar,qty:'10',uom:U.kg,price:'70'}]});
   const r=await receive(po,{posted:false,lines:[{line:0,qty:'10',uom:U.kg,val:'600'},{line:1,qty:'10',uom:U.kg,val:'700'}]});await stock(r,0);
   const two=await why(()=>send(invoice(po,[r],[{line:0,qty:'10',price:'60',alloc:[[r.lines[0],'10000',U.g]]},{line:1,qty:'10',price:'70',alloc:[[r.lines[1],'10000',U.g]]}])));
   o.second_line=[two.out,two.detail];ok(two.out===R.notPosted&&two.detail==='invoice_lines[2] receipt_line '+r.lines[1],'of two lines the one without its stock movement is named');
+  const po2=await order({lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'},{item:I.sugar,qty:'10',uom:U.kg,price:'70'}]}),r9=await receive(po2,{posted:false,lines:[{line:0,qty:'5',uom:U.kg},{line:1,qty:'5',uom:U.kg}]});
+  const none2=await why(()=>send(invoice(po2,[r9],[{line:0,qty:'5',price:'60',alloc:[[r9.lines[0],'5000',U.g]]},{line:1,qty:'5',price:'70',alloc:[[r9.lines[1],'5000',U.g]]}])));
+  ok(none2.out===R.notPosted&&none2.detail==='invoice_lines[1] receipt_line '+r9.lines[0],'of two lines without a stock movement the first is named');
 });
 
 // ======================================================================== held where the sources are silent
@@ -382,7 +458,6 @@ await test('PIP-07',async(o,ok)=>{
   o.evidence=SIM;
   const held=async(label,want,req)=>{const n=await nw(()=>send(req));o[label]=n.out;ok(n.out===want&&same(n.changed,{'ops.occurrence':1}),label+': 55000 with its re-entry, nothing written');};
   const a=await simple();
-  await held('an allocation already in the base unit (kg against kg)',R.identity,invoice(a.po,[a.r],[{qty:'10',price:'60',alloc:[[a.r.lines[0],'10',U.kg]]}]));
   await held('a tax amount',R.tax,invoice(a.po,[a.r],[{qty:'10',price:'60',tax:'90',alloc:[[a.r.lines[0],'10000',U.g]]}]));
   const fx=await order({currency:'XTT',lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'}]}),rf=await receive(fx,{lines:[{qty:'10',uom:U.kg,val:'600'}]});
   await held('an order in another currency than the entity base',R.fx,invoice(fx,[rf],[{qty:'10',price:'60',alloc:[[rf.lines[0],'10000',U.g]]}]));
@@ -391,9 +466,54 @@ await test('PIP-07',async(o,ok)=>{
   await held('an allocation whose share is not exact at 8 places',R.rounding,invoice(po,[r],[{qty:'2',price:'0.00000001',alloc:[[r.lines[0],'500',U.g],[r.lines[1],'1500',U.g]]}]));
   const exact=await send(invoice(po,[r],[{qty:'3',price:'0.00000001',alloc:[[r.lines[0],'1000',U.g],[r.lines[1],'2000',U.g]]}]));
   ok(exact.totals.net==='0.00000003'&&exact.open_items[0].amount==='0.00000003','the same order invoiced in whole receipt lines is exact: 0.00000003');
-  // the order of the holds: another currency before tax before the base-unit allocation
-  const all=await nw(()=>send(invoice(fx,[rf],[{qty:'10',price:'60',tax:'1',alloc:[[rf.lines[0],'10',U.kg]]}])));ok(all.out===R.fx,'another currency is named before tax and before the base-unit allocation');
-  const two=await nw(()=>send(invoice(a.po,[a.r],[{qty:'10',price:'60',tax:'1',alloc:[[a.r.lines[0],'10',U.kg]]}])));ok(two.out===R.tax,'tax is named before the base-unit allocation');
+  // the order of the holds: another currency before tax before the accounts
+  ok((await refusal(()=>send(invoice(fx,[rf],[{qty:'10',price:'60',tax:'1',alloc:[[rf.lines[0],'10',U.kg]]}]))))===R.fx,'another currency is named before tax');
+  ok((await refusal(()=>send(invoice(a.po,[a.r],[{qty:'10',price:'60',tax:'1',alloc:[[a.r.lines[0],'10',U.kg]]}]),{basis:{payable_account_id:ctx.NOTLIAB,due_date:DUE}})))===R.tax,'tax is named before a wrong payable account');
+  // K-144 (1): receive kg, bill kg, the commonest invoice: posted, with no conversion row
+  const kg=await send(invoice(a.po,[a.r],[{qty:'10',price:'60',alloc:[[a.r.lines[0],'10',U.kg]]}]));
+  o.same_unit=await admin`SELECT trim_scale(a.base_qty)::text q, a.uom_id u, a.base_uom_id b, a.conversion_version_ref cv FROM pur.invoice_receipt_allocation a JOIN pur.invoice_match_line l ON l.id=a.invoice_line_id WHERE l.parent_id=${kg.match_id}`;
+  ok(kg.totals.net==='600'&&kg.open_items[0].amount==='600'&&eq(o.same_unit,[{q:'10',u:U.kg,b:U.kg,cv:null}]),'10 kg received, 10 kg billed: posted, 600 payable, the allocation names no conversion row');
+});
+
+// ======================================================================== a mismatch is stored HELD, never posted
+await test('PIP-07b',async(o,ok)=>{
+  o.evidence=SIM;
+  const row=async id=>(await admin`SELECT m.state,m.hold_reason,m.supplier_id,m.entity_id,m.invoice_number,m.currency,m.occurrence_id,(SELECT jsonb_agg(jsonb_build_array(l.line_no,l.po_line_id,trim_scale(l.qty)::text,trim_scale(l.unit_price)::text,l.receipt_line_ids) ORDER BY l.line_no) FROM pur.invoice_match_line l WHERE l.parent_id=m.id) lines FROM pur.invoice_match m WHERE m.id=${id}`)[0];
+  const holds=async(label,reason,req,net)=>{let res;const O=await occ(),when=at();const x=await nw(async()=>{res=await post({o:O,when,req});});o[label]=res??x.out;
+    ok(x.out==='OK'&&same(x.changed,{'pur.invoice_match':1,'pur.invoice_match_line':req.invoice_lines.length}),label+': stored, one match and its lines; no allocation, no journal, no payable');
+    ok(res?.state==='HELD'&&res.hold_reason===reason&&eq([res.journal_ids,res.open_item_ids,res.open_items],[[],[],[]])&&res.totals.net===net&&res.replayed===false,label+': HELD with the reason '+reason);
+    const again=await nw(async()=>JSON.stringify(norm(await post({o:O,when,req}))));ok(again.out===JSON.stringify(norm({...res,replayed:true}))&&empty(again.changed),label+': the same call again returns the stored answer');
+    const s2=await row(res.match_id);ok(s2.state==='HELD'&&s2.hold_reason===reason&&s2.occurrence_id===O&&s2.invoice_number===req.invoice_number&&s2.entity_id===EA&&s2.supplier_id===MILLS
+      &&eq(s2.lines,req.invoice_lines.map((l,i)=>[i+1,l.po_line_id,String(Number(l.qty)),String(Number(l.unit_price)),l.receipt_allocations.map(q=>q.receipt_line_id)])),label+': the bill is kept as it was sent');return res;};
+  const a=await simple(),g0=await bal(ctx.GRNI);
+  const bill=(qty,price,g,over={})=>invoice(a.po,[a.r],[{qty,price,alloc:[[a.r.lines[0],g,U.g]]}],over);
+  await holds('a price a cent above the order','supplier_invoice_price_mismatch: invoice_lines[1]',bill('10','60.01','10000',{invoice_number:'INV-HELD-1'}),'600.1');
+  await holds('billed 10 kg, 9 kg of it received','supplier_invoice_allocation_mismatch: invoice_lines[1]',bill('10','60','9000'),'600');
+  const b=await order({lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'}]}),rb=await receive(b,{lines:[{qty:'12',uom:U.kg,val:'720'}]});
+  await holds('billed 12 kg of 10 ordered','supplier_invoice_over_ordered: invoice_lines[1]',invoice(b,[rb],[{qty:'12',price:'60',alloc:[[rb.lines[0],'12000',U.g]]}]),'720');
+  const c=await order({limit:'500',lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'}]}),rc=await receive(c,{lines:[{qty:'10',uom:U.kg,val:'600'}]});
+  await holds('billed 600 against a limit of 500','supplier_invoice_over_limit',invoice(c,[rc],[{qty:'10',price:'60',alloc:[[rc.lines[0],'10000',U.g]]}]),'600');
+  ok(await bal(ctx.GRNI)===String(Number(g0)-1320),'goods received not invoiced moved by the two receipts only, by none of the four bills');
+  // no effect: the quantity and the number are free, the corrected bill posts
+  const fixed=await send(bill('10','60','10000',{invoice_number:'INV-HELD-1'}));ok(fixed.state==='MATCHED'&&fixed.totals.net==='600','the corrected bill with the same number posts in full');
+  ok((await refusal(()=>send(bill('10','60.01','10000',{invoice_number:'inv held 1'}))))===R.dup,'after that the number is taken, also for a bill that would be held');
+  // a held bill on an occurrence: another payload or basis there is a conflict, never a second row
+  const O2=await occ(),w2=at(),d=await simple(),bad=invoice(d.po,[d.r],[{qty:'10',price:'61',alloc:[[d.r.lines[0],'10000',U.g]]}]);await post({o:O2,when:w2,req:bad});
+  for(const [label,over] of [['the corrected bill',{req:d.inv()}],['another due date',{basis:{payable_account_id:ctx.AP,due_date:TODAY}}]]){const x=await nw(()=>post({o:O2,when:w2,req:bad,...over}));ok(x.out===R.conflict&&empty(x.changed),label+' on the occurrence of a held bill: 23505');}
+  // only the four mismatches are held: a wrong reference is refused and stores nothing, whatever the price
+  const wrong=await nw(()=>send(invoice(d.po,[d.r],[{qty:'11',price:'61',alloc:[[d.r.lines[0],'11000',U.g]]}])));ok(wrong.out===R.over&&same(wrong.changed,{'ops.occurrence':1}),'billed above what was received: refused outright, never held (K-144 (3))');
+  const dmg=await order({lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'}]}),rd=await receive(dmg,{posted:false,lines:[{qty:'10',uom:U.kg,condition:'DAMAGED'}]});
+  const dx=await nw(()=>send(invoice(dmg,[rd],[{qty:'10',price:'61',alloc:[[rd.lines[0],'10000',U.g]]}])));ok(dx.out===R.cond&&same(dx.changed,{'ops.occurrence':1}),'goods received damaged: refused');
+  const kept=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant','caller-context',true)`;const r=await send(invoice(d.po,[d.r],[{qty:'10',price:'62',alloc:[[d.r.lines[0],'10000',U.g]]}]),{},tx);
+    return [r.state,(await tx`SELECT current_setting('c10.aud_tenant',true) c, coalesce(current_setting('c10.w2_invoice_writer',true),'') f`)[0]];});
+  ok(eq(kept,['HELD',{c:'caller-context',f:''}]),'after a held bill the caller context is the caller\'s and no writer flag is left');
+  // two sessions, one order: the second waits although the first only stored a held bill (the locks are kept past the caught refusal)
+  const e=await simple(),s1=session(),s2=session();
+  try{let go,free;const started=new Promise(r=>go=r),gate=new Promise(r=>free=r);
+    const t1=s1.begin(async tx=>{const r=await send(invoice(e.po,[e.r],[{qty:'10',price:'61',alloc:[[e.r.lines[0],'10000',U.g]]}]),{},tx);go();await gate;return r.state;});t1.catch(()=>go());await started;
+    const t2=why(()=>s2.begin(tx=>send(e.inv(),{},tx)));o.waited=await blocked();free();
+    ok(o.waited&&(await t1)==='HELD'&&(await t2).value?.state==='MATCHED','a bill of the same order waits for a held one still open, then posts');
+  }finally{await s1.end();await s2.end();}
 });
 
 // ======================================================================== idempotent replay
@@ -402,6 +522,17 @@ await test('PIP-08',async(o,ok)=>{
   const a=await simple(),req=a.inv(),O=await occ(),when=at(),first=await post({o:O,when,req});
   const again=await nw(async()=>{const r=await post({o:O,when,req});return [r.match_id===first.match_id,r.journal_ids[0]===first.journal_ids[0],r.replayed,eq(r.open_items,first.open_items),eq(r.totals,first.totals),r.payload_hash===first.payload_hash].join(' ');});
   o.replay=again.out;ok(again.out==='true true true true true true'&&empty(again.changed),'the same request on the same occurrence: the first result, replayed, nothing written');
+  // a two-site invoice: the replay returns every field of the first result
+  {const po=await order({lines:[{item:I.flour,qty:'20',uom:U.kg,price:'55.5'}]}),r1=await receive(po,{lines:[{qty:'12',uom:U.kg,val:'666'}]}),r2=await receive(po,{lines:[{qty:'8',uom:U.kg,loc:BRANCH.loc,val:'444'}]});
+   const q=invoice(po,[r1,r2],[{qty:'20',price:'55.5',alloc:[[r1.lines[0],'12000',U.g],[r2.lines[0],'8000',U.g]]}]),O2=await occ(),w2=at(),f=await post({o:O2,when:w2,req:q}),g=await post({o:O2,when:w2,req:q});
+   o.two_site=g;ok(f.open_items.length===2&&eq(g,{...f,replayed:true})&&JSON.stringify(g.open_items)===JSON.stringify(f.open_items),'two sites, two open items: the replay equals the first result in every field and order');
+   ok((await refusal(()=>admin.begin('isolation level repeatable read',tx=>post({o:O2,when:w2,req:q},tx)))).startsWith('C1E03:'),'a replay under REPEATABLE READ is refused');
+   const kept=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant','caller-context',true)`;const x=await post({o:O2,when:w2,req:q},tx);return [x.replayed,(await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c];});
+   ok(eq(kept,[true,'caller-context']),'after a replay the caller context is the caller\'s again');
+   let susp;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;susp=await refusal(()=>tx.savepoint(s=>post({o:O2,when:w2,req:q},s)));});
+   ok(susp==='55000:HELD: tenant unknown or not ACTIVE','a replay for a tenant no longer ACTIVE is refused');
+   // an occurrence that already carries another effect (the receipt's own) still takes its one invoice
+   const x=await simple(),rq=x.inv(),wx=at(),p1=await post({o:x.r.occ,when:wx,req:rq}),p2=await post({o:x.r.occ,when:wx,req:rq});ok(p1.replayed===false&&p1.totals.net==='600'&&eq(p2,{...p1,replayed:true}),'an invoice on the receipt\'s own occurrence posts, and replays with its own journal');}
   // another spelling of the same request is the same normalized payload
   const spelled={...req,invoice_lines:[{...req.invoice_lines[0],qty:'10.000',unit_price:'60.00'}]};
   const sp=await nw(async()=>(await post({o:O,when,req:spelled})).replayed);ok(sp.out==='OK'&&empty(sp.changed),'another decimal spelling of the same request replays too');
@@ -411,6 +542,7 @@ await test('PIP-08',async(o,ok)=>{
   const b=await simple();const other=await nw(()=>post({o:O,when,req:b.inv()}));o.other_payload=other.out;
   ok(other.out===R.conflict&&empty(other.changed),'another invoice on an occurrence that already carries one: 23505, nothing written');
   const dup=await nw(()=>send(req));o.other_occurrence=dup.out;ok(dup.out===R.dup&&same(dup.changed,{'ops.occurrence':1}),'the same invoice on another occurrence: the duplicate invoice key, 23505');
+  const typed=await nw(()=>send({...req,invoice_number:' '+req.invoice_number.toLowerCase().replaceAll('-',' ')}));ok(typed.out===R.dup&&same(typed.changed,{'ops.occurrence':1}),'the same number in small letters with spaces is the same bill: 23505');
   // the replay is decided before any master data: the payable account closed and the period closed since
   await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
     await tx`UPDATE fin.account SET state='INACTIVE' WHERE id=${ctx.AP}`;await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id=${EA}`;await tx`UPDATE pur.purchase_order SET state='CLOSED' WHERE id=${a.po.id}`;
@@ -447,8 +579,9 @@ await test('PIP-09',async(o,ok)=>{
   let inactive;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.account SET state='INACTIVE' WHERE id=${ctx.AP}`;await tx`SET LOCAL session_replication_role=origin`;
     inactive=await refusal(()=>tx.savepoint(async s=>send(a.inv(),{},s)));});
   o.inactive=inactive;ok(inactive===R.account,'an inactive payable account: refused');
-  const yesterday=iso(new Date(Date.now()-86_400_000));
+  const yesterday=iso(new Date(Date.parse(TODAY)-86_400_000));
   const early=await nw(()=>send(a.inv(),{basis:{payable_account_id:ctx.AP,due_date:yesterday}}));o.due=early.out;ok(early.out===R.due&&same(early.changed,{'ops.occurrence':1}),'a due date before the invoice date: refused, nothing written');
+  const ad=await why(()=>send(a.inv(),{basis:{payable_account_id:ctx.NOTLIAB,due_date:yesterday}}));ok(ad.out===R.account&&ad.detail==='payable_account_id','a wrong payable account is named before a wrong due date');
   const sameDay=await send(a.inv(),{basis:{payable_account_id:ctx.AP,due_date:TODAY}});ok(sameDay.replayed===false,'a due date on the invoice date is accepted');
 });
 
@@ -480,11 +613,10 @@ await test('PIP-11',async(o,ok)=>{
   const a=await simple(),c1=session(),c2=session();
   try{
     let release,started;const gate=new Promise(r=>release=r),go=new Promise(r=>started=r);
-    const t1=c1.begin(async tx=>{const r=await send(a.inv('6000'),{},tx);started();await gate;return r;});
+    const t1=c1.begin(async tx=>{const r=await send(a.inv('6000'),{},tx);started();await gate;return r;});t1.catch(()=>started());
     await go;
     const t2=refusal(()=>c2.begin(tx=>send(a.inv('6000'),{},tx)));
-    let waiting=0;for(let i=0;i<100&&!waiting;i++){waiting=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!waiting)await sleep(50);}
-    o.second_waited=waiting>0;ok(o.second_waited,'the second invoice of the same order waits on the order lock while the first is open');
+    o.second_waited=await blocked();ok(o.second_waited,'the second invoice of the same order waits on the order lock while the first is open');
     release();const [r1,r2]=await Promise.all([t1,t2]);
     o.first=r1?.totals?.net;o.second=r2;ok(r1?.totals?.net==='360'&&r2===R.over,'the first takes 6 of the 10 kg (360), the second is refused when it may look');
   }finally{await c1.end();await c2.end();}
@@ -495,13 +627,37 @@ await test('PIP-11',async(o,ok)=>{
   }finally{for(const c of cs)await c.end();}
 });
 
+// ======================================================================== goods and payable never part
+await test('PIP-11b',async(o,ok)=>{
+  o.evidence=SIM;
+  // 1. billed, then reversed: refused, books and open item untouched
+  const a=await simple();await send(a.inv('4000'));const g1=await bal(ctx.GRNI),i1=await bal(ctx.INV);
+  const x=await nw(()=>reverse(a.r));o.billed=x.out;ok(x.out===R.billed&&same(x.changed,{'ops.occurrence':1})&&await bal(ctx.GRNI)===g1&&await bal(ctx.INV)===i1,'a receipt of which 4 of 10 kg are billed cannot be reversed: 55000, no movement, no journal');
+  // 2. not billed, or billed only on another line, or a bill only stored HELD: the reversal is free
+  const b=await simple();await send(invoice(b.po,[b.r],[{qty:'10',price:'61',alloc:[[b.r.lines[0],'10000',U.g]]}]));
+  ok((await refusal(()=>reverse(b.r)))==='OK','a receipt whose only bill is HELD can be reversed');
+  const po=await order({lines:[{item:I.nails,qty:'10',uom:U.kg,price:'60'},{item:I.sugar,qty:'10',uom:U.kg,price:'70'}]}),r=await receive(po,{lines:[{line:0,qty:'10',uom:U.kg,val:'600'},{line:1,qty:'10',uom:U.kg,val:'700'}]});
+  await send(invoice(po,[r],[{line:0,qty:'10',price:'60',alloc:[[r.lines[0],'10000',U.g]]}]));
+  o.other_line=[await refusal(()=>reverse(r,1)),await refusal(()=>reverse(r,0))];ok(eq(o.other_line,['OK',R.billed]),'the line that was not billed can be reversed, the billed one cannot');
+  // 3. at the same time, reversal first: the invoice waits, then sees the reversal
+  const race=async(first,second)=>{const s1=session(),s2=session();let go,free;const started=new Promise(q=>go=q),gate=new Promise(q=>free=q);
+    try{const t1=why(()=>s1.begin(async tx=>{await first(tx);go();await gate;}));t1.then(()=>go());await started;const t2=why(()=>s2.begin(tx=>second(tx)));const w=await blocked();free();return [w,(await t1).out,(await t2).out];}
+    finally{await s1.end();await s2.end();}};
+  const c=await simple();o.reversal_first=await race(tx=>reverse(c.r,0,tx),tx=>send(c.inv(),{},tx));ok(eq(o.reversal_first,[true,'OK',R.reversed]),'the reversal is open: the invoice waits, then is refused as reversed');
+  const d=await simple();o.invoice_first=await race(tx=>send(d.inv(),{},tx),tx=>reverse(d.r,0,tx));ok(eq(o.invoice_first,[true,'OK',R.billed]),'the invoice is open: the reversal waits, then is refused as billed');
+  // 4. another receipt is not held up
+  const e=await simple(),f=await simple();const s1=session();let free;const gate=new Promise(q=>free=q);let go;const started=new Promise(q=>go=q);
+  try{const t=s1.begin(async tx=>{await send(e.inv(),{},tx);go();await gate;});t.catch(()=>go());await started;ok((await refusal(()=>send(f.inv())))==='OK','an invoice of another receipt does not wait for an open one');free();await t;}finally{free();await s1.end();}
+});
+
 // ======================================================================== one writer per effect
 await test('PIP-12',async(o,ok)=>{
   o.evidence=SIM;
-  const [m]=await admin`SELECT * FROM pur.invoice_match LIMIT 1`,[l]=await admin`SELECT * FROM pur.invoice_match_line WHERE parent_id=${m.id} LIMIT 1`,
-    [al]=await admin`SELECT * FROM pur.invoice_receipt_allocation WHERE invoice_line_id=${l.id} LIMIT 1`,[it]=await admin`SELECT * FROM fin.open_item LIMIT 1`;
+  const own1=await simple(),mine=await send(own1.inv());
+  const [m]=await admin`SELECT * FROM pur.invoice_match WHERE id=${mine.match_id}`,[l]=await admin`SELECT * FROM pur.invoice_match_line WHERE parent_id=${m.id} LIMIT 1`,
+    [al]=await admin`SELECT * FROM pur.invoice_receipt_allocation WHERE invoice_line_id=${l.id} LIMIT 1`,[it]=await admin`SELECT * FROM fin.open_item WHERE id=${mine.open_item_ids[0]}`;
   const [free]=await admin`SELECT x.id FROM fin.journal_line x WHERE NOT EXISTS (SELECT FROM fin.open_item i WHERE i.journal_line_id=x.id) AND x.journal_id=(SELECT journal_id FROM fin.journal_line WHERE id=${it.journal_line_id}) LIMIT 1`;
-  const rows={'pur.invoice_match':{...m,id:uuid(),invoice_number:'INV-DIRECT'},'pur.invoice_match_line':{...l,id:uuid(),line_no:99,receipt_line_ids:admin.json(l.receipt_line_ids)},
+  const rows={'pur.invoice_match':{...m,id:uuid(),invoice_number:'INV-DIRECT',occurrence_id:await occ()},'pur.invoice_match_line':{...l,id:uuid(),line_no:99,receipt_line_ids:admin.json(l.receipt_line_ids)},
     'pur.invoice_receipt_allocation':{...al,id:uuid(),invoice_line_id:l.id,receipt_line_id:al.receipt_line_id},'fin.open_item':{...it,id:uuid(),journal_line_id:free.id}};
   for(const t of OPENED){
     const own=await nw(()=>admin`INSERT INTO ${admin.unsafe(t)} ${admin(rows[t])}`);o[t+':owner']=own.out;
@@ -513,21 +669,24 @@ await test('PIP-12',async(o,ok)=>{
     const app=await refusal(()=>w`INSERT INTO ${w.unsafe(t)} (id) VALUES (${uuid()})`);ok(app.startsWith('42501:'),t+': the app role 42501');
     const up=await refusal(()=>admin`UPDATE ${admin.unsafe(t)} SET id=id`),del=await refusal(()=>admin`DELETE FROM ${admin.unsafe(t)}`);
     ok(up.endsWith('identity is immutable')&&del===up,t+': update and delete refused');}
-  o.flag_left=(await admin`SELECT coalesce(current_setting('c10.w2_invoice_writer',true),'') f`)[0].f;ok(o.flag_left==='','no writer flag survives a call');
+  // the flag has one value, and both conditions of the INSERT policy bite (the rows are otherwise good: the control insert goes through)
+  const def=(t,flag,T=A.T,pre=null)=>refusal(()=>admin.begin(async tx=>{if(pre)await pre(tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${T},true), set_config('c10.w2_invoice_writer',${flag},true)`;
+    await tx`INSERT INTO ${tx.unsafe(t)} ${tx(rows[t])}`;throw new Error('accepted, rolled back');}));
+  const copied=async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE foundation.synthetic_isolation_marker SET database_oid=0`;await tx`SET LOCAL session_replication_role=origin`;};
+  o.flags={};for(const t of ['pur.invoice_match','pur.invoice_match_line']){const v=[await def(t,'1'),await def(t,'0'),await def(t,'true'),await def(t,'1',B.T),await def(t,'1',A.T,copied)];o.flags[t]=v;
+    ok(v[0]==='accepted, rolled back'&&v[1]===R.guard(t)&&v[2]===R.guard(t),t+': only the exact flag value opens the guard');
+    ok(v.slice(3).every(e=>e.startsWith('42501:new row violates row-level security policy')),t+': another tenant context, or no live marker, is refused by the INSERT policy');}
   const a=await simple();
   const kept=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant','caller-context',true)`;await send(a.inv(),{},tx);
     const c2=(await tx`SELECT current_setting('c10.aud_tenant',true) c, coalesce(current_setting('c10.w2_invoice_writer',true),'') f, coalesce(current_setting('c10.e1_native_journal',true),'') j`)[0];
-    const later=await refusal(()=>tx.savepoint(s=>s`INSERT INTO pur.invoice_match ${s(rows['pur.invoice_match'])}`));throw Object.assign(new Error('rollback'),{v:{...c2,later}});}).catch(e=>e.v);
-  o.ctx=kept;ok(kept?.c==='caller-context'&&kept.f===''&&kept.j===''&&kept.later===R.guard('pur.invoice_match'),'the caller context and both engine flags are restored; a later direct insert in the same transaction is still refused');
-  const refusedCtx=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant','caller-context',true)`;
-    const x=await refusal(()=>tx.savepoint(s=>send(a.inv('20000'),{},s)));const c2=(await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c;throw Object.assign(new Error('rollback'),{v:[x,c2]});}).catch(e=>e.v);
-  ok(refusedCtx?.[0]===R.over&&refusedCtx[1]==='caller-context','after a refusal inside a savepoint the caller context is the caller\'s again');
+    const later=await refusal(()=>tx.savepoint(async s=>{await s`SET LOCAL ROLE c10_definer`;await s`SELECT set_config('c10.aud_tenant',${A.T},true)`;await s`INSERT INTO pur.invoice_match ${s(rows['pur.invoice_match'])}`;}));throw Object.assign(new Error('rollback'),{v:{...c2,later}});}).catch(e=>e.v);
+  o.ctx=kept;ok(kept?.c==='caller-context'&&kept.f===''&&kept.j===''&&kept.later===R.guard('pur.invoice_match'),'the caller context and both engine flags are restored; a later direct insert in the same transaction, even as the definer, is still refused');
 });
 
 // ======================================================================== synthetic never promoted
 await test('PIP-13',async(o,ok)=>{
   o.evidence=SIM;
-  const a=await simple();
+  await send((await simple()).inv());const a=await simple();
   o.live=await seen(A.T);ok(o.live.m>0&&o.live.l>0&&o.live.a>0&&o.live.i>0,'with the live marker the definer sees tenant A matches, lines, allocations and open items');
   await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
   try{
@@ -550,7 +709,7 @@ await test('PIP-13',async(o,ok)=>{
 // ======================================================================== tenant and entity isolation
 await test('PIP-14',async(o,ok)=>{
   o.evidence=SIM;
-  const a=await simple();
+  await send((await simple()).inv());await send((await simple()).inv());const a=await simple();
   const cross=await nw(()=>send(a.inv(),{T:B.T,policy:POLICY_B,basis:{payable_account_id:ctx.APB,due_date:DUE}}));o.cross=cross.out;
   ok(cross.out===R.po&&same(cross.changed,{'ops.occurrence':1}),'tenant B posting against tenant A\'s order: no such order, nothing written');
   // tenant B's own invoice, through its own order, receipt, stock and accounts
@@ -558,8 +717,6 @@ await test('PIP-14',async(o,ok)=>{
   const b=await send(invoice(pb,[rb],[{qty:'10',price:'60',alloc:[[rb.lines[0],'10000',UB.g]]}]),{T:B.T,policy:POLICY_B,basis:{payable_account_id:ctx.APB,due_date:DUE}});
   ok(b.totals.net==='600'&&b.open_items[0].business_id===BB,'tenant B posts its own invoice: 600');
   o.seen_b=await seen(B.T);o.seen_a=await seen(A.T);ok(eq(o.seen_b,{m:1,l:1,a:1,i:1})&&o.seen_a.m>1,'the definer in tenant B sees only B\'s match, line, allocation and open item');
-  const wrongAcct=await nw(()=>send(invoice(pb,[rb],[{qty:'0',price:'60',alloc:[[rb.lines[0],'1',UB.g]]}]),{T:B.T,policy:POLICY_B,basis:{payable_account_id:ctx.AP,due_date:DUE}}));
-  ok(wrongAcct.out===R.request,'(a zero quantity is the wire contract\'s refusal, before any account is read)');
   const pb2=await order({X:B,supplier:SUPB,entity:EB,lines:[{item:IB,qty:'10',uom:UB.kg,price:'60'}]}),rb2=await receive(pb2,{lines:[{qty:'10',uom:UB.kg,loc:OTHER.loc,val:'600'}]});
   const foreign=await why(()=>send(invoice(pb2,[rb2],[{qty:'10',price:'60',alloc:[[rb2.lines[0],'10000',UB.g]]}]),{T:B.T,policy:POLICY_B,basis:{payable_account_id:ctx.AP,due_date:DUE}}));
   o.foreign_account=foreign.out;ok(foreign.out===R.account&&foreign.detail==='payable_account_id','tenant A\'s payable account named under tenant B: refused');
@@ -594,36 +751,34 @@ await test('PIP-16',async(o,ok)=>{
   const site=await admin`SELECT l.journal_id,l.site_id FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id WHERE starts_with(j.effect_slot,'pur.invoice_match:')
     GROUP BY l.journal_id,l.business_id,l.site_id HAVING sum(l.debit_base)<>sum(l.credit_base)`;
   ok(inv.length>10&&site.length===0,'inside every invoice journal every business and site balances on its own');
-  const one=await admin`SELECT (SELECT count(*)::int FROM pur.invoice_match) m,(SELECT count(*)::int FROM fin.journal j WHERE starts_with(j.effect_slot,'pur.invoice_match:')) j,
+  const one=await admin`SELECT (SELECT count(*)::int FROM pur.invoice_match WHERE state='MATCHED') m,(SELECT count(*)::int FROM fin.journal j WHERE starts_with(j.effect_slot,'pur.invoice_match:')) j,
     (SELECT count(DISTINCT occurrence_id)::int FROM pur.invoice_receipt_allocation) occs,(SELECT count(*)::int FROM fin.journal WHERE original_journal_id IS NOT NULL AND starts_with(effect_slot,'pur.invoice_match:')) rev`;
-  o.one=one[0];ok(one[0].m===one[0].j&&one[0].m===one[0].occs&&one[0].rev===0,'one journal and one occurrence per match; no invoice journal is a reversal');
-  // the payable accounts equal the open items; every open item sits on a credit line of a payable account, once
-  // (PIP-06 let one stock receipt credit the payable account on purpose, 600: that line is no invoice and carries no open item)
-  const ap=await admin`SELECT x.account_id, trim_scale(sum(x.credit_base-x.debit_base) FILTER (WHERE starts_with(j.effect_slot,'pur.invoice_match:')))::text invoiced,
-      trim_scale(sum(x.credit_base-x.debit_base))::text ledger,
+  o.one=one[0];ok(one[0].m>10&&one[0].m===one[0].j&&one[0].m===one[0].occs&&one[0].rev===0,'one journal and one occurrence per MATCHED invoice; no invoice journal is a reversal');
+  // the payable accounts equal the open items (PIP-06 let stock receipts credit the payable account on purpose: those lines are no invoice)
+  const ap=await admin`SELECT x.account_id, trim_scale(sum(x.credit_base-x.debit_base))::text invoiced,
       (SELECT trim_scale(coalesce(sum(i.original_amount),0))::text FROM fin.open_item i JOIN fin.journal_line y ON y.id=i.journal_line_id WHERE y.account_id=x.account_id) items
-    FROM fin.journal_line x JOIN fin.journal j ON j.id=x.journal_id WHERE x.account_id = ANY(${[ctx.AP,ctx.AP2,ctx.APB,ctx.AP_OTHER]}::uuid[]) GROUP BY x.account_id`;
-  o.payables=ap;const apA=ap.find(r=>r.account_id===ctx.AP);
-  ok(ap.length===3&&ap.every(r=>r.invoiced===r.items)&&Number(apA.ledger)-Number(apA.items)===600&&ap.filter(r=>r.account_id!==ctx.AP).every(r=>r.ledger===r.items),
-    'what the invoices credited to each payable account equals the sum of its open items; the only other line on a payable account is the 600 PIP-06 misposted on purpose');
+    FROM fin.journal_line x JOIN fin.journal j ON j.id=x.journal_id WHERE starts_with(j.effect_slot,'pur.invoice_match:') AND x.account_id = ANY(${[ctx.AP,ctx.AP2,ctx.APB]}::uuid[]) GROUP BY x.account_id ORDER BY 2`;
+  o.payables=ap;ok(ap.length===3&&ap.every(r=>r.invoiced===r.items&&Number(r.items)>0),'what the invoices credited to each payable account equals the sum of its open items');
   const orphans=await admin`SELECT count(*)::int n FROM fin.journal_line x JOIN fin.journal j ON j.id=x.journal_id WHERE starts_with(j.effect_slot,'pur.invoice_match:') AND x.credit_base>0
     AND NOT EXISTS (SELECT FROM fin.open_item i WHERE i.journal_line_id=x.id)`;
   ok(orphans[0].n===0,'every credit line of an invoice journal carries exactly one open item');
-  // goods received not invoiced: what the receipt movements credited, minus what the invoices debited, equals the value of what is received and not invoiced,
-  // computed here from the receipt lines and the stored allocations (not from the ledger)
-  const grni=await admin`SELECT trim_scale(sum(x.credit_base-x.debit_base))::text b FROM fin.journal_line x WHERE x.account_id = ANY(${[ctx.GRNI,ctx.GRNI2,ctx.GRNIB]}::uuid[])`;
-  const open=await admin`SELECT trim_scale(sum(v))::text b FROM (
-      SELECT c.base_value - c.base_value * coalesce((SELECT sum(a.base_qty) FROM pur.invoice_receipt_allocation a WHERE a.receipt_line_id=rl.id),0) / m.qty AS v
-        FROM pur.receipt_line rl JOIN pur.receipt_evidence re ON re.id=rl.parent_id JOIN pur.purchase_line pl ON pl.id=rl.po_line_id JOIN mdm.item i ON i.id=pl.item_id
-        JOIN inv.movement m ON m.occurrence_id=re.occurrence_id AND m.movement_slot='pur.receipt_line:'||rl.line_no AND m.to_account_id IS NOT NULL
-        JOIN fin.cost_layer c ON c.movement_id=m.id
-        JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_slot='inv.movement:'||m.movement_slot
-        JOIN fin.journal_line x ON x.journal_id=j.id AND x.credit_base>0 AND x.account_id = ANY(${[ctx.GRNI,ctx.GRNI2,ctx.GRNIB]}::uuid[])
-       WHERE m.uom_id=i.base_uom_id AND NOT EXISTS (SELECT FROM inv.movement rv WHERE rv.original_movement_id=m.id)) z`;
-  const others=await admin`SELECT count(*)::int n FROM inv.movement m JOIN inv.stock_account a ON a.id=m.to_account_id JOIN mdm.item i ON i.id=a.item_id WHERE m.uom_id<>i.base_uom_id`;
-  ok(others[0].n===0,'(every stock movement of this suite is in its item\'s base unit, so the comparison above covers them all)');
-  o.grni={ledger:grni[0].b,received_not_invoiced:open[0].b};
-  ok(Number(grni[0].b)>0&&Number(grni[0].b)===Number(open[0].b),'goods received not invoiced in the ledger equals the value of what was received and not yet invoiced');
+  // goods received not invoiced: the invoices debited each account by exactly the billed share of what the receipt movements credited to it,
+  // computed here from the stored allocations and the stock engine's own values (not from the invoice journals)
+  const cleared=await admin`WITH al AS (SELECT a.id, a.base_qty, a.receipt_line_id, m.id mv, m.qty, c.base_value, x.account_id,
+        EXISTS (SELECT FROM inv.movement rv WHERE rv.original_movement_id=m.id) reversed
+      FROM pur.invoice_receipt_allocation a JOIN pur.receipt_line rl ON rl.id=a.receipt_line_id JOIN pur.receipt_evidence re ON re.id=rl.parent_id
+      LEFT JOIN inv.movement m ON m.occurrence_id=re.occurrence_id AND m.movement_slot='pur.receipt_line:'||rl.line_no AND m.to_account_id IS NOT NULL AND m.original_movement_id IS NULL
+      LEFT JOIN fin.cost_layer c ON c.movement_id=m.id LEFT JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_slot='inv.movement:'||m.movement_slot
+      LEFT JOIN fin.journal_line x ON x.journal_id=j.id AND x.credit_base>0)
+    SELECT (SELECT count(*)::int FROM al) n, (SELECT count(*)::int FROM al WHERE mv IS NULL OR reversed) without_goods,
+      (SELECT count(*)::int FROM (SELECT 1 FROM al GROUP BY receipt_line_id HAVING sum(base_qty)>min(qty)) z) above_received,
+      (SELECT jsonb_object_agg(account_id, v) FROM (SELECT account_id, trim_scale(sum(base_value*base_qty/qty))::text v FROM al GROUP BY 1) z) expected,
+      (SELECT jsonb_object_agg(account_id, v) FROM (SELECT x.account_id, trim_scale(sum(x.debit_base))::text v FROM fin.journal_line x JOIN fin.journal j ON j.id=x.journal_id
+          WHERE starts_with(j.effect_slot,'pur.invoice_match:') AND x.debit_base>0 GROUP BY 1) z) debited`;
+  o.cleared=cleared[0];
+  ok(cleared[0].n>15&&cleared[0].without_goods===0&&cleared[0].above_received===0,'every billed quantity has its goods: a receipt movement, not reversed, never billed above what it brought');
+  const near=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>Math.abs(Number(a[k])-Number(b[k]))<1e-9);
+  ok(Object.keys(cleared[0].debited).length===4&&near(cleared[0].expected,cleared[0].debited),'the invoices debited each account by exactly the billed share of what the receipts credited to it');
 });
 
 // ======================================================================== what needs the public command and the open rulings
