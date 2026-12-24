@@ -128,7 +128,8 @@ test('UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches,
   assert.deepEqual(resolve.fields.map(f=>f.name),['reason','confirm']);assert.deepEqual(resolve.fill({id:'c1'}),{dedup_case_id:'c1',decision:'SAME_OCCURRENCE'});
   assert.equal(resolve.when({state:'OPEN',can_resolve:false}),false);assert.equal(resolve.when({state:'RESOLVED',can_resolve:true}),false);
   assert.deepEqual(open.actions.map(x=>x.op),['stage_opening','approve_opening','register_identity_crosswalk']);
-  for(const x of open.actions)assert.equal(CONSOLE_OPS[x.op].outcome,'HELD',x.op+' held');
+  // approve_opening opened with its own migration (C-22, 122); staging through 064 and the crosswalk stay held
+  for(const x of open.actions)assert.equal(CONSOLE_OPS[x.op].outcome,x.op==='approve_opening'?'SUPPORTED':'HELD',x.op);
   const tokens=['capture_request_invalid','form_version_unknown','occurred_at_in_future','form_not_in_force','form_superseded','capture_form_mismatch',
     'form_action_not_allowed','capture_facts_invalid','occurrence_origin_conflict','occurrence_origin_captured_by_another_actor','dedup_request_invalid',
     'dedup_case_unknown','dedup_case_not_open','dedup_decision_not_resolving'];

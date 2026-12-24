@@ -97,6 +97,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
+  opening_plan:async({q,s,t,sc,i})=>one(await q<{plan:Record<string,unknown>}[]>`SELECT api.ui_opening_plan(${s},${t}::uuid,${sc}::uuid,${(i.batch_id as string|undefined)??null}::uuid) AS plan`).plan,
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-10 reader (B02-F): RegisterRoleKey or AssignRoleKey at the scope.
@@ -220,6 +221,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   capture_occurrence:async({q,s,t,i,k})=>b03('capture_occurrence')(q,s,t,{form_version_id:i.form_version_id,origin_id:i.origin_id,occurred_at:i.occurred_at,
     actual_facts:{form_schema_version_id:i.form_version_id,values:i.values,form_hash:i.form_hash},evidence_ids:[]},k),
   resolve_duplicate:async({q,s,t,i,k})=>b03('resolve_duplicate')(q,s,t,{dedup_case_id:i.dedup_case_id,decision:i.decision,reason:i.reason,evidence_ids:[]},k),
+  // ApproveOpening (122): two independent reviewers decide on the server's own amount and digest; then a holder posts the batch, whole.
+  request_opening_approval:askApproval('ApproveOpening',i=>({batch_id:i.batch_id})),
+  approve_opening:b04(async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.approve_opening(${s},${t}::uuid,
+    ${json(q,{batch_id:i.batch_id,review_receipt_id:i.review_receipt_id})}::jsonb,${k})`)),
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
   review_approve:review('APPROVE'),
   review_reject:review('REJECT'),
@@ -272,7 +277,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
-  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],
+  request_opening_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
   stock_on_hand:['api.ui_stock_report'],stock_valuation:['api.ui_stock_report'],

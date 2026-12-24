@@ -13,6 +13,9 @@ export const CAPTURE_OPS = {
   resolve_duplicate_distinct:H('ResolveDuplicate','DEDUP_DECISION_NOT_PROVEN'),
   openings:R(),
   stage_opening:H('StageOpening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'),
-  approve_opening:H('ApproveOpening','OPENING_POSTING_HELD'),
+  // C-22 ApproveOpening (122): the plan is the writer's own; the approval is asked for the amount and digest the server computes from the batch.
+  opening_plan:R({batch_id:'uuid'}),
+  request_opening_approval:{...C('ApproveOpening',{batch_id:'uuid',valid_until:'instant'}),requiresReads:['openings','opening_plan']},
+  approve_opening:{...C('ApproveOpening',{batch_id:'uuid',review_receipt_id:'uuid'}),requiresReads:['openings','opening_plan']},
   register_identity_crosswalk:H('RegisterIdentityCrosswalk','CROSSWALK_HELD'),
 };
