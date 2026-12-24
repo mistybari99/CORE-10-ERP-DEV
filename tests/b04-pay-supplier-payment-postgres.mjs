@@ -595,8 +595,8 @@ await test('PSP-07b',async(o,ok)=>{
   ok(eq(o.one_bill,[true,'OK',R.over])&&(await position(A.T,p)).outstanding==='200','payments of 400 from two bank accounts against a bill of 600: the second waits, then is refused; 200 left');
   const a=await payable(),b=await payable(),ref='TXN-RACE-'+uuid().slice(0,8);o.one_reference=await race(tx=>settle([[a,'600']],{t:{external_ref:ref}},tx),tx=>settle([[b,'600']],{t:{external_ref:ref}},tx));
   ok(eq(o.one_reference,[true,'OK',R.dup])&&(await position(A.T,b)).state==='OPEN','one bank reference used for two bills at the same time: the second waits, then is refused');
-  const c=await payable(),pc=await settle([[c,'600']]),id=pc.allocations[0].allocation_id;o.one_reversal=await race(tx=>occ(A.T,tx).then(O=>undo({o:O,req:revReq(id,'600')},tx)),tx=>occ(A.T,tx).then(O=>undo({o:O,req:revReq(id,'600')},tx)));
-  ok(eq(o.one_reversal,[true,'OK',R.rDone])&&(await position(A.T,c)).outstanding==='600','two reversals of one allocation: the second waits, then is refused');
+  const c=await payable(),pc=await settle([[c,'600']]),id=pc.allocations[0].allocation_id,ADV3=await account(A.T,EA,'1060');o.one_reversal=await race(tx=>occ(A.T,tx).then(O=>undo({o:O,req:revReq(id,'600')},tx)),tx=>occ(A.T,tx).then(O=>undo({o:O,req:revReq(id,'600'),basis:{advance_account_id:ADV3}},tx)));
+  ok(eq(o.one_reversal,[true,'OK',R.rDone])&&(await position(A.T,c)).outstanding==='600','two reversals of one allocation, with two advance accounts: the second waits for the bill, then is refused');
   const d=await payable(),pd=await settle([[d,'600']]);o.reversal_then_payment=await race(tx=>occ(A.T,tx).then(O=>undo({o:O,req:revReq(pd.allocations[0].allocation_id,'600')},tx)),tx=>settle([[d,'600']],{},tx));
   ok(eq(o.reversal_then_payment,[true,'OK','OK'])&&(await position(A.T,d)).state==='CLEARED','a payment waits for the open reversal of the same bill, then pays the reopened bill');
   const e=await payable(),O=await occ(),t=tender({amount:'600'}),call=tx=>pay({o:O,t,al:[{open_item_id:e,amount:'600'}]},tx);o.same_call=await race(call,call);
