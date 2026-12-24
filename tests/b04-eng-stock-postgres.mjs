@@ -380,7 +380,7 @@ await test('ES-07',async(o,ok)=>{
   try{
     let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);const OW=await occ(),ww=at(),qw=rq('RECEIPT','2',{value:'20',item:ctx.pack,uom:ctx.U.box});
     const a=h1.begin(async tx=>{await receive('1','1',{item:ctx.pack,uom:ctx.U.pc},tx);held();await next;});
-    await Promise.race([ready,a]);const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));
+    await Promise.race([ready,a]);const b=h2.begin(tx=>call({o:OW,slot:'r1',when:ww,req:qw},tx));b.catch(()=>{});   // K-143 (c): a refused waiting call is a failed case at its await below, never a crash of the suite
     let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
     await conv(ctx.U.box,ctx.U.pc,'40','1',ctx.pack);go();await a;const m=await b;
     const same=await nw(async()=>{const x=await call({o:OW,slot:'r1',when:ww,req:qw});return [x.movement_id===m.movement_id,x.qty===m.qty,x.replayed].join();});
@@ -482,7 +482,7 @@ await test('ES-09',async(o,ok)=>{
   try{
     let held,go;const ready=new Promise(r=>held=r),next=new Promise(r=>go=r);
     const h=g1.begin(async tx=>{await issue('2',J({inv:ctx.INV9}),tx);held();await next;await issue('2',J({inv:ctx.INV9}),tx);});
-    await Promise.race([ready,h]);const wt=g2.begin(tx=>receive('4','40',J(),tx));
+    await Promise.race([ready,h]);const wt=g2.begin(tx=>receive('4','40',J(),tx));wt.catch(()=>{});   // K-143 (c), as in ES-07
     let n=0;for(let i=0;i<100&&!n;i++){n=(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND NOT granted AND database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n;if(!n)await sleep(50);}
     go();await h;const got=await wt;const x=await nw(()=>receive('1','10',J({inv:ctx.INV9})));o.waited_receipt=[n>0,got.qty,x.out];
     ok(n>0&&got.qty==='4'&&x.out===R.account&&same(x.changed,{'ops.occurrence':1}),'a receipt that waited while the pool was emptied sets its account; the old account is HELD');
