@@ -244,7 +244,7 @@ await test('C-06',async(o,ok)=>{
   o.plain_update=await refusal(()=>admin`UPDATE iam.grantable_action SET state='SUPPORTED' WHERE action_key='PublishMasterAttribute'`);
   ok(o.plain_update==='23514:grantable_action identity is immutable','a plain UPDATE of the registry is still refused');
   o.history=(await admin`SELECT action_key||':'||from_state||':'||from_migration||'->'||to_state||':'||to_migration r FROM iam.grantable_action_history ORDER BY action_key`).map(r=>r.r);
-  ok(JSON.stringify(o.history)===JSON.stringify(['ApproveOpening:HELD:064->SUPPORTED:119','PublishMasterAttribute:HELD:060->SUPPORTED:112','ReverseStockMovement:HELD:070->SUPPORTED:123']),'history: exactly the promotions of 112, 119 and 123 (each later promotion adds its own row here, K-130 (2))');
+  ok(JSON.stringify(o.history)===JSON.stringify(['ApproveOpening:HELD:064->SUPPORTED:119','AuthorizePurchase:HELD:073->SUPPORTED:134','IssueStock:HELD:071->SUPPORTED:139','PublishMasterAttribute:HELD:060->SUPPORTED:112','RecordDisposition:HELD:070->SUPPORTED:139','RecordReceiptEvidence:HELD:073->SUPPORTED:136','ReverseStockMovement:HELD:070->SUPPORTED:123']),'history: exactly the promotions of 112, 119, 123, 134, 136 and 139 (each later promotion adds its own row here, K-130 (2))');
   const [h]=await admin`SELECT c.relrowsecurity AND c.relforcerowsecurity rls, has_table_privilege('public',c.oid,'SELECT') pub, has_table_privilege('c10_definer',c.oid,'SELECT') def,
       has_table_privilege('c10_definer',c.oid,'INSERT,UPDATE,DELETE,TRUNCATE') defw,
       EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname='preserve_grantable_action_history' AND g.tgenabled='O' AND g.tgfoid='iam.reject_identity_retarget'::regproc) keep
