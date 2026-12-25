@@ -1,4 +1,4 @@
--- 131 (PROVISIONAL file number; Center H-21.36 (1), H-21.37 (1); Owner E-123; K-3 slice H2136-WORKSPACE-OWNER): who the Owner of a workspace is.
+-- 131 (PROVISIONAL file number; Center H-21.36 (1), H-21.37 (1); Owner E-123; K-3 slice B02-H2136-WORKSPACE-OWNER): who the Owner of a workspace is.
 -- Found by control on canonical 5c8bd08: 114 api._ui_owner_reads takes the principal a workspace was set up for (sas.tenant.bootstrap_principal_id)
 -- as its Owner. A workspace of the Owner's account that was set up under another principal therefore refuses him ('authority held', HTTP 403).
 -- Now the Owner of a workspace is written down:

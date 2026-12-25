@@ -888,7 +888,7 @@ M112 = 'migrations/112_b03_c168_publish_master_attribute.sql'
 M115 = 'migrations/115_b03_business_item_profile.sql'
 # Center K-149 (1) (K-3 slice B04-K149-ACCOUNT-ROLES): which account of an entity's chart plays each posting role
 M124 = 'migrations/124_b04_eng_account_roles.sql'
-# Center H-21.36 (1) (K-3 slice H2136-WORKSPACE-OWNER): who the Owner of a workspace is
+# Center H-21.36 (1) (K-3 slice B02-H2136-WORKSPACE-OWNER): who the Owner of a workspace is
 M131 = 'migrations/131_h2136_workspace_owner.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
