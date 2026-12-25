@@ -1785,7 +1785,8 @@
    "163_b04_eng_evidence_intent_class.sql",
    "164_b04_eng_default_request.sql",
    "165_b04_eng_business_option.sql",
-   "166_b04_eng_lots_fefo.sql"
+   "166_b04_eng_lots_fefo.sql",
+   "167_b04_eng_lot_date.sql"
   ],
   "violations": [],
   "changed": {
@@ -2166,6 +2167,14 @@
     "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "167_b04_eng_lot_date.sql": [
+    "api._disposition_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._issue_lot_split(p_tenant uuid, p_entity uuid, p_business uuid, p_item uuid, p_location uuid, p_qty numeric, p_lot uuid, p_act timestamp with time zone)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "ops.stock_sheet_schema()",
+    "ops.stock_sheet_violation(p_body bytea)"
    ]
   }
  },
@@ -6127,7 +6136,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1488",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10229,7 +10238,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1488",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -11160,6 +11169,31 @@
    "EL-16": "PASS",
    "EL-17": "PASS",
    "EL-18": "NOT_RUN"
+  },
+  "b04_ld_postgres": "pass",
+  "b04_ld_not_run": {
+   "LD-13": [
+    "the recall card",
+    "a later card of this lane",
+    "C10-CONNECT and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_ld_cases": {
+   "LD-01": "PASS",
+   "LD-02": "PASS",
+   "LD-03": "PASS",
+   "LD-04": "PASS",
+   "LD-05": "PASS",
+   "LD-06": "PASS",
+   "LD-07": "PASS",
+   "LD-08": "PASS",
+   "LD-09": "PASS",
+   "LD-10": "PASS",
+   "LD-11": "PASS",
+   "LD-12": "PASS",
+   "LD-13": "NOT_RUN",
+   "LD-14": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
