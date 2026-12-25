@@ -5353,7 +5353,8 @@
       "129",
       "130",
       "131",
-      "132"
+      "132",
+      "133"
     ],
     "preview_pending_migrations_rule": "control H-16.14 (card #124): every migration file numbered above the pinned hosted batch 105-108 is listed here until a pinned hosted batch carries it (deploy/release_tooling_test.py test_migrations_above_108_are_listed_pending); a listed number with no file fails too. Each migration PR adds its own number; the Integrator removes numbers only in the PR that adds their pinned batch. A hosted batch for 109 and later needs a new workflow case line, which is needs-owner NO-3 (C-34)."
   }

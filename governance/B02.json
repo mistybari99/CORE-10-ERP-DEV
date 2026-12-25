@@ -3970,7 +3970,8 @@
         "129": "UI-EVIDENCE-PLACES",
         "130": "UI-B12-OPENING-STAGING",
         "131": "B04-K158-DEFAULT-APPROVAL",
-        "132": "B04-K160-VALUATION-METHOD"
+        "132": "B04-K160-VALUATION-METHOD",
+        "133": "B04-K156-EFFECT-SUBJECT"
       },
       "handover": {
         "pol.require_native_request": [
