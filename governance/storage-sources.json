@@ -1561,7 +1561,7 @@
       },
       "com.sales_setting": {
         "migration": "migrations/154_b05_com_sales_settings.sql",
-        "line": 42,
+        "line": 43,
         "purpose": "Append-only revisions of how a business sells: its walk-in customer and the options of a sale, each with a default",
         "master_basis": [
           "C10-OWNER-MASTER H-21.34 and K_Corrections K-163 (lane L2-sale): a choice that may go two ways is an option with a default; one walk-in customer per business",
@@ -1580,7 +1580,7 @@
       },
       "com.sales_setting_site": {
         "migration": "migrations/154_b05_com_sales_settings.sql",
-        "line": 72,
+        "line": 73,
         "purpose": "The shelf each site of a business sells from, as one part of a sales setting revision",
         "master_basis": [
           "C10-OWNER-MASTER H-21.34 and K_Corrections K-163 (lane L2-sale): the shelf is named once in the settings, never by the person who sells",
