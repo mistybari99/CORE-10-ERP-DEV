@@ -1,0 +1,422 @@
+// E4 (#172, #176; Center K-144, K-149): account roles, the purchase order, the goods receipt and the reversal of a stock movement on the
+// screens B17, B18, S07 and B30 (Center D-05). Throwaway synthetic database only; the restricted application login. Everything a person does
+// goes through the production route. Checked here:
+//   * SetAccountRole: the read gives the revision the command asks for; a business's own account, back to the default, a change with a later day;
+//   * the order: the approval is asked for the server's own digest; two reviewers; the same order is given once, another one is not covered;
+//   * who receives goods sees the open orders of his legal entity without any price, the places and the notes of his site only;
+//   * the delivery note: opened, registered and used once; each step sent again replays; a receipt above the order needs its own approval;
+//   * the receipts and the movements list what the engine wrote; a page stays on its snapshot;
+//   * a movement is reversed after two reviews, once; the order is open again, the stock is gone, the ledger balances;
+//   * every read: the Owner, the exact grant, and nobody else; another tenant; HELD without the live synthetic marker; refusals write nothing.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import test from 'node:test';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+import {moneyFixtures, ROUTE_MEMBERS} from '../ui/tests/lib-ui-money.mjs';
+import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
+import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {validOrderLines,validReceiptLines} from '../src/ops-purchasing.ts';
+import {isUuid} from '../src/contract.ts';
+import {validReport} from '../web/app-main.js';
+
+const GROUPS={account_roles:['account_roles',['set_account_role','request_account_role_change']],
+  purchase_orders:['b04_purchase',['request_purchase_approval','b04_authorize_purchase','open_delivery_note','register_delivery_note','request_receipt_approval','b04_record_receipt_evidence']],
+  stock_movements:['b04_stock',['request_stock_reversal','b04_reverse_stock_movement']]};
+if (process.argv.length===2) {
+  test('Each command is listed only when the read that feeds it is deployed too',async()=>{
+    const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
+    for(const visibility of ['BUILT','RELEASED_ONLY'])for(const [read,[screen,ops]] of Object.entries(GROUPS))for(const live of [false,true]){
+      const probe=async()=>new Set(['status',...ops,...(live?[read]:[])]);
+      const {body}=await createWorkspaceConsoleRoute({visibility,built:probe,released:probe})({method:'POST',path:'/api/v1/workspace/catalog',authorization:'synthetic',body:place});
+      for(const op of ops)assert.equal(body.ops[op]!==undefined,live,visibility+op);
+      assert.deepEqual(body.screens[screen]?.ops??[],live?ops:[]);
+    }
+  });
+  test('The lines of an order and of a receipt are whole, exact and nothing else',()=>{
+    const id=randomUUID(),line={line_key:'1',item_id:id,uom_id:id,qty:'1.5',unit_price:'10.25'};
+    const got={po_line_id:id,uom_id:id,location_id:id,qty_received:'1',condition:'ACCEPTED'};
+    assert.ok(validOrderLines([line,{...line,line_key:'2'}],isUuid)&&validReceiptLines([got,got],isUuid));
+    for(const bad of [[],null,{},[null],[[]],Array(1001).fill(line),[line,line],[{...line,note:'x'}],[{...line,qty:1}],[{...line,qty:'0'}],[{...line,qty:'0.0'}],[{...line,qty:'01'}],[{...line,qty:'-1'}],[{...line,qty:'1e3'}],
+      [{...line,qty:'1.1234567890123'}],[{...line,unit_price:'0'}],[{...line,unit_price:'1.123456789'}],[{...line,item_id:'x'}],[{...line,uom_id:'x'}],[{...line,line_key:'a b'}],[{...line,line_key:''}]])
+      assert.equal(validOrderLines(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
+    for(const bad of [[],[{...got,condition:'LOST'}],[{...got,condition:null}],[{...got,qty_received:'0'}],[{...got,qty_received:2}],[{...got,lot_code:'L1'}],[{...got,location_id:null}],[{...got,po_line_id:'x'}],[{...got,uom_id:''}]])
+      assert.equal(validReceiptLines(bad,isUuid),false,JSON.stringify(bad));
+  });
+  test('Goods are ordered, received above and within the order and taken back, through the route',()=>{
+    const result=JSON.parse(execFileSync('python3',['-c',String.raw`
+import sys, subprocess, tempfile
+from pathlib import Path
+sys.path.insert(0,'ui/tests')
+import run_pg
+with tempfile.TemporaryDirectory(prefix='core10-receipt-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_receipt')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_receipt')
+        subprocess.run(['node','tests/app-goods-receipt.test.mjs',str(sock),'app_receipt'],check=True)
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{encoding:'utf8'}));
+    assert.equal(result.receipt,'pass');
+  });
+} else {
+  await exercise(...process.argv.slice(2));
+}
+
+async function exercise(socketDir,database) {
+  const members=['maker','owner','buyer','shop','shop2','head','accountant','nobody',...ROUTE_MEMBERS];
+  const H=await uiHarness('gr',[...members,'outsider'],{socketDir,database});
+  const {admin,w,bearer,verify,key,P,S}=H;
+  try {
+    const {A,B}=await H.setup({A:members,B:['outsider']});
+    await H.normalMode();
+    const fixture=await moneyFixtures(H,A);
+    await fixture.routeMoney(['AuthorizePurchase','RecordReceiptEvidence']);
+    for(const action of ['ReverseStockMovement','SetAccountRole'])      // the kind of an action in a workspace: K-158 (2)
+      await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
+    const entity=await fixture.entity(),entity2=await fixture.entity('Synthetic Second Ltd');
+    const now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000);
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
+    const call=async(who,op,input,scope=A.R,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,
+      authorization:await bearer(who),body:{tenant_id:A.T,scope_id:scope,input,...extra}});
+    const send=(who,op,input,scope,k=key(op))=>call(who,op,input,scope,{idempotency_key:k});
+    const done=async(who,op,input,scope,k)=>{const r=await send(who,op,input,scope,k);assert.equal(r.status,200,op+' '+JSON.stringify(r.body));return r.body.receipt;};
+    const refused=async(r,status,reason)=>{const x=await r;assert.deepEqual([x.status,x.body.reason],[status,reason],JSON.stringify(x.body));};
+    const read=async(who,op,input,scope)=>{const r=await call(who,op,input,scope);assert.equal(r.status,200,op+' '+JSON.stringify(r.body));return r.body;};
+    const closed=async(whos,op,input,scope)=>{for(const who of whos)assert.equal((await call(who,op,input,scope)).status,403,who+' '+op);};
+    const quiet=async fn=>{const c=await H.census();await fn();const d=H.delta(c,await H.census());
+      for(const t of ['pur.purchase_order','pur.receipt_evidence','inv.movement','fin.journal','fin.cost_layer','ops.command_receipt','pol.effect_enforcement','pol.action_request','fin.account_role_assignment'])
+        assert.equal(d[t],undefined,t);};
+
+    // ---- fixtures: one entity with a business of two sites, a second business and a second entity; items, supplier, accounts, open period, method
+    const grantAt=(who,action,scope)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      VALUES (${randomUUID()},${A.T},1,${A.vf},${A.vf},${A.m[who]},${action},${scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
+    const leaf=randomUUID(),leaf2=randomUUID(),profile=randomUUID();
+    await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${profile},1,now(),now(),'synthetic-receipt',
+      ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2025-01-01T00:00:00Z',
+        parameters:{profile_key:'synthetic-receipt',required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:randomUUID()}})},'READY')`;
+    for(const [scope,e] of [[leaf,entity],[leaf2,entity2]])
+      await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${scope},${A.T},'ENTITY',${e},now()-interval '1 day')`;
+    const newBusiness=async(name,e)=>{const id=randomUUID(),scope=randomUUID();
+      await admin.begin(async tx=>{
+        await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${id},${A.T},1,now(),now(),${name},${profile},'ACTIVE',${'setup-'+id.slice(0,8)})`;
+        await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},1,now(),now(),${id},${e},'2025-01-01T00:00:00Z',NULL)`;
+        await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${scope},${A.T},'BUSINESS',${e},${id},'2025-01-01T00:00:00Z',NULL)`;});
+      return {id,scope};};
+    const bakery=await newBusiness('Synthetic bakery',entity),cafe=await newBusiness('Synthetic cafe',entity),far=await newBusiness('Synthetic far',entity2);
+    for(const action of ['CreateSite','ConfigureLocation','RegisterItem','RegisterParty'])await A.grant('owner',action);
+    const newSite=async(b,code)=>{const {site_id:id}=await done('owner','create_site',{business_id:b.id,site_name:'Synthetic '+code,site_kind:'SHOP',site_code:code,effective_from:now()});
+      await done('owner','configure_location',{site_id:id,location_code:'STORE-'+code,location_kind:'STORE',effective_from:now()});
+      const [{scope}]=await admin`SELECT id scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${id}`,[{place}]=await admin`SELECT id place FROM org.location WHERE tenant_id=${A.T} AND site_id=${id}`;
+      return {id,scope,place};};
+    const one=await newSite(bakery,'ONE'),two=await newSite(bakery,'TWO'),afar=await newSite(far,'FAR');
+    const [{id:kg}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`;
+    const items={};
+    for(const name of ['Synthetic flour','Synthetic sugar'])items[name]=(await done('owner','register_item',{item_name:name,item_kind:'GOODS',base_uom_id:kg})).item_id;
+    const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
+    for(const b of [bakery,far]){await grantAt('owner','SetBusinessItemProfile',b.scope);
+      for(const id of Object.values(items))
+        await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:b.id,item_id:id,expected_revision:0,
+          effective_from:now(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,
+          accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:kg,purchase_uom_id:kg,sales_uom_id:kg})},${key('p')})`);}
+    const supplier=(await done('owner','register_party',{party_name:'Synthetic mill',role_key:'supplier'})).party_id;
+    await fixture.period(entity,'2020-01-01','2035-12-31');
+    const account={};
+    for(const [code,kind] of [['1300','ASSET'],['1310','ASSET'],['2100','LIABILITY'],['5100','EXPENSE']])
+      account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+    await grantAt('accountant','SetAccountRole',leaf);
+    await A.grant('buyer','AuthorizePurchase');
+    for(const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'])
+      for(const [who,s] of [['shop',one],['shop2',two],['head',one]])await grantAt(who,action,s.scope);
+    for(const action of ['RecordReceiptEvidence','ReverseStockMovement'])await A.grant('head',action);
+    await grantAt('nobody','RegisterItem',one.scope);
+    for(const action of ['AuthorizePurchase','RecordReceiptEvidence','ReverseStockMovement','SetAccountRole'])await B.grant('outsider',action);
+    await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
+
+    const reviewBy=async(who,request_id,seenBy=who)=>{const r=(await read(seenBy,'reviews',{},A.R)).rows.find(x=>x.id===request_id||x.request_id===request_id);assert.ok(r,who+' sees the request');
+      return send(who,'review_approve',{request_id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
+        route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'Synthetic: checked and agreed'},A.R);};
+    // ======================================================================== account roles
+    const roles=(who='accountant',input={entity_id:entity},scope=leaf)=>read(who,'account_roles',input,scope);
+    const empty=await roles();
+    assert.deepEqual([empty.rows,empty.accounts.map(a=>[a.account_code,a.account_kind]),empty.businesses.map(b=>b.business_label)],
+      [[],[['1300','ASSET'],['1310','ASSET'],['2100','LIABILITY'],['5100','EXPENSE']],['Synthetic bakery','Synthetic cafe']]);
+    const set=(role_key,account_id,expected_revision,over={})=>({entity_id:entity,role_key,account_id,expected_revision,effective_from:now(),...over});
+    await quiet(async()=>{
+      for(const bad of [{account_id:undefined},{account_id:''},{role_key:'STOCK'},{expected_revision:'0'}]){const q={...set('INVENTORY',account['1300'],0),...bad};if(q.account_id===undefined)delete q.account_id;
+        assert.equal((await send('accountant','set_account_role',q,leaf)).status,400,JSON.stringify(bad));}
+      await refused(send('accountant','set_account_role',set('INVENTORY',account['2100'],0),leaf),422,'account_role_account_kind');
+      await refused(send('accountant','set_account_role',set('INVENTORY',null,0),leaf),422,'account_role_default_needs_account');
+      for(const who of ['buyer','nobody'])assert.equal((await send(who,'set_account_role',set('INVENTORY',account['1300'],0),leaf)).status,403,who);
+    });
+    // the first default may start a moment ago (130), so goods can be received at once
+    const rk=key('role'),firstRole=set('INVENTORY',account['1300'],0,{effective_from:now(-2000)});
+    assert.equal((await done('accountant','set_account_role',firstRole,leaf,rk)).revision,'1');
+    assert.equal((await send('accountant','set_account_role',firstRole,leaf,rk)).body.status,'REPLAYED');
+    await done('accountant','set_account_role',set('GOODS_RECEIVED_NOT_INVOICED',account['2100'],0,{effective_from:now(-2000)}),leaf);
+    await closed(['accountant'],'account_roles',{entity_id:entity},A.R);
+    // A business's own account beside the entity's, and every later change, needs other people (C-312): asked for at the root, approved by two,
+    // carried out by the person who asked, with exactly the fields that were approved.
+    const own=set('INVENTORY',account['1310'],0,{business_id:cafe.id,effective_from:now(5000)});
+    await quiet(async()=>{
+      await refused(send('accountant','set_account_role',own,leaf),409,'ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW');
+      assert.equal((await send('accountant','request_account_role_change',{...own,reason:'Synthetic: own store account',valid_until:until()},A.R)).status,403,'the grant at the entity does not ask');
+    });
+    await A.grant('accountant','SetAccountRole');
+    const ownAsked=async()=>(await roles()).requests.find(r=>r.business_id===cafe.id);
+    const change=async(q,reason)=>{const {request_id}=await done('accountant','request_account_role_change',{...q,reason,valid_until:until()},A.R);
+      assert.deepEqual([(await ownAsked()).request_id,(await ownAsked()).mine,(await ownAsked()).review_id],[request_id,true,null]);
+      assert.equal((await reviewBy('rev1',request_id)).status,200);assert.equal((await ownAsked()).review_id,null,'one of two is not an approval');
+      assert.equal((await reviewBy('rev2',request_id)).status,200);
+      const r=await ownAsked();assert.deepEqual([r.state,typeof r.review_id],['APPROVED','string']);
+      const fields={entity_id:entity};for(const k of ['business_id','role_key','account_id','expected_revision','effective_from','review_id'])fields[k]=r[k];
+      return fields;};
+    const agreed=await change(own,'Synthetic: own store account');
+    assert.deepEqual({...agreed,review_id:undefined},{...own,review_id:undefined},'the read gives back exactly what was asked');
+    assert.equal((await roles('maker',{entity_id:entity},A.R)).requests[0].mine,false);
+    await quiet(async()=>{
+      assert.notEqual((await send('accountant','set_account_role',{...agreed,account_id:account['1300']},leaf)).status,200,'another account was not approved');
+      await refused(send('accountant','set_account_role',{...agreed,review_id:randomUUID()},leaf),422,'account_role_review_unknown');
+    });
+    const ak=key('own');
+    assert.equal((await done('accountant','set_account_role',agreed,leaf,ak)).revision,'1');
+    assert.equal((await send('accountant','set_account_role',agreed,leaf,ak)).body.status,'REPLAYED');
+    assert.equal(await ownAsked(),undefined,'what was carried out is no open request');
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,Date.parse(own.effective_from)-Date.now()+100)));
+    await refused(send('accountant','set_account_role',set('INVENTORY',account['1310'],0,{business_id:cafe.id,effective_from:now(400)}),leaf),422,'account_role_revision_conflict');
+    const later=now(86400000);
+    await done('accountant','set_account_role',await change(set('INVENTORY',null,1,{business_id:cafe.id,effective_from:later}),'Synthetic: back to the default'),leaf);
+    const shown=(await roles()).rows.map(r=>[r.business_label,r.role_key,r.revision,r.account_code,r.next&&[r.next.account_code,Date.parse(r.next.effective_from)]]);
+    assert.deepEqual(shown,[[null,'GOODS_RECEIVED_NOT_INVOICED',1,'2100',null],[null,'INVENTORY',1,'1300',null],['Synthetic cafe','INVENTORY',2,'1310',[null,Date.parse(later)]]]);
+    assert.deepEqual((await roles('maker',{entity_id:entity},A.R)).rows.length,3);              // the Owner, at the root
+    await closed(['buyer','shop','outsider'],'account_roles',{entity_id:entity},leaf);
+    await closed(['accountant'],'account_roles',{entity_id:entity2},leaf);
+    await closed(['maker'],'account_roles',{entity_id:entity2},leaf);
+    await closed(['maker'],'account_roles',{entity_id:randomUUID()},A.R);
+
+    // ======================================================================== the order
+    const line=(line_key,item,qty,unit_price)=>({line_key,item_id:items[item],uom_id:kg,qty,unit_price});
+    const wanted={entity_id:entity,supplier_id:supplier,currency:'XTS',approved_limit:'6000',lines:[line('a','Synthetic flour','100','50'),line('b','Synthetic sugar','2.5','90.5')]};
+    const approve=async id=>{for(const who of ['rev1','rev2'])assert.equal((await reviewBy(who,id)).status,200,who);};
+    await quiet(async()=>{
+      await refused(send('buyer','b04_authorize_purchase',wanted),409,'APPROVAL_INVALID');
+      await refused(send('buyer','request_purchase_approval',{...wanted,approved_limit:'5226.24',valid_until:until()}),422,'purchase_limit_below_total');
+      for(const who of ['shop','rev1'])assert.equal((await send(who,'request_purchase_approval',{...wanted,valid_until:until()})).status,403,who);
+      for(const bad of [{amount:'1'},{lines:[]},{currency:undefined}])assert.equal((await send('buyer','request_purchase_approval',{...wanted,valid_until:until(),...bad})).status,400);
+    });
+    const ask=await done('buyer','request_purchase_approval',{...wanted,valid_until:until()});
+    assert.deepEqual([ask.amount,ask.currency,ask.action_key,ask.state],['6000','XTS','AuthorizePurchase','SUBMITTED']);
+    assert.notEqual((await reviewBy('buyer',ask.approval_request_id,'rev1')).status,200,'the requester cannot review');
+    assert.equal((await reviewBy('rev1',ask.approval_request_id)).status,200);
+    await quiet(async()=>refused(send('buyer','b04_authorize_purchase',wanted),409,'APPROVAL_INVALID'));
+    assert.equal((await reviewBy('rev2',ask.approval_request_id)).status,200);
+    await quiet(async()=>{
+      await refused(send('buyer','b04_authorize_purchase',{...wanted,lines:[wanted.lines[0],line('b','Synthetic sugar','3','90.5')]}),409,'APPROVAL_INVALID');
+      await refused(send('rev1','b04_authorize_purchase',wanted),403,undefined);
+    });
+    const ok=key('order'),ordered=await done('buyer','b04_authorize_purchase',wanted,A.R,ok),po=ordered.result_id;
+    const again=await send('buyer','b04_authorize_purchase',wanted,A.R,ok);
+    assert.deepEqual([again.body.status,again.body.receipt.result_id],['REPLAYED',po]);
+    await quiet(async()=>refused(send('buyer','b04_authorize_purchase',wanted),409,'APPROVAL_INVALID'));
+
+    // ---- who sees which order, and who sees money
+    const list=(await read('buyer','purchase_orders',{})).rows;
+    assert.deepEqual(list.map(r=>[r.po_id,r.order_code,r.state,r.supplier_label,r.entity_label,r.total,r.approved_limit,r.currency]),
+      [[po,'PO-000001','ORDERED','Synthetic mill','Synthetic Trading Ltd','5226.25','6000','XTS']]);
+    assert.deepEqual((await read('maker','purchase_orders',{})).rows,list);
+    const money=/price|total|limit|currency|value|amount/;
+    const noMoney=v=>assert.doesNotMatch(JSON.stringify(v),money);
+    for(const [who,scope] of [['shop',one.scope],['shop2',two.scope],['head',A.R]]){const x=await read(who,'purchase_orders',{},scope);assert.equal(x.rows.length,1);noMoney(x);noMoney(await read(who,'purchase_orders',{po_id:po},scope));}
+    await closed(['nobody','buyer','outsider','rev1'],'purchase_orders',{},one.scope);
+    await closed(['shop'],'purchase_orders',{},two.scope);await closed(['shop','nobody','outsider'],'purchase_orders',{},A.R);
+    await closed(['head'],'purchase_orders',{},bakery.scope);
+    const detail=await read('buyer','purchase_orders',{po_id:po});
+    assert.deepEqual(detail.rows.map(r=>[r.line_no,r.item_label,r.unit,r.base_unit,r.ordered,r.received,r.remaining,r.unit_price]),
+      [[1,'Synthetic flour','kg','kg','100','0','100','50'],[2,'Synthetic sugar','kg','kg','2.5','0','2.5','90.5']]);
+    assert.deepEqual([detail.total,detail.places],['5226.25',[]]);
+    assert.deepEqual((await read('shop','purchase_orders',{po_id:po},one.scope)).places.map(p=>[p.location_id,p.location_code]),[[one.place,'STORE-ONE']]);
+    assert.deepEqual((await read('maker','purchase_orders',{},afar.scope)).rows,[],'another legal entity');
+    await refused(call('maker','purchase_orders',{po_id:po},afar.scope),422,'purchase_order_unknown');
+    await refused(call('maker','purchase_orders',{after_po_id:po},afar.scope),422,'purchase_order_unknown');
+    assert.equal((await call('buyer','purchase_orders',{po_id:po,after_po_id:po})).status,422);
+
+    // ======================================================================== the delivery note and the receipt
+    const [flour,sugar]=detail.rows.map(r=>r.po_line_id);
+    const open=(who,s,note_no,k)=>send(who,'open_delivery_note',{po_id:po,note_no,expires_at:until()},s.scope,k);
+    const note=async(who,s,note_no)=>{const {intent_id}=(await open(who,s,note_no)).body.receipt;
+      return (await done(who,'register_delivery_note',{intent_id,po_id:po,note_no,captured_at:now(-200)},s.scope)).artifact_id;};
+    const intent={po_id:po,note_no:'DN-1',expires_at:until()},ik=key('note');
+    const opened=await done('shop','open_delivery_note',intent,one.scope,ik);
+    assert.equal((await send('shop','open_delivery_note',intent,one.scope,ik)).body.receipt.intent_id,opened.intent_id);
+    const document={intent_id:opened.intent_id,po_id:po,note_no:'DN-1',captured_at:now(-200)},dk=key('doc');
+    await quiet(async()=>{
+      await refused(send('shop','register_delivery_note',{...document,note_no:'DN-2'},one.scope),422,'evidence_intent_digest_mismatch');
+      for(const who of ['buyer','shop2'])assert.equal((await send(who,'register_delivery_note',document,one.scope)).status,403,who);
+      assert.equal((await send('shop','open_delivery_note',{...intent,note_no:'two words'},one.scope)).status,400);
+      assert.equal((await send('nobody','open_delivery_note',intent,one.scope)).status,403);
+    });
+    const note1=(await done('shop','register_delivery_note',document,one.scope,dk)).artifact_id;
+    const twice=await send('shop','register_delivery_note',document,one.scope,dk);
+    assert.deepEqual([twice.body.status,twice.body.receipt.artifact_id],['REPLAYED',note1]);
+    const waiting=async(who,scope)=>(await read(who,'purchase_orders',{po_id:po},scope)).notes.map(x=>[x.note_id,x.note_no,x.site_label]);
+    assert.deepEqual(await waiting('shop',one.scope),[[note1,'DN-1','Synthetic ONE']]);
+    assert.deepEqual(await waiting('buyer',A.R),[[note1,'DN-1','Synthetic ONE']]);
+    assert.deepEqual(await waiting('shop2',two.scope),[],'only the notes of the own site');
+    const got=(po_line_id,qty_received,over={})=>({po_line_id,qty_received,uom_id:kg,location_id:one.place,condition:'ACCEPTED',...over});
+    const arrival={po_id:po,note_id:note1,actual_at:now(-100),receipt_lines:[got(flour,'60'),got(flour,'1',{condition:'DAMAGED'}),got(sugar,'2.5')]};
+    await quiet(async()=>{
+      for(const who of ['buyer','shop2','nobody'])assert.equal((await send(who,'b04_record_receipt_evidence',arrival,one.scope)).status,403,who);
+      await refused(send('shop','b04_record_receipt_evidence',{...arrival,receipt_lines:[got(flour,'1',{location_id:two.place})]},one.scope),422,'receipt_location_unknown');
+      await refused(send('head','request_receipt_approval',{...arrival,valid_until:until()}),422,'receipt_needs_no_approval');
+      assert.equal((await send('shop','b04_record_receipt_evidence',{...arrival,evidence_ids:[note1]},one.scope)).status,400);
+    });
+    const gk=key('receipt'),first=await done('shop','b04_record_receipt_evidence',arrival,one.scope,gk);
+    assert.deepEqual([(await send('shop','b04_record_receipt_evidence',arrival,one.scope,gk)).body.status,await waiting('shop',one.scope)],['REPLAYED',[]]);
+    await quiet(async()=>refused(send('shop','b04_record_receipt_evidence',arrival,one.scope),409,'receipt_note_already_used'));
+    const progress=async()=>{const d=await read('shop','purchase_orders',{po_id:po},one.scope);return [d.state,...d.rows.map(r=>r.received+'/'+r.remaining)];};
+    assert.deepEqual(await progress(),['PART_RECEIVED','60/40','2.5/0']);
+
+    // ---- more than was ordered: held, asked for by who may at the root, approved, received
+    const note2=await note('head',one,'DN-2'),above={po_id:po,note_id:note2,actual_at:now(-50),receipt_lines:[got(flour,'41')]};
+    await quiet(async()=>{
+      await refused(send('head','b04_record_receipt_evidence',above,one.scope),409,'RECEIPT_ABOVE_ORDER_HELD');
+      assert.equal((await send('shop','request_receipt_approval',{...above,valid_until:until()})).status,403);
+    });
+    const more=await done('head','request_receipt_approval',{...above,valid_until:until()});
+    assert.deepEqual([more.amount,more.action_key],['2050','RecordReceiptEvidence']);
+    await approve(more.approval_request_id);
+    await quiet(async()=>refused(send('head','b04_record_receipt_evidence',{...above,receipt_lines:[got(flour,'42')]},one.scope),409,'RECEIPT_ABOVE_ORDER_HELD'));
+    const second=await done('head','b04_record_receipt_evidence',above,one.scope);
+    assert.deepEqual(await progress(),['RECEIVED','101/0','2.5/0']);
+
+    // ======================================================================== the receipts (B18, S07)
+    const here={business_id:bakery.id,site_id:one.id};
+    const receipts=await read('shop','receipts',here,one.scope);
+    noMoney(receipts);
+    assert.deepEqual(receipts.rows.map(r=>[r.receipt_id,r.document_label,r.note_no,r.line_no,r.item_label,r.quantity,r.unit,r.condition,r.location_code,r.supplier_label,r.movement_id!==null,r.reversed_at]),[
+      [second.result_id,'PO-000001 / 2','DN-2',1,'Synthetic flour','41','kg','ACCEPTED','STORE-ONE','Synthetic mill',true,null],
+      [first.result_id,'PO-000001 / 1','DN-1',1,'Synthetic flour','60','kg','ACCEPTED','STORE-ONE','Synthetic mill',true,null],
+      [first.result_id,'PO-000001 / 1','DN-1',2,'Synthetic flour','1','kg','DAMAGED','STORE-ONE','Synthetic mill',false,null],
+      [first.result_id,'PO-000001 / 1','DN-1',3,'Synthetic sugar','2.5','kg','ACCEPTED','STORE-ONE','Synthetic mill',true,null]]);
+    assert.ok(receipts.complete&&receipts.rows.every(r=>/^\d{4}-\d\d-\d\d$/.test(r.received_on)&&r.site_id===one.id&&r.business_id===bakery.id));
+    // the day a receipt counts for is the day where the business is; UTC while it has no time zone, and a later zone does not move an earlier receipt
+    const days=async zone=>{const r=await read('shop','receipts',here,one.scope);
+      for(const x of r.rows)assert.equal(x.received_on,new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x.received_at)),zone);
+      return r.rows[0].received_on;};
+    const utc=await days('UTC'),east=new Date(receipts.rows[0].received_at).getUTCHours()>=11,[zoneThen,zoneNow]=east?['Pacific/Kiritimati','Pacific/Pago_Pago']:['Pacific/Pago_Pago','Pacific/Kiritimati'];
+    const zone=(version,name,from)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,
+          language_profile_key,language_resource_manifest_digest,terminology_bundle_digest,fallback_profile_keys,change_mode,prior_id,actor_id,authority_decision_id)
+        SELECT gen_random_uuid(),${A.T},gen_random_uuid(),${version},now(),'EFFECTIVE',${bakery.scope},${bakery.id},${entity},p.formatter,${name},'XTS','XX',${from},${version===1?null:randomUUID()},
+          p.profile_key,p.manifest_digest,p.terminology_bundle_digest,p.fallback_profile_keys,${version===1?'BOOTSTRAP':'BUSINESS_TIMEZONE'},${version===1?null:randomUUID()},(SELECT id FROM iam.principal LIMIT 1),gen_random_uuid()
+          FROM org.language_profile p WHERE p.profile_key='EN'`;});
+    await zone(1,zoneThen,'2025-01-01T00:00:00Z');assert.notEqual(await days(zoneThen),utc);
+    await zone(2,zoneNow,now());assert.notEqual(await days(zoneThen),utc);
+    receipts.rows=(await read('shop','receipts',here,one.scope)).rows;
+    assert.ok(validReport(receipts,{level:'s',business:bakery.id,site:one.id,screen:'S07'},A.T),'the screen accepts it');
+    assert.deepEqual((await read('maker','receipts',{business_id:bakery.id})).rows,receipts.rows);
+    assert.deepEqual((await read('head','receipts',{business_id:bakery.id})).rows,receipts.rows);          // the grant at the root
+    assert.deepEqual((await read('shop2','receipts',{business_id:bakery.id,site_id:two.id},two.scope)).rows,[]);
+    assert.deepEqual((await read('maker','receipts',{business_id:cafe.id})).rows,[]);
+    await closed(['shop'],'receipts',{business_id:bakery.id},one.scope);await closed(['shop'],'receipts',{business_id:bakery.id,site_id:two.id},one.scope);
+    await closed(['maker'],'receipts',{business_id:far.id},one.scope);await closed(['maker'],'receipts',{business_id:bakery.id,site_id:afar.id},A.R);
+    await closed(['nobody','buyer','outsider'],'receipts',here,one.scope);await closed(['shop'],'receipts',here,A.R);
+
+    await grantAt('nobody','RecordReceiptEvidence',bakery.scope);                                          // a grant for the business
+    assert.deepEqual((await read('nobody','receipts',{business_id:bakery.id},bakery.scope)).rows,receipts.rows);
+    await closed(['nobody'],'receipts',here,bakery.scope);await closed(['nobody'],'receipts',{business_id:cafe.id},bakery.scope);
+    await closed(['nobody'],'purchase_orders',{},bakery.scope);                                           // orders are read at a site or the root
+
+    // ======================================================================== the movements and a reversal (B30)
+    const moves=(who='head',input={business_id:bakery.id},scope=A.R)=>read(who,'stock_movements',input,scope);
+    const before=await moves();noMoney(before);
+    assert.deepEqual(before.rows.map(r=>[r.item_label,r.direction,r.quantity,r.source,r.can_reverse,r.reversed_at,r.reverses_id,r.request]),[
+      ['Synthetic flour','IN','41','RECEIPT',true,null,null,null],...before.rows.slice(1).map(r=>[r.item_label,'IN',r.quantity,'RECEIPT',true,null,null,null])]);
+    assert.deepEqual(before.rows.slice(1).map(r=>r.quantity).sort(),['2.5','60']);
+    const target=before.rows[0];
+    assert.deepEqual([target.movement_id,target.evidence_id],[receipts.rows[0].movement_id,note2]);
+    assert.deepEqual((await moves('rev1')).rows.length,3);assert.deepEqual((await moves('maker',here,one.scope)).rows.length,3);
+    await closed(['shop','buyer','nobody','outsider'],'stock_movements',{business_id:bakery.id},A.R);
+    await grantAt('nobody','ReverseStockMovement',bakery.scope);
+    await closed(['nobody'],'stock_movements',{business_id:bakery.id},bakery.scope);                       // the action lives at the root
+    const undo={movement_id:target.movement_id,reason:'Synthetic: counted twice',evidence_id:target.evidence_id};
+    await quiet(async()=>assert.equal((await send('shop','request_stock_reversal',{...undo,valid_until:until()})).status,403));
+    const asked=await done('head','request_stock_reversal',{...undo,valid_until:until()});
+    const requestOf=async who=>(await moves(who)).rows.find(r=>r.movement_id===target.movement_id).request;
+    const open1=await requestOf('head');
+    assert.deepEqual([open1.request_id,open1.mine,open1.review_id,open1.reason,open1.evidence_id],[asked.request_id,true,null,undo.reason,undo.evidence_id]);
+    assert.equal((await requestOf('rev1')).mine,false);
+    assert.equal((await reviewBy('rev1',asked.request_id)).status,200);
+    assert.equal((await requestOf('head')).review_id,null,'one of two is not an approval');
+    assert.equal((await reviewBy('rev2',asked.request_id)).status,200);
+    const {review_id,state}=await requestOf('head');
+    assert.equal(state,'APPROVED');
+    await quiet(async()=>{
+      await refused(send('head','b04_reverse_stock_movement',{...undo,review_id:randomUUID()}),422,'stock_reversal_review_invalid');
+      assert.notEqual((await send('head','b04_reverse_stock_movement',{...undo,movement_id:before.rows[1].movement_id,review_id})).status,200,'an approval is for one movement');
+      assert.notEqual((await send('head','b04_reverse_stock_movement',{...undo,reason:'Another reason',review_id})).status,200);
+      assert.equal((await send('rev1','b04_reverse_stock_movement',{...undo,review_id})).status,403);
+    });
+    const vk=key('undo');await done('head','b04_reverse_stock_movement',{...undo,review_id},A.R,vk);
+    assert.equal((await send('head','b04_reverse_stock_movement',{...undo,review_id},A.R,vk)).body.status,'REPLAYED');
+    await quiet(async()=>assert.equal((await send('head','b04_reverse_stock_movement',{...undo,review_id})).status,409));
+    const after=await moves();
+    const back=after.rows[0],gone=after.rows.find(r=>r.movement_id===target.movement_id);
+    assert.deepEqual([after.rows.length,back.direction,back.quantity,back.source,back.can_reverse,back.reverses_id],[4,'OUT','41','REVERSAL',false,target.movement_id]);
+    assert.deepEqual([gone.can_reverse,gone.reversed_at===back.recorded_at,gone.request.state],[false,true,'ADOPTED']);
+    assert.deepEqual(await progress(),['PART_RECEIVED','60/40','2.5/0']);
+    assert.deepEqual((await read('shop','receipts',here,one.scope)).rows.map(r=>r.reversed_at!==null),[true,false,false,false]);
+    assert.deepEqual((await read('maker','stock_on_hand',here)).rows.map(r=>[r.item_label,r.quantity]),[['Synthetic flour','60'],['Synthetic sugar','2.5']]);
+    const [{d,c}]=await admin`SELECT sum(debit_base)::text d,sum(credit_base)::text c FROM fin.journal_line WHERE tenant_id=${A.T}`;
+    assert.equal(d,c);
+
+    // ---- a page stays on its instant: what was reversed later does not change what was read before
+    const old=await moves('head',{business_id:bakery.id,as_of:before.as_of,snapshot:before.snapshot});
+    assert.deepEqual(old.rows.map(r=>[r.movement_id,r.reversed_at]),before.rows.map(r=>[r.movement_id,null]));
+    await refused(call('head','stock_movements',{business_id:bakery.id,as_of:after.as_of,snapshot:before.snapshot}),409,'REPORT_CHANGED');
+    await refused(call('shop','receipts',{...here,as_of:receipts.as_of,snapshot:'0'.repeat(64)},one.scope),409,'REPORT_CHANGED');
+
+    // ---- long lists: 1,100 more movements and receipts of one line, 130 more orders (copies of the real rows)
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      const copy=(table,from,changes)=>tx.unsafe(`INSERT INTO ${table} SELECT (jsonb_populate_record(x, ${changes})).* FROM ${table} x, bulk b WHERE ${from}`);
+      await tx`CREATE TEMP TABLE bulk ON COMMIT DROP AS SELECT g AS n, gen_random_uuid() AS receipt, gen_random_uuid() AS line, gen_random_uuid() AS occ, gen_random_uuid() AS move, gen_random_uuid() AS journal,
+        gen_random_uuid() AS po, gen_random_uuid() AS note FROM generate_series(1,1100) g`;
+      const [{occ,journal}]=await tx`SELECT m.occurrence_id occ,j.id journal FROM inv.movement m JOIN fin.journal j ON j.occurrence_id=m.occurrence_id AND j.effect_slot='inv.movement:'||m.movement_slot WHERE m.id=${target.movement_id}`;
+      const at=`x.created_at+b.n*interval '1 millisecond'`,q=v=>`'${v}'`;
+      await copy('ops.occurrence',`x.id=${q(occ)}`,`jsonb_build_object('id',b.occ,'origin_id',b.receipt::text)`);
+      await copy('pur.receipt_evidence',`x.id=${q(second.result_id)}`,`jsonb_build_object('id',b.receipt,'occurrence_id',b.occ,'evidence_ref',b.note,'created_at',${at},'updated_at',${at})`);
+      await copy('ops.evidence_artifact',`x.id=${q(note2)}`,`jsonb_build_object('id',b.note,'object_ref',x.tenant_id::text||'/'||b.note::text)`);
+      await copy('pur.receipt_line',`x.parent_id=${q(second.result_id)}`,`jsonb_build_object('id',b.line,'parent_id',b.receipt)`);
+      await copy('inv.movement',`x.id=${q(target.movement_id)}`,`jsonb_build_object('id',b.move,'occurrence_id',b.occ,'created_at',${at},'updated_at',${at})`);
+      await copy('fin.journal',`x.id=${q(journal)}`,`jsonb_build_object('id',b.journal,'occurrence_id',b.occ)`);
+      await copy('pur.purchase_order',`x.id=${q(po)} AND b.n<=130`,`jsonb_build_object('id',b.po,'order_code','PO-B'||b.n,'created_at',x.created_at,'updated_at',x.created_at)`);
+    });
+    for(const [op,who,scope] of [['receipts','shop',one.scope],['stock_movements','head',A.R]]){
+      const seen=[];let page=await read(who,op,here,scope),t=Date.now();
+      for(;;){seen.push(...page.rows.map(r=>r.receipt_id?r.receipt_id+r.line_no:r.movement_id));if(!page.next_page)break;
+        page=await read(who,op,{...here,as_of:page.as_of,page:page.next_page,snapshot:page.snapshot},scope);}
+      assert.deepEqual([seen.length,new Set(seen).size],[1104,1104],op);assert.ok(Date.now()-t<15000,op+' '+(Date.now()-t));
+      assert.equal((await call(who,op,{...here,page:1},scope)).status,400);
+    }
+    const p1=await read('buyer','purchase_orders',{}),p2=await read('buyer','purchase_orders',{after_po_id:p1.next_after});
+    assert.deepEqual([p1.rows.length,p1.next_after,p2.rows.length,p2.next_after,new Set([...p1.rows,...p2.rows].map(r=>r.po_id)).size],[100,p1.rows[99].po_id,31,null,131]);
+
+    // ---- without the live synthetic marker
+    await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
+    try{
+      for(const [op,input,scope] of [['account_roles',{entity_id:entity},leaf],['purchase_orders',{},A.R],['receipts',here,one.scope],['stock_movements',here,A.R]]){
+        await refused(call('maker',op,input,scope),409,'SYNTHETIC_CONTEXT_REQUIRED');
+        await closed(['nobody'],op,input,scope===one.scope?two.scope:scope);}
+      for(const [action,q] of [['AuthorizePurchase',wanted],['RecordReceiptEvidence',{po_id:po,receipt_lines:above.receipt_lines,actual_at:above.actual_at,evidence_ids:[note2]}]])
+        await assert.rejects(()=>H.as(action==='AuthorizePurchase'?'buyer':'head',tx=>tx`SELECT * FROM api.ui_b04_effect_basis(${S(action==='AuthorizePurchase'?'buyer':'head')},${A.T}::uuid,${A.R}::uuid,${action},${tx.json(q)})`),/SYNTHETIC_CONTEXT_REQUIRED/);
+    }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
+    console.log(JSON.stringify({receipt:'pass'}));
+  } finally { await w.end(); await admin.end(); }
+}

@@ -38,6 +38,17 @@ export const LEDGER_OPS = {
   b04_define_fiscal_period:C('DefineFiscalPeriod',{entity_id:'uuid',starts_on:'date',ends_on:'date',review_id:'uuid'}),
   b04_request_chart_approval:C('PublishChartOfAccounts',{entity_id:'uuid',revision:'int',account_definition_ref:'uuid',effective_from:'date',reason:'text',valid_until:'instant'}),
   b04_publish_chart_of_accounts:C('PublishChartOfAccounts',{entity_id:'uuid',revision:'int',account_definition_ref:'uuid',effective_from:'date',review_id:'uuid'}),
+  // E4 (130): which account a legal entity, or one business of it, uses for a role. account_id is always said: null takes a business back to
+  // the entity's default. expected_revision is the row's revision, 0 when nobody has set the role there yet.
+  account_roles:R({entity_id:'uuid'}),
+  set_account_role:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',
+    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',review_id:'uuid?'}),
+    requiresReads:['account_roles']},
+  // The first account of a role needs nobody else. A change of it, and a business's own account beside the entity's, is asked for here, approved
+  // by other people, and then carried out by the person who asked: set_account_role with the same fields and the review_id the read gives.
+  request_account_role_change:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',
+    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT'],account_id:'uuid_or_null',expected_revision:'int',effective_from:'instant',
+    reason:'text',valid_until:'instant'}),requiresReads:['account_roles']},
   b04_register_chart_definition:H('PublishChartOfAccounts','EVIDENCE_PRODUCER_HELD'),
   b04_publish_fx_rate:H('PublishFXRate','FX_SOURCE_EVIDENCE_NOT_ADMITTED'),
   // UI-B04-S2 (068): every command HELD by its writer; the key is the writer's own hold key
