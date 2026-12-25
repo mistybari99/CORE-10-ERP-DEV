@@ -14,7 +14,8 @@
     "order_code",
     "currency",
     "approved_limit",
-    "state"
+    "state",
+    "direct_note_id"
    ],
    "fks": [
     {
@@ -36,6 +37,18 @@
       "entity_id"
      ],
      "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "purchase_order_direct_note",
+     "columns": [
+      "tenant_id",
+      "direct_note_id"
+     ],
+     "target": "ops.evidence_artifact",
      "target_columns": [
       "tenant_id",
       "id"
@@ -3438,10 +3451,20 @@
     "pur.receipt_evidence",
     "pur.receipt_line"
    ]
+  },
+  "RecordDirectPurchase": {
+   "fn": "record_direct_purchase",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "137",
+   "produces": [
+    "pur.purchase_order",
+    "pur.purchase_line"
+   ]
   }
  },
  "schemas_created": [
   "pur"
  ],
- "fk_count": 160
+ "fk_count": 161
 }

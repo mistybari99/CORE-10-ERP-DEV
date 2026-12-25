@@ -20333,6 +20333,16 @@
         "required_by": "migrations/135_b04_eng_goods_receipt_note.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-149 (3), H-21.2 (a), synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; the delivery note adds one FK (ops.artifact_typed_subject.goods_receipt_intent_id), so the pin moves 0/1427 -> 0/1428, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-059",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "110d4fe8610bcdfd07eb4191607d5adf4c14748fbf0c9034b700b9372519d703",
+        "sha256_after": "0cad6e9eb0581b615c77814b47c3b51e94d88bcd0b6ff8e7c50839968f59b735",
+        "required_by": "migrations/137_b04_eng_direct_purchase.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-138, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; a purchase without an order adds one FK (pur.purchase_order.direct_note_id, the document it was written from), so the pin moves 0/1428 -> 0/1429, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },

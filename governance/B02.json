@@ -3974,7 +3974,8 @@
         "133": "B04-K156-EFFECT-SUBJECT",
         "134": "B04-K149-PURCHASE",
         "135": "B04-E4-RECEIPT-NOTE",
-        "136": "B04-E4-RECEIPT"
+        "136": "B04-E4-RECEIPT",
+        "137": "B04-K138-DIRECT-PURCHASE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4217,6 +4218,11 @@
           "from": "E",
           "to": "B04-K158-DEFAULT-APPROVAL",
           "reason": "Center K-158 (1) (2), ruled 2026-12-25: the guard of a review also covers a stage on the default approval route; every other condition stands. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.record_receipt_evidence": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-K138-DIRECT-PURCHASE",
+          "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -4471,6 +4477,11 @@
         "B04-E4-RECEIPT": [
           "api._reversible_stock_sources",
           "api.record_receipt_evidence"
+        ],
+        "B04-K138-DIRECT-PURCHASE": [
+          "api._goods_receipt_plan",
+          "api.record_receipt_evidence",
+          "ops.goods_receipt_note_violation"
         ]
       },
       "lane_number_map": {
