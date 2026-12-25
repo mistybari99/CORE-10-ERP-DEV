@@ -39,6 +39,8 @@ CREATE OR REPLACE FUNCTION api._ui_may_finish(p_subject text, p_tenant uuid, p_a
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sc uuid;
 BEGIN
+    -- outside the block below: a subject that is not bound is refused, never answered with false
+    PERFORM api._require_bound_subject(p_subject);
     IF p_action = 'RecordReceiptEvidence' THEN
         SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->'evidence_ids'->>0)::uuid AND v.kind = 'GOODS_RECEIPT_NOTE';
     ELSIF p_action = 'RecordManualBankTender' THEN
@@ -49,10 +51,10 @@ BEGIN
         SELECT g.id INTO sc FROM com.customer_order o JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = o.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL
          WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'order_id')::uuid;
     ELSE sc := mdm._tenant_root(p_tenant); END IF;
-    PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN true;
-EXCEPTION WHEN insufficient_privilege THEN RETURN false;
 END $$;
 
 -- what the ids of a document are called: the 154 body, and a sale

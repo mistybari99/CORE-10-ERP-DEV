@@ -1624,6 +1624,7 @@ export function deskPage(ctx) {
         el('h3',{className:'ap-h',text:t('ap.desk.slips')}),
         waitingSlips.length ? el('ul',{className:'ap-cards'},waitingSlips.map(x=>el('li',{},buys
           ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ state.draft={slip:x.slip_id}; draw(); }},card(x)) : el('div',{className:'ap-row'},card(x))))) : el('p',{text:t('ap.desk.noSlip')}),
+        state.book.more_slips===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
         on('register_purchase_slip') ? button('ap.desk.newSlip',()=>{ state.draft={fresh:true,site:draft.site}; draw(); }) : null,again);
     }};
   const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market};
