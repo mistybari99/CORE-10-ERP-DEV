@@ -150,7 +150,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
 const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
-  'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
+  'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
   ...PLATFORM.map(t=>[t,'PLATFORM']),...STORAGE.map(t=>[t,'STORAGE']),...Object.keys(EVIDENCE).map(t=>[t,'EVIDENCE']),...Object.keys(NAME_ONLY).map(t=>[t,'NAME_ONLY']),
@@ -201,6 +201,8 @@ const WRITERS={
   'api.register_definition/7':['pol.registered_definition'],
   'api.register_method_definition/7':['pol.method_definition_command','pol.registered_definition'],
   'api.register_method_definition/8':['pol.registered_definition','pol.typed_definition_command'],
+  'api.record_receipt_evidence/4':['pur.purchase_order','pur.receipt_evidence','pur.receipt_line'],   // 136 E4: C-025, the goods of an approved order
+  'pur.order_state_after_reversal/0':['pur.purchase_order'],              // 136 E4: only the state, after a receipt was reversed
   'api.release_commitment/4':['ops.committed_effect_slot','ops.effect_binding','tre.commitment_event'],
   'api.renew_platform_subscription/8':['sas.entitlement','sas.platform_subscription','sas.platform_subscription_renewal','sas.subscription_term_history'],
   'api.request_action/10':['pol.action_request','pol.approval_stage_assignment','pol.review_intent_binding'],
@@ -275,7 +277,7 @@ const ROLE={
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   TRIGGER:['aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
-    'pol.require_enforcement_current/0','pol.guard_effect_subject_insert/0',
+    'pol.require_enforcement_current/0','pol.guard_effect_subject_insert/0','pur.order_state_after_reversal/0',
     'pol.require_genesis_review/0','pol.require_genesis_stage/0','pol.require_genesis_stage_quorum/0','pol.require_initial_owned_review_binding/0',
     'pol.require_live_actor/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_ordinary_review/0','pol.require_ordinary_stage/0',
     'pol.require_request_transition/0','pol.require_request_transition_basis/0','pol.require_settings_publication/0','pol.require_stage_transition/0',
@@ -291,6 +293,7 @@ const ADOPT={
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
+  'api.record_receipt_evidence/4':{via:'api._enforce_native_effect'},  // 136 E4: C-025; an approval of its own only above the order
   'api.authorize_purchase/4':{via:'api._enforce_native_effect'},    // 134 K-149 (2): C-024, the 056 effect approval
   'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
@@ -313,8 +316,8 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
-// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119) and C-210 ReverseStockMovement r1 (123) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4','api.reverse_stock_movement/4']};   // 119 E3 and 123 E8: the public writers on the stock engine
+// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123) and C-025 RecordReceiptEvidence r1 (136) only)
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3, 123 E8 and 136 E4: the public writers on the stock engine
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._approved_request/7','api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
@@ -381,6 +384,7 @@ for(const t of ['pol.action_request','pol.approval_stage_assignment'])DML_ACL[t]
 DML_ACL['sas.entitlement']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
 DML_ACL['sas.subscription_term_history']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(term_end)'];
 for(const t of ['pro.activation_plan','sas.platform_subscription'])DML_ACL[t]=['c10_definer:INSERT','c10_definer:UPDATE'];
+DML_ACL['pur.purchase_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 136: the state follows the receipts
 DML_ACL['pro.capability_assignment']=['c10_definer:INSERT','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
 DML_ACL['aud.discrepancy']=['c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // no function opens one (held producer); ResolveDiscrepancy only sets it RESOLVED
 // SECURITY DEFINER outside api (trigger functions that read the settings audit / enforcement history across RLS)

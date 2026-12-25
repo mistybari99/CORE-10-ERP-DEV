@@ -61,7 +61,7 @@ await test('ER-01',async(o,ok)=>{
   ok(o.command?.def&&o.command.owner==='c10_definer'&&o.command.cfg==='{"search_path=pg_catalog, pg_temp"}'&&o.command.app&&!o.command.reader&&!o.command.pub
     &&o.command.ret==='TABLE(result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)','the command: the 088 signature and result, definer-owned, pinned search_path, EXECUTE for the application writer only');
   o.sources=await fn('api._reversible_stock_sources()');ok(o.sources?.owner==='c10_definer'&&!o.sources.app&&!o.sources.reader&&!o.sources.pub,'the list of sources: private');
-  o.list=(await admin`SELECT api._reversible_stock_sources() s`)[0].s;ok(JSON.stringify(o.list)==='["mdm.opening_posting"]','only the opening posting for now');
+  o.list=(await admin`SELECT api._reversible_stock_sources() s`)[0].s;ok(JSON.stringify(o.list)==='["mdm.opening_posting","pur.receipt_evidence"]','the opening posting, and the goods receipt since 136');
   [o.k1]=await admin`SELECT g.subject_kind sk, g.handler h, g.state s, (SELECT x.from_state||'>'||x.to_state||':'||x.from_migration FROM iam.grantable_action_history x WHERE x.action_key=g.action_key) hist,
       (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key='ReverseStockMovement'`;
   ok(o.k1?.s==='SUPPORTED'&&o.k1.sk==='NONMONETARY'&&o.k1.h==='reverse_stock_movement'&&o.k1.hist==='HELD>SUPPORTED:070'&&o.k1.k5==='MANDATORY:{reverse_stock_movement}','K-1 SUPPORTED through the K-130 history from 070, K-5 MANDATORY');
@@ -331,8 +331,8 @@ await test('ER-07',async(o,ok)=>{
 
 // ======================================================================== the source, the movement, the evidence
 await test('ER-08',async(o,ok)=>{
-  const g=await admin.begin(tx=>engine(tx,{direction:'RECEIPT',item_id:I.soda.id,qty:'5',value:'50'},{ns:'pur.receipt_evidence'}));const ag=await approvedFor(body(g.movement_id));
-  const x=await nw(()=>reverse('clerk',A,ag.q));o.receipt=x.out;ok(x.out.startsWith('55000:HELD: STOCK_REVERSAL_SOURCE_HELD')&&noEffect(x.changed)&&await reqState(ag.request)==='APPROVED','a goods receipt: HELD until its own card admits it');
+  const g=await admin.begin(tx=>engine(tx,{direction:'RECEIPT',item_id:I.soda.id,qty:'5',value:'50'},{ns:'inv.stock_transfer'}));const ag=await approvedFor(body(g.movement_id));
+  const x=await nw(()=>reverse('clerk',A,ag.q));o.receipt=x.out;ok(x.out.startsWith('55000:HELD: STOCK_REVERSAL_SOURCE_HELD')&&noEffect(x.changed)&&await reqState(ag.request)==='APPROVED','a movement of a command that is not on the list: HELD until its own card admits it (receipts: b04-eng-receipt)');
   const au=await approvedFor(body(uuid()));const u=await nw(()=>reverse('clerk',A,au.q));o.unknown=u.out;ok(u.out==='23503:stock_movement_unknown'&&noEffect(u.changed),'an unknown movement: 23503');
   const {m:[m]}=await opened([row(I.jam,'1','10')]);const ae=await approvedFor(body(m,{evidence_id:uuid()}));const e=await nw(()=>reverse('clerk',A,ae.q));o.evidence=e.out;ok(e.out==='23503:stock_reversal_evidence_unknown'&&noEffect(e.changed),'an unknown evidence artifact: 23503');
 });
