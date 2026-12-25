@@ -112,7 +112,7 @@ SCRIPT=r'''async()=>{
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E},{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North WH-1',entity_id:E,business_id:B,site_id:S}]}),
     my_requests:()=>({rows:[{kind:'MINE',id:REQ,state:world.approved?'APPROVED':'SUBMITTED'}]}),
     openings:()=>({rows:[{kind:'BATCH',id:BATCH,as_of:at,state:'VALIDATED',row_count:1}]}),
-    opening_plan:()=>({batch_id:BATCH,as_of:at,entity_label:'Synthetic company',staged_by_me:false,...(world.posted?{state:'POSTED',posted_at:at,rows:[]}:{state:'READY',total:'1250.50',currency:'BDT',approval:world.opening,
+    opening_plan:()=>({batch_id:BATCH,as_of:at,entity_label:'Synthetic company',staged_by_me:!!world.mine,...(world.posted?{state:'POSTED',posted_at:at,rows:[]}:{state:'READY',total:'1250.50',currency:'BDT',approval:world.opening,
       rows:[{row_key:'1',business_label:'Bakery',site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'25',value:'1250.50'}]})}),
     account_roles:()=>({as_of:at,entity_id:E,accounts:[{account_id:ACC,account_code:'1300',account_kind:'ASSET'},{account_id:PLACE,account_code:'1310',account_kind:'ASSET'}],requests:world.change?[world.change]:[],businesses:[{business_id:B,business_label:'Bakery'}],
       rows:world.role?[{business_id:null,role_key:'INVENTORY',revision:1,account_id:null,account_code:null,effective_from:null,next:{account_id:ACC,account_code:'1300',effective_from:'2026-12-25T10:00:00Z'}}]:[]}),
@@ -121,14 +121,15 @@ SCRIPT=r'''async()=>{
       :{rows:world.given?[{...order(),...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}]:[],next_after:null},
     receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-25',received_at:'2026-12-24T23:30:00Z',supplier_label:'Synthetic mill'}]
       .flatMap(x=>[{condition:'ACCEPTED',quantity:'10'},{condition:'REJECTED',quantity:'20'},{condition:'DAMAGED',quantity:'30'},{condition:'ACCEPTED',quantity:'40',reversed_at:at},{condition:'NEW_WORD',quantity:'50'}].map(y=>({...x,...y})))),
-    stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement}]),
+    stock_movements:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',direction:'IN',source:'RECEIPT',movement_id:MOVE,occurred_at:at,evidence_id:NOTE,can_reverse:!world.undone,reversed_at:world.undone?at:null,request:world.movement},
+      {business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'3',direction:'OUT',source:'ISSUE',movement_id:BATCH,occurred_at:at,evidence_id:NOTE,can_reverse:false,reversed_at:null,request:null}]),
     supplier_bills:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'502.50000000',paid:'100.00000000',open:'402.50000000',kind:'BILL',state:'PARTIAL',bill_number:'INV-9',bill_date:'2026-12-20',due_date:'2026-12-30'}]),
     supplier_payables:input=>list(input,[{business_id:B,site_id:null,supplier_label:'Synthetic mill',currency:'BDT',amount:'300',paid:'0',open:'300',kind:'ADVANCE',state:'OPEN'}]),
     supplier_payments:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',supplier_label:'Synthetic mill',currency:'BDT',amount:'100',kind:'PAYMENT',paid_at:at,bank_reference:'TRX-55',bill_number:'INV-9'}]),
     request_purchase_approval:()=>ok({approval_request_id:REQ,state:'SUBMITTED'}),
     b04_authorize_purchase:()=>world.approved?(world.given=true,ok({result_id:PO})):no(409,'not_approved','APPROVAL_INVALID'),
     open_delivery_note:()=>ok({intent_id:REQ}),register_delivery_note:()=>ok({artifact_id:NOTE}),
-    b04_record_receipt_evidence:()=>world.overOk?ok({result_id:MOVE}):no(409,'held','RECEIPT_ABOVE_ORDER_HELD'),request_receipt_approval:()=>(world.overOk=true,ok({approval_request_id:REQ})),
+    b04_record_receipt_evidence:()=>world.overOk?ok({result_id:MOVE}):no(409,'held','RECEIPT_ABOVE_ORDER_HELD'),request_receipt_approval:()=>world.siteOnly?no(403,'forbidden'):(world.overOk=true,ok({approval_request_id:REQ})),
     request_stock_reversal:input=>(world.movement={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,reason:input.reason,evidence_id:input.evidence_id,review_id:null},ok({request_id:REQ})),
     b04_reverse_stock_movement:()=>(world.undone=true,ok({result_id:MOVE})),
     set_account_role:()=>(world.role=true,world.change=null,ok()),
@@ -187,6 +188,12 @@ with sync_playwright() as p:
     page.locator('#line-0-price').fill('50.25')
     expect(page.locator('.ap-desk-total')).to_contain_text('৳৫০২.৫')
     look('order-form')
+    # A limit below the total is stopped here; nobody approves an order that cannot be given.
+    page.locator('#limit').fill('502.4')
+    tap('ap.desk.ask')
+    expect(page.locator('.ap-desk [role=alert]')).to_contain_text(w('ap.no.limit'))
+    assert not sent('request_purchase_approval')
+    page.locator('#limit').fill('')
     tap('ap.desk.ask')
     expect(app).to_contain_text(w('ap.desk.waitingWhy'))
     asked=sent('request_purchase_approval')[0]
@@ -239,33 +246,56 @@ with sync_playwright() as p:
     tap('ap.desk.saveReceipt')
     expect(app).to_contain_text(w('ap.desk.aboveTitle'))
     look('receipt-above')
+    # A grant for this site only: the page says who can ask.
+    page.evaluate('world.siteOnly=true')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.aboveWho'))
+    page.evaluate('world.siteOnly=false')
     tap('ap.desk.ask')
     expect(app).to_contain_text(w('ap.desk.waitingWhy'))
     tap('ap.desk.saveReceipt')
     expect(app).to_contain_text(w('ap.desk.receiptSaved'))
-    assert [len(sent(x)) for x in ('open_delivery_note','register_delivery_note','request_receipt_approval','b04_record_receipt_evidence')]==[1,1,1,2]
+    assert [len(sent(x)) for x in ('open_delivery_note','register_delivery_note','request_receipt_approval','b04_record_receipt_evidence')]==[1,1,2,2]
     assert {x['scope_id'] for op in ('open_delivery_note','register_delivery_note','b04_record_receipt_evidence') for x in sent(op)}=={ids['SS']}
     first,last=sent('b04_record_receipt_evidence')
     assert first['input']==last['input'] and last['input']['receipt_lines']==[dict(po_line_id=ids['LINE'],uom_id=ids['KG'],location_id=ids['PLACE'],qty_received='12',condition='ACCEPTED')],last
-    above=sent('request_receipt_approval')[0]
+    above=sent('request_receipt_approval')[-1]
     assert above['scope_id']==ids['T'] and above['input'].pop('valid_until') and above['input']==last['input']
     assert sent('register_delivery_note')[0]['input']['note_no']=='DN-7'
 
+    # The last sentence follows the goods: nothing good means nothing in stock.
+    for first,second,word in (('REJECTED',None,'receiptNone'),('ACCEPTED','DAMAGED','receiptPart')):
+        tap('ap.desk.another')
+        page.locator('.ap-order').click()
+        page.locator('#noteNo').fill('DN-8')
+        page.locator('#got-0-qty').fill('4')
+        page.locator('#got-0-condition').select_option(first)
+        if second:
+            page.get_by_role('button',name=w('ap.desk.split')).first.click()
+            page.locator('#got-1-qty').fill('1')
+            expect(page.locator('#got-1-condition')).to_have_value(second)
+        tap('ap.desk.reviewReceipt')
+        tap('ap.desk.saveReceipt')
+        expect(app).to_contain_text(w('ap.desk.'+word))
+        if not second: expect(app).not_to_contain_text(w('ap.desk.receiptSaved'))
+        look(word)
+
     # B30: the movement goes back once, with the reason the reviewers saw.
     page.goto(root+'/stock/B30')
-    expect(page.locator('.ap-report-row')).to_contain_text('+১২')
+    expect(page.locator('.ap-report-row').first).to_contain_text('+১২')
+    expect(page.locator('.ap-report-row').last).to_contain_text('−৩')
     look('movements')
     page.locator('.ap-undo').click()
     page.locator('#reason').fill('Wrong count')
     look('undo-form')
     tap('ap.desk.ask')
     expect(app).to_contain_text(w('ap.desk.waitingWhy'))
-    page.evaluate("Object.assign(world.movement,{state:'APPROVED',review_id:ids.REVIEW})")
+    page.evaluate("Object.assign(world.movement,{state:'APPROVED',review_id:ids.REVIEW,reason:'As approved'})")
     tap('ap.again')
     tap('ap.desk.undoNow')
     expect(app).to_contain_text(w('ap.desk.undone'))
     assert len(sent('request_stock_reversal'))==1
-    assert [x['input'] for x in sent('b04_reverse_stock_movement')]==[dict(movement_id=ids['MOVE'],reason='Wrong count',evidence_id=ids['NOTE'],review_id=ids['REVIEW'])]
+    assert [x['input'] for x in sent('b04_reverse_stock_movement')]==[dict(movement_id=ids['MOVE'],reason='As approved',evidence_id=ids['NOTE'],review_id=ids['REVIEW'])]
 
     # O23: an account for a use, at the company's own place, with the revision the server showed.
     page.goto('https://screen.invalid/#/o/money/O23')
@@ -324,6 +354,12 @@ with sync_playwright() as p:
     expect(app).to_contain_text(w('ap.desk.waitingWhy'))
     assert sent('request_opening_approval')[0]['input']['batch_id']==ids['BATCH']
     page.evaluate("Object.assign(world.opening,{state:'APPROVED',review_id:ids.REVIEW})")
+    # Who staged the opening never posts it, not even after the approval.
+    page.evaluate('world.mine=true')
+    tap('ap.again')
+    expect(app).to_contain_text(w('ap.desk.openingSelf'))
+    expect(page.get_by_role('button',name=w('ap.desk.postOpening'))).to_have_count(0)
+    page.evaluate('world.mine=false')
     tap('ap.again')
     look('opening-approved')
     tap('ap.desk.postOpening')
