@@ -124,6 +124,16 @@ async function exercise(host) {
     const INSERT=`INSERT INTO sas.platform_authority_grant SELECT gen_random_uuid(),principal_id,'ProvisionTenant',scope_kind,tenant_id,now(),valid_to,'ACTIVE',authority_evidence_digest,root_trust_record_id FROM sas.platform_authority_grant LIMIT 1`;
     assert.deepEqual([await asDefiner(INSERT),await asDefiner(`UPDATE sas.platform_authority_grant SET capability_key='ProvisionTenant'`),await asDefiner(`UPDATE sas.platform_authority_grant SET valid_to=valid_to+interval '1 year'`),
       await asDefiner(`UPDATE sas.platform_authority_grant SET state='EXPIRED'`),await asDefiner(`DELETE FROM sas.platform_authority_grant`)],['42501','42501','42501','42501','42501']);
+    assert.equal((await admin`SELECT has_any_column_privilege('c10_definer','sas.platform_authority_grant','INSERT')||'' x`)[0].x,'false','the definer has no INSERT at all');
+    // a platform grant under another root is out of its reach; everything of this is rolled back
+    const reached=await admin.begin(async tx=>{
+      const [{id:o}]=await tx`INSERT INTO sas.platform_root_trust_record SELECT gen_random_uuid(),root_principal_id,owner_authorization_digest,independent_witness_principal_id,ceremony_evidence_digest,'another-root',event_kind,NULL,effective_at+interval '1 second',valid_until
+        FROM sas.platform_root_trust_record RETURNING id`;
+      const [{id:g}]=await tx`INSERT INTO sas.platform_authority_grant SELECT gen_random_uuid(),${P.stranger},capability_key,scope_kind,tenant_id,valid_from,valid_to,state,authority_evidence_digest,${o} FROM sas.platform_authority_grant LIMIT 1 RETURNING id`;
+      await tx`SET LOCAL ROLE c10_definer`;const seen=(await tx`SELECT count(*)::int n FROM sas.platform_authority_grant WHERE id=${g}`)[0].n;
+      throw Object.assign(new Error('back'),{seen,ended:(await tx`UPDATE sas.platform_authority_grant SET state='REVOKED' WHERE id=${g}`).count});
+    }).catch(e=>{if(e.message!=='back')throw e;return [e.seen,e.ended];});
+    assert.deepEqual(reached,[1,0],'seen, not ended');
     for(const role of ['c10_app_writer','c10_app_reader'])assert.equal((await admin`SELECT has_any_column_privilege(${role},'sas.platform_authority_grant','INSERT,UPDATE')||'' x`)[0].x,'false',role);
 
     // again: nothing; the r1 bootstrap still verifies and writes nothing
