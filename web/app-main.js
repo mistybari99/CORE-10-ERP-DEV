@@ -816,6 +816,8 @@ export function mountApp(root, options = {}) {
   let session = null, lang = null, bundles = null, bundlesLoading = null, profile = null;
   let data = null; // { businesses, catalogs: Map(tenant -> catalog) } once loaded for this session
   let loading = null, failed = null, version = 0;
+  let showPlanned = false;
+  try { showPlanned = localStorage.getItem('core10.planned') === '1'; } catch { /* Hidden, as by default. */ }
   const t = (k, p) => lang ? lang.t(k, p) : '';
   let focusSearch = false;
   const go = r => { const h = routeHash(r); if (location.hash !== h) location.hash = h; else draw(); };
@@ -1039,6 +1041,27 @@ export function mountApp(root, options = {}) {
 
   // ---- drawing ----
   const chip = state => el('span', { className: 'ap-chip ap-chip-' + state.toLowerCase(), text: t('ap.mstate.' + state) });
+  // Center H-21.35 (2): a list shows the tasks a person can do. What is built but not live is one line with a count.
+  // What is only designed is left out, until this device asks for it: 'core10.planned' is '1' (shown) or absent (hidden, the default).
+  const isHeld = state => ['BUILT','BUILT_HELD'].includes(state), isPlanned = state => ['DESIGN','PLANNED'].includes(state);
+  function fold(key, title, n, open, ...body) {
+    const folds=data.folds ??= new Set();
+    return el('details',{className:'ap-fold',open:open || folds.has(key),
+      ontoggle:e=>{ if (!open) folds[e.target.open?'add':'delete'](key); }},el('summary',{text:title+' · '+num(n)}),...body);
+  }
+  const plannedSwitch = (n, changed = draw) => n ? el('label',{className:'ap-planned'},el('input',{type:'checkbox',checked:showPlanned,onchange:e=>{
+    showPlanned=e.target.checked;
+    try { if (showPlanned) localStorage.setItem('core10.planned','1'); else localStorage.removeItem('core10.planned'); } catch { /* This visit only. */ }
+    changed();
+    root.querySelector('.ap-planned input')?.focus();
+  }}),el('span',{text:t('ap.plannedShow',{n})})) : null;
+  // rows: [state, <li>]. alone: a page with nothing else to do shows what is built without a fold.
+  function taskList(key, rows, alone = false) {
+    const held=rows.filter(([state])=>isHeld(state)), others=rows.filter(([state])=>!isHeld(state));
+    const list=items=>el('ul',{className:'ap-rows'},items.map(([,node])=>node));
+    if (alone && !others.length) return [list(held)];
+    return [others.length ? list(others) : null, held.length ? fold(key,t('ap.mstate.BUILT_HELD'),held.length,false,list(held)) : null].filter(Boolean);
+  }
   // On its own page a task is already open, so the badge says only that the server has it on.
   const pageChip = state => chip(state==='OPEN' ? 'LIVE' : state);
   const bchip = state => el('span', { className: 'ap-chip ap-chip-' + (SITE_STATES.includes(state) ? state.toLowerCase() : 'other'),
@@ -1085,7 +1108,7 @@ export function mountApp(root, options = {}) {
       return el('span', { className:'ap-pending' }, el('b', { text:t('ap.readPending') }),
         el('span', { text:t('ap.pending.' + pending) }));
     }
-    return el('span', {text:t('ap.fig.error') + ' — ' + t('ap.why.' + ([401,409].includes(status) ? status : 'other'))});
+    return el('span', {text:t('ap.fig.error') + ' — ' + t('ap.why.' + (status === 0 ? 'none' : [401,409].includes(status) ? status : 'other'))});
   }
   const failNote = (f, retry, op, again = refresh) => el('div', { className: 'ap-note', role: 'alert' },
     readMessage(f,op), info(failRef(f)),
@@ -1415,12 +1438,14 @@ export function mountApp(root, options = {}) {
         if (answer && listRoot.isConnected) updateBadges();
       });
     }
-    const badge = rows => {
+    const stateOf = rows => {
       const states=workspaces.map(ws=>capabilitySummary(rows.map(row=>capability(ws,row,r))));
-      const state=states.every(x=>x===states[0]) ? states[0] :
+      return states.every(x=>x===states[0]) ? states[0] :
         states.includes('VERIFICATION_FAILED') ? 'VERIFICATION_FAILED' :
         states.some(x=>['OPERATIONAL','OPEN','READ_ONLY'].includes(x)) ? 'OPEN' : 'BUILT_HELD';
-      const node=chip(state);
+    };
+    const badge = rows => {
+      const node=chip(stateOf(rows));
       node.capabilityRows=rows;
       node.setAttribute('data-coverage',bestState(rows.flatMap(row=>catalogs.map(cat=>screenState(cat,row)))));
       return node;
@@ -1439,29 +1464,47 @@ export function mountApp(root, options = {}) {
       }
       return aliases.get(row).includes(query);
     }
+    let shownQuery='', placed='';
+    const placing=()=>screens.map(row=>{ const state=stateOf([row]); return isHeld(state) ? 1 : isPlanned(state) ? 2 : 0; }).join('');
     function render(query) {
       const sections = [];
+      let planned=0;
+      shownQuery=query;
+      placed=placing();
       for (const [group, rows] of groups) {
         const hub = group.toUpperCase();
         if (!query && r.hub && !['MORE','PACKS'].includes(r.hub) && r.hub !== hub) continue;
         const title = t('ap.group.' + group);
         const matches = rows.filter(row => matchesLabel(row,query));
         if (!matches.length) continue;
-        const links = matches.map(row => {
+        const open=[], held=[];
+        for (const row of matches) {
+          const state=stateOf([row]);
+          if (isPlanned(state)) planned++;
+          if (isPlanned(state) && !showPlanned) continue;
           const target = ['O01','B01','S01'].includes(row.id) ? home : row.id === 'B03' ? { ...home, view: 'sites' }
             : { ...home, hub: packs ? 'PACKS' : hub, screen: row.id };
-          return el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), badge([row])));
-        });
+          (isHeld(state) ? held : open).push(el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), badge([row]))));
+        }
+        if (!open.length && !held.length) continue;
         sections.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: title }),
-          el('ul', { className: 'ap-rows' }, links)));
+          open.length ? el('ul', { className: 'ap-rows' }, open) : null,
+          held.length ? fold('menu '+group,t('ap.mstate.BUILT_HELD'),held.length,!!query,el('ul',{className:'ap-rows'},held)) : null));
       }
-      list.replaceChildren(...(sections.length ? sections : [el('p', { text: t('ap.empty') })]));
+      list.replaceChildren(...(sections.length ? sections : [el('p', { text: t('ap.empty') })]),
+        ...[plannedSwitch(planned,()=>render(shownQuery))].filter(Boolean));
     }
     if (r.hub) render('');
-    const entries = [...groups].map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
+    const entries = [...groups].filter(([, rows]) => showPlanned || !isPlanned(stateOf(rows))).map(([group, rows]) => el('li', {}, link({ ...home, hub: group.toUpperCase() }, 'ap-tile',
       el('span', { className: 'ap-tile-name' },icon(({Buying:'sales',Items:'stock',Parties:'business',Setup:'more'})[group]??group.toLowerCase()),t('ap.group.' + group)), badge(rows))));
     function updateBadges() {
       workflow?.refreshBadges();
+      // The answer about rights can move a task out of, or into, the folded line.
+      if (r.hub && placed!==placing()) {
+        const at=list.contains(document.activeElement) ? document.activeElement.hash : null;
+        render(shownQuery);
+        if (at) [...list.querySelectorAll('a')].find(a=>a.hash===at)?.focus();
+      }
       for (const node of listRoot.querySelectorAll('[data-coverage]')) node.replaceWith(badge(node.capabilityRows));
     }
     const listRoot=el('div', { className: 'ap-browser' }, r.hub ? search : null,
@@ -1902,27 +1945,30 @@ export function mountApp(root, options = {}) {
       render();
     }
     function render() {
-      const groups=new Map(['OPERATIONAL','READ_ONLY','VERIFICATION_FAILED','open','denied','needs','BUILT_HELD'].map(k=>[k,[]]));
+      const groups=new Map(['OPERATIONAL','can','needs','READ_ONLY','OPEN','VERIFICATION_FAILED','open','denied','BUILT_HELD'].map(k=>[k,[]]));
+      const facts=owner.authorities.get(ws.tenant_id), now=facts?.now?.();
       const query=search.value.trim().toLowerCase();
       for (const op of ops) {
         if (!names.get(op).toLowerCase().includes(query)) continue;
         const initial=owner.initial.get(ws.tenant_id)?.[op];
         const state=opState(catalog,op)!=='LIVE' ? 'BUILT_HELD' : verified.get(op) ??
-          (initial && catalog.ops[op].kind==='read' ? operationCapability(catalog,op,{reads:{[op]:initial},scoped:true}) : 'open');
+          (catalog.ops[op].kind==='read' ? operationCapability(catalog,op,{reads:{[op]:initial},scoped:true}) : given(op,facts,now));
         groups.get(state).push(op);
       }
       result.replaceChildren();
       for (const [state,items] of groups) {
         if (!items.length) continue;
-        const title=t(state==='open'||state==='denied'||state==='needs'?'ap.work.'+state:'ap.mstate.'+state);
+        const own=['can','open','denied','needs'].includes(state), folded=['open','denied','BUILT_HELD'].includes(state);
+        const title=t((own?'ap.work.':'ap.mstate.')+state);
         const list=el('ul',{className:'ap-rows'});
         const more=el('button',{type:'button',className:'ap-button',onclick:()=>append(true)});
-        const section=el('section',{className:'ap-group'},el('h3',{className:'ap-h',text:title+' · '+num(items.length)}),list);
+        const section=folded ? fold('work '+ws.tenant_id+state,title,items.length,!!query,list)
+          : el('section',{className:'ap-group'},el('h3',{className:'ap-h',text:title+' · '+num(items.length)}),list);
         let index=0;
         function append(focus) {
           const before=index;
           for (const op of items.slice(index,index+8)) {
-            const badge=['open','denied','needs'].includes(state) ? null : chip(state);
+            const badge=own ? null : chip(state);
             list.append(el('li',{},link({...base,op},'ap-row',el('span',{className:'ap-row-name',text:names.get(op)}),badge)));
             index++;
           }
@@ -1936,6 +1982,13 @@ export function mountApp(root, options = {}) {
         result.append(section);
       }
       if (!result.childElementCount) result.append(el('p',{text:t('ap.empty')}));
+    }
+    // The rights the menu already asked for. A right at one branch or company is not in that answer, so such a task stays to be opened.
+    function given(op,facts,now) {
+      const rows=facts?.rows?.filter(x=>x?.action_key===catalog.ops[op].action);
+      if (rows?.length!==1 || typeof rows[0].allowed!=='boolean') return 'open';
+      const ended=rows[0].valid_to!=null && !(Date.parse(rows[0].valid_to)>now);
+      return rows[0].allowed && !ended ? 'can' : placeOps.includes(op) ? 'open' : 'denied';
     }
     async function verify() {
       if (check.disabled || !current() || options.offline?.()) return;
@@ -2106,16 +2159,17 @@ export function mountApp(root, options = {}) {
         if (shown.length) page.push(el('ul',{className:'ap-rows'},shown.map(op =>
           plannedTask(base,op,(catalog.ops?.[op] ?? catalog.explore?.ops?.[op]).action,opState(catalog,op)))));
       } else if (!shown.length && !designsFor(row.id).length) page.push(el('p', { className: 'ap-note', text: t('ap.hubEmpty') }));
-      else destination.push(el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {},
+      else destination.push(...taskList('page '+row.id+ws.tenant_id, shown.map(op => [opState(catalog,op), el('li', {},
         link({ ...r, tenant: b ? undefined : ws.tenant_id, op }, 'ap-row',
           el('span', { className: 'ap-row-name', text: op===activationWrite ? opLabel(op) : label('ap.design.' + (catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action, opLabel(op)) }),
           [requestOp,resultsOp].includes(op) && opState(catalog,op)==='LIVE'
-            ? el('span',{className:'ap-kpi-note',text:t('ap.work.open')}) : chip(opState(catalog, op)))))));
+            ? el('span',{className:'ap-kpi-note',text:t('ap.work.open')}) : chip(opState(catalog, op))))]), true));
     }
     const designs = designsFor(row.id).filter(action => !bound.has(action));
     if (planned && designs.length) page.push(el('ul',{className:'ap-rows'},
       designs.map(op => plannedTask(r,op,op,'DESIGN'))));
-    else if (designs.length) actions.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
+    else if (designs.length) actions.push(plannedSwitch(designs.length));
+    if (!planned && designs.length && showPlanned) actions.push(el('h3', { className: 'ap-h', text: t('ap.designs') }),
       el('ul', { className: 'ap-rows' }, designs.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
         el('span', { className: 'ap-row-name', text: t('ap.design.' + op) }), chip('DESIGN'))))));
     if (firstToolbar && actions.length) {
@@ -2130,8 +2184,8 @@ export function mountApp(root, options = {}) {
   function taskRows(catalog, base, ops) {
     const shown = ops.filter(op => opState(catalog, op));
     if (!shown.length) return null;
-    return el('ul', { className: 'ap-rows' }, shown.map(op => el('li', {}, link({ ...base, hub: 'BUSINESS', op }, 'ap-row',
-      el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))));
+    return el('div',{},...taskList('site', shown.map(op => [opState(catalog,op), el('li', {}, link({ ...base, hub: 'BUSINESS', op }, 'ap-row',
+      el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))])));
   }
   function findBusiness(r) { return data?.businesses.find(b => b.id === r.business) ?? null; }
   function profileWorkflow(b) {
@@ -2253,8 +2307,8 @@ export function mountApp(root, options = {}) {
     const page = [appBar(r, t('ap.hub.' + r.hub), back), el('p', { className: 'ap-lead', text: place })];
     if (!groups.length) return [...page, el('p', { className: 'ap-note' }, chip('DESIGN'), ' ', t('ap.hubEmpty'))];
     for (const g of groups) page.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: label('ws.screen.' + g.screen, t('ap.task')) }),
-      el('ul', { className: 'ap-rows' }, g.ops.map(op => el('li', {}, link({ ...r, op }, 'ap-row',
-        el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))))));
+      ...taskList('hub '+g.screen, g.ops.map(op => [opState(catalog,op), el('li', {}, link({ ...r, op }, 'ap-row',
+        el('span', { className: 'ap-row-name', text: opLabel(op) }), chip(opState(catalog, op))))]))));
     return page;
   }
   async function workplaceRows(ws,catalog) {

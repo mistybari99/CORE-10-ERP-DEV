@@ -43,6 +43,8 @@ with sync_playwright() as p:
     page.evaluate(r"""async catalog=>{
       const {mountApp}=await import('/app-main.js');
       const id='11111111-1111-4111-8111-111111111111',site='22222222-2222-4222-8222-222222222222';
+      // The audit walks all 135 screens, so the planned ones are shown here. Hidden is the default (app-owner-tasks).
+      localStorage.setItem('core10.planned','1');
       const app=window.front=mountApp(document.querySelector('#app'));
       window.denied=[];
       await app.setProfile("BN");
@@ -71,6 +73,8 @@ with sync_playwright() as p:
         for(const level of ['O','B','S','P']){
           const base=bases[level];
           await open(base+(level==='P'?'/packs':'/more'));
+          // What is built but not live is folded: open the folds, as a person would, to read the words in them.
+          for(const fold of root.querySelectorAll('.ap-directory .ap-fold')) fold.open=true;
           const readOnly=new Set('O01 O02 O04 O05 O06 O07 O08 O09 O10 O11 O12 O13 O15 O16 O18 O19 O22 O23 O28 B01 B02 B03 B04 B06 B07 B08 B09 B10 B11 B12 B13 B14 B36 B58 S01 S02 S03 S04 S16'.split(' ').concat(lists));
           const coverage=new Map([...root.querySelectorAll('.ap-directory a')].map(a=>[a.hash,a.querySelector('.ap-chip')?.dataset.coverage]));
           const links=new Map([...root.querySelectorAll('.ap-directory a')].map(a=>[a.hash,a.querySelector('.ap-chip')?.innerText]));
