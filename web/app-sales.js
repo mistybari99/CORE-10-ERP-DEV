@@ -486,7 +486,7 @@ export function salesPage(ctx) {
           el('small',{className:'ap-card-note',text:digits(l.qty)+' '+unitName(l.unit)+' × '+money(l.unit_price,x.currency)+(whole(l.discount)?' · '+t('ap.sale.discount')+' '+money(l.discount,x.currency):'')})),
           el('strong',{text:money(l.net,x.currency)})))),
         facts([['ws.field.price',money(x.gross,x.currency)],['ap.sale.discount',whole(x.discount)?money(x.discount,x.currency):''],['ap.desk.total',money(x.net,x.currency)],
-          ...x.payments.map(p=>['ap.sale.got',money(p.amount.replace('-',''),x.currency)+(p.amount.startsWith('-')?' · '+t('ap.desk.undone'):'')+' · '+stamp(p.paid_at)]),
+          ...x.payments.map(p=>[p.amount.startsWith('-')?'ap.sale.did.GIVEN':'ap.sale.got',money(p.amount.replace('-',''),x.currency)+' · '+stamp(p.paid_at)]),
           ['ap.desk.open',whole(x.owed)?money(x.owed,x.currency):t('ap.sale.nothingOwed')]]),x.cancellation ? giveBack(x) : takeBack(x),back);
     }};
   // The whole sale is taken back: the goods, the income and the bill. Another person allows exactly this sale and this reason first.
