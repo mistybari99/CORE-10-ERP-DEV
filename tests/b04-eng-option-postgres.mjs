@@ -252,6 +252,8 @@ await test('OP-10',async(o,ok)=>{
     await s1.begin(async tx=>{o.read=await number('test.limit',null,{E:F.E,tx});const both=session();try{o.two_readers=await both.begin(t=>on('test.allow_more',null,{E:F.E,tx:t}));}finally{await both.end();}
       p=set('acct',A,q('400',0)).then(()=>{done=true;return 'OK';},e=>{done=true;return fmt(e);});o.change_waited=await until(async()=>await waits()===1)&&!done;});
     ok(await p==='OK'&&o.read==='1000'&&o.change_waited&&o.two_readers==='false','the change waits until the command that read the option is finished; two commands do not wait for each other');
+    done=false;await s1.begin(async tx=>{o.switch_read=await on('test.allow_more',null,{E:F.E,tx});p=set('acct',A,{...q('false',0),option_key:'test.allow_more'}).then(()=>{done=true;return 'OK';},e=>{done=true;return fmt(e);});o.switch_waited=await until(async()=>await waits()===1)&&!done;});
+    ok(await p==='OK'&&o.switch_read==='false'&&o.switch_waited,'the same for a command that read a switch');
     let release;const gate=new Promise(r=>{release=r;});const hold=as('acct',async tx=>{await tx`SELECT * FROM api.set_business_option(${S('acct')},${A.T}::uuid,${tx.json(q('300',1))},${key('h')})`;await gate;});
     try{o.change_open=await until(async()=>one(await admin`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND granted AND mode='ExclusiveLock' AND objsubid=1 AND ((classid::bigint<<32)|objid::bigint)=hashtextextended(${'pol.option:'+A.T+':'+F.E},0)`).n===1);
       p=s2.begin(tx=>number('test.limit',null,{E:F.E,tx,when:now(HOUR)}));o.command_waited=await until(async()=>await waits()===1);}finally{release();}

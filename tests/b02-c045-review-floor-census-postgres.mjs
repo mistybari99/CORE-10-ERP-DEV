@@ -149,7 +149,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
+const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.option_value','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -225,6 +225,7 @@ const WRITERS={
   'api.transition_request/7':['pol.action_request','pol.approval_stage_assignment','pol.request_transition'],
   'fin._register_chart_definition/8':['pol.registered_definition'],
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
+  'api.set_business_option/4':['pol.option_value'],                     // 141 K-162 (1): the options of a business
 };
 
 // floor gates, as regexes over a function body
@@ -276,7 +277,7 @@ const ROLE={
   PLAN:['api.compose_profile/8','api.preview_activation/4'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_stock_documents/9','api.resource_policy/1',
+  READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_business_options/4','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_stock_documents/9','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   TRIGGER:['aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
@@ -300,6 +301,7 @@ const ADOPT={
   'api.authorize_purchase/4':{via:'api._enforce_native_effect'},    // 135 K-149 (2): C-024, the 056 effect approval
   'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
+  'api.set_business_option/4':{via:'api._adopt_request'},           // 141 K-162 (1): a change that loosens a control, adopted by its requester (a change that does not needs no request)
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
   'api.transition_platform_subscription/14':{via:'api._consume_native_effect_approval'},
