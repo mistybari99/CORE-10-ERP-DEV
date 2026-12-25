@@ -46,13 +46,17 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
           (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname=split_part(${t},'.',1) AND p.tablename=c.relname AND p.cmd<>'SELECT') AS write_policies,
           (SELECT string_agg(p.policyname||':'||p.cmd,',') FROM pg_policies p WHERE p.schemaname=split_part(${t},'.',1) AND p.tablename=c.relname AND p.cmd<>'SELECT') AS write_policy_names,
           EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname='guard_b04_producer' AND NOT g.tgisinternal) AS producer_guard,
+          (SELECT string_agg(a.attname,',' ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege('c10_definer',c.oid,a.attnum,'UPDATE')) AS definer_update_columns,
+          (SELECT string_agg(g.tgfoid::regproc::text,',') FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND g.tgenabled IN ('O','A') AND g.tgtype=19) AS update_guard,
           (SELECT string_agg(attname,',' ORDER BY attnum) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped) AS cols,
           (SELECT string_agg(attname,',' ORDER BY attname) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped AND attnotnull) AS nn
         FROM pg_class c WHERE c.oid=to_regclass(${t})`;
       if(!x){ok(false,t+': exists');continue;}
       if(ts.produced_by){r.produced_by=ts.produced_by;
-        ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.definer_insert&&x.write_policy_names==='c10_definer_insert:INSERT'&&x.producer_guard,
-          t+': FORCE RLS, append-only, no client / PUBLIC write; c10_definer INSERT only, behind the producer guard (D-30, '+ts.produced_by+')');}
+        ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.definer_insert&&x.write_policy_names===(ts.state_update?'c10_definer_insert:INSERT,c10_definer_update:UPDATE':'c10_definer_insert:INSERT')&&x.producer_guard,
+          t+': FORCE RLS, append-only, no client / PUBLIC write; c10_definer INSERT only, behind the producer guard (D-30, '+ts.produced_by+')');
+        // state_update: a later card lets the definer move the state only (its columns, its row guard); without it no column may be updated
+        ok((x.definer_update_columns??'')===(ts.state_update?.columns.join(',')??'')&&(!ts.state_update||x.update_guard===ts.state_update.guard),t+(ts.state_update?': only '+ts.state_update.columns.join(', ')+' may be updated, behind '+ts.state_update.guard:': no column may be updated'));}
       else ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&!x.definer_insert&&x.write_policies===0&&!x.producer_guard,t+': FORCE RLS, append-only, no client / PUBLIC / definer write');
       ok(x.cols===ts.columns.join(','),t+': exact Master columns');
       ok(x.nn===[...new Set([...ts.not_null,'id'])].sort().join(','),t+': exact NOT NULL set');
@@ -84,7 +88,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
     o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?(inv|pay|pur|tre|fin)"?\\s*\\.\\s*"?('+names+')\\M'} ORDER BY 1`).map(r=>r.f);
     // a private engine (spec.engines, card #170 E2): a definer-only SECURITY DEFINER function with no K-1 row that produces slice tables
-    const allowed=[...Object.values(BUILT).filter(b=>b.produces.length).map(b=>'api.'+b.fn),...Object.entries(spec.engines??{}).filter(([,e])=>e.produces.length).map(([fn])=>'api.'+fn)].sort();o.allowed=allowed;
+    const allowed=[...Object.values(BUILT).filter(b=>b.produces.length).map(b=>'api.'+b.fn),...Object.entries(spec.engines??{}).filter(([,e])=>e.produces.length).map(([fn])=>'api.'+fn),...TABLES.flatMap(t=>spec.tables[t].state_update?.by??[])].filter((f,i,a)=>a.indexOf(f)===i).sort();o.allowed=allowed;
     ok(JSON.stringify(o.writers)===JSON.stringify(allowed),allowed.length?'only the built writers and private engines write the slice tables (D-30)':'nothing writes the slice tables');
     for(const [fn,e] of Object.entries(spec.engines??{})){
       const [x]=await admin`SELECT bool_and(p.prosecdef) def, bool_and(pg_get_userbyid(p.proowner)='c10_definer') owner,

@@ -82,7 +82,20 @@
     "approved_limit": "1",
     "state": "'synthetic'"
    },
-   "produced_by": "AuthorizePurchase"
+   "produced_by": "AuthorizePurchase",
+   "state_update": {
+    "columns": [
+     "version",
+     "updated_at",
+     "state"
+    ],
+    "guard": "pur.guard_purchase_order_state",
+    "by": [
+     "api.record_receipt_evidence",
+     "pur.order_state_after_reversal"
+    ],
+    "migration": "136"
+   }
   },
   "pur.receipt_evidence": {
    "columns": [
@@ -170,8 +183,9 @@
     "occurrence_id": "gen_random_uuid()",
     "actual_at": "now()",
     "evidence_ref": "gen_random_uuid()",
-    "state": "'synthetic'"
-   }
+    "state": "'RECORDED'"
+   },
+   "produced_by": "RecordReceiptEvidence"
   },
   "pur.purchase_line": {
    "columns": [
@@ -281,7 +295,8 @@
     "lot_code",
     "inspection_ref",
     "location_id",
-    "condition"
+    "condition",
+    "base_qty"
    ],
    "fks": [
     {
@@ -368,7 +383,8 @@
     "qty_received",
     "uom_id",
     "location_id",
-    "condition"
+    "condition",
+    "base_qty"
    ],
    "sample": {
     "id": "$id",
@@ -381,8 +397,10 @@
     "lot_code": "'synthetic'",
     "inspection_ref": "gen_random_uuid()",
     "location_id": "gen_random_uuid()",
-    "condition": "'synthetic'"
-   }
+    "condition": "'ACCEPTED'",
+    "base_qty": "1"
+   },
+   "produced_by": "RecordReceiptEvidence"
   },
   "inv.lot_receipt_origin": {
    "columns": [
@@ -3347,11 +3365,6 @@
    "kind": "MONETARY",
    "message": "55000:HELD: PURCHASE_REQUEST_SOURCE_HELD: PublishRFQ requires an existing pur.purchase_request and its only producer RecordPurchaseRequest is HELD (DEMAND_SOURCE_HELD); re-entry the RecordPurchaseRequest writer, once its demand source and line storage exist"
   },
-  "RecordReceiptEvidence": {
-   "fn": "record_receipt_evidence",
-   "kind": "MONETARY",
-   "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: RecordReceiptEvidence requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
-  },
   "RecordSupplierQuote": {
    "fn": "record_supplier_quote",
    "kind": "MONETARY",
@@ -3414,6 +3427,16 @@
    "produces": [
     "pur.purchase_order",
     "pur.purchase_line"
+   ]
+  },
+  "RecordReceiptEvidence": {
+   "fn": "record_receipt_evidence",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "136",
+   "produces": [
+    "pur.receipt_evidence",
+    "pur.receipt_line"
    ]
   }
  },

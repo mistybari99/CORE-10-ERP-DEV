@@ -3972,7 +3972,9 @@
         "131": "B04-K158-DEFAULT-APPROVAL",
         "132": "B04-K160-VALUATION-METHOD",
         "133": "B04-K156-EFFECT-SUBJECT",
-        "134": "B04-K149-PURCHASE"
+        "134": "B04-K149-PURCHASE",
+        "135": "B04-E4-RECEIPT-NOTE",
+        "136": "B04-E4-RECEIPT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4123,6 +4125,11 @@
             "from": "B04-S1",
             "to": "B03-RD082-R1",
             "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): B04-S1 (084) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more intent kind, OPENING_IMPORT (target_key opening_batch, at a current ENTITY scope), only under a live synthetic isolation marker; every other OPENING_* kind keeps the exact 084 OPENING_INTENT_KIND_NOT_ADMITTED hold and every other kind, family and action is unchanged"
+          },
+          {
+            "from": "B03-RD082-R1",
+            "to": "B04-E4-RECEIPT-NOTE",
+            "reason": "Center K-149 (3): an intent for a delivery note at the site where the goods arrive; every other kind is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.request_method_definition": [
@@ -4169,6 +4176,11 @@
             "from": "B03-RD082-R1",
             "to": "B04-K160-VALUATION-METHOD",
             "reason": "Center K-159 (1) and K-160 (1) (2), ruled 2026-12-25: the paper of a method definition (family method_version_ref) is taken with the document check 053 makes, inside a live synthetic isolation context; every other branch is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-K160-VALUATION-METHOD",
+            "to": "B04-E4-RECEIPT-NOTE",
+            "reason": "Center K-149 (3): the delivery note joins the opening source and the rule documents; every other pair is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.capture_occurrence": {
@@ -4451,6 +4463,14 @@
         ],
         "B04-K149-PURCHASE": [
           "api.authorize_purchase"
+        ],
+        "B04-E4-RECEIPT-NOTE": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "B04-E4-RECEIPT": [
+          "api._reversible_stock_sources",
+          "api.record_receipt_evidence"
         ]
       },
       "lane_number_map": {
