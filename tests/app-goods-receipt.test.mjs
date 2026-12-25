@@ -328,6 +328,12 @@ async function exercise(socketDir,database) {
     assert.ok((await subject('head',more.approval_request_id)).names.every(n=>n.unit_price===undefined),'no price for who asked and sees none on the order');
     assert.equal((await reviewBy('rev1',more.approval_request_id)).status,200);
     const {receipt:kept,can_finish}=(await open_('head',{po_id:po},one.scope))[0];assert.equal(can_finish,true);
+    // who may vote sees it on the order too, and finishes it only with the right to receive at the site of the note
+    await A.grant('buyer2','ReviewAction');
+    const sees=async()=>(await open_('buyer2',{po_id:po})).map(r=>[r.state,r.can_finish]);
+    assert.deepEqual(await sees(),[['APPROVED',false]]);
+    await grantAt('buyer2','RecordReceiptEvidence',two.scope);assert.deepEqual(await sees(),[['APPROVED',false]],'another site');
+    await grantAt('buyer2','RecordReceiptEvidence',one.scope);assert.deepEqual(await sees(),[['APPROVED',true]]);
     await quiet(async()=>refused(send('head','b04_record_receipt_evidence',{...above,receipt_lines:[got(flour,'42')]},one.scope),409,'RECEIPT_ABOVE_ORDER_HELD'));
     const second=await done('head','b04_record_receipt_evidence',kept,one.scope);
     assert.deepEqual(await open_('head',{po_id:po}),[]);
@@ -335,7 +341,7 @@ async function exercise(socketDir,database) {
     const late={...wanted,approved_limit:'7000'},lateAsk=await done('buyer','request_purchase_approval',{...late,valid_until:until()});
     await approve(lateAsk.approval_request_id);assert.equal((await open_()).length,1);
     // who may vote and may order too sees it; whoever approved it cannot be the one who carries it out
-    for(const [who,action] of [['buyer2','ReviewAction'],['head','ReviewAction'],['rev1','AuthorizePurchase']])await A.grant(who,action);
+    for(const [who,action] of [['head','ReviewAction'],['rev1','AuthorizePurchase']])await A.grant(who,action);
     assert.deepEqual(await open_('head'),[],'no order with its prices for who sees no amount here');
     assert.deepEqual([(await open_('buyer2')).map(r=>[r.mine,r.can_finish]),(await open_('rev1')).map(r=>[r.mine,r.can_finish])],[[[false,true]],[[false,false]]]);
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
