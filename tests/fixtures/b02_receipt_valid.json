@@ -10801,7 +10801,9 @@
    "RR-04": "PASS",
    "RR-05": "PASS",
    "RR-06": "PASS",
-   "RR-07": "PASS"
+   "RR-07": "PASS",
+   "RR-08": "PASS",
+   "RR-09": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
