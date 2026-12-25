@@ -283,7 +283,7 @@ export const purchaseWorld=async(H,A,B)=>{
     expected_content_hash:sha(text),captured_at:iso(-1000),source_description:'SYNTHETIC bank document (NOT OPERATIONAL)',content_base64:Buffer.from(text).toString('base64'),...over})}::jsonb,${key('art')})`.then(one)).then(r=>r.artifact_id);
   W.advice=async(t,{who='payer',X=A,E=EA,over={}}={})=>{const text=W.adviceText(t,over);return W.bankArtifact(who,X,E,await W.bankIntent(who,X,E,text),text);};
   // pairs: [payable, amount]; the document is registered with the payment's own facts unless evidence_id is given
-  W.payment=async(bank_account_id,pairs,{amount,party_id=W.MILL,who='payer',X=A,E=EA,...over}={})=>{
+  W.payment=async(bank_account_id,pairs,{amount,party_id=W.MILL,who='payer',X=A,E=EA,...over}={})=>{await sleep(80);   // the bank pays after the bill is in the books
     const t={bank_account_id,party_id,amount:String(amount??pairs.reduce((n,[,a])=>n+Number(a),0)),currency:'XTS',direction:'OUTFLOW',actual_at:iso(-50),external_ref:'TXN-'+(++tx0),...over};
     return {...t,evidence_id:over.evidence_id??await W.advice(t,{who,X,E}),allocations:pairs.map(([open_item_id,a])=>({open_item_id,amount:String(a)}))};};
   W.payPlan=async(X,req)=>(await admin`SELECT api._manual_bank_tender_plan(${X.T}::uuid,api._manual_bank_tender_request(${admin.json(req)}::jsonb)) p`)[0].p;
