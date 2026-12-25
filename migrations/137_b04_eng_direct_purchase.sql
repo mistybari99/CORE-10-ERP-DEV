@@ -27,6 +27,7 @@
 --   * The total of the lines is the total of the document. Everything bought is ACCEPTED: what was not taken was not bought.
 --   * bought_at is never in the future. The seller's number (note_no) is refused a second time for the same seller and entity while that purchase stands;
 --     a slip without a number gets one from the person who writes it.
+--   * The order takes the goods of its own slip and no others, also after a reversal: a corrected or a further purchase is a new one with its own approval.
 --   * AUTHORITY: RecordDirectPurchase at the tenant root, where a MONETARY action and its approval live, and RecordReceiptEvidence at the site (136).
 --   * SUPPLIER: a party with the role 'supplier'. A general market seller per business is an ordinary party; 137 makes none.
 -- Order of checks: READ COMMITTED, bound subject, shape (23514), live marker (55000), tenant ACTIVE, authority at the root, resource admission, replay
@@ -97,8 +98,10 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'receipt_note_unknown' USING ERRCODE='23503'; END IF;
     -- 137: the document of a direct purchase names no order; it belongs to the one order that was written from it
     IF coalesce((note->>'po_id')::uuid, (SELECT d.id FROM pur.purchase_order d WHERE d.tenant_id = p_tenant AND d.direct_note_id = eid)) IS DISTINCT FROM pid THEN RAISE EXCEPTION 'receipt_note_names_another_order' USING ERRCODE='23514'; END IF;
-    SELECT p.supplier_id, p.entity_id, p.currency, p.order_code INTO o FROM pur.purchase_order p WHERE p.tenant_id = p_tenant AND p.id = pid;
+    SELECT p.supplier_id, p.entity_id, p.currency, p.order_code, p.direct_note_id INTO o FROM pur.purchase_order p WHERE p.tenant_id = p_tenant AND p.id = pid;
     IF NOT FOUND THEN RAISE EXCEPTION 'receipt_po_unknown' USING ERRCODE='23503'; END IF;
+    -- 137: such an order stands for one purchase that a second person approved; after a reversal the corrected purchase is a new one, and nothing more comes in here
+    IF o.direct_note_id <> eid THEN RAISE EXCEPTION 'receipt_order_of_a_direct_purchase' USING ERRCODE='23514'; END IF;
     IF EXISTS (SELECT FROM pur.receipt_evidence re WHERE re.tenant_id = p_tenant AND re.evidence_ref = eid) THEN
         RAISE EXCEPTION 'receipt_note_already_used' USING ERRCODE='23505'; END IF;
     IF EXISTS (WITH same AS MATERIALIZED (
