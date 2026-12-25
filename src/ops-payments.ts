@@ -7,7 +7,7 @@ export const PAYMENTS_OPS = {
   // UI-B04-S8 (074): every command HELD by its writer; the key is the writer's own hold key
   b04_record_cash_handover:H('RecordCashHandover','CASH_CUSTODY_NOT_ADMITTED'),
   // B40, S12 (156): a customer's cash into an open drawer, for one bill, or from a named customer with a paper for the bills they owe
-  b04_record_cash_tender:{...C('RecordCashTender',{cash_shift_id:'uuid',order_id:'uuid?',party_id:'uuid?',amount:'decimal',currency:'key',actual_at:'instant',evidence_id:'uuid?'}),
+  b04_record_cash_tender:{...C('RecordCashTender',{cash_shift_id:'uuid',order_id:'uuid?',party_id:'uuid?',amount:'decimal',currency:'key',actual_at:'instant?',evidence_id:'uuid?'}),
     requiresReads:['sales_counter']},
   b04_record_manual_bank_tender:H('RecordManualBankTender','POSTING_NOT_ADMITTED'),
   b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),

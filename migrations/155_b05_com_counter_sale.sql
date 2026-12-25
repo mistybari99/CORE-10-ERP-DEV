@@ -18,7 +18,7 @@
 --     only be lower: the difference is a discount, at most max_discount_percent of the list price (153). Tax is zero until B07.
 --   * A line's list value and its value to pay are rounded to two decimals, half away from zero; the discount is their difference.
 --   * On an OPEN cash shift, in the shift's currency. Authority at the shift's SITE; the seller need not be the cashier.
---   * Whoever is not the walk-in customer must be a customer of the business. The walk-in customer never leaves with an open bill as credit; a named
+--   * Whoever is not the walk-in customer must be a customer of the business. Whoever is or was the walk-in customer never gets credit; a named
 --     customer does only where customer_credit_allowed says so. A drawer with an unpaid sale that is not on credit starts no other sale, unless
 --     walk_in_unpaid_stops_next_sale is off.
 --   * The clock of the sale is the server's, read after every lock.
@@ -270,7 +270,7 @@ BEGIN
     IF pos->>'currency' <> q->>'currency' THEN RAISE EXCEPTION 'sale_currency_mismatch' USING ERRCODE='23514'; END IF;
     cust := (q->>'customer_id')::uuid;
     IF NOT api._is_customer_of(p_tenant, biz, cust, clock_timestamp()) THEN RAISE EXCEPTION 'sale_customer_not_a_customer' USING ERRCODE='23514'; END IF;
-    credit := st.customer_credit_allowed AND cust <> st.walk_in_customer_id;
+    credit := st.customer_credit_allowed AND NOT api._stands_for_walk_ins(p_tenant, cust);
     IF st.walk_in_unpaid_stops_next_sale AND EXISTS (SELECT FROM com.customer_order o WHERE o.tenant_id=p_tenant AND o.cash_shift_id=shift AND NOT o.on_credit AND api._order_unpaid(p_tenant, o.open_item_id) > 0) THEN
         RAISE EXCEPTION 'sale_unpaid_before_next' USING ERRCODE='23514'; END IF;
     loc := api._sell_from(p_tenant, st.id, sit);

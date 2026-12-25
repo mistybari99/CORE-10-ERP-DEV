@@ -23,6 +23,9 @@
 --   * An item must be sold by the business (profile ACTIVE, can_sell) and its unit must convert to its base unit: at preparation by the newest
 --     revision of the profile, at approval on the day the list starts.
 --   * Setting price_needs_second_person (153): then who prepared the list may not approve it.
+--   * A version that has not started can still be replaced: a draft that says replaces_waiting is approved for a start at or before the waiting one, and
+--     every waiting version that starts at or after it never comes into force (REPLACED). Without the word such a start is refused, so a planned change
+--     of prices is never lost unseen. The way is that of every list: a whole list, prepared and approved. The newest version that has started is in force.
 -- Held, disclosed: tax inside or on top of a price (B07; the basis is NET_OF_TAX_HELD), a margin or below-cost check (needs an Owner's rule), prices per
 --   customer, quantity or menu, effective_to, configuration sources that name a price rule (FE-093 opens the key only, no producer is added).
 -- Lock order: authority, key, com.sales_setting (share), com.price_rule:<tenant>:<scope>.
@@ -53,6 +56,7 @@ CREATE TABLE com.price_draft (
     base_revision bigint NOT NULL CHECK (base_revision >= 0),               -- the version it was made from; 0: the first list
     line_count bigint NOT NULL CHECK (line_count BETWEEN 1 AND 1000),
     note text CHECK (char_length(note) BETWEEN 1 AND 400),
+    replaces_waiting boolean NOT NULL,                                      -- it takes the place of versions that have not started
     prepared_by uuid NOT NULL REFERENCES iam.principal(id) ON DELETE RESTRICT,
     request_hash char(64) NOT NULL CHECK (request_hash COLLATE "C" ~ '^[0-9a-f]{64}$'),
     command_receipt_id uuid NOT NULL,
@@ -105,7 +109,6 @@ CREATE TABLE com.price_rule (                                              -- T-
     synthetic_marker_id uuid NOT NULL REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT,
     UNIQUE (tenant_id, id),
     CONSTRAINT price_rule_one_revision UNIQUE (tenant_id, scope_id, rule_key, revision),
-    CONSTRAINT price_rule_one_start UNIQUE (tenant_id, scope_id, rule_key, effective_from),
     CONSTRAINT price_rule_one_receipt UNIQUE (tenant_id, command_receipt_id),
     CONSTRAINT price_rule_definition_says_the_same CHECK (coalesce(definition->>'family' = 'PRICE_RULE' AND definition#>>'{parameters,scope_id}' = scope_id::text
         AND definition#>>'{parameters,proof_id}' = proof_ref::text AND definition#>>'{parameters,rule_definition_id}' = id::text, false)),
@@ -114,6 +117,7 @@ CREATE TABLE com.price_rule (                                              -- T-
     CONSTRAINT price_rule_proof FOREIGN KEY (tenant_id, proof_ref) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, command_receipt_id) REFERENCES ops.command_receipt(tenant_id, id) ON DELETE RESTRICT
 );
+CREATE INDEX price_rule_start ON com.price_rule (tenant_id, scope_id, rule_key, effective_from);
 CREATE INDEX price_rule_proof ON com.price_rule (tenant_id, proof_ref);
 CREATE INDEX price_rule_draft ON com.price_rule (tenant_id, scope_id, id);
 CREATE INDEX price_rule_person ON com.price_rule (approved_by);
@@ -288,7 +292,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      WHERE z.f IS NOT NULL ORDER BY z.n LIMIT 1
 $$;
 
--- the version in force at that time, for a sale; the list's lock in SHARE mode until the end of the transaction
+-- the version in force at that time, for a sale: the newest that has started, so a replaced one never is; the list's lock in SHARE mode until the end of the transaction
 CREATE FUNCTION api._price_version_at(p_tenant uuid, p_scope uuid, p_at timestamptz) RETURNS com.price_rule
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE v com.price_rule;
@@ -303,7 +307,7 @@ END $$;
 
 -- ---------------------------------------------------------------- 4. PreparePriceList
 -- Request: scope_id (the BUSINESS scope), expected_revision (the version it was made from; 0 for the first list), lines [{item_id, uom_id,
---   unit_price}] 1 to 1000, optional note. Prices are text.
+--   unit_price}] 1 to 1000, optional note, optional replaces_waiting (default false). Prices are text.
 -- Result: price_rule_id, proof_id, line_count, command_receipt_id, audit_seq, replayed.
 -- Refusals after authority: 23514 price_scope_not_business, 23514 price_list_request_invalid (DETAIL the member or the line), 55000
 --   SYNTHETIC_MARKER_REQUIRED, 23514 price_list_revision_conflict, 23503 price_item_unknown, 23503 price_unit_unknown, 23514 price_item_not_sold_here,
@@ -330,9 +334,10 @@ BEGIN
      WHERE r.tenant_id = p_tenant AND r.id = sc AND r.scope_kind = 'BUSINESS';
     IF biz IS NULL THEN RAISE EXCEPTION 'price_scope_not_business' USING ERRCODE='23514'; END IF;
     -- fields: the first wrong member, or the first wrong line, is named
-    SELECT x INTO bad FROM jsonb_object_keys(q) x WHERE x NOT IN ('scope_id','expected_revision','lines','note') ORDER BY x LIMIT 1;
+    SELECT x INTO bad FROM jsonb_object_keys(q) x WHERE x NOT IN ('scope_id','expected_revision','lines','note','replaces_waiting') ORDER BY x LIMIT 1;
     IF bad IS NULL AND NOT (jsonb_typeof(q->'expected_revision') IS NOT DISTINCT FROM 'number' AND (q->>'expected_revision') COLLATE "C" ~ '^(0|[1-9][0-9]{0,17})$') THEN bad := 'expected_revision'; END IF;
     IF bad IS NULL AND q ? 'note' AND NOT (jsonb_typeof(q->'note') = 'string' AND char_length(q->>'note') BETWEEN 1 AND 400) THEN bad := 'note'; END IF;
+    IF bad IS NULL AND q ? 'replaces_waiting' AND jsonb_typeof(q->'replaces_waiting') <> 'boolean' THEN bad := 'replaces_waiting'; END IF;
     IF bad IS NULL AND jsonb_typeof(q->'lines') IS DISTINCT FROM 'array' THEN bad := 'lines'; END IF;
     IF bad IS NULL AND jsonb_array_length(q->'lines') NOT BETWEEN 1 AND 1000 THEN bad := 'lines'; END IF;
     IF bad IS NULL THEN
@@ -350,7 +355,7 @@ BEGIN
     SELECT array_agg((e->>'item_id')::uuid ORDER BY o), array_agg((e->>'uom_id')::uuid ORDER BY o), array_agg(trim_scale((e->>'unit_price')::numeric) ORDER BY o), count(*)
       INTO items, uoms, prices, n FROM jsonb_array_elements(q->'lines') WITH ORDINALITY y(e, o);
     exp := (q->>'expected_revision')::bigint;
-    h := api._payload_hash(jsonb_build_object('action','PreparePriceList','tenant_id',p_tenant,'scope_id',sc,'expected_revision',exp,'note',q->>'note','items',to_jsonb(items),'uoms',to_jsonb(uoms),
+    h := api._payload_hash(jsonb_build_object('action','PreparePriceList','tenant_id',p_tenant,'scope_id',sc,'expected_revision',exp,'note',q->>'note','replaces_waiting',coalesce(q->'replaces_waiting','false'),'items',to_jsonb(items),'uoms',to_jsonb(uoms),
             'prices',(SELECT jsonb_agg(x::text ORDER BY o) FROM unnest(prices) WITH ORDINALITY y(x, o))));
     PERFORM pg_advisory_xact_lock(hashtextextended('com.price_draft.key:'||p_tenant::text||':'||p_idempotency_key, 0));
     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'PreparePriceList',p_idempotency_key);
@@ -371,7 +376,7 @@ BEGIN
     at := clock_timestamp();
     -- the list as it will be shown to who approves it: these bytes are the proof
     b := convert_to(jsonb_build_object('schema','l2.price-list.synthetic.r1','label','SERVER-DERIVED by PreparePriceList from the request; synthetic','tenant_id',p_tenant,'scope_id',sc,
-            'business_id',biz,'price_rule_id',did,'made_from_revision',exp,'currency',cur,'price_basis','NET_OF_TAX_HELD','note',q->>'note','prepared_by',w.actor_id,
+            'business_id',biz,'price_rule_id',did,'made_from_revision',exp,'currency',cur,'price_basis','NET_OF_TAX_HELD','note',q->>'note','replaces_waiting',coalesce(q->'replaces_waiting','false'),'prepared_by',w.actor_id,
             'lines',(SELECT jsonb_agg(jsonb_build_object('line_no',o,'item_id',i,'uom_id',u,'unit_price',p::text) ORDER BY o) FROM unnest(items, uoms, prices) WITH ORDINALITY y(i, u, p, o)))::text, 'UTF8');
     dg := encode(sha256(b), 'hex');
     srcp := jsonb_build_object('scope_id',sc,'kind','PRICE_LIST_DRAFT','subject_kind','SERVER_DERIVED','subject_id',did,'quarantined_object_ref',p_tenant::text||'/'||aid::text,'expected_content_hash',dg);
@@ -382,8 +387,8 @@ BEGIN
     INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
         contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions)
       VALUES (rcp,p_tenant,1,at,at,occ,'PreparePriceList',p_idempotency_key,ph,'RECORDED',w.actor_id,sc,'l2.price-list.synthetic.r1',gen_random_uuid(),ops.flat_evidence_hash(res),res,'[]','{}');
-    INSERT INTO com.price_draft (id,tenant_id,version,created_at,updated_at,scope_id,business_id,currency,base_revision,line_count,note,prepared_by,request_hash,command_receipt_id,synthetic_marker_id)
-      VALUES (did,p_tenant,1,at,at,sc,biz,cur,exp,n,q->>'note',w.actor_id,h,rcp,mk);
+    INSERT INTO com.price_draft (id,tenant_id,version,created_at,updated_at,scope_id,business_id,currency,base_revision,line_count,note,replaces_waiting,prepared_by,request_hash,command_receipt_id,synthetic_marker_id)
+      VALUES (did,p_tenant,1,at,at,sc,biz,cur,exp,n,q->>'note',coalesce((q->>'replaces_waiting')::boolean,false),w.actor_id,h,rcp,mk);
     INSERT INTO com.price_line (id,tenant_id,price_draft_id,line_no,item_id,uom_id,unit_price)
       SELECT gen_random_uuid(), p_tenant, did, o, i, u, p FROM unnest(items, uoms, prices) WITH ORDINALITY y(i, u, p, o);
     INSERT INTO ops.evidence_artifact (id,tenant_id,version,created_at,updated_at,object_ref,content_hash,media_type,captured_at,state,object_bytes)
@@ -401,7 +406,8 @@ END $$;
 --   command_receipt_id, audit_seq, replayed.
 -- Refusals after authority: 23514 approve_price_request_invalid (DETAIL the member), 55000 SYNTHETIC_MARKER_REQUIRED, 23503 price_rule_unknown, 23505
 --   price_rule_already_approved, 23514 price_proof_mismatch, 23514 price_same_person, 23514 price_list_changed_since_prepared, 23514
---   effective_time_not_live, 23514 effective_time_not_after_previous_version, and those of a line (DETAIL) on the day the list starts.
+--   effective_time_not_live, 23514 effective_time_not_after_previous_version (also a list that says it replaces a waiting one and would start after it),
+--   and those of a line (DETAIL) on the day the list starts.
 CREATE FUNCTION api.approve_price(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (price_version_id uuid, revision bigint, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -453,7 +459,8 @@ BEGIN
     SELECT x.* INTO prev FROM com.price_rule x WHERE x.tenant_id=p_tenant AND x.scope_id=sc AND x.rule_key='price-list' ORDER BY x.revision DESC LIMIT 1;
     IF coalesce(prev.revision, 0) <> d.base_revision THEN RAISE EXCEPTION 'price_list_changed_since_prepared' USING ERRCODE='23514'; END IF;
     IF ef > at + interval '366 days' OR ef < at - (CASE WHEN prev.id IS NULL THEN interval '5 seconds' ELSE interval '0' END) THEN RAISE EXCEPTION 'effective_time_not_live' USING ERRCODE='23514'; END IF;
-    IF prev.id IS NOT NULL AND ef <= prev.effective_from THEN RAISE EXCEPTION 'effective_time_not_after_previous_version' USING ERRCODE='23514'; END IF;
+    -- a waiting version is passed over only by a list that says so, and such a list never starts after the one it is to replace
+    IF prev.id IS NOT NULL AND (CASE WHEN d.replaces_waiting AND prev.effective_from > at THEN ef > prev.effective_from ELSE ef <= prev.effective_from END) THEN RAISE EXCEPTION 'effective_time_not_after_previous_version' USING ERRCODE='23514'; END IF;
     SELECT z.* INTO f FROM (SELECT array_agg(l.item_id ORDER BY l.line_no) i, array_agg(l.uom_id ORDER BY l.line_no) u FROM com.price_line l WHERE l.tenant_id=p_tenant AND l.price_draft_id=rid) y,
         LATERAL api._price_line_fault(p_tenant, d.business_id, y.i, y.u, greatest(ef, at)) z;
     IF FOUND THEN RAISE EXCEPTION '%', f.fault USING ERRCODE=CASE WHEN f.fault LIKE '%unknown' THEN '23503' ELSE '23514' END, DETAIL='line '||f.line_no; END IF;
@@ -474,10 +481,11 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 6. reads (the price screen)
--- the newest 200 drafts and versions of a business. state: DRAFT (may be approved), STALE (another list was approved since), SCHEDULED, IN_FORCE, PAST
+-- the newest 200 drafts and versions of a business. state: DRAFT (may be approved), STALE (another list was approved since), SCHEDULED, IN_FORCE, PAST,
+-- REPLACED (a newer list took its place before it started). effective_to: when a list ended or will end; none for a replaced one
 CREATE FUNCTION api.price_lists(p_subject text, p_tenant uuid, p_business uuid)
 RETURNS TABLE (price_rule_id uuid, scope_id uuid, state text, revision bigint, made_from_revision bigint, effective_from timestamptz, effective_to timestamptz, currency text, line_count bigint, note text,
-               proof_id uuid, prepared_by uuid, prepared_at timestamptz, approved_by uuid, approved_at timestamptz)
+               proof_id uuid, prepared_by uuid, prepared_at timestamptz, approved_by uuid, approved_at timestamptz, replaces_waiting boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz := clock_timestamp(); sc uuid; top bigint;
@@ -491,12 +499,12 @@ BEGIN
     top := coalesce((SELECT max(x.revision) FROM com.price_rule x WHERE x.tenant_id=p_tenant AND x.scope_id=sc), 0);
     RETURN QUERY
       SELECT d.id, d.scope_id, CASE WHEN r.id IS NULL THEN CASE WHEN d.scope_id=sc AND d.base_revision=top THEN 'DRAFT' ELSE 'STALE' END
-                                    WHEN r.effective_from > at THEN 'SCHEDULED' WHEN r.scope_id=sc AND coalesce(at < r.ends, true) THEN 'IN_FORCE' ELSE 'PAST' END,
-             r.revision, d.base_revision, r.effective_from, r.ends, d.currency::text, d.line_count, d.note,
+                                    WHEN r.ends <= r.effective_from THEN 'REPLACED' WHEN r.effective_from > at THEN 'SCHEDULED' WHEN r.scope_id=sc AND coalesce(at < r.ends, true) THEN 'IN_FORCE' ELSE 'PAST' END,
+             r.revision, d.base_revision, r.effective_from, CASE WHEN r.ends > r.effective_from THEN r.ends END, d.currency::text, d.line_count, d.note,
              (SELECT v.artifact_id FROM ops.artifact_typed_subject ts JOIN ops.artifact_provenance v ON v.tenant_id=ts.tenant_id AND v.id=ts.provenance_id WHERE ts.tenant_id=p_tenant AND ts.price_draft_id=d.id),
-             d.prepared_by, d.created_at, r.approved_by, r.created_at
+             d.prepared_by, d.created_at, r.approved_by, r.created_at, d.replaces_waiting
         FROM com.price_draft d
-        LEFT JOIN (SELECT x.*, lead(x.effective_from) OVER (PARTITION BY x.scope_id ORDER BY x.revision) AS ends FROM com.price_rule x WHERE x.tenant_id=p_tenant) r ON r.id=d.id
+        LEFT JOIN (SELECT x.*, min(x.effective_from) OVER (PARTITION BY x.scope_id ORDER BY x.revision ROWS BETWEEN 1 FOLLOWING AND UNBOUNDED FOLLOWING) AS ends FROM com.price_rule x WHERE x.tenant_id=p_tenant) r ON r.id=d.id
        WHERE d.tenant_id=p_tenant AND d.business_id=p_business ORDER BY d.created_at DESC, d.id LIMIT 200;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;

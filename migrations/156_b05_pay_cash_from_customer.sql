@@ -6,9 +6,11 @@
 --   * one pay.tender (MANUAL_CASH, INFLOW) on the shift; per bill one journal (debit the drawer's cash account, credit the receivable account the bill
 --     stands on) and one fin.open_item_allocation. The drawer's position (149) already counts an INFLOW: nothing there changes.
 --   * which bill: order_id names a sale; without it party_id names a customer, and the oldest bills of that customer at this site are paid first.
---     The walk-in customer has no name, so there a sale must be named. A bill of another site is refused as HELD (H-21.2a).
+--     Whoever is or was the walk-in customer has no name, so there a sale must be named. A bill of another site is refused as HELD (H-21.2a).
 --   * the amount is what stays in the drawer, never the note that was handed over. Less than owed: the rest stays owed. More than owed: HELD
 --     CUSTOMER_ADVANCE_HELD, with what is owed in DETAIL: nothing is left without a purpose.
+--   * when: actual_at may be absent; then it is the server's time, read once the drawer and the bills are locked. A counter leaves it out, so a clock that
+--     is wrong or cut to whole seconds never stops money at the counter. A time that is given is judged as it stands.
 --   * the source: evidence_id is required when no sale is named. For a sale it may be absent: the sale itself is the paper. A paper counts once, for cash in
 --     and cash out together (the index of 150).
 --   * who: allowed RecordCashTender at the site; by the setting cash_only_into_own_drawer (153, default true) only the person who holds the drawer.
@@ -106,7 +108,7 @@ BEGIN
     SELECT k INTO bad FROM jsonb_object_keys(q) k WHERE k NOT IN ('cash_shift_id','order_id','party_id','amount','currency','actual_at','evidence_id') ORDER BY k LIMIT 1;
     IF bad IS NULL THEN
         SELECT f.k INTO bad FROM (VALUES (1,'cash_shift_id','uuid',true),(2,'order_id','uuid',false),(3,'party_id','uuid',false),(4,'amount','amount',true),(5,'currency','currency',true),
-                (6,'actual_at','instant',true),(7,'evidence_id','uuid',false)) f(n, k, kind, needed)
+                (6,'actual_at','instant',false),(7,'evidence_id','uuid',false)) f(n, k, kind, needed)
          WHERE (f.needed OR q ? f.k) AND api._w4_field_fault(q, f.k, f.kind) IS NOT NULL ORDER BY f.n LIMIT 1; END IF;
     IF bad IS NULL AND scale(trim_scale((q->>'amount')::numeric)) > 2 THEN bad := 'amount'; END IF;              -- a bill has two decimals (155)
     IF bad IS NULL AND NOT q ? 'order_id' THEN bad := CASE WHEN NOT q ? 'party_id' THEN 'order_id' WHEN NOT q ? 'evidence_id' THEN 'evidence_id' END; END IF;
@@ -173,6 +175,7 @@ BEGIN
     pos := api._cash_shift_position(p_tenant, shift);
     IF pos->>'state' <> 'OPEN' THEN RAISE EXCEPTION 'cash_tender_shift_state' USING ERRCODE='23514'; END IF;
     IF pos->>'currency' <> q->>'currency' THEN RAISE EXCEPTION 'cash_tender_currency_mismatch' USING ERRCODE='23514'; END IF;
+    IF paid_at IS NULL THEN paid_at := clock_timestamp(); END IF;                                              -- the drawer is locked: no event can come before this
     IF paid_at < (pos->>'frozen_until')::timestamptz THEN RAISE EXCEPTION 'cash_tender_before_last_event' USING ERRCODE='23514'; END IF;
     IF q ? 'evidence_id' THEN
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_voucher:'||p_tenant::text||':'||(q->>'evidence_id'), 0));
@@ -192,7 +195,7 @@ BEGIN
         IF paid_at < ord.sold_at THEN RAISE EXCEPTION 'cash_tender_before_sale' USING ERRCODE='23514'; END IF;
         items := CASE WHEN ord.open_item_id IS NOT NULL THEN ARRAY[ord.open_item_id] ELSE '{}' END;
     ELSE
-        IF (q->>'party_id')::uuid = st.walk_in_customer_id THEN RAISE EXCEPTION 'cash_tender_sale_not_named' USING ERRCODE='23514'; END IF;
+        IF api._stands_for_walk_ins(p_tenant, (q->>'party_id')::uuid) THEN RAISE EXCEPTION 'cash_tender_sale_not_named' USING ERRCODE='23514'; END IF;
         SELECT coalesce(array_agg(o.open_item_id), '{}') INTO items FROM com.customer_order o
          WHERE o.tenant_id=p_tenant AND o.customer_id=(q->>'party_id')::uuid AND o.business_id=sh.business_id AND o.site_id=sh.site_id AND o.currency=q->>'currency' AND o.sold_at<=paid_at
            AND api._order_unpaid(p_tenant, o.open_item_id) > 0;

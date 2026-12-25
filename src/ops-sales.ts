@@ -23,15 +23,16 @@ export function validSellFrom(value:unknown,uuid:(v:unknown)=>boolean):boolean {
 
 export const SALES_OPS = {
   // B32 (153, 154, 157): the price lists and the sales options of one business, with everything their two screens choose from.
-  sales_setup:R({business_id:'uuid',price_rule_id:'uuid?'}),
+  sales_setup:R({business_id:'uuid',price_rule_id:'uuid?',find:'text?'}),
   // An option that is not sent keeps its value; the revision is the one the read gave, 0 when nobody has set anything yet.
   set_sales_settings:{...C('SetSalesSettings',{business_id:'uuid',expected_revision:'int',walk_in_customer_id:'uuid?',price_needs_second_person:'bool?',max_discount_percent:'decimal?',
     customer_credit_allowed:'bool?',walk_in_unpaid_stops_next_sale:'bool?',cash_only_into_own_drawer:'bool?',sell_from:'sell_from?'}),requiresReads:['sales_setup']},
+  // replaces_waiting: this list takes the place of one that was published and has not started yet.
   // A list is prepared first and published after: by the same person, or by another one where the business has chosen so.
-  prepare_price_list:{...C('PreparePriceList',{scope_id:'uuid',expected_revision:'int',lines:'price_lines',note:'text?'}),requiresReads:['sales_setup']},
+  prepare_price_list:{...C('PreparePriceList',{scope_id:'uuid',expected_revision:'int',lines:'price_lines',note:'text?',replaces_waiting:'bool?'}),requiresReads:['sales_setup']},
   approve_price:{...C('ApprovePrice',{scope_id:'uuid',price_rule_id:'uuid',effective_from:'instant',proof_id:'uuid'}),requiresReads:['sales_setup']},
   // S12 (155, 157): a sale at the counter: goods, cost, income and what the customer owes in one transaction. The price is the published one.
-  sales_counter:R({business_id:'uuid',site_id:'uuid'}),
+  sales_counter:R({business_id:'uuid',site_id:'uuid',find:'text?'}),
   sale:R({order_id:'uuid'}),
   commit_order:{...C('CommitOrder',{customer_id:'uuid',price_version_id:'uuid',cash_shift_id:'uuid',currency:'key',channel:['COUNTER'],delivery_method:['HAND_OVER'],order_lines:'sale_lines'}),
     requiresReads:['sales_counter']},

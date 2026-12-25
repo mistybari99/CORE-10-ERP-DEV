@@ -137,6 +137,13 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                      WHERE c.scope_id = r.scope_id AND c.scope_kind IN ('TENANT','ENTITY','BUSINESS')))
 $$;
 
+-- a party that is or ever was the walk-in customer of a business of the tenant stands for people nobody knows: it buys nothing on credit, and its money
+-- names a sale
+CREATE FUNCTION api._stands_for_walk_ins(p_tenant uuid, p_party uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT EXISTS (SELECT FROM com.sales_setting s WHERE s.tenant_id = p_tenant AND s.walk_in_customer_id = p_party)
+$$;
+
 CREATE FUNCTION api._sales_setting_at_work(p_tenant uuid, p_business uuid) RETURNS com.sales_setting
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE s com.sales_setting;
@@ -294,7 +301,7 @@ BEGIN
 END $$;
 
 DO $own$ DECLARE f text; BEGIN
-    FOREACH f IN ARRAY ARRAY['api._sales_business_scope(uuid,uuid)','api._sales_reader(text,uuid,uuid,text[])','api._is_customer_of(uuid,uuid,uuid,timestamptz)',
+    FOREACH f IN ARRAY ARRAY['api._sales_business_scope(uuid,uuid)','api._sales_reader(text,uuid,uuid,text[])','api._is_customer_of(uuid,uuid,uuid,timestamptz)','api._stands_for_walk_ins(uuid,uuid)',
                              'api._sales_setting_at_work(uuid,uuid)','api.set_sales_settings(text,uuid,jsonb,text)','api.sales_settings(text,uuid,uuid)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', f);

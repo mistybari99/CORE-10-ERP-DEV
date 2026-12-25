@@ -11,6 +11,8 @@
 //   SR-08  who reads: the exact scope, the right action, another business, another tenant, unknown things.
 //   SR-09  paging: 501 sales in two pages, a snapshot, a report that changed; a day of 501 sales; malformed requests.
 //   SR-11  the setup of a business: its lists, the lines of one, what it sells and in which units, its settings; each part only for who may see it.
+//   SR-13  more customers than a list holds: the read says how many are left out, and a name finds them; who may owe; a list that was replaced; unpaid sales
+//          of a drawer before it is counted.
 //   SR-10  (runs first) without the live synthetic marker every read is HELD, never empty.
 // Usage: node tests/b05-sales-reads-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,ROUTE_MEMBERS} from './lib-b04.mjs';
@@ -21,10 +23,10 @@ const H=await harness('b05sr',['boss','kash','kash2','books','nob','other']),dat
 const {admin,w,P,S,as,nw,test,setup,finish}=H,F=salesFixtures(H,'b05sr'),AUTH='42501:authority held';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'boss','kash','kash2','books','nob'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({sale:await H.routePolicy(o.a,'CommitOrder'),cash:await H.routePolicy(o.a,'RecordCashTender')})});
 const A=worlds.a,B=worlds.b,POL=worlds.extra.sale.policyVersionId,{sell,tender}=F;
-const counter=(who,X,scope,b,s)=>as(who,tx=>tx`SELECT api.ui_sales_counter(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid) r`).then(r=>r[0].r);
+const counter=(who,X,scope,b,s,find=null)=>as(who,tx=>tx`SELECT api.ui_sales_counter(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid,${find}::text) r`).then(r=>r[0].r);
 const report=(who,X,scope,b,s,name,{as_of=null,page=0,snapshot=null}={})=>as(who,tx=>tx`SELECT api.ui_sales_report(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid,${name},${as_of}::timestamptz,${page}::integer,${snapshot}::text) r`).then(r=>r[0].r);
 const sale=(who,X,scope,id)=>as(who,tx=>tx`SELECT api.ui_sale(${S(who)},${X.T}::uuid,${scope}::uuid,${id}::uuid) r`).then(r=>r[0].r);
-const setup5=(who,X,scope,b,id=null)=>as(who,tx=>tx`SELECT api.ui_sales_setup(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${id}::uuid) r`).then(r=>r[0].r);
+const setup5=(who,X,scope,b,id=null,find=null)=>as(who,tx=>tx`SELECT api.ui_sales_setup(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${id}::uuid,${find}::text) r`).then(r=>r[0].r);
 const drawers=(who,X,scope,b,s)=>as(who,tx=>tx`SELECT api.ui_cash_drawers(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid) r`).then(r=>r[0].r);
 const quiet=async(ok,label,f)=>{let r;const x=await nw(async()=>{r=await f();});ok(x.out==='OK'&&empty(x.changed),label+' changes nothing ('+x.out+')');return r;};
 
@@ -135,7 +137,7 @@ await test('SR-08',async(o,ok)=>{
   await no('nobody, the counter',()=>counter('nob',A,X.S.scope,X.B.id,X.S.id));await no('nobody, the sales',()=>report('nob',A,X.S.scope,X.B.id,X.S.id,'sales'));await no('nobody, a sale',()=>sale('nob',A,X.S.scope,any.id));
   await no('a seller, another shop through his own scope',()=>counter('kash',A,X.S.scope,Y.B.id,Y.S.id));await no('a seller, the scope of another shop',()=>counter('kash',A,Y.S.scope,Y.B.id,Y.S.id));
   await no('a seller, the whole business',()=>report('kash',A,X.S.scope,X.B.id,null,'sales'));await no('a seller, the day',()=>mine('daily_sales'));await no('the books, one shop through the business',()=>report('books',A,X.B.scope,X.B.id,X.S.id,'sales'));
-  await no('the books, the counter',()=>counter('books',A,X.B.scope,X.B.id,X.S.id));await no('a seller of another shop, this sale',()=>sale('kash2',A,Y.S.scope,any.id));await no('an unknown sale',()=>sale('kash',A,X.S.scope,uuid()));
+  await no('the books, the counter',()=>counter('books',A,X.B.scope,X.B.id,X.S.id));await F.grantAt(A,'books','CommitOrder',X.B.scope);await no('a seller allowed at the whole business, one shop through it',()=>counter('books',A,X.B.scope,X.B.id,X.S.id));await no('a seller of another shop, this sale',()=>sale('kash2',A,Y.S.scope,any.id));await no('an unknown sale',()=>sale('kash',A,X.S.scope,uuid()));
   await no('an unknown report',()=>mine('everything'));await no('no report',()=>mine(null));await no('a shop of another business',()=>report('owner',A,A.R,X.B.id,Y.S.id,'sales'));await no('the counter without a shop',()=>counter('owner',A,A.R,X.B.id,null));
   await no('another tenant, its own root',()=>report('other',B,B.R,X.B.id,null,'sales'));await no('the Owner of another tenant',()=>report('owner',B,B.R,X.B.id,null,'sales'));await no('another tenant, this one',()=>counter('other',A,X.S.scope,X.B.id,X.S.id));
   ok((await report('owner',A,A.R,Y.B.id,null,'sales')).rows.length===0&&(await report('owner',A,A.R,Y.B.id,null,'daily_sales')).rows.length===0,'a business without a sale: an empty list, and it is complete');
@@ -170,6 +172,23 @@ await test('SR-12',async(o,ok)=>{
   await F.shiftAct(A,X.S,'kash2','RELEASE',{by:'owner',basis:{cash_shift_id:n.cash_shift_id}});
   for(const [k,f] of [['a seller without the right',()=>drawers('kash',A,X.S.scope,X.B.id,X.S.id)],['another shop',()=>drawers('nob',A,X.S.scope,X.B.id,uuid())],['the business of nobody',()=>drawers('nob',A,X.S.scope,uuid(),X.S.id)],['no shop',()=>drawers('nob',A,X.S.scope,X.B.id,null)],['another tenant',()=>drawers('other',B,B.R,X.B.id,X.S.id)]]){
     const x=await nw(f);ok(x.out===AUTH&&empty(x.changed),k+': authority held (got '+x.out+')');}
+});
+
+await test('SR-13',async(o,ok)=>{
+  const c0=await counter('kash',A,X.S.scope,X.B.id,X.S.id);ok(c0.customers_more===0&&c0.customers.find(c=>c.id===RAHIM).credit===true,'all are shown, and a regular customer may owe');
+  const ids=Array.from({length:505},()=>uuid());await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+    await tx`INSERT INTO mdm.party SELECT (jsonb_populate_record(p,jsonb_build_object('id',t.id,'name','Synthetic AA crowd '||lpad(t.n::text,3,'0'),'party_code','CROWD-'||t.n,'command_receipt_id',gen_random_uuid(),'occurrence_id',gen_random_uuid()))).* FROM mdm.party p, unnest(${ids}::uuid[]) WITH ORDINALITY t(id,n) WHERE p.id=${RAHIM}`;
+    await tx`INSERT INTO mdm.party_role SELECT (jsonb_populate_record(r,jsonb_build_object('id',gen_random_uuid(),'party_id',t.id))).* FROM mdm.party_role r, unnest(${ids}::uuid[]) t(id) WHERE r.party_id=${RAHIM}`;});
+  const n=c0.customers.length,c=await quiet(ok,'a long list',()=>counter('kash',A,X.S.scope,X.B.id,X.S.id));o.n=[n,c.customers.length,c.customers_more];ok(c.customers.length===500&&c.customers_more===n+5,'500 shown, and how many are not');
+  ok(!c.customers.some(x=>x.id===RAHIM),'one is not among them');const f=await counter('kash',A,X.S.scope,X.B.id,X.S.id,'rahim');ok(f.customers.map(x=>x.id).join()===RAHIM&&f.customers_more===0,'his name finds him');
+  ok((await counter('kash',A,X.S.scope,X.B.id,X.S.id,'%')).customers.length===0,'a sign is a sign, not a wildcard');
+  const s=await setup5('boss',A,X.B.scope,X.B.id),g=await setup5('boss',A,X.B.scope,X.B.id,null,'Rahim');ok(s.settings.customers_more===n+6&&s.items_more===0&&g.settings.customers.map(x=>x.id).join()===RAHIM,'the settings page says and finds the same');
+  await X.set({walk_in_customer_id:RAHIM});const w=(await counter('kash',A,X.S.scope,X.B.id,X.S.id,'walk-in')).customers.find(x=>x.id===X.walkIn);ok(w&&w.credit===false,'the walk-in customer of before is marked: no credit');await X.set({walk_in_customer_id:X.walkIn});
+  const top=async()=>Math.max(...(await setup5('boss',A,X.B.scope,X.B.id)).lists.map(l=>Number(l.revision??0))),put=async(ms,over={})=>{const d=await F.prepare('boss',A,{scope_id:X.B.scope,expected_revision:await top(),lines:[{item_id:cake,uom_id:pcs,unit_price:'10.5'}],...over});await F.approve('boss',A,{scope_id:X.B.scope,price_rule_id:d.price_rule_id,proof_id:d.proof_id,effective_from:iso(ms)});return d.price_rule_id;};
+  const wrong=await put(300*864e5),right=await put(864e5,{replaces_waiting:true}),l=(await setup5('boss',A,X.B.scope,X.B.id)).lists,at=id=>l.find(x=>x.price_rule_id===id);ok(at(wrong).state==='REPLACED'&&at(right).state==='SCHEDULED'&&at(right).replaces_waiting===true&&at(wrong).replaces_waiting===false,'a replaced list is told as such');
+  const sh=(await drawers('nob',A,X.S.scope,X.B.id,X.S.id)).drawers.find(d=>d.custodian_id===P.kash2&&d.state==='OPEN').cash_shift_id;
+  const own=async()=>(await drawers('nob',A,X.S.scope,X.B.id,X.S.id)).drawers.find(d=>d.cash_shift_id===sh),was=o.was=(await own()).unpaid_sales;const u=await bill([[cake,pcs,1]],{},sh,'kash2');
+  const d=await own();ok(d.state==='OPEN'&&d.unpaid_sales===was+1&&!('expected' in d),'a sale of the drawer without money is counted before the count, without an amount');await pay(u.order_id,'10.5',sh,'kash2');ok((await own()).unpaid_sales===was,'paid: not any more');
 });
 
 await test('SR-09',async(o,ok)=>{

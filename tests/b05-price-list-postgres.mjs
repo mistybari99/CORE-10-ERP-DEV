@@ -13,6 +13,8 @@
 //   PL-11  authorization before field refusal; the wrong kind of scope.
 //   PL-12  replay, changed payload, another actor, for both commands; two at once.
 //   PL-13  a sale's read of the list and an approval wait for each other.
+//   PL-15  a list that has not started (a wrong date) is replaced: only by a list that says so, prepared and approved like every other; the waiting one
+//          never comes into force; a list that has started is never touched.
 //   PL-14  a thousand lines; the wall of the tables; the other tenant sees nothing.
 // Usage: node tests/b05-price-list-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,fmt,UNBOUND,AUTH} from './lib-b04.mjs';
@@ -165,6 +167,24 @@ await test('PL-13',async(o,ok)=>{
   try{await s.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT api._price_version_at(${A.T}::uuid,${BA2.scope}::uuid,now())`;
       const v=V(BA2,d,{effective_from:iso(2500)});p=approve('boss',A,v).then(()=>{done=true;});o.waits=await F.waiting();ok(o.waits&&!done,'an approval waits for a sale that has read the list');});
     await p;ok(done,'and goes on when it is finished');}finally{await s.end();}
+});
+
+await test('PL-15',async(o,ok)=>{
+  const b=await F.business(A,EA.E,'Synthetic third');for(const a of ['PreparePriceList','ApprovePrice','SetBusinessItemProfile'])for(const k of ['boss','boss2'])await F.grantAt(A,k,a,b.scope);
+  await F.profile('boss',A,b,i1,kg);await sleep(400);const day=864e5,states=async()=>(await lists('boss',A,b.id)).map(z=>z.state).join(),put=async(over,ef,who='boss')=>{const n=await rev(b),d=await prepare('boss',A,{...D(b,n,L(i1,kg,String(100+n))),...over});return {d,go:()=>approve(who,A,V(b,d,{effective_from:ef}))};};
+  const one=await put({},iso(-1000));await one.go();const wrong=await put({},iso(360*day));await wrong.go();
+  const NOT='23514:effective_time_not_after_previous_version';
+  for(const [k,ef] of [['today',iso(300)],['in_30_days',iso(30*day)]]){const p=await put({},ef),x=await nw(p.go);o[k]=x.out;ok(x.out===NOT&&effect(x.changed)===NONE,k+': not over a waiting list unseen');}
+  const month=await put({replaces_waiting:true},iso(30*day)),x=await nw(()=>month.go());o.out=x.out;ok(x.out==='OK'&&effect(x.changed)===VERSION,'a list that says so takes its place: one version, nothing else changed');
+  const s=await lists('boss',A,b.id),at=d=>s.find(z=>z.price_rule_id===d.price_rule_id);ok(at(wrong.d).state==='REPLACED'&&at(wrong.d).effective_to===null&&at(month.d).state==='SCHEDULED'&&at(month.d).replaces_waiting&&at(month.d).effective_to===null&&at(one.d).state==='IN_FORCE'&&+at(one.d).effective_to===+at(month.d).effective_from,'the wrong one is REPLACED, the first ends when the new one starts');
+  ok(await inForce(A,b,iso(29*day))===one.d.price_rule_id&&await inForce(A,b,iso(31*day))===month.d.price_rule_id&&await inForce(A,b,iso(361*day))===month.d.price_rule_id,'at every later time the right list, also after the wrong date');
+  const later=await put({replaces_waiting:true},iso(31*day)),y=await nw(later.go);o.later=y.out;ok(y.out===NOT&&effect(y.changed)===NONE,'a list that is to replace one never starts after it');
+  const start=at(month.d).effective_from.toISOString(),same=await put({replaces_waiting:true},start);o.same=await refusal(same.go);ok(o.same==='OK'&&await inForce(A,b,iso(31*day))===same.d.price_rule_id,'at the same moment: the newer one');
+  const now=await put({replaces_waiting:true},iso(400));await now.go();await sleep(500);o.states=await states();ok(await inForce(A,b,iso(31*day))===now.d.price_rule_id&&o.states==='IN_FORCE,REPLACED,STALE,REPLACED,STALE,STALE,REPLACED,PAST','now: every waiting list is replaced');
+  const none=await put({replaces_waiting:true},iso(300));o.none=await refusal(none.go);await sleep(400);ok(o.none==='OK'&&(await states()).startsWith('IN_FORCE,PAST,'),'nothing waits: an ordinary next list; the one that had started is past, not replaced');
+  const [e]=await admin`SELECT convert_from(object_bytes,'UTF8')::jsonb->'replaces_waiting' r FROM ops.evidence_artifact WHERE id=${now.d.proof_id}`,[f]=await admin`SELECT convert_from(object_bytes,'UTF8')::jsonb->'replaces_waiting' r FROM ops.evidence_artifact WHERE id=${one.d.proof_id}`;ok(e.r===true&&f.r===false,'the paper that is approved says it');
+  const k=key('w'),q=D(b,await rev(b),L(i1,kg,'9'));await prepare('boss',A,q,k);o.replay=await refusal(()=>prepare('boss',A,{...q,replaces_waiting:false},k));o.changed=await refusal(()=>prepare('boss',A,{...q,replaces_waiting:true},k));ok(o.replay==='OK'&&o.changed==='23505:idempotency_key_reused_with_different_payload','said false is not said; said true is another request');
+  o.bad=await withDetail(()=>prepare('boss',A,{...q,replaces_waiting:'yes'}));ok(o.bad===INVALID+' [replaces_waiting]','true or false only');
 });
 
 await test('PL-14',async(o,ok)=>{

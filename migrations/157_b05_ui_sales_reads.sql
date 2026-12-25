@@ -23,8 +23,21 @@ DO $check$ BEGIN
         RAISE EXCEPTION '157 requires 151, 155 and 156' USING ERRCODE='55000'; END IF;
 END $check$;
 
+-- the customers of a business, at most 500, by name; p_find: only names that hold this text. more says how many more there are, so a list that is cut
+-- never looks whole. credit: whether the person may owe at all; the walk-in customer (p_leave_out) is said elsewhere
+CREATE FUNCTION api._sales_customers(p_tenant uuid, p_business uuid, p_at timestamptz, p_leave_out uuid, p_find text) RETURNS TABLE (people jsonb, more bigint)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    WITH c AS MATERIALIZED (
+        SELECT p.id, p.name, row_number() OVER (ORDER BY p.name, p.id) AS n FROM mdm.party p
+         WHERE p.tenant_id=p_tenant AND p.id IS DISTINCT FROM p_leave_out AND (p_find IS NULL OR strpos(lower(p.name), lower(p_find)) > 0)
+           AND EXISTS (SELECT FROM mdm.party_role r WHERE r.tenant_id=p_tenant AND r.party_id=p.id AND r.role_key='customer') AND api._is_customer_of(p_tenant, p_business, p.id, p_at))
+    SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'label', c.name, 'credit', NOT api._stands_for_walk_ins(p_tenant, c.id)) ORDER BY c.n), '[]') FROM c WHERE c.n <= 500),
+           (SELECT greatest(count(*) - 500, 0) FROM c)
+$$;
+REVOKE ALL ON FUNCTION api._sales_customers(uuid, uuid, timestamptz, uuid, text) FROM PUBLIC;
+
 -- ---------------------------------------------------------------- 1. the counter
-CREATE FUNCTION api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid) RETURNS jsonb
+CREATE FUNCTION api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz; place iam.scope_registry; me uuid; ent uuid; st com.sales_setting; pr com.price_rule;
         a text; lack text[] := '{}'; loc uuid; owes jsonb; result jsonb; owner_reads boolean;
@@ -92,15 +105,12 @@ BEGIN
                         'on_sale', (api._item_profile_at(p_tenant, p_business, l.item_id, at)).can_sell) ORDER BY l.line_no), '[]')
                         FROM com.price_line l JOIN mdm.item i ON i.tenant_id=p_tenant AND i.id=l.item_id JOIN mdm.unit u ON u.tenant_id=p_tenant AND u.id=l.uom_id
                        WHERE l.tenant_id=p_tenant AND l.price_draft_id=pr.id)) END,
-        'customers', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'label', c.name) ORDER BY c.name, c.id), '[]')
-                        FROM (SELECT p.id, p.name FROM mdm.party p WHERE p.tenant_id=p_tenant AND p.id IS DISTINCT FROM st.walk_in_customer_id
-                                 AND EXISTS (SELECT FROM mdm.party_role r WHERE r.tenant_id=p_tenant AND r.party_id=p.id AND r.role_key='customer')
-                                 AND api._is_customer_of(p_tenant, p_business, p.id, at) ORDER BY p.name, p.id LIMIT 500) c),
+        'customers', c.people, 'customers_more', c.more,
         -- a closed drawer is not listed; whose drawer it is is said only as 'mine'
         'drawers', (SELECT coalesce(jsonb_agg(jsonb_build_object('cash_shift_id', d.id, 'mine', d.custodian_id=me, 'opened_at', d.opened_at, 'currency', d.currency, 'state', d.now) ORDER BY (d.custodian_id=me) DESC, d.opened_at DESC, d.id), '[]')
                       FROM (SELECT c.*, coalesce((SELECT e.state FROM pay.cash_shift_event e WHERE e.tenant_id=p_tenant AND e.shift_id=c.id ORDER BY e.event_no DESC LIMIT 1), 'OPEN') AS now
                               FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.site_id=p_site) d WHERE d.now IN ('OPEN','HELD'))) || owes
-      INTO result;
+      INTO result FROM api._sales_customers(p_tenant, p_business, at, st.walk_in_customer_id, p_find) c;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN result;
 END $$;
@@ -229,9 +239,9 @@ END $$;
 -- ---------------------------------------------------------------- 4. what a business is set up with: its price lists and its sales settings
 -- p_price_rule: whose lines to show; without it the list in force. A part the caller may not see is null, never empty: lists (PreparePriceList, ApprovePrice,
 -- SetSalesSettings), settings (SetSalesSettings, CommitOrder). items are the goods the business sells, each in the units a price may name.
-CREATE FUNCTION api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid) RETURNS jsonb
+CREATE FUNCTION api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz; place iam.scope_registry; me uuid; lists jsonb; lines jsonb; sets jsonb; items jsonb; shown uuid; result jsonb;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz; place iam.scope_registry; me uuid; lists jsonb; lines jsonb; sets jsonb; items jsonb; items_more bigint; shown uuid; result jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -253,7 +263,7 @@ BEGIN
     BEGIN
         SELECT coalesce(jsonb_agg(jsonb_build_object('price_rule_id', l.price_rule_id, 'state', l.state, 'revision', l.revision, 'made_from_revision', l.made_from_revision, 'effective_from', l.effective_from,
                  'effective_to', l.effective_to, 'currency', l.currency, 'line_count', l.line_count, 'note', l.note, 'proof_id', l.proof_id, 'prepared_at', l.prepared_at, 'prepared_by_me', l.prepared_by=me,
-                 'approved_at', l.approved_at) ORDER BY l.prepared_at DESC, l.price_rule_id), '[]') INTO lists FROM api.price_lists(p_subject, p_tenant, p_business) l;
+                 'approved_at', l.approved_at, 'replaces_waiting', l.replaces_waiting) ORDER BY l.prepared_at DESC, l.price_rule_id), '[]') INTO lists FROM api.price_lists(p_subject, p_tenant, p_business) l;
         shown := coalesce(p_price_rule, (SELECT (x->>'price_rule_id')::uuid FROM jsonb_array_elements(lists) x WHERE x->>'state'='IN_FORCE' LIMIT 1));
         IF shown IS NOT NULL THEN
             IF NOT EXISTS (SELECT FROM jsonb_array_elements(lists) x WHERE x->>'price_rule_id'=shown::text) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
@@ -268,20 +278,18 @@ BEGIN
                               'locations', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code) ORDER BY l.location_code, l.id), '[]')
                                               FROM org.location l WHERE l.tenant_id=p_tenant AND l.site_id=(x->>'site_id')::uuid AND l.state='ACTIVE')) ORDER BY n), '[]')
                              FROM jsonb_array_elements(s.sell_from) WITH ORDINALITY e(x, n)),
-                 'customers', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'label', c.name) ORDER BY c.name, c.id), '[]')
-                                 FROM (SELECT p.id, p.name FROM mdm.party p WHERE p.tenant_id=p_tenant AND EXISTS (SELECT FROM mdm.party_role r WHERE r.tenant_id=p_tenant AND r.party_id=p.id AND r.role_key='customer')
-                                          AND api._is_customer_of(p_tenant, p_business, p.id, at) ORDER BY p.name, p.id LIMIT 500) c))
-          INTO sets FROM api.sales_settings(p_subject, p_tenant, p_business) s;
+                 'customers', c.people, 'customers_more', c.more)
+          INTO sets FROM api.sales_settings(p_subject, p_tenant, p_business) s CROSS JOIN api._sales_customers(p_tenant, p_business, at, NULL, p_find) c;
     EXCEPTION WHEN insufficient_privilege THEN sets := NULL; END;
     IF lists IS NOT NULL THEN
-        SELECT coalesce(jsonb_agg(jsonb_build_object('item_id', i.id, 'item_label', i.name, 'units', i.units) ORDER BY i.name, i.id), '[]') INTO items
-          FROM (SELECT g.id, g.name, (SELECT jsonb_agg(jsonb_build_object('uom_id', u.id, 'unit', u.unit_code, 'usual', u.id=pr.sales_uom_id) ORDER BY (u.id=pr.sales_uom_id) DESC, u.unit_code, u.id)
+        SELECT coalesce(jsonb_agg(jsonb_build_object('item_id', i.id, 'item_label', i.name, 'units', i.units) ORDER BY i.name, i.id), '[]'), coalesce(max(i.every), 0) - count(*) INTO items, items_more
+          FROM (SELECT g.id, g.name, count(*) OVER () AS every, (SELECT jsonb_agg(jsonb_build_object('uom_id', u.id, 'unit', u.unit_code, 'usual', u.id=pr.sales_uom_id) ORDER BY (u.id=pr.sales_uom_id) DESC, u.unit_code, u.id)
                          FROM mdm.unit u WHERE u.tenant_id=p_tenant AND (u.id=g.base_uom_id OR EXISTS (SELECT FROM mdm.conversion c WHERE c.tenant_id=p_tenant AND c.from_uom_id=u.id AND c.to_uom_id=g.base_uom_id AND (c.item_id=g.id OR c.item_id IS NULL)))) AS units
                   FROM (SELECT DISTINCT ON (x.item_id) x.item_id, x.state, x.can_sell, x.sales_uom_id FROM mdm.business_item_profile x WHERE x.tenant_id=p_tenant AND x.business_id=p_business
                          ORDER BY x.item_id, x.effective_from DESC, x.revision DESC) pr
                   JOIN mdm.item g ON g.tenant_id=p_tenant AND g.id=pr.item_id WHERE pr.state='ACTIVE' AND pr.can_sell ORDER BY g.name, g.id LIMIT 1000) i; END IF;
     SELECT jsonb_build_object('as_of', at, 'complete', true, 'business_id', p_business, 'business_label', b.name, 'price_scope_id', r.id, 'currency', e.base_currency::text,
-             'lists', lists, 'shown', shown, 'lines', lines, 'items', items, 'settings', sets)
+             'lists', lists, 'shown', shown, 'lines', lines, 'items', items, 'items_more', items_more, 'settings', sets)
       INTO result FROM org.business b JOIN iam.scope_registry r ON r.tenant_id=p_tenant AND r.id=api._sales_business_scope(p_tenant, p_business)
       JOIN org.legal_entity e ON e.tenant_id=p_tenant AND e.id=r.entity_id WHERE b.tenant_id=p_tenant AND b.id=p_business;
     IF result IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
@@ -293,7 +301,8 @@ END $$;
 -- Who reads: ManageCashShift at the shop, or the Owner. Everything a count sheet and C-201 need is said here: who I am (my_id opens my own drawer), the
 -- currency of the shop's books, and for each drawer its keeper and its number.
 -- A drawer that is still running says neither what is in it nor what should be: the person counts first. After the count (closed, or on hold because of one)
--- the count, what was expected and the difference are said. missing: what stops a drawer from being opened, by the name of the hold.
+-- the count, what was expected and the difference are said. unpaid_sales: how many sales of the drawer still wait for their money and are not on credit;
+-- no amount is told. missing: what stops a drawer from being opened, by the name of the hold.
 CREATE FUNCTION api.ui_cash_drawers(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz; place iam.scope_registry; me uuid; ent uuid; lack text[] := '{}'; result jsonb;
@@ -325,7 +334,8 @@ BEGIN
         'my_id', me, 'currency', (SELECT e.base_currency::text FROM org.legal_entity e WHERE e.tenant_id=p_tenant AND e.id=ent), 'missing', to_jsonb(lack),
         'drawers', coalesce(jsonb_agg(jsonb_build_object('cash_shift_id', d.id, 'custodian_id', d.custodian_id, 'mine', d.custodian_id=me, 'opened_at', d.opened_at, 'currency', d.currency, 'state', d.now,
             'held_for', CASE WHEN d.now='HELD' THEN CASE WHEN d.close IS NOT NULL THEN 'CLOSE_COUNT' WHEN d.held_no=1 AND d.held_at=d.opened_at AND d.previous_count IS NOT NULL AND d.previous_count<>d.opening_amount THEN 'OPEN_COUNT' ELSE 'HOLD' END END,
-            'can_release', d.now='HELD' AND me IS DISTINCT FROM d.custodian_id AND me IS DISTINCT FROM d.held_by, 'closed_at', d.close->>'actual_at')
+            'can_release', d.now='HELD' AND me IS DISTINCT FROM d.custodian_id AND me IS DISTINCT FROM d.held_by, 'closed_at', d.close->>'actual_at',
+            'unpaid_sales', CASE WHEN d.now<>'CLOSED' THEN (SELECT count(*) FROM com.customer_order o WHERE o.tenant_id=p_tenant AND o.cash_shift_id=d.id AND NOT o.on_credit AND api._order_unpaid(p_tenant, o.open_item_id) > 0) END)
             || CASE WHEN d.close IS NOT NULL THEN jsonb_build_object('counted', d.close->>'counted', 'expected', d.close->>'expected', 'difference', d.close->>'difference')
                     WHEN d.now='HELD' AND d.held_no=1 AND d.previous_count IS NOT NULL THEN jsonb_build_object('counted', trim_scale(d.opening_amount)::text, 'expected', trim_scale(d.previous_count)::text,
                         'difference', trim_scale(d.opening_amount-d.previous_count)::text) ELSE '{}'::jsonb END
@@ -341,9 +351,10 @@ BEGIN
     RETURN result;
 END $$;
 
+ALTER FUNCTION api._sales_customers(uuid, uuid, timestamptz, uuid, text) OWNER TO c10_definer;
 DO $own$ DECLARE f text; BEGIN
-    FOREACH f IN ARRAY ARRAY['api.ui_sales_counter(text,uuid,uuid,uuid,uuid)','api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)','api.ui_sale(text,uuid,uuid,uuid)',
-                             'api.ui_sales_setup(text,uuid,uuid,uuid,uuid)','api.ui_cash_drawers(text,uuid,uuid,uuid,uuid)'] LOOP
+    FOREACH f IN ARRAY ARRAY['api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)','api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)','api.ui_sale(text,uuid,uuid,uuid)',
+                             'api.ui_sales_setup(text,uuid,uuid,uuid,uuid,text)','api.ui_cash_drawers(text,uuid,uuid,uuid,uuid)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', f);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', f);

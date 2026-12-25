@@ -5,6 +5,7 @@
 //   CT-02  a sale is paid: tender, journal, allocation, one receipt, one audit row; the drawer holds more, the customer owes nothing, the next sale starts.
 //   CT-03  a part, then the rest; more than owed is HELD with the amount owed; nothing owed; a free sale.
 //   CT-04  a named customer pays what is owed, the oldest bill first, at this shop only; the walk-in customer must name the sale.
+//   CT-13  no time given: the server's own; who was once the walk-in customer must name the sale too.
 //   CT-05  the drawer: not one's own (both sides of the setting), on hold, closed, another currency; the moment: future, before the last event, before the sale.
 //   CT-06  the paper: needed without a sale, unknown, another tenant's, used twice, in and out.
 //   CT-07  every malformed request, with the member in DETAIL.
@@ -90,6 +91,15 @@ await test('CT-04',async(o,ok)=>{
   o.walkin=await n('the walk-in customer without a sale','23514:cash_tender_sale_not_named',()=>tender('kash',A,cash(1,{party_id:X.walkIn,evidence_id:P2})));
   o.unknown=await n('an unknown sale','23503:cash_tender_order_unknown',()=>tender('kash',A,cash(1,{order_id:uuid()})));o.nobody=await n('an unknown customer','23514:cash_tender_nothing_owed',()=>tender('kash',A,cash(1,{party_id:uuid(),evidence_id:P2})));
   o.later=await tender('kash',A,cash('52.5',{order_id:sal})).then(()=>due(sal));ok(o.later==='0','a bill on credit can be named too');
+});
+
+await test('CT-13',async(o,ok)=>{
+  const n=no(ok),s=(await bill(2,{customer_id:SALMA})).order_id,q={cash_shift_id:SH,order_id:s,amount:'1',currency:'XTS'},k=key('t');
+  const [{t:a}]=await admin`SELECT clock_timestamp() t`,r=await tender('kash',A,q,k),[{t:b}]=await admin`SELECT clock_timestamp() t`;
+  const [t]=await admin`SELECT x.actual_at at, o.occurred_at occ, (SELECT min(j.posted_at) FROM fin.journal j WHERE j.occurrence_id=x.occurrence_id) posted FROM pay.tender x JOIN ops.occurrence o ON o.id=x.occurrence_id WHERE x.id=${r.result_id}`;ok(+t.at>=+a&&+t.at<=+b&&+t.occ===+t.at&&+t.posted===+t.at,'no time given: the server\'s, the same on the tender, the occurrence and the journal');
+  await sleep(30);const again=await tender('kash',A,q,k);ok(again.replayed&&again.result_id===r.result_id,'and the same request later is the same payment');o.with=await refusal(()=>tender('kash',A,{...q,actual_at:iso()},k));ok(o.with==='23505:idempotency_key_reused_with_different_payload','with a time it is another request');
+  await F.shiftAct(A,X.S,'kash','HOLD',{by:'boss'});await F.shiftAct(A,X.S,'kash','RELEASE',{by:'owner'});o.after=await refusal(()=>tender('kash',A,q));ok(o.after==='OK','straight after an event of the drawer: never too early');
+  const old=X.walkIn,now=await F.party('boss',A,[{role_key:'customer'}],'Synthetic new walk-in');await X.set({walk_in_customer_id:now});o.former=await n('a former walk-in customer without a sale','23514:cash_tender_sale_not_named',async()=>tender('kash',A,cash(1,{party_id:old,evidence_id:P2})));await X.set({walk_in_customer_id:old});
 });
 
 await test('CT-05',async(o,ok)=>{

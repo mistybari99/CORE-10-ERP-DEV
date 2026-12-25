@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "61a551b65ac006e0847d43705db8fa24fbd33e6241911e989d4cf809ff9c829e",
+ "source_sha256": "751208627234c4d8b22a8a822f6c86bcf1eb41c9725f106da45aa0ab59829a72",
  "inputs": 221,
- "app_places_sha256": "b9f41be6409fa1733ab2fd653fd02a8ea3e06aa7e8e6ed5c27141160c2fd7e20",
+ "app_places_sha256": "cec94eb02dd2204714f12003974eab94459335a0f10a1553710578b2d2d73bf8",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 225,
-  "covered": 215,
+  "covered": 214,
   "held": 90,
   "gap_functions": 127
  },
@@ -8508,7 +8508,7 @@
     "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "approve_price",

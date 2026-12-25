@@ -16,6 +16,7 @@
 //   CS-13  replay, changed payload, another actor; the last piece sold once; numbers without gaps; two shops at once.
 //   CS-14  a price approval, a settings change and a closing drawer against a sale at the same moment.
 //   CS-15  walls: append-only, no other producer, tenant isolation, no way back by ReverseMovement.
+//   CS-17  who was once the walk-in customer never gets credit; the bill of a customer is due on the business's own day, not the UTC day.
 //   CS-16  at the end the books agree with the orders, account by account.
 // Usage: node tests/b05-counter-sale-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,fmt,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
@@ -31,7 +32,7 @@ const A=worlds.a,B=worlds.b,POL=worlds.extra.policyVersionId,{sell}=F;
 
 await test('CS-01',async(o,ok)=>{
   o.fn=await F.fn('api.commit_order(text,uuid,jsonb,text)');ok(F.isPublic(o.fn),'definer-owned, pinned search_path, EXECUTE for the application writer only');
-  for(const s of ['api._commit_order_request(jsonb)','api._sell_from(uuid,uuid,uuid)','api._order_unpaid(uuid,uuid)'])ok(F.isPrivate(await F.fn(s)),s+': private');
+  for(const s of ['api._commit_order_request(jsonb)','api._sell_from(uuid,uuid,uuid)','api._order_unpaid(uuid,uuid)','api._stands_for_walk_ins(uuid,uuid)'])ok(F.isPrivate(await F.fn(s)),s+': private');
   const k=o.k1=await F.k1('CommitOrder');ok(k.s==='SUPPORTED'&&k.sk==='MONETARY'&&k.h==='commit_order'&&!k.f&&k.k5==='MANDATORY:{commit_order}','K-1 SUPPORTED MONETARY, no default grant, K-5');
   for(const [t,n] of [['com.customer_order',13],['com.order_line',4]]){const x=o[t]=await F.table(t);ok(x.good&&x.fks===n,t+': row security, guards, policies, indexes');}
   o.links=(await admin`SELECT conrelid::regclass::text||'.'||(SELECT string_agg(a.attname,',' ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid=conrelid AND a.attnum=ANY(conkey) AND a.attname<>'tenant_id')||'>'||confrelid::regclass::text l
@@ -213,6 +214,17 @@ await test('CS-15',async(o,ok)=>{
   o.open_item=await refusal(()=>F.inside(A.T,tx=>tx`INSERT INTO fin.open_item SELECT * FROM fin.open_item LIMIT 1`));ok(o.open_item.startsWith('55000:HELD: fin.open_item is produced only by'),'the flag of the open items is not left on');
   const seen=await F.inside(B.T,tx=>tx`SELECT (SELECT count(*)::int FROM com.customer_order) o, (SELECT count(*)::int FROM com.order_line) l`);ok(seen[0].o===0&&seen[0].l===0,'the other tenant sees nothing');
   o.back=(await admin`SELECT api._reversible_stock_sources() s`)[0].s;ok(!o.back.some(s=>s.startsWith('com.')),'a sale does not go back by ReverseMovement');
+});
+
+await test('CS-17',async(o,ok)=>{
+  // a business whose day is never the UTC day at this hour
+  const tz=new Date().getUTCHours()>=11?'Pacific/Kiritimati':'Pacific/Pago_Pago',Y=await F.shop(A,{boss:'boss',owner:'owner',policy:POL,name:'Synthetic far shop',entity:X.E,code:'70',tz});
+  await F.profile('boss',A,Y.B,I.cake,pcs);await sleep(400);await Y.stock(I.cake,pcs,20,100);await Y.publish([[I.cake,pcs,'10']]);await F.grantAt(A,'seller2','CommitOrder',Y.S.scope);
+  const old=Y.walkIn,next=await F.party('boss',A,[{role_key:'customer'}],'Synthetic new walk-in'),named=await F.party('boss',A,[{role_key:'customer'}],'Synthetic regular');await Y.set({walk_in_customer_id:next,customer_credit_allowed:true,walk_in_unpaid_stops_next_sale:false});
+  const sh=await F.openShift(A,Y.S,'boss',Y.a.CASH),buy=async c=>row((await sell('seller2',A,Y.order(sh,[[I.cake,pcs,'1']],{customer_id:c}))).order_id);
+  o.credit=[];for(const c of [next,old,named])o.credit.push((await buy(c)).on_credit);ok(o.credit.join()==='false,false,true','the walk-in customer of today, the one of before, a named customer');
+  await Y.set({walk_in_unpaid_stops_next_sale:true});o.next=await refusal(()=>buy(named));ok(o.next==='23514:sale_unpaid_before_next','the bill of the former one is to be paid now, like every walk-in bill');
+  const [d]=await admin`SELECT i.due_date::text due, (c.sold_at AT TIME ZONE ${tz})::date::text own, (c.sold_at AT TIME ZONE 'UTC')::date::text utc FROM com.customer_order c JOIN fin.open_item i ON i.id=c.open_item_id WHERE c.customer_id=${named} AND c.site_id=${Y.S.id}`;o.day=d;ok(d.due===d.own&&d.own!==d.utc,'due on the day of the business');
 });
 
 await test('CS-16',async(o,ok)=>{

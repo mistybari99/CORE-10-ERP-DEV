@@ -135,7 +135,7 @@ async function exercise(socketDir,database) {
     c=await counter();assert.deepEqual([c.missing,c.drawers.length,c.drawers[0].mine,c.unpaid_count],[[],1,true,0]);
     const order=(ls,over={})=>({customer_id:c.walk_in.id,price_version_id:c.price_list.id,cash_shift_id:drawer,currency:c.price_list.currency,channel:'COUNTER',delivery_method:'HAND_OVER',
       order_lines:ls.map(([item_id,qty,requested_price],i)=>({line_key:String(i+1),item_id,uom_id:pcs,qty,...(requested_price?{requested_price}:{})})),...over});
-    const pay=(order_id,amount)=>({cash_shift_id:drawer,order_id,amount,currency:'XTS',actual_at:now()});
+    const pay=(order_id,amount)=>({cash_shift_id:drawer,order_id,amount,currency:'XTS'});   // the server dates it
     await quiet(async()=>refused(send('kash','commit_order',order([[cake,'1','5']]),S1.scope),422,'sale_discount_above_limit','above the ceiling of discount'));
     const one=await done('kash','commit_order',order([[cake,'2'],[bun,'3','2.90']]),S1.scope);assert.deepEqual([one.gross_amount,one.discount_amount,one.net_amount],['30','0.3','29.7']);
     c=await counter();assert.deepEqual([c.unpaid_count,c.unpaid[0].order_id,c.unpaid[0].owed],[1,one.order_id,'29.7']);
