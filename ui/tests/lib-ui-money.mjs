@@ -123,6 +123,7 @@ export async function demoWorkspace(host,database,owner=uuid()) {
   // Two test files, or two databases of one file, share the cluster's roles; the grants below are per database.
   await admin.unsafe(`CREATE ROLE ${OWNER_ROLE} LOGIN NOSUPERUSER CREATEROLE BYPASSRLS NOCREATEDB NOREPLICATION;
     GRANT c10_definer TO ${OWNER_ROLE} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;
+    GRANT CREATE ON DATABASE ${database} TO ${OWNER_ROLE};   -- the hosted owner owns its database, so a migration may bring a schema (mfg, 169)
     CREATE SCHEMA auth; CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, is_anonymous boolean NOT NULL DEFAULT false, created_at timestamptz,
       last_sign_in_at timestamptz, deleted_at timestamptz, banned_until timestamptz);
     GRANT USAGE ON SCHEMA auth TO ${OWNER_ROLE}; GRANT SELECT ON auth.users TO ${OWNER_ROLE};

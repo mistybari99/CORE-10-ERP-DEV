@@ -20443,6 +20443,16 @@
         "required_by": "migrations/168_b04_eng_slip_withdraw.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-172 (2), synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; the withdrawal of a slip adds three FKs (tenant, slip and receipt of pur.direct_note_withdrawal), so the pin moves 0/1488 -> 0/1491, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-070",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "32579a134863e9bbbe0a2fc224e341f696f89031afa1072835e7419e1ff6e757",
+        "sha256_after": "8f2f16e91bcfe8379d401d4a870c80da8f1cd502ae173e9222ca326ef37263e5",
+        "required_by": "migrations/169_b05_mfg_recipe_bom.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-150, K-176, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; a recipe, its list and its materials name their tenant, business, goods, units, revision, receipt and marker, so the pin moves 0/1491 -> 0/1505, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
