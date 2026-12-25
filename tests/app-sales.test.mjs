@@ -237,7 +237,11 @@ async function exercise(socketDir,database) {
     await quiet(async()=>refused(send('kash','request_sale_return_approval',{...gone3,evidence_id:slip2,...until},A.R),422,'return_slip_mismatch','the slip of some goods'));
     const askP=await send('kash','request_part_return_approval',{...some,evidence_ids:[slip2],...until},A.R);assert.equal(askP.status,200,JSON.stringify(askP.body));
     const askW=await send('kash','request_sale_return_approval',{...gone3,evidence_id:slip1,...until},A.R);assert.equal(askW.status,200,JSON.stringify(askW.body));for(const r of ['rev1','rev2'])await F.vote(r,A,askW.body.receipt.approval_request_id);
-    const mine=(await sold()).requests[0];assert.deepEqual([mine.can_finish,mine.return],[true,{...gone3,evidence_id:slip1}]);await done('kash','cancel_order',mine.return,S1.scope);assert.ok((await sold()).cancellation);await choose({return_paper_required:false,return_days_limit:null});assert.equal((await setup()).settings.return_days_limit,null);
+    const mine=(await sold()).requests[0];assert.deepEqual([mine.can_finish,mine.return],[true,{...gone3,evidence_id:slip1}]);await done('kash','cancel_order',mine.return,S1.scope);assert.equal((await sold()).cancellation.paper_no,'R-1');
+    // the same number for another sale: the approver was told it, and the shop takes it once
+    {const seen=(await read('rev1','review_subject',{request_id:askW.body.receipt.approval_request_id},A.R)).names.find(n=>n.id===slip1);assert.deepEqual([seen.kind,seen.document_kind,seen.paper_no],['DOCUMENT','SALE_RETURN_SLIP','R-1']);
+      const more={order_id:one.order_id,reason:'Synthetic: again',return_lines:[comes(la,'1',true)]},slip3=await paperOf(more,'r-১');await quiet(async()=>refused(send('kash','request_part_return_approval',{...more,evidence_ids:[slip3],...until},A.R),409,'return_slip_no_used','the number of another return'));}
+    await choose({return_paper_required:false,return_days_limit:null});assert.equal((await setup()).settings.return_days_limit,null);
 
     // ---- who may, and who not
     for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place],['below_cost',place]]){

@@ -13162,6 +13162,8 @@
   "ap.sale.paperRule": {"type": "label", "terms": [], "EN": "Write the number of the slip.", "BN": "কাগজের নম্বর লিখুন।", "ENG_BNG": "Slip-এর নম্বর লিখুন।"},
   "ap.sale.paperOther": {"type": "label", "terms": [], "EN": "A return slip is needed, and you may not file one.", "BN": "ফেরতের কাগজ লাগবে, কিন্তু সেটা জমা দেওয়ার অনুমতি আপনার নেই।", "ENG_BNG": "Return slip লাগবে, কিন্তু সেটা জমা দেওয়ার permission আপনার নেই।"},
   "ap.sale.no.paper": {"type": "label", "terms": [], "EN": "There is no right slip for this return. Ask again with the number of the slip.", "BN": "এই ফেরতের ঠিক কাগজ নেই। কাগজের নম্বর দিয়ে আবার অনুমোদন চান।", "ENG_BNG": "এই ফেরতের ঠিক slip নেই। Slip-এর নম্বর দিয়ে আবার approval চান।"},
+  "ap.sale.no.paperTwice": {"type": "label", "terms": [], "EN": "This slip number has already been used for another return at this shop. Write a new slip with its own number.", "BN": "এই নম্বরের কাগজে এই দোকানে আগে একটা ফেরত হয়েছে। নতুন নম্বরের নতুন কাগজ লিখুন।", "ENG_BNG": "এই slip নম্বরে এই shop-এ আগে একটা ফেরত হয়েছে। নতুন নম্বরের নতুন slip লিখুন।"},
+  "ap.sale.slipNo": {"type": "label", "terms": [], "EN": "Slip number", "BN": "কাগজের নম্বর", "ENG_BNG": "Slip নম্বর"},
   "ap.sale.no.late": {"type": "label", "terms": [], "EN": "It is too late to ask for this return.", "BN": "ফেরত চাওয়ার সময় শেষ।", "ENG_BNG": "ফেরত চাওয়ার সময় শেষ।"},
   "ap.desk.saved": {"type": "label", "terms": [], "EN": "Saved.", "BN": "সংরক্ষণ করা হয়েছে।", "ENG_BNG": "Save হয়েছে।"},
   "ap.read.account_roles": {"type": "label", "terms": [], "EN": "Accounts by use", "BN": "কোন কাজ কোন হিসাবে", "ENG_BNG": "Account roles"},

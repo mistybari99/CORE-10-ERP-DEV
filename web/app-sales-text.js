@@ -206,5 +206,6 @@ export default {
 "ap.sale.paperRule":["কাগজের নম্বর লিখুন।","Slip-এর নম্বর লিখুন।","Write the number of the slip."],
 "ap.sale.paperOther":["ফেরতের কাগজ লাগবে, কিন্তু সেটা জমা দেওয়ার অনুমতি আপনার নেই।","Return slip লাগবে, কিন্তু সেটা জমা দেওয়ার permission আপনার নেই।","A return slip is needed, and you may not file one."],
 "ap.sale.no.paper":["এই ফেরতের ঠিক কাগজ নেই। কাগজের নম্বর দিয়ে আবার অনুমোদন চান।","এই ফেরতের ঠিক slip নেই। Slip-এর নম্বর দিয়ে আবার approval চান।","There is no right slip for this return. Ask again with the number of the slip."],
+"ap.sale.no.paperTwice":["এই নম্বরের কাগজে এই দোকানে আগে একটা ফেরত হয়েছে। নতুন নম্বরের নতুন কাগজ লিখুন।","এই slip নম্বরে এই shop-এ আগে একটা ফেরত হয়েছে। নতুন নম্বরের নতুন slip লিখুন।","This slip number has already been used for another return at this shop. Write a new slip with its own number."],
 "ap.sale.no.late":["ফেরত চাওয়ার সময় শেষ।",0,"It is too late to ask for this return."]
 };

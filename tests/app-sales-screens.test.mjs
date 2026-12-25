@@ -37,7 +37,7 @@ test('A refusal of a sale has its own words, and an unknown one is still explain
   assert.equal(salesRefusal('sale_unpaid_before_next'),'ap.sale.no.unpaid');
   assert.equal(salesRefusal('cancel_order_same_person'),'ap.sale.no.second');
   assert.equal(salesRefusal('accept_return_same_person'),'ap.sale.no.second');
-  assert.deepEqual(['return_paper_required','return_slip_mismatch','return_slip_used','return_too_late'].map(x=>salesRefusal(x)),['ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.late']);
+  assert.deepEqual(['return_paper_required','return_slip_mismatch','return_slip_used','return_slip_no_used','return_too_late'].map(x=>salesRefusal(x)),['ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.paperTwice','ap.sale.no.late']);
   assert.equal(salesRefusal('return_more_than_sold'),'ap.sale.no.back');
   assert.equal(salesRefusal('cash_refund_not_enough_cash'),'ap.sale.no.till');
   assert.deepEqual(['cash_tender_bills_owed','cash_tender_advance_without_name','customer_advance_used_up','CUSTOMER_ADVANCE_OTHER_SITE_HELD','CUSTOMER_ADVANCE_OFF'].map(x=>salesRefusal(x)),['ap.sale.no.owes','ap.sale.no.named','ap.sale.no.advance','ap.sale.no.far','ap.sale.no.more']);

@@ -523,7 +523,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   const nameFor=id=>{
     const x=names.get(id);
     if (!x) return null;
-    if (x.kind==='DOCUMENT') return x.registered_at ? stamp(x.registered_at) : null;
+    if (x.kind==='DOCUMENT') return [x.paper_no ? t('ap.sale.slipNo')+' '+code(x.paper_no) : '',x.registered_at ? stamp(x.registered_at) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='ORDER') return [code(x.label),publicName(x.supplier_label)].filter(Boolean).join(' · ');
     if (x.kind==='SALE') return [code(x.label),publicName(x.site_label),publicName(x.customer_label),stamp(x.sold_at)].filter(Boolean).join(' · ');
     if (x.kind==='ACCOUNT' || x.kind==='BANK_ACCOUNT') return code(x.label);

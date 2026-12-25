@@ -1,4 +1,4 @@
-// What a business asks for a return: the customer's slip and a time limit (migrations 172 and 173 PLACEHOLDER; K-170 (3) and (5), H-21.34, H-20.3), receipt key b05_return_choices_postgres.
+// What a business asks for a return: the customer's slip and a time limit (migrations 172, 173 and 178 PLACEHOLDER; K-170 (3) and (5), K-181, H-21.34, H-20.3), receipt key b05_return_choices_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. The slip is opened and registered by C-301 and C-299, approvals by request_effect_approval
 // and cast_review. Time is moved by hand, inside this throwaway database only: the day a sale was made and the day somebody asked.
 //   RC-01  structure: the two choices and their defaults, the second line on both returns, the action of the slip, what stays private.
@@ -13,6 +13,9 @@
 //   RC-10  the choices: kept when not sent, taken back with false and null, replayed, refused when malformed or unchanged, for this business only.
 //   RC-11  the money of an allowed return is given back after the last day and without a paper of its own.
 //   RC-12  another tenant's slip is unknown here; without the live synthetic marker no slip is registered.
+//   RC-13  the number on the slip proves one return of a shop: a whole sale and some goods alike, in any writing; another shop has its own; another paper has none.
+//   RC-14  two sales at once with one number: one comes back, the other changes nothing; the database refuses it itself, whatever the writer has looked at.
+//   RC-15  the number is told to who approves, beside the paper, and stands with the return on the sale's page.
 // Usage: node tests/b05-return-choices-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
@@ -20,7 +23,7 @@ import {salesFixtures,withDetail,empty,iso,sleep,sha} from './b05-sales-fixtures
 
 const H=await harness('b05rc',['boss','mina','kash','nob','other']),database=process.argv[4];
 const {admin,P,S,key,as,nw,test,setup,finish}=H,F=salesFixtures(H,'b05rc'),AUTH='42501:authority held';
-const NEED='23514:return_paper_required',WRONG='23514:return_slip_mismatch',USED='23505:return_slip_used',LATE='23514:return_too_late',INVALID='23514:sales_settings_request_invalid',DOC='23514:sale_return_slip_invalid',NOGRANT=AUTH+' [NO_CURRENT_GRANT]';
+const NEED='23514:return_paper_required',WRONG='23514:return_slip_mismatch',USED='23505:return_slip_used',TWICE='23505:return_slip_no_used',LATE='23514:return_too_late',INVALID='23514:sales_settings_request_invalid',DOC='23514:sale_return_slip_invalid',NOGRANT=AUTH+' [NO_CURRENT_GRANT]';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'boss','mina','kash','nob'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({sale:await H.routePolicy(o.a,'CommitOrder'),cash:await H.routePolicy(o.a,'RecordCashTender'),whole:await H.routePolicy(o.a,'CancelOrder'),part:await H.routePolicy(o.a,'AcceptReturn'),out:await H.routePolicy(o.a,'RecordVerifiedRefund')})});
 const A=worlds.a,B=worlds.b,POL=worlds.extra.sale.policyVersionId,{sell,cancel,accept,tender,refund,askReturn,vote,approveReturn}=F;
 
@@ -183,5 +186,48 @@ await test('RC-12',async(o,ok)=>{
   const t=text(q),i=await open(t);
   await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');let h;try{h=await nw(()=>register(t,i));}finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}o.held=h.out;
   ok(h.out.startsWith('55000:HELD')&&empty(h.changed),'the marker is not live: no slip');o.again=await withDetail(()=>register(t,i));ok(o.again==='OK','and with it again, the slip');
+});
+
+await test('RC-13',async(o,ok)=>{
+  o.cols=(await admin`SELECT attrelid::regclass||':'||format_type(atttypid,atttypmod)||':'||attnotnull c FROM pg_attribute WHERE attname='paper_no' AND attrelid IN ('com.return_case'::regclass,'com.order_cancellation'::regclass) ORDER BY 1`).map(r=>r.c);
+  ok(o.cols.join()==='com.order_cancellation:text:false,com.return_case:text:false','both returns keep the number');
+  o.trg=(await admin`SELECT tgrelid::regclass||':'||tgenabled::text||':'||tgtype n FROM pg_trigger WHERE tgname='check_return_slip_no' ORDER BY 1`).map(r=>r.n);ok(o.trg.join()==='com.order_cancellation:O:7,com.return_case:O:7','before each row of both');
+  for(const f of ['api._return_slip_key(text)','api._return_slip_no(uuid,uuid)','api._return_slip_no_used(uuid,uuid,text)'])ok(F.isPrivate(await F.fn(f)),f+': private');
+  {const z=await F.fn('com.check_return_slip_no()');ok(!z.def&&!z.pub&&!z.app&&!z.reader,'the second line: no way in from outside');}
+  const x=no(ok),done=async(q,paper_no)=>{const w=await withSlip(q,{paper_no});await approveReturn('mina',A,w);return refusal(()=>go(w));};
+  const a=await bill(),b=await bill(),c=await bill(),pa=await some(a),pb=await some(b);ok(await done(pa,'R-77')==='OK','R-77 proves a return');
+  for(const [n,q,what] of [['R-77',pb,'another sale'],['r-77',pb,'small letters'],['Ｒ-77',pb,'full width'],['R-৭৭',pb,'Bangla digits'],['R-77',pa,'the same sale'],['R-77',whole(c),'a whole sale']]){const w=await withSlip(q,{paper_no:n});await x('R-77 again, '+what,TWICE,()=>askReturn('mina',A,w));}
+  for(const n of ['R-7','R-777','R/77'])ok(await done(await some(b),n)==='OK',n+' is another number');
+  ok(await done(whole(c),'W  1')==='OK','a whole sale with W 1');{const w=await withSlip(pb,{paper_no:'w 1'});await x('and w 1 for some goods',TWICE,()=>askReturn('mina',A,w));}
+  o.kept=(await admin`SELECT paper_no n FROM com.return_case WHERE order_id=${a} UNION ALL SELECT paper_no FROM com.order_cancellation WHERE order_id=${c}`).map(r=>r.n);ok(o.kept.join()==='R-77,W  1','kept as it is written on the paper');
+  await X.set({return_paper_required:false});const e=(await H.seedEvidence(A.T,A.R,A.vf,{key:'photo-'+uuid().slice(0,8),body:JSON.stringify({synthetic_photo:uuid(),paper_no:'R-77'})})).artifact,p={...await some(b),evidence_ids:[e]};await approveReturn('mina',A,p);ok(await refusal(()=>go(p))==='OK'&&(await admin`SELECT paper_no n FROM com.return_case WHERE evidence_id=${e}`)[0].n===null,'another paper has no number');
+  // the other shop has its own book of slips: one of its sales, moved there by hand
+  const far=await bill();await byHand(tx=>tx`UPDATE com.customer_order SET site_id=${S2.id} WHERE id=${far}`);o.far=(await admin`SELECT api._return_slip_no_used(${A.T}::uuid,${X.S.id}::uuid,'R-77') here, api._return_slip_no_used(${A.T}::uuid,${S2.id}::uuid,'R-77') there`)[0];
+  ok(o.far.here&&!o.far.there,'the other shop has not used it');
+});
+
+await test('RC-14',async(o,ok)=>{
+  const n='R-900',ws=[];for(const make of [some,whole]){const w=await withSlip(await make(await bill()),{paper_no:n});await approveReturn('mina',A,w);ws.push(w);}
+  const two=o.two=(await Promise.all(ws.map(w=>refusal(()=>go(w))))).sort();ok(two.join()===['OK',TWICE].sort().join(),'one number, two sales at once: one ('+two.join()+')');
+  const [{k}]=await admin`SELECT (SELECT count(*) FROM com.return_case WHERE paper_no=${n})::int+(SELECT count(*) FROM com.order_cancellation WHERE paper_no=${n})::int k`;ok(k===1,'one return has it');
+  const lost=ws[two[0]===TWICE&&await admin`SELECT 1 FROM com.return_case WHERE paper_no=${n}`.then(r=>r.length)?1:0],x=no(ok);await x('again',TWICE,()=>go(lost));
+  // whoever comes second waits: until the first is done the number is held, in its key and for this shop
+  const h=await withSlip(await some(await bill()),{paper_no:'R-৯০২'});await approveReturn('mina',A,h);
+  o.held=await as('mina',async tx=>{await tx`SELECT * FROM api.accept_return(${S('mina')},${A.T}::uuid,${tx.json(h)}::jsonb,${key('held')})`;
+    return (await tx`SELECT count(*)::int n FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND granted AND ((classid::bigint<<32)|objid::bigint)=hashtextextended(${'com.return_slip_no:'+A.T+':'+X.S.id+':r-902'},0)`)[0].n;});ok(o.held===1,'the number is held until the return is done');
+  // the writer's own look taken away: the row is refused all the same
+  const w=await withSlip(await some(await bill()),{paper_no:'R-901'});await approveReturn('mina',A,w);const v=await withSlip(whole(await bill()),{paper_no:'R-901'});await approveReturn('mina',A,v);ok(await refusal(()=>go(w))==='OK','R-901');
+  const [{d}]=await admin`SELECT pg_get_functiondef('api._return_paper_stands(uuid,uuid,uuid,text,jsonb)'::regprocedure) d`,line=d.split('\n').filter(l=>l.includes('return_slip_no_used'));ok(line.length===1,'one line looks at it');
+  await admin.unsafe(d.replace(line[0],''));try{await x('the database itself',TWICE,()=>go(v));}finally{await admin.unsafe(d);}
+});
+
+await test('RC-15',async(o,ok)=>{
+  const id=await bill(),q=await withSlip(await some(id),{paper_no:'R-৫৫'}),names=async ids=>(await admin`SELECT * FROM api._ui_names(${A.T}::uuid,${ids}::uuid[],false)`).map(r=>r.facts);
+  o.names=await names([q.evidence_ids[0]]);ok(o.names.length===1&&o.names[0].document_kind==='SALE_RETURN_SLIP'&&o.names[0].paper_no==='R-৫৫'&&!!o.names[0].registered_at,'who approves is told the number');
+  const e=await other();ok(!('paper_no' in (await names([e]))[0]),'another paper: nothing is said of a number');
+  const page=order=>as('mina',tx=>tx`SELECT api.ui_sale(${S('mina')},${A.T}::uuid,${X.S.scope}::uuid,${order}::uuid) r`).then(r=>r[0].r);
+  await approveReturn('mina',A,q);await go(q);o.page=(await page(id)).returns.map(r=>r.paper_no);ok(o.page.join()==='R-৫৫','the sale tells it with the return');
+  const w=await withSlip(whole(await bill()),{paper_no:'R-56'});await approveReturn('mina',A,w);await go(w);ok((await page(w.order_id)).cancellation.paper_no==='R-56','and with a whole sale taken back');
+  const bare=whole(await bill());await approveReturn('mina',A,bare);await go(bare);ok((await page(bare.order_id)).cancellation.paper_no===null,'no paper: no number');
 });
 await finish('b05_return_choices_postgres');

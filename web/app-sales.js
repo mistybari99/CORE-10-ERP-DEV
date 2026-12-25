@@ -29,6 +29,7 @@ const REFUSALS={
   approver:'cash_refund_same_person',
   taken:'order_already_cancelled open_item_taken_back cash_refund_already_given cash_refund_nothing_owed',
   paper:'return_paper_required return_slip_mismatch return_slip_used sale_return_slip_invalid',
+  paperTwice:'return_slip_no_used',
   late:'return_too_late',
   back:'return_more_than_sold order_partly_returned accept_return_review_mismatch',
   start:'effective_time_not_live effective_time_not_after_previous_version',
@@ -583,7 +584,7 @@ export function salesPage(ctx) {
   const goes=l=>t('ap.sale.goes.'+(l.disposition==='RESTOCK' ? 'RESTOCK' : 'DISCARD'));
   // What came back so far, each time with its reason.
   const partsBack=x=>el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.partTaken')}),x.returns.map(p=>el('div',{className:'ap-group'},
-    facts([['ap.sale.takenBackAt',stamp(p.returned_at)+' · '+t('ap.dhaka')],['ws.field.reason',p.reason]]),
+    facts([['ap.sale.takenBackAt',stamp(p.returned_at)+' · '+t('ap.dhaka')],['ws.field.reason',p.reason],['ap.sale.slipNo',code(p.paper_no)]]),
     el('ul',{className:'ap-rows'},p.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(l.item_label)}),
       el('small',{className:'ap-card-note',text:digits(l.qty)+' '+unitName(l.unit)+' · '+goes(l)})),el('strong',{text:money(l.net,x.currency)})))))));
   // Some of the goods come back. Another person allows exactly these goods first; when others came back in between, it has to be asked again.
@@ -651,7 +652,7 @@ export function salesPage(ctx) {
     const c=x.cancellation, book={drawers:c.drawers,settings:{cash_only_into_own_drawer:c.cash_only_from_own_drawer}}, tills=openTills(book);
     const may=state.scope && on('b04_record_verified_refund');
     state.book=book;
-    return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takenBack')}),facts([['ap.sale.takenBackAt',stamp(c.cancelled_at)+' · '+t('ap.dhaka')],['ws.field.reason',c.reason]]),
+    return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takenBack')}),facts([['ap.sale.takenBackAt',stamp(c.cancelled_at)+' · '+t('ap.dhaka')],['ws.field.reason',c.reason],['ap.sale.slipNo',code(c.paper_no)]]),
       ...!c.give_back.length ? [] : [el('strong',{text:t('ap.sale.giveBack')}),may && !tills.length ? noTill() : may ? tillField() : null,
         ...c.give_back.map(p=>el('div',{className:'ap-report-row'},el('div',{},el('strong',{text:money(p.amount,p.currency)}),el('small',{className:'ap-card-note',text:stamp(p.paid_at)})),
           may && tills.length ? submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:c.id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope)) : null))]);
