@@ -41,7 +41,7 @@
    "card": "B5-1",
    "title": "B5-1 recipe/BOM",
    "lane": "L5",
-   "state": "DESIGN",
+   "state": "BUILT",
    "actions": ["PublishRecipeBOM"],
    "functions": ["api.publish_recipe_bom"],
    "tables": {
@@ -98,9 +98,9 @@
    },
    "exit_gate_clauses": ["duplicate protection"],
    "needs_control": [
-    {"code": "ROUTING_REF_UNPINNED", "text": "The Center preview field list gives PublishRecipeBOM a required routing_ref, but the Master FK map has no recipe/BOM edge to mfg.routing_operation and routing belongs to the manufacturing pack (PM1). B5-1 keeps routing_ref a typed reference with no FK until the Center pins it."}
+    {"code": "ROUTING_REF_UNPINNED", "text": "Ruled in Center K-150 (3): routing_ref is stored in mfg.recipe_version.routing_ref without a foreign key and may be left out; routing itself stays with the manufacturing pack (PM1)."}
    ],
-   "note": "PublishRecipeBOM writes mfg.recipe_version and mfg.bom; FE-095 lets a configuration source member name a recipe version."
+   "note": "PublishRecipeBOM writes mfg.recipe_version and mfg.bom; FE-095 lets a configuration source member name a recipe version. Center K-150 (1) adds the table mfg.bom_line (one input each; not in the Master, so it is recorded here and not in tables). Built by migration 142 (provisional number); its suite carries the integrity cases and names in B5-1-RB-14 what r1 leaves out: no producer of the capability pack.production exists yet, so outside the suite's own database can_manufacture and every recipe stay HELD."
   },
   {
    "card": "B5-2",
