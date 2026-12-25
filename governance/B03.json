@@ -20373,6 +20373,16 @@
         "required_by": "migrations/140_b04_eng_count.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-152, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; a count names its stock sheet (inv.count_session.evidence_id), so the pin moves 0/1437 -> 0/1438, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-063",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "e9c12f35a3c1ff61454077bcc494bf9253444cea5333c1f805cd060e3c9644fa",
+        "sha256_after": "99412e5fb9e147219d02b11ba28ee98bc0c36005a56e36214a6a0c9deff43a93",
+        "required_by": "migrations/140_b04_eng_count.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), K-152 (3) to (8), ruled 2026-12-25, synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 140 promotes RecordCount and ApproveCountAdjustment, so their rows join the earlier ones. No case id changes."
       }
     ]
   },
