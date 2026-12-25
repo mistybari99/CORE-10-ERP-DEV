@@ -100,6 +100,11 @@ await test('EN-04',async(o,ok)=>{
   o.serves={role:await serves(A,ROLE),reverse:await serves(A,'ReverseStockMovement'),bank_without_command:await serves(A,BANK),entity:await serves(A,ROLE,undefined,EA.L),money:await serves(A,ROLE,{amount:'1',currency:'XTS',effect_digest:'a'.repeat(64)}),
     other_family:await serves(A,ROLE,{family_key:'APPROVAL'}),no_family:await serves(A,ROLE,{}),setting:await serves(B,ROLE),other_root:await serves(A,ROLE,undefined,C.R)};
   ok(o.serves.role===true&&Object.entries(o.serves).filter(([k])=>k!=='role').every(([,v])=>v===false),'a change of an account role, as an ordinary request, at this workspace\'s root, and nothing else: '+JSON.stringify(o.serves));
+  // also when somebody registered the action below the root, where it then has a kind
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+    await tx`INSERT INTO pol.action_subject_kind SELECT (jsonb_populate_record(k,jsonb_build_object('id',${uuid()}::text,'tenant_id',${A.T}::text,'scope_id',${EA.L}::text,'action_key',${ROLE}::text,'subject_kind','NONMONETARY'))).* FROM pol.action_subject_kind k LIMIT 1`;
+    o.registered_below=one(await tx`SELECT pol.action_kind_in_force(${A.T}::uuid,${EA.L}::uuid,${ROLE}) k, pol.default_route_serves(${A.T}::uuid,${EA.L}::uuid,${ROLE},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) v`);throw new Error('back');}).catch(e=>{if(e.message!=='back')throw e;});
+  ok(o.registered_below.k==='NONMONETARY'&&o.registered_below.v===false,'nor below the root when the action is registered there');
   for(const a of ['ReverseStockMovement','SetBusinessItemProfile'])await A.grant('acct',a);
   o.typed=[];for(const a of ['ReverseStockMovement','SetBusinessItemProfile'])o.typed.push(await refusal(()=>ask('acct',A,{x:1},{action:a})));ok(o.typed.every(x=>x===ROUTE),'other requests without money still need a setting');
   o.below=await refusal(()=>ask('acct',A,change(a3,2),{scope:EA.L}));ok(o.below!=='OK','below the root there is no default');
