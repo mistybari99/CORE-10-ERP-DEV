@@ -17,6 +17,8 @@
 --   * max_discount_percent: 0. The largest discount a counter sale may give on the list value of a line, 0 to 100, two decimals.
 --   * customer_credit_allowed: false. true: a named customer may leave with the bill open. A walk-in customer never may.
 --   * walk_in_unpaid_stops_next_sale: true. A drawer with an unpaid walk-in sale starts no other sale. false: it does, and the bill stays open.
+--   * cash_only_into_own_drawer: true. Cash from a customer is recorded only by the person who holds that drawer. false: also by another person
+--     allowed to at that site.
 --   * sell_from: the location of a site its counter sells from; the member replaces the whole list. A site that is not listed sells from its only
 --     location; with several locations its sale is HELD until this says which one.
 -- What is never a setting (H-20.3): balanced and single posting, no sale below zero stock without the item's own setting, append-only history.
@@ -50,6 +52,7 @@ CREATE TABLE com.sales_setting (
     max_discount_percent numeric(5,2) NOT NULL CONSTRAINT sales_setting_discount_range CHECK (max_discount_percent BETWEEN 0 AND 100),
     customer_credit_allowed boolean NOT NULL,
     walk_in_unpaid_stops_next_sale boolean NOT NULL,
+    cash_only_into_own_drawer boolean NOT NULL,
     predecessor_id uuid,
     command_receipt_id uuid NOT NULL,
     synthetic_marker_id uuid NOT NULL REFERENCES foundation.synthetic_isolation_marker(id) ON DELETE RESTRICT,
@@ -147,7 +150,7 @@ END $$;
 
 -- ---------------------------------------------------------------- 3. SetSalesSettings
 -- Request: business_id, expected_revision (0 for the first); walk_in_customer_id (required in the first); optional price_needs_second_person,
---   max_discount_percent (text), customer_credit_allowed, walk_in_unpaid_stops_next_sale, sell_from [{site_id, location_id}].
+--   max_discount_percent (text), customer_credit_allowed, walk_in_unpaid_stops_next_sale, cash_only_into_own_drawer, sell_from [{site_id, location_id}].
 -- Result: setting_id, revision, command_receipt_id, audit_seq, replayed.
 -- Refusals after authority: 23514 sales_settings_request_invalid (DETAIL the member), 55000 SYNTHETIC_MARKER_REQUIRED, 23514 sales_settings_revision_conflict,
 --   23514 sales_settings_walk_in_required, 23503 walk_in_customer_unknown, 23514 walk_in_customer_not_a_customer, 23514 walk_in_customer_of_another_business,
@@ -173,10 +176,10 @@ BEGIN
     PERFORM sas.resource_admission('SetSalesSettings');
     -- fields, the first wrong member is named
     SELECT x INTO bad FROM jsonb_object_keys(q) x WHERE x NOT IN ('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent',
-        'customer_credit_allowed','walk_in_unpaid_stops_next_sale','sell_from') ORDER BY x LIMIT 1;
+        'customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sell_from') ORDER BY x LIMIT 1;
     IF bad IS NULL AND NOT (jsonb_typeof(q->'expected_revision') IS NOT DISTINCT FROM 'number' AND (q->>'expected_revision') COLLATE "C" ~ '^(0|[1-9][0-9]{0,17})$') THEN bad := 'expected_revision'; END IF;
     IF bad IS NULL AND q ? 'walk_in_customer_id' AND NOT ops._s4_uuid(q->'walk_in_customer_id') THEN bad := 'walk_in_customer_id'; END IF;
-    FOREACH k IN ARRAY ARRAY['price_needs_second_person','customer_credit_allowed','walk_in_unpaid_stops_next_sale'] LOOP
+    FOREACH k IN ARRAY ARRAY['price_needs_second_person','customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer'] LOOP
         IF bad IS NULL AND q ? k AND jsonb_typeof(q->k) <> 'boolean' THEN bad := k; END IF;
     END LOOP;
     IF bad IS NULL AND q ? 'max_discount_percent' AND NOT (jsonb_typeof(q->'max_discount_percent') = 'string'
@@ -217,6 +220,7 @@ BEGIN
     nxt.max_discount_percent := coalesce((q->>'max_discount_percent')::numeric, prev.max_discount_percent, 0);
     nxt.customer_credit_allowed := coalesce((q->>'customer_credit_allowed')::boolean, prev.customer_credit_allowed, false);
     nxt.walk_in_unpaid_stops_next_sale := coalesce((q->>'walk_in_unpaid_stops_next_sale')::boolean, prev.walk_in_unpaid_stops_next_sale, true);
+    nxt.cash_only_into_own_drawer := coalesce((q->>'cash_only_into_own_drawer')::boolean, prev.cash_only_into_own_drawer, true);
     IF nxt.walk_in_customer_id IS NULL THEN RAISE EXCEPTION 'sales_settings_walk_in_required' USING ERRCODE='23514'; END IF;
     -- the party is judged when it is named, not when another setting changes
     IF nxt.walk_in_customer_id IS DISTINCT FROM prev.walk_in_customer_id THEN
@@ -237,8 +241,8 @@ BEGIN
         SELECT coalesce(jsonb_agg(jsonb_build_object('site_id', z.site_id, 'location_id', z.location_id)), '[]') INTO places
           FROM com.sales_setting_site z WHERE z.tenant_id=p_tenant AND z.sales_setting_id=prev.id;
     END IF;
-    IF prev.id IS NOT NULL AND (nxt.walk_in_customer_id, nxt.price_needs_second_person, nxt.max_discount_percent, nxt.customer_credit_allowed, nxt.walk_in_unpaid_stops_next_sale)
-         = (prev.walk_in_customer_id, prev.price_needs_second_person, prev.max_discount_percent, prev.customer_credit_allowed, prev.walk_in_unpaid_stops_next_sale)
+    IF prev.id IS NOT NULL AND (nxt.walk_in_customer_id, nxt.price_needs_second_person, nxt.max_discount_percent, nxt.customer_credit_allowed, nxt.walk_in_unpaid_stops_next_sale, nxt.cash_only_into_own_drawer)
+         = (prev.walk_in_customer_id, prev.price_needs_second_person, prev.max_discount_percent, prev.customer_credit_allowed, prev.walk_in_unpaid_stops_next_sale, prev.cash_only_into_own_drawer)
        AND (SELECT coalesce(array_agg((e->>'site_id')||(e->>'location_id') ORDER BY 1), '{}') FROM jsonb_array_elements(places) e)
          = (SELECT coalesce(array_agg(z.site_id::text||z.location_id::text ORDER BY 1), '{}') FROM com.sales_setting_site z WHERE z.tenant_id=p_tenant AND z.sales_setting_id=prev.id) THEN
         RAISE EXCEPTION 'sales_settings_unchanged' USING ERRCODE='23514'; END IF;
@@ -250,9 +254,9 @@ BEGIN
       VALUES (rcp,p_tenant,1,at,at,occ,'SetSalesSettings',p_idempotency_key,h,'RECORDED',w.actor_id,sc,'l2-sales-settings.synthetic.r1',
         gen_random_uuid(),api._payload_hash(res),res,'[]','{}');
     INSERT INTO com.sales_setting (id,tenant_id,version,created_at,updated_at,business_id,revision,walk_in_customer_id,price_needs_second_person,max_discount_percent,
-        customer_credit_allowed,walk_in_unpaid_stops_next_sale,predecessor_id,command_receipt_id,synthetic_marker_id)
+        customer_credit_allowed,walk_in_unpaid_stops_next_sale,cash_only_into_own_drawer,predecessor_id,command_receipt_id,synthetic_marker_id)
       VALUES (sid,p_tenant,1,at,at,biz,exp+1,nxt.walk_in_customer_id,nxt.price_needs_second_person,nxt.max_discount_percent,
-        nxt.customer_credit_allowed,nxt.walk_in_unpaid_stops_next_sale,prev.id,rcp,mk);
+        nxt.customer_credit_allowed,nxt.walk_in_unpaid_stops_next_sale,nxt.cash_only_into_own_drawer,prev.id,rcp,mk);
     INSERT INTO com.sales_setting_site (id,tenant_id,sales_setting_id,site_id,location_id)
       SELECT gen_random_uuid(), p_tenant, sid, (e->>'site_id')::uuid, (e->>'location_id')::uuid FROM jsonb_array_elements(places) e;
     s := api._append_audit(p_tenant, sc, w.actor_id, occ, 'SetSalesSettings', 'com.sales_setting', sid, h);
@@ -265,7 +269,7 @@ END $$;
 -- location (chosen false), or neither (location_id null, locations > 1): there a sale is HELD.
 CREATE FUNCTION api.sales_settings(p_subject text, p_tenant uuid, p_business uuid)
 RETURNS TABLE (setting_id uuid, revision bigint, changed_at timestamptz, walk_in_customer_id uuid, walk_in_customer_name text, price_needs_second_person boolean,
-               max_discount_percent text, customer_credit_allowed boolean, walk_in_unpaid_stops_next_sale boolean, sell_from jsonb)
+               max_discount_percent text, customer_credit_allowed boolean, walk_in_unpaid_stops_next_sale boolean, cash_only_into_own_drawer boolean, sell_from jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); cur com.sales_setting;
@@ -278,7 +282,7 @@ BEGIN
     SELECT x.* INTO cur FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=p_business ORDER BY x.revision DESC LIMIT 1;
     RETURN QUERY SELECT cur.id, coalesce(cur.revision, 0), cur.created_at, cur.walk_in_customer_id,
         (SELECT p.name FROM mdm.party p WHERE p.tenant_id=p_tenant AND p.id=cur.walk_in_customer_id), coalesce(cur.price_needs_second_person, false),
-        trim_scale(coalesce(cur.max_discount_percent, 0))::text, coalesce(cur.customer_credit_allowed, false), coalesce(cur.walk_in_unpaid_stops_next_sale, true),
+        trim_scale(coalesce(cur.max_discount_percent, 0))::text, coalesce(cur.customer_credit_allowed, false), coalesce(cur.walk_in_unpaid_stops_next_sale, true), coalesce(cur.cash_only_into_own_drawer, true),
         (SELECT coalesce(jsonb_agg(jsonb_build_object('site_id', st.id, 'site_name', st.name, 'location_id', coalesce(z.location_id, lone.id), 'chosen', z.id IS NOT NULL, 'locations', lone.n)
                                    ORDER BY st.name, st.id), '[]')
            FROM org.site st

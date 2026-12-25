@@ -52,14 +52,14 @@ const C1=await F.party('boss',A),C2=await F.party('boss',A),CX=await F.party('bo
 
 await test('SS-03',async(o,ok)=>{
   const r=o.read=await read('boss',A,BA.id);
-  ok(r.setting_id===null&&r.revision==='0'&&r.walk_in_customer_id===null&&r.price_needs_second_person===false&&r.max_discount_percent==='0'&&r.customer_credit_allowed===false&&r.walk_in_unpaid_stops_next_sale===true,'revision 0 and the defaults');
+  ok(r.setting_id===null&&r.revision==='0'&&r.walk_in_customer_id===null&&r.price_needs_second_person===false&&r.max_discount_percent==='0'&&r.customer_credit_allowed===false&&r.walk_in_unpaid_stops_next_sale===true&&r.cash_only_into_own_drawer===true,'revision 0 and the defaults');
   const x=await refusal(()=>F.inside(A.T,tx=>tx`SELECT api._sales_setting_at_work(${A.T}::uuid,${BA.id}::uuid)`));o.sale=x;ok(x===MISSING,'a sale finds no settings: HELD by name');
 });
 
 let V1;
 await test('SS-04',async(o,ok)=>{
   const x=await nw(async()=>{V1=await set('boss',A,Q(BA,C1));});o.out=x.out;ok(x.out==='OK'&&effect(x.changed)===ONE,'one revision, one receipt, one occurrence, one audit row');
-  const r=await read('boss',A,BA.id);ok(r.setting_id===V1.setting_id&&r.revision==='1'&&r.walk_in_customer_id===C1&&r.walk_in_customer_name==='Synthetic walk-in customer'&&r.max_discount_percent==='0'&&!r.price_needs_second_person&&!r.customer_credit_allowed&&r.walk_in_unpaid_stops_next_sale,'the defaults');
+  const r=await read('boss',A,BA.id);ok(r.setting_id===V1.setting_id&&r.revision==='1'&&r.walk_in_customer_id===C1&&r.walk_in_customer_name==='Synthetic walk-in customer'&&r.max_discount_percent==='0'&&!r.price_needs_second_person&&!r.customer_credit_allowed&&r.walk_in_unpaid_stops_next_sale&&r.cash_only_into_own_drawer,'the defaults');
   const [c]=await admin`SELECT c.action_key a, c.state s, c.scope_id=${BA.scope} sc, c.actor_id p, c.effect_refs::text e, x.origin_id oi FROM ops.command_receipt c JOIN ops.occurrence x ON x.id=c.occurrence_id WHERE c.id=${V1.command_receipt_id}`;
   ok(c.a==='SetSalesSettings'&&c.s==='RECORDED'&&c.sc&&c.p===P.boss&&c.e==='[]'&&c.oi===V1.setting_id&&V1.revision==='1'&&V1.replayed===false,'the receipt is at the scope of the business');
   const au=await admin`SELECT seq::text s FROM aud.audit_record WHERE subject_id=${V1.setting_id}`;ok(au.length===1&&au[0].s===String(V1.audit_seq),'one audit row');
@@ -67,12 +67,12 @@ await test('SS-04',async(o,ok)=>{
 });
 
 await test('SS-05',async(o,ok)=>{
-  await set('boss',A,Q(BA,null,1,{price_needs_second_person:true,max_discount_percent:'12.5',customer_credit_allowed:true,walk_in_unpaid_stops_next_sale:false,sell_from:[{site_id:S2.id,location_id:L2b}]}));
-  let r=await read('boss',A,BA.id);ok(r.revision==='2'&&r.walk_in_customer_id===C1&&r.price_needs_second_person&&r.max_discount_percent==='12.5'&&r.customer_credit_allowed&&!r.walk_in_unpaid_stops_next_sale,'every option the other way, the customer kept');
+  await set('boss',A,Q(BA,null,1,{price_needs_second_person:true,max_discount_percent:'12.5',customer_credit_allowed:true,walk_in_unpaid_stops_next_sale:false,cash_only_into_own_drawer:false,sell_from:[{site_id:S2.id,location_id:L2b}]}));
+  let r=await read('boss',A,BA.id);ok(r.revision==='2'&&r.walk_in_customer_id===C1&&r.price_needs_second_person&&r.max_discount_percent==='12.5'&&r.customer_credit_allowed&&!r.walk_in_unpaid_stops_next_sale&&!r.cash_only_into_own_drawer,'every option the other way, the customer kept');
   await set('boss2',A,Q(BA,null,2,{max_discount_percent:'100.00'}));r=o.read=await read('boss',A,BA.id);
-  ok(r.revision==='3'&&r.max_discount_percent==='100'&&r.price_needs_second_person&&r.customer_credit_allowed&&!r.walk_in_unpaid_stops_next_sale&&r.sell_from.find(x=>x.site_id===S2.id).location_id===L2b,'one member changed, the rest and the places kept');
-  await set('boss',A,Q(BA,C2,3,{sell_from:[],price_needs_second_person:false,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true}));r=await read('boss',A,BA.id);
-  ok(r.revision==='4'&&r.walk_in_customer_id===C2&&!r.price_needs_second_person&&r.max_discount_percent==='0'&&!r.customer_credit_allowed&&r.walk_in_unpaid_stops_next_sale&&r.sell_from.every(x=>!x.chosen),'and back again; an empty list clears the places');
+  ok(r.revision==='3'&&r.max_discount_percent==='100'&&r.price_needs_second_person&&r.customer_credit_allowed&&!r.walk_in_unpaid_stops_next_sale&&!r.cash_only_into_own_drawer&&r.sell_from.find(x=>x.site_id===S2.id).location_id===L2b,'one member changed, the rest and the places kept');
+  await set('boss',A,Q(BA,C2,3,{sell_from:[],price_needs_second_person:false,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true,cash_only_into_own_drawer:true}));r=await read('boss',A,BA.id);
+  ok(r.revision==='4'&&r.walk_in_customer_id===C2&&!r.price_needs_second_person&&r.max_discount_percent==='0'&&!r.customer_credit_allowed&&r.walk_in_unpaid_stops_next_sale&&r.cash_only_into_own_drawer&&r.sell_from.every(x=>!x.chosen),'and back again; an empty list clears the places');
   const h=await admin`SELECT count(*)::int n, count(predecessor_id)::int p FROM com.sales_setting WHERE business_id=${BA.id}`;ok(h[0].n===4&&h[0].p===3,'four revisions, a chain');
 });
 
@@ -104,7 +104,7 @@ await test('SS-08',async(o,ok)=>{
   for(const [k,[q,want]] of Object.entries(cases)){const x=await nw(()=>set('boss',A,q));o[k]=x.out;ok(x.out===want&&effect(x.changed)===NONE,k+': '+want);}
   const fresh=await F.business(A,EA.E);await F.grantAt(A,'boss','SetSalesSettings',fresh.scope);const x=await nw(()=>set('boss',A,Q(fresh,null)));o.first=x.out;ok(x.out==='23514:sales_settings_walk_in_required'&&effect(x.changed)===NONE,'the first revision names the customer');
   o.shape={};const bad=[['note',{note:'x'}],['expected_revision',{expected_revision:'1'}],['expected_revision',{expected_revision:-1}],['expected_revision',{expected_revision:1.5}],['walk_in_customer_id',{walk_in_customer_id:'me'}],['walk_in_customer_id',{walk_in_customer_id:null}],
-    ['price_needs_second_person',{price_needs_second_person:'yes'}],['customer_credit_allowed',{customer_credit_allowed:1}],['walk_in_unpaid_stops_next_sale',{walk_in_unpaid_stops_next_sale:null}],['max_discount_percent',{max_discount_percent:5}],['max_discount_percent',{max_discount_percent:'100.01'}],
+    ['price_needs_second_person',{price_needs_second_person:'yes'}],['customer_credit_allowed',{customer_credit_allowed:1}],['walk_in_unpaid_stops_next_sale',{walk_in_unpaid_stops_next_sale:null}],['cash_only_into_own_drawer',{cash_only_into_own_drawer:'no'}],['max_discount_percent',{max_discount_percent:5}],['max_discount_percent',{max_discount_percent:'100.01'}],
     ['max_discount_percent',{max_discount_percent:'-1'}],['max_discount_percent',{max_discount_percent:'1.234'}],['max_discount_percent',{max_discount_percent:'05'}],['sell_from',{sell_from:{}}],['sell_from',{sell_from:['x']}],['sell_from',{sell_from:[{site_id:S1.id}]}],
     ['sell_from',{sell_from:[{site_id:S1.id,location_id:L1,x:1}]}],['sell_from',{sell_from:[{site_id:S1.id,location_id:L1},{site_id:S1.id,location_id:L1}]}]];
   let n=0;for(const [k,over] of bad){const d=await withDetail(()=>set('boss',A,{...g,...over}));o.shape[k+(++n)]=d;ok(d===INVALID+' ['+k+']',JSON.stringify(over)+': names '+k);}
@@ -140,7 +140,7 @@ await test('SS-11',async(o,ok)=>{
 await test('SS-12',async(o,ok)=>{
   await set('other',B,Q(BB,CB));const r=await read('other',B,BB.id);ok(r.revision==='1'&&r.walk_in_customer_id===CB,'the other tenant has its own');
   const seen=await F.inside(B.T,tx=>tx`SELECT count(*)::int n FROM com.sales_setting`);ok(seen[0].n===1,'and sees only its own');
-  const copy=tx=>tx`INSERT INTO com.sales_setting SELECT ${uuid()}::uuid,tenant_id,version,created_at,updated_at,business_id,revision+100,walk_in_customer_id,price_needs_second_person,max_discount_percent,customer_credit_allowed,walk_in_unpaid_stops_next_sale,id,command_receipt_id,synthetic_marker_id FROM com.sales_setting WHERE id=${V1.setting_id}`;
+  const copy=tx=>tx`INSERT INTO com.sales_setting SELECT ${uuid()}::uuid,tenant_id,version,created_at,updated_at,business_id,revision+100,walk_in_customer_id,price_needs_second_person,max_discount_percent,customer_credit_allowed,walk_in_unpaid_stops_next_sale,cash_only_into_own_drawer,id,command_receipt_id,synthetic_marker_id FROM com.sales_setting WHERE id=${V1.setting_id}`;
   o.direct=await refusal(()=>admin.begin(copy));ok(o.direct.startsWith('55000:HELD: com.sales_setting is produced only by its B05 command'),'the database owner\'s own insert is refused');
   for(const t of ['com.sales_setting','com.sales_setting_site'])for(const s of [`UPDATE ${t} SET id=id`,`DELETE FROM ${t}`,`TRUNCATE ${t} CASCADE`]){const x=await refusal(()=>admin.begin(tx=>tx.unsafe(s)));o[s]=x;ok(x!=='OK',s+': refused');}
   o.app=await refusal(()=>H.w`SELECT count(*) FROM com.sales_setting`);ok(o.app.startsWith('42501'),'the application reads no table');

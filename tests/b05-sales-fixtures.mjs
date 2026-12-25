@@ -67,6 +67,40 @@ export function salesFixtures(H,tag){
   // ---- the commands of the lane
   const command=fn=>(who,X,q,ik=key(fn.slice(0,6)),conn=w)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),X.T,tx.json(q),ik]).then(one),conn);
   const settings=command('set_sales_settings'),prepare=command('prepare_price_list'),approve=command('approve_price');
+  const sell=command('commit_order'),tender=command('record_cash_tender');
+  const timezone=async(X,who,Bz,tz='Asia/Dhaka')=>{const O=uuid(),d=await decideFor(admin,X,P)(who,'CreateSite');await admin.begin(async tx=>{
+    await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${O},${X.T},1,now(),now(),'org.locale_policy',${O},${'0'.repeat(64)},${P[who]},now(),now(),'RECORDED')`;
+    await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,language_profile_key,language_resource_manifest_digest,
+        terminology_bundle_digest,fallback_profile_keys,change_mode,prior_id,actor_id,authority_decision_id)
+      SELECT ${uuid()},${X.T},${O},1,now(),'EFFECTIVE',${Bz.scope},${Bz.id},${Bz.E},p.formatter,${tz},'XTS','XX',${FROM},NULL,p.profile_key,p.manifest_digest,p.terminology_bundle_digest,p.fallback_profile_keys,
+        'BOOTSTRAP',NULL,${P[who]},${d} FROM org.language_profile p ORDER BY p.profile_key LIMIT 1`;});};
+  const lot=(X,item_id,code,expiry=null)=>inside(X.T,async tx=>{const id=uuid();await tx`INSERT INTO inv.stock_lot (id,tenant_id,version,created_at,updated_at,item_id,lot_code,expiry_date,state) VALUES (${id},${X.T},1,now(),now(),${item_id},${code},${expiry},'ACTIVE')`;return id;});
+  const occurrence=async(X,ns='pay.cash_shift')=>{const id=uuid();await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${id},${X.T},1,now(),now(),${ns},${id},${'0'.repeat(64)},${P.maker},now(),now(),'RECORDED')`;return id;};
+  const proofs=new Map();   // one synthetic counting sheet per tenant stands under every shift event
+  const proof=async X=>{if(!proofs.has(X.T))proofs.set(X.T,(await H.seedEvidence(X.T,X.R,X.vf,{key:'sheet-'+uuid().slice(0,8),body:JSON.stringify({synthetic_cash_count:uuid()})})).artifact);return proofs.get(X.T);};
+  // the private shift engine (133); its public command belongs to C10-PURCHASE
+  const shiftAct=async(X,s,who,action,{by=who,amount='0',basis={}}={})=>(await admin`SELECT api._record_cash_shift_action(${X.T}::uuid,${await occurrence(X)}::uuid,${P[by]}::uuid,${admin.json({site_id:s.id,custodian_id:P[who],action,actual_at:iso(-1),
+    ...(['OPEN','CLOSE'].includes(action)?{counted_amount:amount}:{}),currency:'XTS',evidence_id:await proof(X)})}::jsonb,${admin.json(basis)}::jsonb) r`)[0].r;
+  const openShift=(X,s,who,cash,amount='100')=>shiftAct(X,s,who,'OPEN',{amount,basis:{cash_ledger_account_id:cash}}).then(r=>r.cash_shift_id);
+  const position=(X,id)=>inside(X.T,tx=>tx`SELECT api._cash_shift_position(${X.T}::uuid,${id}::uuid) r`).then(r=>r[0].r);
+  const owed=(X,item)=>inside(X.T,tx=>tx`SELECT trim_scale(api._order_unpaid(${X.T}::uuid,${item}::uuid))::text r`).then(r=>r[0].r);
+  const balance=async(acct,s=null)=>(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${acct} AND (${s}::uuid IS NULL OR site_id=${s})`)[0].b;
+  const onHand=async(it,loc)=>(await admin`SELECT trim_scale(coalesce(sum(CASE WHEN m.to_account_id=a.id THEN m.qty ELSE -m.qty END),0))::text q FROM inv.stock_account a JOIN inv.movement m ON a.id IN (m.to_account_id,m.from_account_id) WHERE a.item_id=${it} AND a.location_id=${loc}`)[0].q;
+  // one business that can sell: accounts and roles, one shop with one shelf, goods on it, a walk-in customer, a price list in force
+  const shop=async(X,{boss,owner,policy,name='Synthetic sweets',entity:E0,code='10',tz='Asia/Dhaka'})=>{const E=E0??await entity(X);if(!E0){await period(X,E,[-1,0,1]);await grantAt(X,boss,'SetAccountRole',E.L);}
+    const Bz=await business(X,E.E,name),s=await site(X,owner,Bz),loc=await location(X,owner,s);if(tz)await timezone(X,owner,Bz,tz);
+    for(const a of ['SetSalesSettings','PreparePriceList','ApprovePrice','SetBusinessItemProfile'])await grantAt(X,boss,a,Bz.scope);
+    const a={};for(const [k,c,kind] of [['CASH','00','ASSET'],['INVENTORY','10','ASSET'],['CUSTOMER_RECEIVABLE','20','ASSET'],['EQUITY','30','EQUITY'],['SALES_REVENUE','40','INCOME'],['SALES_DISCOUNT','45','EXPENSE'],['COST_OF_GOODS','50','EXPENSE'],['CASH2','01','ASSET']])a[k]=await account(X,E,code+c,kind);
+    for(const k of ['COST_OF_GOODS','CUSTOMER_RECEIVABLE','SALES_REVENUE','SALES_DISCOUNT'])await role(boss,X,E,k,a[k],{business_id:Bz.id,effective_from:iso(300)});await sleep(400);   // a role of one business never starts in the past
+    const walkIn=await party(boss,X);await settings(boss,X,{business_id:Bz.id,expected_revision:0,walk_in_customer_id:walkIn});
+    const x={E,B:Bz,S:s,L:loc,a,walkIn,policy,m:X.method??=await method(X),rev:0,price:null};
+    x.stock=(it,uom,qty,value,over={})=>stockIn(X,{E,B:Bz,loc,inv:a.INVENTORY,eq:a.EQUITY,uom,policy,method:x.m,item:it,qty,value,...over});
+    x.publish=async(ls,over={})=>{const d=await prepare(boss,X,{scope_id:Bz.scope,expected_revision:x.rev,lines:ls.map(([item_id,uom_id,unit_price])=>({item_id,uom_id,unit_price}))});
+      await approve(boss,X,{scope_id:Bz.scope,price_rule_id:d.price_rule_id,proof_id:d.proof_id,effective_from:iso(x.rev?150:-1000),...over});x.rev++;x.price=d.price_rule_id;await sleep(200);return d.price_rule_id;};
+    x.set=(over,who=boss)=>admin`SELECT max(revision)::int n FROM com.sales_setting WHERE business_id=${Bz.id}`.then(([{n}])=>settings(who,X,{business_id:Bz.id,expected_revision:n,...over}));
+    x.order=(shift,ls,over={})=>({customer_id:x.walkIn,price_version_id:x.price,cash_shift_id:shift,currency:'XTS',channel:'COUNTER',delivery_method:'HAND_OVER',
+      order_lines:ls.map(([item_id,uom_id,qty,requested_price],i)=>({line_key:'l'+(i+1),item_id,uom_id,qty:String(qty),...(requested_price===undefined?{}:{requested_price})})),...over});
+    return x;};
   // ---- structure checks used by every suite
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
       has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
@@ -83,5 +117,5 @@ export function salesFixtures(H,tag){
   const k1=async a=>one(await admin`SELECT g.subject_kind sk, g.handler h, g.state s, g.first_owner_default f, (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5
     FROM iam.grantable_action g WHERE g.action_key=${a}`);
   const inside=(T,f)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return f(tx);});
-  return {session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
+  return {session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,sell,tender,timezone,lot,occurrence,proof,shiftAct,openShift,position,owed,balance,onHand,shop,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
 }
