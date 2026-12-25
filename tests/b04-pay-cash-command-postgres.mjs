@@ -1,12 +1,11 @@
 // Card W4 #180 (lane L2, C10-PURCHASE): the public commands of a cashier's drawer (migration 145): C-201 ManageCashShift r1, C-052 RecordCashHandover r1, the count
 // sheet on C/301 and C/299, the account role CASH_ON_HAND. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
-// The private engine behind them has its own suite (tests/b04-pay-cash-shift-postgres.mjs); the world is that of tests/b04-pur-flow.mjs.
+// The private engine behind them has its own suite (tests/b04-pay-cash-shift-postgres.mjs); the world is that of tests/lib-b04.mjs.
 //   PCC-01 structure   PCC-02 no live marker   PCC-03 the cash account   PCC-04 the count sheet   PCC-05 one day at one drawer   PCC-06 one key
 //   PCC-07 authority   PCC-08 opening, hold and release   PCC-09 handovers   PCC-10 the second person of a difference   PCC-11 its refusals
 //   PCC-12 at the same time   PCC-13 the books at the end   PCC-14 NOT_RUN
 // Usage: node tests/b04-pay-cash-command-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS} from './lib-b04.mjs';
-import {purchaseWorld,iso,sleep,sha} from './b04-pur-flow.mjs';
+import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sleep,sha} from './lib-b04.mjs';
 
 const H=await harness('b04pcc',['karim','rahim','salma','boss','setter','buyer','shop','nob','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
