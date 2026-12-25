@@ -35,12 +35,12 @@ export const APP_PLACEMENTS = Object.freeze([
     commit_order: 'ap.design.CommitOrder ap.sale.customer ws.field.qty ap.sale.lower ap.sale.cash ap.sale.credit ap.itemFlow.goods ap.sale.drawer ap.desk.total ap.read.sales_counter'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B31', {
     sale: 'ap.read.sale ap.sale.voucher ap.sale.got ap.desk.open',
-    open_return_slip: 'ap.read.open_return_slip ap.read.sale ap.sale.paperNo ws.field.reason ap.sale.takeBack ap.sale.partBack',
-    register_return_slip: 'ap.read.register_return_slip ap.read.sale ap.sale.paperNo ws.field.reason ap.sale.takeBack ap.sale.partBack',
+    open_return_slip: 'ap.read.open_return_slip ap.read.sale ap.sale.paperNo ws.field.reason ap.sale.takeBack ap.sale.partBack ap.sale.comesBack ap.sale.partHint',
+    register_return_slip: 'ap.read.register_return_slip ap.read.sale ap.sale.paperNo ws.field.reason ap.sale.takeBack ap.sale.partBack ap.sale.comesBack ap.sale.partHint',
     request_sale_return_approval: 'ap.read.request_sale_return_approval ap.read.sale ap.sale.takeBack ap.sale.takeBackWhy ws.field.reason ap.desk.ask',
     cancel_order: 'ap.read.cancel_order ap.read.sale ws.field.reason ap.sale.takeBack ap.desk.waiting ap.desk.checkApproval ap.sale.takenBack',
     request_part_return_approval: 'ap.read.request_part_return_approval ap.read.sale ap.sale.partBack ap.sale.partWhy ap.sale.partHint ap.sale.comesBack ws.field.reason ap.desk.ask',
-    accept_return: 'ap.read.accept_return ap.read.sale ws.field.reason ap.sale.partBack ap.sale.partNow ap.desk.waiting ap.desk.checkApproval ap.sale.partOutdated ap.sale.partTaken',
+    accept_return: 'ap.read.accept_return ap.read.sale ws.field.reason ap.sale.partBack ap.sale.partNow ap.desk.waiting ap.desk.checkApproval ap.sale.partOutdated ap.sale.partTaken ap.sale.comesBack ap.sale.partHint',
     b04_record_verified_refund: 'ap.read.b04_record_verified_refund ap.sale.giveBack ap.sale.giveNow ap.sale.drawer ap.sale.takenBack'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B32', {
     sales_setup: 'ap.read.sales_setup ap.sale.lists ap.sale.noList',

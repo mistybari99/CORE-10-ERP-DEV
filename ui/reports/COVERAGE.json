@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "e00ecec1a08d9cc5722027516909dfc7e19268f2ffc11ef17545d5cb358e0309",
  "inputs": 237,
- "app_places_sha256": "71b292d007535f6c11de0ac32b0ee7d8b79627b5c627c41321d71221f9ce4995",
+ "app_places_sha256": "c6f67686a42960c0c0cc6b5b36ba6f60c2e1c53e521a26f3037c5c210c56145c",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 248,
-  "covered": 239,
+  "covered": 242,
   "held": 86,
   "gap_functions": 121
  },
@@ -9230,13 +9230,21 @@
     {
      "message": "ap.sale.partBack",
      "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
     }
    ],
    "tests": [
     "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "register_return_slip",
@@ -9280,13 +9288,21 @@
     {
      "message": "ap.sale.partBack",
      "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
     }
    ],
    "tests": [
     "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_sale_return_approval",
@@ -9504,13 +9520,21 @@
     {
      "message": "ap.sale.partTaken",
      "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
     }
    ],
    "tests": [
     "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "journals",
