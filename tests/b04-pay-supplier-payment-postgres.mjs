@@ -98,7 +98,7 @@ const REQ=(over={})=>({po_id:uuid(),supplier_id:uuid(),invoice_number:'INV-PIP-0
 
 
 const FN=['_allocation_reversal_request','_bank_tender_request','_open_item_allocation_request','_open_item_position','_payment_allocation_list','_payment_effects','_plan_payment_allocations','_plan_supplier_payment','_post_payment_effects','_post_supplier_payment','_reverse_supplier_payment_allocation','_w3_advance_item','_w3_field_fault','_w3_two_lines'];
-const PAY_HELD=['pay.bank_account','pay.cash_custody','pay.cash_shift','pay.payment_attempt','pay.clearing_item','pay.tender_allocation','pay.tender_allocation_line'];
+const PAY_HELD=['pay.bank_account','pay.payment_attempt','pay.clearing_item','pay.tender_allocation','pay.tender_allocation_line'];
 const tenderReq=(o={})=>({bank_account_id:uuid(),party_id:uuid(),amount:'1000',currency:'XTS',direction:'OUTFLOW',actual_at:at(),external_ref:'TXN-'+uuid().slice(0,12),evidence_id:uuid(),...o});
 // what later migrations opened: each of the three commands in front of this engine, and the bank accounts of RegisterBankAccount
 const PUBLIC=Object.fromEntries((await admin`SELECT action_key a, handler_migration m, state s FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation')`).map(r=>[r.a,r]));
@@ -130,15 +130,15 @@ await test('PSP-01',async(o,ok)=>{
   o.cmds=await admin`SELECT action_key,handler_migration,state FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation') ORDER BY 1`;
   ok(o.cmds.length===3&&o.cmds.every(c=>c.state==='SUPPORTED'||(c.state==='HELD'&&c.handler_migration===(c.action_key==='RecordManualBankTender'?'074':'069')))&&PUBLIC.ReverseTenderAllocation.s==='HELD','each of the three commands is HELD at its own migration or opened by a later one; ReverseTenderAllocation is HELD');
   o.holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${PAY_HELD}::regclass[]) AND conname LIKE '%\_unadmitted' AND pg_get_constraintdef(oid)='CHECK (false)'`).map(r=>r.t).sort();
-  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account until RegisterBankAccount');
+  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account until RegisterBankAccount (150, card W4, opened the two cash tables)');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+("?pay"?\\s*\\.|"?fin"?\\s*\\.\\s*"?open_item)'} ORDER BY 1`).map(r=>r.f);
   o.writers=o.writers.filter(f=>!(BANKS&&f==='api.register_bank_account')&&!(OPEN.includes('AllocateOpenItem')&&f==='api._post_advance_use'));
-  ok(eq(o.writers,['api._post_payment_effects','api._post_supplier_invoice_match','api._post_supplier_payment','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers and their two helpers write a pay.* table, an open item or an allocation');
+  ok(eq(o.writers,['api._post_cash_count_difference','api._post_payment_effects','api._post_supplier_cash_payment','api._post_supplier_invoice_match','api._post_supplier_payment','api._record_cash_handover','api._record_cash_shift_action','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers with their two helpers and the four cash writers of 150 and 151 write a pay.* table, an open item or an allocation');
   // the ruled storage (K-145 (2), (3))
-  o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
-  ok(eq(o.cons,{tender_bank_facts_all_or_none:'CHECK ((num_nonnulls(bank_account_id, party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id) = ANY (ARRAY[0, 7])))',tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
-    tender_direction_known:"CHECK ((direction = ANY (ARRAY['INFLOW'::text, 'OUTFLOW'::text])))",open_item_allocation_tender_id_fkey:'FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT'}),'the bank facts all or none, one tender per bank reference, every allocation linked to its tender');
+  o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_cash_shift_unadmitted','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
+  ok(eq(o.cons,{tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
+    tender_direction_known:"CHECK ((direction = ANY (ARRAY['INFLOW'::text, 'OUTFLOW'::text])))",open_item_allocation_tender_id_fkey:'FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT'}),'one tender per bank reference, every allocation linked to its tender (151 replaced the bank-facts check by tender_facts_of_one_source; its suite pins that)');
   o.more=(await admin`SELECT conname n FROM pg_constraint WHERE conrelid='pay.tender'::regclass AND convalidated AND conname = ANY(${['tender_actual_at_check','tender_external_ref_check','tender_basis_digest_check',
     'tender_bank_account_id_fkey','tender_party_id_fkey','tender_evidence_id_fkey','tender_bank_ledger_account_id_fkey']}) ORDER BY 1`).map(r=>r.n);ok(o.more.length===7,'three column checks and the four links of a tender (bank account, party, evidence, ledger account)');
   o.notnull=(await admin`SELECT attnotnull n FROM pg_attribute WHERE attrelid='fin.open_item_allocation'::regclass AND attname='tender_id'`)[0].n;ok(o.notnull,'an allocation without a tender cannot be stored');
@@ -149,7 +149,7 @@ await test('PSP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
-  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation'],'pay.tender':['guard_b04_producer']}),
+  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation'],'pay.tender':['guard_b04_producer','tender_fits_its_drawer']}),
     'each has its producer guard, which fires before 087\'s own check');
   o.after=(await admin`SELECT pg_get_triggerdef(g.oid) d, g.tgenabled e FROM pg_trigger g WHERE g.tgname='check_w3_allocation_tender'`)[0];
   ok(o.after?.e==='O'&&/ AFTER INSERT ON fin\.open_item_allocation REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT /.test(o.after.d),'allocations are checked against their tender once per statement');
@@ -277,7 +277,7 @@ await profile('setter',A,PAINT,I.paint,U.ltr);await profile('other',B,BB,IB,UB.k
 ctx.MREF=uuid();ctx.MREFB=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   for(const [id,X] of [[ctx.MREF,A],[ctx.MREFB,B]])await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-    VALUES (${id},${X.T},'method_version_ref','moving-average/1',${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
+    VALUES (${id},${X.T},'method_version_ref','moving-average/1',${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
 await sleep(600);AT0=new Date();   // the item profiles are in force 500 ms after they were set
 const lines=jid=>admin`SELECT line_no::int line_no,account_id,trim_scale(debit_base)::text dr,trim_scale(credit_base)::text cr,business_id,site_id,currency FROM fin.journal_line WHERE journal_id=${jid} ORDER BY line_no`;
 const bal=async(acct,where={})=>(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${acct}

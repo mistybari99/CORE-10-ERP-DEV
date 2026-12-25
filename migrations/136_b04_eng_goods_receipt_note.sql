@@ -1,4 +1,4 @@
--- 135 PROVISIONAL NUMBER (card E4 #172, first part; lane L1, C10-ENGINE), stacked on 134. The final number is set on issue #113 by the Integrator.
+-- 136 PROVISIONAL NUMBER (card E4 #172, first part; lane L1, C10-ENGINE), stacked on 135. The final number is set on issue #113 by the Integrator.
 -- The delivery note as evidence of a goods receipt: C/301 intent kind GOODS_RECEIPT and the C/299 pair GOODS_RECEIPT_NOTE / GOODS_RECEIPT_INTENT.
 -- Sources: control's ruling K-149 (3) of 2026-12-24 (the pair on C/299, synthetic DEV only, as ruled for CASH_COUNT_SHEET in K-146 and
 -- BANK_PAYMENT_ADVICE in K-145); the 105 opening pair as the pattern.
@@ -11,9 +11,9 @@
 --   2. ops.evidence_intent admits GOODS_RECEIPT, only with target_key 'goods_receipt'; ops.artifact_provenance admits the pair;
 --      ops.artifact_typed_subject gets the typed column goods_receipt_intent_id (+1 FK, led by an index).
 --   3. C/301 (105 body): the intent sits at a current SITE scope, where the goods arrive (23514 evidence_intent_goods_receipt_scope_not_site).
---   4. C/299 (132 body): bound to an unexpired intent of the same tenant, scope and digest, one artifact per intent, QUARANTINED. Its own
+--   4. C/299 (133 body): bound to an unexpired intent of the same tenant, scope and digest, one artifact per intent, QUARANTINED. Its own
 --      successor key RegisterGoodsReceiptEvidence (the 105 precedent RegisterOpeningSourceEvidence); K-1 RegisterEvidenceArtifact stays HELD.
--- Every other kind, pair, hold and message is the text of 105 and 132. No stock, no journal, no order is touched. No row carries real data.
+-- Every other kind, pair, hold and message is the text of 105 and 133. No stock, no journal, no order is touched. No row carries real data.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact; both installed bodies are checked by hash first.
 
 DO $check$
@@ -27,7 +27,7 @@ BEGIN
         IS DISTINCT FROM 'e1ae090962c2f4a4d851fa2ce00eb4f928556a783386542464c34fbf78168dd5'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.register_evidence_artifact(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '4c2ec0e04f0d82ff5c4686763b30ec7512c12a533054dab1f6784024311a00d7'
-    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the reviewed body (105, 132)' USING ERRCODE='55000'; END IF;
+    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the reviewed body (105, 133)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the pair descriptor and the format check
@@ -120,7 +120,7 @@ BEGIN
         RAISE EXCEPTION 'evidence_intent_kind_unknown' USING ERRCODE='23514'; END IF;
     IF (q->>'intent_kind') = 'OPENING_IMPORT' AND (q->>'target_key') <> 'opening_batch' THEN
         RAISE EXCEPTION 'evidence_intent_opening_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 135: GOODS_RECEIPT alone names the goods receipt
+    -- 136: GOODS_RECEIPT alone names the goods receipt
     IF (q->>'intent_kind') = 'GOODS_RECEIPT' AND (q->>'target_key') <> 'goods_receipt' THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_target_invalid' USING ERRCODE='23514'; END IF;
     -- every RULE_DEFINITION target except the two 053 families and the B04 S1 chart family (account_definition_ref, 067) goes through the
@@ -158,7 +158,7 @@ BEGIN
     IF (q->>'intent_kind') = 'OPENING_IMPORT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_opening_scope_not_entity' USING ERRCODE='23514'; END IF;
-    -- 135: a goods receipt is recorded where the goods arrive, at a current SITE scope
+    -- 136: a goods receipt is recorded where the goods arrive, at a current SITE scope
     IF (q->>'intent_kind') = 'GOODS_RECEIPT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_scope_not_site' USING ERRCODE='23514'; END IF;
@@ -185,7 +185,7 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- ---------------------------------------------------------------- 4. C/299 RegisterEvidenceArtifact: the 132 body + the goods receipt note
+-- ---------------------------------------------------------------- 4. C/299 RegisterEvidenceArtifact: the 133 body + the goods receipt note
 CREATE OR REPLACE FUNCTION api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (artifact_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -207,7 +207,7 @@ BEGIN
     IF (q->>'kind', q->>'subject_kind') IN (('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 135: the goods receipt note joins them; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
+    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
     IF (q->>'kind', q->>'subject_kind') NOT IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),
                                                ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / %; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes',
@@ -318,9 +318,9 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. registry (K-1 successor key, K-5) and grants
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterGoodsReceiptEvidence','NONMONETARY','register_evidence_artifact','135','SUPPORTED',false);
+    ('RegisterGoodsReceiptEvidence','NONMONETARY','register_evidence_artifact','136','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterGoodsReceiptEvidence','MANDATORY','{register_evidence_artifact}','135',
+    ('RegisterGoodsReceiptEvidence','MANDATORY','{register_evidence_artifact}','136',
      'B04 E4 goods receipt note (Center K-149 (3)): C/299 GOODS_RECEIPT_NOTE / GOODS_RECEIPT_INTENT, synthetic-only c25.goods-receipt-note.synthetic.r1');
 
 REVOKE ALL ON FUNCTION ops.goods_receipt_note_schema(), ops.goods_receipt_note_violation(bytea) FROM PUBLIC;

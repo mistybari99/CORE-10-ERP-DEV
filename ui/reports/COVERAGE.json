@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "d857691867ca271905a74038df49afa3da7c180c5784097e6b63eba2b0d524c1",
- "inputs": 213,
- "app_places_sha256": "ab631c66dd86dcf48bf11b64327426f3185ecd4d58771ae1764e74bdd4b12eca",
+ "source_sha256": "8a81083123e8e3b702e4269d524d5157b8731e4e51591e8864094b1cf43793a1",
+ "inputs": 220,
+ "app_places_sha256": "6e646da7166526a7ca214d574ffdffefd08f6d4632d40e8c19b44af48c10d361",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 221,
-  "covered": 221,
+  "covered": 206,
   "held": 93,
   "gap_functions": 125
  },
@@ -1604,6 +1604,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-evidence-screen.test.mjs"
    ],
    "screenshots": [],
@@ -1706,6 +1707,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-evidence-screen.test.mjs"
    ],
    "screenshots": [],
@@ -3614,6 +3616,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/app-review-subject.test.mjs"
    ],
    "screenshots": [],
@@ -6677,6 +6680,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
@@ -7001,6 +7005,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
@@ -7771,6 +7776,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -7852,35 +7858,15 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [
-    {
-     "screen": "app:B19",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.ui_supplier_invoices",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [
-    {
-     "message": "ap.read.supplier_invoices",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.noBillWaits",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.billAnswered",
-     "all_profiles": true
-    }
-   ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "language_keys": [],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_match_supplier_invoice",
@@ -7907,6 +7893,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
@@ -7921,47 +7908,21 @@
    "action": "ResolveInvoiceMatch",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B19",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.resolve_invoice_match",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.b04_resolve_invoice_match",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.read.supplier_invoices",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.billOther",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.billDrop",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.billAlike",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.reason",
-     "all_profiles": true
+     "message": "ws.op.b04_resolve_invoice_match"
     }
    ],
    "tests": [
-    "tests/app-slice1-money.test.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_publish_rfq",
@@ -8172,6 +8133,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -8185,39 +8147,15 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [
-    {
-     "screen": "app:B17",
-     "as": "task"
-    },
-    {
-     "screen": "app:S07",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.ui_direct_purchases",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [
-    {
-     "message": "ap.read.direct_purchases",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.marketLead",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.slips",
-     "all_profiles": true
-    }
-   ],
-   "tests": [
-    "tests/app-market-purchase.test.mjs"
-   ],
+   "language_keys": [],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "open_purchase_slip",
@@ -8227,52 +8165,21 @@
    "action": "OpenEvidenceIntent",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B17",
-     "as": "task"
-    },
-    {
-     "screen": "app:S07",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.open_evidence_intent",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.open_purchase_slip",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.newSlip",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.saveSlip",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.supplier",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.slipNo",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.slipTotal",
-     "all_profiles": true
+     "message": "ws.op.open_purchase_slip"
     }
    ],
    "tests": [
-    "tests/ui-workspace-route.test.mjs",
-    "tests/app-market-purchase.test.mjs"
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "register_purchase_slip",
@@ -8282,47 +8189,19 @@
    "action": "RegisterGoodsReceiptEvidence",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B17",
-     "as": "task"
-    },
-    {
-     "screen": "app:S07",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.register_evidence_artifact",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.register_purchase_slip",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.saveSlip",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.supplier",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.slipNo",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.slipTotal",
-     "all_profiles": true
+     "message": "ws.op.register_purchase_slip"
     }
    ],
-   "tests": [
-    "tests/app-market-purchase.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "request_direct_purchase_approval",
@@ -8332,67 +8211,19 @@
    "action": "RecordDirectPurchase",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B17",
-     "as": "task"
-    },
-    {
-     "screen": "app:S07",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.request_direct_purchase_approval",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.ask",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.supplier",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.slipNo",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.boughtAt",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.store",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.item_id",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.qty",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.price",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.valid_until",
-     "all_profiles": true
+     "message": "ws.op.request_direct_purchase_approval"
     }
    ],
-   "tests": [
-    "tests/app-market-purchase.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_record_direct_purchase",
@@ -8402,64 +8233,22 @@
    "action": "RecordDirectPurchase",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B17",
-     "as": "task"
-    },
-    {
-     "screen": "app:S07",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.record_direct_purchase",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.b04_record_direct_purchase",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.savePurchase",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.supplier",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.slipNo",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.boughtAt",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.store",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.item_id",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.qty",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.price",
-     "all_profiles": true
+     "message": "ws.op.b04_record_direct_purchase"
     }
    ],
    "tests": [
-    "tests/ui-workspace-route.test.mjs",
-    "tests/app-market-purchase.test.mjs"
+    "ui/tests/ui-00-postgres.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_record_supplier_quote",
@@ -9235,35 +9024,15 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [
-    {
-     "screen": "app:B41",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.ui_bank_accounts",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [
-    {
-     "message": "ap.read.bank_accounts",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.noBank",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.account",
-     "all_profiles": true
-    }
-   ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "language_keys": [],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "request_bank_account",
@@ -9273,55 +9042,19 @@
    "action": "RegisterBankAccount",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B41",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.request_action",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.request_bank_account",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.ask",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankName",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankLast",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.account",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAmount",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.reason",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.valid_until",
-     "all_profiles": true
+     "message": "ws.op.request_bank_account"
     }
    ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "register_bank_account",
@@ -9331,47 +9064,19 @@
    "action": "RegisterBankAccount",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B41",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.register_bank_account",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.register_bank_account",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankAdd",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankName",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankLast",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.account",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAmount",
-     "all_profiles": true
+     "message": "ws.op.register_bank_account"
     }
    ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "supplier_payment_desk",
@@ -9381,35 +9086,15 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [
-    {
-     "screen": "app:B41",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.ui_supplier_payment_desk",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [
-    {
-     "message": "ap.read.supplier_payment_desk",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.owed",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.payWhom",
-     "all_profiles": true
-    }
-   ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "language_keys": [],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "open_bank_advice",
@@ -9419,47 +9104,19 @@
    "action": "OpenEvidenceIntent",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B41",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.open_evidence_intent",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.open_bank_advice",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankPaper",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankFrom",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankRef",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAmount",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAt",
-     "all_profiles": true
+     "message": "ws.op.open_bank_advice"
     }
    ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "register_bank_advice",
@@ -9469,47 +9126,19 @@
    "action": "RegisterBankPaymentEvidence",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B41",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.register_evidence_artifact",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.register_bank_advice",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankPaper",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankFrom",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankRef",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAmount",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAt",
-     "all_profiles": true
+     "message": "ws.op.register_bank_advice"
     }
    ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "request_supplier_payment_approval",
@@ -9519,63 +9148,19 @@
    "action": "RecordManualBankTender",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B41",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.request_supplier_payment_approval",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.ask",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankPaper",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankFrom",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bankRef",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAmount",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.paidAt",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.supplier",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.payBills",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.valid_until",
-     "all_profiles": true
+     "message": "ws.op.request_supplier_payment_approval"
     }
    ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_record_manual_bank_tender",
@@ -9602,6 +9187,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "ui/tests/ui-b04-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
@@ -9616,47 +9202,19 @@
    "action": "AllocateOpenItem",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [
-    {
-     "screen": "app:B21",
-     "as": "task"
-    }
-   ],
+   "screens": [],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ap.read.request_advance_use_approval",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.ask",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.bill",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.kind.ADVANCE",
-     "all_profiles": true
-    },
-    {
-     "message": "ap.desk.useAmount",
-     "all_profiles": true
-    },
-    {
-     "message": "ws.field.valid_until",
-     "all_profiles": true
+     "message": "ws.op.request_advance_use_approval"
     }
    ],
-   "tests": [
-    "tests/app-slice1-money.test.mjs"
-   ],
+   "tests": [],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_record_verified_capture",

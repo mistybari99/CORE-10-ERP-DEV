@@ -1,5 +1,5 @@
-// Card W3 #179 (lane L2, C10-PURCHASE): the public commands of a supplier payment from a bank: RegisterBankAccount and the bank's document (migration 140),
-// C-261 RecordManualBankTender r1 (141), C-202 AllocateOpenItem r1 (142). PostgreSQL 17, synthetic data only, one throwaway database migrated through the
+// Card W3 #179 (lane L2, C10-PURCHASE): the public commands of a supplier payment from a bank: RegisterBankAccount and the bank's document (migration 147),
+// C-261 RecordManualBankTender r1 (148), C-202 AllocateOpenItem r1 (149). PostgreSQL 17, synthetic data only, one throwaway database migrated through the
 // whole chain. Orders, receipts, bills, bank accounts, documents and payments are made by their public commands (tests/lib-b04.mjs says what is not).
 //   PBC-01 structure   PBC-02 no live marker   PBC-03 a bank account   PBC-04 its refusals   PBC-05 the bank's document   PBC-06 the worked payment
 //   PBC-07 one key   PBC-08 authority   PBC-09 the second person   PBC-10 refusals   PBC-11 what is left over   PBC-12 an advance is used

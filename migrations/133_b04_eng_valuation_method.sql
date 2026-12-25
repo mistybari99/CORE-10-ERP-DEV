@@ -1,8 +1,8 @@
--- 132 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): K-158 (4), K-159 (1) and K-160 (1) (2) (3),
+-- 133 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): K-158 (4), K-159 (1) and K-160 (1) (2) (3),
 -- ruled 2026-12-25: the stock valuation method goes through the native 053 route, from the paper to the definition, without a database fixture.
 -- Until now an opening needed a definition of family method_version_ref, but C/299 refused the family's paper, no selected schema named a
 -- valuation method, 053 found no review route in a workspace without an approval setting, and RecordEvidence could not be granted on screen.
--- Sources: Center K-158, K-159, K-160, H-20.3, H-21.28, H-21.34, Q-077; 049, 053, 080, 085, 105, 115, 119, 131.
+-- Sources: Center K-158, K-159, K-160, H-20.3, H-21.28, H-21.34, Q-077; 049, 053, 080, 085, 105, 115, 119, 132.
 --
 -- (1) THE PAPER. C/299 (api.register_evidence_artifact) takes a RULE_DEFINITION document for method_version_ref: only inside a live synthetic
 --     isolation context (step 2, unchanged) and only when its content is exactly what 053 asks of a method document, for the version its intent
@@ -18,7 +18,7 @@
 -- (3) RecordEvidence joins iam.grantable_action (NONMONETARY, 049), so it can be granted on screen. It has no row in sas.action_work_class,
 --     because api.record_evidence asks for no resource admission.
 -- (4) THE REVIEW. 053 sends a method definition to the reviewers of the setting in force. In a workspace that never adopted any setting it now
---     takes the default route of 131: one independent reviewer. An approval is still required. An approval given on the default route no longer
+--     takes the default route of 132: one independent reviewer. An approval is still required. An approval given on the default route no longer
 --     registers a definition once a setting was adopted (METHOD_APPROVAL_ROUTE_SUPERSEDED): a new request goes to the setting's reviewers.
 -- (5) api.ui_method_definitions: one read of the whole path for the console: the selected schema with the next version key and the state of its
 --     capability, the papers with their intent, the current release, its passed proofs with the digest a reviewer signs, their reviews, the
@@ -37,7 +37,7 @@ DO $check$ DECLARE f record; BEGIN
     IF to_regprocedure('pol.method_document_violation(bytea,text)') IS NOT NULL OR to_regprocedure('pol.stock_valuation_method(uuid,timestamptz)') IS NOT NULL
        OR to_regprocedure('pol.default_route_serves(uuid,uuid,text,jsonb)') IS NULL OR (SELECT count(*) FROM pol.capability_handler_schema) <> 16
        OR EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key = 'RecordEvidence') THEN
-        RAISE EXCEPTION '132 expects 131, the 16 selected schemas of 053 and none of its own objects' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '133 expects 132, the 16 selected schemas of 053 and none of its own objects' USING ERRCODE='55000'; END IF;
     FOR f IN SELECT * FROM (VALUES
         ('api.register_evidence_artifact(text,uuid,jsonb,text)', 'e10d4c5f1e9cad18bc9b054d2115f72de0630d57c94e5b355dc9ac4b9bba67be'),
         ('api.request_method_definition(text,uuid,uuid,text,text,text,uuid,text,uuid,timestamptz,text)', 'c7f057c6f9be4f1ceb7c6a453aaf866ae23fa15bc464529d747fa4829bf1cf58'),
@@ -46,7 +46,7 @@ DO $check$ DECLARE f record; BEGIN
         ) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL
            OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '132 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '133 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -59,7 +59,7 @@ INSERT INTO pol.capability_handler_schema (action_key, handler_key, schema_versi
 SELECT g.action_key, 'api.'||g.handler, pol.stock_valuation_schema(), 'C/22' FROM iam.grantable_action g WHERE g.action_key = 'ApproveOpening' AND g.state = 'SUPPORTED';
 DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pol.capability_handler_schema h WHERE h.action_key = 'ApproveOpening' AND h.handler_key = 'api.approve_opening') THEN
-        RAISE EXCEPTION '132 expects ApproveOpening SUPPORTED with its handler' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '133 expects ApproveOpening SUPPORTED with its handler' USING ERRCODE='55000'; END IF;
 END $$;
 
 -- ---------------------------------------------------------------- 2. the method document and the method in force

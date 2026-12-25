@@ -220,7 +220,7 @@ export const purchaseWorld=async(H,A,B)=>{
     for(const [X,E] of [[A,EA],[A,EA2],[B,EB]])await admin`SELECT api._publish_synthetic_fiscal_period(${X.T}::uuid,${E.E}::uuid,${first}::date,${last}::date)`;
     for(const e of [EA,EA2])await grantAt(A,'setter','SetAccountRole',e.L);await grantAt(B,'other','SetAccountRole',EB.L);
     const role=W.role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json({entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over})},${key('role')})`);
-    // since 130 an account of a business that differs from the entity's own needs two reviewers: the request they saw, then the command
+    // since 124 an account of a business that differs from the entity's own needs two reviewers: the request they saw, then the command
     const RO=accountRoles(H);let ready;const roleQ=(E,role_key,account_id,over)=>({entity_id:E.E,role_key,account_id,expected_revision:0,...over});
     W.roleApproved=async(who,E,role_key,account_id,over)=>{await (ready??=RO.open(A,[who]));return RO.approved(who,A,roleQ(E,role_key,account_id,over));};
     W.roleReviewed=async(who,E,role_key,account_id,over)=>RO.set(who,A,await W.roleApproved(who,E,role_key,account_id,over));W.roleSet=RO.set;
@@ -228,7 +228,7 @@ export const purchaseWorld=async(H,A,B)=>{
       await role(who,X,E,'INVENTORY',c.INV);await role(who,X,E,'GOODS_RECEIVED_NOT_INVOICED',c.GRNI);if(k!=='a2')await role(who,X,E,'SUPPLIER_PAYABLE',c.AP);await role(who,X,E,'SUPPLIER_ADVANCE',c.ADV);}
     for(const X of [A,B])await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${uuid()},${X.T},'method_version_ref','ApproveOpening/1',${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${uuid()},${X.T},'method_version_ref','moving-average/1',${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
     const party=(who,X,name='Synthetic mill')=>as(who,tx=>tx`SELECT * FROM api.register_party(${S(who)},${X.T}::uuid,${tx.json({party_name:name,party_kind:'ORGANIZATION',roles:[{scope_id:X.R,role_key:'supplier'}]})},${key('party')})`).then(r=>r[0].party_id);
     W.MILL=await party('setter',A);W.TRADER=await party('setter',A,'Synthetic trader');W.SUPB=await party('other',B);
     await sleep(1200);   // the profiles and conversions are in force from here on
@@ -247,7 +247,7 @@ export const purchaseWorld=async(H,A,B)=>{
     const l=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id} ORDER BY line_no`;return {id:v.result_id,lines:l.map(x=>x.id),supplier:q.supplier_id,E,X};};
   // ---------------------------------------------------------------- goods received at a shop: the delivery note, then C-025
   let dn=0;
-  W.note=async(po,{who='shop',X=A,s=MAIN}={})=>{const text=JSON.stringify({schema:'c25.goods-receipt-note.synthetic.r1',label:'SYNTHETIC delivery note (NOT OPERATIONAL)',note_no:'DN-'+(++dn),po_id:po.id});
+  W.note=async(po,{who='shop',X=A,s=MAIN,doc}={})=>{const text=JSON.stringify(doc??{schema:'c25.goods-receipt-note.synthetic.r1',label:'SYNTHETIC delivery note (NOT OPERATIONAL)',note_no:'DN-'+(++dn),po_id:po.id});
     const i=await as(who,tx=>tx`SELECT * FROM api.open_evidence_intent(${S(who)},${X.T}::uuid,${tx.json({scope_id:s.scope,intent_kind:'GOODS_RECEIPT',intent_key:'gr-'+uuid().slice(0,12),target_key:'goods_receipt',version_key:'c25-r1',target_digest:sha(text),expires_at:iso(3_600_000)})}::jsonb,${key('intent')})`.then(one));
     return (await as(who,tx=>tx`SELECT * FROM api.register_evidence_artifact(${S(who)},${X.T}::uuid,${tx.json({scope_id:s.scope,kind:'GOODS_RECEIPT_NOTE',subject_kind:'GOODS_RECEIPT_INTENT',subject_id:i.intent_id,quarantined_object_ref:`${X.T}/${uuid()}`,
       expected_content_hash:sha(text),captured_at:iso(-1000),source_description:'SYNTHETIC delivery note (NOT OPERATIONAL)',content_base64:Buffer.from(text).toString('base64')})}::jsonb,${key('art')})`.then(one))).artifact_id;};
@@ -256,6 +256,15 @@ export const purchaseWorld=async(H,A,B)=>{
     const q={po_id:po.id,receipt_lines:lines.map(([i,qty,u,condition='ACCEPTED'])=>({po_line_id:po.lines[i],qty_received:String(qty),uom_id:u??(X===B?W.UB:W.U.kg),location_id:s.loc,condition})),actual_at:iso(-100),evidence_ids:[ev]};
     const v=await as(who,tx=>tx`SELECT * FROM api.record_receipt_evidence(${S(who)},${X.T}::uuid,${tx.json(q)},${key('gr')})`.then(one));
     const l=await admin`SELECT id FROM pur.receipt_line WHERE parent_id=${v.result_id} ORDER BY line_no`;return {id:v.result_id,lines:l.map(x=>x.id),s};};
+  // goods bought at the market without an order (K-138): the slip, the approval of exactly that purchase, then the command. lines: [item, quantity, price]
+  W.direct=async(lines,{X=A,who='shop',s=MAIN,sup=W.MILL}={})=>{
+    const total=String(lines.reduce((a,[,q,p])=>a+Number(q)*Number(p),0)),ev=await W.note({},{who,X,s,doc:{schema:'k138.direct-purchase-note.synthetic.r1',label:'SYNTHETIC market slip (NOT OPERATIONAL)',note_no:'M-'+(++dn),supplier_id:sup,total}});
+    const q={supplier_id:sup,evidence_id:ev,bought_at:iso(-100),lines:lines.map(([item_id,qty,price],i)=>({line_key:'d'+i,item_id,uom_id:W.U.kg,qty:String(qty),unit_price:String(price),location_id:s.loc}))};
+    const [{p}]=await admin`SELECT api._direct_purchase_plan(${X.T}::uuid,api._direct_purchase_request(${admin.json(q)}::jsonb),clock_timestamp()) AS p`;
+    await W.approve(X,who,'RecordDirectPurchase',{amount:p.amount??p.total,currency:p.currency,digest:p.effect_digest});
+    const v=await as(who,tx=>tx`SELECT * FROM api.record_direct_purchase(${S(who)},${X.T}::uuid,${tx.json(q)},${key('dp')})`.then(one));
+    const pl=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id} ORDER BY line_no`,rl=await admin`SELECT id FROM pur.receipt_line WHERE parent_id=${v.receipt_id} ORDER BY line_no`;
+    return {po:{id:v.result_id,lines:pl.map(x=>x.id),supplier:sup,E:EA,X},r:{id:v.receipt_id,lines:rl.map(x=>x.id),s}};};
   // ---------------------------------------------------------------- the supplier's bill (C-026): lines [{line, qty, price, alloc:[[receipt line, quantity, unit]]}]
   let inv=0;
   W.bill=(po,receipts,lines,over={})=>({po_id:po.id,supplier_id:po.supplier,invoice_number:'INV-PF-'+(++inv)+'X',invoice_date:iso().slice(0,10),currency:'XTS',receipt_ids:receipts.map(r=>r.id),
@@ -292,6 +301,15 @@ export const purchaseWorld=async(H,A,B)=>{
   W.usePlan=async(X,req)=>(await admin`SELECT api._advance_use_plan(${X.T}::uuid,api._open_item_allocation_request(${admin.json(req)}::jsonb)) p`)[0].p;
   W.useApproved=async(req,{who='payer',X=A,reviewers}={})=>{const p=await W.usePlan(X,req);await W.approve(X,who,'AllocateOpenItem',{amount:p.amount,currency:p.currency,digest:p.effect_digest},reviewers);return p;};
   W.use=(who,X,req,ik=key('use'))=>as(who,tx=>tx`SELECT * FROM api.allocate_open_item(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  // ---------------------------------------------------------------- a cashier's drawer: the count sheet, then C-201 or C-052 (requests without their evidence)
+  W.sheetText=(command,request,over={})=>JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command,request,...over});
+  W.sheetIntent=(who,X,s,text,over={})=>as(who,tx=>tx`SELECT * FROM api.open_evidence_intent(${S(who)},${X.T}::uuid,${tx.json({scope_id:s.scope,intent_kind:'CASH_COUNT',intent_key:'cc-'+uuid().slice(0,12),target_key:'cash_count',version_key:'c201-r1',target_digest:sha(text),expires_at:iso(3_600_000),...over})}::jsonb,${key('intent')})`.then(one)).then(r=>r.intent_id);
+  W.sheetArtifact=(who,X,s,intent,text,over={})=>as(who,tx=>tx`SELECT * FROM api.register_evidence_artifact(${S(who)},${X.T}::uuid,${tx.json({scope_id:s.scope,kind:'CASH_COUNT_SHEET',subject_kind:'CASH_COUNT_INTENT',subject_id:intent,quarantined_object_ref:`${X.T}/${uuid()}`,
+    expected_content_hash:sha(text),captured_at:iso(-1000),source_description:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',content_base64:Buffer.from(text).toString('base64'),...over})}::jsonb,${key('art')})`.then(one)).then(r=>r.artifact_id);
+  W.sheet=async(who,command,request,{X=A,s=MAIN,over}={})=>{const text=W.sheetText(command,request,over);return W.sheetArtifact(who,X,s,await W.sheetIntent(who,X,s,text),text);};
+  W.shift=(who,X,req,ik=key('shift'))=>as(who,tx=>tx`SELECT * FROM api.manage_cash_shift(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  W.handover=(who,X,req,ik=key('hand'))=>as(who,tx=>tx`SELECT * FROM api.record_cash_handover(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  W.diffPlan=async(X,req)=>(await admin`SELECT api._cash_difference_plan(${X.T}::uuid,api._manage_cash_shift_request(${admin.json(req)}::jsonb)) p`)[0].p;
   // a posted bill of one order received at one shop: its payable
   W.payable=async(o={},who='clerk')=>{const d=await W.delivered(o),v=await W.match(who,A,d.bill());return (await W.projection(v)).open_item_ids[0];};
   W.position=(X,id)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${X.T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT api._open_item_position(${X.T}::uuid,${id}::uuid) r`)[0].r;});

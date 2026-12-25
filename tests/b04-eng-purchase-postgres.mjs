@@ -1,4 +1,4 @@
-// B04 engine, C-024 AuthorizePurchase r1 (migration 134 PROVISIONAL; Center K-149 (2), ruled 2026-12-24), receipt key b04_eq_postgres: one
+// B04 engine, C-024 AuthorizePurchase r1 (migration 135 PROVISIONAL; Center K-149 (2), ruled 2026-12-24), receipt key b04_eq_postgres: one
 // approved purchase order with its lines. Center H-20.3, H-21.5, K-130. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated
 // through the whole chain (tests/postgres.py B04 loop, key eq).
 //   EQ-01  structure: the command keeps the 091 signature and ACL, the two helpers are private, K-1 promoted from 073, K-5 MANDATORY; the two
@@ -36,7 +36,7 @@ const effect=c=>TABLES.filter(t=>c[t]).map(t=>t+':'+c[t]).join(),NONE='';
 const ROLL=new Error('rollback');
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'buyer','buyer2','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pa:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'ApproveOpening')})});   // tenant B never adopts a setting: its orders stand on the default route (131)
+  {beforePin:async o=>({pa:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'ApproveOpening')})});   // tenant B never adopts a setting: its orders stand on the default route (132)
 const A=worlds.a,B=worlds.b;
 const order=(who,X,q,ik=key('po'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.authorize_purchase(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 for(const k of ['buyer','buyer2','rev1'])await A.grant(k,'AuthorizePurchase');await A.grant('buyer','ReviewAction');await A.grant('buyer','ApproveOpening');await B.grant('other','AuthorizePurchase');
@@ -153,7 +153,10 @@ await test('EQ-03',async(o,ok)=>{
   ok(m.state==='RECORDED'&&m.v==='c24.authorize-purchase.synthetic.r1'&&m.actor_id===P.buyer&&m.scope_id===A.R&&m.e==='[]'&&m.ns==='pur.purchase_order'&&m.oi===r.result_id&&m.seq===r.audit_seq&&m.amount==='9000.5'&&m.cur==='XTS'&&m.outcome==='PERMITTED_WITH_APPROVAL','receipt, occurrence, audit and the enforcement of the ceiling');
   const [c]=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${B.T},true)`;return tx`SELECT current_setting('c10.aud_tenant') v`;});ok(c.v===B.T,'fixture: the context setting');
   o.context=await as('buyer',async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await tx`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${tx.json(q)},${(await admin`SELECT idempotency_key k FROM ops.command_receipt WHERE id=${r.command_receipt_id}`)[0].k})`;return (await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;});
-  ok(o.context==='kept','the caller\'s own context is given back');
+  const q2=await approved(Q([L(I.sugar,1,10)],'10'));
+  o.context_first=await as('buyer',async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await tx`SELECT api._purchase_order_plan(${A.T}::uuid,api._purchase_order_request(${tx.json(q2)}::jsonb))`;const p=(await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;
+    await tx`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${tx.json(q2)},${key('ctx')})`;return p+','+(await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;},admin);
+  ok(o.context==='kept'&&o.context_first==='kept,kept','the caller\'s own context is given back: by a replay, by the plan and by a first order');
 });
 
 // ======================================================================== authorization before any read

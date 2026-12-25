@@ -1,5 +1,5 @@
 // R3 (#183, Center H-21.4 R3, H-21.5 reads, H-21.15; D-05). Throwaway synthetic database only; the restricted application login reads through the
-// production route. The bills, payments and reversals are made by the real private writers of W2 (136) and W3 (137). SIMULATED in this database
+// production route. The bills, payments and reversals are made by the real private writers of W2 (143) and W3 (144). SIMULATED in this database
 // only: orders, receipts and the bank account are direct synthetic rows; app-supplier-payment walks the same way through the public commands. Checked here:
 //   * a bill per site with what was paid and what is left; OPEN, PARTIAL, CLEARED; a bill over two sites is two rows;
 //   * payables: only what still stands; an advance is its own row and is never taken off a bill;
@@ -102,7 +102,7 @@ async function exercise(socketDir,database) {
     for(const t of ['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line'])
       await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${t.split('.')[1]}_unadmitted`);
     const bank=randomUUID(),paper=await evidence();
-    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;       // its producer (140) is tested in app-supplier-payment
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;       // its producer (147) is tested in app-supplier-payment
       await tx`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state,ledger_account_id)
         VALUES (${bank},${A.T},${entity},'synthetic-bank','XTS','****0001','ACTIVE',${bankLedger})`;});
     await new Promise(resolve=>setTimeout(resolve,700));
@@ -113,7 +113,7 @@ async function exercise(socketDir,database) {
     const DUE=new Date(Date.now()+30*86400000).toISOString().slice(0,10),TODAY=now().slice(0,10);
     const bill=async(number,supplier,parts)=>{       // parts: [site, kg]; 60 a kilogram
       const po=randomUUID(),line=randomUUID(),receipt=randomUUID(),got=await occ(),qty=parts.reduce((n,[,q])=>n+q,0),rows=[];
-      // the engine's own writers (131, 133) are tested in app-goods-receipt; here the rows only stand there for the bill
+      // the engine's own writers (135, 137) are tested in app-goods-receipt; here the rows only stand there for the bill
       await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
         await tx`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
         VALUES (${po},${A.T},1,now(),now(),${supplier},${entity},${'PO-'+number},'XTS','1000000','PART_RECEIVED')`;

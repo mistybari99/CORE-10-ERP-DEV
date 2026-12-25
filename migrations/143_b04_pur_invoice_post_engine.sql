@@ -1,4 +1,4 @@
--- 118 PROVISIONAL NUMBER (card W2 #178, lane L2, C10-PURCHASE), stacked on 117 (the invoice match core, #406) and 116 (the E2 stock
+-- 143 PROVISIONAL NUMBER (card W2 #178, lane L2, C10-PURCHASE), stacked on 142 (the invoice match core, #406) and 116 (the E2 stock
 -- engine, #407). The final number is set on issue #113 by the Integrator.
 -- The private posting writer of C-026 MatchSupplierInvoice: api._post_supplier_invoice_match. It opens no public command.
 -- Sources: control's rulings K-144 (all points), K-149 and K-151 of 2026-12-24; Center BP_Command_Fields C-026 (effects "PUR invoice/receipt
@@ -15,7 +15,7 @@
 --     through the private api._post_native_journal (113), and one payable open item per credited business and site. When any part is
 --     refused nothing of the others survives.
 --   * A MISMATCH IS STORED, NOT POSTED (K-144 (4)): when everything the invoice refers to is sound but its price or quantity differs, a
---     line is above the order or the total above its limit, the match and its lines are stored HELD with the reason the 117 plan
+--     line is above the order or the total above its limit, the match and its lines are stored HELD with the reason the 142 plan
 --     names. No allocation, no journal, no payable; it takes no quantity and does not hold its number, so the corrected bill can be
 --     entered. Every other fault is refused and stores nothing.
 --   * A NUMBER THAT RESEMBLES ANOTHER BILL'S (K-151): equal on the strict key is refused as a duplicate; equal only without spaces,
@@ -141,16 +141,16 @@ DO $$ DECLARE t text; BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 3. the writer
--- p_request: the C-026 request (117 api._supplier_invoice_request). p_basis: {payable_account_id, due_date 'YYYY-MM-DD'
+-- p_request: the C-026 request (142 api._supplier_invoice_request). p_basis: {payable_account_id, due_date 'YYYY-MM-DD'
 --   [, confirmed_other_bills: 1 to 100 match ids]}.
 -- Result: the Master result_schema {match_id, journal_ids, open_item_ids} and {state, hold_reason, open_items [{open_item_id,
 --   business_id, site_id, amount}], totals {net, tax, gross}, payload_hash, replayed}. HELD: no journal, no open item.
 -- Refusals, in this order:
 --   55000 HELD: INVOICE_SIZE_HELD (more than 10000 allocations, before anything is normalized)
---   23514 supplier_invoice_post_invalid (arguments, basis shape), 23514 supplier_invoice_request_invalid (117, the wire contract)
+--   23514 supplier_invoice_post_invalid (arguments, basis shape), 23514 supplier_invoice_request_invalid (142, the wire contract)
 --   C1E03 (not READ COMMITTED), 55000 HELD: INVOICE_POST_NOT_ADMITTED (no live marker), 55000 HELD: tenant unknown or not ACTIVE
 --   under the occurrence lock: the stored result, or 23505 supplier_invoice_effect_conflict (another payload or basis there)
---   every refusal of the 117 plan; its four mismatches store the invoice HELD instead
+--   every refusal of the 142 plan; its four mismatches store the invoice HELD instead
 --   23514 supplier_invoice_confirmation_mismatch (a confirmed bill this one does not resemble); a resembled bill not confirmed: stored HELD
 --   55000 HELD: INVOICE_FX_HELD, INVOICE_TAX_HELD
 --   23514 supplier_invoice_account_invalid (the payable account), 23514 supplier_invoice_due_date_invalid
@@ -229,7 +229,7 @@ BEGIN
                                   'payload_hash', h, 'replayed', true);
     END IF;
 
-    -- ---------------------------------------------------------- the match, decided by the 117 plan
+    -- ---------------------------------------------------------- the match, decided by the 142 plan
     -- the plan's own two locks first (same keys, same order): locks taken inside the block below are released when it catches a mismatch
     PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:po:'||p_tenant::text||':'||(q->>'po_id'), 0));
     PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:key:'||p_tenant::text||':'||(q->>'supplier_id')||':'||api._invoice_number_loose_key(q->>'invoice_number'), 0));

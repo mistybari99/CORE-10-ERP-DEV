@@ -1,4 +1,4 @@
-// B04 engine, E4 #172 goods receipt: the delivery note (migration 135 PROVISIONAL, K-149 (3)) and C-025 RecordReceiptEvidence r1 (migration 136
+// B04 engine, E4 #172 goods receipt: the delivery note (migration 136 PROVISIONAL, K-149 (3)) and C-025 RecordReceiptEvidence r1 (migration 137
 // PROVISIONAL, K-144 / K-149 (3)-(6), ruled 2026-12-24), receipt key b04_eg_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130. Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key eg).
 //   EG-01  structure: signatures, ACL, private helpers, K-1 / K-5, the two receipt tables, the order's own update path.
@@ -16,7 +16,7 @@
 //   EG-13  replay, another payload, another actor; two at once on one order; two orders of the same goods at once.
 //   EG-14  isolation, one writer, nothing changed afterwards; the state of an order is only the derived one.
 //   EG-15  what the bill (#406 / #415) reads; stock and ledger agree at the end.
-//   EG-16  a long receipt: 300 lines (1000, the most a request takes, was measured by hand; the header of 136 says what it costs).
+//   EG-16  a long receipt: 300 lines (1000, the most a request takes, was measured by hand; the header of 137 says what it costs).
 //   EG-17  NOT_RUN: what r1 holds, with its re-entry.
 // Fixture rows that no admitted writer can produce yet (legal entity, business, site, location, valuation method) are direct synthetic rows,
 // disclosed here (the b04-eng-stock shape). C-311 is promoted in this throwaway database only.
@@ -39,7 +39,7 @@ const WRITES=['pur.receipt_evidence','pur.receipt_line','inv.movement','inv.stoc
 const effect=c=>WRITES.filter(t=>c[t]).map(t=>t+':'+c[t]).join(),NONE='';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'buyer','shop','shop2','head','clerk','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pp:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'RecordReceiptEvidence')})});   // tenant B never adopts a setting: its order stands on the default route (131)
+  {beforePin:async o=>({pp:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'RecordReceiptEvidence')})});   // tenant B never adopts a setting: its order stands on the default route (132)
 const A=worlds.a,B=worlds.b,POL=worlds.extra.pp.policyVersionId,POLR=worlds.extra.pr.policyVersionId;
 const receive=(who,X,q,ik=key('gr'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.record_receipt_evidence(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 const iso=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -395,6 +395,10 @@ await test('EG-13',async(o,ok)=>{
   let r;let x=await nw(async()=>{r=await receive('shop',A,W.q,W.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===W.v.result_id&&r.command_receipt_id===W.v.command_receipt_id&&r.audit_seq===W.v.audit_seq&&effect(x.changed)===NONE,'a retry with the same key, after the order went on: the stored result, nothing written');
   x=await nw(()=>receive('shop',A,{...W.q,receipt_lines:W.q.receipt_lines.slice(0,1)},W.k));o.payload=x.out;ok(x.out==='23505:idempotency_key_reused_with_different_payload','the key with another payload');
   x=await nw(()=>receive('clerk',A,W.q,W.k));o.actor=x.out;ok(x.out==='23505:idempotency_key_reused_by_another_actor','the key by another person');
+  // the tenant context of the caller survives: a first call, a replay
+  const ctx=(who,f)=>as(who,async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await f(tx);return (await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;},admin);
+  {const po=await order([[I.sugar,1,10]]),q=await Q(po,[L(po.l[0],1)]),k=key('ctx'),run=()=>ctx('shop',tx=>tx`SELECT * FROM api.record_receipt_evidence(${S('shop')},${A.T}::uuid,${tx.json(q)},${k})`);
+    o.context=[await run(),await run()];ok(o.context.join()==='kept,kept','the caller\'s own context is given back: by a first receipt and by its replay');}
   const both=async(po,f)=>{const s=session();let p;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'pur.invoice_match:po:'+A.T+':'+po.id},0))`;p=Promise.all(f.map(value));await sleep(900);});await s.end();return p;};
   const p1=await order([[I.rice,10,10]]),q1=await Q(p1,[L(p1.l[0],10)]),k1=key('two'),b1=await census(),t1=await both(p1,[()=>receive('shop',A,q1,k1),()=>receive('shop',A,q1,k1)]);
   o.one_key=t1.map(t=>t.result_id?'OK':t);ok(t1[0].result_id&&t1[0].result_id===t1[1].result_id&&t1.filter(t=>t.replayed).length===1&&delta(b1,await census())['pur.receipt_evidence']===1,'two calls at once with one key: one receipt');
