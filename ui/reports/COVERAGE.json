@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "08b66da4c730050565cf36ec7c7b30e939914b632fed3170147abae77c480247",
- "inputs": 224,
+ "source_sha256": "c2caf83c1f1861ef0db70250467fa57834d1e0377ce71dc5c3f06536970351e5",
+ "inputs": 228,
  "app_places_sha256": "6e646da7166526a7ca214d574ffdffefd08f6d4632d40e8c19b44af48c10d361",
  "viewports": [
   320,
@@ -21,7 +21,7 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 227,
+  "ops": 232,
   "covered": 206,
   "held": 89,
   "gap_functions": 121
@@ -6681,7 +6681,6 @@
    ],
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
-    "ui/tests/ui-b04-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -8008,7 +8007,6 @@
    ],
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
-    "ui/tests/ui-b04-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -9302,7 +9300,6 @@
    ],
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
-    "ui/tests/ui-b04-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -9324,6 +9321,112 @@
    "language_keys": [
     {
      "message": "ws.op.request_advance_use_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "operating_expenses",
+   "route": "POST /api/v1/workspace/operating_expenses",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_operating_expenses",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "open_expense_voucher",
+   "route": "POST /api/v1/workspace/open_expense_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_expense_voucher"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_expense_voucher",
+   "route": "POST /api/v1/workspace/register_expense_voucher",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterExpenseEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_expense_voucher"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_operating_expense_approval",
+   "route": "POST /api/v1/workspace/request_operating_expense_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordOperatingExpense",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_operating_expense_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "b04_record_operating_expense",
+   "route": "POST /api/v1/workspace/b04_record_operating_expense",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordOperatingExpense",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.record_operating_expense",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_record_operating_expense"
     }
    ],
    "tests": [],

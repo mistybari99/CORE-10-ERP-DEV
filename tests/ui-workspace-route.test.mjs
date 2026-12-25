@@ -412,6 +412,14 @@ test('UI-R13 goods used, waste, a count and its differences forward exactly thei
   await passes('b04_record_count',{location_id:U,snapshot_at:at,observations:[seen],sheet_id:U},[{observations:[]},{observations:[seen,seen]},{observations:[{...seen,observed_qty:0}]},{snapshot_at:'now'},{observer_id:U}]);
   await passes('b04_approve_count_adjustment',{count_id:U,discrepancy_ids:[U],reason:'Counted twice'},[{discrepancy_ids:[]},{discrepancy_ids:[U,U]},{discrepancy_ids:U},{review_id:U},{approved_limit:'5'}]);
 });
+test('UI-R14 a running cost and its voucher forward exactly their fields; malformed ones never reach the database',async()=>{
+  const at='2026-12-24T10:00:00Z',cost={site_id:U,expense_account_id:U,amount:'120.5',currency:'XTS',actual_at:at,paid_from:'CASH',description:'Synthetic fare',custodian_id:U};
+  const bad=[{amount:5},{amount:'-5'},{paid_from:'CARD'},{description:''},{actual_at:'today'},{due_date:'31-12-2026'},{custodian_id:'x'},{site_id:undefined},{evidence_id:U}];
+  await passes('open_expense_voucher',{...cost,expires_at:at},bad);
+  await passes('register_expense_voucher',{...cost,intent_id:U,captured_at:at},[...bad,{intent_id:undefined}]);
+  await passes('b04_record_operating_expense',{...cost,voucher_id:U},[...bad,{voucher_id:undefined}]);
+  await passes('b04_record_operating_expense',{site_id:U,expense_account_id:U,amount:'1',currency:'XTS',actual_at:at,paid_from:'PAYABLE',description:'Synthetic rent',party_id:U,due_date:'2026-12-31',voucher_id:U},[{due_date:'2026-02-30'},{party_id:1}]);
+});
 test('UI-R12 a purchase slip and a purchase at the market forward exactly their fields; malformed ones never reach the database',async()=>{
   const line={line_key:'1',item_id:U,uom_id:U,qty:'1.5',unit_price:'10.25',location_id:U};
   await passes('open_purchase_slip',{supplier_id:U,slip_no:'M-1',total:'15.375',expires_at:'2026-12-24T10:00:00Z'},[{total:15},{slip_no:''},{supplier_id:'x'},{po_id:U}]);
