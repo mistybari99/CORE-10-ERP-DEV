@@ -181,6 +181,8 @@ async function exercise(socketDir,database) {
     await quiet(async()=>refused(send('market','b04_record_direct_purchase',bought),409,'DIRECT_PURCHASE_NEEDS_APPROVAL'));
     await reviewBy('rev1',asked);
     assert.deepEqual(await waiting(),listed(true,'APPROVED',true));
+    // the Owner reads every page; when he may vote he also sees the request, and still cannot record the purchase himself
+    await A.grant('maker','ReviewAction');assert.deepEqual(await waiting('maker'),listed(false,'APPROVED',false));
 
     // ======================================================================== the purchase, from the open request alone
     const {purchase}=(await page()).requests[0];
