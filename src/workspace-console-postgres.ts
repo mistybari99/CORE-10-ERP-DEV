@@ -46,7 +46,8 @@ const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_peri
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
   issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   set_sales_settings:'api.set_sales_settings(text,uuid,jsonb,text)',prepare_price_list:'api.prepare_price_list(text,uuid,jsonb,text)',approve_price:'api.approve_price(text,uuid,jsonb,text)',
-  commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)'};
+  commit_order:'api.commit_order(text,uuid,jsonb,text)',record_cash_tender:'api.record_cash_tender(text,uuid,jsonb,text)',
+  manage_cash_shift:'api.manage_cash_shift(text,uuid,jsonb,text)'};
 const said=(...names:string[])=>(i:In):Record<string,unknown>=>Object.fromEntries(names.filter(n=>i[n]!==undefined).map(n=>[n,i[n]]));
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
@@ -67,6 +68,10 @@ const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.
 // E5, E6: the stock sheet (135) is made the same way, from its kind and the number on the paper.
 const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthetic.r1',label:'SYNTHETIC stock sheet (NOT OPERATIONAL)',
   sheet_no:i.sheet_no,sheet_kind:i.sheet_kind});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// S13: the count sheet (151) says the step itself, so its bytes follow from the step and the command finds the same facts in it.
+const drawerOf=said('site_id','custodian_id','action','actual_at','counted_amount','currency','cash_shift_id');
+const cashSheetOf=(i:In)=>{const body=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command:'ManageCashShift',
+  request:drawerOf(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
 const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
 // The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
@@ -151,6 +156,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // R4 (157): what the counter and the price screens need, and the four sales reports
   sales_setup:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_setup(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.price_rule_id as string|undefined)??null}::uuid) AS r`).r,
   sales_counter:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_counter(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS r`).r,
+  cash_drawers:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_cash_drawers(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS r`).r,
   sale:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sale(${s},${t}::uuid,${sc}::uuid,${(i.order_id as string|undefined)??null}::uuid) AS r`).r,
   sales:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_sales_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'sales',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
@@ -376,6 +382,13 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // L2 (153-156): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
   set_sales_settings:native('set_sales_settings',said('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent','customer_credit_allowed',
     'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sell_from')),
+  open_cash_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'CASH_COUNT',intent_key:k,target_key:'cash_count',version_key:'c201-r1',target_digest:cashSheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_cash_sheet:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=cashSheetOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'CASH_COUNT_SHEET',subject_kind:'CASH_COUNT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Cash count sheet',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  b04_manage_cash_shift:native('manage_cash_shift',i=>({...drawerOf(i),evidence_id:i.sheet_id})),
   prepare_price_list:native('prepare_price_list',said('scope_id','expected_revision','lines','note')),
   approve_price:native('approve_price',said('scope_id','price_rule_id','effective_from','proof_id')),
   commit_order:native('commit_order',said('customer_id','price_version_id','cash_shift_id','currency','channel','delivery_method','order_lines')),
@@ -439,6 +452,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
   b04_record_count:['api.record_count'],request_count_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.approve_count_adjustment'],
   b04_approve_count_adjustment:['api.ui_b04_effect_basis','api.approve_count_adjustment'],
+  cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],
   sales_setup:['api.ui_sales_setup'],sales_counter:['api.ui_sales_counter'],sale:['api.ui_sale'],sales:['api.ui_sales_report'],customer_dues:['api.ui_sales_report'],
   customer_payments:['api.ui_sales_report'],daily_sales:['api.ui_sales_report'],set_sales_settings:['api.set_sales_settings'],prepare_price_list:['api.prepare_price_list'],
   approve_price:['api.approve_price'],commit_order:['api.commit_order'],b04_record_cash_tender:['api.record_cash_tender'],

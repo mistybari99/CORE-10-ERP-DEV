@@ -25,12 +25,13 @@ const counter=(who,X,scope,b,s)=>as(who,tx=>tx`SELECT api.ui_sales_counter(${S(w
 const report=(who,X,scope,b,s,name,{as_of=null,page=0,snapshot=null}={})=>as(who,tx=>tx`SELECT api.ui_sales_report(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid,${name},${as_of}::timestamptz,${page}::integer,${snapshot}::text) r`).then(r=>r[0].r);
 const sale=(who,X,scope,id)=>as(who,tx=>tx`SELECT api.ui_sale(${S(who)},${X.T}::uuid,${scope}::uuid,${id}::uuid) r`).then(r=>r[0].r);
 const setup5=(who,X,scope,b,id=null)=>as(who,tx=>tx`SELECT api.ui_sales_setup(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${id}::uuid) r`).then(r=>r[0].r);
+const drawers=(who,X,scope,b,s)=>as(who,tx=>tx`SELECT api.ui_cash_drawers(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid) r`).then(r=>r[0].r);
 const quiet=async(ok,label,f)=>{let r;const x=await nw(async()=>{r=await f();});ok(x.out==='OK'&&empty(x.changed),label+' changes nothing ('+x.out+')');return r;};
 
 // the tenant's own Owner is the person who set it up (114); the suite's worlds are built without that step, so it is said here
 for(const X of [A,B])await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET bootstrap_principal_id=${P.owner} WHERE id=${X.T}`;});
 await test('SR-10',async(o,ok)=>{
-  for(const [k,f] of [['counter',()=>counter('owner',A,A.R,null,null)],['report',()=>report('owner',A,A.R,null,null,'sales')],['sale',()=>sale('owner',A,A.R,null)],['setup',()=>setup5('owner',A,A.R,null)]]){
+  for(const [k,f] of [['counter',()=>counter('owner',A,A.R,null,null)],['report',()=>report('owner',A,A.R,null,null,'sales')],['sale',()=>sale('owner',A,A.R,null)],['setup',()=>setup5('owner',A,A.R,null)],['drawers',()=>drawers('owner',A,A.R,null,null)]]){
     const x=await nw(f);o[k]=x.out;ok(x.out.startsWith('55000:HELD: SYNTHETIC_CONTEXT_REQUIRED')&&empty(x.changed),k+': no live marker, no answer');}
 });
 await provisionIsolation(admin,database);await F.profileVersion();await F.profilesOn();
@@ -51,8 +52,8 @@ const pay=(id,amount,shift=SH,who='kash',over={})=>tender(who,A,{cash_shift_id:s
 
 await test('SR-01',async(o,ok)=>{
   o.fn=(await admin`SELECT p.proname n, p.prosecdef d, pg_get_userbyid(p.proowner) w, 'search_path=pg_catalog, pg_temp'=ANY(p.proconfig) c, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
-    has_function_privilege('c10_app_reader',p.oid,'EXECUTE') OR EXISTS(SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0) other FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('ui_sales_counter','ui_sales_report','ui_sale','ui_sales_setup') ORDER BY 1`);
-  ok(o.fn.length===4&&o.fn.every(f=>f.d&&f.w==='c10_definer'&&f.c&&f.app&&!f.other),'definer-owned, pinned search_path, EXECUTE for the application writer only');
+    has_function_privilege('c10_app_reader',p.oid,'EXECUTE') OR EXISTS(SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0) other FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('ui_sales_counter','ui_sales_report','ui_sale','ui_sales_setup','ui_cash_drawers') ORDER BY 1`);
+  ok(o.fn.length===5&&o.fn.every(f=>f.d&&f.w==='c10_definer'&&f.c&&f.app&&!f.other),'definer-owned, pinned search_path, EXECUTE for the application writer only');
   for(const [k,f] of [['counter',()=>counter('kash',A,X.S.scope,null,null)],['report',()=>report('kash',A,X.S.scope,null,null,'sales')],['sale',()=>sale('kash',A,X.S.scope,null)],['setup',()=>setup5('boss',A,X.B.scope,null)]]){const r=await quiet(ok,k,f);ok(r.complete===false,k+': a probe names nothing and reads nothing');}
 });
 
@@ -152,6 +153,22 @@ await test('SR-11',async(o,ok)=>{
   ok((await setup5('owner',A,A.R,X.B.id)).lists.length===d.lists.length,'the Owner reads it from the root');
   await F.grantAt(A,'kash2','ApprovePrice',X.B.scope);const part=await setup5('kash2',A,X.B.scope,X.B.id);ok(part.lists.length===d.lists.length&&part.settings===null,'who may only approve sees the lists and not the settings');
   for(const [k,f] of [['a seller',()=>setup5('kash',A,X.S.scope,X.B.id)],['nobody',()=>setup5('nob',A,X.B.scope,X.B.id)],['another business',()=>setup5('boss',A,X.B.scope,uuid())],['a list of nobody',()=>setup5('boss',A,X.B.scope,X.B.id,uuid())],['another tenant',()=>setup5('other',B,B.R,X.B.id)],['no business',()=>setup5('boss',A,X.B.scope,null,X.price)]]){
+    const x=await nw(f);ok(x.out===AUTH&&empty(x.changed),k+': authority held (got '+x.out+')');}
+});
+
+await test('SR-12',async(o,ok)=>{
+  await F.grantAt(A,'nob','ManageCashShift',X.S.scope);const look=(who='nob',scope=X.S.scope)=>drawers(who,A,scope,X.B.id,X.S.id);
+  const a=o.a=await quiet(ok,'the drawers',()=>look());ok(a.complete&&a.my_id===P.nob&&a.currency==='XTS'&&a.site_id===X.S.id&&a.missing.join()==='ACCOUNT_ROLE_UNASSIGNED:CASH_ON_HAND','who I am, the currency, and what still stops a new drawer');
+  const run=a.drawers.filter(d=>d.state==='OPEN');ok(run.length>=2&&run.every(d=>!d.mine&&!d.can_release&&!('expected' in d)&&!('counted' in d)&&!('difference' in d)),'a running drawer tells nobody what is in it');
+  ok(!JSON.stringify((await drawers('owner',A,A.R,X.B.id,X.S.id)).drawers.filter(d=>d.state==='OPEN')).match(/expected|counted|opening/),'not the Owner either: the count comes first');
+  const id=a.drawers.find(d=>d.custodian_id===P.kash2&&d.state==='OPEN').cash_shift_id,row=async who=>(await look(who??'nob',who==='owner'?A.R:X.S.scope)).drawers.find(d=>d.cash_shift_id===id);
+  await F.shiftAct(A,X.S,'kash2','HOLD',{by:'boss'});let h=o.held=await row();ok(h.state==='HELD'&&h.held_for==='HOLD'&&h.can_release&&!('expected' in h),'on hold without a count: held, and still nothing told');
+  await F.shiftAct(A,X.S,'kash2','RELEASE',{by:'nob'});
+  await F.shiftAct(A,X.S,'kash2','CLOSE',{by:'nob',amount:'1000',basis:{difference_limit:'0'}});h=await row();ok(h.state==='HELD'&&h.held_for==='CLOSE_COUNT'&&h.counted==='1000'&&h.expected!==undefined&&Number(h.difference)===1000-Number(h.expected)&&!h.can_release,'a count that differs is on hold: count, expected, difference; who counted it does not release it');
+  ok((await row('owner')).can_release===true,'another person may');await F.shiftAct(A,X.S,'kash2','RELEASE',{by:'owner',basis:{cash_shift_id:id}});h=o.closed=await row();ok(h.state==='CLOSED'&&h.held_for===null&&h.closed_at!==null&&h.counted==='1000','closed, with its count');
+  await F.shiftAct(A,X.S,'kash2','OPEN',{amount:'900',basis:{cash_ledger_account_id:X.a.CASH}});const n=o.next=(await look()).drawers.find(d=>d.custodian_id===P.kash2&&d.state!=='CLOSED');ok(n.state==='HELD'&&n.held_for==='OPEN_COUNT'&&n.counted==='900'&&n.expected==='1000'&&n.difference==='-100','opened with another amount than counted last');
+  await F.shiftAct(A,X.S,'kash2','RELEASE',{by:'owner',basis:{cash_shift_id:n.cash_shift_id}});
+  for(const [k,f] of [['a seller without the right',()=>drawers('kash',A,X.S.scope,X.B.id,X.S.id)],['another shop',()=>drawers('nob',A,X.S.scope,X.B.id,uuid())],['the business of nobody',()=>drawers('nob',A,X.S.scope,uuid(),X.S.id)],['no shop',()=>drawers('nob',A,X.S.scope,X.B.id,null)],['another tenant',()=>drawers('other',B,B.R,X.B.id,X.S.id)]]){
     const x=await nw(f);ok(x.out===AUTH&&empty(x.changed),k+': authority held (got '+x.out+')');}
 });
 

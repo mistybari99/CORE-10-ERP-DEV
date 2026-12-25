@@ -1,6 +1,6 @@
 // L2 sale (Center H-21.4 R4, K-149, K-152, K-155, K-163): the roles, the options, the price list, a counter sale and its cash, and the four sales
 // reports, for the screens B32, S12, B40, B31, B37 and B46. Throwaway synthetic database only; the restricted application login. Everything a person
-// does goes through the production route; a drawer is opened by the private shift engine (149).
+// does goes through the production route.
 //   * each command is listed only when the read that feeds it is deployed too;
 //   * lines are whole and exact, and nothing the writers hold can be named;
 //   * roles of the sale, options with their defaults, a list prepared and published; each step sent again replays;
@@ -21,7 +21,7 @@ import {isUuid} from '../src/contract.ts';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {salesFixtures,sleep} from './b05-sales-fixtures.mjs';
 
-const GROUPS=[['sales_setup','sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['sales_counter','sales_counter',['commit_order']],['sales_counter','b04_tenders',['b04_record_cash_tender']]];
+const GROUPS=[['sales_setup','sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['sales_counter','sales_counter',['commit_order']],['sales_counter','b04_tenders',['b04_record_cash_tender']],['cash_drawers','cash_drawers',['open_cash_sheet','register_cash_sheet','b04_manage_cash_shift']]];
 if (process.argv.length===2) {
   test('Each command is listed only when the read that feeds it is deployed too',async()=>{
     const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
@@ -92,6 +92,7 @@ async function exercise(socketDir,database) {
     const E=await F.entity(A);await F.period(A,E,[-1,0,1]);const shop=await F.business(A,E.E,'Synthetic sweets'),S1=await F.site(A,'owner',shop),L1=await F.location(A,'owner',S1);
     for(const a of ['SetAccountRole'])await F.grantAt(A,'boss',a,E.L);for(const a of ['SetSalesSettings','PreparePriceList','ApprovePrice','SetBusinessItemProfile'])await F.grantAt(A,'boss',a,shop.scope);
     await F.grantAt(A,'second','ApprovePrice',shop.scope);for(const k of ['kash','kash2'])for(const a of ['CommitOrder','RecordCashTender'])await F.grantAt(A,k,a,S1.scope);
+    for(const k of ['kash','kash2','second'])for(const a of ['OpenEvidenceIntent','RegisterCashCountEvidence','ManageCashShift'])await F.grantAt(A,k,a,S1.scope);
     const acc={};for(const [k,kind] of [['CASH','ASSET'],['INVENTORY','ASSET'],['CUSTOMER_RECEIVABLE','ASSET'],['EQUITY','EQUITY'],['SALES_REVENUE','INCOME'],['SALES_DISCOUNT','EXPENSE'],['COST_OF_GOODS','EXPENSE']])acc[k]=await F.account(A,E,'10'+Object.keys(acc).length,kind);
     const pcs=await F.unit(A,'PCS','COUNT',0),cake=await F.item('boss',A,'Synthetic cake',pcs),bun=await F.item('boss',A,'Synthetic bun',pcs);for(const i of [cake,bun])await F.profile('boss',A,shop,i,pcs);await sleep(400);
     const method=await F.method(A);for(const [i,q,v] of [[cake,100,400],[bun,100,100]])await F.stockIn(A,{E,B:shop,loc:L1,inv:acc.INVENTORY,eq:acc.EQUITY,uom:pcs,policy,method,item:i,qty:q,value:v});
@@ -118,7 +119,20 @@ async function exercise(socketDir,database) {
     // ---- the counter: made of what the read gives
     const counter=()=>read('kash','sales_counter',{business_id:shop.id,site_id:S1.id},S1.scope);
     let c=await counter();assert.deepEqual(c.drawers,[]);assert.ok(c.missing.length>0);
-    await F.timezone(A,'owner',shop);const drawer=await F.openShift(A,S1,'kash',acc.CASH,'100');c=await counter();assert.deepEqual([c.missing,c.drawers.length,c.drawers[0].mine,c.unpaid_count],[[],1,true,0]);
+    await F.timezone(A,'owner',shop);
+    // the drawer: its sheet is opened and registered with the facts of the step, then the step itself
+    const drawers=(who='kash')=>read(who,'cash_drawers',{business_id:shop.id,site_id:S1.id},S1.scope);
+    let d=await drawers();assert.deepEqual([d.drawers.length,d.currency,d.my_id===P.kash,d.missing],[0,'XTS',true,['ACCOUNT_ROLE_UNASSIGNED:CASH_ON_HAND']]);
+    await done('boss','set_account_role',{entity_id:E.E,role_key:'CASH_ON_HAND',account_id:acc.CASH,expected_revision:0,effective_from:now(-4000)},E.L);assert.deepEqual((await drawers()).missing,[]);
+    const step=(custodian_id,action,counted_amount,more={})=>({site_id:S1.id,custodian_id,action,actual_at:now(-5),currency:'XTS',...(counted_amount===undefined?{}:{counted_amount}),...more});
+    const sheet=async(who,facts)=>{const {intent_id}=await done(who,'open_cash_sheet',{...facts,expires_at:now(3600000)},S1.scope);return (await done(who,'register_cash_sheet',{...facts,intent_id,captured_at:now(-1)},S1.scope)).artifact_id;};
+    const act=async(who,facts)=>done(who,'b04_manage_cash_shift',{...facts,sheet_id:await sheet(who,facts)},S1.scope);
+    const opening=step(P.kash,'OPEN','100.00'),paper=await sheet('kash',opening);
+    await refused(send('kash','b04_manage_cash_shift',{...opening,counted_amount:'90',sheet_id:paper},S1.scope),422,'cash_sheet_mismatch','another count than the sheet');
+    await refused(send('kash2','b04_manage_cash_shift',{...opening,sheet_id:paper},S1.scope),422,'cash_shift_not_your_drawer','nobody opens the drawer of another person');
+    const drawer=(await done('kash','b04_manage_cash_shift',{...opening,sheet_id:paper},S1.scope)).result_id;
+    d=await drawers();assert.deepEqual([d.drawers[0].cash_shift_id,d.drawers[0].mine,d.drawers[0].state,d.drawers[0].expected],[drawer,true,'OPEN',undefined],'a running drawer does not tell its cash');
+    c=await counter();assert.deepEqual([c.missing,c.drawers.length,c.drawers[0].mine,c.unpaid_count],[[],1,true,0]);
     const order=(ls,over={})=>({customer_id:c.walk_in.id,price_version_id:c.price_list.id,cash_shift_id:drawer,currency:c.price_list.currency,channel:'COUNTER',delivery_method:'HAND_OVER',
       order_lines:ls.map(([item_id,qty,requested_price],i)=>({line_key:String(i+1),item_id,uom_id:pcs,qty,...(requested_price?{requested_price}:{})})),...over});
     const pay=(order_id,amount)=>({cash_shift_id:drawer,order_id,amount,currency:'XTS',actual_at:now()});
@@ -132,6 +146,12 @@ async function exercise(socketDir,database) {
     const two=await done('kash','commit_order',order([[cake,'4']],{customer_id:rahim}),S1.scope);await done('kash','b04_record_cash_tender',pay(two.order_id,'12'),S1.scope);
     c=await counter();assert.deepEqual([c.unpaid_count,c.unpaid[0].owed,c.unpaid[0].on_credit],[1,'30',true]);
 
+    // ---- the end of the day: counted without being told, 0.7 short; opened tomorrow with another amount, and let go by another person
+    await act('kash',step(P.kash,'CLOSE','141'));d=await drawers();assert.deepEqual([d.drawers[0].state,d.drawers[0].counted,d.drawers[0].expected,d.drawers[0].difference],['CLOSED','141','141.7','-0.7']);
+    await refused(send('kash','commit_order',order([[bun,'1']],{customer_id:rahim}),S1.scope),422,'sale_shift_not_open','a closed drawer sells nothing');
+    const next=(await act('kash',step(P.kash,'OPEN','140'))).result_id;d=await drawers();assert.deepEqual([d.drawers[0].cash_shift_id,d.drawers[0].state,d.drawers[0].held_for,d.drawers[0].difference,d.drawers[0].can_release],[next,'HELD','OPEN_COUNT','-1',false]);
+    assert.equal((await drawers('second')).drawers[0].can_release,true);await act('second',step(P.kash,'RELEASE',undefined,{cash_shift_id:next}));assert.equal((await drawers()).drawers[0].state,'OPEN');
+
     // ---- the reports: each other, the voucher, the ledger
     const place={business_id:shop.id},rep=(op,who='owner',scope=A.R,input=place)=>read(who,op,input,scope);
     const sales=await rep('sales'),dues=await rep('customer_dues'),paid=await rep('customer_payments'),day=await rep('daily_sales');
@@ -143,14 +163,15 @@ async function exercise(socketDir,database) {
     assert.equal((await call('owner','sales',{...place,page:1})).status,400,'a later page names its snapshot');
 
     // ---- who may, and who not
-    for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place]]){
+    for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place]]){
       assert.equal((await call('nobody',op,input,op==='sales_setup'?shop.scope:S1.scope)).status,403,op);assert.equal((await call('outsider',op,input,A.R)).status,403,op);assert.equal((await call('outsider',op,input,B.R,{},B)).status,403,op);}
     await quiet(async()=>{for(const [op,input,scope] of [['set_sales_settings',{business_id:shop.id,expected_revision:2,customer_credit_allowed:false},shop.scope],['prepare_price_list',{scope_id:shop.scope,expected_revision:1,lines},shop.scope],
-      ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
+      ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope],['open_cash_sheet',{...opening,expires_at:now(60000)},S1.scope],
+      ['register_cash_sheet',{...opening,intent_id:next,captured_at:now(-1)},S1.scope],['b04_manage_cash_shift',{...opening,sheet_id:paper},S1.scope]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
       for(const input of [order([[bun,'1']],{channel:'WEB'}),order([[bun,'1']],{delivery_method:'COURIER'}),{...order([[bun,'1']]),site_id:S1.id},order([])])assert.equal((await send('kash','commit_order',input,S1.scope)).status,400);});
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
-    try{for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['sales',place],['daily_sales',place]])await refused(call('owner',op,input,A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');
+    try{for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sales',place],['daily_sales',place]])await refused(call('owner',op,input,A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');
     }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
     console.log(JSON.stringify({sales:'pass'}));
   } finally { await w.end(); await admin.end(); }
