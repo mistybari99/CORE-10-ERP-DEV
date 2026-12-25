@@ -38,9 +38,11 @@ const TABLES=['fin.open_item','fin.open_item_allocation'];
 // items only; its behaviour is tests/b04-pur-invoice-post-postgres.mjs, receipt key b04_pip_postgres).
 // 144 (card #179 W3): fin.open_item_allocation is produced by the private payment writers, which also write the supplier advance open items
 // (tests/b04-pay-supplier-payment-postgres.mjs, receipt key b04_psp_postgres).
-const WRITERS={'fin.open_item':['_post_supplier_invoice_match','_w3_advance_item'],'fin.open_item_allocation':['_post_advance_use','_post_payment_effects','_reverse_supplier_payment_allocation']};
+const WRITERS={'fin.open_item':['_post_supplier_invoice_match','_w3_advance_item','record_operating_expense'],'fin.open_item_allocation':['_post_advance_use','_post_payment_effects','_reverse_supplier_payment_allocation']};
 // 149: AllocateOpenItem is built; its private writer uses a supplier's advance for a bill (tests/b04-pay-bank-command-postgres.mjs, b04_pbc_postgres).
 const HELPERS=['_post_advance_use','_post_payment_effects','_w3_advance_item'];
+// 154: the only public command that writes an open item itself, for a running cost that is still owed (tests/b04-pay-expense-postgres.mjs, b04_pex_postgres)
+const PUBLIC=['record_operating_expense'];
 const PRODUCED=Object.fromEntries(Object.entries(WRITERS).map(([t,f])=>[t,f.map(n=>'api.'+n).join(' and ')]));
 const GUARDED='55000:HELD: fin.open_item is produced only by its B04 S3 writer (D-30)',GUARDED_ALLOCATION='55000:HELD: fin.open_item_allocation is produced only by its B04 S3 writer (D-30)';
 const R={
@@ -108,14 +110,14 @@ await test('O-02',async(o,ok)=>{
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.\\s*"?'+t+'\\M'} ORDER BY 1`).map(r=>r.f);
   o.writers={open_item:await writersOf('open_item'),open_item_allocation:await writersOf('open_item_allocation')};
   for(const [t,fs] of Object.entries(WRITERS))ok(JSON.stringify(o.writers[t.split('.')[1]])===JSON.stringify(fs.map(f=>'api.'+f)),t+' has exactly its pinned private writers (D-30)');
-  for(const f of new Set(Object.values(WRITERS).flat())){
+  for(const f of new Set(Object.values(WRITERS).flat())){const open=PUBLIC.includes(f);
     const [x]=await admin`SELECT bool_and(p.prosecdef) def, bool_and(pg_get_userbyid(p.proowner)='c10_definer') owner, bool_and(p.proconfig::text='{"search_path=pg_catalog, pg_temp"}') pinned,
       bool_or(has_function_privilege('c10_app_writer',p.oid,'EXECUTE') OR has_function_privilege('c10_app_reader',p.oid,'EXECUTE')) client,
       bool_or(EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0)) pub,
       (SELECT count(*)::int FROM iam.grantable_action g WHERE g.handler=${f}) k1,(SELECT count(*)::int FROM sas.action_work_class k WHERE ${f}=ANY(k.handlers)) k5,
       count(*)::int n FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname=${f}`;
     // the helpers of the payment writers run as their caller (SECURITY INVOKER), so the producer guard still decides
-    o['writer:'+f]=x;ok(x.n===1&&x.def===!HELPERS.includes(f)&&x.owner&&x.pinned&&!x.client&&!x.pub&&x.k1===0&&x.k5===0,f+': private writer (owned by c10_definer, pinned search_path, no app / reader / PUBLIC EXECUTE, no K-1 row, no K-5 row)');}
+    o['writer:'+f]=x;ok(x.n===1&&x.def===!HELPERS.includes(f)&&x.owner&&x.pinned&&x.client===open&&!x.pub&&x.k1===Number(open)&&x.k5===Number(open),f+(open?': public command (owned by c10_definer, pinned search_path, no PUBLIC EXECUTE, one K-1 row, one K-5 row)':': private writer (owned by c10_definer, pinned search_path, no app / reader / PUBLIC EXECUTE, no K-1 row, no K-5 row)'));}
 });
 
 await test('O-03',async(o,ok)=>{

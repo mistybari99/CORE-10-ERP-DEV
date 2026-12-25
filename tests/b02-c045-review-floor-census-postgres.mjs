@@ -146,7 +146,8 @@ const EVIDENCE={'org.business_lifecycle':{review_id:'ops.evidence_artifact'},'or
 const NAME_ONLY={'pol.tracking_version':['preview_id'],'sim.impact_preview':['preview_evidence_id']};
 // 151 (card #180 W4): approver_id is the person whose approval a cash payment carries (iam.principal), never a review reference: the table has no foreign
 // key into a review table, and a CHECK keeps the approver apart from the person who paid. Its writers are the two private payment writers (CF-02, CF-03).
-const APPROVER={'pay.tender':{cols:{approver_id:'iam.principal'},check:['tender_cash_other_approver','CHECK ((approver_id <> actor_id))']}};
+const APPROVER={'pay.tender':{cols:{approver_id:'iam.principal'},check:['tender_cash_other_approver','CHECK ((approver_id <> actor_id))']},
+  'fin.expense_voucher':{cols:{approver_id:'iam.principal'},check:['expense_voucher_other_approver','CHECK ((approver_id <> actor_id))']}};   // 154: a shop's running cost
 // 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key. The
 // table's one FK into a review table, posting_basis_request_id -> pol.action_request (the Q-2 MANUAL route), is NULL on every row while the MANUAL
 // route is held by journal_manual_route_held (with journal_manual_names_request: a SUBLEDGER journal names no request). It is no longer STORAGE
@@ -155,7 +156,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.settings_publication',
+const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','fin.open_item','ops.committed_effect_slot','ops.effect_binding','pay.bank_account','pol.capability_dependency','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -233,6 +234,10 @@ const WRITERS={
   'fin._register_chart_definition/8':['pol.registered_definition'],
   'api._post_supplier_payment/6':['pay.tender'],                         // 144 W3: the private writer of a bank payment (no approver)
   'api._post_supplier_cash_payment/8':['pay.tender'],                    // 151 W4: the private writer of a cash payment (approver_id)
+  'api.record_operating_expense/4':['fin.expense_voucher','fin.open_item','pay.tender'],   // 154 C-318: a running cost, its voucher (approver_id) and what paid it, or what is owed
+  // fin.open_item is an effect table since 154, whose command writes one itself; the two private writers it had before
+  'api._post_supplier_invoice_match/6':['fin.open_item'],                // 143 W2: what is owed for a supplier's bill
+  'api._w3_advance_item/6':['fin.open_item'],                            // 144 W3: what a supplier holds of ours
   'api.register_bank_account/4':['pay.bank_account'],                    // 147 C-314
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
 };
@@ -278,10 +283,14 @@ const ROLE={
   // each later subledger writer is pinned there when it lands), HELD outside a live synthetic isolation marker, the journal it writes names no
   // request and no review
   SYNTHETIC_ENGINE:['api._post_native_journal/9'],
-  // the private writers of pay.tender: pinned with the other purchase and payment writers (W2W3_WRITERS)
-  PAYMENT_WRITER:['api._post_supplier_payment/6','api._post_supplier_cash_payment/8'],
+  // the private writers of pay.tender and fin.open_item: pinned with the other purchase and payment writers (W2W3_WRITERS)
+  PAYMENT_WRITER:['api._post_supplier_payment/6','api._post_supplier_cash_payment/8','api._post_supplier_invoice_match/6','api._w3_advance_item/6'],
   // 152: finds the approved request that a command then hands to api._enforce_native_effect; reads only, decides nothing
   APPROVAL_FINDER:['api._approved_request_without/8'],
+  // 155 (K-162 (3)): takes what the finder found and refuses it when an involved person voted; reads only, and its callers enforce the request it returns
+  APPROVAL_CHECK:['api._payment_approval/8'],
+  // 155: who approved a payment that is already recorded; reads only
+  APPROVER_READ:['api._payment_approved_by/2'],
   // ReleaseCommitment: returns the unspent remainder of a commitment reserved through the ADOPT-gated ReserveHeadroom (lowers exposure, consumes no
   // approval); it never writes the commitment or the envelope, and CONSUME (actual spend) is HELD
   RELEASE:['api.release_commitment/4'],
@@ -318,6 +327,8 @@ const ADOPT={
   'api.register_bank_account/4':{via:'api._adopt_request'},         // 147 K-161: C-314, a bank account, adopted by its requester
   'api.record_manual_bank_tender/4':{via:'api._enforce_native_effect'},   // 148 C-261
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
+  // 154 C-318: always with an approval; a vote of an involved person does not count
+  'api.record_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_same_person'/},
   // 152 C-201: only the posting of a counted difference is approved; a vote of an involved person does not count
   'api.manage_cash_shift/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'cash_shift_same_person'/},
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
@@ -340,7 +351,7 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
 // the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123) and C-025 RecordReceiptEvidence r1 (137) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','api._post_cash_count_difference/6','api._post_payment_effects/13','api._post_stock_movement/7','api._post_supplier_invoice_match/6','api._reverse_supplier_payment_allocation/6'],'api._post_stock_movement/7':['api.approve_opening/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3, 123 E8 and 137 E4: the public writers on the stock engine
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','api._post_cash_count_difference/6','api._post_payment_effects/13','api._post_stock_movement/7','api._post_supplier_invoice_match/6','api._reverse_supplier_payment_allocation/6','api.record_operating_expense/4'],'api._post_stock_movement/7':['api.approve_opening/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3, 123 E8 and 137 E4: the public writers on the stock engine
 // the private purchase and payment writers and their only callers: 143 (card #178 W2) a supplier's bill; 144 (#179 W3) a bank payment, its effects and a
 // corrected allocation; 149 the use of an advance; 150 and 151 (#180 W4) a cashier's drawer, a handover, a counted difference and a cash payment. They call
 // no gateway and consume no approval: the public command that calls them does (ADOPT), or needs none (145 MatchSupplierInvoice, 146 ResolveInvoiceMatch,
@@ -348,9 +359,9 @@ const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','a
 const W2W3_WRITERS={'api._post_supplier_invoice_match/6':['api.match_supplier_invoice/4','api.resolve_invoice_match/4'],'api._post_supplier_payment/6':['api.record_manual_bank_tender/4'],
   'api._reverse_supplier_payment_allocation/6':[],'api._post_payment_effects/13':['api._post_supplier_cash_payment/8','api._post_supplier_payment/6'],'api._post_advance_use/6':['api.allocate_open_item/4'],
   'api._record_cash_shift_action/5':['api.manage_cash_shift/4'],'api._record_cash_handover/5':['api.record_cash_handover/4'],'api._post_cash_count_difference/6':['api.manage_cash_shift/4'],
-  'api._post_supplier_cash_payment/8':[]};
-// these two run as their caller (SECURITY INVOKER) and leave the live marker to it; every other writer refuses outside a live marker itself
-const W2W3_HELPERS=['api._post_advance_use/6','api._post_payment_effects/13'];
+  'api._post_supplier_cash_payment/8':[],'api._w3_advance_item/6':['api._post_payment_effects/13','api._reverse_supplier_payment_allocation/6']};
+// these three run as their caller (SECURITY INVOKER) and leave the live marker to it, or to the caller of that caller; every other writer refuses outside a live marker itself
+const W2W3_HELPERS=['api._post_advance_use/6','api._post_payment_effects/13','api._w3_advance_item/6'];
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._approved_request/7','api._approved_request_without/8','api._enforce_native_effect/8','api._ui_open_requests/3','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
@@ -628,10 +639,16 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.APPROVAL_FINDER){const cs=callersOf(BY.get(f)?.nm);o['callers '+f]=cs;
     chk(privateOk(f)&&BY.get(f).writes.size===0&&eq([...BY.get(f).calls].filter(c=>GATEWAYS.includes(c)),['pol.effect_approval_valid']),f,'private, reads only, asks nothing but pol.effect_approval_valid');
     chk(/r\.state\s*=\s*'APPROVED'/.test(body(f))&&/pol\.effect_approval_valid\([^;]*,\s*true\s*,\s*clock_timestamp\(\)\)/.test(body(f)),f,'only an APPROVED request, with independence on');
-    chk(cs.length>0&&cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'),f,'every caller enforces what it finds: '+cs);}
+    chk(cs.length>0&&cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'||ROLE.APPROVAL_CHECK.includes(c)),f,'every caller enforces what it finds, or checks it for one that does: '+cs);}
+  for(const f of ROLE.APPROVAL_CHECK){const cs=callersOf(BY.get(f)?.nm);o['callers '+f]=cs;
+    chk(privateOk(f)&&BY.get(f).writes.size===0&&![...BY.get(f).calls].some(c=>GATEWAYS.includes(c)),f,'private, reads only, no gateway of its own');
+    chk(/IF\s*\(SELECT\s+bool_or\(d\.reviewer_id\s*=\s*ANY\s*\(p_people\)\)[^;]*d\.decision\s*=\s*'APPROVE'\)\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'payment_same_person'/.test(body(f)),f,'a vote of an involved person, or none on record, is refused');
+    chk(cs.length>0&&cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'),f,'every caller enforces what it returns: '+cs);}
+  for(const f of ROLE.APPROVER_READ){const cs=callersOf(BY.get(f)?.nm);o['callers '+f]=cs;
+    chk(privateOk(f)&&BY.get(f).writes.size===0&&![...BY.get(f).calls].some(c=>GATEWAYS.includes(c))&&cs.length>0&&cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'),f,'private, reads only, asked only by a command that has its own approval: '+cs);}
   for(const [f,want] of Object.entries(W2W3_WRITERS)){const got=callersOf(BY.get(f)?.nm);o['callers '+f]=got;
     chk(privateOk(f)&&eq(got,want),f,'a purchase or payment writer: private, called only by '+JSON.stringify(want)+': '+JSON.stringify(got));
-    if(W2W3_HELPERS.includes(f))chk(BY.get(f)?.sd===false&&got.every(marked),f,'runs as its caller, and every caller is HELD outside a live synthetic marker');
+    if(W2W3_HELPERS.includes(f))chk(BY.get(f)?.sd===false&&got.every(c=>marked(c)||W2W3_HELPERS.includes(c)),f,'runs as its caller, and every caller is HELD outside a live synthetic marker');
     else chk(marked(f),f,'HELD outside a live synthetic marker');
     chk(BY.has(f)&&![...BY.get(f).calls].some(c=>GATEWAYS.includes(c)),f,'calls no review gateway and consumes no approval (its journals are SUBLEDGER journals of the 113 engine)');}
   for(const f of ROLE.SYNTHETIC_GENESIS){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');

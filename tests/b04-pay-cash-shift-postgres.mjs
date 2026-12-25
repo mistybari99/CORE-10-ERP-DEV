@@ -104,7 +104,7 @@ await test('PCS-01',async(o,ok)=>{
       (SELECT count(*)::int FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgfoid='iam.reject_identity_retarget'::regproc AND g.tgenabled='O') kept,
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${TABLES}::regclass[]) ORDER BY 1`;
-  ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&x.kept===1&&eq(x.trg,['guard_b04_producer',...(x.t==='pay.cash_custody'?['handover_fits_its_drawers']:[])])&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),
+  ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&x.kept===1&&eq(x.trg,['guard_b04_producer',...(x.t==='pay.cash_custody'?['handover_fits_its_drawers']:x.t==='pay.cash_shift'?['site_not_closed']:[])])&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),
     'the three tables: forced row security, INSERT for the definer only, append-only, the producer guard, policies bound to tenant and live marker, nothing for the app role');
   o.uses=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='check_w4_cash_ledger_use' AND tgenabled='O' ORDER BY 1`).map(r=>r.t);ok(eq(o.uses,['fin.open_item','pay.bank_account']),'the ledger account use is also checked from the side of a bank account and of an open item');
   o.fk=(await admin`SELECT conname n FROM pg_constraint WHERE contype='f' AND convalidated AND conname = ANY(${['cash_shift_evidence_id_fkey','cash_shift_occurrence_id_fkey','cash_shift_actor_id_fkey','cash_shift_cash_ledger_account_id_fkey','cash_shift_event_shift_id_fkey',
@@ -354,7 +354,7 @@ await test('PCS-08',async(o,ok)=>{
 await test('PCS-09',async(o,ok)=>{
   o.evidence=SYN;const no=noOf(ok);
   const lines=async id=>(await admin`SELECT account_id a,business_id b,site_id s,trim_scale(debit_base)::text d,trim_scale(credit_base)::text c FROM fin.journal_line WHERE journal_id=${id} ORDER BY debit_base DESC`).map(r=>({...r}));
-  const run=await fresh('10');await no('of a running shift',R.state,()=>settle(run.id));await hold({s:run.s});await no('of a shift on hold',R.state,()=>settle(run.id));await release({s:run.s});await close('10',{s:run.s});
+  const run=await fresh('10');await no('of a running shift',R.state,()=>settle(run.id,{req:{evidence_id:uuid()}}));await hold({s:run.s});await no('of a shift on hold',R.state,()=>settle(run.id));await release({s:run.s});await close('10',{s:run.s});
   const id=ctx.first,cash0=Number(await bal(ctx.CASH,MAIN));
   await no('by the custodian',R.same,()=>settle(id,{actor:KARIM}));await no('by someone who is no member',R.actor,()=>settle(id,{actor:P.other}));await no('with unknown evidence',R.evidence,()=>settle(id,{req:{evidence_id:uuid()}}));await no('of an unknown shift',R.none,()=>settle(uuid()));
   for(const [label,acct] of [['on an asset',ctx.CASH_X],['on a liability',ctx.LIAB],['on another entity\'s account',ctx.OS2],['on an unknown account',uuid()]])await no(label,R.dAccount,()=>settle(id,{basis:{over_short_account_id:acct}}));
