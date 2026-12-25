@@ -1680,8 +1680,10 @@ export function mountApp(root, options = {}) {
   function documentFacts(op,row) {
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
-      op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
+      op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
       supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
+      row.waste_kind && ['DAMAGED','EXPIRED','SPOILED'].includes(row.waste_kind) ? t('ap.desk.condition.'+row.waste_kind) : '',
+      row.sheet_no ? t('ap.desk.sheetNo')+' '+codeText(row.sheet_no) : '',
       row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : '',
       op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),

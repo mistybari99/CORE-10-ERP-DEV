@@ -390,12 +390,12 @@ export function purchasePage(ctx) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
 // Slice 1 (H-21.32): opening stock (B12), account roles (O23), purchase order (B17), goods receipt (B18, S07), reversal (B30), supplier bill (B19),
-// bank account and payment (B41), the use of an advance (B21) and goods bought at the market (B17, S07).
+// bank account and payment (B41), the use of an advance (B21), goods bought at the market (B17, S07), goods used (S10), waste (B27, S10) and counts (S11, B24).
 // The server decides everything. A page shows what the server read, keeps the unsent draft, and sends exactly what the person confirmed.
 
 // What a refusal means for the person who reads it. The server's own key stays behind the info button.
 const REFUSALS={
-  approval:'APPROVAL_INVALID DIRECT_PURCHASE_NEEDS_APPROVAL APPROVAL_REQUIRED ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW account_role_review_unknown bank_account_review_unknown BANK_ACCOUNT_NEEDS_REVIEW review_not_an_approval opening_review_invalid stock_reversal_review_invalid',
+  approval:'APPROVAL_INVALID DISPOSITION_APPROVAL_HELD COUNT_APPROVAL_HELD DIRECT_PURCHASE_NEEDS_APPROVAL APPROVAL_REQUIRED ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW account_role_review_unknown bank_account_review_unknown BANK_ACCOUNT_NEEDS_REVIEW review_not_an_approval opening_review_invalid stock_reversal_review_invalid',
   billPrice:'supplier_invoice_price_mismatch INVOICE_PRICE_VARIANCE_HELD',
   billQty:'supplier_invoice_allocation_mismatch supplier_invoice_over_ordered',
   billLimit:'supplier_invoice_over_limit',
@@ -413,15 +413,21 @@ const REFUSALS={
   payAbove:'supplier_payment_over_allocated supplier_payment_exceeds_tender allocate_open_item_above_advance allocate_open_item_above_bill open_item_allocation_exceeds_tender',
   payPaper:'supplier_payment_evidence_mismatch supplier_payment_evidence_unknown',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
-  done:'opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used',
+  done:'opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded invoice_match_already_resolved direct_purchase_note_already_used count_discrepancy_already_adjusted count_already_recorded_for_moment',
+  sheet:'stock_sheet_already_used stock_sheet_no_already_recorded stock_sheet_unknown stock_sheet_of_another_kind',
+  short:'stock_negative_not_allowed',
+  worth:'DISPOSITION_ABOVE_APPROVAL_HELD COUNT_ABOVE_APPROVAL_HELD',
+  moved:'COUNT_STOCK_MOVED',
+  surplus:'COUNT_SURPLUS_NO_AVERAGE COUNT_SURPLUS_ZERO_VALUE',
+  counter:'count_adjustment_by_the_counter count_adjustment_approved_by_the_counter',
   slipTotal:'direct_purchase_total_differs_from_note',
   slipTwice:'direct_purchase_note_no_already_recorded',
   slipOther:'direct_purchase_note_names_another_supplier direct_purchase_note_is_a_delivery_note direct_purchase_note_unknown',
   account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active supplier_invoice_account_invalid supplier_payment_account_invalid',
   method:'OPENING_METHOD_NOT_REGISTERED OPENING_METHOD_AMBIGUOUS RECEIPT_METHOD_HELD RECEIPT_METHOD_AMBIGUOUS',
   profile:'ITEM_PROFILE_MISSING ITEM_PROFILE_SUSPENDED purchase_item_not_bought_here receipt_item_not_bought_here RECEIPT_NOT_STOCK_HELD opening_row_not_stock stock_item_not_stockable',
-  unit:'purchase_unit_unknown purchase_unit_without_conversion receipt_unit_unknown receipt_unit_without_conversion receipt_conversion_inexact RECEIPT_ORDER_UNIT_HELD opening_unit_unknown supplier_invoice_conversion_missing supplier_invoice_conversion_inexact INVOICE_CONVERSION_REVISION_HELD',
-  precision:'purchase_qty_precision receipt_qty_precision opening_qty_precision',
+  unit:'purchase_unit_unknown purchase_unit_without_conversion receipt_unit_unknown receipt_unit_without_conversion receipt_conversion_inexact RECEIPT_ORDER_UNIT_HELD opening_unit_unknown supplier_invoice_conversion_missing supplier_invoice_conversion_inexact INVOICE_CONVERSION_REVISION_HELD stock_unit_unknown stock_conversion_missing stock_conversion_inexact',
+  precision:'stock_qty_precision purchase_qty_precision receipt_qty_precision opening_qty_precision',
   rounding:'PURCHASE_ROUNDING_HELD RECEIPT_ROUNDING_HELD INVOICE_ROUNDING_HELD',
   goods:'PURCHASE_FREE_GOODS_HELD PURCHASE_SERVICE_HELD purchase_item_unknown opening_item_unknown',
   currency:'PURCHASE_CURRENCY_HELD account_role_account_currency INVOICE_FX_HELD BANK_ACCOUNT_CURRENCY_HELD PAYMENT_FX_HELD',
@@ -429,12 +435,12 @@ const REFUSALS={
   limit:'purchase_limit_below_total purchase_limit_not_enforceable receipt_total_not_enforceable opening_total_not_enforceable',
   above:'RECEIPT_ABOVE_ORDER_HELD',
   note:'receipt_note_names_another_order receipt_note_unknown evidence_intent_digest_mismatch',
-  future:'receipt_date_in_future direct_purchase_date_in_future supplier_payment_in_future',
-  place:'direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown',
+  future:'issue_date_in_future count_moment_in_future receipt_date_in_future direct_purchase_date_in_future supplier_payment_in_future',
+  place:'stock_location_unknown stock_site_not_active stock_business_not_of_entity direct_purchase_site_without_entity receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown',
   row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
   first:'opening_stock_not_first',
   kind:'account_role_account_kind account_role_account_has_another_role account_role_account_is_a_bank bank_account_ledger_account_in_use bank_account_ledger_account_invalid bank_account_ledger_account_not_active bank_account_ledger_account_taken',
-  changed:'account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state',
+  changed:'stock_item_unknown stock_account_unknown count_account_unknown count_unknown count_discrepancy_unknown account_role_revision_conflict purchase_order_busy REPORT_CHANGED invoice_match_unknown supplier_payment_bank_account_state',
   time:'effective_time_not_live effective_time_not_after_previous_revision',
   nothing:'account_role_nothing_to_clear account_role_default_needs_account',
   source:'STOCK_REVERSAL_SOURCE_HELD RECEIPT_ORDER_BASIS_HELD RECEIPT_LEDGER_HELD stock_reversal_of_reversal',
@@ -484,6 +490,7 @@ export function approvalLimit(total) {
 }
 export const validPrice=value=>/^(0|[1-9]\d{0,19})(\.\d{1,8})?$/.test(value ?? '') && /[1-9]/.test(value);
 export const validNoteNumber=value=>/^[A-Za-z0-9_.:/-]{1,160}$/.test(value ?? '');
+const signed=(value,code)=>(value[0]==='-' ? '−' : '+')+code(decimalText(value.replace('-','')));
 const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has no daylight saving
 
 // The account roles of the engine (K-149) and the kinds of account each one takes.
@@ -503,7 +510,8 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',actual_at:'ap.desk.arrived',bought_at:'ap.desk.boughtAt',location_id:'ap.desk.store',
   condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers',
   party_id:'ap.desk.supplier',bank_account_id:'ap.desk.bankFrom',external_ref:'ap.desk.bankRef',open_item_id:'ap.desk.bill',tender_id:'ap.desk.kind.ADVANCE',
-  account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account'});
+  account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account',
+  disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf'});
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
@@ -519,6 +527,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (x.kind==='ACCOUNT' || x.kind==='BANK_ACCOUNT') return code(x.label);
     // An opening balance has no bill number. Its supplier and its day still say which one it is.
     if (x.kind==='BILL') return [x.label ? code(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
+    if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
     if (x.kind==='PAYMENT') return [code(x.label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
@@ -530,7 +539,7 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (['external_ref','account_alias','currency'].includes(key)) return code(value) || null;
     if (key==='masked_reference') return code(value.replace(/^[* ]+/,'')) || null;
     if (key==='role_key') return has('ap.role.'+value) ? t('ap.role.'+value) : null;
-    if (key==='condition') return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
+    if (['condition','disposition_kind'].includes(key)) return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
     if (SUBJECT_MONEY.includes(key)) return money(value,currency) || null;
     if (/^\d{4}-\d\d-\d\dT/.test(value)) return stamp(value)+' · '+t('ap.dhaka');
     if (/^\d+(\.\d+)?$/.test(value)) return code(decimalText(value));
@@ -544,11 +553,19 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       if (skip.includes(key) || SUBJECT_QUIET.includes(key) && !(key==='currency' && !body.currency && !object.lines)
         || object===doc && key==='amount' && value===body.amount || key==='direction' && value==='OUTFLOW') continue;
       if (Array.isArray(value) && !value.length) continue;
-      const word=wordOf(key), text=say(key,value);
+      // A quantity says its unit. Without the name of the unit it is not said at all.
+      const unit=key==='qty' && object.uom_id, word=wordOf(key), said=say(key,value), text=unit ? said && nameFor(unit) && said+' '+nameFor(unit) : said;
       if (word && text) rows.push(el('dt',{text:word}),el('dd',{text}));
       else { missed++; refs.push(key+': '+(typeof value==='string' ? value : JSON.stringify(value))); }
     }
     return rows.length ? el('dl',{className:'ap-desk-facts'},rows) : null;
+  };
+  // A line of a count that differs: what was counted, and how much more or less than the books that is.
+  const differs=id=>{
+    const x=names.get(id);
+    if (x?.kind!=='COUNT_DIFFERENCE') { missed++; refs.push('discrepancy_ids: '+id); return null; }
+    return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.label)}),el('small',{className:'ap-card-note',text:t('ap.desk.counted')+' '+code(decimalText(x.counted))+' '+unitName(x.unit)})),
+      el('strong',{text:signed(x.difference,code)+' '+unitName(x.unit)}));
   };
   const line=x=>{
     const from=names.get(x.po_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
@@ -569,7 +586,10 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   const parts=[];
   if (doc && typeof doc==='object') {
     const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object'));
-    parts.push(facts(doc,lists.map(([key])=>key),head));
+    const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
+    parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids'],head));
+    if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
+    if (doc.disposition_kind || counted.length) parts.push(el('p',{className:'ap-note',text:t('ap.desk.worthWhy')}));
     for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
     const whole=doc.lines && orderTotal(doc.lines);
     // What the bills do not take stays with the supplier. Who approves reads it here, like the person who asked.
@@ -598,6 +618,7 @@ export function deskPage(ctx) {
   const offline=()=>!!options.offline?.();
   const group={opening:catalog.screens?.openings,roles:catalog.screens?.account_roles,orders:catalog.screens?.b04_purchase,
     receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock,bills:catalog.screens?.b04_purchase,market:catalog.screens?.b04_purchase,
+    use:catalog.screens?.b04_transfer,count:catalog.screens?.b04_transfer,counts:catalog.screens?.b04_transfer,waste:catalog.screens?.b04_stock,
     bank:catalog.screens?.b04_tenders,pay:catalog.screens?.b04_tenders,advance:catalog.screens?.b04_open_items}[page];
   const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
   const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
@@ -1472,19 +1493,25 @@ export function deskPage(ctx) {
           })],desk.back());
     }};
 
+  // Who works for the whole company reads all of it, who works at one site reads that site. Only "no right" leads to the shorter list; any other failure is said.
+  async function companyOrSite(op,input={}) {
+    const site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+    Object.assign(state,{ready:true,site,wide:true,scope:ws.scope_id,book:null});
+    try { state.book=await ask(op,input); }
+    catch (error) {
+      if (error?.failure?.failed!==403) throw error;
+      state.wide=false;
+      state.scope=site && await scopeOf('SITE',site);
+      if (state.scope) state.book=await ask(op,input,state.scope);
+    }
+  }
+
   // ------------------------------------------------------------------ B17, S07: goods bought at the market, from the seller's slip and without an order (K-138)
   const market={
     async load() {
-      const site=r.site ?? draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
-      Object.assign(state,{ready:true,site,buyer:true,book:null});
       // Who buys reads every slip with its sum. Who only takes in the paper at one site reads the slips of that site, without a sum.
-      try { state.book=await ask('direct_purchases'); }
-      catch (error) {
-        if (error?.failure?.failed!==403) throw error;
-        state.buyer=false;
-        const scope=site && await scopeOf('SITE',site);
-        if (scope) state.book=await ask('direct_purchases',{},scope);
-      }
+      await companyOrSite('direct_purchases');
+      state.buyer=state.wide;
       if (!state.book) return;
       if (!['slips','places','requests'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
       const list=async op=>{ try { return (await ask(op)).rows; } catch (error) { if (error?.failure?.failed===403) return null; throw error; } };
@@ -1610,7 +1637,330 @@ export function deskPage(ctx) {
           ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ state.draft={slip:x.slip_id}; draw(); }},card(x)) : el('div',{className:'ap-row'},card(x))))) : el('p',{text:t('ap.desk.noSlip')}),
         on('register_purchase_slip') ? button('ap.desk.newSlip',()=>{ state.draft={fresh:true,site:draft.site}; draw(); }) : null,again);
     }};
-  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market};
+  // ------------------------------------------------------------------ S10, B27, S11, B24: goods used, waste, a count and its differences (K-152)
+  // Each piece of work stands on one paper sheet. The page keeps its number, and the server lets one sheet serve once.
+  const paper={
+    open:(kind,site)=>state.book.sheets.filter(x=>x.sheet_kind===kind && x.site_id===site),
+    fields(kind,site) {
+      const open=paper.open(kind,site), chosen=open.some(x=>x.sheet_id===draft.sheet);
+      return [open.length ? field('sheet',t('ap.desk.sheet'),el('select',{id:'sheet',onchange:e=>{ draft.sheet=e.target.value; draw(); }},el('option',{value:'',text:t('ap.desk.newPaper'),selected:!chosen}),
+          open.map(x=>el('option',{value:x.sheet_id,text:code(x.sheet_no)+' · '+stamp(x.registered_at),selected:draft.sheet===x.sheet_id})))) : null,
+        chosen ? null : field('sheetNo',t('ap.desk.sheetNo'),el('input',{id:'sheetNo',type:'text',maxlength:160,autocomplete:'off',value:draft.sheetNo ?? '',oninput:e=>{ draft.sheetNo=latinDigits(e.target.value.trim()); }}),t('ap.desk.sheetRule'))];
+    },
+    ready:(kind,site)=>paper.open(kind,site).some(x=>x.sheet_id===draft.sheet) || validNoteNumber(draft.sheetNo) || !!say('ap.desk.sheetRule'),
+    number:(kind,site)=>paper.open(kind,site).find(x=>x.sheet_id===draft.sheet)?.sheet_no ?? draft.sheetNo,
+    // Kept by the server once. A second press after a lost answer names the same place and the same sheet.
+    async keep(kind,site,scope) {
+      const known=paper.open(kind,site).find(x=>x.sheet_id===draft.sheet);
+      if (known) return known.sheet_id;
+      const said={sheet_kind:kind,sheet_no:draft.sheetNo}, id=JSON.stringify([site,said]);
+      const step=placeFor(draft.paper?.id===id ? draft.paper : draft.paper={id});
+      step.intent ??= (await send('open_stock_sheet',{...said,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},scope)).intent_id;
+      const {artifact_id}=await send('register_stock_sheet',{intent_id:step.intent,...said,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},scope);
+      state.book.sheets.push({sheet_id:artifact_id,sheet_no:said.sheet_no,sheet_kind:kind,site_id:site,registered_at:new Date().toISOString()});
+      return draft.sheet=artifact_id;
+    }};
+  // The goods the server knows at one place, all pages of it.
+  async function readShelf(scope) {
+    const rows=[];
+    let after;
+    for (let page=0;page<50;page++) {
+      const body=lists(await ask('stock_places',{location_id:state.draft.place,...(after ? {after_account_id:after} : {})},scope),'rows');
+      rows.push(...body.rows);
+      after=body.next_after;
+      if (!after) return rows;
+    }
+    throw Error();
+  }
+  const placeText=x=>publicName(x.location_code) || t('ap.desk.store');
+  const shelfUnits=x=>x.units.map(u=>[u.uom_id,unitName(u.unit)]);
+  const amountOf=(qty,unit)=>digits(qty)+' '+unitName(unit);
+  const momentOf=id=>{
+    // The field has minutes only. Untouched it means now.
+    const at=draft[id+'Set'] ? instantOf(id) : new Date(Date.now()+(state.skew ?? 0)-2000).toISOString();
+    return at && Date.parse(at)<=Date.now()+(state.skew ?? 0) ? at : null;
+  };
+  // Work at one site, asked and read at that site: who counts there must not be told what the books hold, whatever else they may do.
+  const floor={
+    async load() {
+      const site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+      Object.assign(state,{ready:true,site,book:null,shelf:null,scope:site && await scopeOf('SITE',site)});
+      if (!state.scope) return;
+      state.book=lists(await ask('stock_places',{},state.scope),'sheets','places');
+      if (state.book.places.length===1) state.draft.place=state.book.places[0].location_id;
+      if (!state.book.places.some(x=>x.location_id===state.draft.place)) delete state.draft.place;
+      if (state.draft.place) state.shelf=await readShelf(state.scope);
+    },
+    place:()=>state.book.places.find(x=>x.location_id===draft.place),
+    head() {
+      const move=change=>{ change(); for (const x of ['lines','seen','shown']) delete draft[x]; void work(()=>PAGES[page].load()); };
+      const site=r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,id=>move(()=>{ draft.site=id; delete draft.place; delete draft.sheet; })));
+      if (!ctx.sites.length) return t('ap.sitesNone');
+      if (!state.site) return site;
+      if (!state.scope) return [site,el('p',{className:'ap-note',text:t('ap.desk.noPlace')})];
+      if (!state.book.places.length) return [site,el('p',{className:'ap-note',text:t('ap.desk.noStore')})];
+      return [site,state.book.places.length>1 ? field('place',t('ap.desk.store'),select('place',state.book.places.map(x=>[x.location_id,placeText(x)]),draft.place,id=>move(()=>{ draft.place=id; }))) : null,
+        state.shelf && !state.shelf.length ? el('p',{className:'ap-note',text:t('ap.desk.shelfEmpty')}) : null];
+    },
+    facts:(kind,time,at)=>facts([['ap.site',publicName(floor.place().site_label)],['ap.desk.store',placeText(floor.place())],['ap.desk.sheetNo',code(paper.number(kind,state.site))],[time,stamp(at)+' · '+t('ap.dhaka')]]),
+    change:()=>button('ap.buy.change',()=>{ state.review=null; state.error=null; draw(); })};
+
+  const use={
+    load:floor.load,
+    view() {
+      if (state.done) return done('ap.desk.useSaved',state.done,ctx.open({...r,hub:'STOCK',screen:r.site ? 'S06' : 'B22',op:undefined,record:undefined},t(r.site ? 'ap.screen.S06' : 'ap.screen.B22')),fresh('ap.read.b04_issue_stock'));
+      if (!on('b04_issue_stock')) return wrap(t('ap.denied'));
+      if (!state.shelf?.length) return wrap(floor.head(),again());
+      const lines=draft.lines ??= [{}], goods=id=>state.shelf.find(x=>x.item_id===id);
+      if (state.review) return wrap(el('section',{className:'ap-card'},floor.facts('ISSUE','ap.desk.usedAt',state.review.actual_at),
+          state.review.lines.map((x,i)=>el('div',{className:'ap-buy-summary'},el('strong',{text:num(i+1)+' · '+displayName(goods(x.item_id)?.item_label)}),
+            el('span',{text:amountOf(x.qty,goods(x.item_id)?.units.find(u=>u.uom_id===x.uom_id)?.unit)})))),
+        submit('ap.desk.saveUse',()=>void work(async()=>{
+          const sheet_id=await paper.keep('ISSUE',state.site,state.scope);
+          state.done=await send('b04_issue_stock',{...state.review,sheet_id},state.scope);
+          state.review=null;
+          state.draft={site:draft.site};
+        })),floor.change());
+      return wrap(el('p',{className:'ap-lead',text:t('ap.desk.useLead')}),floor.head(),paper.fields('ISSUE',state.site),
+        field('used',t('ap.desk.usedAt')+' · '+t('ap.dhaka'),moment('used',0)),
+        lines.map((x,i)=>{
+          const id='use-'+i+'-', g=goods(x.item);
+          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
+            field(id+'item',t('ws.field.item_id'),select(id+'item',state.shelf.map(g=>[g.item_id,displayName(g.item_label)]),x.item,value=>{ x.item=value; x.unit=goods(value)?.base_uom_id; draw(); })),
+            g && g.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(g),x.unit,value=>{ x.unit=value; })) : null,
+            field(id+'qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.base_unit) : ''),numeric(id+'qty',x.qty,value=>{ x.qty=value; })),
+            lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
+        }),lines.length<1000 ? button('ap.addItem',()=>{ lines.push({}); draw(); }) : null,
+        submit('ap.desk.reviewReceipt',()=>{
+          if (!paper.ready('ISSUE',state.site)) return;
+          if (lines.some(x=>!goods(x.item)?.units.some(u=>u.uom_id===x.unit))) return say('ap.choose');
+          if (!lines.every(x=>validRequestQuantity(x.qty))) return say('ap.qtyRule');
+          const actual_at=momentOf('used');
+          if (!actual_at) return say('ap.no.future');
+          Object.assign(state,{error:null,review:{location_id:draft.place,purpose_ref:state.site,actual_at,lines:lines.map((x,i)=>({line_key:String(i+1),item_id:x.item,uom_id:x.unit,qty:x.qty}))}});
+          draw();
+        }),again());
+    }};
+
+  // Counted blind: the page says which goods stand at the place, never how many the books have.
+  const count={
+    load:floor.load,
+    view() {
+      const list=ctx.open({...r,op:'stock_counts',record:undefined},t('ap.read.stock_counts'));
+      if (state.done) return done('ap.desk.countSaved',state.done,list,fresh('ap.read.b04_record_count'));
+      if (!on('b04_record_count')) return wrap(t('ap.denied'));
+      if (!state.shelf?.length) return wrap(floor.head(),again());
+      const seen=draft.seen ??= {}, entry=x=>seen[x.account_id] ??= {unit:x.base_uom_id};
+      const filled=state.shelf.filter(x=>seen[x.account_id]?.qty), blank=state.shelf.length-filled.length;
+      const unitOf=x=>x.units.find(u=>u.uom_id===entry(x).unit)?.unit;
+      if (state.review) return wrap(el('section',{className:'ap-card'},floor.facts('COUNT','ap.desk.countedAt',state.review.snapshot_at),
+          filled.map(x=>el('div',{className:'ap-buy-summary'},el('strong',{text:displayName(x.item_label)}),el('span',{text:amountOf(entry(x).qty,unitOf(x))}))),
+          blank ? el('p',{className:'ap-note',text:t('ap.desk.notCounted',{n:num(blank)})}) : null),
+        submit('ap.desk.saveCount',()=>void work(async()=>{
+          const sheet_id=await paper.keep('COUNT',state.site,state.scope);
+          state.done=await send('b04_record_count',{...state.review,sheet_id},state.scope);
+          state.review=null;
+          state.draft={site:draft.site};
+        })),floor.change());
+      const shown=draft.shown ?? 50;
+      return wrap(el('p',{className:'ap-lead',text:t('ap.desk.countLead')}),floor.head(),paper.fields('COUNT',state.site),
+        field('counted',t('ap.desk.countedAt')+' · '+t('ap.dhaka'),moment('counted',0)),
+        state.shelf.slice(0,shown).map((x,i)=>{
+          const id='count-'+i+'-', y=entry(x);
+          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(x.item_label)}),
+            x.units.length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',shelfUnits(x),y.unit,value=>{ y.unit=value; })) : null,
+            field(id+'qty',t('ap.desk.counted')+(x.units.length===1 ? ' · '+unitName(x.base_unit) : ''),numeric(id+'qty',y.qty,value=>{ y.qty=value; })));
+        }),shown<state.shelf.length ? button('ap.moreRows',()=>{ draft.shown=shown+50; draw(); },{text:t('ap.moreRows',{n:state.shelf.length-shown})}) : null,
+        submit('ap.desk.reviewReceipt',()=>{
+          if (!paper.ready('COUNT',state.site)) return;
+          const got=state.shelf.filter(x=>seen[x.account_id]?.qty);
+          if (!got.length) return say('ap.desk.qtyNone');
+          // Nothing left is a count too.
+          if (got.length>1000 || !got.every(x=>entry(x).qty==='0' || validRequestQuantity(entry(x).qty))) return say('ap.desk.countRule');
+          if (!got.every(unitOf)) return say('ap.choose');
+          const snapshot_at=momentOf('counted');
+          if (!snapshot_at) return say('ap.no.future');
+          Object.assign(state,{error:null,review:{location_id:draft.place,snapshot_at,observations:got.map(x=>({account_id:x.account_id,observed_qty:entry(x).qty,uom_id:entry(x).unit}))}});
+          draw();
+        }),again());
+    }};
+
+  const ofHere=x=>r.site ? x.site_id===r.site : !r.business || ctx.sites.some(s=>s.id===x.site_id);
+  const siteChoice=()=>r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,id=>{ state.draft={site:id}; void work(()=>PAGES[page].load()); }));
+  // Nothing of the company and no place of one's own at the site: say that, and let the person choose another site.
+  const nowhere=()=>wrap(ctx.sites.length ? siteChoice() : t('ap.sitesNone'),state.site ? el('p',{className:'ap-note',text:t('ap.desk.noPlace')}) : null,again());
+  // The highest worth an approval covers. Left empty it is the worth of today, when the page can tell it.
+  const ceiling=(worth,currency)=>field('limit',t('ap.desk.worth')+(currency ? ' · '+currency : ''),numeric('limit',draft.limit,value=>{ draft.limit=value; }),
+    [worth ? t('ap.desk.worthNow',{amount:money(worth,currency)}) : '',t('ap.desk.worthRule')].filter(Boolean).join(' '));
+  const currencyHere=()=>ctx.entities.find(x=>x.id===ctx.entity)?.currency;
+  // The approval covers exactly what was asked. It is sent again unchanged once others have agreed.
+  const settle=(summary,word,op,finished,after)=>wrap(summary,waiting(state.request,[checkAsked(),submit(word,()=>void work(async()=>{
+      state.done=await send(op,draft.asked);
+      state.doneWord=finished;
+      state.draft={};
+    }))]),button('ap.desk.askNew',()=>{ state.draft=after(draft); Object.assign(state,{request:null,error:null}); void work(()=>PAGES[page].load()); }),
+    button('ap.back',()=>{ state.draft={}; Object.assign(state,{request:null,error:null}); void work(()=>PAGES[page].load()); }),el('small',{text:t('ap.desk.sameRequest')}));
+
+  const waste={
+    async load() {
+      await companyOrSite('stock_places');
+      state.shelf=null;
+      if (!state.book) return;
+      lists(state.book,'sheets','places','requests');
+      if (!state.wide || !state.draft.fresh) return;
+      const places=state.book.places.filter(ofHere);
+      if (places.length===1) state.draft.place=places[0].location_id;
+      if (!places.some(x=>x.location_id===state.draft.place)) delete state.draft.place;
+      if (state.draft.place) state.shelf=await readShelf(ws.scope_id);
+    },
+    summary:(x,about)=>el('section',{className:'ap-card'},facts([['ws.field.item_id',displayName(about.item_label)],['ws.field.qty',amountOf(x.qty,about.unit)],
+      ['ap.desk.conditionTitle',t('ap.desk.condition.'+x.disposition_kind)],['ap.site',publicName(about.site_label)],['ap.desk.store',placeText(about)],['ap.desk.sheetNo',code(about.sheet_no)],
+      ['ws.field.reason',x.reason],['ap.desk.worth',money(about.approved_limit,about.currency)]])),
+    view() {
+      if (state.done) return done(state.doneWord,state.done,ctx.open({...r,hub:'STOCK',screen:r.site ? 'S06' : 'B22',op:undefined,record:undefined},t(r.site ? 'ap.screen.S06' : 'ap.screen.B22')),fresh('ap.read.b04_record_disposition'));
+      if (!state.book) return nowhere();
+      if (draft.asked) return settle(waste.summary(draft.asked,draft.about),'ap.desk.saveWaste','b04_record_disposition','ap.desk.wasteSaved',({asked:x,about})=>({fresh:true,place:x.location_id,
+        item:x.item_id,unit:x.uom_id,qty:x.qty,kind:x.disposition_kind,reason:x.reason,sheet:x.sheet_id,limit:about.approved_limit}));
+      const places=state.book.places.filter(ofHere), back=button('ap.back',()=>{ state.draft={site:draft.site}; Object.assign(state,{error:null,shelf:null}); draw(); });
+      if (draft.fresh) {
+        if (!places.length) return wrap(el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
+        const place=places.find(x=>x.location_id===draft.place), sites=new Set(places.map(x=>x.site_id));
+        const where=places.length>1 ? field('place',t('ap.desk.store'),select('place',places.map(x=>[x.location_id,[sites.size>1 ? publicName(x.site_label) : '',placeText(x)].filter(Boolean).join(' · ')]),draft.place,
+          id=>{ for (const x of ['item','unit','sheet']) delete draft[x]; draft.place=id; void work(waste.load); })) : null;
+        if (!place || !state.shelf) return wrap(where,back);
+        if (!state.shelf.length) return wrap(where,el('p',{className:'ap-note',text:t('ap.desk.shelfEmpty')}),back);
+        const g=state.shelf.find(x=>x.item_id===draft.item), currency=currencyHere();
+        // The average cost is per base unit. In another unit the page does not guess.
+        const worth=()=>g && draft.unit===g.base_uom_id && g.average_cost && validRequestQuantity(draft.qty) ? approvalLimit(orderTotal([{qty:draft.qty,unit_price:g.average_cost}])) : null;
+        const limit=ceiling(worth(),currency), hint=limit.querySelector('small');
+        const reckon=()=>{ const n=worth(); hint.textContent=[n ? t('ap.desk.worthNow',{amount:money(n,currency)}) : '',t('ap.desk.worthRule')].filter(Boolean).join(' '); };
+        return wrap(el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),where,
+          field('item',t('ws.field.item_id'),select('item',state.shelf.map(x=>[x.item_id,displayName(x.item_label)]),draft.item,id=>{ draft.item=id; draft.unit=state.shelf.find(x=>x.item_id===id)?.base_uom_id; draw(); })),
+          g && g.units.length>1 ? field('unit',t('ap.desk.unit'),select('unit',shelfUnits(g),draft.unit,id=>{ draft.unit=id; reckon(); })) : null,
+          field('qty',t('ws.field.qty')+(g?.units.length===1 ? ' · '+unitName(g.base_unit) : ''),numeric('qty',draft.qty,value=>{ draft.qty=value; reckon(); })),
+          field('kind',t('ap.desk.conditionTitle'),select('kind',['DAMAGED','EXPIRED','SPOILED'].map(x=>[x,t('ap.desk.condition.'+x)]),draft.kind,x=>{ draft.kind=x; })),
+          reasonField(),paper.fields('WASTE',place.site_id),limit,until(),
+          submit('ap.desk.ask',()=>{
+            const reason=draft.reason?.trim(), unit=g?.units.find(u=>u.uom_id===draft.unit), approved_limit=draft.limit || worth();
+            if (!unit || !draft.kind) return say('ap.choose');
+            if (!validRequestQuantity(draft.qty)) return say('ap.qtyRule');
+            if (!reason) return say('ap.desk.wasteReason');
+            if (!paper.ready('WASTE',place.site_id)) return;
+            if (!validMoney(approved_limit)) return say('ap.desk.amountRule');
+            if (!later('until')) return say('ap.desk.untilRule');
+            void work(async()=>{
+              const sheet_no=paper.number('WASTE',place.site_id), scope=await scopeOf('SITE',place.site_id);
+              if (!scope) throw {sent:true,word:'ap.desk.noPlace'};
+              const sheet_id=await paper.keep('WASTE',place.site_id,scope);
+              const input={item_id:g.item_id,uom_id:unit.uom_id,location_id:place.location_id,qty:draft.qty,disposition_kind:draft.kind,reason,sheet_id};
+              const body=once(JSON.stringify([input,approved_limit,later('until')]),()=>({...input,approved_limit,valid_until:later('until')}));
+              const receipt=await send('request_waste_approval',body);
+              state.draft={asked:input,request:receipt.approval_request_id,about:{...place,item_label:g.item_label,unit:unit.unit,sheet_no,approved_limit,currency:receipt.currency ?? currency}};
+              Object.assign(state,{once:{},request:null});
+            });
+          }),back);
+      }
+      const asked=openRequests(state.book.requests,'waste').filter(ofHere), taken=new Set(asked.map(x=>x.waste.sheet_id));
+      const open=state.book.sheets.filter(x=>x.sheet_kind==='WASTE' && ofHere(x) && !taken.has(x.sheet_id));
+      // At a site the paper can be handed in. What is on it is entered by who answers for waste.
+      const hand=state.wide || !on('b04_record_disposition') ? null : [el('h3',{className:'ap-h',text:t('ap.desk.sheetHand')}),field('sheetNo',t('ap.desk.sheetNo'),
+        el('input',{id:'sheetNo',type:'text',maxlength:160,autocomplete:'off',value:draft.sheetNo ?? '',oninput:e=>{ draft.sheetNo=latinDigits(e.target.value.trim()); }}),t('ap.desk.sheetRule')),
+        submit('ap.desk.saveSheet',()=>{
+          delete draft.sheet;
+          if (!validNoteNumber(draft.sheetNo)) return say('ap.desk.sheetRule');
+          void work(async()=>{ await paper.keep('WASTE',state.site,state.scope); state.draft={site:draft.site,saved:true}; await waste.load(); });
+        })];
+      return wrap(state.wide ? null : siteChoice(),draft.saved ? el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.sheetSaved')}) : null,
+        el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),
+        askedCards('ap.desk.askedWaste',asked,x=>[el('strong',{text:displayName(x.item_label)}),' · ',amountOf(x.waste.qty,x.unit),
+          el('small',{className:'ap-card-note',text:[t('ap.desk.condition.'+x.waste.disposition_kind),publicName(x.site_label),stamp(x.asked_at)].filter(Boolean).join(' · ')})],x=>{
+            state.draft={asked:x.waste,about:x,request:x.request_id};
+            Object.assign(state,{request:x,error:null});
+            draw();
+          }),
+        open.length ? [el('h3',{className:'ap-h',text:t('ap.desk.sheetsOpen')}),el('ul',{className:'ap-cards'},open.map(x=>{
+          const text=el('span',{className:'ap-row-name'},el('strong',{text:code(x.sheet_no)}),el('small',{className:'ap-card-note',text:[publicName(x.site_label),stamp(x.registered_at)].filter(Boolean).join(' · ')}));
+          return el('li',{},state.wide && on('b04_record_disposition') ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{
+            const own=places.filter(p=>p.site_id===x.site_id);
+            state.draft={fresh:true,sheet:x.sheet_id,...(own.length===1 ? {place:own[0].location_id} : {})};
+            void work(waste.load);
+          }},text) : el('div',{className:'ap-row'},text));
+        }))] : null,
+        state.wide && on('b04_record_disposition') ? button('ap.desk.newWaste',()=>{ state.draft={fresh:true}; void work(waste.load); }) : hand,again());
+    }};
+
+  // The counts, and what is done with a difference. Who read the books here did not count; who counted cannot put it right.
+  const counts={
+    async load() {
+      const id=state.draft.count ?? r.record;
+      await companyOrSite('stock_counts',id ? {count_id:id} : {});
+      if (!state.book) return;
+      lists(state.book,'rows',...(state.wide ? ['requests'] : []));
+      state.open=id ? state.book : null;
+    },
+    async more() {
+      const body=lists(await ask('stock_counts',{after_count_id:state.book.next_after},state.scope),'rows');
+      state.book={...state.book,rows:[...state.book.rows,...body.rows],next_after:body.next_after};
+    },
+    title:x=>[code(x.sheet_no),publicName(x.site_label),publicName(x.location_code)].filter(Boolean).join(' · '),
+    // Exactly the lines that were asked about, as this count has them.
+    summary(asked,limit,currency) {
+      const lines=asked.discrepancy_ids.map(id=>state.open?.rows.find(x=>x.discrepancy_id===id));
+      return el('section',{className:'ap-card'},el('strong',{text:counts.title(state.open)}),el('ul',{className:'ap-rows'},lines.filter(Boolean).map(counts.line)),
+        facts([['ws.field.reason',asked.reason],['ap.desk.worth',limit ? money(limit,currency) : '']]));
+    },
+    line:(x,extra)=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.item_label)}),
+      el('small',{className:'ap-card-note',text:[t('ap.desk.counted')+' '+amountOf(x.counted,x.unit),x.books===undefined ? '' : t('ap.desk.inBooks')+' '+amountOf(x.books,x.base_unit),
+        x.adjusted_at ? t('ap.desk.corrected')+' '+stamp(x.adjusted_at) : ''].filter(Boolean).join(' · ')}),extra?.nodeType ? extra : null),
+      x.difference ? el('div',{className:'ap-balances'},el('strong',{text:signed(x.difference,code)+' '+unitName(x.base_unit)}),x.value_now ? el('span',{text:money(x.value_now,currencyHere())}) : null)
+        : el('span',{className:'ap-chip',text:t(x.differs ? 'ap.desk.differs' : 'ap.desk.matches')})),
+    view() {
+      if (state.done) return done(state.doneWord,state.done,fresh('ap.read.stock_counts'));
+      if (!state.book) return nowhere();
+      const show=id=>{ state.draft={site:draft.site,count:id}; Object.assign(state,{error:null,request:null}); void work(counts.load); };
+      const take=x=>{ state.draft={site:draft.site,count:x.adjustment.count_id,asked:x.adjustment,about:{limit:x.approved_limit,currency:x.currency},request:x.request_id}; state.error=null; void work(async()=>{ await counts.load(); state.request=x; }); };
+      const askedLine=x=>[el('strong',{text:counts.title(x)}),el('small',{className:'ap-card-note',text:stamp(x.asked_at)})];
+      const {open}=state;
+      if (!open) {
+        const rows=state.book.rows.filter(ofHere);
+        return wrap(state.wide ? null : siteChoice(),on('b04_record_count') ? ctx.open({...r,op:'b04_record_count',record:undefined},t('ap.read.b04_record_count')) : null,
+          state.wide ? askedCards('ap.desk.askedCounts',openRequests(state.book.requests,'adjustment').filter(ofHere),askedLine,take) : null,
+          rows.length ? el('ul',{className:'ap-cards'},rows.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>show(x.count_id)},
+            el('span',{className:'ap-row-name'},el('strong',{text:counts.title(x)}),el('small',{className:'ap-card-note',text:stamp(x.counted_at)})),
+            el('span',{className:'ap-chip',text:x.open ? t('ap.desk.differ',{n:num(x.open)}) : t(x.differences ? 'ap.desk.corrected' : 'ap.desk.matches')}))))) : t('ap.desk.noCount'),
+          state.book.next_after ? button('ap.desk.more',()=>void work(counts.more)) : null,again());
+      }
+      const all=button('ap.back',()=>r.record ? ctx.go({...r,record:undefined}) : show(undefined));
+      if (draft.asked) return settle(counts.summary(draft.asked,draft.about.limit,draft.about.currency),'ap.desk.saveAdjust','b04_approve_count_adjustment','ap.desk.adjusted',
+        ({asked:x,about,count})=>({site:draft.site,count,reason:x.reason,limit:about.limit,pick:Object.fromEntries(open.rows.filter(y=>y.discrepancy_id).map(y=>[y.discrepancy_id,x.discrepancy_ids.includes(y.discrepancy_id)]))}));
+      const rows=[...open.rows].sort((a,b)=>b.differs-a.differs), shown=draft.shown ?? 50;
+      const waits=rows.filter(x=>x.discrepancy_id && !x.adjusted_at), ready=waits.filter(x=>!x.moved_since), pick=draft.pick ??= {};
+      const chosen=()=>ready.filter(x=>pick[x.discrepancy_id] ?? true);
+      // Only when the page knows what every chosen line is worth can it say what all of them are worth.
+      const worth=()=>{ const list=chosen(); return list.length && list.every(x=>x.value_now) ? approvalLimit(decimalSum(list.map(x=>x.value_now))) : null; };
+      const may=state.wide && ready.length && !open.mine && on('request_count_approval') && on('b04_approve_count_adjustment'), currency=currencyHere();
+      return wrap(all,el('h3',{className:'ap-h',text:counts.title(open)}),el('small',{text:t('ap.desk.countedAt')+' '+stamp(open.counted_at)+' · '+t('ap.dhaka')}),
+        state.wide ? askedCards('ap.desk.askedCounts',openRequests(open.requests,'adjustment'),askedLine,take) : null,
+        el('ul',{className:'ap-rows'},rows.slice(0,shown).map(x=>counts.line(x,x.moved_since ? el('p',{className:'ap-note',text:t('ap.no.moved')})
+          : may && ready.includes(x) ? el('label',{className:'ap-field'},el('input',{type:'checkbox',checked:pick[x.discrepancy_id] ?? true,onchange:e=>{ pick[x.discrepancy_id]=e.target.checked; draw(); }}),t('ap.desk.pickLine')) : null))),
+        shown<rows.length ? button('ap.moreRows',()=>{ draft.shown=shown+50; draw(); },{text:t('ap.moreRows',{n:rows.length-shown})}) : null,
+        state.wide && waits.length && open.mine ? el('p',{className:'ap-note',text:t('ap.no.counter')}) : null,
+        may ? [el('p',{className:'ap-lead',text:t('ap.desk.adjustLead')}),reasonField(),ceiling(worth(),currency),until(),submit('ap.desk.ask',()=>{
+          const reason=draft.reason?.trim(), list=chosen(), approved_limit=draft.limit || worth();
+          if (!list.length) return say('ap.choose');
+          if (!reason) return say('ap.desk.adjustReason');
+          if (!validMoney(approved_limit)) return say('ap.desk.amountRule');
+          if (!later('until')) return say('ap.desk.untilRule');
+          const input={count_id:open.count_id,discrepancy_ids:list.map(x=>x.discrepancy_id),reason};
+          const body=once(JSON.stringify([input,approved_limit,later('until')]),()=>({...input,approved_limit,valid_until:later('until')}));
+          void work(async()=>{
+            const receipt=await send('request_count_approval',body);
+            state.draft={site:draft.site,count:open.count_id,asked:input,about:{limit:approved_limit,currency:receipt.currency ?? currency},request:receipt.approval_request_id};
+            Object.assign(state,{once:{},request:null});
+          });
+        })] : null,again());
+    }};
+  const PAGES={opening,roles,orders,receive,reverse,bills,bank,pay,advance,market,use,waste,count,counts};
   if (!state.ready) {
     if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
     return wrap(el('p',{role:'status',text:t('ap.loading')}));
