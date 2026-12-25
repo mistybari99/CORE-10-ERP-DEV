@@ -20303,6 +20303,16 @@
         "required_by": "migrations/123_b04_eng_stock_reversal.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), card #176 E8 (H-21.4), K-3 slice B04-E8-REVERSAL, synthetic-only",
         "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 123 promotes ReverseStockMovement, so its row joins ApproveOpening by 119 and PublishMasterAttribute by 112. No case id changes."
+      },
+      {
+        "id": "SA-056",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "e4dc468a67ca5431a25e201567f3e98efd8282fb51368cfb383a5f99bc858ac9",
+        "sha256_after": "6772a7244f7de04331767e40ca1023efe78a53c7235f934c672f8198717859c0",
+        "required_by": "migrations/131_h2136_workspace_owner.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER H-21.36 (1), H-21.37 (1)",
+        "reason": "FK pin 0/1419 to 0/1421: iam.workspace_owner names its tenant and its Owner's principal"
       }
     ]
   },
