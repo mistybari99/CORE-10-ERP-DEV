@@ -19,9 +19,13 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
   const code=readdirSync(web).filter(f=>/^(app-|shell).*\.js$/.test(f) && !['app-text.js','app-sales-text.js','app-placements.js'].includes(f)).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
   assert.deepEqual(code.flatMap(([f,x])=>[...x.matchAll(/['"`]((?:ux|ws\.intro)\.[\w.]*)/g)].filter(m=>consoleOnly.test(m[1])).map(m=>f+' '+m[1])),[]);
   const [app,shared]=JSON.parse(gunzipSync(Buffer.from(text,'base64')));
-  // Only the words of the sales pages wait: their own, and the names of the steps inside them.
+  // A word waits for the pages of buying and selling only when nothing else names it, in full or by its beginning, or when it is a step inside a sales page.
   const steps=stepOps.filter(op=>salesPages.includes(deskOps[op])).map(op=>'ap.read.'+op);
-  assert.deepEqual(Object.keys(later).filter(key=>key in app.messages || !(key.startsWith('ap.sale.') || steps.includes(key))),[],'a word is in one place only');
+  const rest=[...code.filter(([f])=>!['app-buying.js','app-sales.js'].includes(f)).map(([,x])=>x),readFileSync(new URL('../web/preview-registry.json',import.meta.url),'utf8')].join('\n');
+  const early=x=>["'",'"','`'].some(q=>rest.includes(q+x));
+  assert.deepEqual(Object.keys(later).filter(key=>key in app.messages),[],'a word is in one place only');
+  assert.deepEqual(Object.keys(later).filter(key=>!key.startsWith('ap.') || !steps.includes(key) && (early(key+"'") || early(key+'"') || early(key+'`') ||
+    key.split('.').some((_,n,parts)=>n && ["'",'"','`','${'].some(end=>early(parts.slice(0,n).join('.')+'.'+end))))),[],'a page that is there from the start names this word');
   Object.assign(app.messages,later);
   assert.ok(Object.keys(sources[0].messages).every(key=>!consoleOnly.test(key)));
   const packed=[app,shared].map(unpackBundle);
