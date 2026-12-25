@@ -564,7 +564,7 @@ await test('EO-15',async(o,ok)=>{
   ok(Number(bal.b)===Number(val.v),'the inventory account equals the value of all stock of the tenant');
 });
 
-notRun('EO-16','Opening lines other than untracked stock are not built: receivables and payables need fin.open_item (CHECK (false)), cash and other ledger opening lines need an account-role map that does not exist; lots and expiry are E7; an opening is not reversed before E8; the 058 effect slots INV_MOVEMENT / FIN_JOURNAL stay closed.',
-  ['fin.open_item producer admitted (W2 / W3) and an approved account-role map: opening receivable, payable, cash and ledger lines in the same command','E7 TR-D lot / expiry with FEFO (card #175): tracked opening stock','E8 ReverseStockMovement (card #176): reversal of a posted opening by link','K-3 handover of INV_MOVEMENT / FIN_JOURNAL on ops.guard_b03_effect_insert (095): COMMITTED receipts with committed effect slots']);
+notRun('EO-16','Opening lines other than untracked stock are not built: receivables and payables need fin.open_item (CHECK (false)), cash and other ledger opening lines need an account-role map that does not exist; lots and expiry are E7; the 058 effect slots INV_MOVEMENT / FIN_JOURNAL stay closed.',
+  ['fin.open_item producer admitted (W2 / W3) and an approved account-role map: opening receivable, payable, cash and ledger lines in the same command','E7 TR-D lot / expiry with FEFO (card #175): tracked opening stock','K-3 handover of INV_MOVEMENT / FIN_JOURNAL on ops.guard_b03_effect_insert (095): COMMITTED receipts with committed effect slots']);
 
 await finish('b04_eo_postgres');
