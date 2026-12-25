@@ -5,6 +5,7 @@
 // verified subject. The adapter maps typed console fields to the writer's request; it adds only values the writer accepts as its sole
 // supported option (e.g. the tenant-root scope of the workspace, SCOPE_ALL). It decides nothing: authority, holds, validity, replay and
 // effects are the writer's. Reads come from the UI read functions (migrations 067-078), which re-prove authority the same way.
+import {createHash} from 'node:crypto';
 import type postgres from 'postgres';
 import {bindSubjectIfRequired} from './subject-assertion.ts';
 import type {WorkspaceConsoleDeps} from './workspace-console-route.ts';
@@ -29,18 +30,19 @@ const b04=<T>(f:(c:Ctx)=>Promise<T>)=>async(c:Ctx):Promise<T>=>{
 interface Basis{amount:string;currency:string;effect_digest:string;request:Record<string,unknown>}
 const basis=async(q:Q,s:string,t:string,sc:string,action:string,req:Record<string,unknown>):Promise<Basis>=>
   one(await q<Basis[]>`SELECT * FROM api.ui_b04_effect_basis(${s},${t}::uuid,${sc}::uuid,${action},${json(q,req)}::jsonb)`);
-// An effect-approval request (041) for that basis; two independent reviewers then decide on the Reviews screen. 041 takes no idempotency
-// key (UI-F13): the screen sends one attempt at a time and shows the request it opened.
-const askApproval=(action:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,sc,i}:Ctx)=>{
-  const b=await basis(q,s,t,sc,action,pick(i));
-  const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_effect_approval(${s},${t}::uuid,${sc}::uuid,${action},${b.amount},${b.currency},
-    ${b.effect_digest},${i.valid_until as string}::timestamptz,NULL)`);
-  return {approval_request_id:r.request_id,action_key:action,amount:b.amount,currency:b.currency,state:'SUBMITTED'};});
+// Asking for an approval of money (134, K-156): the server works out amount, currency and digest from this very request and keeps it, so the
+// reviewer reads what is asked (review_subject) and the person who asked can finish it later. The same key gives the same request again.
+const askApproval=(action:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,sc,i,k}:Ctx)=>{
+  const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_effect_review(${s},${t}::uuid,${sc}::uuid,${action},${json(q,pick(i))}::jsonb,
+    ${i.valid_until as string}::timestamptz,${k})`);
+  return {approval_request_id:r.request_id,action_key:action,amount:r.amount,currency:r.currency,state:'SUBMITTED',required_reviewers:r.required_reviewers,replayed:r.replayed};});
 const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:(i:In)=>Record<string,unknown>=()=>({}))=>b04(async({q,s,t,sc,i,k}:Ctx)=>{
   const b=await basis(q,s,t,sc,action,pick(i));
   return one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,{...b.request,...extra(i)} as never,k]));});
 // The S1 writers (067) take (subject, tenant, request jsonb, key). Their absence (canonical today) reads as undefined function -> HELD.
-const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)'};
+const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)',
+  set_account_role:'api.set_account_role(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
+  record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)'};
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
 const native=(fn:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,i,k}:Ctx)=>{await present(q,fn);
@@ -49,6 +51,16 @@ const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_action(${s},${t}::uuid,${sc}::uuid,${action},${json(q,pick(i))}::jsonb,${i.reason as string},
     ${[] as string[]}::uuid[],NULL::bigint,${i.valid_until as string}::timestamptz,${k})`);
   return {request_id:r.request_id,action_key:action,state:r.state,required_reviewers:r.required_reviewers,audit_seq:r.audit_seq,replayed:r.replayed};});
+// E4: the same request goes to the approval and to the writer, so both are built in one place. A receipt names one delivery note.
+const orderOf=(i:In)=>({entity_id:i.entity_id,supplier_id:i.supplier_id,currency:i.currency,approved_limit:i.approved_limit,lines:i.lines});
+const roleOf=(i:In)=>({entity_id:i.entity_id,business_id:i.business_id??null,role_key:i.role_key,account_id:i.account_id,expected_revision:i.expected_revision,effective_from:i.effective_from});
+const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:i.actual_at,evidence_ids:[i.note_id]});
+// The delivery note (136) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
+// registering it state the same digest and no screen handles a file.
+const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.synthetic.r1',label:'SYNTHETIC delivery note (NOT OPERATIONAL)',
+  note_no:i.note_no,po_id:String(i.po_id).toLowerCase()});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
+const documentId=(t:string,k:string)=>createHash('sha256').update(t+' '+k).digest('hex').slice(0,32).replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');
 // ReviewAction (052): the row's request exactly as read; no evidence ids; the writer compares version, stage, payload hash and route again.
 const review=(decision:'APPROVE'|'REJECT'|'RETURN'|'ACKNOWLEDGE')=>async({q,s,t,i,k}:Ctx)=>{
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.review_action(${s},${t}::uuid,${i.request_id as string}::uuid,${decision},${i.reason as string},
@@ -100,6 +112,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   opening_plan:async({q,s,t,sc,i})=>one(await q<{plan:Record<string,unknown>}[]>`SELECT api.ui_opening_plan(${s},${t}::uuid,${sc}::uuid,${(i.batch_id as string|undefined)??null}::uuid) AS plan`).plan,
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
+  review_subject:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_review_subject(${s},${t}::uuid,${sc}::uuid,${(i.request_id as string|undefined)??null}::uuid) AS r`).r,
   // UI-10 reader (B02-F): RegisterRoleKey or AssignRoleKey at the scope.
   roles:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_reviewer_roles(${s},${t}::uuid,${sc}::uuid)`}),
   devices:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_devices(${s},${t}::uuid,${sc}::uuid)`}),
@@ -115,6 +128,13 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   stock_valuation:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_valuation',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  receipts:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_documents(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'receipts',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  stock_movements:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_documents(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_movements',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
+  purchase_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_purchase_orders(${s},${t}::uuid,${sc}::uuid,${(i.po_id as string|undefined)??null}::uuid,
+    ${(i.after_po_id as string|undefined)??null}::uuid) AS r`).r,
   journals:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'journals',
     ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
     ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
@@ -256,7 +276,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   capture_occurrence:async({q,s,t,i,k})=>b03('capture_occurrence')(q,s,t,{form_version_id:i.form_version_id,origin_id:i.origin_id,occurred_at:i.occurred_at,
     actual_facts:{form_schema_version_id:i.form_version_id,values:i.values,form_hash:i.form_hash},evidence_ids:[]},k),
   resolve_duplicate:async({q,s,t,i,k})=>b03('resolve_duplicate')(q,s,t,{dedup_case_id:i.dedup_case_id,decision:i.decision,reason:i.reason,evidence_ids:[]},k),
-  // ApproveOpening (122): two independent reviewers decide on the server's own amount and digest; then a holder posts the batch, whole.
+  // ApproveOpening (126): two independent reviewers decide on the server's own amount and digest; then a holder posts the batch, whole.
   request_opening_approval:askApproval('ApproveOpening',i=>({batch_id:i.batch_id})),
   approve_opening:b04(async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.approve_opening(${s},${t}::uuid,
     ${json(q,{batch_id:i.batch_id,review_receipt_id:i.review_receipt_id})}::jsonb,${k})`)),
@@ -297,6 +317,21 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
   b04_publish_chart_of_accounts:native('publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,account_definition_ref:i.account_definition_ref,
     effective_from:i.effective_from,review_id:i.review_id})),
+  // E4 (123, 124, 135 to 137): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
+  set_account_role:native('set_account_role',i=>({...roleOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
+  request_account_role_change:askRequest('SetAccountRole','set_account_role',roleOf),
+  request_purchase_approval:askApproval('AuthorizePurchase',orderOf),
+  b04_authorize_purchase:native('authorize_purchase',orderOf),
+  open_delivery_note:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'GOODS_RECEIPT',intent_key:k,target_key:'goods_receipt',version_key:'c25-r1',target_digest:noteOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_delivery_note:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=noteOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'GOODS_RECEIPT_NOTE',subject_kind:'GOODS_RECEIPT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Delivery note '+i.note_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_receipt_approval:askApproval('RecordReceiptEvidence',receiptOf),
+  b04_record_receipt_evidence:native('record_receipt_evidence',receiptOf),
+  request_stock_reversal:askRequest('ReverseStockMovement','reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id})),
+  b04_reverse_stock_movement:native('reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id,review_id:i.review_id})),
 };
 
 // M1b Owner preview rule (2026-12-14 00:30 Asia/Dhaka): for every op this adapter serves, the api.* functions it calls (a B04 approval request
@@ -313,7 +348,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
   barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],
-  request_opening_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],
+  request_opening_approval:['api.request_effect_review','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],review_subject:['api.ui_review_subject'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
   stock_on_hand:['api.ui_stock_report'],stock_valuation:['api.ui_stock_report'],
@@ -335,13 +370,19 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],
   review_approve:['api.review_action'],review_reject:['api.review_action'],review_return:['api.review_action'],review_acknowledge:['api.review_action'],
   withdraw_request:['api.transition_request'],expire_request:['api.transition_request'],
-  request_budget_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.publish_budget'],publish_budget:['api.ui_b04_effect_basis','api.publish_budget'],
-  request_reserve_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.reserve_headroom'],
+  request_budget_approval:['api.request_effect_review','api.publish_budget'],publish_budget:['api.ui_b04_effect_basis','api.publish_budget'],
+  request_reserve_approval:['api.request_effect_review','api.reserve_headroom'],
   reserve_headroom:['api.ui_b04_effect_basis','api.reserve_headroom'],release_commitment:['api.release_commitment'],
-  request_credit_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.publish_credit_policy'],
+  request_credit_approval:['api.request_effect_review','api.publish_credit_policy'],
   publish_credit_policy:['api.ui_b04_effect_basis','api.publish_credit_policy'],b04_request_period_approval:['api.request_action','api.define_fiscal_period'],
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
+  account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],request_account_role_change:['api.request_action','api.set_account_role'],purchase_orders:['api.ui_purchase_orders'],
+  receipts:['api.ui_stock_documents'],stock_movements:['api.ui_stock_documents'],
+  request_purchase_approval:['api.request_effect_review','api.authorize_purchase'],b04_authorize_purchase:['api.authorize_purchase'],
+  open_delivery_note:['api.open_evidence_intent'],register_delivery_note:['api.register_evidence_artifact'],
+  request_receipt_approval:['api.request_effect_review','api.record_receipt_evidence'],b04_record_receipt_evidence:['api.record_receipt_evidence'],
+  request_stock_reversal:['api.request_action','api.reverse_stock_movement'],b04_reverse_stock_movement:['api.reverse_stock_movement'],
 });
 const GATED_READS=new Set(['resolve_effective_configuration']);
 

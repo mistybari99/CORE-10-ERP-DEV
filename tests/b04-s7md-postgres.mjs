@@ -385,7 +385,7 @@ await test('MC04-FIN02-R01',async(o,ok)=>{
   await deny(o,ok,'rfq',()=>as('buyer',tx=>tx`SELECT * FROM api.publish_rfq(
     ${S('buyer')},${A.T},${tx.json(ref)},${key('rfq')})`),'55000:HELD: PURCHASE_REQUEST_SOURCE_HELD:');
   await deny(o,ok,'purchaseOrder',()=>as('buyer',tx=>tx`SELECT * FROM api.authorize_purchase(
-    ${S('buyer')},${A.T},${tx.json(ref)},${key('po')})`),'55000:HELD: MASTER_CONTRACT_GAP:');
+    ${S('buyer')},${A.T},${tx.json(ref)},${key('po')})`),'23514:authorize_purchase_request_invalid');   // 128: built; a purchase request is still no order (K-138)
   o.openAfter=await open();
   ok(o.openAfter===125.25,'only the single Treasury reservation affected headroom');
 });

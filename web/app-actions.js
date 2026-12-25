@@ -680,7 +680,7 @@ export function productFinder({el,t,latinDigits},select,quantity,codes) {
 // Slice 1 (H-21.32): opening stock, account roles, purchase order, goods receipt, reversal. One page serves every step of a task.
 // The value says which page; web/app-buying.js draws it. The reads and commands a page needs are listed once, in deskNeeds.
 export const deskOps=Object.freeze({opening_plan:'opening',request_opening_approval:'opening',approve_opening:'opening',
-  account_roles:'roles',set_account_role:'roles',
+  account_roles:'roles',set_account_role:'roles',request_account_role_change:'roles',
   purchase_orders:'orders',request_purchase_approval:'orders',b04_authorize_purchase:'orders',
   open_delivery_note:'receive',register_delivery_note:'receive',request_receipt_approval:'receive',b04_record_receipt_evidence:'receive',
   request_stock_reversal:'reverse',b04_reverse_stock_movement:'reverse'});
@@ -691,7 +691,7 @@ export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>c
 export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30']});
 // Steps inside a page. They are never a task of their own in a list.
 export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
-  'request_receipt_approval','request_stock_reversal']);
+  'request_receipt_approval','request_stock_reversal','request_account_role_change']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.

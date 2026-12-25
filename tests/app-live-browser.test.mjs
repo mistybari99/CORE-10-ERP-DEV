@@ -778,7 +778,15 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         expect(first.locator('textarea')).to_have_value('ডাল' if lang=='BN' else 'Lentils')
         page.locator('.ap-sheet [type=submit]').click()
         expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        # Goods of an order have their own page once the server takes them; until then it is the held form.
+        receiving=catalog['b04_record_receipt_evidence']['outcome']=='SUPPORTED'
+        if receiving:
+            page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/b04_record_receipt_evidence')
+            expect(page.locator('.ap-desk')).to_contain_text(labels['ap.sitesNone'][lang])
+            expect(page.locator('.ap-receive')).to_have_count(0)
+            layout('receive-order')
         for op in ('b04_confirm_receipt','b04_record_receipt_evidence'):
+            if op=='b04_record_receipt_evidence' and receiving: continue
             page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/'+op)
             row = page.locator('.ap-receive .ap-request-line').first
             find_rice(row)
@@ -938,6 +946,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     page.goto(origin+business+'/buying/B15')
     held = link(business+'/buying/B15/f/b04_record_purchase_request')
     assert catalog['b04_record_purchase_request']['outcome']=='HELD'
+    page.locator('.ap-fold>summary').click()
     expect(held.locator('.ap-chip')).to_have_text(labels['ap.mstate.BUILT'][lang])
     held.click()
     page.locator('.ap-sheet [type=submit]').click()
@@ -988,6 +997,9 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.'+('OPEN' if 'receipts' in catalog else 'BUILT')][lang])
     layout('stock-site')
     link(site+'/stock/S07').click()
+    # A task that is built but not yet live may stand folded away.
+    link(site+'/stock/S07/f/b04_confirm_receipt').wait_for(state='attached')     # the page is there before the fold is looked for
+    if page.locator('.ap-fold:not([open])').count(): page.locator('.ap-fold>summary').first.click()
     link(site+'/stock/S07/f/b04_confirm_receipt').click()
     expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
     if 'items' not in catalog:

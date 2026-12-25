@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import text,{layout} from '../web/app-text.js';
 import {unpackBundle} from '../web/app-main.js';
@@ -12,7 +12,13 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
     JSON.parse(readFileSync(new URL('../web/preview-registry.json',import.meta.url))));
   const sources=['app-locales.json','workspace-locales.json'].map(name=>
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
-  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle),sources,
+  // Only the old console's own words are left out, and nothing the app loads names one of them.
+  const consoleOnly=/^(ux\.(?!formGroup\.|infoText\.)|ws\.intro\.)/, web=new URL('../web/',import.meta.url);
+  const code=readdirSync(web).filter(f=>/^(app-|shell).*\.js$/.test(f) && !['app-text.js','app-placements.js'].includes(f)).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
+  assert.deepEqual(code.flatMap(([f,x])=>[...x.matchAll(/['"`]((?:ux|ws\.intro)\.[\w.]*)/g)].filter(m=>consoleOnly.test(m[1])).map(m=>f+' '+m[1])),[]);
+  assert.ok(Object.keys(sources[0].messages).every(key=>!consoleOnly.test(key)));
+  const used=sources.map(b=>({...b,messages:Object.fromEntries(Object.entries(b.messages).filter(([key])=>!consoleOnly.test(key)))}));
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle),used,
     'Run node tools/gen-app-text.mjs after locale changes');
 });
 
