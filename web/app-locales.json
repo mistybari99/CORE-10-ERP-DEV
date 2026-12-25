@@ -10999,6 +10999,7 @@
    "EN": "Attribute name",
    "ENG_BNG": "Attribute name"
   },
+  "ws.op.review_reject": {"type": "label", "terms": [], "EN": "Turn down", "BN": "নাকচ করুন", "ENG_BNG": "Reject করুন"},
   "ws.field.purpose_key": {
    "type": "label",
    "terms": [],
