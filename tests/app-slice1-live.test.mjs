@@ -109,8 +109,20 @@ def journey(browser,info,server):
     says(page,w('ap.desk.waitingWhy'))
     tap(page,'ap.desk.giveOrder')
     says(page,w('ap.no.approval'))
+    # The page is closed while others decide. What was asked is with the server, for the reviewer and for the buyer.
+    page.close()
+    desk=person('rev1')
+    desk.goto(origin+'/#/o/approvals/O06')
+    desk.locator('.ap-review a[href*="/review_subject/"]').first.click()
+    paper=desk.locator('.ap-subject')
+    for text in ('Synthetic mill','Oil_৫L','১০','৬০','৬০০'): expect(paper).to_contain_text(text)
+    expect(paper.locator('[role=note]')).to_have_count(0)
+    shot(desk,'subject')
+    desk.close()
     assert tell('approve AuthorizePurchase')=='approved'
-    tap(page,'ap.desk.checkApproval')
+    page=person('buyer')
+    page.goto(origin+'/#/b/'+business+'/buying/B17/f/b04_authorize_purchase')
+    page.locator('.ap-desk-asked button.ap-order').click()
     says(page,w('ap.desk.approved'))
     tap(page,'ap.desk.giveOrder')
     says(page,w('ap.desk.orderGiven'))
@@ -242,7 +254,7 @@ async function serve(socketDir,database) {
       account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${randomUUID()},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     for (const action of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1']) await grantAt('stager',action,leaf);
     await A.grant('boss','ApproveOpening');
     await A.grant('boss','StageOpening');
@@ -276,7 +288,7 @@ async function serve(socketDir,database) {
     server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for (const who of ['maker','boss','accountant','buyer','shop','head']) users[who]={token:await H.token(who),subject:H.S(who)};
+    for (const who of ['maker','boss','accountant','buyer','shop','head','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,supplier,item,payable:account['2100'],store:account['1310'],users}));
     for await (const message of createInterface({input:process.stdin})) {
       const action=message.replace('approve ','');

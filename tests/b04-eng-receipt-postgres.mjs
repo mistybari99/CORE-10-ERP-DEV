@@ -1,4 +1,4 @@
-// B04 engine, E4 #172 goods receipt: the delivery note (migration 124 PROVISIONAL, K-149 (3)) and C-025 RecordReceiptEvidence r1 (migration 125
+// B04 engine, E4 #172 goods receipt: the delivery note (migration 135 PROVISIONAL, K-149 (3)) and C-025 RecordReceiptEvidence r1 (migration 136
 // PROVISIONAL, K-144 / K-149 (3)-(6), ruled 2026-12-24), receipt key b04_eg_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130. Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key eg).
 //   EG-01  structure: signatures, ACL, private helpers, K-1 / K-5, the two receipt tables, the order's own update path.
@@ -16,7 +16,7 @@
 //   EG-13  replay, another payload, another actor; two at once on one order; two orders of the same goods at once.
 //   EG-14  isolation, one writer, nothing changed afterwards; the state of an order is only the derived one.
 //   EG-15  what the bill (#406 / #415) reads; stock and ledger agree at the end.
-//   EG-16  a long receipt: 300 lines (1000, the most a request takes, was measured by hand; the header of 125 says what it costs).
+//   EG-16  a long receipt: 300 lines (1000, the most a request takes, was measured by hand; the header of 136 says what it costs).
 //   EG-17  NOT_RUN: what r1 holds, with its re-entry.
 // Fixture rows that no admitted writer can produce yet (legal entity, business, site, location, valuation method) are direct synthetic rows,
 // disclosed here (the b04-eng-stock shape). C-311 is promoted in this throwaway database only.
@@ -39,7 +39,7 @@ const WRITES=['pur.receipt_evidence','pur.receipt_line','inv.movement','inv.stoc
 const effect=c=>WRITES.filter(t=>c[t]).map(t=>t+':'+c[t]).join(),NONE='';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'buyer','shop','shop2','head','clerk','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pp:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'RecordReceiptEvidence'),pb:await H.routePolicy(o.b,'AuthorizePurchase')})});
+  {beforePin:async o=>({pp:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'RecordReceiptEvidence')})});   // tenant B never adopts a setting: its order stands on the default route (131)
 const A=worlds.a,B=worlds.b,POL=worlds.extra.pp.policyVersionId,POLR=worlds.extra.pr.policyVersionId;
 const receive=(who,X,q,ik=key('gr'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.record_receipt_evidence(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 const iso=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -108,7 +108,7 @@ const NOTE=['OpenEvidenceIntent','RegisterGoodsReceiptEvidence'],ALL=[...NOTE,'R
 for(const s of [SA,SA2,SB2,SX])for(const a of ALL)await grantAt(A,'head',a,s.scope);
 for(const a of ALL){await grantAt(A,'shop',a,SA.scope);await grantAt(A,'clerk',a,SA.scope);await grantAt(A,'shop2',a,SA2.scope);await grantAt(B,'other',a,SB.scope);}
 await grantAt(A,'nob','OpenEvidenceIntent',EA.L);await grantAt(A,'nob','OpenEvidenceIntent',SA.scope);await grantAt(A,'nob','RegisterEvidenceArtifact',SA.scope).catch(()=>{});await A.grant('nob','RecordReceiptEvidence');await A.grant('head','RecordReceiptEvidence');
-for(const k of ['buyer','rev1'])await A.grant(k,'AuthorizePurchase');await B.grant('other','AuthorizePurchase');await B.grant('owner','AuthorizePurchase');
+for(const k of ['buyer','rev1'])await A.grant(k,'AuthorizePurchase');await B.grant('other','AuthorizePurchase');await B.grant('owner','AuthorizePurchase');await B.grant('rev1','ReviewAction');
 
 // ---------------------------------------------------------------- the note
 let nn=0;
@@ -153,13 +153,15 @@ const account=(T,E,code,kind='ASSET')=>admin`SELECT api._publish_synthetic_accou
 const ACC={INV:await account(A.T,EA.E,'1300'),INV2:await account(A.T,EA.E,'1310'),GRNI:await account(A.T,EA.E,'2100','LIABILITY'),INVX:await account(A.T,EA2.E,'1300')},ACCB={INV:await account(B.T,EB.E,'1300'),GRNI:await account(B.T,EB.E,'2100','LIABILITY')};
 for(const e of [EA,EA2])await grantAt(A,'setter','SetAccountRole',e.L);await grantAt(B,'other','SetAccountRole',EB.L);
 const role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json({entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over})},${key('role')})`);
-await role('setter',A,EA,'INVENTORY',ACC.INV2,{business_id:BA2.id,effective_from:iso(400)});await role('setter',A,EA,'INVENTORY',ACC.INV);   // the business first: beside the entity's own account it would need a review (130)
-await role('setter',A,EA,'GOODS_RECEIVED_NOT_INVOICED',ACC.GRNI);await role('setter',A,EA2,'INVENTORY',ACC.INVX);
+// a later account of a role: reviewed by two others first (C-312), then in force after `ms`
+const RO=accountRoles(H);await RO.open(A,['setter']);
+const reRole=async(E,role_key,account_id,ms,over={})=>{const q={entity_id:E.E,role_key,account_id,expected_revision:1,effective_from:iso(ms),...over};await RO.change('setter',A,q);await sleep(Math.max(0,Date.parse(q.effective_from)-Date.now()+50));};
+await role('setter',A,EA,'INVENTORY',ACC.INV2,{business_id:BA2.id,effective_from:iso(400)});await role('setter',A,EA,'INVENTORY',ACC.INV);await role('setter',A,EA,'GOODS_RECEIVED_NOT_INVOICED',ACC.GRNI);await role('setter',A,EA2,'INVENTORY',ACC.INVX);
 await role('other',B,EB,'INVENTORY',ACCB.INV);await role('other',B,EB,'GOODS_RECEIVED_NOT_INVOICED',ACCB.GRNI);
 const method=async(X,version,from='2025-01-01T00:00:00Z')=>{const id=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
     VALUES (${id},${X.T},'method_version_ref',${version},${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},${from},NULL)`;});return id;};
-const MREF=await method(A,'moving-average/1');await method(B,'moving-average/1');
+const MREF=await method(A,'ApproveOpening/1');await method(B,'ApproveOpening/1');
 const party=(who,X)=>as(who,tx=>tx`SELECT * FROM api.register_party(${S(who)},${X.T}::uuid,${tx.json({party_name:'Synthetic mill',party_kind:'ORGANIZATION',roles:[{scope_id:X.R,role_key:'supplier'}]})},${key('party')})`).then(r=>r[0].party_id);
 const SUP=await party('setter',A),SUPB=await party('other',B);
 await sleep(900);
@@ -170,7 +172,7 @@ const order=async(lines,{X=A,who='buyer',E=EA,sup=SUP,uom=U.kg}={})=>{let n=0;co
   const limit=[...lines].reduce((a,[,q,p])=>a+Math.ceil(Number(q)*Number(p)+1),0),q={entity_id:E.E,supplier_id:sup,currency:'XTS',approved_limit:String(limit),lines:ls};
   const [{p}]=await admin`SELECT api._purchase_order_plan(${X.T}::uuid,api._purchase_order_request(${admin.json(q)}::jsonb)) AS p`;const asker=X===A?'buyer':'owner';
   const id=one(await as(asker,tx=>tx`SELECT * FROM api.request_effect_approval(${S(asker)},${X.T}::uuid,${X.R}::uuid,'AuthorizePurchase',${p.approved_limit},${p.currency},${p.effect_digest},${new Date(Date.now()+DAY)},NULL)`)).request_id;
-  for(const r of ['rev1','rev2'])await vote(r,X,id);const v=await as(who,tx=>tx`SELECT * FROM api.authorize_purchase(${S(who)},${X.T}::uuid,${tx.json(q)},${key('po')})`.then(one));
+  for(const r of X===A?['rev1','rev2']:['rev1'])await vote(r,X,id);const v=await as(who,tx=>tx`SELECT * FROM api.authorize_purchase(${S(who)},${X.T}::uuid,${tx.json(q)},${key('po')})`.then(one));
   const l=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id} ORDER BY line_no`;return {id:v.result_id,l:l.map(x=>x.id)};};
 const L=(po_line_id,qty,over={})=>({po_line_id,qty_received:String(qty),uom_id:U.kg,location_id:LA,condition:'ACCEPTED',...over});
 const Q=async(po,lines,{no={},...over}={})=>({po_id:po.id,receipt_lines:lines,actual_at:iso(-200),evidence_ids:over.evidence_ids??[await note(po.id,no)],...over});
@@ -292,9 +294,9 @@ await test('EG-08',async(o,ok)=>{
   x=await nw(async()=>receive('shop',A,await one1({actual_at:iso(-DAY)})));o.before_site=x.out;ok(x.out==='23514:receipt_site_not_active','a day on which the shop did not exist');
   const q=await one1();let more,noMethod;
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-      VALUES (${uuid()},${A.T},'method_version_ref','moving-average/2',${A.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;more=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
+      VALUES (${uuid()},${A.T},'method_version_ref','ApproveOpening/2',${A.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;more=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pol.registered_definition SET effective_to=now()-interval '1 hour' WHERE id=${MREF}`;noMethod=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
-  o.methods=[more,noMethod].map(s=>s.slice(0,40)+s.match(/, (\d+) found/)?.[1]);ok([more,noMethod].every(s=>s.startsWith('55000:HELD: RECEIPT_METHOD_HELD'))&&more.includes(' 2 found')&&noMethod.includes(' 0 found'),'two methods or none in force: HELD');
+  o.methods=[more,noMethod].map(s=>s.slice(0,45));ok(more.startsWith('55000:HELD: RECEIPT_METHOD_AMBIGUOUS')&&noMethod.startsWith('55000:HELD: RECEIPT_METHOD_HELD'),'two methods or none in force: HELD, never a choice');
   const tamper=async f=>{let r;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx);await tx`SET LOCAL session_replication_role=origin`;r=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});return r;};
   o.untouched=await tamper(async()=>{});ok(o.untouched==='OK','the plan as it is');
   o.paused_since=await tamper(tx=>tx`INSERT INTO org.site_lifecycle (id,tenant_id,site_id,seq,kind,effective_at,reason,disposition_plan_id,actor_id,authority_decision_id,observed_at,idempotency_key,payload_hash)
@@ -406,8 +408,7 @@ await test('EG-13',async(o,ok)=>{
   {const s=session(),z=session();let f,free;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`mdm.business_item_profile:${A.T}:${BA.id}:`+[I.sugar,I.rice].sort()[1]},0))`;f=value(()=>receive('shop',A,qe));await sleep(1200);
     free=await z.begin(async t=>(await t`SELECT pg_try_advisory_xact_lock(hashtextextended(${`inv.pool:${A.T}:${EA.E}:${BA.id}:`+[I.sugar,I.rice].sort()[0]+':'+SA.id},0)) l`)[0].l);});await s.end();await z.end();o.settings_first=[free,(await f).result_id?'OK':await f];ok(o.settings_first.join()==='true,OK','while one item\'s setting is being changed, no stock is locked yet; then it goes through');}
   // the second account moves; a receipt dated before that day still goes to the account of its own day
-  const p7=await order([[I.oil,5,10]]),before=iso(-50),G2=await account(A.T,EA.E,'2110','LIABILITY');const RO=accountRoles(H),to=iso(4000);await RO.open(A,['setter']);   // a change is reviewed by two others (130)
-  await RO.change('setter',A,{entity_id:EA.E,role_key:'GOODS_RECEIVED_NOT_INVOICED',account_id:G2,expected_revision:1,effective_from:to});await sleep(Math.max(0,Date.parse(to)-Date.now())+200);const side=[];
+  const p7=await order([[I.oil,5,10]]),before=iso(-50),G2=await account(A.T,EA.E,'2110','LIABILITY');await reRole(EA,'GOODS_RECEIVED_NOT_INVOICED',G2,1500);const side=[];
   for(const d of [before,iso(-50)]){const v=await receive('shop',A,await Q(p7,[L(p7.l[0],1)],{actual_at:d}));side.push((await admin`SELECT l.account_id a FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id JOIN pur.receipt_evidence e ON e.occurrence_id=j.occurrence_id WHERE e.id=${v.result_id} AND l.credit_base>0`)[0].a);}
   o.accounts=side.map(a=>a===ACC.GRNI?'old':a===G2?'new':a);ok(o.accounts.join()==='old,new','the account of the day of the receipt');
   const p3=await order([[I.sugar,40,10],[I.rice,40,10]]),p4=await order([[I.rice,40,10],[I.sugar,40,10]]),qs=[];for(let i=0;i<4;i++){qs.push(await Q(p3,[L(p3.l[0],1),L(p3.l[1],1)]));qs.push(await Q(p4,[L(p4.l[0],1),L(p4.l[1],1)]));}
@@ -419,6 +420,7 @@ await test('EG-14',async(o,ok)=>{
   const pb=await order([[IB,5,7]],{X:B,who:'other',E:EB,sup:SUPB,uom:UB}),qb={po_id:pb.id,receipt_lines:[L(pb.l[0],2,{uom_id:UB,location_id:LB})],actual_at:iso(-200),evidence_ids:[await note(pb.id,{who:'other',X:B,s:SB})]};
   const qx={...qb,evidence_ids:[await note(W.po.id,{who:'other',X:B,s:SB})],po_id:W.po.id,receipt_lines:[L(W.po.l[0],1)]};o.cross=(await nw(()=>receive('other',B,qx))).out;ok(o.cross==='23503:receipt_po_unknown','an order of tenant A is unknown in tenant B');
   const v=await receive('other',B,qb);ok(await ostate(pb)==='PART_RECEIVED','tenant B receives its own order');
+  const [dr]=await admin`SELECT x.policy_version_id p, x.default_route_id IS NOT NULL d, (SELECT j.default_route_id IS NOT NULL OR j.policy_version_id IS NOT NULL FROM fin.journal j WHERE j.tenant_id=${B.T} LIMIT 1) j FROM pol.effect_enforcement x WHERE x.tenant_id=${B.T}`;o.b_route=dr;ok(dr.p===null&&dr.d&&dr.j,'its order was approved without any setting, and the goods still come in');
   const seen=T=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT count(*)::int n, count(*) FILTER (WHERE tenant_id<>${T})::int f, (SELECT count(*)::int FROM pur.receipt_line WHERE tenant_id<>${T}) lf FROM pur.receipt_evidence`)[0];});
   o.rows={a:await seen(A.T),b:await seen(B.T)};ok(o.rows.a.n>20&&o.rows.a.f===0&&o.rows.a.lf===0&&o.rows.b.n===1&&o.rows.b.f===0,'each tenant\'s context sees its own receipts only');
   const [ev]=await admin`SELECT * FROM pur.receipt_evidence WHERE id=${v.result_id}`,[ln]=await admin`SELECT * FROM pur.receipt_line WHERE parent_id=${v.result_id}`;

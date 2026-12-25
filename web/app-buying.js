@@ -756,11 +756,13 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
   const openRequests=(rows,part)=>(rows ?? []).filter(x=>openRequest(x) && uuid.test(x.request_id) && x[part]);
+  // Whoever asked may always open it. Once it is approved the server also names others who hold the right to finish it.
+  const mayOpen=x=>x.mine===true || x.state==='APPROVED' && x.can_finish===true;
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
       const text=[el('span',{className:'ap-row-name'},...line(x)),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+x.state)})];
-      return el('li',{},x.mine ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>open(x)},...text) : el('div',{className:'ap-row'},...text),
-        x.mine ? null : el('small',{className:'ap-card-note',text:t('ap.desk.askerFinishes')}));
+      return el('li',{},mayOpen(x) ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>open(x)},...text) : el('div',{className:'ap-row'},...text),
+        mayOpen(x) ? null : el('small',{className:'ap-card-note',text:t('ap.desk.askerFinishes')}));
     }))) : null;
   const askedOrders=open=>askedCards('ap.desk.askedOrders',state.requests ?? [],x=>[el('strong',{text:publicName(x.supplier_label)}),' · ',money(orderTotal(x.order.lines),x.order.currency),
     el('small',{className:'ap-card-note',text:[publicName(x.entity_label),stamp(x.asked_at)].join(' · ')})],open);
@@ -849,7 +851,7 @@ export function deskPage(ctx) {
             el('span',{text:digits(x.qty)+' '+unitName(g && units(g).find(u=>u.id===x.uom_id)?.label)+' × '+money(x.unit_price,input.currency)}));
         }));
       if (locked) return wrap(summary(draft.asked),waiting(state.request,[
-          button('ap.desk.checkApproval',()=>void work(async()=>{
+          state.request?.mine===false ? null : button('ap.desk.checkApproval',()=>void work(async()=>{
             state.request=(await ask('my_requests')).rows.find(x=>x?.id===draft.request) ?? null;
           })),
           submit('ap.desk.giveOrder',()=>void work(async()=>{

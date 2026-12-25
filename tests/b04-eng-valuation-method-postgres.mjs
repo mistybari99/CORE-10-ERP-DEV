@@ -1,4 +1,4 @@
-// B04 engine, the stock valuation method (migration 126 PROVISIONAL; Center K-158 (4), K-159 (1), K-160 (1) (2) (3), ruled 2026-12-25), receipt
+// B04 engine, the stock valuation method (migration 132 PROVISIONAL; Center K-158 (4), K-159 (1), K-160 (1) (2) (3), ruled 2026-12-25), receipt
 // key b04_vm_postgres: from the paper to the definition in force by public commands only. Real PostgreSQL, SYNTHETIC data only, a throwaway
 // database migrated through the whole chain (tests/postgres.py B04 loop, key vm).
 //   VM-01  structure: the selected schema, the grantable evidence action, the private functions, and nothing written by the migration.

@@ -44,7 +44,7 @@ START=r"""async ([catalog,lang])=>{
       askedFor.push(input.request_id);
       if(world.fail) return {status:world.fail,body:{code:'not_authorized'}};
       const [action_key,amount,currency,document]=asked[input.request_id[7]];
-      return {status:200,body:{request_id:input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names}};
+      return {status:200,body:{request_id:world.other ?? input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names}};
     }
     if(op==='my_authority') return {status:200,body:{rows:input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}};
     const row=n=>({id:REQ(n),action_key:asked[n][0],amount:asked[n][1],currency:asked[n][2],state:'SUBMITTED',valid_until:until,created_at:at});
@@ -130,6 +130,14 @@ with sync_playwright() as engine:
         page.evaluate("world.fail=null")
         page.locator('.ap-subject-box [role=alert]').get_by_role('button',name=w('ap.retry')).click()
         expect(paper).to_contain_text(d('547.75'))
+        # An answer about another request is never shown as this one.
+        page.evaluate("world.other='"+REQ(2)+"'")
+        page.evaluate("location.hash='#/o/approvals/O06'")
+        expect(page.locator('.ap-review').first).to_be_visible()
+        page.evaluate("hash=>{location.hash=hash}",'#/o/approvals/O06/'+T+'/f/review_subject/'+REQ(1))
+        expect(page.locator('.ap-subject-box [role=alert]')).to_be_visible()
+        expect(paper).to_have_count(0)
+        page.evaluate('world.other=null')
         # Without a request there is only the way to the list.
         page.evaluate("hash=>{location.hash=hash}",'#/o/approvals/O06/'+T+'/f/review_subject')
         expect(app).to_contain_text(w('ap.desk.pickRequest'))

@@ -1,8 +1,8 @@
--- 127 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): K-156, ruled 2026-12-25: an approval of
+-- 133 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): K-156, ruled 2026-12-25: an approval of
 -- money keeps what is approved. Until now a request on the 041/056 route stored an amount, a currency and a digest, so neither the reviewer
 -- nor the person who asked could read back which goods, how many, at what price or why, and an approved request could not be finished after
 -- the page was opened again.
--- Sources: Center K-156 (1) to (5), K-158, H-20.3, H-21.28, H-21.34; 041, 049, 101, 125; #112 comments 8048216348, 8055287848, 8055913111.
+-- Sources: Center K-156 (1) to (5), K-158, H-20.3, H-21.28, H-21.34; 041, 049, 101, 131; #112 comments 8048216348, 8055287848, 8055913111.
 --
 -- (1) pol.effect_subject: one append-only row per request with the document that was asked. The document is the command's own request, as the
 --     effect basis (api.ui_b04_effect_basis, 101 and its successors) returns it: what the person asked, with the members that only the server
@@ -11,7 +11,7 @@
 --     way: the server works out amount, currency and digest from this very document in the same transaction, a guard compares them with the
 --     request, and the command works the digest out again from what it is given (Center K-165).
 -- (2) api.request_effect_review: the person sends the document, never a digest or an amount. The request itself is opened by
---     api.request_effect_approval, unchanged: the same right, the same route (a setting in force, else the default of 125), the same quorum.
+--     api.request_effect_approval, unchanged: the same right, the same route (a setting in force, else the default of 131), the same quorum.
 --     With an idempotency key: the same request again gives the same answer.
 -- (3) Nobody reads the table directly. The reads of the console (C10-CONNECT) show a document only to a person who may vote on that request or
 --     who made it.
@@ -23,7 +23,7 @@
 DO $check$ BEGIN
     IF to_regclass('pol.effect_subject') IS NOT NULL OR to_regprocedure('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)') IS NULL
        OR to_regprocedure('api.request_effect_approval(text,uuid,uuid,text,text,text,text,timestamptz,integer)') IS NULL OR to_regclass('pol.default_approval_route') IS NULL THEN
-        RAISE EXCEPTION '127 expects 101, 125 and none of its own objects' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '133 expects 101, 131 and none of its own objects' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the document of an approval request
