@@ -1,4 +1,4 @@
-// Card K-167 (8) (lane L2, C10-PURCHASE): ReverseOperatingExpense r1 (migration 165), a wrongly recorded expense of a shop taken back whole by a linked reversal.
+// Card K-167 (8) (lane L2, C10-PURCHASE): ReverseOperatingExpense r1 (migration 167), a wrongly recorded expense of a shop taken back whole by a linked reversal.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 //   PEB-01 structure   PEB-02 no live marker   PEB-03 the request   PEB-04 back into the drawer   PEB-05 owed no more   PEB-06 the owner's pocket   PEB-07 a bank account stays held
 //   PEB-08 one key   PEB-09 authority   PEB-10 refusals before the approval   PEB-11 the second person   PEB-12 at the same time   PEB-13 below the command

@@ -727,7 +727,7 @@
     "api._post_supplier_payment (W3 private payment writer, migration 144)",
     "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)",
     "api.record_operating_expense (C-318 RecordOperatingExpense, migration 162)",
-    "api.reverse_operating_expense (K-167 (8) ReverseOperatingExpense, migration 165)"
+    "api.reverse_operating_expense (K-167 (8) ReverseOperatingExpense, migration 167)"
    ],
    "extra": {
     "checks": {
@@ -895,7 +895,7 @@
    "fn": "reverse_operating_expense",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "165",
+   "migration": "167",
    "produces": [
     "pay.tender"
    ]

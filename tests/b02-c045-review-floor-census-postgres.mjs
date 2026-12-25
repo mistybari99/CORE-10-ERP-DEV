@@ -148,7 +148,7 @@ const NAME_ONLY={'pol.tracking_version':['preview_id'],'sim.impact_preview':['pr
 // key into a review table, and a CHECK keeps the approver apart from the person who paid. Its writers are the two private payment writers (CF-02, CF-03).
 const APPROVER={'pay.tender':{cols:{approver_id:'iam.principal'},check:['tender_cash_other_approver','CHECK ((approver_id <> actor_id))']},
   'fin.expense_voucher':{cols:{approver_id:'iam.principal'},check:['expense_voucher_other_approver','CHECK ((approver_id <> actor_id))']},   // 162: a shop's running cost
-  'fin.expense_reversal':{cols:{approver_id:'iam.principal'},check:['expense_reversal_other_approver','CHECK ((approver_id <> actor_id))']}};   // 165: one that was taken back
+  'fin.expense_reversal':{cols:{approver_id:'iam.principal'},check:['expense_reversal_other_approver','CHECK ((approver_id <> actor_id))']}};   // 167: one that was taken back
 // 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key. The
 // table's one FK into a review table, posting_basis_request_id -> pol.action_request (the Q-2 MANUAL route), is NULL on every row while the MANUAL
 // route is held by journal_manual_route_held (with journal_manual_names_request: a SUBLEDGER journal names no request). It is no longer STORAGE
@@ -239,7 +239,7 @@ const WRITERS={
   'api._post_supplier_payment/6':['pay.tender'],                         // 144 W3: the private writer of a bank payment (no approver)
   'api._post_supplier_cash_payment/8':['pay.tender'],                    // 151 W4: the private writer of a cash payment (approver_id)
   'api.record_operating_expense/4':['fin.expense_voucher','fin.open_item','pay.tender'],   // 162 C-318: a running cost, its voucher (approver_id) and what paid it, or what is owed
-  'api.reverse_operating_expense/4':['fin.expense_reversal','pay.tender'],   // 165 K-167 (8): a running cost taken back (approver_id), and the money put back into a drawer
+  'api.reverse_operating_expense/4':['fin.expense_reversal','pay.tender'],   // 167 K-167 (8): a running cost taken back (approver_id), and the money put back into a drawer
   // fin.open_item is an effect table since 162, whose command writes one itself; the two private writers it had before
   'api._post_supplier_invoice_match/6':['fin.open_item'],                // 143 W2: what is owed for a supplier's bill
   'api._w3_advance_item/6':['fin.open_item'],                            // 144 W3: what a supplier holds of ours
@@ -338,7 +338,7 @@ const ADOPT={
   'api.allocate_open_item/4':{via:'api._enforce_native_effect'},    // 149 C-202
   // 162 C-318: always with an approval; a vote of an involved person does not count
   'api.record_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_same_person'/},
-  // 165: the same, and a vote of who recorded the expense does not count either
+  // 167: the same, and a vote of who recorded the expense does not count either
   'api.reverse_operating_expense/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'expense_reversal_same_person'/},
   // 152 C-201: only the posting of a counted difference is approved; a vote of an involved person does not count
   'api.manage_cash_shift/4':{via:'api._enforce_native_effect',extra:/IF\s+v\.involved\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'cash_shift_same_person'/},
