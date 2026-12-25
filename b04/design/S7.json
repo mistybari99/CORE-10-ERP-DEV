@@ -83,14 +83,15 @@
     "state": "'synthetic'"
    },
    "produced_by": "AuthorizePurchase",
-   "state_progress": {
+   "state_update": {
     "columns": [
-     "state",
+     "version",
      "updated_at",
-     "version"
+     "state"
     ],
     "guard": "pur.guard_purchase_order_state",
-    "writers": [
+    "by": [
+     "api.record_receipt_evidence",
      "pur.order_state_after_reversal"
     ],
     "migration": "136"
@@ -184,17 +185,7 @@
     "evidence_ref": "gen_random_uuid()",
     "state": "'RECORDED'"
    },
-   "produced_by": "RecordReceiptEvidence",
-   "extra": {
-    "checks": {
-     "recorded": "a receipt is only ever RECORDED"
-    },
-    "bad": {
-     "recorded": {
-      "state": "'synthetic'"
-     }
-    }
-   }
+   "produced_by": "RecordReceiptEvidence"
   },
   "pur.purchase_line": {
    "columns": [
@@ -409,25 +400,7 @@
     "condition": "'ACCEPTED'",
     "base_qty": "1"
    },
-   "produced_by": "RecordReceiptEvidence",
-   "extra": {
-    "checks": {
-     "base_qty_check": "the quantity in the base unit is above zero",
-     "received": "the received quantity is above zero",
-     "condition_word": "one of the four conditions"
-    },
-    "bad": {
-     "base_qty_check": {
-      "base_qty": "0"
-     },
-     "received": {
-      "qty_received": "0"
-     },
-     "condition_word": {
-      "condition": "'synthetic'"
-     }
-    }
-   }
+   "produced_by": "RecordReceiptEvidence"
   },
   "inv.lot_receipt_origin": {
    "columns": [

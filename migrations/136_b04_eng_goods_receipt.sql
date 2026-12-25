@@ -1,13 +1,13 @@
--- 125 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E4 #172, second part, lane L1, C10-ENGINE): C-025
+-- 136 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E4 #172, second part, lane L1, C10-ENGINE): C-025
 -- RecordReceiptEvidence r1, the goods receipt. K-144 (6) (8) (9) and K-149 (3)-(6), ruled 2026-12-24 under H-21.28.
--- Sources: those rulings; BP_Commands / BP_Command_Fields C-025; 091 (tables and the stub); 113/120 journal engine, 116/118 stock engine; 121 (reversal);
--- 122 (account roles); 123 (the order); 124 (the delivery note); H-20.3, H-21.2 (a), H-21.5; #406/#415 (what the bill reads from here).
+-- Sources: those rulings; BP_Commands / BP_Command_Fields C-025; 091 (tables and the stub); 113/122 journal engine, 116/118 stock engine; 123 (reversal);
+-- 124 (account roles); 134 (the order); 135 (the delivery note); H-20.3, H-21.2 (a), H-21.5; #406/#415 (what the bill reads from here).
 --
 -- What it is: goods of one approved order arrive at one site. In ONE transaction: the receipt with its lines, and for every ACCEPTED line one
 -- stock movement with its cost layer and its journal, Dr INVENTORY / Cr GOODS_RECEIVED_NOT_INVOICED, on the site's business and the site.
 -- DAMAGED, REJECTED and HOLD lines are recorded and move nothing (K-149 (4)). When any part is refused nothing of the others survives.
 --
--- What 125 opens, and only that:
+-- What 136 opens, and only that:
 --   * pur.receipt_evidence and pur.receipt_line lose their CHECK (false). Only producer: api.record_receipt_evidence as c10_definer under the live
 --     synthetic marker; both stay append-only. receipt_line gets base_qty, the exact quantity in the item's base unit (K-144 (6)); one note
 --     serves one receipt (unique index).
@@ -19,7 +19,7 @@
 --   * private helpers: api._unit_to_base, api._order_progress, api._goods_receipt_request, api._goods_receipt_plan. They write nothing.
 --
 -- Request: po_id, receipt_lines[1..1000] of {po_line_id, qty_received, uom_id, location_id, condition}, actual_at, evidence_ids (exactly one, the
---   delivery note of 124). lot_code, inspection_ref and serial_codes are HELD by name when given (E7), so is a second evidence id.
+--   delivery note of 135). lot_code, inspection_ref and serial_codes are HELD by name when given (E7), so is a second evidence id.
 -- Result: result_id (the receipt), command_receipt_id, audit_seq, replayed. The receipt's projection names the movements, journals and value.
 --
 -- Rules:
@@ -32,7 +32,7 @@
 --   * QUANTITY: exact in the unit's decimals and, converted (unit -> base unit only), at 12 places; never rounded.
 --   * VALUE = received base quantity x the order's unit price per base unit, exact at 8 places or HELD (K-141). Never typed by anyone. The price belongs
 --     to the order unit as it was when the order was given: when that unit holds another quantity on the day of the receipt, the receipt is HELD.
---   * ACCOUNTS from 122 by role (business, then entity) on that day; unassigned = HELD. METHOD: the one valuation method in force, or HELD (as 119).
+--   * ACCOUNTS from 124 by role (business, then entity) on that day; unassigned = HELD. METHOD: the one valuation method in force, or HELD (as 119).
 --   * ABOVE THE ORDER: for each order line the accepted quantity that stands (reversed receipts do not count) plus this one, against the ordered
 --     quantity as it converted when the order was given. More than ordered = HELD until a 056 approval by other people exists for exactly this
 --     receipt; that route lives at the tenant root, so the person who then gives it also holds the action there. No tolerance is applied: K-149
@@ -47,23 +47,23 @@
 -- Known limit: a receipt of 1000 lines is right but slow on an almost empty database (measured 50 to 150 s): half of it is one lookup in the stock
 --   engine (118, the account of the pool's latest movement) that then reads every journal of the tenant. The next engine revision (E7) looks it up by key.
 -- Decisions taken here for control to confirm (G-15.1): authority at the site; the policy version; the state trigger's retry; note number rule.
--- K-3: replaces api.record_receipt_evidence (091) and api._reversible_stock_sources (121), both checked by hash first.
+-- K-3: replaces api.record_receipt_evidence (091) and api._reversible_stock_sources (123), both checked by hash first.
 -- Renumbering: the file name and the '136' in the last section. Tests: tests/b04-eng-receipt-postgres.mjs (receipt key b04_eg_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL OR to_regprocedure('api._stock_pool_site(uuid,uuid,uuid,uuid)') IS NULL
        OR to_regprocedure('api._approved_request(uuid,uuid,text,uuid,text,text,text)') IS NULL OR to_regprocedure('ops.goods_receipt_note_violation(bytea)') IS NULL THEN
-        RAISE EXCEPTION '125 requires 118, 121, 122, 123 and 124' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '136 requires 118, 123, 124, 134 and 135' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NOT NULL
        OR (SELECT count(*) FROM pg_constraint WHERE (conrelid = 'pur.receipt_evidence'::regclass AND conname = 'receipt_evidence_unadmitted')
                                                  OR (conrelid = 'pur.receipt_line'::regclass AND conname = 'receipt_line_unadmitted')) <> 2
        OR NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='RecordReceiptEvidence' AND g.state='HELD' AND g.handler='record_receipt_evidence' AND g.handler_migration='073') THEN
-        RAISE EXCEPTION '125 expects RecordReceiptEvidence HELD, its two tables held and none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '136 expects RecordReceiptEvidence HELD, its two tables held and none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.record_receipt_evidence(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '74765dac42d29edb2113a2bd0dad0eb95f313eaee5af36f3e5f6d4873fffdcb0'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._reversible_stock_sources()'::regprocedure)
         IS DISTINCT FROM 'a4cb333403945f662585bf446765ee0aa29c60ff4692ef9871b695e5e3c7d5e6' THEN
-        RAISE EXCEPTION '125 base differs from the reviewed body of api.record_receipt_evidence or api._reversible_stock_sources' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '136 base differs from the reviewed body of api.record_receipt_evidence or api._reversible_stock_sources' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: the receipt
@@ -244,9 +244,10 @@ BEGIN
     accepted := EXISTS (SELECT FROM jsonb_array_elements(q->'receipt_lines') z WHERE z->>'condition' = 'ACCEPTED');
     IF accepted THEN
         mrefs := pol.stock_valuation_method(p_tenant, act);   -- K-160 (2): only definitions of the stock valuation schema
-        IF coalesce(cardinality(mrefs), 0) <> 1 THEN
-            RAISE EXCEPTION 'HELD: RECEIPT_METHOD_HELD: exactly one valuation method definition (family method_version_ref) must be in force on the day of the receipt, % found; re-entry one method in force',
-                coalesce(cardinality(mrefs), 0) USING ERRCODE='55000'; END IF;
+        IF mrefs IS NULL THEN
+            RAISE EXCEPTION 'HELD: RECEIPT_METHOD_HELD: no stock valuation method (family method_version_ref) is in force on the day of the receipt; re-entry a registered moving-average method definition for the tenant' USING ERRCODE='55000'; END IF;
+        IF cardinality(mrefs) <> 1 THEN
+            RAISE EXCEPTION 'HELD: RECEIPT_METHOD_AMBIGUOUS: more than one stock valuation method is in force on the day of the receipt and the command never picks; re-entry one method in force' USING ERRCODE='55000'; END IF;
         inv_a := api._account_role_at(p_tenant, o.entity_id, si.business_id, 'INVENTORY', act);
         grni_a := api._account_role_at(p_tenant, o.entity_id, si.business_id, 'GOODS_RECEIVED_NOT_INVOICED', act);
     END IF;
@@ -418,7 +419,7 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- ---------------------------------------------------------------- 7. a receipt's movement may be reversed (121: the card that wants it replaces this list)
+-- ---------------------------------------------------------------- 7. a receipt's movement may be reversed (123: the card that wants it replaces this list)
 CREATE OR REPLACE FUNCTION api._reversible_stock_sources() RETURNS text[]
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$ SELECT ARRAY['mdm.opening_posting','pur.receipt_evidence'] $$;
 

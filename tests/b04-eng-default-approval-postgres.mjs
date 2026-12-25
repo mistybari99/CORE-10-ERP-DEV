@@ -1,4 +1,4 @@
-// B04 engine, the default approval route (migration 125 PROVISIONAL; Center K-158 (1) and (2), ruled 2026-12-25), receipt key b04_eh_postgres:
+// B04 engine, the default approval route (migration 131 PROVISIONAL; Center K-158 (1) and (2), ruled 2026-12-25), receipt key b04_eh_postgres:
 // a money action for which the workspace never adopted an approval setting is approved by one independent reviewer. Center H-20.3, H-21.28,
 // H-21.34. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key eh).
 //   EH-01  structure: the route table (forced row security, append-only, fixed content, one row per tenant), the private functions, every new
@@ -200,7 +200,7 @@ await test('EH-07',async(o,ok)=>{
   o.entity=await refusal(()=>ask('buyer',A,{scope:EA.L}));ok(o.entity!=='OK','below the root there is no default');
   await A.grant('req','RegisterRuleDefinition');
   o.rule=one(await admin`SELECT count(*)::int n FROM pol.review_route(${A.T},${A.R},${hex('b')},clock_timestamp())`).n;ok(o.rule===0,'the route of rules themselves is unchanged: none without a policy or a genesis route');
-  // the one definition the default serves: a method, at the root, while the workspace never adopted a setting (126 is its producer)
+  // the one definition the default serves: a method, at the root, while the workspace never adopted a setting (132 is its producer)
   const serves=(X,scope,family,action='RegisterRuleDefinition')=>admin`SELECT pol.default_route_serves(${X.T}::uuid,${scope}::uuid,${action},${admin.json({family_key:family})}::jsonb) v`.then(r=>r[0].v);
   o.method=[await serves(A,A.R,'method_version_ref'),await serves(A,EA.L,'method_version_ref'),await serves(B,B.R,'method_version_ref'),await serves(A,A.R,'APPROVAL'),await serves(A,A.R,'account_definition_ref'),
     await serves(A,A.R,'method_version_ref','PublishPolicy'),await admin`SELECT pol.default_route_serves(${A.T}::uuid,${A.R}::uuid,'RegisterRuleDefinition','{}'::jsonb) v`.then(r=>r[0].v)];
