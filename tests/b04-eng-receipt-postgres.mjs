@@ -395,6 +395,10 @@ await test('EG-13',async(o,ok)=>{
   let r;let x=await nw(async()=>{r=await receive('shop',A,W.q,W.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===W.v.result_id&&r.command_receipt_id===W.v.command_receipt_id&&r.audit_seq===W.v.audit_seq&&effect(x.changed)===NONE,'a retry with the same key, after the order went on: the stored result, nothing written');
   x=await nw(()=>receive('shop',A,{...W.q,receipt_lines:W.q.receipt_lines.slice(0,1)},W.k));o.payload=x.out;ok(x.out==='23505:idempotency_key_reused_with_different_payload','the key with another payload');
   x=await nw(()=>receive('clerk',A,W.q,W.k));o.actor=x.out;ok(x.out==='23505:idempotency_key_reused_by_another_actor','the key by another person');
+  // the tenant context of the caller survives: a first call, a replay
+  const ctx=(who,f)=>as(who,async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await f(tx);return (await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;},admin);
+  {const po=await order([[I.sugar,1,10]]),q=await Q(po,[L(po.l[0],1)]),k=key('ctx'),run=()=>ctx('shop',tx=>tx`SELECT * FROM api.record_receipt_evidence(${S('shop')},${A.T}::uuid,${tx.json(q)},${k})`);
+    o.context=[await run(),await run()];ok(o.context.join()==='kept,kept','the caller\'s own context is given back: by a first receipt and by its replay');}
   const both=async(po,f)=>{const s=session();let p;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'pur.invoice_match:po:'+A.T+':'+po.id},0))`;p=Promise.all(f.map(value));await sleep(900);});await s.end();return p;};
   const p1=await order([[I.rice,10,10]]),q1=await Q(p1,[L(p1.l[0],10)]),k1=key('two'),b1=await census(),t1=await both(p1,[()=>receive('shop',A,q1,k1),()=>receive('shop',A,q1,k1)]);
   o.one_key=t1.map(t=>t.result_id?'OK':t);ok(t1[0].result_id&&t1[0].result_id===t1[1].result_id&&t1.filter(t=>t.replayed).length===1&&delta(b1,await census())['pur.receipt_evidence']===1,'two calls at once with one key: one receipt');
