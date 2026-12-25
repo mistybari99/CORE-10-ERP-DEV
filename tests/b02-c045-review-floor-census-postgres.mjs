@@ -132,7 +132,7 @@ const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset
   'inv.count_adjustment','inv.count_adjustment_line','inv.count_session','inv.fefo_exception','inv.quality_inspection_review','inv.recall_case',
   'inv.recall_closure_event','inv.recall_disposition_event','inv.recall_scope_revision','mdm.identity_crosswalk','pay.bank_match_allocation',
   'pay.payroll_payment_reversal','pay.refund_attribution_correction','pol.configuration_assignment_event','pur.noninvoice_credit_basis','pur.purchase_advance_case',
-  'pur.purchase_close','pur.purchase_order','pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding',
+  'pur.purchase_close','pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding',
   'sas.owned_portfolio_membership','sas.platform_activation_review','sas.platform_configuration_receipt','sas.platform_configuration_source_member',
   'sas.platform_settlement','tre.commitment_purchase_basis','tre.commitment_restoration_binding','tre.fund_close','tre.funding_plan','tre.spend_attribution_correction'];
 // review_id here is an EVIDENCE ARTIFACT (FK to ops.evidence_artifact), the cited review document of a lifecycle step, not a review decision; pinned
@@ -150,7 +150,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
 const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
-  'pro.activation_plan','pro.capability_assignment','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
+  'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
   ...PLATFORM.map(t=>[t,'PLATFORM']),...STORAGE.map(t=>[t,'STORAGE']),...Object.keys(EVIDENCE).map(t=>[t,'EVIDENCE']),...Object.keys(NAME_ONLY).map(t=>[t,'NAME_ONLY']),
@@ -185,6 +185,7 @@ const WRITERS={
   'api.apply_resource_policy/2':['sas.resource_degradation_policy'],
   'api.apply_support_lifecycle/4':['sas.support_lifecycle_setting'],
   'api.assign_independent_check/8':['aud.verification_case'],
+  'api.authorize_purchase/4':['pur.purchase_line','pur.purchase_order'],  // 134 K-149 (2): the order, C-024
   'api.cast_review/5':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
   'api.compose_profile/8':['pro.activation_plan'],
   'api.define_fiscal_period/4':['fin.fiscal_period'],
@@ -240,6 +241,8 @@ const ROLE={
   REVIEW:['api.cast_review/5','api.review_action/12'],
   // 133 (K-156): asks through the OPEN path and keeps the asked document; it brings no quorum, amount or digest of its own
   ASK:['api.request_effect_review/7'],
+  // 134: finds the approved request a command stands on; it decides nothing, its callers enforce it
+  LOOKUP:['api._approved_request/7'],
   OPEN_CORE:['api._open_request/10'],
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
@@ -288,6 +291,7 @@ const ADOPT={
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
+  'api.authorize_purchase/4':{via:'api._enforce_native_effect'},    // 134 K-149 (2): C-024, the 056 effect approval
   'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
@@ -312,7 +316,7 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
 // the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119) and C-210 ReverseStockMovement r1 (123) only)
 const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4','api.reverse_stock_movement/4']};   // 119 E3 and 123 E8: the public writers on the stock engine
 const PRIMITIVE_CALLERS={
-  'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],
+  'pol.effect_approval_valid':['api._approved_request/7','api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
     'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
     'sas.require_reviewed_support_lifecycle/0'],
@@ -519,6 +523,7 @@ await test('CF-03',async(o,ok)=>{
     chk(calls(f,'pol.request_fully_approved'),f,'request APPROVED only when fully approved');chk(BY.get(f)?.sd&&BY.get(f)?.owner==='c10_definer',f,'definer-owned');}
   for(const f of ROLE.OPEN)chk(G.DERIVED_QUORUM.test(body(f)),f,'derived quorum (pol.require_quorum)');
   for(const f of ROLE.ASK)chk(/FROM\s+api\.ui_b04_effect_basis\(p_subject,[\s\S]*?FROM\s+api\.request_effect_approval\(p_subject, p_tenant, p_scope, p_action, b\.amount, b\.currency, b\.effect_digest, p_valid_until, NULL::integer\)/.test(body(f)),f,'opens the request through request_effect_approval with the server\'s own basis and no quorum of its own');
+  for(const f of ROLE.LOOKUP){const cs=callersOf(f.split('/')[0]);chk(privateOk(f)&&BY.get(f).writes.size===0&&cs.length>0&&cs.every(c=>calls(c,'api._enforce_native_effect')),f,'private, writes nothing, and every caller enforces what it finds: '+cs);}
   for(const f of ROLE.OPEN_CORE){chk(privateOk(f),f,'private');chk(/p_required\s+IS\s+NULL\s+OR\s+p_required\s*<\s*1/.test(body(f)),f,'refuses a missing or zero quorum');
     const cs=callersOf('api._open_request');o.open_request_callers=cs;chk(cs.every(c=>ROLE.OPEN.includes(c)),f,'every caller derives the quorum: '+cs.filter(c=>!ROLE.OPEN.includes(c)));}
   // gateways
