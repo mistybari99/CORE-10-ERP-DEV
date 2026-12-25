@@ -456,7 +456,7 @@
    },
    "exit_gate_clauses": ["refund", "duplicate protection"],
    "needs_control": [],
-   "note": "Split from B5-6 (lane L2-sale, K-169): a whole counter sale goes back, after another person approved it. com.order_cancellation is not in the Master; it holds the reason, the approver and the links. What the customer had paid goes back by the B04 command RecordVerifiedRefund (160, suite tests/b05-cash-refund-postgres.mjs). A part of a sale needs AcceptReturn and com.return_case."
+   "note": "Split from B5-6 (lane L2-sale, K-170): a whole counter sale goes back, after another person approved it. com.order_cancellation is not in the Master; it holds the reason, the approver and the links. What the customer had paid goes back by the B04 command RecordVerifiedRefund (160, suite tests/b05-cash-refund-postgres.mjs). A part of a sale needs AcceptReturn and com.return_case."
   },
   {
    "card": "B5-6",

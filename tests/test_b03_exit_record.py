@@ -898,7 +898,7 @@ M150 = 'migrations/150_b04_pay_cash_shift.sql'
 M154 = 'migrations/154_b05_com_sales_settings.sql'
 # Center K-163 (K-3 slice B05-5-PRICE-LIST): a price list before it is approved
 M155 = 'migrations/155_b05_com_price_list.sql'
-# Center K-169 (K-3 slice B05-7-SALE-TAKEN-BACK): a whole counter sale taken back
+# Center K-170 (K-3 slice B05-7-SALE-TAKEN-BACK): a whole counter sale taken back
 M159 = 'migrations/159_b05_com_sale_taken_back.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),

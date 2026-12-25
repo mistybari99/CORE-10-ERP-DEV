@@ -4252,7 +4252,7 @@
           {
             "from": "UI-E5-E6",
             "to": "B05-7-SALE-TAKEN-BACK",
-            "reason": "L2-sale (C-268, K-169): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of a sale taken back is added; the basis of every earlier action is unchanged"
+            "reason": "L2-sale (C-268, K-170): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of a sale taken back is added; the basis of every earlier action is unchanged"
           }
         ],
         "api._reversible_stock_sources": {

@@ -1641,7 +1641,7 @@
         "purpose": "Append-only: one row per whole sale taken back, with the reason, who approved it and the links to the journal and the bill",
         "master_basis": [
           "CancelOrder (Master C-268): the Master names the command and no table for it; the sale itself stays as it was sold",
-          "C10-OWNER-MASTER K_Corrections K-169 (lane L2-sale)"
+          "C10-OWNER-MASTER K_Corrections K-170 (lane L2-sale)"
         ],
         "package": "B05",
         "writers": [

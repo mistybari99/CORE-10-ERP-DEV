@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTRACTS = 'b05/design/contracts.json';
 const RUNNER = 'tests/postgres.py';
-const CARD_IDS = ['B5-1', 'B5-2', 'B5-5', 'B5-3', 'B5-7', 'B5-6', 'B5-4'];   // in the order they build on each other; B5-5 and B5-6 were split from B5-3 (K-163), B5-7 from B5-6 (K-169)
+const CARD_IDS = ['B5-1', 'B5-2', 'B5-5', 'B5-3', 'B5-7', 'B5-6', 'B5-4'];   // in the order they build on each other; B5-5 and B5-6 were split from B5-3 (K-163), B5-7 from B5-6 (K-170)
 // Center H-21.5 "Done means": the engine-card integrity suite and the read checks, in this order (item I-NN).
 const H21_5 = [
   'balanced journal of two lines or more', 'idempotent replay', 'one writer per effect with direct INSERT refused',
