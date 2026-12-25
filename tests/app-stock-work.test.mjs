@@ -323,12 +323,19 @@ with sync_playwright() as p:
     adjustment=dict(count_id=ids['COUNT'],discrepancy_ids=[ids['DF'],ids['DL']],reason='Synthetic: a bag was torn')
     assert asked['scope_id']==ids['T'] and asked['input'].pop('valid_until') and asked['input']=={**adjustment,'approved_limit':'1300'},asked
     look('count-waiting')
-    # Closed and opened again: the request comes back with its lines. Only who asked may finish it.
+    # Closed and opened again: the request comes back with its lines. Until it is approved only who asked may open it.
     page.evaluate('world.ask.mine=false;world.ask.can_finish=true')
     go('/stock/B24','stock_counts')
     says('ap.desk.askerFinishes')
     expect(page.locator('.ap-desk-asked button')).to_have_count(0)
-    page.evaluate("world.ask.mine=true;world.state='APPROVED'")
+    # Approved: somebody else with the right may finish exactly this, and cannot change it.
+    page.evaluate("world.state='APPROVED'")
+    go('/stock/B24','stock_counts')
+    says('ap.desk.youFinish')
+    page.locator('.ap-desk-asked button').click()
+    expect(page.get_by_role('button',name=w('ap.desk.saveAdjust'),exact=True)).to_be_visible()
+    for word in ('ap.desk.askNew','ap.desk.checkApproval'): expect(page.get_by_role('button',name=w(word),exact=True)).to_have_count(0)
+    page.evaluate("world.ask.mine=true")
     go('/stock/B24','stock_counts')
     page.locator('.ap-desk-asked button').click()
     says('ap.desk.approved')
