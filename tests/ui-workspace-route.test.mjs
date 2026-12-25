@@ -404,3 +404,9 @@ test('UI-R10 an order and a receipt forward exactly their fields and lines; malf
   await passes('b04_record_receipt_evidence',{po_id:U,note_id:U,actual_at:'2026-12-24T10:00:00Z',receipt_lines:[got]},
     [{receipt_lines:[]},{receipt_lines:[{...got,condition:'LOST'}]},{receipt_lines:[{...got,qty_received:'-1'}]},{receipt_lines:[{...got,lot_code:'L'}]},{actual_at:'today'},{note_id:undefined},{evidence_ids:[U]}]);
 });
+test('UI-R11 money from a customer and a step of the drawer forward exactly their fields; malformed ones never reach the database',async()=>{
+  await passes('b04_record_cash_tender',{cash_shift_id:U,order_id:U,amount:'16.50',currency:'XTS',actual_at:'2026-12-24T10:00:00Z'},
+    [{amount:16.5},{amount:'1,650'},{currency:undefined},{order_id:'x'},{cash_shift_id:undefined},{actual_at:'today'},{customer_id:U}]);
+  const step={site_id:U,custodian_id:U,action:'CLOSE',actual_at:'2026-12-24T10:00:00Z',counted_amount:'0',currency:'XTS',sheet_id:U};
+  await passes('b04_manage_cash_shift',step,[{action:'POST_DIFFERENCE'},{action:'close'},{counted_amount:'many'},{sheet_id:undefined},{custodian_id:'x'},{difference:'1'}]);
+});

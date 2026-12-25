@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import text,{layout} from '../web/app-text.js';
+import later from '../web/app-sales-text.js';
 import {unpackBundle} from '../web/app-main.js';
 
 test('P0 signed-in static pack matches both locale sources and stays below 160 KiB',()=>{
@@ -12,7 +13,10 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
     JSON.parse(readFileSync(new URL('../web/preview-registry.json',import.meta.url))));
   const sources=['app-locales.json','workspace-locales.json'].map(name=>
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
-  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle),sources,
+  const [app,shared]=JSON.parse(gunzipSync(Buffer.from(text,'base64')));
+  assert.deepEqual(Object.keys(later).filter(key=>key in app.messages || !key.startsWith('ap.sale.')),[],'a word is in one place only');
+  Object.assign(app.messages,later);
+  assert.deepEqual([app,shared].map(unpackBundle),sources,
     'Run node tools/gen-app-text.mjs after locale changes');
 });
 
@@ -63,7 +67,7 @@ def measure(info,browser,lang,width,slow):
         result.update({v['name']:round(v['value']*1000) for v in cdp.send('Performance.getMetrics')['metrics'] if v['name'] in ['ScriptDuration','LayoutDuration','TaskDuration']})
         print(json.dumps(result),flush=True)
         requests=[row[0] for row in result['waterfall']]
-        assert not set(requests).intersection({'app-buying.js','app-sales.js','app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
+        assert not set(requests).intersection({'app-buying.js','app-sales.js','app-sales-text.js','app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
           'app-activation.js','app-reactivation.js','preview-registry.json','workspace-locales.json','app-locales.json'})
         for key in ('session','app-text.js','catalog','hierarchy','status','locales.json'):
             assert requests.count(key)==1, key

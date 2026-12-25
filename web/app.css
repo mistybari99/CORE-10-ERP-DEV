@@ -488,15 +488,9 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 .ap-desk-done{border-inline-start:4px solid var(--link)}
 .ap-desk-total{font-variant-numeric:tabular-nums}
 .ap-desk-total:empty{display:none}
-
-/* L2 sales pages: the counter shows the goods beside the basket where there is room. */
-.ap-till{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s3,1rem)}
-.ap-till>section{display:grid;gap:var(--s2);align-content:start;min-width:0}
-.ap-basket{display:grid;gap:var(--s2)}
-.ap-goods{grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr));max-block-size:26rem;overflow-y:auto}
-.ap-step{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:var(--s2);align-items:end}
-.ap-step .ap-button{min-block-size:44px;padding-inline:0;justify-content:center;text-align:center;font-size:1.2rem}
-.ap-sales .ap-order small{display:block;font-weight:400}
-.ap-sales .ap-field{display:grid;gap:.35rem}
-.ap-sales .ap-desk-total{font-size:1.25rem;color:var(--ink)}
-@media(min-width:900px){.ap-till{grid-template-columns:minmax(0,3fr) minmax(20rem,2fr)}.ap-goods{max-block-size:none}}
+.ap-till,.ap-till>section,.ap-basket,.ap-sales .ap-field{display:grid;gap:var(--s2);align-content:start}
+.ap-goods{grid-template-columns:1fr 1fr}
+.ap-step{display:grid;gap:var(--s2);grid-template-columns:44px 1fr 44px;align-items:end}
+.ap-sales .ap-order small{display:block}
+.ap-sales .ap-desk-total{font-size:1.25rem}
+@media(min-width:900px){.ap-till{grid-template-columns:1fr 1fr}}

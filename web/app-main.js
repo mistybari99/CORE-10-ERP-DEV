@@ -618,10 +618,10 @@ export function amountText(amount, currency, bn) {
   return (currency === 'BDT' ? '৳' : currency + ' ') + (bn ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value);
 }
 
-// app-text.js carries a message as [BN,ENG_BNG,EN], followed by what differs from a plain label. The locale files pass through unchanged.
+// app-text.js carries a message as [BN,ENG_BNG,EN] (a mixed text that repeats another is 0 or 1), followed by what differs from a plain label. The locale files pass through unchanged.
 export function unpackBundle(bundle) {
   return {...bundle,messages:Object.fromEntries(Object.entries(bundle?.messages ?? {}).map(([key,m])=>
-    [key,Array.isArray(m) ? {type:'label',terms:[],BN:m[0],ENG_BNG:m[1],EN:m[2],...m[3]} : m]))};
+    [key,Array.isArray(m) ? {type:'label',terms:[],BN:m[0],ENG_BNG:m[1]===1 ? m[2] : m[1]===0 ? m[0] : m[1],EN:m[2],...m[3]} : m]))};
 }
 // Address -> place. Anything that does not parse is the owner board (never an error page for a typed address).
 export function parseRoute(hash) {
@@ -853,6 +853,11 @@ export function mountApp(root, options = {}) {
     // One bundle: the app's own texts and profiles, plus the reviewed screen and task names of the workspace bundle.
     bundles = { ...app, terms: { ...ws.terms, ...app.terms }, messages: { ...ws.messages, ...app.messages } };
     return bundles;
+  }
+  // Words that come with a page loaded later. A text the app already has stays.
+  function addWords(messages) {
+    bundles={...bundles,messages:{...unpackBundle({messages}).messages,...bundles.messages}};
+    lang=createLanguage(bundles,profile);
   }
   // Reads only (H-21.6 c): the catalog and the READS above, through the session's read route. Any answer but 200 is a refusal that
   // keeps its status and code (shown behind the info button), never an empty list (#150, U7).
@@ -3558,6 +3563,7 @@ export function mountApp(root, options = {}) {
     if (!editors.has(key)) editors.set(key,fetchModule());
     editors.get(key).then(module=>{
       editors.set(key,module);
+      if (module.words) addWords(module.words);
       if (active() && host.isConnected) draw();
     },()=>{
       if (!active()) return;

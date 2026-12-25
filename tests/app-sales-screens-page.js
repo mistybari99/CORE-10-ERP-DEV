@@ -77,7 +77,9 @@ export async function start(words) {
     const answer=answers[op](input ?? {},scope_id);
     return answer.status ? answer : {status:200,body:answer};
   };
-  const app=window.front=mountApp(document.querySelector('#app'));
+  // The words come packed, as the signed-in shell gives them: those of the sales pages arrive with the pages.
+  const pack=await import('/app-text.js'),unpack=async text=>new Response(new Blob([Uint8Array.from(atob(text),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  const app=window.front=mountApp(document.querySelector('#app'),{staticAssets:async()=>[await unpack(pack.default),await unpack(pack.layout)]});
   await app.setProfile('BN');
   await app.connect({workspaces:[{tenant_id:T,scope_id:T,scope_kind:'TENANT',name:'Demo'}],post});
 

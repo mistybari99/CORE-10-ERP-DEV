@@ -31,8 +31,8 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-main.js', 'app-sales-screens', 'B37', {customer_dues: 'ap.report.customer_dues ap.sale.take'}),
   ...at('task', 'app-main.js', 'app-sales-screens', 'B40', {customer_payments: 'ap.report.customer_payments ap.sale.seeVoucher'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S12 B31', {
-    sales_counter: 'ap.read.sales_counter ap.sale.goods ap.sale.basket ap.sale.waiting',
-    commit_order: 'ap.design.CommitOrder ap.sale.customer ws.field.qty ap.sale.lower ap.sale.cash ap.sale.credit ap.sale.goods ap.sale.drawer ap.desk.total ap.read.sales_counter'}),
+    sales_counter: 'ap.read.sales_counter ap.itemFlow.goods ap.sale.basket ap.sale.waiting',
+    commit_order: 'ap.design.CommitOrder ap.sale.customer ws.field.qty ap.sale.lower ap.sale.cash ap.sale.credit ap.itemFlow.goods ap.sale.drawer ap.desk.total ap.read.sales_counter'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B31', {sale: 'ap.read.sale ap.sale.voucher ap.sale.got ap.desk.open'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B32', {
     sales_setup: 'ap.read.sales_setup ap.sale.lists ap.sale.noList',
@@ -136,8 +136,8 @@ export const APP_FIELD_WORDS = Object.freeze({
   request_receipt_approval: Object.freeze({po_id: 'ap.desk.ordered', note_id: 'ap.desk.note', actual_at: 'ap.desk.when',
     receipt_lines: 'ws.field.item_id ws.field.qty'}),
   request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
-  commit_order: Object.freeze({customer_id: 'ap.sale.customer', price_version_id: 'ap.sale.goods', cash_shift_id: 'ap.sale.drawer', currency: 'ap.desk.total', channel: 'ap.read.sales_counter',
-    delivery_method: 'ap.read.sales_counter', order_lines: 'ap.sale.goods ws.field.qty ap.sale.lower'}),
+  commit_order: Object.freeze({customer_id: 'ap.sale.customer', price_version_id: 'ap.itemFlow.goods', cash_shift_id: 'ap.sale.drawer', currency: 'ap.desk.total', channel: 'ap.read.sales_counter',
+    delivery_method: 'ap.read.sales_counter', order_lines: 'ap.itemFlow.goods ws.field.qty ap.sale.lower'}),
   prepare_price_list: Object.freeze({scope_id: 'ap.read.sales_setup', expected_revision: 'ap.sale.lists', lines: 'ap.sale.listLead', note: 'ap.sale.note'}),
   approve_price: Object.freeze({scope_id: 'ap.read.sales_setup', price_rule_id: 'ap.sale.lists', proof_id: 'ap.sale.lists', effective_from: 'ap.sale.startAt'}),
   set_sales_settings: Object.freeze({business_id: 'ap.read.sales_setup', expected_revision: 'ap.read.sales_setup', walk_in_customer_id: 'ap.sale.walkIn', max_discount_percent: 'ap.sale.maxDiscount',

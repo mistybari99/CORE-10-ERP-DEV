@@ -3,6 +3,8 @@
 // unsent draft, and sends exactly what the person confirmed.
 import {deskOps, ownScope, sendAttempt} from './app-actions.js';
 import {refusalText as commonRefusal} from './app-buying.js';
+// The words of these pages. The app adds them to its own when it loads this file.
+export {default as words} from './app-sales-text.js';
 
 // What a refusal means for the person who reads it. The server's own key stays behind the info button.
 const REFUSALS={
@@ -127,7 +129,7 @@ export function salesPage(ctx) {
     input.setSelectionRange(at,at);
   }});
   const submit=(text,run,more={})=>el('button',{type:'button',className:'ap-button ap-buy-send',text,disabled:offline(),onclick:run,...more});
-  const facts=pairs=>el('dl',{className:'ap-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
+  const facts=pairs=>el('dl',{className:'ap-desk-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
   const good=(word,params,...rest)=>el('section',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word,params)}),...rest);
   const again=()=>state.seen ? asOfRow(new Date(state.seen.at),()=>void work(()=>PAGES[page].load())) : button('ap.again',()=>void work(()=>PAGES[page].load()));
 
@@ -264,7 +266,7 @@ export function salesPage(ctx) {
       const till=tills ? tillField() : null;
       drawGoods(); drawBasket();
       return wrap(...head,el('div',{className:'ap-till'},
-        el('section',{className:'ap-card'},el('h3',{className:'ap-h',text:t('ap.sale.goods')}),
+        el('section',{className:'ap-card'},el('h3',{className:'ap-h',text:t('ap.itemFlow.goods')}),
           el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),'aria-label':t('ap.screen.O28'),value:draft.find ?? '',oninput:e=>{ draft.find=e.target.value; drawGoods(); }}),goods),
         el('section',{className:'ap-card'},el('h3',{className:'ap-h',text:t('ap.sale.basket')}),rows,sum,
           field('customer',t('ap.sale.customer'),select('customer',[[walkIn,displayName(book.walk_in?.label,'ap.sale.walkIn')],...book.customers.map(x=>[x.id,displayName(x.label,'ap.sale.customer')])],buyer,
@@ -384,7 +386,7 @@ export function salesPage(ctx) {
       return wrap(state.done ? good('ap.desk.saved') : null,again(),
         field('walkIn',t('ap.sale.walkIn'),select('walkIn',s.customers.map(x=>[x.id,displayName(x.label,'ap.sale.customer')]),want.walk_in_customer_id,id=>{ want.walk_in_customer_id=id; }),t('ap.sale.walkInHint')),
         field('discount',t('ap.sale.maxDiscount'),numeric('discount',want.max_discount_percent,value=>{ want.max_discount_percent=value; }),t('ap.sale.maxDiscountHint')),
-        OPTIONS.map(k=>field(k,t('ap.sale.opt.'+k),select(k,[['true',t('ap.sale.yes')],['false',t('ap.sale.no')]],String(want[k]),value=>{ want[k]=value==='true'; },null))),
+        OPTIONS.map(k=>field(k,t('ap.sale.opt.'+k),select(k,[['true',t('ws.yes')],['false',t('ws.no')]],String(want[k]),value=>{ want[k]=value==='true'; },null))),
         several.map(x=>field('from-'+x.site_id,t('ap.sale.sellFrom',{name:displayName(x.site_label,'ap.site')}),
           select('from-'+x.site_id,x.locations.map(l=>[l.location_id,publicName(l.location_code) || t('ap.desk.store')]),placeOf(x),id=>{ want.places[x.site_id]=id; }))),
         on('set_sales_settings') ? submit(t('ap.desk.save'),()=>{
@@ -449,12 +451,12 @@ export function salesPage(ctx) {
     view() {
       const back=ctx.open({level:'b',business:r.business,hub:'SALES',screen:'B31'},t('ap.report.sales')), x=state.sale;
       if (!x) return wrap(el('p',{className:'ap-lead',text:t('ap.sale.pickSale')}),back);
-      return wrap(el('h3',{className:'ap-h',text:code(x.order_code)}),facts([['ap.sale.seller',publicName(x.business_label)],['ap.site',publicName(x.site_label)],
+      return wrap(el('h3',{className:'ap-h',text:code(x.order_code)}),facts([['ws.field.business_id',publicName(x.business_label)],['ap.site',publicName(x.site_label)],
         ['ap.sale.customer',displayName(x.customer_label,'ap.sale.customer')],['ap.sale.soldAt',stamp(x.sold_at)+' · '+t('ap.dhaka')]]),
         el('ul',{className:'ap-rows'},x.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(l.item_label)}),
           el('small',{className:'ap-card-note',text:digits(l.qty)+' '+unitName(l.unit)+' × '+money(l.unit_price,x.currency)+(whole(l.discount)?' · '+t('ap.sale.discount')+' '+money(l.discount,x.currency):'')})),
           el('strong',{text:money(l.net,x.currency)})))),
-        facts([['ap.sale.gross',money(x.gross,x.currency)],['ap.sale.discount',whole(x.discount)?money(x.discount,x.currency):''],['ap.desk.total',money(x.net,x.currency)],
+        facts([['ws.field.price',money(x.gross,x.currency)],['ap.sale.discount',whole(x.discount)?money(x.discount,x.currency):''],['ap.desk.total',money(x.net,x.currency)],
           ...x.payments.map(p=>['ap.sale.got',money(p.amount.replace('-',''),x.currency)+(p.amount.startsWith('-')?' · '+t('ap.desk.undone'):'')+' · '+stamp(p.paid_at)]),
           ['ap.desk.open',whole(x.owed)?money(x.owed,x.currency):t('ap.sale.nothingOwed')]]),back);
     }};
