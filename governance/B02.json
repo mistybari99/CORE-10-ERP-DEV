@@ -3983,7 +3983,10 @@
         "142": "B04-E5-ISSUE-WASTE",
         "143": "B04-E6-COUNT",
         "144": "B04-E7-LOTS-FEFO",
-        "145": "B05-1-RECIPE"
+        "145": "B05-1-RECIPE",
+        "146": "B05-2-ORDER",
+        "147": "B05-2-YIELD",
+        "148": "B05-2-TRANSFORM"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4605,6 +4608,14 @@
         "B05-1-RECIPE": [
           "api.set_business_item_profile",
           "pol.valid_definition_family"
+        ],
+        "B05-2-ORDER": [
+          "api.set_account_role",
+          "ops.stock_sheet_schema",
+          "ops.stock_sheet_violation"
+        ],
+        "B05-2-YIELD": [
+          "api._work_order_state"
         ]
       },
       "lane_number_map": {
