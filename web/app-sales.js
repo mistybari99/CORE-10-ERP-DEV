@@ -21,13 +21,14 @@ const REFUSALS={
   settings:'SALES_SETTINGS_MISSING sales_settings_walk_in_required SELL_FROM_MISSING sell_from_unknown',
   unchanged:'sales_settings_unchanged',
   customer:'sale_customer_not_a_customer walk_in_customer_unknown walk_in_customer_not_a_customer walk_in_customer_of_another_business cash_tender_order_of_another_customer',
-  second:'price_same_person cash_shift_same_person cancel_order_same_person',
+  second:'price_same_person cash_shift_same_person cancel_order_same_person accept_return_same_person',
   approver:'cash_refund_same_person',
-  taken:'order_already_cancelled open_item_taken_back cash_refund_already_given',
+  taken:'order_already_cancelled open_item_taken_back cash_refund_already_given cash_refund_nothing_owed',
+  back:'return_more_than_sold order_partly_returned accept_return_review_mismatch',
   start:'effective_time_not_live effective_time_not_after_previous_version',
   again:'cash_refund_before_last_event cash_tender_before_last_event cash_shift_before_last_event cash_shift_already_active cash_tender_before_sale cash_tender_in_future cash_shift_in_future',
   setup:'SALE_POLICY_HELD CASH_TENDER_POLICY_HELD CASH_REFUND_POLICY_HELD BUSINESS_TIMEZONE_HELD cash_shift_account_invalid cash_shift_site_ledger_mismatch',
-  small:'sale_amount_too_small'};
+  small:'sale_amount_too_small return_qty_too_small'};
 const refusalWord=new Map(Object.entries(REFUSALS).flatMap(([word,keys])=>keys.split(' ').map(key=>[key,word])));
 export const salesRefusal=(reason,has=()=>false)=>refusalWord.has(reason) ? 'ap.sale.no.'+refusalWord.get(reason) : commonRefusal(reason,has);
 
@@ -126,7 +127,7 @@ export function salesPage(ctx) {
 
   const field=(id,label,control,hint)=>el('div',{className:'ap-field ap-group'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
     control,hint?el('small',{text:hint}):null);
-  const select=(id,list,value,change,first=t('ap.choose'))=>el('select',{id,onchange:e=>{change(e.target.value);}},
+  const select=(id,list,value,change,first=t('ap.choose'),label)=>el('select',{id,...(label?{'aria-label':label}:{}),onchange:e=>{change(e.target.value);}},
     first===null?null:el('option',{value:'',text:first}),list.map(([v,text])=>el('option',{value:v,text,selected:v===value})));
   const numeric=(id,value,change,more={})=>el('input',{id,type:'text',inputmode:'decimal',autocomplete:'off',value:code(value ?? ''),...more,oninput:e=>{
     const input=e.target, at=input.selectionStart, text=latinDigits(input.value).trim();
@@ -479,7 +480,7 @@ export function salesPage(ctx) {
       state.scope=null;
       try { state.sale=saw(await ask('sale',{order_id:r.record},own ?? ws.scope_id)); }
       catch (error) { if (!own || own===ws.scope_id || error?.failure?.failed!==403) throw error; state.sale=saw(await ask('sale',{order_id:r.record})); }
-      if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments) || !Array.isArray(state.sale.requests)) throw Error();
+      if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments) || !Array.isArray(state.sale.requests) || !Array.isArray(state.sale.returns) || !Array.isArray(state.sale.return_requests)) throw Error();
       state.scope=await scopeOf('SITE',state.sale.site_id);
     },
     view() {
@@ -490,13 +491,60 @@ export function salesPage(ctx) {
         el('ul',{className:'ap-rows'},x.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(l.item_label)}),
           el('small',{className:'ap-card-note',text:digits(l.qty)+' '+unitName(l.unit)+' × '+money(l.unit_price,x.currency)+(whole(l.discount)?' · '+t('ap.sale.discount')+' '+money(l.discount,x.currency):'')})),
           el('strong',{text:money(l.net,x.currency)})))),
-        facts([['ws.field.price',money(x.gross,x.currency)],['ap.sale.discount',whole(x.discount)?money(x.discount,x.currency):''],['ap.desk.total',money(x.net,x.currency)],
+        facts([['ws.field.price',money(x.gross,x.currency)],['ap.sale.discount',whole(x.discount)?money(x.discount,x.currency):''],['ap.desk.total',money(x.net,x.currency)],['ap.sale.takenBack',whole(x.returned)?money(x.returned,x.currency):''],
           ...x.payments.map(p=>[p.amount.startsWith('-')?'ap.sale.did.GIVEN':'ap.sale.got',money(p.amount.replace('-',''),x.currency)+' · '+stamp(p.paid_at)]),
-          ['ap.desk.open',whole(x.owed)?money(x.owed,x.currency):t('ap.sale.nothingOwed')]]),x.cancellation ? giveBack(x) : takeBack(x),back);
+          ['ap.desk.open',whole(x.owed)?money(x.owed,x.currency):t('ap.sale.nothingOwed')]]),x.returns.length ? partsBack(x) : null,x.cancellation ? giveBack(x) : [x.refund ? giveBackPart(x.refund) : null,draft.back ? null : partReturn(x),draft.part ? null : takeBack(x)],back);
     }};
+  const goes=l=>t('ap.sale.goes.'+(l.disposition==='RESTOCK' ? 'RESTOCK' : 'DISCARD'));
+  // What came back so far, each time with its reason.
+  const partsBack=x=>el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.partTaken')}),x.returns.map(p=>el('div',{className:'ap-group'},
+    facts([['ap.sale.takenBackAt',stamp(p.returned_at)+' · '+t('ap.dhaka')],['ws.field.reason',p.reason]]),
+    el('ul',{className:'ap-rows'},p.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(l.item_label)}),
+      el('small',{className:'ap-card-note',text:digits(l.qty)+' '+unitName(l.unit)+' · '+goes(l)})),el('strong',{text:money(l.net,x.currency)})))))));
+  // Some of the goods come back. Another person allows exactly these goods first; when others came back in between, it has to be asked again.
+  function partReturn(x) {
+    if (!state.scope || !on('accept_return') || !x.lines.some(l=>whole(l.left))) return null;
+    const byId=new Map(x.lines.map(l=>[l.id,l])), can=on('request_part_return_approval');
+    const q=draft.part ? null : x.return_requests.find(a=>a.mine && !a.outdated) ?? x.return_requests.find(a=>!a.outdated) ?? x.return_requests[0];
+    if (q) return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.partBack')}),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+q.state)}),el('p',{text:q.return.reason}),
+      el('ul',{className:'ap-rows'},q.return.return_lines.filter(l=>byId.has(l.original_line_id)).map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(byId.get(l.original_line_id).item_label)}),
+        el('small',{className:'ap-card-note',text:digits(l.qty)+' '+unitName(byId.get(l.original_line_id).unit)+' · '+goes(l)}))))),
+      q.outdated ? el('p',{className:'ap-note',text:t('ap.sale.partOutdated')}) : q.approver_involved ? el('p',{className:'ap-note',text:t('ap.sale.approverInvolved')})
+        : q.can_finish ? submit(t('ap.sale.partNow'),()=>go('accept_return',q.return,state.scope)) : el('p',{className:'ap-card-note',text:t(q.mine ? 'ap.desk.waitingWhy' : 'ap.desk.askerFinishes')}),
+      q.can_finish || q.outdated ? null : button('ap.desk.checkApproval',()=>void work(()=>voucher.load())),
+      can ? button('ap.desk.askNew',()=>{ Object.assign(draft,{part:{},reason:q.return.reason}); state.done=state.error=null; draw(); }) : null);
+    if (!can) return null;
+    if (!draft.part) return button('ap.sale.partBack',()=>{ draft.part={}; delete draft.reason; state.done=null; draw(); });
+    const part=draft.part;
+    return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.partBack')}),el('p',{text:t('ap.sale.partWhy')}),
+      x.lines.filter(l=>whole(l.left)).map(l=>{ const mine=part[l.id] ??= {}, name='back-'+l.line_no;
+        return el('div',{className:'ap-group'},field(name,displayName(l.item_label)+' · '+t('ap.sale.comesBack')+' ('+unitName(l.unit)+')',numeric(name,mine.qty,value=>{ mine.qty=value; }),t('ap.sale.partHint',{n:digits(l.left)+' '+unitName(l.unit)})),
+          select(name+'-goes',['RESTOCK','DISCARD'].map(v=>[v,goes({disposition:v})]),mine.goes ?? 'RESTOCK',v=>{ mine.goes=v; },null,displayName(l.item_label))); }),
+      reasonField(),
+      submit(t('ap.desk.ask'),()=>{
+        const lines=x.lines.filter(l=>whole(l.left) && /[1-9]/.test(part[l.id]?.qty ?? '')), bad=x.lines.find(l=>{ const n=part[l.id]?.qty; return n && (!validRequestQuantity(n,l.precision) && /[^0.]/.test(n) || whole(n)>whole(l.left)); });
+        if (bad) return say('ap.sale.partRule',{name:displayName(bad.item_label),n:digits(bad.left)+' '+unitName(bad.unit)});
+        if (!lines.length) return say('ap.sale.partNone');
+        const reason=draft.reason?.trim();
+        if (!reason) return say('ap.sale.reasonRule');
+        go('request_part_return_approval',{order_id:x.id,reason,return_lines:lines.map(l=>({original_line_id:l.id,qty:part[l.id].qty,uom_id:l.uom_id,...(part[l.id].goes==='DISCARD' ? {condition:'DAMAGED',disposition:'DISCARD'} : {condition:'GOOD',disposition:'RESTOCK'})})),
+          valid_until:clock(86400000)},ws.scope_id);
+      }),button('ap.back',()=>{ delete draft.part; state.error=null; draw(); }));
+  }
+  const reasonField=()=>field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}));
+  // The customer had paid for what came back: the server names the next payment it goes back from, and how much of it.
+  function giveBackPart(p) {
+    const may=state.scope && on('b04_record_verified_refund');
+    state.book={drawers:p.drawers,settings:{cash_only_into_own_drawer:p.cash_only_from_own_drawer}};
+    const tills=openTills(state.book);
+    return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.giveBack')}),el('p',{className:'ap-desk-total ap-kpi-n',text:money(p.all,p.currency)}),
+      whole(p.all)>whole(p.amount) ? el('p',{className:'ap-card-note',text:t('ap.sale.giveSteps')}) : null,
+      !may ? null : !tills.length ? noTill() : [tillField(),
+        submit(t('ap.sale.giveNow',{n:money(p.amount,p.currency)}),()=>go('b04_record_verified_refund',{refund_id:p.return_id,original_tender_id:p.tender_id,cash_shift_id:draft.till,amount:p.amount,currency:p.currency},state.scope))]);
+  }
   // The whole sale is taken back: the goods, the income and the bill. Another person allows exactly this sale and this reason first.
   function takeBack(x) {
-    if (!state.scope || !on('cancel_order')) return null;
+    if (!state.scope || !on('cancel_order') || x.returns.length) return null;
     // What was asked comes back with the sale, so a closed page forgets nothing. The server says who can finish it and whether the approval counts.
     const q=draft.back ? null : x.requests.find(a=>a.mine) ?? x.requests[0];
     if (q) return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takeBack')}),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+q.state)}),el('p',{text:q.return.reason}),
@@ -505,9 +553,9 @@ export function salesPage(ctx) {
       q.can_finish ? null : button('ap.desk.checkApproval',()=>void work(()=>voucher.load())),
       on('request_sale_return_approval') ? button('ap.desk.askNew',()=>{ Object.assign(draft,{back:true,reason:q.return.reason}); state.done=state.error=null; draw(); }) : null);
     if (!on('request_sale_return_approval')) return null;
-    if (!draft.back) return button('ap.sale.takeBack',()=>{ draft.back=true; state.done=null; draw(); });
+    if (!draft.back) return button('ap.sale.takeBack',()=>{ draft.back=true; delete draft.reason; state.done=null; draw(); });
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takeBack')}),el('p',{text:t('ap.sale.takeBackWhy')}),
-      field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
+      reasonField(),
       submit(t('ap.desk.ask'),()=>{
         const reason=draft.reason?.trim();
         if (!reason) return say('ap.sale.reasonRule');
@@ -527,6 +575,8 @@ export function salesPage(ctx) {
 
   const after={
     async request_sale_return_approval() { delete draft.back; delete draft.reason; await voucher.load(); },
+    async request_part_return_approval() { delete draft.part; delete draft.reason; await voucher.load(); },
+    async accept_return() { state.done='PART'; await voucher.load(); },
     async cancel_order() { delete draft.back; delete draft.reason; state.done='BACK'; await voucher.load(); },
     async b04_record_verified_refund() { state.done='GIVEN'; await voucher.load(); },
     async commit_order(receipt) {

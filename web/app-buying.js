@@ -554,11 +554,16 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     return rows.length ? el('dl',{className:'ap-desk-facts'},rows) : null;
   };
   const line=x=>{
-    const from=names.get(x.po_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
-    const id=x.item_id ?? x.po_line_id, name=nameFor(id);
+    const from=names.get(x.po_line_id ?? x.original_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
+    const id=x.item_id ?? x.po_line_id ?? x.original_line_id, name=nameFor(id);
     if (x.open_item_id && nameFor(x.open_item_id)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.desk.bill')}),
       el('small',{className:'ap-card-note',text:nameFor(x.open_item_id)}),facts(x,['open_item_id','amount'])),el('strong',{text:money(x.amount,currency)}));
     if (!name || qty===undefined || !unit) return el('li',{className:'ap-report-row'},facts(x));
+    // Goods of a sale that come back: how much of what was sold, and whether it is sold again.
+    if (x.original_line_id && ['RESTOCK','DISCARD'].includes(x.disposition)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
+      el('small',{className:'ap-card-note',text:[from?.sold===undefined ? '' : t('ap.sale.wasSold')+' '+code(decimalText(from.sold))+' '+unitName(from.unit),
+        t('ap.sale.comesBack')+' '+code(decimalText(qty))+' '+unit].filter(Boolean).join(' · ')})),
+      el('span',{className:'ap-chip',text:x.disposition==='RESTOCK' ? t('ap.sale.goes.RESTOCK') : t('ap.sale.goes.DISCARD')}));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
     const amount=t(doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),

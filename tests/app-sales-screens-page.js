@@ -7,6 +7,7 @@ export async function start(words) {
   const id=n=>'a'+n.repeat(7)+'-'+n.repeat(4)+'-4'+n.repeat(3)+'-8'+n.repeat(3)+'-'+n.repeat(12);
   const [CAKE,BUN,LIST,PROOF,TILL,ME,OTHER,RECEIPT,SHELF,BACK]=['0','1','2','3','4','5','6','7','8','9'].map(id);
   const SALE=n=>`b0000000-0000-4000-8000-00000000000${n}`;
+  const LINE=n=>`c0000000-0000-4000-8000-00000000000${n}`;
   const ids={T,E,BS,B,S,SS,WALK,RAHIM,PCS,CAKE,BUN,LIST,PROOF,TILL,ME,OTHER,RECEIPT,SHELF,BACK};
   const at='2026-12-24T10:00:00.000Z',w=(key,p={})=>Object.entries(p).reduce((s,[k,v])=>s.replaceAll('{'+k+'}',v),words[key].BN);
   const world=window.world={me:ME,settings:null,lists:[],drawers:[],sales:[],drop:null,refuse:{},releasable:false}, sent=window.sent=[], asked=[];
@@ -18,12 +19,13 @@ export async function start(words) {
   const missing=()=>[...(world.settings?[]:['SALES_SETTINGS_MISSING']),...(lines().length?[]:['PRICE_LIST_MISSING']),...(world.noRole?['ACCOUNT_ROLE_UNASSIGNED:SALES_REVENUE']:[])];
   const drawers=()=>world.drawers.filter(d=>d.state!=='CLOSED').map(d=>({cash_shift_id:d.cash_shift_id,mine:d.custodian_id===world.me,opened_at:at,currency:'BDT',state:d.state}));
   const bill=x=>({order_id:x.id,order_code:x.order_code,customer_id:x.customer_id,customer_label:people[x.customer_id],sold_at:at,on_credit:x.on_credit,cash_shift_id:TILL,currency:'BDT',net:x.net,owed:x.owed});
-  const row=x=>({id:x.id,business_id:B,site_id:S,site_label:'North WH-1',order_code:x.order_code,customer_id:x.customer_id,customer_label:people[x.customer_id],sold_at:at,on_credit:x.on_credit,
+  const unit=()=>'pcs';
+  const row=x=>({id:x.id,returned:x.returned ?? '0',business_id:B,site_id:S,site_label:'North WH-1',order_code:x.order_code,customer_id:x.customer_id,customer_label:people[x.customer_id],sold_at:at,on_credit:x.on_credit,
     currency:'BDT',gross:x.gross,discount:'0',net:x.net,paid:x.paid,owed:x.owed,state:x.back?'CANCELLED':x.owed==='0'?'PAID':x.paid==='0'?'UNPAID':'PARTIAL'});
   const list=(input,rows)=>({as_of:at,snapshot:'f'.repeat(64),page:0,next_page:null,complete:true,business_id:input.business_id,site_id:input.site_id??null,rows});
   const commands={set_sales_settings:'SetSalesSettings',prepare_price_list:'PreparePriceList',approve_price:'ApprovePrice',commit_order:'CommitOrder',b04_record_cash_tender:'RecordCashTender',
     open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence',b04_manage_cash_shift:'ManageCashShift',
-    request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',b04_record_verified_refund:'RecordVerifiedRefund'};
+    request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',request_part_return_approval:'AcceptReturn',accept_return:'AcceptReturn',b04_record_verified_refund:'RecordVerifiedRefund'};
   const shift={}, owedBack=()=>world.sales.filter(x=>x.back?.left);
   const answers={
     hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},
@@ -49,16 +51,23 @@ export async function start(words) {
     customer_dues:input=>list(input,world.sales.filter(x=>x.owed!=='0').map(row)),
     customer_payments:input=>list(input,world.sales.filter(x=>x.paid!=='0').map(x=>({id:RECEIPT,business_id:B,site_id:S,site_label:'North WH-1',order_id:x.id,order_code:x.order_code,customer_id:x.customer_id,customer_label:people[x.customer_id],
       currency:'BDT',amount:x.paid,paid_at:at}))),
-    daily_sales:input=>list(input,[{day:'2026-12-24',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'14',back_orders:1,back_net:'24',given_back:'9',to_give_back:'15',back_cost:'4'}]),
+    daily_sales:input=>list(input,[{day:'2026-12-24',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'14',back_orders:1,back_net:'24',given_back:'9',to_give_back:'15',back_cost:'4',back_parts:1,back_waste:'1.25'}]),
     below_cost:input=>list(input,[{id:RECEIPT,order_id:SALE(1),order_code:'BK-1',sold_at:at,day:'2026-12-24',item_id:CAKE,item_label:label[CAKE],qty:'1',unit:'pcs',net:'8',cost:'10.5',loss:'2.5',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT'}]),
-    sale:input=>{ const x=world.sales.find(y=>y.id===input.order_id); return {as_of:at,complete:true,...row(x),business_label:'Bakery',lines:x.lines.map((l,i)=>({line_no:i+1,item_id:l.item_id,item_label:label[l.item_id],
+    sale:input=>{ const x=world.sales.find(y=>y.id===input.order_id); return {as_of:at,complete:true,...row(x),business_label:'Bakery',returned:x.returned ?? '0',
+      returns:x.parts ?? [],refund:x.refund ? {return_id:SHELF,tender_id:RECEIPT,paid_at:at,currency:'BDT',cash_only_from_own_drawer:true,drawers:drawers(),...x.refund} : null,
+      return_requests:world.partAsked?.order_id===x.id ? [{request_id:PROOF,state:world.partState ?? 'SUBMITTED',mine:true,asked_at:at,valid_until:'2099-01-01T00:00:00Z',can_finish:world.partState==='APPROVED' && !world.partOld,approver_involved:false,outdated:!!world.partOld,return:world.partAsked}] : [],
+      lines:x.lines.map((l,i)=>({id:LINE(i+1),line_no:i+1,precision:0,left:String(l.qty-(l.back ?? 0)),returned:String(l.back ?? 0),item_id:l.item_id,item_label:label[l.item_id],
       uom_id:PCS,unit:'pcs',qty:l.qty,unit_price:'10.5',discount:'0',net:x.net})),payments:x.paid==='0'?[]:[{id:RECEIPT,amount:x.paid,paid_at:at}],
       cancellation:x.back?{id:BACK,cancelled_at:at,reason:x.back.reason,paid:x.paid,cash_only_from_own_drawer:true,drawers:drawers(),give_back:x.back.left?[{tender_id:RECEIPT,paid_at:at,amount:x.back.left,currency:'BDT'}]:[]}:null,
       requests:x.back || !world.returnAsked ? [] : [{request_id:PROOF,state:world.approved?'APPROVED':'SUBMITTED',mine:world.mineAsked!==false,asked_at:at,valid_until:'2099-01-01T00:00:00Z',can_finish:!!world.approved && !world.involved,
         approver_involved:!!world.involved,return:world.returnAsked}]}; },
     request_sale_return_approval:({order_id,reason})=>{ world.returnAsked={order_id,reason}; return ok({approval_request_id:PROOF}); },
     cancel_order:input=>{ if (!world.approved) return no(409,'not_approved','APPROVAL_INVALID'); const x=world.sales.find(y=>y.id===input.order_id); Object.assign(x,{back:{reason:input.reason,left:x.paid==='0'?null:x.paid},owed:'0'}); return ok({cancellation_id:BACK}); },
-    b04_record_verified_refund:input=>{ delete world.sales.find(x=>x.back?.left===input.amount).back.left; return ok({}); },
+    request_part_return_approval:({valid_until,...input})=>{ world.partAsked=input; world.partOld=false; world.partState='SUBMITTED'; return ok({approval_request_id:PROOF}); },
+    accept_return:input=>{ const x=world.sales.find(y=>y.id===input.order_id); for (const l of input.return_lines) { const y=x.lines[Number(l.original_line_id.at(-1))-1]; y.back=(y.back ?? 0)+Number(l.qty); }
+      Object.assign(x,{returned:'24',refund:{all:'24',amount:'20'},parts:[{id:SHELF,returned_at:at,reason:input.reason,net:'24',lines:input.return_lines.map((l,i)=>({line_no:i+1,item_label:label[x.lines[i].item_id],qty:l.qty,unit:'pcs',condition:l.condition,disposition:l.disposition,net:i?'3':'21'}))}]});
+      delete world.partAsked; return ok({return_id:SHELF,amount:'24'}); },
+    b04_record_verified_refund:input=>{ const part=world.sales.find(x=>x.refund); if (input.refund_id===SHELF) { part.refund=input.amount==='20' ? {all:'4',amount:'4'} : null; return ok({}); } delete world.sales.find(x=>x.back?.left===input.amount).back.left; return ok({}); },
     set_sales_settings:input=>{ const {business_id,expected_revision,sell_from,...rest}=input; world.settings={walk_in_customer_id:null,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true,
       cash_only_into_own_drawer:true,price_needs_second_person:false,sale_below_cost_stops:false,...world.settings,...rest}; if (sell_from) world.from=sell_from[0].location_id; return ok({revision:1}); },
     prepare_price_list:input=>{ world.lists.unshift({price_rule_id:LIST,state:'DRAFT',revision:null,effective_from:null,effective_to:null,currency:'BDT',note:input.note ?? null,replaces_waiting:input.replaces_waiting===true,proof_id:PROOF,prepared_at:at,by:world.me,lines:input.lines});
@@ -181,7 +190,7 @@ export async function start(words) {
     async()=>{ await tap('ap.sale.take'); await sees('ap.sale.paid',{code:'BK-২'}); same([last('b04_record_cash_tender').input.order_id,last('b04_record_cash_tender').input.amount],[SALE(2),'2']); return 'money-list'; },
     // The day and one voucher.
     async()=>{ await go(b+'/sales/B31'); await says('BK-১'); await sees('ap.sale.onCredit'); return 'sales'; },
-    async()=>{ await tap('ap.report.daily_sales'); await sees('ap.sale.cost'); await says('৳১৪'); await says(w('ap.sale.takenBack')+' ৳২৪'); await says(w('ap.sale.did.GIVEN')+' ৳৯'); return 'days'; },
+    async()=>{ await tap('ap.report.daily_sales'); await sees('ap.sale.cost'); await says('৳১৪'); await says(w('ap.sale.takenBack')+' ৳২৪'); await says(w('ap.sale.did.GIVEN')+' ৳৯'); await says(w('ap.sale.waste')+' ৳১.২৫'); return 'days'; },
     async()=>{ await tap('ap.report.below_cost'); await says(w('ap.sale.loss')+' ৳২.৫'); await says(w('ap.sale.soldFor')+' ৳৮'); await says('BK-১'); same(root.querySelector('.ap-report a[href*="/f/sale/"]').getAttribute('href').includes(SALE(1)),true); return 'below-cost'; },
     async()=>{ await go(b+'/money/B40'); await says('৳২৪'); root.querySelector('a[href*="/f/sale/"]').click(); await sees('ap.sale.got'); await says('BK-১'); await sees('ap.sale.nothingOwed'); return 'voucher'; },
     // The whole sale comes back: a reason, the approval of another person, the goods, and then the money out of the person's own drawer.
@@ -199,6 +208,19 @@ export async function start(words) {
     async()=>{ [...root.querySelectorAll('.ap-desk a[href*="/f/sale/"]')][0].click(); await tap2('ap.sale.giveNow',{n:'৳২৪'}); await sees('ap.sale.did.GIVEN'); hides('ap.sale.giveBack');
       same([last('b04_record_verified_refund').input,last('b04_record_verified_refund').scope_id],[{refund_id:BACK,original_tender_id:RECEIPT,cash_shift_id:TILL,amount:'24',currency:'BDT'},SS]); if (named('ap.sale.takeBack')) throw Error('it is taken back once');
       await go(b+'/sales/B31'); await tap('ap.sale.byBill'); await sees('ap.sale.takenBack'); hides('ap.design.CancelOrder'); return 'sales-back'; },
+    // Some goods of a paid sale come back: how much of each, good or spoiled, the approval of another person, and then the money in the steps the server names.
+    async()=>{ world.sales.push({id:SALE(3),order_code:'BK-3',customer_id:WALK,on_credit:false,gross:'37.5',net:'37.5',paid:'37.5',owed:'0',lines:[{item_id:CAKE,qty:'3'},{item_id:BUN,qty:'2'}]}); await go(b+'/sales/B31'); await go(b+'/sales/B31/f/sale/'+SALE(3)); await tap('ap.sale.partBack'); await sees('ap.sale.partWhy');
+      if (named('ap.sale.takeBack')) throw Error('one thing at a time'); await tap('ap.desk.ask'); await sees('ap.sale.partNone'); await fill('back-1','৪'); await tap('ap.desk.ask'); await sees('ap.sale.partRule',{name:'Synthetic cake',n:'৩ '+unit()}); await fill('back-1','1.5'); await tap('ap.desk.ask'); await sees('ap.sale.partRule',{name:'Synthetic cake',n:'৩ '+unit()});
+      await fill('back-1','২'); await fill('back-2','1'); await fill('back-2-goes','DISCARD'); await tap('ap.desk.ask'); await sees('ap.sale.reasonRule'); same(count('request_part_return_approval'),0); await fill('reason',' Synthetic too many '); return 'part-form'; },
+    async()=>{ await tap('ap.desk.ask'); await sees('ap.desk.asked.SUBMITTED'); const {input,scope_id}=last('request_part_return_approval'), {valid_until,...rest}=input; same(scope_id,T); if (named('ap.sale.partNow')) throw Error('nothing to press before the approval');
+      same(rest,{order_id:SALE(3),reason:'Synthetic too many',return_lines:[{original_line_id:LINE(1),qty:'2',uom_id:PCS,condition:'GOOD',disposition:'RESTOCK'},{original_line_id:LINE(2),qty:'1',uom_id:PCS,condition:'DAMAGED',disposition:'DISCARD'}]});
+      await sees('ap.sale.goes.DISCARD'); return 'part-waiting'; },
+    // Another part came back in between: what was approved is no longer this return.
+    async()=>{ world.partOld=true; await tap('ap.desk.checkApproval'); await sees('ap.sale.partOutdated'); if (named('ap.sale.partNow')) throw Error('it would be refused'); await tap('ap.desk.askNew'); same(document.getElementById('reason').value,'Synthetic too many'); await tap('ap.back'); Object.assign(world,{partOld:false,partState:'APPROVED'});
+      await go(b+'/sales/B31'); await go(b+'/sales/B31/f/sale/'+SALE(3)); await sees('ap.desk.asked.APPROVED'); await tap('ap.sale.partNow'); await sees('ap.sale.did.PART'); await sees('ap.sale.partTaken'); await sees('ap.sale.giveSteps'); same([last('accept_return').input.return_lines.length,last('accept_return').scope_id],[2,SS]);
+      if (named('ap.sale.takeBack')) throw Error('the whole cannot come back any more'); await until(()=>named('ap.sale.partBack'),'the rest may come back'); return 'part-back'; },
+    async()=>{ await tap2('ap.sale.giveNow',{n:'৳২০'}); await tap2('ap.sale.giveNow',{n:'৳৪'}); await until(()=>!text().includes(w('ap.sale.giveBack')),'all is given back'); same(last('b04_record_verified_refund').input,{refund_id:SHELF,original_tender_id:RECEIPT,cash_shift_id:TILL,amount:'4',currency:'BDT'});
+      await go(b+'/sales/B31'); await tap('ap.sale.byBill'); await says(w('ap.sale.takenBack')+' ৳২৪'); return 'sales-part'; },
     // The drawer is counted before anything about it is told; a difference holds it until another person has looked.
     async()=>{ await go(s+'/money/S13/f/b04_manage_cash_shift'); await sees('ap.sale.countHint.CLOSE'); if (/গোনার আগে দেখে নিন/.test(text())) throw Error('nothing is unpaid'); hides('ap.sale.difference'); await fill('count','১২০'); await tap('ap.sale.do.CLOSE'); await sees('ap.sale.sure.CLOSE'); await tap('ap.sale.do.CLOSE');
       await sees('ap.sale.held.CLOSE_COUNT'); await says('−৳৪'); await sees('ap.sale.otherReleases'); if (named('ap.sale.do.RELEASE')) throw Error('its own keeper releases it'); return 'drawer-held'; },

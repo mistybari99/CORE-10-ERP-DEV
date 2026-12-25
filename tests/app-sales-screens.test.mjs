@@ -36,12 +36,14 @@ test('A refusal of a sale has its own words, and an unknown one is still explain
   assert.equal(salesRefusal('stock_negative_not_allowed'),'ap.sale.no.stock');
   assert.equal(salesRefusal('sale_unpaid_before_next'),'ap.sale.no.unpaid');
   assert.equal(salesRefusal('cancel_order_same_person'),'ap.sale.no.second');
+  assert.equal(salesRefusal('accept_return_same_person'),'ap.sale.no.second');
+  assert.equal(salesRefusal('return_more_than_sold'),'ap.sale.no.back');
   assert.equal(salesRefusal('cash_refund_not_enough_cash'),'ap.sale.no.till');
   assert.equal(salesRefusal('something_new'),'ap.no.other');
 });
 test('Each task opens with the list it reads, a step inside it is not a task of its own, and a place of work is asked for',()=>{
   const feeds=[['sales_counter',['commit_order','b04_record_cash_tender']],['sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['cash_drawers',['b04_manage_cash_shift']]];
-  for (const op of ['sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','request_sale_return_approval','cancel_order','b04_record_verified_refund']) assert.ok(stepOps.includes(op) && salesPages.includes(deskOps[op]),op);
+  for (const op of ['sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund']) assert.ok(stepOps.includes(op) && salesPages.includes(deskOps[op]),op);
   const ops=Object.fromEntries(Object.keys(deskOps).map(op=>[op,{kind:'command',outcome:'SUPPORTED',action:'CommitOrder'}]));
   for (const [read,commands] of feeds) for (const op of commands) {
     assert.ok(salesPages.includes(deskOps[op]) && placeOps.includes(op),op);
@@ -63,7 +65,9 @@ test('Sales, dues, payments and the day are shown only when every row is whole',
   const sale={...base,id:site,order_code:'BK-1',customer_label:'Rahim_2',state:'PARTIAL',gross:'10',discount:'0',net:'10',paid:'4',owed:'6'};
   const paid={...base,id:site,order_id:site,order_code:'BK-1',customer_label:'Rahim_2',amount:'-4'},day={...base,day:'2026-12-24',orders:2,gross:'10',discount:'0',net:'10',received:'4',owed:'6'};
   assert.deepEqual([APP_REPORTS.B31,APP_REPORTS.B37,APP_REPORTS.B40],['sales','customer_dues','customer_payments']);
-  assert.ok(check('sales',sale) && check('customer_dues',sale) && check('customer_payments',paid) && check('daily_sales',day) && check('daily_sales',{...day,cost:'3'}) && check('sales',{...sale,state:'CANCELLED',paid:'0',owed:'0'}));
+  assert.ok(check('sales',sale) && check('customer_dues',sale) && check('customer_payments',paid) && check('daily_sales',day) && check('daily_sales',{...day,cost:'3'}) && check('sales',{...sale,state:'CANCELLED',paid:'0',owed:'0'}) &&
+    check('sales',{...sale,state:'RETURNED',returned:'10',paid:'0',owed:'0'}) && check('daily_sales',{...day,back_waste:'1.5'}));
+  assert.ok(!check('sales',{...sale,returned:3}) && !check('daily_sales',{...day,back_waste:null,cost:3}) && !check('daily_sales',{...day,back_waste:1.5}));
   for (const change of [{state:'NEW'},{owed:undefined},{net:10},{currency:'taka'},{customer_label:null},{order_code:''},{site_id:'x'}]) assert.equal(check('sales',{...sale,...change}),false,JSON.stringify(change));
   assert.equal(check('customer_payments',{...paid,amount:null}),false);
   const loss={...base,id:site,order_id:site,order_code:'BK-1',day:'2026-12-24',item_label:'Cake',unit:'pcs',qty:'1',net:'8',cost:'10.5',loss:'2.5'};

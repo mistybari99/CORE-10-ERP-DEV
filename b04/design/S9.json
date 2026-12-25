@@ -1024,14 +1024,22 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "refund_case_return_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_id"
+     ],
+     "target": "com.return_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ],
+     "closed_by": "169"
     }
    ],
-   "closed_links": [
-    [
-     "return_id",
-     "com.return_case"
-    ]
-   ],
+   "closed_links": [],
    "forward_required": [
     [
      "remedy_case_id",

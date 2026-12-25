@@ -158,5 +158,18 @@ export default {
 "ap.sale.no.approver":["যিনি ফেরতের অনুমোদন দিয়েছেন তিনি টাকা ফেরত দিতে পারেন না, তাঁর ড্রয়ার থেকেও নয়।","যিনি ফেরত approve করেছেন তিনি টাকা দিতে পারেন না, তাঁর drawer থেকেও নয়।","Whoever approved this return cannot give the cash back or hold the drawer."],
 "ap.sale.no.taken":["এটা আগেই হয়ে গেছে। পাতাটি আবার দেখুন।","এটা আগেই হয়ে গেছে। Page-টা আবার দেখুন।","This is already done. Read the page again."],
 "ap.sale.no.till":["ড্রয়ারে এত টাকা নেই।","Drawer-এ এত টাকা নেই।","There is not enough cash in the drawer."],
+"ap.read.request_part_return_approval":["কিছু মাল ফেরতের অনুমোদন চান","কিছু মাল ফেরতের approval চান","Ask to take back some goods"],
+"ap.read.accept_return":["বিক্রির কিছু মাল ফেরত","Sale-এর কিছু মাল ফেরত","Take back some goods of a sale"],
+"ap.sale.partBack":["কিছু মাল ফেরত নিন",0,"Take back some goods"],
+"ap.sale.partNow":["এই মাল ফেরত নিন",0,"Take these goods back"],
+"ap.sale.partTaken":["যে মাল ফেরত এসেছে",0,"Goods that came back"],
+"ap.sale.partWhy":["কোন মাল কতটা ফেরত এসেছে লিখুন। তার দাম রসিদ থেকে কমবে। আগে এমন একজনের অনুমোদন লাগবে যিনি এই বিক্রি করেননি বা টাকা নেননি।","কোন মাল কতটা ফেরত এসেছে লিখুন। তার দাম voucher থেকে কমবে। আগে এমন একজনের approval লাগবে যিনি এই sale করেননি বা টাকা নেননি।","Write how much of each came back. Their price comes off the bill. Somebody who had no part in the sale must approve first."],
+"ap.sale.partHint":["সর্বোচ্চ {n}। ফেরত না এলে খালি রাখুন।",0,"Up to {n}. Leave it empty if none came back.",{"params":{"n":"text"}}],
+"ap.sale.partRule":["{name}: ঠিক পরিমাণ লিখুন, সর্বোচ্চ {n}।","{name}: ঠিক quantity লিখুন, সর্বোচ্চ {n}।","{name}: write a right quantity, at most {n}.",{"params":{"name":"text","n":"text"}}],
+"ap.sale.partNone":["কতটা ফেরত এসেছে লিখুন।",0,"Write how much came back."],
+"ap.sale.partOutdated":["এটা চাওয়ার পরে এই বিক্রির অন্য মাল ফেরত এসেছে। আবার অনুমোদন চান।","এটা চাওয়ার পরে এই sale-এর অন্য মাল ফেরত এসেছে। আবার approval চান।","Other goods of this sale came back after this was asked. Ask again."],
+"ap.sale.giveSteps":["টাকাটা একবারে নয়, কয়েক ধাপে ফেরত যাবে।","টাকাটা একবারে নয়, কয়েক step-এ ফেরত যাবে।","It goes back in more than one step."],
+"ap.sale.did.PART":["মাল ফেরত নেওয়া হয়েছে।",0,"The goods are taken back."],
+"ap.sale.no.back":["এর মধ্যে এই বিক্রির কিছু মাল ফেরত এসেছে। পাতাটি আবার দেখুন।","এর মধ্যে এই sale-এর কিছু মাল ফেরত এসেছে। Page-টি আবার দেখুন।","Some goods of this sale came back in the meantime. Read the page again."],
 "ap.sale.no.small":["এত কম পরিমাণের দাম এক পয়সাও হয় না।","এত কম quantity-র দাম শূন্য হয়ে যায়।","So small a quantity costs nothing."]
 };

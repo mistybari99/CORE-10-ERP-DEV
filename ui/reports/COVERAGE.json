@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "6cbebf8540090aaaf06e49d1e900e04491c40b663913929ca442d6848de55f6c",
- "inputs": 232,
- "app_places_sha256": "fcab7c7425798ab78d6797aca782c031b0937c7bd7f84838c8f0414924f61aad",
+ "source_sha256": "764c2b79cd3ce3e2a0d2bd913277d6c67d573fc6c8491c20c73e12d15b6470ad",
+ "inputs": 235,
+ "app_places_sha256": "c6bdfd634f263beb11e46be76517d9681506fec29540731e752c32d4f5ec51fa",
  "viewports": [
   320,
   360,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 244,
-  "covered": 238,
+  "ops": 246,
+  "covered": 239,
   "held": 86,
   "gap_functions": 121
  },
@@ -9283,6 +9283,126 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "request_part_return_approval",
+   "route": "POST /api/v1/workspace/request_part_return_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AcceptReturn",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_part_return_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partWhy",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "accept_return",
+   "route": "POST /api/v1/workspace/accept_return",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AcceptReturn",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.accept_return",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.accept_return",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partNow",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.waiting",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.checkApproval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partOutdated",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partTaken",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "journals",

@@ -28,6 +28,7 @@ const primary = {
   request_count_approval: 'api.request_effect_review',
   b04_approve_count_adjustment: 'api.approve_count_adjustment',
   request_sale_return_approval: 'api.request_effect_review',
+  request_part_return_approval: 'api.request_effect_review',
   b04_request_period_approval: 'api.request_action',
   b04_request_chart_approval: 'api.request_action',
   b04_define_fiscal_period: 'api.define_fiscal_period',

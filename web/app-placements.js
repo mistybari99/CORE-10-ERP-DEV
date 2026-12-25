@@ -37,6 +37,8 @@ export const APP_PLACEMENTS = Object.freeze([
     sale: 'ap.read.sale ap.sale.voucher ap.sale.got ap.desk.open',
     request_sale_return_approval: 'ap.read.request_sale_return_approval ap.read.sale ap.sale.takeBack ap.sale.takeBackWhy ws.field.reason ap.desk.ask',
     cancel_order: 'ap.read.cancel_order ap.read.sale ws.field.reason ap.sale.takeBack ap.desk.waiting ap.desk.checkApproval ap.sale.takenBack',
+    request_part_return_approval: 'ap.read.request_part_return_approval ap.read.sale ap.sale.partBack ap.sale.partWhy ap.sale.partHint ap.sale.comesBack ws.field.reason ap.desk.ask',
+    accept_return: 'ap.read.accept_return ap.read.sale ws.field.reason ap.sale.partBack ap.sale.partNow ap.desk.waiting ap.desk.checkApproval ap.sale.partOutdated ap.sale.partTaken',
     b04_record_verified_refund: 'ap.read.b04_record_verified_refund ap.sale.giveBack ap.sale.giveNow ap.sale.drawer ap.sale.takenBack'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B32', {
     sales_setup: 'ap.read.sales_setup ap.sale.lists ap.sale.noList',
@@ -167,6 +169,8 @@ export const APP_FIELD_WORDS = Object.freeze({
     delivery_method: 'ap.read.sales_counter', order_lines: 'ap.itemFlow.goods ws.field.qty ap.sale.lower'}),
   ...Object.fromEntries(['request_sale_return_approval', 'cancel_order'].map(op => [op, Object.freeze({order_id: 'ap.read.sale', reason: 'ws.field.reason',
     evidence_id: 'ap.sale.takeBack', review_id: 'ap.desk.checkApproval', valid_until: 'ap.desk.ask'})])),
+  ...Object.fromEntries(['request_part_return_approval', 'accept_return'].map(op => [op, Object.freeze({order_id: 'ap.read.sale', reason: 'ws.field.reason', return_lines: 'ap.sale.comesBack ap.sale.partHint',
+    evidence_ids: 'ap.sale.partBack', review_id: 'ap.desk.checkApproval', valid_until: 'ap.desk.ask'})])),
   b04_record_verified_refund: Object.freeze({refund_id: 'ap.sale.giveBack', original_tender_id: 'ap.sale.giveBack', cash_shift_id: 'ap.sale.drawer', amount: 'ap.sale.giveBack', currency: 'ap.sale.giveBack',
     actual_at: 'ap.sale.giveNow', verified_evidence_id: 'ap.sale.giveBack'}),
   prepare_price_list: Object.freeze({scope_id: 'ap.read.sales_setup', expected_revision: 'ap.sale.lists', lines: 'ap.sale.listLead', note: 'ap.sale.note', replaces_waiting: 'ap.sale.replaceNote'}),

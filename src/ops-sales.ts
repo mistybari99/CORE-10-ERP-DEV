@@ -17,6 +17,11 @@ export function validSaleLines(value:unknown,uuid:(v:unknown)=>boolean):boolean 
   return objects(value,1000,['line_key','item_id','uom_id','qty'])&&value.length>=1&&value.every(l=>shaped(l.line_key,/^[A-Za-z0-9_.:/-]{1,160}$/)&&uuid(l.item_id)&&uuid(l.uom_id)&&
     above(l.qty,QTY)&&(!Object.hasOwn(l,'requested_price')||shaped(l.requested_price,PRICE)))&&new Set(value.map(l=>l.line_key)).size===value.length;
 }
+// What comes back: how much of which line of the sale, and whether it goes to stock or is thrown away. What is spoiled never goes back to stock.
+export function validReturnLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  return objects(value,1000,['original_line_id','qty','uom_id','condition','disposition'])&&value.length>=1&&value.every(l=>uuid(l.original_line_id)&&uuid(l.uom_id)&&above(l.qty,QTY)&&
+    (l.condition==='GOOD'||l.condition==='DAMAGED')&&(l.disposition==='DISCARD'||l.disposition==='RESTOCK'&&l.condition==='GOOD'));
+}
 export function validSellFrom(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   return objects(value,500,['site_id','location_id'])&&value.every(l=>uuid(l.site_id)&&uuid(l.location_id))&&new Set(value.map(l=>String(l.site_id).toLowerCase())).size===value.length;
 }
@@ -39,4 +44,7 @@ export const SALES_OPS = {
   // B31 (165): a whole sale taken back. The approval is asked for exactly this sale and this reason; the same request is then carried out.
   request_sale_return_approval:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',valid_until:'instant'}),requiresReads:['sale']},
   cancel_order:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',review_id:'uuid?'}),requiresReads:['sale']},
+  // B31 (169, 170): some of the goods come back. Asked for and carried out in the same way; each return needs its own approval.
+  request_part_return_approval:{...C('AcceptReturn',{order_id:'uuid',reason:'text',return_lines:'return_lines',evidence_ids:'uuid[]?',valid_until:'instant'}),requiresReads:['sale']},
+  accept_return:{...C('AcceptReturn',{order_id:'uuid',reason:'text',return_lines:'return_lines',evidence_ids:'uuid[]?',review_id:'uuid?'}),requiresReads:['sale']},
 };
