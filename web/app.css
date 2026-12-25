@@ -40,8 +40,11 @@
 .ap-card-name,.ap-tile-name,.ap-row-name{font-weight:650;overflow-wrap:anywhere}.ap-card-meta,.ap-card-note{font-size:.9rem;color:var(--muted)}
 .ap-row{grid-template-columns:1fr auto;align-items:center}
 .ap-chip{display:inline-block;justify-self:start;padding:.1rem .55rem;border-radius:999px;font-size:.8rem;line-height:1.5;border:1px solid currentColor}
-.ap-chip-live,.ap-chip-active{color:var(--positive);background:var(--success)}.ap-chip-built,.ap-chip-paused{color:var(--warn);background:var(--caution)}
-.ap-chip-design,.ap-chip-closed,.ap-chip-other{color:var(--muted);background:var(--soft)}
+.ap-chip-live,.ap-chip-active,.ap-chip-operational{color:var(--positive);background:var(--success)}
+.ap-chip-built,.ap-chip-paused,.ap-chip-built_held{color:var(--warn);background:var(--caution)}
+.ap-chip-open,.ap-chip-read_only{color:var(--link);background:var(--soft)}
+.ap-chip-design,.ap-chip-closed,.ap-chip-other,.ap-chip-planned{color:var(--muted);background:var(--soft)}
+.ap-chip-verification_failed{color:var(--danger);background:var(--error)}
 .ap-group{display:grid;gap:.5rem}.ap-form{display:grid;gap:.8rem;padding:1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface)}
 .ap-infobox{display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap}.ap-infotext{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
 .ap-tabs{position:fixed;inset:auto 0 0 0;z-index:3;display:flex;justify-content:center;gap:.25rem;padding:.3rem .5rem calc(.3rem + env(safe-area-inset-bottom));background:var(--navy)}
@@ -207,12 +210,6 @@ header .ap-find{margin:0}
 .ap-publication-form p,.ap-publication-result p{margin:.2rem 0}
 .ap-board-report{display:grid;gap:.65rem;min-width:0;overflow-wrap:anywhere}
 .ap-board-report .ap-kpi:last-child{grid-column:1/-1}
-.ap-chip-operational{color:var(--positive);background:var(--success)}
-.ap-chip-open{color:var(--link);background:var(--soft)}
-.ap-chip-read_only{color:var(--link);background:var(--soft)}
-.ap-chip-built_held{color:var(--warn);background:var(--caution)}
-.ap-chip-planned{color:var(--muted);background:var(--soft)}
-.ap-chip-verification_failed{color:var(--danger);background:var(--error)}
 header button.ap-context{margin:0 auto 0 0;border:0;font:inherit;font-weight:600;cursor:pointer;line-height:44px}
 header button.ap-context::after{content:'⌄';margin-inline-start:.45rem}
 #app .ap-place-picker{background:var(--canvas);color:var(--ink);margin:auto auto 0;width:min(100%,34rem);max-width:100%;max-height:88dvh;border:0;border-radius:1.2rem 1.2rem 0 0;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));overscroll-behavior:contain}
@@ -479,6 +476,8 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 /* Slice 1 pages: opening, orders, goods receipt, reversal, account roles. */
 .ap-desk-facts{display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr);gap:.35rem var(--s2);margin:0;overflow-wrap:anywhere}
 .ap-desk-facts dt{color:var(--muted)}
+.ap-subject{display:grid;gap:var(--s2);min-width:0;margin-block-end:var(--s2)}
+.ap-subject .ap-desk-sum{margin:0;max-width:none;text-align:end}
 .ap-desk-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .ap-desk{overflow-wrap:anywhere}
 .ap-desk :is(input,select,textarea){width:100%;min-width:0;min-height:44px;box-sizing:border-box}
@@ -486,7 +485,7 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 .ap-desk .ap-buy-line{background:var(--soft)}
 #app .ap-sheet .ap-desk button.ap-button:not(.ap-buy-send):enabled{background:var(--surface);color:var(--link)}
 .ap-desk-asked{display:grid;gap:.5rem}
-.ap-desk .ap-order .ap-card-note,.ap-desk-asked .ap-card-note{display:block;font-weight:400}
+.ap-desk .ap-row .ap-card-note,.ap-desk-asked .ap-card-note{display:block;font-weight:400}
 .ap-desk-done{border-inline-start:4px solid var(--link)}
 .ap-desk-total{font-variant-numeric:tabular-nums}
 .ap-desk-total:empty{display:none}

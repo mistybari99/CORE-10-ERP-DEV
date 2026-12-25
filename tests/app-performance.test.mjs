@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import text,{layout} from '../web/app-text.js';
 import later from '../web/app-sales-text.js';
@@ -14,12 +14,18 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
     JSON.parse(readFileSync(new URL('../web/preview-registry.json',import.meta.url))));
   const sources=['app-locales.json','workspace-locales.json'].map(name=>
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
+  // Only the old console's own words are left out, and nothing the app loads names one of them.
+  const consoleOnly=/^(ux\.(?!formGroup\.|infoText\.)|ws\.intro\.)/, web=new URL('../web/',import.meta.url);
+  const code=readdirSync(web).filter(f=>/^(app-|shell).*\.js$/.test(f) && !['app-text.js','app-placements.js'].includes(f)).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
+  assert.deepEqual(code.flatMap(([f,x])=>[...x.matchAll(/['"`]((?:ux|ws\.intro)\.[\w.]*)/g)].filter(m=>consoleOnly.test(m[1])).map(m=>f+' '+m[1])),[]);
   const [app,shared]=JSON.parse(gunzipSync(Buffer.from(text,'base64')));
   // Only the words of the sales pages wait: their own, and the names of the steps inside them.
   const steps=stepOps.filter(op=>salesPages.includes(deskOps[op])).map(op=>'ap.read.'+op);
   assert.deepEqual(Object.keys(later).filter(key=>key in app.messages || !(key.startsWith('ap.sale.') || steps.includes(key))),[],'a word is in one place only');
   Object.assign(app.messages,later);
-  assert.deepEqual([app,shared].map(unpackBundle),sources,
+  assert.ok(Object.keys(sources[0].messages).every(key=>!consoleOnly.test(key)));
+  const used=sources.map(b=>({...b,messages:Object.fromEntries(Object.entries(b.messages).filter(([key])=>!consoleOnly.test(key)))}));
+  assert.deepEqual([app,shared].map(unpackBundle),used,
     'Run node tools/gen-app-text.mjs after locale changes');
 });
 

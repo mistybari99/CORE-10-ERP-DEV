@@ -51,6 +51,7 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B21', {supplier_payables: 'ap.report.supplier_payables ap.desk.open ap.desk.unused'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B41', {supplier_payments: 'ap.report.supplier_payments ap.desk.bankRef'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B12', {opening_plan: 'ap.read.opening_plan ap.desk.batch ap.stageAsOf ap.desk.total'}),
+  ...at('task', 'app-main.js', 'app-review-subject', 'O06 O07', {review_subject: 'ap.read.review_subject ap.desk.askedAt ap.desk.askedSum ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'O23', {
     account_roles: 'ap.read.account_roles ap.desk.rolesLead',
     set_account_role: 'ap.read.set_account_role ap.desk.roleFor ap.desk.account ws.field.effective_from ap.desk.changeNow',
@@ -79,6 +80,12 @@ export const APP_PLACEMENTS = Object.freeze([
     request_supplier_payment_approval: 'ap.read.request_supplier_payment_approval ap.desk.ask ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt ap.desk.supplier ap.desk.payBills ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-money', 'B21', {
     request_advance_use_approval: 'ap.read.request_advance_use_approval ap.desk.ask ap.desk.bill ap.desk.kind.ADVANCE ap.desk.useAmount ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-market-purchase', 'B17 S07', {
+    direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
+    open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
+    register_purchase_slip: 'ap.read.register_purchase_slip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
+    request_direct_purchase_approval: 'ap.read.request_direct_purchase_approval ap.desk.ask ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price ws.field.valid_until',
+    b04_record_direct_purchase: 'ap.read.b04_record_direct_purchase ap.desk.savePurchase ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price'}),
   ...at('task', 'app-actions.js', 'app-verified-profile', 'O04 B02', {
     activation_status: 'ap.read.activation_status',
     activate_profile_verified: 'ap.read.activate_profile_verified ap.profilePlan ap.actProof ws.field.effective_from',
@@ -179,16 +186,22 @@ export const APP_FIELD_WORDS = Object.freeze({
     expires_at: 'ap.desk.bankPaper', intent_id: 'ap.desk.bankPaper', captured_at: 'ap.desk.bankPaper', evidence_id: 'ap.desk.bankPaper',
     party_id: 'ap.desk.supplier', allocations: 'ap.desk.payBills'})])),
   request_advance_use_approval: Object.freeze({open_item_id: 'ap.desk.bill', tender_id: 'ap.desk.kind.ADVANCE', amount: 'ap.desk.useAmount', currency: 'ap.desk.useAmount'}),
+  ...Object.fromEntries(['open_purchase_slip', 'register_purchase_slip'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_no: 'ap.desk.slipNo', total: 'ap.desk.slipTotal',
+    intent_id: 'ap.desk.saveSlip', expires_at: 'ap.desk.saveSlip', captured_at: 'ap.desk.saveSlip'})])),
+  ...Object.fromEntries(['request_direct_purchase_approval', 'b04_record_direct_purchase'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_id: 'ap.desk.slipNo',
+    bought_at: 'ap.desk.boughtAt', lines: 'ws.field.item_id ws.field.qty ap.desk.price ap.desk.store'})])),
   record_purchase_request_synthetic: Object.freeze({site_id: 'ap.site', lines: 'ws.field.item_id ws.field.qty ws.field.description'}),
 });
 
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
 const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ').filter(Boolean)), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
-  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch', {
+  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch RecordDirectPurchase', {
     record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
     open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
     b04_resolve_invoice_match: ['supplier_invoices'],
+    open_purchase_slip: ['direct_purchases'], register_purchase_slip: ['direct_purchases'], request_direct_purchase_approval: ['direct_purchases'],
+    b04_record_direct_purchase: [],
   }),
   b04_tenders: group('B04', null, 'RegisterBankAccount', {request_bank_account: ['bank_accounts'], register_bank_account: ['bank_accounts'], open_bank_advice: ['supplier_payment_desk'],
     register_bank_advice: ['supplier_payment_desk'], request_supplier_payment_approval: ['supplier_payment_desk']}),

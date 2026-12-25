@@ -1,4 +1,4 @@
-// B04 engine, E7 #175 lots, expiry dates and FEFO (migration 129 PROVISIONAL, K-153 (1)-(9)), receipt key b04_el_postgres. Center H-20.2, H-20.3, H-21.2 (a),
+// B04 engine, E7 #175 lots, expiry dates and FEFO (migration 155 PROVISIONAL, K-153 (1)-(9)), receipt key b04_el_postgres. Center H-20.2, H-20.3, H-21.2 (a),
 // H-21.5, K-137, K-152 (2). Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key el).
 //   EL-01  structure: private helpers, the lot table opened behind its guard, the constraints, no new right for the application.
 //   EL-02  the item profile: LOT and expiry_required; SERIAL held; no change of tracking once goods moved.
@@ -104,7 +104,7 @@ for(const a of ['RegisterItem','PublishConversion','RegisterParty'])await A.gran
 const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c}, ${d}, ${p}::integer) AS id`.then(r=>r[0].id);
 const U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0)},UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
-const I={};for(const k of ['milk','butter','cream','cheese','yogurt','rice','honey','jam','syrup','big','salt','sugar','tea','oil','wax'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant milk',UB);
+const I={};for(const k of ['milk','butter','cream','cheese','yogurt','rice','honey','jam','syrup','big','salt','sugar','tea','oil','wax','mint','thyme'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant milk',UB);
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.g,U.kg,'1','1000');
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
@@ -126,8 +126,8 @@ const role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM ap
 for(const [who,X,E,a] of [['setter',A,EA,ACC],['setter',A,EA2,ACCX],['other',B,EB,ACCB]])for(const [r,k] of [['INVENTORY','INV'],['GOODS_RECEIVED_NOT_INVOICED','GRNI'],['COST_OF_GOODS','COGS'],['STOCK_WASTE','WASTE'],['STOCK_COUNT_DIFFERENCE','DIFF']])await role(who,X,E,r,a[k]);
 const method=async(X,version,from='2025-01-01T00:00:00Z')=>{const id=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-    VALUES (${id},${X.T},'method_version_ref',${version},${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},${from},NULL)`;});return id;};
-const MREF=await method(A,'moving-average/1');await method(B,'moving-average/1');
+    VALUES (${id},${X.T},'method_version_ref',${version},${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},${from},NULL)`;});return id;};
+const MREF=await method(A,'ApproveOpening/1');await method(B,'ApproveOpening/1');
 const party=(who,X)=>as(who,tx=>tx`SELECT * FROM api.register_party(${S(who)},${X.T}::uuid,${tx.json({party_name:'Synthetic mill',party_kind:'ORGANIZATION',roles:[{scope_id:X.R,role_key:'supplier'}]})},${key('party')})`).then(r=>r[0].party_id);
 const SUP=await party('setter',A),SUPB=await party('other',B);
 await sleep(900);
@@ -191,6 +191,7 @@ await test('EL-01',async(o,ok)=>{
       'stock_lot_active','stock_lot_of_item','stock_account_lot_of_item_fkey','receipt_line_expiry_of_lot','receipt_line_expiry_date_check','disposition_lot_id_fkey')`).map(r=>[r.n,(r.v?'':'NOT VALID ')+r.d]));o.defs=defs;
   const LOTFK='FOREIGN KEY (tenant_id, item_id, lot_id) REFERENCES inv.stock_lot(tenant_id, item_id, id) ON DELETE RESTRICT';
   ok(Object.keys(defs).length===9&&/'BULK'.*'LOT'/.test(defs.bip_tracking_mode)&&!/SERIAL/.test(defs.bip_tracking_mode)&&defs.stock_lot_of_item==='UNIQUE (tenant_id, item_id, id)'&&defs.stock_account_lot_of_item_fkey===LOTFK&&defs.disposition_lot_id_fkey===LOTFK,'the four holds are gone, nine rules stand in their place; a place and a waste can only name a lot of their own item');
+  ok(defs.bip_lot_needs_stock==="CHECK (((tracking_mode <> 'LOT'::text) OR can_stock))"&&defs.bip_expiry_needs_lot==="CHECK (((NOT expiry_required) OR (tracking_mode = 'LOT'::text)))",'a profile itself: lots only for goods kept in stock, a must-date only for lots');
   o.pol=(await admin`SELECT pg_get_expr(polqual,polrelid) e FROM pg_policy WHERE polrelid='inv.stock_account'::regclass AND polname='c10_definer_select'`)[0].e;ok(o.pol.includes('rls_tenant')&&/SELECT sas\.live_synthetic_marker/.test(o.pol),'the tenant and the live marker still rule the stock accounts');
   o.k3=(await admin`SELECT count(*)::int n FROM pol.tracking_version`)[0].n;ok(o.k3===0,'no second tracking authority: tracking_version stays empty (K-134)');
 });
@@ -250,6 +251,8 @@ await test('EL-05',async(o,ok)=>{
   const same=[];for(let i=0;i<6;i++)same.push(await RQ('LA',I.cheese,10,[[1,'N-1',day(30)]]));o.same=await many(same);ok(o.same.every(x=>x==='OK')&&await held(I.cheese)==='N-1:6','six deliveries of one new lot at once: one lot, all six in');
   const diff=[];for(let i=0;i<4;i++)diff.push(await RQ('LA',I.cheese,10,[[1,'N-2',day(30+i)]]));o.dates=await many(diff);ok(o.dates.filter(x=>x==='OK').length===1&&o.dates.filter(x=>x==='23514:receipt_lot_other_expiry').length===3,'one new code with four dates at once: the first date stands, the others are refused by name');
   o.cross=[];for(let i=0;i<4;i++){const a=await RQ('LA',I.cheese,10,[[1,'X-'+i,null],[1,'Y-'+i,null]]),b=await RQ('LA',I.cheese,10,[[1,'Y-'+i,null],[1,'X-'+i,null]]);o.cross.push((await many([a,b])).join());}ok(o.cross.every(x=>x==='OK,OK'),'two lots in opposite order: no deadlock');
+  const two=[];for(let i=0;i<4;i++)two.push(await RQ('LA',I.cheese,11+i,[[1,'N-3',day(30)]]));o.orders=[new Set(two.map(q=>q.po_id)).size,(await many(two)).join()];ok(o.orders.join()==='4,OK,OK,OK,OK','one new lot in deliveries of four different orders at once: one lot, all four in');
+  const td=[];for(let i=0;i<4;i++)td.push(await RQ('LA',I.cheese,11+i,[[1,'N-4',day(30+i)]]));o.order_dates=(await many(td)).sort();ok(o.order_dates.join()==='23514:receipt_lot_other_expiry,23514:receipt_lot_other_expiry,23514:receipt_lot_other_expiry,OK','four orders with four dates for one new code: one date stands, the others are refused by name');
 });
 
 // ======================================================================== below the commands
@@ -289,6 +292,9 @@ await test('EL-08',async(o,ok)=>{
     other_company:[async()=>use([L(I.yogurt,1,{lot_id:await lotOf(IB,'M-X')})]),'23503:stock_lot_unknown'],bulk:[()=>use([L(I.salt,1,{lot_id:y1})]),'23514:stock_lot_not_tracked'],not_here:[()=>use([L(I.yogurt,1,{lot_id:y1})],{location_id:LAb}),'23514:stock_negative_not_allowed']});
   o.line=await withDetail(()=>use([L(I.yogurt,1),L(I.yogurt,1,{lot_id:y3})]));ok(o.line.startsWith(FEFO)&&o.line.endsWith('[2]')&&await held(I.yogurt)==='Y-1:3 Y-2:5 Y-3:5','the wrong lot in line 2: the whole sheet is held and line 2 named');
   const v=await use([L(I.yogurt,3,{lot_id:y1}),L(I.yogurt,1,{lot_id:y2})]);o.right=[await parts(v),(await lineOf(v)).map(l=>l.lot_id===l.lots[0].lot_id).join()];ok(o.right.join('|')==='Y-1:3 Y-2:1|true,true','the lot whose turn it is, for the whole line: accepted; then the next one\'s turn');
+  // the last day, asked for by name; and an earlier date on another shelf of the same shop is not this shelf's first
+  await take('LA',I.mint,10,[[2,'T-0',day(0)],[2,'T-9',day(9)]]);const m0=await lotOf(I.mint,'T-0');o.last_day=await parts(await use([L(I.mint,1,{lot_id:m0})]));ok(o.last_day==='T-0:1','the lot of today, named, on its last day');
+  await take('LA',I.thyme,10,[[2,'S-1',day(3),{location_id:LAb}],[2,'S-2',day(8)]]);o.shelf=await parts(await use([L(I.thyme,1)]));ok(o.shelf==='S-2:1','the first of the shelf it is taken from, though another shelf holds an earlier date');
 });
 
 // ======================================================================== expired goods
