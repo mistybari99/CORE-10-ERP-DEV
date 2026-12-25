@@ -32,6 +32,8 @@ CREATE FUNCTION api._ui_may_finish(p_subject text, p_tenant uuid, p_action text,
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sc uuid;
 BEGIN
+    -- outside the block below: a subject that is not bound is refused, never answered with false
+    PERFORM api._require_bound_subject(p_subject);
     IF p_action = 'RecordReceiptEvidence' THEN
         SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->'evidence_ids'->>0)::uuid AND v.kind = 'GOODS_RECEIPT_NOTE';
     ELSIF p_action = 'RecordManualBankTender' THEN
@@ -39,10 +41,10 @@ BEGIN
     ELSIF p_action = 'AllocateOpenItem' THEN
         SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
     ELSE sc := mdm._tenant_root(p_tenant); END IF;
-    PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN true;
-EXCEPTION WHEN insufficient_privilege THEN RETURN false;
 END $$;
 ALTER FUNCTION api._ui_may_finish(text,uuid,text,jsonb) OWNER TO c10_definer;
 REVOKE ALL ON FUNCTION api._ui_may_finish(text,uuid,text,jsonb) FROM PUBLIC;
