@@ -42,8 +42,8 @@ export const MENU = [
   ['O03', 'Setup', 'provision_business compose_profile preview_activation provision_legal_entity create_site configure_location', ''],
   ['O04', 'Setup', 'profile compose_profile preview_activation activate_profile', ''],
   ['O05', 'Setup', 'hierarchy provision_legal_entity', ''],
-  ['O06', 'Approvals', 'reviews review_approve review_reject review_return review_acknowledge', ''],
-  ['O07', 'Approvals', 'my_requests withdraw_request expire_request return_request adopt_request', ''],
+  ['O06', 'Approvals', 'reviews review_subject review_approve review_reject review_return review_acknowledge', ''],
+  ['O07', 'Approvals', 'my_requests review_subject withdraw_request expire_request return_request adopt_request', ''],
   ['O08', 'People', 'staff grant_places grant_authority revoke_authority grant_authority_below_root add_member delegate_authority', ''],
   ['O09', 'People', 'roles register_role_key assign_role revoke_role', ''],
   ['O10', 'People', 'work_context my_authority grant_authority grant_authority_below_root check_scope delegate_authority', ''],
@@ -2126,7 +2126,7 @@ export function mountApp(root, options = {}) {
         if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
         if (readOp==='openings' && b && opState(catalog,'opening_plan')==='LIVE') toolbar.append(link({...base,op:'opening_plan'},'ap-button',opLabel('opening_plan')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
-        const extras = shown.filter(op => op !== readOp && op !== primary && op !== 'opening_plan');
+        const extras = shown.filter(op => op !== readOp && op !== primary && !['opening_plan','review_subject'].includes(op));
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
@@ -2802,7 +2802,7 @@ export function mountApp(root, options = {}) {
             row.kind==='LAPSED' ? el('p',{className:'ap-note',text:t('ws.lapsedRequests')}) : null,
             el('strong',{text:task ? opLabel(task) : t(row.kind==='LAPSED' ? 'ws.op.expire_request' : 'ws.screen.requests')}),
             details(row),info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
-            el('div',{className:'ap-review-actions'},ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
+            el('div',{className:'ap-review-actions'},subjectLink(r,catalog,row),ops.filter(op=>UUID.test(row.id ?? '') && opState(catalog,op))
               .map(op=>link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op==='reviews' && row.kind==='REQUEST') {
@@ -2812,7 +2812,7 @@ export function mountApp(root, options = {}) {
           return el('li',{className:'ap-review'},el('article',{className:'ap-card'},
             el('strong',{text:label('ws.moneyStep.'+row.action_key,task ? opLabel(task) : t('ap.screen.O06'))}),details(row),
             info([row.action_key,row.id,amountText(row.amount,row.currency,false) && row.amount+' '+row.currency].filter(Boolean).join(' · ')),
-            el('div',{className:'ap-review-actions'},actions.map(op=>
+            el('div',{className:'ap-review-actions'},subjectLink(r,catalog,row),actions.map(op=>
               link({...r,op,record:row.id},'ap-button',opLabel(op))))));
         }
         if (r.op === 'profile' && row.kind==='PLAN') return el('li',{'data-state':row.state},
@@ -3169,7 +3169,7 @@ export function mountApp(root, options = {}) {
     const deciding = ['reviews','my_requests'].includes(plan.context?.[0]);
     if ((deciding || r.op==='capture_occurrence' || ['register_item','register_barcode','register_party','grant_authority','grant_authority_below_root','define_attribute','preview_activation'].includes(r.op)) && options.languagePicker)
       bar.append(options.languagePicker());
-    const wrap = body => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, body))];
+    const wrap = (...body) => [el('div', { className:'ap-shade' }, el('section', { className:'ap-sheet', 'aria-label':opLabel(r.op) }, bar, ...body))];
     if (deciding && entry?.attempt?.busy) return wrap(el('form',{className:'ap-form',onsubmit:e=>e.preventDefault()},
       el('p',{'aria-live':'polite',text:t('ap.loading')}),
       el('button',{type:'submit',className:'ap-button',disabled:true,text:opLabel(r.op)})));
@@ -3298,7 +3298,9 @@ export function mountApp(root, options = {}) {
         row.kind === 'PERIOD' && /^\d{4}-\d{2}-\d{2} – \d{4}-\d{2}-\d{2}$/.test(row.label)
           ? row.label.split(' – ').map(day => formatDay(day,prof())).join(' – ') : null].filter(Boolean).join(' · ');
     };
-    return wrap(actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
+    // Nobody has to approve an amount alone: what was asked stands above the decision.
+    const asked = plan.context?.[0]==='reviews' && r.record && opState(catalog,'review_subject')==='LIVE' ? subjectPanel(ws,r.record) : null;
+    return wrap(asked ? [asked] : [], actionSheet({ serverNow:entry.serverNow,dhakaInstant,badge:chip('LIVE'), plan, spec, data:entry.rows, route:r, ws, catalog, marker, el, t, label, info, num, rowTitle,
       localTime:v => formatAsOf(new Date(v),prof()), active, post:(op,body) => {
         if (current!==data || (masterOps.has(op) && masterState()!=='OPERATIONAL')) return null;
         return session.post(op,body);
@@ -3612,6 +3614,39 @@ export function mountApp(root, options = {}) {
     });
     return [bar,host];
   }
+  const subjectLink = (r, catalog, row) => UUID.test(row.id ?? '') && opState(catalog,'review_subject')==='LIVE'
+    ? link({...r,op:'review_subject',record:row.id},'ap-button',opLabel('review_subject')) : null;
+  // What was asked, read when the page opens. The words for it live with the pages that ask.
+  function subjectPanel(ws, id, actions) {
+    const owner=data, signal=routeReads.signal, cache=data.subjects ??= new Map(), key=ws.tenant_id+'/'+id;
+    const box=el('div',{className:'ap-subject-box','aria-live':'polite'});
+    const show=()=>{
+      const part=cache.get(key), view=editors.get('buying')?.subjectView;
+      box.replaceChildren(part?.failed===403 ? el('p',{className:'ap-note',role:'note'},t('ap.desk.paperVoters'),info(['HTTP 403',part.code].filter(Boolean).join(' · ')))
+        : part?.failed!==undefined ? failNote(part,true,'review_subject',()=>{ cache.delete(key); start(); })
+        : part?.body && view ? view({el,t,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,
+          stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
+          actions:actions?.(part.body) ?? []}) : el('p',{role:'status',text:t('ap.loading')}));
+    };
+    const start=async()=>{
+      show();
+      const part=cache.get(key);
+      if (part && part.signal===signal && editors.get('buying')?.subjectView) return;
+      try {
+        if (!editors.has('buying')) editors.set('buying',import('./app-buying.js'));
+        const [module,body]=await Promise.all([editors.get('buying'),read(ws,'review_subject',{request_id:id},undefined,signal)]);
+        editors.set('buying',module);
+        cache.set(key,body?.request_id===id ? {body,signal} : {failed:200,code:'shape'});
+      } catch(e) {
+        if (signal.aborted) return;
+        if (!editors.get('buying')?.subjectView) editors.delete('buying');
+        cache.set(key,failureOf(e));
+      }
+      if (owner===data && !signal.aborted) show();
+    };
+    void start();
+    return box;
+  }
   function formPage(r, b, place) {
     const catalog = b && data.catalogs.get(b.workspace.tenant_id);
     const design = designsFor(r.screen).includes(r.op);
@@ -3623,6 +3658,12 @@ export function mountApp(root, options = {}) {
     const title = [activationWrite,'master_attributes','request_attribute_publication','publish_master_attribute'].includes(r.op) ? opLabel(r.op) : design ? t('ap.design.' + r.op) : label('ap.design.' + entry?.action, opLabel(r.op));
     const bar = appBar(r, title, back);
     if (!state) return [bar, el('p', { className: 'ap-note', text: t('ap.err.notFound') })];
+    if (b && r.op==='review_subject' && state==='LIVE') return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
+      el('div',{className:'ap-form ap-desk'},el('strong',{text:place}),r.record ? subjectPanel(b.workspace,r.record,body=>
+        (body.mine ? ['withdraw_request'] : ['review_approve','review_reject','review_return','review_acknowledge'])
+          .filter(op=>['SUBMITTED','PENDING'].includes(body.state) && opState(catalog,op))
+          .map(op=>link({...r,op,screen:body.mine ? 'O07' : 'O06'},'ap-button',opLabel(op))))
+        : el('p',{},t('ap.desk.pickRequest'),' ',link({level:'o',hub:'APPROVALS',screen:'O06'},'ap-button',t('ap.screen.O06'))))))];
     if (b && [activationRead,activationWrite].includes(r.op)) {
       const ws=b.workspace, owner=data;
       const activationPage=editors.get('activation')?.activationPage;
@@ -3673,9 +3714,9 @@ export function mountApp(root, options = {}) {
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
         stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
-        entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? [],
+        entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id).flatMap(x=>x.sites ?? []),
         attempts,signal:routeReads.signal,options,languagePicker:options.languagePicker,cache:data.desks ??= new Map(),
-        open:(route,text)=>link(route,'ap-button',text)});
+        open:(route,text)=>link(route,'ap-button',text),go:route=>{ location.hash=routeHash(route); }});
     }
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];

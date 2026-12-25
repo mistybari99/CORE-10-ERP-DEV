@@ -8,4 +8,6 @@ const ledgerRead = ():OpSpec => ({
 const stockRead = ():OpSpec => ({
   kind:'read', outcome:'SUPPORTED', fields:{business_id:'uuid',site_id:'uuid?',as_of:'as_of?',page:'int?',snapshot:'hash?'}
 });
-export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead(), stock_on_hand:stockRead(), stock_valuation:stockRead()};
+export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead(), stock_on_hand:stockRead(), stock_valuation:stockRead(),
+  // E4: goods receipts (B18, S07) and every stock movement with its reversal (B30)
+  receipts:stockRead(), stock_movements:stockRead()};
