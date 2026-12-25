@@ -4,4 +4,8 @@ import type {OpSpec} from './workspace-console-route.ts';
 const ledgerRead = ():OpSpec => ({
   kind:'read', outcome:'SUPPORTED', fields:{business_id:'uuid',site_id:'uuid?',from_at:'as_of?',as_of:'as_of?',page:'int?',snapshot:'hash?'}
 });
-export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead()};
+// R1 (#181): B22 and S06 read stock on hand for the selected business, optionally one site; the valuation has the same shape.
+const stockRead = ():OpSpec => ({
+  kind:'read', outcome:'SUPPORTED', fields:{business_id:'uuid',site_id:'uuid?',as_of:'as_of?',page:'int?',snapshot:'hash?'}
+});
+export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead(), stock_on_hand:stockRead(), stock_valuation:stockRead()};

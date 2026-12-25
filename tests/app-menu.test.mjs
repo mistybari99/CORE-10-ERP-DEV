@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MENU, menuFor, screenState, parseRoute, routeHash } from '../web/app-main.js';
+import { APP_PLACEMENTS } from '../web/app-placements.js';
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
 import { createLanguage, PROFILE_IDS } from '../web/language.js';
 
@@ -9,7 +10,8 @@ test('S3 all Center entries have a translated group, title and address', () => {
   assert.equal(new Set(MENU.map(row => row.id)).size, 135);
   const words = JSON.parse(readFileSync(new URL('../web/app-locales.json', import.meta.url)));
   for (const row of MENU) {
-    for (const op of row.ops) assert.ok(Object.hasOwn(CONSOLE_OPS, op), op);
+    // A screen may be ready before its operation reaches the server. Then the operation has a placement line, checked by app-placements.
+    for (const op of row.ops) assert.ok(Object.hasOwn(CONSOLE_OPS, op) || APP_PLACEMENTS.some(p => p.op === op && p.menu.includes(row.id)), op);
     for (const profile of PROFILE_IDS) {
       const lang = createLanguage(words, profile);
       assert.ok(lang.has('ap.screen.' + row.id));

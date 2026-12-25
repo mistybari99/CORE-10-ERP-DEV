@@ -28,6 +28,8 @@ const bindings = {
     entity_id:r.entity_id, revision:Number(r.revision), account_definition_ref:r.definition_id,
     effective_from:r.effective_from, review_id:r.review_id
   }),true),
+  // The pages below (deskOps) read their own lists, so nothing is bound to a row here.
+  set_account_role:null, b04_authorize_purchase:null, b04_record_receipt_evidence:null, b04_reverse_stock_movement:null, approve_opening:null,
   register_party:null, register_item:null, publish_conversion:null, register_barcode:null,
   capture_occurrence:['forms', r => r.kind === 'FORM' && r.can_capture === true && r.in_force === true && Array.isArray(r.fields),
     r => ({ form_version_id:r.id, form_hash:r.form_hash })],
@@ -593,7 +595,7 @@ export function activationReady(catalog) {
 
 // Catalog checks stay available before the evidence editor is requested.
 export const placesRead='evidence_places';
-export const hasPlaces=catalog=>catalog?.ops?.[placesRead]?.kind==='read' && catalog.ops[placesRead].outcome==='SUPPORTED';
+export const hasPlaces=catalog=>!!catalog?.screens?.evidence_places && catalog.ops?.[placesRead]?.kind==='read' && catalog.ops[placesRead].outcome==='SUPPORTED';
 export const intentRead='evidence_intents', intentWrite='open_evidence_intent';
 export function intentReady(catalog) {
   const write=catalog?.ops?.[intentWrite], read=catalog?.ops?.[intentRead];
@@ -604,7 +606,7 @@ export function intentReady(catalog) {
 }
 export const stageRead='opening_staging',stageWrite='stage_opening_r1';
 export function stageReady(catalog) {
-  const command=catalog?.ops?.[stageWrite],screen=catalog?.screens?.[stageRead];
+  const command=catalog?.ops?.[stageWrite],screen=catalog?.screens?.opening_staging;
   return command?.kind==='command' && command.outcome==='SUPPORTED' && command.action==='StageOpeningR1' &&
     screen?.ops?.includes(stageWrite) && screen.authority?.includes('StageOpeningR1') &&
     [stageRead,'my_authority'].every(name=>catalog.ops[name]?.kind==='read' && catalog.ops[name].outcome==='SUPPORTED');
@@ -617,7 +619,7 @@ export const evidencePairs=[
 ];
 export const evidencePair=op=>evidencePairs.find(x=>x.list===op || x.write===op);
 export function artifactReady(catalog,pair) {
-  const command=catalog?.ops?.[pair.write], screen=catalog?.screens?.[pair.list];
+  const command=catalog?.ops?.[pair.write], screen=pair.kind==='OPENING_IMPORT' ? catalog?.screens?.opening_evidence : catalog?.screens?.rule_evidence;
   return command?.kind==='command' && command.action===pair.action && command.outcome==='SUPPORTED' &&
     screen?.ops?.includes(pair.write) && screen.authority?.includes(pair.action) &&
     [pair.list,pair.kind==='OPENING_IMPORT' && hasPlaces(catalog)?placesRead:intentRead,'my_authority'].every(op=>catalog.ops[op]?.kind==='read' && catalog.ops[op].outcome==='SUPPORTED');
@@ -673,4 +675,40 @@ export function productFinder({el,t,latinDigits},select,quantity,codes) {
   });
   panel.append(search,results);
   return panel;
+}
+
+// Slice 1 (H-21.32): opening stock, account roles, purchase order, goods receipt, reversal. One page serves every step of a task.
+// The value says which page; web/app-buying.js draws it. The reads and commands a page needs are listed once, in deskNeeds.
+export const deskOps=Object.freeze({opening_plan:'opening',request_opening_approval:'opening',approve_opening:'opening',
+  account_roles:'roles',set_account_role:'roles',
+  purchase_orders:'orders',request_purchase_approval:'orders',b04_authorize_purchase:'orders',
+  open_delivery_note:'receive',register_delivery_note:'receive',request_receipt_approval:'receive',b04_record_receipt_evidence:'receive',
+  request_stock_reversal:'reverse',b04_reverse_stock_movement:'reverse'});
+const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
+  receive:['purchase_orders'],reverse:['stock_movements']});
+export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
+// The menu places where each of these pages opens.
+export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30']});
+// Steps inside a page. They are never a task of their own in a list.
+export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
+  'request_receipt_approval','request_stock_reversal']);
+// Commands whose permission is given at a site or a legal entity, not at the company.
+export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence']);
+// The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
+export function placeScope(rows,kind,id) {
+  const field={SITE:'site_id',BUSINESS:'business_id',ENTITY:'entity_id'}[kind];
+  return rows.find(x=>x?.kind==='PLACE' && x.scope_kind===kind && x[field]===id)?.scope_id ?? null;
+}
+// A permission given at one place is used at that place, not at the company (R-08). Null: neither list names such a place.
+export async function ownScope(ask,catalog,kind,id) {
+  let failed;
+  for (const op of ['grant_places','work_context']) {
+    if (catalog.ops[op]?.outcome!=='SUPPORTED') continue;
+    try {
+      const found=placeScope((await ask(op)).rows ?? [],kind,id);
+      if (found) return found;
+    } catch (error) { if (error?.failure?.failed!==403) failed=error; }
+  }
+  if (failed) throw failed;
+  return null;
 }
