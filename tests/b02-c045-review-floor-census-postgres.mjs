@@ -117,7 +117,7 @@ const diff=(found,pinned)=>({unpinned:[...found].filter(x=>!pinned.has(x)).sort(
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 // ================================================================ pinned census (the whole migration chain) ================================================================
-const CORE=['pol.action_request','pol.approval_stage_assignment','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption','pol.request_transition'];
+const CORE=['pol.action_request','pol.approval_stage_assignment','pol.effect_subject','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption','pol.request_transition'];
 const CONSUMER=['fin.account_plan','inv.movement_reversal','mdm.attribute_version','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
   'pol.settings_adoption','pol.typed_definition_command','pro.capability_assignment_event','pro.capability_transition','sas.entitlement','sas.subscription_term_history',
   'sas.subscription_transition','sas.support_lifecycle_setting','sas.tenant_class_history','tre.credit_policy'];
@@ -211,6 +211,7 @@ const WRITERS={
   'api.retire_pack/6':['pro.capability_assignment','pro.capability_assignment_event','pro.capability_transition'],
   'api.reverse_stock_movement/4':['inv.movement_reversal'],             // 123 E8 (K-130): the approved reversal, one row per reversed movement
   'api.review_action/12':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
+  'api.request_effect_review/7':['pol.effect_subject'],                   // 127 K-156: the document of a money approval
   'api.review_capability_registration/6':['pol.capability_registration_review'],
   'api.review_platform_command/6':['sas.platform_command_review'],
   'api.review_resource_policy/4':['sas.resource_policy_review'],
@@ -237,6 +238,8 @@ const AUD_TABLE={'api.assign_independent_check/8':'aud.verification_case','api.r
 // role -> pinned functions; each role's verifier runs against the catalog
 const ROLE={
   REVIEW:['api.cast_review/5','api.review_action/12'],
+  // 127 (K-156): asks through the OPEN path and keeps the asked document; it brings no quorum, amount or digest of its own
+  ASK:['api.request_effect_review/7'],
   OPEN_CORE:['api._open_request/10'],
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
@@ -269,7 +272,7 @@ const ROLE={
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   TRIGGER:['aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
-    'pol.require_enforcement_current/0',
+    'pol.require_enforcement_current/0','pol.guard_effect_subject_insert/0',
     'pol.require_genesis_review/0','pol.require_genesis_stage/0','pol.require_genesis_stage_quorum/0','pol.require_initial_owned_review_binding/0',
     'pol.require_live_actor/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_ordinary_review/0','pol.require_ordinary_stage/0',
     'pol.require_request_transition/0','pol.require_request_transition_basis/0','pol.require_settings_publication/0','pol.require_stage_transition/0',
@@ -515,6 +518,7 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.REVIEW){chk(G.SELF_REVIEW.test(body(f)),f,'requester refusal');chk(G.DISTINCT_QUORUM.test(body(f)),f,'distinct-reviewer quorum');
     chk(calls(f,'pol.request_fully_approved'),f,'request APPROVED only when fully approved');chk(BY.get(f)?.sd&&BY.get(f)?.owner==='c10_definer',f,'definer-owned');}
   for(const f of ROLE.OPEN)chk(G.DERIVED_QUORUM.test(body(f)),f,'derived quorum (pol.require_quorum)');
+  for(const f of ROLE.ASK)chk(/FROM\s+api\.ui_b04_effect_basis\(p_subject,[\s\S]*?FROM\s+api\.request_effect_approval\(p_subject, p_tenant, p_scope, p_action, b\.amount, b\.currency, b\.effect_digest, p_valid_until, NULL::integer\)/.test(body(f)),f,'opens the request through request_effect_approval with the server\'s own basis and no quorum of its own');
   for(const f of ROLE.OPEN_CORE){chk(privateOk(f),f,'private');chk(/p_required\s+IS\s+NULL\s+OR\s+p_required\s*<\s*1/.test(body(f)),f,'refuses a missing or zero quorum');
     const cs=callersOf('api._open_request');o.open_request_callers=cs;chk(cs.every(c=>ROLE.OPEN.includes(c)),f,'every caller derives the quorum: '+cs.filter(c=>!ROLE.OPEN.includes(c)));}
   // gateways
