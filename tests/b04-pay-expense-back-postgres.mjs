@@ -117,8 +117,12 @@ await test('PEB-05',async(o,ok)=>{
   const l1=await listed(),was=await listed(m0),id=e.open_item_id;o.lists=[l0,l1,was].map(l=>[l.owed,l.deskOwed,l.bills.includes(id),l.open.includes(id),l.desk.includes(id)]);
   ok(l0.bills.includes(id)&&l0.open.includes(id)&&l0.desk.includes(id)&&!l1.bills.includes(id)&&!l1.open.includes(id)&&!l1.desk.includes(id),'the lists of bills, of what is owed and of what can be paid showed it before and do not now');
   ok(-Number(ap0)===l1.owed&&l1.owed===l1.deskOwed&&l0.owed===l1.owed+300,'both lists come to what the suppliers\' account says');ok(was.bills.includes(id)&&was.owed===l0.owed,'as of the moment before, the report still shows it');
-  o.page=await refusal(()=>as('payer',tx=>tx`SELECT api.ui_supplier_report(${S('payer')},${A.T}::uuid,${EA.L}::uuid,${F.BAKERY.id}::uuid,NULL,'supplier_payables',now(),0,${l0.snapshot})`));ok(o.page.startsWith('55000:HELD: REPORT_CHANGED'),'a report begun before does not go on | '+o.page);
   o.late=await refusal(()=>F.pay('payer',A,late));ok(o.late==='23514:supplier_payment_over_allocated','a payment approved before pays it no more | '+o.late);
+  // a report in two pages, and between them commits a reversal that is older than the report's moment: the second page is refused
+  const e3=of(await spent('PAYABLE',11,{party_id:F.TRADER}));await rapprove('boss',e3);let go,ready;const gate=new Promise(r=>{go=r;}),written=new Promise(r=>{ready=r;});
+  const slow=as('boss',async tx=>{await tx`SELECT * FROM api.reverse_operating_expense(${S('boss')},${A.T}::uuid,${tx.json(e3)},${key('slow')})`;ready();await gate;});await Promise.race([written,slow]);
+  const T=(await admin`SELECT clock_timestamp()::text t`)[0].t,page=snap=>as('payer',tx=>tx`SELECT api.ui_supplier_report(${S('payer')},${A.T}::uuid,${EA.L}::uuid,${F.BAKERY.id}::uuid,NULL,'supplier_payables',${T}::timestamptz,0,${snap}) r`.then(r=>r[0].r)),s1=(await page(null)).snapshot;
+  o.same=await refusal(async()=>{await page(s1);return 'OK';});go();await slow;o.page=await refusal(()=>page(s1));ok(o.same==='OK'&&o.page.startsWith('55000:HELD: REPORT_CHANGED'),'a report begun before goes on until the reversal is there, then starts again | '+o.page);
   const e2=await spent('PAYABLE',100,{party_id:F.TRADER}),pay=await F.payment(BANK,[[e2.open_item_id,40]],{party_id:F.TRADER});await F.payApproved(pay);await F.pay('payer',A,pay);
   o.paid=await why(()=>rplan(of(e2)));ok(o.paid==='23514:expense_reversal_is_paid [40]','40 of 100 is paid: not taken back | '+o.paid);ok((await F.position(A,e2.open_item_id)).outstanding==='60','and 60 is still owed');
 });
