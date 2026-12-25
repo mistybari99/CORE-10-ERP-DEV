@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "2d51eacd5fe908d23773053a35eb5a15b163491937efb5d983aac905e7adbdec",
+ "source_sha256": "31ce2aaf7104b73b787fe53bb4817759b8ee876ff68e8eaa94834c76326dfd4c",
  "inputs": 202,
  "app_places_sha256": "c28893a27d0ee5f38e60f600a830240b54e456aa764f7d82efb50b2d3a621858",
  "viewports": [
@@ -3614,6 +3614,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/app-review-subject.test.mjs"
    ],
    "screenshots": [],
@@ -7004,6 +7005,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
@@ -7774,6 +7776,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -8090,6 +8093,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
