@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "a73907e47920996a344b4b688f3d309bdef09cf22f37f1ecc09ce332a9c15a93",
- "inputs": 216,
+ "source_sha256": "f07ab158a2c02af51ab16218581f5f22903f1a6e816851ef1849ef36903fb775",
+ "inputs": 217,
  "app_places_sha256": "dc10e3d937c9e76127bf538f0ac04253ac98980095a05e873b88616ec5b5396e",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 203,
+  "ops": 209,
   "covered": 203,
   "held": 96,
-  "gap_functions": 131
+  "gap_functions": 126
  },
  "ops": [
   {
@@ -1604,6 +1604,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-evidence-screen.test.mjs"
    ],
    "screenshots": [],
@@ -1706,6 +1707,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-evidence-screen.test.mjs"
    ],
    "screenshots": [],
@@ -2920,6 +2922,134 @@
     "EN-19-barcode-refused"
    ],
    "covered": true
+  },
+  {
+   "op": "method_definitions",
+   "route": "POST /api/v1/workspace/method_definitions",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_method_definitions",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "record_release_evidence",
+   "route": "POST /api/v1/workspace/record_release_evidence",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.record_evidence",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.record_release_evidence"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "review_capability_registration",
+   "route": "POST /api/v1/workspace/review_capability_registration",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReviewCapabilityRegistration",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.review_capability_registration",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.review_capability_registration"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_capability",
+   "route": "POST /api/v1/workspace/register_capability",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterCapability",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_capability",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_capability"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_method_definition",
+   "route": "POST /api/v1/workspace/request_method_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_method_definition"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_method_definition",
+   "route": "POST /api/v1/workspace/register_method_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_method_definition"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "forms",
@@ -9808,10 +9938,6 @@
    "migration": "048_staff_authority.sql"
   },
   {
-   "function": "api.record_evidence",
-   "migration": "049_evidence_verification_audit.sql"
-  },
-  {
    "function": "api.set_verification_independence",
    "migration": "049_evidence_verification_audit.sql"
   },
@@ -9838,22 +9964,6 @@
   {
    "function": "api.adopt_request",
    "migration": "052_request_lifecycle.sql"
-  },
-  {
-   "function": "api.review_capability_registration",
-   "migration": "053_capability_and_method_definitions.sql"
-  },
-  {
-   "function": "api.register_capability",
-   "migration": "053_capability_and_method_definitions.sql"
-  },
-  {
-   "function": "api.request_method_definition",
-   "migration": "053_capability_and_method_definitions.sql"
-  },
-  {
-   "function": "api.register_method_definition",
-   "migration": "053_capability_and_method_definitions.sql"
   },
   {
    "function": "api.revalidate_device",
