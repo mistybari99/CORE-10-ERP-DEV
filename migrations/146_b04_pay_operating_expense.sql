@@ -12,20 +12,25 @@
 -- One call, one voucher, one expense, one transaction. paid_from says where the money came from:
 --   CASH     Cr the drawer's cash account. The tender stands on the running shift of custodian_id at this shop, so the drawer must hold that much less.
 --   BANK     Cr the bank account's own ledger account. The tender carries the bank's reference, once, and the bank's own document (140) says the same payment.
---   PAYABLE  Cr SUPPLIER_PAYABLE. Nothing is paid yet: party_id is owed the amount from due_date (the expense's own date when none is given), and C-261 or a cash
+--   PAYABLE  Cr SUPPLIER_PAYABLE. Nothing is paid yet: party_id is owed the amount from due_date (the expense's own UTC date when none is given), and C-261 or a cash
 --            payment pays it later like a supplier's bill.
 --   OWNER    Cr OWNER_SUSPENSE. Giving the money back to the owner is a later card.
 -- Request: site_id, expense_account_id, amount, currency, actual_at, paid_from, description, evidence_id; party_id (who got the money; required with PAYABLE);
 --   CASH: custodian_id. BANK: bank_account_id, external_ref, bank_evidence_id. PAYABLE: due_date (optional). A field of another source is refused.
 -- The voucher, c10.expense-voucher.synthetic.r1: ONE UTF-8 JSON object, 1 byte .. 64 KiB, exactly {schema, label, request} and no member twice; request is the command's
---   request without evidence_id. So a voucher proves one expense, word for word.
+--   request without evidence_id. One voucher proves one expense, word for word: the same words registered a second time, under another intent or label, prove nothing new
+--   (request_digest, once per workspace). Two expenses that are really equal differ in their moment or their description.
 --
 -- Rules:
 --   * SECOND PERSON, always (056 route at the workspace's root, as for every payment, K-161 (7)). A vote of the person who asks, of the one who registered the
 --     voucher or the bank's document, or of the cashier whose drawer pays does not count. A lower limit for petty cash needs the store of options (K-162 (1)).
 --   * the expense account is an ACTIVE EXPENSE account of the shop's legal entity without an account role: cost of goods, waste, count differences and
---     over/short are written by their own engines only, and a cost typed in by hand would hide what those say.
---   * everything that would refuse the posting is said before anybody is asked to approve it.
+--     over/short are written by their own engines only, and a cost typed in by hand would hide what those say. The other way too: an account that carries an expense
+--     never gets a role. An account that had a role once stays refused here.
+--   * cash leaves only the drawer of a cashier who is a current member. The drawer of a suspended cashier is counted and moved by another person (K-161 (9)), not spent.
+--   * a tender of an expense pays no bill (guard on fin.open_item_allocation), and cannot be committed without its voucher (a deferred foreign key).
+--   * what is wrong with the request, its papers, its accounts, its drawer or its period is said before anybody is asked to approve it.
+--   * a PAUSED shop may still have expenses, because its rent and power go on: a choice for control (K-167). A closed shop has no current scope, so nobody has the right there.
 -- Still HELD: another currency than the legal entity's base; tax on an expense (its own card with B04 tax); one voucher over several accounts or shops; taking an expense
 --   back, and paying the owner back (both later cards, with a second person); real vouchers.
 -- Changes pay.tender: a tender of an expense names its expense account and may have no party. Stops when the rule of 144 is not the installed one, so a later
@@ -179,6 +184,7 @@ END $$;
 ALTER TABLE pay.tender DROP CONSTRAINT tender_facts_of_one_source,
     ADD COLUMN expense_account_id uuid,
     ADD CONSTRAINT tender_expense_account_id_fkey FOREIGN KEY (tenant_id, expense_account_id) REFERENCES fin.account(tenant_id, id) ON DELETE RESTRICT,
+    ADD COLUMN expense_tender_id uuid GENERATED ALWAYS AS (CASE WHEN expense_account_id IS NOT NULL THEN id END) STORED,   -- the tender itself, when it is an expense's
     ADD CONSTRAINT tender_expense_out_only CHECK (expense_account_id IS NULL OR (direction = 'OUTFLOW' AND amount > 0)),
     ADD CONSTRAINT tender_facts_of_one_source CHECK (CASE
         WHEN bank_account_id IS NOT NULL THEN kind = 'MANUAL_BANK' AND basis_digest IS NOT NULL AND num_nonnulls(party_id, expense_account_id) >= 1
@@ -211,6 +217,7 @@ CREATE TABLE fin.expense_voucher (
     journal_id uuid NOT NULL,
     tender_id uuid,
     open_item_id uuid,
+    request_digest char(64) NOT NULL CHECK (request_digest COLLATE "C" ~ '^[0-9a-f]{64}$'),   -- the words of the voucher: the canonical request without evidence_id
     basis_digest char(64) NOT NULL CHECK (basis_digest COLLATE "C" ~ '^[0-9a-f]{64}$'),
     CONSTRAINT expense_voucher_other_approver CHECK (approver_id <> actor_id),
     CONSTRAINT expense_voucher_of_one_source CHECK (CASE paid_from WHEN 'CASH' THEN tender_id IS NOT NULL AND open_item_id IS NULL WHEN 'BANK' THEN tender_id IS NOT NULL AND open_item_id IS NULL
@@ -218,6 +225,7 @@ CREATE TABLE fin.expense_voucher (
     UNIQUE (tenant_id, id),
     CONSTRAINT expense_voucher_occurrence_once UNIQUE (tenant_id, occurrence_id),
     CONSTRAINT expense_voucher_evidence_once UNIQUE (tenant_id, evidence_id),
+    CONSTRAINT expense_voucher_request_once UNIQUE (tenant_id, request_digest),
     CONSTRAINT expense_voucher_journal_once UNIQUE (tenant_id, journal_id),
     CONSTRAINT expense_voucher_tender_once UNIQUE (tenant_id, tender_id),
     CONSTRAINT expense_voucher_open_item_once UNIQUE (tenant_id, open_item_id),
@@ -232,6 +240,8 @@ CREATE TABLE fin.expense_voucher (
     CONSTRAINT expense_voucher_tender_id_fkey FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT,
     CONSTRAINT expense_voucher_open_item_id_fkey FOREIGN KEY (tenant_id, open_item_id) REFERENCES fin.open_item(tenant_id, id) ON DELETE RESTRICT
 );
+ALTER TABLE pay.tender ADD CONSTRAINT tender_expense_has_voucher FOREIGN KEY (tenant_id, expense_tender_id) REFERENCES fin.expense_voucher(tenant_id, tender_id) DEFERRABLE INITIALLY DEFERRED;
+CREATE INDEX tender_expense_tender_id_idx ON pay.tender(tenant_id, expense_tender_id) WHERE expense_tender_id IS NOT NULL;
 CREATE INDEX expense_voucher_business_id_idx ON fin.expense_voucher(tenant_id, business_id);
 CREATE INDEX expense_voucher_site_id_idx ON fin.expense_voucher(tenant_id, site_id);
 CREATE INDEX expense_voucher_expense_account_id_idx ON fin.expense_voucher(tenant_id, expense_account_id);
@@ -244,6 +254,8 @@ CREATE INDEX expense_voucher_approver_id_idx ON fin.expense_voucher(approver_id)
 CREATE FUNCTION fin.check_expense_voucher() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
+    IF NOT EXISTS (SELECT FROM ops.artifact_provenance p WHERE p.tenant_id = NEW.tenant_id AND p.artifact_id = NEW.evidence_id AND p.kind = 'EXPENSE_VOUCHER') THEN
+        RAISE EXCEPTION 'expense_voucher_evidence_mismatch' USING ERRCODE='23514'; END IF;
     IF NOT EXISTS (SELECT FROM fin.journal j WHERE j.tenant_id = NEW.tenant_id AND j.id = NEW.journal_id AND j.occurrence_id = NEW.occurrence_id AND j.posted_at = NEW.actual_at AND j.effect_slot = 'fin.expense'
                       AND (SELECT count(*) = 2 AND count(*) FILTER (WHERE l.account_id = NEW.expense_account_id AND l.debit_base = NEW.amount) = 1
                               AND count(*) FILTER (WHERE l.account_id = NEW.credit_account_id AND l.credit_base = NEW.amount) = 1
@@ -261,7 +273,24 @@ BEGIN
         RAISE EXCEPTION 'expense_voucher_open_item_mismatch' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
-REVOKE ALL ON FUNCTION fin.check_expense_voucher() FROM PUBLIC;
+-- an account that carries an expense gets no role, and the tender of an expense pays no bill
+CREATE FUNCTION fin.guard_role_not_an_expense() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM fin.expense_voucher v WHERE v.tenant_id = NEW.tenant_id AND v.expense_account_id = NEW.account_id) THEN
+        RAISE EXCEPTION 'account_role_account_has_expenses' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER guard_role_not_an_expense BEFORE INSERT ON fin.account_role_assignment FOR EACH ROW EXECUTE FUNCTION fin.guard_role_not_an_expense();
+CREATE FUNCTION fin.guard_allocation_not_an_expense() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM pay.tender t WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.expense_account_id IS NOT NULL) THEN
+        RAISE EXCEPTION 'open_item_allocation_of_an_expense' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER guard_allocation_not_an_expense BEFORE INSERT ON fin.open_item_allocation FOR EACH ROW EXECUTE FUNCTION fin.guard_allocation_not_an_expense();
+REVOKE ALL ON FUNCTION fin.check_expense_voucher(), fin.guard_role_not_an_expense(), fin.guard_allocation_not_an_expense() FROM PUBLIC;
 CREATE TRIGGER a_guard_b04_producer BEFORE INSERT ON fin.expense_voucher FOR EACH ROW EXECUTE FUNCTION pay.guard_w3_payment_writer_insert('S3', '');
 CREATE TRIGGER check_expense_voucher BEFORE INSERT ON fin.expense_voucher FOR EACH ROW EXECUTE FUNCTION fin.check_expense_voucher();
 CREATE TRIGGER preserve_b04_expense_voucher_history BEFORE UPDATE OR DELETE OR TRUNCATE ON fin.expense_voucher FOR EACH STATEMENT EXECUTE FUNCTION iam.reject_identity_retarget();
@@ -291,7 +320,9 @@ BEGIN
                  (11,'bank_evidence_id','uuid','BANK')) f(n, k, kind, src) WHERE f.src IN ('', q->>'paid_from')) x WHERE x.fault IS NOT NULL ORDER BY x.n LIMIT 1;
         END IF;
         IF bad IS NULL AND (src = 'PAYABLE' OR q ? 'party_id') THEN bad := api._w3_field_fault(q, 'party_id', 'uuid'); END IF;
-        IF bad IS NULL AND ((q->>'description') <> btrim(q->>'description') OR char_length(q->>'description') > 200 OR (q->>'description') COLLATE "C" ~ '[[:cntrl:]]') THEN bad := 'description'; END IF;
+        IF bad IS NULL AND ((q->>'description') <> btrim(q->>'description') OR char_length(q->>'description') > 200 OR (q->>'description') COLLATE "C" ~ '[[:cntrl:]]'
+            -- something to read, and no sign that turns the order of the letters round
+            OR (q->>'description') COLLATE "C" ~ '[\u200e\u200f\u202a-\u202e\u2066-\u2069]' OR (q->>'description') COLLATE "C" !~ '[^\u0020\u00a0\u00ad\u1680\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]') THEN bad := 'description'; END IF;
         IF bad IS NULL AND q ? 'due_date' THEN
             IF jsonb_typeof(q->'due_date') <> 'string' OR (q->>'due_date') COLLATE "C" !~ '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$' THEN bad := 'due_date';
             ELSE BEGIN due := (q->>'due_date')::date; EXCEPTION WHEN data_exception THEN bad := 'due_date'; END; END IF;
@@ -637,16 +668,16 @@ END $$;
 -- ---------------------------------------------------------------- 7. the plan: what another person approves, and everything that would refuse the posting
 -- p_q: the canonical request. Result: {entity_id, business_id, site_id, credit_account_id, cash_shift_id, voucher_by, bank_document_by, amount, currency, effect_digest}.
 -- Refusals, in this order: 23503 expense_site_unknown; 55000 HELD: EXPENSE_CURRENCY_HELD; 23514 expense_in_future, expense_amount_not_enforceable, expense_period_closed;
---   23503 expense_evidence_unknown, 23514 expense_evidence_mismatch (DETAIL the first field that differs), 23505 expense_voucher_used; 23503 expense_party_unknown;
+--   23503 expense_evidence_unknown, 23514 expense_evidence_mismatch (DETAIL the first field that differs), 23505 expense_voucher_used (this voucher, or the same words under another one); 23503 expense_party_unknown;
 --   23514 expense_account_invalid, expense_account_has_role; then
---   CASH: 23503 expense_no_shift; 23514 expense_shift_state, expense_before_last_event, expense_not_enough_cash.
+--   CASH: 23503 expense_custodian_unknown, expense_no_shift; 23514 expense_shift_state, expense_before_last_event, expense_not_enough_cash.
 --   BANK: 23503 expense_bank_account_unknown, expense_bank_evidence_unknown, 23514 expense_bank_evidence_mismatch (DETAIL the fields), 23505 expense_bank_reference_used.
---   PAYABLE, OWNER: 55000 HELD: ACCOUNT_ROLE_UNASSIGNED (130).
--- Lock order: the voucher, the account roles (shared), then the custodian (143) or the bank account (141).
+--   PAYABLE, OWNER: 55000 HELD: ACCOUNT_ROLE_UNASSIGNED (130). Last: 23514 expense_credit_account_invalid (not ACTIVE, or of another legal entity).
+-- Lock order: the words of the voucher, the custodian (143), the account roles (shared; as POST_DIFFERENCE of 145), then the bank account (141).
 CREATE FUNCTION api._operating_expense_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_q; src text := p_q->>'paid_from'; spent_at timestamptz := (p_q->>'actual_at')::timestamptz; st record; ev record; doc jsonb; k text; acc record;
-        credit uuid; sid uuid; pos jsonb; ba record; bank_by uuid; t jsonb; nobody uuid := '00000000-0000-4000-8000-000000000000'; plan jsonb;
+        credit uuid; sid uuid; pos jsonb; ba record; bank_by uuid; t jsonb; nobody uuid := '00000000-0000-4000-8000-000000000000'; plan jsonb; words text := api._payload_hash(p_q - 'evidence_id');
 BEGIN
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
     SELECT x.business_id, le.id AS entity_id, le.base_currency INTO st FROM org.site x
@@ -662,7 +693,7 @@ BEGIN
         RAISE EXCEPTION 'expense_period_closed' USING ERRCODE='23514'; END IF;
 
     -- the voucher, registered at this shop, says the same expense and proves no other one
-    PERFORM pg_advisory_xact_lock(hashtextextended('fin.expense_voucher:'||p_tenant::text||':'||(q->>'evidence_id'), 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('fin.expense_voucher:'||p_tenant::text||':'||words, 0));
     SELECT convert_from(a.object_bytes, 'UTF8')::jsonb AS doc, p.origin_actor_id AS registrar INTO ev FROM ops.artifact_provenance p JOIN ops.evidence_artifact a ON a.tenant_id = p.tenant_id AND a.id = p.artifact_id
       JOIN iam.scope_registry r ON r.tenant_id = p.tenant_id AND r.id = p.scope_id AND r.scope_kind = 'SITE' AND r.site_id = (q->>'site_id')::uuid
      WHERE p.tenant_id = p_tenant AND p.artifact_id = (q->>'evidence_id')::uuid AND p.kind = 'EXPENSE_VOUCHER';
@@ -670,10 +701,11 @@ BEGIN
     doc := api._operating_expense_request(ev.doc->'request' || jsonb_build_object('evidence_id', q->'evidence_id'));
     SELECT x INTO k FROM jsonb_object_keys(doc || q) x WHERE doc->x IS DISTINCT FROM q->x ORDER BY x COLLATE "C" LIMIT 1;
     IF FOUND THEN RAISE EXCEPTION 'expense_evidence_mismatch' USING ERRCODE='23514', DETAIL=k; END IF;
-    IF EXISTS (SELECT FROM fin.expense_voucher v WHERE v.tenant_id = p_tenant AND v.evidence_id = (q->>'evidence_id')::uuid) THEN RAISE EXCEPTION 'expense_voucher_used' USING ERRCODE='23505'; END IF;
+    IF EXISTS (SELECT FROM fin.expense_voucher v WHERE v.tenant_id = p_tenant AND (v.request_digest = words OR v.evidence_id = (q->>'evidence_id')::uuid)) THEN RAISE EXCEPTION 'expense_voucher_used' USING ERRCODE='23505'; END IF;
     IF q->>'party_id' IS NOT NULL AND NOT EXISTS (SELECT FROM mdm.party p WHERE p.tenant_id = p_tenant AND p.id = (q->>'party_id')::uuid AND p.state = 'ACTIVE') THEN
         RAISE EXCEPTION 'expense_party_unknown' USING ERRCODE='23503'; END IF;
 
+    IF src = 'CASH' THEN PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||p_tenant::text||':'||(q->>'custodian_id'), 0)); END IF;
     -- the expense account; under the role lock, so that it does not get a role meanwhile
     PERFORM pg_advisory_xact_lock_shared(hashtextextended('fin.account_role:'||p_tenant::text||':'||st.entity_id::text, 0));
     IF NOT EXISTS (SELECT FROM fin.account a WHERE a.tenant_id = p_tenant AND a.id = (q->>'expense_account_id')::uuid AND a.entity_id = st.entity_id AND a.account_kind = 'EXPENSE' AND a.state = 'ACTIVE'
@@ -683,8 +715,8 @@ BEGIN
         RAISE EXCEPTION 'expense_account_has_role' USING ERRCODE='23514'; END IF;
 
     -- where the money came from
-    IF src = 'CASH' THEN
-        PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||p_tenant::text||':'||(q->>'custodian_id'), 0));
+    IF src = 'CASH' THEN                                                             -- under the custodian's lock, taken above
+        IF NOT api._w4_current_member(p_tenant, (q->>'custodian_id')::uuid) THEN RAISE EXCEPTION 'expense_custodian_unknown' USING ERRCODE='23503'; END IF;
         SELECT s.id INTO sid FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.site_id = (q->>'site_id')::uuid AND s.custodian_id = (q->>'custodian_id')::uuid
            AND NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE');
         IF NOT FOUND THEN RAISE EXCEPTION 'expense_no_shift' USING ERRCODE='23503'; END IF;
@@ -708,10 +740,12 @@ BEGIN
             RAISE EXCEPTION 'expense_bank_reference_used' USING ERRCODE='23505'; END IF;
         credit := ba.ledger_account_id;
     ELSE credit := api._account_role_at(p_tenant, st.entity_id, st.business_id, CASE src WHEN 'PAYABLE' THEN 'SUPPLIER_PAYABLE' ELSE 'OWNER_SUSPENSE' END, spent_at); END IF;
+    IF NOT EXISTS (SELECT FROM fin.account a WHERE a.tenant_id = p_tenant AND a.id = credit AND a.entity_id = st.entity_id AND a.state = 'ACTIVE') THEN
+        RAISE EXCEPTION 'expense_credit_account_invalid' USING ERRCODE='23514'; END IF;
     plan := jsonb_build_object('entity_id', st.entity_id, 'business_id', st.business_id, 'site_id', q->'site_id', 'credit_account_id', credit, 'cash_shift_id', sid);
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN plan || jsonb_build_object('voucher_by', ev.registrar, 'bank_document_by', bank_by, 'amount', q->>'amount', 'currency', q->>'currency',
-             'effect_digest', api._payload_hash(jsonb_build_object('action', 'RecordOperatingExpense', 'contract', 'k139.record-operating-expense.synthetic.r1', 'tenant_id', p_tenant, 'request', q, 'plan', plan)));
+             'request_digest', words, 'effect_digest', api._payload_hash(jsonb_build_object('action', 'RecordOperatingExpense', 'contract', 'k139.record-operating-expense.synthetic.r1', 'tenant_id', p_tenant, 'request', q, 'plan', plan)));
 END $$;
 
 -- ---------------------------------------------------------------- 8. RecordOperatingExpense
@@ -738,7 +772,8 @@ BEGIN
             USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
     h := api._payload_hash(jsonb_build_object('action', 'RecordOperatingExpense', 'tenant_id', p_tenant, 'request', q));
-    -- authority at the shop the voucher was registered at, which is the shop of the request; anything else is refused as authority, in the same words
+    -- authority at the shop the voucher was registered at, which is the shop of the request; anything else is refused as authority, in the same words; only 051's DETAIL
+    -- still differs when the voucher exists (K-164 (8), one correction for all these commands)
     PERFORM api._aud_context(p_tenant);
     SELECT r.id AS scope_id, r.site_id INTO sh FROM ops.artifact_provenance p JOIN iam.scope_registry r ON r.tenant_id = p.tenant_id AND r.id = p.scope_id AND r.scope_kind = 'SITE'
      WHERE p.tenant_id = p_tenant AND p.artifact_id = (q->>'evidence_id')::uuid AND p.kind = 'EXPENSE_VOUCHER';
@@ -788,9 +823,9 @@ BEGIN
             FROM fin.journal_line x WHERE x.tenant_id = p_tenant AND x.journal_id = jid AND x.credit_base > 0;
     END IF;
     INSERT INTO fin.expense_voucher (id,tenant_id,version,created_at,updated_at,occurrence_id,business_id,site_id,paid_from,expense_account_id,credit_account_id,party_id,amount,currency,actual_at,description,
-                                     evidence_id,actor_id,approver_id,journal_id,tender_id,open_item_id,basis_digest)
+                                     evidence_id,actor_id,approver_id,journal_id,tender_id,open_item_id,request_digest,basis_digest)
       VALUES (vid,p_tenant,1,at,at,occ,(plan->>'business_id')::uuid,(q->>'site_id')::uuid,src,(q->>'expense_account_id')::uuid,(plan->>'credit_account_id')::uuid,(q->>'party_id')::uuid,(q->>'amount')::numeric,q->>'currency',spent_at,
-              q->>'description',(q->>'evidence_id')::uuid,w.actor_id,v.approver,jid,tid,oid,plan->>'effect_digest');
+              q->>'description',(q->>'evidence_id')::uuid,w.actor_id,v.approver,jid,tid,oid,plan->>'request_digest',plan->>'effect_digest');
     PERFORM set_config('c10.w3_payment_writer', coalesce(flag0, ''), true);
     res := q || plan || jsonb_build_object('expense_voucher_id', vid, 'journal_id', jid, 'tender_id', tid, 'open_item_id', oid, 'state', 'RECORDED', 'enforcement_id', e.enforcement_id, 'approval_request_id', reqid,
              'approved_by', v.approver, 'policy_version_id', e.policy_version_id, 'contract', 'k139.record-operating-expense.synthetic.r1');
