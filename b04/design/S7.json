@@ -93,7 +93,7 @@
     "writers": [
      "pur.order_state_after_reversal"
     ],
-    "migration": "133"
+    "migration": "136"
    }
   },
   "pur.receipt_evidence": {
@@ -3450,7 +3450,7 @@
    "fn": "authorize_purchase",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "131",
+   "migration": "134",
    "produces": [
     "pur.purchase_order",
     "pur.purchase_line"
@@ -3460,7 +3460,7 @@
    "fn": "record_receipt_evidence",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "133",
+   "migration": "136",
    "produces": [
     "pur.receipt_evidence",
     "pur.receipt_line"

@@ -888,11 +888,17 @@ M112 = 'migrations/112_b03_c168_publish_master_attribute.sql'
 M115 = 'migrations/115_b03_business_item_profile.sql'
 # Center K-149 (1) (K-3 slice B04-K149-ACCOUNT-ROLES): which account of an entity's chart plays each posting role
 M124 = 'migrations/124_b04_eng_account_roles.sql'
+# Center K-158 (1) (K-3 slice B04-K158-DEFAULT-APPROVAL): the default approval route of a tenant
+M125 = 'migrations/125_b04_eng_default_approval.sql'
+# Center K-156 (1) (K-3 slice B04-K156-EFFECT-SUBJECT): the document of a money approval
+M127 = 'migrations/127_b04_eng_effect_subject.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
                       M112: ('B03', ('iam.grantable_action_history',)),
                       M115: ('B03', ('mdm.business_item_profile',)),
-                      M124: ('B04', ('fin.account_role_assignment',))}
+                      M124: ('B04', ('fin.account_role_assignment',)),
+                      M125: ('B04', ('pol.default_approval_route',)),
+                      M127: ('B04', ('pol.effect_subject',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):
@@ -1316,7 +1322,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         self.assertEqual(SUPPORT_SUCCESSORS[M103], ('B04', ('pur.manual_demand', 'pur.purchase_request_line')))
         self.assertEqual((now['count'], len(now['tables'])), (62 + sum(len(ts) for _, ts in SUPPORT_SUCCESSORS.values()),) * 2)
         self.assertEqual(SUPPORT_SUCCESSORS[M107], ('B04', ('foundation.demo_environment_binding',)))
-        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['fin.account_role_assignment', 'foundation.demo_environment_binding', 'iam.grantable_action_history', 'mdm.business_item_profile', 'pur.manual_demand', 'pur.purchase_request_line'])
+        self.assertEqual(sorted(set(now['tables']) - set(then['tables'])), ['fin.account_role_assignment', 'foundation.demo_environment_binding', 'iam.grantable_action_history', 'mdm.business_item_profile', 'pol.default_approval_route', 'pol.effect_subject', 'pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M103), ['pur.manual_demand', 'pur.purchase_request_line'])
         self.assertEqual(sorted(t for t, v in now['tables'].items() if v['migration'] == M107), ['foundation.demo_environment_binding'])
         self.assertTrue(_gates.check_support_tables(*self.support))
@@ -1390,7 +1396,7 @@ class B03ExitScopedProofs(unittest.TestCase):
         # one of the two not listed at all, or the count not moved with the register
         dropped = lambda s, tx: (s['tables'].pop('pur.purchase_request_line'), s.__setitem__('count', s['count'] - 1))
         self.current_rejects(dropped, 'support tables added after the accepted exit')
-        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 6')
+        self.current_rejects(lambda s, tx: s.__setitem__('count', 62), 'support_tables.count 62 is not the 62 listed at the accepted exit plus the 8')
         # a successor pinned to a package that does not own its K-3 slice (103 is B04-S7-MD1)
         self.current_rejects(lambda s, tx: None, "%s is K-3 slice 'B04-S7-MD1', not a B03 slice" % M103,
                              successors={M103: ('B03', SUPPORT_SUCCESSORS[M103][1])})

@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 68,
+    "count": 70,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -381,6 +381,42 @@
           "tests/settings-e2e-provider.mjs"
         ],
         "mc04_review": "single use of an approval for one effect overlaps T/460 pol.review_intent_consumption (one apply per review binding)"
+      },
+      "pol.default_approval_route": {
+        "migration": "migrations/125_b04_eng_default_approval.sql",
+        "line": 73,
+        "purpose": "The default approval route of a tenant: one fixed, append-only row that a stage, a review, an enforcement and a journal name when no approval setting was ever adopted for a money action (one independent reviewer, 24 hours, the legal entity's currency)",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-158 (1) (ruled 2026-12-25): without a published and adopted approval setting the 056/041 route uses the default, one independent reviewer; an approval is still required",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed) and H-21.34 (a logical default, changeable later)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.request_effect_approval"
+        ],
+        "sole_writer": "api.request_effect_approval",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-default-approval-postgres.mjs"
+        ]
+      },
+      "pol.effect_subject": {
+        "migration": "migrations/127_b04_eng_effect_subject.sql",
+        "line": 30,
+        "purpose": "The document of a money approval: one append-only row per approval request with the command's own request as it was asked, so the reviewer and the requester can read what was approved; tied to the request by a guard on action, person, amount, currency and digest",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-156 (1) to (5) (ruled 2026-12-25): an append-only document per request, written by the wrapper that works the digest out itself",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed): the reviewer sees what is approved"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.request_effect_review"
+        ],
+        "sole_writer": "api.request_effect_review",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-effect-subject-postgres.mjs"
+        ]
       },
       "pol.genesis_route": {
         "migration": "migrations/028_genesis_route_g2.sql",

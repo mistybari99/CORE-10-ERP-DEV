@@ -48,7 +48,7 @@
 -- Decisions taken here for control to confirm (G-15.1): the order code; the supplier role at the root or the entity; tax_class_ref HELD.
 -- Known limit for E4: the order's state must move from ORDERED to PART_RECEIVED and RECEIVED (#406 reads it), and 091 refuses every UPDATE.
 --   C-025 brings that change with its own guard; 123 writes only ORDERED.
--- K-3: replaces api.authorize_purchase (created by 091, checked by hash first). Renumbering: the file name and the '131' in the last section.
+-- K-3: replaces api.authorize_purchase (created by 091, checked by hash first). Renumbering: the file name and the '134' in the last section.
 -- Tests: tests/b04-eng-purchase-postgres.mjs (receipt key b04_eq_postgres).
 
 DO $check$ BEGIN
@@ -202,10 +202,10 @@ END $$;
 CREATE FUNCTION api._approved_request(p_tenant uuid, p_scope uuid, p_action text, p_actor uuid, p_amount text, p_currency text, p_digest text) RETURNS uuid
 LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT r.id FROM pol.action_request r
-      LEFT JOIN LATERAL pol.effective_approval_settings(p_tenant, p_scope, p_action, clock_timestamp()) s ON true
+      LEFT JOIN LATERAL pol.approval_rule_in_force(p_tenant, p_scope, p_action, clock_timestamp()) s ON true
      WHERE r.tenant_id = p_tenant AND r.scope_id = p_scope AND r.action_key = p_action AND r.state = 'APPROVED'
        AND r.payload->>'effect_digest' = p_digest AND r.payload->>'amount' = p_amount
-     ORDER BY coalesce(pol.effect_approval_valid(p_tenant, p_scope, p_action, r.id, p_digest, p_amount, p_currency, s.policy_version_id, p_actor,
+     ORDER BY coalesce(pol.effect_approval_valid(p_tenant, p_scope, p_action, r.id, p_digest, p_amount, p_currency, s.rule_id, p_actor,
                                                  (s.parameters->>'expiry_minutes')::integer, true, clock_timestamp()), false) DESC, r.created_at DESC, r.id LIMIT 1
 $$;
 
@@ -285,7 +285,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('AuthorizePurchase', 'authorize_purchase', '073', '131');
+SELECT iam._promote_grantable_action('AuthorizePurchase', 'authorize_purchase', '073', '134');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('AuthorizePurchase','MANDATORY','{authorize_purchase}','131',
+    ('AuthorizePurchase','MANDATORY','{authorize_purchase}','134',
      'K-149 (2), C-024 AuthorizePurchase r1: synthetic-only purchase order with item lines, with the 056 effect approval; the order every goods receipt (E4) is recorded against');

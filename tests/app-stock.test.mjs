@@ -244,7 +244,7 @@ async function exercise(socketDir,database) {
     for(const [action,handler] of [['IssueStock','issue_stock'],['RecordCount','record_count'],['PostJournal','post_journal']]){
       const [{m,held}]=await admin`SELECT handler_migration AS m,state='HELD' AS held FROM iam.grantable_action WHERE action_key=${action}`;
       // an engine later in the chain may have opened it already
-      if(held)await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'125')`;
+      if(held)await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'128')`;
     }
     const grantAt=(who,action,scope)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
       VALUES (${randomUUID()},${A.T},1,${A.vf},${A.vf},${A.m[who]},${action},${scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;

@@ -39,6 +39,8 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...MASTER_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
+  // 137 (K-156): one request with exactly what was asked and the names behind its ids; for who may vote on it and who asked.
+  review_subject:R({request_id:'uuid'}),
   ...REVIEW_OPS,
   my_requests:R(),
   ...REQUEST_OPS,

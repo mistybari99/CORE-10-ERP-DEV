@@ -48,7 +48,7 @@
 --   engine (118, the account of the pool's latest movement) that then reads every journal of the tenant. The next engine revision (E7) looks it up by key.
 -- Decisions taken here for control to confirm (G-15.1): authority at the site; the policy version; the state trigger's retry; note number rule.
 -- K-3: replaces api.record_receipt_evidence (091) and api._reversible_stock_sources (121), both checked by hash first.
--- Renumbering: the file name and the '133' in the last section. Tests: tests/b04-eng-receipt-postgres.mjs (receipt key b04_eg_postgres).
+-- Renumbering: the file name and the '136' in the last section. Tests: tests/b04-eng-receipt-postgres.mjs (receipt key b04_eg_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL OR to_regprocedure('api._stock_pool_site(uuid,uuid,uuid,uuid)') IS NULL
@@ -374,7 +374,7 @@ BEGIN
         PERFORM api._aud_context(p_tenant);
         pv := e.policy_version_id;
     ELSE
-        SELECT x.policy_version_id INTO pv FROM ops.occurrence oc
+        SELECT coalesce(x.policy_version_id, x.default_route_id) INTO pv FROM ops.occurrence oc
           JOIN ops.command_receipt c ON c.tenant_id = p_tenant AND c.occurrence_id = oc.id AND c.action_key = 'AuthorizePurchase'
           JOIN pol.effect_enforcement x ON x.tenant_id = p_tenant AND x.id = (c.result_projection->>'enforcement_id')::uuid
          WHERE (oc.tenant_id, oc.origin_namespace, oc.origin_id) = (p_tenant, 'pur.purchase_order', q->>'po_id');
@@ -424,7 +424,7 @@ CREATE OR REPLACE FUNCTION api._reversible_stock_sources() RETURNS text[]
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$ SELECT ARRAY['mdm.opening_posting','pur.receipt_evidence'] $$;
 
 -- ---------------------------------------------------------------- 8. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordReceiptEvidence', 'record_receipt_evidence', '073', '133');
+SELECT iam._promote_grantable_action('RecordReceiptEvidence', 'record_receipt_evidence', '073', '136');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordReceiptEvidence','MANDATORY','{record_receipt_evidence}','133',
+    ('RecordReceiptEvidence','MANDATORY','{record_receipt_evidence}','136',
      'B04 E4 C-025 RecordReceiptEvidence r1 (K-149 (3)-(6)): synthetic-only goods receipt of an approved order, stock and journal in one transaction');

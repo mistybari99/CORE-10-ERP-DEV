@@ -11,7 +11,7 @@
 --   2. ops.evidence_intent admits GOODS_RECEIPT, only with target_key 'goods_receipt'; ops.artifact_provenance admits the pair;
 --      ops.artifact_typed_subject gets the typed column goods_receipt_intent_id (+1 FK, led by an index).
 --   3. C/301 (105 body): the intent sits at a current SITE scope, where the goods arrive (23514 evidence_intent_goods_receipt_scope_not_site).
---   4. C/299 (105 body): bound to an unexpired intent of the same tenant, scope and digest, one artifact per intent, QUARANTINED. Its own
+--   4. C/299 (105 body as 126 left it): bound to an unexpired intent of the same tenant, scope and digest, one artifact per intent, QUARANTINED. Its own
 --      successor key RegisterGoodsReceiptEvidence (the 105 precedent RegisterOpeningSourceEvidence); K-1 RegisterEvidenceArtifact stays HELD.
 -- Every other kind, pair, hold and message is the 105 text. No stock, no journal, no order is touched. No row carries real data.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact; both installed bodies are checked by hash first.
@@ -26,8 +26,8 @@ BEGIN
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.open_evidence_intent(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM 'e1ae090962c2f4a4d851fa2ce00eb4f928556a783386542464c34fbf78168dd5'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.register_evidence_artifact(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM 'e10d4c5f1e9cad18bc9b054d2115f72de0630d57c94e5b355dc9ac4b9bba67be'
-    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the reviewed 105 body' USING ERRCODE='55000'; END IF;
+        IS DISTINCT FROM '4c2ec0e04f0d82ff5c4686763b30ec7512c12a533054dab1f6784024311a00d7'
+    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the reviewed 105 and 126 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the pair descriptor and the format check
@@ -280,9 +280,15 @@ BEGIN
     at := clock_timestamp();
     IF it.expires_at <= at THEN RAISE EXCEPTION 'evidence_intent_expired' USING ERRCODE='23514'; END IF;
     IF it.target_digest <> q->>'expected_content_hash' THEN RAISE EXCEPTION 'evidence_intent_digest_mismatch' USING ERRCODE='23514'; END IF;
-    IF NOT opening AND NOT note AND (it.target_key IN ('APPROVAL','method_version_ref') OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
+    IF NOT opening AND NOT note AND it.target_key <> 'method_version_ref' AND (it.target_key = 'APPROVAL' OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
         RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: RegisterEvidenceArtifact for target %; %', it.target_key,
             coalesce(pol.typed_definition_admission(it.target_key), 'the 053 chain keeps its own evidence') USING ERRCODE='55000'; END IF;
+    IF NOT opening AND it.target_key = 'method_version_ref' THEN   -- K-160 (1): exactly the document its version calls for
+        v := pol.method_document_violation(b, it.version_key);
+        IF v = 'HELD' THEN
+            RAISE EXCEPTION 'HELD: VALUATION_METHOD_HELD: only MOVING_AVERAGE is admitted as the stock valuation method; re-entry Q-077 (another method with its reviewed engine)' USING ERRCODE='55000'; END IF;
+        IF v IS NOT NULL THEN RAISE EXCEPTION 'method_definition_parameters_invalid' USING ERRCODE='23514'; END IF;
+    END IF;
     IF EXISTS (SELECT FROM ops.artifact_provenance p WHERE p.tenant_id=p_tenant AND p.subject_ref=it.id) THEN
         RAISE EXCEPTION 'evidence_intent_already_consumed' USING ERRCODE='23505'; END IF;
     IF cap > at OR cap < it.recorded_at - interval '1 day' THEN RAISE EXCEPTION 'evidence_artifact_capture_time_invalid' USING ERRCODE='23514'; END IF;
@@ -312,9 +318,9 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. registry (K-1 successor key, K-5) and grants
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterGoodsReceiptEvidence','NONMONETARY','register_evidence_artifact','132','SUPPORTED',false);
+    ('RegisterGoodsReceiptEvidence','NONMONETARY','register_evidence_artifact','135','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterGoodsReceiptEvidence','MANDATORY','{register_evidence_artifact}','132',
+    ('RegisterGoodsReceiptEvidence','MANDATORY','{register_evidence_artifact}','135',
      'B04 E4 goods receipt note (Center K-149 (3)): C/299 GOODS_RECEIPT_NOTE / GOODS_RECEIPT_INTENT, synthetic-only c25.goods-receipt-note.synthetic.r1');
 
 REVOKE ALL ON FUNCTION ops.goods_receipt_note_schema(), ops.goods_receipt_note_violation(bytea) FROM PUBLIC;
