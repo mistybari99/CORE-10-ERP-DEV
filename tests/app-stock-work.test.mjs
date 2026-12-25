@@ -438,6 +438,7 @@ with sync_playwright() as p:
     go(here+'/stock/S10','b04_record_disposition')
     says('ap.desk.newestOnly')
     go(here+'/stock/S10','b04_issue_stock')
+    page.locator('#place').select_option(ids['SHELF'])
     says('ap.desk.newestOnly')
     page.evaluate('world.many=false')
     # The list of the company cannot be read just now: that is said. The shorter list of one site is not put in its place.
