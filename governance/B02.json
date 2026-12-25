@@ -4005,7 +4005,8 @@
         "164": "B04-ENG-DEFAULT-REQUEST",
         "165": "B04-ENG-BUSINESS-OPTION",
         "166": "B04-E7-LOTS-FEFO",
-        "167": "B04-ENG-LOT-DATE"
+        "167": "B04-ENG-LOT-DATE",
+        "168": "B04-ENG-SLIP-WITHDRAW"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4736,6 +4737,9 @@
           "api._post_stock_movement",
           "ops.stock_sheet_schema",
           "ops.stock_sheet_violation"
+        ],
+        "B04-ENG-SLIP-WITHDRAW": [
+          "api._direct_purchase_plan"
         ]
       },
       "lane_number_map": {

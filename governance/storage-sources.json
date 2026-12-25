@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 77,
+    "count": 78,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1665,6 +1665,24 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-lot-date-postgres.mjs"
+        ]
+      },
+      "pur.direct_note_withdrawal": {
+        "migration": "migrations/168_b04_eng_slip_withdraw.sql",
+        "line": 31,
+        "purpose": "The purchase slips that were typed wrongly and withdrawn before they made a purchase: one append-only row per slip with the reason, the moment and the receipt; the slip itself stays",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-172 (2) (ruled 2026-12-25): a wrong slip that made no purchase is withdrawn by a command of its own (C-320), with a reason, and stays readable",
+          "C10-OWNER-MASTER H-20.3 (nothing is deleted or rewritten)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.withdraw_purchase_slip"
+        ],
+        "sole_writer": "api.withdraw_purchase_slip",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-slip-withdraw-postgres.mjs"
         ]
       }
     }
