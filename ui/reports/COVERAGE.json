@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "56837efaa58220b5303d4325eab074c898554e93e10948526a0c37fa5cd7ebc9",
- "inputs": 211,
- "app_places_sha256": "c1682bd9307176c1774036dbac7ba13df620f76a2e71d5df013786fb00ff84d9",
+ "source_sha256": "c08b62bf9a7aac8ed1275bca527ddc04180401f369ccaa60faeec54d99e1a16b",
+ "inputs": 213,
+ "app_places_sha256": "e5d5d50532892c7d101409568fbc91586f5ba382ff75c2cdc0a3857fbe83e702",
  "viewports": [
   320,
   360,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 216,
-  "covered": 216,
+  "ops": 221,
+  "covered": 221,
   "held": 93,
   "gap_functions": 125
  },
@@ -8173,6 +8173,290 @@
    ],
    "tests": [
     "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "direct_purchases",
+   "route": "POST /api/v1/workspace/direct_purchases",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B17",
+     "as": "task"
+    },
+    {
+     "screen": "app:S07",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_direct_purchases",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.direct_purchases",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.marketLead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slips",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-market-purchase.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "open_purchase_slip",
+   "route": "POST /api/v1/workspace/open_purchase_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B17",
+     "as": "task"
+    },
+    {
+     "screen": "app:S07",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.open_purchase_slip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.newSlip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.saveSlip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slipNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slipTotal",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/ui-workspace-route.test.mjs",
+    "tests/app-market-purchase.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_purchase_slip",
+   "route": "POST /api/v1/workspace/register_purchase_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterGoodsReceiptEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B17",
+     "as": "task"
+    },
+    {
+     "screen": "app:S07",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.register_purchase_slip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.saveSlip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slipNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slipTotal",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-market-purchase.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_direct_purchase_approval",
+   "route": "POST /api/v1/workspace/request_direct_purchase_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordDirectPurchase",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B17",
+     "as": "task"
+    },
+    {
+     "screen": "app:S07",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_direct_purchase_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slipNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.boughtAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.store",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.price",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-market-purchase.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "b04_record_direct_purchase",
+   "route": "POST /api/v1/workspace/b04_record_direct_purchase",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordDirectPurchase",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B17",
+     "as": "task"
+    },
+    {
+     "screen": "app:S07",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.record_direct_purchase",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.b04_record_direct_purchase",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.savePurchase",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.supplier",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.slipNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.boughtAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.store",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.item_id",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.price",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/ui-workspace-route.test.mjs",
+    "tests/app-market-purchase.test.mjs"
    ],
    "screenshots": [],
    "covered": true

@@ -687,17 +687,20 @@ export const deskOps=Object.freeze({opening_plan:'opening',request_opening_appro
   supplier_invoices:'bills',b04_match_supplier_invoice:'bills',b04_resolve_invoice_match:'bills',
   bank_accounts:'bank',request_bank_account:'bank',register_bank_account:'bank',
   supplier_payment_desk:'pay',open_bank_advice:'pay',register_bank_advice:'pay',request_supplier_payment_approval:'pay',b04_record_manual_bank_tender:'pay',
-  request_advance_use_approval:'advance',b04_allocate_open_item:'advance'});
+  request_advance_use_approval:'advance',b04_allocate_open_item:'advance',
+  direct_purchases:'market',open_purchase_slip:'market',register_purchase_slip:'market',request_direct_purchase_approval:'market',b04_record_direct_purchase:'market'});
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
-  receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk']});
+  receive:['purchase_orders'],reverse:['stock_movements'],bills:['supplier_invoices'],bank:['bank_accounts'],pay:['supplier_payment_desk'],advance:['supplier_payment_desk'],
+  market:['direct_purchases']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
 export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],bills:['B19'],bank:['B41'],pay:['B41'],
-  advance:['B21']});
+  advance:['B21'],market:['B17','S07']});
 // Steps inside a page. They are never a task of their own in a list.
 export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
   'request_receipt_approval','request_stock_reversal','request_account_role_change','b04_resolve_invoice_match','request_bank_account','register_bank_account',
-  'supplier_payment_desk','open_bank_advice','register_bank_advice','request_supplier_payment_approval','request_advance_use_approval']);
+  'supplier_payment_desk','open_bank_advice','register_bank_advice','request_supplier_payment_approval','request_advance_use_approval',
+  'open_purchase_slip','register_purchase_slip','request_direct_purchase_approval','b04_record_direct_purchase']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence','b04_match_supplier_invoice','b04_resolve_invoice_match',
   'register_bank_account','b04_record_manual_bank_tender','b04_allocate_open_item']);

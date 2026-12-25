@@ -201,6 +201,7 @@ const WRITERS={
   'api.register_definition/7':['pol.registered_definition'],
   'api.register_method_definition/7':['pol.method_definition_command','pol.registered_definition'],
   'api.register_method_definition/8':['pol.registered_definition','pol.typed_definition_command'],
+  'api.record_direct_purchase/4':['pur.purchase_line','pur.purchase_order'],   // 137 K-138: goods bought without an order, the order and its receipt at once
   'api.record_receipt_evidence/4':['pur.purchase_order','pur.receipt_evidence','pur.receipt_line'],   // 136 E4: C-025, the goods of an approved order
   'pur.order_state_after_reversal/0':['pur.purchase_order'],              // 136 E4: only the state, after a receipt was reversed
   'api.release_commitment/4':['ops.committed_effect_slot','ops.effect_binding','tre.commitment_event'],
@@ -296,6 +297,7 @@ const ADOPT={
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
+  'api.record_direct_purchase/4':{via:'api._enforce_native_effect'},   // 137 K-138: always with an approval of its own
   'api.record_receipt_evidence/4':{via:'api._enforce_native_effect'},  // 136 E4: C-025; an approval of its own only above the order
   'api.authorize_purchase/4':{via:'api._enforce_native_effect'},    // 134 K-149 (2): C-024, the 056 effect approval
   'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester

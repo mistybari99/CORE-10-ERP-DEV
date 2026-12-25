@@ -404,6 +404,12 @@ test('UI-R10 an order and a receipt forward exactly their fields and lines; malf
   await passes('b04_record_receipt_evidence',{po_id:U,note_id:U,actual_at:'2026-12-24T10:00:00Z',receipt_lines:[got]},
     [{receipt_lines:[]},{receipt_lines:[{...got,condition:'LOST'}]},{receipt_lines:[{...got,qty_received:'-1'}]},{receipt_lines:[{...got,lot_code:'L'}]},{actual_at:'today'},{note_id:undefined},{evidence_ids:[U]}]);
 });
+test('UI-R12 a purchase slip and a purchase at the market forward exactly their fields; malformed ones never reach the database',async()=>{
+  const line={line_key:'1',item_id:U,uom_id:U,qty:'1.5',unit_price:'10.25',location_id:U};
+  await passes('open_purchase_slip',{supplier_id:U,slip_no:'M-1',total:'15.375',expires_at:'2026-12-24T10:00:00Z'},[{total:15},{slip_no:''},{supplier_id:'x'},{po_id:U}]);
+  await passes('b04_record_direct_purchase',{supplier_id:U,slip_id:U,bought_at:'2026-12-24T10:00:00Z',lines:[line]},
+    [{lines:[]},{lines:[line,line]},{lines:[{...line,location_id:undefined}]},{lines:[{...line,qty:'0'}]},{bought_at:'today'},{slip_id:undefined},{total:'15.375'}]);
+});
 test('UI-R11 a bill, a payment and the use of an advance forward exactly their fields; malformed ones never reach the database',async()=>{
   const part={receipt_line_id:U,quantity:'4',uom_id:U},line={po_line_id:U,qty:'4',unit_price:'5.5',tax_amount:'0',receipt_allocations:[part]};
   await passes('b04_match_supplier_invoice',{po_id:U,supplier_id:U,invoice_number:'INV-1',invoice_date:'2026-12-24',currency:'XTS',receipt_ids:[U],invoice_lines:[line]},

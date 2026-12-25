@@ -38,7 +38,8 @@ START=r"""async ([catalog,lang])=>{
     5:['ReverseStockMovement',null,null,{movement_id:MOVE,reason:'Counted twice',evidence_id:NOTE}],
     6:['RecordManualBankTender','700.5','BDT',{bank_account_id:BANK,external_ref:'1.50',amount:'700.5',currency:'BDT',actual_at:at,party_id:SUP,direction:'OUTFLOW',evidence_id:NOTE,allocations:[{open_item_id:BILL1,amount:'510'},{open_item_id:BILL2,amount:'90'}]}],
     7:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'100.25',currency:'BDT'}],
-    8:['RegisterBankAccount',null,null,{entity_id:E,account_alias:'main-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:ACC}]};
+    8:['RegisterBankAccount',null,null,{entity_id:E,account_alias:'main-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:ACC}],
+    9:['RecordDirectPurchase','1025.5','BDT',{supplier_id:SUP,evidence_id:NOTE,bought_at:at,lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'20',unit_price:'50',location_id:PLACE},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'51',location_id:PLACE}]}]};
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -124,6 +125,12 @@ with sync_playwright() as engine:
         show(8)
         for text in ('main-bank',d('0001'),'BDT',d('1310'),w('ap.desk.bankLast')): expect(paper).to_contain_text(text)
         expect(paper.locator('[role=note]')).to_have_count(0)
+        # Bought at the market, without an order: from whom, when, what for how much, and where it was put.
+        show(9)
+        for text in ('Synthetic mill',w('ap.desk.boughtAt'),'T'+d('20')+' flour',w('ap.desk.bought')+' '+d('20'),d('1,000'),'Sugar',d('25.5'),d('1,025.5'),'SHELF',w('ap.desk.papers')): expect(paper).to_contain_text(text)
+        assert w('ap.desk.ordered')+' '+d('20') not in paper.inner_text(),'nothing was ordered'
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('market')
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')

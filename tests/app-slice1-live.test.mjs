@@ -291,6 +291,54 @@ def journey(browser,info,server):
     for text in ('১৩৯.৭৫','০.২৫'): expect(rows(page).filter(has_text=text).first).to_be_visible()
     shot(page,'payables')
     page.close()
+
+    # B17: goods bought at the market without an order. The slip at the shop, the goods, one page closed in between, two approvals, and the stock.
+    if info['market']:
+        page=person('buyer')
+        page.goto(origin+'/#/b/'+business+'/buying/B17/f/direct_purchases')
+        tap(page,'ap.desk.newSlip')
+        page.locator('#supplier').select_option(info['supplier'])
+        page.locator('#slipNo').fill('M-17')
+        page.locator('#slipTotal').fill('১০২৫.৫')
+        tap(page,'ap.desk.saveSlip')
+        page.locator('#line-0-item').select_option(info['item'])
+        page.locator('#line-0-qty').fill('২০')
+        page.locator('#line-0-price').fill('51.275')
+        shot(page,'market-goods')
+        tap(page,'ap.desk.ask')
+        says(page,w('ap.desk.waitingWhy'))
+        page.close()
+        desk=person('rev1')
+        desk.goto(origin+'/#/o/approvals/O06')
+        desk.locator('.ap-review a[href*="/review_subject/"]').first.click()
+        paper=desk.locator('.ap-subject')
+        for text in ('Synthetic mill','Oil_৫L','২০','৫১.২৭৫','১,০২৫.৫','SHELF-১',w('ap.desk.boughtAt')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        shot(desk,'market-subject')
+        desk.close()
+        assert tell('approve RecordDirectPurchase')=='approved'
+        page=person('buyer')
+        page.goto(origin+'/#/b/'+business+'/buying/B17/f/direct_purchases')
+        page.locator('.ap-desk-asked button.ap-order').click()
+        says(page,w('ap.desk.approved'))
+        # Who buys but may not receive goods at that shop is told what is missing. With it, the same approval finishes the purchase.
+        tap(page,'ap.desk.savePurchase')
+        says(page,w('ap.desk.marketWho'))
+        assert tell('grant receive')=='granted'
+        with page.expect_response(origin+'/api/v1/workspace/b04_record_direct_purchase') as saved:
+            tap(page,'ap.desk.savePurchase')
+        assert saved.value.status==200,saved.value.text()
+        says(page,w('ap.desk.purchaseSaved'))
+        page.goto(origin+'/#/b/'+business+'/buying/B17/f/purchase_orders')
+        expect(page.locator('.ap-order').filter(has_text=w('ap.read.direct_purchases'))).to_contain_text('১,০২৫.৫')
+        shot(page,'market-order')
+        page.close()
+        page=person('shop')
+        page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07')
+        says(page,'M-১৭')
+        page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07/f/direct_purchases')
+        says(page,w('ap.desk.noSlip'))
+        page.close()
     assert not errors,errors
 
 with tempfile.TemporaryDirectory(prefix='core10-slice1-') as tmp:
@@ -327,8 +375,8 @@ async function serve(socketDir,database) {
   try {
     const {A}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
-    const fixture=await moneyFixtures(H,A);
-    await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem']);
+    const fixture=await moneyFixtures(H,A),market=!!CONSOLE_OPS.b04_record_direct_purchase;
+    await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem',...(market?['RecordDirectPurchase']:[])]);
     for (const action of ['ReverseStockMovement','SetAccountRole','RegisterBankAccount'])
       await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),now=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -375,6 +423,10 @@ async function serve(socketDir,database) {
     for (const action of ['AuthorizePurchase','RegisterItem','RegisterParty']) await A.grant('buyer',action);
     for (const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence','SwitchContext']) await grantAt('shop',action,siteScope);
     await A.grant('head','ReverseStockMovement');
+    if (market) {
+      await A.grant('buyer','RecordDirectPurchase');
+      for (const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','SwitchContext']) await grantAt('buyer',action,siteScope);
+    }
     await A.grant('accountant','SetAccountRole');      // asking for a change is a request at the root; the change itself is at the entity
     await grantAt('clerk','MatchSupplierInvoice',leaf);
     await grantAt('head','ResolveInvoiceMatch',leaf);
@@ -415,8 +467,9 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['maker','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
     for await (const message of createInterface({input:process.stdin})) {
+      if (message==='grant receive') { await grantAt('buyer','RecordReceiptEvidence',siteScope); console.log(JSON.stringify('granted')); continue; }
       const action=message.replace('approve ','');
       for (const who of ['rev1','rev2']) {
         const {body}=await call(who,'reviews',{}),r=body.rows.find(x=>x.action_key===action);
