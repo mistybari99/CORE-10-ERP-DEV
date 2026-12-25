@@ -1,11 +1,11 @@
 // B04 card W4 (#180, lane L2, C10-PURCHASE): a supplier paid in cash out of a drawer, receipt key b04_pcp_postgres.
-// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (144 this writer).
-// Under test (migration 144, private, definer-only): api._cash_payment_request and api._post_supplier_cash_payment (control's rulings K-145 (4),
-// (5) and K-146 (3), (5)), together with the helpers of 137 and the drawers of 143 that they use.
+// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (151 this writer).
+// Under test (migration 151, private, definer-only): api._cash_payment_request and api._post_supplier_cash_payment (control's rulings K-145 (4),
+// (5) and K-146 (3), (5)), together with the helpers of 137 and the drawers of 150 that they use.
 //
 // Evidence (observed.evidence on every case):
 //   SHIPPED_SCHEMA    the database exactly as the migrations leave it.
-//   SYNTHETIC         the same database, armed as a synthetic one. Drawers, payments and journals are written by the real 143, 144 and 113
+//   SYNTHETIC         the same database, armed as a synthetic one. Drawers, payments and journals are written by the real 150, 151 and 113
 //                     code. The BILLS are fixtures: a real journal of the 113 engine, and its payable open item put in by the definer
 //                     through the invoice writer's own flag (the whole chain order, receipt, invoice, payment is the suite of 137). The public
 //                     commands stay HELD, so nothing here is an acceptance of a cash payment (acceptance:false).
@@ -41,7 +41,7 @@ const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw RO
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const why=async f=>{try{return {out:'OK',value:await f()};}catch(e){return {out:e?.code?`${e.code}:${e.message}`:String(e?.message??e),detail:e?.detail??null};}};
-const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: drawers, payments and journals by the real 143, 144 and 113 code; bills, people, sites and accounts are fixtures (acceptance:false)';
+const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: drawers, payments and journals by the real 150, 151 and 113 code; bills, people, sites and accounts are fixtures (acceptance:false)';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk','setter'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({pa:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.pa.policyVersionId;

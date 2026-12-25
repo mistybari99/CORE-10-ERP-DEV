@@ -1,6 +1,6 @@
 // B04 card W4 (#180, lane L2, C10-PURCHASE): the private cash shift engine, receipt key b04_pcs_postgres.
-// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (143 this engine).
-// Under test (migration 143, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
+// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (150 this engine).
+// Under test (migration 150, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
 // api._record_cash_handover, api._post_cash_count_difference, api._cash_shift_position and api._cash_day (control's ruling K-146).
 //
 // Evidence (observed.evidence on every case):
@@ -43,7 +43,7 @@ const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw RO
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const why=async f=>{try{return {out:'OK',value:await f()};}catch(e){return {out:e?.code?`${e.code}:${e.message}`:String(e?.message??e),detail:e?.detail??null};}};
-const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 143 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
+const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 150 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk','setter'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({pa:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.pa.policyVersionId;
@@ -517,7 +517,7 @@ notRun('PCS-15','the public cash commands stay HELD: this card builds the privat
   'the evidence pair CASH_COUNT_SHEET on C/299 (K-146 (2), synthetic DEV only, its own small migration on top of the engine lane\'s evidence functions); here an artifact only has to exist',
   'the account role CASH_OVER_SHORT (fin.account_role_assignment, lane L1) and a role for the cash account itself (a ruling is for control); here the caller names both accounts',
   'the setting for a difference above which an opening or a close is HELD (it ships empty); here the caller passes its value',
-  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 144 with its own suite (pcp)',
+  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 151 with its own suite (pcp)',
   'cash that leaves its site, cash outside a drawer (a safe, a courier), several evidence documents, ResolveDiversion (C-056)',
   'a posting for an opening that differs from the last close: the difference is stored and released by a second person, but no journal moves it yet (for control)',
 ]);

@@ -25,9 +25,9 @@ BEGIN
     IF to_regprocedure('ops.stock_sheet_schema()') IS NOT NULL THEN
         RAISE EXCEPTION 'the stock sheet pair already exists' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.open_evidence_intent(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM 'a5f9d1d33c669ac35db8b7490f0e85a032946977f96ee5845cb33b53cc713ddd'
+        IS DISTINCT FROM '5b3aaa821753e28bbf9c6c27806973f741ff898d152ab21cdf573d1101437051'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.register_evidence_artifact(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM 'd660cbdca15bb0d21994192b63674d3c1e21a6bfd78874e0afa6a8ba7fff2979'
+        IS DISTINCT FROM '12dd9ed99c273a2e595d2e354015349da38d85bc7fdc8cbb25d6f43dd4f20efd'
     THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the reviewed body of the bank payment advice (140)' USING ERRCODE='55000'; END IF;
 END $check$;
 

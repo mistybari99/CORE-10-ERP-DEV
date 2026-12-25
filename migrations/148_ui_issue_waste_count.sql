@@ -18,7 +18,7 @@ DO $check$ BEGIN
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
         IS DISTINCT FROM 'd8a38f1d60a115194e4d52b87f34722215872f518bedf0f6eca9e74d68fd5e82'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)'::regprocedure)
-        IS DISTINCT FROM 'e95a5492097a0f40cdb55f0fd025b31e2d08145fae77ce565a5286f32ccbc275' THEN
+        IS DISTINCT FROM '8a0ca0df01454560d10147d4677c8402420fd038cddd99fa457fac7add09c229' THEN
         RAISE EXCEPTION 'the base differs from the reviewed 144 body of api.ui_b04_effect_basis or the 134 body of api.ui_stock_documents' USING ERRCODE='55000'; END IF;
 END $check$;
 
