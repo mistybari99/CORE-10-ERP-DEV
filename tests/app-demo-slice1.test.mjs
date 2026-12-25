@@ -9,7 +9,7 @@
 // after the order and the receipt: while the console has no `supplier_invoices`, their commands must be refused and write nothing, and the result
 // says HELD for each. The switch goes when they are in canonical.
 // The valuation method definition is not in the seed (K-159 (1)): the test first proves that without it the opening is HELD, then registers it by the
-// native route with real reviews by other members (ui/tests/lib-ui-money.mjs registerMethod says which part has no console op yet).
+// native route with real reviews by other members (ui/tests/lib-ui-money.mjs registerMethod: every step is a console operation).
 // The platform root, the release record and the two platform grants come from the demo members file in the same batch (E-135).
 // FIXTURE setup, not product: the approval policies' first genesis route, the work class of OpenEvidenceIntent
 // (K-177: Protected DEV has no resource mode, so it holds that first step of every paper; no resource mode is set up here), and the paper of
@@ -76,6 +76,7 @@ async function exercise(host) {
     const flour=items['ডেমো ময়দা'.normalize('NFC')],sugar=items['ডেমো চিনি'.normalize('NFC')],egg=items['ডেমো ডিম'.normalize('NFC')];
 
     // the Owner adds the people and gives each the grant for his own work, through the route
+    // registrar and checker are members already, without any right: the demo members option made them (K-178)
     for(const who of members)await done('owner','add_member',{principal_id:P[who]});
     const grant=(who,action_key,place_id)=>done('owner',place_id?'grant_authority_below_root':'grant_authority',{subject_id:P[who],action_key,...(place_id?{place_id}:{}),
       valid_from:now(-25),valid_to:now(7200000),effect:'ALLOW',delegable:false});
@@ -121,7 +122,7 @@ async function exercise(host) {
     await quiet(async()=>assert.notEqual((await send('approver','request_opening_approval',{batch_id:early.batch_id,valid_until:until()})).status,200));
     result.opening_without_method='HELD';
     // the method, by the native route: 'opener' asks, 'rev1' reviews, 'opener' registers what was approved
-    const method=await registerMethod(H,{T,R,who:'opener',registrar:'registrar',checker:'checker',done,send,review});
+    const method=await registerMethod(H,{T,R,who:'opener',registrar:'registrar',checker:'checker',done,send,read,review});
     assert.deepEqual(await admin`SELECT family_key,(approval_id IS NOT NULL) approved FROM pol.registered_definition WHERE id=${method.definition_id}`.then(r=>r.map(x=>({...x}))),[{family_key:'method_version_ref',approved:true}]);
     assert.deepEqual([new Set(method.reviewers).size,method.reviewers.includes(method.requester)],[reviewers.length,false]);
     // the choice, not only the route (K-160 (2))
@@ -129,7 +130,6 @@ async function exercise(host) {
     const [chosen]=await admin`SELECT d.schema_version,convert_from(a.object_bytes,'UTF8')::jsonb->>'method' AS method,pol.stock_valuation_method(${T}::uuid,now()) in_force FROM pol.registered_definition d
       JOIN ops.evidence_artifact a ON a.id=d.definition_artifact_id WHERE d.id=${method.definition_id}`;
     assert.deepEqual({...chosen},{schema_version:VALUATION.schema,method:VALUATION.method,in_force:[method.definition_id]});
-    for(const op of ['request_method_definition','register_method_definition'])assert.equal(CONSOLE_OPS[op],undefined,op+' is in the console now: walk it here instead of the database function');
     result.method='DONE';
     const batch_id=(await done('opener','stage_opening_r1',sheet(),leaf)).batch_id,plan=()=>read('approver','opening_plan',{batch_id});
     const ready=await plan();

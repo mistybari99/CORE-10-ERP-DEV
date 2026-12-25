@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "155289f14416602b99c6c65d9ac3498039058860836f1e0d900f8d1a832cadc7",
+ "source_sha256": "60a93444bdf55afed2d07281871ef24d2119f231b3572b8b4ca05a2a0324458c",
  "inputs": 226,
  "app_places_sha256": "25f01057072f11769056311a6c568ccfee725cfd7dbb48001bea9f305825260c",
  "viewports": [
@@ -2964,6 +2964,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-stock-rule.test.mjs"
    ],
    "screenshots": [],
@@ -3018,6 +3019,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-stock-rule.test.mjs"
    ],
    "screenshots": [],
@@ -3072,6 +3074,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-stock-rule.test.mjs"
    ],
    "screenshots": [],
@@ -3126,6 +3129,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-stock-rule.test.mjs"
    ],
    "screenshots": [],
@@ -3180,6 +3184,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-stock-rule.test.mjs"
    ],
    "screenshots": [],
@@ -3230,6 +3235,7 @@
     }
    ],
    "tests": [
+    "ui/tests/lib-ui-money.mjs",
     "tests/app-stock-rule.test.mjs"
    ],
    "screenshots": [],
