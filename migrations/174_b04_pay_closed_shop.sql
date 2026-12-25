@@ -5,7 +5,9 @@
 --   any more, so the difference could never reach the books. It is every opening count that differs from the same cashier's last one and every closing count that differs from what the
 --   drawer had to hold, whatever its size and whatever limit the business has chosen (173), until C-201 POST_DIFFERENCE has posted it with its second person. That works at a paused
 --   site too. A running drawer is named first (169). The rule stands in the same trigger, so it holds for every writer of a CLOSE.
---   Who closes while a posting is under way waits for it and sees it. A site that was closed before this migration keeps what it has.
+--   A PAUSED BUSINESS: nobody has a right at its shops, so nothing can be posted there either: 23514 site_cash_difference_business_paused (DETAIL the same number); resume the business,
+--   post, then close. A shop of it without a difference is closed as before.
+--   CloseSite waits for a posting under way (the authority barrier) and sees it. A direct writer of the row does not wait; it is refused. A site closed before 174 keeps what it has.
 -- (2) AN EXPENSE OF A CLOSED SHOP CAN BE TAKEN BACK by whoever has the right at the legal entity in whose books it stands. As long as the shop's scope runs, only the right at the shop
 --   counts, as before. All the rest of C-324 is unchanged: the second person and whose vote does not count, the reason, the open period, the linked opposite, dated now. The receipt and
 --   the audit row then name the legal entity's scope. A request that was carried out while the shop was open gets its stored answer also after the closing, for the same person with that right.
@@ -41,6 +43,8 @@ BEGIN
      WHERE s.tenant_id = NEW.tenant_id AND s.site_id = NEW.site_id AND (c->>'difference')::numeric <> 0 AND NOT (c->>'posted')::boolean;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     IF n > 0 THEN RAISE EXCEPTION 'site_cash_drawer_running' USING ERRCODE='23514', DETAIL=n::text; END IF;
+    IF d > 0 AND EXISTS (SELECT FROM org.site s JOIN org.business b ON b.tenant_id = s.tenant_id AND b.id = s.business_id WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.site_id AND b.state <> 'ACTIVE') THEN
+        RAISE EXCEPTION 'site_cash_difference_business_paused' USING ERRCODE='23514', DETAIL=d::text; END IF;
     IF d > 0 THEN RAISE EXCEPTION 'site_cash_difference_unposted' USING ERRCODE='23514', DETAIL=d::text; END IF;
     RETURN NEW;
 END $$;
@@ -66,9 +70,11 @@ BEGIN
     -- authority at the shop of the expense; an expense that does not exist is refused in the same words
     -- 174, K-185 (7): nobody has a right at a shop whose scope has ended; then it is the right at the legal entity in whose books the expense stands
     PERFORM api._aud_context(p_tenant);
-    SELECT r.id, coalesce(r.valid_to <= statement_timestamp(), false) AS ended, j.entity_id INTO shop FROM fin.expense_voucher x
+    PERFORM pol.authority_barrier_shared(p_tenant);                                -- first, so that a closing under way is seen
+    SELECT r.id, coalesce(r.valid_to <= statement_timestamp(), false) AS ended, x.site_id, j.entity_id INTO shop FROM fin.expense_voucher x
       JOIN iam.scope_registry r ON r.tenant_id = x.tenant_id AND r.scope_kind = 'SITE' AND r.site_id = x.site_id JOIN fin.journal j ON j.tenant_id = x.tenant_id AND j.id = x.journal_id
-     WHERE x.tenant_id = p_tenant AND x.id = (q->>'expense_voucher_id')::uuid;
+     WHERE x.tenant_id = p_tenant AND x.id = (q->>'expense_voucher_id')::uuid
+     ORDER BY (r.valid_to IS NULL OR r.valid_to > statement_timestamp()) DESC, r.valid_from DESC LIMIT 1;   -- a scope that runs comes before one that has ended
     scope := shop.id;
     IF shop.ended THEN scope := api._entity_scope(p_tenant, shop.entity_id); END IF;
     IF scope IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
@@ -79,7 +85,9 @@ BEGIN
     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id, c.action_key, c.idempotency_key) = (p_tenant, 'ReverseOperatingExpense', p_idempotency_key);
     IF FOUND THEN
         IF prior.actor_id <> w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
-        IF prior.payload_hash <> h OR prior.scope_id NOT IN (scope, shop.id) THEN   -- 174: done while the shop was open, asked again after it closed
+        IF prior.payload_hash <> h OR (prior.scope_id <> scope
+             -- 174: done while the shop was open, asked again after it closed
+             AND NOT EXISTS (SELECT FROM iam.scope_registry r WHERE r.tenant_id = p_tenant AND r.id = prior.scope_id AND r.scope_kind = 'SITE' AND r.site_id = shop.site_id)) THEN
             RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
         RETURN QUERY SELECT (prior.result_projection->>'expense_reversal_id')::uuid, prior.id,
             (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id = p_tenant AND a.occurrence_id = prior.occurrence_id AND a.action_key = 'ReverseOperatingExpense'), true;
