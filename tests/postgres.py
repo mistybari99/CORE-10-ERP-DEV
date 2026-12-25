@@ -685,6 +685,8 @@ def run_suite(socket_dir):
         # B05 cards (lane L2-sale, K-163; b05/design/contracts.json names each suite and its receipt key literally): the contract of the B04 loop.
         # Every suite runs on its own throwaway database migrated through the whole chain and every case must PASS; a card with a case that does
         # not run stays DESIGN. The case maps are pinned by tools/b02_gates.py. Each database is dropped once recorded.
+        # The fixtures of a sale (businesses, prices, drawers, sales) are shared; no suite of their own runs them, so a suite that runs here must.
+        assert "from './b05-sales-fixtures.mjs'" in (root/'tests/b05-counter-sale-postgres.mjs').read_text(), 'no suite runs tests/b05-sales-fixtures.mjs'
         b05_slices = {}
         for b05_key, b05_suite in (('b05_sales_settings_postgres', 'tests/b05-sales-settings-postgres.mjs'),
                                      ('b05_price_list_postgres', 'tests/b05-price-list-postgres.mjs'),
