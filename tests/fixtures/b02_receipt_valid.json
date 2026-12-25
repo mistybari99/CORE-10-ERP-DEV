@@ -10867,6 +10867,21 @@
    "PR-07": "PASS",
    "PR-08": "PASS",
    "PR-09": "PASS"
+  },
+  "b05_return_choices_postgres": "pass",
+  "b05_return_choices_cases": {
+   "RC-01": "PASS",
+   "RC-02": "PASS",
+   "RC-03": "PASS",
+   "RC-04": "PASS",
+   "RC-05": "PASS",
+   "RC-06": "PASS",
+   "RC-07": "PASS",
+   "RC-08": "PASS",
+   "RC-09": "PASS",
+   "RC-10": "PASS",
+   "RC-11": "PASS",
+   "RC-12": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

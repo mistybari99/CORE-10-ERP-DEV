@@ -696,7 +696,8 @@ def run_suite(socket_dir):
                                      ('b05_return_reads_postgres', 'tests/b05-return-reads-postgres.mjs'),
                                      ('b05_below_cost_postgres', 'tests/b05-below-cost-postgres.mjs'),
                                      ('b05_part_return_postgres', 'tests/b05-part-return-postgres.mjs'),
-                                     ('b05_part_return_reads_postgres', 'tests/b05-part-return-reads-postgres.mjs')):
+                                     ('b05_part_return_reads_postgres', 'tests/b05-part-return-reads-postgres.mjs'),
+                                     ('b05_return_choices_postgres', 'tests/b05-return-choices-postgres.mjs')):
             b05_db = b05_key[:-len('_postgres')]
             psql(f'CREATE DATABASE {b05_db}'); psql(migration, db=b05_db)
             b05_run = subprocess.run(['node', str(root/b05_suite), 'local', str(socket_dir), b05_db], capture_output=True, text=True, env=fixture_env)

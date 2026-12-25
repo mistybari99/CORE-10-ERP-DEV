@@ -4641,7 +4641,8 @@ B05_CASES = {"sales_settings": {"SS-01": "PASS", "SS-02": "PASS", "SS-03": "PASS
              "return_reads": {"RR-01": "PASS", "RR-02": "PASS", "RR-03": "PASS", "RR-04": "PASS", "RR-05": "PASS", "RR-06": "PASS", "RR-07": "PASS", "RR-08": "PASS", "RR-09": "PASS"},
              "below_cost": {"BC-01": "PASS", "BC-02": "PASS", "BC-03": "PASS", "BC-04": "PASS", "BC-05": "PASS", "BC-06": "PASS", "BC-07": "PASS", "BC-08": "PASS", "BC-09": "PASS", "BC-10": "PASS", "BC-11": "PASS"},
              "part_return": {"B5-8-INT-01": "PASS", "B5-8-INT-02": "PASS", "B5-8-INT-03": "PASS", "B5-8-INT-04": "PASS", "B5-8-INT-05": "PASS", "B5-8-INT-06": "PASS", "B5-8-INT-07": "PASS", "B5-8-INT-10": "PASS", "B5-8-INT-11": "PASS", "B5-8-INT-12": "PASS", "B5-8-INT-13": "PASS", "B5-8-INT-14": "PASS", "B5-8-INT-15": "PASS", "B5-8-INT-16": "PASS", "B5-8-INT-17": "PASS", "B5-8-INT-18": "PASS", "PB-01": "PASS", "PB-02": "PASS", "PB-03": "PASS", "PB-04": "PASS", "PB-05": "PASS", "PB-06": "PASS", "PB-07": "PASS", "PB-08": "PASS", "PB-09": "PASS", "PB-10": "PASS", "PB-11": "PASS", "PB-12": "PASS", "PB-13": "PASS", "PB-14": "PASS", "PB-15": "PASS", "PB-16": "PASS", "PB-17": "PASS", "PB-18": "PASS"},
-             "part_return_reads": {"PR-01": "PASS", "PR-02": "PASS", "PR-03": "PASS", "PR-04": "PASS", "PR-05": "PASS", "PR-06": "PASS", "PR-07": "PASS", "PR-08": "PASS", "PR-09": "PASS"}}
+             "part_return_reads": {"PR-01": "PASS", "PR-02": "PASS", "PR-03": "PASS", "PR-04": "PASS", "PR-05": "PASS", "PR-06": "PASS", "PR-07": "PASS", "PR-08": "PASS", "PR-09": "PASS"},
+             "return_choices": {"RC-01": "PASS", "RC-02": "PASS", "RC-03": "PASS", "RC-04": "PASS", "RC-05": "PASS", "RC-06": "PASS", "RC-07": "PASS", "RC-08": "PASS", "RC-09": "PASS", "RC-10": "PASS", "RC-11": "PASS", "RC-12": "PASS"}}
 
 
 def _b05_slices(entry, gate):
