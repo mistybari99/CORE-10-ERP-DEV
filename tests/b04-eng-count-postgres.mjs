@@ -326,7 +326,7 @@ await test('EK-09',async(o,ok)=>{
   await stockIn(I.dust,1000,'0.001');await sleep(20);const cd=await counted([O(await accOf(I.dust),'1000.001')]);x=await nw(async()=>withDetail(async()=>adjust('head',A,await allow(AQ(cd.v.result_id,cd.d),'100'))));o.worthless=x.out;ok(x.out.startsWith('55000:HELD: COUNT_SURPLUS_ZERO_VALUE'),'a millionth a kilo: a gram has no value to book, HELD');
   // everything gone
   const c6=await counted([O(C.yeast,0)]),v6=await adjust('head',A,await allow(AQ(c6.v.result_id,c6.d),'100'));o.zero=[await at(C.yeast),(await books(v6))[0].v];ok(o.zero[0]==='0','nothing found: the place is empty in the books');
-  const c7=await counted([O(C.paused,4)]);x=await nw(async()=>adjust('head',A,await allow(AQ(c7.v.result_id,c7.d),'100')));o.paused=x.out;ok(x.out==='55000:ITEM_PROFILE_SUSPENDED','an item set aside: its difference waits until it is taken up again');
+  const c7=await counted([O(C.paused,4)]);x=await nw(async()=>adjust('head',A,await allow(AQ(c7.v.result_id,c7.d),'100')));o.paused=[x.out,await at(C.paused)];ok(x.out==='OK'&&o.paused[1]==='4','an item set aside: its difference goes through (167, K-171 (2))');
   // the account of the day of the count
   const c8=await counted([O(C.sugar,47)]);await reRole(EA,'STOCK_COUNT_DIFFERENCE',ACC.DIFF2,1500);const v8=await adjust('head',A,await allow(AQ(c8.v.result_id,c8.d),'200')),c9=await counted([O(C.sugar,46)]),v9=await adjust('head',A,await allow(AQ(c9.v.result_id,c9.d),'100'));
   o.account=[(await books(v8))[0].jl.startsWith(`D:${ACC.DIFF}:`),(await books(v9))[0].jl.startsWith(`D:${ACC.DIFF2}:`)];ok(o.account.every(Boolean),'the account of the day of the count');
