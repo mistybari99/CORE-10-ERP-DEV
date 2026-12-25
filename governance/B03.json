@@ -20353,6 +20353,36 @@
         "required_by": "migrations/152_b04_pay_cash_commands.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), cards #178, #179 and #180, synthetic-only",
         "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 145 promotes MatchSupplierInvoice, 148 RecordManualBankTender, 149 AllocateOpenItem and 152 ManageCashShift and RecordCashHandover, so their five rows join. No case id changes."
+      },
+      {
+        "id": "SA-061",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "01ce47c226db4a3a37dc4f52ca941f37615f70fedab4f94b18464e8bcbcbe04b",
+        "sha256_after": "023ea783757d3bcc65f1d88b59634bebf4f117990a76d0e367213ba48936a25a",
+        "required_by": "migrations/160_b04_eng_count.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-152, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; the stock sheet, the waste and the count of 158 to 160 add 1, 7 and 1, so the pin moves 0/1464 -> 0/1473, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-062",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "b8dd1b915cfaf9c9fb3261d7188defdb723fd67f36c3edb3efd308784685bee0",
+        "sha256_after": "8e6c93d5860bfd17a3f00d48988d34e3cc226a4bc91657f39a99463cd27a5e61",
+        "required_by": "migrations/160_b04_eng_count.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), K-152, synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 159 promotes IssueStock and RecordDisposition, 160 promotes RecordCount and ApproveCountAdjustment, so their rows join the earlier ones. No case id changes."
+      },
+      {
+        "id": "SA-063",
+        "path": "tests/b03-s1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1b4e8feb6da942f99633684dd52c2efb9f72d52fc4558527e15a121181423884",
+        "sha256_after": "f7e4dec507089ecd1b6805f50f55ec6452fb369c08b2156aa670bbfbc985a72c",
+        "required_by": "migrations/163_b04_eng_evidence_intent_class.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-177 (1), synthetic-only",
+        "reason": "S1-00 and S1-13 pinned the OPTIONAL class of 058. 163 moves that one registry row to MANDATORY, so S1-00 now shows the command admitted in a deployment that measures nothing and S1-13 reads the new class. No case id changes."
       }
     ]
   },

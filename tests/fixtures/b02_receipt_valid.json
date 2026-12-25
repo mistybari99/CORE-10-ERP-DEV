@@ -1772,7 +1772,17 @@
    "150_b04_pay_cash_shift.sql",
    "151_b04_pay_cash_payment.sql",
    "152_b04_pay_cash_commands.sql",
-   "153_demo_bakery_seed.sql"
+   "153_demo_bakery_seed.sql",
+   "154_ui_owner_reads_requests.sql",
+   "155_ui_supplier_report.sql",
+   "156_ui_supplier_money.sql",
+   "157_ui_direct_purchase.sql",
+   "158_b04_eng_stock_sheet.sql",
+   "159_b04_eng_issue_and_waste.sql",
+   "160_b04_eng_count.sql",
+   "161_ui_issue_waste_count.sql",
+   "162_b04_demo_members.sql",
+   "163_b04_eng_evidence_intent_class.sql"
   ],
   "violations": [],
   "changed": {
@@ -2095,7 +2105,43 @@
     "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
-   "153_demo_bakery_seed.sql": []
+   "153_demo_bakery_seed.sql": [],
+   "154_ui_owner_reads_requests.sql": [
+    "api._ui_open_requests(p_subject text, p_tenant uuid, p_action text)",
+    "api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)"
+   ],
+   "155_ui_supplier_report.sql": [],
+   "156_ui_supplier_money.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "157_ui_direct_purchase.sql": [
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_purchase_orders(p_subject text, p_tenant uuid, p_scope uuid, p_po uuid, p_after uuid)"
+   ],
+   "158_b04_eng_stock_sheet.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "159_b04_eng_issue_and_waste.sql": [
+    "api._reversible_stock_sources()",
+    "api.issue_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "160_b04_eng_count.sql": [
+    "api.approve_count_adjustment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_count(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "161_ui_issue_waste_count.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "162_b04_demo_members.sql": [
+    "sas.trust_lineage_ref(p_row jsonb, p_column text)"
+   ],
+   "163_b04_eng_evidence_intent_class.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -4328,8 +4374,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 107,
-   "screens": 31,
+   "ops": 144,
+   "screens": 35,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -6056,7 +6102,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1464",
+   "fk_unvalidated_over_total": "0/1473",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10158,7 +10204,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1464",
+   "fk_unvalidated_over_total": "0/1473",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10959,6 +11005,74 @@
    "PCC-13": "PASS",
    "PCC-14": "NOT_RUN",
    "PCC-15": "PASS"
+  },
+  "b04_ei_postgres": "pass",
+  "b04_ei_not_run": {
+   "EI-18": [
+    "the card of each purpose (B05, C-206)",
+    "C-030 reservations",
+    "E7 lots, expiry and FEFO",
+    "the setting for a waste limit with the card that first needs it",
+    "the approved rounding rule and its account (K-141)",
+    "Operational Activation"
+   ]
+  },
+  "b04_ei_cases": {
+   "EI-01": "PASS",
+   "EI-02": "PASS",
+   "EI-03": "PASS",
+   "EI-04": "PASS",
+   "EI-05": "PASS",
+   "EI-06": "PASS",
+   "EI-07": "PASS",
+   "EI-08": "PASS",
+   "EI-09": "PASS",
+   "EI-10": "PASS",
+   "EI-11": "PASS",
+   "EI-12": "PASS",
+   "EI-13": "PASS",
+   "EI-14": "PASS",
+   "EI-15": "PASS",
+   "EI-16": "PASS",
+   "EI-17": "PASS",
+   "EI-18": "NOT_RUN"
+  },
+  "b04_ek_postgres": "pass",
+  "b04_ek_not_run": {
+   "EK-15": [
+    "the serial card",
+    "E7 lots, expiry and FEFO",
+    "the setting for a limit with the card that first needs it",
+    "K-141 rounding and revaluation",
+    "a read of the connect lane that shows accounts without quantities",
+    "Operational Activation"
+   ]
+  },
+  "b04_ek_cases": {
+   "EK-01": "PASS",
+   "EK-02": "PASS",
+   "EK-03": "PASS",
+   "EK-04": "PASS",
+   "EK-05": "PASS",
+   "EK-06": "PASS",
+   "EK-07": "PASS",
+   "EK-08": "PASS",
+   "EK-09": "PASS",
+   "EK-10": "PASS",
+   "EK-11": "PASS",
+   "EK-12": "PASS",
+   "EK-13": "PASS",
+   "EK-14": "PASS",
+   "EK-15": "NOT_RUN"
+  },
+  "b04_ew_postgres": "pass",
+  "b04_ew_not_run": {},
+  "b04_ew_cases": {
+   "EW-01": "PASS",
+   "EW-02": "PASS",
+   "EW-03": "PASS",
+   "EW-04": "PASS",
+   "EW-05": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
