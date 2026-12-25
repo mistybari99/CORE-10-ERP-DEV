@@ -721,14 +721,14 @@
    "produced_by": [
     "api._post_supplier_payment (W3 private payment writer, migration 144)",
     "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)",
-    "api.record_cash_tender (RecordCashTender, migration 169)",
-    "api.record_verified_refund (RecordVerifiedRefund, migration 172)"
+    "api.record_cash_tender (RecordCashTender, migration 171)",
+    "api.record_verified_refund (RecordVerifiedRefund, migration 174)"
    ],
    "extra": {
     "checks": {
      "facts_of_one_source": "the facts of a bank payment, of a cash payment, or of neither",
      "cash_other_approver": "the person who approved is not the person who paid",
-     "cash_positive": "money in a drawer is above zero, in or out (169; which way it goes is part of the facts)"
+     "cash_positive": "money in a drawer is above zero, in or out (171; which way it goes is part of the facts)"
     },
     "bad": {
      "facts_of_one_source": {
@@ -872,7 +872,7 @@
    "fn": "record_cash_tender",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "169",
+   "migration": "171",
    "produces": [
     "pay.tender"
    ]
@@ -881,7 +881,7 @@
    "fn": "record_verified_refund",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "172",
+   "migration": "174",
    "produces": [
     "pay.tender"
    ]

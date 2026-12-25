@@ -1614,7 +1614,7 @@
         ]
       },
       "com.sales_setting": {
-        "migration": "migrations/166_b05_com_sales_settings.sql",
+        "migration": "migrations/168_b05_com_sales_settings.sql",
         "line": 43,
         "purpose": "Append-only revisions of how a business sells: its walk-in customer and the options of a sale, each with a default",
         "master_basis": [
@@ -1633,7 +1633,7 @@
         ]
       },
       "com.sales_setting_site": {
-        "migration": "migrations/166_b05_com_sales_settings.sql",
+        "migration": "migrations/168_b05_com_sales_settings.sql",
         "line": 73,
         "purpose": "The shelf each site of a business sells from, as one part of a sales setting revision",
         "master_basis": [
@@ -1652,7 +1652,7 @@
         ]
       },
       "com.price_draft": {
-        "migration": "migrations/167_b05_com_price_list.sql",
+        "migration": "migrations/169_b05_com_price_list.sql",
         "line": 47,
         "purpose": "Append-only: a whole price list as prepared, with its digest, before anyone approves it",
         "master_basis": [
@@ -1671,7 +1671,7 @@
         ]
       },
       "com.price_line": {
-        "migration": "migrations/167_b05_com_price_list.sql",
+        "migration": "migrations/169_b05_com_price_list.sql",
         "line": 75,
         "purpose": "One price of one item in one unit, as a part of a prepared price list",
         "master_basis": [
@@ -1690,7 +1690,7 @@
         ]
       },
       "com.order_cancellation": {
-        "migration": "migrations/171_b05_com_sale_taken_back.sql",
+        "migration": "migrations/173_b05_com_sale_taken_back.sql",
         "line": 35,
         "purpose": "Append-only: one row per whole sale taken back, with the reason, who approved it and the links to the journal and the bill",
         "master_basis": [

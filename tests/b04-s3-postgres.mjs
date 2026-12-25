@@ -39,8 +39,8 @@ const TABLES=['fin.open_item','fin.open_item_allocation'];
 // 144 (card #179 W3): fin.open_item_allocation is produced by the private payment writers, which also write the supplier advance open items
 // (tests/b04-pay-supplier-payment-postgres.mjs, receipt key b04_psp_postgres).
 const WRITERS={'fin.open_item':['_post_supplier_invoice_match','_w3_advance_item','commit_order','record_cash_tender'],'fin.open_item_allocation':['_post_advance_use','_post_payment_effects','_reverse_supplier_payment_allocation','_use_customer_advance','record_cash_tender','record_verified_refund']};
-// B05 (168, 169, 172, 182): the counter sale, cash from a customer and cash given back are public commands that write their own open items and
-// allocations (tests/b05-*-postgres.mjs); 181: the private writer behind AllocateOpenItem for a customer's advance.
+// B05 (170, 171, 174, 184): the counter sale, cash from a customer and cash given back are public commands that write their own open items and
+// allocations (tests/b05-*-postgres.mjs); 183: the private writer behind AllocateOpenItem for a customer's advance.
 const COMMANDS={commit_order:'CommitOrder',record_cash_tender:'RecordCashTender',record_verified_refund:'RecordVerifiedRefund'};
 // 149: AllocateOpenItem is built; its private writer uses a supplier's advance for a bill (tests/b04-pay-bank-command-postgres.mjs, b04_pbc_postgres).
 const HELPERS=['_post_advance_use','_post_payment_effects','_use_customer_advance','_w3_advance_item'];

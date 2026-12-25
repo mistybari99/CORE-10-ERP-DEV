@@ -1,13 +1,13 @@
--- 170 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what the sales screens read.
+-- 172 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what the sales screens read.
 -- Sources: Center H-21.4 R4 (the day's sales, with C10-CONNECT), H-21.5, H-21.12 (Owner reads, 114), H-20.3; screens S12, B40, B31, B37, B46.
 -- Reads only: no command is opened, no table written, no function replaced.
 --   * api.ui_sales_counter: everything one counter needs before a sale: the price list in force, the walk-in customer, the limits of the business,
 --     its customers, the drawers open at this shop, the bills not paid here, and by name what is still missing (missing[]). It decides nothing:
---     CommitOrder (168) and RecordCashTender (169) check every point again.
+--     CommitOrder (170) and RecordCashTender (171) check every point again.
 --   * api.ui_sales_report: sales (one row per sale), customer_dues (what is still owed, bill by bill), customer_payments (one row per bill a payment
 --     paid) and daily_sales (one row per shop and day: sold, taken in, still owed, and what the goods cost).
 --   * api.ui_sale: one sale with its lines and payments, for the voucher.
---   * api.ui_sales_setup: the price lists and the sales settings of one business, with everything their two screens choose from (166, 167).
+--   * api.ui_sales_setup: the price lists and the sales settings of one business, with everything their two screens choose from (168, 169).
 --   * api.ui_cash_drawers: the drawers of one shop, for opening, counting and releasing one (152). A running drawer's cash is not told.
 -- The day of a sale is the day in its number, stored at the sale; the day of a payment is the business's own day of actual_at.
 -- received is the money taken in that day, whichever day's sale it pays; owed is what the day's own sales still lack now. So the days of a shop
@@ -20,7 +20,7 @@
 -- Renumbering: the file name only. Tests: tests/b05-sales-reads-postgres.mjs (receipt key b05_sales_reads_postgres).
 DO $check$ BEGIN
     IF to_regprocedure('api.commit_order(text,uuid,jsonb,text)') IS NULL OR to_regprocedure('api._cash_tender_request(jsonb)') IS NULL OR to_regprocedure('ops.cash_count_sheet_schema()') IS NULL THEN
-        RAISE EXCEPTION '170 requires 152, 168 and 169' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '172 requires 152, 170 and 171' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- the customers of a business, at most 500, by name; p_find: only names that hold this text. more says how many more there are, so a list that is cut

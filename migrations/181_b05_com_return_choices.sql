@@ -1,19 +1,19 @@
--- 179 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): two choices of a business about returns.
--- Sources: K-170 (3) and (5) as ruled on 2026-12-25 (paper and time limit are options, default not required and none), H-21.34, H-20.3. Requires 174 to 178.
---   * return_paper_required, default no. With yes, a sale is taken back (CancelOrder) or some of its goods come back (AcceptReturn) only with the slip of 178, for exactly
+-- 181 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): two choices of a business about returns.
+-- Sources: K-170 (3) and (5) as ruled on 2026-12-25 (paper and time limit are options, default not required and none), H-21.34, H-20.3. Requires 176 to 180.
+--   * return_paper_required, default no. With yes, a sale is taken back (CancelOrder) or some of its goods come back (AcceptReturn) only with the slip of 180, for exactly
 --     this return: 23514 return_paper_required. A slip that is given is read whatever the choice is: another return, another shop or another command is 23514
 --     return_slip_mismatch (DETAIL the first member that differs), a slip of a return that was made is 23505 return_slip_used. Other papers are kept by link as before.
 --   * return_days_limit, default none. A return is asked for at the latest that many days after the day of the sale, in days of the business; 0 is the day itself:
 --     23514 return_too_late, DETAIL the last day. The day somebody ASKED counts, not the day it was approved or done: a slow approval costs the customer nothing.
 --     The request is refused when it is made, and the database refuses the return itself, whoever writes it.
 --   * Both stand for the return of a sale that was made before the choice: what counts is the choice in force when the goods come back.
---   * the money (172, 176) asks for no paper of its own and has no limit: it follows a return that was allowed.
--- K-3: replaces api.set_sales_settings and api.ui_sales_setup (174), api._cancel_order_plan, api._accept_return_plan and api.ui_b04_effect_basis (175) and api.ui_sale (177), each by
---   body hash. api.sales_settings (174) gets two more result columns, so it is dropped and made again with the same owner and grant. Everything else in them is as it was.
--- Renumbering: the file name and the '179' in the messages. Tests: tests/b05-return-choices-postgres.mjs (receipt key b05_return_choices_postgres).
+--   * the money (174, 178) asks for no paper of its own and has no limit: it follows a return that was allowed.
+-- K-3: replaces api.set_sales_settings and api.ui_sales_setup (176), api._cancel_order_plan, api._accept_return_plan and api.ui_b04_effect_basis (177) and api.ui_sale (179), each by
+--   body hash. api.sales_settings (176) gets two more result columns, so it is dropped and made again with the same owner and grant. Everything else in them is as it was.
+-- Renumbering: the file name and the '181' in the messages. Tests: tests/b05-return-choices-postgres.mjs (receipt key b05_return_choices_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regprocedure('ops.sale_return_slip_schema()') IS NULL OR to_regclass('com.return_case') IS NULL THEN RAISE EXCEPTION '179 requires 174 to 178' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('ops.sale_return_slip_schema()') IS NULL OR to_regclass('com.return_case') IS NULL THEN RAISE EXCEPTION '181 requires 176 to 180' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.set_sales_settings(text,uuid,jsonb,text)', 'e65450769bf41a283a314ffb509a2a338132767662c0f4a98e19f35957bd9bfa'),
         ('api.sales_settings(text,uuid,uuid)', 'c79d35722f5ef1ad0d57ddb881110973682ec44cdfcbe2e9a87f7e23d87e3368'),
@@ -23,7 +23,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '3fe460b2c2b82c753e99957db546448efaa2af53d646653b0cddee70972a6c5d'),
         ('api.ui_sale(text,uuid,uuid,uuid)', '923c96b46fa346265e7de96b11acea989997ebf34fb595ad1a28742550b48a8d')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '179 base differs from the reviewed body of 174, 175 or 177: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '181 base differs from the reviewed body of 176, 177 or 179: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -79,7 +79,7 @@ REVOKE ALL ON FUNCTION com.check_return_in_time() FROM PUBLIC;
 CREATE TRIGGER check_return_in_time BEFORE INSERT ON com.order_cancellation FOR EACH ROW EXECUTE FUNCTION com.check_return_in_time();
 CREATE TRIGGER check_return_in_time BEFORE INSERT ON com.return_case FOR EACH ROW EXECUTE FUNCTION com.check_return_in_time();
 
--- ---------------------------------------------------------------- 4. SetSalesSettings (174) with the two choices, its read and the screen's
+-- ---------------------------------------------------------------- 4. SetSalesSettings (176) with the two choices, its read and the screen's
 CREATE OR REPLACE FUNCTION api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (setting_id uuid, revision bigint, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -287,7 +287,7 @@ BEGIN
     RETURN result;
 END $$;
 
--- ---------------------------------------------------------------- 5. what a return is (175), with its paper; what is approved, in time
+-- ---------------------------------------------------------------- 5. what a return is (177), with its paper; what is approved, in time
 CREATE OR REPLACE FUNCTION api._cancel_order_plan(p_tenant uuid, q jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE o com.customer_order; r jsonb := q - 'review_id'; amt text; mv jsonb;
@@ -467,7 +467,7 @@ BEGIN
     RETURN QUERY SELECT amt, cur, d, q;
 END $$;
 
--- ---------------------------------------------------------------- 6. one sale (177), with the rules of its business
+-- ---------------------------------------------------------------- 6. one sale (179), with the rules of its business
 CREATE OR REPLACE FUNCTION api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); place iam.scope_registry; o com.customer_order; me uuid; z com.order_cancellation; st com.sales_setting; owner_reads boolean; asked jsonb := '[]'; parts jsonb := '[]'; hands uuid[]; partly boolean; step record; result jsonb;
@@ -491,7 +491,7 @@ BEGIN
     SELECT x.* INTO st FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=o.business_id ORDER BY x.revision DESC LIMIT 1;
     partly := EXISTS (SELECT FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id);
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
-    -- does not count (171), and the page says so before anybody presses the button
+    -- does not count (173), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
         hands := ARRAY[o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
               || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
@@ -499,7 +499,7 @@ BEGIN
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k
           CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=k.request_id AND d.decision='APPROVE' AND d.reviewer_id = ANY (hands)) AS involved) v
-         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (175)
+         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (177)
         PERFORM api._aud_context(p_tenant);
         -- the same for a part. When another part came back in between, this one is another return than the one that was approved, and has to be asked again
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
@@ -511,7 +511,7 @@ BEGIN
         PERFORM api._aud_context(p_tenant);
     END IF;
     -- the next cash to give back for a part: the newest return that is still owed something, out of the payment that covers it with the fewest steps.
-    -- A return this person approved comes last: they may not give its money (176)
+    -- A return this person approved comes last: they may not give its money (178)
     SELECT r.id AS return_id, a.tender_id, t.actual_at, t.currency, least(r.owed, a.rest) AS amount INTO step
       FROM (SELECT x.id, x.returned_at, x.approver_id, com.return_owed_back(p_tenant, x.id) AS owed FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id) r
       JOIN (SELECT y.id, y.tender_id, y.amount - coalesce((SELECT sum(b.amount) FROM fin.open_item_allocation b WHERE b.tenant_id=p_tenant AND b.original_allocation_id=y.id), 0) AS rest

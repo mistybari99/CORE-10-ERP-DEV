@@ -1,4 +1,4 @@
-// A sale below what the goods cost (migration 174 PLACEHOLDER; K-163 (6), H-20.3, H-21.34), receipt key b05_below_cost_postgres.
+// A sale below what the goods cost (migration 176 PLACEHOLDER; K-163 (6), H-20.3, H-21.34), receipt key b05_below_cost_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Every cost is checked against the ledger, not against the read itself.
 //   BC-01  structure: the option and its default, the guard, the read for the application writer, the helpers private.
 //   BC-02  the option at no: the sale is made as before, and its line stands in the list with the loss the ledger has.

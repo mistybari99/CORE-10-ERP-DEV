@@ -1,6 +1,6 @@
-// AcceptReturn, some goods of a sale come back, and the customer's cash for them (migrations 175 and 176 PLACEHOLDER; Master C-043, C-262; H-20.3, H-21.2a, H-21.34),
-// receipt key b05_part_return_postgres. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Bills by CommitOrder (168),
-// money in by RecordCashTender (169), approvals by request_effect_approval and cast_review, the drawers by the private shift engine of 150.
+// AcceptReturn, some goods of a sale come back, and the customer's cash for them (migrations 177 and 178 PLACEHOLDER; Master C-043, C-262; H-20.3, H-21.2a, H-21.34),
+// receipt key b05_part_return_postgres. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Bills by CommitOrder (170),
+// money in by RecordCashTender (171), approvals by request_effect_approval and cast_review, the drawers by the private shift engine of 150.
 //   PB-01  structure: the command, K-1, K-5, the two tables, the second lines, what stays private.
 //   PB-02  some goods back to stock: movement, cost, income, discount and bill in one transaction; one receipt, one audit row; the result of C-043.
 //   PB-03  goods thrown away: no stock moves, their cost goes from the cost of goods to waste; without a waste account nothing is written.

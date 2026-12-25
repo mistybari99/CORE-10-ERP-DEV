@@ -1,30 +1,30 @@
--- 172 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordVerifiedRefund, a customer's cash goes back.
--- Sources: Master C-262 RecordVerifiedRefund; H-20.3, H-21.2 (a) (every site's cash is its own), H-21.34, K-130 (promotion). Requires 150 to 171. Choices are put to control
+-- 174 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordVerifiedRefund, a customer's cash goes back.
+-- Sources: Master C-262 RecordVerifiedRefund; H-20.3, H-21.2 (a) (every site's cash is its own), H-21.34, K-130 (promotion). Requires 150 to 173. Choices are put to control
 -- in K_Corrections.
 --
--- What it is: the cash a customer had paid for a sale that was taken back (171) leaves a drawer that is OPEN, in one transaction:
+-- What it is: the cash a customer had paid for a sale that was taken back (173) leaves a drawer that is OPEN, in one transaction:
 --   * one pay.tender (MANUAL_CASH, OUTFLOW) on the shift, which names the payment it gives back; one journal (debit the receivable account the bill stood on, credit
 --     the drawer's cash account); and one fin.open_item_allocation that reverses the payment's by link. The drawer's position (150) counts an OUTFLOW already.
 --   * one payment at a time, whole: refund_id is the cancellation, original_tender_id the money that came in. A bill paid in three parts is given back in three steps.
 --     The amount is told and must be what is owed back for that payment, so a slip of the finger moves nothing.
---   * who: allowed RecordVerifiedRefund at the site; by the setting cash_only_into_own_drawer (166) only the person who holds the drawer. No new approval: the one of the
+--   * who: allowed RecordVerifiedRefund at the site; by the setting cash_only_into_own_drawer (168) only the person who holds the drawer. No new approval: the one of the
 --     cancellation covers the money, and its approver is written on the tender. So that approver neither gives the money out nor holds the drawer.
 --   * the paper: C-262 asks for verified_evidence_id. Here it may be absent, because the cancellation is the paper. A paper counts once, as for all cash (151).
---   * when: as in 169: without actual_at the server's time, read once the drawer and the bill are locked.
+--   * when: as in 171: without actual_at the server's time, read once the drawer and the bill are locked.
 --   * added to C-262: cash_shift_id, the drawer. HELD: provider_message_id (no provider is connected), a drawer of another site (H-21.2a), a sale that stands (a refund
 --     without a return is a case of com.customer_remedy).
 -- pay.refund_case (T, 093) stays empty: it requires remedy_case_id, whose table is not built. The cancellation is the case.
--- Lock order: authority, key, com.sales_setting (shared), the custodian, the paper, the bill: the order of 169.
--- K-3: replaces api.record_verified_refund (093, HELD) and pay.check_customer_cash_reversal (169), both by body hash. Changes one constraint of pay.tender (169).
--- Renumbering: the file name and the three '172' at the end.
+-- Lock order: authority, key, com.sales_setting (shared), the custodian, the paper, the bill: the order of 171.
+-- K-3: replaces api.record_verified_refund (093, HELD) and pay.check_customer_cash_reversal (171), both by body hash. Changes one constraint of pay.tender (171).
+-- Renumbering: the file name and the three '174' at the end.
 -- Tests: tests/b05-cash-refund-postgres.mjs (receipt key b05_cash_refund_postgres).
 
 DO $check$ BEGIN
     IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('fin.open_item_taken_back(uuid,uuid)') IS NULL OR to_regprocedure('api._cash_shift_lowest(uuid,uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '172 requires 150 to 171' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '174 requires 150 to 173' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'api.record_verified_refund(text,uuid,jsonb,text)'::regprocedure) <> 'bb6014e90665f7c5bb0011622980afeadabaa7fc093ee904aa30f8049153363e'
        OR (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'pay.check_customer_cash_reversal()'::regprocedure) <> 'a16aa72e774feb9a16a231ee480bc8b51b9f92a71267df82fa0dd45122f7f134' THEN
-        RAISE EXCEPTION '172 base differs from the reviewed 093 / 169 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '174 base differs from the reviewed 093 / 171 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: money out of a drawer that names the payment it gives back
@@ -52,7 +52,7 @@ END $$;
 REVOKE ALL ON FUNCTION pay.check_cash_refund() FROM PUBLIC;
 CREATE TRIGGER tender_gives_back_a_payment BEFORE INSERT ON pay.tender FOR EACH ROW WHEN (NEW.refund_of_allocation_id IS NOT NULL) EXECUTE FUNCTION pay.check_cash_refund();
 
--- a customer's payment comes off a bill only with the cash that goes back in the same occurrence (169 refused it always)
+-- a customer's payment comes off a bill only with the cash that goes back in the same occurrence (171 refused it always)
 CREATE OR REPLACE FUNCTION pay.check_customer_cash_reversal() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
@@ -190,6 +190,6 @@ ALTER FUNCTION api._cash_refund_request(jsonb) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api.record_verified_refund(text, uuid, jsonb, text) TO c10_app_writer;
 
 -- ---------------------------------------------------------------- 4. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordVerifiedRefund', 'record_verified_refund', '075', '172');
+SELECT iam._promote_grantable_action('RecordVerifiedRefund', 'record_verified_refund', '075', '174');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordVerifiedRefund','MANDATORY','{record_verified_refund}','172','L2-sale C-262 RecordVerifiedRefund r1: synthetic-only cash back to a customer out of an open drawer, for a sale taken back, tender, journal and allocation in one transaction');
+    ('RecordVerifiedRefund','MANDATORY','{record_verified_refund}','174','L2-sale C-262 RecordVerifiedRefund r1: synthetic-only cash back to a customer out of an open drawer, for a sale taken back, tender, journal and allocation in one transaction');

@@ -1,4 +1,4 @@
-// B04 engine, E7 #175 lots, expiry dates and FEFO (migration 164 PROVISIONAL, K-153 (1)-(9)), receipt key b04_el_postgres. Center H-20.2, H-20.3, H-21.2 (a),
+// B04 engine, E7 #175 lots, expiry dates and FEFO (migration 166 PROVISIONAL, K-153 (1)-(9)), receipt key b04_el_postgres. Center H-20.2, H-20.3, H-21.2 (a),
 // H-21.5, K-137, K-152 (2). Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key el).
 //   EL-01  structure: private helpers, the lot table opened behind its guard, the constraints, no new right for the application.
 //   EL-02  the item profile: LOT and expiry_required; SERIAL held; no change of tracking once goods moved.
@@ -283,7 +283,7 @@ await test('EL-07',async(o,ok)=>{
     'the earliest date first, of one date the older delivery, no date last; every lot at the one average of the shop, whatever it cost itself; bulk goods as before');
   o.left=await held(I.milk);ok(o.left==='M-0:4 M-4:1','what is left on the shelf');
   const ls=o.lines=await lineOf(v),p=await proj(v);ok(ls.length===2&&ls[0].lots.map(z=>z.qty).join()==='4,10,1'&&ls[0].lots.map(z=>z.movement_id).join()===p.movement_ids.slice(0,3).join()&&ls[0].lots[0].lot_id===await lotOf(I.milk,'M-2')&&!('lots' in ls[1])&&!('lot_id' in ls[0]),'the stored line says which lots left, by which movement');
-  ok(p.total==='170'&&p.movement_ids.length===4&&p.journal_ids.length===4,'the stored result');
+  ok(p.total==='172'&&p.movement_ids.length===4&&p.journal_ids.length===4,'the stored result');
   const y=await nw(async()=>{const r=await issue('head',A,q,k);if(!r.replayed||r.result_id!==v.result_id)throw new Error('not the same');});o.again=y.out;ok(y.out==='OK'&&effect(y.changed)===NONE,'again with its key: the stored answer, no second choice of lots');
   const v2=await use([L(I.milk,2),L(I.milk,3)]);o.twice=await parts(v2);ok(o.twice==='M-4:1 M-0:1 M-0:3'&&await held(I.milk)==='','two lines of one item: the second goes on where the first stopped');
   await refused(ok,o,{nothing:[()=>use([L(I.milk,1)]),'23514:stock_negative_not_allowed'],never:[()=>use([L(I.honey,1)]),'23514:stock_negative_not_allowed']});

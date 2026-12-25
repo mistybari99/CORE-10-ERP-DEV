@@ -1,40 +1,40 @@
--- 181 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): a customer's advance is taken and used.
+-- 183 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): a customer's advance is taken and used.
 -- Sources: Master C-260 RecordCashTender and C-202 AllocateOpenItem ("FIN allocation, not new cash recognition"), C10-DETAIL-SALES-001; H-20.3, H-21.2 (a), H-21.34.
--- Requires 144, 149, 169 to 180. Choices are put to control in K_Corrections.
+-- Requires 144, 149, 171 to 182. Choices are put to control in K_Corrections.
 --
 -- Taking it (RecordCashTender, one member more): advance_amount is what is left of the cash after every bill it pays.
 --   * It is told and exact: amount less what the bills take, else 23514 cash_tender_advance_mismatch (DETAIL what is owed). So a wrong key never makes an advance: without
---     the member, more than is owed stays CUSTOMER_ADVANCE_HELD as in 169.
+--     the member, more than is owed stays CUSTOMER_ADVANCE_HELD as in 171.
 --   * Only a customer with a name can have one (23514 cash_tender_advance_without_name, cash_tender_sale_not_named, cash_tender_not_a_customer), and only one who owes this shop
 --     nothing more (23514 cash_tender_bills_owed, DETAIL what the other sales owe): old bills are paid first, by the route without a sale.
 --   * Cash that is an advance as a whole may come without a paper, like cash for a sale: the advance itself names customer, drawer, person and moment.
 --   * A journal 'pay.customer_advance' (debit the drawer's cash, credit the account of CUSTOMER_ADVANCE at the drawer's shop) and a fin.open_item on its credit line.
---   * 55000 CUSTOMER_ADVANCE_OFF by the choice of 180; without the account the hold of the role engine, ACCOUNT_ROLE_UNASSIGNED.
+--   * 55000 CUSTOMER_ADVANCE_OFF by the choice of 182; without the account the hold of the role engine, ACCOUNT_ROLE_UNASSIGNED.
 -- Using it (AllocateOpenItem on a customer's bill): open_item_id is the bill of a sale, tender_id the cash that brought the advance.
 --   * No money moves: debit the advance, credit the receivable, two allocations of the same cash. The drawer is not touched and no day's cash changes.
 --   * Authority at the shop of the sale. The same customer, business, shop and currency. The amount is told and exact: what is left of the advance, or what the sale still owes if
---     that is less; so one cash pays one bill once, and a refund (172, 176) always finds its payment.
+--     that is less; so one cash pays one bill once, and a refund (174, 178) always finds its payment.
 --   * No second person: nothing leaves the business, and the customer owes exactly as much less as the business does. A supplier's bill keeps the rules of 149.
 --   * A sale paid like this that is taken back gives its money back like any other payment.
 -- The second line behind every writer: fin.check_customer_advance (an advance is exactly the rest of one cash of that customer) and pay.check_w3_allocation_tender (whose
 --   advance pays what, and that both sides are in the ledger).
--- Lock order as in 169: authority, key, setting, custodian, voucher, the open items in id order.
--- K-3: replaces api.record_cash_tender, api._cash_tender_request and pay.check_w3_allocation_tender (169) and api.allocate_open_item (149), each by body hash.
--- Renumbering: the file name and the '181' in the messages. Tests: tests/b05-customer-advance-postgres.mjs (receipt key b05_customer_advance_postgres).
+-- Lock order as in 171: authority, key, setting, custodian, voucher, the open items in id order.
+-- K-3: replaces api.record_cash_tender, api._cash_tender_request and pay.check_w3_allocation_tender (171) and api.allocate_open_item (149), each by body hash.
+-- Renumbering: the file name and the '183' in the messages. Tests: tests/b05-customer-advance-postgres.mjs (receipt key b05_customer_advance_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = 'com.sales_setting'::regclass AND a.attname = 'customer_advance_allowed') THEN RAISE EXCEPTION '181 requires 180' USING ERRCODE='55000'; END IF;
+    IF NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = 'com.sales_setting'::regclass AND a.attname = 'customer_advance_allowed') THEN RAISE EXCEPTION '183 requires 182' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.record_cash_tender(text,uuid,jsonb,text)', 'b4918e3af3371c9407a2d780496dbdfc0647ec64486e91adff474de08774b687'),
         ('api._cash_tender_request(jsonb)', '5bc0010a4dda08964d7e71ab7f2baff32dfffa5d33ec73183f741dd4a4c69b57'),
         ('pay.check_w3_allocation_tender()', 'd734b6158880a555076ea711985c1d0ec3c680c51548d046e55e050947451e9a'),
         ('api.allocate_open_item(text,uuid,jsonb,text)', '5004c179a893a07caf06ea0df6428be30f49723e51a96baac9a9b6e832f3596d')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '181 base differs from the reviewed body of 149 or 169: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '183 base differs from the reviewed body of 149 or 171: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
--- ---------------------------------------------------------------- 1. storage: cash that goes out may name the advance it gives back (its writer is 182)
+-- ---------------------------------------------------------------- 1. storage: cash that goes out may name the advance it gives back (its writer is 184)
 ALTER TABLE pay.tender ADD COLUMN refund_of_advance_id uuid,
     ADD CONSTRAINT tender_refund_of_advance_id_fkey FOREIGN KEY (tenant_id, refund_of_advance_id) REFERENCES fin.open_item(tenant_id, id) ON DELETE RESTRICT,
     DROP CONSTRAINT tender_facts_of_one_source,
@@ -69,12 +69,12 @@ BEGIN
     IF EXISTS (SELECT FROM new_rows n JOIN fin.open_item_allocation a ON a.tenant_id = n.tenant_id AND a.id = n.original_allocation_id WHERE a.tender_id <> n.tender_id) THEN
         RAISE EXCEPTION 'open_item_allocation_reversal_other_tender' USING ERRCODE='23514'; END IF;
     IF EXISTS (SELECT FROM new_rows n JOIN fin.open_item_allocation a ON a.tenant_id = n.tenant_id AND a.id = n.original_allocation_id JOIN pay.tender t ON t.tenant_id = a.tenant_id AND t.id = a.tender_id
-                WHERE a.occurrence_id <> t.occurrence_id AND t.direction IS DISTINCT FROM 'INFLOW') THEN          -- a customer's: only with the cash that goes back (172)
+                WHERE a.occurrence_id <> t.occurrence_id AND t.direction IS DISTINCT FROM 'INFLOW') THEN          -- a customer's: only with the cash that goes back (174)
         RAISE EXCEPTION 'HELD: ADVANCE_USE_REVERSAL_HELD: the use of an advance is not taken back in r1; re-entry ReverseTenderAllocation (C-263)' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM new_rows n JOIN pay.tender t ON t.tenant_id = n.tenant_id AND t.id = n.tender_id JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id
                 WHERE n.original_allocation_id IS NULL AND (i.party_id IS DISTINCT FROM t.party_id OR i.currency <> t.currency)) THEN
         RAISE EXCEPTION 'open_item_allocation_tender_mismatch' USING ERRCODE='23514'; END IF;
-    -- an advance is only used by allocations of the tender it came from; a customer's bill is a debit too, and money coming in pays it (169)
+    -- an advance is only used by allocations of the tender it came from; a customer's bill is a debit too, and money coming in pays it (171)
     IF EXISTS (SELECT FROM new_rows n JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id JOIN fin.journal_line l ON l.tenant_id = i.tenant_id AND l.id = i.journal_line_id
                  JOIN fin.journal j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
                 WHERE n.original_allocation_id IS NULL AND l.debit_base > 0
@@ -82,7 +82,7 @@ BEGIN
                   AND NOT EXISTS (SELECT FROM pay.tender t WHERE t.tenant_id = n.tenant_id AND t.id = n.tender_id AND t.occurrence_id = j.occurrence_id)
                   AND NOT EXISTS (SELECT FROM fin.open_item_allocation r WHERE r.tenant_id = n.tenant_id AND r.tender_id = n.tender_id AND r.occurrence_id = j.occurrence_id AND r.original_allocation_id IS NOT NULL)) THEN
         RAISE EXCEPTION 'open_item_allocation_advance_of_another_tender' USING ERRCODE='23514'; END IF;
-    -- a customer's advance (180) pays only by the cash that brought it, and goes back only with a tender that names it; the same cash pays one bill once
+    -- a customer's advance (182) pays only by the cash that brought it, and goes back only with a tender that names it; the same cash pays one bill once
     IF EXISTS (SELECT FROM new_rows n JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id JOIN fin.journal_line l ON l.tenant_id = i.tenant_id AND l.id = i.journal_line_id
                  JOIN fin.journal j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id JOIN pay.tender t ON t.tenant_id = n.tenant_id AND t.id = n.tender_id
                 WHERE n.original_allocation_id IS NULL AND l.credit_base > 0
@@ -113,7 +113,7 @@ BEGIN
     -- what a bill gets from an advance is in the ledger too: the journal of the same occurrence and slot takes this amount off the bill's own account
     IF EXISTS (SELECT FROM new_rows n JOIN pay.tender t ON t.tenant_id = n.tenant_id AND t.id = n.tender_id JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id
                  JOIN fin.journal_line l ON l.tenant_id = i.tenant_id AND l.id = i.journal_line_id
-                WHERE n.original_allocation_id IS NULL AND n.occurrence_id <> t.occurrence_id AND (l.credit_base > 0 OR t.direction IS NOT DISTINCT FROM 'INFLOW')     -- a customer's: both sides (180)
+                WHERE n.original_allocation_id IS NULL AND n.occurrence_id <> t.occurrence_id AND (l.credit_base > 0 OR t.direction IS NOT DISTINCT FROM 'INFLOW')     -- a customer's: both sides (182)
                   AND NOT EXISTS (SELECT FROM fin.journal j JOIN fin.journal_line d ON d.tenant_id = j.tenant_id AND d.journal_id = j.id
                                    WHERE j.tenant_id = n.tenant_id AND j.occurrence_id = n.occurrence_id AND j.effect_slot = CASE WHEN t.direction IS NOT DISTINCT FROM 'INFLOW' THEN replace(n.allocation_slot, 'pay.advance_used:', 'pay.advance_use:') ELSE n.allocation_slot END
                                      AND d.account_id = l.account_id AND d.site_id = l.site_id AND CASE WHEN l.credit_base > 0 THEN d.debit_base ELSE d.credit_base END = n.amount)) THEN
@@ -121,7 +121,7 @@ BEGIN
     RETURN NULL;
 END $$;
 
--- ---------------------------------------------------------------- 2. RecordCashTender (169) with what is left over
+-- ---------------------------------------------------------------- 2. RecordCashTender (171) with what is left over
 CREATE OR REPLACE FUNCTION api._cash_tender_request(p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; bad text;
@@ -131,7 +131,7 @@ BEGIN
         SELECT f.k INTO bad FROM (VALUES (1,'cash_shift_id','uuid',true),(2,'order_id','uuid',false),(3,'party_id','uuid',false),(4,'amount','amount',true),(5,'currency','currency',true),
                 (6,'actual_at','instant',false),(7,'evidence_id','uuid',false),(8,'advance_amount','amount',false)) f(n, k, kind, needed)
          WHERE (f.needed OR q ? f.k) AND api._w4_field_fault(q, f.k, f.kind) IS NOT NULL ORDER BY f.n LIMIT 1; END IF;
-    IF bad IS NULL AND scale(trim_scale((q->>'amount')::numeric)) > 2 THEN bad := 'amount'; END IF;              -- a bill has two decimals (168)
+    IF bad IS NULL AND scale(trim_scale((q->>'amount')::numeric)) > 2 THEN bad := 'amount'; END IF;              -- a bill has two decimals (170)
     IF bad IS NULL AND q ? 'advance_amount' AND (scale(trim_scale((q->>'advance_amount')::numeric)) > 2 OR (q->>'advance_amount')::numeric NOT BETWEEN 0.01 AND (q->>'amount')::numeric) THEN bad := 'advance_amount'; END IF;
     IF bad IS NULL AND NOT q ? 'order_id' THEN bad := CASE WHEN NOT q ? 'party_id' THEN 'order_id' WHEN NOT q ? 'evidence_id' AND (q->>'advance_amount')::numeric IS DISTINCT FROM (q->>'amount')::numeric THEN 'evidence_id' END; END IF;
     IF bad IS NOT NULL THEN RAISE EXCEPTION 'record_cash_tender_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
@@ -361,7 +361,7 @@ BEGIN
     h := api._payload_hash(jsonb_build_object('action', 'AllocateOpenItem', 'tenant_id', p_tenant, 'request', q));
     -- authority at the legal entity of the bill; an unknown bill is refused as authority (no existence oracle)
     PERFORM api._aud_context(p_tenant);
-    -- a customer's bill: the customer's own advance pays it, and the right is asked at the shop of the sale (180)
+    -- a customer's bill: the customer's own advance pays it, and the right is asked at the shop of the sale (182)
     SELECT x.id INTO sc FROM com.customer_order o JOIN iam.scope_registry x ON x.tenant_id = p_tenant AND x.site_id = o.site_id AND x.scope_kind = 'SITE' AND x.valid_to IS NULL
      WHERE o.tenant_id = p_tenant AND o.open_item_id = (q->>'open_item_id')::uuid;
     sale := FOUND;

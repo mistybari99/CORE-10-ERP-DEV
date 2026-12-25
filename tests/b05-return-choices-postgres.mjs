@@ -1,4 +1,4 @@
-// What a business asks for a return: the customer's slip and a time limit (migrations 178, 179 and 184 PLACEHOLDER; K-170 (3) and (5), K-181, H-21.34, H-20.3), receipt key b05_return_choices_postgres.
+// What a business asks for a return: the customer's slip and a time limit (migrations 180, 181 and 186 PLACEHOLDER; K-170 (3) and (5), K-181, H-21.34, H-20.3), receipt key b05_return_choices_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. The slip is opened and registered by C-301 and C-299, approvals by request_effect_approval
 // and cast_review. Time is moved by hand, inside this throwaway database only: the day a sale was made and the day somebody asked.
 //   RC-01  structure: the two choices and their defaults, the second line on both returns, the action of the slip, what stays private.

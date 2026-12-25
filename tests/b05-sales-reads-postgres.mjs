@@ -1,6 +1,6 @@
-// What the sales screens read (migration 170 PLACEHOLDER; Center H-21.4 R4, H-21.12, K-152 (6), K-155), receipt key b05_sales_reads_postgres.
-// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Sales and payments are made by CommitOrder (168) and
-// RecordCashTender (169), the drawers by the private shift engine of 150 (its public command is C10-PURCHASE's).
+// What the sales screens read (migration 172 PLACEHOLDER; Center H-21.4 R4, H-21.12, K-152 (6), K-155), receipt key b05_sales_reads_postgres.
+// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Sales and payments are made by CommitOrder (170) and
+// RecordCashTender (171), the drawers by the private shift engine of 150 (its public command is C10-PURCHASE's).
 //   SR-01  structure: four reads, definer-owned, for the application writer only; they change nothing.
 //   SR-02  the counter tells what a sale needs, and a sale made of exactly that is accepted.
 //   SR-03  the counter names what is missing, one by one, until nothing is.
@@ -63,7 +63,7 @@ await test('SR-02',async(o,ok)=>{
   await X.set({max_discount_percent:'10',customer_credit_allowed:true});
   const c=o.c=await quiet(ok,'the counter',()=>counter('kash',A,X.S.scope,X.B.id,X.S.id));
   ok(c.complete&&c.missing.length===0,'nothing is missing');ok(c.walk_in.id===X.walkIn&&c.customers.length===1&&c.customers[0].id===RAHIM,'the walk-in customer apart, the others by name');
-  ok(JSON.stringify(c.settings)===JSON.stringify({max_discount_percent:'10',customer_credit_allowed:true,cash_only_into_own_drawer:true,walk_in_unpaid_stops_next_sale:true})||Object.keys(c.settings).length===5&&c.settings.customer_advance_allowed===true,'the options (the fifth with 183)');
+  ok(JSON.stringify(c.settings)===JSON.stringify({max_discount_percent:'10',customer_credit_allowed:true,cash_only_into_own_drawer:true,walk_in_unpaid_stops_next_sale:true})||Object.keys(c.settings).length===5&&c.settings.customer_advance_allowed===true,'the options (the fifth with 185)');
   ok(c.settings.max_discount_percent==='10'&&c.settings.customer_credit_allowed===true&&c.settings.cash_only_into_own_drawer===true&&c.settings.walk_in_unpaid_stops_next_sale===true,'as they are set');
   ok(c.price_list.id===X.price&&c.price_list.lines.map(l=>[l.item_id,l.unit_price,l.unit,l.on_sale].join()).join('|')===[[cake,'10.5','PCS',true].join(),[bun,'3','PCS',true].join()].join('|'),'the list in force, line by line');
   const l=c.price_list.lines[0],d=c.drawers.find(x=>x.mine);

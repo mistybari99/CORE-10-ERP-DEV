@@ -77,13 +77,13 @@ export function salesFixtures(H,tag){
   const settings=command('set_sales_settings'),prepare=command('prepare_price_list'),approve=command('approve_price');
   const sell=command('commit_order'),tender=command('record_cash_tender'),cancel=command('cancel_order'),refund=command('record_verified_refund'),accept=command('accept_return'),useAdvance=command('allocate_open_item');
   // C-268 needs an approval of exactly this request: the server says what is asked (ui_b04_effect_basis), other people vote until it is approved
-  const askReturn=async(who,X,q)=>{const action=q.refund_id?'RecordVerifiedRefund':q.return_lines?'AcceptReturn':'CancelOrder';   // the rest of an advance (182) is asked for in the same way
+  const askReturn=async(who,X,q)=>{const action=q.refund_id?'RecordVerifiedRefund':q.return_lines?'AcceptReturn':'CancelOrder';   // the rest of an advance (184) is asked for in the same way
     const b=await as(who,tx=>tx`SELECT * FROM api.ui_b04_effect_basis(${S(who)},${X.T}::uuid,${X.R}::uuid,${action},${tx.json(q)})`.then(one));
     return as(who,tx=>tx`SELECT * FROM api.request_effect_approval(${S(who)},${X.T}::uuid,${X.R}::uuid,${action},${b.amount},${b.currency},${b.effect_digest},${iso(864e5)}::timestamptz,NULL)`.then(one)).then(r=>r.request_id);};
   const vote=(who,X,id,d='APPROVE')=>as(who,tx=>tx`SELECT * FROM api.cast_review(${S(who)},${X.T}::uuid,${id}::uuid,${d},'synthetic independent review')`.then(one));
   const approveReturn=async(who,X,q,voters=['rev1','rev2'])=>{const id=await askReturn(who,X,q);for(const v of voters)if((await vote(v,X,id)).request_state==='APPROVED')break;return id;};
   const takeBack=async(who,X,q,voters)=>{await approveReturn(who,X,q,voters);return cancel(who,X,q);};
-  const takePart=async(who,X,q,voters)=>{await approveReturn(who,X,q,voters);return accept(who,X,q);};   // some of the goods (175), a whole sale above (171)
+  const takePart=async(who,X,q,voters)=>{await approveReturn(who,X,q,voters);return accept(who,X,q);};   // some of the goods (177), a whole sale above (173)
   const timezone=async(X,who,Bz,tz='Asia/Dhaka')=>{const O=uuid(),d=await decideFor(admin,X,P)(who,'CreateSite');await admin.begin(async tx=>{
     await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${O},${X.T},1,now(),now(),'org.locale_policy',${O},${'0'.repeat(64)},${P[who]},now(),now(),'RECORDED')`;
     await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,language_profile_key,language_resource_manifest_digest,

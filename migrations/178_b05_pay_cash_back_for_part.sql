@@ -1,22 +1,22 @@
--- 176 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordVerifiedRefund for goods that came back (175).
--- Sources: Master C-262 RecordVerifiedRefund; H-20.3, H-21.2 (a), H-21.34. Requires 172 and 175. Choices are put to control in K_Corrections.
+-- 178 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordVerifiedRefund for goods that came back (177).
+-- Sources: Master C-262 RecordVerifiedRefund; H-20.3, H-21.2 (a), H-21.34. Requires 174 and 177. Choices are put to control in K_Corrections.
 --
--- 172 gives back the payments of a sale that was taken back whole. This adds the money for a part of a sale:
+-- 174 gives back the payments of a sale that was taken back whole. This adds the money for a part of a sale:
 --   * refund_id may name a com.return_case. What is owed back for it is the smallest of: what this return took off the bill and has not given back yet; what the customer
 --     has paid beyond the goods they keep. So goods that were never paid for give no money, and one return never gives out another's.
---   * original_tender_id is a payment of that sale. The amount is what is owed back, or what is left of that payment if that is less; told and exact, as in 172. A return
+--   * original_tender_id is a payment of that sale. The amount is what is owed back, or what is left of that payment if that is less; told and exact, as in 174. A return
 --     may take several payments, and one payment may serve several returns, so a payment can now go back in parts.
---   * the tender names the return (pay.tender.return_id). Everything else is as 172 has it: the drawer, the paper, the moment, one journal, the payment off the bill by link,
+--   * the tender names the return (pay.tender.return_id). Everything else is as 174 has it: the drawer, the paper, the moment, one journal, the payment off the bill by link,
 --     and no approver of this return gives the money or holds the drawer.
 -- For a sale taken back whole nothing changes: each payment once and whole.
--- K-3: replaces api.record_verified_refund and pay.check_cash_refund (172) by body hash. The one-refund rule of 172 becomes a unique index for whole sales only.
+-- K-3: replaces api.record_verified_refund and pay.check_cash_refund (174) by body hash. The one-refund rule of 174 becomes a unique index for whole sales only.
 -- Renumbering: the file name. Tests: tests/b05-part-return-postgres.mjs (receipt key b05_part_return_postgres), and tests/b05-cash-refund-postgres.mjs for what must not change.
 
 DO $check$ BEGIN
-    IF to_regclass('com.return_case') IS NULL THEN RAISE EXCEPTION '176 requires 175' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.return_case') IS NULL THEN RAISE EXCEPTION '178 requires 177' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'api.record_verified_refund(text,uuid,jsonb,text)'::regprocedure) <> '0a35e0b5be60ed8daf2bdb36e0feef46d19ee681922e6b3819790af336520b0a'
        OR (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'pay.check_cash_refund()'::regprocedure) <> '76af12cb393fa7c9c5bc326d2544d60c463e1b68146b2a0d4baec38de7d4be96' THEN
-        RAISE EXCEPTION '176 base differs from the reviewed 172 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '178 base differs from the reviewed 174 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: which return the money is for
@@ -39,7 +39,7 @@ $$;
 REVOKE ALL ON FUNCTION com.return_owed_back(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION com.return_owed_back(uuid,uuid) TO c10_definer;
 
--- the second line behind every writer (172): such a tender gives back exactly one payment of a customer, for a sale that was taken back, with its approver; and for a
+-- the second line behind every writer (174): such a tender gives back exactly one payment of a customer, for a sale that was taken back, with its approver; and for a
 -- return no more than is owed back for it, out of a payment of the same sale
 CREATE OR REPLACE FUNCTION pay.check_cash_refund() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
@@ -58,7 +58,7 @@ BEGIN
     RETURN NEW;
 END $$;
 
--- ---------------------------------------------------------------- 2. RecordVerifiedRefund (C-262): the 172 body, and a return
+-- ---------------------------------------------------------------- 2. RecordVerifiedRefund (C-262): the 174 body, and a return
 -- One refusal more, after cash_refund_already_given: 23514 cash_refund_nothing_owed (for this return nothing is owed back, or not any more). cash_refund_before_cancellation is also
 --   said of a moment before the return.
 CREATE OR REPLACE FUNCTION api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)

@@ -1,4 +1,4 @@
-// A customer's advance (migrations 180, 181, 182 PLACEHOLDERS; Master C-260, C-202, C-262; H-20.3, H-21.2a, H-21.34), receipt key b05_customer_advance_postgres.
+// A customer's advance (migrations 182, 183, 184 PLACEHOLDERS; Master C-260, C-202, C-262; H-20.3, H-21.2a, H-21.34), receipt key b05_customer_advance_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Bills, returns and approvals are made by their own commands; the drawers
 // by the private shift engine of 150 (its public command is C10-PURCHASE's).
 //   CA-01  structure: the signatures stayed, the helpers are private, the triggers, the columns, the role.

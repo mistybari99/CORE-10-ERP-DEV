@@ -1,4 +1,4 @@
--- 165 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
+-- 167 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
 -- Sources: Center K-149 (1) (account roles, 124), the Owner's L2-sale order (SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE join K-149),
 -- H-20.3, H-21.34 (a choice is a setting with a default). Put to control with the other sale recommendations in K_Corrections.
 --
@@ -15,10 +15,10 @@
 
 DO $check$ BEGIN
     IF to_regclass('fin.account_role_assignment') IS NULL OR to_regprocedure('api.set_account_role(text,uuid,jsonb,text)') IS NULL THEN
-        RAISE EXCEPTION '165 requires 124 and 152' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '167 requires 124 and 152' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_account_role(text,uuid,jsonb,text)'::regprocedure)
          <> '662540df2fb446072eaa0f5a4de8b448d5f5017ba8d5ced00aebde7f24b544d1' THEN
-        RAISE EXCEPTION '165 expects the 152 body of api.set_account_role' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '167 expects the 152 body of api.set_account_role' USING ERRCODE='55000'; END IF;
 END $check$;
 
 ALTER TABLE fin.account_role_assignment DROP CONSTRAINT ara_role_known;

@@ -1,8 +1,8 @@
--- 175 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): AcceptReturn, a part of a counter sale comes back.
--- Sources: Master C-043 AcceptReturn, T-079 com.return_case, T-080 com.return_line; H-20.3, H-21.2 (a), H-21.34, K-157 (1), K-158, K-170 (4). Requires 165 to 174.
+-- 177 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): AcceptReturn, a part of a counter sale comes back.
+-- Sources: Master C-043 AcceptReturn, T-079 com.return_case, T-080 com.return_line; H-20.3, H-21.2 (a), H-21.34, K-157 (1), K-158, K-170 (4). Requires 167 to 176.
 -- Choices are put to control in K_Corrections.
 --
--- What one AcceptReturn does, in one transaction, for some of the goods of a sale of CommitOrder (168), after another person approved it:
+-- What one AcceptReturn does, in one transaction, for some of the goods of a sale of CommitOrder (170), after another person approved it:
 --   * each line says how much of which line of the sale comes back, in the unit it was sold in, and what becomes of it:
 --       RESTOCK (condition GOOD): the goods lie again where they were sold from, in the lot they came from;
 --       DISCARD (condition GOOD or DAMAGED): they are thrown away. No stock moves; their cost goes from the cost of goods to waste, so the loss is seen as a loss.
@@ -14,26 +14,26 @@
 -- Which lot: the server takes the lots of a line in the order they went out, so the earliest date first. Nobody can say which piece came from which lot, and the earlier
 --   date is the careful answer.
 -- Money: nothing leaves a drawer here. What the customer owes goes down first; what they had paid beyond the goods they keep is owed back and is paid out by
---   RecordVerifiedRefund (176). The database refuses new money on a bill beyond what is left of it, whoever writes it.
+--   RecordVerifiedRefund (178). The database refuses new money on a bill beyond what is left of it, whoever writes it.
 -- One sale comes back in one way: a sale with a return is not cancelled whole any more (its other goods come back by AcceptReturn), and a cancelled one takes no return.
--- Who: as CancelOrder (171): the right at the site of the sale and at the workspace's root, and an approval of exactly this by nobody who had a hand in the sale.
+-- Who: as CancelOrder (173): the right at the site of the sale and at the workspace's root, and an approval of exactly this by nobody who had a hand in the sale.
 -- HELD: serial numbers and a delivery line (neither exists for a counter sale), QUARANTINE and every other disposition (the stock engine keeps AVAILABLE goods only), more than
---   one paper. C-043 asks for evidence_ids; here the list may be empty or absent, as for CancelOrder (K-170 (3)). review_id is optional, as in 171.
--- Lock order: that of 171; the two share the lock of the sale.
--- K-3: replaces api._order_unpaid, api._cancel_order_plan, fin.check_open_item_not_taken_back and api.ui_b04_effect_basis (171), each by body hash.
--- FE-132 pay.refund_case.return_id becomes a real foreign key; that table still takes no row (093). Renumbering: the file name and the two '175' at the end.
+--   one paper. C-043 asks for evidence_ids; here the list may be empty or absent, as for CancelOrder (K-170 (3)). review_id is optional, as in 173.
+-- Lock order: that of 173; the two share the lock of the sale.
+-- K-3: replaces api._order_unpaid, api._cancel_order_plan, fin.check_open_item_not_taken_back and api.ui_b04_effect_basis (173), each by body hash.
+-- FE-132 pay.refund_case.return_id becomes a real foreign key; that table still takes no row (093). Renumbering: the file name and the two '177' at the end.
 -- Tests: tests/b05-part-return-postgres.mjs (receipt key b05_part_return_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('api._order_line_costs(uuid,uuid[])') IS NULL THEN RAISE EXCEPTION '175 requires 165 to 174' USING ERRCODE='55000'; END IF;
-    IF to_regclass('com.return_case') IS NOT NULL THEN RAISE EXCEPTION '175 expects no return before it' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('api._order_line_costs(uuid,uuid[])') IS NULL THEN RAISE EXCEPTION '177 requires 167 to 176' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.return_case') IS NOT NULL THEN RAISE EXCEPTION '177 expects no return before it' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api._order_unpaid(uuid,uuid)', '48fa225330e555a695ff64d186a9e9ce77636e5407aa7274533605337973dba0'),
         ('api._cancel_order_plan(uuid,jsonb)', '7a60f88f8d68485b810f09669d73630828a42abef808ffd0d1f02ed7c6f49299'),
         ('fin.check_open_item_not_taken_back()', '13acf45c1b7abbaa42f4814cd78aaadef234cd002799a64865001aadbf3761c0'),
         ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '3846b73c090b8192dd3c39c833dd64b14bf47068f0233278b1fef96f21fece38')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = x.f::regprocedure) <> x.h THEN
-            RAISE EXCEPTION '175 base differs from the reviewed 171 body of %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '177 base differs from the reviewed 173 body of %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -161,7 +161,7 @@ $$;
 REVOKE ALL ON FUNCTION com.bill_returned(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION com.bill_returned(uuid,uuid) TO c10_definer;
 
--- 171: no new money on a bill that was taken back; and none beyond what is left of one
+-- 173: no new money on a bill that was taken back; and none beyond what is left of one
 CREATE OR REPLACE FUNCTION fin.check_open_item_not_taken_back() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE back numeric;
@@ -175,7 +175,7 @@ BEGIN
     RETURN NEW;
 END $$;
 
--- what a customer still has to pay for an order (168, 171): less what came back, and never below 0
+-- what a customer still has to pay for an order (170, 173): less what came back, and never below 0
 CREATE OR REPLACE FUNCTION api._order_unpaid(p_tenant uuid, p_open_item uuid) RETURNS numeric
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT coalesce((SELECT CASE WHEN fin.open_item_taken_back(p_tenant, i.id) THEN 0 ELSE
@@ -184,7 +184,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                        FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = p_open_item), 0)
 $$;
 
--- 171: a whole sale is taken back, and only a whole one
+-- 173: a whole sale is taken back, and only a whole one
 CREATE OR REPLACE FUNCTION api._cancel_order_plan(p_tenant uuid, q jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE o com.customer_order; r jsonb := q - 'review_id'; amt text; mv jsonb;
@@ -329,7 +329,7 @@ BEGIN
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
     END IF;
 
-    -- ---------------------------------------------------------- the sale, its goods and its bill, each under its lock, in the order of 171
+    -- ---------------------------------------------------------- the sale, its goods and its bill, each under its lock, in the order of 173
     PERFORM pg_advisory_xact_lock(hashtextextended('com.order_cancellation:'||p_tenant::text||':'||o.id::text, 0));
     PERFORM api._lock_stock_pools(p_tenant, o.entity_id, o.business_id, o.site_id, ARRAY(SELECT x.item_id FROM com.order_line x WHERE x.tenant_id=p_tenant AND x.order_id=o.id));
     IF o.open_item_id IS NOT NULL THEN PERFORM pg_advisory_xact_lock(hashtextextended('fin.open_item:'||p_tenant::text||':'||o.open_item_id::text, 0)); END IF;
@@ -405,7 +405,7 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- ---------------------------------------------------------------- 5. what an approval is asked for: the 171 body, and one more action
+-- ---------------------------------------------------------------- 5. what an approval is asked for: the 173 body, and one more action
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
 RETURNS TABLE (amount text, currency text, effect_digest text, request jsonb)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -529,6 +529,6 @@ GRANT EXECUTE ON FUNCTION api.accept_return(text, uuid, jsonb, text) TO c10_app_
 
 -- ---------------------------------------------------------------- 6. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('AcceptReturn','MONETARY','accept_return','175','SUPPORTED',false);
+    ('AcceptReturn','MONETARY','accept_return','177','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('AcceptReturn','MANDATORY','{accept_return}','175','L2-sale C-043 AcceptReturn r1: synthetic-only part of a counter sale taken back, stock or waste, cost, income and receivable in one transaction');
+    ('AcceptReturn','MANDATORY','{accept_return}','177','L2-sale C-043 AcceptReturn r1: synthetic-only part of a counter sale taken back, stock or waste, cost, income and receivable in one transaction');

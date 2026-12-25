@@ -394,7 +394,7 @@
    },
    "exit_gate_clauses": ["order to close", "duplicate protection"],
    "needs_control": [],
-   "note": "Narrowed (lane L2-sale, K-163): a sale over the counter, handed over at once. Orders that wait, menus and prepared goods are B5-6. com.customer_order.cash_shift_id references pay.cash_shift (B04 W4). SetSalesSettings and com.sales_setting are not in the Master; they hold the walk-in customer and the options of a business. Whether a sale below cost is stopped is one of those options (174, suite tests/b05-below-cost-postgres.mjs)."
+   "note": "Narrowed (lane L2-sale, K-163): a sale over the counter, handed over at once. Orders that wait, menus and prepared goods are B5-6. com.customer_order.cash_shift_id references pay.cash_shift (B04 W4). SetSalesSettings and com.sales_setting are not in the Master; they hold the walk-in customer and the options of a business. Whether a sale below cost is stopped is one of those options (176, suite tests/b05-below-cost-postgres.mjs)."
   },
   {
    "card": "B5-7",
@@ -456,7 +456,7 @@
    },
    "exit_gate_clauses": ["refund", "duplicate protection"],
    "needs_control": [],
-   "note": "Split from B5-6 (lane L2-sale, K-170): a whole counter sale goes back, after another person approved it. com.order_cancellation is not in the Master; it holds the reason, the approver and the links. What the customer had paid goes back by the B04 command RecordVerifiedRefund (172, suite tests/b05-cash-refund-postgres.mjs). A part of a sale comes back by AcceptReturn (B5-8). Two choices of the business hold for both (K-170 (3) and (5), 178 and 179, suite tests/b05-return-choices-postgres.mjs): a slip signed by the customer (default: not required) and a number of days to ask in (default: no limit)."
+   "note": "Split from B5-6 (lane L2-sale, K-170): a whole counter sale goes back, after another person approved it. com.order_cancellation is not in the Master; it holds the reason, the approver and the links. What the customer had paid goes back by the B04 command RecordVerifiedRefund (174, suite tests/b05-cash-refund-postgres.mjs). A part of a sale comes back by AcceptReturn (B5-8). Two choices of the business hold for both (K-170 (3) and (5), 180 and 181, suite tests/b05-return-choices-postgres.mjs): a slip signed by the customer (default: not required) and a number of days to ask in (default: no limit)."
   },
   {
    "card": "B5-8",
@@ -533,7 +533,7 @@
    },
    "exit_gate_clauses": ["refund", "duplicate protection"],
    "needs_control": [],
-   "note": "Lane L2-sale, K-175: some of the goods of a counter sale come back, to stock or to waste, after another person approved it. The customer's cash for them goes back by the B04 command RecordVerifiedRefund (176, the same suite). Serial numbers, a delivery line, quarantine and more than one paper stay HELD."
+   "note": "Lane L2-sale, K-175: some of the goods of a counter sale come back, to stock or to waste, after another person approved it. The customer's cash for them goes back by the B04 command RecordVerifiedRefund (178, the same suite). Serial numbers, a delivery line, quarantine and more than one paper stay HELD."
   },
   {
    "card": "B5-6",
@@ -690,7 +690,7 @@
    "needs_control": [
     {"code": "MASTER_CONTRACT_GAP", "text": "The B05 Master has no tender or day-close action and no tender/day-close table. Tender is B04 (W4: RecordCashTender, SplitTender, ReverseTenderAllocation, RecordCashHandover, RecordManualBankTender) and shift close is B04 ManageCashShift; there is no Master \"day close\" action. B5-4 therefore owns no B05 action or table: it proves order-to-close through the B04 W4 writers. Whether day close is ManageCashShift close plus a read, or needs a Master amendment (G1 gate A1), is a Center decision; nothing is invented here."}
    ],
-   "note": "At the base commit 5f1ecee the B04 writers this card needs (ManageCashShift, RecordCashTender, SplitTender, ReverseTenderAllocation, RecordCashHandover, PostJournal, ReverseJournal, ClosePeriod) are HELD stubs (migrations 084-093 raise 55000 HELD): B5-4 cannot be BUILT before B04 W4 and E1 lift them. Since then ManageCashShift (C10-PURCHASE) and RecordCashTender (L2-sale) are lifted, and B5-3 closes FE-013 and FE-014; the others are still HELD. A customer's money that no bill takes stays as an advance in the customer's name (180 to 183, suites tests/b05-customer-advance-postgres.mjs and tests/b05-customer-advance-reads-postgres.mjs): RecordCashTender takes it, AllocateOpenItem uses it for a bill at the same shop, and RecordVerifiedRefund gives the rest back after another person approved it. A choice of the business, default yes."
+   "note": "At the base commit 5f1ecee the B04 writers this card needs (ManageCashShift, RecordCashTender, SplitTender, ReverseTenderAllocation, RecordCashHandover, PostJournal, ReverseJournal, ClosePeriod) are HELD stubs (migrations 084-093 raise 55000 HELD): B5-4 cannot be BUILT before B04 W4 and E1 lift them. Since then ManageCashShift (C10-PURCHASE) and RecordCashTender (L2-sale) are lifted, and B5-3 closes FE-013 and FE-014; the others are still HELD. A customer's money that no bill takes stays as an advance in the customer's name (182 to 185, suites tests/b05-customer-advance-postgres.mjs and tests/b05-customer-advance-reads-postgres.mjs): RecordCashTender takes it, AllocateOpenItem uses it for a bill at the same shop, and RecordVerifiedRefund gives the rest back after another person approved it. A choice of the business, default yes."
   }
  ],
  "exit_gate": {

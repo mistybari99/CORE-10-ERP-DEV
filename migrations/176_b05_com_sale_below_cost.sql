@@ -1,27 +1,27 @@
--- 174 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): a sale below what the goods cost.
+-- 176 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): a sale below what the goods cost.
 -- Sources: K-163 (6) (a sale below cost was neither stopped nor shown), H-21.34 (a choice is an option with a default), H-20.3, H-21.12 (Owner reads). Choices for control
 -- are in K_Corrections with the lane's others.
 --   * SetSalesSettings has one more option, sale_below_cost_stops, default no: sweets of the day are sold cheaply in the evening. It is always shown afterwards.
 --   * With yes, no sale is written of which a line brings less than its goods cost: 23514 sale_below_cost, DETAIL 'line N'. The guard stands on com.order_line,
---     behind CommitOrder (168), which is not replaced. The cost is the one the same transaction posted for that line (E5: lots and average alike), not an estimate.
+--     behind CommitOrder (170), which is not replaced. The cost is the one the same transaction posted for that line (E5: lots and average alike), not an estimate.
 --     A refusal does tell a seller that the price is below cost; nobody is told so while the option is no.
 --   * api.ui_below_cost: every line sold below cost, with the loss. A sale that was taken back lost nothing and is not in it.
 --   * api.ui_sales_setup: beside each price what one unit costs now (cost) and whether the price is below it (below_cost): the average of the stock at hand, the
 --     highest of the shops where each shop has its own cost; null without stock.
--- Who sees a cost: the Owner of the tenant and PostJournal at exactly the scope selected, as in 170; who prepares or approves prices without that right sees none.
--- K-3: replaces api.set_sales_settings (166) and api.ui_sales_setup (170) by body hash. api.sales_settings (166) gets one more result column, so it is dropped and
+-- Who sees a cost: the Owner of the tenant and PostJournal at exactly the scope selected, as in 172; who prepares or approves prices without that right sees none.
+-- K-3: replaces api.set_sales_settings (168) and api.ui_sales_setup (172) by body hash. api.sales_settings (168) gets one more result column, so it is dropped and
 --   made again with the same owner and grant. Everything else in the three is as it was.
--- Renumbering: the file name and the '174' in the messages. Tests: tests/b05-below-cost-postgres.mjs (receipt key b05_below_cost_postgres).
+-- Renumbering: the file name and the '176' in the messages. Tests: tests/b05-below-cost-postgres.mjs (receipt key b05_below_cost_postgres).
 
 DO $check$ DECLARE x record; BEGIN
     IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('api._ui_pool_totals(uuid,uuid,uuid,uuid,uuid[])') IS NULL OR to_regprocedure('api._sales_drawers(uuid,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '174 requires 160 and 166 to 173' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '176 requires 160 and 168 to 175' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.set_sales_settings(text,uuid,jsonb,text)', 'efe22afb5a787c1cbeed8d552ada212d55d52b051d90a83bcfdce34c2f8c0256'),
         ('api.sales_settings(text,uuid,uuid)', 'a7ead62a1132c50579c30c3579595be541d9de16155289bed443819b8f88479f'),
         ('api.ui_sales_setup(text,uuid,uuid,uuid,uuid,text)', '9fa0e9051541d8c6b8fc5a744cb854c0bb4629cafb44ef0441b358ddc8565b3c')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '174 base differs from the reviewed body of 166 or 170: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '176 base differs from the reviewed body of 168 or 172: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -29,7 +29,7 @@ END $check$;
 ALTER TABLE com.sales_setting ADD COLUMN sale_below_cost_stops boolean NOT NULL DEFAULT false;
 
 -- ---------------------------------------------------------------- 2. helpers (private; they write nothing)
--- what the goods of each line of these orders cost when they were sold: the movements' own journals (168, one per lot)
+-- what the goods of each line of these orders cost when they were sold: the movements' own journals (170, one per lot)
 CREATE FUNCTION api._order_line_costs(p_tenant uuid, p_orders uuid[]) RETURNS TABLE (order_id uuid, line_no bigint, cost numeric)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
     SELECT o.id, split_part(substr(j.effect_slot, length('inv.movement:com.order_line:')+1), '.', 1)::bigint, sum(l.debit_base)
@@ -38,7 +38,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit
      WHERE o.tenant_id = p_tenant AND o.id = ANY (p_orders) GROUP BY 1, 2
 $$;
 
--- the rule of 170: the Owner of the tenant, or PostJournal at exactly this scope
+-- the rule of 172: the Owner of the tenant, or PostJournal at exactly this scope
 CREATE FUNCTION api._sees_sale_cost(p_subject text, p_tenant uuid, p_scope uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
@@ -70,7 +70,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit
 $$;
 
 -- ---------------------------------------------------------------- 3. the guard
--- CommitOrder writes the lines of a sale in one statement, after its goods left and under the shared lock of the setting (168).
+-- CommitOrder writes the lines of a sale in one statement, after its goods left and under the shared lock of the setting (170).
 CREATE FUNCTION com.stop_sale_below_cost() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE t uuid; o uuid; ln bigint;
@@ -87,7 +87,7 @@ END $$;
 REVOKE ALL ON FUNCTION com.stop_sale_below_cost() FROM PUBLIC;
 CREATE TRIGGER stop_sale_below_cost AFTER INSERT ON com.order_line REFERENCING NEW TABLE AS sold FOR EACH STATEMENT EXECUTE FUNCTION com.stop_sale_below_cost();
 
--- ---------------------------------------------------------------- 4. SetSalesSettings (166) with the option, and its read
+-- ---------------------------------------------------------------- 4. SetSalesSettings (168) with the option, and its read
 CREATE OR REPLACE FUNCTION api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (setting_id uuid, revision bigint, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -225,7 +225,7 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- ---------------------------------------------------------------- 5. what the price screen reads (170), with the option and the costs
+-- ---------------------------------------------------------------- 5. what the price screen reads (172), with the option and the costs
 CREATE OR REPLACE FUNCTION api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz; place iam.scope_registry; me uuid; lists jsonb; lines jsonb; sets jsonb; items jsonb; items_more bigint; shown uuid; result jsonb; sees_cost boolean;

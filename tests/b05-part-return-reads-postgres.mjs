@@ -1,4 +1,4 @@
-// The sales reads know a sale of which a part came back (migration 177 PLACEHOLDER; H-20.3, H-21.28), receipt key b05_part_return_reads_postgres.
+// The sales reads know a sale of which a part came back (migration 179 PLACEHOLDER; H-20.3, H-21.28), receipt key b05_part_return_reads_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Every number is checked against the ledger, not against the read itself.
 //   PR-01  structure: the reads replaced in place, still for the application writer only; the helper is private.
 //   PR-02  the counter: only what is left of a bill waits; cash owed back for a part is listed until it went back.

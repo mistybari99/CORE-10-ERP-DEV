@@ -1,20 +1,20 @@
--- 178 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the slip of a return.
--- Sources: K-170 (3) as ruled (a paper for a return is an option, default not required), K-152 (3) and K-146 (2) (the pattern of a sheet), H-20.3. Requires 152, 167 and 175.
--- The option itself is in 179. Here is only the paper: what it says and how it is kept.
+-- 180 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the slip of a return.
+-- Sources: K-170 (3) as ruled (a paper for a return is an option, default not required), K-152 (3) and K-146 (2) (the pattern of a sheet), H-20.3. Requires 152, 169 and 177.
+-- The option itself is in 181. Here is only the paper: what it says and how it is kept.
 --
 --   * the pair SALE_RETURN_SLIP / SALE_RETURN_INTENT on C/301 and C/299, authority key RegisterSaleReturnEvidence, at the SITE scope of the sale, synthetic only.
 --   * the document, c268.sale-return-slip.synthetic.r1: ONE UTF-8 JSON object, 1 byte .. 64 KiB, exactly {schema, label, command, paper_no, request} and no member twice.
 --     command is CancelOrder or AcceptReturn; request is that command's request without its evidence and its review. paper_no is the number written on the slip the customer signed.
 --     So one slip proves one return, word for word.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (152), each checked by hash first. A later migration that replaces them too starts from the bodies below.
--- Renumbering: the file name and the '178' in the registry rows. Tests: tests/b05-return-choices-postgres.mjs (receipt key b05_return_choices_postgres).
+-- Renumbering: the file name and the '180' in the registry rows. Tests: tests/b05-return-choices-postgres.mjs (receipt key b05_return_choices_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('ops.cash_count_sheet_schema()') IS NULL OR to_regprocedure('api._accept_return_request(jsonb)') IS NULL OR to_regprocedure('api._cancel_order_request(jsonb)') IS NULL OR to_regclass('com.price_draft') IS NULL THEN
-        RAISE EXCEPTION '178 requires 152, 167, 171 and 175' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '180 requires 152, 169, 173 and 177' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES ('api.open_evidence_intent','ac73acaf9c77bd9473a071e0e5d02c068cc380a1d97f1f8a6457ef7484ce921c'), ('api.register_evidence_artifact','4d3a51cde71f56ede1562001423746a7a8de433bd528871fc2c2c6ecd7b91a9a')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = (v.f || '(text,uuid,jsonb,text)')::regprocedure)) THEN
-        RAISE EXCEPTION '178: an installed body of C/301 or C/299 differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '180: an installed body of C/301 or C/299 differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the slip
@@ -53,7 +53,7 @@ BEGIN
     RETURN NULL;
 END $$;
 
--- the pair, added to every pair that stands (152 and 167 among them), as 167 did it: nothing that is there is written again by hand
+-- the pair, added to every pair that stands (152 and 169 among them), as 169 did it: nothing that is there is written again by hand
 ALTER TABLE ops.evidence_intent ADD CONSTRAINT evidence_intent_sale_return_target CHECK (intent_kind <> 'SALE_RETURN' OR target_key = 'sale_return');
 ALTER TABLE ops.artifact_typed_subject ADD COLUMN sale_return_intent_id uuid;
 ALTER TABLE ops.artifact_typed_subject ADD CONSTRAINT artifact_typed_subject_sale_return FOREIGN KEY (tenant_id, sale_return_intent_id) REFERENCES ops.evidence_intent(tenant_id, id) ON DELETE RESTRICT;
@@ -127,7 +127,7 @@ BEGIN
     -- 158: STOCK_SHEET alone names a stock sheet
     IF (q->>'intent_kind') = 'STOCK_SHEET' AND (q->>'target_key') <> 'stock_sheet' THEN
         RAISE EXCEPTION 'evidence_intent_stock_sheet_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 178: SALE_RETURN alone names a return of goods by a customer
+    -- 180: SALE_RETURN alone names a return of goods by a customer
     IF (q->>'intent_kind') = 'SALE_RETURN' AND (q->>'target_key') <> 'sale_return' THEN
         RAISE EXCEPTION 'evidence_intent_sale_return_target_invalid' USING ERRCODE='23514'; END IF;
     -- every RULE_DEFINITION target except the two 053 families and the B04 S1 chart family (account_definition_ref, 067) goes through the
@@ -181,7 +181,7 @@ BEGIN
     IF (q->>'intent_kind') = 'STOCK_SHEET'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_stock_sheet_scope_not_site' USING ERRCODE='23514'; END IF;
-    -- 178: goods come back where they were sold, at a current SITE scope
+    -- 180: goods come back where they were sold, at a current SITE scope
     IF (q->>'intent_kind') = 'SALE_RETURN'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_sale_return_scope_not_site' USING ERRCODE='23514'; END IF;
@@ -230,7 +230,7 @@ BEGIN
     IF (q->>'kind', q->>'subject_kind') IN (('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 158: the stock sheet; 178: the return slip; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
+    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 158: the stock sheet; 180: the return slip; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
     IF (q->>'kind', q->>'subject_kind') NOT IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),
                                                ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT'),
                                                ('STOCK_SHEET','STOCK_SHEET_INTENT'),('SALE_RETURN_SLIP','SALE_RETURN_INTENT')) THEN
@@ -380,7 +380,7 @@ GRANT EXECUTE ON FUNCTION api._return_slip_facts(text, jsonb) TO c10_definer;
 REVOKE ALL ON FUNCTION ops.sale_return_slip_schema(), ops.sale_return_slip_violation(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION ops.sale_return_slip_schema(), ops.sale_return_slip_violation(bytea) TO c10_definer;
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterSaleReturnEvidence','NONMONETARY','register_evidence_artifact','178','SUPPORTED',false);
+    ('RegisterSaleReturnEvidence','NONMONETARY','register_evidence_artifact','180','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterSaleReturnEvidence','MANDATORY','{register_evidence_artifact}','178',
+    ('RegisterSaleReturnEvidence','MANDATORY','{register_evidence_artifact}','180',
      'L2-sale return slip (Center K-170 (3)): C/299 SALE_RETURN_SLIP / SALE_RETURN_INTENT, synthetic-only c268.sale-return-slip.synthetic.r1');

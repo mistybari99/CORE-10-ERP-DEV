@@ -1,18 +1,18 @@
--- 180 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what a customer's advance is, and the choice to take one.
--- Sources: Master C-260 and C-202 (C10-DETAIL-SALES-001 customer collection and allocation), K-149 (1) (account roles, 124), H-20.3, H-21.2 (a), H-21.34. Requires 165 to 179.
+-- 182 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what a customer's advance is, and the choice to take one.
+-- Sources: Master C-260 and C-202 (C10-DETAIL-SALES-001 customer collection and allocation), K-149 (1) (account roles, 124), H-20.3, H-21.2 (a), H-21.34. Requires 167 to 181.
 --   * An advance is money a customer left with a shop that no sale has used yet. The business owes it. It stands as an open item of the customer, on the credit line of
 --     the journal 'pay.customer_advance' of the cash that brought it. Such a slot is how every reader tells an advance from a supplier's bill.
 --   * CUSTOMER_ADVANCE, a LIABILITY account for itself alone like every other balance-sheet role. Not named: taking an advance is HELD (ACCOUNT_ROLE_UNASSIGNED).
 --   * customer_advance_allowed, default yes: nothing of the business is risked by it, and without the account none can be taken. With no, no new advance is taken; one that
 --     is there can still be used and given back.
 --   * a supplier's payment never takes a customer's advance for a bill: api._open_item_position calls it CUSTOMER_ADVANCE, and the two supplier reads leave it out.
---   * AllocateOpenItem at one shop is the right to use a customer's advance there (181). It opened the supplier accounts of that shop as well; now it does not, at a shop only.
--- K-3: replaces api.set_account_role (165), api.set_sales_settings and api.ui_sales_setup (179), api._open_item_position (144), api.ui_supplier_report (155) and
---   api.ui_supplier_payment_desk (156), each by body hash. api.sales_settings (179) gets one more result column, so it is dropped and made again with the same owner and grant.
--- Renumbering: the file name and the '180' in the messages. Tests: tests/b05-customer-advance-postgres.mjs (receipt key b05_customer_advance_postgres).
+--   * AllocateOpenItem at one shop is the right to use a customer's advance there (183). It opened the supplier accounts of that shop as well; now it does not, at a shop only.
+-- K-3: replaces api.set_account_role (167), api.set_sales_settings and api.ui_sales_setup (181), api._open_item_position (144), api.ui_supplier_report (155) and
+--   api.ui_supplier_payment_desk (156), each by body hash. api.sales_settings (181) gets one more result column, so it is dropped and made again with the same owner and grant.
+-- Renumbering: the file name and the '182' in the messages. Tests: tests/b05-customer-advance-postgres.mjs (receipt key b05_customer_advance_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regprocedure('api._return_last_day(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '180 requires 165 to 179' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._return_last_day(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '182 requires 167 to 181' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.set_account_role(text,uuid,jsonb,text)', 'ad73bab837b97443009e56b6f25eae7952ad1a190c2abf81b5766213d47480dd'),
         ('api.set_sales_settings(text,uuid,jsonb,text)', 'a0ccb5870943b8a1867f7d6654972f494d7415fb0def0597496f8364a40295a5'),
@@ -22,7 +22,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api.ui_supplier_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', '71fa8908ee207a7026739eeca9fbfd84079ff0d137c298c3935934c8d42a2a94'),
         ('api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)', '9a85a0c1e6b97bb7077107fb9d74ec248125971d9b5de8f5bddf31052dc5c4fc')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '180 base differs from the reviewed body of 144, 155, 156, 165 or 179: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '182 base differs from the reviewed body of 144, 155, 156, 167 or 181: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -410,7 +410,7 @@ BEGIN
     PERFORM api._require_bound_subject(p_subject);
     is_owner := coalesce(api._ui_owner_reads(p_subject,p_tenant,p_scope),false);
     IF NOT is_owner THEN
-        -- at a shop AllocateOpenItem is for a customer's advance (181): it opens no supplier's account
+        -- at a shop AllocateOpenItem is for a customer's advance (183): it opens no supplier's account
         PERFORM api._aud_context(p_tenant);
         at_shop := EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='SITE');
         PERFORM set_config('c10.aud_tenant','',true);

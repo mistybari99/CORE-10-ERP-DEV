@@ -1,5 +1,5 @@
--- 173 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a sale that was taken back.
--- Requires 170, 171 and 172. Reads only; it writes nothing and opens no authority but one: who may take a sale back (CancelOrder) or give its cash back
+-- 175 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a sale that was taken back.
+-- Requires 172, 173 and 174. Reads only; it writes nothing and opens no authority but one: who may take a sale back (CancelOrder) or give its cash back
 -- (RecordVerifiedRefund) reads the sale, and the second also the counter of the shop.
 --   * ui_sales_counter: a sale taken back waits for no money. give_back lists those whose cash is still to go back.
 --   * ui_sales_report: the state CANCELLED, owing nothing. daily_sales says each thing on its own day: a day that is over keeps its sales, and what was taken back
@@ -7,12 +7,12 @@
 --   * ui_sale: the cancellation, each payment still to be given back (RecordVerifiedRefund gives one back whole) and the drawers of the shop. requests: a return
 --     that was asked for and is not done yet, with its reason, and whether this person can finish it (K-156, closes K-170 (8)).
 --   * api._ui_may_finish (157): a sale is taken back by who holds CancelOrder at its shop. api._ui_names (161): a sale by its number, for the review page.
--- ui_cash_drawers (170) needs no change: it asks api._order_unpaid, which 171 taught.
--- K-3: replaces the three functions of 170, one of 157 and one of 161, by body hash; everything else in them is as it was.
+-- ui_cash_drawers (172) needs no change: it asks api._order_unpaid, which 173 taught.
+-- K-3: replaces the three functions of 172, one of 157 and one of 161, by body hash; everything else in them is as it was.
 -- Renumbering: the file name only. Tests: tests/b05-return-reads-postgres.mjs (receipt key b05_return_reads_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('api._cash_refund_request(jsonb)') IS NULL THEN RAISE EXCEPTION '173 requires 170, 171 and 172' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('api._cash_refund_request(jsonb)') IS NULL THEN RAISE EXCEPTION '175 requires 172, 173 and 174' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', '8c742a34a9ddb5d1c7ae8e4150ac66adca6c5b500ef248569d58fe981829b2dd'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', '5b300e1fc217a31f8b4abeef6ae0b1e8161bd636a63853151d70f92e79cacafd'),
@@ -20,7 +20,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api._ui_may_finish(text,uuid,text,jsonb)', '79de66883a65ed145550d603481fb520977abef1a656424932d8b8b6c27f02d2'),
         ('api._ui_names(uuid,uuid[],boolean)', '8960ba777b2ec110f7d218ec3b240286202ef55c4c56c966794f742038f07074')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '173 base differs from the reviewed body of 157, 161 or 170: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '175 base differs from the reviewed body of 157, 161 or 172: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -301,7 +301,7 @@ BEGIN
     SELECT x.* INTO z FROM com.order_cancellation x WHERE x.tenant_id=p_tenant AND x.order_id=o.id;
     SELECT x.* INTO st FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=o.business_id ORDER BY x.revision DESC LIMIT 1;
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
-    -- does not count (171), and the page says so before anybody presses the button
+    -- does not count (173), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
         hands := ARRAY[o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
               || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);

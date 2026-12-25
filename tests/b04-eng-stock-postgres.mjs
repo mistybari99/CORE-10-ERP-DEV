@@ -40,7 +40,7 @@
 //   ES-14  request shape: malformed direction, uuid, quantity (zero, more than 12 places), value (missing on a receipt, present on an issue,
 //          more than 8 places), unknown key, slot, both or neither of request and original: 23514, nothing written.
 //   ES-15  tracking: goods in bulk carry no lot, and a lot named for them is refused before any write; serials cannot be stored. Lots and their
-//          order (164) are tests/b04-eng-lots-postgres.mjs.
+//          order (166) are tests/b04-eng-lots-postgres.mjs.
 //   ES-16  NOT_RUN with re-entry: the H-21.5 items that need the public stock command (authorization before field refusal, one audit row per
 //          command, FEFO allocation over lots).
 // Fixture rows that no admitted writer can produce yet (legal entities, businesses, sites, locations, the method_version_ref definition) are
@@ -96,7 +96,7 @@ await test('ES-01',async(o,ok)=>{
       GROUP BY 1 ORDER BY 1`).map(r=>[r.t,r.n]));
   ok(JSON.stringify(Object.keys(o.holds))===JSON.stringify(['fin.actual_cost_pool','fin.cost_allocation_line','fin.cost_allocation_source_line','fin.landed_cost_basis',
     'fin.period_allocation_line','fin.period_allocation_schedule','inv.custody_record','inv.reservation','inv.reservation_event']),
-    'exactly stock_account, movement and cost_layer (116), movement_reversal (123) and stock_lot (164) lost their hold; every other stock and costing table keeps it');
+    'exactly stock_account, movement and cost_layer (116), movement_reversal (123) and stock_lot (166) lost their hold; every other stock and costing table keeps it');
   o.guards=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='guard_b04_producer' AND tgfoid='inv.guard_e2_stock_engine_insert'::regproc ORDER BY 1`).map(r=>r.t);
   ok(JSON.stringify(o.guards)===JSON.stringify(['fin.cost_layer','inv.movement','inv.stock_account']),'the producer guard sits on the three opened tables');
   o.cmds=(await admin`SELECT action_key k, state, (SELECT count(*)::int FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g

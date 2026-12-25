@@ -1,5 +1,5 @@
-// RecordCashTender, cash from a customer (migration 169 PLACEHOLDER; Master C-260; H-20.3, H-21.2a, H-21.34), receipt key b05_cash_tender_postgres.
-// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. The bills are made by CommitOrder (168), the drawers by
+// RecordCashTender, cash from a customer (migration 171 PLACEHOLDER; Master C-260; H-20.3, H-21.2a, H-21.34), receipt key b05_cash_tender_postgres.
+// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. The bills are made by CommitOrder (170), the drawers by
 // the private shift engine of 150 (its public command is C10-PURCHASE's).
 //   CT-01  structure: the command kept its signature, K-1 by the K-130 path, K-5; the constraints of a tender; the two triggers.
 //   CT-02  a sale is paid: tender, journal, allocation, one receipt, one audit row; the drawer holds more, the customer owes nothing, the next sale starts.

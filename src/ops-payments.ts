@@ -17,13 +17,13 @@ const use={open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'}
 export const PAYMENTS_OPS = {
   // UI-B04-S8 (074): every command HELD by its writer; the key is the writer's own hold key
   b04_record_cash_handover:H('RecordCashHandover','CASH_CUSTODY_NOT_ADMITTED'),
-  // B40, S12 (169): a customer's cash into an open drawer, for one bill, or from a named customer with a paper for the bills they owe.
-  // advance_amount (181): what is left over and stays in the customer's name, said exactly; a pure advance names the customer and no bill.
+  // B40, S12 (171): a customer's cash into an open drawer, for one bill, or from a named customer with a paper for the bills they owe.
+  // advance_amount (183): what is left over and stays in the customer's name, said exactly; a pure advance names the customer and no bill.
   b04_record_cash_tender:{...C('RecordCashTender',{cash_shift_id:'uuid',order_id:'uuid?',party_id:'uuid?',amount:'decimal',currency:'key',actual_at:'instant?',evidence_id:'uuid?',advance_amount:'decimal?'}),
     requiresReads:['sales_counter']},
-  // C-202 at a counter (181): what a customer left pays a bill of the same customer at the same shop. No cash moves and nobody approves it.
+  // C-202 at a counter (183): what a customer left pays a bill of the same customer at the same shop. No cash moves and nobody approves it.
   use_customer_advance:{...C('AllocateOpenItem',use),requiresReads:['sales_counter']},
-  // C-262 (182): the rest of a customer's advance goes back in cash, after another person allowed exactly that. The drawer is chosen when it is given.
+  // C-262 (184): the rest of a customer's advance goes back in cash, after another person allowed exactly that. The drawer is chosen when it is given.
   request_advance_refund_approval:{...C('RecordVerifiedRefund',{refund_id:'uuid',original_tender_id:'uuid',amount:'decimal',currency:'key',verified_evidence_id:'uuid?',valid_until:'instant'}),
     requiresReads:['sales_counter']},
   // R3 (147 to 149). A new bank account is asked for at the tenant root, approved by others and registered by the person who asked, with the
@@ -41,7 +41,7 @@ export const PAYMENTS_OPS = {
   request_advance_use_approval:{...C('AllocateOpenItem',{...use,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
   b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),
   b04_resolve_diversion:H('ResolveDiversion','CASH_CUSTODY_NOT_ADMITTED'),
-  // S13 (150, 152, 170): a cashier's drawer at one shop. Each step has its count sheet, opened and registered with the same facts as the step itself.
+  // S13 (150, 152, 172): a cashier's drawer at one shop. Each step has its count sheet, opened and registered with the same facts as the step itself.
   // POST_DIFFERENCE is not offered here: it needs an approval of its own.
   cash_drawers:R({business_id:'uuid',site_id:'uuid'}),
   open_cash_sheet:{...C('OpenEvidenceIntent',{...drawerStep,expires_at:'instant'}),requiresReads:['cash_drawers']},
@@ -52,7 +52,7 @@ export const PAYMENTS_OPS = {
   b04_import_bank_statement:H('ImportBankStatement','EVIDENCE_PRODUCER_HELD'),
   b04_match_settlement:H('MatchSettlement','TENDER_NOT_ADMITTED'),
   b04_record_payroll_payment:H('RecordPayrollPayment','FORWARD_LINK_HELD'),
-  // C-262 (172, 176, 182): one payment of a sale that was taken back goes out of an open drawer, whole. refund_id names the taking back, the return or the advance.
+  // C-262 (174, 178, 184): one payment of a sale that was taken back goes out of an open drawer, whole. refund_id names the taking back, the return or the advance.
   b04_record_verified_refund:{...C('RecordVerifiedRefund',{refund_id:'uuid',original_tender_id:'uuid',cash_shift_id:'uuid',amount:'decimal',currency:'key',actual_at:'instant?',verified_evidence_id:'uuid?'}),
     requiresReads:['sale']},
   b04_reverse_payroll_payment:H('ReversePayrollPayment','FORWARD_LINK_HELD'),
