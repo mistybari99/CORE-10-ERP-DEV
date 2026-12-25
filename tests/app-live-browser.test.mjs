@@ -778,7 +778,15 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         expect(first.locator('textarea')).to_have_value('ডাল' if lang=='BN' else 'Lentils')
         page.locator('.ap-sheet [type=submit]').click()
         expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        # Goods of an order have their own page once the server takes them; until then it is the held form.
+        receiving=catalog['b04_record_receipt_evidence']['outcome']=='SUPPORTED'
+        if receiving:
+            page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/b04_record_receipt_evidence')
+            expect(page.locator('.ap-desk')).to_contain_text(labels['ap.sitesNone'][lang])
+            expect(page.locator('.ap-receive')).to_have_count(0)
+            layout('receive-order')
         for op in ('b04_confirm_receipt','b04_record_receipt_evidence'):
+            if op=='b04_record_receipt_evidence' and receiving: continue
             page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/'+op)
             row = page.locator('.ap-receive .ap-request-line').first
             find_rice(row)
