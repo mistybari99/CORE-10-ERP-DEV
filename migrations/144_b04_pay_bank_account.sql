@@ -35,9 +35,9 @@ BEGIN
     IF EXISTS (SELECT FROM pay.bank_account) OR EXISTS (SELECT FROM pay.tender) THEN
         RAISE EXCEPTION '140 expects no bank account and no tender (092 held them physically)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.open_evidence_intent(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM '142588ff4195fc782ee14d43af61e686717797f6c5cc699fc84aa347ba4f9a9a'
+        IS DISTINCT FROM '4fe1c2f97c5fa47c118bfa6803f7ad5ae40237910ba6ed4772cb6f2cf184806e'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.register_evidence_artifact(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM '3432928754ef3f4d834ade9be8cf42b87cd57e277ae8a9cb0def34ef70be2dee'
+        IS DISTINCT FROM 'b2448ab4c499275c3368f7f5410cb958b6cc192a17cb9309f2b58f04035d975e'
     THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the 135 body' USING ERRCODE='55000'; END IF;
 END $check$;
 
@@ -291,7 +291,7 @@ BEGIN
         RAISE EXCEPTION 'evidence_intent_kind_unknown' USING ERRCODE='23514'; END IF;
     IF (q->>'intent_kind') = 'OPENING_IMPORT' AND (q->>'target_key') <> 'opening_batch' THEN
         RAISE EXCEPTION 'evidence_intent_opening_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 124: GOODS_RECEIPT alone names the goods receipt
+    -- 135: GOODS_RECEIPT alone names the goods receipt
     IF (q->>'intent_kind') = 'GOODS_RECEIPT' AND (q->>'target_key') <> 'goods_receipt' THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_target_invalid' USING ERRCODE='23514'; END IF;
     -- 140: BANK_PAYMENT alone names the bank payment
@@ -332,7 +332,7 @@ BEGIN
     IF (q->>'intent_kind') = 'OPENING_IMPORT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_opening_scope_not_entity' USING ERRCODE='23514'; END IF;
-    -- 124: a goods receipt is recorded where the goods arrive, at a current SITE scope
+    -- 135: a goods receipt is recorded where the goods arrive, at a current SITE scope
     IF (q->>'intent_kind') = 'GOODS_RECEIPT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_scope_not_site' USING ERRCODE='23514'; END IF;

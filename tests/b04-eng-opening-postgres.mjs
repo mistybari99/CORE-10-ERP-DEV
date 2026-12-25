@@ -181,7 +181,7 @@ await profile(BA2,I.flour,U.kg);await profile(BA2,I.sugar,U.kg);await profile(BX
 await profile(BA,I.mixer,U.pc,{roles:['SELLABLE'],can_sell:true});
 await profile(BA2,I.mixer,U.pc,{roles:['EQUIPMENT'],can_stock:false,can_maintain:true,accounting_class:'ASSET'});
 await profile(BB,IB,UB,{},'other',B.T);
-// the moving-average method definition: a direct synthetic pol.registered_definition row (its public path is tests/b04-eng-valuation-method-postgres.mjs, 126; disclosed)
+// the moving-average method definition: a direct synthetic pol.registered_definition row (its public path is tests/b04-eng-valuation-method-postgres.mjs, 132; disclosed)
 const MREF=uuid(),MREFB=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   for(const [id,X] of [[MREF,A],[MREFB,B]])await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -426,7 +426,7 @@ await test('EO-08',async(o,ok)=>{
   o.two_methods=await inTx(two,tx=>tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
     VALUES (${uuid()},${A.T},'method_version_ref','ApproveOpening/2',${A.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`);
   ok(String(o.two_methods).startsWith('55000:HELD: OPENING_METHOD_AMBIGUOUS'),'two valuation methods in force: HELD, the command never picks');
-  // 126 (K-160 (2)): only a definition of the stock valuation schema is a valuation method
+  // 132 (K-160 (2)): only a definition of the stock valuation schema is a valuation method
   const beside=await inTx(two,tx=>tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
     VALUES (${uuid()},${A.T},'method_version_ref','RegisterRuleDefinition/1',${A.R},'0.11-part02-e10-design-candidate',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`);
   o.other_schema=[beside?.method_version_ref===MREF,await inTx(two,tx=>tx`UPDATE pol.registered_definition SET schema_version='0.11-part02-e10-design-candidate' WHERE id=${MREF}`)];

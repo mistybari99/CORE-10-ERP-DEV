@@ -1,4 +1,4 @@
--- 125 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): K-158 (1) and (2), ruled 2026-12-25:
+-- 131 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): K-158 (1) and (2), ruled 2026-12-25:
 -- the default approval route. Until now a money action could be approved only where someone had published and adopted an approval setting for
 -- it; without one 041 answered review_route_unavailable and 056 SOURCE_MISSING, so a new workspace could not approve anything.
 -- Sources: Center K-158 (1) (2), H-20.3 (independent approval is never relaxed), H-21.28, H-21.34; 028 (the genesis route: the same shape of a
@@ -17,7 +17,7 @@
 --   policy version, 095): both need a setting, as today.
 -- * One request that is not money: the definition of a method (family method_version_ref, 053), at the tenant root, and only while the workspace
 --   never adopted any setting for any action (053 reviews it under whatever setting is in force). Without it no stock can be valued, so no
---   money action could follow (K-159 (1), K-160). 126 is its producer.
+--   money action could follow (K-159 (1), K-160). 132 is its producer.
 -- * Not for the other rules: approval settings (family APPROVAL), PublishPolicy, the chart of accounts, the typed families and the ordinary
 --   NONMONETARY requests of 052 keep pol.review_route. The first setting of a workspace still comes only through the Owner's genesis route.
 --
@@ -42,7 +42,7 @@
 
 DO $check$ DECLARE f record; BEGIN
     IF to_regclass('pol.default_approval_route') IS NOT NULL OR to_regprocedure('pol.approval_rule_in_force(uuid,uuid,text,timestamptz)') IS NOT NULL THEN
-        RAISE EXCEPTION '125 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '131 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     FOR f IN SELECT * FROM (VALUES
         ('pol.require_native_request()', 'ad0f72182a46e55204addce66af60352e9eb08936f3e84ee8fd503953e813e76'),
         ('pol.require_ordinary_stage()', '74c94ff0b21a12d5c74788bbfd5c0d75115f53b628ee728be63eea78e17968c6'),
@@ -60,7 +60,7 @@ DO $check$ DECLARE f record; BEGIN
         ) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL
            OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '125 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '131 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
