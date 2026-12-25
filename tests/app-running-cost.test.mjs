@@ -22,7 +22,7 @@ test('A cost that is refused says why in its own words',()=>{
   for (const [reason,word] of [['expense_same_person','tookPart'],['payment_same_person','tookPart'],['expense_not_enough_cash','cashShort'],['expense_no_shift','drawer'],['expense_shift_state','drawer'],
     ['expense_before_last_event','drawerTime'],['site_cash_drawer_running','drawerOpen'],['expense_period_closed','period'],['expense_evidence_mismatch','voucher'],['expense_voucher_used','done'],
     ['expense_bank_reference_used','payTwice'],['expense_bank_evidence_mismatch','payPaper'],['expense_account_has_role','kind'],['expense_credit_account_invalid','account'],
-    ['EXPENSE_CURRENCY_HELD','currency'],['expense_in_future','future'],['expense_site_unknown','place'],['supplier_payment_site_closed','place']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
+    ['EXPENSE_CURRENCY_HELD','currency'],['expense_in_future','future'],['expense_site_unknown','place'],['supplier_payment_site_closed','place'],['invoice_match_not_held','done'],['supplier_payment_open_item_unknown','changed']]) assert.equal(refusalText(reason),'ap.no.'+word,reason);
 });
 test('The cash of the drawers and what the owner is owed each have an account of their own',()=>{
   const accounts=[['c','ASSET'],['s','ASSET'],['p','LIABILITY'],['o','LIABILITY'],['e','EXPENSE']].map(([account_id,account_kind])=>({account_id,account_kind}));
