@@ -70,7 +70,7 @@ await test('B5-1-INT-13',async(o,ok)=>{
   o.unarmed=await nw(()=>publish('cook',A,{...Q(uuid(),[L(uuid(),1,uuid())]),review_id:uuid()}));ok(o.unarmed.out.startsWith('55000:HELD: SYNTHETIC_CONTEXT_REQUIRED')&&empty(o.unarmed.changed),'without a live synthetic context nothing is published');
   o.marker=(await admin`SELECT c.relname::text t, a.attnotnull nn, (SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid=c.oid AND contype='f' AND conkey=ARRAY[a.attnum]) fk FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid WHERE c.oid='mfg.recipe_version'::regclass AND a.attname='synthetic_marker_id'`)[0];
   ok(o.marker?.nn&&o.marker.fk.includes('foundation.synthetic_isolation_marker(id)'),'every recipe names its synthetic context');
-  o.pol=(await admin`SELECT c.relname||':'||p.polcmd::text n, coalesce(pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid)) e FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.relnamespace='mfg'::regnamespace ORDER BY 1`);
+  o.pol=(await admin`SELECT c.relname||':'||p.polcmd::text n, coalesce(pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid)) e FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid WHERE c.oid = ANY(${TABLES}::regclass[]) ORDER BY 1`);
   ok(o.pol.length===6&&o.pol.every(p=>p.e.includes('rls_tenant()')&&p.e.includes('live_synthetic_marker()')),'the three tables are read and written under the live context only');
 });
 await H.normalMode();
