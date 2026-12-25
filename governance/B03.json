@@ -20393,6 +20393,16 @@
         "required_by": "migrations/165_b04_eng_business_option.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-165, K-164 (8), K-162 (1), K-176, K-179 (1), synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; the options of a business add seven FKs (tenant, marker, entity, business, definition, predecessor and receipt of pol.option_value), so the pin moves 0/1473 -> 0/1480, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-065",
+        "path": "tests/b03-s1r-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "c0e93fa3f1c7106face73f65ff081f9bbd49c3e3ed1aa766723b7acbb1520c1c",
+        "sha256_after": "41cbecfb7fb21541774e85ffcc59d48ce29b5128c2afc577d8fa6ef6e9c8f067",
+        "required_by": "migrations/164_b04_eng_default_request.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-164 (8) (a refusal for a missing right gives no reason), synthetic-only",
+        "reason": "R-06 read the word of detail beside 42501; 164 removes it, so the case now requires an empty detail and reads the reason from iam.resolve_scope_fact, which the refusal follows. No case id changes."
       }
     ]
   },
