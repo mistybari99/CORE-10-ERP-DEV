@@ -71,7 +71,7 @@ await test('SR-02',async(o,ok)=>{
   const m=await admin`SELECT m.original_movement_id IS NOT NULL AND m.to_account_id=p.from_account_id AND m.qty=p.qty AND c.base_value=d.base_value AS mirror FROM inv.movement m JOIN fin.cost_layer c ON c.movement_id=m.id JOIN inv.movement p ON p.id=m.original_movement_id JOIN fin.cost_layer d ON d.movement_id=p.id
     JOIN com.order_cancellation z ON z.occurrence_id=m.occurrence_id WHERE z.id=${r.cancellation_id}`;ok(m.length===3&&m.every(z=>z.mirror),'each movement by link, to the same place, at its own value');
   const z=await back(s.order_id);const [j]=await admin`SELECT original_journal_id=${(await row(s.order_id)).journal_id} l, policy_version_id=${POLB} p, effect_slot e FROM fin.journal WHERE id=${z.journal_id}`;ok(j.l&&j.p&&j.e==='com.sale_cancelled','the income journal by link');
-  ok(z.cancelled_by===P.mina&&z.approver_id===P[await F.hasDefaultRoute()?'rev1':'rev2']&&z.reason===q.reason&&z.evidence_id===q.evidence_id&&z.currency==='XTS','who, why, who approved');
+  ok(z.cancelled_by===P.mina&&z.approver_id===P.rev2&&z.reason===q.reason&&z.evidence_id===q.evidence_id&&z.currency==='XTS','who, why, who approved');
   const [c]=await admin`SELECT result_projection p, scope_id=${X.S.scope} s FROM ops.command_receipt WHERE id=${r.command_receipt_id}`;o.p=c.p;
   ok(c.s&&Object.keys(c.p).sort().join()==='effect_refs,evidence_ids,state,subject_ref'&&c.p.subject_ref===s.order_id&&c.p.state==='CANCELLED'&&c.p.evidence_ids.join()===q.evidence_id&&c.p.effect_refs.length===5&&c.p.effect_refs[0]===r.cancellation_id&&c.p.effect_refs.every(e=>/^[0-9a-f-]{36}$/.test(e)),'the result of C-268');
 });
