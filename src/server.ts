@@ -144,6 +144,7 @@ const readFromDisk: ResourceReader = name => readFile(name === AUTH_CLIENT
   ? new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url) : new URL('../web/'+name, import.meta.url));
 // Every request body has a limit. Three workspace commands need more than the usual one: an evidence document of 1 MB travels as base64 text, and
 // a stock count may have 1,000 lines. Their own functions check the content; this only decides how much is read.
+// Only the workspace routes answer 413; approval settings and trust setup keep their pinned 400 for every unreadable body (tools/b02_gates.py).
 const BODY_LIMIT = 64 * 1024;
 const LARGER_BODY: ReadonlyMap<string, number> = new Map([['register_opening_source_evidence', 1536 * 1024], ['register_rule_definition_evidence', 1536 * 1024],
   ['b04_record_count', 256 * 1024]].map(([op, limit]) => ['/api/v1/workspace/' + op, limit as number]));
@@ -217,13 +218,13 @@ export function createHandler(authority?: ResolveScopeBackend | LocalRootConnect
       if (path === '/api/v1/commands/ResolveScope' && req.method === 'POST') return await resolveScope(req,res,backend);
       if (settingsRoute && path.startsWith('/api/v1/approval-settings/')) {
         let body: unknown = null;
-        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch (e) { return bodyRefused(res,e); } }
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
         const result = await settingsRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
         if (result) return json(res,result.status,result.body);
       }
       if (trustRoute && path.startsWith('/api/v1/trust-setup/')) {
         let body: unknown = null;
-        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch (e) { return bodyRefused(res,e); } }
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
         const result = await trustRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
         if (result) return json(res,result.status,result.body);
       }

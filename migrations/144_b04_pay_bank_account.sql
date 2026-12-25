@@ -25,7 +25,7 @@
 -- Every other kind, pair, hold and message of C/301 and C/299 is the 132 text.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (132), checked by hash first. A later migration that replaces them too (E5 and
 --   after) starts from the bodies below. Adds one trigger to fin.account_role_assignment (130).
--- Renumbering: the file name and the '140' in the registry rows. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
+-- Renumbering: the file name and the '144' in the registry rows. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
 
 DO $check$
 BEGIN
@@ -35,10 +35,10 @@ BEGIN
     IF EXISTS (SELECT FROM pay.bank_account) OR EXISTS (SELECT FROM pay.tender) THEN
         RAISE EXCEPTION '140 expects no bank account and no tender (092 held them physically)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.open_evidence_intent(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM '142588ff4195fc782ee14d43af61e686717797f6c5cc699fc84aa347ba4f9a9a'
+        IS DISTINCT FROM '4fe1c2f97c5fa47c118bfa6803f7ad5ae40237910ba6ed4772cb6f2cf184806e'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.register_evidence_artifact(text,uuid,jsonb,text)'::regprocedure)
-        IS DISTINCT FROM '3b4aabd9ad9f976807752383b923fff1cd993c2cb0321afbd46331b2a85b5612'
-    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the 132 body' USING ERRCODE='55000'; END IF;
+        IS DISTINCT FROM 'b2448ab4c499275c3368f7f5410cb958b6cc192a17cb9309f2b58f04035d975e'
+    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the 135 body' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the bank account and its ledger account
@@ -291,7 +291,7 @@ BEGIN
         RAISE EXCEPTION 'evidence_intent_kind_unknown' USING ERRCODE='23514'; END IF;
     IF (q->>'intent_kind') = 'OPENING_IMPORT' AND (q->>'target_key') <> 'opening_batch' THEN
         RAISE EXCEPTION 'evidence_intent_opening_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 124: GOODS_RECEIPT alone names the goods receipt
+    -- 135: GOODS_RECEIPT alone names the goods receipt
     IF (q->>'intent_kind') = 'GOODS_RECEIPT' AND (q->>'target_key') <> 'goods_receipt' THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_target_invalid' USING ERRCODE='23514'; END IF;
     -- 140: BANK_PAYMENT alone names the bank payment
@@ -332,7 +332,7 @@ BEGIN
     IF (q->>'intent_kind') = 'OPENING_IMPORT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_opening_scope_not_entity' USING ERRCODE='23514'; END IF;
-    -- 124: a goods receipt is recorded where the goods arrive, at a current SITE scope
+    -- 135: a goods receipt is recorded where the goods arrive, at a current SITE scope
     IF (q->>'intent_kind') = 'GOODS_RECEIPT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_scope_not_site' USING ERRCODE='23514'; END IF;
@@ -464,9 +464,15 @@ BEGIN
     at := clock_timestamp();
     IF it.expires_at <= at THEN RAISE EXCEPTION 'evidence_intent_expired' USING ERRCODE='23514'; END IF;
     IF it.target_digest <> q->>'expected_content_hash' THEN RAISE EXCEPTION 'evidence_intent_digest_mismatch' USING ERRCODE='23514'; END IF;
-    IF NOT opening AND NOT note AND NOT bank AND (it.target_key IN ('APPROVAL','method_version_ref') OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
+    IF NOT opening AND NOT note AND NOT bank AND it.target_key <> 'method_version_ref' AND (it.target_key = 'APPROVAL' OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
         RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: RegisterEvidenceArtifact for target %; %', it.target_key,
             coalesce(pol.typed_definition_admission(it.target_key), 'the 053 chain keeps its own evidence') USING ERRCODE='55000'; END IF;
+    IF NOT opening AND it.target_key = 'method_version_ref' THEN   -- K-160 (1): exactly the document its version calls for
+        v := pol.method_document_violation(b, it.version_key);
+        IF v = 'HELD' THEN
+            RAISE EXCEPTION 'HELD: VALUATION_METHOD_HELD: only MOVING_AVERAGE is admitted as the stock valuation method; re-entry Q-077 (another method with its reviewed engine)' USING ERRCODE='55000'; END IF;
+        IF v IS NOT NULL THEN RAISE EXCEPTION 'method_definition_parameters_invalid' USING ERRCODE='23514'; END IF;
+    END IF;
     IF EXISTS (SELECT FROM ops.artifact_provenance p WHERE p.tenant_id=p_tenant AND p.subject_ref=it.id) THEN
         RAISE EXCEPTION 'evidence_intent_already_consumed' USING ERRCODE='23505'; END IF;
     IF cap > at OR cap < it.recorded_at - interval '1 day' THEN RAISE EXCEPTION 'evidence_artifact_capture_time_invalid' USING ERRCODE='23514'; END IF;
@@ -498,11 +504,11 @@ END $$;
 
 -- ---------------------------------------------------------------- 7. registry (K-1, K-5) and grants
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterBankAccount','NONMONETARY','register_bank_account','140','SUPPORTED',false),
-    ('RegisterBankPaymentEvidence','NONMONETARY','register_evidence_artifact','140','SUPPORTED',false);
+    ('RegisterBankAccount','NONMONETARY','register_bank_account','144','SUPPORTED',false),
+    ('RegisterBankPaymentEvidence','NONMONETARY','register_evidence_artifact','144','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterBankAccount','MANDATORY','{register_bank_account}','140','B04 W3 (K-154 (6)): a bank account with its own ledger account, before any payment from it; synthetic-only'),
-    ('RegisterBankPaymentEvidence','MANDATORY','{register_evidence_artifact}','140',
+    ('RegisterBankAccount','MANDATORY','{register_bank_account}','144','B04 W3 (K-154 (6)): a bank account with its own ledger account, before any payment from it; synthetic-only'),
+    ('RegisterBankPaymentEvidence','MANDATORY','{register_evidence_artifact}','144',
      'B04 W3 bank payment advice (Center K-145 (6)): C/299 BANK_PAYMENT_ADVICE / BANK_PAYMENT_INTENT, synthetic-only c261.bank-payment-advice.synthetic.r1');
 REVOKE ALL ON FUNCTION ops.bank_payment_advice_schema(), ops.bank_payment_advice_violation(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION ops.bank_payment_advice_schema(), ops.bank_payment_advice_violation(bytea) TO c10_definer;

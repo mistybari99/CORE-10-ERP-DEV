@@ -25,7 +25,7 @@
 --     all of them RELEASE is HELD with that re-entry, and WITHDRAW works.
 --   * At the release everything is judged again by the plan of 135 and the writer of 136. When the bill no longer agrees, the release is refused as a whole.
 -- Lock order: request key, the bill ('pur.invoice_match_resolution:<tenant>:<match>'), then as 138.
--- K-3: replaces no function. Renumbering: the file name and the two '139' in the last section.
+-- K-3: replaces no function. Renumbering: the file name and the two '143' in the last section.
 -- Tests: tests/b04-pur-match-command-postgres.mjs (receipt key b04_pmc_postgres).
 
 DO $check$ BEGIN
@@ -194,7 +194,7 @@ GRANT EXECUTE ON FUNCTION api.resolve_invoice_match(text,uuid,jsonb,text) TO c10
 
 -- ---------------------------------------------------------------- 4. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ResolveInvoiceMatch','MONETARY','resolve_invoice_match','139','SUPPORTED',false);
+    ('ResolveInvoiceMatch','MONETARY','resolve_invoice_match','143','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ResolveInvoiceMatch','MANDATORY','{resolve_invoice_match}','139',
+    ('ResolveInvoiceMatch','MANDATORY','{resolve_invoice_match}','143',
      'B04 W2 ResolveInvoiceMatch r1 (K-154 (5), K-151): synthetic-only release or withdrawal of a HELD supplier bill by a person who did not enter it');

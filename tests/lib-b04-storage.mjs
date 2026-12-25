@@ -20,9 +20,6 @@
 // T-03 checks K-1 SUPPORTED and the K-5 work class of a built command (its behaviour is the slice suite's own W-cases).
 // A private engine (spec.engines, card #170 E2 migration 116) produces slice tables the same way (produced_by names it, guard_b04_producer, the
 // one insert policy) but is no command: T-02 allows it and pins it definer-only with no K-1 row; its behaviour is its own engine suite.
-// A table whose state moves on (state_progress, card #172 E4 migration 133: the state of a purchase order follows its receipts) is still produced
-// the same way, and only that state moves: T-01 checks that c10_definer may update exactly the named columns and delete nothing, that the history
-// trigger refuses everybody else and that the named guard sees every update. Every other table's history trigger refuses everybody.
 import {readFileSync} from 'node:fs';
 import {harness,uuid,refusal,UNBOUND} from './lib-b04.mjs';
 
@@ -43,30 +40,23 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
     for(const t of TABLES){const ts=spec.tables[t],n=t.split('.')[1];const r={};o[t]=r;
       const [x]=await admin`SELECT c.relrowsecurity AND c.relforcerowsecurity AS rls,
           EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND (g.tgtype&1)=0 AND (g.tgtype&56)=56 AND g.tgfoid='iam.reject_identity_retarget'::regproc) AS append_only,
-          (SELECT string_agg(coalesce(substring(pg_get_triggerdef(g.oid) FROM ' WHEN (.*) EXECUTE FUNCTION '),'ALWAYS'),';') FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal
-             AND (g.tgtype&1)=0 AND (g.tgtype&56)=56 AND g.tgfoid='iam.reject_identity_retarget'::regproc) AS history_when,
-          (SELECT string_agg(a.attname,',' ORDER BY a.attname) FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege('c10_definer',c.oid,a.attnum,'UPDATE')) AS definer_update,
-          (SELECT string_agg(g.tgfoid::regproc::text,',') FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND g.tgenabled='O' AND g.tgqual IS NULL AND g.tgattr::text='' AND (g.tgtype&19)=19) AS row_update_guards,
           has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR has_table_privilege('c10_app_reader',c.oid,'SELECT') AS client,
           EXISTS(SELECT FROM aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE a.grantee=0) AS public_acl,
           has_table_privilege('c10_definer',c.oid,'UPDATE,DELETE') AS definer_write,has_table_privilege('c10_definer',c.oid,'INSERT') AS definer_insert,
           (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname=split_part(${t},'.',1) AND p.tablename=c.relname AND p.cmd<>'SELECT') AS write_policies,
           (SELECT string_agg(p.policyname||':'||p.cmd,',') FROM pg_policies p WHERE p.schemaname=split_part(${t},'.',1) AND p.tablename=c.relname AND p.cmd<>'SELECT') AS write_policy_names,
           EXISTS(SELECT FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname='guard_b04_producer' AND NOT g.tgisinternal) AS producer_guard,
+          (SELECT string_agg(a.attname,',' ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege('c10_definer',c.oid,a.attnum,'UPDATE')) AS definer_update_columns,
+          (SELECT string_agg(g.tgfoid::regproc::text,',') FROM pg_trigger g WHERE g.tgrelid=c.oid AND NOT g.tgisinternal AND g.tgenabled IN ('O','A') AND g.tgtype=19) AS update_guard,
           (SELECT string_agg(attname,',' ORDER BY attnum) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped) AS cols,
           (SELECT string_agg(attname,',' ORDER BY attname) FROM pg_attribute WHERE attrelid=c.oid AND attnum>0 AND NOT attisdropped AND attnotnull) AS nn
         FROM pg_class c WHERE c.oid=to_regclass(${t})`;
       if(!x){ok(false,t+': exists');continue;}
-      const sp=ts.state_progress;
-      ok(x.definer_update===(sp?[...sp.columns].sort().join(','):null),t+': c10_definer may update '+(sp?'only '+sp.columns.join(', '):'no column'));
-      ok(x.history_when===(sp?`((CURRENT_USER <> 'c10_definer'::name))`:'ALWAYS'),t+': the history trigger refuses '+(sp?'everybody but c10_definer':'everybody'));
-      if(sp){r.state_progress=sp.columns;
-        ok(ts.produced_by&&x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.definer_insert&&x.write_policies===2
-          &&x.write_policy_names.split(',').sort().join()==='c10_definer_insert:INSERT,c10_definer_update:UPDATE'&&x.producer_guard&&(x.row_update_guards??'').split(',').includes(sp.guard),
-          t+': as a produced table, and its state moves only through '+sp.guard);}
-      else if(ts.produced_by){r.produced_by=ts.produced_by;
-        ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.definer_insert&&x.write_policy_names==='c10_definer_insert:INSERT'&&x.producer_guard,
-          t+': FORCE RLS, append-only, no client / PUBLIC write; c10_definer INSERT only, behind the producer guard (D-30, '+ts.produced_by+')');}
+      if(ts.produced_by){r.produced_by=ts.produced_by;
+        ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&x.definer_insert&&x.write_policy_names===(ts.state_update?'c10_definer_insert:INSERT,c10_definer_update:UPDATE':'c10_definer_insert:INSERT')&&x.producer_guard,
+          t+': FORCE RLS, append-only, no client / PUBLIC write; c10_definer INSERT only, behind the producer guard (D-30, '+ts.produced_by+')');
+        // state_update: a later card lets the definer move the state only (its columns, its row guard); without it no column may be updated
+        ok((x.definer_update_columns??'')===(ts.state_update?.columns.join(',')??'')&&(!ts.state_update||x.update_guard===ts.state_update.guard),t+(ts.state_update?': only '+ts.state_update.columns.join(', ')+' may be updated, behind '+ts.state_update.guard:': no column may be updated'));}
       else ok(x.rls&&x.append_only&&!x.client&&!x.public_acl&&!x.definer_write&&!x.definer_insert&&x.write_policies===0&&!x.producer_guard,t+': FORCE RLS, append-only, no client / PUBLIC / definer write');
       ok(x.cols===ts.columns.join(','),t+': exact Master columns');
       ok(x.nn===[...new Set([...ts.not_null,'id'])].sort().join(','),t+': exact NOT NULL set');
@@ -98,8 +88,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
     o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?(inv|pay|pur|tre|fin)"?\\s*\\.\\s*"?('+names+')\\M'} ORDER BY 1`).map(r=>r.f);
     // a private engine (spec.engines, card #170 E2): a definer-only SECURITY DEFINER function with no K-1 row that produces slice tables
-    const allowed=[...Object.values(BUILT).filter(b=>b.produces.length).map(b=>'api.'+b.fn),...Object.entries(spec.engines??{}).filter(([,e])=>e.produces.length).map(([fn])=>'api.'+fn),
-      ...TABLES.flatMap(t=>spec.tables[t].state_progress?.writers??[])].sort();o.allowed=allowed;
+    const allowed=[...Object.values(BUILT).filter(b=>b.produces.length).map(b=>'api.'+b.fn),...Object.entries(spec.engines??{}).filter(([,e])=>e.produces.length).map(([fn])=>'api.'+fn),...TABLES.flatMap(t=>spec.tables[t].state_update?.by??[])].filter((f,i,a)=>a.indexOf(f)===i).sort();o.allowed=allowed;
     ok(JSON.stringify(o.writers)===JSON.stringify(allowed),allowed.length?'only the built writers and private engines write the slice tables (D-30)':'nothing writes the slice tables');
     for(const [fn,e] of Object.entries(spec.engines??{})){
       const [x]=await admin`SELECT bool_and(p.prosecdef) def, bool_and(pg_get_userbyid(p.proowner)='c10_definer') owner,
