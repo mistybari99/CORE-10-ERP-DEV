@@ -11225,6 +11225,35 @@
    "SW-10": "NOT_RUN"
   }
  },
+ "b05_slices_postgres": {
+  "b05_recipe_postgres": "pass",
+  "b05_recipe_cases": {
+   "B5-1-INT-02": "PASS",
+   "B5-1-INT-03": "PASS",
+   "B5-1-INT-07": "PASS",
+   "B5-1-INT-10": "PASS",
+   "B5-1-INT-11": "PASS",
+   "B5-1-INT-12": "PASS",
+   "B5-1-INT-13": "PASS",
+   "B5-1-INT-15": "PASS",
+   "B5-1-INT-16": "PASS",
+   "B5-1-INT-17": "PASS",
+   "B5-1-RB-01": "PASS",
+   "B5-1-RB-02": "PASS",
+   "B5-1-RB-03": "PASS",
+   "B5-1-RB-04": "PASS",
+   "B5-1-RB-05": "PASS",
+   "B5-1-RB-06": "PASS",
+   "B5-1-RB-07": "PASS",
+   "B5-1-RB-08": "PASS",
+   "B5-1-RB-09": "PASS",
+   "B5-1-RB-10": "PASS",
+   "B5-1-RB-10b": "PASS",
+   "B5-1-RB-11": "PASS",
+   "B5-1-RB-12": "PASS",
+   "B5-1-RB-13": "PASS"
+  }
+ },
  "h21_demo_marker_postgres": {
   "h21_demo_marker_cases": {
    "H21-T01": "PASS",
