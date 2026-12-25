@@ -387,3 +387,20 @@ test('PV-13 every explore-only op posted in BUILT is refused held NOT_RELEASED b
   }
   assert.deepEqual(calls.filter(c=>c[0]!=='built'),[],'the adapter is never called for an explore-only op');
 });
+// Commands of slice 1 that the frozen console also names, so coverage asks for their route test here.
+const passes=async(op,input,bads)=>{
+  const {deps,calls}=fakes(),route=createWorkspaceConsoleRoute(deps),key='ui-'+op.replaceAll('_','-');
+  const send=q=>post(route,op,{tenant_id:T,scope_id:S,input:q,idempotency_key:key});
+  assert.equal((await send(input)).status,200,op);
+  assert.deepEqual(calls,[['command',op,AUTH,T,S,input,key]]);
+  for(const [i,bad] of bads.entries()){const q={...input,...bad};for(const f of Object.keys(q))if(q[f]===undefined)delete q[f];
+    assert.equal((await send(q)).status,400,op+' '+i);}
+  assert.equal(calls.length,1,op+': what is malformed never reaches the database');
+};
+test('UI-R10 an order and a receipt forward exactly their fields and lines; malformed ones never reach the database',async()=>{
+  const line={line_key:'a',item_id:U,uom_id:U,qty:'10',unit_price:'5.5'},got={po_line_id:U,qty_received:'4',uom_id:U,location_id:U,condition:'ACCEPTED'};
+  await passes('b04_authorize_purchase',{entity_id:U,supplier_id:U,currency:'XTS',approved_limit:'55',lines:[line]},
+    [{lines:[]},{lines:[line,line]},{lines:[{...line,qty:'0'}]},{lines:[{...line,unit_price:5.5}]},{lines:[{...line,note:'x'}]},{approved_limit:'x'},{supplier_id:undefined},{amount:'55'}]);
+  await passes('b04_record_receipt_evidence',{po_id:U,note_id:U,actual_at:'2026-12-24T10:00:00Z',receipt_lines:[got]},
+    [{receipt_lines:[]},{receipt_lines:[{...got,condition:'LOST'}]},{receipt_lines:[{...got,qty_received:'-1'}]},{receipt_lines:[{...got,lot_code:'L'}]},{actual_at:'today'},{note_id:undefined},{evidence_ids:[U]}]);
+});
