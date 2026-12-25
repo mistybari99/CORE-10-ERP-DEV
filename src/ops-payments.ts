@@ -41,6 +41,10 @@ export const PAYMENTS_OPS = {
   register_expense_voucher:{...C('RegisterExpenseEvidence',{intent_id:'uuid',...expense,captured_at:'instant'}),requiresReads:['operating_expenses']},
   request_operating_expense_approval:{...C('RecordOperatingExpense',{...expense,voucher_id:'uuid',valid_until:'instant'}),requiresReads:['operating_expenses']},
   b04_record_operating_expense:{...C('RecordOperatingExpense',{...expense,voucher_id:'uuid'}),requiresReads:['operating_expenses']},
+  // 172 (K-167 (8)): a cost recorded wrongly is taken back whole, always with another person's approval, asked for at the tenant root. custodian_id only when a drawer
+  // paid: whose drawer gets the money, one of the drawers its take_back names.
+  request_expense_reversal_approval:{...C('ReverseOperatingExpense',{expense_id:'uuid',reason:'text',custodian_id:'uuid?',valid_until:'instant'}),requiresReads:['operating_expenses']},
+  b04_reverse_operating_expense:{...C('ReverseOperatingExpense',{expense_id:'uuid',reason:'text',custodian_id:'uuid?'}),requiresReads:['operating_expenses']},
   b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),
   b04_resolve_diversion:H('ResolveDiversion','CASH_CUSTODY_NOT_ADMITTED'),
   b04_manage_cash_shift:H('ManageCashShift','CASH_CUSTODY_NOT_ADMITTED'),
