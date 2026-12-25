@@ -145,7 +145,7 @@ ALTER TABLE inv.lot_genealogy_edge DROP CONSTRAINT lot_genealogy_edge_unadmitted
 ALTER TABLE inv.lot_genealogy_edge ADD CONSTRAINT lot_genealogy_edge_yield CHECK (edge_kind = 'YIELD');                       -- TRANSFORM, PACK, SPLIT and MERGE stay HELD
 ALTER TABLE inv.lot_genealogy_edge ADD CONSTRAINT lot_genealogy_edge_not_itself CHECK (input_lot_id <> output_lot_id);
 ALTER TABLE inv.lot_genealogy_edge ADD CONSTRAINT lot_genealogy_edge_quantities CHECK (input_quantity >= 0 AND output_quantity > 0);
-CREATE TRIGGER guard_b04_producer BEFORE INSERT ON inv.lot_genealogy_edge FOR EACH ROW EXECUTE FUNCTION inv.guard_stock_document_insert('S4');
+CREATE TRIGGER guard_b04_producer BEFORE INSERT ON inv.lot_genealogy_edge FOR EACH ROW EXECUTE FUNCTION inv.guard_stock_document_insert('S6');
 DROP POLICY c10_definer_select ON inv.lot_genealogy_edge;
 GRANT INSERT ON inv.lot_genealogy_edge TO c10_definer;
 CREATE POLICY c10_definer_select ON inv.lot_genealogy_edge FOR SELECT TO c10_definer USING (tenant_id = aud.rls_tenant() AND (SELECT sas.live_synthetic_marker()) IS NOT NULL);
@@ -161,7 +161,7 @@ $$;
 -- ---------------------------------------------------------------- 3. the engine's part for lots that are made: the lots themselves, and what they are made of
 -- a lot of an item by its code, made when it is new; the caller holds the lock of the code and has compared the expiry date
 CREATE FUNCTION api._made_lot(p_tenant uuid, p_item uuid, p_code text, p_expiry date, p_made_at timestamptz) RETURNS uuid
-LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE lid uuid; at timestamptz := clock_timestamp();
 BEGIN
     INSERT INTO inv.stock_lot (id,tenant_id,version,created_at,updated_at,item_id,variant_id,lot_code,expiry_date,manufactured_at,state)
@@ -197,7 +197,7 @@ $$;
 
 -- every input lot to every output line, in proportion to the output; the shares of one input lot add up to what was used of it, at 12 places
 CREATE FUNCTION api._link_lots(p_tenant uuid, p_occurrence uuid, p_inputs jsonb, p_outputs jsonb, p_act timestamptz, p_evidence uuid, p_kind text) RETURNS integer
-LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE n integer;
 BEGIN
     IF jsonb_array_length(p_inputs) = 0 OR jsonb_array_length(p_outputs) = 0 THEN RETURN 0; END IF;

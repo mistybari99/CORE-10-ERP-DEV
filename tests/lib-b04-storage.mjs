@@ -95,7 +95,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
           bool_or(has_function_privilege('c10_app_writer',p.oid,'EXECUTE') OR has_function_privilege('c10_app_reader',p.oid,'EXECUTE')) client,
           (SELECT count(*)::int FROM iam.grantable_action g WHERE g.handler=${fn}) k1, count(*)::int n FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname=${fn}`;
       o['engine:'+fn]=x;ok(x.n===1&&x.def&&x.owner&&!x.client&&x.k1===0,fn+': private engine (SECURITY DEFINER, owned by c10_definer, no client EXECUTE, no K-1 row), migration '+e.migration);
-      for(const t of e.produces)ok(spec.tables[t]?.produced_by?.startsWith('api.'+fn),t+': produced_by names the engine '+fn);}
+      for(const t of e.produces)ok(spec.tables[t]?.produced_by?.split(' and ').some(p=>p.startsWith('api.'+fn)),t+': produced_by names the engine '+fn);}
     // K-3 (B02 configuration engine, 055): no slice function's text matches the B02 G-object pattern that
     // tests/b02-configuration-engine-postgres.mjs H09 scans, not even inside a HELD message (D-29).
     const fns=[...Object.values(spec.commands),...Object.values(BUILT)].map(c=>c.fn);
