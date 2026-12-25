@@ -12,7 +12,7 @@
 //   ED-09  the rules of the order and of the receipt, asked by their own code; the approval survives a refusal.
 //   ED-10  single effect: retry, changed request, another person, calls at once.
 //   ED-11  order numbers stay one row without gaps beside ordinary orders given at the same time.
-//   ED-12  C-210 takes the goods back; the corrected purchase is recorded; the order can also be filled by a delivery note. History is kept.
+//   ED-12  C-210 takes the goods back; the corrected purchase is recorded; the first order takes no more goods. History is kept.
 //   ED-13  tenants.
 //   ED-14  what r1 leaves out (NOT_RUN).
 // Fixture rows that no admitted writer can produce yet (legal entity, businesses, sites, method definition) are direct synthetic rows, disclosed here
@@ -274,7 +274,7 @@ await test('ED-08',async(o,ok)=>{
   // a slip cannot be used to receive an ordinary order, nor a second time through C-025
   const po=await order([[I.salt,3,20]]);const s2=await slip(SUP,'60');const x=await nw(()=>receive('shop',A,{po_id:po.id,receipt_lines:[L(po.l[0],3)],actual_at:iso(-100),evidence_ids:[s2]}));o.slip_for_order=x.out;ok(x.out==='23514:receipt_note_names_another_order'&&!x.changed['inv.movement'],'a market slip is no delivery note of an order');
   const [d]=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id}`;const y=await nw(()=>receive('shop',A,{po_id:v.result_id,receipt_lines:[L(d.id,3)],actual_at:iso(-100),evidence_ids:[q.evidence_id]}));o.slip_again=y.out;ok(y.out==='23505:receipt_note_already_used'&&!y.changed['inv.movement'],'the goods of a slip are received once');
-  const z=await nw(async()=>receive('shop',A,await Q({id:v.result_id},[L(d.id,3)])));o.second_delivery=z.out;ok(z.out.startsWith('55000:HELD: RECEIPT_ABOVE_ORDER_HELD'),'more goods on the order of a purchase that is complete: above the order, a second person');
+  const z=await nw(async()=>receive('shop',A,await Q({id:v.result_id},[L(d.id,3)])));o.second_delivery=z.out;ok(z.out==='23514:receipt_order_of_a_direct_purchase','more goods on the order of a purchase: refused, a new purchase has its own approval');
 });
 
 // ======================================================================== the rules of the order and of the receipt
@@ -321,11 +321,11 @@ await test('ED-11',async(o,ok)=>{
 // ======================================================================== taken back, corrected; history
 await test('ED-12',async(o,ok)=>{
   const no={note_no:'WRONG'},q=await ready([D(I.ghee,10,100)],{no}),v=await buy('shop',A,q);const rv=(await admin`SELECT c.id FROM ops.command_receipt c JOIN pur.receipt_evidence e ON e.occurrence_id=c.occurrence_id WHERE e.id=${v.receipt_id}`)[0].id;
-  await reverseAll({command_receipt_id:rv});ok(await ostate({id:v.result_id})==='ORDERED','the goods are taken back: the order is open again');
+  await reverseAll({command_receipt_id:rv});ok(await ostate({id:v.result_id})==='ORDERED','the goods are taken back: the order stands without goods');
   const [s]=await admin`SELECT coalesce(sum(CASE WHEN l.account_id=${ACC.INV} THEN l.debit_base-l.credit_base END),0)::text i, coalesce(sum(CASE WHEN l.account_id=${ACC.GRNI} THEN l.credit_base-l.debit_base END),0)::text g FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id WHERE j.occurrence_id=(SELECT occurrence_id FROM pur.receipt_evidence WHERE id=${v.receipt_id}) OR j.original_journal_id IN (SELECT id FROM fin.journal WHERE occurrence_id=(SELECT occurrence_id FROM pur.receipt_evidence WHERE id=${v.receipt_id}))`;
   o.zero=s;ok(Number(s.i)===0&&Number(s.g)===0,'both accounts are back where they were');
   const right=await ready([D(I.ghee,9,100)],{no});o.corrected=(await nw(()=>buy('shop',A,right))).out;ok(o.corrected==='OK','the corrected purchase with the same number of the seller');
-  const [l]=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id}`;const po={id:v.result_id};o.delivery=(await nw(async()=>receive('shop',A,await Q(po,[L(l.id,4)])))).out;ok(o.delivery==='OK'&&await ostate(po)==='PART_RECEIVED','what the seller brings later against the open order comes in with a delivery note, at the approved price');
+  const [l]=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id}`;const po={id:v.result_id};o.delivery=(await nw(async()=>receive('shop',A,await Q(po,[L(l.id,4)])))).out;ok(o.delivery==='23514:receipt_order_of_a_direct_purchase'&&await ostate(po)==='ORDERED','nothing more comes in on the first order: its approval was for that one purchase');
   for(const [k,f] of [['update',()=>admin`UPDATE pur.purchase_order SET direct_note_id=NULL WHERE id=${v.result_id}`],['definer',()=>admin.begin(async t=>{await t`SELECT set_config('c10.aud_tenant',${A.T},true)`;await t`SET LOCAL ROLE c10_definer`;await t`UPDATE pur.purchase_order SET direct_note_id=NULL WHERE id=${v.result_id}`;})],['delete',()=>admin`DELETE FROM pur.purchase_order WHERE id=${v.result_id}`]]){o['history_'+k]=await refusal(f);ok(o['history_'+k]!=='OK','history: '+k+' refused');}
   o.app=await refusal(()=>as('shop',tx=>tx`SELECT * FROM pur.purchase_order`));ok(o.app.startsWith('42501:'),'the application cannot read the table');
   const twice=await refusal(()=>admin.begin(async t=>{await t`SET LOCAL session_replication_role=replica`;await t`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state,direct_note_id) SELECT ${uuid()}::uuid,tenant_id,1,now(),now(),supplier_id,entity_id,'PO-X',currency,approved_limit,state,direct_note_id FROM pur.purchase_order WHERE id=${v.result_id}`;}));o.below=twice;ok(twice.startsWith('23505:'),'one document one order, also below the command');
