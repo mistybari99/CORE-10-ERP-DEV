@@ -1,3 +1,4 @@
+import {createInterface} from 'node:readline';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
 import {createApp} from '../src/server.ts';
 import {composeRuntime} from '../src/runtime.ts';
@@ -95,6 +96,11 @@ if (process.argv.length===2) test('History follows only a server-issued boundary
   assert.equal(historyCursor(page(['a','b'],'b')),'b');
   assert.equal(historyCursor(page(['c']),'b'),null);
   assert.equal(historyCursor(page(['a']),null,'a'),null);
+  assert.throws(()=>historyCursor({...page(['a']),complete:false}));
+  assert.throws(()=>historyCursor(page(['a','c'],'c'),'b',null,['a','b']));
+  assert.throws(()=>historyCursor({...page(['a']),page:1}));
+  assert.throws(()=>historyCursor({...page(['c']),page:0},'b'));
+  assert.equal(historyCursor({...page(['c']),page:null,complete:false},'b'),null);
   for (const bad of [page(['a','b'],'a'),page(['a','a']),page([],'x'),page([]),page(['b','c']),page(Array(201).fill('c'))])
     assert.throws(()=>historyCursor(bad,'b'));
   for (const bad of [page(['x']),page(['a','x']),page(['a'],'a'),{...page(['a']),complete:false}])
@@ -102,7 +108,7 @@ if (process.argv.length===2) test('History follows only a server-issued boundary
 });
 if (process.argv.length===2 && CONSOLE_OPS[op]) {
   test('Site-only buyer submits once and sees the stored quantities on the signed screen', () => {
-    execFileSync('python3', ['-c', String.raw`
+    execFileSync('python3',['-c',String.raw`
 import json
 import os
 from pathlib import Path
@@ -113,11 +119,189 @@ from datetime import datetime, timedelta, timezone
 
 from playwright.sync_api import sync_playwright, expect
 
-sys.path.insert(0, 'ui/tests')
-import run_pg
 
 
-def exercise(browser, info, psql):
+
+def supplier_journey(open_page,info,server):
+    def control(message):
+        server.stdin.write(message+'\n')
+        server.stdin.flush()
+        return json.loads(server.stdout.readline())
+    origin=info['origin']
+    endpoint=origin+'/api/v1/workspace/'
+    write=endpoint+'record_purchase_request_synthetic'
+    results=endpoint+'purchase_requests'
+    options=endpoint+'manual_purchase_options'
+    assert control('supplier')=='ready'
+    before=control('counts')
+    def prepare():
+        page=open_page('buyer')
+        page.goto(origin+'/#/o/parties/B11/'+info['tenant']+'/f/parties')
+        page.locator('.ap-party a',has_text='Synthetic Wholesale Ltd').click()
+        with page.expect_response(options) as choices:
+            page.locator('.ap-supplier-demand a').click()
+        assert choices.value.status==200
+        assert [x['site_id'] for x in choices.value.json()['rows'] if x['kind']=='SITE']==[info['site']]
+        page.select_option('#site_id',value=info['site'])
+        page.select_option('#ap-form-language','EN')
+        form=page.locator('.ap-purchase form')
+        page.fill('#reason','Synthetic branch demand')
+        need=datetime.now(timezone.utc)+timedelta(days=3,hours=6)
+        page.fill('#needed_at',need.strftime('%Y-%m-%dT%H:%M'))
+        for i,qty in enumerate(['৩.২৫','১.৭৫']):
+            if i:
+                form.locator('button[type=button].ap-button').last.click()
+            page.select_option(f'#line-{i}-item',index=1)
+            page.fill(f'#line-{i}-qty',qty)
+            page.fill(f'#line-{i}-description',f'Synthetic delivery {i+1}')
+        form.locator('[type=submit]').click()
+        expect(page.locator('.ap-demand-review')).to_contain_text('Synthetic delivery 2')
+        return page
+
+    def shot(page,name):
+        if os.getenv('APP_SHOTS'):
+            page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/(name+'.png')))
+    page=prepare()
+    attempts=[]
+    page.on('request',lambda req:attempts.append(req.post_data_json) if req.url==write else None)
+    saved=[]
+    def lose_reply(route):
+        reply=route.fetch()
+        assert reply.status==200 and reply.json()['status']=='COMMITTED'
+        saved.append(reply.json()['receipt'])
+        route.abort()
+    page.route(write,lose_reply,times=1)
+    send=page.locator('.ap-buy-send')
+    send.click()
+    expect(page.locator('.ap-purchase form [role=alert]')).not_to_be_empty()
+    assert len(attempts)==len(saved)==1
+    assert all(k not in attempts[0]['input'] for k in ('supplier_id','party_id','demand_ref'))
+    expect(page.locator('#line-1-qty')).to_have_value('1.75')
+    page.locator('.ap-purchase form [type=submit]').click()
+    with page.expect_response(write) as replay,page.expect_response(results) as read:
+        send.evaluate('b=>{b.click();b.click()}')
+    assert len(attempts)==2 and attempts[0]==attempts[1] and attempts[0]['idempotency_key']
+    assert replay.value.status==200 and replay.value.json()['status']=='REPLAYED'
+    assert replay.value.json()['receipt']==saved[0]
+    rid=saved[0]['purchase_request_id']
+    assert read.value.status==200 and read.value.request.post_data_json['input']==dict(site_id=info['site'],purchase_request_id=rid)
+    row,=read.value.json()['rows']
+    assert row['purchase_request_id']==rid and row['business_id']==info['business'] and row['site_id']==info['site']
+    assert [x['quantity'] for x in row['lines']]==['3.250000000000','1.750000000000']
+    expect(page.locator('.ap-buy-result')).to_contain_text('1.75')
+    for lang in ('BN','ENG_BNG','EN'):
+        page.select_option('#ap-form-language',lang)
+        expect(page.locator('.ap-buy-result')).to_contain_text('Synthetic flour')
+        for width in (320,360,390,768,1280):
+            page.set_viewport_size(dict(width=width,height=850))
+            sheet=page.locator('.ap-sheet')
+            assert sheet.evaluate('s=>s.scrollWidth<=s.clientWidth')
+            assert all(v not in sheet.inner_text() for v in [rid,info['site'],info['other'],'Synthetic TWO','RecordPurchaseRequestSynthetic','UTC'])
+            if width in (390,1280):
+                shot(page,f'replay-{lang}-{width}')
+    assert len(attempts)==2
+    after=control('counts')
+    assert after==dict(requests=before['requests']+1,audit=before['audit']+1)
+    page.close()
+
+    page=prepare()
+    assert control('arm')=='armed'
+    with page.expect_response(options) as preflight,page.expect_response(write) as denied:
+        page.locator('.ap-buy-send').click()
+    assert preflight.value.status==200
+    assert denied.value.status==403 and denied.value.json()['code']=='not_authorized'
+    assert not denied.value.json().get('receipt') and denied.value.json()['effect_refs']==[]
+    expect(page.locator('.ap-purchase [role=alert]')).to_have_text('This action is unavailable here.')
+    expect(page.locator('.ap-buy-send,.ap-buy-result,.ap-purchase form')).to_have_count(0)
+    assert control('denied')==after
+    page.close()
+
+def separate_drafts(open_page,info):
+    # A second principal has explicit leaf grants on both sites. The original
+    # buyer stays restricted. Saving TWO must not overwrite a draft on ONE.
+    page=open_page('dual')
+    endpoint=info['origin']+'/api/v1/workspace/'
+    form=info['origin']+'/#/o/buying/B15/'+info['tenant']+'/f/record_purchase_request_synthetic'
+    writes=[]
+    page.on('request',lambda r:writes.append(r.post_data_json) if r.url==endpoint+'record_purchase_request_synthetic' else None)
+    page.goto(form)
+    expect(page.locator('#site_id option')).to_have_count(3)
+    page.select_option('#ap-form-language','EN')
+    for site,reason,qty,days in [('site','Keep at ONE','7.25',4),('other','Save at TWO','2.75',5)]:
+        page.select_option('#site_id',value=info[site])
+        expect(page.locator('#reason')).to_have_value('')
+        expect(page.locator('#line-0-qty')).to_have_value('')
+        page.select_option('#line-0-item',index=1)
+        page.fill('#reason',reason)
+        page.fill('#line-0-qty',qty)
+        when=(datetime.now(timezone.utc)+timedelta(days=days,hours=6)).strftime('%Y-%m-%dT%H:%M')
+        page.fill('#needed_at',when)
+        if site=='site':
+            first=when
+    page.select_option('#site_id',value=info['site'])
+    expect(page.locator('#reason')).to_have_value('Keep at ONE')
+    expect(page.locator('#needed_at')).to_have_value(first)
+    page.select_option('#site_id',value=info['other'])
+    expect(page.locator('#line-0-qty')).to_have_value('2.75')
+    page.locator('.ap-purchase form [type=submit]').click()
+    expect(page.locator('.ap-demand-review')).not_to_contain_text('Keep at ONE')
+    with page.expect_response(endpoint+'purchase_requests') as saved:
+        page.locator('.ap-buy-send').click()
+    assert saved.value.status==200 and saved.value.request.post_data_json['input']['site_id']==info['other']
+    assert len(writes)==1 and writes[0]['input']['site_id']==info['other']
+    expect(page.locator('.ap-buy-result')).to_contain_text('Synthetic TWO')
+    with page.expect_response(endpoint+'manual_purchase_options'):
+        page.locator('.ap-purchase').get_by_role('button',name='Request a purchase').click()
+    page.select_option('#site_id',value=info['other'])
+    expect(page.locator('#reason')).to_have_value('')
+    expect(page.locator('#line-0-qty')).to_have_value('')
+    page.select_option('#site_id',value=info['site'])
+    page.goto(info['origin']+'/#/o')
+    with page.expect_response(endpoint+'manual_purchase_options'):
+        page.goto(form)
+    expect(page.locator('#site_id')).to_have_value(info['site'])
+    expect(page.locator('#reason')).to_have_value('Keep at ONE')
+    expect(page.locator('#needed_at')).to_have_value(first)
+    for lang,qty in [('BN','৭.২৫'),('ENG_BNG','7.25'),('EN','7.25')]:
+        page.select_option('#ap-form-language',lang)
+        expect(page.locator('#line-0-qty')).to_have_value(qty)
+        expect(page.locator('.ap-buy-result')).to_have_count(0)
+    assert len(writes)==1
+    page.close()
+
+def typed_names(open_page,info):
+    # People type names such as Tin_5L or WH-1. The form shows and stores them as typed:
+    # two products must never look the same, and a stored line cannot be corrected later.
+    page=open_page('buyer')
+    endpoint=info['origin']+'/api/v1/workspace/'
+    base=info['origin']+'/#/o/system/O19/'+info['tenant']+'/f/'
+    page.goto(base+'record_purchase_request_synthetic')
+    page.select_option('#site_id',value=info['site'])
+    item=page.locator('#line-0-item')
+    for lang in ('BN','ENG_BNG','EN'):
+        page.select_option('#ap-form-language',lang)
+        shown=item.locator('option').all_inner_texts()
+        assert [sum(name in x for x in shown) for name in ('Tin_1L','Tin_5L')]==[1,1],shown
+        page.select_option('#line-0-item',label=next(x for x in shown if 'Tin_5L' in x))
+        expect(page.locator('#line-0-description')).to_have_value('Tin_5L')
+    page.fill('#line-0-qty','3')
+    page.fill('#reason','Synthetic typed names')
+    page.fill('#needed_at',(datetime.now(timezone.utc)+timedelta(days=2,hours=6)).strftime('%Y-%m-%dT%H:%M'))
+    page.locator('.ap-purchase form [type=submit]').click()
+    expect(page.locator('.ap-demand-review')).to_contain_text('Tin_5L')
+    with page.expect_response(endpoint+'record_purchase_request_synthetic') as sent:
+        page.locator('.ap-buy-send').click()
+    assert sent.value.status==200
+    assert [x['description'] for x in sent.value.request.post_data_json['input']['lines']]==['Tin_5L']
+    expect(page.locator('.ap-buy-result')).to_contain_text('Tin_5L')
+    page.close()
+    owner=open_page('maker')
+    owner.goto(info['origin']+'/#/b/'+info['business']+'/buying/B15/f/purchase_requests')
+    expect(owner.locator('#site_id')).to_contain_text('Synthetic WH-1')
+    owner.close()
+
+
+def exercise(browser, info, server):
     origin = info['origin']
 
     def open_page(role):
@@ -309,39 +493,48 @@ def exercise(browser, info, psql):
     expect(staff.locator('.ap-purchase [role=alert], .ap-purchase .ap-chip')).to_be_visible()
     expect(staff.locator('.ap-purchase form')).to_have_count(0)
     staff.close()
+    typed_names(open_page,info)   # before supplier_journey, whose race test denies the buyer for good
+    supplier_journey(open_page,info,server)
+    separate_drafts(open_page,info)
 
+
+def run(sock,db):
+    with subprocess.Popen(['node', 'tests/app-purchase-screen.test.mjs', str(sock),db],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
+        try:
+            info = json.loads(server.stdout.readline())
+            with sync_playwright() as engine:
+                browser = engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'))
+                exercise(browser, info, server)
+                browser.close()
+        finally:
+            server.stdin.close()
+    assert server.returncode == 0
+
+
+sys.path.insert(0, 'ui/tests')
+import run_pg
 with tempfile.TemporaryDirectory(prefix='core10-buyer-') as tmp:
     sock = Path(tmp) / 'socket'
     sock.mkdir()
     cid, psql = run_pg.start(sock)
     try:
-        psql('CREATE DATABASE app_buyer')
-        psql(run_pg.migration_sql(Path('migrations')), db='app_buyer')
-        with subprocess.Popen(['node', 'tests/app-purchase-screen.test.mjs', str(sock)],
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as server:
-            try:
-                info = json.loads(server.stdout.readline())
-                with sync_playwright() as engine:
-                    browser = engine.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'))
-                    exercise(browser, info, psql)
-                    browser.close()
-            finally:
-                server.stdin.close()
-        assert server.returncode == 0
-        print('Buyer browser proof passed')
+        psql('CREATE DATABASE ui_app_purchase')
+        psql(run_pg.migration_sql(Path('migrations')), db='ui_app_purchase')
+        run(sock,"ui_app_purchase")
     finally:
         subprocess.run([*run_pg.docker, 'stop', cid], check=True, stdout=subprocess.DEVNULL, env=run_pg.env)
-`], {stdio:['ignore','pipe','inherit']});
+`],{stdio:['ignore','pipe','inherit']});
   });
 } else if (process.argv.length>2) {
-  await serve(process.argv[2]);
+  await serve(process.argv[2],process.argv[3]);
 }
 
 // Only the disposable, socket-only database created above.
-async function serve(socketDir) {
+async function serve(socketDir,database) {
   let server;
-  const members=['maker','owner','staff','buyer'];
-  const H=await uiHarness('purread',[...members,'outsider'],{socketDir,database:"app_buyer"});
+  const members=['maker','owner','staff','buyer','dual'];
+  const H=await uiHarness('purread',[...members,'outsider'],{socketDir,database});
   const {admin,w,bearer,verify,key,trust}=H;
   try {
     const {A,B}=await H.setup({A:members,B:['outsider']});
@@ -360,18 +553,28 @@ async function serve(socketDir) {
       return r.body.receipt.site_id;
     }
     const site_id=await site('ONE'),other=await site('TWO');
+    await site('WH-1');
     await A.grant('owner','GrantAuthority');
     await A.grant('owner','RegisterItem');
-    const [{id:place_id}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${site_id} AND scope_kind='SITE'`;
-    const grant=await call('owner','grant_authority_below_root',{subject_id:H.P.buyer,place_id,
-      action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
-      valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
-      {idempotency_key:key('grant')});
-    assert.equal(grant.status,200,JSON.stringify(grant.body));
+    async function grantSite(actor,target) {
+      const [{id:place_id}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND site_id=${target} AND scope_kind='SITE'`;
+      const grant=await call('owner','grant_authority_below_root',{subject_id:H.P[actor],place_id,
+        action_key:'RecordPurchaseRequestSynthetic',effect:'ALLOW',delegable:false,
+        valid_from:new Date(Date.now()-25).toISOString(),valid_to:new Date(Date.now()+3600000).toISOString()},
+        {idempotency_key:key('grant-'+actor+'-'+target)});
+      assert.equal(grant.status,200,JSON.stringify(grant.body));
+    }
+    await grantSite('buyer',site_id);
+    await grantSite('dual',site_id);
+    await grantSite('dual',other);
     const [{id:uom_id}]=await admin`SELECT api._publish_synthetic_unit(${A.T},'kg','WEIGHT',3) id`;
     const item=await call('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:uom_id},
       {idempotency_key:key('item')});
     assert.equal(item.status,200,JSON.stringify(item.body));
+    for (const item_name of ['Tin_1L','Tin_5L']) {
+      const tin=await call('owner','register_item',{item_name,item_kind:'GOODS',base_uom_id:uom_id},{idempotency_key:key(item_name)});
+      assert.equal(tin.status,200,JSON.stringify(tin.body));
+    }
     // Optional slow history exercise. All 200 rows use the scoped writer in the disposable DB.
     let oldest=null;
     if (process.env.CORE10_BUY_HISTORY==='1') {
@@ -391,14 +594,54 @@ async function serve(socketDir) {
     const auth={getUser:async jwt=>({data:{user:{
       id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false
     }},error:null})};
+    let armed=false,denied=false;
+    // Like the route-level race test, revoke after preflight but before the
+    // real command. Do not stub either the command or the refusal.
+    function withRace(config,services) {
+      const live=services.workspaceConsole;
+      return createApp(config,{...services,workspaceConsole:{...live,command:async(...args)=>{
+        if (!armed || args[0]!==op) return live.command(...args);
+        armed=false;
+        await A.grant('buyer','RecordPurchaseRequestSynthetic',{effect:'DENY',from:new Date(Date.now()-1000)});
+        const before=await H.census();
+        try {
+          return await live.command(...args);
+        } finally {
+          assert.deepEqual(H.delta(before,await H.census()),{});
+          denied=true;
+        }
+      }}});
+    }
     const runtime=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,
-      authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth});
+      authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp:withRace,sql:w,auth});
     server=runtime.app;
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
-    for(const k of ['buyer','staff','maker']) users[k]={token:await H.token(k),subject:H.S(k)};
+    for(const k of ['buyer','staff','maker','dual']) users[k]={token:await H.token(k),subject:H.S(k)};
     console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,site:site_id,other,users,business,oldest}));
-    for await(const _ of process.stdin) break;
+    for await (const message of createInterface({input:process.stdin})) {
+      if (message==='supplier') {
+        // Preserve the preceding site-only purchase tests. Only the separate
+        // supplier journey also needs the party register grant (read 070).
+        assert.equal((await call('buyer','parties',{})).status,403);
+        await A.grant('owner','RegisterParty');
+        await A.grant('buyer','RegisterParty');
+        const supplier=await call('owner','register_party',{party_name:'Synthetic Wholesale Ltd',role_key:'supplier'},
+          {idempotency_key:key('supplier')});
+        assert.equal(supplier.status,200);
+        console.log(JSON.stringify('ready'));
+        continue;
+      }
+      if (message==='arm') {
+        armed=true;
+        console.log(JSON.stringify('armed'));
+        continue;
+      }
+      assert.ok(message==='counts' || (message==='denied' && denied));
+      const [counts]=await admin`SELECT (SELECT count(*)::int FROM pur.purchase_request WHERE tenant_id=${A.T}) requests,
+        (SELECT count(*)::int FROM aud.audit_record WHERE tenant_id=${A.T} AND action_key='RecordPurchaseRequestSynthetic') audit`;
+      console.log(JSON.stringify(counts));
+    }
   } finally {
     server?.close();
     await Promise.all([admin.end(),w.end()]);

@@ -205,9 +205,6 @@ function check(rule:Rule,v:unknown):boolean{
   if(optional&&v===undefined)return true;
   switch((rule as string).replace('?','')){
     case 'ledger_lines':return balancedLines(v,isUuid);
-    case 'order_lines':return validOrderLines(v,isUuid);
-    case 'receipt_lines':return validReceiptLines(v,isUuid);
-    case 'uuid_or_null':return v===null||isUuid(v);
     // C-301 / C-299 (#270, #280): intent words, an expiry with seconds, a source note and base64 bytes of at most 1 MiB decoded.
     case 'intent_text':return typeof v==='string'&&v.trim().length>0&&[...v].length<=160&&!v.includes('\0');
     case 'source_description':return typeof v==='string'&&v.length>0&&v.length<=8000&&[...v].length<=4000&&!v.includes('\0');
@@ -215,6 +212,9 @@ function check(rule:Rule,v:unknown):boolean{
       /^[A-Za-z0-9+/]+={0,2}$/.test(v);
     case 'expiry':return typeof v==='string'&&v[16]===':'&&check('as_of',v);
     case 'opening_mappings':return validOpeningMappings(v);
+    case 'order_lines':return validOrderLines(v,isUuid);
+    case 'receipt_lines':return validReceiptLines(v,isUuid);
+    case 'uuid_or_null':return v===null||isUuid(v);
     case 'uuid':return isUuid(v);
     case 'hash':return typeof v==='string'&&/^[0-9a-f]{64}$/.test(v);
     case 'key':return typeof v==='string'&&KEY.test(v);
@@ -248,7 +248,7 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
     if(input.purchase_request_id!==undefined&&input.page!==undefined&&input.page!==0)return false;
   }
   // Paged reports: a later page names the snapshot and the instant of the first one.
-  if(spec.kind==='read'&&spec.fields.snapshot!==undefined){
+  if((Object.values(REPORT_OPS) as OpSpec[]).includes(spec)){
     const page=(input.page as number|undefined)??0;
     return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
       (input.snapshot===undefined||input.as_of!==undefined);

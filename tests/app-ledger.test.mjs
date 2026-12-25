@@ -301,7 +301,7 @@ async function exercise(socketDir,database) {
     // The staff rule (R-08). PostJournal is HELD, so no staff member can open this read today; promoted in this throwaway database only
     // (112), a grant opens exactly the scope it was given at: a business grant the business, a site grant the site, neither the other.
     const [{m:heldAt}]=await admin`SELECT handler_migration AS m FROM iam.grantable_action WHERE action_key='PostJournal'`;
-    await admin`SELECT iam._promote_grantable_action('PostJournal','post_journal',${heldAt},'117')`;
+    await admin`SELECT iam._promote_grantable_action('PostJournal','post_journal',${heldAt},'120')`;
     const [{id:businessScope}]=await admin`SELECT id FROM iam.scope_registry WHERE tenant_id=${A.T} AND business_id=${business} AND scope_kind='BUSINESS'`;
     const grantAt=scope=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
       VALUES (gen_random_uuid(),${A.T},1,${A.vf},${A.vf},${A.m.staff},'PostJournal',${scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;

@@ -205,6 +205,17 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- receipts and stock movements
+-- The time zone a business was in at a moment (its first one for a moment before that); UTC while it has none. Goods that come in before dawn in
+-- Dhaka came in on that day there, not on the day before. The book date of a journal is not this day: the fiscal period is checked in UTC (113).
+CREATE FUNCTION api._ui_time_zone(p_tenant uuid, p_business uuid, p_at timestamptz) RETURNS text
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT coalesce((SELECT l.timezone FROM org.locale_policy l WHERE l.tenant_id=p_tenant AND l.business_id=p_business
+                      ORDER BY (l.effective_from<=p_at) DESC, CASE WHEN l.effective_from<=p_at THEN l.version END DESC, l.version LIMIT 1), 'UTC')
+$$;
+REVOKE ALL ON FUNCTION api._ui_time_zone(uuid,uuid,timestamptz) FROM PUBLIC;
+ALTER FUNCTION api._ui_time_zone(uuid,uuid,timestamptz) OWNER TO c10_definer;
+GRANT EXECUTE ON FUNCTION api._ui_time_zone(uuid,uuid,timestamptz) TO c10_definer;
+
 CREATE FUNCTION api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text,
     p_as_of timestamptz DEFAULT NULL, p_page integer DEFAULT 0, p_snapshot text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
@@ -294,7 +305,7 @@ BEGIN
             'location_code', x.location_code, 'item_id', x.item_id, 'item_label', i.name, 'unit', u.unit_code, 'quantity', trim_scale(x.qty)::text, 'entity_label', e.legal_name,
             'movement_id', x.movement_id, 'reversed_at', x.undone_at)
           || CASE WHEN p_report='receipts' THEN jsonb_build_object('receipt_id', x.doc_id, 'line_no', x.line_no, 'document_label', x.order_code||' / '||x.nth, 'note_no', x.note_no,
-               'received_on', to_char(x.happened AT TIME ZONE 'UTC','YYYY-MM-DD'), 'received_at', x.happened,
+               'received_on', to_char(x.happened AT TIME ZONE api._ui_time_zone(p_tenant, p_business, x.happened),'YYYY-MM-DD'), 'received_at', x.happened,
                'recorded_at', x.created_at, 'po_id', x.po_id, 'order_code', x.order_code, 'supplier_label', y.name, 'condition', x.condition)
              ELSE jsonb_build_object('occurred_at', x.happened, 'recorded_at', x.created_at, 'direction', CASE WHEN x.goes_in THEN 'IN' ELSE 'OUT' END,
                'source', CASE x.source WHEN 'mdm.opening_posting' THEN 'OPENING' WHEN 'pur.receipt_evidence' THEN 'RECEIPT' WHEN 'inv.movement_reversal' THEN 'REVERSAL' ELSE 'OTHER' END,

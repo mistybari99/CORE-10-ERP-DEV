@@ -38,7 +38,7 @@ async function exercise(host) {
     const [{id:T}]=await admin`SELECT id FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const before=await D.census(),notices=await D.apply(D.batch()),after=await D.census();
     assert.ok(notices.some(n=>n.includes('one bakery, two sites, ten items, one supplier written')),notices.join(' | '));
-    assert.deepEqual(D.delta(before,after),{'aud.audit_record':36,'fin.account':10,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':BATCH,
+    assert.deepEqual(D.delta(before,after),{'aud.audit_record':36,'fin.account':11,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':BATCH,
       'iam.authority_grant':10,'iam.membership':1,'iam.principal':1,'iam.scope_decision':38,'iam.scope_registry':6,'mdm.business_item_profile':10,'mdm.item':10,
       'mdm.party':1,'mdm.party_role':1,'mdm.unit':2,'ops.command_receipt':36,'ops.occurrence':36,'org.business':1,'org.business_entity':1,'org.legal_entity':1,
       'org.locale_policy':1,'org.location':2,'org.site':2});
@@ -67,7 +67,7 @@ async function exercise(host) {
     assert.deepEqual(await names(admin`SELECT action_key,result_projection->>'review' AS review,result_projection->>'note' AS note,
         CASE action_key WHEN 'PublishChartOfAccounts' THEN (SELECT count(*) FROM jsonb_each(result_projection->'account_ids')) END accounts
       FROM ops.command_receipt WHERE tenant_id=${T} AND result_projection ? 'review' ORDER BY 1`),
-      ['DefineFiscalPeriod|NOT_REVIEWED_DEMO|not reviewed (demo)|','PublishChartOfAccounts|NOT_REVIEWED_DEMO|not reviewed (demo)|10']);
+      ['DefineFiscalPeriod|NOT_REVIEWED_DEMO|not reviewed (demo)|','PublishChartOfAccounts|NOT_REVIEWED_DEMO|not reviewed (demo)|11']);
     assert.deepEqual((await admin`SELECT (SELECT count(*)::int FROM pol.review_decision) reviews,(SELECT count(*)::int FROM pol.action_request) requests,
       (SELECT count(*)::int FROM pol.registered_definition) definitions,(SELECT count(*)::int FROM fin.account_plan) plans`)[0],{reviews:0,requests:0,definitions:0,plans:0});
     const [left]=await admin`SELECT (SELECT count(*)::int FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id JOIN iam.principal p ON p.id=m.principal_id

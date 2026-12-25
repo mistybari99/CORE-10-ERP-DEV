@@ -1,5 +1,5 @@
 // R3 (#183, Center H-21.4 R3, H-21.5 reads, H-21.15; D-05). Throwaway synthetic database only; the restricted application login reads through the
-// production route. The bills, payments and reversals are made by the real private writers of W2 (125) and W3 (126). SIMULATED in this database
+// production route. The bills, payments and reversals are made by the real private writers of W2 (136) and W3 (137). SIMULATED in this database
 // only, as in those suites: orders, receipts and the bank account have no producer yet, so their CHECK (false) is dropped here and the rows are
 // direct synthetic rows. Checked here:
 //   * a bill per site with what was paid and what is left; OPEN, PARTIAL, CLEARED; a bill over two sites is two rows;
@@ -87,7 +87,7 @@ async function exercise(socketDir,database) {
     const mills=await party('Synthetic Mills'), traders=await party('Synthetic Traders');
     for(const [action,handler] of [['SetBusinessItemProfile','set_business_item_profile'],['PostJournal','post_journal'],['MatchSupplierInvoice','match_supplier_invoice']]){
       const [{m}]=await admin`SELECT handler_migration AS m FROM iam.grantable_action WHERE action_key=${action}`;
-      await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'127')`;
+      await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'138')`;
     }
     await grantAt('owner','SetBusinessItemProfile',businessScope);
     await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:flour,expected_revision:0,

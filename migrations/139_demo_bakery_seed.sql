@@ -1,9 +1,9 @@
 -- DEMO SEED (C10-FLOW, lane L4-demo; Center H-21.32 (3), H-21.33 (7)): one fictitious bakery in the DEV demo workspace, written once.
--- PROVISIONAL number 135: the final number is given by C10-INTEGRATOR when the train is composed (H-21.33 (1)); nothing here names its own number.
+-- PROVISIONAL number 139: the final number is given by C10-INTEGRATOR when the train is composed (H-21.33 (1)); nothing here names its own number.
 --
 -- What it writes, only into the demo workspace made by deploy/supabase/preview/bootstrap-owner.sql (sas.tenant.setup_key 'demo-preview-owner'):
 --   one legal entity (BDT), one bakery business, two sites with one store each, units kg and pc (kept if they are there), the fiscal year that
---   contains today, ten accounts, nine account roles (K-149), ten items with their business profile (K-133), one supplier.
+--   contains today, eleven accounts, nine account roles (K-149), ten items with their business profile (K-133), one supplier.
 -- Everything is fictitious. No stock, no journal, no order, no money: those come only from the real commands (tests/app-demo-slice1.test.mjs).
 --
 -- Where it does nothing (a NOTICE, no row, no refusal): a database without the live synthetic marker, or without the demo workspace. So the
@@ -155,11 +155,11 @@ BEGIN
         jsonb_build_object('entity_id',ent,'starts_on',today,'ends_on',(today + interval '1 year' - interval '1 day')::date));
     PERFORM api._demo_seed_close(p_tenant,p_principal,'DefineFiscalPeriod',escope,c_key||'/year',c,'fin.fiscal_period',rid,
         c_note || jsonb_build_object('fiscal_period_id',rid));
-    FOR r IN SELECT * FROM (VALUES ('1100','ASSET',NULL),('1300','ASSET','INVENTORY'),('1400','ASSET','SUPPLIER_ADVANCE'),
+    FOR r IN SELECT * FROM (VALUES ('1100','ASSET',NULL),('1200','ASSET',NULL),('1300','ASSET','INVENTORY'),('1400','ASSET','SUPPLIER_ADVANCE'),
         ('2100','LIABILITY','GOODS_RECEIVED_NOT_INVOICED'),('2200','LIABILITY','SUPPLIER_PAYABLE'),('3100','EQUITY','OPENING_EQUITY'),
         ('5100','EXPENSE','COST_OF_GOODS'),('5200','EXPENSE','STOCK_WASTE'),('5300','EXPENSE','STOCK_COUNT_DIFFERENCE'),('5400','EXPENSE','CASH_OVER_SHORT')) v(code,kind,role) LOOP
         accounts := accounts || jsonb_build_object(r.code, api._publish_synthetic_account(p_tenant,ent,r.code,r.kind,NULL));
-        CONTINUE WHEN r.role IS NULL;                     -- 1100 is the cash account; it has no engine role
+        CONTINUE WHEN r.role IS NULL;                     -- 1100 cash, 1200 bank (RegisterBankAccount takes one without a role)
         -- which account the engines post to (130 SetAccountRole, the entity's first revision)
         rid := gen_random_uuid();
         SELECT * INTO c FROM api._demo_seed_open(p_tenant,p_principal,mem,'SetAccountRole',escope,c_key||'/role/'||r.role,

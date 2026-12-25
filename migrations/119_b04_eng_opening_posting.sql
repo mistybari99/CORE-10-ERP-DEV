@@ -310,7 +310,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 3. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('ApproveOpening', 'approve_opening', '064', '122');
+SELECT iam._promote_grantable_action('ApproveOpening', 'approve_opening', '064', '119');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ApproveOpening','MANDATORY','{approve_opening}','122',
+    ('ApproveOpening','MANDATORY','{approve_opening}','119',
      'B04 E3 C-22 ApproveOpening r1 (Center H-20.2, H-21.4 E3): synthetic-only opening stock posting of a staged batch through the 116 stock engine, with the 056 effect approval');

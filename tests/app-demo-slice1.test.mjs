@@ -144,6 +144,9 @@ async function exercise(host) {
     await done('keeper','b04_record_receipt_evidence',arrival,one.scope,gk);
     assert.equal((await send('keeper','b04_record_receipt_evidence',arrival,one.scope,gk)).body.status,'REPLAYED');
     assert.deepEqual((await read('keeper','purchase_orders',{po_id},one.scope)).rows.map(r=>[r.received,r.remaining]),[['50','0'],['280','20']]);
+    // the day on the receipt is the day at the shop, also at dawn when UTC still says yesterday (C10-REVIEW-2, #421)
+    const dhaka=t=>new Date(t).toLocaleDateString('sv-SE',{timeZone:'Asia/Dhaka'}),days=(await read('owner','receipts',{business_id:business})).rows.map(r=>r.received_on);
+    assert.ok(days.length>0);assert.deepEqual([...new Set(days)],[dhaka(arrival.actual_at)]);
     result.receipt='DONE';
     await look('05-receipt','b/{business}/buying/B18',['৫০ কেজি','২৮০ পিস']);
 

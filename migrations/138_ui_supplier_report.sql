@@ -1,5 +1,5 @@
--- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows the private writers of W2 (125,
--- #415) and W3 (126, #417) made. A read only: no command is opened, no table written. The number is provisional until reserved on #113.
+-- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows the private writers of W2 (136,
+-- #415) and W3 (137, #417) made. A read only: no command is opened, no table written. The number is final only when the train is composed.
 --   * supplier_bills: one row per posted bill and site, with what was paid on it and what is left.
 --   * supplier_payables: only what still stands: bills not fully paid, and ADVANCE rows, money already with the supplier and not yet used.
 --     An advance is its own row: it is never taken off a bill here, because no command has done so.
@@ -9,7 +9,7 @@
 --     ADVANCE rows of a site equal what its bank lines paid out. Nothing is added across currencies, sites or legal entities.
 --   * Not listed: a bill stored HELD (a price or number that needs a second person). It posted nothing and belongs to no site; it is shown
 --     with the review of MatchSupplierInvoice, whose command is still HELD.
--- Continuations: 'as recorded up to as_of', tied to a digest, as in 117 and 121 (REPORT_CHANGED).
+-- Continuations: 'as recorded up to as_of', tied to a digest, as in 120 and 122 (REPORT_CHANGED).
 -- Authority: the tenant's root Owner (114, H-21.12), over every legal entity of the business unless he selected one. Otherwise PostJournal,
 -- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08). All four are HELD today.
 -- enable_nestloop=off: right after a large import the tables have no statistics yet; the planner then took them for one row, joined them by
