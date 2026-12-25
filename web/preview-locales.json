@@ -84,6 +84,7 @@
  "ws.op.record_release_evidence": {"BN":"প্রমাণ রাখা","ENG_BNG":"Record evidence","EN":"Record evidence"},
  "ws.field.environment": {"BN":"এনভায়রনমেন্ট","ENG_BNG":"Environment","EN":"Environment"},
  "ws.field.result": {"BN":"যাচাইয়ের ফল","ENG_BNG":"Check Result","EN":"Check result"},
+ "ws.op.review_capability_registration": {"BN":"সফটওয়্যারের পক্ষ থেকে নিয়ম যাচাই","ENG_BNG":"Software পক্ষ থেকে method check","EN":"Check the rule for the software side"},
  "ws.field.decision": {"BN":"সিদ্ধান্ত","ENG_BNG":"Decision","EN":"Decision"},
  "ws.field.valid_until": {"BN":"কবে পর্যন্ত","ENG_BNG":"Until","EN":"Until"},
  "ws.op.register_capability": {"BN":"সুবিধা নিবন্ধন","ENG_BNG":"Register capability","EN":"Register capability"},

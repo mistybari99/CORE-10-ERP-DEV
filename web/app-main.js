@@ -614,7 +614,7 @@ export function amountText(amount, currency, bn) {
 // app-text.js carries a message as [BN,ENG_BNG,EN], followed by what differs from a plain label. The locale files pass through unchanged.
 export function unpackBundle(bundle) {
   return {...bundle,messages:Object.fromEntries(Object.entries(bundle?.messages ?? {}).map(([key,m])=>
-    [key,Array.isArray(m) ? {type:'label',terms:[],BN:m[0],ENG_BNG:m[1],EN:m[2],...m[3]} : m]))};
+    [key,Array.isArray(m) ? {type:'label',terms:[],BN:m[0],ENG_BNG:m[m[1]] ?? m[1],EN:m[2],...m[3]} : m]))};
 }
 // Address -> place. Anything that does not parse is the owner board (never an error page for a typed address).
 export function parseRoute(hash) {

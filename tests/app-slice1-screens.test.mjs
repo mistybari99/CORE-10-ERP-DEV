@@ -98,7 +98,7 @@ SCRIPT=r'''async()=>{
   Object.assign(window,{ids:{T,E,ES,B,S,SS,SUP,ITEM,KG,PO,LINE,NOTE,PLACE,MOVE,REVIEW,REQ,ACC,BATCH},sent:[],world:{approved:false,given:false,over:false,overOk:false,movement:null,undone:false,role:null,opening:null,posted:false,drop:null}});
   const at='2026-12-24T10:00:00Z',hash='f'.repeat(64),ok=(receipt={})=>({status:200,body:{status:'COMMITTED',receipt:{command_receipt_id:REQ,...receipt}}}),no=(status,code,reason)=>({status,body:{code,reason}});
   const list=(input,rows)=>({as_of:at,snapshot:hash,page:0,next_page:null,complete:true,business_id:input.business_id,site_id:input.site_id??null,rows});
-  const reads=['hierarchy','status','my_authority','items','units','parties','openings','opening_plan','account_roles','purchase_orders','receipts','stock_movements','supplier_bills','supplier_payables','supplier_payments','grant_places','my_requests'];
+  const reads=['hierarchy','status','my_authority','items','units','parties','openings','opening_plan','account_roles','purchase_orders','receipts','stock_movements','supplier_bills','supplier_payables','supplier_payments','grant_places','my_requests','method_definitions'];
   const commands={request_opening_approval:'ApproveOpening',approve_opening:'ApproveOpening',set_account_role:'SetAccountRole',request_account_role_change:'SetAccountRole',request_purchase_approval:'AuthorizePurchase',b04_authorize_purchase:'AuthorizePurchase',
     open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence',b04_record_receipt_evidence:'RecordReceiptEvidence',
     request_stock_reversal:'ReverseStockMovement',b04_reverse_stock_movement:'ReverseStockMovement'};
@@ -111,8 +111,9 @@ SCRIPT=r'''async()=>{
     parties:()=>({rows:[{id:SUP,label:'Synthetic mill',state:'ACTIVE',roles:['supplier']}]}),
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:ES,scope_kind:'ENTITY',label:'Synthetic company',entity_id:E},{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North WH-1',entity_id:E,business_id:B,site_id:S}]}),
     my_requests:()=>({rows:[{kind:'MINE',id:REQ,state:world.approved?'APPROVED':'SUBMITTED'}]}),
+    method_definitions:()=>({rows:[{kind:'SCHEMA',action_key:'ApproveOpening',handler_key:'c21.approve-opening',schema_version:'c10.stock-valuation-method.r1',version_key:'ApproveOpening/1',state:world.noRule ?? 'NONE'}]}),
     openings:()=>({rows:[{kind:'BATCH',id:BATCH,as_of:at,state:'VALIDATED',row_count:1}]}),
-    opening_plan:()=>({batch_id:BATCH,as_of:at,entity_label:'Synthetic company',staged_by_me:!!world.mine,...(world.posted?{state:'POSTED',posted_at:at,rows:[]}:{state:'READY',total:'1250.50',currency:'BDT',approval:world.opening,
+    opening_plan:()=>({batch_id:BATCH,as_of:at,entity_label:'Synthetic company',staged_by_me:!!world.mine,...(world.posted?{state:'POSTED',posted_at:at,rows:[]}:world.noRule?{state:'NOT_READY',reason:'OPENING_METHOD_NOT_REGISTERED',rows:[]}:{state:'READY',total:'1250.50',currency:'BDT',approval:world.opening,
       rows:[{row_key:'1',business_label:'Bakery',site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'25',value:'1250.50'}]})}),
     account_roles:()=>({as_of:at,entity_id:E,accounts:[{account_id:ACC,account_code:'1300',account_kind:'ASSET'},{account_id:PLACE,account_code:'1310',account_kind:'ASSET'}],requests:world.change?[world.change]:[],businesses:[{business_id:B,business_label:'Bakery'}],
       rows:world.role?[{business_id:null,role_key:'INVENTORY',revision:3,account_id:null,account_code:null,effective_from:null,next:{account_id:ACC,account_code:'1300',effective_from:'2026-12-25T10:00:00Z'}}]:[]}),
@@ -440,6 +441,21 @@ with sync_playwright() as p:
     expect(page.get_by_role('button',name=w('ap.desk.ask'))).to_be_visible()
 
     # B12: the whole opening is on the screen before anyone asks, and it is posted only after the review.
+    page.goto(root+'/opening/B12')
+    # While no rule says how stock gets its price, the page leads to the place where that is done.
+    page.evaluate("world.noRule='DRIFT'")
+    page.locator('#app a[href*="opening_plan"], #app a[href*="approve_opening"]').first.click()
+    expect(app).to_contain_text(w('ap.no.method'))
+    page.get_by_role('link',name=re.compile(re.escape(w('ap.read.method_definitions')))).click()
+    expect(app).to_contain_text(w('ap.method.average'))
+    # The software's own list differs from the rule: no step can mend that from here, so none is offered.
+    expect(app).to_contain_text(w('ap.method.drift'))
+    expect(page.locator('.ap-desk ol')).to_have_count(0)
+    look('rule-drift')
+    page.evaluate("world.noRule='NONE'")
+    tap('ap.again')
+    expect(page.locator('.ap-desk li[aria-current=step]')).to_contain_text(w('ap.method.paper'))
+    page.evaluate('delete world.noRule')
     page.goto(root+'/opening/B12')
     page.locator('#app a[href*="opening_plan"], #app a[href*="approve_opening"]').first.click()
     expect(app).to_contain_text('৳১,২৫০.৫')

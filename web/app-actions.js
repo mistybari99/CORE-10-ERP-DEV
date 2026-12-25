@@ -683,15 +683,18 @@ export const deskOps=Object.freeze({opening_plan:'opening',request_opening_appro
   account_roles:'roles',set_account_role:'roles',request_account_role_change:'roles',
   purchase_orders:'orders',request_purchase_approval:'orders',b04_authorize_purchase:'orders',
   open_delivery_note:'receive',register_delivery_note:'receive',request_receipt_approval:'receive',b04_record_receipt_evidence:'receive',
-  request_stock_reversal:'reverse',b04_reverse_stock_movement:'reverse'});
+  request_stock_reversal:'reverse',b04_reverse_stock_movement:'reverse',
+  method_definitions:'method',record_release_evidence:'method',review_capability_registration:'method',register_capability:'method',
+  request_method_definition:'method',register_method_definition:'method'});
 const deskNeeds=Object.freeze({opening:['openings','opening_plan'],roles:['account_roles'],orders:['purchase_orders'],
-  receive:['purchase_orders'],reverse:['stock_movements']});
+  receive:['purchase_orders'],reverse:['stock_movements'],method:['method_definitions']});
 export const deskReady=(catalog,op)=>(deskNeeds[deskOps[op]] ?? [op]).every(x=>catalog?.ops?.[x]?.kind==='read' && catalog.ops[x].outcome==='SUPPORTED');
 // The menu places where each of these pages opens.
-export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30']});
+export const deskMenu=Object.freeze({opening:['B12'],roles:['O23'],orders:['B17'],receive:['B18','S07'],reverse:['B30'],method:['B12','O23']});
 // Steps inside a page. They are never a task of their own in a list.
 export const stepOps=Object.freeze(['request_opening_approval','request_purchase_approval','open_delivery_note','register_delivery_note',
-  'request_receipt_approval','request_stock_reversal','request_account_role_change']);
+  'request_receipt_approval','request_stock_reversal','request_account_role_change','record_release_evidence','review_capability_registration',
+  'register_capability','request_method_definition','register_method_definition']);
 // Commands whose permission is given at a site or a legal entity, not at the company.
 export const placeOps=Object.freeze(['set_account_role','b04_record_receipt_evidence']);
 // The place of a site, a business or a legal entity as the server lists it. Nothing is guessed: without a row the person has no such place.
