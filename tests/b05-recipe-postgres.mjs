@@ -132,6 +132,8 @@ await test('B5-1-RB-02',async(o,ok)=>{
   o.whole_entity=await refusal(async()=>as('setter',async tx=>tx`SELECT * FROM api.set_business_option(${S('setter')},${A.T}::uuid,${tx.json({entity_id:await entityOf(BZ),option_key:'pack.production',mode:'VALUE',value:'true',reason:'synthetic switch',expected_revision:0})},${key('sw')})`));ok(o.whole_entity.startsWith('23514:'),'not for a whole legal entity at once');
   await makes(BA,true);await makes(BA2,true);await makes(BB,true);
   o.of_one_business=await refusal(()=>setProfile(BZ,I.trial,MADE));ok(o.of_one_business.startsWith('55000:HELD: MANUFACTURE_CAPABILITY_HELD'),'the switch of one business is not that of another');
+  o.entity=(await admin`SELECT api._makes_goods(${A.T},${BA.id},clock_timestamp()) now, api._makes_goods(${A.T},${BA.id},'1990-01-01Z') before_any, api._makes_goods(${A.T},${uuid()},clock_timestamp()) unknown`)[0];
+  ok(o.entity.now===true&&o.entity.before_any===false&&o.entity.unknown===false,'a business without a legal entity at that moment makes nothing');
 });
 const PAUSE_BA2=async f=>{await makes(BA2,false);await f();await makes(BA2,true);};
 
