@@ -80,7 +80,7 @@ SCRIPT=r"""async()=>{
       if (root ? world.siteOnly : !site(scope)) return no(403,'forbidden');
       if (input.location_id) return {location_id:input.location_id,site_id:S,next_after:input.after_account_id?null:acc[SUGAR],rows:input.location_id===ROOM?[]:input.after_account_id?shelf(root).slice(2):shelf(root).slice(0,2)};
       const mine=x=>root||x.site_id===site(scope);
-      return {rows:[],next_after:null,sheets:world.sheets.filter(mine),requests:root?requests('waste'):[],
+      return {rows:[],next_after:null,more_sheets:!!world.many,sheets:world.sheets.filter(mine),requests:root?requests('waste'):[],
         places:[place(SHELF,'SHELF-1',S,'North WH-1'),...(world.oneShelf?[]:[place(ROOM,'ROOM-2',S,'North WH-1')]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine)};
     },
     stock_counts:(input,scope)=>{
@@ -432,6 +432,14 @@ with sync_playwright() as p:
     expect(page.locator('.ap-cards')).to_contain_text('WS-৩')
     assert sent('register_stock_sheet')[-1]['input']['sheet_no']=='WS-3'
     look('waste-site')
+    assert w('ap.desk.newestOnly') not in page.inner_text('#app')
+    # The server lists the newest sheets only: the page says that there are more, in the list and where a sheet is chosen.
+    page.evaluate('world.many=true')
+    go(here+'/stock/S10','b04_record_disposition')
+    says('ap.desk.newestOnly')
+    go(here+'/stock/S10','b04_issue_stock')
+    says('ap.desk.newestOnly')
+    page.evaluate('world.many=false')
     # The list of the company cannot be read just now: that is said. The shorter list of one site is not put in its place.
     page.evaluate('Object.assign(world,{siteOnly:false,readFails:500})')
     go(here+'/stock/S10','b04_record_disposition')

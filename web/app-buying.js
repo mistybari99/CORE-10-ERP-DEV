@@ -1644,16 +1644,18 @@ export function deskPage(ctx) {
         el('h3',{className:'ap-h',text:t('ap.desk.slips')}),
         waitingSlips.length ? el('ul',{className:'ap-cards'},waitingSlips.map(x=>el('li',{},buys
           ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ state.draft={slip:x.slip_id}; draw(); }},card(x)) : el('div',{className:'ap-row'},card(x))))) : el('p',{text:t('ap.desk.noSlip')}),
+        state.book.more_slips===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
         on('register_purchase_slip') ? button('ap.desk.newSlip',()=>{ state.draft={fresh:true,site:draft.site}; draw(); }) : null,again);
     }};
   // ------------------------------------------------------------------ S10, B27, S11, B24: goods used, waste, a count and its differences (K-152)
   // Each piece of work stands on one paper sheet. The page keeps its number, and the server lets one sheet serve once.
   const paper={
+    older:()=>state.book.more_sheets===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
     open:(kind,site)=>state.book.sheets.filter(x=>x.sheet_kind===kind && x.site_id===site),
     fields(kind,site) {
       const open=paper.open(kind,site), chosen=open.some(x=>x.sheet_id===draft.sheet);
       return [open.length ? field('sheet',t('ap.desk.sheet'),el('select',{id:'sheet',onchange:e=>{ draft.sheet=e.target.value; draw(); }},el('option',{value:'',text:t('ap.desk.newPaper'),selected:!chosen}),
-          open.map(x=>el('option',{value:x.sheet_id,text:code(x.sheet_no)+' · '+stamp(x.registered_at),selected:draft.sheet===x.sheet_id})))) : null,
+          open.map(x=>el('option',{value:x.sheet_id,text:code(x.sheet_no)+' · '+stamp(x.registered_at),selected:draft.sheet===x.sheet_id})))) : null,paper.older(),
         chosen ? null : field('sheetNo',t('ap.desk.sheetNo'),el('input',{id:'sheetNo',type:'text',maxlength:160,autocomplete:'off',value:draft.sheetNo ?? '',oninput:e=>{ draft.sheetNo=latinDigits(e.target.value.trim()); }}),t('ap.desk.sheetRule'))];
     },
     ready:(kind,site)=>paper.open(kind,site).some(x=>x.sheet_id===draft.sheet) || validNoteNumber(draft.sheetNo) || !!say('ap.desk.sheetRule'),
@@ -1905,7 +1907,7 @@ export function deskPage(ctx) {
             state.draft={fresh:true,sheet:x.sheet_id,...(own.length===1 ? {place:own[0].location_id} : {})};
             void work(waste.load);
           }},text) : el('div',{className:'ap-row'},text));
-        }))] : null,
+        }))] : null,paper.older(),
         state.wide && on('b04_record_disposition') ? button('ap.desk.newWaste',()=>{ state.draft={fresh:true}; void work(waste.load); }) : hand,again());
     }};
 
