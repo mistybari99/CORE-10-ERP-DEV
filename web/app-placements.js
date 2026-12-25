@@ -30,6 +30,7 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B21', {supplier_payables: 'ap.report.supplier_payables ap.desk.open ap.desk.unused'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B41', {supplier_payments: 'ap.report.supplier_payments ap.desk.bankRef'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B12', {opening_plan: 'ap.read.opening_plan ap.desk.batch ap.stageAsOf ap.desk.total'}),
+  ...at('task', 'app-main.js', 'app-review-subject', 'O06 O07', {review_subject: 'ap.read.review_subject ap.desk.askedAt ap.desk.askedSum ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'O23', {
     account_roles: 'ap.read.account_roles ap.desk.rolesLead',
     set_account_role: 'ap.read.set_account_role ap.desk.roleFor ap.desk.account ws.field.effective_from ap.desk.changeNow',

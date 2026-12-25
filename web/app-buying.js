@@ -493,6 +493,78 @@ export function roleAccounts(role,accounts,rows) {
     .flatMap(x=>[x.account_id,x.next?.account_id]).filter(Boolean));
   return accounts.filter(a=>kinds.includes(a.account_kind) && !taken.has(a.account_id));
 }
+// ---------------------------------------------------------------- what somebody asked an approval for (K-156)
+// The document comes back exactly as it was sent, with the names behind its ids. Every part of it is shown in words. A part this page has no
+// word or no name for is never dropped in silence: the page says that something is left, and the reference is behind the information button.
+const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.desk.supplier',approved_limit:'ap.desk.limit',account_id:'ap.desk.account',
+  business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',actual_at:'ap.desk.arrived',location_id:'ap.desk.store',
+  condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers'});
+// Bookkeeping of the request itself. The amounts it belongs to carry the currency.
+const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
+const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
+export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,money,actions=[]}) {
+  const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
+  const doc=body.document, currency=body.currency ?? doc?.currency;
+  let missed=0;
+  const nameFor=id=>{
+    const x=names.get(id);
+    if (!x) return null;
+    if (x.kind==='DOCUMENT') return x.registered_at ? stamp(x.registered_at) : null;
+    if (x.kind==='ORDER') return [code(x.label),publicName(x.supplier_label)].filter(Boolean).join(' · ');
+    if (x.kind==='ACCOUNT' || x.kind==='BANK_ACCOUNT') return code(x.label);
+    return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
+  };
+  const say=(key,value)=>{
+    if (value===null) return key==='account_id' ? t('ap.desk.roleDefault') : key==='business_id' ? t('ap.desk.roleAll') : null;
+    if (Array.isArray(value)) { const all=value.map(x=>say(key,x)); return all.every(Boolean) ? all.join(' · ') : null; }
+    if (typeof value!=='string') return null;
+    if (uuid.test(value)) return nameFor(value);
+    if (key==='role_key') return has('ap.role.'+value) ? t('ap.role.'+value) : null;
+    if (key==='condition') return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
+    if (SUBJECT_MONEY.includes(key)) return money(value,currency) || null;
+    if (/^\d{4}-\d\d-\d\dT/.test(value)) return stamp(value)+' · '+t('ap.dhaka');
+    if (/^\d+(\.\d+)?$/.test(value)) return code(decimalText(value));
+    if (has('ws.value.'+value)) return t('ws.value.'+value);
+    return key==='reason' ? value : null;
+  };
+  const wordOf=key=>SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const facts=(object,skip=[],rows=[])=>{
+    for (const [key,value] of Object.entries(object)) {
+      if (skip.includes(key) || SUBJECT_QUIET.includes(key)) continue;
+      if (Array.isArray(value) && !value.length) continue;
+      const word=wordOf(key), text=say(key,value);
+      if (word && text) rows.push(el('dt',{text:word}),el('dd',{text}));
+      else { missed++; refs.push(key+': '+(typeof value==='string' ? value : JSON.stringify(value))); }
+    }
+    return rows.length ? el('dl',{className:'ap-desk-facts'},rows) : null;
+  };
+  const line=x=>{
+    const from=names.get(x.po_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
+    const id=x.item_id ?? x.po_line_id, name=nameFor(id);
+    if (!name || qty===undefined || !unit) return el('li',{className:'ap-report-row'},facts(x));
+    const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
+    const amount=t(x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
+    return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
+      el('small',{className:'ap-card-note',text:[from?.ordered===undefined ? '' : t('ap.desk.ordered')+' '+code(decimalText(from.ordered))+' '+unitName(from.unit),amount].filter(Boolean).join(' · ')}),
+      facts(x,['item_id','po_line_id','qty','qty_received'])),total ? el('strong',{text:money(total,currency)}) : null);
+  };
+  const asked=body.amount && money(body.amount,currency);
+  const head=[['ap.desk.askedSum',asked],['ap.desk.askedAt',stamp(body.asked_at)+' · '+t('ap.dhaka')],
+    ['ws.field.valid_until',body.valid_until ? stamp(body.valid_until)+' · '+t('ap.dhaka') : null]].filter(([,v])=>v)
+    .flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]);
+  const parts=[];
+  if (doc && typeof doc==='object') {
+    const lists=Object.entries(doc).filter(([,v])=>Array.isArray(v) && v.length && v.every(x=>x && typeof x==='object'));
+    parts.push(facts(doc,lists.map(([key])=>key),head));
+    for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
+    const whole=doc.lines && orderTotal(doc.lines);
+    if (whole) parts.push(el('p',{className:'ap-desk-sum'},t('ap.desk.total')+' ',el('strong',{text:money(whole,currency)})));
+  } else parts.push(el('dl',{className:'ap-desk-facts'},head),el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
+  return el('div',{className:'ap-card ap-subject'},
+    parts,missed ? el('p',{className:'ap-note',role:'note'},t('ap.desk.unnamed')) : null,info(refs.join(' · ')),
+    actions.length ? el('div',{className:'ap-review-actions'},actions) : null);
+}
+
 export function deskPage(ctx) {
   const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
     latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
