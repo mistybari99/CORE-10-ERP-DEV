@@ -149,7 +149,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
+const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','inv.stock_lot','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -205,7 +205,7 @@ const WRITERS={
   'api.record_direct_purchase/4':['pur.purchase_line','pur.purchase_order'],   // 140 K-138: goods bought without an order, the order and its receipt at once
   'api.record_count/4':['inv.count_session'],                            // 143 E6: C-031, a count names its counter; it approves nothing
   'api.record_disposition/4':['inv.disposition'],                         // 142 E5: C-033, waste with its approval
-  'api.record_receipt_evidence/4':['pur.purchase_order','pur.receipt_evidence','pur.receipt_line'],   // 137 E4: C-025, the goods of an approved order
+  'api.record_receipt_evidence/4':['inv.stock_lot','pur.purchase_order','pur.receipt_evidence','pur.receipt_line'],   // 137 E4: C-025, the goods of an approved order
   'pur.order_state_after_reversal/0':['pur.purchase_order'],              // 137 E4: only the state, after a receipt was reversed
   'api.release_commitment/4':['ops.committed_effect_slot','ops.effect_binding','tre.commitment_event'],
   'api.renew_platform_subscription/8':['sas.entitlement','sas.platform_subscription','sas.platform_subscription_renewal','sas.subscription_term_history'],
