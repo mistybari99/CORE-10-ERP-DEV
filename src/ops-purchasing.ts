@@ -64,6 +64,8 @@ export const PURCHASING_OPS = {
   direct_purchases:R(),
   open_purchase_slip:{...C('OpenEvidenceIntent',{...slip,expires_at:'instant'}),requiresReads:['direct_purchases']},
   register_purchase_slip:{...C('RegisterGoodsReceiptEvidence',{intent_id:'uuid',...slip,captured_at:'instant'}),requiresReads:['direct_purchases']},
+  // C-320: a slip typed wrongly that made no purchase. No goods and no money move, so nobody else is asked; the slip stays readable with the reason.
+  withdraw_purchase_slip:{...C('WithdrawPurchaseSlip',{slip_id:'uuid',reason:'text'}),requiresReads:['direct_purchases']},
   request_direct_purchase_approval:{...C('RecordDirectPurchase',{...bought,valid_until:'instant'}),requiresReads:['direct_purchases']},
   b04_record_direct_purchase:{...C('RecordDirectPurchase',bought),requiresReads:['direct_purchases']},
   b04_record_supplier_quote:H('RecordSupplierQuote','EVIDENCE_PRODUCER_HELD'),

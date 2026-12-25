@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "3e9a519805d39ea7a268acd4179c3c4e337d61ddf77c4de1d6cc87f9f0e2b430",
- "inputs": 239,
+ "source_sha256": "c2914293277e08895a1cfabdc5b4bc2eba71dfd82765b7dba999ed6471bf0534",
+ "inputs": 241,
  "app_places_sha256": "d04137aded3c0a748a20d9f8fddad83934d6352e8b3d8c6cf7721e8eea43de83",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 243,
+  "ops": 244,
   "covered": 232,
   "held": 89,
-  "gap_functions": 117
+  "gap_functions": 118
  },
  "ops": [
   {
@@ -8985,6 +8985,28 @@
    "covered": true
   },
   {
+   "op": "withdraw_purchase_slip",
+   "route": "POST /api/v1/workspace/withdraw_purchase_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "WithdrawPurchaseSlip",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.withdraw_purchase_slip",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.withdraw_purchase_slip"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
    "op": "request_direct_purchase_approval",
    "route": "POST /api/v1/workspace/request_direct_purchase_approval",
    "kind": "command",
@@ -11831,6 +11853,10 @@
   {
    "function": "api.set_demo_members",
    "migration": "162_b04_demo_members.sql"
+  },
+  {
+   "function": "api.purchase_slip_withdrawal",
+   "migration": "176_b04_eng_slip_withdraw.sql"
   }
  ]
 }

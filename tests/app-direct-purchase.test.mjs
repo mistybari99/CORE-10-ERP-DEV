@@ -150,7 +150,7 @@ async function exercise(socketDir,database) {
     const slip=(await done('market','register_purchase_slip',document,one.scope,dk)).artifact_id;
     const again=await send('market','register_purchase_slip',document,one.scope,dk);
     assert.deepEqual([again.body.status,again.body.receipt.artifact_id],['REPLAYED',slip]);
-    const row={slip_id:slip,slip_no:'M-17',supplier_id:trader,supplier_label:'Synthetic trader',site_id:one.id,site_label:'Synthetic ONE'},shown=async(...a)=>(await page(...a)).slips.map(({registered_at,...x})=>x);
+    const row={slip_id:slip,slip_no:'M-17',supplier_id:trader,supplier_label:'Synthetic trader',site_id:one.id,site_label:'Synthetic ONE'},shown=async(...a)=>(await page(...a)).slips.map(({registered_at,can_withdraw,...x})=>x);
     assert.deepEqual(await shown(),[{...row,total:'1025.5',currency:'XTS'}]);
     assert.deepEqual(await shown('maker'),[{...row,total:'1025.5',currency:'XTS'}],'the Owner');
     assert.deepEqual(await shown('maker',businessScope),[{...row,total:'1025.5',currency:'XTS'}],'the Owner, one business');
@@ -216,6 +216,44 @@ async function exercise(socketDir,database) {
     const slip2=(await done('market','register_purchase_slip',{intent_id,...copy,captured_at:now(-100)},one.scope)).artifact_id;
     await refused(ask('market',{...bought,slip_id:slip2,lines:[line]}),409,'direct_purchase_note_no_already_recorded');
 
+    // ======================================================================== C-320: it was typed wrongly, so it is taken out with a reason
+    const wrong={slip_id:slip2,reason:'Synthetic: the number belongs to another slip'},out=(who,q=wrong,scope=one.scope,k)=>send(who,'withdraw_purchase_slip',q,scope,k);
+    const taken=async(...a)=>(await page(...a)).withdrawn.map(({registered_at,withdrawn_at,...x})=>{assert.ok(new Date(withdrawn_at)>=new Date(registered_at));return x;});
+    const may=async(...a)=>(await page(...a)).slips.map(x=>[x.slip_id,x.can_withdraw]);
+    await grantAt('clerk','WithdrawPurchaseSlip',one.scope);
+    assert.deepEqual([await may('clerk',one.scope),await may('shop',one.scope),await may(),await may('maker')],[[[slip2,true]],[[slip2,false]],[[slip2,false]],[[slip2,false]]],'the right at the site of the slip');
+    assert.deepEqual(await shown('clerk',one.scope),[{...row,slip_id:slip2}],'whoever only withdraws is not told what was paid');
+    await quiet(async()=>{
+      for(const who of ['market','shop','shop2','maker','nobody','outsider'])assert.equal((await out(who)).status,403,who);
+      assert.equal((await out('clerk',{...wrong,slip_id:randomUUID()})).status,403,'an unknown slip says no more than a missing right');
+      await refused(out('clerk',{...wrong,slip_id:slip}),422,'purchase_slip_made_a_purchase');
+      for(const bad of [{slip_id:slip2},{...wrong,reason:''},{...wrong,reason:5},{...wrong,slip_id:'x'},{...wrong,more:1}])assert.equal((await out('clerk',bad)).status,400,JSON.stringify(bad));
+    });
+    // an approval that was asked for, or already given, for the wrong slip leaves the list with it and buys nothing
+    const other={supplier_id:mill,slip_no:'M-99',total:'1000'},oi=(await done('market','open_purchase_slip',{...other,expires_at:until()},one.scope)).intent_id;
+    const slip3=(await done('market','register_purchase_slip',{intent_id:oi,...other,captured_at:now(-100)},one.scope)).artifact_id;
+    const buy3={supplier_id:mill,slip_id:slip3,bought_at:now(-100),lines:[line]},{approval_request_id:asked3}=await done('market','request_direct_purchase_approval',{...buy3,valid_until:until()});
+    await reviewBy('rev1',asked3);assert.deepEqual((await page()).requests.map(r=>[r.request_id,r.can_finish]),[[asked3,true]]);
+    const wk=key('out');await done('clerk','withdraw_purchase_slip',{...wrong,slip_id:slip3},one.scope,wk);
+    assert.equal((await out('clerk',{...wrong,slip_id:slip3},one.scope,wk)).body.status,'REPLAYED');
+    await quiet(async()=>{await refused(out('clerk',{...wrong,slip_id:slip3}),409,'purchase_slip_already_withdrawn');await refused(send('market','b04_record_direct_purchase',buy3),422,'direct_purchase_note_withdrawn');});
+    const after=await page();assert.deepEqual([after.slips.map(x=>x.slip_id),after.requests],[[slip2],[]]);
+    const gone={slip_id:slip3,slip_no:'M-99',supplier_label:'Synthetic mill',site_id:one.id,site_label:'Synthetic ONE',reason:wrong.reason};
+    assert.deepEqual([await taken(),await taken('maker'),await taken('clerk',one.scope),await taken('shop',one.scope),await taken('shop2',two.scope)],
+      [[{...gone,total:'1000',currency:'XTS'}],[{...gone,total:'1000',currency:'XTS'}],[gone],[gone],[]]);
+    // a right at the root is not a right at the shop, so it opens nothing
+    await A.grant('nobody','WithdrawPurchaseSlip');await closed(['nobody'],'direct_purchases',{},A.R);assert.equal((await out('nobody',wrong,A.R)).status,403);
+    // whoever has both rights is told so in the whole list too
+    await grantAt('market','WithdrawPurchaseSlip',one.scope);assert.deepEqual([await may(),await may('maker')],[[[slip2,true]],[[slip2,false]]]);
+    // the newest withdrawal first; the right number is free again
+    const twin={...copy,total:'999'},ti=(await done('market','open_purchase_slip',{...twin,expires_at:until()},one.scope)).intent_id;
+    const slip4=(await done('market','register_purchase_slip',{intent_id:ti,...twin,captured_at:now(-100)},one.scope)).artifact_id;
+    await done('market','withdraw_purchase_slip',{...wrong,slip_id:slip4,reason:'Synthetic: typed twice'},A.R);
+    assert.deepEqual((await taken()).map(x=>[x.slip_id,x.reason]),[[slip4,'Synthetic: typed twice'],[slip3,wrong.reason]]);
+    const later=at=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pur.direct_note_withdrawal SET created_at=${at} WHERE evidence_id=${slip3}`;});
+    const [{was}]=await admin`SELECT created_at was FROM pur.direct_note_withdrawal WHERE evidence_id=${slip3}`;
+    await later(now(60000));assert.deepEqual((await taken()).map(x=>x.slip_id),[slip3,slip4],'by when it was withdrawn, not by when it was typed');await later(was);
+
     // ---- a delivery note is of the same kind of document and never a slip
     const dn={po_id:made.result_id,note_no:'DN-1'},seen=(await page()).slips.map(x=>x.slip_id),of=(await done('market','open_delivery_note',{...dn,expires_at:until()},one.scope)).intent_id;
     await done('market','register_delivery_note',{intent_id:of,...dn,captured_at:now(-100)},one.scope);
@@ -231,9 +269,14 @@ async function exercise(socketDir,database) {
       await tx.unsafe(`INSERT INTO ops.artifact_provenance (${proof.into}) SELECT ${proof.from} FROM ops.artifact_provenance x, copies i WHERE x.artifact_id='${id}'`);});
     await fill(slip2,199);let many=await page();assert.deepEqual([many.slips.length,many.more_slips],[200,false]);
     await fill(slip2,1);many=await page();assert.deepEqual([many.slips.length,many.more_slips],[200,true]);
+    // the withdrawn ones leave that count, and the newest 50 of them are listed
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO pur.direct_note_withdrawal (id,tenant_id,version,created_at,evidence_id,reason,command_receipt_id)
+        SELECT gen_random_uuid(),tenant_id,1,now()-interval '1 hour',artifact_id,'Synthetic: a copy',gen_random_uuid() FROM ops.artifact_provenance WHERE origin_id=producer_receipt_id::text AND producer_receipt_id=artifact_id LIMIT 49`;});
+    many=await page();assert.deepEqual([many.slips.length,many.more_slips,many.withdrawn.length,many.withdrawn[0].slip_id],[152,false,50,slip4]);
 
     // ---- who may read, and the live marker
-    await closed(['shop','clerk','nobody','outsider','rev1'],'direct_purchases',{},A.R);await closed(['shop2','clerk','nobody','outsider'],'direct_purchases',{},one.scope);
+    await closed(['shop','clerk','nobody','outsider','rev1'],'direct_purchases',{},A.R);await closed(['shop2','nobody','outsider'],'direct_purchases',{},one.scope);await closed(['clerk'],'direct_purchases',{},two.scope);
     await closed(['market','shop'],'direct_purchases',{},businessScope);await closed(['maker','market'],'direct_purchases',{},leaf);
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
     try{for(const [who,scope] of [['market',A.R],['maker',A.R],['shop',one.scope]])await refused(call(who,'direct_purchases',{},scope),409,'SYNTHETIC_CONTEXT_REQUIRED');
