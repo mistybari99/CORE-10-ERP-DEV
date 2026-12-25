@@ -40,11 +40,12 @@ test('A refusal of a sale has its own words, and an unknown one is still explain
   assert.deepEqual(['return_paper_required','return_slip_mismatch','return_slip_used','return_too_late'].map(x=>salesRefusal(x)),['ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.late']);
   assert.equal(salesRefusal('return_more_than_sold'),'ap.sale.no.back');
   assert.equal(salesRefusal('cash_refund_not_enough_cash'),'ap.sale.no.till');
+  assert.deepEqual(['cash_tender_bills_owed','cash_tender_advance_without_name','customer_advance_used_up','CUSTOMER_ADVANCE_OTHER_SITE_HELD','CUSTOMER_ADVANCE_OFF'].map(x=>salesRefusal(x)),['ap.sale.no.owes','ap.sale.no.named','ap.sale.no.advance','ap.sale.no.far','ap.sale.no.more']);
   assert.equal(salesRefusal('something_new'),'ap.no.other');
 });
 test('Each task opens with the list it reads, a step inside it is not a task of its own, and a place of work is asked for',()=>{
   const feeds=[['sales_counter',['commit_order','b04_record_cash_tender']],['sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['cash_drawers',['b04_manage_cash_shift']]];
-  for (const op of ['sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund']) assert.ok(stepOps.includes(op) && salesPages.includes(deskOps[op]),op);
+  for (const op of ['sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','use_customer_advance','request_advance_refund_approval','request_part_return_approval','accept_return','b04_record_verified_refund']) assert.ok(stepOps.includes(op) && salesPages.includes(deskOps[op]),op);
   const ops=Object.fromEntries(Object.keys(deskOps).map(op=>[op,{kind:'command',outcome:'SUPPORTED',action:'CommitOrder'}]));
   for (const [read,commands] of feeds) for (const op of commands) {
     assert.ok(salesPages.includes(deskOps[op]) && placeOps.includes(op),op);
@@ -71,6 +72,8 @@ test('Sales, dues, payments and the day are shown only when every row is whole',
   assert.ok(!check('sales',{...sale,returned:3}) && !check('daily_sales',{...day,back_waste:null,cost:3}) && !check('daily_sales',{...day,back_waste:1.5}));
   for (const change of [{state:'NEW'},{owed:undefined},{net:10},{currency:'taka'},{customer_label:null},{order_code:''},{site_id:'x'}]) assert.equal(check('sales',{...sale,...change}),false,JSON.stringify(change));
   assert.equal(check('customer_payments',{...paid,amount:null}),false);
+  assert.ok(check('customer_payments',{...paid,kind:'ADVANCE',order_id:null,order_code:null}) && check('customer_payments',{...paid,kind:'FROM_ADVANCE'}) && check('daily_sales',{...day,advance_in:'1',advance_back:'0',from_advance:'2'}));
+  assert.ok(!check('customer_payments',{...paid,kind:'BILL',order_id:null,order_code:null}) && !check('customer_payments',{...paid,order_code:null}) && !check('daily_sales',{...day,advance_in:1}));
   const loss={...base,id:site,order_id:site,order_code:'BK-1',day:'2026-12-24',item_label:'Cake',unit:'pcs',qty:'1',net:'8',cost:'10.5',loss:'2.5'};
   assert.ok(check('below_cost',loss));
   for (const change of [{cost:undefined},{loss:2.5},{order_id:'x'},{item_label:null},{unit:null},{day:'24-12-2026'},{currency:'taka'}]) assert.equal(check('below_cost',{...loss,...change}),false,JSON.stringify(change));

@@ -32,7 +32,7 @@ export const SALES_OPS = {
   sales_setup:R({business_id:'uuid',price_rule_id:'uuid?',find:'text?'}),
   // An option that is not sent keeps its value; the revision is the one the read gave, 0 when nobody has set anything yet.
   set_sales_settings:{...C('SetSalesSettings',{business_id:'uuid',expected_revision:'int',walk_in_customer_id:'uuid?',price_needs_second_person:'bool?',max_discount_percent:'decimal?',
-    customer_credit_allowed:'bool?',walk_in_unpaid_stops_next_sale:'bool?',cash_only_into_own_drawer:'bool?',sale_below_cost_stops:'bool?',return_paper_required:'bool?',return_days_limit:'day_limit?',sell_from:'sell_from?'}),requiresReads:['sales_setup']},
+    customer_credit_allowed:'bool?',walk_in_unpaid_stops_next_sale:'bool?',cash_only_into_own_drawer:'bool?',sale_below_cost_stops:'bool?',return_paper_required:'bool?',customer_advance_allowed:'bool?',return_days_limit:'day_limit?',sell_from:'sell_from?'}),requiresReads:['sales_setup']},
   // replaces_waiting: this list takes the place of one that was published and has not started yet.
   // A list is prepared first and published after: by the same person, or by another one where the business has chosen so.
   prepare_price_list:{...C('PreparePriceList',{scope_id:'uuid',expected_revision:'int',lines:'price_lines',note:'text?',replaces_waiting:'bool?'}),requiresReads:['sales_setup']},

@@ -496,10 +496,10 @@ const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has n
 // The account roles of the engine (K-149) and the kinds of account each one takes.
 const ROLE_KINDS={INVENTORY:'ASSET',GOODS_RECEIVED_NOT_INVOICED:'LIABILITY',COST_OF_GOODS:'EXPENSE',STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',
   OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME',
-  CASH_ON_HAND:'ASSET',SALES_REVENUE:'INCOME',SALES_DISCOUNT:'EXPENSE INCOME',CUSTOMER_RECEIVABLE:'ASSET'};
+  CASH_ON_HAND:'ASSET',SALES_REVENUE:'INCOME',SALES_DISCOUNT:'EXPENSE INCOME',CUSTOMER_RECEIVABLE:'ASSET',CUSTOMER_ADVANCE:'LIABILITY'};
 export function roleAccounts(role,accounts,rows) {
   const kinds=(ROLE_KINDS[role] ?? '').split(' ');
-  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','CUSTOMER_RECEIVABLE'];
+  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'];
   const taken=new Set(rows.filter(x=>x.role_key!==role && (own.includes(role) || own.includes(x.role_key)))
     .flatMap(x=>[x.account_id,x.next?.account_id]).filter(Boolean));
   return accounts.filter(a=>kinds.includes(a.account_kind) && !taken.has(a.account_id));
@@ -512,7 +512,7 @@ const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.de
   condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers',
   party_id:'ap.desk.supplier',bank_account_id:'ap.desk.bankFrom',external_ref:'ap.desk.bankRef',open_item_id:'ap.desk.bill',tender_id:'ap.desk.kind.ADVANCE',
   account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account',
-  disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf'});
+  refund_id:'ap.sale.advance',original_tender_id:'ap.sale.advanceTaken',disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf'});
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
@@ -530,7 +530,8 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     // An opening balance has no bill number. Its supplier and its day still say which one it is.
     if (x.kind==='BILL') return [x.label ? code(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
-    if (x.kind==='PAYMENT') return [code(x.label),stamp(x.paid_at)].filter(Boolean).join(' · ');
+    if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
+    if (x.kind==='PAYMENT') return [x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
   const say=(key,value)=>{

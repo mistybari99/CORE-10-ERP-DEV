@@ -258,6 +258,8 @@
  "ws.op.record_purchase_request_synthetic": {"BN":"কেনার আবেদন করুন","ENG_BNG":"Purchase request করুন","EN":"Request a purchase"},
  "ws.op.b04_record_cash_handover": {"BN":"নগদ হস্তান্তর রেকর্ড","ENG_BNG":"Cash Handover Record","EN":"Record a cash handover"},
  "ws.op.b04_record_cash_tender": {"BN":"নগদ পেমেন্ট রেকর্ড","ENG_BNG":"Cash Payment Record","EN":"Record a cash payment"},
+ "ws.op.use_customer_advance": {"BN":"খদ্দেরের জমা টাকা বিলে লাগান","ENG_BNG":"Customer-এর advance bill-এ লাগান","EN":"Use a customer's advance for a bill"},
+ "ws.op.request_advance_refund_approval": {"BN":"জমা টাকা ফেরতের অনুমোদন চান","ENG_BNG":"Advance ফেরতের approval চান","EN":"Ask to give an advance back"},
  "ws.op.request_bank_account": {"BN":"নতুন ব্যাংক হিসাবের অনুমোদন চান","ENG_BNG":"নতুন bank account-এর approval চান","EN":"Ask for a new bank account"},
  "ws.op.register_bank_account": {"BN":"ব্যাংক হিসাব যোগ করুন","ENG_BNG":"Bank account যোগ করুন","EN":"Add a bank account"},
  "ws.op.open_bank_advice": {"BN":"ব্যাংকের কাগজ লিখুন","ENG_BNG":"Bank-এর কাগজ লিখুন","EN":"Enter the bank's document"},

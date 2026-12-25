@@ -23,7 +23,7 @@ import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {salesFixtures,sleep} from './b05-sales-fixtures.mjs';
 
 const GROUPS=[['sales_setup','sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['sales_counter','sales_counter',['commit_order']],['sales_counter','b04_tenders',['b04_record_cash_tender']],['cash_drawers','cash_drawers',['open_cash_sheet','register_cash_sheet','b04_manage_cash_shift']],
-  ['sale','sale_return',['open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return']],['sale','b04_bank',['b04_record_verified_refund']]];
+  ['sale','sale_return',['open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return']],['sale','b04_bank',['b04_record_verified_refund']],['sales_counter','customer_advance',['use_customer_advance','request_advance_refund_approval']]];
 if (process.argv.length===2) {
   test('Each command is listed only when the read that feeds it is deployed too',async()=>{
     const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
@@ -208,6 +208,24 @@ async function exercise(socketDir,database) {
     for(let left=2;left--;){const p=(await first()).refund;if(!p)break;await done('kash','b04_record_verified_refund',{refund_id:p.return_id,original_tender_id:p.tender_id,cash_shift_id:next,amount:p.amount,currency:'XTS'},S1.scope);}
     assert.deepEqual([(await first()).refund,(await first()).owed,(await counter()).give_back_count],[null,'0',0]);assert.equal((await rep('sales')).rows.find(x=>x.id===one.order_id).returned,taken.amount);const d2=(await rep('daily_sales')).rows[0];assert.deepEqual([d2.back_parts,d2.to_give_back],[1,'0']);
 
+    // ---- more money than the bill stays in the customer's name; the next bill takes it, and the rest goes back after others allowed exactly that
+    assert.deepEqual((await counter()).advance_missing,['ACCOUNT_ROLE_UNASSIGNED:CUSTOMER_ADVANCE']);acc.CUSTOMER_ADVANCE=await F.account(A,E,'1056','LIABILITY');
+    await done('boss','set_account_role',{entity_id:E.E,role_key:'CUSTOMER_ADVANCE',account_id:acc.CUSTOMER_ADVANCE,expected_revision:0,effective_from:now(-2000)},E.L);assert.deepEqual((await counter()).advance_missing,[]);
+    const more={cash_shift_id:next,order_id:lost.order_id,amount:'10',currency:'XTS'};await quiet(async()=>{await refused(send('kash','b04_record_cash_tender',more,S1.scope),409,'CUSTOMER_ADVANCE_HELD','what is left over is said');
+      await refused(send('kash','b04_record_cash_tender',{...more,advance_amount:'5'},S1.scope),422,'cash_tender_advance_mismatch','exactly what is left over');});
+    await done('kash','b04_record_cash_tender',{...more,advance_amount:'5.5'},S1.scope);const bill3=await done('kash','commit_order',order([[bun,'1']],{customer_id:rahim,cash_shift_id:next}),S1.scope);
+    c=await counter();const [kept]=c.advances,owes=c.unpaid[0];assert.deepEqual([c.advances_count,kept.left,kept.customer_id,kept.requests,owes.order_id,owes.owed,owes.named],[1,'5.5',rahim,[],bill3.order_id,'3',true]);
+    const takes={open_item_id:owes.open_item_id,tender_id:kept.tender_id,amount:'3',currency:'XTS'};assert.equal((await send('kash','use_customer_advance',takes,S1.scope)).status,403);await F.grantAt(A,'kash','AllocateOpenItem',S1.scope);await sleep(300);
+    await quiet(async()=>refused(send('kash','use_customer_advance',{...takes,amount:'2'},S1.scope),422,'customer_advance_amount_mismatch','as much as the bill takes'));await done('kash','use_customer_advance',takes,S1.scope);
+    const used=await read('kash','sale',{order_id:bill3.order_id},S1.scope);assert.deepEqual([used.owed,used.payments.map(x=>[x.amount,x.from_advance])],['0',[['3',true]]]);
+    const rest={refund_id:kept.id,original_tender_id:kept.tender_id,amount:'2.5',currency:'XTS'};await quiet(async()=>refused(send('kash','b04_record_verified_refund',{...rest,cash_shift_id:next},S1.scope),409,'APPROVAL_INVALID','nobody has approved it'));
+    await F.grantAt(A,'kash','RecordVerifiedRefund',A.R);await sleep(300);const askA=await send('kash','request_advance_refund_approval',{...rest,valid_until:now(86400000)},A.R);assert.equal(askA.status,200,JSON.stringify(askA.body));for(const v of ['rev1','rev2'])await F.vote(v,A,askA.body.receipt.approval_request_id);
+    const [q]=(await counter()).advances[0].requests;assert.deepEqual([q.mine,q.can_finish,q.outdated,q.approver_involved,q.refund],[true,true,false,false,rest]);await done('kash','b04_record_verified_refund',{...q.refund,cash_shift_id:next},S1.scope);
+    assert.deepEqual([(await counter()).advances_count,await F.balance(acc.CUSTOMER_ADVANCE)],[0,'0']);const d3=(await rep('daily_sales')).rows[0];assert.deepEqual([d3.advance_in,d3.from_advance,d3.advance_back],['5.5','3','2.5']);
+    assert.deepEqual((await rep('customer_payments')).rows.filter(x=>x.kind!=='BILL'&&x.kind!=='GIVEN_BACK').map(x=>[x.kind,x.amount,!!x.order_id]).sort(),[['ADVANCE','5.5',false],['ADVANCE_BACK','-2.5',false],['FROM_ADVANCE','3',true]]);
+    assert.equal(sum((await rep('customer_payments')).rows.filter(x=>x.kind!=='FROM_ADVANCE'),'amount'),Number(await F.balance(acc.CASH)),'the rows that moved cash are the cash');
+    await choose({customer_advance_allowed:false});assert.equal((await setup()).settings.customer_advance_allowed,false);assert.equal((await counter()).settings.customer_advance_allowed,false);await choose({customer_advance_allowed:true});
+
     // ---- the customer's slip and the last day, where the business asks for them: the slip says the whole return, and the approval is asked for with it
     const sold=()=>read('kash','sale',{order_id:lost.order_id},S1.scope),gone3={order_id:lost.order_id,reason:'Synthetic: a slip'};assert.deepEqual((await sold()).return_rules,{paper_required:false,days_limit:null,last_day:null,too_late:false});
     await choose({return_paper_required:true,return_days_limit:0});const chosen=(await setup()).settings,said=(await sold()).return_rules;assert.deepEqual([chosen.return_paper_required,chosen.return_days_limit,said.paper_required,said.days_limit,said.too_late],[true,0,true,0,false]);
@@ -228,7 +246,7 @@ async function exercise(socketDir,database) {
       ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope],['open_cash_sheet',{...opening,expires_at:now(60000)},S1.scope],
       ['register_cash_sheet',{...opening,intent_id:next,captured_at:now(-1)},S1.scope],['b04_manage_cash_shift',{...opening,sheet_id:paper},S1.scope],
       ['open_return_slip',{...gone3,paper_no:'R-3',expires_at:now(60000)},S1.scope],['register_return_slip',{...gone3,paper_no:'R-3',intent_id:next,captured_at:now(-1)},S1.scope],
-      ['request_sale_return_approval',{...back,valid_until:now(60000)},A.R],['cancel_order',back,S1.scope],['request_part_return_approval',{...part,valid_until:now(60000)},A.R],['accept_return',part,S1.scope],['b04_record_verified_refund',refund,S1.scope]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
+      ['request_sale_return_approval',{...back,valid_until:now(60000)},A.R],['cancel_order',back,S1.scope],['request_part_return_approval',{...part,valid_until:now(60000)},A.R],['accept_return',part,S1.scope],['b04_record_verified_refund',refund,S1.scope],['use_customer_advance',takes,S1.scope],['request_advance_refund_approval',{...rest,valid_until:now(60000)},A.R]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
       for(const input of [order([[bun,'1']],{channel:'WEB'}),order([[bun,'1']],{delivery_method:'COURIER'}),{...order([[bun,'1']]),site_id:S1.id},order([])])assert.equal((await send('kash','commit_order',input,S1.scope)).status,400);});
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');

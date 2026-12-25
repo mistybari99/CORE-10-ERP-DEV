@@ -411,11 +411,11 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
         : ['BILL','ADVANCE'].includes(row.kind) && ['OPEN','PARTIAL','CLEARED'].includes(row.state) && exact(row.paid) && exact(row.open));
     if (['sales','customer_dues'].includes(op)) return UUID.test(row.id) && UUID.test(row.site_id) && named(row.site_label) && named(row.customer_label) && !!row.order_code &&
       ['PAID','UNPAID','PARTIAL','CANCELLED','RETURNED'].includes(row.state) && [row.gross,row.discount,row.net,row.paid,row.owed,row.returned ?? '0'].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
-    if (op === 'customer_payments') return UUID.test(row.order_id) && named(row.customer_label) && !!row.order_code && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '');
+    if (op === 'customer_payments') return (['ADVANCE','ADVANCE_BACK'].includes(row.kind) || UUID.test(row.order_id) && !!row.order_code) && named(row.customer_label) && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'below_cost') return UUID.test(row.id) && UUID.test(row.order_id) && calendarDay(row.day) && !!row.order_code && named(row.site_label) && named(row.item_label) && named(row.unit) &&
       [row.qty,row.net,row.cost,row.loss].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'daily_sales') return calendarDay(row.day) && UUID.test(row.site_id) && named(row.site_label) && Number.isSafeInteger(row.orders) &&
-      [row.gross,row.discount,row.net,row.received,row.owed,row.back_waste ?? '0'].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
+      [row.gross,row.discount,row.net,row.received,row.owed,row.back_waste ?? '0',row.from_advance ?? '0',row.advance_in ?? '0',row.advance_back ?? '0'].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'stock_movements') return UUID.test(row.movement_id) && ['IN','OUT'].includes(row.direction) && typeof row.can_reverse === 'boolean' &&
       !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity);
     if (op === 'receipts' || APP_STOCK_VIEWS.includes(op))
@@ -1698,7 +1698,7 @@ export function mountApp(root, options = {}) {
   function documentFacts(op,row) {
     if (op==='daily_sales') return [formatDay(row.day,prof()),t('ap.sale.orders',{n:num(row.orders)})].join(' · ');
     if (op==='below_cost') return [codeText(row.qty)+' '+unitName(row.unit),codeText(row.order_code),nameOf(row.site_label),formatDay(row.day,prof())].join(' · ');
-    if (['sales','customer_dues','customer_payments'].includes(op)) return [codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
+    if (['sales','customer_dues','customer_payments'].includes(op)) return [['ADVANCE','ADVANCE_BACK','FROM_ADVANCE'].includes(row.kind) ? t('ap.sale.kind.'+row.kind) : '',codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
       op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL','ISSUE','WASTE','COUNT'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
@@ -1726,6 +1726,7 @@ export function mountApp(root, options = {}) {
     const figure=(word,n)=>el('span',{},t(word)+' ',el('strong',{text:amount(n)}));
     if (op==='daily_sales') return el('div',{className:'ap-balances'},el('strong',{text:amount(row.net)}),figure('ap.sale.received',row.received),figure('ap.desk.open',row.owed),
       /[1-9]/.test(row.back_net ?? '') ? figure('ap.sale.takenBack',row.back_net) : null,/[1-9]/.test(row.given_back ?? '') ? figure('ap.sale.did.GIVEN',row.given_back) : null,
+      ...[['ADVANCE',row.advance_in],['ADVANCE_BACK',row.advance_back],['FROM_ADVANCE',row.from_advance]].map(([k,n])=>/[1-9]/.test(n ?? '') ? figure('ap.sale.kind.'+k,n) : null),
       row.cost===undefined ? null : figure('ap.sale.cost',row.cost),/[1-9]/.test(row.back_waste ?? '') ? figure('ap.sale.waste',row.back_waste) : null);
     if (op==='below_cost') return el('div',{className:'ap-balances'},el('strong',{text:t('ap.sale.loss')+' '+amount(row.loss)}),figure('ap.sale.soldFor',row.net),figure('ap.sale.cost',row.cost),
       opState(catalog,'sale')==='LIVE' ? link({...r,op:'sale',record:row.order_id},'ap-button',t('ap.sale.seeVoucher')) : null);

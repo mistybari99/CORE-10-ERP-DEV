@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "e00ecec1a08d9cc5722027516909dfc7e19268f2ffc11ef17545d5cb358e0309",
- "inputs": 237,
- "app_places_sha256": "7beb9e434f991f91f5f0cf77812ab713bc87d12b02f324effeca3d1f1be37225",
+ "source_sha256": "dcc143e6dde02817f2029eac4bbd8fafc528b69f50dd5b6dcfb25c7f2076127a",
+ "inputs": 241,
+ "app_places_sha256": "367382df5d966e94c3edb4b1b94e41dbea67728c6cf718e406adf85f36b965c5",
  "viewports": [
   320,
   360,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 248,
-  "covered": 248,
+  "ops": 250,
+  "covered": 250,
   "held": 86,
   "gap_functions": 121
  },
@@ -9071,6 +9071,10 @@
      "all_profiles": true
     },
     {
+     "message": "ap.sale.opt.customer_advance_allowed",
+     "all_profiles": true
+    },
+    {
      "message": "ap.sale.returnDays",
      "all_profiles": true
     },
@@ -10410,6 +10414,110 @@
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "use_customer_advance",
+   "route": "POST /api/v1/workspace/use_customer_advance",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AllocateOpenItem",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S12",
+     "as": "task"
+    },
+    {
+     "screen": "app:B40",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.allocate_open_item",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.use_customer_advance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.useAdvance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.advance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_counter",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_advance_refund_approval",
+   "route": "POST /api/v1/workspace/request_advance_refund_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordVerifiedRefund",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S12",
+     "as": "task"
+    },
+    {
+     "screen": "app:B40",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_advance_refund_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.advance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.giveBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.advanceBackWhy",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_counter",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
    "covered": true

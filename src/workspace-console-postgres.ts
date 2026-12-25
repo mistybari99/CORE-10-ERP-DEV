@@ -417,7 +417,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_record_disposition:native('record_disposition',wasteOf),
   // L2 (159-163): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
   set_sales_settings:native('set_sales_settings',said('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent','customer_credit_allowed',
-    'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','return_paper_required','return_days_limit','sell_from')),
+    'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','return_paper_required','customer_advance_allowed','return_days_limit','sell_from')),
   open_cash_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'CASH_COUNT',intent_key:k,target_key:'cash_count',version_key:'c201-r1',target_digest:cashSheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
   register_cash_sheet:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=cashSheetOf(i),tenant=t.toLowerCase();
@@ -428,7 +428,9 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   prepare_price_list:native('prepare_price_list',said('scope_id','expected_revision','lines','note','replaces_waiting')),
   approve_price:native('approve_price',said('scope_id','price_rule_id','effective_from','proof_id')),
   commit_order:native('commit_order',said('customer_id','price_version_id','cash_shift_id','currency','channel','delivery_method','order_lines')),
-  b04_record_cash_tender:native('record_cash_tender',said('cash_shift_id','order_id','party_id','amount','currency','actual_at','evidence_id')),
+  b04_record_cash_tender:native('record_cash_tender',said('cash_shift_id','order_id','party_id','amount','currency','actual_at','evidence_id','advance_amount')),
+  use_customer_advance:native('allocate_open_item',useOf),
+  request_advance_refund_approval:askApproval('RecordVerifiedRefund',said('refund_id','original_tender_id','amount','currency','verified_evidence_id')),
   open_return_slip:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'SALE_RETURN',intent_key:k,target_key:'sale_return',version_key:'c268-r1',target_digest:returnSlipOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
   register_return_slip:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=returnSlipOf(i),tenant=t.toLowerCase();
@@ -520,7 +522,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],
   sales_setup:['api.ui_sales_setup'],sales_counter:['api.ui_sales_counter'],sale:['api.ui_sale'],sales:['api.ui_sales_report'],customer_dues:['api.ui_sales_report'],
   customer_payments:['api.ui_sales_report'],daily_sales:['api.ui_sales_report'],below_cost:['api.ui_below_cost'],set_sales_settings:['api.set_sales_settings'],prepare_price_list:['api.prepare_price_list'],
-  approve_price:['api.approve_price'],commit_order:['api.commit_order'],open_return_slip:['api.open_evidence_intent'],register_return_slip:['api.register_evidence_artifact'],request_sale_return_approval:['api.request_effect_review','api.cancel_order'],cancel_order:['api.cancel_order'],request_part_return_approval:['api.request_effect_review','api.accept_return'],accept_return:['api.accept_return'],b04_record_verified_refund:['api.record_verified_refund'],b04_record_cash_tender:['api.record_cash_tender'],
+  approve_price:['api.approve_price'],commit_order:['api.commit_order'],use_customer_advance:['api.allocate_open_item'],request_advance_refund_approval:['api.request_effect_review','api.record_verified_refund'],open_return_slip:['api.open_evidence_intent'],register_return_slip:['api.register_evidence_artifact'],request_sale_return_approval:['api.request_effect_review','api.cancel_order'],cancel_order:['api.cancel_order'],request_part_return_approval:['api.request_effect_review','api.accept_return'],accept_return:['api.accept_return'],b04_record_verified_refund:['api.record_verified_refund'],b04_record_cash_tender:['api.record_cash_tender'],
   supplier_invoices:['api.ui_supplier_invoices'],b04_match_supplier_invoice:['api.match_supplier_invoice'],b04_resolve_invoice_match:['api.resolve_invoice_match'],
   bank_accounts:['api.ui_bank_accounts'],request_bank_account:['api.request_action','api.register_bank_account'],register_bank_account:['api.register_bank_account'],
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],

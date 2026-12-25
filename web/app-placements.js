@@ -33,6 +33,9 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S12 B31', {
     sales_counter: 'ap.read.sales_counter ap.itemFlow.goods ap.sale.basket ap.sale.waiting',
     commit_order: 'ap.design.CommitOrder ap.sale.customer ws.field.qty ap.sale.lower ap.sale.cash ap.sale.credit ap.itemFlow.goods ap.sale.drawer ap.desk.total ap.read.sales_counter'}),
+  ...at('task', 'app-sales.js', 'app-sales-screens', 'S12 B40', {
+    use_customer_advance: 'ap.read.use_customer_advance ap.sale.voucher ap.sale.useAdvance ap.sale.advance ap.read.sales_counter',
+    request_advance_refund_approval: 'ap.read.request_advance_refund_approval ap.sale.advance ap.sale.giveBack ap.sale.advanceBackWhy ap.desk.ask ap.read.sales_counter'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B31', {
     sale: 'ap.read.sale ap.sale.voucher ap.sale.got ap.desk.open',
     open_return_slip: 'ap.read.open_return_slip ap.read.sale ap.sale.paperNo ws.field.reason ap.sale.takeBack ap.sale.partBack ap.sale.comesBack ap.sale.partHint',
@@ -46,7 +49,7 @@ export const APP_PLACEMENTS = Object.freeze([
     sales_setup: 'ap.read.sales_setup ap.sale.lists ap.sale.noList',
     prepare_price_list: 'ap.read.prepare_price_list ap.sale.listLead ap.sale.note ap.sale.replaceNote ap.sale.saveList ap.read.sales_setup ap.sale.lists',
     approve_price: 'ap.read.approve_price ap.sale.startAt ap.sale.publish ap.read.sales_setup ap.sale.lists',
-    set_sales_settings: 'ap.read.set_sales_settings ap.sale.walkIn ap.sale.maxDiscount ap.sale.opt.customer_credit_allowed ap.sale.opt.walk_in_unpaid_stops_next_sale ap.sale.opt.cash_only_into_own_drawer ap.sale.opt.price_needs_second_person ap.sale.opt.sale_below_cost_stops ap.sale.opt.return_paper_required ap.sale.returnDays ap.sale.sellFrom ap.read.sales_setup'}),
+    set_sales_settings: 'ap.read.set_sales_settings ap.sale.walkIn ap.sale.maxDiscount ap.sale.opt.customer_credit_allowed ap.sale.opt.walk_in_unpaid_stops_next_sale ap.sale.opt.cash_only_into_own_drawer ap.sale.opt.price_needs_second_person ap.sale.opt.sale_below_cost_stops ap.sale.opt.return_paper_required ap.sale.opt.customer_advance_allowed ap.sale.returnDays ap.sale.sellFrom ap.read.sales_setup'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S13', {
     cash_drawers: 'ap.read.cash_drawers ap.sale.myDrawer ap.sale.otherDrawer ap.sale.held.CLOSE_COUNT',
     open_cash_sheet: 'ap.read.open_cash_sheet ap.sale.count.OPEN ap.sale.count.CLOSE ap.site ap.sale.myDrawer ap.sale.do.OPEN ap.sale.do.CLOSE ap.sale.do.RELEASE',
@@ -189,6 +192,9 @@ export const APP_FIELD_WORDS = Object.freeze({
     evidence_ids: 'ap.sale.partBack', review_id: 'ap.desk.checkApproval', valid_until: 'ap.desk.ask'})])),
   ...Object.fromEntries(['open_return_slip', 'register_return_slip'].map(op => [op, Object.freeze({order_id: 'ap.read.sale', reason: 'ws.field.reason', return_lines: 'ap.sale.comesBack ap.sale.partHint',
     paper_no: 'ap.sale.paperNo', expires_at: 'ap.sale.paperNo', intent_id: 'ap.sale.paperNo', captured_at: 'ap.sale.paperNo'})])),
+  use_customer_advance: Object.freeze({open_item_id: 'ap.sale.voucher', tender_id: 'ap.sale.advance', amount: 'ap.sale.useAdvance', currency: 'ap.sale.useAdvance'}),
+  request_advance_refund_approval: Object.freeze({refund_id: 'ap.sale.advance', original_tender_id: 'ap.sale.advance', amount: 'ap.sale.giveBack', currency: 'ap.sale.giveBack',
+    verified_evidence_id: 'ap.sale.advanceBackWhy', valid_until: 'ap.desk.ask'}),
   b04_record_verified_refund: Object.freeze({refund_id: 'ap.sale.giveBack', original_tender_id: 'ap.sale.giveBack', cash_shift_id: 'ap.sale.drawer', amount: 'ap.sale.giveBack', currency: 'ap.sale.giveBack',
     actual_at: 'ap.sale.giveNow', verified_evidence_id: 'ap.sale.giveBack'}),
   prepare_price_list: Object.freeze({scope_id: 'ap.read.sales_setup', expected_revision: 'ap.sale.lists', lines: 'ap.sale.listLead', note: 'ap.sale.note', replaces_waiting: 'ap.sale.replaceNote'}),
@@ -196,7 +202,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   set_sales_settings: Object.freeze({business_id: 'ap.read.sales_setup', expected_revision: 'ap.read.sales_setup', walk_in_customer_id: 'ap.sale.walkIn', max_discount_percent: 'ap.sale.maxDiscount',
     customer_credit_allowed: 'ap.sale.opt.customer_credit_allowed', walk_in_unpaid_stops_next_sale: 'ap.sale.opt.walk_in_unpaid_stops_next_sale',
     cash_only_into_own_drawer: 'ap.sale.opt.cash_only_into_own_drawer', price_needs_second_person: 'ap.sale.opt.price_needs_second_person', sale_below_cost_stops: 'ap.sale.opt.sale_below_cost_stops',
-    return_paper_required: 'ap.sale.opt.return_paper_required', return_days_limit: 'ap.sale.returnDays', sell_from: 'ap.sale.sellFrom'}),
+    return_paper_required: 'ap.sale.opt.return_paper_required', customer_advance_allowed: 'ap.sale.opt.customer_advance_allowed', return_days_limit: 'ap.sale.returnDays', sell_from: 'ap.sale.sellFrom'}),
   ...Object.fromEntries(['open_cash_sheet', 'register_cash_sheet'].map(op => [op, Object.freeze({
     site_id: 'ap.site', custodian_id: 'ap.sale.myDrawer', action: 'ap.sale.do.OPEN ap.sale.do.CLOSE ap.sale.do.RELEASE', actual_at: 'ap.sale.count.CLOSE', counted_amount: 'ap.sale.count.CLOSE',
     currency: 'ap.sale.count.CLOSE', cash_shift_id: 'ap.sale.myDrawer', expires_at: 'ap.sale.count.CLOSE', intent_id: 'ap.sale.count.CLOSE', captured_at: 'ap.sale.count.CLOSE'})])),
@@ -244,6 +250,7 @@ export const APP_SCREENS = Object.freeze({
   b04_transfer: group('B04', null, '', {open_stock_sheet: ['stock_places'], register_stock_sheet: ['stock_places'], request_count_approval: ['stock_counts']}),
   sales_setup: group('B04', 'sales_setup', 'SetSalesSettings PreparePriceList ApprovePrice', {set_sales_settings: ['sales_setup'], prepare_price_list: ['sales_setup'], approve_price: ['sales_setup']}),
   sales_counter: group('B04', 'sales_counter', 'CommitOrder', {commit_order: ['sales_counter']}),
+  customer_advance: group('B04', 'sales_counter', 'AllocateOpenItem RecordVerifiedRefund', {use_customer_advance: ['sales_counter'], request_advance_refund_approval: ['sales_counter']}),
   sale_return: group('B04', 'sale', 'CancelOrder AcceptReturn RegisterSaleReturnEvidence', {open_return_slip: ['sale'], register_return_slip: ['sale'], request_sale_return_approval: ['sale'], cancel_order: ['sale'], request_part_return_approval: ['sale'], accept_return: ['sale']}),
   cash_drawers: group('B04', 'cash_drawers', 'ManageCashShift RegisterCashCountEvidence', {open_cash_sheet: ['cash_drawers'], register_cash_sheet: ['cash_drawers'], b04_manage_cash_shift: ['cash_drawers']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
