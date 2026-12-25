@@ -25,6 +25,7 @@ import {createHash} from 'node:crypto';
 import postgres from 'postgres';
 import {harness,uuid,refusal,fmt,one,DAY,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
+import {accountRoles} from './lib-b04-roles.mjs';
 
 const [, , , socketDir, database]=process.argv;
 const H=await harness('b04eg',['buyer','shop','shop2','head','clerk','setter','nob','other']);
@@ -153,7 +154,8 @@ const account=(T,E,code,kind='ASSET')=>admin`SELECT api._publish_synthetic_accou
 const ACC={INV:await account(A.T,EA.E,'1300'),INV2:await account(A.T,EA.E,'1310'),GRNI:await account(A.T,EA.E,'2100','LIABILITY'),INVX:await account(A.T,EA2.E,'1300')},ACCB={INV:await account(B.T,EB.E,'1300'),GRNI:await account(B.T,EB.E,'2100','LIABILITY')};
 for(const e of [EA,EA2])await grantAt(A,'setter','SetAccountRole',e.L);await grantAt(B,'other','SetAccountRole',EB.L);
 const role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json({entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over})},${key('role')})`);
-await role('setter',A,EA,'INVENTORY',ACC.INV);await role('setter',A,EA,'INVENTORY',ACC.INV2,{business_id:BA2.id,effective_from:iso(400)});await role('setter',A,EA,'GOODS_RECEIVED_NOT_INVOICED',ACC.GRNI);await role('setter',A,EA2,'INVENTORY',ACC.INVX);
+await role('setter',A,EA,'INVENTORY',ACC.INV2,{business_id:BA2.id,effective_from:iso(400)});await role('setter',A,EA,'INVENTORY',ACC.INV);   // the business first: beside the entity's own account it would need a review (130)
+await role('setter',A,EA,'GOODS_RECEIVED_NOT_INVOICED',ACC.GRNI);await role('setter',A,EA2,'INVENTORY',ACC.INVX);
 await role('other',B,EB,'INVENTORY',ACCB.INV);await role('other',B,EB,'GOODS_RECEIVED_NOT_INVOICED',ACCB.GRNI);
 const method=async(X,version,from='2025-01-01T00:00:00Z')=>{const id=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -405,7 +407,8 @@ await test('EG-13',async(o,ok)=>{
   {const s=session(),z=session();let f,free;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`mdm.business_item_profile:${A.T}:${BA.id}:`+[I.sugar,I.rice].sort()[1]},0))`;f=value(()=>receive('shop',A,qe));await sleep(1200);
     free=await z.begin(async t=>(await t`SELECT pg_try_advisory_xact_lock(hashtextextended(${`inv.pool:${A.T}:${EA.E}:${BA.id}:`+[I.sugar,I.rice].sort()[0]+':'+SA.id},0)) l`)[0].l);});await s.end();await z.end();o.settings_first=[free,(await f).result_id?'OK':await f];ok(o.settings_first.join()==='true,OK','while one item\'s setting is being changed, no stock is locked yet; then it goes through');}
   // the second account moves; a receipt dated before that day still goes to the account of its own day
-  const p7=await order([[I.oil,5,10]]),before=iso(-50),G2=await account(A.T,EA.E,'2110','LIABILITY');await role('setter',A,EA,'GOODS_RECEIVED_NOT_INVOICED',G2,{expected_revision:1,effective_from:iso(300)});await sleep(700);const side=[];
+  const p7=await order([[I.oil,5,10]]),before=iso(-50),G2=await account(A.T,EA.E,'2110','LIABILITY');const RO=accountRoles(H),to=iso(4000);await RO.open(A,['setter']);   // a change is reviewed by two others (130)
+  await RO.change('setter',A,{entity_id:EA.E,role_key:'GOODS_RECEIVED_NOT_INVOICED',account_id:G2,expected_revision:1,effective_from:to});await sleep(Math.max(0,Date.parse(to)-Date.now())+200);const side=[];
   for(const d of [before,iso(-50)]){const v=await receive('shop',A,await Q(p7,[L(p7.l[0],1)],{actual_at:d}));side.push((await admin`SELECT l.account_id a FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id JOIN pur.receipt_evidence e ON e.occurrence_id=j.occurrence_id WHERE e.id=${v.result_id} AND l.credit_base>0`)[0].a);}
   o.accounts=side.map(a=>a===ACC.GRNI?'old':a===G2?'new':a);ok(o.accounts.join()==='old,new','the account of the day of the receipt');
   const p3=await order([[I.sugar,40,10],[I.rice,40,10]]),p4=await order([[I.rice,40,10],[I.sugar,40,10]]),qs=[];for(let i=0;i<4;i++){qs.push(await Q(p3,[L(p3.l[0],1),L(p3.l[1],1)]));qs.push(await Q(p4,[L(p4.l[0],1),L(p4.l[1],1)]));}
