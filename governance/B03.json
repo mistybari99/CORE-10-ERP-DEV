@@ -20363,6 +20363,16 @@
         "required_by": "migrations/142_b04_eng_issue_and_waste.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), K-152 (C-206 IssueStock, C-033 RecordDisposition), synthetic-only",
         "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 142 promotes IssueStock and RecordDisposition, so their rows join the earlier ones. No case id changes."
+      },
+      {
+        "id": "SA-062",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "f94776b1e39a8f63c4b9d847817ce12cf4f2a7a210d55621377dca5063d40830",
+        "sha256_after": "a8b5c53847b47b5108b3e5c17d12d0b87b4a3cf2e6be532034bff16ddd4af79c",
+        "required_by": "migrations/143_b04_eng_count.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-152, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; a count names its stock sheet (inv.count_session.evidence_id), so the pin moves 0/1439 -> 0/1440, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
