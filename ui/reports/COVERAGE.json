@@ -4,7 +4,7 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "2cb8777bdbad212a7bd4ba34e70a85c44ba1a88b4363744d80e5b369dbf82034",
+ "source_sha256": "f444b6434acdf12a432b3ec2d092b3bfa62234daf3060653c877c00bdfd34e1e",
  "inputs": 231,
  "app_places_sha256": "50e69c48899cc2b53890253f2c159372fc3308c97f9d395be1a0f30974d35096",
  "viewports": [
@@ -8573,6 +8573,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs",
     "tests/app-market-purchase.test.mjs"
    ],
