@@ -292,7 +292,7 @@ const ROLE={
   APPROVAL_FINDER:['api._approved_request_without/8'],
   // 163 (K-162 (3)): takes what the finder found and refuses it when an involved person voted; reads only, and its callers enforce the request it returns
   APPROVAL_CHECK:['api._payment_approval/8'],
-  // 163: who approved a payment that is already recorded; reads only
+  // 163: who approved a payment that is already recorded; reads only. 166: the payment page also asks, to say which bills an advance never pays; it writes nothing
   APPROVER_READ:['api._payment_approved_by/2'],
   // ReleaseCommitment: returns the unspent remainder of a commitment reserved through the ADOPT-gated ReserveHeadroom (lowers exposure, consumes no
   // approval); it never writes the commitment or the envelope, and CONSUME (actual spend) is HELD
@@ -652,7 +652,9 @@ await test('CF-03',async(o,ok)=>{
     chk(/IF\s*\(SELECT\s+bool_or\(d\.reviewer_id\s*=\s*ANY\s*\(p_people\)\)[^;]*d\.decision\s*=\s*'APPROVE'\)\s+IS\s+NOT\s+FALSE\s+THEN\s+RAISE\s+EXCEPTION\s+'payment_same_person'/.test(body(f)),f,'a vote of an involved person, or none on record, is refused');
     chk(cs.length>0&&cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'),f,'every caller enforces what it returns: '+cs);}
   for(const f of ROLE.APPROVER_READ){const cs=callersOf(BY.get(f)?.nm);o['callers '+f]=cs;
-    chk(privateOk(f)&&BY.get(f).writes.size===0&&![...BY.get(f).calls].some(c=>GATEWAYS.includes(c))&&cs.length>0&&cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'),f,'private, reads only, asked only by a command that has its own approval: '+cs);}
+    chk(privateOk(f)&&BY.get(f).writes.size===0&&![...BY.get(f).calls].some(c=>GATEWAYS.includes(c))&&cs.some(c=>ADOPT[c]?.via==='api._enforce_native_effect')&&
+      cs.every(c=>ADOPT[c]?.via==='api._enforce_native_effect'||c==='api.ui_supplier_payment_desk/5'&&BY.get(c).writes.size===0&&![...BY.get(c).calls].some(x=>GATEWAYS.includes(x))),
+      f,'private, reads only, asked only by a command that has its own approval and by the one page that writes nothing: '+cs);}
   for(const [f,want] of Object.entries(W2W3_WRITERS)){const got=callersOf(BY.get(f)?.nm);o['callers '+f]=got;
     chk(privateOk(f)&&eq(got,want),f,'a purchase or payment writer: private, called only by '+JSON.stringify(want)+': '+JSON.stringify(got));
     if(W2W3_HELPERS.includes(f))chk(BY.get(f)?.sd===false&&got.every(c=>marked(c)||W2W3_HELPERS.includes(c)),f,'runs as its caller, and every caller is HELD outside a live synthetic marker');

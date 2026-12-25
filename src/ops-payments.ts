@@ -2,14 +2,16 @@ import {R,C,H} from './ops-spec.ts';
 
 // The bills a payment names, checked before any database call: each once, with a decimal amount above zero. Empty is refused (a payment without a bill is HELD).
 export function validPaymentLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
-  if(!Array.isArray(value)||value.length<1||value.length>1000)return false;
+  if(!Array.isArray(value)||value.length>1000)return false;
   return value.every(l=>!!l&&typeof l==='object'&&Object.keys(l).sort().join()==='amount,open_item_id'&&uuid(l.open_item_id)&&
     typeof l.amount==='string'&&/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(l.amount)&&/[1-9]/.test(l.amount))&&
     new Set(value.map(l=>String(l.open_item_id).toLowerCase())).size===value.length;
 }
 const bank={entity_id:'uuid',account_alias:'key',currency:'key',masked_reference:'text',ledger_account_id:'uuid'} as const;
 const advice={bank_account_id:'uuid',external_ref:'key',amount:'decimal',currency:'key',actual_at:'expiry'} as const;
-const payment={...advice,party_id:'uuid',evidence_id:'uuid',allocations:'payment_lines'} as const;
+// 163: a payment names its bills, or one shop it is on account for and then no bill (paysOneThing).
+const payment={...advice,party_id:'uuid',evidence_id:'uuid',allocations:'payment_lines',site_id:'uuid?'} as const;
+export const paysOneThing=(i:Record<string,unknown>)=>(i.site_id===undefined)===((i.allocations as unknown[]).length>0);
 // 162: a shop's running cost. Which of the last six fields belong to it follows from paid_from; the server refuses the others by name.
 const expense={site_id:'uuid',expense_account_id:'uuid',amount:'decimal',currency:'key',actual_at:'expiry',paid_from:['CASH','BANK','PAYABLE','OWNER'],description:'text',party_id:'uuid?',
   custodian_id:'uuid?',bank_account_id:'uuid?',external_ref:'key?',bank_evidence_id:'uuid?',due_date:'date?'} as const;

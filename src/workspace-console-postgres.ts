@@ -63,7 +63,7 @@ const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:
 // R3: a payment is money that left the bank (OUTFLOW); the bank's document (147) states the same facts, written once here.
 const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,currency:i.currency,masked_reference:i.masked_reference,ledger_account_id:i.ledger_account_id});
 const adviceFacts=(i:In)=>({bank_account_id:String(i.bank_account_id).toLowerCase(),external_ref:i.external_ref,amount:i.amount,currency:i.currency,actual_at:i.actual_at});
-const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations});
+const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations,...(i.site_id===undefined?{}:{site_id:i.site_id})});
 const useOf=(i:In)=>({open_item_id:i.open_item_id,tender_id:i.tender_id,amount:i.amount,currency:i.currency});
 const adviceOf=(i:In)=>{const body=JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};

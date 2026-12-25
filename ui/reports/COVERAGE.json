@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "c2caf83c1f1861ef0db70250467fa57834d1e0377ce71dc5c3f06536970351e5",
- "inputs": 228,
+ "source_sha256": "b06ce1c4fcd4ba5ebebdac43ce7aa0082a2f6530e952c9106999c721da27fd3e",
+ "inputs": 229,
  "app_places_sha256": "6e646da7166526a7ca214d574ffdffefd08f6d4632d40e8c19b44af48c10d361",
  "viewports": [
   320,
@@ -9363,7 +9363,9 @@
      "message": "ws.op.open_expense_voucher"
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/ui-workspace-route.test.mjs"
+   ],
    "screenshots": [],
    "covered": false
   },
@@ -9385,7 +9387,9 @@
      "message": "ws.op.register_expense_voucher"
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/ui-workspace-route.test.mjs"
+   ],
    "screenshots": [],
    "covered": false
   },
@@ -9429,7 +9433,10 @@
      "message": "ws.op.b04_record_operating_expense"
     }
    ],
-   "tests": [],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "tests/ui-workspace-route.test.mjs"
+   ],
    "screenshots": [],
    "covered": false
   },

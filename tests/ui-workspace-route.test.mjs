@@ -430,6 +430,7 @@ test('UI-R11 a bill, a payment and the use of an advance forward exactly their f
   const part={receipt_line_id:U,quantity:'4',uom_id:U},line={po_line_id:U,qty:'4',unit_price:'5.5',tax_amount:'0',receipt_allocations:[part]};
   await passes('b04_match_supplier_invoice',{po_id:U,supplier_id:U,invoice_number:'INV-1',invoice_date:'2026-12-24',currency:'XTS',receipt_ids:[U],invoice_lines:[line]},
     [{invoice_lines:[]},{invoice_lines:[{...line,receipt_allocations:[]}]},{invoice_lines:[{...line,qty:4}]},{invoice_date:'24-12-2026'},{receipt_ids:U},{supplier_id:undefined},{due_date:'2026-12-31'}]);
+  await passes('b04_record_manual_bank_tender',{bank_account_id:U,party_id:U,external_ref:'TXN-1',amount:'22',currency:'XTS',actual_at:'2026-12-24T10:00:00Z',evidence_id:U,allocations:[],site_id:U},[{site_id:undefined},{site_id:'x'},{allocations:undefined},{allocations:[{open_item_id:U,amount:'22'}]}]);
   await passes('b04_record_manual_bank_tender',{bank_account_id:U,party_id:U,external_ref:'TXN-1',amount:'22',currency:'XTS',actual_at:'2026-12-24T10:00:00Z',evidence_id:U,allocations:[{open_item_id:U,amount:'22'}]},
     [{allocations:[]},{allocations:[{open_item_id:U,amount:'0'}]},{allocations:[{open_item_id:U,amount:'1'},{open_item_id:U,amount:'1'}]},{amount:22},{evidence_id:undefined},{direction:'INFLOW'}]);
   await passes('b04_allocate_open_item',{open_item_id:U,tender_id:U,amount:'5',currency:'XTS'},[{amount:'x'},{tender_id:undefined},{allocation_kind:'X'}]);

@@ -222,6 +222,13 @@ async function exercise(socketDir,database) {
     assert.deepEqual([await balance('2000'),await balance('2300'),await balance('5100')],['-1000','-30','1150.5']);
     const all=await page();assert.deepEqual([all.rows.length,all.rows[0].description,all.next_after],[4,own.description,null]);
 
+    // ---- what is still owed is named on the payment page, in the report and for a reviewer, though it has no bill number
+    const [debt]=(await read('maker','supplier_payment_desk',{entity_id:entity,supplier_id:landlord},leaf)).bills;
+    assert.deepEqual([debt.description,debt.bill_number,debt.due_date,debt.open],['Synthetic rent',null,'2035-01-31','1000']);
+    for(const op of ['supplier_payables','supplier_bills'])assert.deepEqual((await read('maker',op,{business_id:business},A.R)).rows.map(r=>[r.kind,r.description,r.bill_number,r.supplier_label]),[['BILL','Synthetic rent',null,'Synthetic landlord']],op);
+    const label=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;return tx`SELECT kind,label FROM api._ui_names(${A.T}::uuid,ARRAY[${debt.open_item_id}::uuid],true)`;});
+    assert.deepEqual(label.map(x=>[x.kind,x.label]),[['BILL','Synthetic rent']]);
+
     // ---- a hundred expenses are listed, then the next page starts after the last one; the newest 200 vouchers, and the page is told when there are more
     const copies=async(table,where,own,n)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       const cols=(await tx`SELECT attname FROM pg_attribute WHERE attrelid=${table}::regclass AND attnum>0 AND NOT attisdropped AND attgenerated=''`).map(c=>c.attname);

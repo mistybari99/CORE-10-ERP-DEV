@@ -22,7 +22,7 @@ import {STOCK_OPS, validIssueLines, validCountLines} from './ops-stock.ts';
 import {REPORT_OPS} from './ops-reports.ts';
 import {MANUAL_PURCHASE_OPS,validPurchaseLines} from './ops-manual-purchase.ts';
 import {PURCHASING_OPS, validOrderLines, validReceiptLines,validBoughtLines, validInvoiceLines} from './ops-purchasing.ts';
-import {PAYMENTS_OPS, validPaymentLines} from './ops-payments.ts';
+import {PAYMENTS_OPS, paysOneThing, validPaymentLines} from './ops-payments.ts';
 import {COSTING_OPS} from './ops-costing.ts';
 import {FUNDING_OPS} from './ops-funding.ts';
 import {CONSOLIDATION_OPS} from './ops-consolidation.ts';
@@ -261,6 +261,7 @@ function validInput(spec:OpSpec,input:unknown):input is Record<string,unknown>{
     return page<=2147483647&&(page===0||input.snapshot!==undefined)&&
       (input.snapshot===undefined||input.as_of!==undefined);
   }
+  if((spec===CONSOLE_OPS.request_supplier_payment_approval||spec===CONSOLE_OPS.b04_record_manual_bank_tender)&&!paysOneThing(input))return false;
   if(spec===CONSOLE_OPS.resolve_effective_configuration){
     const sel=input.selectors as {kind:string;record_ref:string}[];
     if(input.setting_key==='tracking.dimension')return sel.length===1&&sel[0].kind==='dimension';
