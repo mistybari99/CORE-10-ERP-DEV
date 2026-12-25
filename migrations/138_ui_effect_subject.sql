@@ -1,27 +1,29 @@
--- 137 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). Center K-156 (3) and (5): what somebody asked an approval of money for can be read
--- again, by the person who asked and by a person who may vote on it, and by nobody else. 133 keeps the document; nothing read it until now.
+-- 138 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). Center K-156 (3) and (5): what somebody asked an approval of money for can be read
+-- again, by the person who asked and by a person who may vote on it, and by nobody else. 134 keeps the document; nothing read it until now.
 --   * api.ui_review_subject: one request with what was asked, and the names behind its ids. For the review page: a reviewer sees which goods, how
 --     many, at what price and for whom, not only an amount and a digest. A request of the 052 route shows its own payload in the same way.
 --   * api._ui_open_requests: the requests of one action that can still lead somewhere, for the page of the command that uses them, so that an
---     approved order, receipt or payment can be finished after the page was opened again. Private; 138 is its first caller.
+--     approved order, receipt or payment can be finished after the page was opened again. Private; 139 is its first caller.
 -- A request that was used, refused, returned or withdrawn is not open. Nor is one whose time is over, although 052 leaves its state APPROVED:
---   until the decision the time is the request's own, after it the time of the approval rule in force (056, 131). An approval given under a rule
+--   until the decision the time is the request's own, after it the time of the approval rule in force (056, 132). An approval given under a rule
 --   that was replaced since is not open either: 056 refuses it.
--- Reads only: no command is opened, no table written, no function replaced. Renumbering: the file name and the '137' in the messages.
+-- Reads only: no command is opened, no table written, no function replaced. Renumbering: the file name and the '138' in the messages.
 -- Tests: tests/app-goods-receipt.test.mjs.
 DO $check$ BEGIN
     IF to_regclass('pol.effect_subject') IS NULL OR to_regprocedure('pol.approval_rule_in_force(uuid,uuid,text,timestamptz)') IS NULL
        OR to_regprocedure('mdm._tenant_root(uuid)') IS NULL THEN
-        RAISE EXCEPTION '137 requires the default approval route and the kept documents (131, 133)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '138 requires the default approval route and the kept documents (132, 134)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- May this person vote on requests of the workspace? ReviewAction is held at its root, as 052 wants it.
 CREATE FUNCTION api._ui_may_vote(p_subject text, p_tenant uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
-    PERFORM api._prove_scoped(p_subject, p_tenant, mdm._tenant_root(p_tenant), 'ReviewAction');
+    -- outside the block below: a subject that is not bound is refused, never answered with false (_ui_open_requests asks here first)
+    PERFORM api._require_bound_subject(p_subject);
+    BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, mdm._tenant_root(p_tenant), 'ReviewAction');
+    EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
     RETURN true;
-EXCEPTION WHEN insufficient_privilege THEN RETURN false;
 END $$;
 
 CREATE FUNCTION api._ui_open_requests(p_subject text, p_tenant uuid, p_action text)

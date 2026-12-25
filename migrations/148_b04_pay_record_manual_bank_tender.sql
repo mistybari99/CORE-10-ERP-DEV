@@ -1,13 +1,13 @@
--- 141 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W3 #179, lane L2, C10-PURCHASE): C-261
--- RecordManualBankTender r1, the public command in front of the payment engine of 137: a bank payment to a supplier. H-21.32 (slice 1), H-21.33 (4).
--- Sources: K-145 (all), K-149 (1), K-154 (2)-(4), (6); BP_Command_Fields C-261; 092 (the stub); 137 (engine), 140 (bank account, bank document);
--- 130 (account roles); 056 (approval of money by another person); 131/133 as the pattern of a public command.
+-- 148 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W3 #179, lane L2, C10-PURCHASE): C-261
+-- RecordManualBankTender r1, the public command in front of the payment engine of 144: a bank payment to a supplier. H-21.32 (slice 1), H-21.33 (4).
+-- Sources: K-145 (all), K-149 (1), K-154 (2)-(4), (6); BP_Command_Fields C-261; 092 (the stub); 144 (engine), 147 (bank account, bank document);
+-- 124 (account roles); 056 (approval of money by another person); 135/137 as the pattern of a public command.
 --
 -- What it is: money that left one of the legal entity's bank accounts for a supplier is recorded once, with the bank's document, and pays the bills it names:
 -- per bill Dr SUPPLIER_PAYABLE / Cr the bank account's own ledger account at the bill's business and site, dated when the bank paid. What no bill takes is the
 -- supplier's advance at once (Dr SUPPLIER_ADVANCE), so the ledger account falls by exactly what left the bank. No transfer is started here.
 --
--- What 141 opens, and only that:
+-- What 148 opens, and only that:
 --   * api.record_manual_bank_tender (092 signature, owner, ACL and search_path unchanged), contract c261.record-manual-bank-tender.synthetic.r1; K-1
 --     HELD -> SUPPORTED through iam._promote_grantable_action; K-5 MANDATORY.
 --   * private helpers api._manual_bank_tender_request (the wire contract) and api._manual_bank_tender_plan (what is approved; writes nothing).
@@ -20,28 +20,28 @@
 --   * WHERE: authority at the scope of the bank account's LEGAL ENTITY. An unknown bank account gives the same answer as a missing grant (42501).
 --   * SECOND PERSON: always (056 route, MONETARY), at the tenant's root like C-024 and C-025. The approval covers exactly this payment: bank account, supplier,
 --     amount, date, reference, document, bills and what each gets. The person who records holds the grant at the root too (K-157 (1)).
---   * DOCUMENT: one BANK_PAYMENT_ADVICE (140) registered at that legal entity. Its bank account, reference, amount, currency and time must equal the payment's.
+--   * DOCUMENT: one BANK_PAYMENT_ADVICE (147) registered at that legal entity. Its bank account, reference, amount, currency and time must equal the payment's.
 --   * ADVANCE: it belongs to the business and shop of the bills paid. When they are of several shops nobody has said whose it is: HELD.
---   * BEFORE THE BILL: a bill is in the books from the moment it is entered (138), or released when it was held (139). When the bank paid earlier, the payment
+--   * BEFORE THE BILL: a bill is in the books from the moment it is entered (145), or released when it was held (146). When the bank paid earlier, the payment
 --     is HELD: until payments on account exist (proposed to control in K-162 (2)) it cannot be recorded against that bill, and the books stay behind the bank.
 --   * NOT IN THE APPROVAL, because it follows from the request and the settings at the payment's date: the advance account, its business and shop.
---   * Bills, dates, over-payment, currency, one tender for each bank reference: judged by 137, with its own refusals.
--- Lock order: request key, account roles (shared), 'pay.bank_account', 'pay.ledger_account' in id order, the bills in id order (137).
+--   * Bills, dates, over-payment, currency, one tender for each bank reference: judged by 144, with its own refusals.
+-- Lock order: request key, account roles (shared), 'pay.bank_account', 'pay.ledger_account' in id order, the bills in id order (144).
 -- Still HELD: INFLOW (B05), a payment without a bill or before it, another currency, refund of an advance.
 -- K-3: replaces api.record_manual_bank_tender (092), checked by hash first.
--- Renumbering: the file name and the '145' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
+-- Renumbering: the file name and the '148' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._post_supplier_payment(uuid,uuid,uuid,jsonb,jsonb,jsonb)') IS NULL OR to_regprocedure('api._entity_scope(uuid,uuid)') IS NULL
        OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL OR to_regprocedure('api._approved_request(uuid,uuid,text,uuid,text,text,text)') IS NULL
        OR to_regprocedure('ops.bank_payment_advice_violation(bytea)') IS NULL THEN
-        RAISE EXCEPTION '141 requires 130, 131, 137 and 140' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '148 requires 124, 135, 144 and 147' USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='RecordManualBankTender' AND g.state='HELD' AND g.handler='record_manual_bank_tender' AND g.handler_migration='074')
        OR EXISTS (SELECT FROM sas.action_work_class c WHERE c.action_key='RecordManualBankTender') THEN
-        RAISE EXCEPTION '141 expects RecordManualBankTender HELD at 074 without a K-5 row' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '148 expects RecordManualBankTender HELD at 074 without a K-5 row' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.record_manual_bank_tender(text,uuid,jsonb,text)'::regprocedure)
        <> '137ec62362f0fbc992dbb9149db084844b1239c157ae6c3b4512057896e97053' THEN
-        RAISE EXCEPTION '141 expects the 092 stub of api.record_manual_bank_tender' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '148 expects the 092 stub of api.record_manual_bank_tender' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the wire contract: one canonical form, so another order or spelling is the same payment
@@ -56,7 +56,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 2. the plan: what another person approves, and what the writer needs and nobody types
--- p_q: the canonical form above. It takes the locks of the bank account and its ledger accounts, then 137's plan takes the bills.
+-- p_q: the canonical form above. It takes the locks of the bank account and its ledger accounts, then 144's plan takes the bills.
 CREATE FUNCTION api._manual_bank_tender_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); t jsonb := p_q->'tender'; al jsonb := p_q->'allocations'; ba record; doc jsonb; k text; rest numeric; n int; biz uuid; si uuid;
@@ -76,7 +76,7 @@ BEGIN
     IF (t->>'amount') COLLATE "C" !~ '^[0-9]{1,18}([.][0-9]{1,6})?$' THEN RAISE EXCEPTION 'supplier_payment_amount_not_enforceable' USING ERRCODE='23514'; END IF;
 
     -- a bill of another legal entity and one that does not exist get one and the same answer: the grant of this command says nothing about that entity
-    -- (an INFLOW is refused by 137 whatever its bills are)
+    -- (an INFLOW is refused by 144 whatever its bills are)
     IF t->>'direction' = 'OUTFLOW' AND EXISTS (SELECT FROM jsonb_array_elements(al) e LEFT JOIN fin.open_item i ON i.tenant_id = p_tenant AND i.id = (e->>'open_item_id')::uuid
                 WHERE i.id IS NULL OR i.entity_id <> ba.entity_id) THEN
         RAISE EXCEPTION 'supplier_payment_open_item_unknown' USING ERRCODE='23503'; END IF;
@@ -174,7 +174,7 @@ ALTER FUNCTION api._manual_bank_tender_plan(uuid,jsonb) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api._manual_bank_tender_request(jsonb), api._manual_bank_tender_plan(uuid,jsonb) TO c10_definer;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordManualBankTender', 'record_manual_bank_tender', '074', '145');
+SELECT iam._promote_grantable_action('RecordManualBankTender', 'record_manual_bank_tender', '074', '148');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordManualBankTender','MANDATORY','{record_manual_bank_tender}','145',
+    ('RecordManualBankTender','MANDATORY','{record_manual_bank_tender}','148',
      'B04 W3 C-261 RecordManualBankTender r1 (K-145, K-154): synthetic-only supplier payment from a bank account, its bills and advance in one transaction');

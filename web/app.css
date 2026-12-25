@@ -159,7 +159,9 @@ header .ap-find{margin:0}
 #app .ap-add{background:var(--ink);color:#fff;font-size:1.5rem;border-radius:50%;width:44px;height:44px}
 .ap-extra{min-width:0}
 .ap-extra[open]{flex:1 0 100%}
-.ap-extra summary{cursor:pointer;min-height:44px;padding:.6rem;color:var(--ink);font-weight:600}
+:is(.ap-extra,.ap-fold)>summary{cursor:pointer;min-height:44px;padding:.6rem;color:var(--ink);font-weight:600}
+.ap-planned{display:flex;align-items:center;gap:.6rem;min-height:44px;color:var(--ink);cursor:pointer}
+.ap-planned input{flex:none;width:44px;height:44px;margin:0}
 .ap-report{min-width:0;grid-template-columns:minmax(0,1fr);gap:.8rem}
 .ap-report-row{display:flex;justify-content:space-between;align-items:center;gap:.55rem;flex-wrap:wrap;border-top:1px solid var(--line);padding:.75rem 0;overflow-wrap:anywhere}
 .ap-report-row small,.ap-balances span{display:block}

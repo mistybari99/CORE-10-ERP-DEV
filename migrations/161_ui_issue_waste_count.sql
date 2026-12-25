@@ -1,29 +1,29 @@
--- 154 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The reads behind the four commands of C10-ENGINE's E5 and E6 (151 to 153): IssueStock,
+-- 161 (PROVISIONAL number, set on #113; lane L4, C10-CONNECT). The reads behind the four commands of C10-ENGINE's E5 and E6 (158 to 160): IssueStock,
 -- RecordDisposition, RecordCount, ApproveCountAdjustment (Center K-152, ruled 2026-12-25). Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_stock_places: the sheets no command has used, the places, and at one place the stock accounts with their item and the units a quantity
 --     may be given in. Who reads: at a site IssueStock, RecordCount or RegisterStockSheetEvidence of exactly that site; at the workspace root
 --     RecordDisposition; the Owner (114). A count is blind (K-152 (6)): at a site this read never says how much the books hold, to nobody. At the
 --     root, where waste is asked for, each account carries its quantity and the average cost, so that a ceiling can be named, and the waste asked
---     for and not recorded yet is listed (K-156 (5), by api._ui_open_requests of 137).
+--     for and not recorded yet is listed (K-156 (5), by api._ui_open_requests of 138).
 --   * api.ui_stock_counts: the counts, and one count line by line. A site's RecordCount sees what was counted at that site and which lines differ,
 --     never by how much; the root (ApproveCountAdjustment, ReviewAction) and the Owner see the books, the difference, what it is worth now and the
 --     adjustments asked for and not posted yet.
---   * api.ui_stock_documents (138): 'stock_movements' names an issue, a waste and a count difference, with the sheet, the kind and the reason.
---   * api._ui_names (148): plus a count and a line of it that differs, so that a reviewer reads what is adjusted. A waste needs nothing new.
---   * api.ui_b04_effect_basis (150): plus RecordDisposition and ApproveCountAdjustment. Every other branch is the 150 text.
+--   * api.ui_stock_documents (139): 'stock_movements' names an issue, a waste and a count difference, with the sheet, the kind and the reason.
+--   * api._ui_names (156): plus a count and a line of it that differs, so that a reviewer reads what is adjusted. A waste needs nothing new.
+--   * api.ui_b04_effect_basis (157): plus RecordDisposition and ApproveCountAdjustment. Every other branch is the 157 text.
 -- Without the live synthetic marker every read answers HELD, never an empty list. K-3: the three replaced bodies are checked by hash first.
 -- Renumbering: the file name and the '154' in the messages. Tests: tests/app-stock-sheet.test.mjs.
 DO $check$ BEGIN
     IF to_regprocedure('api._disposition_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._count_adjustment_plan(uuid,jsonb)') IS NULL
        OR to_regprocedure('api._stock_pool_totals(uuid,uuid,uuid,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '154 requires the stock sheet, issue and count engines (151 to 153)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '161 requires the stock sheet, issue and count engines (158 to 160)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
         IS DISTINCT FROM '9a85fb6793101b82ea479163442b73c38de7e97a1b6673aced25787265618874'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._ui_names(uuid,uuid[],boolean)'::regprocedure)
         IS DISTINCT FROM '876e01e713730a15994fe4e32215bed47c21582dca16cfde0dca0ad30391f13f'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)'::regprocedure)
         IS DISTINCT FROM '1e6352631ab6347ed2b146e32c532de9e510d741a4ecdd9efcd1365026dbd4ed' THEN
-        RAISE EXCEPTION '154 base differs from the reviewed body of api.ui_b04_effect_basis (150), api.ui_stock_documents (138) or api._ui_names (148)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '161 base differs from the reviewed body of api.ui_b04_effect_basis (157), api.ui_stock_documents (139) or api._ui_names (156)' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
@@ -129,7 +129,7 @@ BEGIN
     RETURN QUERY SELECT amt, cur, d, q;
 END $$;
 
--- ---------------------------------------------------------------- what the ids of a document are called: the 148 body, and a count
+-- ---------------------------------------------------------------- what the ids of a document are called: the 156 body, and a count
 CREATE OR REPLACE FUNCTION api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean) RETURNS TABLE (id uuid, kind text, label text, facts jsonb)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     WITH ids AS MATERIALIZED (SELECT DISTINCT u AS id FROM unnest(p_ids) u)
@@ -168,7 +168,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 JOIN org.location l ON l.tenant_id = p_tenant AND l.id = t.location_id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = l.site_id
 $$;
 
--- ---------------------------------------------------------------- stock movements: the 138 body, and what an issue, a waste and a count left
+-- ---------------------------------------------------------------- stock movements: the 139 body, and what an issue, a waste and a count left
 CREATE OR REPLACE FUNCTION api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text,
     p_as_of timestamptz DEFAULT NULL, p_page integer DEFAULT 0, p_snapshot text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
@@ -284,7 +284,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- what the pools of many items hold, in one pass (private; it writes nothing)
--- The same sums as the engine's api._stock_pool_totals (153), which asks for one item at a time: a page of 200 or a count of 1,000 lines needs one pass.
+-- The same sums as the engine's api._stock_pool_totals (160), which asks for one item at a time: a page of 200 or a count of 1,000 lines needs one pass.
 CREATE FUNCTION api._ui_pool_totals(p_tenant uuid, p_entity uuid, p_business uuid, p_site uuid, p_items uuid[]) RETURNS TABLE (item_id uuid, qty numeric, value numeric)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
     WITH want AS MATERIALIZED (SELECT i AS item_id, api._stock_pool_site(p_tenant, p_business, i, p_site) AS site_id FROM (SELECT DISTINCT x AS i FROM unnest(p_items) x) d),
@@ -473,7 +473,7 @@ BEGIN
     -- adjustments asked for and not posted yet, of the counts of this place: all of them beside the list, one count's own beside its lines
     IF books THEN
         result := result || jsonb_build_object('requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at,
-                      -- who counted never books the difference (153)
+                      -- who counted never books the difference (160)
                       'valid_until', k.valid_until, 'can_finish', k.can_finish AND h.observer_id<>me, 'approved_limit', z.payload->>'amount', 'currency', z.payload->>'currency', 'sheet_no', h.sheet_no,
                       'site_id', s.id, 'site_label', s.name, 'location_code', l.location_code, 'adjustment', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
                  FROM api._ui_open_requests(p_subject, p_tenant, 'ApproveCountAdjustment') k JOIN pol.action_request z ON z.tenant_id=p_tenant AND z.id=k.request_id

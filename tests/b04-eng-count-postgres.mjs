@@ -1,21 +1,21 @@
-// B04 engine, E6 #174 counting the stock: C-031 RecordCount r1 and C-209 ApproveCountAdjustment r1 (migration 128 PROVISIONAL, K-152 (3)-(8)), receipt
-// key b04_ec_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130, K-149 (1). Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through
-// the whole chain (tests/postgres.py B04 loop, key ec).
-//   EC-01  structure: signatures, ACL, private helpers, K-1 / K-5, the six tables and what each still refuses.
-//   EC-02  no live marker: both commands are HELD; malformed 23514 first; nothing written.
-//   EC-03  the worked example of a count: every row; no stock moves; the caller never sees what the books held.
-//   EC-04  the count: every malformed member 23514; equal amounts are one request; members r1 does not carry are HELD by name.
-//   EC-05  the count: authority at the sheet's site; unbound, none, another shop, tenant root only, unknown sheet; a stopped tenant.
-//   EC-06  the count: its sheet, its place, its moment; goods that moved after it; each line named.
-//   EC-07  the worked example of a difference: fewer and more than the books in one adjustment, accounts and values.
-//   EC-08  the approval: exactly this count, these differences, this reason; its amount is a ceiling without sign; nobody who counted.
-//   EC-09  the difference: shape, authority, unknown count and discrepancy, used once, goods moved since, no average, a closed day.
-//   EC-10  no reversal: a new count corrects.
-//   EC-11  replay, another payload, another actor; two at once; a count beside a movement.
-//   EC-12  isolation, one writer, nothing changed afterwards.
-//   EC-13  stock and ledger agree at the end; every adjustment line has its movement; counted accounts hold what was counted.
-//   EC-14  a long count: 300 accounts, and their adjustment.
-//   EC-15  NOT_RUN: what r1 holds, with its re-entry.
+// B04 engine, E6 #174 counting the stock: C-031 RecordCount r1 and C-209 ApproveCountAdjustment r1 (migration 160 PROVISIONAL, K-152 (3)-(8)), receipt
+// key b04_ek_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130, K-149 (1). Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through
+// the whole chain (tests/postgres.py B04 loop, key ek).
+//   EK-01  structure: signatures, ACL, private helpers, K-1 / K-5, the six tables and what each still refuses.
+//   EK-02  no live marker: both commands are HELD; malformed 23514 first; nothing written.
+//   EK-03  the worked example of a count: every row; no stock moves; the caller never sees what the books held.
+//   EK-04  the count: every malformed member 23514; equal amounts are one request; members r1 does not carry are HELD by name.
+//   EK-05  the count: authority at the sheet's site; unbound, none, another shop, tenant root only, unknown sheet; a stopped tenant.
+//   EK-06  the count: its sheet, its place, its moment; goods that moved after it; each line named.
+//   EK-07  the worked example of a difference: fewer and more than the books in one adjustment, accounts and values.
+//   EK-08  the approval: exactly this count, these differences, this reason; its amount is a ceiling without sign; nobody who counted.
+//   EK-09  the difference: shape, authority, unknown count and discrepancy, used once, goods moved since, no average, a closed day.
+//   EK-10  no reversal: a new count corrects.
+//   EK-11  replay, another payload, another actor; two at once; a count beside a movement.
+//   EK-12  isolation, one writer, nothing changed afterwards.
+//   EK-13  stock and ledger agree at the end; every adjustment line has its movement; counted accounts hold what was counted.
+//   EK-14  a long count: 300 accounts, and their adjustment.
+//   EK-15  NOT_RUN: what r1 holds, with its re-entry.
 // Fixture rows that no admitted writer can produce yet (legal entity, business, site, location, valuation method) are direct synthetic rows, and goods
 // enter and leave the stock through the engine itself (the owner's session calls api._post_stock_movement), disclosed here. C-311 is promoted in this
 // throwaway database only.
@@ -26,7 +26,7 @@ import {harness,uuid,refusal,fmt,one,DAY,UNBOUND,AUTH,ROUTE_MEMBERS,accountRoles
 import {decideFor} from './lib-settings-flow.mjs';
 
 const [, , , socketDir, database]=process.argv;
-const H=await harness('b04ec',['shop','shop2','head','clerk','setter','nob','other']);
+const H=await harness('b04ek',['shop','shop2','head','clerk','setter','nob','other']);
 const {admin,w,P,S,key,as,census,delta,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,sleep=ms=>new Promise(r=>setTimeout(r,ms)),sha=s=>createHash('sha256').update(s).digest('hex');
 const withDetail=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
@@ -39,14 +39,14 @@ const WRITES=[...TABLES,'inv.movement','inv.stock_account','fin.cost_layer','fin
 const effect=c=>WRITES.filter(t=>c[t]).map(t=>t.split('.')[1]+':'+c[t]).join(),NONE='';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'shop','shop2','head','clerk','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pa:await H.routePolicy(o.a,'ApproveCountAdjustment'),pb:await H.routePolicy(o.b,'ApproveCountAdjustment')})});
-const A=worlds.a,B=worlds.b,POL=worlds.extra.pa.policyVersionId,POLB=worlds.extra.pb.policyVersionId;
+  {beforePin:async o=>({pa:await H.routePolicy(o.a,'ApproveCountAdjustment')})});   // tenant B never adopts a setting: it books on the default route (132)
+const A=worlds.a,B=worlds.b,POL=worlds.extra.pa.policyVersionId;
 const count=(who,X,q,ik=key('co'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.record_count(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 const adjust=(who,X,q,ik=key('ad'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.approve_count_adjustment(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 const iso=(ms=0)=>new Date(Date.now()+ms).toISOString();
 
 // ======================================================================== structure
-await test('EC-01',async(o,ok)=>{
+await test('EK-01',async(o,ok)=>{
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
       has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub,
       pg_get_function_result(p.oid) ret FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
@@ -75,14 +75,14 @@ const entity=async X=>{const E=uuid(),L=uuid();
     VALUES (${E},${X.T},1,now(),now(),'Synthetic legal entity',NULL,'XTS','ACTIVE',${'le-'+E.slice(0,8)},'XX',now()-interval '600 days')`;
   await admin`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${L},${X.T},'ENTITY',${E},now()-interval '600 days')`;return {E,L};};
 const PROFILE=uuid();
-await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),${'b04ec-'+PROFILE.slice(0,8)},
+await admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),${'b04ek-'+PROFILE.slice(0,8)},
   ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2025-01-01T00:00:00Z',
-    parameters:{profile_key:'b04ec-'+PROFILE.slice(0,8),required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
+    parameters:{profile_key:'b04ek-'+PROFILE.slice(0,8),required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:uuid()}})},'READY')`;
 await A.grant('owner','CreateSite');await B.grant('other','CreateSite');await A.grant('owner','CreateLocation');await B.grant('other','CreateLocation');
 const FROM=new Date('2025-01-01T00:00:00Z');
 const business=async(X,E)=>{const Bz=uuid(),SC=uuid();
   await admin.begin(async tx=>{
-    await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${Bz},${X.T},1,now(),now(),'Synthetic business',${PROFILE},'ACTIVE',${'setup-b04ec-'+Bz.slice(0,8)})`;
+    await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${Bz},${X.T},1,now(),now(),'Synthetic business',${PROFILE},'ACTIVE',${'setup-b04ek-'+Bz.slice(0,8)})`;
     await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${uuid()},${X.T},1,now(),now(),${Bz},${E},${FROM},NULL)`;
     await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${SC},${X.T},'BUSINESS',${E},${Bz},${FROM},NULL)`;});
   return {id:Bz,scope:SC,E};};
@@ -102,7 +102,7 @@ const SA=await site(A,'owner',BA),SA2=await site(A,'owner',BA),SB2=await site(A,
 const LA=await location(A,'owner',SA),LAb=await location(A,'owner',SA),LA2=await location(A,'owner',SA2),LB2=await location(A,'owner',SB2),LX=await location(A,'owner',SX),LB=await location(B,'other',SB);
 const SHEET=['OpenEvidenceIntent','RegisterStockSheetEvidence'],ALL=[...SHEET,'RecordCount'];
 for(const s of [SA,SA2,SB2,SX])for(const a of ALL)await grantAt(A,'head',a,s.scope);
-for(const a of ALL){await grantAt(A,'shop',a,SA.scope);await grantAt(A,'clerk',a,SA.scope);await grantAt(A,'shop2',a,SA2.scope);await grantAt(B,'other',a,SB.scope);}
+await B.grant('rev1','ReviewAction');for(const a of ALL){await grantAt(A,'shop',a,SA.scope);await grantAt(A,'clerk',a,SA.scope);await grantAt(A,'shop2',a,SA2.scope);await grantAt(B,'other',a,SB.scope);}
 await grantAt(A,'nob','OpenEvidenceIntent',SA.scope);await A.grant('nob','RecordCount');
 for(const k of ['head','clerk','shop','rev1'])await A.grant(k,'ApproveCountAdjustment');await grantAt(A,'shop2','ApproveCountAdjustment',SA2.scope);await B.grant('other','ApproveCountAdjustment');await B.grant('owner','ApproveCountAdjustment');
 
@@ -117,7 +117,7 @@ const CQ=(observations,over={})=>({location_id:LA,snapshot_at:iso(-20),observati
 const AQ=(count_id,discrepancy_ids,over={})=>({count_id,discrepancy_ids,review_id:uuid(),reason:'synthetic: counted twice, the same both times',...over});
 
 // ======================================================================== no live marker
-await test('EC-02',async(o,ok)=>{
+await test('EK-02',async(o,ok)=>{
   o.armed=Boolean((await admin`SELECT foundation.live_synthetic_marker() m`)[0].m);ok(!o.armed,'the database is not armed yet');
   const q=CQ([{account_id:uuid(),observed_qty:'0',uom_id:uuid()}]),a=AQ(uuid(),[uuid()]),HOLD='55000:HELD: SYNTHETIC_CONTEXT_REQUIRED: ';
   const cases={count_shape:[()=>count('shop',A,{...q,observations:[]}),BADC],adjust_shape:[()=>adjust('head',A,{...a,reason:''}),BADA],count:[()=>count('shop',A,q),HOLD+'RecordCount acts only inside'],adjust:[()=>adjust('head',A,a),HOLD+'ApproveCountAdjustment acts only inside'],ungranted:[()=>count('nob',A,q),HOLD+'RecordCount']};
@@ -148,6 +148,9 @@ const ACC={INV:await account(A.T,EA.E,'1300'),INV2:await account(A.T,EA.E,'1310'
   ACCB={INV:await account(B.T,EB.E,'1300'),DIFF:await account(B.T,EB.E,'5200','EXPENSE'),EQ:await account(B.T,EB.E,'3900','EQUITY')};
 for(const e of [EA,EA2])await grantAt(A,'setter','SetAccountRole',e.L);await grantAt(B,'other','SetAccountRole',EB.L);
 const role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json({entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over})},${key('role')})`);
+// a later account of a role: reviewed by two others first (C-312), then in force after `ms`
+const RO=accountRoles(H);await RO.open(A,['setter']);
+const reRole=async(E,role_key,account_id,ms,over={})=>{const q={entity_id:E.E,role_key,account_id,expected_revision:1,effective_from:iso(ms),...over};await RO.change('setter',A,q);await sleep(Math.max(0,Date.parse(q.effective_from)-Date.now()+50));};
 await role('setter',A,EA,'STOCK_COUNT_DIFFERENCE',ACC.DIFF);await role('other',B,EB,'STOCK_COUNT_DIFFERENCE',ACCB.DIFF);
 const method=async(X,version,from='2025-01-01T00:00:00Z')=>{const id=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -160,7 +163,8 @@ await sleep(900);
 const stockOut=(item,qty,over={})=>stockIn(item,qty,0,{dir:'ISSUE',...over});
 await stockIn(I.flour,100,5000);await stockIn(I.flour,20,1300,{loc:LAb});await stockIn(I.sugar,50,4525);await stockIn(I.rice,40,2400);await stockIn(I.ghee,10,9000);await stockIn(I.salt,30,300);await stockIn(I.oil,100,20000);await stockIn(I.yeast,3,10);await stockIn(I.paused,5,50);
 await setProfile('setter',A.T,{business_id:BA.id,item_id:I.paused,expected_revision:1,effective_from:iso(300),state:'SUSPENDED'});
-await stockIn(IB,10,70,{X:B,E:EB,Bz:BB,loc:LB,inv:ACCB.INV,eq:ACCB.EQ,uom:UB,pol:POLB,m:MREFB});await stockIn(I.flour,10,800,{E:EA2,Bz:BX,loc:LX,inv:ACC.INVX,eq:ACC.EQX});await stockIn(I.salt,5,60,{loc:LA2});await sleep(500);
+const [{id:DEFB}]=await admin`SELECT d.id FROM api._default_approval_route(${B.T}::uuid) d`;
+await stockIn(IB,10,70,{X:B,E:EB,Bz:BB,loc:LB,inv:ACCB.INV,eq:ACCB.EQ,uom:UB,pol:DEFB,m:MREFB});await stockIn(I.flour,10,800,{E:EA2,Bz:BX,loc:LX,inv:ACC.INVX,eq:ACC.EQX});await stockIn(I.salt,5,60,{loc:LA2});await sleep(500);
 const accOf=async(item,loc=LA)=>(await admin`SELECT id FROM inv.stock_account WHERE item_id=${item} AND location_id=${loc}`)[0]?.id;
 const C={};for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','paused'])C[k]=await accOf(I[k]);const CLB={flour:await accOf(I.flour,LAb)},C2={salt:await accOf(I.salt,LA2)},CX=await accOf(I.flour,LX),CB=await accOf(IB,LB);
 
@@ -181,7 +185,7 @@ const books=v=>admin`SELECT m.movement_slot s, trim_scale(m.qty)::text q, m.to_a
 
 // ======================================================================== the worked example of a count
 let W;
-await test('EC-03',async(o,ok)=>{
+await test('EK-03',async(o,ok)=>{
   // flour 100 kg on the books, 98.5 counted in kg; sugar 50, exactly 50 counted in grams; rice 40, one bag of 40 and nothing more; ghee 10, 10.25 counted
   const q=await Q([O(C.flour,'98.5'),O(C.sugar,'50000',{uom_id:U.g}),O(C.rice,1,{uom_id:U.bag}),O(C.ghee,'10.25')]),k=key('first');let v;
   const x=await nw(async()=>{v=await count('shop',A,q,k);});o.out=x.out;o.changed=x.changed;W={q,k,v};ok(x.out==='OK'&&v.replayed===false&&Number(v.audit_seq)>0,'recorded');
@@ -200,7 +204,7 @@ await test('EC-03',async(o,ok)=>{
 });
 
 // ======================================================================== shape of a count
-await test('EC-04',async(o,ok)=>{
+await test('EK-04',async(o,ok)=>{
   const g=await Q([O(C.salt,30)]),l=g.observations[0],cut=(x,k)=>Object.fromEntries(Object.entries(x).filter(([z])=>z!==k)),ln=over=>({...g,observations:[{...l,...over}]});
   const bad={array:[],extra:{...g,note:'x'},book:ln({expected_qty:'5'}),no_place:cut(g,'location_id'),no_moment:cut(g,'snapshot_at'),no_sheet:cut(g,'evidence_ids'),place:{...g,location_id:'x'},moment:{...g,snapshot_at:'2026-13-01T00:00:00Z'},moment_zone:{...g,snapshot_at:'2026-01-01T00:00:00'},moment_type:{...g,snapshot_at:5},
     sheets_none:{...g,evidence_ids:[]},sheets_type:{...g,evidence_ids:g.evidence_ids[0]},sheets_bad:{...g,evidence_ids:['x']},none:{...g,observations:[]},type:{...g,observations:{}},many:{...g,observations:Array.from({length:1001},()=>({...l,account_id:uuid()}))},line_type:{...g,observations:['x']},same_account:{...g,observations:[l,{...l,observed_qty:'1'}]},
@@ -212,7 +216,7 @@ await test('EC-04',async(o,ok)=>{
 });
 
 // ======================================================================== authority of a count
-await test('EC-05',async(o,ok)=>{
+await test('EK-05',async(o,ok)=>{
   const q=await Q([O(C.salt,30)]);
   const u=await nw(()=>w.begin(tx=>tx`SELECT * FROM api.record_count(${S('shop')},${A.T}::uuid,${tx.json(q)},${key('u')})`));o.unbound=u.out;ok(u.out===UNBOUND&&empty(u.changed),'an unbound subject: 42501');
   o.unbound_shape=await refusal(()=>w.begin(tx=>tx`SELECT * FROM api.record_count(${S('shop')},${A.T}::uuid,'[]'::jsonb,${key('u')})`));ok(o.unbound_shape===UNBOUND,'also before the shape');
@@ -228,7 +232,7 @@ await test('EC-05',async(o,ok)=>{
 });
 
 // ======================================================================== sheet, place, moment and lines of a count
-await test('EC-06',async(o,ok)=>{
+await test('EK-06',async(o,ok)=>{
   let x;const run=async(obs,over)=>{const q=await Q(obs,over);return nw(()=>withDetail(()=>count('head',A,q)));},ok30=()=>[O(C.salt,30)];
   for(const [k,over,want] of [['issue_sheet',{evidence_ids:[await sheet('ISSUE')]},'23514:stock_sheet_of_another_kind'],['used',{evidence_ids:W.q.evidence_ids},'23505:stock_sheet_already_used'],['other_shop',{location_id:LA2},'23503:stock_location_unknown'],['unknown_place',{location_id:uuid()},'23503:stock_location_unknown'],
     ['future',{snapshot_at:iso(60_000)},'23514:count_moment_in_future'],['before_shop',{snapshot_at:iso(-DAY)},'23514:stock_site_not_active']]){x=await run(ok30(),over);o[k]=x.out;ok(x.out===want&&effect(x.changed)===NONE,k+': '+want);}
@@ -250,8 +254,8 @@ await test('EC-06',async(o,ok)=>{
 
 // ======================================================================== the worked example of a difference
 let WA;
-await test('EC-07',async(o,ok)=>{
-  // flour: the shop's stock is 120 kg for 6300 (52.5 a kilo), 1.5 kg are missing: 78.75. ghee: 10 kg for 9000, 0.25 kg too much: 225
+await test('EK-07',async(o,ok)=>{
+  // flour: the shop's stock is 122 kg for 6300 (52.5 a kilo), 1.5 kg are missing: 78.75. ghee: 10 kg for 9000, 0.25 kg too much: 225
   const d=await discs(W.v),q0=AQ(W.v.result_id,d.map(z=>z.id).reverse());let x=await nw(()=>adjust('head',A,q0));o.unapproved=x.out;ok(x.out.startsWith('55000:HELD: COUNT_APPROVAL_HELD')&&effect(x.changed)===NONE,'without an approval: HELD, nothing written');
   const q=await allow(q0,'303.75'),k=key('a1');let v;x=await nw(async()=>{v=await adjust('head',A,q,k);});o.out=x.out;o.changed=x.changed;WA={q,k,v};
   ok(x.out==='OK'&&effect(x.changed)==='count_adjustment:1,count_adjustment_line:2,movement:2,cost_layer:2,journal:2,journal_line:4,command_receipt:1,occurrence:1,audit_record:1,effect_enforcement:1','one adjustment of two lines, each with its movement and journal, the approval spent once');
@@ -268,7 +272,7 @@ await test('EC-07',async(o,ok)=>{
 
 // ======================================================================== the approval of a difference
 const counted=async(obs,who='shop',over={})=>{const v=await count(who,A,await Q(obs,over));return {v,d:(await discs(v)).map(z=>z.id)};};
-await test('EC-08',async(o,ok)=>{
+await test('EK-08',async(o,ok)=>{
   const HOLD='55000:HELD: COUNT_APPROVAL_HELD',try1=(q,who='head')=>nw(()=>adjust(who,A,q));let x;
   // sugar 90.5 a kilo, 1 missing; rice 60 a kilo, 1 too much: 150.5 without sign, 30.5 with it
   const {v,d}=await counted([O(C.sugar,49),O(C.rice,41)]),q=AQ(v.result_id,d);
@@ -295,7 +299,7 @@ const askReverse=async m=>{const pl={movement_id:m,reason:'synthetic: counted wr
   return {...pl,review_id:d.review_id};};
 const applyReverse=(q,k=key('rev'))=>as('clerk',tx=>tx`SELECT * FROM api.reverse_stock_movement(${S('clerk')},${A.T}::uuid,${tx.json(q)},${k})`.then(one));
 const reverseAll=async v=>{for(const m of (await proj(v)).movement_ids)await applyReverse(await askReverse(m));};
-await test('EC-09',async(o,ok)=>{
+await test('EK-09',async(o,ok)=>{
   const {v,d}=await counted([O(C.oil,98),O(C.sugar,48)]),g=AQ(v.result_id,d),cut=k=>Object.fromEntries(Object.entries(g).filter(([z])=>z!==k));let x;
   const bad={array:[],extra:{...g,value:'5'},no_count:cut('count_id'),no_ids:cut('discrepancy_ids'),no_review:cut('review_id'),no_reason:cut('reason'),count:{...g,count_id:'x'},review:{...g,review_id:null},ids_none:{...g,discrepancy_ids:[]},ids_type:{...g,discrepancy_ids:d[0]},ids_bad:{...g,discrepancy_ids:['x']},ids_twice:{...g,discrepancy_ids:[d[0],d[0]]},
     ids_many:{...g,discrepancy_ids:Array.from({length:1001},()=>uuid())},reason:{...g,reason:''},blank:{...g,reason:' \n '},reason_long:{...g,reason:'x'.repeat(4001)},reason_type:{...g,reason:5}};
@@ -324,23 +328,25 @@ await test('EC-09',async(o,ok)=>{
   const c6=await counted([O(C.yeast,0)]),v6=await adjust('head',A,await allow(AQ(c6.v.result_id,c6.d),'100'));o.zero=[await at(C.yeast),(await books(v6))[0].v];ok(o.zero[0]==='0','nothing found: the place is empty in the books');
   const c7=await counted([O(C.paused,4)]);x=await nw(async()=>adjust('head',A,await allow(AQ(c7.v.result_id,c7.d),'100')));o.paused=x.out;ok(x.out==='55000:ITEM_PROFILE_SUSPENDED','an item set aside: its difference waits until it is taken up again');
   // the account of the day of the count
-  const c8=await counted([O(C.sugar,47)]);const RO=accountRoles(H),to=iso(4000);await RO.open(A,['setter']);
-  await RO.change('setter',A,{entity_id:EA.E,role_key:'STOCK_COUNT_DIFFERENCE',account_id:ACC.DIFF2,expected_revision:1,effective_from:to});await sleep(Math.max(0,Date.parse(to)-Date.now())+200);   // reviewed by two others (130)
-  const v8=await adjust('head',A,await allow(AQ(c8.v.result_id,c8.d),'200')),c9=await counted([O(C.sugar,46)]),v9=await adjust('head',A,await allow(AQ(c9.v.result_id,c9.d),'100'));
+  const c8=await counted([O(C.sugar,47)]);await reRole(EA,'STOCK_COUNT_DIFFERENCE',ACC.DIFF2,1500);const v8=await adjust('head',A,await allow(AQ(c8.v.result_id,c8.d),'200')),c9=await counted([O(C.sugar,46)]),v9=await adjust('head',A,await allow(AQ(c9.v.result_id,c9.d),'100'));
   o.account=[(await books(v8))[0].jl.startsWith(`D:${ACC.DIFF}:`),(await books(v9))[0].jl.startsWith(`D:${ACC.DIFF2}:`)];ok(o.account.every(Boolean),'the account of the day of the count');
   const cx=await count('head',A,await Q([O(CX,9)],{location_id:LX,no:{s:SX}}));x=await nw(async()=>adjust('clerk',A,await allow(AQ(cx.result_id,(await discs(cx)).map(z=>z.id)),'100')));o.no_role=x.out;ok(x.out.startsWith('55000:HELD: ACCOUNT_ROLE_UNASSIGNED: STOCK_COUNT_DIFFERENCE'),'an entity without the account: HELD');
 });
 
 // ======================================================================== no reversal
-await test('EC-10',async(o,ok)=>{
+await test('EK-10',async(o,ok)=>{
   const [m]=(await proj(WA.v)).movement_ids;const x=await nw(async()=>applyReverse(await askReverse(m)));o.reverse=x.out;ok(x.out!=='OK'&&!x.changed['inv.movement'],'C-210 does not take a count difference back');
   const c=await counted([O(C.flour,100)]),v=await adjust('head',A,await allow(AQ(c.v.result_id,c.d),'100'));o.back=[await at(C.flour),(await books(v))[0].q];ok(o.back.join()==='100,1.5','a new count corrects it');
 });
 
 // ======================================================================== replay and concurrency
-await test('EC-11',async(o,ok)=>{
+await test('EK-11',async(o,ok)=>{
   let r;let x=await nw(async()=>{r=await count('shop',A,W.q,W.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===W.v.result_id&&r.command_receipt_id===W.v.command_receipt_id&&r.audit_seq===W.v.audit_seq&&effect(x.changed)===NONE,'a count again with the same key: the stored result, nothing written, although the goods moved since');
   x=await nw(async()=>{r=await adjust('head',A,WA.q,WA.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===WA.v.result_id&&r.command_receipt_id===WA.v.command_receipt_id&&r.audit_seq===WA.v.audit_seq&&effect(x.changed)===NONE,'a difference the same');
+  // the tenant context of the caller survives: a first call, a replay and the plan of a difference
+  const ctx=(who,f)=>as(who,async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await f(tx);return (await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;},admin);
+  o.context=[await ctx('shop',tx=>tx`SELECT * FROM api.record_count(${S('shop')},${A.T}::uuid,${tx.json(W.q)},${W.k})`),await ctx('head',tx=>tx`SELECT * FROM api.approve_count_adjustment(${S('head')},${A.T}::uuid,${tx.json(WA.q)},${WA.k})`)];
+  ok(o.context.join()==='kept,kept','the caller\'s own context is given back by a replay');
   for(const [k,f,want] of [['count_payload',()=>count('shop',A,{...W.q,observations:W.q.observations.slice(0,1)},W.k),'different_payload'],['count_actor',()=>count('clerk',A,W.q,W.k),'another_actor'],['adjust_payload',()=>adjust('head',A,{...WA.q,reason:'x'},WA.k),'different_payload'],['adjust_actor',()=>adjust('clerk',A,WA.q,WA.k),'another_actor']]){x=await nw(f);o[k]=x.out;ok(x.out.startsWith('23505:idempotency_key_reused_')&&x.out.endsWith(want)&&effect(x.changed)===NONE,k+': '+want);}
   const pool=item=>`inv.pool:${A.T}:${EA.E}:${BA.id}:${item}:${SA.id}`,gate=async(item,f)=>{const s=session();let p;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${pool(item)},0))`;p=Promise.all(f.map(value));await sleep(900);});await s.end();return p;},brief=t=>t.result_id?'OK':t.slice(0,32);
   const q=await Q([O(C.rice,41)]),k1=key('two'),t1=await gate(I.rice,[()=>count('shop',A,q,k1),()=>count('shop',A,q,k1)]);o.one_key=t1.map(brief);ok(t1[0].result_id&&t1[0].result_id===t1[1].result_id&&t1.filter(t=>t.replayed).length===1,'two calls at once with one key: one count');
@@ -361,11 +367,14 @@ await test('EC-11',async(o,ok)=>{
     await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'inv.pool:'+A.T+':'+EA.E+':'+BA.id+':'+I.salt+':'+SA.id},0))`;mp=Promise.all([ma,mb].map(z=>value(()=>count('shop',A,z))));await sleep(900);});await ms.end();
   o.one_moment=(await mp).map(brief).sort();ok(o.one_moment.filter(z=>z==='OK').length===1&&o.one_moment.some(z=>z.startsWith('23505:count_already_recorded')),'two counts of one place and moment entered together: one, the other is named');
   const qs=[];for(let i=0;i<8;i++)qs.push(await Q(i%2?[O(C.salt,29),O(C.rice,41)]:[O(C.rice,41),O(C.salt,29)]));const t5=await Promise.all(qs.map((z,i)=>value(()=>count(i%3?'shop':'clerk',A,{...z,snapshot_at:iso(-20-7*i)}))));o.crossing=t5.map(brief);ok(t5.every(t=>t.result_id),'eight counts of the same goods in crossing order: no deadlock, all recorded');
+  {const qc=await Q([O(C.sugar,'0.1')]),kc=key('ctx'),first=await ctx('shop',tx=>tx`SELECT * FROM api.record_count(${S('shop')},${A.T}::uuid,${tx.json(qc)},${kc})`),vc=await count('shop',A,qc,kc),ad=await allow(AQ(vc.result_id,(await discs(vc)).map(z=>z.id)),'100000');
+    o.context_first=[first,await ctx('head',tx=>tx`SELECT api._count_adjustment_plan(${A.T}::uuid,api._count_adjustment_request(${tx.json(ad)}::jsonb))`),await ctx('head',tx=>tx`SELECT * FROM api.approve_count_adjustment(${S('head')},${A.T}::uuid,${tx.json(ad)},${key('ctx')})`)];
+    ok(vc.replayed===true&&o.context_first.join()==='kept,kept,kept','and by a first count, the plan of a difference and a first difference');}
 });
 
 // ======================================================================== isolation and one writer
-await test('EC-12',async(o,ok)=>{
-  const vb=await count('other',B,CQ([O(CB,9,{uom_id:UB})],{location_id:LB,snapshot_at:iso(-5),evidence_ids:[await sheet('COUNT',{who:'other',X:B,s:SB})]}));const ab=await allow(AQ(vb.result_id,(await discs(vb)).map(z=>z.id)),'7',{X:B});o.self=(await nw(()=>adjust('other',B,ab))).out;ok(o.self==='23514:count_adjustment_by_the_counter','tenant B: the counter does not book');const v=await adjust('owner',B,ab).catch(e=>fmt(e));o.b=v.result_id?(await proj(v)).total:v;ok(o.b==='7','tenant B books its own difference');
+await test('EK-12',async(o,ok)=>{
+  const vb=await count('other',B,CQ([O(CB,9,{uom_id:UB})],{location_id:LB,snapshot_at:iso(-5),evidence_ids:[await sheet('COUNT',{who:'other',X:B,s:SB})]}));const ab=await allow(AQ(vb.result_id,(await discs(vb)).map(z=>z.id)),'7',{X:B,reviewers:['rev1']});o.self=(await nw(()=>adjust('other',B,ab))).out;ok(o.self==='23514:count_adjustment_by_the_counter','tenant B: the counter does not book');const v=await adjust('owner',B,ab).catch(e=>fmt(e));o.b=v.result_id?(await proj(v)).total:v;const [dr]=await admin`SELECT x.policy_version_id p, x.default_route_id d FROM pol.effect_enforcement x WHERE x.tenant_id=${B.T}`;o.dr=dr;ok(o.b==='7'&&dr?.p===null&&dr?.d===DEFB,'tenant B books its own difference, on the default route with one reviewer');
   for(const t of TABLES){const T=t.split('.')[1],seen=X=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${X.T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT count(*)::int n, count(*) FILTER (WHERE tenant_id<>${X.T})::int f FROM inv.${tx(T)}`)[0];});const a=await seen(A),b=await seen(B);o[T]=[a.n,b.n];ok(a.n>1&&a.f===0&&b.n===1&&b.f===0,t+': each tenant\'s context sees its own rows only');
     const [row]=await admin`SELECT * FROM inv.${admin(T)} LIMIT 1`,re={...row,id:uuid()};if('discrepancy_ids' in re)re.discrepancy_ids=admin.json(re.discrepancy_ids);const e=await refusal(()=>admin`INSERT INTO inv.${admin(T)} ${admin(re)}`);ok(e===`55000:HELD: inv.${T} is produced only by its B04 ${['count_session','count_observation','count_adjustment'].includes(T)?'S5':'S6'} writer (D-30)`,T+': the owner\'s own insert is refused ('+e+')');
     ok((await refusal(()=>w`INSERT INTO inv.${w(T)} (id) VALUES (${uuid()})`)).startsWith('42501:')&&(await refusal(()=>w`SELECT 1 FROM inv.${w(T)}`)).startsWith('42501:'),T+': the application neither writes nor reads, so the counter cannot look up the books');
@@ -373,7 +382,7 @@ await test('EC-12',async(o,ok)=>{
 });
 
 // ======================================================================== the books at the end
-await test('EC-13',async(o,ok)=>{
+await test('EK-13',async(o,ok)=>{
   o.ledger=await admin`SELECT l.site_id, trim_scale(sum(l.debit_base-l.credit_base))::text acc, (SELECT trim_scale(sum(CASE WHEN m.to_account_id IS NOT NULL THEN c.base_value ELSE -c.base_value END))::text FROM inv.movement m JOIN fin.cost_layer c ON c.movement_id=m.id JOIN inv.stock_account a ON a.id=coalesce(m.to_account_id,m.from_account_id) JOIN org.location lo ON lo.id=a.location_id WHERE lo.site_id=l.site_id) stock
     FROM fin.journal_line l JOIN fin.account ac ON ac.id=l.account_id WHERE ac.account_kind='ASSET' GROUP BY l.site_id`;ok(o.ledger.length===4&&o.ledger.every(x=>x.acc===x.stock),'at every shop the inventory account equals the value of its stock');
   const [b]=await admin`SELECT (SELECT count(*)::int FROM fin.journal j WHERE (SELECT sum(debit_base)-sum(credit_base) FROM fin.journal_line l WHERE l.journal_id=j.id)<>0) uneven,
@@ -386,14 +395,14 @@ await test('EC-13',async(o,ok)=>{
 });
 
 // ======================================================================== size
-await test('EC-14',async(o,ok)=>{
+await test('EK-14',async(o,ok)=>{
   // 300 stocks of one place: 300 items received through the engine
   const ids=[];const one300=[];for(let i=0;i<300;i++)ids.push(await regItem('setter',A.T,'Synthetic bulk '+i,U.kg));for(const i of ids)await profile(BA,i,{effective_from:iso(150)});await sleep(500);for(const i of ids){await stockIn(i,10,100);one300.push(await accOf(i));}
   let t=Date.now();const v=await count('shop',A,await Q(one300.map(a=>O(a,9))));o.count_ms=Date.now()-t;const d=(await discs(v)).map(z=>z.id);ok(d.length===300,'300 stocks counted, 300 differences');
   const a=await allow(AQ(v.result_id,d),'3000');t=Date.now();const r=await adjust('head',A,a);o.adjust_ms=Date.now()-t;ok((await proj(r)).movement_ids.length===300&&(await proj(r)).total==='3000'&&o.count_ms<60000&&o.adjust_ms<60000,'and booked in one adjustment');
 });
 
-notRun('EC-15','Not built in r1: serials and lots in a count; goods of another owner; more than one sheet; a limit below which no second person is asked (K-152 (4)); a surplus where the books hold nothing; the list of accounts to count for a screen; real count sheets.',
+notRun('EK-15','Not built in r1: serials and lots in a count; goods of another owner; more than one sheet; a limit below which no second person is asked (K-152 (4)); a surplus where the books hold nothing; the list of accounts to count for a screen; real count sheets.',
   ['the serial card','E7 lots, expiry and FEFO','the setting for a limit with the card that first needs it','K-141 rounding and revaluation','a read of the connect lane that shows accounts without quantities','Operational Activation']);
 
-await finish('b04_ec_postgres');
+await finish('b04_ek_postgres');

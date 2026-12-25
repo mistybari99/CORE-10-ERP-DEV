@@ -1,4 +1,4 @@
-// B04 engine, a purchase without an order (migration 137 PROVISIONAL; Center K-138, ruled 2026-12-25), receipt key b04_ed_postgres: goods bought at the
+// B04 engine, a purchase without an order (migration 141 PROVISIONAL; Center K-138, ruled 2026-12-25), receipt key b04_ed_postgres: goods bought at the
 // market become one approved order and its receipt (C-025) in one transaction. Center H-21.4, H-20.3, H-21.5, H-21.28. Real PostgreSQL, SYNTHETIC data only,
 // a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ed).
 //   ED-01  structure: command, private helpers, registry, the new column with its key and index, replaced bodies keep owner and grants.
@@ -12,7 +12,7 @@
 //   ED-09  the rules of the order and of the receipt, asked by their own code; the approval survives a refusal.
 //   ED-10  single effect: retry, changed request, another person, calls at once.
 //   ED-11  order numbers stay one row without gaps beside ordinary orders given at the same time.
-//   ED-12  C-210 takes the goods back; the corrected purchase is recorded; the order can also be filled by a delivery note. History is kept.
+//   ED-12  C-210 takes the goods back; the corrected purchase is recorded; the first order takes no more goods. History is kept.
 //   ED-13  tenants.
 //   ED-14  what r1 leaves out (NOT_RUN).
 // Fixture rows that no admitted writer can produce yet (legal entity, businesses, sites, method definition) are direct synthetic rows, disclosed here
@@ -28,7 +28,7 @@ const withDetail=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?
 const value=async f=>{try{return await f();}catch(e){return fmt(e);}};
 const ROLL=new Error('rollback'),INVALID='23514:record_direct_purchase_request_invalid',NEEDS='55000:HELD: DIRECT_PURCHASE_NEEDS_APPROVAL';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'buyer','shop','shop2','head','clerk','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pd:await H.routePolicy(o.a,'RecordDirectPurchase'),pp:await H.routePolicy(o.a,'AuthorizePurchase')})});   // tenant B never adopts a setting: it buys on the default route (131)
+  {beforePin:async o=>({pd:await H.routePolicy(o.a,'RecordDirectPurchase'),pp:await H.routePolicy(o.a,'AuthorizePurchase')})});   // tenant B never adopts a setting: it buys on the default route (132)
 const A=worlds.a,B=worlds.b,POL=worlds.extra.pd.policyVersionId;
 const receive=(who,X,q,ik=key('gr'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.record_receipt_evidence(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 const buy=(who,X,q,ik=key('dp'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.record_direct_purchase(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
@@ -260,6 +260,8 @@ await test('ED-07',async(o,ok)=>{
 await test('ED-08',async(o,ok)=>{
   const ls=[D(I.salt,3,20)],SUP2=await party('setter',A);
   await refusedPlan(ok,o,'unknown','23503:direct_purchase_note_unknown',await R(ls,{evidence_id:uuid()}));
+  const [paper]=await admin`SELECT artifact_id id, kind FROM ops.artifact_provenance WHERE tenant_id=${A.T} AND kind<>'GOODS_RECEIPT_NOTE' LIMIT 1`;o.kind=paper?.kind;ok(Boolean(paper),'the company holds a document of another kind');
+  await refusedPlan(ok,o,'other_kind','23503:direct_purchase_note_unknown',await R(ls,{evidence_id:paper?.id??uuid()}));
   await refusedPlan(ok,o,'delivery_note','23514:direct_purchase_note_is_a_delivery_note',await R(ls,{evidence_id:await note(uuid())}));
   await refusedPlan(ok,o,'other_seller','23514:direct_purchase_note_names_another_supplier',await R(ls,{evidence_id:await slip(SUP2,'60')}));
   await refusedPlan(ok,o,'other_total','23514:direct_purchase_total_differs_from_note',await R(ls,{total:'61'}));
@@ -272,7 +274,7 @@ await test('ED-08',async(o,ok)=>{
   // a slip cannot be used to receive an ordinary order, nor a second time through C-025
   const po=await order([[I.salt,3,20]]);const s2=await slip(SUP,'60');const x=await nw(()=>receive('shop',A,{po_id:po.id,receipt_lines:[L(po.l[0],3)],actual_at:iso(-100),evidence_ids:[s2]}));o.slip_for_order=x.out;ok(x.out==='23514:receipt_note_names_another_order'&&!x.changed['inv.movement'],'a market slip is no delivery note of an order');
   const [d]=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id}`;const y=await nw(()=>receive('shop',A,{po_id:v.result_id,receipt_lines:[L(d.id,3)],actual_at:iso(-100),evidence_ids:[q.evidence_id]}));o.slip_again=y.out;ok(y.out==='23505:receipt_note_already_used'&&!y.changed['inv.movement'],'the goods of a slip are received once');
-  const z=await nw(async()=>receive('shop',A,await Q({id:v.result_id},[L(d.id,3)])));o.second_delivery=z.out;ok(z.out.startsWith('55000:HELD: RECEIPT_ABOVE_ORDER_HELD'),'more goods on the order of a purchase that is complete: above the order, a second person');
+  const z=await nw(async()=>receive('shop',A,await Q({id:v.result_id},[L(d.id,3)])));o.second_delivery=z.out;ok(z.out==='23514:receipt_order_of_a_direct_purchase','more goods on the order of a purchase: refused, a new purchase has its own approval');
 });
 
 // ======================================================================== the rules of the order and of the receipt
@@ -303,7 +305,10 @@ await test('ED-10',async(o,ok)=>{
   const qa=await ready([D(I.oil,1,32)],{no:{note_no:'TWIN'}}),qb=await ready([D(I.oil,1,33)],{no:{note_no:'TWIN'}});
   o.race_number=(await Promise.all([call('shop',qa,key('r')),call('shop',qb,key('r'))])).sort();ok(o.race_number.join()==='23505:direct_purchase_note_no_already_recorded,bought','two slips with one number of one seller at once: one purchase');
   const ctx=()=>as('shop',async tx=>{await tx`SELECT set_config('c10.aud_tenant','sentinel',true)`;const z=one(await tx`SELECT * FROM api.record_direct_purchase(${S('shop')},${A.T}::uuid,${tx.json(qc)},${kc})`);return [z.replayed,(await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c].join();});
-  const qc=await ready([D(I.oil,1,34)]),kc=key('ctx');o.context=[await ctx(),await ctx()];ok(o.context.join(' ')==='false,sentinel true,sentinel','the caller\'s tenant context is given back');
+  const qc=await ready([D(I.oil,1,34)]),kc=key('ctx');o.context=[await ctx(),await ctx()];o.context_plan=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant','sentinel',true)`;const z=await R([D(I.oil,1,34)]);await tx`SELECT api._direct_purchase_plan(${A.T}::uuid,api._direct_purchase_request(${tx.json(z)}::jsonb),clock_timestamp())`;return (await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c;});
+  ok(o.context.join(' ')==='false,sentinel true,sentinel'&&o.context_plan==='sentinel','the caller\'s tenant context is given back: by the command, its replay and the plan');
+  // the replay too: it answers before anything is written, so no later check would refuse an old snapshot
+  o.snapshot=(await nw(()=>buy('shop',A,qc,kc,{begin:f=>w.begin('ISOLATION LEVEL REPEATABLE READ',f)}))).out;ok(o.snapshot.startsWith('C1E03:'),'an older snapshot is refused, also for a replay');
 });
 
 // ======================================================================== order numbers
@@ -316,11 +321,11 @@ await test('ED-11',async(o,ok)=>{
 // ======================================================================== taken back, corrected; history
 await test('ED-12',async(o,ok)=>{
   const no={note_no:'WRONG'},q=await ready([D(I.ghee,10,100)],{no}),v=await buy('shop',A,q);const rv=(await admin`SELECT c.id FROM ops.command_receipt c JOIN pur.receipt_evidence e ON e.occurrence_id=c.occurrence_id WHERE e.id=${v.receipt_id}`)[0].id;
-  await reverseAll({command_receipt_id:rv});ok(await ostate({id:v.result_id})==='ORDERED','the goods are taken back: the order is open again');
+  await reverseAll({command_receipt_id:rv});ok(await ostate({id:v.result_id})==='ORDERED','the goods are taken back: the order stands without goods');
   const [s]=await admin`SELECT coalesce(sum(CASE WHEN l.account_id=${ACC.INV} THEN l.debit_base-l.credit_base END),0)::text i, coalesce(sum(CASE WHEN l.account_id=${ACC.GRNI} THEN l.credit_base-l.debit_base END),0)::text g FROM fin.journal_line l JOIN fin.journal j ON j.id=l.journal_id WHERE j.occurrence_id=(SELECT occurrence_id FROM pur.receipt_evidence WHERE id=${v.receipt_id}) OR j.original_journal_id IN (SELECT id FROM fin.journal WHERE occurrence_id=(SELECT occurrence_id FROM pur.receipt_evidence WHERE id=${v.receipt_id}))`;
   o.zero=s;ok(Number(s.i)===0&&Number(s.g)===0,'both accounts are back where they were');
   const right=await ready([D(I.ghee,9,100)],{no});o.corrected=(await nw(()=>buy('shop',A,right))).out;ok(o.corrected==='OK','the corrected purchase with the same number of the seller');
-  const [l]=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id}`;const po={id:v.result_id};o.delivery=(await nw(async()=>receive('shop',A,await Q(po,[L(l.id,4)])))).out;ok(o.delivery==='OK'&&await ostate(po)==='PART_RECEIVED','what the seller brings later against the open order comes in with a delivery note, at the approved price');
+  const [l]=await admin`SELECT id FROM pur.purchase_line WHERE po_id=${v.result_id}`;const po={id:v.result_id};o.delivery=(await nw(async()=>receive('shop',A,await Q(po,[L(l.id,4)])))).out;ok(o.delivery==='23514:receipt_order_of_a_direct_purchase'&&await ostate(po)==='ORDERED','nothing more comes in on the first order: its approval was for that one purchase');
   for(const [k,f] of [['update',()=>admin`UPDATE pur.purchase_order SET direct_note_id=NULL WHERE id=${v.result_id}`],['definer',()=>admin.begin(async t=>{await t`SELECT set_config('c10.aud_tenant',${A.T},true)`;await t`SET LOCAL ROLE c10_definer`;await t`UPDATE pur.purchase_order SET direct_note_id=NULL WHERE id=${v.result_id}`;})],['delete',()=>admin`DELETE FROM pur.purchase_order WHERE id=${v.result_id}`]]){o['history_'+k]=await refusal(f);ok(o['history_'+k]!=='OK','history: '+k+' refused');}
   o.app=await refusal(()=>as('shop',tx=>tx`SELECT * FROM pur.purchase_order`));ok(o.app.startsWith('42501:'),'the application cannot read the table');
   const twice=await refusal(()=>admin.begin(async t=>{await t`SET LOCAL session_replication_role=replica`;await t`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state,direct_note_id) SELECT ${uuid()}::uuid,tenant_id,1,now(),now(),supplier_id,entity_id,'PO-X',currency,approved_limit,state,direct_note_id FROM pur.purchase_order WHERE id=${v.result_id}`;}));o.below=twice;ok(twice.startsWith('23505:'),'one document one order, also below the command');

@@ -2941,42 +2941,42 @@
   "OpenRecall": {
    "fn": "open_recall",
    "kind": "MONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: OpenRecall stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: OpenRecall stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   },
   "PackStock": {
    "fn": "pack_stock",
    "kind": "MONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: PackStock stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: PackStock stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   },
   "PlaceQualityHold": {
    "fn": "place_quality_hold",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: PlaceQualityHold stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: PlaceQualityHold stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   },
   "RecordInspection": {
    "fn": "record_inspection",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: RecordInspection stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: RecordInspection stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   },
   "ReleaseQuality": {
    "fn": "release_quality",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: ReleaseQuality stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: ReleaseQuality stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   },
   "PrepareRecallTraceSnapshot": {
    "fn": "prepare_recall_trace_snapshot",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: PrepareRecallTraceSnapshot stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: PrepareRecallTraceSnapshot stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   },
   "TraceLotGenealogy": {
    "fn": "trace_lot_genealogy",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: TraceLotGenealogy stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: TraceLotGenealogy stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   },
   "ValidateMaterialCompatibility": {
    "fn": "validate_material_compatibility",
    "kind": "NONMONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: ValidateMaterialCompatibility stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
+   "message": "55000:HELD: LOT_BRANCH_HELD: ValidateMaterialCompatibility stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 §5, C029)"
   }
  },
  "no_route": {
@@ -2998,7 +2998,7 @@
    "fn": "record_count",
    "kind": "NONMONETARY",
    "work_class": "MANDATORY",
-   "migration": "153",
+   "migration": "160",
    "produces": [
     "inv.serial_count_snapshot",
     "inv.count_discrepancy"
@@ -3008,7 +3008,7 @@
    "fn": "approve_count_adjustment",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "153",
+   "migration": "160",
    "produces": [
     "inv.count_adjustment_line"
    ]

@@ -149,7 +149,7 @@ await test('PIM-01',async(o,ok)=>{
   ok(eq(o.holds,E4?[]:HELD4.map(t=>t+' CHECK (false)').sort()),'orders, order lines, receipts and receipt lines: CHECK (false), or opened by E4');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pur"?\\s*\\.\\s*"?('+W2.map(t=>t.split('.')[1]).join('|')+')\\M'}`).map(r=>r.f);
-  ok(eq(o.writers.sort(),[...(E4?['api.authorize_purchase','api.record_receipt_evidence','pur.order_state_after_reversal']:[]),'api._post_supplier_invoice_match'].sort()),'one function writes the match tables, the 118 posting writer; orders and receipts are written by nobody, or by the E4 commands');
+  ok(eq(o.writers.sort(),[...(E4?['api.authorize_purchase','api.record_receipt_evidence','pur.order_state_after_reversal']:[]),...((await admin`SELECT to_regprocedure('api.record_direct_purchase(text,uuid,jsonb,text)') f`)[0].f?['api.record_direct_purchase']:[]),'api._post_supplier_invoice_match'].sort()),'one function writes the match tables, the posting writer; orders and receipts are written by nobody, or by the E4 commands and the direct purchase (K-138)');
   o.priv=await admin`SELECT c.oid::regclass::text t, has_table_privilege('c10_definer',c.oid,'INSERT,UPDATE,DELETE') definer_write,
       has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE') app,
       (SELECT count(*)::int FROM pg_policies q WHERE q.schemaname='pur' AND q.tablename=c.relname AND q.cmd<>'SELECT') write_policies FROM pg_class c WHERE c.oid = ANY(${W2}::regclass[])`;

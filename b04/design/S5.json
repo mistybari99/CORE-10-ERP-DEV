@@ -273,7 +273,7 @@
     "created_at": "now()",
     "state": "'APPROVED'",
     "count_id": "gen_random_uuid()",
-    "discrepancy_ids": "'{}'::jsonb",
+    "discrepancy_ids": "'[]'::jsonb",
     "review_id": "gen_random_uuid()",
     "reason": "'synthetic'"
    },
@@ -712,7 +712,7 @@
    "fn": "issue_stock",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "152",
+   "migration": "159",
    "produces": [
     "inv.stock_issue"
    ]
@@ -721,7 +721,7 @@
    "fn": "record_count",
    "kind": "NONMONETARY",
    "work_class": "MANDATORY",
-   "migration": "153",
+   "migration": "160",
    "produces": [
     "inv.count_session",
     "inv.count_observation"
@@ -731,7 +731,7 @@
    "fn": "approve_count_adjustment",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "153",
+   "migration": "160",
    "produces": [
     "inv.count_adjustment"
    ]

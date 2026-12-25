@@ -62,7 +62,7 @@ async function exercise(socketDir,database) {
   try {
     const {A,B}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
-    const fixture=await moneyFixtures(H,A);      // no approval setting is made: a purchase goes by the default route (131), one other person
+    const fixture=await moneyFixtures(H,A);      // no approval setting is made: a purchase goes by the default route (132), one other person
     const entity=await fixture.entity();
     const now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
@@ -181,8 +181,8 @@ async function exercise(socketDir,database) {
     await quiet(async()=>refused(send('market','b04_record_direct_purchase',bought),409,'DIRECT_PURCHASE_NEEDS_APPROVAL'));
     await reviewBy('rev1',asked);
     assert.deepEqual(await waiting(),listed(true,'APPROVED',true));
-    // the Owner reads every page; when he may vote he also sees the request, and still cannot record the purchase himself
-    await A.grant('maker','ReviewAction');assert.deepEqual(await waiting('maker'),listed(false,'APPROVED',false));
+    // the Owner reads the request too (K-169), also when he may vote, and still cannot record the purchase himself
+    assert.deepEqual(await waiting('maker'),listed(false,'APPROVED',false));await A.grant('maker','ReviewAction');assert.deepEqual(await waiting('maker'),listed(false,'APPROVED',false));
 
     // ======================================================================== the purchase, from the open request alone
     const {purchase}=(await page()).requests[0];
@@ -201,12 +201,15 @@ async function exercise(socketDir,database) {
     const goods=(await read('shop','receipts',{business_id:business,site_id:one.id},one.scope)).rows;
     assert.deepEqual(goods.map(g=>[g.note_no,g.supplier_label]),[['M-17','Synthetic trader'],['M-17','Synthetic trader']]);
 
-    // ---- the bill clerk finds it like any order. Its bill is still HELD: 142 looks for the approval of AuthorizePurchase only, and C10-PURCHASE adds this one.
-    // Then the answer is a posted bill: 2100 goes to 0 and 2000 to -1025.5
+    // ---- the bill clerk finds it like any order, and its bill stands on the purchase's own approval (145): the goods are billed, the seller is owed
+    const open=async()=>(await read('clerk','supplier_invoices',{entity_id:entity},leaf)).orders.map(o=>[o.po_id,o.supplier_label]);
+    assert.deepEqual(await open(),[[made.result_id,'Synthetic trader']]);
     const d=await read('clerk','supplier_invoices',{entity_id:entity,po_id:made.result_id},leaf);
-    await quiet(async()=>refused(send('clerk','b04_match_supplier_invoice',{po_id:made.result_id,supplier_id:trader,invoice_number:'INV-17',invoice_date:now().slice(0,10),currency:'XTS',receipt_ids:[...new Set(d.receipt_lines.map(r=>r.receipt_id))],
+    const billed=await done('clerk','b04_match_supplier_invoice',{po_id:made.result_id,supplier_id:trader,invoice_number:'INV-17',invoice_date:now().slice(0,10),currency:'XTS',receipt_ids:[...new Set(d.receipt_lines.map(r=>r.receipt_id))],
       invoice_lines:d.rows.map(l=>({po_line_id:l.po_line_id,qty:l.ordered,unit_price:l.unit_price,tax_amount:'0',
-        receipt_allocations:d.receipt_lines.filter(r=>r.po_line_id===l.po_line_id).map(r=>({receipt_line_id:r.receipt_line_id,quantity:r.left,uom_id:r.base_uom_id}))}))},leaf),409,'INVOICE_ORDER_BASIS_HELD'));
+        receipt_allocations:d.receipt_lines.filter(r=>r.po_line_id===l.po_line_id).map(r=>({receipt_line_id:r.receipt_line_id,quantity:r.left,uom_id:r.base_uom_id}))}))},leaf);
+    assert.deepEqual([await balance('1300'),await balance('2100'),await balance('2000')],['1025.5','0','-1025.5']);
+    assert.ok(billed.result_id);assert.deepEqual(await open(),[],'nothing of it is left to bill');
 
     // ---- the seller's number a second time: the slip can be registered, the purchase is refused while the first one stands
     const copy={supplier_id:trader,slip_no:'M-17',total:'1000'},{intent_id}=await done('market','open_purchase_slip',{...copy,expires_at:until()},one.scope);

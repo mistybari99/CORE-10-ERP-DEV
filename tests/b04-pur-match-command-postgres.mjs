@@ -1,9 +1,10 @@
-// Card W2 #178 (lane L2, C10-PURCHASE): C-026 MatchSupplierInvoice r1 (migration 138) and ResolveInvoiceMatch r1 (139), the public commands in front of the
+// Card W2 #178 (lane L2, C10-PURCHASE): C-026 MatchSupplierInvoice r1 (migration 145) and ResolveInvoiceMatch r1 (146), the public commands in front of the
 // invoice writer. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The orders, notes, receipts and bills are
 // REAL: every one is made by its public command (tests/lib-b04.mjs says what is written directly).
 //   PMC-01 structure   PMC-02 no live marker   PMC-03 the worked example   PMC-04 one key, one bill   PMC-05 authority   PMC-06 requests that are refused
 //   PMC-07 a bill that does not agree   PMC-08 a number like another bill's: released by another person   PMC-09 withdrawn   PMC-10 judged again
 //   PMC-11 accounts and approval basis   PMC-12 below the command   PMC-13 at the same time   PMC-14 the books at the end   PMC-15 NOT_RUN   PMC-16 an order approved without a setting
+//   PMC-17 goods bought without an order
 // Usage: node tests/b04-pur-match-command-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sleep} from './lib-b04.mjs';
 
@@ -269,6 +270,26 @@ if(DEFAULT)await test('PMC-16',async(o,ok)=>{
   ok(o.j?.no_setting&&o.j.route&&o.j.ordered,'its journal names the default route the order was approved on, and no setting');
 });
 else notRun('PMC-16','An order approved on the default route (K-158): this chain has no default route yet.',['C10-ENGINE\'s default approval route in the chain']);
+
+// ======================================================================== goods bought without an order (K-138): the purchase carries its own approval
+const DIRECT=(await admin`SELECT to_regprocedure('api.record_direct_purchase(text,uuid,jsonb,text)') IS NOT NULL d`)[0].d;
+if(DIRECT)await test('PMC-17',async(o,ok)=>{
+  await A.grant('shop','RecordDirectPurchase');
+  const balance=async role=>(await admin`SELECT coalesce(sum(l.debit_base-l.credit_base),0)::numeric(38,8)::text b FROM fin.journal_line l JOIN fin.journal j ON (j.tenant_id,j.id)=(l.tenant_id,l.journal_id)
+      WHERE l.tenant_id=${A.T} AND j.entity_id=${F.EA.E} AND l.account_id=api._account_role_at(${A.T}::uuid,${F.EA.E}::uuid,NULL,${role},clock_timestamp())`)[0].b;
+  const before=await balance('GOODS_RECEIVED_NOT_INVOICED');
+  const d=await F.direct([[F.I.flour,'4','25']]),bill=(price,over={})=>F.bill(d.po,[d.r],[{qty:'4',price,alloc:[[d.r.lines[0],'4']]}],over);
+  let v;const x=await nw(async()=>{v=await F.match('clerk',A,bill('25'));});o.out=x.out;o.changed=writes(x.changed);ok(x.out==='OK'&&same(o.changed,POSTED),'the bill of a direct purchase posts');
+  const p=await F.projection(v);
+  [o.j]=await admin`SELECT m.state, trim_scale(i.original_amount)::text AS owed, coalesce(j.policy_version_id,j.default_route_id)=coalesce(e.policy_version_id,e.default_route_id) AS approval
+    FROM pur.invoice_match m JOIN fin.journal j ON j.occurrence_id=m.occurrence_id JOIN fin.open_item i ON i.id=${p.open_item_ids[0]}
+    JOIN ops.occurrence oc ON oc.tenant_id=m.tenant_id AND oc.origin_namespace='pur.purchase_order' AND oc.origin_id=${d.po.id}::text
+    JOIN ops.command_receipt c ON c.occurrence_id=oc.id AND c.action_key='RecordDirectPurchase' JOIN pol.effect_enforcement e ON e.id=(c.result_projection->>'enforcement_id')::uuid WHERE m.id=${v.result_id}`;
+  ok(o.j?.state==='MATCHED'&&Number(o.j.owed)===100&&o.j.approval&&p.open_item_ids.length===1,'one payable of 100, posted on the approval of that purchase');
+  o.gr=(await balance('GOODS_RECEIVED_NOT_INVOICED'));ok(o.gr===before,'goods received without a bill: back to where it was before the purchase');
+  o.again=await refusal(()=>F.match('clerk',A,bill('25')));ok(o.again!=='OK','the same goods are not billed twice');
+});
+else notRun('PMC-17','The bill of goods bought without an order (K-138): this chain has no RecordDirectPurchase yet.',['C10-ENGINE\'s direct purchase in the chain']);
 
 notRun('PMC-15','Not built in r1: the release of a bill held for its price, its quantity, the order or its limit; payment terms per supplier; tax; another currency; more than one payable account on a bill; the document behind a release for the second person\'s screen; real bills.',
   ['the price variance rule and its account (K-140)','an approval above the order for a bill (own card)','payment terms per supplier','the tax rule (B07)','the FX rate rule','K-156 document of a money approval','Operational Activation']);

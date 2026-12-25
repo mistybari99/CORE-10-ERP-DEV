@@ -1,9 +1,9 @@
--- 153 (an earlier copy of C10-ENGINE's 128; PROVISIONAL file number; the final number is set on issue #113 at the train; card E6 #174, lane L1, C10-ENGINE): counting the stock.
+-- 160 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E6 #174, lane L1, C10-ENGINE): counting the stock.
 -- C-031 RecordCount r1 (what was counted) and C-209 ApproveCountAdjustment r1 (the difference is booked).
 -- Sources: Center K-152 (3)-(8) (ruled 2026-12-25);
 -- K-149 (1) (role STOCK_COUNT_DIFFERENCE); BP_Command_Fields C-031, C-209 (E12, E21R: evidence-only count, watermark for every account, exact
--- independent approval, HOLD / recount if changed, one use of a discrepancy); 089 / 090 (tables and stubs); 116 / 118 (stock engine); 151 (the sheet);
--- 152 (place, quantity, locks, basis of a pool); H-20.3, H-21.2 (a), H-21.5.
+-- independent approval, HOLD / recount if changed, one use of a discrepancy); 089 / 090 (tables and stubs); 116 / 118 (stock engine); 158 (the sheet);
+-- 159 (place, quantity, locks, basis of a pool); H-20.3, H-21.2 (a), H-21.5.
 --
 -- C-031: a person counts stock accounts of ONE place at ONE moment. In one transaction: the count, a line per account with the quantity as counted
 --   and in the base unit, what the books held (never shown to the caller, not in the result either) with the movement watermark of the account,
@@ -12,7 +12,7 @@
 --     fewer than the books: Dr STOCK_COUNT_DIFFERENCE / Cr the account the pool stands on, at the moving average (the engine values it);
 --     more than the books:  Dr the account the pool stands on / Cr STOCK_COUNT_DIFFERENCE, at the pool's average, half-up at 8 places.
 --
--- What 153 opens, and only that:
+-- What 160 opens, and only that:
 --   * the six tables of 089 / 090 that a count needs lose their CHECK (false): count_session (+ evidence_id, sheet_no), count_observation
 --     (+ base_qty), serial_count_snapshot (rows of kind NON_SERIAL only; serial rows stay refused by CHECK), count_discrepancy (kind QUANTITY only),
 --     count_adjustment and count_adjustment_line.
@@ -22,7 +22,7 @@
 --     api._count_adjustment_plan.
 --
 -- RecordCount request: location_id, snapshot_at, observations[1..1000] of {account_id, observed_qty (0 allowed), uom_id}, evidence_ids (exactly
---   one, a COUNT sheet of 151). serial_ids and evidence_ref of a line and a second evidence id are HELD by name when given.
+--   one, a COUNT sheet of 158). serial_ids and evidence_ref of a line and a second evidence id are HELD by name when given.
 -- ApproveCountAdjustment request: count_id, discrepancy_ids[1..1000], review_id (an APPROVE decision of the approval), reason.
 -- Result of both: result_id (the count / the adjustment), command_receipt_id, audit_seq, replayed. The receipt's projection names the
 --   discrepancies, and for an adjustment its movements, journals and value.
@@ -34,33 +34,33 @@
 --     its accounts after that moment: count again. The same is asked again, under the pool's lock, when the difference is booked.
 --   * ACCOUNT: only a stock account that exists at that place; goods without one are received or opened first, never counted into being.
 --   * SHEET: a COUNT sheet of the site of the place; one sheet, one count; its number once per site (a count is never taken back).
---   * SECOND PERSON: the approval (056 route, MONETARY) names exactly this count, these discrepancies, their quantities and the reason. Its amount
+--   * SECOND PERSON: always, also where the tenant never adopted an approval setting (then the default route of 132 serves). The approval (056 route, MONETARY) names exactly this count, these discrepancies, their quantities and the reason. Its amount
 --     is a ceiling for the sum of all differences without sign, so that a gain never hides a loss. Neither the person who books the difference nor
 --     anybody who approved it may be the person who counted.
 --   * DAY: a difference is dated snapshot_at. If that day's period is closed, or the pool already moved in a later period, the engines hold it:
 --     count again.
 --   * More goods than the books where the pool holds nothing have no average: HELD (K-141).
 --   * CORRECTION: C-210 does not reverse a count difference (its source is not in api._reversible_stock_sources); a new count corrects it.
--- Lock order: request key, sheet number and then the moment (C-031) or the count (C-209), account roles (shared), item profiles (shared), pools, each sorted (as 125 and 152).
+-- Lock order: request key, sheet number and then the moment (C-031) or the count (C-209), account roles (shared), item profiles (shared), pools, each sorted (as 137 and 142).
 -- Not here: serials and lots (E7 and later), a count of goods owned by somebody else, a limit without a second person (K-152 (4)), and the list of
 --   accounts to count for a screen (a read of the connect lane; it must not show the quantity of the books).
 -- K-3: replaces api.record_count and api.approve_count_adjustment (089), each checked by hash first.
--- Renumbering: the file name and the '153' in the last section. Tests: tests/b04-eng-count-postgres.mjs (receipt key b04_ec_postgres).
+-- Renumbering: the file name and the '160' in the last section. Tests: tests/b04-eng-count-postgres.mjs (receipt key b04_ek_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._stock_sheet_place(uuid,uuid,text,uuid,timestamptz,timestamptz)') IS NULL OR to_regprocedure('api._stock_pool_basis(uuid,uuid,uuid,uuid,uuid)') IS NULL
        OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '153 requires 124 and 152' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '160 requires 124 and 159' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._stock_account_state(uuid,uuid)') IS NOT NULL
        OR (SELECT count(*) FROM pg_constraint WHERE conname IN ('count_session_unadmitted','count_observation_unadmitted','serial_count_snapshot_unadmitted','count_discrepancy_unadmitted',
                                                                'count_adjustment_unadmitted','count_adjustment_line_unadmitted')) <> 6
        OR (SELECT count(*) FROM iam.grantable_action g WHERE g.state='HELD' AND (g.action_key, g.handler, g.handler_migration) IN (('RecordCount','record_count','071'),('ApproveCountAdjustment','approve_count_adjustment','071'))) <> 2 THEN
-        RAISE EXCEPTION '153 expects RecordCount and ApproveCountAdjustment HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '160 expects RecordCount and ApproveCountAdjustment HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.record_count(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '6b1fb576c3eafd9da8914864c19c480410d16fe0ad6ac8a571e1e52555d905ca'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.approve_count_adjustment(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM 'a11d90ddca7edf90e3db5b489fceb38835cdd1943d01b01bcb257724ea2154aa' THEN
-        RAISE EXCEPTION '153 base differs from the reviewed body of api.record_count or api.approve_count_adjustment' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '160 base differs from the reviewed body of api.record_count or api.approve_count_adjustment' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -86,8 +86,7 @@ ALTER TABLE inv.count_adjustment_line DROP CONSTRAINT count_adjustment_line_unad
 ALTER TABLE inv.count_adjustment_line ADD CONSTRAINT count_adjustment_line_r1 CHECK (movement_id IS NOT NULL AND journal_id IS NOT NULL AND signed_base_delta <> 0);
 DO $$ DECLARE t text; BEGIN
     FOREACH t IN ARRAY ARRAY['count_session','count_observation','serial_count_snapshot','count_discrepancy','count_adjustment','count_adjustment_line'] LOOP
-        EXECUTE format('CREATE TRIGGER guard_b04_producer BEFORE INSERT ON inv.%I FOR EACH ROW EXECUTE FUNCTION inv.guard_stock_document_insert(%L)', t,
-            CASE WHEN t IN ('count_session','count_observation','count_adjustment') THEN 'S5' ELSE 'S6' END);
+        EXECUTE format('CREATE TRIGGER guard_b04_producer BEFORE INSERT ON inv.%I FOR EACH ROW EXECUTE FUNCTION inv.guard_stock_document_insert(%L)', t, CASE WHEN t IN ('count_session','count_observation','count_adjustment') THEN 'S5' ELSE 'S6' END);
         EXECUTE format('GRANT INSERT ON inv.%I TO c10_definer', t);
         EXECUTE format('DROP POLICY c10_definer_select ON inv.%I', t);
         EXECUTE format('CREATE POLICY c10_definer_select ON inv.%I FOR SELECT TO c10_definer USING (tenant_id = aud.rls_tenant() AND sas.live_synthetic_marker() IS NOT NULL)', t);
@@ -413,8 +412,8 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordCount', 'record_count', '071', '153');
-SELECT iam._promote_grantable_action('ApproveCountAdjustment', 'approve_count_adjustment', '071', '153');
+SELECT iam._promote_grantable_action('RecordCount', 'record_count', '071', '160');
+SELECT iam._promote_grantable_action('ApproveCountAdjustment', 'approve_count_adjustment', '071', '160');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordCount','MANDATORY','{record_count}','153','B04 E6 C-031 RecordCount r1 (K-152): synthetic-only blind count with the movement watermark of every account; no stock moves'),
-    ('ApproveCountAdjustment','MANDATORY','{approve_count_adjustment}','153','B04 E6 C-209 ApproveCountAdjustment r1 (K-152): synthetic-only count difference with other people''s approval, stock and journal in one transaction');
+    ('RecordCount','MANDATORY','{record_count}','160','B04 E6 C-031 RecordCount r1 (K-152): synthetic-only blind count with the movement watermark of every account; no stock moves'),
+    ('ApproveCountAdjustment','MANDATORY','{approve_count_adjustment}','160','B04 E6 C-209 ApproveCountAdjustment r1 (K-152): synthetic-only count difference with other people''s approval, stock and journal in one transaction');

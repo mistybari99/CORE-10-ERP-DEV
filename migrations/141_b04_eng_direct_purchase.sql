@@ -1,17 +1,17 @@
--- 149 (137 of C10-ENGINE; PROVISIONAL file number; the Integrator sets the final one when a train is composed; card K-138, lane L1, C10-ENGINE): RecordDirectPurchase r1,
+-- 141 (PROVISIONAL file number; the Integrator sets the final one when a train is composed; card K-138, lane L1, C10-ENGINE): RecordDirectPurchase r1,
 -- goods bought at the market without an order. Center K-138, ruled 2026-12-25 under H-21.28 (H-21.33 (6)): "a receipt with a direct-purchase
 -- document; second person while the setting is empty; built by C10-ENGINE after E4". The command number is for control to assign.
--- Sources: that ruling; H-21.4 (receipt without an order); 134 (the order), 135 (the note), 136 (the receipt); 056 (the MONETARY approval); H-20.3.
+-- Sources: that ruling; H-21.4 (receipt without an order); 135 (the order), 136 (the note), 137 (the receipt); 056 (the MONETARY approval); H-20.3.
 --
 -- What it is: somebody went to the market, bought goods and brought them to one site. In ONE transaction the server writes the order that was never
--- given (state RECEIVED at once, marked by its document) and the receipt of exactly those goods. The receipt is C-025 itself (136): the same command, checks,
+-- given (state RECEIVED at once, marked by its document) and the receipt of exactly those goods. The receipt is C-025 itself (137): the same command, checks,
 -- stock movements, cost layers and journals, Dr INVENTORY / Cr GOODS_RECEIVED_NOT_INVOICED. So the bill (C-026), the payment, the reversal (C-210) and
 -- every read find an ordinary order and an ordinary receipt. No bill and no payment is made here: those are commands of their own.
 --
--- What 137 opens, and only that:
+-- What 141 opens, and only that:
 --   * pur.purchase_order.direct_note_id: NULL for an order given before the goods came, else the document of the direct purchase; one document, one order.
---   * a second document under the pair of 135 (GOODS_RECEIPT_NOTE / GOODS_RECEIPT_INTENT, at the SITE): k138.direct-purchase-note.synthetic.r1, exactly the
---     members schema, label, note_no, supplier_id, total. It names the seller and what was paid or is owed in all. The delivery note of 135 is unchanged.
+--   * a second document under the pair of 136 (GOODS_RECEIPT_NOTE / GOODS_RECEIPT_INTENT, at the SITE): k138.direct-purchase-note.synthetic.r1, exactly the
+--     members schema, label, note_no, supplier_id, total. It names the seller and what was paid or is owed in all. The delivery note of 136 is unchanged.
 --   * api.record_direct_purchase, K-1 RecordDirectPurchase MONETARY SUPPORTED at birth (it has no Master command to be HELD under), K-5 MANDATORY.
 --   * C-025 accepts such a document only for the order that was written from it, and reads the policy version of that order's own approval.
 --   * private: api._direct_purchase_request, api._direct_purchase_plan. They write nothing; a screen helper may call them.
@@ -23,29 +23,30 @@
 -- Rules:
 --   * SECOND PERSON: always, the 056 approval by the policy's quorum of independent people for exactly this purchase (seller, document, day, site, goods,
 --     quantities, prices, places), amount = its total. The amount below which none is needed is a setting that ships empty and is not built (K-138).
---   * Every rule of the order (134) and of the receipt (136) holds, asked by their own code: supplier, item, unit, price above zero, exact at 8 places, period, accounts.
+--   * Every rule of the order (135) and of the receipt (137) holds, asked by their own code: supplier, item, unit, price above zero, exact at 8 places, period, accounts.
 --   * The total of the lines is the total of the document. Everything bought is ACCEPTED: what was not taken was not bought.
 --   * bought_at is never in the future. The seller's number (note_no) is refused a second time for the same seller and entity while that purchase stands;
 --     a slip without a number gets one from the person who writes it.
---   * AUTHORITY: RecordDirectPurchase at the tenant root, where a MONETARY action and its approval live, and RecordReceiptEvidence at the site (136).
---   * SUPPLIER: a party with the role 'supplier'. A general market seller per business is an ordinary party; 137 makes none.
+--   * The order takes the goods of its own slip and no others, also after a reversal: a corrected or a further purchase is a new one with its own approval.
+--   * AUTHORITY: RecordDirectPurchase at the tenant root, where a MONETARY action and its approval live, and RecordReceiptEvidence at the site (137).
+--   * SUPPLIER: a party with the role 'supplier'. A general market seller per business is an ordinary party; 141 makes none.
 -- Order of checks: READ COMMITTED, bound subject, shape (23514), live marker (55000), tenant ACTIVE, authority at the root, resource admission, replay
 --   (another actor or payload 23505), plan, approval, writes, then C-025 with all its own checks. When any part is refused nothing is written and the
---   approval is not used up. Lock order: request key, the entity's order numbers (as 134), then the locks of 136.
+--   approval is not used up. Lock order: request key, the entity's order numbers (as 135), then the locks of 137.
 -- Known limit: an account role or a period that is missing is found by C-025, so only after the approval. The approval stays valid for a second try.
--- K-3: replaces ops.goods_receipt_note_violation (135), api._goods_receipt_plan and api.record_receipt_evidence (136), each checked by hash first.
--- Renumbering: the file name and the '149' in the last section. Tests: tests/b04-eng-direct-postgres.mjs (receipt key b04_ed_postgres).
+-- K-3: replaces ops.goods_receipt_note_violation (136), api._goods_receipt_plan and api.record_receipt_evidence (137), each checked by hash first.
+-- Renumbering: the file name and the '141' in the last section. Tests: tests/b04-eng-direct-postgres.mjs (receipt key b04_ed_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._purchase_order_plan(uuid,jsonb)') IS NULL OR to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NULL
        OR to_regprocedure('api._approved_request(uuid,uuid,text,uuid,text,text,text)') IS NULL THEN
-        RAISE EXCEPTION '137 requires 134, 135 and 136' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '141 requires 135, 136 and 137' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api.record_direct_purchase(text,uuid,jsonb,text)') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='RecordDirectPurchase') THEN
-        RAISE EXCEPTION '137 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '141 expects none of its objects before it' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES ('ops.goods_receipt_note_violation(bytea)','0f985cc8712bf7dcf57bce65dae5d56c1f71652a2c608255f94f7fd0a8b5f7e9'),('api._goods_receipt_plan(uuid,jsonb,timestamptz)','35e44880ede079ded1a7b3650aa532472698f5141df6915d34b7a4bb368ff47c'),
                                    ('api.record_receipt_evidence(text,uuid,jsonb,text)','da73b85d0c34d1b06393bfe849e8e53ab86deea2531292eb61b6eff5a62b3676')) v(sig, want)
                 WHERE (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = v.sig::regprocedure) IS DISTINCT FROM v.want) THEN
-        RAISE EXCEPTION '137 base differs from the reviewed bodies of 135 and 136' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '141 base differs from the reviewed bodies of 136 and 137' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: which document a direct purchase was written from
@@ -53,7 +54,7 @@ ALTER TABLE pur.purchase_order ADD COLUMN direct_note_id uuid;
 ALTER TABLE pur.purchase_order ADD CONSTRAINT purchase_order_direct_note FOREIGN KEY (tenant_id, direct_note_id) REFERENCES ops.evidence_artifact(tenant_id, id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX purchase_order_one_direct_note ON pur.purchase_order (tenant_id, direct_note_id) WHERE direct_note_id IS NOT NULL;
 
--- ---------------------------------------------------------------- 2. the document: the 135 check with a second schema
+-- ---------------------------------------------------------------- 2. the document: the 136 check with a second schema
 CREATE OR REPLACE FUNCTION ops.goods_receipt_note_violation(p_body bytea) RETURNS text
 LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
 DECLARE t text; j json; d jsonb; direct boolean;
@@ -62,7 +63,7 @@ BEGIN
     BEGIN t := convert_from(p_body, 'UTF8'); j := t::json; d := t::jsonb; EXCEPTION WHEN OTHERS THEN RETURN 'not_json'; END;
     IF jsonb_typeof(d) IS DISTINCT FROM 'object' THEN RETURN 'not_object'; END IF;
     IF EXISTS (SELECT FROM json_object_keys(j) x GROUP BY x HAVING count(*) > 1) THEN RETURN 'duplicate_member'; END IF;
-    direct := coalesce(d->'schema' = to_jsonb('k138.direct-purchase-note.synthetic.r1'::text), false);   -- 137: goods bought without an order
+    direct := coalesce(d->'schema' = to_jsonb('k138.direct-purchase-note.synthetic.r1'::text), false);   -- 141: goods bought without an order
     IF (SELECT array_agg(x ORDER BY x) FROM jsonb_object_keys(d) x) IS DISTINCT FROM
        (CASE WHEN direct THEN ARRAY['label','note_no','schema','supplier_id','total'] ELSE ARRAY['label','note_no','po_id','schema'] END) THEN RETURN 'members'; END IF;
     IF NOT direct AND d->'schema' IS DISTINCT FROM to_jsonb('c25.goods-receipt-note.synthetic.r1'::text) THEN RETURN 'schema'; END IF;
@@ -95,10 +96,12 @@ BEGIN
       JOIN ops.evidence_artifact a ON a.tenant_id = p.tenant_id AND a.id = p.artifact_id
      WHERE p.tenant_id = p_tenant AND p.artifact_id = eid AND p.kind = 'GOODS_RECEIPT_NOTE';
     IF NOT FOUND THEN RAISE EXCEPTION 'receipt_note_unknown' USING ERRCODE='23503'; END IF;
-    -- 137: the document of a direct purchase names no order; it belongs to the one order that was written from it
+    -- 141: the document of a direct purchase names no order; it belongs to the one order that was written from it
     IF coalesce((note->>'po_id')::uuid, (SELECT d.id FROM pur.purchase_order d WHERE d.tenant_id = p_tenant AND d.direct_note_id = eid)) IS DISTINCT FROM pid THEN RAISE EXCEPTION 'receipt_note_names_another_order' USING ERRCODE='23514'; END IF;
-    SELECT p.supplier_id, p.entity_id, p.currency, p.order_code INTO o FROM pur.purchase_order p WHERE p.tenant_id = p_tenant AND p.id = pid;
+    SELECT p.supplier_id, p.entity_id, p.currency, p.order_code, p.direct_note_id INTO o FROM pur.purchase_order p WHERE p.tenant_id = p_tenant AND p.id = pid;
     IF NOT FOUND THEN RAISE EXCEPTION 'receipt_po_unknown' USING ERRCODE='23503'; END IF;
+    -- 141: such an order stands for one purchase that a second person approved; after a reversal the corrected purchase is a new one, and nothing more comes in here
+    IF o.direct_note_id <> eid THEN RAISE EXCEPTION 'receipt_order_of_a_direct_purchase' USING ERRCODE='23514'; END IF;
     IF EXISTS (SELECT FROM pur.receipt_evidence re WHERE re.tenant_id = p_tenant AND re.evidence_ref = eid) THEN
         RAISE EXCEPTION 'receipt_note_already_used' USING ERRCODE='23505'; END IF;
     IF EXISTS (WITH same AS MATERIALIZED (
@@ -337,7 +340,7 @@ BEGIN
      WHERE be.tenant_id = p_tenant AND be.business_id = si.business_id AND be.association_period @> act;
     IF ent IS NULL THEN RAISE EXCEPTION 'direct_purchase_site_without_entity' USING ERRCODE='23514'; END IF;
     SELECT trim_scale(sum((x->>'qty')::numeric * (x->>'unit_price')::numeric))::text INTO total FROM jsonb_array_elements(q->'lines') x;
-    -- the order as 134 would write it: supplier, items, units, prices, exactness. Its limit is its own total; its digest belongs to AuthorizePurchase and is not used
+    -- the order as 135 would write it: supplier, items, units, prices, exactness. Its limit is its own total; its digest belongs to AuthorizePurchase and is not used
     IF length(split_part(total, '.', 1)) > 18 THEN RAISE EXCEPTION 'purchase_limit_not_enforceable' USING ERRCODE='23514'; END IF;
     op := api._purchase_order_plan(p_tenant, jsonb_build_object('entity_id', ent, 'supplier_id', sup, 'currency', cur, 'approved_limit', total, 'held', '[]'::jsonb,
               'lines', (SELECT jsonb_agg(x - 'location_id' ORDER BY o) FROM jsonb_array_elements(q->'lines') WITH ORDINALITY t(x, o))));
@@ -398,7 +401,7 @@ BEGIN
     END IF;
     at := clock_timestamp();
     plan := api._direct_purchase_plan(p_tenant, q, at);
-    -- the entity's order numbers, one at a time (as 134); what the plan read about this document and this seller is read again under the lock
+    -- the entity's order numbers, one at a time (as 135); what the plan read about this document and this seller is read again under the lock
     PERFORM pg_advisory_xact_lock(hashtextextended('pur.purchase_order.entity:' || p_tenant::text || ':' || (plan->>'entity_id'), 0));
     at := clock_timestamp();
     plan := api._direct_purchase_plan(p_tenant, q, at);
@@ -445,7 +448,7 @@ GRANT EXECUTE ON FUNCTION api.record_direct_purchase(text, uuid, jsonb, text) TO
 
 -- ---------------------------------------------------------------- 7. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RecordDirectPurchase','MONETARY','record_direct_purchase','149','SUPPORTED',false);
+    ('RecordDirectPurchase','MONETARY','record_direct_purchase','141','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordDirectPurchase','MANDATORY','{record_direct_purchase}','149',
+    ('RecordDirectPurchase','MANDATORY','{record_direct_purchase}','141',
      'K-138 RecordDirectPurchase r1: synthetic-only market purchase without an order, the order and its receipt in one transaction, with the 056 effect approval');

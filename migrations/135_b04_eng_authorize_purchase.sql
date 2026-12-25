@@ -1,4 +1,4 @@
--- 134 (PROVISIONAL file number; the final number is set on issue #113 at the train; card W1 #177, lane L1, C10-ENGINE): C-024
+-- 135 (PROVISIONAL file number; the final number is set on issue #113 at the train; card W1 #177, lane L1, C10-ENGINE): C-024
 -- AuthorizePurchase r1, the purchase order. Center K-149 (2), ruled 2026-12-24 17:20Z under H-21.28.
 -- Sources: K-149 (2) (item lines only, the entity's base currency, the entity a required member, no project basis, no commitment, the line
 -- description is the item's name), BP_Commands / BP_Command_Fields C-024, 091 (tables and the stub), K-130 (the one HELD -> SUPPORTED path),
@@ -7,7 +7,7 @@
 -- What it is: one approved order to one supplier, with its lines. It moves no stock, posts no journal, makes no debt and reserves no budget:
 -- the goods receipt (C-025), the bill (C-026) and the payment do that later, each against this order.
 --
--- What 134 opens, and only that:
+-- What 135 opens, and only that:
 --   * pur.purchase_order and pur.purchase_line lose their CHECK (false). Their only producer is api.authorize_purchase, as c10_definer under
 --     the live synthetic marker; every other insert is refused by the producer guard. They stay append-only (091).
 --   * api.authorize_purchase (091 signature, owner, ACL and search_path unchanged). Contract c24.authorize-purchase.synthetic.r1.
@@ -36,7 +36,7 @@
 --   * approved_limit is the ceiling later bills are held to (C-026), so it is what people approve: at least the total of the lines, and at most
 --     6 decimals and 18 digits (what the approval route can hold).
 -- Approval (056, 041, 035): an approved request for exactly this order: amount = approved_limit, the currency, effect digest = the plan digest,
---   by the quorum of independent people the setting asks for, or without any setting by one (the default route, 131). The one who asked for the approval cannot review it and no reviewer can give the order. The
+--   by the quorum of independent people the setting asks for, or without any setting by one (the default route, 132). The one who asked for the approval cannot review it and no reviewer can give the order. The
 --   request carries no review member, so the newest approved request for this digest and amount that is valid now for this person is taken; when
 --   none is, the newest approved one is judged, and refused, by the route itself (api._approved_request).
 -- Equal orders: the same goods at the same price are ordered every week, and an effect digest is enforced once for ever (035). The digest
@@ -47,23 +47,23 @@
 --   MONETARY action and its approval live), resource admission, replay (another actor or payload 23505), plan, approval, writes.
 -- Decisions taken here for control to confirm (G-15.1): the order code; the supplier role at the root or the entity; tax_class_ref HELD.
 -- Known limit for E4: the order's state must move from ORDERED to PART_RECEIVED and RECEIVED (#406 reads it), and 091 refuses every UPDATE.
---   C-025 brings that change with its own guard; 134 writes only ORDERED.
--- K-3: replaces api.authorize_purchase (created by 091, checked by hash first). Renumbering: the file name and the '134' in the last section.
+--   C-025 brings that change with its own guard; 135 writes only ORDERED.
+-- K-3: replaces api.authorize_purchase (created by 091, checked by hash first). Renumbering: the file name and the '135' in the last section.
 -- Tests: tests/b04-eng-purchase-postgres.mjs (receipt key b04_eq_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._enforce_native_effect(text,uuid,uuid,text,text,text,text,uuid)') IS NULL OR to_regprocedure('iam._promote_grantable_action(text,text,text,text)') IS NULL
        OR to_regclass('mdm.business_item_profile') IS NULL OR to_regprocedure('sas.live_synthetic_marker()') IS NULL OR to_regprocedure('ops._s4_uuid(jsonb)') IS NULL
        OR to_regprocedure('org.current_entity_scope(uuid,uuid)') IS NULL OR to_regprocedure('pol.approval_rule_in_force(uuid,uuid,text,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '134 requires 010, 056, 063, 091, 107, 112, 115 and 131' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '135 requires 010, 056, 063, 091, 107, 112, 115 and 132' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._purchase_order_plan(uuid,jsonb)') IS NOT NULL OR to_regprocedure('api._purchase_order_request(jsonb)') IS NOT NULL
        OR (SELECT count(*) FROM pg_constraint WHERE (conrelid = 'pur.purchase_order'::regclass AND conname = 'purchase_order_unadmitted')
                                                  OR (conrelid = 'pur.purchase_line'::regclass AND conname = 'purchase_line_unadmitted')) <> 2
        OR NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='AuthorizePurchase' AND g.state='HELD' AND g.handler='authorize_purchase' AND g.handler_migration='073') THEN
-        RAISE EXCEPTION '134 expects AuthorizePurchase HELD, its two tables held and none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '135 expects AuthorizePurchase HELD, its two tables held and none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.authorize_purchase(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM 'de3201f1832630f47b85c78859f4fb107a3748c6dbd92d49fce2e8bc0c722ee3' THEN
-        RAISE EXCEPTION '134 base differs from the reviewed 091 body of api.authorize_purchase' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '135 base differs from the reviewed 091 body of api.authorize_purchase' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: the two holds lifted, one producer, the definer under the live marker
@@ -285,7 +285,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('AuthorizePurchase', 'authorize_purchase', '073', '134');
+SELECT iam._promote_grantable_action('AuthorizePurchase', 'authorize_purchase', '073', '135');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('AuthorizePurchase','MANDATORY','{authorize_purchase}','134',
+    ('AuthorizePurchase','MANDATORY','{authorize_purchase}','135',
      'K-149 (2), C-024 AuthorizePurchase r1: synthetic-only purchase order with item lines, with the 056 effect approval; the order every goods receipt (E4) is recorded against');

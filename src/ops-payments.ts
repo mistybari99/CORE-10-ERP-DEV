@@ -16,7 +16,7 @@ export const PAYMENTS_OPS = {
   // UI-B04-S8 (074): every command HELD by its writer; the key is the writer's own hold key
   b04_record_cash_handover:H('RecordCashHandover','CASH_CUSTODY_NOT_ADMITTED'),
   b04_record_cash_tender:H('RecordCashTender','POSTING_NOT_ADMITTED'),
-  // R3 (144 to 146). A new bank account is asked for at the tenant root, approved by others and registered by the person who asked, with the
+  // R3 (147 to 149). A new bank account is asked for at the tenant root, approved by others and registered by the person who asked, with the
   // same fields and the review_id bank_accounts gives.
   bank_accounts:R({entity_id:'uuid?'}),
   request_bank_account:{...C('RegisterBankAccount',{...bank,reason:'text',valid_until:'instant'}),requiresReads:['bank_accounts']},
@@ -27,7 +27,7 @@ export const PAYMENTS_OPS = {
   register_bank_advice:{...C('RegisterBankPaymentEvidence',{...advice,intent_id:'uuid',captured_at:'instant'}),requiresReads:['supplier_payment_desk']},
   request_supplier_payment_approval:{...C('RecordManualBankTender',{...payment,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
   b04_record_manual_bank_tender:{...C('RecordManualBankTender',payment),requiresReads:['supplier_payment_desk']},
-  // C-202 (146): a part of what a payment left with the supplier, used for a later bill of the same shop
+  // C-202 (149): a part of what a payment left with the supplier, used for a later bill of the same shop
   request_advance_use_approval:{...C('AllocateOpenItem',{...use,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
   b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),
   b04_resolve_diversion:H('ResolveDiversion','CASH_CUSTODY_NOT_ADMITTED'),

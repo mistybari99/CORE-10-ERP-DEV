@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 72,
+    "count": 74,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -162,6 +162,25 @@
           "tests/b02-staff-authority-postgres.mjs"
         ],
         "mc04_review": "second action registry? its subject_kind MONETARY/NONMONETARY duplicates pol.action_subject_kind (032, per tenant) for the same action keys"
+      },
+      "iam.workspace_owner": {
+        "migration": "migrations/131_h2136_workspace_owner.sql",
+        "line": 30,
+        "purpose": "Who the Owner of a workspace is: append-only, one row per statement with its reason, database login and time; the newest row counts, without a row it is the first owner named at provisioning. Used by reads only",
+        "master_basis": [
+          "C10-OWNER-MASTER H-21.36 (1) and H-21.37 (1) (ruled 2026-12-25): the Owner is defined by his own identity, not by who created a workspace",
+          "C10-OWNER-MASTER E-123 / H-21.12: the Owner reads everything of his own"
+        ],
+        "package": "B02",
+        "writers": [
+          "iam.record_workspace_owner"
+        ],
+        "sole_writer": "iam.record_workspace_owner",
+        "writer_note": "Executed by the database owner only (a migration or a reviewed operator unit); no application role may run it; HELD without the live synthetic marker",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/app-owner-reads-all-workspaces.test.mjs"
+        ]
       },
       "iam.owner_bootstrap": {
         "migration": "migrations/048_staff_authority.sql",
@@ -1501,27 +1520,8 @@
           "tests/b04-eng-roles-postgres.mjs"
         ]
       },
-      "pur.invoice_match_resolution": {
-        "migration": "migrations/143_b04_pur_resolve_invoice_match.sql",
-        "line": 39,
-        "purpose": "Append-only: the one answer of another person to a supplier bill stored HELD, RELEASE (with the bills it was compared with and the posted bill) or WITHDRAW, with the reason",
-        "master_basis": [
-          "C10-OWNER-MASTER K_Corrections K-154 (5), with K-144 (4) and K-151: a HELD bill is answered by a second person, never by who entered it",
-          "ResolveInvoiceMatch (C-313, not a Master command index), K-1 iam.grantable_action registry row SUPPORTED at birth, synthetic marker required"
-        ],
-        "package": "B04",
-        "writers": [
-          "api.resolve_invoice_match"
-        ],
-        "sole_writer": "api.resolve_invoice_match",
-        "synthetic_or_test_only": false,
-        "tests": [
-          "tests/b04-pur-match-command-postgres.mjs",
-          "tests/app-supplier-payment.test.mjs"
-        ]
-      },
       "pol.default_approval_route": {
-        "migration": "migrations/131_b04_eng_default_approval.sql",
+        "migration": "migrations/132_b04_eng_default_approval.sql",
         "line": 73,
         "purpose": "The default approval route of a tenant: one fixed, append-only row that a stage, a review, an enforcement and a journal name when no approval setting was ever adopted for a money action (one independent reviewer, 24 hours, the legal entity's currency)",
         "master_basis": [
@@ -1539,7 +1539,7 @@
         ]
       },
       "pol.effect_subject": {
-        "migration": "migrations/133_b04_eng_effect_subject.sql",
+        "migration": "migrations/134_b04_eng_effect_subject.sql",
         "line": 30,
         "purpose": "The document of a money approval: one append-only row per approval request with the command's own request as it was asked, so the reviewer and the requester can read what was approved; tied to the request by a guard on action, person, amount, currency and digest",
         "master_basis": [
@@ -1556,8 +1556,47 @@
           "tests/b04-eng-effect-subject-postgres.mjs"
         ]
       },
+      "pur.invoice_match_resolution": {
+        "migration": "migrations/146_b04_pur_resolve_invoice_match.sql",
+        "line": 39,
+        "purpose": "The answer to a supplier's bill that was stored HELD because it did not agree with its order or resembled another bill: one append-only row per bill, by another person than the one who entered it, released into the books or withdrawn, with the reason",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-154 (5) and K-161 (4) (ruled): a held bill is released or withdrawn by the command ResolveInvoiceMatch, C-313, by a person who did not enter it",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.resolve_invoice_match"
+        ],
+        "sole_writer": "api.resolve_invoice_match",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-pur-match-command-postgres.mjs"
+        ]
+      },
+      "pay.cash_shift_event": {
+        "migration": "migrations/150_b04_pay_cash_shift.sql",
+        "line": 74,
+        "purpose": "What happens to a cashier's drawer after it was opened: append-only events HOLD, RELEASE, CLOSE (what was counted beside what was expected) and DIFFERENCE (the approved posting of a shortage or an excess), because the shift itself is written once and never changed",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-146 and K-155 (ruled): the drawer's hold, release, close and counted difference",
+          "BP_Command_Fields C-201 ManageCashShift: opening float and closing count distinct, variance review, no extra cash recognition from the count alone"
+        ],
+        "package": "B04",
+        "writers": [
+          "api._record_cash_shift_action",
+          "api._post_cash_count_difference"
+        ],
+        "sole_writer": null,
+        "writer_note": "Two private writers of one migration: the four actions of a drawer, and the posting of a counted difference, which adds the DIFFERENCE event beside its journal; any other insert is refused by the producer guard",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-pay-cash-shift-postgres.mjs",
+          "tests/b04-pay-cash-command-postgres.mjs"
+        ]
+      },
       "inv.disposition": {
-        "migration": "migrations/152_b04_eng_issue_and_waste.sql",
+        "migration": "migrations/159_b04_eng_issue_and_waste.sql",
         "line": 85,
         "purpose": "Goods thrown away: one append-only row per waste with the item, place, quantity, kind, reason, stock sheet and approval; its stock movement and journal hang on the same occurrence",
         "master_basis": [
