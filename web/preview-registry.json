@@ -1,5 +1,5 @@
 {
- "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"c736b723f2a7afc3038922bff9005748bf1b865b44d2c000e36e90ad4d77e53b","operations":"6fbdded12021fd1adf29a364d60a76a24850d35a1ea98a740f4fb3830a9b5772"},
+ "source": {"layout":"fallback","centerProjection":"2284fe650aef2be76e99fbb38bf06fca6a561a7ca936b4bde1c16239181aa833","coverage":"ae899af0e8fca681a5151ac84f4e8725f150517baa47a994ac2ae48346b05ed9","operations":"6fbdded12021fd1adf29a364d60a76a24850d35a1ea98a740f4fb3830a9b5772"},
  "groups": ["CONTEXT_READBACK","REQUIRED_INPUT","CONDITIONAL_INPUT","OPTIONAL_DETAILS"],
  "commands": {
   "GrantAuthority": {"fields":[["subject_id","uuid",1],["action_key","string",1],["scope_id","uuid",1],["valid_from","date-time",1],["valid_to","date-time",1],["amount_cap","string",3],["competency_id","uuid",3],["parent_grant_id","uuid",3],["effect","choice",1],["delegable","boolean",1],["record_selector_kind","choice",1],["record_ref","uuid",3],["predicate_version_ref","uuid",3],["field_mode","choice",1],["allowed_field_paths","array",3],["denied_field_paths","array",3],["context_rule_ref","uuid",3],["currency","string",3]],"operations":["grant_authority","grant_authority_below_root","delegate_authority"]},

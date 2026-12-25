@@ -3975,7 +3975,9 @@
         "134": "B04-K149-PURCHASE",
         "135": "B04-E4-RECEIPT-NOTE",
         "136": "B04-E4-RECEIPT",
-        "137": "B04-K138-DIRECT-PURCHASE"
+        "137": "B04-K138-DIRECT-PURCHASE",
+        "138": "B04-E5-STOCK-SHEET",
+        "139": "B04-E5-ISSUE-WASTE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4131,6 +4133,11 @@
             "from": "B03-RD082-R1",
             "to": "B04-E4-RECEIPT-NOTE",
             "reason": "Center K-149 (3): an intent for a delivery note at the site where the goods arrive; every other kind is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E4-RECEIPT-NOTE",
+            "to": "B04-E5-STOCK-SHEET",
+            "reason": "Center K-152 (3): an intent for a stock sheet (issue, waste or count) at the site where the stock is; every other kind is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.request_method_definition": [
@@ -4182,6 +4189,11 @@
             "from": "B04-K160-VALUATION-METHOD",
             "to": "B04-E4-RECEIPT-NOTE",
             "reason": "Center K-149 (3): the delivery note joins the opening source and the rule documents; every other pair is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E4-RECEIPT-NOTE",
+            "to": "B04-E5-STOCK-SHEET",
+            "reason": "Center K-152 (3): the stock sheet joins the delivery note, the opening source and the rule documents; every other pair is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.capture_occurrence": {
@@ -4223,6 +4235,11 @@
           "from": "B04-E4-RECEIPT",
           "to": "B04-K138-DIRECT-PURCHASE",
           "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api._reversible_stock_sources": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-E5-ISSUE-WASTE",
+          "reason": "Center K-152 (8): C-210 may reverse an issue and a waste too; the sources before them are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -4482,6 +4499,15 @@
           "api._goods_receipt_plan",
           "api.record_receipt_evidence",
           "ops.goods_receipt_note_violation"
+        ],
+        "B04-E5-STOCK-SHEET": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "B04-E5-ISSUE-WASTE": [
+          "api._reversible_stock_sources",
+          "api.issue_stock",
+          "api.record_disposition"
         ]
       },
       "lane_number_map": {

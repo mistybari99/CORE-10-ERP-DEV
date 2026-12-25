@@ -20343,6 +20343,16 @@
         "required_by": "migrations/137_b04_eng_direct_purchase.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-138, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; a purchase without an order adds one FK (pur.purchase_order.direct_note_id, the document it was written from), so the pin moves 0/1428 -> 0/1429, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-060",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "0cad6e9eb0581b615c77814b47c3b51e94d88bcd0b6ff8e7c50839968f59b735",
+        "sha256_after": "6510991576bb9e57c27af7e68689ed0d77cebfdd704f8d98dfcf09654de92fc6",
+        "required_by": "migrations/139_b04_eng_issue_and_waste.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-152, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; the stock sheet adds one FK (ops.artifact_typed_subject.stock_sheet_intent_id) and inv.disposition adds seven (tenant, occurrence, location, item, unit, sheet, approval request), so the pin moves 0/1429 -> 0/1437, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },
