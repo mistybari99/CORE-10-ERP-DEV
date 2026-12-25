@@ -17,12 +17,15 @@
 --   * The drawer is a person's: one active shift per site and custodian. "Expected" is computed, never typed: opening count + cash tenders in
 --     - cash tenders out - handovers out + handovers in. The close stores what was counted beside what was expected, and that is all: a count
 --     recognizes no cash and posts nothing.
+--   * OPEN keeps what the same person's last close at this site counted beside the new float (K-155 (4)). A difference above the setting puts the shift on
+--     HOLD at once (event 1, by the opener), and another person releases it. The setting ships empty, and then ANY difference does. The setting in force is
+--     stored with every OPEN and CLOSE.
 --   * HOLD freezes a shift: no handover, no tender, no close until RELEASE by a person who is neither the one who held it nor the custodian.
 --   * A CLOSE whose difference is above the setting the caller passes (it ships empty) is stored HELD instead of CLOSED, with the same facts,
 --     and becomes CLOSED by the same kind of RELEASE.
 --   * A shortage or an excess reaches the ledger only through api._post_cash_count_difference, only after CLOSED, once per shift, approved by a
---     person other than the custodian: shortage Dr over/short / Cr cash, excess Dr cash / Cr over/short, at the shift's own business and
---     site, dated at the count.
+--     person who is neither the custodian nor the one who counted (K-155 (5)): shortage Dr over/short / Cr cash, excess Dr cash / Cr over/short, at the
+--     shift's own business and site, dated at the count; when the count's period is closed since, dated at the approval (K-155 (7)).
 --   * A handover moves custody, not money: it is between two drawers, or a drawer and a safe, of one site. Both ends stay in the site's cash
 --     account, so it has no journal. No drawer gives more than it held at that moment and ever after, by the dates of its records.
 -- Decisions beyond the ruling (G-15.1), for control to confirm: a fourth event kind DIFFERENCE keeps who approved the posting and makes it one
@@ -34,9 +37,9 @@
 -- For the caller: p_actor is the person the command authenticated; the engine compares persons but proves no authority. The cash and
 --   over/short accounts come from the caller (CASH_OVER_SHORT: fin.account_role_assignment, K-149 (1), lane L1; no role names the cash
 --   account yet). Each writer answers for its own effects on an occurrence; one occurrence per action is the command's part.
--- For control, the engine does what the ruling says and no more: the person who counted a drawer may also approve its difference, if it is not
---   the custodian; the receiver of a handover does not confirm it; a safe has no balance of its own; nothing ties a shift's opening float to the
---   previous closing count; a difference counted in a period that is closed since cannot be posted.
+-- As ruled in K-155, on later cards: the receiver of a handover does not confirm it yet; a safe has no balance of its own, so cash that a safe gives is not
+--   checked against what it holds (a safe is any location of the site: org.location.kind is free text). An opening difference is stored and released by a
+--   second person, but posts no journal yet: the ruling names none. The drawer of a cashier whose membership ended can be closed by another person, but not emptied (K-161 (9)).
 -- Still HELD here, on purpose: ManageCashShift, RecordCashHandover, RecordCashTender and ResolveDiversion stay their stubs, K-1 HELD, no K-5
 --   row; the evidence pair CASH_COUNT_SHEET (K-146 (2): until it lands an artifact only has to exist); customer cash (B05).
 
@@ -54,6 +57,8 @@ ALTER TABLE pay.cash_shift DROP CONSTRAINT cash_shift_unadmitted,
     ADD COLUMN occurrence_id uuid NOT NULL,
     ADD COLUMN actor_id uuid NOT NULL,
     ADD COLUMN cash_ledger_account_id uuid NOT NULL,
+    ADD COLUMN previous_count numeric(38,8) CHECK (previous_count >= 0),       -- what this person's last close here counted; NULL for the first shift
+    ADD COLUMN difference_limit numeric(38,8) CHECK (difference_limit >= 0),   -- the setting in force; NULL when it was empty
     ADD COLUMN basis_digest char(64) NOT NULL CONSTRAINT cash_shift_basis_digest_check CHECK (basis_digest COLLATE "C" ~ '^[0-9a-f]{64}$'),
     ADD CONSTRAINT cash_shift_written_at_open CHECK (state = 'OPEN' AND closed_at IS NULL),
     ADD CONSTRAINT cash_shift_occurrence_once UNIQUE (tenant_id, occurrence_id),
@@ -78,6 +83,7 @@ CREATE TABLE pay.cash_shift_event (
     actual_at timestamptz NOT NULL CHECK (isfinite(actual_at)),
     counted_amount numeric(38,8) CHECK (counted_amount >= 0),
     expected_amount numeric(38,8) CHECK (expected_amount >= 0),
+    difference_limit numeric(38,8) CHECK (difference_limit >= 0),              -- CLOSE: the setting in force; NULL when it was empty
     currency char(3) NOT NULL CHECK (currency COLLATE "C" ~ '^[A-Z]{3}$'),
     evidence_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
@@ -86,7 +92,8 @@ CREATE TABLE pay.cash_shift_event (
     CONSTRAINT cash_shift_event_kind_state CHECK ((kind, state) IN (('HOLD','HELD'),('RELEASE','OPEN'),('RELEASE','CLOSED'),('CLOSE','CLOSED'),('CLOSE','HELD'),('DIFFERENCE','CLOSED'))),
     CONSTRAINT cash_shift_event_count CHECK (CASE kind WHEN 'CLOSE' THEN num_nonnulls(counted_amount, expected_amount) = 2
                                                        WHEN 'HOLD' THEN num_nonnulls(counted_amount, expected_amount) IN (0, 2)
-                                                       ELSE num_nonnulls(counted_amount, expected_amount) = 0 END),
+                                                       ELSE num_nonnulls(counted_amount, expected_amount) = 0 END
+                                                  AND (kind = 'CLOSE' OR difference_limit IS NULL)),
     UNIQUE (tenant_id, id),
     CONSTRAINT cash_shift_event_in_order UNIQUE (tenant_id, shift_id, event_no),
     CONSTRAINT cash_shift_event_occurrence_once UNIQUE (tenant_id, occurrence_id),
@@ -226,6 +233,7 @@ CREATE FUNCTION api._cash_shift_position(p_tenant uuid, p_shift uuid) RETURNS js
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT jsonb_build_object('cash_shift_id', s.id, 'site_id', s.site_id, 'business_id', x.business_id, 'entity_id', a.entity_id, 'custodian_id', s.custodian_id, 'opened_by', s.actor_id,
                'opened_at', api._w4_instant(s.opened_at), 'currency', s.currency, 'cash_ledger_account_id', s.cash_ledger_account_id,
+               'previous_count', trim_scale(s.previous_count)::text, 'opening_difference', trim_scale(s.opening_amount - s.previous_count)::text,
                'opening', trim_scale(s.opening_amount)::text, 'tenders_in', trim_scale(t.inn)::text, 'tenders_out', trim_scale(t.out)::text,
                'handovers_in', trim_scale(h.inn)::text, 'handovers_out', trim_scale(h.out)::text,
                'expected', trim_scale(s.opening_amount + t.inn - t.out + h.inn - h.out)::text,
@@ -261,6 +269,34 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
       FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = p_shift
 $$;
 
+-- a handover against its drawers, whoever writes it: the second line behind the writer, as for an allocation (119) and a cash payment
+CREATE FUNCTION pay.check_w4_custody() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE k text; e record; pos jsonb; spots uuid[] := ARRAY[]::uuid[]; place uuid;
+BEGIN
+    FOR k IN SELECT s.custodian_id::text FROM pay.cash_shift s WHERE s.tenant_id = NEW.tenant_id AND s.id IN (NEW.cash_shift_id, NEW.to_cash_shift_id) ORDER BY s.custodian_id::text COLLATE "C" LOOP
+        PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||NEW.tenant_id::text||':'||k, 0));
+    END LOOP;
+    FOR e IN SELECT * FROM (VALUES (true, NEW.from_custodian_ref_kind, NEW.from_custodian_ref, NEW.cash_shift_id), (false, NEW.to_custodian_ref_kind, NEW.to_custodian_ref, NEW.to_cash_shift_id)) v(gives, kind, ref, shift) LOOP
+        place := NULL;
+        IF e.shift IS NOT NULL THEN
+            pos := api._cash_shift_position(NEW.tenant_id, e.shift);
+            IF pos IS NULL THEN RETURN NEW; END IF;                                  -- the foreign key refuses it
+            IF e.kind = 'iam.principal' AND (pos->>'custodian_id')::uuid = e.ref AND pos->>'state' = 'OPEN' AND pos->>'currency' = NEW.currency
+               AND NEW.actual_at >= (pos->>'frozen_until')::timestamptz AND NEW.actual_at <= clock_timestamp()
+               AND NOT (e.gives AND NEW.amount > api._cash_shift_lowest(NEW.tenant_id, e.shift, NEW.actual_at)) THEN place := (pos->>'site_id')::uuid; END IF;
+        ELSIF e.kind = 'org.location' THEN
+            SELECT l.site_id INTO place FROM org.location l WHERE l.tenant_id = NEW.tenant_id AND l.id = e.ref;
+        END IF;
+        IF place IS NULL THEN RAISE EXCEPTION 'cash_custody_drawer_mismatch' USING ERRCODE='23514'; END IF;
+        spots := spots || place;
+    END LOOP;
+    IF spots[1] <> spots[2] THEN RAISE EXCEPTION 'cash_custody_drawer_mismatch' USING ERRCODE='23514'; END IF;
+    RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION pay.check_w4_custody() FROM PUBLIC;
+CREATE TRIGGER handover_fits_its_drawers BEFORE INSERT ON pay.cash_custody FOR EACH ROW EXECUTE FUNCTION pay.check_w4_custody();
+
 -- the start of every writer and of the read: READ COMMITTED, a live marker, an ACTIVE tenant; it sets the tenant context
 -- Refusals: C1E03 (not READ COMMITTED), 55000 HELD: CASH_NOT_ADMITTED (no live marker), 55000 HELD: tenant unknown or not ACTIVE. Every writer
 --   gives them after the refusals of its arguments and before it looks for a stored result.
@@ -285,10 +321,11 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 $$;
 
 -- ---------------------------------------------------------------- 3. OPEN, CLOSE, HOLD and RELEASE
--- p_basis: OPEN {cash_ledger_account_id}; CLOSE {} or {difference_limit} (the setting's value in force; absent = the setting is empty);
+-- p_basis: OPEN {cash_ledger_account_id[, difference_limit]}; CLOSE {} or {difference_limit} (the setting's value in force; absent = the setting is empty:
+--   an OPEN is then held for any difference, a CLOSE for none, because its difference is posted only after an approval);
 --   HOLD {}; RELEASE {} or {cash_shift_id}: a HELD close is accepted only by naming its shift, so nobody accepts a difference by mistake.
 --   The limit is a setting, not the caller's words: a retry after the setting changed still gets the stored answer.
--- Result: {cash_shift_id, event_id (null for OPEN), action, state, opening, counted, expected, difference, payload_hash, replayed}.
+-- Result: {cash_shift_id, event_id (OPEN: null, or the hold it began with), action, state, opening, counted, expected, difference, payload_hash, replayed}.
 -- Refusals, in this order: 23514 cash_shift_post_invalid (arguments, basis), 23514 cash_shift_request_invalid; under the occurrence lock the
 --   stored result, or 23505 cash_shift_effect_conflict; 23514 cash_shift_in_future, 23503 cash_shift_actor_unknown,
 --   23503 cash_shift_evidence_unknown;
@@ -301,14 +338,14 @@ CREATE FUNCTION api._record_cash_shift_action(p_tenant uuid, p_occurrence uuid, 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.w4_cash_writer', true);
         q jsonb; b jsonb := p_basis; act text; digest text; old record; pos jsonb; sid uuid; eid uuid; at timestamptz; acted_at timestamptz; st record; ent uuid; base text;
-        exp numeric; cnt numeric; new_state text; ids uuid[]; led uuid; prev timestamptz;
+        exp numeric; cnt numeric; new_state text; ids uuid[]; led uuid; prev record;
 BEGIN
     IF p_tenant IS NULL OR p_occurrence IS NULL OR p_actor IS NULL OR b IS NULL OR jsonb_typeof(b) <> 'object' THEN
         RAISE EXCEPTION 'cash_shift_post_invalid' USING ERRCODE='23514'; END IF;
     q := api._cash_shift_request(p_request); act := q->>'action';                     -- 23514 cash_shift_request_invalid
-    IF EXISTS (SELECT FROM jsonb_object_keys(b) k WHERE k <> CASE act WHEN 'OPEN' THEN 'cash_ledger_account_id' WHEN 'CLOSE' THEN 'difference_limit' WHEN 'RELEASE' THEN 'cash_shift_id' ELSE '' END)
+    IF EXISTS (SELECT FROM jsonb_object_keys(b) k WHERE (k, act) <> ('difference_limit', 'OPEN') AND k <> CASE act WHEN 'OPEN' THEN 'cash_ledger_account_id' WHEN 'CLOSE' THEN 'difference_limit' WHEN 'RELEASE' THEN 'cash_shift_id' ELSE '' END)
        OR (act = 'OPEN' AND api._w3_field_fault(b, 'cash_ledger_account_id', 'uuid') IS NOT NULL)
-       OR (act = 'CLOSE' AND b ? 'difference_limit' AND api._w4_field_fault(b, 'difference_limit', 'count') IS NOT NULL)
+       OR (act IN ('OPEN','CLOSE') AND b ? 'difference_limit' AND api._w4_field_fault(b, 'difference_limit', 'count') IS NOT NULL)
        OR (act = 'RELEASE' AND b ? 'cash_shift_id' AND api._w3_field_fault(b, 'cash_shift_id', 'uuid') IS NOT NULL) THEN
         RAISE EXCEPTION 'cash_shift_post_invalid' USING ERRCODE='23514', DETAIL='basis'; END IF;
     digest := api._payload_hash(jsonb_build_object('request', q, 'actor_id', p_actor, 'basis',
@@ -318,8 +355,8 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.payment_post:'||p_tenant::text||':'||p_occurrence::text, 0));
 
     -- ---------------------------------------------------------- idempotent replay on the occurrence, before any other read
-    SELECT s.id AS shift_id, NULL::uuid AS event_id, 'OPEN' AS state, s.basis_digest, s.opening_amount, s.opening_amount AS counted_amount, NULL::numeric AS expected_amount INTO old
-      FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.occurrence_id = p_occurrence;
+    SELECT s.id AS shift_id, e.id AS event_id, coalesce(e.state, 'OPEN') AS state, s.basis_digest, s.opening_amount, s.opening_amount AS counted_amount, s.previous_count AS expected_amount INTO old
+      FROM pay.cash_shift s LEFT JOIN pay.cash_shift_event e ON e.tenant_id = s.tenant_id AND e.shift_id = s.id AND e.occurrence_id = s.occurrence_id WHERE s.tenant_id = p_tenant AND s.occurrence_id = p_occurrence;
     IF NOT FOUND THEN
         SELECT e.shift_id, e.id AS event_id, e.state, e.basis_digest, s.opening_amount, e.counted_amount, e.expected_amount INTO old
           FROM pay.cash_shift_event e JOIN pay.cash_shift s ON s.tenant_id = e.tenant_id AND s.id = e.shift_id WHERE e.tenant_id = p_tenant AND e.occurrence_id = p_occurrence;
@@ -351,9 +388,9 @@ BEGIN
         IF EXISTS (SELECT FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.site_id = st.id AND s.custodian_id = (q->>'custodian_id')::uuid
                       AND NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE')) THEN
             RAISE EXCEPTION 'cash_shift_already_active' USING ERRCODE='23505'; END IF;
-        SELECT max(e.actual_at) INTO prev FROM pay.cash_shift s JOIN pay.cash_shift_event e ON e.tenant_id = s.tenant_id AND e.shift_id = s.id AND e.kind = 'CLOSE'
-         WHERE s.tenant_id = p_tenant AND s.site_id = st.id AND s.custodian_id = (q->>'custodian_id')::uuid;
-        IF acted_at <= prev THEN RAISE EXCEPTION 'cash_shift_before_last_event' USING ERRCODE='23514'; END IF;
+        SELECT e.actual_at, e.counted_amount INTO prev FROM pay.cash_shift s JOIN pay.cash_shift_event e ON e.tenant_id = s.tenant_id AND e.shift_id = s.id AND e.kind = 'CLOSE'
+         WHERE s.tenant_id = p_tenant AND s.site_id = st.id AND s.custodian_id = (q->>'custodian_id')::uuid ORDER BY e.actual_at DESC LIMIT 1;
+        IF acted_at <= prev.actual_at THEN RAISE EXCEPTION 'cash_shift_before_last_event' USING ERRCODE='23514'; END IF;
         led := (b->>'cash_ledger_account_id')::uuid;
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.site_cash:'||p_tenant::text||':'||st.id::text, 0));
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||led::text, 0));
@@ -364,10 +401,16 @@ BEGIN
             RAISE EXCEPTION 'cash_shift_account_invalid' USING ERRCODE='23514'; END IF;
         IF EXISTS (SELECT FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.site_id = st.id AND s.cash_ledger_account_id <> led) THEN
             RAISE EXCEPTION 'cash_shift_site_ledger_mismatch' USING ERRCODE='23514'; END IF;
-        sid := gen_random_uuid(); at := clock_timestamp(); new_state := 'OPEN';
+        sid := gen_random_uuid(); at := clock_timestamp(); exp := prev.counted_amount;
+        new_state := CASE WHEN abs(cnt - exp) > coalesce((b->>'difference_limit')::numeric, 0) THEN 'HELD' ELSE 'OPEN' END;
         PERFORM set_config('c10.w4_cash_writer', '1', true);
-        INSERT INTO pay.cash_shift (id,tenant_id,version,created_at,updated_at,site_id,custodian_id,opened_at,closed_at,opening_amount,currency,state,evidence_id,occurrence_id,actor_id,cash_ledger_account_id,basis_digest)
-          VALUES (sid,p_tenant,1,at,at,st.id,(q->>'custodian_id')::uuid,acted_at,NULL,cnt,q->>'currency','OPEN',(q->>'evidence_id')::uuid,p_occurrence,p_actor,led,digest);
+        INSERT INTO pay.cash_shift (id,tenant_id,version,created_at,updated_at,site_id,custodian_id,opened_at,closed_at,opening_amount,currency,state,evidence_id,occurrence_id,actor_id,cash_ledger_account_id,basis_digest,previous_count,difference_limit)
+          VALUES (sid,p_tenant,1,at,at,st.id,(q->>'custodian_id')::uuid,acted_at,NULL,cnt,q->>'currency','OPEN',(q->>'evidence_id')::uuid,p_occurrence,p_actor,led,digest,exp,(b->>'difference_limit')::numeric);
+        IF new_state = 'HELD' THEN
+            eid := gen_random_uuid();
+            INSERT INTO pay.cash_shift_event (id,tenant_id,version,created_at,updated_at,shift_id,event_no,kind,state,actual_at,counted_amount,expected_amount,currency,evidence_id,occurrence_id,actor_id,basis_digest)
+              VALUES (eid,p_tenant,1,at,at,sid,1,'HOLD','HELD',acted_at,cnt,exp,q->>'currency',(q->>'evidence_id')::uuid,p_occurrence,p_actor,digest);
+        END IF;
         pos := jsonb_build_object('opening', trim_scale(cnt)::text);
     ELSE
         -- CLOSE and HOLD speak of the shift that is still running; RELEASE of one that is HELD
@@ -389,8 +432,8 @@ BEGIN
                               ELSE CASE WHEN abs(cnt - exp) > (b->>'difference_limit')::numeric THEN 'HELD' ELSE 'CLOSED' END END;
         eid := gen_random_uuid(); at := clock_timestamp();
         PERFORM set_config('c10.w4_cash_writer', '1', true);
-        INSERT INTO pay.cash_shift_event (id,tenant_id,version,created_at,updated_at,shift_id,event_no,kind,state,actual_at,counted_amount,expected_amount,currency,evidence_id,occurrence_id,actor_id,basis_digest)
-          VALUES (eid,p_tenant,1,at,at,sid,(pos->>'event_no')::int + 1,act,new_state,acted_at,cnt,exp,q->>'currency',(q->>'evidence_id')::uuid,p_occurrence,p_actor,digest);
+        INSERT INTO pay.cash_shift_event (id,tenant_id,version,created_at,updated_at,shift_id,event_no,kind,state,actual_at,counted_amount,expected_amount,currency,evidence_id,occurrence_id,actor_id,basis_digest,difference_limit)
+          VALUES (eid,p_tenant,1,at,at,sid,(pos->>'event_no')::int + 1,act,new_state,acted_at,cnt,exp,q->>'currency',(q->>'evidence_id')::uuid,p_occurrence,p_actor,digest,(b->>'difference_limit')::numeric);
     END IF;
     PERFORM set_config('c10.w4_cash_writer', coalesce(flag0, ''), true);
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
@@ -472,16 +515,17 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 5. the counted shortage or excess, posted after approval
--- p_actor: the person who approved it. p_request: {cash_shift_id, evidence_id}. p_basis: {over_short_account_id} (role CASH_OVER_SHORT).
--- Result: {cash_shift_id, event_id, journal_id, difference, payload_hash, replayed}. The journal is dated at the count.
+-- p_actor: the person who approved it: neither the custodian nor the one who counted. p_request: {cash_shift_id, evidence_id}. p_basis: {over_short_account_id} (role CASH_OVER_SHORT).
+-- Result: {cash_shift_id, event_id, journal_id, difference, counted_at, posted_at, payload_hash, replayed}. The journal is
+--   dated at the count, or at the approval when the count's period is closed since; the CLOSE event keeps the date of the count.
 -- Refusals, in this order: 23514 cash_difference_post_invalid; the stored result, or 23505 cash_shift_effect_conflict; 23503
 --   cash_shift_none, 23514 cash_shift_state (not CLOSED: still running, on hold, or a HELD close), 23505 cash_difference_already_posted, 23514
---   cash_difference_zero, 23503 cash_shift_actor_unknown, 23514 cash_shift_same_person (the custodian), 23503 cash_shift_evidence_unknown,
+--   cash_difference_zero, 23503 cash_shift_actor_unknown, 23514 cash_shift_same_person (the custodian, the counter), 23503 cash_shift_evidence_unknown,
 --   23514 cash_difference_account_invalid; then the 113 engine's own (a closed period among them).
 CREATE FUNCTION api._post_cash_count_difference(p_tenant uuid, p_occurrence uuid, p_actor uuid, p_policy_version uuid, p_request jsonb, p_basis jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.w4_cash_writer', true);
-        q jsonb; digest text; old record; pos jsonb; who uuid; diff numeric; acct uuid; jid uuid; eid uuid := gen_random_uuid(); at timestamptz; slot constant text := 'pay.cash_count_difference';
+        q jsonb; digest text; old record; pos jsonb; who uuid; diff numeric; acct uuid; jid uuid; eid uuid := gen_random_uuid(); at timestamptz; dated timestamptz; slot constant text := 'pay.cash_count_difference';
 BEGIN
     IF p_tenant IS NULL OR p_occurrence IS NULL OR p_actor IS NULL OR p_policy_version IS NULL OR p_request IS NULL OR p_basis IS NULL OR jsonb_typeof(p_request) <> 'object' OR jsonb_typeof(p_basis) <> 'object'
        OR EXISTS (SELECT FROM jsonb_object_keys(p_request) k WHERE k NOT IN ('cash_shift_id','evidence_id')) OR EXISTS (SELECT FROM jsonb_object_keys(p_basis) k WHERE k <> 'over_short_account_id')
@@ -495,10 +539,11 @@ BEGIN
     SELECT e.id, e.shift_id, e.basis_digest INTO old FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.occurrence_id = p_occurrence;
     IF FOUND THEN
         IF old.basis_digest <> digest THEN RAISE EXCEPTION 'cash_shift_effect_conflict' USING ERRCODE='23505'; END IF;
-        SELECT j.id INTO jid FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = slot;
+        SELECT j.id, j.posted_at INTO jid, dated FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.occurrence_id = p_occurrence AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = slot;
         pos := api._cash_shift_position(p_tenant, old.shift_id);
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-        RETURN jsonb_build_object('cash_shift_id', old.shift_id, 'event_id', old.id, 'journal_id', jid, 'difference', pos->'close'->>'difference', 'payload_hash', digest, 'replayed', true);
+        RETURN jsonb_build_object('cash_shift_id', old.shift_id, 'event_id', old.id, 'journal_id', jid, 'difference', pos->'close'->>'difference',
+                 'counted_at', pos->'close'->'actual_at', 'posted_at', api._w4_instant(dated), 'payload_hash', digest, 'replayed', true);
     END IF;
     SELECT s.custodian_id INTO who FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = (q->>'cash_shift_id')::uuid;
     IF NOT FOUND THEN RAISE EXCEPTION 'cash_shift_none' USING ERRCODE='23503'; END IF;
@@ -509,12 +554,15 @@ BEGIN
     diff := (pos->'close'->>'difference')::numeric;
     IF diff = 0 THEN RAISE EXCEPTION 'cash_difference_zero' USING ERRCODE='23514'; END IF;
     IF NOT api._w4_current_member(p_tenant, p_actor) THEN RAISE EXCEPTION 'cash_shift_actor_unknown' USING ERRCODE='23503'; END IF;
-    IF p_actor = who THEN RAISE EXCEPTION 'cash_shift_same_person' USING ERRCODE='23514'; END IF;
+    IF p_actor IN (who, (pos->'close'->>'closed_by')::uuid) THEN RAISE EXCEPTION 'cash_shift_same_person' USING ERRCODE='23514'; END IF;
     IF NOT EXISTS (SELECT FROM ops.evidence_artifact e WHERE e.tenant_id = p_tenant AND e.id = (q->>'evidence_id')::uuid) THEN
         RAISE EXCEPTION 'cash_shift_evidence_unknown' USING ERRCODE='23503'; END IF;
     IF NOT EXISTS (SELECT FROM fin.account c WHERE c.tenant_id = p_tenant AND c.id = acct AND c.entity_id = (pos->>'entity_id')::uuid AND c.state = 'ACTIVE' AND c.account_kind IN ('EXPENSE','INCOME')) THEN
         RAISE EXCEPTION 'cash_difference_account_invalid' USING ERRCODE='23514'; END IF;
-    jid := api._post_native_journal(p_tenant, (pos->>'entity_id')::uuid, p_occurrence, 'FIN_JOURNAL', slot, p_policy_version, (pos->'close'->>'actual_at')::timestamptz,
+    dated := (pos->'close'->>'actual_at')::timestamptz;
+    IF EXISTS (SELECT FROM fin.fiscal_period f WHERE f.tenant_id = p_tenant AND f.entity_id = (pos->>'entity_id')::uuid AND f.state = 'CLOSED'
+                  AND (dated AT TIME ZONE 'UTC')::date BETWEEN f.starts_on AND f.ends_on) THEN dated := clock_timestamp(); END IF;
+    jid := api._post_native_journal(p_tenant, (pos->>'entity_id')::uuid, p_occurrence, 'FIN_JOURNAL', slot, p_policy_version, dated,
              api._w3_two_lines(CASE WHEN diff < 0 THEN acct::text ELSE pos->>'cash_ledger_account_id' END, CASE WHEN diff < 0 THEN pos->>'cash_ledger_account_id' ELSE acct::text END,
                                pos->>'business_id', pos->>'site_id', trim_scale(abs(diff))::text, pos->>'currency'), NULL);
     PERFORM set_config('c10.aud_tenant', p_tenant::text, true);
@@ -524,7 +572,8 @@ BEGIN
       VALUES (eid,p_tenant,1,at,at,(q->>'cash_shift_id')::uuid,(pos->>'event_no')::int + 1,'DIFFERENCE','CLOSED',at,NULL,NULL,pos->>'currency',(q->>'evidence_id')::uuid,p_occurrence,p_actor,digest);
     PERFORM set_config('c10.w4_cash_writer', coalesce(flag0, ''), true);
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
-    RETURN jsonb_build_object('cash_shift_id', q->>'cash_shift_id', 'event_id', eid, 'journal_id', jid, 'difference', trim_scale(diff)::text, 'payload_hash', digest, 'replayed', false);
+    RETURN jsonb_build_object('cash_shift_id', q->>'cash_shift_id', 'event_id', eid, 'journal_id', jid, 'difference', trim_scale(diff)::text,
+             'counted_at', pos->'close'->'actual_at', 'posted_at', api._w4_instant(dated), 'payload_hash', digest, 'replayed', false);
 END $$;
 
 -- ---------------------------------------------------------------- 6. the day-close read (H-16.21 (3)); writes nothing

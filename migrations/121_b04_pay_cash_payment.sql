@@ -53,7 +53,7 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||NEW.tenant_id::text||':'||who::text, 0));
     pos := api._cash_shift_position(NEW.tenant_id, NEW.cash_shift_id);
     IF pos->>'state' <> 'OPEN' OR pos->>'currency' <> NEW.currency OR NEW.approver_id = who OR NEW.actual_at < (pos->>'frozen_until')::timestamptz
-       OR NEW.amount > api._cash_shift_lowest(NEW.tenant_id, NEW.cash_shift_id, NEW.actual_at) THEN
+       OR NEW.actual_at > clock_timestamp() OR (NEW.direction = 'OUTFLOW' AND NEW.amount > api._cash_shift_lowest(NEW.tenant_id, NEW.cash_shift_id, NEW.actual_at)) THEN
         RAISE EXCEPTION 'tender_cash_shift_mismatch' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
