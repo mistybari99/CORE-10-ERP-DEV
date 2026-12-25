@@ -190,7 +190,7 @@ export async function start(words) {
     async()=>{ await go(s+'/sales/S12/f/commit_order'); await sees('ap.sale.owedBack',{n:'১'}); return 'counter-owes'; },
     async()=>{ [...root.querySelectorAll('.ap-desk a[href*="/f/sale/"]')][0].click(); await tap2('ap.sale.giveNow',{n:'৳২৪'}); await sees('ap.sale.did.GIVEN'); hides('ap.sale.giveBack');
       same([last('b04_record_verified_refund').input,last('b04_record_verified_refund').scope_id],[{refund_id:BACK,original_tender_id:RECEIPT,cash_shift_id:TILL,amount:'24',currency:'BDT'},SS]); if (named('ap.sale.takeBack')) throw Error('it is taken back once');
-      await go(b+'/sales/B31'); await sees('ap.sale.takenBack'); return 'sales-back'; },
+      await go(b+'/sales/B31'); await sees('ap.sale.takenBack'); hides('ap.design.CancelOrder'); return 'sales-back'; },
     // The drawer is counted before anything about it is told; a difference holds it until another person has looked.
     async()=>{ await go(s+'/money/S13/f/b04_manage_cash_shift'); await sees('ap.sale.countHint.CLOSE'); if (/গোনার আগে দেখে নিন/.test(text())) throw Error('nothing is unpaid'); hides('ap.sale.difference'); await fill('count','১২০'); await tap('ap.sale.do.CLOSE'); await sees('ap.sale.sure.CLOSE'); await tap('ap.sale.do.CLOSE');
       await sees('ap.sale.held.CLOSE_COUNT'); await says('−৳৪'); await sees('ap.sale.otherReleases'); if (named('ap.sale.do.RELEASE')) throw Error('its own keeper releases it'); return 'drawer-held'; },

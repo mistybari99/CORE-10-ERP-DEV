@@ -2071,6 +2071,8 @@ export function mountApp(root, options = {}) {
       const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : taskOps(catalog, row);
       let shown = ops.filter(op => opState(catalog, op));
       for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
+      // A live step inside a page is no plan any more, though it is no task of its own here.
+      for (const op of screenOps(catalog, row)) if (stepOps.includes(op) && opState(catalog, op) === 'LIVE') bound.add(catalog.ops[op].action);
       const base = { ...r, tenant: b ? undefined : ws.tenant_id };
       if (row.id==='O19') {
         page.push(el('h2',{className:'ap-h',text:displayName(ws.name)}),workIndex(ws,catalog,base,shown));
