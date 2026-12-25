@@ -241,6 +241,8 @@ async function exercise(socketDir,database) {
     await quiet(async()=>refused(send('head','b04_record_disposition',waste),409,'DISPOSITION_ABOVE_APPROVAL_HELD'));
     await approve((await done('head','request_waste_approval',limited(waste,'140.5'))).approval_request_id);
     const [ready]=await asks();assert.deepEqual([ready.approved_limit,ready.can_finish,(await asks()).length],['140.5',true,2]);assert.deepEqual(ready.waste,waste);
+    // the Owner reads the page and may vote here, and still cannot record the waste: he does not hold the action
+    await A.grant('maker','ReviewAction');assert.deepEqual((await asks('maker')).map(x=>[x.state,x.mine,x.can_finish]),[['APPROVED',false,false],['APPROVED',false,false]]);
     await quiet(async()=>{for(const other of [{qty:'1.4'},{reason:'Synthetic: another reason'},{disposition_kind:'SPOILED'},{item_id:flour}])
       await refused(send('head','b04_record_disposition',{...waste,...other}),409,'DISPOSITION_APPROVAL_HELD');});
     // another request for the same sheet, still waiting: it leads nowhere once the sheet is used
@@ -305,6 +307,9 @@ async function exercise(socketDir,database) {
     const pending=async(input={},who='head',scope=A.R)=>(await read(who,'stock_counts',input,scope)).requests,asked=await pending();
     assert.deepEqual(asked.map(x=>[x.request_id,x.can_finish,x.mine,x.approved_limit,x.sheet_no,x.site_label,x.adjustment]),[[enough.approval_request_id,true,true,'1255','CT-1','Synthetic ONE',both],[little.approval_request_id,true,true,'1254','CT-1','Synthetic ONE',both]]);
     assert.deepEqual([(await pending({count_id:count1})).length,await pending({count_id:count2}),await pending({},'counter',one.scope)],[2,[],undefined]);
+    // who counted holds the right to adjust and may vote, and the command still refuses him; the Owner does not hold the right
+    await A.grant('counter','ReviewAction');
+    assert.deepEqual([await pending({},'counter'),await pending({},'maker')].map(l=>l.map(x=>[x.mine,x.can_finish])),[[[false,false],[false,false]],[[false,false],[false,false]]]);
     await quiet(async()=>{
       await refused(send('counter','b04_approve_count_adjustment',both),422,'count_adjustment_by_the_counter');
       await refused(send('head','b04_approve_count_adjustment',{...both,discrepancy_ids:[dFlour]}),409,'COUNT_APPROVAL_HELD');
