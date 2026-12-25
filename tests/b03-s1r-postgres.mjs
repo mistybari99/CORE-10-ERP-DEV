@@ -166,9 +166,12 @@ await test('R-06',async(o,ok)=>{
   ok(o.page0.startsWith('23514:')&&o.page501.startsWith('23514:')&&o.bad_key.startsWith('23514:')&&o.extra.startsWith('23514:'),'shape refused 23514');
   ok(o.cross_scope_cursor==='23514:projection_cursor_scope_mismatch'&&o.other_tenant_cursor==='23514:projection_cursor_scope_mismatch','cross-scope and other-tenant cursor refused');
   ok(['cursor_extra','cursor_negative','cursor_fraction','cursor_bad_key'].every(n=>o[n]==='23514:projection_read_request_invalid'),'cursor shape exactly {scope_id, projection_key, sequence >= 0 integer}');
+  // K-164 (8) (164): the refusal gives no reason; the reason itself is read from the resolver the refusal follows
+  const why=async who=>(await as(who,tx=>tx`SELECT fact FROM iam.resolve_scope_fact(${S(who)},${A.T}::uuid,${A.R}::uuid,'ReadScopedProjection')`,admin)).map(r=>r.fact).join();
+  o.why={deny:await why('den'),nogrant:await why('nob')};
   o.deny_detail=await detail(()=>read('den',A,req()));o.nogrant_detail=await detail(()=>read('nob',A,req()));
-  ok(o.deny_detail.startsWith(AUTH+'|')&&o.deny_detail.includes('DENY_FACT'),'DENY refused for the DENY fact');
-  ok(o.nogrant_detail.startsWith(AUTH+'|')&&o.nogrant_detail.includes('NO_CURRENT_GRANT'),'no grant refused for want of a grant');
+  ok(o.deny_detail===AUTH+'|'&&o.why.deny==='DENY_FACT','DENY refused for the DENY fact');
+  ok(o.nogrant_detail===AUTH+'|'&&o.why.nogrant==='NO_CURRENT_GRANT','no grant refused for want of a grant');
   const g=await A.grant('rvk','ReadScopedProjection');o.before_revoke=await refusal(()=>read('rvk',A,req()));
   await admin`UPDATE iam.authority_grant SET revoked_at=now() WHERE id=${g}`;
   const rv=await nw(()=>read('rvk',A,req()));o.after_revoke=rv.out;
