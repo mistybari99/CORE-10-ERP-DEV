@@ -243,8 +243,7 @@ BEGIN
         RAISE EXCEPTION 'receipt_site_not_of_order_entity' USING ERRCODE='23514'; END IF;
     accepted := EXISTS (SELECT FROM jsonb_array_elements(q->'receipt_lines') z WHERE z->>'condition' = 'ACCEPTED');
     IF accepted THEN
-        SELECT array_agg(rd.id) INTO mrefs FROM pol.registered_definition rd WHERE rd.tenant_id = p_tenant AND rd.family_key = 'method_version_ref'
-           AND rd.effective_from <= act AND (rd.effective_to IS NULL OR rd.effective_to > act);
+        mrefs := pol.stock_valuation_method(p_tenant, act);   -- K-160 (2): only definitions of the stock valuation schema
         IF coalesce(cardinality(mrefs), 0) <> 1 THEN
             RAISE EXCEPTION 'HELD: RECEIPT_METHOD_HELD: exactly one valuation method definition (family method_version_ref) must be in force on the day of the receipt, % found; re-entry one method in force',
                 coalesce(cardinality(mrefs), 0) USING ERRCODE='55000'; END IF;

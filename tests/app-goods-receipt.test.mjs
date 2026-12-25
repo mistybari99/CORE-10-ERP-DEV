@@ -74,7 +74,7 @@ async function exercise(socketDir,database) {
     const {A,B}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
     const fixture=await moneyFixtures(H,A);
-    await fixture.routeMoney(['AuthorizePurchase']);          // a receipt above the order goes by the default approval (125): one other person
+    await fixture.routeMoney(['AuthorizePurchase']);          // a receipt above the order goes by the default approval (131): one other person
     for(const action of ['ReverseStockMovement','SetAccountRole'])      // the kind of an action in a workspace: K-158 (2)
       await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),entity2=await fixture.entity('Synthetic Second Ltd');
@@ -130,7 +130,7 @@ async function exercise(socketDir,database) {
       account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${randomUUID()},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     await grantAt('accountant','SetAccountRole',leaf);
     await A.grant('buyer','AuthorizePurchase');
     for(const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'])
@@ -215,7 +215,7 @@ async function exercise(socketDir,database) {
     const open_=async(who='buyer',input={},scope=A.R)=>(await read(who,'purchase_orders',input,scope)).requests;
     await quiet(async()=>{const x=await send('buyer','request_purchase_approval',asking,A.R,onceKey);assert.deepEqual([x.body.status,x.body.receipt.approval_request_id],['REPLAYED',ask.approval_request_id]);
       assert.notEqual((await send('buyer','request_purchase_approval',{...asking,approved_limit:'6001'},A.R,onceKey)).status,200,'one key, one request');});
-    // ---- what was asked is kept (127) and read back by who asked and who may vote, by nobody else (137)
+    // ---- what was asked is kept (133) and read back by who asked and who may vote, by nobody else (137)
     const subject=(who,request_id,scope=A.R)=>read(who,'review_subject',{request_id},scope);
     assert.deepEqual((await open_()).map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.supplier_label,r.entity_label,r.order,Date.parse(r.valid_until)]),
       [[ask.approval_request_id,'SUBMITTED',true,false,'Synthetic mill','Synthetic Trading Ltd',wanted,Date.parse(asking.valid_until)]]);

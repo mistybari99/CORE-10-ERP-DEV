@@ -7,10 +7,10 @@
 --     the receipts, notes and places of that site.
 --   * api.ui_stock_documents: 'receipts' (B18, S07: one row per received line) and 'stock_movements' (B30: every movement, whether it can be
 --     reversed, and the newest request to reverse it). Same request, paging and snapshot rule as the stock report (121). No amount in either.
---   * api.ui_b04_effect_basis (129): its body unchanged, plus AuthorizePurchase and RecordReceiptEvidence (only for goods above the order).
+--   * api.ui_b04_effect_basis (126): its body unchanged, plus AuthorizePurchase and RecordReceiptEvidence (only for goods above the order).
 -- An order or a receipt that waits for its approval, or has it and was not carried out yet, is in 'requests' with exactly the document that was
--- asked (127, 137), so it can be finished after the page was opened again. The rule of K-156 (3): for the person who asked and for who may vote.
--- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (129), checked by hash.
+-- asked (133, 137), so it can be finished after the page was opened again. The rule of K-156 (3): for the person who asked and for who may vote.
+-- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (126), checked by hash.
 DO $check$ BEGIN
     IF to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._purchase_order_plan(uuid,jsonb)') IS NULL
        OR to_regprocedure('api._reversible_stock_sources()') IS NULL OR to_regclass('fin.account_role_assignment') IS NULL
@@ -18,7 +18,7 @@ DO $check$ BEGIN
         RAISE EXCEPTION '138 requires the stock reversal, account roles, purchase order, goods receipt and kept documents (123, 124, 134 to 137)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
        <> '12d6b95816fea0fa75eb8871a05bf99d59dd8508030346601dc16e181198a0fe' THEN
-        RAISE EXCEPTION '138 base differs from the reviewed 129 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '138 base differs from the reviewed 126 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)

@@ -158,7 +158,7 @@ await role('setter',A,EA,'GOODS_RECEIVED_NOT_INVOICED',ACC.GRNI);await role('set
 await role('other',B,EB,'INVENTORY',ACCB.INV);await role('other',B,EB,'GOODS_RECEIVED_NOT_INVOICED',ACCB.GRNI);
 const method=async(X,version,from='2025-01-01T00:00:00Z')=>{const id=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-    VALUES (${id},${X.T},'method_version_ref',${version},${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},${from},NULL)`;});return id;};
+    VALUES (${id},${X.T},'method_version_ref',${version},${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},${from},NULL)`;});return id;};
 const MREF=await method(A,'moving-average/1');await method(B,'moving-average/1');
 const party=(who,X)=>as(who,tx=>tx`SELECT * FROM api.register_party(${S(who)},${X.T}::uuid,${tx.json({party_name:'Synthetic mill',party_kind:'ORGANIZATION',roles:[{scope_id:X.R,role_key:'supplier'}]})},${key('party')})`).then(r=>r[0].party_id);
 const SUP=await party('setter',A),SUPB=await party('other',B);
@@ -292,7 +292,7 @@ await test('EG-08',async(o,ok)=>{
   x=await nw(async()=>receive('shop',A,await one1({actual_at:iso(-DAY)})));o.before_site=x.out;ok(x.out==='23514:receipt_site_not_active','a day on which the shop did not exist');
   const q=await one1();let more,noMethod;
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-      VALUES (${uuid()},${A.T},'method_version_ref','moving-average/2',${A.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;more=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
+      VALUES (${uuid()},${A.T},'method_version_ref','moving-average/2',${A.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;more=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pol.registered_definition SET effective_to=now()-interval '1 hour' WHERE id=${MREF}`;noMethod=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});
   o.methods=[more,noMethod].map(s=>s.slice(0,40)+s.match(/, (\d+) found/)?.[1]);ok([more,noMethod].every(s=>s.startsWith('55000:HELD: RECEIPT_METHOD_HELD'))&&more.includes(' 2 found')&&noMethod.includes(' 0 found'),'two methods or none in force: HELD');
   const tamper=async f=>{let r;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await f(tx);await tx`SET LOCAL session_replication_role=origin`;r=await refusal(()=>tx.savepoint(z=>z`SELECT api._goods_receipt_plan(${A.T}::uuid,api._goods_receipt_request(${z.json(q)}::jsonb),clock_timestamp())`));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});return r;};
