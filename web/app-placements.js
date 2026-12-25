@@ -138,7 +138,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
   commit_order: Object.freeze({customer_id: 'ap.sale.customer', price_version_id: 'ap.itemFlow.goods', cash_shift_id: 'ap.sale.drawer', currency: 'ap.desk.total', channel: 'ap.read.sales_counter',
     delivery_method: 'ap.read.sales_counter', order_lines: 'ap.itemFlow.goods ws.field.qty ap.sale.lower'}),
-  prepare_price_list: Object.freeze({scope_id: 'ap.read.sales_setup', expected_revision: 'ap.sale.lists', lines: 'ap.sale.listLead', note: 'ap.sale.note'}),
+  prepare_price_list: Object.freeze({scope_id: 'ap.read.sales_setup', expected_revision: 'ap.sale.lists', lines: 'ap.sale.listLead', note: 'ap.sale.note', replaces_waiting: 'ap.sale.replaceNote'}),
   approve_price: Object.freeze({scope_id: 'ap.read.sales_setup', price_rule_id: 'ap.sale.lists', proof_id: 'ap.sale.lists', effective_from: 'ap.sale.startAt'}),
   set_sales_settings: Object.freeze({business_id: 'ap.read.sales_setup', expected_revision: 'ap.read.sales_setup', walk_in_customer_id: 'ap.sale.walkIn', max_discount_percent: 'ap.sale.maxDiscount',
     customer_credit_allowed: 'ap.sale.opt.customer_credit_allowed', walk_in_unpaid_stops_next_sale: 'ap.sale.opt.walk_in_unpaid_stops_next_sale',

@@ -1692,7 +1692,7 @@ export function mountApp(root, options = {}) {
   // The second line of one document: what it is, where and when. A document number is what people wrote on the paper.
   function documentFacts(op,row) {
     if (op==='daily_sales') return [formatDay(row.day,prof()),t('ap.sale.orders',{n:num(row.orders)})].join(' · ');
-    if (row.order_code) return [codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
+    if (['sales','customer_dues','customer_payments'].includes(op)) return [codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
       op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',

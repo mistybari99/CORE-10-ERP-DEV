@@ -69,7 +69,7 @@ export default {
 "ap.sale.tooMany":["একটি তালিকায় সর্বোচ্চ ১০০০টি দাম রাখা যায়।","একটা list-এ সর্বোচ্চ 1000 price রাখা যায়।","A list holds at most 1000 prices."],
 "ap.sale.badPrice":["{name}: শূন্যের বেশি দাম লিখুন, দশমিকের পর সর্বোচ্চ ৮ ঘর।","{name}: শূন্যের বেশি price লিখুন, সর্বোচ্চ 8 decimal।","{name}: enter a price above zero, up to 8 decimals.",{"params":{"name":"text"}}],
 "ap.sale.noCustomer":["আগে একজন সাধারণ খদ্দের যোগ করুন। নাম ছাড়া সব বিক্রি তাঁর নামে থাকবে।","আগে একজন walk-in customer যোগ করুন। নাম ছাড়া সব sale তার নামে থাকবে।","Add a walk-in customer first. Sales without a name are kept under it."],
-"ap.sale.walkInHint":["নাম ছাড়া সব বিক্রি এই নামে থাকবে।","নাম ছাড়া সব sale এই নামে থাকবে।","Sales without a name are kept under this one."],
+"ap.sale.walkInHint":["নাম ছাড়া সব বিক্রি এই নামে থাকবে। এই খদ্দের কখনো বাকিতে কিনতে পারবেন না, পরে অন্য কাউকে বেছে নিলেও না।","নাম ছাড়া সব sale এই নামে থাকবে। এই customer কখনো বাকিতে কিনতে পারবেন না, পরে অন্য কাউকে বেছে নিলেও না।","Sales without a name are kept under this one. This customer can never buy on credit, not even if you choose another one later."],
 "ap.sale.walkInRule":["সাধারণ খদ্দের বাছুন।","Walk-in customer বাছুন।","Choose the walk-in customer."],
 "ap.sale.maxDiscount":["সর্বোচ্চ ছাড় (শতকরা)","সর্বোচ্চ discount (%)","Highest discount (%)"],
 "ap.sale.maxDiscountHint":["০ মানে তালিকার দামের কমে বিক্রি বন্ধ।","0 মানে list price-এর কমে sale বন্ধ।","0 means nothing is sold below the list price."],

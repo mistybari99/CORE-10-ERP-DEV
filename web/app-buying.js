@@ -494,8 +494,8 @@ export function deskPage(ctx) {
     catch (error) {
       const reply=error?.reply, failure=error?.failure;
       if (reply || error?.sent) {
-        state.error={word:!reply || reply.status>=500 ? 'ap.desk.unknown' : reply.status===403 ? 'ap.denied'
-          : reply.body?.reason ? refusalText(reply.body.reason,has) : 'ap.no.other',
+        state.error={word:error.word ?? (!reply || reply.status>=500 ? 'ap.desk.unknown' : reply.status===403 ? 'ap.denied'
+          : reply.body?.reason ? refusalText(reply.body.reason,has) : 'ap.no.other'),
           ref:reply && ['HTTP '+reply.status,reply.body?.code,reply.body?.reason].filter(Boolean).join(' · '),reason:reply?.body?.reason};
         if (reply && reply.status<500) state.once={};   // refused: nothing was written, so the next try takes a new time
       } else {
@@ -793,7 +793,7 @@ export function deskPage(ctx) {
     view() {
       const siteField=r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
         id=>{ state.draft={site:id}; state.order=null; void work(()=>receive.load()); }));
-      if (state.done) return done('ap.desk.receiptSaved',state.done,ctx.open({...r,op:undefined,record:undefined},t('ap.report.receipts')),
+      if (state.done) return done(state.doneWord,state.done,ctx.open({...r,op:undefined,record:undefined},t('ap.report.receipts')),
         button('ap.desk.another',()=>{ cache.delete(key); draw(); }));
       if (!state.site) return wrap(ctx.sites.length ? siteField : t('ap.sitesNone'));
       if (!state.scope) return wrap(siteField,el('p',{className:'ap-note',text:t('ap.desk.noPlace')}),button('ap.again',()=>void work(()=>receive.load())));
@@ -838,6 +838,9 @@ export function deskPage(ctx) {
             if (error?.reply?.body?.reason==='RECEIPT_ABOVE_ORDER_HELD') draft.above=true;
             throw error;
           }
+          // Only accepted goods stand as stock. The last sentence says what happened to these goods.
+          const good=input.receipt_lines.filter(x=>x.condition==='ACCEPTED').length;
+          state.doneWord='ap.desk.'+(good===input.receipt_lines.length ? 'receiptSaved' : good ? 'receiptPart' : 'receiptNone');
           state.draft={};
         });
         return wrap(...head,el('section',{className:'ap-card'},facts([['ap.desk.note',code(notes.find(x=>x.note_id===draft.note)?.note_no ?? draft.noteNo)],['ap.desk.arrived',stamp(input.actual_at)+' · '+t('ap.dhaka')]]),
@@ -847,7 +850,15 @@ export function deskPage(ctx) {
             on('request_receipt_approval') && !draft.asked ? [until(),submit('ap.desk.ask',()=>{
               if (!later('until')) return say('ap.desk.untilRule');
               const body=once('ask',()=>({po_id:draft.po,note_id:draft.note,...input,valid_until:later('until')}));
-              void work(async()=>{ await send('request_receipt_approval',body); state.once={}; draft.asked=true; });
+              void work(async()=>{
+                try { await send('request_receipt_approval',body); }
+                catch (error) {
+                  if (error?.reply?.status===403) error.word='ap.desk.aboveWho';   // a grant for one site does not ask for the company
+                  throw error;
+                }
+                state.once={};
+                draft.asked=true;
+              });
             })] : el('p',{text:t('ap.desk.waitingWhy')})) : null,
           submit('ap.desk.saveReceipt',save),
           draft.asked ? null : button('ap.buy.change',()=>{ state.review=null; state.error=null; draft.above=false; draw(); }));

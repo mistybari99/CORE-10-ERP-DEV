@@ -183,11 +183,13 @@ await test('SR-13',async(o,ok)=>{
   ok(!c.customers.some(x=>x.id===RAHIM),'one is not among them');const f=await counter('kash',A,X.S.scope,X.B.id,X.S.id,'rahim');ok(f.customers.map(x=>x.id).join()===RAHIM&&f.customers_more===0,'his name finds him');
   ok((await counter('kash',A,X.S.scope,X.B.id,X.S.id,'%')).customers.length===0,'a sign is a sign, not a wildcard');
   const s=await setup5('boss',A,X.B.scope,X.B.id),g=await setup5('boss',A,X.B.scope,X.B.id,null,'Rahim');ok(s.settings.customers_more===n+6&&s.items_more===0&&g.settings.customers.map(x=>x.id).join()===RAHIM,'the settings page says and finds the same');
+  const sh=(await drawers('nob',A,X.S.scope,X.B.id,X.S.id)).drawers.find(d=>d.custodian_id===P.kash2&&d.state==='OPEN').cash_shift_id;
+  const own=async()=>(await drawers('nob',A,X.S.scope,X.B.id,X.S.id)).drawers.find(d=>d.cash_shift_id===sh),before=(await own()).unpaid_sales,lent=await bill([[cake,pcs,1]],{customer_id:RAHIM},sh,'kash2');
+  ok((await own()).unpaid_sales===before&&(await admin`SELECT on_credit c FROM com.customer_order WHERE id=${lent.order_id}`)[0].c===true,'a sale on credit is not counted among the unpaid ones');
   await X.set({walk_in_customer_id:RAHIM});const w=(await counter('kash',A,X.S.scope,X.B.id,X.S.id,'walk-in')).customers.find(x=>x.id===X.walkIn);ok(w&&w.credit===false,'the walk-in customer of before is marked: no credit');await X.set({walk_in_customer_id:X.walkIn});
   const top=async()=>Math.max(...(await setup5('boss',A,X.B.scope,X.B.id)).lists.map(l=>Number(l.revision??0))),put=async(ms,over={})=>{const d=await F.prepare('boss',A,{scope_id:X.B.scope,expected_revision:await top(),lines:[{item_id:cake,uom_id:pcs,unit_price:'10.5'}],...over});await F.approve('boss',A,{scope_id:X.B.scope,price_rule_id:d.price_rule_id,proof_id:d.proof_id,effective_from:iso(ms)});return d.price_rule_id;};
   const wrong=await put(300*864e5),right=await put(864e5,{replaces_waiting:true}),l=(await setup5('boss',A,X.B.scope,X.B.id)).lists,at=id=>l.find(x=>x.price_rule_id===id);ok(at(wrong).state==='REPLACED'&&at(right).state==='SCHEDULED'&&at(right).replaces_waiting===true&&at(wrong).replaces_waiting===false,'a replaced list is told as such');
-  const sh=(await drawers('nob',A,X.S.scope,X.B.id,X.S.id)).drawers.find(d=>d.custodian_id===P.kash2&&d.state==='OPEN').cash_shift_id;
-  const own=async()=>(await drawers('nob',A,X.S.scope,X.B.id,X.S.id)).drawers.find(d=>d.cash_shift_id===sh),was=o.was=(await own()).unpaid_sales;const u=await bill([[cake,pcs,1]],{},sh,'kash2');
+  const was=o.was=(await own()).unpaid_sales;const u=await bill([[cake,pcs,1]],{},sh,'kash2');
   const d=await own();ok(d.state==='OPEN'&&d.unpaid_sales===was+1&&!('expected' in d),'a sale of the drawer without money is counted before the count, without an amount');await pay(u.order_id,'10.5',sh,'kash2');ok((await own()).unpaid_sales===was,'paid: not any more');
 });
 

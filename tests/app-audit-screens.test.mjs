@@ -18,6 +18,7 @@ test('Center audit: 135 screens × three languages × five widths', () => {
   // Screens that open for reading as soon as the server has their list. Until then they stay in the "built, not on" group.
   const lists = [['B15','purchase_requests'],['B42','journals'],['B46','trial_balance'],
     ['B22','stock_on_hand'],['S06','stock_on_hand'],['B17','purchase_orders'],['B18','receipts'],['S07','receipts'],['B30','stock_movements'],
+    ['B31','sales'],['B37','customer_dues'],['B40','customer_payments'],
     ['B19','supplier_bills'],['B21','supplier_payables'],['B41','supplier_payments'],['O14','approval_subjects'],['O20','read_scoped_projection'],['O25','evidence_intents'],['O27','scenario_runs']].filter(([,op])=>CONSOLE_OPS[op]?.outcome==='SUPPORTED').map(([id])=>id);
   const rows = MENU.map(r=>[r.id,r.group.toLowerCase(),screenState(catalog,r)]);
   execFileSync('python3',['-c',String.raw`
@@ -80,7 +81,7 @@ with sync_playwright() as p:
             check(coverage.get(path)===state,'deployment coverage '+coverage.get(path));
             const expectedBadge=readOnly.has(code)?'READ_ONLY':state==='DESIGN'?'PLANNED':'BUILT_HELD';
             // A report counts as open only after it was read once here.
-            const report=['B18','B19','B21','B22','B30','B41','B42','B46','S06','S07'].includes(code) && lists.includes(code), first=report && !read.has(code);
+            const report=['B18','B19','B21','B22','B30','B31','B37','B40','B41','B42','B46','S06','S07'].includes(code) && lists.includes(code), first=report && !read.has(code);
             if(report) read.add(code);
             check(links.get(path)===labels['ap.mstate.'+(first?'OPEN':expectedBadge)][lang],'menu badge '+links.get(path));
             await open(path);

@@ -199,7 +199,7 @@ export function salesPage(ctx) {
   const paidNote=()=>{
     const x=state.done;
     return x && good(x.amount===undefined?'ap.sale.soldOnCredit':'ap.sale.paid',{code:code(x.order_code)},
-      el('p',{text:t('ap.desk.total')+' '+money(x.amount ?? x.net,x.currency)}),x.change ? el('p',{className:'ap-desk-total',text:t('ap.sale.change')+' '+money(x.change,x.currency)}) : null,
+      facts([[x.amount===undefined?'ap.desk.total':'ap.sale.got',money(x.amount ?? x.net,x.currency)]]),x.change ? el('p',{className:'ap-desk-total',text:t('ap.sale.change')+' '+money(x.change,x.currency)}) : null,
       voucherLink(x.order_id));
   };
 
@@ -425,6 +425,7 @@ export function salesPage(ctx) {
     const said={site_id:state.site,custodian_id:d?.custodian_id ?? state.book.my_id,action,actual_at:clock(),currency:d?.currency ?? state.book.currency,
       ...(counted==null?{}:{counted_amount:counted}),...(action==='RELEASE'?{cash_shift_id:d.cash_shift_id}:{})};
     draft.facts=said;
+    state.last=d?.cash_shift_id;
     go('open_cash_sheet',{...said,expires_at:clock(3600000)},state.scope);
   };
   const drawer={
@@ -451,7 +452,7 @@ export function salesPage(ctx) {
         d.state==='HELD' ? [el('p',{text:t('ap.sale.held.'+d.held_for)}),counted(d),can && d.can_release ? submit(t('ap.sale.do.RELEASE'),()=>act(d,'RELEASE')) : el('p',{className:'ap-card-note',text:t('ap.sale.otherReleases')})]
           : !can ? null : draft.closing===d.cash_shift_id || d.mine ? [...count(d,'CLOSE'),holdButton(d)]
           : [button('ap.sale.do.CLOSE',()=>{ draft.closing=d.cash_shift_id; delete draft.count; draw(); }),holdButton(d)]);
-      return wrap(siteField(),state.done ? good('ap.sale.did.'+state.done) : null,again(),lacking(book.missing),
+      return wrap(siteField(),state.done ? good('ap.sale.did.'+state.done,{},state.done==='CLOSE' && past.some(d=>d.cash_shift_id===state.last) ? counted(past.find(d=>d.cash_shift_id===state.last)) : null) : null,again(),lacking(book.missing),
         !mine && can && !book.missing.length && !draft.closing ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.openMine')}),...count(null,'OPEN')) : null,
         !can ? el('p',{className:'ap-note',text:t('ap.denied')}) : null,live.map(card),
         past.length ? el('details',{},el('summary',{text:t('ap.sale.closed',{n:num(past.length)})}),el('ul',{className:'ap-rows'},past.map(d=>el('li',{className:'ap-report-row'},
