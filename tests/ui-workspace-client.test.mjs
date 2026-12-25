@@ -58,6 +58,7 @@ test('UI-C05 refusals become plain messages; only a well-formed hold key is pass
   assert.deepEqual(refusalMessage(422,{code:'refused_invalid',reason:'support_expiry_outside_policy'}),{key:'ws.err.refused_invalid',reason:'support_expiry_outside_policy'});
   assert.equal(refusalMessage(422,{code:'refused_invalid',reason:'violates "x"'}).reason,null);
   assert.equal(refusalMessage(500,{code:'stack trace here'}).key,'ws.err.unavailable');
+  assert.equal(refusalMessage(413,{code:'request_too_large'}).key,'ws.err.request_too_large');
   assert.equal(refusalMessage(503,null).key,'ws.err.unavailable');
 });
 

@@ -24,9 +24,8 @@
 // b04-eng-stock shape). The resolver is private and is called as the owner in the tenant's context.
 // Usage: node tests/b04-eng-roles-postgres.mjs local <unix-socket-dir> <database>
 import postgres from 'postgres';
-import {harness,uuid,refusal,fmt,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
+import {harness,uuid,refusal,fmt,UNBOUND,AUTH,ROUTE_MEMBERS,accountRoles} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
-import {accountRoles} from './lib-b04-roles.mjs';
 
 const [, , , socketDir, database]=process.argv;
 const H=await harness('b04ar',['acct','acct2','nob','local','other']);

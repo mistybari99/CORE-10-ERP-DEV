@@ -3,9 +3,8 @@
 // Written directly, disclosed (no admitted writer exists in a test database): legal entities, businesses, shops, storerooms and their scopes, the
 // valuation method, accounts and fiscal periods through their synthetic producers. Nothing of an order, a receipt, a bill or a journal is.
 import {createHash} from 'node:crypto';
-import {uuid,one,DAY} from './lib-b04.mjs';
+import {uuid,one,DAY,accountRoles} from './lib-b04.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
-import {accountRoles} from './lib-b04-roles.mjs';
 
 export const sha=s=>createHash('sha256').update(s).digest('hex');
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms));

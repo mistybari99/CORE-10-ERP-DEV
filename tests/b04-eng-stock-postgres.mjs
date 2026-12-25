@@ -3,8 +3,8 @@
 // PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, slice key es).
 //   ES-01  structure and authority: the engine is a private SECURITY DEFINER function owned by c10_definer with a pinned search_path, no app,
 //          reader or PUBLIC EXECUTE, no K-1 / K-5 row; the producer guard is SECURITY INVOKER; exactly stock_account, movement and cost_layer
-//          lost their hold, and movement_reversal by 121 (stock_lot, custody_record, reservation, reservation_event and the other costing tables
-//          keep theirs); ReverseStockMovement is admitted by 121, the other stock commands keep their HELD K-1 rows and no K-5 row.
+//          lost their hold, and movement_reversal by 123 (stock_lot, custody_record, reservation, reservation_event and the other costing tables
+//          keep theirs); ReverseStockMovement is admitted by 123, the other stock commands keep their HELD K-1 rows and no K-5 row.
 //   ES-02  unarmed database: an invalid request is 23514 first; a valid one is 55000 STOCK_NOT_ADMITTED; nothing written.
 //   ES-03  the moving-average worked example in one pool: receive 100 at 50 and 100 at 70, issue 50: 3000 issued, 150 units worth 9000 left;
 //          each call writes exactly one movement, one cost layer and one two-line balanced journal (and the stock account once); the journal is
@@ -96,7 +96,7 @@ await test('ES-01',async(o,ok)=>{
       GROUP BY 1 ORDER BY 1`).map(r=>[r.t,r.n]));
   ok(JSON.stringify(Object.keys(o.holds))===JSON.stringify(['fin.actual_cost_pool','fin.cost_allocation_line','fin.cost_allocation_source_line','fin.landed_cost_basis',
     'fin.period_allocation_line','fin.period_allocation_schedule','inv.custody_record','inv.reservation','inv.reservation_event','inv.stock_lot']),
-    'exactly stock_account, movement and cost_layer (116) and movement_reversal (121) lost their hold; every other stock and costing table keeps it');
+    'exactly stock_account, movement and cost_layer (116) and movement_reversal (123) lost their hold; every other stock and costing table keeps it');
   o.guards=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='guard_b04_producer' AND tgfoid='inv.guard_e2_stock_engine_insert'::regproc ORDER BY 1`).map(r=>r.t);
   ok(JSON.stringify(o.guards)===JSON.stringify(['fin.cost_layer','inv.movement','inv.stock_account']),'the producer guard sits on the three opened tables');
   o.cmds=(await admin`SELECT action_key k, state, (SELECT count(*)::int FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g
