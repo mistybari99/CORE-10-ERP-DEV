@@ -90,9 +90,9 @@ async function exercise(host) {
     const setup=(who,action)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
       VALUES (${uuid()},${T},1,${vf},${vf},${m[who]},${action},${R},NULL,NULL,${vf},NULL,NULL,'ALLOW') ON CONFLICT DO NOTHING`;
     // A workspace without approval settings needs one independent reviewer (131, K-158): nothing is set up here until the bank account.
-    let reviewers=['rev1'];for(const [who,a] of [['rev1','ReviewAction'],['req','RegisterRuleDefinition']])await grant(who,a);
-    for(const a of ['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'])await grant('req',a);
-    await grant('req','RecordEvidence');
+    let reviewers=['rev1'];await grant('rev1','ReviewAction');
+    // The method needs no more people than the DEV demo workspace has (E-133, E-135): one asks and registers, as its store clerk may, one reviews.
+    for(const a of ['OpenEvidenceIntent','RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'])await grant('opener',a);
     const review=async request=>{for(const who of reviewers){const r=(await read(who,'reviews')).rows.find(x=>x.id===request||x.request_id===request);assert.ok(r,who+' sees the request');
       await done(who,'review_approve',{request_id:request,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
         route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});}};
@@ -120,8 +120,8 @@ async function exercise(host) {
     assert.match(JSON.stringify(blocked.body),/OPENING_METHOD_NOT_REGISTERED/);
     await quiet(async()=>assert.notEqual((await send('approver','request_opening_approval',{batch_id:early.batch_id,valid_until:until()})).status,200));
     result.opening_without_method='HELD';
-    // the method, by the native route: 'req' asks, others review, 'req' registers what they approved
-    const method=await registerMethod(H,{T,R,who:'req',registrar:'registrar',checker:'checker',done,send,review});
+    // the method, by the native route: 'opener' asks, 'rev1' reviews, 'opener' registers what was approved
+    const method=await registerMethod(H,{T,R,who:'opener',registrar:'registrar',checker:'checker',done,send,review});
     assert.deepEqual(await admin`SELECT family_key,(approval_id IS NOT NULL) approved FROM pol.registered_definition WHERE id=${method.definition_id}`.then(r=>r.map(x=>({...x}))),[{family_key:'method_version_ref',approved:true}]);
     assert.deepEqual([new Set(method.reviewers).size,method.reviewers.includes(method.requester)],[reviewers.length,false]);
     // the choice, not only the route (K-160 (2))

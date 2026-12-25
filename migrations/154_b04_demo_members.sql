@@ -73,6 +73,8 @@ DECLARE
         'MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation'];    -- bill and payment
     c_approver constant text[] := ARRAY['ReviewAction','TransitionRequest'];
     c_clerk constant text[] := ARRAY['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'];
+    -- not given here: the Owner may give these to the clerk on screen (K-160 (3)); they are the clerk's side, the approver may not hold them
+    c_clerk_may constant text[] := ARRAY['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'];
     ctx0 text := current_setting('c10.aud_tenant', true); t sas.tenant; root uuid; at timestamptz; last jsonb; n bigint; missing text; people jsonb := '[]'; plat uuid[];
     who record; m uuid; given uuid[]; closed uuid[]; ids uuid[]; x uuid; s uuid; first boolean := true; changed boolean; res jsonb; a bigint;
     occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
@@ -120,7 +122,7 @@ BEGIN
             END IF;
             -- one person never holds both sides, and nothing a person decided is overruled
             IF EXISTS (SELECT FROM iam.authority_grant g WHERE g.tenant_id=p_tenant AND g.membership_id=m AND g.revoked_at IS NULL AND g.effect='ALLOW'
-                         AND CASE WHEN who.o=1 THEN g.action_key=ANY(c_approver) ELSE NOT g.action_key=ANY(who.actions) END) THEN
+                         AND CASE WHEN who.o=1 THEN g.action_key=ANY(c_approver) ELSE NOT g.action_key=ANY(CASE WHEN who.o=3 THEN who.actions||c_clerk_may ELSE who.actions END) END) THEN
                 RAISE EXCEPTION 'HELD: DEMO_MEMBERS_BOTH_SIDES: the % holds an action that belongs to another person; nothing written', who.part USING ERRCODE='55000'; END IF;
             IF EXISTS (SELECT FROM iam.authority_grant g WHERE g.tenant_id=p_tenant AND g.membership_id=m AND g.action_key=ANY(who.actions)
                          AND ((g.effect='DENY' AND g.revoked_at IS NULL)

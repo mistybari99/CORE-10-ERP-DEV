@@ -186,6 +186,14 @@ async function exercise(host) {
     assert.deepEqual((await admin`SELECT c.result_projection->>'state' s,(c.result_projection->>'by_batch')::boolean b,c.actor_id=${OWNER} o,jsonb_array_length(c.result_projection->'grant_ids') n FROM ops.command_receipt c
       WHERE c.tenant_id=${T} AND c.action_key='SetDemoMembers' ORDER BY c.created_at`).map(r=>[r.s,r.b,r.o,r.n]),[['ON',true,false,110],['OFF',false,true,111],['OFF',false,true,0],['ON',false,true,110],['ON',true,false,0]]);
 
+    // the Owner may give the clerk the three rights of the valuation method on screen (K-160 (3)): the switch still works, and leaves them alone
+    const METHOD=['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'],given=[];
+    for(const a of METHOD)given.push(await give(T,member[P.clerk],a,R));
+    for(const [req,n] of [[OFF,EACH*SCOPES],[ON,EACH*SCOPES]]){const r=await call('owner',req);assert.deepEqual([r.state,r.changed,r.grants],[req.state,true,n],'with the method rights');
+      assert.equal((await admin`SELECT count(*)::int n FROM iam.authority_grant WHERE id=ANY(${given}::uuid[]) AND revoked_at IS NULL`)[0].n,3,'a person gave them');}
+    assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.authority_grant WHERE id=ANY(${given}::uuid[])`;});
+
     // ------------------------------------------------------------------ refusals: each on damaged data, each with nothing written, the damage taken back
     const whole=await H.census();
     const raw=async text=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(text);});
@@ -227,6 +235,7 @@ async function exercise(host) {
       `DELETE FROM sas.platform_root_trust_record WHERE id='${access}'`,['batch']);
     await damage('clerk reviews','DEMO_MEMBERS_BOTH_SIDES',...add('clerk','ReviewAction'));
     await damage('approver stages','DEMO_MEMBERS_BOTH_SIDES',...add('approver','StageOpeningR1'));
+    for(const a of METHOD)await damage('approver holds '+a,'DEMO_MEMBERS_BOTH_SIDES',...add('approver',a));
     for(const a of ACTIONS.approver)await damage('Owner holds '+a,'DEMO_MEMBERS_BOTH_SIDES',...add('owner',a));
     await damage('approver and clerk are one person','DEMO_MEMBERS_ONE_PERSON',`UPDATE ops.command_receipt SET result_projection=result_projection||'{"clerk_id":"${P.approver}"}' WHERE tenant_id='${T}' AND action_key='SetDemoMembers'`,
       `UPDATE ops.command_receipt SET result_projection=result_projection||'{"clerk_id":"${P.clerk}"}' WHERE tenant_id='${T}' AND action_key='SetDemoMembers'`);
