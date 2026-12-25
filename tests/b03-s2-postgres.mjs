@@ -3,7 +3,7 @@
 //   P-01  tables T/245 mdm.party, T/247 mdm.party_role, T/236 mdm.attribute_version, T/246 mdm.party_contact: FORCE RLS, append-only,
 //         producer guard, no client, reader or PUBLIC privilege; the guard trigger function has no EXECUTE grant (as 058, 059);
 //         mdm.party_contact is also physically held: with triggers bypassed a valid row violates CHECK party_contact_unadmitted; MC04 C1 FE-081 HELD: consent_ref CHECK IS NULL with no FK, T/55 com.consent_record and the
-//         com schema only for the B05 cards that are built (154 on; no pull-forward); T/437 not created (e21r held).
+//         com schema only for the B05 cards that are built (160 on; no pull-forward); T/437 not created (e21r held).
 //   P-02  RegisterParty: party + roles at two scopes, RECORDED no-effect receipt, occurrence, audit; party_code server-derived; result ids.
 //   P-03  RegisterParty replay (only the authority decisions) returns the same party AND the same role_ids in request order (6 roles), also
 //         when an instant is written with another explicit offset; changed payload / other actor 23505, nothing else written.
@@ -36,7 +36,7 @@ const onlyDecisions=c=>Object.keys(c).every(k=>k==='iam.scope_decision');
 const HELD_KEY=(m,k)=>m.startsWith('55000:HELD: '+k+':');
 const call=fn=>(who,X,req,ik,conn)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),X.T,req,ik]).then(one),conn);
 const regParty=call('register_party'),regContact=call('register_party_contact'),pubAttr=call('publish_master_attribute');
-// B05-1, B05-3, B05-5 and B5-7 (154 to 159). A new B05 card adds its tables here; consent_record comes only with RecordConsent.
+// B05-1, B05-3, B05-5 and B5-7 (160 to 165). A new B05 card adds its tables here; consent_record comes only with RecordConsent.
 const COM=['customer_order','order_cancellation','order_line','price_draft','price_line','price_rule','sales_setting','sales_setting_site'];
 const TABLES=['mdm.party','mdm.party_role','mdm.attribute_version','mdm.party_contact'];
 

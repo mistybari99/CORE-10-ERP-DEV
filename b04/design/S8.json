@@ -481,7 +481,7 @@
    "fn": "record_cash_tender",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "157",
+   "migration": "163",
    "produces": []
   }
  },

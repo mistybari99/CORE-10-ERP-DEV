@@ -1384,7 +1384,7 @@
    "fn": "record_verified_refund",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "160",
+   "migration": "166",
    "produces": []
   }
  },
