@@ -1,12 +1,11 @@
-// Card W3 #179 (lane L2, C10-PURCHASE): the public commands of a supplier payment from a bank: RegisterBankAccount and the bank's document (migration 131),
-// C-261 RecordManualBankTender r1 (132), C-202 AllocateOpenItem r1 (133). PostgreSQL 17, synthetic data only, one throwaway database migrated through the
-// whole chain. Orders, receipts, bills, bank accounts, documents and payments are made by their public commands (tests/b04-pur-flow.mjs says what is not).
+// Card W3 #179 (lane L2, C10-PURCHASE): the public commands of a supplier payment from a bank: RegisterBankAccount and the bank's document (migration 140),
+// C-261 RecordManualBankTender r1 (141), C-202 AllocateOpenItem r1 (142). PostgreSQL 17, synthetic data only, one throwaway database migrated through the
+// whole chain. Orders, receipts, bills, bank accounts, documents and payments are made by their public commands (tests/lib-b04.mjs says what is not).
 //   PBC-01 structure   PBC-02 no live marker   PBC-03 a bank account   PBC-04 its refusals   PBC-05 the bank's document   PBC-06 the worked payment
 //   PBC-07 one key   PBC-08 authority   PBC-09 the second person   PBC-10 refusals   PBC-11 what is left over   PBC-12 an advance is used
 //   PBC-13 refusals of that   PBC-14 below the commands   PBC-15 at the same time   PBC-16 the books at the end   PBC-17 NOT_RUN
 // Usage: node tests/b04-pay-bank-command-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS} from './lib-b04.mjs';
-import {purchaseWorld,iso,sleep,sha} from './b04-pur-flow.mjs';
+import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sleep,sha} from './lib-b04.mjs';
 
 const H=await harness('b04pbc',['buyer','shop','clerk','payer','payer2','setter','nob','noroot','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
@@ -65,6 +64,9 @@ await test('PBC-03',async(o,ok)=>{
   await refused(o,ok,'the first of two votes',()=>F.registerBank('setter',A,{...q,review_id:v1.review_id}),'23514:request_not_approved');const v2=await F.bankVote('rev2',A,rq.request_id),qr={...q,review_id:v2.review_id};
   await refused(o,ok,'the review of another account',()=>F.registerBank('setter',A,{...qr,masked_reference:'**** 0002'}),'23514:adopt_effect_digest_mismatch');await refused(o,ok,'by somebody else than the one who asked',()=>F.registerBank('payer2',A,qr),'42501:adopter_not_requester');
   await refused(o,ok,'an unknown review',()=>F.registerBank('setter',A,{...q,review_id:uuid()}),'23503:bank_account_review_unknown');
+  // an approved request that belongs to another legal entity (moved there directly: an action is registered at one scope only, here the root)
+  const move=to=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE pol.action_request SET scope_id=${to} WHERE id=${rq.request_id}`;});await move(F.EA2.L);
+  await refused(o,ok,'a review given at another legal entity',()=>F.registerBank('setter',A,qr),'23503:bank_account_review_unknown');await move(A.R);
   const x=await nw(async()=>{v=await F.registerBank('setter',A,qr,k);});BANK=v?.result_id;o.changed=x.changed;
   ok(x.out==='OK'&&same(writes(x.changed),{'pay.bank_account':1,'ops.command_receipt':1,'ops.occurrence':1,'aud.audit_record':2,'pol.review_intent_consumption':1}),'registered after the review: one row, receipt and occurrence, the review used up, audit rows of both | '+x.out);
   const p=o.projection=await F.projection(v);ok(p.bank_account_id===BANK&&p.ledger_account_id===LED&&p.account_state==='ACTIVE'&&p.request_id===rq.request_id&&p.entity_id===F.EA.E,'the stored result names the account and its ledger account');
@@ -89,8 +91,8 @@ await test('PBC-04',async(o,ok)=>{
   await r('an account that is already in the books',{ledger_account_id:used},'23514:bank_account_ledger_account_in_use');
   await F.whileSuspended(A,()=>r('a suspended workspace',{},'55000:HELD: tenant not ACTIVE'));
   await admin`UPDATE fin.account SET state='INACTIVE' WHERE id=${L}`.catch(async()=>{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.account SET state='INACTIVE' WHERE id=${L}`;});});await r('an inactive ledger account',{},'23514:bank_account_ledger_account_not_active');
-  const roleAsBank=await F.roleReviewed(F.EA,'SUPPLIER_ADVANCE',LED,{business_id:F.SWEETS.id,effective_from:iso(60_000)});
-  await refused(o,ok,'a bank\'s ledger account as an account role',()=>F.setRole(roleAsBank),'23514:account_role_account_is_a_bank');
+  const asked=await F.roleApproved('setter',F.EA,'SUPPLIER_ADVANCE',LED,{business_id:F.SWEETS.id,effective_from:iso(2500)});   // the review itself is written; the change is not
+  await refused(o,ok,'a bank\'s ledger account as an account role',()=>F.roleSet('setter',A,asked),'23514:account_role_account_is_a_bank');
 });
 
 // ======================================================================== the bank's document
@@ -149,6 +151,9 @@ await test('PBC-08',async(o,ok)=>{
 });
 await test('PBC-09',async(o,ok)=>{
   const NO='C1E01:enforcement_held:APPROVAL_INVALID',p=await F.payable(),req=await F.payment(BANK,[[p,300]]),plan=await F.payPlan(A,req);
+  // the plans are also read by the console before an approval is asked, without the command's own check of the scope
+  o.no_bank=await why(()=>F.payPlan(A,{...req,bank_account_id:uuid()}));ok(o.no_bank.startsWith('23503:supplier_payment_bank_account_unknown'),'the plan of a payment from an unknown account | '+o.no_bank);
+  o.no_bill=await why(()=>F.usePlan(A,{open_item_id:uuid(),tender_id:uuid(),amount:'1',currency:'XTS'}));ok(o.no_bill.startsWith('23503:allocate_open_item_unknown'),'the plan of an advance for an unknown bill | '+o.no_bill);
   await refused(o,ok,'no approval',()=>F.pay('payer',A,req),NO);
   const id=await F.approve(A,'payer',PAY,{amount:plan.amount,currency:plan.currency,digest:plan.effect_digest},['rev1']);await refused(o,ok,'one of two reviewers',()=>F.pay('payer',A,req),NO);
   o.self=await refusal(()=>F.vote('payer',A,id));ok(o.self!=='OK','the person who asks cannot approve | '+o.self);
@@ -172,7 +177,7 @@ await test('PBC-10',async(o,ok)=>{
   await r('another supplier\'s bill',{party_id:F.TRADER},'23514:supplier_payment_party_mismatch');await r('an unknown bill',{allocations:[{open_item_id:uuid(),amount:'600'}]},'23503:supplier_payment_open_item_unknown');
   await r('an unknown bill, and money left',{allocations:[{open_item_id:uuid(),amount:'1'}]},'23503:supplier_payment_open_item_unknown');await r('seven decimal places',{amount:'600.0000001'},'23514:supplier_payment_amount_not_enforceable',true);
   const bank2=(await F.newBank('setter',A,F.bankReq(F.EA2,await led('ASSET',F.EA2)))).result_id,q2=await F.payment(bank2,[[p,600]],{E:F.EA2});await refused(o,ok,'the bank of another legal entity',()=>F.pay('payer',A,q2),'23503:supplier_payment_open_item_unknown');
-  for(const [k,over] of [['a payment',{}],['money coming in',{direction:'INFLOW'}]]){const ask=id=>why(()=>F.pay('payer',A,{...q2,...over,allocations:[{open_item_id:id,amount:'600'}]}));const x=[await ask(p),await ask(uuid())];o['foreign, unknown: '+k]=x;ok(x[0]===x[1]&&x[0]!=='OK',k+': a bill of another legal entity and an unknown one get the same answer, word for word | '+x[0]);}
+  for(const [k,over] of [['a payment',{}],['money coming in',{direction:'INFLOW'}]]){const ask=id=>why(()=>F.pay('payer',A,{...q2,...over,allocations:[{open_item_id:id,amount:'600'}]}));const x=[await ask(p),await ask(uuid())];o['foreign, unknown: '+k]=x;ok(x[0]===x[1]&&(over.direction?x[0].startsWith('55000:HELD: PAYMENT_INFLOW_HELD'):x[0]!=='OK'),k+': a bill of another legal entity and an unknown one get the same answer, word for word | '+x[0]);}
   // the document stands at an earlier scope row of the same legal entity: still that entity's document
   const p9=await F.payable(),q9=await F.payment(BANK,[[p9,600]]),old=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
     await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from,valid_to) VALUES (${old},${A.T},'ENTITY',${F.EA.E},now()-interval '900 days',now()-interval '700 days')`;await tx`UPDATE ops.artifact_provenance SET scope_id=${old} WHERE artifact_id=${q9.evidence_id}`;});
@@ -266,7 +271,7 @@ await test('PBC-15',async(o,ok)=>{
     const nb=await F.bankReviewed('setter',A,F.bankReq(F.EA,await led())),k3=key('same'),m=await settle([F.registerBank('setter',A,nb,k3),F.registerBank('setter',A,nb,k3),F.registerBank('setter',A,nb,k3)]);o.bankKey=m.map(x=>x.e??x.v.replayed);
     ok(m.every(x=>x.v)&&new Set(m.map(x=>x.v.result_id)).size===1,'one key for a new bank account sent three times: one account | '+o.bankKey);}
   const {tender}=await paid([[await F.payable(),600]],{amount:1000}),n1=await F.payable(),n2=await F.payable(),u1=useReq(n1,tender,300),u2=useReq(n2,tender,300);await F.useApproved(u1);await F.useApproved(u2);o.advance=outs(await settle([F.use('payer',A,u1),F.use('payer',A,u2)]));ok(o.advance==='23514:allocate_open_item_above_advance,OK','300 and 300 out of an advance of 400: one counts | '+o.advance);
-  const L=await led(),ba0=await F.bankReviewed('setter',A,F.bankReq(F.EA,L)),ro0=await F.roleReviewed(F.EA,'SUPPLIER_ADVANCE',L,{business_id:F.SWEETS.id,effective_from:iso(60_000)});o.ledger=outs(await settle([F.registerBank('setter',A,ba0),F.setRole(ro0)]));ok(['23514:account_role_account_is_a_bank,OK','23514:bank_account_ledger_account_in_use,OK'].includes(o.ledger),'one account as a bank\'s and as a role\'s: one counts | '+o.ledger);
+  const L=await led(),ba0=await F.bankReviewed('setter',A,F.bankReq(F.EA,L)),rq=await F.roleApproved('setter',F.EA,'SUPPLIER_ADVANCE',L,{business_id:F.SWEETS.id,effective_from:iso(2500)});o.ledger=outs(await settle([F.registerBank('setter',A,ba0),F.roleSet('setter',A,rq)]));ok(['23514:account_role_account_is_a_bank,OK','23514:bank_account_ledger_account_in_use,OK'].includes(o.ledger),'one account as a bank\'s and as a role\'s: one counts | '+o.ledger);
   // a use waits for its bill while a reversal commits another advance of the same payment: that one was not locked by this use and is left alone
   const y=await paid([[await F.payable(),600]],{amount:1000}),big=await F.payable({qty:20}),ur=useReq(big,y.tender,500),dg=(await admin`SELECT api._payload_hash(jsonb_build_object('action','AllocateOpenItem','contract','c202.allocate-open-item.synthetic.r1','tenant_id',${A.T}::uuid,'request',api._open_item_allocation_request(${admin.json(ur)}::jsonb),'equal_use_no',1)) h`)[0].h;
   await F.approve(A,'payer',USE,{amount:'500',currency:'XTS',digest:dg});let go,free;const gate=new Promise(z=>free=z),started=new Promise(z=>go=z);
