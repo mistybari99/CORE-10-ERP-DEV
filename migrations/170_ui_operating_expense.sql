@@ -212,6 +212,18 @@ BEGIN
     RETURN QUERY SELECT amt, cur, d, q;
 END $$;
 
+-- ---------------------------------------------------------------- a drawer in words: nobody can read whose id it is (C10-REVIEW-2 on #460)
+-- The newest drawer this person opened at that shop, the one a payment would come from; no amount (K-168 (4)). NULL when there is none.
+CREATE FUNCTION api._ui_drawer(p_tenant uuid, p_site uuid, p_custodian uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('site_label', s.name, 'opened_at', c.opened_at, 'state', coalesce((SELECT e.state FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = c.id
+                                ORDER BY e.event_no DESC LIMIT 1), 'OPEN'))
+      FROM pay.cash_shift c JOIN org.site s ON s.tenant_id = p_tenant AND s.id = c.site_id
+     WHERE c.tenant_id = p_tenant AND c.site_id = p_site AND c.custodian_id = p_custodian ORDER BY c.opened_at DESC, c.id LIMIT 1
+$$;
+REVOKE ALL ON FUNCTION api._ui_drawer(uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION api._ui_drawer(uuid,uuid,uuid) TO c10_definer;
+
 -- ---------------------------------------------------------------- vouchers, choices, requests and the expenses
 CREATE FUNCTION api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
@@ -272,7 +284,8 @@ BEGIN
     SELECT jsonb_build_object(
         'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('expense_id', x.id, 'site_id', x.site_id, 'site_label', s.name, 'paid_from', x.paid_from, 'expense_account_id', x.expense_account_id,
                      'account_code', a.account_code, 'amount', trim_scale(x.amount)::text, 'currency', x.currency, 'actual_at', x.actual_at, 'recorded_at', x.created_at, 'description', x.description,
-                     'party_id', x.party_id, 'party_label', y.name, 'custodian_id', c.custodian_id, 'account_alias', b.account_alias, 'external_ref', t.external_ref, 'journal_id', x.journal_id,
+                     'party_id', x.party_id, 'party_label', y.name, 'custodian_id', c.custodian_id, 'drawer', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object('site_label', s.name, 'opened_at', c.opened_at) END,
+                     'account_alias', b.account_alias, 'external_ref', t.external_ref, 'journal_id', x.journal_id,
                      'mine', x.actor_id=me)
                      -- owed: how much of it is still to be paid
                      || CASE WHEN i.id IS NOT NULL THEN jsonb_build_object('due_date', i.due_date, 'open', trim_scale(i.original_amount-coalesce(
@@ -285,12 +298,13 @@ BEGIN
         'next_after', (SELECT x.id FROM shown x WHERE x.n=100 AND EXISTS (SELECT FROM shown z WHERE z.n=101)),
         -- the newest 200. 'expense' is what the voucher says: with voucher_id it is the whole expense
         'vouchers', (SELECT coalesce(jsonb_agg(jsonb_build_object('voucher_id', h.artifact_id, 'mine', h.mine, 'registered_at', h.created_at, 'site_label', h.site_name, 'account_code', h.account_code,
-                       'party_label', h.party_name, 'account_alias', h.account_alias, 'expense', h.said || jsonb_build_object('voucher_id', h.artifact_id)) ORDER BY h.n), '[]'::jsonb) FROM named h WHERE h.n<=200),
+                       'party_label', h.party_name, 'account_alias', h.account_alias, 'drawer', api._ui_drawer(p_tenant, h.site_id, (h.said->>'custodian_id')::uuid),
+                       'expense', h.said || jsonb_build_object('voucher_id', h.artifact_id)) ORDER BY h.n), '[]'::jsonb) FROM named h WHERE h.n<=200),
         'more_vouchers', (SELECT count(*)>200 FROM named),
         -- asked for and not recorded yet, while the voucher is still unused
         'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                        'can_finish', k.can_finish AND NOT z.void, 'vote_not_counted', z.void, 'site_label', h.site_name, 'account_code', a.account_code, 'party_label', y.name, 'account_alias', b.account_alias,
-                       'expense', (k.document-'evidence_id') || jsonb_build_object('voucher_id', k.document->'evidence_id')) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
+                       'drawer', api._ui_drawer(p_tenant, h.site_id, (k.document->>'custodian_id')::uuid), 'expense', (k.document-'evidence_id') || jsonb_build_object('voucher_id', k.document->'evidence_id')) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
                      FROM api._ui_open_requests(p_subject, p_tenant, 'RecordOperatingExpense') k JOIN sheets h ON h.artifact_id=(k.document->>'evidence_id')::uuid
                      CROSS JOIN LATERAL (SELECT api._ui_vote_void(p_tenant, k.request_id, 'RecordOperatingExpense', k.document) AS void) z
                      JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=(k.document->>'expense_account_id')::uuid

@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "2529dc905822213e741597f2259057230e742c0b57db38b7458b0ae190871ce6",
- "inputs": 230,
+ "source_sha256": "df6555286e2260021d2b253e8168b73ed265c90be547673bac9a683474dc6727",
+ "inputs": 236,
  "app_places_sha256": "d04137aded3c0a748a20d9f8fddad83934d6352e8b3d8c6cf7721e8eea43de83",
  "viewports": [
   320,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 233,
-  "covered": 233,
+  "ops": 238,
+  "covered": 232,
   "held": 89,
-  "gap_functions": 118
+  "gap_functions": 119
  },
  "ops": [
   {
@@ -10174,7 +10174,7 @@
     "tests/app-slice1-money.test.mjs"
    ],
    "screenshots": [],
-   "covered": true
+   "covered": false
   },
   {
    "op": "b04_record_manual_bank_tender",
@@ -11727,6 +11727,10 @@
   {
    "function": "api.set_business_option",
    "migration": "165_b04_eng_business_option.sql"
+  },
+  {
+   "function": "api.reverse_operating_expense",
+   "migration": "172_b04_pay_expense_taken_back.sql"
   }
  ]
 }
