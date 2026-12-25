@@ -343,6 +343,10 @@ await test('EK-10',async(o,ok)=>{
 await test('EK-11',async(o,ok)=>{
   let r;let x=await nw(async()=>{r=await count('shop',A,W.q,W.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===W.v.result_id&&r.command_receipt_id===W.v.command_receipt_id&&r.audit_seq===W.v.audit_seq&&effect(x.changed)===NONE,'a count again with the same key: the stored result, nothing written, although the goods moved since');
   x=await nw(async()=>{r=await adjust('head',A,WA.q,WA.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===WA.v.result_id&&r.command_receipt_id===WA.v.command_receipt_id&&r.audit_seq===WA.v.audit_seq&&effect(x.changed)===NONE,'a difference the same');
+  // the tenant context of the caller survives: a first call, a replay and the plan of a difference
+  const ctx=(who,f)=>as(who,async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await f(tx);return (await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;},admin);
+  o.context=[await ctx('shop',tx=>tx`SELECT * FROM api.record_count(${S('shop')},${A.T}::uuid,${tx.json(W.q)},${W.k})`),await ctx('head',tx=>tx`SELECT * FROM api.approve_count_adjustment(${S('head')},${A.T}::uuid,${tx.json(WA.q)},${WA.k})`)];
+  ok(o.context.join()==='kept,kept','the caller\'s own context is given back by a replay');
   for(const [k,f,want] of [['count_payload',()=>count('shop',A,{...W.q,observations:W.q.observations.slice(0,1)},W.k),'different_payload'],['count_actor',()=>count('clerk',A,W.q,W.k),'another_actor'],['adjust_payload',()=>adjust('head',A,{...WA.q,reason:'x'},WA.k),'different_payload'],['adjust_actor',()=>adjust('clerk',A,WA.q,WA.k),'another_actor']]){x=await nw(f);o[k]=x.out;ok(x.out.startsWith('23505:idempotency_key_reused_')&&x.out.endsWith(want)&&effect(x.changed)===NONE,k+': '+want);}
   const pool=item=>`inv.pool:${A.T}:${EA.E}:${BA.id}:${item}:${SA.id}`,gate=async(item,f)=>{const s=session();let p;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${pool(item)},0))`;p=Promise.all(f.map(value));await sleep(900);});await s.end();return p;},brief=t=>t.result_id?'OK':t.slice(0,32);
   const q=await Q([O(C.rice,41)]),k1=key('two'),t1=await gate(I.rice,[()=>count('shop',A,q,k1),()=>count('shop',A,q,k1)]);o.one_key=t1.map(brief);ok(t1[0].result_id&&t1[0].result_id===t1[1].result_id&&t1.filter(t=>t.replayed).length===1,'two calls at once with one key: one count');
@@ -363,6 +367,9 @@ await test('EK-11',async(o,ok)=>{
     await tx`SELECT pg_advisory_xact_lock(hashtextextended(${'inv.pool:'+A.T+':'+EA.E+':'+BA.id+':'+I.salt+':'+SA.id},0))`;mp=Promise.all([ma,mb].map(z=>value(()=>count('shop',A,z))));await sleep(900);});await ms.end();
   o.one_moment=(await mp).map(brief).sort();ok(o.one_moment.filter(z=>z==='OK').length===1&&o.one_moment.some(z=>z.startsWith('23505:count_already_recorded')),'two counts of one place and moment entered together: one, the other is named');
   const qs=[];for(let i=0;i<8;i++)qs.push(await Q(i%2?[O(C.salt,29),O(C.rice,41)]:[O(C.rice,41),O(C.salt,29)]));const t5=await Promise.all(qs.map((z,i)=>value(()=>count(i%3?'shop':'clerk',A,{...z,snapshot_at:iso(-20-7*i)}))));o.crossing=t5.map(brief);ok(t5.every(t=>t.result_id),'eight counts of the same goods in crossing order: no deadlock, all recorded');
+  {const qc=await Q([O(C.sugar,'0.1')]),kc=key('ctx'),first=await ctx('shop',tx=>tx`SELECT * FROM api.record_count(${S('shop')},${A.T}::uuid,${tx.json(qc)},${kc})`),vc=await count('shop',A,qc,kc),ad=await allow(AQ(vc.result_id,(await discs(vc)).map(z=>z.id)),'100000');
+    o.context_first=[first,await ctx('head',tx=>tx`SELECT api._count_adjustment_plan(${A.T}::uuid,api._count_adjustment_request(${tx.json(ad)}::jsonb))`),await ctx('head',tx=>tx`SELECT * FROM api.approve_count_adjustment(${S('head')},${A.T}::uuid,${tx.json(ad)},${key('ctx')})`)];
+    ok(vc.replayed===true&&o.context_first.join()==='kept,kept,kept','and by a first count, the plan of a difference and a first difference');}
 });
 
 // ======================================================================== isolation and one writer
