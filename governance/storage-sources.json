@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 71,
+    "count": 72,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1554,6 +1554,24 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-effect-subject-postgres.mjs"
+        ]
+      },
+      "inv.disposition": {
+        "migration": "migrations/152_b04_eng_issue_and_waste.sql",
+        "line": 85,
+        "purpose": "Goods thrown away: one append-only row per waste with the item, place, quantity, kind, reason, stock sheet and approval; its stock movement and journal hang on the same occurrence",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-152 (2) (ruled 2026-12-25): a new append-only table inv.disposition, because no table holds the kind and the reason",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed): a waste always names its approval"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.record_disposition"
+        ],
+        "sole_writer": "api.record_disposition",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-issue-postgres.mjs"
         ]
       }
     }

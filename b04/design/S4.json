@@ -865,11 +865,6 @@
    "fn": "release_reservation",
    "kind": "NONMONETARY",
    "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ReleaseReservation moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
-  },
-  "RecordDisposition": {
-   "fn": "record_disposition",
-   "kind": "MONETARY",
-   "message": "55000:HELD: LOT_BRANCH_HELD: RecordDisposition stands on stock lots and the lot branch is HELD (C029): inv.stock_lot has no producer and every lot_id stays NULL; re-entry TR-01..TR-08 technical PASS and B04 admission (MC04 combined ruling 2026-12-11 \u00a75, C029)"
   }
  },
  "no_route": {},
@@ -882,6 +877,13 @@
    "produces": [
     "inv.movement_reversal"
    ]
+  },
+  "RecordDisposition": {
+   "fn": "record_disposition",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "152",
+   "produces": []
   }
  },
  "schemas_created": [
