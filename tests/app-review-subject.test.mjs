@@ -7,7 +7,7 @@ test('The asked document stands above the decision: goods, amounts, prices and n
   const catalog={visibility:'BUILT',ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([,o])=>o.outcome==='SUPPORTED')),
     screens:{reviews:{ops:['review_approve','review_reject','review_return','review_acknowledge'],authority:['ReviewAction']}},explore:{ops:{}}};
   execFileSync('python3',['-c',String.raw`
-import json,os,sys
+import json,os,re,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 catalog=json.loads(sys.argv[1])
@@ -22,17 +22,26 @@ START=r"""async ([catalog,lang])=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,SUP,FLOUR,SUGAR,KG,PO,LINE,PLACE]=[1,2,3,4,5,6,7,8,9].map(u), at='2026-12-24T10:00:00Z', until='2026-12-31T10:00:00Z';
-  const REQ=n=>'aaaaaaa'+n+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111';
+  const REQ=n=>'aaaaaaa'+n.toString(16)+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', NONE='ffffffff-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111',
+    [BANK,BILL1,BILL2,PAID]=[1,2,3,4].map(n=>'eeeeeee'+n+'-1111-4111-8111-111111111111');
   document.documentElement.dataset.theme='system';
   const N=(id,kind,label,more={})=>({id,kind,label,...more});
   const names=[N(E,'ENTITY','Synthetic Trading'),N(SUP,'PARTY','Synthetic mill'),N(FLOUR,'ITEM','T20 flour'),N(SUGAR,'ITEM','Sugar'),N(KG,'UNIT','kg'),N(PO,'ORDER','PO-000001',{supplier_label:'Synthetic mill',state:'ORDERED'}),
-    N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310')];
+    N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310'),
+    N(BANK,'BANK_ACCOUNT','main-bank'),N(BILL1,'BILL','INV-1',{supplier_label:'Synthetic mill',due_date:'2026-12-20',amount:'600',currency:'BDT'}),N(BILL2,'BILL',null,{supplier_label:'Older mill',due_date:'2026-12-22',amount:'90',currency:'BDT'}),
+    N(PAID,'PAYMENT','TXN-1',{paid_at:at,amount:'700.5',currency:'BDT'})];
   const asked={
     1:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'10',unit_price:'50.25'},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'90.5'}]}],
     2:['RecordReceiptEvidence','100.5','BDT',{po_id:PO,receipt_lines:[{po_line_id:LINE,uom_id:KG,location_id:PLACE,qty_received:'12',condition:'ACCEPTED'}],actual_at:at,evidence_ids:[NOTE]}],
     3:['ApproveOpening','1250.5','BDT',null],
     4:['SetAccountRole',null,null,{entity_id:E,business_id:null,role_key:'INVENTORY',account_id:ACC,expected_revision:3,effective_from:until}],
-    5:['ReverseStockMovement',null,null,{movement_id:MOVE,reason:'Counted twice',evidence_id:NOTE}]};
+    5:['ReverseStockMovement',null,null,{movement_id:MOVE,reason:'Counted twice',evidence_id:NOTE}],
+    6:['RecordManualBankTender','700.5','BDT',{bank_account_id:BANK,external_ref:'1.50',amount:'700.5',currency:'BDT',actual_at:at,party_id:SUP,direction:'OUTFLOW',evidence_id:NOTE,allocations:[{open_item_id:BILL1,amount:'510'},{open_item_id:BILL2,amount:'90'}]}],
+    7:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'100.25',currency:'BDT'}],
+    8:['RegisterBankAccount',null,null,{entity_id:E,account_alias:'main-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:ACC}],
+    9:['RecordDirectPurchase','1025.5','BDT',{supplier_id:SUP,evidence_id:NOTE,bought_at:at,lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'20',unit_price:'50',location_id:PLACE},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'51',location_id:PLACE}]}],
+    14:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:NONE,qty:'12',unit_price:'50'}]}],
+    15:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'99.75',currency:'BDT'}]};
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -43,7 +52,7 @@ START=r"""async ([catalog,lang])=>{
     if(op==='review_subject'){
       askedFor.push(input.request_id);
       if(world.fail) return {status:world.fail,body:{code:'not_authorized'}};
-      const [action_key,amount,currency,document]=asked[input.request_id[7]];
+      const [action_key,amount,currency,document]=asked[parseInt(input.request_id[7],16)];
       return {status:200,body:{request_id:world.other ?? input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names}};
     }
     if(op==='my_authority') return {status:200,body:{rows:input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}};
@@ -54,7 +63,7 @@ START=r"""async ([catalog,lang])=>{
   }});
 }"""
 T='11111111-1111-4111-8111-111111111111'
-REQ=lambda n:'aaaaaaa%d-1111-4111-8111-111111111111'%n
+REQ=lambda n:'aaaaaaa%x-1111-4111-8111-111111111111'%n
 with sync_playwright() as engine:
     browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
     for lang in ('BN','ENG_BNG','EN'):
@@ -105,6 +114,32 @@ with sync_playwright() as engine:
         show(4)
         for text in (w('ap.role.INVENTORY'),d('1310'),w('ap.desk.roleAll')): expect(paper).to_contain_text(text)
         expect(paper.locator('[role=note]')).to_have_count(0)
+        # Money out of the bank: from where, to whom, for which bills, and what stays with the supplier.
+        show(6)
+        for text in ('main-bank','Synthetic mill',d('1.50'),d('INV-1'),'Older mill',d('510'),d('90'),w('ap.desk.paidAt'),w('ap.desk.willStay').replace('{amount}','').strip(' .।')): expect(paper).to_contain_text(text)
+        expect(paper.locator('.ap-note')).to_contain_text(d('100.5'))
+        assert paper.inner_text().count(d('700.5'))==1,'the amount is said once'
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('payment')
+        show(7)
+        for text in (d('TXN-1'),d('INV-1'),d('100.25'),w('ap.desk.kind.ADVANCE')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        show(8)
+        for text in ('main-bank',d('0001'),'BDT',d('1310'),w('ap.desk.bankLast')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        # Bought at the market, without an order: from whom, when, what for how much, and where it was put.
+        show(9)
+        for text in ('Synthetic mill',w('ap.desk.boughtAt'),'T'+d('20')+' flour',w('ap.desk.bought')+' '+d('20'),d('1,000'),'Sugar',d('25.5'),d('1,025.5'),'SHELF',w('ap.desk.papers')): expect(paper).to_contain_text(text)
+        assert w('ap.desk.ordered')+' '+d('20') not in paper.inner_text(),'nothing was ordered'
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('market')
+        # A unit nobody named: the quantity is not said without it, and the page says that something is left.
+        show(14)
+        expect(paper.locator('[role=note]')).to_have_text(w('ap.desk.unnamed'))
+        assert not re.search(r'(?<!\d)'+d('12')+r'(?!\d)',paper.locator('.ap-rows').inner_text()),paper.inner_text()
+        # The paper says another amount than the request: both stand there, neither is dropped.
+        show(15)
+        for text in (d('100.25'),d('99.75')): expect(paper).to_contain_text(text)
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')

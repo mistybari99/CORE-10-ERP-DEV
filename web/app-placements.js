@@ -54,6 +54,25 @@ export const APP_PLACEMENTS = Object.freeze([
     request_receipt_approval: 'ap.read.request_receipt_approval ap.desk.ask ap.desk.aboveTitle ap.desk.ordered ap.desk.note ap.desk.when ws.field.item_id ws.field.qty ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B30', {
     request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-slice1-money', 'B19', {
+    supplier_invoices: 'ap.read.supplier_invoices ap.desk.noBillWaits ap.desk.billAnswered',
+    b04_resolve_invoice_match: 'ap.read.b04_resolve_invoice_match ap.read.supplier_invoices ap.desk.billOther ap.desk.billDrop ap.desk.billAlike ws.field.reason'}),
+  ...at('task', 'app-buying.js', 'app-slice1-money', 'B41', {
+    bank_accounts: 'ap.read.bank_accounts ap.desk.noBank ap.desk.account',
+    request_bank_account: 'ap.read.request_bank_account ap.desk.ask ap.desk.bankName ap.desk.bankLast ap.desk.account ap.desk.paidAmount ws.field.reason ws.field.valid_until',
+    register_bank_account: 'ap.read.register_bank_account ap.desk.bankAdd ap.desk.bankName ap.desk.bankLast ap.desk.account ap.desk.paidAmount',
+    supplier_payment_desk: 'ap.read.supplier_payment_desk ap.desk.owed ap.desk.payWhom',
+    open_bank_advice: 'ap.read.open_bank_advice ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt',
+    register_bank_advice: 'ap.read.register_bank_advice ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt',
+    request_supplier_payment_approval: 'ap.read.request_supplier_payment_approval ap.desk.ask ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt ap.desk.supplier ap.desk.payBills ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-slice1-money', 'B21', {
+    request_advance_use_approval: 'ap.read.request_advance_use_approval ap.desk.ask ap.desk.bill ap.desk.kind.ADVANCE ap.desk.useAmount ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-market-purchase', 'B17 S07', {
+    direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
+    open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
+    register_purchase_slip: 'ap.read.register_purchase_slip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
+    request_direct_purchase_approval: 'ap.read.request_direct_purchase_approval ap.desk.ask ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price ws.field.valid_until',
+    b04_record_direct_purchase: 'ap.read.b04_record_direct_purchase ap.desk.savePurchase ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price'}),
   ...at('task', 'app-actions.js', 'app-verified-profile', 'O04 B02', {
     activation_status: 'ap.read.activation_status',
     activate_profile_verified: 'ap.read.activate_profile_verified ap.profilePlan ap.actProof ws.field.effective_from',
@@ -139,16 +158,35 @@ export const APP_FIELD_WORDS = Object.freeze({
   request_receipt_approval: Object.freeze({po_id: 'ap.desk.ordered', note_id: 'ap.desk.note', actual_at: 'ap.desk.when',
     receipt_lines: 'ws.field.item_id ws.field.qty'}),
   request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
+  b04_resolve_invoice_match: Object.freeze({match_id: 'ap.read.supplier_invoices', decision: 'ap.desk.billOther ap.desk.billDrop', other_bill_ids: 'ap.desk.billAlike'}),
+  ...Object.fromEntries(['request_bank_account', 'register_bank_account'].map(op => [op, Object.freeze({account_alias: 'ap.desk.bankName', currency: 'ap.desk.paidAmount',
+    masked_reference: 'ap.desk.bankLast', ledger_account_id: 'ap.desk.account', review_id: 'ap.desk.bankAdd'})])),
+  // The five facts of the bank's document, the same in every step of a payment.
+  ...Object.fromEntries(['open_bank_advice', 'register_bank_advice', 'request_supplier_payment_approval'].map(op => [op, Object.freeze({
+    bank_account_id: 'ap.desk.bankFrom', external_ref: 'ap.desk.bankRef', amount: 'ap.desk.paidAmount', currency: 'ap.desk.paidAmount', actual_at: 'ap.desk.paidAt',
+    expires_at: 'ap.desk.bankPaper', intent_id: 'ap.desk.bankPaper', captured_at: 'ap.desk.bankPaper', evidence_id: 'ap.desk.bankPaper',
+    party_id: 'ap.desk.supplier', allocations: 'ap.desk.payBills'})])),
+  request_advance_use_approval: Object.freeze({open_item_id: 'ap.desk.bill', tender_id: 'ap.desk.kind.ADVANCE', amount: 'ap.desk.useAmount', currency: 'ap.desk.useAmount'}),
+  ...Object.fromEntries(['open_purchase_slip', 'register_purchase_slip'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_no: 'ap.desk.slipNo', total: 'ap.desk.slipTotal',
+    intent_id: 'ap.desk.saveSlip', expires_at: 'ap.desk.saveSlip', captured_at: 'ap.desk.saveSlip'})])),
+  ...Object.fromEntries(['request_direct_purchase_approval', 'b04_record_direct_purchase'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_id: 'ap.desk.slipNo',
+    bought_at: 'ap.desk.boughtAt', lines: 'ws.field.item_id ws.field.qty ap.desk.price ap.desk.store'})])),
   record_purchase_request_synthetic: Object.freeze({site_id: 'ap.site', lines: 'ws.field.item_id ws.field.qty ws.field.description'}),
 });
 
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
 const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ').filter(Boolean)), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
-  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic', {
+  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch RecordDirectPurchase', {
     record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
     open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
+    b04_resolve_invoice_match: ['supplier_invoices'],
+    open_purchase_slip: ['direct_purchases'], register_purchase_slip: ['direct_purchases'], request_direct_purchase_approval: ['direct_purchases'],
+    b04_record_direct_purchase: [],
   }),
+  b04_tenders: group('B04', null, 'RegisterBankAccount', {request_bank_account: ['bank_accounts'], register_bank_account: ['bank_accounts'], open_bank_advice: ['supplier_payment_desk'],
+    register_bank_advice: ['supplier_payment_desk'], request_supplier_payment_approval: ['supplier_payment_desk']}),
+  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles'], request_account_role_change: ['account_roles']}),

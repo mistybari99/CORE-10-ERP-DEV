@@ -487,7 +487,7 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 .ap-desk .ap-buy-line{background:var(--soft)}
 #app .ap-sheet .ap-desk button.ap-button:not(.ap-buy-send):enabled{background:var(--surface);color:var(--link)}
 .ap-desk-asked{display:grid;gap:.5rem}
-.ap-desk .ap-order .ap-card-note,.ap-desk-asked .ap-card-note{display:block;font-weight:400}
+.ap-desk .ap-row .ap-card-note,.ap-desk-asked .ap-card-note{display:block;font-weight:400}
 .ap-desk-done{border-inline-start:4px solid var(--link)}
 .ap-desk-total{font-variant-numeric:tabular-nums}
 .ap-desk-total:empty{display:none}

@@ -150,7 +150,7 @@ SCRIPT=r'''async()=>{
 }'''
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    page=browser.new_page(viewport=dict(width=390,height=844))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')    # a colour is measured when it has settled
     page.set_default_timeout(10000)
     # Text that cannot be told from what is behind it: less than 4.5 to 1, read as the browser paints it.
     FAINT=r'''()=>{
@@ -194,7 +194,6 @@ with sync_playwright() as p:
                 if width==390:
                     for theme in ('light','dark','system'):
                         page.evaluate("t=>document.documentElement.dataset.theme=t",theme)
-                        page.wait_for_timeout(250)          # colours change over a moment
                         faint=page.evaluate(FAINT)
                         assert not faint,(name,lang,theme,faint)
                 if os.getenv('APP_SHOTS') and width in (390,1280): page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{name}-{lang}-{width}.png'),full_page=True)
@@ -232,12 +231,16 @@ with sync_playwright() as p:
     expect(app).to_contain_text(w('ap.desk.askedOrders'))
     expect(page.locator('.ap-desk-asked')).to_contain_text(w('ap.desk.askerFinishes'))
     expect(page.locator('.ap-desk-asked button')).to_have_count(0)
-    # can_finish says that nothing else is missing. It does not say that this reader holds the right, so it gives nobody a button.
+    # Approved, and the server says this reader holds the right too: the same order can be given by this reader, but not changed.
     page.evaluate("world.approved=true;world.asked.can_finish=true")
     reopen()
-    expect(page.locator('.ap-desk-asked')).to_contain_text(w('ap.desk.askerFinishes'))
-    expect(page.locator('.ap-desk-asked button')).to_have_count(0)
+    expect(page.locator('.ap-desk-asked')).to_contain_text(w('ap.desk.youFinish'))
+    page.locator('.ap-desk-asked button').click()
+    expect(page.get_by_role('button',name=w('ap.desk.giveOrder'),exact=True)).to_be_visible()
+    expect(page.get_by_role('button',name=w('ap.buy.change'),exact=True)).to_have_count(0)
+    tap('ap.back')
     page.evaluate("world.approved=false;world.asked.can_finish=false")
+    reopen()
     expect(page.locator('.ap-desk-asked button')).to_have_count(0)
     # An approval that has ended is not offered. The server may still call it approved.
     page.evaluate("Object.assign(world.asked,{mine:true,until:world.asked.valid_until,valid_until:'2026-01-01T00:00:00Z'})")
