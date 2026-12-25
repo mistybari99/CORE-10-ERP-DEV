@@ -386,6 +386,7 @@ with sync_playwright() as p:
     assert asked['scope_id']==ids['T'] and asked['input'].pop('valid_until') and asked['input']=={**waste,'approved_limit':'135.75'},asked
     assert sent('register_stock_sheet')[-1]['scope_id']==ids['SS'] and sent('register_stock_sheet')[-1]['input']['sheet_kind']=='WASTE'
     look('waste-waiting')
+    expect(page.locator('.ap-desk .ap-buy-send')).to_have_text(w('ap.desk.checkApproval'))      # one main button at a time
     tap('ap.desk.saveWaste')
     warns('ap.no.approval')
     go('/stock/B27','b04_record_disposition')

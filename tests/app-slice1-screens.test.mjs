@@ -266,9 +266,12 @@ with sync_playwright() as p:
     expect(page.locator('#line-0-qty')).to_have_value('১০')
     expect(page.locator('#supplier')).to_have_value(ids['SUP'])
     page.locator('.ap-desk-asked button').click()
+    main=lambda *words:expect(page.locator('.ap-desk .ap-buy-send')).to_have_text([w(x) for x in words])    # one main button at a time
+    main('ap.desk.checkApproval')
     page.evaluate('world.approved=true')
     tap('ap.desk.checkApproval')
     expect(app).to_contain_text(w('ap.desk.approved'))
+    main('ap.desk.giveOrder')
     # The answer is lost after the server did the work: the same press again carries the same key.
     page.evaluate("world.drop='b04_authorize_purchase'")
     tap('ap.desk.giveOrder')
@@ -309,6 +312,7 @@ with sync_playwright() as p:
     look('receipt-review')
     tap('ap.desk.saveReceipt')
     expect(app).to_contain_text(w('ap.desk.aboveTitle'))
+    main('ap.desk.ask')
     look('receipt-above')
     # A grant for this site only: the page says who can ask.
     page.evaluate('world.siteOnly=true')

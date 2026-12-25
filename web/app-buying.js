@@ -693,6 +693,9 @@ export function deskPage(ctx) {
   const openRequest=x=>['SUBMITTED','APPROVED'].includes(x?.state) && !ended(x);
   const waiting=(request,actions=[])=>{
     const closed=ended(request) || !!request?.state && !['SUBMITTED','APPROVED'].includes(request.state);
+    // One main button: looking whether it is approved, and once it is, the act itself.
+    const [look,act]=[actions].flat();
+    if (act && request?.state!=='APPROVED') { act.classList.remove('ap-buy-send'); look?.classList.add('ap-buy-send'); }
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.waiting')}),
       el('p',{text:t(closed?'ap.desk.closed':request?.state==='APPROVED'?'ap.desk.approved':'ap.desk.waitingWhy')}),
       request?.valid_until ? el('small',{text:t('ws.field.valid_until')+' · '+stamp(request.valid_until)+' · '+t('ap.dhaka')}) : null,
@@ -1083,7 +1086,7 @@ export function deskPage(ctx) {
                 draft.asked=true;
               });
             })] : el('p',{text:t(state.request?.state==='APPROVED' ? 'ap.desk.approved' : 'ap.desk.waitingWhy')})) : null,
-          submit('ap.desk.saveReceipt',save),
+          draft.above && state.request?.state!=='APPROVED' ? button('ap.desk.saveReceipt',save,{disabled:offline()}) : submit('ap.desk.saveReceipt',save),
           draft.asked ? null : button('ap.buy.change',()=>{ state.review=null; state.error=null; draft.above=false; draw(); }));
       }
       return wrap(...head,askedCards('ap.desk.aboveTitle',above,x=>[el('strong',{text:goods(x)}),el('small',{className:'ap-card-note',text:stamp(x.asked_at)})],x=>{
