@@ -20283,6 +20283,26 @@
         "required_by": "migrations/119_b04_eng_opening_posting.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), card #171 E3 (H-21.4), synthetic-only",
         "reason": "Follows SA-050 in the same train, which had narrowed C-06 to the rows of 112. The case again reads the whole K-130 history and requires exactly the two named promotions, ApproveOpening by 119 and PublishMasterAttribute by 112, so one more promoted action fails it (C10-REVIEW, #420). No case id changes."
+      },
+      {
+        "id": "SA-054",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "3b0b7b0aaa89ca1509763d0c782941cce9284edf79550dccdb68722b0a67fd81",
+        "sha256_after": "e4dc468a67ca5431a25e201567f3e98efd8282fb51368cfb383a5f99bc858ac9",
+        "required_by": "migrations/124_b04_eng_account_roles.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-149 (1) (account roles, ruled 2026-12-24), K-3 slice B04-K149-ACCOUNT-ROLES, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 116 to 123 add none and 124 adds exactly seven FKs on fin.account_role_assignment (tenant, synthetic marker, legal entity, business, account, predecessor revision, command receipt), so the pin moves 0/1412 -> 0/1419, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-055",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "f82e0525ce6e627f2e308bc2b4fb9d39a614426fe8d2dd84e90537c2557696e7",
+        "sha256_after": "cd2f6f1c5f710f53cf28d6979fc05fcf3acc26d6b13cabcfe6660bc05891a75f",
+        "required_by": "migrations/123_b04_eng_stock_reversal.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), card #176 E8 (H-21.4), K-3 slice B04-E8-REVERSAL, synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 123 promotes ReverseStockMovement, so its row joins ApproveOpening by 119 and PublishMasterAttribute by 112. No case id changes."
       }
     ]
   },

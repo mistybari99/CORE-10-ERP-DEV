@@ -1,4 +1,4 @@
-// B04 engine, Center K-143 (b) (ruled 2026-12-24, migration 120 PROVISIONAL): the definer's row policy on fin.journal reads the live synthetic
+// B04 engine, Center K-143 (b) (ruled 2026-12-24, migration 122 PROVISIONAL): the definer's row policy on fin.journal reads the live synthetic
 // marker once per statement, receipt key b04_em_postgres. Center H-20.3 (synthetic never promoted, tenant isolation). Real PostgreSQL, SYNTHETIC
 // data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, slice key em).
 //   EM-01  structure: the select policy of fin.journal keeps its name, role and command; the marker stands in a scalar sub-select; the insert

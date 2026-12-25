@@ -1804,5 +1804,128 @@ class ReleaseGateBehaviour(unittest.TestCase):
         self.assertEqual({f for f in tracked if re.match(deny, f.lower())}, ci)
 
 
+class L0Register(unittest.TestCase):
+    """deploy/l0_register.py (Center H-21.33 (1)): it writes the registrations of a train only when what was measured is what was declared."""
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('l0_register', root/'deploy/l0_register.py')
+        cls.tool = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.tool)
+
+    def setUp(self):
+        import json, shutil
+        self.json = json; tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup); self.tree = Path(tmp.name)/'tree'
+        self.files = ('governance/B02.json', 'governance/B03.json', 'governance/B04.json', self.tool.FIXTURE, self.tool.SUITES, self.tool.GATES, self.tool.RECORD, 'tests/b03-s5-postgres.mjs')
+        for f in self.files: (self.tree/f).parent.mkdir(parents=True, exist_ok=True); shutil.copy(root/f, self.tree/f)
+        shutil.copytree(root/'migrations', self.tree/'migrations')
+        self.first = self.tool.next_number(root); n = self.n = '%03d' % self.first; m = '%03d' % (self.first + 1)
+        (self.tree/f'migrations/{n}_x_one.sql').write_text('SELECT 1;\n'); (self.tree/f'migrations/{m}_x_two.sql').write_text('SELECT 2;\n')
+        owned = next(iter(self.tool.load(root, 'governance/B02.json')['thread_contracts']['K-3']['handover']))
+        self.owned, self.new = owned, ['api.new_name(p uuid)', owned + '(p uuid)']
+        self.train = {'migrations': [
+            {'file': f'{n}_x_one.sql', 'slice': 'X-ONE', 'changes': [owned, 'api.new_name'], 'handover': {owned: 'the reason'},
+             'suites': [{'key': 'zz', 'file': 'tests/b04-eng-zz-postgres.mjs', 'note': 'what it proves', 'cases': ['ZZ-01', 'ZZ-02'], 'not_run': ['ZZ-02']}]},
+            {'file': f'{m}_x_two.sql', 'slice': 'X-TWO'}]}
+        self.measured = ({f'{n}_x_one.sql': self.new, f'{m}_x_two.sql': []}, [self.keys(root)] * 3, {'zz': {'not_run': {'ZZ-02': ['later']}, 'cases': {'ZZ-01': 'PASS', 'ZZ-02': 'NOT_RUN'}}}, self.pinned(root))
+
+    def pinned(self, tree):
+        c = self.tool.load(tree, self.tool.FIXTURE)['runtime_compose']['workspace_console']; return {'ops': c['ops'], 'screens': c['screens']}
+
+    def keys(self, tree): return self.tool.load(tree, self.tool.FIXTURE)['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total']
+
+    def run_tool(self):
+        path = self.tree.parent/'train.json'; path.write_text(self.json.dumps(self.train)); return self.tool.register(self.tree, path, lambda *_: self.measured)
+
+    def refused(self, words):
+        before = {f: (self.tree/f).read_bytes() for f in self.files}
+        with self.assertRaises(self.tool.Refused) as e: self.run_tool()
+        self.assertIn(words, str(e.exception)); self.assertEqual(before, {f: (self.tree/f).read_bytes() for f in self.files})
+
+    def test_it_adds_to_every_record_and_touches_nothing_else(self):
+        with open(self.tree/'tests/b03-s5-postgres.mjs', 'a') as f: f.write('// changed\n')
+        self.train['successors'] = [{'path': 'tests/b03-s5-postgres.mjs', 'required_by': f'{self.n}_x_one.sql', 'ruling_section': 'a ruling', 'reason': 'a reason'}]
+        self.assertEqual(len(self.run_tool()['written']), 7); load = lambda t, f: self.json.loads((t/f).read_text())
+        k3, old = (load(t, 'governance/B02.json')['thread_contracts']['K-3'] for t in (self.tree, root))
+        self.assertEqual([k3['migrations'].pop('%03d' % (self.first + i)) for i in (0, 1)], ['X-ONE', 'X-TWO']); self.assertEqual(k3['migrations'], old['migrations'])
+        self.assertEqual(k3['may_replace'].pop('X-ONE'), sorted([self.owned, 'api.new_name'])); self.assertEqual(k3['may_replace'], old['may_replace'])
+        steps = old['handover'].pop(self.owned); steps = steps if isinstance(steps, list) else [steps]
+        self.assertEqual(k3['handover'].pop(self.owned), steps + [{'from': steps[-1]['to'], 'to': 'X-ONE', 'reason': 'the reason'}]); self.assertEqual(k3['handover'], old['handover'])
+        new, was = (load(t, 'governance/B03.json')['successor_amendments']['entries'] for t in (self.tree, root)); self.assertEqual(new[:-1], was)
+        self.assertEqual(new[-1]['sha256_after'], sha256((self.tree/'tests/b03-s5-postgres.mjs').read_bytes()).hexdigest())
+        self.assertEqual(new[-1]['sha256_before'], [e['sha256_after'] for e in was if e['path'] == new[-1]['path']][-1])
+        new, was = (load(t, self.tool.FIXTURE) for t in (self.tree, root)); two = [m['file'] for m in self.train['migrations']]
+        self.assertEqual(new['function_ownership']['checked_migrations'], was['function_ownership']['checked_migrations'] + two)
+        self.assertEqual({f: new['function_ownership']['changed'].pop(f) for f in two}, self.measured[0]); new['function_ownership']['checked_migrations'] = was['function_ownership']['checked_migrations']
+        self.assertEqual({k: new['b04_slices_postgres'].pop(k) for k in ('b04_zz_postgres', 'b04_zz_not_run', 'b04_zz_cases')},
+                         {'b04_zz_postgres': 'pass', 'b04_zz_not_run': {'ZZ-02': ['later']}, 'b04_zz_cases': {'ZZ-01': 'PASS', 'ZZ-02': 'NOT_RUN'}}); self.assertEqual(new, was)
+        for f, add in ((self.tool.SUITES, ", ('zz', 'tests/b04-eng-zz-postgres.mjs')"), (self.tool.RECORD, ", 'zz'"), (self.tool.GATES, ', "zz": {"ZZ-01": "PASS", "ZZ-02": "NOT_RUN"}')):
+            self.assertIn(add, (self.tree/f).read_text()); compile((self.tree/f).read_text(), f, 'exec')
+        names = [{} for _ in 'ab']
+        for t, got in zip((self.tree, root), names):
+            for l in (t/self.tool.GATES).read_text().splitlines():
+                if l.startswith(('B04_SUITES = ', 'B04_CASES = ')): exec(l, got)
+        self.assertEqual(names[0]['B04_SUITES'], names[1]['B04_SUITES'] + ('zz',)); self.assertEqual(names[0]['B04_CASES'].pop('zz'), self.measured[2]['zz']['cases'])
+        self.assertEqual(names[0]['B04_CASES'], names[1]['B04_CASES'])
+
+    def test_it_refuses_and_writes_nothing(self):
+        first = self.train['migrations'][0]; first['handover'] = {}; self.refused('belongs to')
+        first['handover'] = {self.owned: 'the reason', 'api.new_name': 'not needed'}; self.refused('not needed')
+        first['handover'] = {self.owned: 'the reason'}; self.train['migrations'].reverse(); self.refused('expected number')
+        self.train['migrations'].reverse(); second = self.train['migrations'].pop(); self.refused('without an entry')
+        self.train['migrations'].append({**second, 'slice': 'X-ONE'}); self.refused('already used')
+        self.train['migrations'][1] = second; self.train['successors'] = [{'path': 'tests/b03-s5-postgres.mjs', 'required_by': second['file'], 'ruling_section': 'a', 'reason': 'b'}]
+        self.refused('did not change'); self.train['successors'][0]['path'] = self.tool.SUITES + 'x'; (self.tree/(self.tool.SUITES + 'x')).write_text(''); self.refused('no earlier entry')
+        del self.train['successors']; first['suites'][0]['key'] = 'eo'; self.measured[2]['eo'] = self.measured[2]['zz']; self.refused('suite key already used')
+
+    def test_the_console_count_is_the_one_of_the_real_route_and_changes_only_when_declared(self):
+        now = self.pinned(root); self.assertEqual(self.tool.console(root), now)   # an operation added without its pinned count is seen here, not after the joined PostgreSQL run
+        more = {'ops': now['ops'] + 2, 'screens': now['screens'] + 1}; self.measured = (*self.measured[:3], more); self.refused('the console lists')
+        self.train['console'] = {**more, 'screens': now['screens']}; self.refused('the console lists')
+        self.train['console'] = more; self.run_tool(); self.assertEqual(self.pinned(self.tree), more)
+        text = [(t/self.tool.GATES).read_text() for t in (root, self.tree)]; say = "'ops': %(ops)d, 'screens': %(screens)d", '(%(ops)d ops on %(screens)d screens at'
+        for w in say: self.assertEqual([text[0].count(w % now), text[1].count(w % now), text[1].count(w % more)], [1, 0, 1])
+
+    def test_a_console_that_did_not_change_needs_no_entry_and_a_wrong_entry_is_refused(self):
+        self.train['console'] = {'ops': 1, 'screens': 1}; self.refused('the console lists')
+        del self.train['console']; self.run_tool(); self.assertEqual(self.pinned(self.tree), self.pinned(root))
+
+    def test_new_foreign_keys_are_declared_per_migration(self):
+        old = self.keys(root); n = int(old[2:]); more = [f'0/{n}', f'0/{n}', f'0/{n + 7}']; self.measured = (self.measured[0], more, *self.measured[2:]); two = self.train['migrations'][1]
+        self.refused('the foreign keys'); two['foreign_keys'] = 6; self.refused('the foreign keys'); two['foreign_keys'] = 7
+        for wrong in ([more[0], more[2], more[2]], [f'0/{n - 1}', *more[1:]], [*more[:2], f'1/{n + 7}']):   # in the other migration; a pin that was already wrong; one key not validated
+            good = self.measured; self.measured = (good[0], wrong, *good[2:]); self.refused('the foreign keys'); self.measured = good
+        self.run_tool(); text = [[(t/f).read_text() for t in (root, self.tree)] for f in (self.tool.FIXTURE, self.tool.GATES)]
+        self.assertEqual(text[0][1].count(f'"0/{n + 7}"'), 2); self.assertNotIn(f'"{old}"', text[0][1]); self.assertEqual(self.keys(self.tree), more[2])
+        line = [next(l for l in t.splitlines() if l.startswith(f" 'fk_unvalidated_over_total': '{k}'")) for t, k in zip(text[1], (old, more[2]))]
+        self.assertEqual(line[1], line[0].replace(old + "'", more[2] + "'", 1) + f"; +7 at {two['file'][:3]} (X-TWO)")
+
+    def test_the_measured_result_must_be_the_declared_one(self):
+        m, s = self.train['migrations'][0], self.train['migrations'][0]['suites'][0]; case = lambda **c: {'b04_zz_postgres': 'pass', 'tests': {k.replace('_', '-'): v for k, v in c.items()}}
+        ok, later = {'status': 'PASS'}, {'status': 'NOT_RUN', 'observed': {'not_run_reentry': ['later']}}
+        self.assertEqual(self.tool.check_functions(m, self.new, []), self.new)
+        self.assertEqual(self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02=later), ''), self.measured[2]['zz'])
+        for words, call in (('K-3', lambda: self.tool.check_functions(m, self.new, ['undeclared'])), ('does not change', lambda: self.tool.check_functions(m, self.new[:1], [])),
+                            ('did not pass', lambda: self.tool.check_suite(s, 1, case(ZZ_01=ok, ZZ_02=later), '')), ('did not pass', lambda: self.tool.check_suite(s, 0, {}, '')),
+                            ('did not pass', lambda: self.tool.check_suite(s, 0, {**case(ZZ_01=ok, ZZ_02=later), 'b04_zz_postgres': 'fail'}, '')),
+                            ('did not pass', lambda: self.tool.check_suite(s, 0, case(ZZ_01={'status': 'FAIL'}, ZZ_02=later), '')),
+                            ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02=ok), '')), ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_01=later, ZZ_02=later), '')),
+                            ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_02=later), '')), ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02=later, ZZ_03=ok), '')),
+                            ('named re-entry', lambda: self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02={'status': 'NOT_RUN'}), ''))):
+            with self.assertRaises(self.tool.Refused) as e: call()
+            self.assertIn(words, str(e.exception))
+
+    def test_number_renames_the_files_and_shows_the_bare_numbers(self):
+        a, b = (m['file'] for m in self.train['migrations']); w, x = '%03d' % (self.first + 2), '%03d' % (self.first + 3)
+        (self.tree/'migrations'/a).rename(self.tree/f'migrations/{w}_x_one.sql'); (self.tree/'migrations'/b).rename(self.tree/f'migrations/{a[:3]}_x_two.sql')   # one of them swaps into the other's place
+        (self.tree/'tests/y.mjs').write_text(f"read('{w}_x_one.sql'); // {w} adds it\nread('{w}_x_one.sql.bak'); read('{w}_x_ones.sql')\n")
+        self.train = {'migrations': [{'file': f'{w}_x_one.sql', 'slice': 'X-ONE'}, {'file': f'{a[:3]}_x_two.sql', 'slice': 'X-TWO'}]}
+        path = self.tree.parent/'train.json'; path.write_text(self.json.dumps(self.train)); subprocess.run(['git', 'init', '-q'], cwd=self.tree, check=True)
+        got = self.tool.number(self.tree, path)
+        self.assertEqual(got['renamed'], {f'{w}_x_one.sql': a, f'{a[:3]}_x_two.sql': b}); self.assertEqual([(self.tree/'migrations'/f).read_text() for f in (a, b)], ['SELECT 1;\n', 'SELECT 2;\n'])
+        self.assertEqual((self.tree/'tests/y.mjs').read_text(), f"read('{a}'); // {w} adds it\nread('{a}.bak'); read('{w}_x_ones.sql')\n")
+        self.assertEqual([m['file'] for m in self.json.loads(path.read_text())['migrations']], [a, b])
+        self.assertTrue(any(l.startswith('tests/y.mjs:1:') for l in got['read_by_hand']), got['read_by_hand'])
+
+
 if __name__ == '__main__':
     unittest.main()

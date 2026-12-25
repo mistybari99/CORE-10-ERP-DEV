@@ -217,11 +217,12 @@ await test('F-02',async(o,ok)=>{
   ok(o.account_plan_unadmitted===0,'account_plan: the physical hold is lifted (native PublishChartOfAccounts)');
   // 113 (E1): the engine tables are written by the definer only, under the live marker the journal carries, and read the same way
   const jbind='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))';
+  const jread='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = ( SELECT sas.live_synthetic_marker() AS live_synthetic_marker)))';   // 122 (K-143 (b)): the same rows, the marker read once per statement
   const lbind='((tenant_id = aud.rls_tenant()) AND (EXISTS ( SELECT\n   FROM fin.journal j\n  WHERE ((j.tenant_id = journal_line.tenant_id) AND (j.id = journal_line.journal_id)))))';
-  for(const [t,b,g] of [['journal',jbind,['a_guard_e1_journal_engine:7:fin.guard_e1_native_journal_insert','check_b04_journal:7:fin.check_b04_journal_insert']],
-                        ['journal_line',lbind,['a_guard_e1_journal_line_engine:7:fin.guard_e1_native_journal_insert','check_b04_journal_line:7:fin.check_b04_journal_line_insert','check_e1_journal_line_dimension:7:fin.check_e1_journal_line_dimension']]]){
+  for(const [t,b,rd,g] of [['journal',jbind,jread,['a_guard_e1_journal_engine:7:fin.guard_e1_native_journal_insert','check_b04_journal:7:fin.check_b04_journal_insert']],
+                        ['journal_line',lbind,lbind,['a_guard_e1_journal_line_engine:7:fin.guard_e1_native_journal_insert','check_b04_journal_line:7:fin.check_b04_journal_line_insert','check_e1_journal_line_dimension:7:fin.check_e1_journal_line_dimension']]]){
     o[t+'_policies']=(await admin`SELECT policyname||':'||cmd||':'||roles::text||':'||coalesce(qual,'')||':'||coalesce(with_check,'') AS p FROM pg_policies WHERE schemaname='fin' AND tablename=${t} ORDER BY 1`).map(r=>r.p);
-    ok(JSON.stringify(o[t+'_policies'])===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+b,'c10_definer_select:SELECT:{c10_definer}:'+b+':']),t+': exact definer policies (113, live marker)');
+    ok(JSON.stringify(o[t+'_policies'])===JSON.stringify(['c10_definer_insert:INSERT:{c10_definer}::'+b,'c10_definer_select:SELECT:{c10_definer}:'+rd+':']),t+': exact definer policies (113 and 122, live marker)');
     o[t+'_triggers']=(await admin`SELECT tgname||':'||tgtype||':'||tgfoid::regproc AS t FROM pg_trigger WHERE tgrelid=to_regclass(${'fin.'+t}) AND NOT tgisinternal AND tgtype=7 ORDER BY 1`).map(r=>r.t);
     ok(JSON.stringify(o[t+'_triggers'])===JSON.stringify(g),t+': BEFORE INSERT ROW: the engine-only guard first (a_*), then the checks');
     const [x]=await admin`SELECT has_table_privilege('c10_definer',${'fin.'+t},'INSERT') AS ins, has_table_privilege('c10_definer',${'fin.'+t},'UPDATE,DELETE,TRUNCATE') AS other`;
@@ -236,8 +237,8 @@ await test('F-03',async(o,ok)=>{
     WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND (p.prosrc ~* '(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?fin"?\\s*\\.'
       OR EXISTS (SELECT FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.refclassid='pg_class'::regclass
         AND d.refobjid IN (SELECT c.oid FROM pg_class c JOIN pg_namespace m ON m.oid=c.relnamespace WHERE m.nspname='fin'))) ORDER BY 1`).map(r=>r.f);
-  ok(JSON.stringify(o.writers)===JSON.stringify(['api._post_native_journal','api._post_stock_movement','api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts']),
-    'only the two private publishers, the two native S1 writers, the private 113 journal engine and the private 116 stock engine (fin.cost_layer) write fin');
+  ok(JSON.stringify(o.writers)===JSON.stringify(['api._post_native_journal','api._post_stock_movement','api._publish_synthetic_account','api._publish_synthetic_fiscal_period','api.define_fiscal_period','api.publish_chart_of_accounts','api.set_account_role']),
+    'only the two private publishers, the two native S1 writers, the private 113 journal engine, the private 116 stock engine (fin.cost_layer) and the 124 account roles (fin.account_role_assignment) write fin');
   o.acl=(await admin`SELECT p.proname, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader,
       EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub, p.prosecdef def, pg_get_userbyid(p.proowner) owner,
       p.proconfig::text cfg FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('_publish_synthetic_account','_publish_synthetic_fiscal_period') ORDER BY 1`);

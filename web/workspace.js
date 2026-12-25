@@ -414,7 +414,7 @@ export const NOW = '@now'; // 'start now': resolved once per attempt from the SE
 // Refusal body -> message key (plain words), plus the writer's hold key when the server gave one.
 export function refusalMessage(status, body) {
   const code = typeof body?.code === 'string' ? body.code : (status >= 500 ? 'unavailable' : 'unavailable');
-  const known = ['not_authorized', 'held', 'not_approved', 'real_only', 'conflict', 'refused_invalid', 'retry', 'unavailable', 'unauthenticated', 'invalid_request'];
+  const known = ['not_authorized', 'held', 'not_approved', 'real_only', 'conflict', 'refused_invalid', 'retry', 'unavailable', 'unauthenticated', 'invalid_request', 'request_too_large'];
   return { key: 'ws.err.' + (known.includes(code) ? code : 'unavailable'), reason: typeof body?.reason !== 'string' ? null : (code === 'held' || code === 'not_approved') ? (/^[A-Z][A-Z0-9_]{2,80}$/.test(body.reason) ? body.reason : null)
     : /^[a-z][a-z0-9_]{2,80}$/.test(body.reason) ? body.reason : null };
 }
