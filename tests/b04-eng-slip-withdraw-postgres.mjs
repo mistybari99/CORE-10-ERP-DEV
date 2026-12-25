@@ -195,6 +195,8 @@ await test('SW-03',async(o,ok)=>{
     r=await refusal(async()=>{await as('shop',z=>z`SELECT * FROM api.withdraw_purchase_slip(${S('shop')},${A.T}::uuid,${z.json(q)},${key('t')})`,{begin:f=>tx.savepoint(f)});});throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});o[k]=r;ok(r.startsWith(want),k+': '+want);};
   await inside(tx=>tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`,'55000:HELD: tenant not ACTIVE','stopped');
   await inside(tx=>tx`DELETE FROM sas.action_work_class WHERE action_key=${ACT}`,'55000:HELD: resource admission','no_class');
+  // a document of this shop that is no slip reads as one that is not there
+  await inside(tx=>tx`UPDATE ops.artifact_provenance SET kind='STOCK_SHEET', subject_kind='STOCK_SHEET_INTENT' WHERE artifact_id=${q.evidence_id}`,AUTH,'another_kind_here');
   o.head=(await nw(()=>take('head',A,q))).out;ok(o.head==='OK','the head of both shops may');
 });
 
@@ -216,6 +218,8 @@ await test('SW-05',async(o,ok)=>{
   const [r]=await admin`SELECT x.id=${v.result_id} i, x.evidence_id=${q.evidence_id} e, x.reason, c.id=${v.command_receipt_id} c, c.actor_id=${P.shop} who, c.scope_id=${SA.scope} sc, (SELECT count(*)::int FROM aud.audit_record a WHERE a.subject_table='pur.direct_note_withdrawal' AND a.subject_id=x.id AND a.actor_id=${P.shop} AND a.seq=${v.audit_seq}) au
     FROM pur.direct_note_withdrawal x JOIN ops.command_receipt c ON c.id=x.command_receipt_id WHERE x.evidence_id=${q.evidence_id}`;o.row=r;ok(r.i&&r.e&&r.reason==='synthetic: 25 was 52'&&r.c&&r.who&&r.sc&&r.au===1,'the row, its receipt and its audit name who and why');
   let z;const y=await nw(async()=>{z=await take('shop',A,{...q,reason:'synthetic: 25 was 52'},k);});ok(y.out==='OK'&&z.replayed&&z.result_id===v.result_id&&z.command_receipt_id===v.command_receipt_id&&z.audit_seq===v.audit_seq&&!y.changed['pur.direct_note_withdrawal']&&!y.changed['ops.command_receipt'],'again with its key: the stored answer');
+  // the replay answers before anything is written, so no later check would refuse an old snapshot
+  o.snapshot=(await nw(()=>take('shop',A,q,k,{begin:f=>w.begin('ISOLATION LEVEL REPEATABLE READ',f)}))).out;ok(o.snapshot.startsWith('C1E03:'),'an older snapshot is refused, also for a replay');
   await refused(ok,o,{key_other:[()=>take('shop',A,{...q,reason:'other'},k),'23505:idempotency_key_reused_with_different_payload'],key_person:[()=>take('clerk',A,q,k),'23505:idempotency_key_reused_by_another_actor'],twice:[()=>take('clerk',A,q),'23505:purchase_slip_already_withdrawn']});
 });
 
