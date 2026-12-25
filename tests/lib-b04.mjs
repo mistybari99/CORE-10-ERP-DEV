@@ -292,6 +292,15 @@ export const purchaseWorld=async(H,A,B)=>{
   W.usePlan=async(X,req)=>(await admin`SELECT api._advance_use_plan(${X.T}::uuid,api._open_item_allocation_request(${admin.json(req)}::jsonb)) p`)[0].p;
   W.useApproved=async(req,{who='payer',X=A,reviewers}={})=>{const p=await W.usePlan(X,req);await W.approve(X,who,'AllocateOpenItem',{amount:p.amount,currency:p.currency,digest:p.effect_digest},reviewers);return p;};
   W.use=(who,X,req,ik=key('use'))=>as(who,tx=>tx`SELECT * FROM api.allocate_open_item(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  // ---------------------------------------------------------------- a cashier's drawer: the count sheet, then C-201 or C-052 (requests without their evidence)
+  W.sheetText=(command,request,over={})=>JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command,request,...over});
+  W.sheetIntent=(who,X,s,text,over={})=>as(who,tx=>tx`SELECT * FROM api.open_evidence_intent(${S(who)},${X.T}::uuid,${tx.json({scope_id:s.scope,intent_kind:'CASH_COUNT',intent_key:'cc-'+uuid().slice(0,12),target_key:'cash_count',version_key:'c201-r1',target_digest:sha(text),expires_at:iso(3_600_000),...over})}::jsonb,${key('intent')})`.then(one)).then(r=>r.intent_id);
+  W.sheetArtifact=(who,X,s,intent,text,over={})=>as(who,tx=>tx`SELECT * FROM api.register_evidence_artifact(${S(who)},${X.T}::uuid,${tx.json({scope_id:s.scope,kind:'CASH_COUNT_SHEET',subject_kind:'CASH_COUNT_INTENT',subject_id:intent,quarantined_object_ref:`${X.T}/${uuid()}`,
+    expected_content_hash:sha(text),captured_at:iso(-1000),source_description:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',content_base64:Buffer.from(text).toString('base64'),...over})}::jsonb,${key('art')})`.then(one)).then(r=>r.artifact_id);
+  W.sheet=async(who,command,request,{X=A,s=MAIN,over}={})=>{const text=W.sheetText(command,request,over);return W.sheetArtifact(who,X,s,await W.sheetIntent(who,X,s,text),text);};
+  W.shift=(who,X,req,ik=key('shift'))=>as(who,tx=>tx`SELECT * FROM api.manage_cash_shift(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  W.handover=(who,X,req,ik=key('hand'))=>as(who,tx=>tx`SELECT * FROM api.record_cash_handover(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  W.diffPlan=async(X,req)=>(await admin`SELECT api._cash_difference_plan(${X.T}::uuid,api._manage_cash_shift_request(${admin.json(req)}::jsonb)) p`)[0].p;
   // a posted bill of one order received at one shop: its payable
   W.payable=async(o={},who='clerk')=>{const d=await W.delivered(o),v=await W.match(who,A,d.bill());return (await W.projection(v)).open_item_ids[0];};
   W.position=(X,id)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${X.T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT api._open_item_position(${X.T}::uuid,${id}::uuid) r`)[0].r;});

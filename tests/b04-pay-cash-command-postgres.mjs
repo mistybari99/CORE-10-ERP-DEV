@@ -1,12 +1,11 @@
 // Card W4 #180 (lane L2, C10-PURCHASE): the public commands of a cashier's drawer (migration 152): C-201 ManageCashShift r1, C-052 RecordCashHandover r1, the count
 // sheet on C/301 and C/299, the account role CASH_ON_HAND. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
-// The private engine behind them has its own suite (tests/b04-pay-cash-shift-postgres.mjs); the world is that of tests/b04-pur-flow.mjs.
+// The private engine behind them has its own suite (tests/b04-pay-cash-shift-postgres.mjs); the world is that of tests/lib-b04.mjs.
 //   PCC-01 structure   PCC-02 no live marker   PCC-03 the cash account   PCC-04 the count sheet   PCC-05 one day at one drawer   PCC-06 one key
 //   PCC-07 authority   PCC-08 opening, hold and release   PCC-09 handovers   PCC-10 the second person of a difference   PCC-11 its refusals
 //   PCC-12 at the same time   PCC-13 the books at the end   PCC-14 NOT_RUN
 // Usage: node tests/b04-pay-cash-command-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS} from './lib-b04.mjs';
-import {purchaseWorld,iso,sleep,sha} from './b04-pur-flow.mjs';
+import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sleep,sha} from './lib-b04.mjs';
 
 const H=await harness('b04pcc',['karim','rahim','salma','boss','setter','buyer','shop','nob','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
@@ -20,7 +19,7 @@ const AT_SITE=[SHIFT,HAND,DOC,'OpenEvidenceIntent'];
 for(const p of ['karim','rahim','salma','boss','rev1'])for(const a of AT_SITE)await F.grantAt(A,p,a,MAIN.scope);
 for(const p of ['karim','boss','nob'])for(const a of AT_SITE)await F.grantAt(A,p,a,BRANCH.scope);
 for(const a of AT_SITE.slice(0,3))await F.grantAt(B,'other',a,F.SB.scope);
-for(const p of ['karim','boss','rev1','rev2'])await A.grant(p,SHIFT);       // who asks for an approval, and who gives it, needs the right at the root (K-157 (1))
+for(const p of ['karim','boss','rev1','rev2'])await A.grant(p,SHIFT);await A.grant('salma',SHIFT);await A.grant('salma','ReviewAction');       // who asks for an approval, and who gives it, needs the right at the root (K-157 (1))
 // f: a call, or [who, request] when the request brings its own sheet: that is registered before the count of what was written begins
 const refused=async(o,ok,label,f,want)=>{if(Array.isArray(f)){const [who,q]=f;f=()=>(q.evidence_ids?F.handover:F.shift)(who,A,q);}const x=await nw(f);o[label]=x.out;ok(x.out.startsWith(want)&&empty(writes(x.changed)),label+': '+want+' | '+x.out);};
 let last=0;const at=()=>new Date(last=Math.max(last+1,Date.now()-1)).toISOString();   // now, strictly increasing
@@ -88,7 +87,7 @@ await test('PCC-04',async(o,ok)=>{
   await F.grantAt(A,'karim','OpenEvidenceIntent',EA.L);await refused(o,ok,'the same, with the right there',()=>F.sheetIntent('karim',A,{scope:EA.L},text),'23514:evidence_intent_cash_count_scope_not_site');
   await refused(o,ok,'other bytes than announced',reg({content_base64:Buffer.from(text+' ').toString('base64')}),'23514:evidence_artifact_content_mismatch');await refused(o,ok,'a person without the right',reg({},text,'setter'),AUTH);
   const bad=F.sheetText(SHIFT,{...r,action:'REOPEN'}),bi=await F.sheetIntent('karim',A,MAIN,bad);o.bad=await why(reg({},bad,'karim',MAIN,bi));ok(o.bad==='23514:cash_count_sheet_invalid [action]','a sheet with an action that does not exist | '+o.bad);
-  await refused(o,ok,'the intent of a sheet for a delivery note',reg({kind:'GOODS_RECEIPT_NOTE',subject_kind:'GOODS_RECEIPT_INTENT'}),'');
+  const di=await F.sheetIntent('karim',A,MAIN,text,{intent_kind:'GOODS_RECEIPT',target_key:'goods_receipt'});await refused(o,ok,'a sound sheet under the intent of a delivery note',reg({},text,'karim',MAIN,di),'23503:evidence_intent_unknown');
   const id=await reg({})();const [p]=await admin`SELECT p.kind, p.intent_kind ik, t.subject_kind sk, t.subject_ref=${it}::uuid ref, a.state FROM ops.artifact_provenance p JOIN ops.artifact_typed_subject t ON t.provenance_id=p.id JOIN ops.evidence_artifact a ON a.id=p.artifact_id WHERE p.artifact_id=${id}`;
   o.row=p;ok(p.kind==='CASH_COUNT_SHEET'&&p.ik==='CASH_COUNT'&&p.sk==='CASH_COUNT_INTENT'&&p.ref&&p.state==='QUARANTINED','the sheet is registered under its intent');await refused(o,ok,'the intent a second time',reg({}),'23505:');
 });
@@ -156,6 +155,9 @@ await test('PCC-08',async(o,ok)=>{
   const other=await F.account(A.T,EA.E,'1011'),RV=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const [x]=await tx`SELECT * FROM fin.account_role_assignment WHERE account_id=${ACC2.CASH}`;await tx`INSERT INTO fin.account_role_assignment ${tx({...x,id:RV,account_id:other,revision:2,predecessor_id:x.id,command_receipt_id:uuid(),effective_from:new Date()})}`;});
   await sleep(20);await refused(o,ok,'a drawer after the role got another account',['salma',await req('salma','OPEN','salma',5)],'23514:cash_shift_site_ledger_mismatch');await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM fin.account_role_assignment WHERE id=${RV}`;});
   await act('salma','OPEN','salma',5);
+  // the first drawer of a shop, dated before the role got another account
+  const RV2=uuid(),before=iso(-1);await sleep(20);await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;const [x]=await tx`SELECT * FROM fin.account_role_assignment WHERE account_id=${ACC2.CASH}`;await tx`INSERT INTO fin.account_role_assignment ${tx({...x,id:RV2,account_id:other,revision:2,predecessor_id:x.id,command_receipt_id:uuid(),effective_from:new Date()})}`;});
+  await sleep(20);await refused(o,ok,'a first drawer dated before the role changed',['karim',await req('karim','OPEN','karim',5,{s:BRANCH,actual_at:before})],'23514:cash_shift_account_changed');await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM fin.account_role_assignment WHERE id=${RV2}`;});
   await F.shift('salma',A,await req('salma','CLOSE','salma',5));await act('karim','CLOSE','karim',700);
 });
 
@@ -168,23 +170,37 @@ await test('PCC-09',async(o,ok)=>{
   const say=async(id,side)=>{const x=await why(g('karim',side==='to'?P.karim:id,side==='to'?id:P.karim,1));return x;};
   o.elsewhere={};for(const [k2,id] of [['nobody known',uuid()],['a person without a drawer',P.salma],['a member of another tenant',P.other],['the safe of another shop',BRANCH.loc]])for(const side of ['from','to']){const x=await say(id,side);o.elsewhere[k2+' '+side]=x;ok(x===`23503:cash_handover_party_not_here [${side}]`,k2+' ('+side+'): one answer | '+x);}
   await refused(o,ok,'a drawer of another currency',await gr('karim',P.karim,MAIN.loc,1,{currency:'XTT'}),'23514:cash_shift_currency_mismatch');await refused(o,ok,'tomorrow',await gr('karim',P.karim,MAIN.loc,1,{actual_at:iso(86_400_000)}),'23514:cash_shift_in_future');
-  const h=await give('karim',P.karim,MAIN.loc,1);await refused(o,ok,'two papers',['karim',{...h,evidence_ids:[...h.evidence_ids,h.evidence_ids[0].replace(/^./,c=>c==='f'?'e':'f')].sort()}],'');
+  const h=await give('karim',P.karim,MAIN.loc,1),{evidence_ids:[e1],...facts}=h;await refused(o,ok,'two papers that say the same',['karim',{...facts,evidence_ids:[e1,await F.sheet('karim',HAND,facts)].sort()}],'55000:HELD: CASH_HANDOVER_EVIDENCE_HELD');
   await refused(o,ok,'a case of a diversion',await gr('karim',P.karim,MAIN.loc,1,{case_id:uuid()}),'55000:HELD: CASH_HANDOVER_CASE_HELD');
-  const b=await act('karim','OPEN','karim',10,{s:BRANCH});await refused(o,ok,'a cashier with a drawer in two shops',await gr('karim',P.karim,MAIN.loc,1),'55000:HELD: CASH_HANDOVER_SEVERAL_SHIFTS_HELD');await act('karim','CLOSE','karim',10,{s:BRANCH});
+  const b=await act('karim','OPEN','karim',10,{s:BRANCH});const m0=Number((await pos(k.result_id)).expected);await g('rahim',P.karim,P.rahim,1)();
+  ok(Number((await pos(k.result_id)).expected)===m0-1&&(await pos(b.result_id)).expected==='10','a cashier with drawers in two shops: the sheet\'s site says which one');await g('karim',P.rahim,P.karim,1)();await act('karim','CLOSE','karim',10,{s:BRANCH});
+  await act('boss','OPEN','boss',5,{s:BRANCH});o.other_shop=await why(g('karim',P.karim,P.boss,1));ok(o.other_shop==='23503:cash_handover_party_not_here [to]','a cashier whose only drawer stands in another shop is not here | '+o.other_shop);await act('boss','CLOSE','boss',5,{s:BRANCH});
   ok((await pos(b.result_id)).cash_ledger_account_id===ACC2.CASH,'the second shop keeps its cash on the account of the role too');await act('karim','CLOSE','karim',550);await act('rahim','CLOSE','rahim',550);
 });
 
 // ======================================================================== the second person of a difference
 const closedWith=async(who,counted,{closer='boss',s=MAIN}={})=>{const [last]=await admin`SELECT trim_scale(e.counted_amount)::text n FROM pay.cash_shift x JOIN pay.cash_shift_event e ON e.shift_id=x.id AND e.kind='CLOSE' WHERE x.custodian_id=${P[who]} AND x.site_id=${s.id} ORDER BY e.actual_at DESC LIMIT 1`;
   const v=await act(who,'OPEN',who,last?.n??'1000',{s});await F.shift(closer,A,await req(closer,'CLOSE',who,Number(last?.n??1000)+counted,{s}));return v.result_id;};
+// a drawer counted by one person (the sheet) and closed by another, short or over by n; returns the posting's request
+const closedBySheet=async(who,counter,closer,n)=>{const [last]=await admin`SELECT trim_scale(e.counted_amount)::text n FROM pay.cash_shift x JOIN pay.cash_shift_event e ON e.shift_id=x.id AND e.kind='CLOSE' WHERE x.custodian_id=${P[who]} AND x.site_id=${MAIN.id} ORDER BY e.actual_at DESC LIMIT 1`;
+  const v=await act(who,'OPEN',who,last.n),q={site_id:MAIN.id,custodian_id:P[who],action:'CLOSE',actual_at:at(),currency:'XTS',counted_amount:String(Number(last.n)+n)};await F.shift(closer,A,{...q,evidence_id:await F.sheet(counter,SHIFT,q)});return ofClose(v.result_id);};
 await test('PCC-10',async(o,ok)=>{
   const id=await closedWith('rahim',15),d=await ofClose(id),b0=[await F.balance(ACC2.CASH),await F.balance(ACC2.OS)];
+  await refused(o,ok,'an opening before the shop belonged to the business',['rahim',await req('rahim','OPEN','rahim',1,{actual_at:'2024-06-01T00:00:00.000Z'})],'23514:cash_shift_site_state');
   await refused(o,ok,'no approval',()=>F.shift('boss',A,d),NO);const p=await F.diffPlan(A,d),rq=await F.approve(A,'boss',SHIFT,{amount:p.amount,currency:p.currency,digest:p.effect_digest},['rev1']);await refused(o,ok,'one of two reviewers',()=>F.shift('boss',A,d),NO);
   o.self=await refusal(()=>F.vote('boss',A,rq));ok(o.self!=='OK','the one who asks cannot vote | '+o.self);await F.vote('rev2',A,rq);await refused(o,ok,'one who approved it posts it',()=>F.shift('rev1',A,d),'23514:cash_shift_same_person');
   ok((await F.shift('boss',A,d)).replayed===false,'15 too much, approved by two others: posted, also by the one who counted');ok(Number(await F.balance(ACC2.CASH))-Number(b0[0])===15&&Number(await F.balance(ACC2.OS))-Number(b0[1])===-15,'Dr cash 15, Cr over/short 15');
   await refused(o,ok,'a second posting',()=>F.shift('boss',A,d),'23505:cash_difference_already_posted');
   // a vote of somebody who kept or counted the drawer spoils the approval
   const c=await closedWith('rahim',-7,{closer:'rev1'}),dc=await ofClose(c);await approve('boss',dc);o.counter=await why(()=>F.shift('boss',A,dc));ok(o.counter==='23514:cash_shift_same_person [approval]','approved by the one who counted: refused | '+o.counter);await refused(o,ok,'the same, nothing written',()=>F.shift('boss',A,dc),'23514:cash_shift_same_person');
+  // the one who counted and registered the sheet, while another person closed the drawer
+  const v1=await closedBySheet('rahim','rev1','boss',-8);await approve('boss',v1);o.sheet_by=await why(()=>F.shift('boss',A,v1));ok(o.sheet_by==='23514:cash_shift_same_person [approval]','approved by the one who registered the count, closed by another: refused | '+o.sheet_by);
+  // each of them alone, with the first vote and not the last: the one who only closed, and the cashier
+  const v3=await closedBySheet('rahim','salma','rev1',-6);await approve('boss',v3);o.closer=await why(()=>F.shift('boss',A,v3));ok(o.closer==='23514:cash_shift_same_person [approval]','approved first by the one who only closed the drawer: refused | '+o.closer);
+  const own=await closedWith('rev1',-9),dn=await ofClose(own);await approve('boss',dn);o.cashier=await why(()=>F.shift('boss',A,dn));ok(o.cashier==='23514:cash_shift_same_person [approval]','approved first by the cashier: refused | '+o.cashier);
+  // an approval with an involved vote, newer than a sound one, hides nothing
+  const v2=await closedBySheet('rahim','salma','salma',-4);await approve('boss',v2);await approve('boss',v2,['rev1','salma']);const s2=await F.projection(await F.shift('boss',A,v2));
+  ok([P.rev1,P.rev2].includes(s2.approved_by)&&s2.action==='POST_DIFFERENCE','the sound approval is used although a later one carries the vote of the one who counted');
   for(const a of AT_SITE)await F.grantAt(A,'rev2',a,MAIN.scope);const e=await closedWith('rev2',-3),de=await ofClose(e);await approve('boss',de);await refused(o,ok,'approved by the cashier of that drawer',()=>F.shift('boss',A,de),'23514:cash_shift_same_person');
 });
 await test('PCC-11',async(o,ok)=>{
@@ -203,6 +219,7 @@ await test('PCC-12',async(o,ok)=>{
   const q=await start('rahim'),q2=await start('rahim');o.open=outs(await settle([F.shift('rahim',A,q),F.shift('rahim',A,q2)]));ok(o.open==='23505:cash_shift_already_active,OK','two openings of one cashier: one drawer | '+o.open);
   const [{id:R0}]=await admin`SELECT id FROM pay.cash_shift WHERE custodian_id=${P.rahim} ORDER BY opened_at DESC LIMIT 1`,held=Number((await pos(R0)).expected);
   const g=await give('rahim',P.rahim,MAIN.loc,1),k=key('same'),z=await settle([F.handover('rahim',A,g,k),F.handover('rahim',A,g,k),F.handover('rahim',A,g,k)]);o.key=z.map(x=>x.e??x.v.replayed);ok(z.every(x=>x.v)&&new Set(z.map(x=>x.v.result_id)).size===1,'one key sent three times: one handover | '+o.key);
+  const c1=await start('salma'),k3=key('same'),z3=await settle([F.shift('salma',A,c1,k3),F.shift('salma',A,c1,k3),F.shift('salma',A,c1,k3)]);o.key_shift=z3.map(x=>x.e??x.v.replayed);ok(z3.every(x=>x.v)&&new Set(z3.map(x=>x.v.result_id)).size===1&&z3.filter(x=>x.v.replayed===false).length===1,'one key sent three times: one drawer | '+o.key_shift);await act('salma','CLOSE','salma',c1.counted_amount);
   const s=await give('rahim',P.rahim,MAIN.loc,1);o.sheet=outs(await settle([F.handover('rahim',A,s),F.handover('rahim',A,s)]));ok(o.sheet==='23505:cash_sheet_used,OK','one sheet under two keys: one handover | '+o.sheet);ok((await pos(R0)).expected===String(held-2),'two left the drawer');
   const [h1,h2]=[await give('rahim',P.rahim,MAIN.loc,held-10),await give('rahim',P.rahim,MAIN.loc,held-10)];o.twice=outs(await settle([F.handover('rahim',A,h1),F.handover('rahim',A,h2)]));ok(o.twice==='23514:cash_shift_not_enough_cash,OK','the same money twice into the safe: once | '+o.twice);
   const ka=await F.shift('karim',A,await start('karim'));const pairs=[];for(let i=0;i<4;i++){pairs.push(await give('karim',P.karim,P.rahim,3),await give('rahim',P.rahim,P.karim,2));}

@@ -130,7 +130,7 @@ await test('PSP-01',async(o,ok)=>{
   o.cmds=await admin`SELECT action_key,handler_migration,state FROM iam.grantable_action WHERE action_key IN ('RecordManualBankTender','AllocateOpenItem','ReverseTenderAllocation') ORDER BY 1`;
   ok(o.cmds.length===3&&o.cmds.every(c=>c.state==='SUPPORTED'||(c.state==='HELD'&&c.handler_migration===(c.action_key==='RecordManualBankTender'?'074':'069')))&&PUBLIC.ReverseTenderAllocation.s==='HELD','each of the three commands is HELD at its own migration or opened by a later one; ReverseTenderAllocation is HELD');
   o.holds=(await admin`SELECT conrelid::regclass::text t FROM pg_constraint WHERE conrelid = ANY(${PAY_HELD}::regclass[]) AND conname LIKE '%\_unadmitted' AND pg_get_constraintdef(oid)='CHECK (false)'`).map(r=>r.t).sort();
-  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account until RegisterBankAccount');
+  ok(eq(o.holds,[...PAY_HELD].sort()),'every other pay.* table keeps CHECK (false), pay.bank_account until RegisterBankAccount (150, card W4, opened the two cash tables)');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+("?pay"?\\s*\\.|"?fin"?\\s*\\.\\s*"?open_item)'} ORDER BY 1`).map(r=>r.f);
   o.writers=o.writers.filter(f=>!(BANKS&&f==='api.register_bank_account')&&!(OPEN.includes('AllocateOpenItem')&&f==='api._post_advance_use'));
@@ -138,7 +138,7 @@ await test('PSP-01',async(o,ok)=>{
   // the ruled storage (K-145 (2), (3))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_cash_shift_unadmitted','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
   ok(eq(o.cons,{tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
-    tender_direction_known:"CHECK ((direction = ANY (ARRAY['INFLOW'::text, 'OUTFLOW'::text])))",open_item_allocation_tender_id_fkey:'FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT'}),'one tender per bank reference, every allocation linked to its tender (121 replaced the bank-facts check by tender_facts_of_one_source; its suite pins that)');
+    tender_direction_known:"CHECK ((direction = ANY (ARRAY['INFLOW'::text, 'OUTFLOW'::text])))",open_item_allocation_tender_id_fkey:'FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT'}),'one tender per bank reference, every allocation linked to its tender (144 replaced the bank-facts check by tender_facts_of_one_source; its suite pins that)');
   o.more=(await admin`SELECT conname n FROM pg_constraint WHERE conrelid='pay.tender'::regclass AND convalidated AND conname = ANY(${['tender_actual_at_check','tender_external_ref_check','tender_basis_digest_check',
     'tender_bank_account_id_fkey','tender_party_id_fkey','tender_evidence_id_fkey','tender_bank_ledger_account_id_fkey']}) ORDER BY 1`).map(r=>r.n);ok(o.more.length===7,'three column checks and the four links of a tender (bank account, party, evidence, ledger account)');
   o.notnull=(await admin`SELECT attnotnull n FROM pg_attribute WHERE attrelid='fin.open_item_allocation'::regclass AND attname='tender_id'`)[0].n;ok(o.notnull,'an allocation without a tender cannot be stored');

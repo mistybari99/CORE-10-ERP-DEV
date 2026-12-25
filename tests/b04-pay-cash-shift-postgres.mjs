@@ -1,6 +1,6 @@
 // B04 card W4 (#180, lane L2, C10-PURCHASE): the private cash shift engine, receipt key b04_pcs_postgres.
-// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (134 this engine).
-// Under test (migration 134, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
+// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (143 this engine).
+// Under test (migration 143, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
 // api._record_cash_handover, api._post_cash_count_difference, api._cash_shift_position and api._cash_day (control's ruling K-146).
 //
 // Evidence (observed.evidence on every case):
@@ -43,7 +43,7 @@ const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw RO
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const why=async f=>{try{return {out:'OK',value:await f()};}catch(e){return {out:e?.code?`${e.code}:${e.message}`:String(e?.message??e),detail:e?.detail??null};}};
-const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 134 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
+const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 143 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk','setter'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({pa:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.pa.policyVersionId;
@@ -365,7 +365,7 @@ await test('PCS-09',async(o,ok)=>{
   const e=(await admin`SELECT kind,state,actor_id a,event_no n,counted_amount c FROM pay.cash_shift_event WHERE id=${r.event_id}`)[0];ok(eq({...e},{kind:'DIFFERENCE',state:'CLOSED',a:BOSS,n:2,c:null}),'the event keeps who approved it');
   const p=await position(id);ok(p.difference_posted===true&&p.state==='CLOSED'&&p.close.difference==='-5','the count itself is unchanged');
   await no('a second time',R.posted,()=>settle(id));await no('a second time by another person on another account',R.posted,()=>settle(id,{actor:RINA,basis:{over_short_account_id:ctx.INC}}));
-  const f=await fresh('100');await close('103.5',{s:f.s,actor:BOSS});await no('by the one who counted the drawer',R.same,()=>settle(f.id,{basis:{over_short_account_id:ctx.INC}}));const g=await settle(f.id,{actor:RINA,basis:{over_short_account_id:ctx.INC}});
+  const f=await fresh('100');await close('103.5',{s:f.s,actor:BOSS});await no('by the one who counted the drawer',R.same,()=>settle(f.id,{basis:{over_short_account_id:ctx.INC}}));await no('by the custodian of a drawer that another person counted',R.same,()=>settle(f.id,{actor:KARIM,basis:{over_short_account_id:ctx.INC}}));const g=await settle(f.id,{actor:RINA,basis:{over_short_account_id:ctx.INC}});
   ok(g.difference==='3.5'&&eq(await lines(g.journal_id),[{a:ctx.CASH,b:BAKERY,s:f.s,d:'3.5',c:'0'},{a:ctx.INC,b:BAKERY,s:f.s,d:'0',c:'3.5'}]),'3.5 too much: Dr cash, Cr over/short; an income account is accepted');
   const z=await fresh('100');await close('100',{s:z.s});await no('of a drawer that agreed',R.zero,()=>settle(z.id));
   const q=await fresh('100');await close('99',{s:q.s});let shut;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id=${EA}`;await tx`UPDATE fin.account SET state=state`;await tx`SET LOCAL session_replication_role=origin`;shut=await refusal(()=>tx.savepoint(x=>settle(q.id,{},x)));});
@@ -442,9 +442,9 @@ await test('PCS-12',async(o,ok)=>{
   o.lines={closed:await con('pay.cash_shift',{closed_at:new Date()}),state:await con('pay.cash_shift',{state:'CLOSED'}),occ:await con('pay.cash_shift',{occurrence_id:rows['pay.cash_shift'].occurrence_id}),
     pair:await con('pay.cash_shift_event',{kind:'HOLD',state:'OPEN'}),close_twice:await con('pay.cash_shift_event',{kind:'CLOSE',state:'CLOSED',counted_amount:'1',expected_amount:'1'}),close_no_count:await con('pay.cash_shift_event',{kind:'CLOSE',state:'CLOSED'}),half:await con('pay.cash_shift_event',{counted_amount:'1'}),limit_elsewhere:await con('pay.cash_shift_event',{difference_limit:'1'}),
     release_count:await con('pay.cash_shift_event',{kind:'RELEASE',state:'OPEN',counted_amount:'1',expected_amount:'1'}),diff_twice:await con('pay.cash_shift_event',{kind:'DIFFERENCE',state:'CLOSED'}),order:await con('pay.cash_shift_event',{event_no:1}),
-    no_shift:await con('pay.cash_custody',{cash_shift_id:null,to_cash_shift_id:null}),self:await con('pay.cash_custody',{to_custodian_ref:JAMAL,to_custodian_ref_kind:'iam.principal',to_cash_shift_id:ctx.first}),pocket:await con('pay.cash_custody',{to_custodian_ref:MINA,to_custodian_ref_kind:'iam.principal'}),pocket_from:await con('pay.cash_custody',{from_custodian_ref:SAFE,from_custodian_ref_kind:'org.location',to_custodian_ref:JAMAL,to_custodian_ref_kind:'iam.principal'}),one_drawer:await con('pay.cash_custody',{to_cash_shift_id:live.id}),zero:await con('pay.cash_custody',{amount:'0'}),done:await con('pay.cash_custody',{state:'DISPUTED'})};
+    no_shift:await con('pay.cash_custody',{cash_shift_id:null,to_cash_shift_id:null}),self:await con('pay.cash_custody',{to_custodian_ref:JAMAL,to_custodian_ref_kind:'iam.principal',to_cash_shift_id:ctx.first}),pocket:await con('pay.cash_custody',{to_custodian_ref:MINA,to_custodian_ref_kind:'iam.principal'}),pocket_from:await con('pay.cash_custody',{from_custodian_ref:SAFE,from_custodian_ref_kind:'org.location',to_custodian_ref:JAMAL,to_custodian_ref_kind:'iam.principal'}),from_pocket:await con('pay.cash_custody',{cash_shift_id:null,to_custodian_ref:KARIM,to_custodian_ref_kind:'iam.principal',to_cash_shift_id:ctx.first}),one_drawer:await con('pay.cash_custody',{to_cash_shift_id:live.id}),zero:await con('pay.cash_custody',{amount:'0'}),done:await con('pay.cash_custody',{state:'DISPUTED'})};
   ok(eq(o.lines,{closed:'cash_shift_written_at_open',state:'cash_shift_written_at_open',occ:'cash_shift_occurrence_once',pair:'cash_shift_event_kind_state',close_twice:'cash_shift_event_one_close',close_no_count:'cash_shift_event_count',half:'cash_shift_event_count',limit_elsewhere:'cash_shift_event_count',release_count:'cash_shift_event_count',
-    diff_twice:'cash_shift_event_one_difference',order:'cash_shift_event_in_order',no_shift:'cash_custody_of_a_shift',self:'cash_custody_two_parties',pocket:'cash_custody_person_has_shift',pocket_from:'cash_custody_person_has_shift',one_drawer:'cash_custody_of_a_shift',zero:'cash_custody_recorded',done:'cash_custody_recorded'}),'the tables themselves refuse what the writers never write');
+    diff_twice:'cash_shift_event_one_difference',order:'cash_shift_event_in_order',no_shift:'cash_custody_of_a_shift',self:'cash_custody_two_parties',pocket:'cash_custody_person_has_shift',pocket_from:'cash_custody_person_has_shift',from_pocket:'cash_custody_person_has_shift',one_drawer:'cash_custody_of_a_shift',zero:'cash_custody_recorded',done:'cash_custody_recorded'}),'the tables themselves refuse what the writers never write');
   // a handover against its drawers, whoever writes the row; the base row is 10 out of a drawer of 100 to its site's safe
   const M='23514:cash_custody_drawer_mismatch',fit=x=>ins('pay.cash_custody',{flag:'1',x}),toDrawer={from_custodian_ref:SAFES[live.s],from_custodian_ref_kind:'org.location',cash_shift_id:null,to_custodian_ref:JAMAL,to_custodian_ref_kind:'iam.principal',to_cash_shift_id:live.id};
   o.fits=[await fit({amount:'90'}),await fit({...toDrawer,amount:'1000'})];ok(o.fits.every(e=>e==='accepted, rolled back'),'all that is left may go, and a drawer may get more than it holds');
@@ -462,7 +462,7 @@ await test('PCS-12',async(o,ok)=>{
   await hand(OUT,MINA,'100');o.past=await refusal(()=>admin.begin(tx=>direct(tx,out('50',t9))));ok(o.past===M,'dated before the drawer was emptied, what it holds again now is not there | '+o.past);
   await hold({s:m.s,who:MINA});const t8=new Date(at());await release({s:m.s,who:MINA});o.in_hold=await refusal(()=>admin.begin(tx=>direct(tx,out('1',t8))));ok(o.in_hold===M,'dated into a hold that is over: refused | '+o.in_hold);
   const t7=new Date(at());await sleep(20);const LATER=await safe(A,'owner',m.s,new Date().toISOString());o.no_safe_yet=await refusal(()=>admin.begin(tx=>direct(tx,{...out('1',t7),to_custodian_ref:LATER})));ok(o.no_safe_yet===M,'into a safe that does not exist yet at that moment: refused | '+o.no_safe_yet);await close('100',{s:m.s,who:MINA});
-  // one use per ledger account, from both sides: a bank account (131) and a drawer
+  // one use per ledger account, from both sides: a bank account (140) and a drawer
   const under=async(f2)=>{let out;await rolledBack(async tx=>{out=await why(()=>tx.savepoint(q=>f2(q)));});return out;};
   const bank=async(tx,led)=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.bank_account ${tx({id:uuid(),tenant_id:A.T,entity_id:EA,account_alias:'w4-'+uuid().slice(0,2).replace(/[0-9]/g,'x'),currency:'XTS',masked_reference:'**1',state:'ACTIVE',ledger_account_id:led})}`;await tx`RESET ROLE`;};
   const s9=await newSite(),FREE=await account(A.T,EA,'1002');o.use_bank=(await under(async tx=>{await open('1',{s:s9,led:FREE},{},tx);await bank(tx,FREE);})).out;ok(o.use_bank===R.use,'a drawer\'s ledger account does not become a bank\'s | '+o.use_bank);
@@ -517,7 +517,7 @@ notRun('PCS-15','the public cash commands stay HELD: this card builds the privat
   'the evidence pair CASH_COUNT_SHEET on C/299 (K-146 (2), synthetic DEV only, its own small migration on top of the engine lane\'s evidence functions); here an artifact only has to exist',
   'the account role CASH_OVER_SHORT (fin.account_role_assignment, lane L1) and a role for the cash account itself (a ruling is for control); here the caller names both accounts',
   'the setting for a difference above which an opening or a close is HELD (it ships empty); here the caller passes its value',
-  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 135 with its own suite (pcp)',
+  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 144 with its own suite (pcp)',
   'cash that leaves its site, cash outside a drawer (a safe, a courier), several evidence documents, ResolveDiversion (C-056)',
   'a posting for an opening that differs from the last close: the difference is stored and released by a second person, but no journal moves it yet (for control)',
 ]);
