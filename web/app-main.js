@@ -3556,7 +3556,7 @@ export function mountApp(root, options = {}) {
     const show=()=>{
       const part=cache.get(key), view=editors.get('buying')?.subjectView;
       box.replaceChildren(part?.failed!==undefined ? failNote(part,true,'review_subject',()=>{ cache.delete(key); start(); })
-        : part?.body && view ? view({el,t,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,
+        : part?.body && view ? view({el,t,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
           stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
           actions:actions?.(part.body) ?? []}) : el('p',{role:'status',text:t('ap.loading')}));
     };

@@ -22,17 +22,23 @@ START=r"""async ([catalog,lang])=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,SUP,FLOUR,SUGAR,KG,PO,LINE,PLACE]=[1,2,3,4,5,6,7,8,9].map(u), at='2026-12-24T10:00:00Z', until='2026-12-31T10:00:00Z';
-  const REQ=n=>'aaaaaaa'+n+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111';
+  const REQ=n=>'aaaaaaa'+n+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111',
+    [BANK,BILL1,BILL2,PAID]=[1,2,3,4].map(n=>'eeeeeee'+n+'-1111-4111-8111-111111111111');
   document.documentElement.dataset.theme='system';
   const N=(id,kind,label,more={})=>({id,kind,label,...more});
   const names=[N(E,'ENTITY','Synthetic Trading'),N(SUP,'PARTY','Synthetic mill'),N(FLOUR,'ITEM','T20 flour'),N(SUGAR,'ITEM','Sugar'),N(KG,'UNIT','kg'),N(PO,'ORDER','PO-000001',{supplier_label:'Synthetic mill',state:'ORDERED'}),
-    N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310')];
+    N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310'),
+    N(BANK,'BANK_ACCOUNT','main-bank'),N(BILL1,'BILL','INV-1',{supplier_label:'Synthetic mill',due_date:'2026-12-20',amount:'600',currency:'BDT'}),N(BILL2,'BILL',null,{supplier_label:'Older mill',due_date:'2026-12-22',amount:'90',currency:'BDT'}),
+    N(PAID,'PAYMENT','TXN-1',{paid_at:at,amount:'700.5',currency:'BDT'})];
   const asked={
     1:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'10',unit_price:'50.25'},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'90.5'}]}],
     2:['RecordReceiptEvidence','100.5','BDT',{po_id:PO,receipt_lines:[{po_line_id:LINE,uom_id:KG,location_id:PLACE,qty_received:'12',condition:'ACCEPTED'}],actual_at:at,evidence_ids:[NOTE]}],
     3:['ApproveOpening','1250.5','BDT',null],
     4:['SetAccountRole',null,null,{entity_id:E,business_id:null,role_key:'INVENTORY',account_id:ACC,expected_revision:3,effective_from:until}],
-    5:['ReverseStockMovement',null,null,{movement_id:MOVE,reason:'Counted twice',evidence_id:NOTE}]};
+    5:['ReverseStockMovement',null,null,{movement_id:MOVE,reason:'Counted twice',evidence_id:NOTE}],
+    6:['RecordManualBankTender','700.5','BDT',{bank_account_id:BANK,external_ref:'1.50',amount:'700.5',currency:'BDT',actual_at:at,party_id:SUP,direction:'OUTFLOW',evidence_id:NOTE,allocations:[{open_item_id:BILL1,amount:'510'},{open_item_id:BILL2,amount:'90'}]}],
+    7:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'100.25',currency:'BDT'}],
+    8:['RegisterBankAccount',null,null,{entity_id:E,account_alias:'main-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:ACC}]};
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -44,7 +50,7 @@ START=r"""async ([catalog,lang])=>{
       askedFor.push(input.request_id);
       if(world.fail) return {status:world.fail,body:{code:'not_authorized'}};
       const [action_key,amount,currency,document]=asked[input.request_id[7]];
-      return {status:200,body:{request_id:input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names}};
+      return {status:200,body:{request_id:world.other ?? input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names}};
     }
     if(op==='my_authority') return {status:200,body:{rows:input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}};
     const row=n=>({id:REQ(n),action_key:asked[n][0],amount:asked[n][1],currency:asked[n][2],state:'SUBMITTED',valid_until:until,created_at:at});
@@ -105,6 +111,19 @@ with sync_playwright() as engine:
         show(4)
         for text in (w('ap.role.INVENTORY'),d('1310'),w('ap.desk.roleAll')): expect(paper).to_contain_text(text)
         expect(paper.locator('[role=note]')).to_have_count(0)
+        # Money out of the bank: from where, to whom, for which bills, and what stays with the supplier.
+        show(6)
+        for text in ('main-bank','Synthetic mill',d('1.50'),d('INV-1'),'Older mill',d('510'),d('90'),w('ap.desk.paidAt'),w('ap.desk.willStay').replace('{amount}','').strip(' .।')): expect(paper).to_contain_text(text)
+        expect(paper.locator('.ap-note')).to_contain_text(d('100.5'))
+        assert paper.inner_text().count(d('700.5'))==1,'the amount is said once'
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('payment')
+        show(7)
+        for text in (d('TXN-1'),d('INV-1'),d('100.25'),w('ap.desk.kind.ADVANCE')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        show(8)
+        for text in ('main-bank',d('0001'),'BDT',d('1310'),w('ap.desk.bankLast')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')
@@ -130,6 +149,14 @@ with sync_playwright() as engine:
         page.evaluate("world.fail=null")
         page.locator('.ap-subject-box [role=alert]').get_by_role('button',name=w('ap.retry')).click()
         expect(paper).to_contain_text(d('547.75'))
+        # An answer about another request is never shown as this one.
+        page.evaluate("world.other='"+REQ(2)+"'")
+        page.evaluate("location.hash='#/o/approvals/O06'")
+        expect(page.locator('.ap-review').first).to_be_visible()
+        page.evaluate("hash=>{location.hash=hash}",'#/o/approvals/O06/'+T+'/f/review_subject/'+REQ(1))
+        expect(page.locator('.ap-subject-box [role=alert]')).to_be_visible()
+        expect(paper).to_have_count(0)
+        page.evaluate('world.other=null')
         # Without a request there is only the way to the list.
         page.evaluate("hash=>{location.hash=hash}",'#/o/approvals/O06/'+T+'/f/review_subject')
         expect(app).to_contain_text(w('ap.desk.pickRequest'))

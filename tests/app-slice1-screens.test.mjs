@@ -230,6 +230,18 @@ with sync_playwright() as p:
     expect(app).to_contain_text(w('ap.desk.askedOrders'))
     expect(page.locator('.ap-desk-asked')).to_contain_text(w('ap.desk.askerFinishes'))
     expect(page.locator('.ap-desk-asked button')).to_have_count(0)
+    # Another holder of the right may finish it once it is approved, and only then.
+    page.evaluate("Object.assign(world.asked,{state:'SUBMITTED',can_finish:true})")
+    reopen()
+    expect(page.locator('.ap-desk-asked')).to_contain_text(w('ap.desk.askerFinishes'))
+    expect(page.locator('.ap-desk-asked button')).to_have_count(0)
+    page.evaluate("world.approved=true")
+    reopen()
+    page.locator('.ap-desk-asked button').click()
+    expect(page.get_by_role('button',name=w('ap.desk.giveOrder'))).to_be_visible()
+    expect(page.get_by_role('button',name=w('ap.desk.checkApproval'))).to_have_count(0)
+    page.evaluate("world.approved=false;world.asked.can_finish=false")
+    expect(page.locator('.ap-desk-asked button')).to_have_count(0)
     # An approval that has ended is not offered. The server may still call it approved.
     page.evaluate("Object.assign(world.asked,{mine:true,until:world.asked.valid_until,valid_until:'2026-01-01T00:00:00Z'})")
     reopen()

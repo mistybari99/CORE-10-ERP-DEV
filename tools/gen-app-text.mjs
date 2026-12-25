@@ -5,7 +5,9 @@ import {gzipSync} from 'node:zlib';
 const asset=name=>new URL('../web/'+name,import.meta.url);
 const sources=['app-locales.json','workspace-locales.json'].map(name=>JSON.parse(readFileSync(asset(name))));
 // Three texts per message (0 or 2 in the middle: the same text as there), and only what is not a plain label. unpackBundle in web/app-main.js puts the rest back.
-const compact=bundle=>({...bundle,messages:Object.fromEntries(Object.entries(bundle.messages).map(([key,{BN,ENG_BNG,EN,type,terms,...rest}])=>{
+// The old console's own words stay in its file: the app never asks for them, so no phone loads them with the app.
+const consoleOnly=key=>/^(ux\.(?!formGroup\.|infoText\.)|ws\.intro\.)/.test(key);
+const compact=bundle=>({...bundle,messages:Object.fromEntries(Object.entries(bundle.messages).filter(([key])=>!consoleOnly(key)).map(([key,{BN,ENG_BNG,EN,type,terms,...rest}])=>{
   const more={...(type==='label'?{}:{type}),...(terms.length?{terms}:{}),...rest};
   return [key,[BN,ENG_BNG===EN?2:ENG_BNG===BN?0:ENG_BNG,EN,...(Object.keys(more).length?[more]:[])]];
 }))});

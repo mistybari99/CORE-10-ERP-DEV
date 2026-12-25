@@ -101,7 +101,7 @@ SCRIPT=r'''async()=>{
     request_bank_account:({entity_id,reason,...input},scope)=>scope!==T?no(403,'forbidden'):(world.bankAsk={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null,account_code:'1000',...input},ok({request_id:REQ})),
     register_bank_account:(input,scope)=>scope!==ES||input.review_id!==REVIEW?no(409,'held','BANK_ACCOUNT_NEEDS_REVIEW'):(world.banks=true,world.bankAsk=null,ok({result_id:BANK})),
     supplier_payment_desk:(input,scope)=>scope!==ES?no(403,'forbidden'):{entity_id:E,supplier_id:input.supplier_id??null,rows:[{supplier_id:SUP,supplier_label:'Synthetic mill',currency:'BDT',owed:world.paid?'400':'1000',bills:2,first_due:'2026-12-20',paid_ahead:world.paid?world.used?'0.25':'100.5':'0'}],
-      bills:!input.supplier_id?[]:[...(world.paid?[]:[bill(ITEM1,'INV-1',S,'North WH-1','600')]),bill(ITEM2,'INV-2',S,'North WH-1','400'),bill(LINE,'INV-3',S2,'South WH-2','50')],more_bills:false,
+      bills:!input.supplier_id?[]:[...(world.paid?[]:[bill(ITEM1,'INV-1',S,'North WH-1','600')]),bill(ITEM2,'INV-2',S,'North WH-1',world.small?'50':'400'),bill(LINE,'INV-3',S2,'South WH-2','50'),{...bill(LINE,'INV-9',S,'North WH-1','50'),currency:'USD'}],more_bills:!!world.more,
       advances:input.supplier_id&&world.paid?[{tender_id:TENDER,bank_reference:'TXN-1',paid_at:at,business_id:B,business_label:'Bakery',site_id:S,site_label:'North WH-1',currency:'BDT',open:'100.5'}]:[],
       bank_accounts:world.banks?[{bank_account_id:BANK,account_alias:'main-bank',masked_reference:'**** 0001',currency:'BDT'}]:[],
       documents:world.doc&&!world.paid?[{evidence_id:DOC,registered_at:at,...world.doc}]:[],...(world.keep&&world.ask?{requests:[world.ask]}:{})},
@@ -348,6 +348,8 @@ with sync_playwright() as p:
     look('pay-form')
     tap('ap.desk.reviewReceipt')
     look('pay-check')
+    # What the bills do not take is said before anyone is asked.
+    expect(page.locator('.ap-desk')).to_contain_text(w('ap.desk.willStay').replace('{amount}','৳১০০.৫'))
     assert not sent('open_bank_advice')
     # The connection breaks while the document is registered. The next try opens no second document.
     page.evaluate("world.drop='register_bank_advice'")
@@ -371,6 +373,42 @@ with sync_playwright() as p:
     expect(page.locator('#bankRef')).to_have_count(0)
     expect(page.locator('.ap-desk-facts')).to_contain_text('৳৭০০.৫')
     look('pay-paper')
+    # A cut list says so. A bill in another currency than the paper is not offered. The bills never take more than the bank paid.
+    expect(app).not_to_contain_text(w('ap.list.bound'))
+    expect(app).to_contain_text('INV-২')
+    expect(app).not_to_contain_text('INV-৯')
+    page.locator('#pay-0').fill('600')
+    page.locator('#pay-1').fill('100.51')
+    tap('ap.desk.reviewReceipt')
+    expect(note).to_contain_text(w('ap.no.payAbove'))
+    page.locator('#pay-1').fill('100.5')
+    kept=page.evaluate('[world.doc,world.ask]')
+    tap('ap.desk.reviewReceipt')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.sameRequest'))
+    assert sent('request_supplier_payment_approval')[-1]['input']['evidence_id']==ids['DOC']
+    assert len(sent('open_bank_advice'))==1 and len(sent('register_bank_advice'))==2,'the paper is registered once'
+    # Another paper: the connection breaks, and the person comes back after the hour that the server keeps its place.
+    page.evaluate('world.more=true; world.doc=null; world.drop="register_bank_advice"')
+    reopen()
+    page.get_by_role('button',name='Synthetic mill').click()
+    expect(app).to_contain_text(w('ap.list.bound'))
+    page.locator('#bank').select_option(ids['BANK'])
+    page.locator('#bankRef').fill('TXN-2')
+    page.locator('#amount').fill('50')
+    page.locator('#paidAt').fill('2026-12-24T18:30')
+    page.locator('#pay-0').fill('50')
+    tap('ap.desk.reviewReceipt')
+    tap('ap.desk.ask')
+    expect(note).to_contain_text(w('ap.desk.unknown'))
+    page.evaluate('(now=>{ Date.now=()=>now()+3700000; })(Date.now.bind(Date))')
+    page.locator('#until').fill('2027-06-01T10:00')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.sameRequest'))
+    first,again=sent('open_bank_advice')[1:]
+    assert first['key']!=again['key'] and first['input']['expires_at']<again['input']['expires_at'],'a new place after the hour'
+    page.evaluate('([doc,ask])=>{ Object.assign(world,{doc,ask,more:false}); }',kept)
+    registered=len(sent('register_bank_advice'))
     # When the server keeps the content of a request (K-156), the request itself comes back.
     page.evaluate('world.keep=true; world.approved=true')
     reopen()
@@ -381,7 +419,7 @@ with sync_playwright() as p:
     tap('ap.desk.payNow')
     expect(app).to_contain_text(w('ap.desk.paid'))
     assert sent('b04_record_manual_bank_tender')[-1]['input']==payment and sent('b04_record_manual_bank_tender')[-1]['scope_id']==ids['ES']
-    assert len(sent('register_bank_advice'))==2
+    assert len(sent('register_bank_advice'))==registered
 
     # B21: the advance pays a later bill of the same site, once others approve it.
     page.evaluate('world.approved=false; world.keep=false')
@@ -395,6 +433,21 @@ with sync_playwright() as p:
     page.locator('#amount').fill('100.51')
     tap('ap.desk.ask')
     expect(note).to_contain_text(w('ap.no.payAbove'))
+    # Nor more than the bill is open for, when the advance is the larger of the two.
+    page.evaluate('world.small=true')
+    tap('ap.back')
+    page.get_by_role('button',name='Synthetic mill').click()
+    page.locator('#from').select_option(index=1)
+    page.locator('#bill').select_option(ids['ITEM2'])
+    page.locator('#amount').fill('50.01')
+    tap('ap.desk.ask')
+    expect(note).to_contain_text(w('ap.no.payAbove'))
+    assert not sent('request_advance_use_approval')
+    page.evaluate('world.small=false')
+    tap('ap.back')
+    page.get_by_role('button',name='Synthetic mill').click()
+    page.locator('#from').select_option(index=1)
+    page.locator('#bill').select_option(ids['ITEM2'])
     page.locator('#amount').fill('100.25')
     look('advance-form')
     tap('ap.desk.ask')

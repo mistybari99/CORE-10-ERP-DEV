@@ -498,11 +498,13 @@ export function roleAccounts(role,accounts,rows) {
 // word or no name for is never dropped in silence: the page says that something is left, and the reference is behind the information button.
 const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.desk.supplier',approved_limit:'ap.desk.limit',account_id:'ap.desk.account',
   business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',actual_at:'ap.desk.arrived',location_id:'ap.desk.store',
-  condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers'});
+  condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers',
+  party_id:'ap.desk.supplier',bank_account_id:'ap.desk.bankFrom',external_ref:'ap.desk.bankRef',open_item_id:'ap.desk.bill',tender_id:'ap.desk.kind.ADVANCE',
+  account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account'});
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
-export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,money,actions=[]}) {
+export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unitName,code,stamp,day,money,actions=[]}) {
   const names=new Map((Array.isArray(body.names) ? body.names : []).map(x=>[x.id,x])), refs=[body.action_key,body.request_id];
   const doc=body.document, currency=body.currency ?? doc?.currency;
   let missed=0;
@@ -512,6 +514,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (x.kind==='DOCUMENT') return x.registered_at ? stamp(x.registered_at) : null;
     if (x.kind==='ORDER') return [code(x.label),publicName(x.supplier_label)].filter(Boolean).join(' · ');
     if (x.kind==='ACCOUNT' || x.kind==='BANK_ACCOUNT') return code(x.label);
+    // An opening balance has no bill number. Its supplier and its day still say which one it is.
+    if (x.kind==='BILL') return [x.label ? code(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
+    if (x.kind==='PAYMENT') return [code(x.label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
   const say=(key,value)=>{
@@ -519,6 +524,8 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (Array.isArray(value)) { const all=value.map(x=>say(key,x)); return all.every(Boolean) ? all.join(' · ') : null; }
     if (typeof value!=='string') return null;
     if (uuid.test(value)) return nameFor(value);
+    if (['external_ref','account_alias','currency'].includes(key)) return code(value) || null;
+    if (key==='masked_reference') return code(value.replace(/^[* ]+/,'')) || null;
     if (key==='role_key') return has('ap.role.'+value) ? t('ap.role.'+value) : null;
     if (key==='condition') return has('ap.desk.condition.'+value) ? t('ap.desk.condition.'+value) : null;
     if (SUBJECT_MONEY.includes(key)) return money(value,currency) || null;
@@ -527,10 +534,12 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     if (has('ws.value.'+value)) return t('ws.value.'+value);
     return key==='reason' ? value : null;
   };
-  const wordOf=key=>SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
+  const wordOf=key=>key==='actual_at' && doc.bank_account_id ? t('ap.desk.paidAt') : SUBJECT_WORDS[key] ? t(SUBJECT_WORDS[key]) : has('ws.field.'+key) ? t('ws.field.'+key) : null;
   const facts=(object,skip=[],rows=[])=>{
     for (const [key,value] of Object.entries(object)) {
-      if (skip.includes(key) || SUBJECT_QUIET.includes(key)) continue;
+      // Said already: the currency stands with each amount, the amount above. A payment to a supplier only ever goes out.
+      if (skip.includes(key) || SUBJECT_QUIET.includes(key) && !(key==='currency' && !body.currency && !object.lines)
+        || object===doc && key==='amount' && value===body.amount || key==='direction' && value==='OUTFLOW') continue;
       if (Array.isArray(value) && !value.length) continue;
       const word=wordOf(key), text=say(key,value);
       if (word && text) rows.push(el('dt',{text:word}),el('dd',{text}));
@@ -541,6 +550,8 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   const line=x=>{
     const from=names.get(x.po_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
     const id=x.item_id ?? x.po_line_id, name=nameFor(id);
+    if (x.open_item_id && nameFor(x.open_item_id)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.desk.bill')}),
+      el('small',{className:'ap-card-note',text:nameFor(x.open_item_id)}),facts(x,['open_item_id','amount'])),el('strong',{text:money(x.amount,currency)}));
     if (!name || qty===undefined || !unit) return el('li',{className:'ap-report-row'},facts(x));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
     const amount=t(x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
@@ -558,6 +569,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     parts.push(facts(doc,lists.map(([key])=>key),head));
     for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
     const whole=doc.lines && orderTotal(doc.lines);
+    // What the bills do not take stays with the supplier. Who approves reads it here, like the person who asked.
+    const rest=doc.allocations && decimalLess(doc.amount,decimalSum(doc.allocations.map(a=>a.amount)));
+    if (rest && /[1-9]/.test(rest)) parts.push(el('p',{className:'ap-note',text:t('ap.desk.willStay',{amount:money(rest,currency)})}));
     if (whole) parts.push(el('p',{className:'ap-desk-sum'},t('ap.desk.total')+' ',el('strong',{text:money(whole,currency)})));
   } else parts.push(el('dl',{className:'ap-desk-facts'},head),el('p',{className:'ap-note',text:t('ap.desk.noPaper')}));
   return el('div',{className:'ap-card ap-subject'},
@@ -647,6 +661,11 @@ export function deskPage(ctx) {
   // Who decides next. The request and its two reviewers live in the approvals list.
   // An approval has an end. After it the server still says APPROVED but refuses the work, so the page looks at the end itself.
   const ended=x=>!!x?.valid_until && Date.parse(x.valid_until)<=Date.now()+(state.skew ?? 0);
+  // The place the server keeps for a document lasts one hour. After it a new one is opened, or every further try would be refused.
+  const placeFor=step=>{
+    if (step.expires && Date.parse(step.expires)<=Date.now()+5000) { delete step.intent; delete step.expires; }
+    return step;
+  };
   const openRequest=x=>['SUBMITTED','APPROVED'].includes(x?.state) && !ended(x);
   const waiting=(request,actions=[])=>{
     const closed=ended(request) || !!request?.state && !['SUBMITTED','APPROVED'].includes(request.state);
@@ -790,11 +809,13 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
   const openRequests=(rows,part)=>(rows ?? []).filter(x=>openRequest(x) && uuid.test(x.request_id) && x[part]);
+  // Whoever asked may always open it. Once it is approved the server also names others who hold the right to finish it.
+  const mayOpen=x=>x.mine===true || x.state==='APPROVED' && x.can_finish===true;
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
       const text=[el('span',{className:'ap-row-name'},...line(x)),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+x.state)})];
-      return el('li',{},x.mine ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>open(x)},...text) : el('div',{className:'ap-row'},...text),
-        x.mine ? null : el('small',{className:'ap-card-note',text:t('ap.desk.askerFinishes')}));
+      return el('li',{},mayOpen(x) ? el('button',{type:'button',className:'ap-row ap-order',onclick:()=>open(x)},...text) : el('div',{className:'ap-row'},...text),
+        mayOpen(x) ? null : el('small',{className:'ap-card-note',text:t('ap.desk.askerFinishes')}));
     }))) : null;
   const askedOrders=open=>askedCards('ap.desk.askedOrders',state.requests ?? [],x=>[el('strong',{text:publicName(x.supplier_label)}),' · ',money(orderTotal(x.order.lines),x.order.currency),
     el('small',{className:'ap-card-note',text:[publicName(x.entity_label),stamp(x.asked_at)].join(' · ')})],open);
@@ -883,7 +904,7 @@ export function deskPage(ctx) {
             el('span',{text:digits(x.qty)+' '+unitName(g && units(g).find(u=>u.id===x.uom_id)?.label)+' × '+money(x.unit_price,input.currency)}));
         }));
       if (locked) return wrap(summary(draft.asked),waiting(state.request,[
-          button('ap.desk.checkApproval',()=>void work(async()=>{
+          state.request?.mine===false ? null : button('ap.desk.checkApproval',()=>void work(async()=>{
             state.request=(await ask('my_requests')).rows.find(x=>x?.id===draft.request) ?? null;
           })),
           submit('ap.desk.giveOrder',()=>void work(async()=>{
@@ -992,6 +1013,7 @@ export function deskPage(ctx) {
       const noteId=async()=>{
         if (draft.note) return draft.note;
         const note_no=draft.noteNo, stampNote=draft.paper?.no===note_no && draft.paper.po===draft.po ? draft.paper : draft.paper={no:note_no,po:draft.po};
+        placeFor(stampNote);
         stampNote.intent ??= (await send('open_delivery_note',{po_id:draft.po,note_no,expires_at:stampNote.expires ??= new Date(Date.now()+3600000).toISOString()},state.scope)).intent_id;
         const {artifact_id}=await send('register_delivery_note',{intent_id:stampNote.intent,po_id:draft.po,note_no,captured_at:stampNote.at ??= new Date(Date.now()-5000).toISOString()},state.scope);
         return draft.note=artifact_id;
@@ -1341,7 +1363,7 @@ export function deskPage(ctx) {
           if (!later('until')) return say('ap.desk.untilRule');
           void work(async()=>{
             if (!draft.doc) {
-              const id=JSON.stringify(known), step=draft.paper?.id===id ? draft.paper : draft.paper={id};
+              const id=JSON.stringify(known), step=placeFor(draft.paper?.id===id ? draft.paper : draft.paper={id});
               step.intent ??= (await send('open_bank_advice',{...known,expires_at:step.expires ??= new Date(Date.now()+3600000).toISOString()},state.scope)).intent_id;
               draft.doc=(await send('register_bank_advice',{...known,intent_id:step.intent,captured_at:step.at ??= new Date(Date.now()-5000).toISOString()},state.scope)).artifact_id;
               documents.push({evidence_id:draft.doc,...known});
