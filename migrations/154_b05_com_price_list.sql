@@ -528,8 +528,9 @@ BEGIN
 END $$;
 
 DO $own$ DECLARE f text; BEGIN
-    FOREACH f IN ARRAY ARRAY['api._price_line_fault(uuid,uuid,uuid[],uuid[],timestamptz)','api._price_version_at(uuid,uuid,timestamptz)','api.prepare_price_list(text,uuid,jsonb,text)',
-                             'api.approve_price(text,uuid,jsonb,text)','api.price_lists(text,uuid,uuid)','api.price_list_lines(text,uuid,uuid)'] LOOP
+    FOREACH f IN ARRAY ARRAY['api._price_version_at(uuid,uuid,timestamptz)','api.prepare_price_list(text,uuid,jsonb,text)',
+                             'api.approve_price(text,uuid,jsonb,text)','api.price_lists(text,uuid,uuid)','api.price_list_lines(text,uuid,uuid)',
+                             'api._price_line_fault(uuid,uuid,uuid[],uuid[],timestamptz)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', f);
     END LOOP;

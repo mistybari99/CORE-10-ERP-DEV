@@ -119,5 +119,7 @@ export function salesFixtures(H,tag){
   const k1=async a=>one(await admin`SELECT g.subject_kind sk, g.handler h, g.state s, g.first_owner_default f, (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5
     FROM iam.grantable_action g WHERE g.action_key=${a}`);
   const inside=(T,f)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return f(tx);});
-  return {session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,sell,tender,timezone,lot,occurrence,proof,shiftAct,openShift,position,owed,balance,onHand,shop,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
+  // The items of H-21.5 a B05 card owes (b05/design/contracts.json): each is proved by the cases of the suite named beside it, all of them PASS.
+  const integrity=async map=>{for(const [id,cases] of Object.entries(map))await H.test(id,async(o,ok)=>{o.proved_by=cases;ok(cases.length>0,'no case named');for(const c of cases)ok(H.OUT[c]?.status==='PASS',c+' did not pass');});};
+  return {integrity,session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,sell,tender,timezone,lot,occurrence,proof,shiftAct,openShift,position,owed,balance,onHand,shop,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
 }

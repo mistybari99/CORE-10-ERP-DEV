@@ -17,7 +17,11 @@
 //   CS-14  a price approval, a settings change and a closing drawer against a sale at the same moment.
 //   CS-15  walls: append-only, no other producer, tenant isolation, no way back by ReverseMovement.
 //   CS-17  who was once the walk-in customer never gets credit; the bill of a customer is due on the business's own day, not the UTC day.
+//   CS-18  the moving average, a worked example: two receipts, a sale, a third receipt, a sale.
 //   CS-16  at the end the books agree with the orders, account by account.
+//   CS-19  the reads of a sale: definer-owned, nothing of another tenant, and the day equals the ledger.
+//   CS-20  without the live synthetic marker no drawer is seen, so no sale is made and nothing is written.
+//   B5-3-INT-NN  the items of H-21.5, each by the cases that prove it.
 // Usage: node tests/b05-counter-sale-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,fmt,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
@@ -227,6 +231,15 @@ await test('CS-17',async(o,ok)=>{
   const [d]=await admin`SELECT i.due_date::text due, (c.sold_at AT TIME ZONE ${tz})::date::text own, (c.sold_at AT TIME ZONE 'UTC')::date::text utc FROM com.customer_order c JOIN fin.open_item i ON i.id=c.open_item_id WHERE c.customer_id=${named} AND c.site_id=${Y.S.id}`;o.day=d;ok(d.due===d.own&&d.own!==d.utc,'due on the day of the business');
 });
 
+await test('CS-18',async(o,ok)=>{
+  const Y=o.y=await F.shop(A,{boss:'boss',owner:'owner',policy:POL,name:'Synthetic average shop',entity:X.E,code:'80'});delete o.y;await F.profile('boss',A,Y.B,I.cake,pcs);await sleep(400);await Y.publish([[I.cake,pcs,'20']]);
+  await F.grantAt(A,'seller2','CommitOrder',Y.S.scope);await Y.set({walk_in_unpaid_stops_next_sale:false});const sh=await F.openShift(A,Y.S,'boss',Y.a.CASH);
+  const cost=async q=>{const b=+await F.balance(Y.a.COST_OF_GOODS);await sell('seller2',A,Y.order(sh,[[I.cake,pcs,q]]));return +await F.balance(Y.a.COST_OF_GOODS)-b;},left=async()=>[await F.onHand(I.cake,Y.L),+await F.balance(Y.a.INVENTORY)].join();
+  await Y.stock(I.cake,pcs,10,100);await Y.stock(I.cake,pcs,30,200);o.a=await cost('4');ok(o.a===30&&await left()==='36,270','10 for 100 and 30 for 200: 7.50 each, 4 sold cost 30');
+  await Y.stock(I.cake,pcs,4,90);o.b=await cost('10');ok(o.b===90&&await left()==='30,270','4 more for 90: 9 each, 10 sold cost 90, 30 left worth 270');
+  o.c=await cost('30');ok(o.c===270&&await left()==='0,0','the last one takes the last of the value');
+});
+
 await test('CS-16',async(o,ok)=>{
   const [t]=await admin`SELECT trim_scale(sum(gross_amount))::text g, trim_scale(sum(discount_amount))::text d, trim_scale(sum(net_amount))::text n, count(*)::int c FROM com.customer_order WHERE business_id=${X.B.id}`;o.orders=t;
   const b={};for(const k of ['SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE','COST_OF_GOODS','INVENTORY','EQUITY','CASH'])b[k]=await F.balance(X.a[k]);o.books=b;
@@ -236,4 +249,20 @@ await test('CS-16',async(o,ok)=>{
   ok((+b.INVENTORY).toFixed(8)===(-b.EQUITY-b.COST_OF_GOODS).toFixed(8),'what came in is on the shelf or in the cost of goods');
   const [z]=await admin`SELECT count(*)::int n FROM (SELECT journal_id FROM fin.journal_line WHERE tenant_id=${A.T} GROUP BY 1 HAVING sum(debit_base)<>sum(credit_base) OR count(*)<2) q`;ok(z.n===0,'every journal balances');
 });
+
+await test('CS-19',async(o,ok)=>{
+  for(const s of ['api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)','api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)','api.ui_sale(text,uuid,uuid,uuid)']){const f=await F.fn(s);ok(f.def&&f.owner==='c10_definer'&&f.cfg.includes('search_path=pg_catalog, pg_temp')&&f.app&&!f.pub,s+': definer-owned, pinned search_path');}
+  const day=(who,T,scope)=>as(who,tx=>tx`SELECT api.ui_sales_report(${S(who)},${T}::uuid,${scope}::uuid,${X.B.id}::uuid,NULL::uuid,'daily_sales',NULL::timestamptz,0,NULL::text) r`).then(r=>r[0].r);
+  const rows=(await day('boss',A.T,X.B.scope)).rows,sum=k=>rows.reduce((n,r)=>n+Math.round(+r[k]*100),0)/100;o.day=rows;
+  ok(rows.length>=1&&sum('gross')===-(await F.balance(X.a.SALES_REVENUE))&&sum('discount')===+(await F.balance(X.a.SALES_DISCOUNT))&&sum('owed')===+(await F.balance(X.a.CUSTOMER_RECEIVABLE)),'sold, discount and owed are the balances of the ledger');
+  o.foreign=[await refusal(()=>day('other',B.T,B.R)),await refusal(()=>day('other',A.T,X.B.scope)),await refusal(()=>as('other',tx=>tx`SELECT api.ui_sale(${S('other')},${B.T}::uuid,${B.R}::uuid,${O1.order_id}::uuid)`))];ok(o.foreign.every(x=>x===AUTH),'another tenant reads nothing, by its own place or by this one');
+});
+
+await test('CS-20',async(o,ok)=>{
+  const q=order([[I.cake,pcs,'1']]);await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');let x;try{x=await nw(()=>sell('seller',A,q));}finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
+  o.out=x.out;ok(x.out===AUTH&&effect(x.changed)===NONE,'the marker is not live: the drawer itself is out of sight, nothing written');ok(await refusal(()=>sell('seller',A,q))==='OK','live again: the same sale is made');
+});
+
+await F.integrity({'B5-3-INT-01':['CS-02','CS-16'],'B5-3-INT-02':['CS-13'],'B5-3-INT-03':['CS-15'],'B5-3-INT-04':['CS-10'],'B5-3-INT-05':['CS-15'],'B5-3-INT-06':['CS-02','CS-07'],'B5-3-INT-07':['CS-05'],'B5-3-INT-08':['CS-07'],'B5-3-INT-09':['CS-06'],
+  'B5-3-INT-10':['CS-01','CS-15'],'B5-3-INT-11':['CS-12'],'B5-3-INT-12':['CS-02','CS-13'],'B5-3-INT-13':['CS-20'],'B5-3-INT-14':['CS-18'],'B5-3-INT-15':['CS-07'],'B5-3-INT-16':['CS-19'],'B5-3-INT-17':['CS-19'],'B5-3-INT-18':['CS-16','CS-19']});
 await finish('b05_counter_sale_postgres');

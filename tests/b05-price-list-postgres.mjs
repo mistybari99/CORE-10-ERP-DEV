@@ -16,6 +16,7 @@
 //   PL-15  a list that has not started (a wrong date) is replaced: only by a list that says so, prepared and approved like every other; the waiting one
 //          never comes into force; a list that has started is never touched.
 //   PL-14  a thousand lines; the wall of the tables; the other tenant sees nothing.
+//   B5-5-INT-NN  the items of H-21.5, each by the cases that prove it.
 // Usage: node tests/b05-price-list-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,fmt,UNBOUND,AUTH} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
@@ -196,4 +197,6 @@ await test('PL-14',async(o,ok)=>{
   for(const t of ['com.price_draft','com.price_line','com.price_rule']){const x=await refusal(()=>admin.begin(tx=>tx.unsafe(`INSERT INTO ${t} SELECT * FROM ${t} LIMIT 1`)));o['own insert '+t]=x;ok(x.startsWith('55000:HELD: '+t+' is produced only by its B05 command'),t+': no other producer');}
   const seen=await F.inside(B.T,tx=>tx`SELECT (SELECT count(*)::int FROM com.price_rule) r, (SELECT count(*)::int FROM com.price_line) l, (SELECT count(*)::int FROM com.price_draft) d`);o.seen=seen[0];ok(seen[0].r===0&&seen[0].l===1&&seen[0].d===1,'the other tenant sees its own draft only');
 });
+
+await F.integrity({'B5-5-INT-02':['PL-12'],'B5-5-INT-03':['PL-14'],'B5-5-INT-10':['PL-01','PL-14'],'B5-5-INT-11':['PL-11'],'B5-5-INT-12':['PL-03','PL-04'],'B5-5-INT-13':['PL-02'],'B5-5-INT-15':['PL-10','PL-15'],'B5-5-INT-16':['PL-01'],'B5-5-INT-17':['PL-14']});
 await finish('b05_price_list_postgres');
