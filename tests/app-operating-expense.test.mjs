@@ -145,7 +145,7 @@ async function exercise(socketDir,database) {
     const odd=spent({due_date:'2030-01-01'}),oi=await done('manager','open_expense_voucher',{...odd,expires_at:until()},one.scope);
     await quiet(async()=>refused(send('manager','register_expense_voucher',{intent_id:oi.intent_id,...odd,captured_at:now(-20)},one.scope),422,'expense_voucher_invalid'));
     const shown=(await page()).vouchers;
-    assert.deepEqual(shown.map(({registered_at,...v})=>v),[{voucher_id:voucher,mine:true,site_label:'Synthetic ONE',account_code:'5100',party_label:null,account_alias:null,expense:{...fare,voucher_id:voucher}}]);
+    assert.deepEqual(shown.map(({registered_at,...v})=>v),[{voucher_id:voucher,mine:true,site_label:'Synthetic ONE',account_code:'5100',party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:{...fare,voucher_id:voucher}}]);
     for(const [who,scope] of [['maker',A.R],['maker',businessScope],['manager',one.scope]])assert.deepEqual((await page(who,scope)).vouchers.map(v=>[v.voucher_id,v.mine]),[[voucher,who==='manager']],who);
     assert.deepEqual([(await page('clerk',one.scope)).vouchers,(await page('manager2',two.scope)).vouchers],[[],[]],'who only files vouchers sees the own ones');
 
@@ -160,15 +160,23 @@ async function exercise(socketDir,database) {
     const waiting=async(...a)=>(await page(...a)).requests.map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.vote_not_counted]);
     const {approval_request_id:first}=await done('manager','request_operating_expense_approval',{...cost,valid_until:until()});
     const listed=(await page()).requests;
-    assert.deepEqual(listed.map(({request_id,asked_at,valid_until,...r})=>r),[{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,site_label:'Synthetic ONE',account_code:'5100',party_label:null,account_alias:null,expense:cost}]);
+    assert.deepEqual(listed.map(({request_id,asked_at,valid_until,...r})=>r),[{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,site_label:'Synthetic ONE',account_code:'5100',party_label:null,account_alias:null,drawer:{site_label:'Synthetic ONE',opened_at:drawers[0].opened_at,state:'OPEN'},expense:cost}]);
     assert.deepEqual([await waiting('manager',one.scope),await waiting('manager2',two.scope),await waiting('clerk',one.scope)],[[[first,'SUBMITTED',true,false,false]],[],[]]);
     // rev2 may vote and files vouchers at the shop: the request is on their review page, not on this one
     assert.deepEqual([(await read('rev2','reviews',{},A.R)).rows.some(r=>(r.request_id??r.id)===first),await waiting('rev2',one.scope)],[true,[]]);
     // the reviewer reads it all; the cashier whose drawer pays is told before the vote that it will not count
     const subject=await read('rev1','review_subject',{request_id:first});
     assert.deepEqual([subject.action_key,subject.amount,subject.currency,subject.involved,subject.document],['RecordOperatingExpense','120.5','XTS',false,{...fare,evidence_id:voucher}]);
-    assert.deepEqual(subject.names.map(n=>[n.kind,n.label]).sort(),[['ACCOUNT','5100'],['DOCUMENT',null],['SITE','Synthetic ONE']]);
+    assert.deepEqual(subject.names.map(n=>[n.kind,n.label]).sort(),[['ACCOUNT','5100'],['DOCUMENT',null],['DRAWER','Synthetic ONE'],['SITE','Synthetic ONE']]);
+    // nobody can read whose id custodian_id is: the drawer is named by its shop and the time it was opened, the same words on the shop's page, never by what it holds
+    const named=subject.names.find(n=>n.kind==='DRAWER'),drawer={site_label:'Synthetic ONE',opened_at:drawers[0].opened_at};
+    assert.deepEqual([named,(await page()).requests.map(r=>r.drawer)],[{id:P.till,kind:'DRAWER',label:'Synthetic ONE',opened_at:drawer.opened_at,state:'OPEN'},[{...drawer,state:'OPEN'}]]);
     assert.deepEqual([(await read('till','review_subject',{request_id:first})).involved,(await read('manager','review_subject',{request_id:first})).involved],[true,true],'the drawer; the voucher');
+    // the keeper's newest drawer at the shop the document names: not an earlier one, and not a newer one at another shop
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;
+      await tx`INSERT INTO pay.cash_shift SELECT (jsonb_populate_record(c,jsonb_build_object('id',v.id,'occurrence_id',v.id,'site_id',v.site,'opened_at',c.opened_at+v.away))).* FROM pay.cash_shift c,
+        (VALUES (${randomUUID()}::uuid,${one.id}::uuid,interval '-1 day'),(${randomUUID()}::uuid,${two.id}::uuid,interval '1 minute')) v(id,site,away) WHERE c.tenant_id=${A.T}`;
+      const [{d}]=await tx`SELECT api._ui_drawer(${A.T}::uuid,${one.id}::uuid,${P.till}::uuid) d`;assert.deepEqual(d,{...drawer,state:'OPEN'});throw Object.assign(new Error('undo'),{undo:true});}).catch(e=>{if(!e.undo)throw e;});
     await reviewBy('till',first);
     assert.deepEqual([await waiting(),await waiting('maker')],[[[first,'APPROVED',true,false,true]],[[first,'APPROVED',false,false,true]]],'approved, and of no use');
     await quiet(async()=>refused(send('manager','b04_record_operating_expense',cost,A.R),422,'expense_same_person'));
@@ -183,7 +191,7 @@ async function exercise(socketDir,database) {
     const after=await page();assert.deepEqual([after.vouchers,after.requests],[[],[]],'one voucher, one expense; both requests leave the list');
     const row=({recorded_at,journal_id,actual_at,...r})=>{assert.ok(recorded_at&&journal_id&&actual_at);return r;};
     const cash={expense_id:made.result_id,site_id:one.id,site_label:'Synthetic ONE',paid_from:'CASH',expense_account_id:account['5100'],account_code:'5100',amount:'120.5',currency:'XTS',description:'Synthetic rickshaw fare',party_id:null,party_label:null,
-      custodian_id:P.till,account_alias:null,external_ref:null,mine:true};
+      custodian_id:P.till,drawer,account_alias:null,external_ref:null,mine:true};
     assert.deepEqual(after.rows.map(row),[cash]);assert.deepEqual((await page('maker',businessScope)).rows.map(row),[{...cash,mine:false}]);
     assert.deepEqual([(await page('clerk',one.scope)).rows,(await page('manager2',two.scope)).rows],[[],[]]);
     await quiet(async()=>{await refused(ask('manager',cost),409,'expense_voucher_used');await refused(ask('manager',{...cost,voucher_id:voucher}),409,'expense_voucher_used');});
@@ -244,6 +252,19 @@ async function exercise(socketDir,database) {
     const stuck=await desk();
     assert.deepEqual([stuck.advances.map(a=>[a.tender_id,a.not_for]),stuck.requests.map(r=>[r.state,r.can_finish,r.vote_not_counted,r.payment_not_for_bill])],[[[ahead,[debt.open_item_id]]],[['APPROVED',false,false,true]]]);
     await quiet(async()=>refused(send('bank','b04_allocate_open_item',use,leaf),422,'payment_same_person'));
+
+    // ---- a part of what is owed is paid, and that payment is taken back: both pages say what is still open. Taking back has no public command yet
+    const still=async()=>[(await page()).rows.find(r=>r.description==='Synthetic rent').open,(await desk()).bills[0].open];
+    const part={bank_account_id:bankId,external_ref:'TXN-11',amount:'250.75',currency:'XTS',actual_at:now(-15)},pi=(await done('bank','open_bank_advice',{...part,expires_at:until()},leaf)).intent_id;
+    const some={...part,party_id:landlord,evidence_id:(await done('bank','register_bank_advice',{...part,intent_id:pi,captured_at:now(-12)},leaf)).artifact_id,allocations:[{open_item_id:debt.open_item_id,amount:'250.75'}]};
+    await reviewBy('rev1',(await done('bank','request_supplier_payment_approval',{...some,valid_until:until()})).approval_request_id);
+    await done('bank','b04_record_manual_bank_tender',some,leaf);assert.deepEqual(await still(),['749.25','749.25']);
+    const [paidPart]=await admin`SELECT id FROM fin.open_item_allocation WHERE tenant_id=${A.T} AND open_item_id=${debt.open_item_id}`,occ=randomUUID();
+    await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+      VALUES (${occ},${A.T},1,now(),now(),'synthetic',${occ},${'a'.repeat(64)},${P.bank},now(),now(),'RECORDED')`;
+    await admin`SELECT api._reverse_supplier_payment_allocation(${A.T}::uuid,${occ}::uuid,(SELECT coalesce(j.policy_version_id,j.default_route_id) FROM fin.journal j WHERE j.tenant_id=${A.T} ORDER BY j.created_at LIMIT 1),clock_timestamp(),
+      ${admin.json({allocation_id:paidPart.id,reversal_amount:'250.75',currency:'XTS',reason:'Synthetic: wrong bill',evidence_id:some.evidence_id,review_id:randomUUID(),allocation_kind:'FIN_OPEN_ITEM'})}::jsonb,${admin.json({advance_account_id:account['1500']})}::jsonb)`;
+    assert.deepEqual(await still(),['1000','1000']);
 
     // ---- a hundred expenses are listed, then the next page starts after the last one; the newest 200 vouchers, and the page is told when there are more
     const copies=async(table,where,own,n)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;

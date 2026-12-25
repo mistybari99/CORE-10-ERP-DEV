@@ -362,6 +362,13 @@ async function exercise(socketDir,database) {
     assert.equal(payables.filter(r=>r.kind==='BILL').reduce((sum,r)=>sum+cents(r.open),0),-cents(await balance('2000')));
 
     // ======================================================================== paid before the bill came: on account, for one shop (163, K-162 (2) and (3))
+    // a shop of another company of the same owner is never offered
+    const far=randomUUID();
+    await admin.begin(async tx=>{
+      await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${far},${A.T},1,now(),now(),'Synthetic far',${profile},'ACTIVE','setup-far')`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},1,now(),now(),${far},${entity2},'2025-01-01T00:00:00Z',NULL)`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},'BUSINESS',${entity2},${far},'2025-01-01T00:00:00Z',NULL)`;});
+    await done('owner','create_site',{business_id:far,site_name:'Synthetic FAR',site_kind:'SHOP',site_code:'FAR',effective_from:now()});
     const start=await desk();
     assert.deepEqual([start.shops.map(x=>[x.site_label,x.business_label]),start.suppliers.map(x=>x.supplier_label)],[[['Synthetic ONE','Synthetic bakery'],['Synthetic TWO','Synthetic bakery']],['Synthetic mill','Synthetic trader']]);
     for(const action of ['OpenEvidenceIntent','RegisterBankPaymentEvidence'])await grantAt('rev2',action,leaf);await grantAt('rev1','MatchSupplierInvoice',leaf);
