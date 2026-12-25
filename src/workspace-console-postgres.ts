@@ -30,7 +30,7 @@ const b04=<T>(f:(c:Ctx)=>Promise<T>)=>async(c:Ctx):Promise<T>=>{
 interface Basis{amount:string;currency:string;effect_digest:string;request:Record<string,unknown>}
 const basis=async(q:Q,s:string,t:string,sc:string,action:string,req:Record<string,unknown>):Promise<Basis>=>
   one(await q<Basis[]>`SELECT * FROM api.ui_b04_effect_basis(${s},${t}::uuid,${sc}::uuid,${action},${json(q,req)}::jsonb)`);
-// Asking for an approval of money (133, K-156): the server works out amount, currency and digest from this very request and keeps it, so the
+// Asking for an approval of money (134, K-156): the server works out amount, currency and digest from this very request and keeps it, so the
 // reviewer reads what is asked (review_subject) and the person who asked can finish it later. The same key gives the same request again.
 const askApproval=(action:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,sc,i,k}:Ctx)=>{
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_effect_review(${s},${t}::uuid,${sc}::uuid,${action},${json(q,pick(i))}::jsonb,
@@ -43,9 +43,10 @@ const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:
 const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)',
   set_account_role:'api.set_account_role(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
   record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
+  issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)',
   match_supplier_invoice:'api.match_supplier_invoice(text,uuid,jsonb,text)',resolve_invoice_match:'api.resolve_invoice_match(text,uuid,jsonb,text)',
   register_bank_account:'api.register_bank_account(text,uuid,jsonb,text)',record_manual_bank_tender:'api.record_manual_bank_tender(text,uuid,jsonb,text)',
-  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)'};
+  allocate_open_item:'api.allocate_open_item(text,uuid,jsonb,text)',record_direct_purchase:'api.record_direct_purchase(text,uuid,jsonb,text)'};
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
 const native=(fn:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,i,k}:Ctx)=>{await present(q,fn);
@@ -56,19 +57,28 @@ const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>
   return {request_id:r.request_id,action_key:action,state:r.state,required_reviewers:r.required_reviewers,audit_seq:r.audit_seq,replayed:r.replayed};});
 // E4: the same request goes to the approval and to the writer, so both are built in one place. A receipt names one delivery note.
 const orderOf=(i:In)=>({entity_id:i.entity_id,supplier_id:i.supplier_id,currency:i.currency,approved_limit:i.approved_limit,lines:i.lines});
+const boughtOf=(i:In)=>({supplier_id:i.supplier_id,evidence_id:i.slip_id,bought_at:i.bought_at,lines:i.lines});
 const roleOf=(i:In)=>({entity_id:i.entity_id,business_id:i.business_id??null,role_key:i.role_key,account_id:i.account_id,expected_revision:i.expected_revision,effective_from:i.effective_from});
 const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:i.actual_at,evidence_ids:[i.note_id]});
-// R3: a payment is money that left the bank (OUTFLOW); the bank's document (144) states the same facts, written once here.
+// R3: a payment is money that left the bank (OUTFLOW); the bank's document (147) states the same facts, written once here.
 const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,currency:i.currency,masked_reference:i.masked_reference,ledger_account_id:i.ledger_account_id});
 const adviceFacts=(i:In)=>({bank_account_id:String(i.bank_account_id).toLowerCase(),external_ref:i.external_ref,amount:i.amount,currency:i.currency,actual_at:i.actual_at});
 const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations});
 const useOf=(i:In)=>({open_item_id:i.open_item_id,tender_id:i.tender_id,amount:i.amount,currency:i.currency});
 const adviceOf=(i:In)=>{const body=JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
-// The delivery note (135) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
+// The delivery note (136) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
 // registering it state the same digest and no screen handles a file.
 const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.synthetic.r1',label:'SYNTHETIC delivery note (NOT OPERATIONAL)',
   note_no:i.note_no,po_id:String(i.po_id).toLowerCase()});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// The purchase slip (141), a document of the same pair: the seller, the seller's number and what was paid in all.
+const slipOf=(i:In)=>{const body=JSON.stringify({schema:'k138.direct-purchase-note.synthetic.r1',label:'SYNTHETIC purchase slip (NOT OPERATIONAL)',
+  note_no:i.slip_no,supplier_id:String(i.supplier_id).toLowerCase(),total:i.total});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// E5, E6: the stock sheet (158) is made the same way, from its kind and the number on the paper.
+const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthetic.r1',label:'SYNTHETIC stock sheet (NOT OPERATIONAL)',
+  sheet_no:i.sheet_no,sheet_kind:i.sheet_kind});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
+const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
 // The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
 const documentId=(t:string,k:string)=>createHash('sha256').update(t+' '+k).digest('hex').slice(0,32).replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');
 // ReviewAction (052): the row's request exactly as read; no evidence ids; the writer compares version, stage, payload hash and route again.
@@ -118,6 +128,8 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-05 readers: CaptureOccurrence; ResolveDuplicate or CaptureOccurrence; current root membership.
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
+  // 132 reader: the steps of the method definition path at the workspace root.
+  method_definitions:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_method_definitions(${s},${t}::uuid,${sc}::uuid)`}),
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
   opening_plan:async({q,s,t,sc,i})=>one(await q<{plan:Record<string,unknown>}[]>`SELECT api.ui_opening_plan(${s},${t}::uuid,${sc}::uuid,${(i.batch_id as string|undefined)??null}::uuid) AS plan`).plan,
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
@@ -142,9 +154,14 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
   stock_movements:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_documents(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_movements',
     ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  stock_places:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_places(${s},${t}::uuid,${sc}::uuid,${(i.location_id as string|undefined)??null}::uuid,
+    ${(i.after_account_id as string|undefined)??null}::uuid) AS r`).r,
+  stock_counts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_counts(${s},${t}::uuid,${sc}::uuid,${(i.count_id as string|undefined)??null}::uuid,
+    ${(i.after_count_id as string|undefined)??null}::uuid) AS r`).r,
   account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   purchase_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_purchase_orders(${s},${t}::uuid,${sc}::uuid,${(i.po_id as string|undefined)??null}::uuid,
     ${(i.after_po_id as string|undefined)??null}::uuid) AS r`).r,
+  direct_purchases:async({q,s,t,sc})=>one(await q<{r:unknown}[]>`SELECT api.ui_direct_purchases(${s},${t}::uuid,${sc}::uuid) AS r`).r,
   supplier_invoices:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_supplier_invoices(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid,
     ${(i.po_id as string|undefined)??null}::uuid,${(i.after_match_id as string|undefined)??null}::uuid) AS r`).r,
   bank_accounts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_bank_accounts(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
@@ -301,6 +318,18 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   request_opening_approval:askApproval('ApproveOpening',i=>({batch_id:i.batch_id})),
   approve_opening:b04(async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.approve_opening(${s},${t}::uuid,
     ${json(q,{batch_id:i.batch_id,review_receipt_id:i.review_receipt_id})}::jsonb,${k})`)),
+  // 053 and 049 through 132: the proof of the current release, its platform review and registration, then the definition's request and
+  // registration. Every value is one the method_definitions read showed; each writer proves its own authority and checks them again.
+  record_release_evidence:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.record_evidence(${s},${t}::uuid,${sc}::uuid,${'aud.release_identity'},
+    ${i.release_id as string}::uuid,${i.environment as string},${i.artifact_hash as string},${i.test_key as string},${i.result as string},${i.artifact_id as string}::uuid,${k})`),
+  review_capability_registration:async({q,s,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.review_capability_registration(${s},${i.registration_digest as string},
+    ${i.decision as string},${i.reason as string},${i.valid_until as string}::timestamptz,${k})`),
+  register_capability:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_capability(${s},${i.action_key as string},${i.handler_key as string},
+    ${i.schema_version as string},${[] as string[]}::uuid[],${i.proof_id as string}::uuid,${t}::uuid,${i.review_id as string}::uuid,${k})`),
+  request_method_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_method_definition(${s},${t}::uuid,${sc}::uuid,${i.action_key as string},
+    ${i.version_key as string},${i.schema_version as string},${i.artifact_id as string}::uuid,${i.artifact_hash as string},${i.intent_id as string}::uuid,${i.valid_until as string}::timestamptz,${k}::text)`),
+  register_method_definition:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_method_definition(${s},${t}::uuid,${sc}::uuid,${i.approval_id as string}::uuid,
+    ${i.effective_from as string}::timestamptz,${(i.effective_to as string|undefined)??null}::timestamptz,${k}::text)`),
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
   review_approve:review('APPROVE'),
   review_reject:review('REJECT'),
@@ -338,7 +367,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
   b04_publish_chart_of_accounts:native('publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,account_definition_ref:i.account_definition_ref,
     effective_from:i.effective_from,review_id:i.review_id})),
-  // E4 (123, 124, 134 to 136): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
+  // E4 (123, 124, 135 to 137): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
   set_account_role:native('set_account_role',i=>({...roleOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
   request_account_role_change:askRequest('SetAccountRole','set_account_role',roleOf),
   request_purchase_approval:askApproval('AuthorizePurchase',orderOf),
@@ -351,9 +380,31 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
         expected_content_hash:hash,captured_at:i.captured_at,source_description:'Delivery note '+i.note_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
   request_receipt_approval:askApproval('RecordReceiptEvidence',receiptOf),
   b04_record_receipt_evidence:native('record_receipt_evidence',receiptOf),
+  // K-138 (141): goods bought without an order
+  open_purchase_slip:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'GOODS_RECEIPT',intent_key:k,target_key:'goods_receipt',version_key:'k138-r1',target_digest:slipOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_purchase_slip:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=slipOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'GOODS_RECEIPT_NOTE',subject_kind:'GOODS_RECEIPT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Purchase slip '+i.slip_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_direct_purchase_approval:askApproval('RecordDirectPurchase',boughtOf),
+  b04_record_direct_purchase:native('record_direct_purchase',boughtOf),
   request_stock_reversal:askRequest('ReverseStockMovement','reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id})),
   b04_reverse_stock_movement:native('reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id,review_id:i.review_id})),
-  // R3 (142 to 146): the supplier's bill, the bank account, the bank's document, the payment and the use of an advance.
+  // E5, E6 (158 to 160): the stock sheet, goods used at a site, waste, a count and its differences.
+  open_stock_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'STOCK_SHEET',intent_key:k,target_key:'stock_sheet',version_key:'e5-r1',target_digest:sheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_stock_sheet:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=sheetOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'STOCK_SHEET',subject_kind:'STOCK_SHEET_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Stock sheet '+i.sheet_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  b04_issue_stock:native('issue_stock',i=>({location_id:i.location_id,purpose_ref:i.purpose_ref,lines:i.lines,actual_at:i.actual_at,evidence_id:i.sheet_id})),
+  request_waste_approval:askApproval('RecordDisposition',i=>({...wasteOf(i),approved_limit:i.approved_limit})),
+  b04_record_disposition:native('record_disposition',wasteOf),
+  b04_record_count:native('record_count',i=>({location_id:i.location_id,snapshot_at:i.snapshot_at,observations:i.observations,evidence_ids:[i.sheet_id]})),
+  request_count_approval:askApproval('ApproveCountAdjustment',i=>({...differenceOf(i),approved_limit:i.approved_limit})),
+  b04_approve_count_adjustment:writer('approve_count_adjustment','ApproveCountAdjustment',differenceOf),
+  // R3 (145 to 149): the supplier's bill, the bank account, the bank's document, the payment and the use of an advance.
   b04_match_supplier_invoice:native('match_supplier_invoice',i=>({po_id:i.po_id,supplier_id:i.supplier_id,invoice_number:i.invoice_number,invoice_date:i.invoice_date,currency:i.currency,
     receipt_ids:i.receipt_ids,invoice_lines:i.invoice_lines})),
   b04_resolve_invoice_match:native('resolve_invoice_match',i=>({match_id:i.match_id,decision:i.decision,reason:i.reason,...(i.other_bill_ids===undefined?{}:{other_bill_ids:i.other_bill_ids})})),
@@ -405,6 +456,8 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   close_site:['api.command_close_site'],grant_authority:['api.grant_authority'],grant_authority_below_root:['api.grant_authority'],grant_support:['api.grant_support'],revoke_support:['api.revoke_support'],
   define_attribute:['api.define_attribute'],compose_profile:['api.compose_profile'],preview_activation:['api.preview_activation'],register_party:['api.register_party'],
   register_item:['api.register_item'],publish_conversion:['api.publish_conversion'],register_barcode:['api.register_barcode'],
+  method_definitions:['api.ui_method_definitions'],record_release_evidence:['api.record_evidence'],review_capability_registration:['api.review_capability_registration'],
+  register_capability:['api.register_capability'],request_method_definition:['api.request_method_definition'],register_method_definition:['api.register_method_definition'],
   capture_occurrence:['api.capture_occurrence'],resolve_duplicate:['api.resolve_duplicate'],revoke_authority:['api.revoke_authority'],
   review_approve:['api.review_action'],review_reject:['api.review_action'],review_return:['api.review_action'],review_acknowledge:['api.review_action'],
   withdraw_request:['api.transition_request'],expire_request:['api.transition_request'],
@@ -418,9 +471,15 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],request_account_role_change:['api.request_action','api.set_account_role'],purchase_orders:['api.ui_purchase_orders'],
   receipts:['api.ui_stock_documents'],stock_movements:['api.ui_stock_documents'],
   request_purchase_approval:['api.request_effect_review','api.authorize_purchase'],b04_authorize_purchase:['api.authorize_purchase'],
+  direct_purchases:['api.ui_direct_purchases'],open_purchase_slip:['api.open_evidence_intent'],register_purchase_slip:['api.register_evidence_artifact'],
+  request_direct_purchase_approval:['api.request_effect_review','api.record_direct_purchase'],b04_record_direct_purchase:['api.record_direct_purchase'],
   open_delivery_note:['api.open_evidence_intent'],register_delivery_note:['api.register_evidence_artifact'],
   request_receipt_approval:['api.request_effect_review','api.record_receipt_evidence'],b04_record_receipt_evidence:['api.record_receipt_evidence'],
   request_stock_reversal:['api.request_action','api.reverse_stock_movement'],b04_reverse_stock_movement:['api.reverse_stock_movement'],
+  stock_places:['api.ui_stock_places'],stock_counts:['api.ui_stock_counts'],open_stock_sheet:['api.open_evidence_intent'],register_stock_sheet:['api.register_evidence_artifact'],
+  b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.request_effect_review','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
+  b04_record_count:['api.record_count'],request_count_approval:['api.request_effect_review','api.approve_count_adjustment'],
+  b04_approve_count_adjustment:['api.ui_b04_effect_basis','api.approve_count_adjustment'],
   supplier_invoices:['api.ui_supplier_invoices'],b04_match_supplier_invoice:['api.match_supplier_invoice'],b04_resolve_invoice_match:['api.resolve_invoice_match'],
   bank_accounts:['api.ui_bank_accounts'],request_bank_account:['api.request_action','api.register_bank_account'],register_bank_account:['api.register_bank_account'],
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],

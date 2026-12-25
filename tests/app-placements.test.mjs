@@ -21,7 +21,16 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   create_impact_preview:'CreateImpactPreview',enable_tracking_synthetic:'EnableTracking',refresh_projection:'RefreshProjection',
   request_opening_approval:'ApproveOpening',set_account_role:'SetAccountRole',request_purchase_approval:'AuthorizePurchase',
   open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence',
-  request_stock_reversal:'ReverseStockMovement',publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute'};
+  request_stock_reversal:'ReverseStockMovement',request_account_role_change:'SetAccountRole',b04_resolve_invoice_match:'ResolveInvoiceMatch',
+  request_bank_account:'RegisterBankAccount',register_bank_account:'RegisterBankAccount',open_bank_advice:'OpenEvidenceIntent',register_bank_advice:'RegisterBankPaymentEvidence',
+  request_supplier_payment_approval:'RecordManualBankTender',request_advance_use_approval:'AllocateOpenItem',
+  open_purchase_slip:'OpenEvidenceIntent',register_purchase_slip:'RegisterGoodsReceiptEvidence',request_direct_purchase_approval:'RecordDirectPurchase',
+  b04_record_direct_purchase:'RecordDirectPurchase',
+  open_stock_sheet:'OpenEvidenceIntent',register_stock_sheet:'RegisterStockSheetEvidence',b04_issue_stock:'IssueStock',request_waste_approval:'RecordDisposition',
+  b04_record_disposition:'RecordDisposition',b04_record_count:'RecordCount',request_count_approval:'ApproveCountAdjustment',b04_approve_count_adjustment:'ApproveCountAdjustment',
+  publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute',
+  record_release_evidence:'RecordEvidence',review_capability_registration:'ReviewCapabilityRegistration',register_capability:'RegisterCapability',
+  request_method_definition:'RegisterRuleDefinition',register_method_definition:'RegisterRuleDefinition'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
 test('every placement is a real place in the app: its screens reach the operation',()=>{

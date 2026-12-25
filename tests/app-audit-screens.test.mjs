@@ -16,7 +16,7 @@ test('Center audit: 135 screens × three languages × five widths', () => {
     explore:{ops:Object.fromEntries(ops.filter(([,o])=>o.outcome!=='SUPPORTED'))}
   };
   // Screens that open for reading as soon as the server has their list. Until then they stay in the "built, not on" group.
-  const lists = [['B15','purchase_requests'],['B42','journals'],['B46','trial_balance'],
+  const lists = [['S11','stock_counts'],['B24','stock_counts'],['B15','purchase_requests'],['B42','journals'],['B46','trial_balance'],
     ['B22','stock_on_hand'],['S06','stock_on_hand'],['B17','purchase_orders'],['B18','receipts'],['S07','receipts'],['B30','stock_movements'],
     ['B19','supplier_bills'],['B21','supplier_payables'],['B41','supplier_payments'],['O14','approval_subjects'],['O20','read_scoped_projection'],['O25','evidence_intents'],['O27','scenario_runs']].filter(([,op])=>CONSOLE_OPS[op]?.outcome==='SUPPORTED').map(([id])=>id);
   const rows = MENU.map(r=>[r.id,r.group.toLowerCase(),screenState(catalog,r)]);
@@ -43,6 +43,8 @@ with sync_playwright() as p:
     page.evaluate(r"""async catalog=>{
       const {mountApp}=await import('/app-main.js');
       const id='11111111-1111-4111-8111-111111111111',site='22222222-2222-4222-8222-222222222222';
+      // The audit walks all 135 screens, so the planned ones are shown here. Hidden is the default (app-owner-tasks).
+      localStorage.setItem('core10.planned','1');
       const app=window.front=mountApp(document.querySelector('#app'));
       window.denied=[];
       await app.setProfile("BN");
@@ -71,6 +73,8 @@ with sync_playwright() as p:
         for(const level of ['O','B','S','P']){
           const base=bases[level];
           await open(base+(level==='P'?'/packs':'/more'));
+          // What is built but not live is folded: open the folds, as a person would, to read the words in them.
+          for(const fold of root.querySelectorAll('.ap-directory .ap-fold')) fold.open=true;
           const readOnly=new Set('O01 O02 O04 O05 O06 O07 O08 O09 O10 O11 O12 O13 O15 O16 O18 O19 O22 O23 O28 B01 B02 B03 B04 B06 B07 B08 B09 B10 B11 B12 B13 B14 B36 B58 S01 S02 S03 S04 S16'.split(' ').concat(lists));
           const coverage=new Map([...root.querySelectorAll('.ap-directory a')].map(a=>[a.hash,a.querySelector('.ap-chip')?.dataset.coverage]));
           const links=new Map([...root.querySelectorAll('.ap-directory a')].map(a=>[a.hash,a.querySelector('.ap-chip')?.innerText]));

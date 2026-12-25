@@ -44,7 +44,7 @@ def exercise(info,browser,count):
                     assert isinstance(data['expected_request_version'],int)
                     p.allow=False
                     return route.continue_()
-                if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
+                if op in ['catalog','status','hierarchy','reviews','my_requests','review_subject'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
             route.abort()
         p.route('**/*',guard)
@@ -65,7 +65,7 @@ def exercise(info,browser,count):
             if shot and os.getenv('APP_SHOTS') and width in (390,1280):
                 p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{shot}-{lang}-{width}.png'),scale='css')
 
-    for lang,approve,reject in [('EN','Approve','Turn down'),('BN','অ্যাপ্রুভ করুন','ফিরিয়ে দিন'),
+    for lang,approve,reject in [('EN','Approve','Turn down'),('BN','অ্যাপ্রুভ করুন','নাকচ করুন'),
                                 ('ENG_BNG','Approve করুন','Reject করুন')]:
         for reviewer in ('rev1','rev2'):
             p=open_page(reviewer,lang)
@@ -99,7 +99,8 @@ def exercise(info,browser,count):
                 layout(p,lang)
                 p.goto(base+'reviews')
                 expect(item).to_have_count(1)
-            assert not any(op.startswith('review_') for op in p.posts)
+            assert 'review_subject' in p.posts,'the decision reads what was asked'
+            assert not any(op.startswith('review_') and op!='review_subject' for op in p.posts)
             p.close()
     for actor in ('owner','req','viewer'):
         p=open_page(actor,'EN')

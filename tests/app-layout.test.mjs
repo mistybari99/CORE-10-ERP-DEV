@@ -74,6 +74,11 @@ with sync_playwright() as p:
         # Translation metadata such as type=label is not searchable content.
         page.fill('.ap-search','label')
         assert page.locator('.ap-directory .ap-row').count()==0
+        # A planned task is counted, not listed, until the person asks for planned tasks too.
+        page.fill('.ap-search','cake')
+        planned=page.locator('.ap-planned input')
+        assert page.locator('.ap-directory .ap-row').count()==(1 if planned.is_checked() else 0)
+        planned.check()
         for word in ('কেক','cake'):
             page.fill('.ap-search',word)
             assert page.locator('.ap-directory .ap-row').count()==1

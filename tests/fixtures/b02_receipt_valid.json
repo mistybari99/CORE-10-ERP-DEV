@@ -1750,12 +1750,39 @@
    "128_ui_registered_evidence.sql",
    "129_ui_evidence_places.sql",
    "130_ui_opening_staging.sql",
-   "131_b04_eng_default_approval.sql",
-   "132_b04_eng_valuation_method.sql",
-   "133_b04_eng_effect_subject.sql",
-   "134_b04_eng_authorize_purchase.sql",
-   "135_b04_eng_goods_receipt_note.sql",
-   "136_b04_eng_goods_receipt.sql"
+   "131_h2136_workspace_owner.sql",
+   "132_b04_eng_default_approval.sql",
+   "133_b04_eng_valuation_method.sql",
+   "134_b04_eng_effect_subject.sql",
+   "135_b04_eng_authorize_purchase.sql",
+   "136_b04_eng_goods_receipt_note.sql",
+   "137_b04_eng_goods_receipt.sql",
+   "138_ui_effect_subject.sql",
+   "139_ui_goods_receipt.sql",
+   "140_h2136_owner_step_named.sql",
+   "141_b04_eng_direct_purchase.sql",
+   "142_b04_pur_invoice_match_core.sql",
+   "143_b04_pur_invoice_post_engine.sql",
+   "144_b04_pay_supplier_payment.sql",
+   "145_b04_pur_match_supplier_invoice.sql",
+   "146_b04_pur_resolve_invoice_match.sql",
+   "147_b04_pay_bank_account.sql",
+   "148_b04_pay_record_manual_bank_tender.sql",
+   "149_b04_pay_allocate_open_item.sql",
+   "150_b04_pay_cash_shift.sql",
+   "151_b04_pay_cash_payment.sql",
+   "152_b04_pay_cash_commands.sql",
+   "153_demo_bakery_seed.sql",
+   "154_ui_owner_reads_requests.sql",
+   "155_ui_supplier_report.sql",
+   "156_ui_supplier_money.sql",
+   "157_ui_direct_purchase.sql",
+   "158_b04_eng_stock_sheet.sql",
+   "159_b04_eng_issue_and_waste.sql",
+   "160_b04_eng_count.sql",
+   "161_ui_issue_waste_count.sql",
+   "162_b04_demo_members.sql",
+   "163_b04_eng_evidence_intent_class.sql"
   ],
   "violations": [],
   "changed": {
@@ -2002,7 +2029,11 @@
    "128_ui_registered_evidence.sql": [],
    "129_ui_evidence_places.sql": [],
    "130_ui_opening_staging.sql": [],
-   "131_b04_eng_default_approval.sql": [
+   "131_h2136_workspace_owner.sql": [
+    "api._ui_owner_reads(p_subject text, p_tenant uuid, p_scope uuid)",
+    "api.support_grants(p_subject text, p_tenant uuid, p_scope uuid)"
+   ],
+   "132_b04_eng_default_approval.sql": [
     "api._enforce_native_effect(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_amount text, p_currency text, p_effect_digest text, p_approval_request uuid)",
     "api._open_request(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb, p_valid_until timestamp with time zone, p_required integer, p_policy uuid, p_route uuid, p_route_digest text)",
     "api._post_native_journal(p_tenant uuid, p_entity uuid, p_occurrence uuid, p_effect_kind text, p_effect_slot text, p_policy_version uuid, p_posted_at timestamp with time zone, p_lines jsonb, p_original_journal uuid)",
@@ -2017,24 +2048,100 @@
     "pol.require_ordinary_review()",
     "pol.require_ordinary_stage()"
    ],
-   "132_b04_eng_valuation_method.sql": [
+   "133_b04_eng_valuation_method.sql": [
     "api._opening_posting_plan(p_tenant uuid, p_batch uuid)",
     "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)",
     "api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)"
    ],
-   "133_b04_eng_effect_subject.sql": [],
-   "134_b04_eng_authorize_purchase.sql": [
+   "134_b04_eng_effect_subject.sql": [],
+   "135_b04_eng_authorize_purchase.sql": [
     "api.authorize_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
-   "135_b04_eng_goods_receipt_note.sql": [
+   "136_b04_eng_goods_receipt_note.sql": [
     "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
-   "136_b04_eng_goods_receipt.sql": [
+   "137_b04_eng_goods_receipt.sql": [
     "api._reversible_stock_sources()",
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ]
+   ],
+   "138_ui_effect_subject.sql": [],
+   "139_ui_goods_receipt.sql": [
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "140_h2136_owner_step_named.sql": [
+    "iam.record_preview_owner_workspaces()"
+   ],
+   "141_b04_eng_direct_purchase.sql": [
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "ops.goods_receipt_note_violation(p_body bytea)"
+   ],
+   "142_b04_pur_invoice_match_core.sql": [],
+   "143_b04_pur_invoice_post_engine.sql": [],
+   "144_b04_pay_supplier_payment.sql": [],
+   "145_b04_pur_match_supplier_invoice.sql": [
+    "api.match_supplier_invoice(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "146_b04_pur_resolve_invoice_match.sql": [],
+   "147_b04_pay_bank_account.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "148_b04_pay_record_manual_bank_tender.sql": [
+    "api.record_manual_bank_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "149_b04_pay_allocate_open_item.sql": [
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_w3_allocation_tender()"
+   ],
+   "150_b04_pay_cash_shift.sql": [],
+   "151_b04_pay_cash_payment.sql": [],
+   "152_b04_pay_cash_commands.sql": [
+    "api.manage_cash_shift(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_cash_handover(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "153_demo_bakery_seed.sql": [],
+   "154_ui_owner_reads_requests.sql": [
+    "api._ui_open_requests(p_subject text, p_tenant uuid, p_action text)",
+    "api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)"
+   ],
+   "155_ui_supplier_report.sql": [],
+   "156_ui_supplier_money.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "157_ui_direct_purchase.sql": [
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_purchase_orders(p_subject text, p_tenant uuid, p_scope uuid, p_po uuid, p_after uuid)"
+   ],
+   "158_b04_eng_stock_sheet.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "159_b04_eng_issue_and_waste.sql": [
+    "api._reversible_stock_sources()",
+    "api.issue_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "160_b04_eng_count.sql": [
+    "api.approve_count_adjustment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_count(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "161_ui_issue_waste_count.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "162_b04_demo_members.sql": [
+    "sas.trust_lineage_ref(p_row jsonb, p_column text)"
+   ],
+   "163_b04_eng_evidence_intent_class.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -4267,8 +4374,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 92,
-   "screens": 29,
+   "ops": 144,
+   "screens": 35,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -5995,7 +6102,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1428",
+   "fk_unvalidated_over_total": "0/1473",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10097,7 +10204,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1428",
+   "fk_unvalidated_over_total": "0/1473",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10232,7 +10339,9 @@
   "b04_s7_not_run": {
    "T-06": [
     "RecordPurchaseRequest: a demand source from its owning package (B05/B06/B07, Q-4) and an MC04 / Lane C Master correction adding purchase request line storage (DEMAND_SOURCE_HELD, D-34); PublishRFQ follows it (PURCHASE_REQUEST_SOURCE_HELD)",
+    "AuthorizePurchase: an MC04 / Lane C Master correction naming the source of the order entity and the line description (MASTER_CONTRACT_GAP, D-34)",
     "the Q-2(i) native journal route for invoice posting (MC04 combined ruling 2026-12-11); RecognizeSupplierCreditNote stays a held contract with no route (A5)",
+    "C/299 evidence producer for receipt evidence",
     "B07 agreement / grower contract for trade shipments (Q-4)"
    ]
   },
@@ -10626,6 +10735,344 @@
    "EG-15": "PASS",
    "EG-16": "PASS",
    "EG-17": "NOT_RUN"
+  },
+  "b04_ed_postgres": "pass",
+  "b04_ed_not_run": {
+   "ED-14": [
+    "the setting of K-138",
+    "the seed of C10-FLOW",
+    "the public wrappers of C10-PURCHASE",
+    "E7"
+   ]
+  },
+  "b04_ed_cases": {
+   "ED-01": "PASS",
+   "ED-02": "PASS",
+   "ED-03": "PASS",
+   "ED-04": "PASS",
+   "ED-05": "PASS",
+   "ED-06": "PASS",
+   "ED-07": "PASS",
+   "ED-08": "PASS",
+   "ED-09": "PASS",
+   "ED-10": "PASS",
+   "ED-11": "PASS",
+   "ED-12": "PASS",
+   "ED-13": "PASS",
+   "ED-14": "NOT_RUN"
+  },
+  "b04_pim_postgres": "pass",
+  "b04_pim_not_run": {
+   "PIM-15": [
+    "authorization before field refusal, wrong scope and no grant (K-1 MatchSupplierInvoice HELD at 073; promotion through iam._promote_grantable_action with its K-5 work class)",
+    "a grant revoked or expired between the request and the commit is refused (C-026: revalidate grants and policy at commit)",
+    "one command receipt and one audit row per command; a retry with the same key returns the original receipt",
+    "a real order and receipt: C-024 AuthorizePurchase r1 and C-025 RecordReceiptEvidence (K-149, lane L1)",
+    "tax: carried by the plan, HELD by the writer until a tax card exists (K-144 (3))",
+    "the base quantity a receipt line received is not stored (C-025, K-144 (6)); the plan derives it from conversion rows stamped at or before the instant the receipt was recorded; a publish still uncommitted while the receipt is first matched, or a clock set back, can still change it; the receipt writer must stamp created_at with clock_timestamp()"
+   ]
+  },
+  "b04_pim_cases": {
+   "PIM-01": "PASS",
+   "PIM-02": "PASS",
+   "PIM-03": "PASS",
+   "PIM-04": "PASS",
+   "PIM-05": "PASS",
+   "PIM-06": "PASS",
+   "PIM-07": "PASS",
+   "PIM-07b": "PASS",
+   "PIM-07c": "PASS",
+   "PIM-08": "PASS",
+   "PIM-09": "PASS",
+   "PIM-10": "PASS",
+   "PIM-11": "PASS",
+   "PIM-12": "PASS",
+   "PIM-13": "PASS",
+   "PIM-14": "PASS",
+   "PIM-15": "NOT_RUN"
+  },
+  "b04_pip_postgres": "pass",
+  "b04_pip_not_run": {
+   "PIP-17": [
+    "authorization before field refusal, wrong scope and no grant, a grant revoked between request and commit (K-1 MatchSupplierInvoice HELD at 073; promotion through iam._promote_grantable_action with its K-5 work class)",
+    "one command receipt and one audit row per command in the same transaction as this writer; a retry returns the original receipt (the command that first calls the writer)",
+    "the commit-time balance check as the app role: 084 check_b04_journal_balanced is SECURITY INVOKER; the definer checker is PR #416 (EJ-13); every case here commits as the cluster owner",
+    "a real order and a real receipt: C-024 AuthorizePurchase r1 and C-025 RecordReceiptEvidence (K-149, lane L1), which posts its stock movements at (receipt occurrence, pur.receipt_line:<line_no>) and credits goods received not invoiced",
+    "the review of a HELD invoice by a second person (K-144 (3), K-151): the command must check who confirmed; here the writer only gets the confirmed bills, and a corrected bill is entered again",
+    "reversal by link of a posted match: T-327 has no reversal link; credit note C-298 has no route; a contract for it is for control",
+    "tax (input tax account, tax rule version), another currency (rate source, FX storage), a value that differs from what the receipt credited (K-140) and rounding (K-141): each HELD with its re-entry",
+    "ops.committed_effect_slot FIN_JOURNAL / FIN_OPEN_ITEM and the FE-070 effect binding (095 guard unchanged, as in 116)",
+    "the account roles (K-149 (1), fin.account_role_assignment, lane L1): until then the payable account and the due date are given by the caller"
+   ]
+  },
+  "b04_pip_cases": {
+   "PIP-01": "PASS",
+   "PIP-02": "PASS",
+   "PIP-03": "PASS",
+   "PIP-04": "PASS",
+   "PIP-05": "PASS",
+   "PIP-06": "PASS",
+   "PIP-07": "PASS",
+   "PIP-07b": "PASS",
+   "PIP-07c": "PASS",
+   "PIP-08": "PASS",
+   "PIP-09": "PASS",
+   "PIP-10": "PASS",
+   "PIP-11": "PASS",
+   "PIP-11b": "PASS",
+   "PIP-12": "PASS",
+   "PIP-13": "PASS",
+   "PIP-14": "PASS",
+   "PIP-15": "PASS",
+   "PIP-16": "PASS",
+   "PIP-17": "NOT_RUN"
+  },
+  "b04_psp_postgres": "pass",
+  "b04_psp_not_run": {
+   "PSP-09": [
+    "the public commands RecordManualBankTender, AllocateOpenItem and ReverseTenderAllocation: K-1 promotion with a K-5 work class, authorization before field refusal, a second person, command receipt and audit row (which also keeps the reason, evidence and review of a reversal)",
+    "the producer of pay.bank_account rows: no Master command creates one",
+    "the evidence kind BANK_PAYMENT_ADVICE on C/299 (K-145 (6), its own small migration); here an artifact only has to exist",
+    "the account roles (K-149 (1), fin.account_role_assignment, lane L1): until then the bank ledger account and the supplier advance account are given by the caller",
+    "applying an advance to a later bill (K-145 (5), a C-202 allocation with a second person), a payment with no bill at all, and the refund of an advance (C-027)",
+    "the reversal of a part of an allocation: a link mirrors a whole journal; a ruling is for control",
+    "cash payment to a supplier (K-145 (4), card W4), customer collections (INFLOW, B05), another currency (rate source, FX storage)",
+    "the commit-time balance check as the app role (PR #416); every case here commits as the cluster owner"
+   ]
+  },
+  "b04_psp_cases": {
+   "PSP-01": "PASS",
+   "PSP-02": "PASS",
+   "PSP-03": "PASS",
+   "PSP-03b": "PASS",
+   "PSP-04": "PASS",
+   "PSP-04b": "PASS",
+   "PSP-05": "PASS",
+   "PSP-05b": "PASS",
+   "PSP-06": "PASS",
+   "PSP-06b": "PASS",
+   "PSP-07": "PASS",
+   "PSP-07b": "PASS",
+   "PSP-08": "PASS",
+   "PSP-08b": "PASS",
+   "PSP-09": "NOT_RUN",
+   "PSP-10": "PASS",
+   "PSP-11": "PASS",
+   "PSP-12": "PASS"
+  },
+  "b04_pmc_postgres": "pass",
+  "b04_pmc_not_run": {
+   "PMC-15": [
+    "the price variance rule and its account (K-140)",
+    "an approval above the order for a bill (own card)",
+    "payment terms per supplier",
+    "the tax rule (B07)",
+    "the FX rate rule",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_pmc_cases": {
+   "PMC-01": "PASS",
+   "PMC-02": "PASS",
+   "PMC-03": "PASS",
+   "PMC-04": "PASS",
+   "PMC-05": "PASS",
+   "PMC-06": "PASS",
+   "PMC-07": "PASS",
+   "PMC-08": "PASS",
+   "PMC-09": "PASS",
+   "PMC-10": "PASS",
+   "PMC-11": "PASS",
+   "PMC-12": "PASS",
+   "PMC-13": "PASS",
+   "PMC-14": "PASS",
+   "PMC-15": "NOT_RUN",
+   "PMC-16": "PASS",
+   "PMC-17": "PASS"
+  },
+  "b04_pbc_postgres": "pass",
+  "b04_pbc_not_run": {
+   "PBC-17": [
+    "ReverseTenderAllocation (C-263)",
+    "C-027 refund (B06)",
+    "receivables (B05)",
+    "the FX rate rule",
+    "the transfer rule between shops (H-21.2 (a))",
+    "C-266/C-267 bank statement",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_pbc_cases": {
+   "PBC-01": "PASS",
+   "PBC-02": "PASS",
+   "PBC-03": "PASS",
+   "PBC-04": "PASS",
+   "PBC-05": "PASS",
+   "PBC-06": "PASS",
+   "PBC-07": "PASS",
+   "PBC-08": "PASS",
+   "PBC-09": "PASS",
+   "PBC-10": "PASS",
+   "PBC-11": "PASS",
+   "PBC-12": "PASS",
+   "PBC-13": "PASS",
+   "PBC-14": "PASS",
+   "PBC-15": "PASS",
+   "PBC-16": "PASS",
+   "PBC-17": "NOT_RUN"
+  },
+  "b04_pcs_postgres": "pass",
+  "b04_pcs_not_run": {
+   "PCS-15": [
+    "the public commands ManageCashShift, RecordCashHandover and RecordCashTender: K-1 promotion with a K-5 work class, authority at the site, the approval of the second person, command receipt and audit row",
+    "the evidence pair CASH_COUNT_SHEET on C/299 (K-146 (2), synthetic DEV only, its own small migration on top of the engine lane's evidence functions); here an artifact only has to exist",
+    "the account role CASH_OVER_SHORT (fin.account_role_assignment, lane L1) and a role for the cash account itself (a ruling is for control); here the caller names both accounts",
+    "the setting for a difference above which an opening or a close is HELD (it ships empty); here the caller passes its value",
+    "cash from customers (B05); cash paid to a supplier out of a drawer is migration 151 with its own suite (pcp)",
+    "cash that leaves its site, cash outside a drawer (a safe, a courier), several evidence documents, ResolveDiversion (C-056)",
+    "a posting for an opening that differs from the last close: the difference is stored and released by a second person, but no journal moves it yet (for control)"
+   ]
+  },
+  "b04_pcs_cases": {
+   "PCS-01": "PASS",
+   "PCS-02": "PASS",
+   "PCS-03": "PASS",
+   "PCS-04": "PASS",
+   "PCS-05": "PASS",
+   "PCS-06": "PASS",
+   "PCS-07": "PASS",
+   "PCS-08": "PASS",
+   "PCS-09": "PASS",
+   "PCS-10": "PASS",
+   "PCS-11": "PASS",
+   "PCS-12": "PASS",
+   "PCS-13": "PASS",
+   "PCS-14": "PASS",
+   "PCS-15": "NOT_RUN"
+  },
+  "b04_pcp_postgres": "pass",
+  "b04_pcp_not_run": {
+   "PCP-13": [
+    "a public command for a cash payment to a supplier (the Master's \"separate cash expense action\", K-139), its authority at the site, the approval record of the second person, receipt and audit row",
+    "a voucher evidence kind on C/299 (synthetic DEV, with CASH_COUNT_SHEET and BANK_PAYMENT_ADVICE); here an artifact only has to exist",
+    "the account roles for the supplier advance and the cash account (fin.account_role_assignment, lane L1); here the caller names the advance account",
+    "a bill of another site paid from this drawer (needs the transfer rule between sites), a payment that names no bill, cash back from a supplier, cash from customers (B05)"
+   ]
+  },
+  "b04_pcp_cases": {
+   "PCP-01": "PASS",
+   "PCP-02": "PASS",
+   "PCP-03": "PASS",
+   "PCP-04": "PASS",
+   "PCP-05": "PASS",
+   "PCP-06": "PASS",
+   "PCP-07": "PASS",
+   "PCP-08": "PASS",
+   "PCP-09": "PASS",
+   "PCP-10": "PASS",
+   "PCP-11": "PASS",
+   "PCP-12": "PASS",
+   "PCP-13": "NOT_RUN"
+  },
+  "b04_pcc_postgres": "pass",
+  "b04_pcc_not_run": {
+   "PCC-14": [
+    "K-155 (2) confirm command",
+    "K-155 (3) safe card",
+    "K-161 (9)",
+    "K-162 (1), (4)",
+    "the transfer rule between sites (H-21.2 (a))",
+    "C10-SALES RecordCashTender",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_pcc_cases": {
+   "PCC-01": "PASS",
+   "PCC-02": "PASS",
+   "PCC-03": "PASS",
+   "PCC-04": "PASS",
+   "PCC-05": "PASS",
+   "PCC-06": "PASS",
+   "PCC-07": "PASS",
+   "PCC-08": "PASS",
+   "PCC-09": "PASS",
+   "PCC-10": "PASS",
+   "PCC-11": "PASS",
+   "PCC-12": "PASS",
+   "PCC-13": "PASS",
+   "PCC-14": "NOT_RUN",
+   "PCC-15": "PASS"
+  },
+  "b04_ei_postgres": "pass",
+  "b04_ei_not_run": {
+   "EI-18": [
+    "the card of each purpose (B05, C-206)",
+    "C-030 reservations",
+    "E7 lots, expiry and FEFO",
+    "the setting for a waste limit with the card that first needs it",
+    "the approved rounding rule and its account (K-141)",
+    "Operational Activation"
+   ]
+  },
+  "b04_ei_cases": {
+   "EI-01": "PASS",
+   "EI-02": "PASS",
+   "EI-03": "PASS",
+   "EI-04": "PASS",
+   "EI-05": "PASS",
+   "EI-06": "PASS",
+   "EI-07": "PASS",
+   "EI-08": "PASS",
+   "EI-09": "PASS",
+   "EI-10": "PASS",
+   "EI-11": "PASS",
+   "EI-12": "PASS",
+   "EI-13": "PASS",
+   "EI-14": "PASS",
+   "EI-15": "PASS",
+   "EI-16": "PASS",
+   "EI-17": "PASS",
+   "EI-18": "NOT_RUN"
+  },
+  "b04_ek_postgres": "pass",
+  "b04_ek_not_run": {
+   "EK-15": [
+    "the serial card",
+    "E7 lots, expiry and FEFO",
+    "the setting for a limit with the card that first needs it",
+    "K-141 rounding and revaluation",
+    "a read of the connect lane that shows accounts without quantities",
+    "Operational Activation"
+   ]
+  },
+  "b04_ek_cases": {
+   "EK-01": "PASS",
+   "EK-02": "PASS",
+   "EK-03": "PASS",
+   "EK-04": "PASS",
+   "EK-05": "PASS",
+   "EK-06": "PASS",
+   "EK-07": "PASS",
+   "EK-08": "PASS",
+   "EK-09": "PASS",
+   "EK-10": "PASS",
+   "EK-11": "PASS",
+   "EK-12": "PASS",
+   "EK-13": "PASS",
+   "EK-14": "PASS",
+   "EK-15": "NOT_RUN"
+  },
+  "b04_ew_postgres": "pass",
+  "b04_ew_not_run": {},
+  "b04_ew_cases": {
+   "EW-01": "PASS",
+   "EW-02": "PASS",
+   "EW-03": "PASS",
+   "EW-04": "PASS",
+   "EW-05": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

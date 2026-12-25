@@ -140,6 +140,8 @@ def exercise(info,browser,count):
             continue
         expect(index.locator('.ap-chip-operational')).to_have_count(4)
         expect(index.locator('.ap-chip-live')).to_have_count(0)
+        expect(index.locator('.ap-chip-built_held').first).to_be_hidden()
+        index.locator('.ap-fold>summary').last.click()
         expect(index.locator('.ap-chip-built_held').first).to_be_visible()
         layout(p,lang,'access')
         pick=index.locator('a[href$="/register_item"]')

@@ -32,7 +32,7 @@
 .ap-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ap-lead,.ap-note{margin:0;color:var(--muted)}.ap-note{padding:.7rem .9rem;border-inline-start:.3rem solid var(--warn);background:var(--surface);border-radius:.4rem}
 .ap-h{margin:.4rem 0 0;font-size:1rem;color:var(--ink)}
-.ap-cards,.ap-tiles,.ap-rows,.ap-sites{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
+.ap-cards,.ap-tiles,.ap-rows{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
 .ap-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
 .ap-tiles{grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
 .ap-card,.ap-tile,.ap-row{display:grid;gap:.3rem;min-height:44px;padding:.8rem .9rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface);color:inherit;text-decoration:none}
@@ -40,8 +40,11 @@
 .ap-card-name,.ap-tile-name,.ap-row-name{font-weight:650;overflow-wrap:anywhere}.ap-card-meta,.ap-card-note{font-size:.9rem;color:var(--muted)}
 .ap-row{grid-template-columns:1fr auto;align-items:center}
 .ap-chip{display:inline-block;justify-self:start;padding:.1rem .55rem;border-radius:999px;font-size:.8rem;line-height:1.5;border:1px solid currentColor}
-.ap-chip-live,.ap-chip-active{color:var(--positive);background:var(--success)}.ap-chip-built,.ap-chip-paused{color:var(--warn);background:var(--caution)}
-.ap-chip-design,.ap-chip-closed,.ap-chip-other{color:var(--muted);background:var(--soft)}
+.ap-chip-live,.ap-chip-active,.ap-chip-operational{color:var(--positive);background:var(--success)}
+.ap-chip-built,.ap-chip-paused,.ap-chip-built_held{color:var(--warn);background:var(--caution)}
+.ap-chip-open,.ap-chip-read_only{color:var(--link);background:var(--soft)}
+.ap-chip-design,.ap-chip-closed,.ap-chip-other,.ap-chip-planned{color:var(--muted);background:var(--soft)}
+.ap-chip-verification_failed{color:var(--danger);background:var(--error)}
 .ap-group{display:grid;gap:.5rem}.ap-form{display:grid;gap:.8rem;padding:1rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface)}
 .ap-infobox{display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap}.ap-infotext{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
 .ap-tabs{position:fixed;inset:auto 0 0 0;z-index:3;display:flex;justify-content:center;gap:.25rem;padding:.3rem .5rem calc(.3rem + env(safe-area-inset-bottom));background:var(--navy)}
@@ -156,7 +159,9 @@ header .ap-find{margin:0}
 #app .ap-add{background:var(--ink);color:#fff;font-size:1.5rem;border-radius:50%;width:44px;height:44px}
 .ap-extra{min-width:0}
 .ap-extra[open]{flex:1 0 100%}
-.ap-extra summary{cursor:pointer;min-height:44px;padding:.6rem;color:var(--ink);font-weight:600}
+:is(.ap-extra,.ap-fold)>summary{cursor:pointer;min-height:44px;padding:.6rem;color:var(--ink);font-weight:600}
+.ap-planned{display:flex;align-items:center;gap:.6rem;min-height:44px;color:var(--ink);cursor:pointer}
+.ap-planned input{flex:none;width:44px;height:44px;margin:0}
 .ap-report{min-width:0;grid-template-columns:minmax(0,1fr);gap:.8rem}
 .ap-report-row{display:flex;justify-content:space-between;align-items:center;gap:.55rem;flex-wrap:wrap;border-top:1px solid var(--line);padding:.75rem 0;overflow-wrap:anywhere}
 .ap-report-row small,.ap-balances span{display:block}
@@ -207,12 +212,6 @@ header .ap-find{margin:0}
 .ap-publication-form p,.ap-publication-result p{margin:.2rem 0}
 .ap-board-report{display:grid;gap:.65rem;min-width:0;overflow-wrap:anywhere}
 .ap-board-report .ap-kpi:last-child{grid-column:1/-1}
-.ap-chip-operational{color:var(--positive);background:var(--success)}
-.ap-chip-open{color:var(--link);background:var(--soft)}
-.ap-chip-read_only{color:var(--link);background:var(--soft)}
-.ap-chip-built_held{color:var(--warn);background:var(--caution)}
-.ap-chip-planned{color:var(--muted);background:var(--soft)}
-.ap-chip-verification_failed{color:var(--danger);background:var(--error)}
 header button.ap-context{margin:0 auto 0 0;border:0;font:inherit;font-weight:600;cursor:pointer;line-height:44px}
 header button.ap-context::after{content:'⌄';margin-inline-start:.45rem}
 #app .ap-place-picker{background:var(--canvas);color:var(--ink);margin:auto auto 0;width:min(100%,34rem);max-width:100%;max-height:88dvh;border:0;border-radius:1.2rem 1.2rem 0 0;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));overscroll-behavior:contain}
@@ -337,7 +336,7 @@ a.ap-card:has(.ap-card-name){border-left:3px solid var(--blue)}
 
 /* Shared working surfaces. Keep amount and state in view when descriptions wrap. */
 :root[data-theme] .rail{background:var(--blue)}
-:root[data-theme] main>section button{background:var(--action);color:white}
+:root[data-theme] main>section button:not(.ap-row,.ap-card){background:var(--action);color:white}
 :root[data-theme] main>section input{background:var(--surface);color:var(--ink)}
 header .bar:has(.ap-context) .brand{flex:none}
 header .bar:has(.ap-context) :is(.lang-switch,select){min-width:0}
@@ -389,51 +388,36 @@ header .bar:has(.ap-context) .ap-find{flex:none}
 /*
  CORE 10 Design System 01 · Component checklist and implementation guide
 
- Ownership and theme
- The :root definitions in this file are the token registry. Choose surface, canvas,
- soft, ink and muted for content. Use line for separation, control for editable fields,
- link for navigation and accent for primary actions. Only approved brand configuration
- may override accent. Status and focus stay independent. The shell reads core10.theme
- (light, dark or system) before mounting. Keep business choices and activity out of
- persistent storage. The legacy console stays separate.
+ Theme: the :root definitions are the token registry. Only approved brand configuration
+ may override accent; status and focus stay independent. The shell reads core10.theme
+ before mounting. Keep business choices and activity out of persistent storage.
 
- Layout
- Use the s1–s8 spacing scale (4/8/12/16/20/24/32px), radius for panels, field for
- controls and lift for actionable surfaces. Use rem for readable type. Reuse local
- line icons with adjacent text and a name on the control. At phone widths prioritize
- tasks, compact metrics and one scrolling column. Tablet grids begin at 768px.
- At 1150px the side rail replaces bottom tabs. Allow for safe areas, wrapping,
- keyboard visibility, 200% text, 44px targets and reduced motion. Keep transitions
- at or below 200ms. Avoid layout changes between pointer down and click.
+ Layout: s1–s8 for spacing, radius for panels, field for controls, lift for actionable
+ surfaces, rem for type. One scrolling column on phones, tablet grids from 768px, the
+ side rail from 1150px. Allow for safe areas, wrapping, the keyboard, 200% text, 44px
+ targets and reduced motion (at most 200ms). No layout change between pointer down and click.
 
- Examples
- Start a module in modulePage with appBar(r, title, back). Use link(route, 'ap-row',
- localizedName, chip(state)) inside ap-rows for a list, ap-card for a record and
- kpi(labelKey, figure, options) for a dated count with a real drill-down.
- Pair the server-derived chip with a plain explanation. Never infer a write from
- a read. Display loading in a status region, distinguish absent data from an empty
- result and give a retry on verification failure. Never present an unknown as zero.
+ Examples: start in modulePage with appBar(r, title, back). link(route, 'ap-row',
+ localizedName, chip(state)) in ap-rows for a list, ap-card for a record,
+ kpi(labelKey, figure, options) for a dated count with a real drill-down. Pair the
+ server's chip with a plain explanation. Never infer a write from a read. Loading,
+ absent data, an empty result and a failed check differ. Never show an unknown as zero.
 
- Forms and navigation
- Reuse the sheet with labelled context, required, conditional and optional groups.
- Use native pickers, correct input modes, inline errors, visible keyboard focus and
- an explicit confirmation for consequential actions. Preserve drafts and idempotency
- across recoverable failures. Only a server receipt can indicate success.
- Use the active workspace and verified permissions. Discard outdated reads on
- route change and drop private state on scope change. Keep selection shortcuts local
- to the authenticated context. No cross-tenant, cross-user or persistent API cache.
+ Forms: native pickers, correct input modes, inline errors, visible focus and an explicit
+ confirmation. Preserve drafts and idempotency across recoverable failures. Only a server
+ receipt can indicate success. Discard outdated reads on route change and private state
+ on scope change. No cross-tenant, cross-user or persistent API cache.
 
  New screen checklist
  - Register the route and approved capability. Test refusal, expiry and revocation.
- - Add BN, ENG_BNG and EN labels. Regenerate app-text with tools/gen-app-text.mjs.
-   Use the profile for digits, local time and lakh-grouped amounts. Hide internal IDs.
- - Verify both themes, system changes, keyboard, accessible names, zoom and tap size.
-   Check 320, 360, 390, 411, 768, 1024, 1280 and 1440px. Capture 390 and 1280.
+ - Add BN, ENG_BNG and EN labels; run tools/gen-app-text.mjs. Use the profile for digits,
+   local time and lakh-grouped amounts. Hide internal IDs.
+ - Verify both themes, keyboard, accessible names, zoom and tap size at 320, 360, 390,
+   411, 768, 1024, 1280 and 1440px. Capture 390 and 1280.
  - Check empty/error/retry, duplicate submit, unsaved input and rapid context changes.
- - Measure before/after with CORE10_BENCH=1 RUNS=3 node tests/app-performance.test.mjs.
-   Targets in seconds are 1.5 for first visible content, 3 for authenticated dashboard,
-   1 for navigation or lookup, 2 for switching or input response. Report misses.
-   Defer optional modules and avoid new blocking network requests. Use synthetic data.
+ - Measure with CORE10_BENCH=1 RUNS=3 node tests/app-performance.test.mjs. Targets in
+   seconds: 1.5 first visible content, 3 authenticated dashboard, 1 navigation or lookup,
+   2 switching or input response. Report misses. No new blocking network requests.
 */
 
 .ap-work-index,.ap-work-groups,.ap-work-index .ap-group{display:grid;gap:var(--s3);min-width:0}
@@ -479,12 +463,16 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 /* Slice 1 pages: opening, orders, goods receipt, reversal, account roles. */
 .ap-desk-facts{display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr);gap:.35rem var(--s2);margin:0;overflow-wrap:anywhere}
 .ap-desk-facts dt{color:var(--muted)}
+.ap-subject{display:grid;gap:var(--s2);min-width:0;margin-block-end:var(--s2)}
+.ap-subject .ap-desk-sum{margin:0;max-width:none;text-align:end}
 .ap-desk-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .ap-desk{overflow-wrap:anywhere}
 .ap-desk :is(input,select,textarea){width:100%;min-width:0;min-height:44px;box-sizing:border-box}
 .ap-desk .ap-order{width:100%;text-align:start}
 .ap-desk .ap-buy-line{background:var(--soft)}
 #app .ap-sheet .ap-desk button.ap-button:not(.ap-buy-send):enabled{background:var(--surface);color:var(--link)}
+.ap-desk-asked{display:grid;gap:.5rem}
+.ap-desk .ap-row .ap-card-note,.ap-desk-asked .ap-card-note{display:block;font-weight:400}
 .ap-desk-done{border-inline-start:4px solid var(--link)}
 .ap-desk-total{font-variant-numeric:tabular-nums}
 .ap-desk-total:empty{display:none}

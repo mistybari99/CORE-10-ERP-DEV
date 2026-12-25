@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import text,{layout} from '../web/app-text.js';
 import {unpackBundle} from '../web/app-main.js';
@@ -12,7 +12,22 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
     JSON.parse(readFileSync(new URL('../web/preview-registry.json',import.meta.url))));
   const sources=['app-locales.json','workspace-locales.json'].map(name=>
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
-  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle),sources,
+  // Only the old console's own words are left out, and nothing the app loads names one of them.
+  const consoleOnly=/^(ux\.(?!formGroup\.|infoText\.)|ws\.intro\.)/, web=new URL('../web/',import.meta.url);
+  const code=readdirSync(web).filter(f=>/^(app-|shell).*\.js$/.test(f) && !['app-text.js','app-placements.js'].includes(f)).map(f=>[f,readFileSync(new URL(f,web),'utf8')]);
+  assert.deepEqual(code.flatMap(([f,x])=>[...x.matchAll(/['"`]((?:ux|ws\.intro)\.[\w.]*)/g)].filter(m=>consoleOnly.test(m[1])).map(m=>f+' '+m[1])),[]);
+  assert.ok(Object.keys(sources[0].messages).every(key=>!consoleOnly.test(key)));
+  const packed=JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle);
+  // A word is left out only when nothing names it: neither in full, nor by a beginning that ends at one of its dots.
+  const src=new URL('../src/',import.meta.url);
+  const all=[...code.map(([,x])=>x),...readdirSync(src).map(f=>readFileSync(new URL(f,src),'utf8')),readFileSync(new URL('../web/preview-registry.json',import.meta.url),'utf8')].join('\n');
+  const says=x=>["'",'"','`'].some(q=>all.includes(q+x));
+  const left=sources.map((b,i)=>Object.keys(b.messages).filter(key=>!consoleOnly.test(key) && !(key in packed[i].messages)));
+  assert.deepEqual(left.flat().filter(key=>says(key+"'") || says(key+'"') || says(key+'`') ||
+    key.split('.').some((_,n,parts)=>n && ["'",'"','`','${'].some(end=>says(parts.slice(0,n).join('.')+'.'+end)))),[],'A word the app names is missing: run node tools/gen-app-text.mjs');
+  assert.ok(left[0].length+left[1].length>0);
+  const used=sources.map(({source,review,eng_bng_style,...b},i)=>({...b,messages:Object.fromEntries(Object.entries(b.messages).filter(([key])=>key in packed[i].messages))}));
+  assert.deepEqual(packed,used,
     'Run node tools/gen-app-text.mjs after locale changes');
 });
 

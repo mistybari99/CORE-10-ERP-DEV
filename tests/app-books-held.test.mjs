@@ -66,7 +66,9 @@ def exercise(info,browser,count):
                           ('b04_register_chart_definition','EVIDENCE_PRODUCER_HELD'),('b04_publish_fx_rate','FX_SOURCE_EVIDENCE_NOT_ADMITTED')]:
             p.goto(origin+'/#/o/money/O23')
             p.wait_for_selector('#app [role=alert]')
-            p.locator('.ap-extra summary').click()
+            p.locator('.ap-extra>summary').click()
+            p.wait_for_selector('.ap-extra .ap-fold')
+            if p.locator('.ap-extra .ap-fold:not([open])').count(): p.locator('.ap-extra .ap-fold>summary').click()      # built, not live: one line with a count
             p.locator('a[href="'+base[len(origin)+1:]+op+'"]').click()
             sheet=p.locator('.ap-sheet')
             expect(sheet.locator('p[role=note]')).to_contain_text(words['ws.provisionalMark'][lang])
