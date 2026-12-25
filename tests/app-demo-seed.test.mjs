@@ -4,7 +4,8 @@
 //   * nothing usable stays: every grant of the seed principal is revoked, no helper function is left, c10_definer is ADMIN only again;
 //   * the same file again writes nothing; a seed that is not whole is refused and writes nothing;
 //   * every receipt says that it is the seed, each with one occurrence and one audit record, and none names the Owner as its actor;
-//   * another workspace gets nothing.
+//   * another workspace gets nothing;
+//   * a workspace that somebody used already (units kg and pc, an entity with its own accounts): its units are used, nothing of it changes.
 // The seed is rendered alone here, so that the rows counted are its own, whatever files follow it; the slice test applies it with all of them in one unit.
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
@@ -13,7 +14,7 @@ import {demoWorkspace,withPostgres,DEMO_KEY,SEED_NUMBER} from './app-demo-lib.mj
 
 if (process.argv.length===2) {
   test('The demo bakery is written once, through the protected batch, and only into the demo workspace',()=>{
-    assert.deepEqual(withPostgres('tests/app-demo-seed.test.mjs',[],['flow','bare','armed']),{seed:'pass'});
+    assert.deepEqual(withPostgres('tests/app-demo-seed.test.mjs',[],['flow','bare','armed','used']),{seed:'pass'});
   });
 } else await exercise(process.argv[2]);
 
@@ -26,6 +27,26 @@ async function exercise(host) {
       const before=await D.census(),notices=await D.apply(D.batch(SEED_NUMBER));
       assert.ok(notices.some(n=>n.includes(said)),db+': '+notices.join(' | '));
       assert.deepEqual(D.delta(before,await D.census()),LEDGER,db);
+    } finally {await D.end();}
+  }
+
+  {
+    const D=await demoWorkspace(host,'used'),{admin}=D;
+    try {
+      await D.arm();await D.signIn();await D.bootstrap();
+      const [{id:T}]=await admin`SELECT id FROM sas.tenant WHERE setup_key=${DEMO_KEY}`,entity=uuid();
+      await admin`INSERT INTO org.legal_entity (id,tenant_id,version,created_at,updated_at,legal_name,base_currency,state,setup_key,jurisdiction_key,effective_from)
+        VALUES (${entity},${T},1,now(),now(),'Synthetic entity made by a person','BDT','ACTIVE','a-person','BD',now())`;
+      const mine={};
+      for(const [code,dimension,digits] of [['kg','MASS',2],['pc','COUNT',0]])[{u:mine[code]}]=await admin`SELECT api._publish_synthetic_unit(${T}::uuid,${code},${dimension},${digits}) u`;
+      await admin`SELECT api._publish_synthetic_account(${T}::uuid,${entity}::uuid,'1300','EXPENSE',NULL)`;
+      const theirs=()=>admin`SELECT (SELECT jsonb_agg(to_jsonb(u) ORDER BY u.id) FROM mdm.unit u) units,(SELECT jsonb_agg(to_jsonb(a) ORDER BY a.id) FROM fin.account a WHERE a.entity_id=${entity}) accounts`.then(r=>JSON.stringify(r));
+      const kept=await theirs(),before=await D.census();
+      assert.ok((await D.apply(D.batch(SEED_NUMBER))).some(n=>n.includes('one bakery, two sites, ten items, one supplier written')));
+      const d=D.delta(before,await D.census());
+      assert.deepEqual([d['mdm.unit'],d['mdm.item'],d['fin.account'],d['ops.command_receipt']],[undefined,10,11,36]);
+      assert.equal(await theirs(),kept);
+      assert.deepEqual((await admin`SELECT DISTINCT base_uom_id u FROM mdm.item WHERE tenant_id=${T}`).map(r=>r.u).sort(),Object.values(mine).sort());
     } finally {await D.end();}
   }
 
