@@ -235,7 +235,8 @@ await test('EI-05',async(o,ok)=>{
     same_key:{...g,lines:[l,l]},item:ln({item_id:7}),unit:ln({uom_id:null}),zero:ln({qty:'0'}),zeros:ln({qty:'0.000'}),minus:ln({qty:'-1'}),number:ln({qty:1}),lead:ln({qty:'01'}),exp:ln({qty:'1e3'}),decimals:ln({qty:'1.0000000000001'}),big:ln({qty:'1'+'0'.repeat(26)})};
   o.bad={};for(const [k,q] of Object.entries(bad)){const x=await nw(()=>issue('shop',A,q));o.bad[k]=x.out;ok(x.out===BADI&&empty(x.changed),k+': 23514, nothing written');}
   for(const [k,ik] of [['key_empty',''],['key_space','a b'],['key_null',null]]){o[k]=await refusal(()=>issue('shop',A,g,ik));ok(o[k]===BADI,k+': refused');}
-  o.held={};for(const [k,val] of [['lot_id',uuid()],['serial_ids',['s1']],['source_line_id',uuid()],['location_id',LAb]]){const x=await nw(()=>issue('shop',A,ln({[k]:val})));o.held[k]=x.out;ok(x.out.startsWith('55000:HELD: ISSUE_MEMBER_HELD: IssueStock r1 does not carry '+k)&&effect(x.changed)===NONE,k+': HELD by name');}
+  o.held={};for(const [k,val] of [['serial_ids',['s1']],['source_line_id',uuid()],['location_id',LAb]]){const x=await nw(()=>issue('shop',A,ln({[k]:val})));o.held[k]=x.out;ok(x.out.startsWith('55000:HELD: ISSUE_MEMBER_HELD: IssueStock r1 does not carry '+k)&&effect(x.changed)===NONE,k+': HELD by name');}
+  {const x=await nw(()=>issue('shop',A,ln({lot_id:uuid()})));o.lot=x.out;ok(x.out==='23514:stock_lot_not_tracked'&&effect(x.changed)===NONE,'a lot of goods kept in bulk: refused, not dropped');}
   const k=key('same'),v1=await issue('shop',A,ln({qty:'1.50',lot_id:null}),k),v2=await issue('shop',A,ln({qty:'1.5'}),k);o.equal=v2.replayed;ok(v2.replayed&&v1.result_id===v2.result_id,'1.50 and 1.5, an absent and a null lot: one request');
 });
 
@@ -340,7 +341,8 @@ await test('EI-11',async(o,ok)=>{
   const bad={array:[],extra:{...g,value:'5'},no_item:cut('item_id'),no_unit:cut('uom_id'),no_place:cut('location_id'),no_qty:cut('qty'),no_kind:cut('disposition_kind'),no_reason:cut('reason'),no_sheet:cut('evidence_ids'),item:{...g,item_id:'x'},zero:{...g,qty:'0.0'},minus:{...g,qty:'-1'},number:{...g,qty:1},kind:{...g,disposition_kind:'STOLEN'},kind_type:{...g,disposition_kind:null},
     reason:{...g,reason:''},blank:{...g,reason:' \n '},reason_long:{...g,reason:'x'.repeat(4001)},reason_type:{...g,reason:5},sheets_none:{...g,evidence_ids:[]},sheets_type:{...g,evidence_ids:g.evidence_ids[0]},sheets_bad:{...g,evidence_ids:['x']}};
   o.bad={};for(const [k,q] of Object.entries(bad)){const x=await nw(()=>waste('head',A,q));o.bad[k]=x.out;ok(x.out===BADW&&empty(x.changed),k+': 23514, nothing written');}
-  let x;for(const [k,q] of [['lot_id',{...cut('item_id'),lot_id:uuid()}],['a second evidence_id',{...g,evidence_ids:[...g.evidence_ids,uuid()]}]]){x=await nw(()=>waste('head',A,q));o[k]=x.out;ok(x.out.startsWith('55000:HELD: DISPOSITION_MEMBER_HELD: RecordDisposition r1 does not carry '+k)&&effect(x.changed)===NONE,k+': HELD by name');}
+  let x;for(const [k,q] of [['a second evidence_id',{...g,evidence_ids:[...g.evidence_ids,uuid()]}]]){x=await nw(()=>waste('head',A,q));o[k]=x.out;ok(x.out.startsWith('55000:HELD: DISPOSITION_MEMBER_HELD: RecordDisposition r1 does not carry '+k)&&effect(x.changed)===NONE,k+': HELD by name');}
+  x=await nw(()=>waste('head',A,{...g,lot_id:uuid()}));o.lot=x.out;ok(x.out==='23503:stock_lot_unknown'&&effect(x.changed)===NONE,'an unknown lot: refused, not dropped');
   o.unbound=await refusal(()=>w.begin(tx=>tx`SELECT * FROM api.record_disposition(${S('head')},${A.T}::uuid,'[]'::jsonb,${key('u')})`));ok(o.unbound===UNBOUND,'an unbound subject first');
   for(const [k,f] of [['no_grant',()=>waste('setter',A,g)],['site_only',()=>waste('shop',A,g)],['b_in_a',()=>waste('other',A,g)]]){x=await nw(f);o[k]=x.out;ok(x.out===AUTH&&empty(x.changed),k+': 42501');}
   const cases={unknown_sheet:[{evidence_ids:[uuid()]},'23503:stock_sheet_unknown'],issue_sheet:[{evidence_ids:[await sheet('ISSUE')]},'23514:stock_sheet_of_another_kind'],used:[{evidence_ids:WW.q.evidence_ids},'23505:stock_sheet_already_used'],place:[{location_id:LA2},'23503:stock_location_unknown'],unknown_item:[{item_id:uuid()},'23503:stock_item_unknown'],
@@ -447,7 +449,7 @@ await test('EI-17',async(o,ok)=>{
   const items=[I.sugar,I.salt,I.oil];const q=await Q(Array.from({length:300},(_,i)=>L(items[i%3],'0.01')));const t=Date.now();const v=await issue('shop',A,q);o.ms=Date.now()-t;ok((await proj(v)).movement_ids.length===300&&o.ms<60000,'an issue of 300 lines');
 });
 
-notRun('EI-18','Not built in r1: issues for an order, a work order, a project or a service job; reservations; lots, expiry and serials on an issue or a waste; more than one place on a sheet; more than one sheet; a waste limit below which no second person is asked (K-152 (4)); a rounding of values; real stock sheets.',
-  ['the card of each purpose (B05, C-206)','C-030 reservations','E7 lots, expiry and FEFO','the setting for a waste limit with the card that first needs it','the approved rounding rule and its account (K-141)','Operational Activation']);
+notRun('EI-18','Not built in r1: issues for an order, a work order, a project or a service job; reservations; serials on an issue or a waste; more than one place on a sheet; more than one sheet; a waste limit below which no second person is asked (K-152 (4)); a rounding of values; real stock sheets.',
+  ['the card of each purpose (B05, C-206)','C-030 reservations','the serial card','the setting for a waste limit with the card that first needs it','the approved rounding rule and its account (K-141)','Operational Activation']);
 
 await finish('b04_ei_postgres');
