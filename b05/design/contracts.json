@@ -106,7 +106,7 @@
    "card": "B5-2",
    "title": "B5-2 transform/yield",
    "lane": "L5",
-   "state": "DESIGN",
+   "state": "BUILT",
    "actions": ["ConsumeInputs", "RecordYield", "ReleaseWorkOrder", "ReturnInputs", "TransformLot"],
    "functions": ["api.consume_inputs", "api.record_yield", "api.release_work_order", "api.return_inputs", "api.transform_lot"],
    "tables": {
@@ -255,7 +255,7 @@
    },
    "exit_gate_clauses": ["WIP and loss", "recall", "duplicate protection"],
    "needs_control": [],
-   "note": "Deviation from the B5-0 proposal: ReleaseWorkOrder and mfg.work_order are added because WIP (ConsumeInputs into mfg.wip_record / mfg.wip_input_line) needs a released work order, and the Center pack map groups ReleaseWorkOrder with ConsumeInputs, RecordYield and ReturnInputs in the bakery production pack PB2; mfg.cost_allocation_evidence is added because TransformLot carries cost_evidence_ids (Center preview field list). Stock moves only through the B04 E2 writer and money only through the E1 journal; B5-2 never inserts into inv.* or fin.* directly."
+   "note": "Built by migrations 146 (work order, materials taken and returned), 147 (yield) and 148 (transformation), provisional numbers; the header of each names what r1 leaves out: serial numbers, a yield in parts, co-products, labour and overhead, cancelling an order, taking a yield or a transformation back, packing across base units and the read of a lot trace. mfg.cost_allocation_evidence is storage only (closed by a CHECK) until AllocateCost has a cost pool to name; r1 of TransformLot names one stock sheet in cost_evidence_ids. Deviation from the B5-0 proposal: ReleaseWorkOrder and mfg.work_order are added because WIP (ConsumeInputs into mfg.wip_record / mfg.wip_input_line) needs a released work order, and the Center pack map groups ReleaseWorkOrder with ConsumeInputs, RecordYield and ReturnInputs in the bakery production pack PB2; mfg.cost_allocation_evidence is added because TransformLot carries cost_evidence_ids (Center preview field list). Stock moves only through the B04 E2 writer and money only through the E1 journal; B5-2 never inserts into inv.* or fin.* directly."
   },
   {
    "card": "B5-3",

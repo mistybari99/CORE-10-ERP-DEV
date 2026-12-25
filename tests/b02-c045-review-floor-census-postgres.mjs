@@ -149,7 +149,8 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','inv.stock_lot','mfg.bom','mfg.bom_line','mfg.recipe_version','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
+const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','inv.stock_lot','mfg.bom','mfg.bom_line','mfg.recipe_version','mfg.transform_input_line','mfg.transform_loss_line','mfg.transform_output_line','mfg.transformation',
+  'mfg.work_order','mfg.yield','mfg.yield_output_line','mfg.yield_waste_line','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -229,6 +230,11 @@ const WRITERS={
   'api.transition_request/7':['pol.action_request','pol.approval_stage_assignment','pol.request_transition'],
   'fin._register_chart_definition/8':['pol.registered_definition'],
   'api.publish_recipe_bom/4':['mfg.bom','mfg.bom_line','mfg.recipe_version'],   // 145 B5-1 (K-150): a recipe version and its list of materials, C-211
+  'api.release_work_order/4':['mfg.work_order'],                        // 146 B5-2: an order, C-035; the state of an order is written by the three below
+  'api.consume_inputs/4':['mfg.work_order'],                            // 146 B5-2: materials taken, C-036
+  'api.record_yield/4':['mfg.work_order','mfg.yield','mfg.yield_output_line','mfg.yield_waste_line'],   // 147 B5-2: the goods an order made, C-037
+  'api._made_lot/5':['inv.stock_lot'],                                  // 147 B5-2: the lot of goods that were made, private, for the two above and below
+  'api.transform_lot/4':['mfg.transform_input_line','mfg.transform_loss_line','mfg.transform_output_line','mfg.transformation'],   // 148 B5-2: goods that become other goods, C-038
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
 };
 
@@ -281,6 +287,11 @@ const ROLE={
   PLAN:['api.compose_profile/8','api.preview_activation/4'],
   // 143 E6: RecordCount stores what was counted and who counted; it books nothing. The difference is C-209 (ADOPT), which refuses the counter
   COUNT:['api.record_count/4'],
+  // 146 B5-2: an order is opened, its materials leave the shelf: both write the order (state, version) and consume no approval. What an order may make
+  // or take is the adopted recipe (ADOPT), a departure from it is judged at RecordYield (ADOPT), which alone completes an order
+  ORDER_STEP:['api.consume_inputs/4','api.release_work_order/4'],
+  // 147 B5-2: opens or finds the lot of goods that were made; it decides nothing, its two callers are ADOPT
+  LOT_OPENER:['api._made_lot/5'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
   READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_stock_documents/9','api.resource_policy/1',
@@ -311,6 +322,8 @@ const ADOPT={
   'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
   'api.publish_recipe_bom/4':{via:'api._adopt_request'},            // 145 B5-1 (K-150 (7)): C-211, a recipe, adopted by its requester
+  'api.record_yield/4':{via:'api._enforce_native_effect'},          // 147 B5-2: C-037, the 056 effect approval when the recipe was not followed
+  'api.transform_lot/4':{via:'api._enforce_native_effect'},         // 148 B5-2: C-038, the 056 effect approval, always
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
   'api.transition_platform_subscription/14':{via:'api._consume_native_effect_approval'},
@@ -331,7 +344,7 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
 // the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-025 RecordReceiptEvidence r1 (137), C-206 IssueStock r1, C-033 RecordDisposition r1 (142) and C-209 ApproveCountAdjustment r1 (143) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_count_adjustment/4','api.approve_opening/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3, 123 E8, 137 E4, 142 E5 and 143 E6: the public writers on the stock engine
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api.record_yield/4'],'api._post_stock_movement/7':['api.approve_count_adjustment/4','api.approve_opening/4','api.consume_inputs/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.record_yield/4','api.return_inputs/4','api.reverse_stock_movement/4','api.transform_lot/4']};   // 119 E3, 123 E8, 137 E4, 142 E5, 143 E6, 146-148 B5-2 (147 also posts the waste above the norm, which moves no goods, straight to the ledger engine): the public writers on the stock engine
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._approved_ceiling/6','api._approved_request/7','api._enforce_native_effect/8','api._ui_open_requests/3','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
@@ -399,6 +412,7 @@ DML_ACL['sas.entitlement']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c1
 DML_ACL['sas.subscription_term_history']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(term_end)'];
 for(const t of ['pro.activation_plan','sas.platform_subscription'])DML_ACL[t]=['c10_definer:INSERT','c10_definer:UPDATE'];
 DML_ACL['pur.purchase_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 137: the state follows the receipts
+DML_ACL['mfg.work_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 146: the state follows the steps
 DML_ACL['pro.capability_assignment']=['c10_definer:INSERT','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
 DML_ACL['aud.discrepancy']=['c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // no function opens one (held producer); ResolveDiscrepancy only sets it RESOLVED
 // SECURITY DEFINER outside api (trigger functions that read the settings audit / enforcement history across RLS)
@@ -607,6 +621,9 @@ await test('CF-03',async(o,ok)=>{
   // evidence-cited lifecycle steps: the cited review is a tenant evidence artifact; a resume is never reviewed by its own actor's evidence
   for(const f of ROLE.COUNT){chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)||Object.keys({...WRITERS,...ENGINE_CALLERS}).some(w=>w.startsWith(c+'/'))),f,'records a count only: no gateway, no other writer and no stock or journal engine');
     chk(/IF w\.actor_id = \(plan->>'observer_id'\)::uuid THEN RAISE EXCEPTION/.test(body('api.approve_count_adjustment/4'))&&/d\.reviewer_id = \(plan->>'observer_id'\)::uuid\) THEN\s+RAISE EXCEPTION/.test(body('api.approve_count_adjustment/4')),f,'the counter neither books nor approves the difference');}
+  for(const f of ROLE.ORDER_STEP){chk(![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)||Object.keys(WRITERS).some(w=>w.startsWith(c+'/'))),f,'a step of an order only: no gateway and no other writer');
+    chk([...body(f).matchAll(/SET\s+state\s*=\s*([^,\s]+)/gi)].every(m=>m[1]==="'IN_PROGRESS'")&&!/'COMPLETED'(?!\s+THEN\s+RAISE)/.test(body(f)),f,'never completes an order');}
+  for(const f of ROLE.LOT_OPENER){const cs=callersOf(BY.get(f)?.nm);chk(privateOk(f)&&eq(cs,['api.record_yield/4','api.transform_lot/4'])&&cs.every(c=>ROLE.ADOPT.includes(c)),f,'private; only the two adoption paths that make goods open a lot: '+cs);}
   for(const f of ROLE.EVIDENCE_REF)chk(calls(f,'api._tenant_artifact')&&/api\._tenant_artifact\(p_tenant,\s*p_review\)/.test(body(f)),f,'review_id is a tenant evidence artifact');
   chk(/RAISE\s+EXCEPTION\s+'tenant_resume_review_not_independent'/.test(body('api._tenant_transition/15')),'api._tenant_transition/15','resume review not the actor\'s own');
   for(const f of ['api._site_event/14','api._tenant_transition/15'])chk(privateOk(f),f,'private');
