@@ -162,7 +162,7 @@ header .ap-find{margin:0}
 .ap-report-row small,.ap-balances span{display:block}
 .ap-report-row strong,.ap-balances{font-variant-numeric:tabular-nums;color:var(--ink)}
 .ap-balances{display:grid;gap:.3rem}
-.ap-not-in-stock{justify-items:end;text-align:end}.ap-not-in-stock .ap-chip{color:var(--warn);background:var(--caution)}.ap-not-in-stock s{color:var(--muted)}
+.ap-not-in-stock{justify-items:start}.ap-not-in-stock .ap-chip{color:var(--warn);background:var(--caution)}.ap-not-in-stock s{color:var(--muted)}
 .ap-plan{display:grid;justify-items:start;gap:.55rem;padding:1rem;background:var(--soft);border-radius:.7rem;color:var(--ink)}
 .ap-plan p{margin:0;font-weight:600}
 .ap-plan-task{grid-template-columns:minmax(0,1fr) auto;overflow-wrap:anywhere}
