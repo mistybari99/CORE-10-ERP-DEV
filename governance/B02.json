@@ -3982,7 +3982,8 @@
         "141": "B04-E5-STOCK-SHEET",
         "142": "B04-E5-ISSUE-WASTE",
         "143": "B04-E6-COUNT",
-        "144": "B04-E7-LOTS-FEFO"
+        "144": "B04-E7-LOTS-FEFO",
+        "145": "B05-1-RECIPE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4290,10 +4291,22 @@
           "to": "B04-E7-LOTS-FEFO",
           "reason": "Center K-153 (ruled 2026-12-25): the lot of a waste. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.set_business_item_profile": {
-          "from": "B04-E2-R2",
-          "to": "B04-E7-LOTS-FEFO",
-          "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        "api.set_business_item_profile": [
+          {
+            "from": "B04-E2-R2",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E7-LOTS-FEFO",
+            "to": "B05-1-RECIPE",
+            "reason": "Center K-150 (5) (ruled 2026-12-24): can_manufacture is accepted once the business has the production capability in force. Everything else in the function is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
+        "pol.valid_definition_family": {
+          "from": "HW1",
+          "to": "B05-1-RECIPE",
+          "reason": "Center K-150 (3) (ruled 2026-12-24): one more pair, the recipe method and its schema. The earlier pairs are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -4588,6 +4601,10 @@
           "api.record_disposition",
           "api.record_receipt_evidence",
           "api.set_business_item_profile"
+        ],
+        "B05-1-RECIPE": [
+          "api.set_business_item_profile",
+          "pol.valid_definition_family"
         ]
       },
       "lane_number_map": {
