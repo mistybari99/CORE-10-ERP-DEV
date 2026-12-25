@@ -3977,7 +3977,21 @@
         "136": "B04-E4-RECEIPT-NOTE",
         "137": "B04-E4-RECEIPT",
         "138": "UI-K156-REVIEW-SUBJECT",
-        "139": "UI-E4-RECEIPT"
+        "139": "UI-E4-RECEIPT",
+        "140": "B02-H2136-OWNER-STEP-NAMED",
+        "141": "B04-K138-DIRECT-PURCHASE",
+        "142": "B04-W2-MATCH-CORE",
+        "143": "B04-W2-INVOICE-POST",
+        "144": "B04-W3-SUPPLIER-PAYMENT",
+        "145": "B04-W2-MATCH-COMMAND",
+        "146": "B04-W2-RESOLVE-MATCH",
+        "147": "B04-W3-BANK-ACCOUNT",
+        "148": "B04-W3-BANK-TENDER",
+        "149": "B04-W3-ADVANCE-USE",
+        "150": "B04-W4-CASH-SHIFT",
+        "151": "B04-W4-CASH-PAYMENT",
+        "152": "B04-W4-CASH-COMMANDS",
+        "153": "DEMO-BAKERY-SEED"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4133,6 +4147,16 @@
             "from": "B03-RD082-R1",
             "to": "B04-E4-RECEIPT-NOTE",
             "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-E4-RECEIPT-NOTE",
+            "to": "B04-W3-BANK-ACCOUNT",
+            "reason": "W3 (card #179, C-261, K-161): the goods receipt note (B04-E4-RECEIPT-NOTE) merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W3-BANK-ACCOUNT",
+            "to": "B04-W4-CASH-COMMANDS",
+            "reason": "W4 (card #180, K-146 (2), K-155): the bank payment advice (B04-W3-BANK-ACCOUNT) merged first; this migration continues the same function in number order and admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
           }
         ],
         "api.request_method_definition": [
@@ -4184,6 +4208,16 @@
             "from": "B04-K160-VALUATION-METHOD",
             "to": "B04-E4-RECEIPT-NOTE",
             "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-E4-RECEIPT-NOTE",
+            "to": "B04-W3-BANK-ACCOUNT",
+            "reason": "W3 (card #179, C-261, K-161): the goods receipt note (B04-E4-RECEIPT-NOTE) merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W3-BANK-ACCOUNT",
+            "to": "B04-W4-CASH-COMMANDS",
+            "reason": "W4 (card #180, K-146 (2), K-155): the bank payment advice (B04-W3-BANK-ACCOUNT) merged first; this migration continues the same function in number order and admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
           }
         ],
         "api.capture_occurrence": {
@@ -4225,6 +4259,11 @@
           "from": "UI-B12-OPENING-PLAN",
           "to": "UI-E4-RECEIPT",
           "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order and the receipt; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.record_receipt_evidence": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-K138-DIRECT-PURCHASE",
+          "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -4486,6 +4525,35 @@
         ],
         "UI-E4-RECEIPT": [
           "api.ui_b04_effect_basis"
+        ],
+        "B02-H2136-OWNER-STEP-NAMED": [
+          "iam.record_preview_owner_workspaces"
+        ],
+        "B04-K138-DIRECT-PURCHASE": [
+          "api._goods_receipt_plan",
+          "api.record_receipt_evidence",
+          "ops.goods_receipt_note_violation"
+        ],
+        "B04-W2-MATCH-COMMAND": [
+          "api.match_supplier_invoice"
+        ],
+        "B04-W3-BANK-ACCOUNT": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "B04-W3-BANK-TENDER": [
+          "api.record_manual_bank_tender"
+        ],
+        "B04-W3-ADVANCE-USE": [
+          "api.allocate_open_item",
+          "pay.check_w3_allocation_tender"
+        ],
+        "B04-W4-CASH-COMMANDS": [
+          "api.manage_cash_shift",
+          "api.open_evidence_intent",
+          "api.record_cash_handover",
+          "api.register_evidence_artifact",
+          "api.set_account_role"
         ]
       },
       "lane_number_map": {
