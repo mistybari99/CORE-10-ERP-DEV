@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 81,
+    "count": 83,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1577,7 +1577,7 @@
       "pay.cash_shift_event": {
         "migration": "migrations/150_b04_pay_cash_shift.sql",
         "line": 74,
-        "purpose": "What happens to a cashier's drawer after it was opened: append-only events HOLD, RELEASE, CLOSE (what was counted beside what was expected) and DIFFERENCE (the approved posting of a shortage or an excess), because the shift itself is written once and never changed",
+        "purpose": "What happens to a cashier's drawer after it was opened: append-only events HOLD, RELEASE, CLOSE (what was counted beside what was expected), DIFFERENCE and, since 169, OPENING_DIFFERENCE (the approved posting of a shortage or an excess of the closing and of the opening count), because the shift itself is written once and never changed",
         "master_basis": [
           "C10-OWNER-MASTER K_Corrections K-146 and K-155 (ruled): the drawer's hold, release, close and counted difference",
           "BP_Command_Fields C-201 ManageCashShift: opening float and closing count distinct, variance review, no extra cash recognition from the count alone"
@@ -1592,7 +1592,8 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-pay-cash-shift-postgres.mjs",
-          "tests/b04-pay-cash-command-postgres.mjs"
+          "tests/b04-pay-cash-command-postgres.mjs",
+          "tests/b04-pay-drawer-rules-postgres.mjs"
         ]
       },
       "inv.disposition": {
@@ -1742,6 +1743,42 @@
         "tests": [
           "tests/b05-sale-return-postgres.mjs",
           "tests/app-sales.test.mjs"
+        ]
+      },
+      "fin.expense_voucher": {
+        "migration": "migrations/167_b04_pay_operating_expense.sql",
+        "line": 196,
+        "purpose": "A running cost of a shop (rent, power, transport, petty cash): one append-only row per expense with its voucher, its account, where the money came from (drawer, bank, still owed, or the owner's own pocket), who recorded it and who approved it, beside its journal",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-139 (ruled): a table fin.expense_voucher and the command that writes it, with business and site",
+          "C10-OWNER-MASTER K_Corrections K-167 (ruled): C-318 RecordOperatingExpense, as built"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.record_operating_expense"
+        ],
+        "sole_writer": "api.record_operating_expense",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-pay-expense-postgres.mjs"
+        ]
+      },
+      "fin.expense_reversal": {
+        "migration": "migrations/172_b04_pay_expense_taken_back.sql",
+        "line": 42,
+        "purpose": "A running cost that was taken back: one append-only row per expense, whole and once, with its reason, who did it and who approved it, the linked opposite journal and, when the expense was paid from a drawer, the money put back into one",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-167 (8) (ruled 2026-12-25): the reversal of an expense is the next card, before real use, with a second person",
+          "C10-OWNER-MASTER K_Corrections K-185 (for control): the command's name and its choices"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.reverse_operating_expense"
+        ],
+        "sole_writer": "api.reverse_operating_expense",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-pay-expense-back-postgres.mjs"
         ]
       }
     }
