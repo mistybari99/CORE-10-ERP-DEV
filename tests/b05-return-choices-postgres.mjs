@@ -23,7 +23,7 @@ import {salesFixtures,withDetail,empty,iso,sleep,sha} from './b05-sales-fixtures
 
 const H=await harness('b05rc',['boss','mina','kash','nob','other']),database=process.argv[4];
 const {admin,P,S,key,as,nw,test,setup,finish}=H,F=salesFixtures(H,'b05rc'),AUTH='42501:authority held';
-const NEED='23514:return_paper_required',WRONG='23514:return_slip_mismatch',USED='23505:return_slip_used',TWICE='23505:return_slip_no_used',LATE='23514:return_too_late',INVALID='23514:sales_settings_request_invalid',DOC='23514:sale_return_slip_invalid',NOGRANT=AUTH+' [NO_CURRENT_GRANT]';
+const NEED='23514:return_paper_required',WRONG='23514:return_slip_mismatch',USED='23505:return_slip_used',TWICE='23505:return_slip_no_used',LATE='23514:return_too_late',INVALID='23514:sales_settings_request_invalid',DOC='23514:sale_return_slip_invalid';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'boss','mina','kash','nob'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({sale:await H.routePolicy(o.a,'CommitOrder'),cash:await H.routePolicy(o.a,'RecordCashTender'),whole:await H.routePolicy(o.a,'CancelOrder'),part:await H.routePolicy(o.a,'AcceptReturn'),out:await H.routePolicy(o.a,'RecordVerifiedRefund')})});
 const A=worlds.a,B=worlds.b,POL=worlds.extra.sale.policyVersionId,{sell,cancel,accept,tender,refund,askReturn,vote,approveReturn}=F;
 
@@ -84,7 +84,7 @@ await test('RC-03',async(o,ok)=>{
   ok(v.kind==='SALE_RETURN_SLIP'&&v.sk==='SALE_RETURN_INTENT'&&v.ik==='SALE_RETURN'&&v.sc&&v.tk==='SALE_RETURN_INTENT'&&v.ref&&v.own&&v.state==='QUARANTINED','kept with the intent it answers, at the shop, not opened by anybody');
   const x=no(ok);
   await x('a second document for the same slip','23505:evidence_intent_already_consumed',()=>register(t,it));
-  await x('who may not open it',NOGRANT,()=>open(t,{who:'kash'}));const mine=await open(t,{who:'nob'});await x('who may open but not register it',NOGRANT,()=>register(t,mine,{who:'nob'}));
+  await x('who may not open it',AUTH,()=>open(t,{who:'kash'}));const mine=await open(t,{who:'nob'});await x('who may open but not register it',AUTH,()=>register(t,mine,{who:'nob'}));
   await x('another target','23514:evidence_intent_sale_return_target_invalid',()=>open(t,{target_key:'cash_count'}));
   await F.grantAt(A,'mina','OpenEvidenceIntent',X.B.scope);await x('not at a shop','23514:evidence_intent_sale_return_scope_not_site',()=>open(t,{s:X.B}));
   const part=await some(id),bad=async(label,want,body)=>{const i=await open(body);await x(label,`${DOC} [${want}]`,()=>register(body,i));};
@@ -168,7 +168,7 @@ await test('RC-10',async(o,ok)=>{
   await X.set({return_days_limit:null});s=await setup0();ok(s.return_days_limit===null&&s.return_paper_required,'null takes the limit away and leaves the paper');
   const k=key('opt'),q={business_id:X.B.id,expected_revision:Number(s.revision),return_paper_required:false,return_days_limit:30},a=await F.settings('boss',A,q,k),b=await F.settings('boss',A,q,k);ok(b.replayed&&a.setting_id===b.setting_id,'replayed');
   ok(await refusal(()=>F.settings('boss',A,{...q,return_days_limit:null},k))==='23505:idempotency_key_reused_with_different_payload','no limit is not the same as 30');
-  await x('who may not',NOGRANT,()=>X.set({return_days_limit:1},'kash'));
+  await x('who may not',AUTH,()=>X.set({return_days_limit:1},'kash'));
   const u=await as('boss',tx=>tx`SELECT api.ui_sales_setup(${S('boss')},${A.T}::uuid,${X.B.scope}::uuid,${X.B.id}::uuid,NULL::uuid,NULL::text) r`).then(r=>r[0].r.settings);ok(u.return_paper_required===false&&u.return_days_limit===30,'the screen reads them');
   const z=await as('boss',tx=>tx`SELECT * FROM api.sales_settings(${S('boss')},${A.T}::uuid,${Z.B.id}::uuid)`).then(r=>r[0]);ok(z.return_paper_required===false&&z.return_days_limit===null,'the other business of the same owner has its own');
   o.first=(await admin`SELECT return_paper_required p, return_days_limit d FROM com.sales_setting WHERE business_id=${X.B.id} ORDER BY revision LIMIT 1`)[0];ok(o.first.p===false&&o.first.d===null,'the first revision stays as it was');

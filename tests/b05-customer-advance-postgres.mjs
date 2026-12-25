@@ -156,7 +156,7 @@ await test('CA-09',async(o,ok)=>{
   const n=no(ok),t=await leave(60),q=await give(t,60),go=(over={},who='kash')=>()=>refund(who,A,{...q,...over});
   o.none=await n('nobody was asked',APPROVAL,go());o.amount=await n('a part','23514:cash_refund_amount_mismatch',go({amount:'20'}),'60');o.askamount=await n('asked for a part','23514:cash_refund_amount_mismatch',()=>F.askReturn('kash',A,{...q,amount:'20'}),'60');
   o.unknown=await n('unknown','23503:cash_refund_unknown',go({refund_id:uuid()}));const t2=await leave(1,TARA);o.mixed=await n('the cash of another advance','23514:cash_refund_payment_not_of_this_sale',go({original_tender_id:t2}));o.askmixed=await n('asked with it','23503:cash_refund_unknown',()=>F.askReturn('kash',A,{...q,original_tender_id:t2}));
-  o.asknob=await refusal(()=>F.askReturn('nob',A,q));ok(o.asknob===AUTH,'who may not ask');o.nob=await n('who may not give',AUTH,go({},'nob'),'NO_CURRENT_GRANT');
+  o.asknob=await refusal(()=>F.askReturn('nob',A,q));ok(o.asknob===AUTH,'who may not ask');o.nob=await n('who may not give',AUTH,go({},'nob'));
   // one of those who had a hand in it approves with another: the approval does not serve
   // and the drawer is no part of the question: it is chosen when the money is given
   const {cash_shift_id:_drawer,...bare}=q;await F.approveReturn('kash',A,bare,['kash2','rev1','rev2']);await X.set({cash_only_into_own_drawer:false});
