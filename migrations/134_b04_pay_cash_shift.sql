@@ -1,4 +1,4 @@
--- 120 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 119 (the supplier payment engine). The final number is set on
+-- 134 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 131 (bank accounts). The final number is set on
 -- issue #113 by the Integrator.
 -- The private cash shift engine: a cashier's drawer from its counted opening to its counted close, cash handed over, and the posting of a
 -- counted shortage or excess after another person approved it. It opens no public command.
@@ -39,14 +39,15 @@
 --   account yet). Each writer answers for its own effects on an occurrence; one occurrence per action is the command's part.
 -- As ruled in K-155, on later cards: the receiver of a handover does not confirm it yet; a safe has no balance of its own, so cash that a safe gives is not
 --   checked against what it holds (a safe is any location of the site: org.location.kind is free text). An opening difference is stored and released by a
---   second person, but posts no journal yet: the ruling names none. The drawer of a cashier whose membership ended can be closed by another person, but not emptied (K-161 (9)).
+--   second person, but posts no journal yet: the ruling names none (K-162 (4)). The float is compared with the same cashier's last count only: when another
+--   cashier opens with less than the first one left, nobody is asked. The drawer of a cashier whose membership ended can be closed by another person, but not emptied (K-161 (9)).
 -- Still HELD here, on purpose: ManageCashShift, RecordCashHandover, RecordCashTender and ResolveDiversion stay their stubs, K-1 HELD, no K-5
 --   row; the evidence pair CASH_COUNT_SHEET (K-146 (2): until it lands an artifact only has to exist); customer cash (B05).
 
 DO $$ BEGIN
     IF to_regclass('pay.cash_shift') IS NULL OR to_regclass('pay.cash_custody') IS NULL OR to_regprocedure('org.site_state(uuid,uuid,timestamptz)') IS NULL
-       OR to_regprocedure('api._post_supplier_payment(uuid,uuid,uuid,jsonb,jsonb,jsonb)') IS NULL THEN
-        RAISE EXCEPTION 'the cash shift engine requires 092 cash storage and the supplier payment engine' USING ERRCODE='55000'; END IF;
+       OR to_regprocedure('api._post_supplier_payment(uuid,uuid,uuid,jsonb,jsonb,jsonb)') IS NULL OR to_regprocedure('api.register_bank_account(text,uuid,jsonb,text)') IS NULL THEN
+        RAISE EXCEPTION 'the cash shift engine requires 092 cash storage, the supplier payment engine and bank accounts' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM pay.cash_shift) OR EXISTS (SELECT FROM pay.cash_custody) THEN
         RAISE EXCEPTION 'the cash shift engine expects empty shifts and custody (092 held them physically)' USING ERRCODE='55000'; END IF;
 END $$;
@@ -141,13 +142,13 @@ CREATE FUNCTION pay.check_w4_cash_ledger_use() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE acct uuid;
 BEGIN
-    IF TG_TABLE_NAME = 'tender' THEN acct := NEW.bank_ledger_account_id;
+    IF TG_TABLE_NAME = 'bank_account' THEN acct := NEW.ledger_account_id; PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||NEW.tenant_id::text||':'||acct::text, 0));
     ELSE SELECT x.account_id INTO acct FROM fin.journal_line x WHERE x.tenant_id = NEW.tenant_id AND x.id = NEW.journal_line_id; END IF;
     IF acct IS NOT NULL AND EXISTS (SELECT FROM pay.cash_shift s WHERE s.tenant_id = NEW.tenant_id AND s.cash_ledger_account_id = acct) THEN
         RAISE EXCEPTION 'cash_ledger_account_in_other_use' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
-CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON pay.tender FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();
+CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON pay.bank_account FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();   -- a bank payment credits its bank's account (131)
 CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON fin.open_item FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();
 
 GRANT SELECT, INSERT ON pay.cash_shift_event TO c10_definer;
@@ -269,24 +270,25 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
       FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = p_shift
 $$;
 
--- a handover against its drawers, whoever writes it: the second line behind the writer, as for an allocation (119) and a cash payment
+-- a handover against its drawers, whoever writes it: the second line behind the writer, as for an allocation (128) and a cash payment
 CREATE FUNCTION pay.check_w4_custody() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE k text; e record; pos jsonb; spots uuid[] := ARRAY[]::uuid[]; place uuid;
 BEGIN
+    PERFORM pol.require_read_committed();                                            -- what is read after a lock must be newer than the lock
     FOR k IN SELECT s.custodian_id::text FROM pay.cash_shift s WHERE s.tenant_id = NEW.tenant_id AND s.id IN (NEW.cash_shift_id, NEW.to_cash_shift_id) ORDER BY s.custodian_id::text COLLATE "C" LOOP
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||NEW.tenant_id::text||':'||k, 0));
     END LOOP;
     FOR e IN SELECT * FROM (VALUES (true, NEW.from_custodian_ref_kind, NEW.from_custodian_ref, NEW.cash_shift_id), (false, NEW.to_custodian_ref_kind, NEW.to_custodian_ref, NEW.to_cash_shift_id)) v(gives, kind, ref, shift) LOOP
         place := NULL;
         IF e.shift IS NOT NULL THEN
-            pos := api._cash_shift_position(NEW.tenant_id, e.shift);
-            IF pos IS NULL THEN RETURN NEW; END IF;                                  -- the foreign key refuses it
+            IF NOT EXISTS (SELECT FROM pay.cash_shift s WHERE s.tenant_id = NEW.tenant_id AND s.id = e.shift) THEN RETURN NEW; END IF;   -- the foreign key refuses it
+            pos := api._cash_shift_position(NEW.tenant_id, e.shift);                 -- nothing readable: refused below
             IF e.kind = 'iam.principal' AND (pos->>'custodian_id')::uuid = e.ref AND pos->>'state' = 'OPEN' AND pos->>'currency' = NEW.currency
                AND NEW.actual_at >= (pos->>'frozen_until')::timestamptz AND NEW.actual_at <= clock_timestamp()
                AND NOT (e.gives AND NEW.amount > api._cash_shift_lowest(NEW.tenant_id, e.shift, NEW.actual_at)) THEN place := (pos->>'site_id')::uuid; END IF;
         ELSIF e.kind = 'org.location' THEN
-            SELECT l.site_id INTO place FROM org.location l WHERE l.tenant_id = NEW.tenant_id AND l.id = e.ref;
+            SELECT l.site_id INTO place FROM org.location l WHERE l.tenant_id = NEW.tenant_id AND l.id = e.ref AND l.effective_from <= NEW.actual_at;
         END IF;
         IF place IS NULL THEN RAISE EXCEPTION 'cash_custody_drawer_mismatch' USING ERRCODE='23514'; END IF;
         spots := spots || place;
@@ -323,7 +325,8 @@ $$;
 -- ---------------------------------------------------------------- 3. OPEN, CLOSE, HOLD and RELEASE
 -- p_basis: OPEN {cash_ledger_account_id[, difference_limit]}; CLOSE {} or {difference_limit} (the setting's value in force; absent = the setting is empty:
 --   an OPEN is then held for any difference, a CLOSE for none, because its difference is posted only after an approval);
---   HOLD {}; RELEASE {} or {cash_shift_id}: a HELD close is accepted only by naming its shift, so nobody accepts a difference by mistake.
+--   HOLD {}; RELEASE {} or {cash_shift_id}: a HELD close, and a shift that OPEN itself put on hold for its difference, are released only by
+--   naming the shift, so nobody accepts a difference by mistake (23514 cash_shift_ambiguous).
 --   The limit is a setting, not the caller's words: a retry after the setting changed still gets the stored answer.
 -- Result: {cash_shift_id, event_id (OPEN: null, or the hold it began with), action, state, opening, counted, expected, difference, payload_hash, replayed}.
 -- Refusals, in this order: 23514 cash_shift_post_invalid (arguments, basis), 23514 cash_shift_request_invalid; under the occurrence lock the
@@ -396,7 +399,7 @@ BEGIN
         PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||led::text, 0));
         IF NOT EXISTS (SELECT FROM fin.account c WHERE c.tenant_id = p_tenant AND c.id = led AND c.entity_id = ent AND c.state = 'ACTIVE' AND c.account_kind = 'ASSET')
            OR (NOT EXISTS (SELECT FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.cash_ledger_account_id = led)
-               AND (EXISTS (SELECT FROM pay.tender t WHERE t.tenant_id = p_tenant AND t.bank_ledger_account_id = led)
+               AND (EXISTS (SELECT FROM pay.bank_account t WHERE t.tenant_id = p_tenant AND t.ledger_account_id = led)
                     OR EXISTS (SELECT FROM fin.journal_line x JOIN fin.open_item i ON i.tenant_id = x.tenant_id AND i.journal_line_id = x.id WHERE x.tenant_id = p_tenant AND x.account_id = led))) THEN
             RAISE EXCEPTION 'cash_shift_account_invalid' USING ERRCODE='23514'; END IF;
         IF EXISTS (SELECT FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.site_id = st.id AND s.cash_ledger_account_id <> led) THEN
@@ -420,7 +423,10 @@ BEGIN
                     ELSE NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE') END;
         IF ids IS NULL THEN RAISE EXCEPTION 'cash_shift_none' USING ERRCODE='23503'; END IF;
         sid := ids[1]; pos := api._cash_shift_position(p_tenant, sid);
-        IF cardinality(ids) > 1 OR (act = 'RELEASE' AND jsonb_typeof(pos->'close') = 'object' AND NOT b ? 'cash_shift_id') THEN RAISE EXCEPTION 'cash_shift_ambiguous' USING ERRCODE='23514'; END IF;
+        IF cardinality(ids) > 1 OR (act = 'RELEASE' AND jsonb_typeof(pos->'close') = 'object' AND NOT b ? 'cash_shift_id')
+           OR (act = 'RELEASE' AND NOT b ? 'cash_shift_id' AND EXISTS (SELECT FROM pay.cash_shift s JOIN pay.cash_shift_event e ON e.tenant_id = s.tenant_id AND e.shift_id = s.id
+                 WHERE s.tenant_id = p_tenant AND s.id = sid AND e.occurrence_id = s.occurrence_id AND e.event_no = (pos->>'event_no')::int)) THEN
+            RAISE EXCEPTION 'cash_shift_ambiguous' USING ERRCODE='23514'; END IF;
         IF act <> 'RELEASE' AND pos->>'state' <> 'OPEN' THEN RAISE EXCEPTION 'cash_shift_state' USING ERRCODE='23514', DETAIL=pos->>'state'; END IF;
         IF pos->>'currency' <> q->>'currency' THEN RAISE EXCEPTION 'cash_shift_currency_mismatch' USING ERRCODE='23514'; END IF;
         IF acted_at < (pos->>'last_at')::timestamptz THEN RAISE EXCEPTION 'cash_shift_before_last_event' USING ERRCODE='23514'; END IF;

@@ -1,12 +1,12 @@
--- 121 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 120 (the cash shift engine). The final number is set on issue
+-- 135 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 134 (the cash shift engine). The final number is set on issue
 -- #113 by the Integrator.
--- A supplier paid in cash out of a cashier's drawer. Private, as the bank payment of 119: it opens no public command.
+-- A supplier paid in cash out of a cashier's drawer. Private, as the bank payment of 128: it opens no public command.
 -- Sources: control's ruling K-145 (4) ("it comes with W4 as a cash-out on a cash shift, voucher evidence, second-person approval"), (5) (the
 -- remainder is a supplier advance at once) and K-146 (3), (5) (the tender names its shift; a shift on HOLD takes no tender); H-20.3; H-21.2 (a).
 -- The Master names no command for it: C-260 RecordCashTender is inflow only and speaks of a "separate cash expense action" (K-139). The
 -- request form below is therefore this engine's own.
 --
--- What one call writes, in one transaction: the tender (kind MANUAL_CASH, on the shift), and through the helpers of 119 per bill one
+-- What one call writes, in one transaction: the tender (kind MANUAL_CASH, on the shift), and through the helpers of 128 per bill one
 -- journal Dr payable / Cr the drawer's cash account and one allocation, and for a remainder one journal Dr supplier advance / Cr cash with
 -- the supplier's open item. So the drawer's expected amount and the cash account fall by exactly what was handed out.
 -- Rules on top of those of a bank payment:
@@ -16,7 +16,7 @@
 --   * one voucher pays once: an evidence artifact stands under one cash payment only;
 --   * the bills are owed at the drawer's own site. A bill of another site or business is HELD: its journal would move cash between two
 --     sites (H-21.2 (a)), which has no rule yet. The advance falls at the drawer's site and business.
--- A wrong allocation is corrected by api._reverse_supplier_payment_allocation of 119, unchanged: the bill opens again, the supplier owes the
+-- A wrong allocation is corrected by api._reverse_supplier_payment_allocation of 128, unchanged: the bill opens again, the supplier owes the
 -- amount, and the drawer does not move, because the cash is gone.
 -- For the caller: the engine compares persons, it proves no authority; that p_approver approved exactly this request is the command's part.
 -- Still HELD: cash from customers (INFLOW, B05), a payment that names no bill, another currency, cash back from a supplier.
@@ -43,16 +43,17 @@ CREATE UNIQUE INDEX tender_cash_voucher_once ON pay.tender(tenant_id, evidence_i
 CREATE INDEX tender_actor_id_idx ON pay.tender(actor_id);
 CREATE INDEX tender_approver_id_idx ON pay.tender(approver_id);
 
--- a cash tender against its drawer, whoever writes it: the second line behind the writer, as 119 has for an allocation
+-- a cash tender against its drawer, whoever writes it: the second line behind the writer, as 128 has for an allocation
 CREATE FUNCTION pay.check_w4_cash_tender() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE pos jsonb; who uuid;
 BEGIN
+    PERFORM pol.require_read_committed();                                            -- what is read after the lock must be newer than the lock
     SELECT s.custodian_id INTO who FROM pay.cash_shift s WHERE s.tenant_id = NEW.tenant_id AND s.id = NEW.cash_shift_id;
     IF NOT FOUND THEN RETURN NEW; END IF;                                            -- the foreign key refuses it
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||NEW.tenant_id::text||':'||who::text, 0));
     pos := api._cash_shift_position(NEW.tenant_id, NEW.cash_shift_id);
-    IF pos->>'state' <> 'OPEN' OR pos->>'currency' <> NEW.currency OR NEW.approver_id = who OR NEW.actual_at < (pos->>'frozen_until')::timestamptz
+    IF pos IS NULL OR pos->>'state' <> 'OPEN' OR pos->>'currency' <> NEW.currency OR NEW.approver_id = who OR NEW.actual_at < (pos->>'frozen_until')::timestamptz
        OR NEW.actual_at > clock_timestamp() OR (NEW.direction = 'OUTFLOW' AND NEW.amount > api._cash_shift_lowest(NEW.tenant_id, NEW.cash_shift_id, NEW.actual_at)) THEN
         RAISE EXCEPTION 'tender_cash_shift_mismatch' USING ERRCODE='23514'; END IF;
     RETURN NEW;
@@ -76,15 +77,15 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 2. the cash payment
--- p_allocations: [{open_item_id, amount}] as in 119. p_basis: {} or, exactly when the payment is larger than its allocations,
+-- p_allocations: [{open_item_id, amount}] as in 128. p_basis: {} or, exactly when the payment is larger than its allocations,
 --   {advance_account_id}.
--- Result: {tender_id, cash_shift_id, state 'RECORDED', allocations, advance, totals, payload_hash, replayed} (allocations and advance as in 119).
+-- Result: {tender_id, cash_shift_id, state 'RECORDED', allocations, advance, totals, payload_hash, replayed} (allocations and advance as in 128).
 -- Refusals, in this order: 23514 cash_payment_post_invalid (arguments, basis), 23514 cash_payment_request_invalid, 23514
 --   supplier_payment_request_invalid (the list), 23514 cash_payment_same_person; those of api._w4_enter; under the occurrence lock the stored result, or 23505
 --   cash_payment_effect_conflict; 55000 HELD: PAYMENT_WITHOUT_BILL_HELD; 23514 cash_payment_in_future; 23503 cash_payment_actor_unknown,
 --   cash_payment_approver_unknown, cash_payment_custodian_unknown, cash_payment_party_unknown, cash_payment_evidence_unknown; under the custodian's lock 23503
 --   cash_payment_no_shift, 23514 cash_payment_shift_state, cash_payment_currency_mismatch, cash_payment_before_last_event,
---   cash_payment_not_enough_cash, 23505 cash_payment_voucher_used; per bill the refusals of 119, then 55000 HELD: CASH_PAYMENT_OTHER_SITE_HELD;
+--   cash_payment_not_enough_cash, 23505 cash_payment_voucher_used; per bill the refusals of 128, then 55000 HELD: CASH_PAYMENT_OTHER_SITE_HELD;
 --   23514 supplier_payment_exceeds_tender, cash_payment_basis_mismatch, cash_payment_account_invalid (the advance account: also a bank's or a
 --   drawer's); then the 113 engine's own.
 CREATE FUNCTION api._post_supplier_cash_payment(p_tenant uuid, p_occurrence uuid, p_actor uuid, p_approver uuid, p_policy_version uuid, p_request jsonb, p_allocations jsonb, p_basis jsonb)
@@ -130,7 +131,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM mdm.party p WHERE p.tenant_id = p_tenant AND p.id = (q->>'party_id')::uuid) THEN RAISE EXCEPTION 'cash_payment_party_unknown' USING ERRCODE='23503'; END IF;
     IF NOT EXISTS (SELECT FROM ops.evidence_artifact e WHERE e.tenant_id = p_tenant AND e.id = (q->>'evidence_id')::uuid) THEN RAISE EXCEPTION 'cash_payment_evidence_unknown' USING ERRCODE='23503'; END IF;
 
-    -- ---------------------------------------------------------- the drawer, under its custodian's lock (120)
+    -- ---------------------------------------------------------- the drawer, under its custodian's lock (134)
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||p_tenant::text||':'||(q->>'custodian_id'), 0));
     SELECT s.id INTO sid FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.site_id = (q->>'site_id')::uuid AND s.custodian_id = (q->>'custodian_id')::uuid
        AND NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE');
@@ -144,7 +145,7 @@ BEGIN
     IF EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.evidence_id = (q->>'evidence_id')::uuid AND x.cash_shift_id IS NOT NULL) THEN
         RAISE EXCEPTION 'cash_payment_voucher_used' USING ERRCODE='23505'; END IF;
 
-    -- ---------------------------------------------------------- the bills, by the one rule of 119
+    -- ---------------------------------------------------------- the bills, by the one rule of 128
     IF adv IS NOT NULL THEN PERFORM pg_advisory_xact_lock(hashtextextended('pay.ledger_account:'||p_tenant::text||':'||adv::text, 0)); END IF;
     bills := api._plan_payment_allocations(p_tenant, ent, (q->>'party_id')::uuid, q->>'currency', paid_at, al);
     SELECT format('allocations[%s]', e.n) INTO k FROM jsonb_array_elements(bills) WITH ORDINALITY e(v, n)
@@ -158,12 +159,12 @@ BEGIN
     IF (rest > 0) <> (adv IS NOT NULL) THEN RAISE EXCEPTION 'cash_payment_basis_mismatch' USING ERRCODE='23514'; END IF;
     IF rest > 0 THEN
         IF NOT EXISTS (SELECT FROM fin.account c WHERE c.tenant_id = p_tenant AND c.id = adv AND c.entity_id = ent AND c.state = 'ACTIVE' AND c.account_kind = 'ASSET')
-           OR EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id = p_tenant AND x.bank_ledger_account_id = adv)
+           OR EXISTS (SELECT FROM pay.bank_account x WHERE x.tenant_id = p_tenant AND x.ledger_account_id = adv)
            OR EXISTS (SELECT FROM pay.cash_shift x WHERE x.tenant_id = p_tenant AND x.cash_ledger_account_id = adv) THEN
             RAISE EXCEPTION 'cash_payment_account_invalid' USING ERRCODE='23514'; END IF;
     END IF;
 
-    -- ---------------------------------------------------------- write: the tender on its shift, then its effects by the helpers of 119
+    -- ---------------------------------------------------------- write: the tender on its shift, then its effects by the helpers of 128
     at := clock_timestamp();
     PERFORM set_config('c10.w3_payment_writer', '1', true);
     INSERT INTO pay.tender (id,tenant_id,version,created_at,updated_at,occurrence_id,tender_slot,amount,currency,kind,party_id,direction,actual_at,evidence_id,cash_shift_id,actor_id,approver_id,basis_digest)

@@ -1,12 +1,12 @@
 // B04 card W4 (#180, lane L2, C10-PURCHASE): the private cash shift engine, receipt key b04_pcs_postgres.
-// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (120 this engine).
-// Under test (migration 120, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
+// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (134 this engine).
+// Under test (migration 134, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
 // api._record_cash_handover, api._post_cash_count_difference, api._cash_shift_position and api._cash_day (control's ruling K-146).
 //
 // Evidence (observed.evidence on every case):
 //   SHIPPED_SCHEMA    the database exactly as the migrations leave it.
 //   SYNTHETIC         the same database, armed as a synthetic one. No physical hold is lifted: shifts, events, handovers and journals are
-//                     written by the real 120 writers and the real 113 engine. Sites, accounts and people are synthetic fixtures. The public
+//                     written by the real 134 writers and the real 113 engine. Sites, accounts and people are synthetic fixtures. The public
 //                     commands stay HELD, so nothing here is an acceptance of a cash shift (acceptance:false).
 //
 //   PCS-01  structure: private functions, no K-1 / K-5 row, the ruled storage, guards and policies, the only writers, the HELD stubs.
@@ -43,7 +43,7 @@ const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw RO
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const why=async f=>{try{return {out:'OK',value:await f()};}catch(e){return {out:e?.code?`${e.code}:${e.message}`:String(e?.message??e),detail:e?.detail??null};}};
-const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 120 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
+const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 134 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk','setter'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({pa:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.pa.policyVersionId;
@@ -106,7 +106,7 @@ await test('PCS-01',async(o,ok)=>{
     FROM pg_class c WHERE c.oid = ANY(${TABLES}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&x.kept===1&&eq(x.trg,['guard_b04_producer',...(x.t==='pay.cash_custody'?['handover_fits_its_drawers']:[])])&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),
     'the three tables: forced row security, INSERT for the definer only, append-only, the producer guard, policies bound to tenant and live marker, nothing for the app role');
-  o.uses=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='check_w4_cash_ledger_use' AND tgenabled='O' ORDER BY 1`).map(r=>r.t);ok(eq(o.uses,['fin.open_item','pay.tender']),'the ledger account use is also checked from the side of a bank payment and of an open item');
+  o.uses=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='check_w4_cash_ledger_use' AND tgenabled='O' ORDER BY 1`).map(r=>r.t);ok(eq(o.uses,['fin.open_item','pay.bank_account']),'the ledger account use is also checked from the side of a bank account and of an open item');
   o.fk=(await admin`SELECT conname n FROM pg_constraint WHERE contype='f' AND convalidated AND conname = ANY(${['cash_shift_evidence_id_fkey','cash_shift_occurrence_id_fkey','cash_shift_actor_id_fkey','cash_shift_cash_ledger_account_id_fkey','cash_shift_event_shift_id_fkey',
     'cash_shift_event_evidence_id_fkey','cash_shift_event_occurrence_id_fkey','cash_shift_event_tenant_id_fkey','cash_shift_event_actor_id_fkey','cash_custody_cash_shift_id_fkey','cash_custody_to_cash_shift_id_fkey','cash_custody_actor_id_fkey','tender_cash_shift_id_fkey']})`).length;
   ok(o.fk===13,'thirteen new foreign keys');
@@ -256,10 +256,10 @@ await test('PCS-05',async(o,ok)=>{
   const less=await open('98.5',{s});o.less=less;ok(less.state==='HELD'&&less.event_id&&less.opening==='98.5'&&less.expected==='99'&&less.difference==='-0.5','half a unit less than the last count, and no setting: the shift is held from its start');
   const pl=await position(less.cash_shift_id);ok(pl.state==='HELD'&&pl.previous_count==='99'&&pl.opening_difference==='-0.5'&&pl.expected==='98.5'&&eq(await row(less.cash_shift_id),['99',null]),'the difference stays readable on the shift, which starts from what was counted');
   o.hold_row=(await admin`SELECT event_no n,kind k,state s,actor_id a,trim_scale(counted_amount)::text c,trim_scale(expected_amount)::text x FROM pay.cash_shift_event WHERE id=${less.event_id}`).map(e=>({...e}));ok(eq(o.hold_row,[{n:1,k:'HOLD',s:'HELD',a:KARIM,c:'98.5',x:'99'}]),'its hold keeps both amounts and who opened');
-  await no('a handover out of it',R.state,()=>hand(KARIM,OUT,'1'));await no('its close',R.state,()=>close('98.5',{s}));await no('its release by the cashier who opened it',R.same,()=>release({s,by:KARIM}));
-  const freed=await release({s});ok(freed.state==='OPEN','another person releases it');await close('98.5',{s});
-  const more=await open('99',{s,actor:BOSS,limit:'0.49999999'});ok(more.state==='HELD'&&more.difference==='0.5','more than the last count is a difference too, just above the setting');await no('its release by the one who opened it for the cashier',R.same,()=>release({s,by:BOSS}));await release({s});await close('99',{s});
-  const within=await open('98.5',{s,limit:'0.5'});ok(within.state==='OPEN'&&within.event_id===null&&within.difference==='-0.5'&&eq(await row(within.cash_shift_id),['99','0.5']),'a difference of exactly the setting opens, and is stored with the setting in force');await close('98.5',{s});
+  await no('a handover out of it',R.state,()=>hand(KARIM,OUT,'1'));await no('its close',R.state,()=>close('98.5',{s}));await no('its release by the cashier who opened it',R.same,()=>release({s,by:KARIM,basis:{cash_shift_id:less.cash_shift_id}}));
+  await no('its release as if it were an ordinary hold',R.ambiguous,()=>release({s}));const freed=await release({s,basis:{cash_shift_id:less.cash_shift_id}});ok(freed.state==='OPEN','another person releases it, naming the shift');await close('98.5',{s});
+  const more=await open('99',{s,actor:BOSS,limit:'0.49999999'});ok(more.state==='HELD'&&more.difference==='0.5','more than the last count is a difference too, just above the setting');await no('its release by the one who opened it for the cashier',R.same,()=>release({s,by:BOSS,basis:{cash_shift_id:more.cash_shift_id}}));await release({s,basis:{cash_shift_id:more.cash_shift_id}});await close('99',{s});
+  const within=await open('98.5',{s,limit:'0.5'});ok(within.state==='OPEN'&&within.event_id===null&&within.difference==='-0.5'&&eq(await row(within.cash_shift_id),['99','0.5']),'a difference of exactly the setting opens, and is stored with the setting in force');const cw=await close('98.5',{s,limit:'0.75'});ok((await admin`SELECT trim_scale(difference_limit)::text l FROM pay.cash_shift_event WHERE id=${cw.event_id}`)[0].l==='0.75','a CLOSE is stored with the setting in force too');
   const others=await open('3',{s,who:MINA});ok(others.state==='OPEN'&&others.expected===null&&others.difference===null&&eq(await row(others.cash_shift_id),[null,null]),'a first shift has nothing to be compared with: another cashier\'s count at this site is not theirs');await close('3',{s,who:MINA});
   await no('OPEN in the future',R.future,()=>open('5',{s},{actual_at:new Date(Date.now()+60_000).toISOString()}));
   await no('an actor who is no member',R.actor,()=>open('5',{s,actor:P.other}));await no('a custodian who is no member here',R.custodian,()=>open('5',{s,who:P.other,actor:KARIM}));
@@ -375,6 +375,9 @@ await test('PCS-09',async(o,ok)=>{
     await tx`SELECT api._publish_synthetic_fiscal_period(${A.T}::uuid,${EA}::uuid,(now() AT TIME ZONE 'UTC')::date,${endOf(NOW0,1)}::date)`;const O9=await occ(A.T,tx);
     const late=await settle(q.id,{o:O9},tx),again=await settle(q.id,{o:O9},tx),e=(await tx`SELECT c.actual_at c,j.posted_at p,now() n FROM pay.cash_shift_event c, fin.journal j WHERE c.shift_id=${q.id} AND c.kind='CLOSE' AND j.id=${late.journal_id}`)[0];o.late=late;
     ok(+e.p>=+e.n&&+e.n-e.c>86400_000&&Date.parse(late.counted_at)===+e.c&&Date.parse(late.posted_at)===+e.p,'a count whose period is closed since is posted at the approval, and the count keeps its date');ok(again.replayed&&eq({...again,replayed:false},late),'the same call again gives the same two dates');});
+  // neither an older closed period nor another legal entity's closed one moves the date of a count whose own period is open
+  await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id=${EA2}`;await tx`UPDATE fin.fiscal_period SET state='CLOSED',ends_on=(now() AT TIME ZONE 'UTC')::date-1 WHERE entity_id=${EA}`;await tx`SET LOCAL session_replication_role=origin`;
+    await tx`SELECT api._publish_synthetic_fiscal_period(${A.T}::uuid,${EA}::uuid,(now() AT TIME ZONE 'UTC')::date,${endOf(NOW0,1)}::date)`;const r=await settle(q.id,{},tx);o.own=r;ok(r.posted_at===r.counted_at,'closed periods of another time or another legal entity do not move the date | '+r.posted_at);});
   await no('on an inactive account',R.dAccount,async()=>{let out;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE fin.account SET state='INACTIVE' WHERE id=${ctx.OS}`;await tx`SET LOCAL session_replication_role=origin`;out=await why(()=>tx.savepoint(x=>settle(q.id,{},x)));});const [code,...m]=out.out.split(':');throw Object.assign(new Error(m.join(':')),{code});});
 });
 
@@ -420,7 +423,7 @@ await test('PCS-11',async(o,ok)=>{
   await twice('HOLD',(o,t)=>hold({s,o},{actual_at:t}));await twice('RELEASE',(o,t)=>release({s,o},{actual_at:t}));
   const [O3,t3]=await twice('CLOSE',(o,t)=>close('55',{s,o,limit:'10.0'},{actual_at:t}));for(const limit of ['1','11',undefined]){const y=await close('55',{s,o:O3,limit},{actual_at:t3});ok(y.replayed&&y.state==='CLOSED',`the limit is a setting: a retry with the limit ${limit??'empty'} gets the stored answer`);}await no('CLOSE with another count there',R.conflict,()=>close('54',{s,o:O3,limit:'10'},{actual_at:t3}));
   ok((await open('100',{s,o:O1},{actual_at:t1})).state==='OPEN','an OPEN replayed after the close still gives its own answer');
-  const [O5,t5]=await twice('an OPEN that is held',(o,t)=>open('50',{s,o},{actual_at:t}));ok(calls.at(-1)[1].state==='HELD','it was held');ok((await open('50',{s,o:O5,limit:'9'},{actual_at:t5})).state==='HELD','its limit is a setting too: a retry gets the stored answer');await release({s});ok((await open('50',{s,o:O5},{actual_at:t5})).state==='HELD','also after the release');await close('50',{s});
+  const [O5,t5]=await twice('an OPEN that is held',(o,t)=>open('50',{s,o},{actual_at:t}));ok(calls.at(-1)[1].state==='HELD','it was held');ok((await open('50',{s,o:O5,limit:'9'},{actual_at:t5})).state==='HELD','its limit is a setting too: a retry gets the stored answer');await release({s,basis:{cash_shift_id:calls.at(-1)[1].cash_shift_id}});ok((await open('50',{s,o:O5},{actual_at:t5})).state==='HELD','also after the release');await close('50',{s});
   const [O4]=await twice('the posting',o=>settle(r1.cash_shift_id,{o}));await no('another approver on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,actor:RINA}));await no('another policy version on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,policy:uuid()}));await no('another account on that occurrence',R.conflict,()=>settle(r1.cash_shift_id,{o:O4,basis:{over_short_account_id:ctx.INC}}));await no('a HOLD on the posting\'s occurrence',R.conflict,()=>hold({s,o:O4}));
 });
 
@@ -451,17 +454,20 @@ await test('PCS-12',async(o,ok)=>{
   ok((await fit({cash_shift_id:uuid()})).includes('cash_custody_cash_shift_id_fkey'),'an unknown shift is the foreign key\'s');await close('90',{s:live.s,who:JAMAL});
   const later=await refusal(()=>admin.begin(async tx=>{const s=await newSite();await open('1',{s,who:JAMAL},{},tx);await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.cash_shift ${tx(rows['pay.cash_shift'])}`;}));
   ok(later===R.guard('pay.cash_shift'),'after the writer ran, a direct insert in the same transaction is still refused');
-  // one use per ledger account, from both sides; the bank account is a synthetic row (its producer does not exist)
+  // the second line against another writer at the same time, and against its own past
+  const direct=async(tx,x)=>{const O2=await occ();await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w4_cash_writer','1',true)`;await tx`INSERT INTO pay.cash_custody ${tx({...rows['pay.cash_custody'],id:uuid(),occurrence_id:O2,...x})}`;throw new Error('accepted, rolled back');};
+  const m=await fresh('100',MINA),out=(amount,when)=>({from_custodian_ref:MINA,cash_shift_id:m.id,to_custodian_ref:SAFES[m.s],amount,actual_at:when??new Date()}),t9=new Date(at());
+  o.race=await race(tx=>hand(MINA,OUT,'60',{},{},tx),tx=>direct(tx,out('60')));ok(eq(o.race,[true,'OK',M]),'60 through the writer and 60 written directly at the same time, of 100: the second waits and is refused | '+o.race);
+  const rr=session();try{o.stale=(await why(()=>rr.begin('isolation level repeatable read',async tx=>{await tx`SELECT count(*) FROM pay.cash_custody`;await hand(MINA,OUT,'40');await direct(tx,out('40'));}))).out;}finally{await rr.end();}ok(o.stale.startsWith(R.rr),'a writer with an old picture of the drawer is refused | '+o.stale);
+  await hand(OUT,MINA,'100');o.past=await refusal(()=>admin.begin(tx=>direct(tx,out('50',t9))));ok(o.past===M,'dated before the drawer was emptied, what it holds again now is not there | '+o.past);
+  await hold({s:m.s,who:MINA});const t8=new Date(at());await release({s:m.s,who:MINA});o.in_hold=await refusal(()=>admin.begin(tx=>direct(tx,out('1',t8))));ok(o.in_hold===M,'dated into a hold that is over: refused | '+o.in_hold);
+  const t7=new Date(at());await sleep(20);const LATER=await safe(A,'owner',m.s,new Date().toISOString());o.no_safe_yet=await refusal(()=>admin.begin(tx=>direct(tx,{...out('1',t7),to_custodian_ref:LATER})));ok(o.no_safe_yet===M,'into a safe that does not exist yet at that moment: refused | '+o.no_safe_yet);await close('100',{s:m.s,who:MINA});
+  // one use per ledger account, from both sides: a bank account (131) and a drawer
   const under=async(f2)=>{let out;await rolledBack(async tx=>{out=await why(()=>tx.savepoint(q=>f2(q)));});return out;};
-  const bankTender=async(tx,led)=>{const BA=uuid(),PT=uuid(),O2=await occ(A.T,tx);await tx`SET LOCAL session_replication_role=replica`;await tx`ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted`;
-    const cols=(await tx`SELECT attname n FROM pg_attribute WHERE attrelid='pay.bank_account'::regclass AND attnum>0 AND NOT attisdropped`).map(r=>r.n);o.bank_cols=cols;
-    await tx`SET LOCAL session_replication_role=origin`;await tx`ALTER TABLE pay.tender DROP CONSTRAINT tender_bank_account_id_fkey, DROP CONSTRAINT tender_party_id_fkey`;
-    await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
-    await tx`INSERT INTO pay.tender (id,tenant_id,version,created_at,updated_at,occurrence_id,tender_slot,amount,currency,kind,bank_account_id,party_id,direction,actual_at,external_ref,evidence_id,bank_ledger_account_id,basis_digest)
-      VALUES (${uuid()},${A.T},1,now(),now(),${O2},'pay.tender',1,'XTS','MANUAL_BANK',${BA},${PT},'OUTFLOW',now(),'T-1',${EV},${led},${'a'.repeat(64)})`;await tx`RESET ROLE`;};
-  o.use_bank=(await under(tx=>bankTender(tx,ctx.CASH))).out;ok(o.use_bank===R.use,'a bank payment on a cash account is refused by the tender table');
-  const s9=await newSite();o.use_cash=(await under(async tx=>{await bankTender(tx,ctx.CASH2);})).out;ok(o.use_cash==='OK','on any other account the tender table takes it');
-  const FREE=await account(A.T,EA,'1002');o.cash_on_bank=(await under(async tx=>{await bankTender(tx,FREE);await open('1',{s:s9,led:FREE},{},tx);})).out;ok(o.cash_on_bank===R.account,'a drawer on a bank\'s ledger account is refused');
+  const bank=async(tx,led)=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.bank_account ${tx({id:uuid(),tenant_id:A.T,entity_id:EA,account_alias:'w4-'+uuid().slice(0,2).replace(/[0-9]/g,'x'),currency:'XTS',masked_reference:'**1',state:'ACTIVE',ledger_account_id:led})}`;await tx`RESET ROLE`;};
+  const s9=await newSite(),FREE=await account(A.T,EA,'1002');o.use_bank=(await under(async tx=>{await open('1',{s:s9,led:FREE},{},tx);await bank(tx,FREE);})).out;ok(o.use_bank===R.use,'a drawer\'s ledger account does not become a bank\'s | '+o.use_bank);
+  o.use_free=(await under(tx=>bank(tx,FREE))).out;ok(o.use_free==='OK','any other account may | '+o.use_free);
+  o.cash_on_bank=(await under(async tx=>{await bank(tx,FREE);await open('1',{s:s9,led:FREE},{},tx);})).out;ok(o.cash_on_bank===R.account,'a drawer on a bank\'s ledger account is refused, also before the first payment | '+o.cash_on_bank);
 });
 
 // ======================================================================== isolation
@@ -511,7 +517,7 @@ notRun('PCS-15','the public cash commands stay HELD: this card builds the privat
   'the evidence pair CASH_COUNT_SHEET on C/299 (K-146 (2), synthetic DEV only, its own small migration on top of the engine lane\'s evidence functions); here an artifact only has to exist',
   'the account role CASH_OVER_SHORT (fin.account_role_assignment, lane L1) and a role for the cash account itself (a ruling is for control); here the caller names both accounts',
   'the setting for a difference above which an opening or a close is HELD (it ships empty); here the caller passes its value',
-  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 121 with its own suite (pcp)',
+  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 135 with its own suite (pcp)',
   'cash that leaves its site, cash outside a drawer (a safe, a courier), several evidence documents, ResolveDiversion (C-056)',
   'a posting for an opening that differs from the last close: the difference is stored and released by a second person, but no journal moves it yet (for control)',
 ]);
