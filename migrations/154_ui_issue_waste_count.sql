@@ -470,7 +470,8 @@ BEGIN
     -- adjustments asked for and not posted yet, of the counts of this place: all of them beside the list, one count's own beside its lines
     IF books THEN
         result := result || jsonb_build_object('requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at,
-                      'valid_until', k.valid_until, 'can_finish', k.can_finish, 'approved_limit', z.payload->>'amount', 'currency', z.payload->>'currency', 'sheet_no', h.sheet_no,
+                      -- who counted never books the difference (153)
+                      'valid_until', k.valid_until, 'can_finish', k.can_finish AND h.observer_id<>me, 'approved_limit', z.payload->>'amount', 'currency', z.payload->>'currency', 'sheet_no', h.sheet_no,
                       'site_id', s.id, 'site_label', s.name, 'location_code', l.location_code, 'adjustment', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
                  FROM api._ui_open_requests(p_subject, p_tenant, 'ApproveCountAdjustment') k JOIN pol.action_request z ON z.tenant_id=p_tenant AND z.id=k.request_id
                  JOIN inv.count_session h ON h.tenant_id=p_tenant AND h.id=(k.document->>'count_id')::uuid
