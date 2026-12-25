@@ -4285,7 +4285,7 @@
         "api.set_business_item_profile": {
           "from": "B04-E2-R2",
           "to": "B04-E7-LOTS-FEFO",
-          "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL stays held. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
