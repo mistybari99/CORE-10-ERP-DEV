@@ -2,7 +2,8 @@
 -- market and brought to one site, without an order.
 --   * api.ui_direct_purchases: the purchase slips no purchase has used, the places goods may be put, and the purchases asked for and not recorded yet
 --     (K-156 (5), by api._ui_open_requests of 137). Who reads: at the workspace root RecordDirectPurchase, whose holder also gives the purchase its
---     lines; at a site who may register a slip or receive goods there; the Owner (114). At a site neither what a slip says was paid nor a purchase
+--     lines; at a site who may register a slip or receive goods there; the Owner (114). At a site also the suppliers a slip may name (the 134 rule); each
+--     place says whether the reader may receive goods there, which the purchase needs too (149). At a site neither what a slip says was paid nor a purchase
 --     that was asked for is shown, as the order page shows no price there.
 --   * api.ui_purchase_orders (138): 'direct' says that an order was written from a purchase slip. Everything else is the 138 text.
 --   * api.ui_b04_effect_basis (148): plus RecordDirectPurchase. Every other branch is the 148 text.
@@ -193,6 +194,7 @@ END $$;
 CREATE FUNCTION api.ui_direct_purchases(p_subject text, p_tenant uuid, p_scope uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz := statement_timestamp(); place iam.scope_registry; ok boolean; money boolean; a text; result jsonb;
+        receives uuid[] := '{}'; spot record;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -210,6 +212,13 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     IF sas.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: purchase slips are read only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+    -- the purchase also receives the goods, so whoever records it needs RecordReceiptEvidence at the site too. Said before others are asked to agree
+    FOR spot IN SELECT x.id, x.site_id FROM iam.scope_registry x WHERE x.tenant_id=p_tenant AND x.scope_kind='SITE' AND (place.site_id IS NULL OR x.site_id=place.site_id)
+                AND (place.business_id IS NULL OR x.business_id=place.business_id) AND EXISTS (SELECT FROM org.location l WHERE l.tenant_id=p_tenant AND l.site_id=x.site_id AND l.state='ACTIVE') LOOP
+        BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, spot.id, 'RecordReceiptEvidence'); receives := receives || spot.site_id;
+        EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    END LOOP;
+    PERFORM api._aud_context(p_tenant);
     WITH slips AS MATERIALIZED (
         SELECT v.artifact_id, s.id AS site_id, s.name AS site_name, s.business_id, f.created_at, convert_from(f.object_bytes, 'UTF8')::jsonb AS doc
           FROM ops.artifact_provenance v JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
@@ -228,11 +237,19 @@ BEGIN
         'slips', (SELECT coalesce(jsonb_agg(jsonb_build_object('slip_id', x.artifact_id, 'slip_no', x.doc->>'note_no', 'supplier_id', x.doc->>'supplier_id', 'supplier_label', x.supplier_name,
                       'site_id', x.site_id, 'site_label', x.site_name, 'registered_at', x.created_at)
                       || CASE WHEN money THEN jsonb_build_object('total', x.doc->>'total', 'currency', x.base_currency) ELSE '{}'::jsonb END ORDER BY x.n), '[]'::jsonb) FROM named x WHERE x.n<=200),
-        'places', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code, 'location_kind', l.kind, 'site_id', s.id, 'site_label', s.name)
+        'places', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code, 'location_kind', l.kind, 'site_id', s.id, 'site_label', s.name, 'can_receive', s.id=ANY(receives))
                       ORDER BY s.name, s.id, l.location_code, l.id), '[]'::jsonb)
                      FROM org.location l JOIN org.site s ON s.tenant_id=p_tenant AND s.id=l.site_id
                     WHERE l.tenant_id=p_tenant AND l.state='ACTIVE' AND l.effective_from<=at AND (place.site_id IS NULL OR s.id=place.site_id)
                       AND (place.business_id IS NULL OR s.business_id=place.business_id)),
+        -- at a site, where the slip is written: who may be named on it. The rule of the order (134): a party with the role in force at the root or at the entity
+        'suppliers', (SELECT coalesce(jsonb_agg(jsonb_build_object('supplier_id', y.id, 'supplier_label', y.name) ORDER BY y.name, y.id), '[]'::jsonb)
+                        FROM (SELECT p.id, p.name FROM mdm.party p WHERE p.tenant_id=p_tenant AND p.state='ACTIVE' AND place.scope_kind='SITE'
+                                 AND EXISTS (SELECT FROM mdm.party_role r WHERE r.tenant_id=p_tenant AND r.party_id=p.id AND r.role_key='supplier' AND r.valid_from<=at AND (r.valid_to IS NULL OR at<r.valid_to)
+                                                AND (r.scope_id=mdm._tenant_root(p_tenant) OR r.scope_id IN (SELECT org.current_entity_scope(p_tenant, be.entity_id) FROM org.site z
+                                                      JOIN org.business_entity be ON be.tenant_id=p_tenant AND be.business_id=z.business_id AND be.association_period @> at
+                                                     WHERE z.tenant_id=p_tenant AND z.id=place.site_id)))
+                               ORDER BY p.name, p.id LIMIT 1000) y),
         -- asked for and not recorded yet, while the slip is still unused
         'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                       'can_finish', k.can_finish, 'slip_no', x.doc->>'note_no', 'site_id', x.site_id, 'site_label', x.site_name, 'supplier_label', x.supplier_name,
