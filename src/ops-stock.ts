@@ -4,7 +4,7 @@ export const STOCK_OPS = {
   // UI-B04-S4 (070): every command HELD by its writer; the key is the writer's own hold key
   b04_reserve_stock:H('ReserveStock','STOCK_SOURCE_NOT_ADMITTED'),
   b04_release_reservation:H('ReleaseReservation','STOCK_SOURCE_NOT_ADMITTED'),
-  // E4 (129): a movement of an opening or a goods receipt goes back whole, once, after the review of exactly this request.
+  // E4 (123): a movement of an opening or a goods receipt goes back whole, once, after the review of exactly this request.
   request_stock_reversal:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',valid_until:'instant'}),requiresReads:['stock_movements']},
   b04_reverse_stock_movement:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',review_id:'uuid'}),requiresReads:['stock_movements']},
   b04_record_disposition:H('RecordDisposition','LOT_BRANCH_HELD'),

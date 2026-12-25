@@ -1,4 +1,4 @@
-// B04 engine E8 (card #176, migration 121 PROVISIONAL): C-210 ReverseStockMovement r1, receipt key b04_er_postgres. The H-21.5 engine integrity
+// B04 engine E8 (card #176, migration 123 PROVISIONAL): C-210 ReverseStockMovement r1, receipt key b04_er_postgres. The H-21.5 engine integrity
 // suite for the command that takes a posted stock movement back by link (C10-OWNER-MASTER H-20.3, H-21.4 E8, H-21.5, K-130). Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, slice key er). Every reversal
 // below is committed by the restricted application role.

@@ -3960,29 +3960,9 @@
         "119": "B04-E3-OPENING",
         "120": "UI-R2-LEDGER",
         "121": "UI-B15-PURCHASE",
-        "122": "UI-R1-STOCK",
-        "123": "UI-B12-OPENING-PLAN",
-        "124": "UI-EVIDENCE-INTENTS",
-        "125": "UI-EVIDENCE-REGISTERED",
-        "126": "UI-EVIDENCE-PLACES",
-        "127": "UI-B12-OPENING-STAGING",
-        "128": "B04-K143B-MARKER",
-        "129": "B04-E8-REVERSAL",
-        "130": "B04-K149-ACCOUNT-ROLES",
-        "131": "B04-E4-PURCHASE-ORDER",
-        "132": "B04-E4-RECEIPT-NOTE",
-        "133": "B04-E4-RECEIPT",
-        "134": "UI-E4-RECEIPT",
-        "135": "B04-W2-MATCH-CORE",
-        "136": "B04-W2-POST",
-        "137": "B04-W3-PAYMENT",
-        "138": "B04-W2-MATCH-COMMAND",
-        "139": "B04-W2-RESOLVE",
-        "140": "B04-W3-BANK-ACCOUNT",
-        "141": "B04-W3-BANK-TENDER",
-        "142": "B04-W3-ALLOCATE",
-        "143": "UI-R3-SUPPLIERS",
-        "144": "UI-W2-W3-COMMANDS"
+        "122": "B04-K143B-MARKER",
+        "123": "B04-E8-REVERSAL",
+        "124": "B04-K149-ACCOUNT-ROLES"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4128,16 +4108,6 @@
             "from": "B04-S1",
             "to": "B03-RD082-R1",
             "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): B04-S1 (084) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more intent kind, OPENING_IMPORT (target_key opening_batch, at a current ENTITY scope), only under a live synthetic isolation marker; every other OPENING_* kind keeps the exact 084 OPENING_INTENT_KIND_NOT_ADMITTED hold and every other kind, family and action is unchanged"
-          },
-          {
-            "from": "B03-RD082-R1",
-            "to": "B04-E4-RECEIPT-NOTE",
-            "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-E4-RECEIPT-NOTE",
-            "to": "B04-W3-BANK-ACCOUNT",
-            "reason": "W3 (H-21.33 (4), K-161): the goods receipt note merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
           }
         ],
         "api.request_method_definition": {
@@ -4160,40 +4130,16 @@
           "to": "B04-TRE01",
           "reason": "FIN-M1B-TRE-01 (Lead correction, Plan C rulings 2026-12-14 B; Q07): 100 (slice B04-TRE01) replaces api.release_commitment after 098 (slice B04-D33-TRE) in number order, adding only the live synthetic isolation guard before the idempotent replay. api.release_commitment was created in 095 (slice B04-S11)."
         },
-        "api.register_evidence_artifact": [
-          {
-            "from": "HW4",
-            "to": "B03-RD082-R1",
-            "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): HW4 (080) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more C/299 pair, OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (synthetic-only, format c21.opening-source.synthetic.r1, successor key RegisterOpeningSourceEvidence); PARTY_CONSENT_EVIDENCE / PARTY and every other pair keep their exact 080 holds and the RULE_DEFINITION branch is unchanged"
-          },
-          {
-            "from": "B03-RD082-R1",
-            "to": "B04-E4-RECEIPT-NOTE",
-            "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-E4-RECEIPT-NOTE",
-            "to": "B04-W3-BANK-ACCOUNT",
-            "reason": "W3 (H-21.33 (4), K-161): the goods receipt note merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          }
-        ],
+        "api.register_evidence_artifact": {
+          "from": "HW4",
+          "to": "B03-RD082-R1",
+          "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): HW4 (080) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more C/299 pair, OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (synthetic-only, format c21.opening-source.synthetic.r1, successor key RegisterOpeningSourceEvidence); PARTY_CONSENT_EVIDENCE / PARTY and every other pair keep their exact 080 holds and the RULE_DEFINITION branch is unchanged"
+        },
         "api.capture_occurrence": {
           "from": "B03-S4-R1",
           "to": "B03-D37",
           "reason": "H-17 B02 / B03 catch-up Q-D-063-D37 (MC04 final ruling 2026-12-11 section 3 Q-D, D37 ACCEPT-MODIFIED; card #115): B03-S4-R1 (104) merged first; migration 111 (slice B03-D37) continues the same function in number order: the sensitive-value hold moves after api._mint_scoped (a tenant member without the grant gets the outsider's 42501) and step 5 holds the form revision lock shared before the supersession check. 111 checks the 104 body by hash first; nothing else of 104's replay re-proof changes."
-        },
-        "api.ui_b04_effect_basis": [
-          {
-            "from": "UI-B12-OPENING-PLAN",
-            "to": "UI-E4-RECEIPT",
-            "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order, the receipt and the reversal; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
-          },
-          {
-            "from": "UI-E4-RECEIPT",
-            "to": "UI-W2-W3-COMMANDS",
-            "reason": "W2/W3 console wiring (H-21.33 (4)): the receipt reads merged first; this migration continues the same read in number order and adds the approval basis of the bank payment and of the use of an advance; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
-          }
-        ]
+        }
       },
       "may_replace": {
         "D": [
@@ -4410,42 +4356,8 @@
         "B04-E3-OPENING": [
           "api.approve_opening"
         ],
-        "UI-B12-OPENING-PLAN": [
-          "api.ui_b04_effect_basis"
-        ],
         "B04-E8-REVERSAL": [
           "api.reverse_stock_movement"
-        ],
-        "B04-E4-PURCHASE-ORDER": [
-          "api.authorize_purchase"
-        ],
-        "B04-E4-RECEIPT-NOTE": [
-          "api.open_evidence_intent",
-          "api.register_evidence_artifact"
-        ],
-        "B04-E4-RECEIPT": [
-          "api._reversible_stock_sources",
-          "api.record_receipt_evidence"
-        ],
-        "UI-E4-RECEIPT": [
-          "api.ui_b04_effect_basis"
-        ],
-        "B04-W2-MATCH-COMMAND": [
-          "api.match_supplier_invoice"
-        ],
-        "B04-W3-BANK-ACCOUNT": [
-          "api.open_evidence_intent",
-          "api.register_evidence_artifact"
-        ],
-        "B04-W3-BANK-TENDER": [
-          "api.record_manual_bank_tender"
-        ],
-        "B04-W3-ALLOCATE": [
-          "api.allocate_open_item",
-          "pay.check_w3_allocation_tender"
-        ],
-        "UI-W2-W3-COMMANDS": [
-          "api.ui_b04_effect_basis"
         ]
       },
       "lane_number_map": {

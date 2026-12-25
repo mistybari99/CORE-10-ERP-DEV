@@ -157,7 +157,17 @@ BEGIN
              WHERE m.tenant_id=p_tenant AND m.entity_id=p_entity AND m.state='HELD' AND (edge.id IS NULL OR (m.created_at, m.id)>(edge.created_at, edge.id))
                AND NOT EXISTS (SELECT FROM pur.invoice_match_resolution r WHERE r.tenant_id=p_tenant AND r.match_id=m.id)
              ORDER BY m.created_at, m.id LIMIT 101),
-        shown AS (SELECT p.*, row_number() OVER (ORDER BY p.created_at, p.id) AS n FROM page p)
+        shown AS (SELECT p.*, row_number() OVER (ORDER BY p.created_at, p.id) AS n FROM page p),
+        -- the orders with accepted goods that no bill took yet, the 200 oldest; who enters bills works at the legal entity, where the order list is not read
+        billable AS MATERIALIZED (
+            SELECT o.id, o.order_code, o.supplier_id, o.currency, o.created_at, y3.name, row_number() OVER (ORDER BY o.created_at, o.id) AS n
+              FROM pur.purchase_order o JOIN mdm.party y3 ON y3.tenant_id=p_tenant AND y3.id=o.supplier_id
+             WHERE o.tenant_id=p_tenant AND o.entity_id=p_entity AND o.state IN ('PART_RECEIVED','RECEIVED')
+               AND EXISTS (SELECT FROM pur.receipt_evidence re JOIN pur.receipt_line rl ON rl.tenant_id=p_tenant AND rl.parent_id=re.id AND rl.condition='ACCEPTED'
+                     JOIN inv.movement mv ON mv.tenant_id=p_tenant AND mv.occurrence_id=re.occurrence_id AND mv.movement_slot='pur.receipt_line:'||rl.line_no
+                    WHERE re.tenant_id=p_tenant AND re.po_id=o.id AND NOT EXISTS (SELECT FROM inv.movement rv WHERE rv.tenant_id=p_tenant AND rv.original_movement_id=mv.id)
+                      AND rl.base_qty>coalesce((SELECT sum(t.base_qty) FROM pur.invoice_receipt_allocation t WHERE t.tenant_id=p_tenant AND t.receipt_line_id=rl.id), 0))
+             ORDER BY o.created_at, o.id LIMIT 201)
         SELECT jsonb_build_object('entity_id', p_entity,
             'rows', coalesce(jsonb_agg(jsonb_build_object('match_id', s.id, 'invoice_number', s.invoice_number, 'invoice_date', s.invoice_date, 'currency', s.currency,
                     'supplier_id', s.supplier_id, 'supplier_label', y.name, 'entered_at', s.created_at, 'mine', s.actor_id=me,
@@ -181,16 +191,9 @@ BEGIN
                            FROM (SELECT r.*, m.invoice_number, y2.name FROM pur.invoice_match_resolution r JOIN pur.invoice_match m ON m.tenant_id=p_tenant AND m.id=r.match_id
                                    JOIN mdm.party y2 ON y2.tenant_id=p_tenant AND y2.id=m.supplier_id
                                   WHERE r.tenant_id=p_tenant AND m.entity_id=p_entity ORDER BY r.created_at DESC, r.id LIMIT 100) d),
-            -- the orders with accepted goods that no bill took yet, oldest first; who enters bills works at the legal entity, where the order list is not read
             'orders', (SELECT coalesce(jsonb_agg(jsonb_build_object('po_id', d.id, 'order_code', d.order_code, 'supplier_id', d.supplier_id, 'supplier_label', d.name, 'currency', d.currency,
-                            'ordered_at', d.created_at) ORDER BY d.created_at, d.id), '[]'::jsonb)
-                         FROM (SELECT o.id, o.order_code, o.supplier_id, o.currency, o.created_at, y3.name FROM pur.purchase_order o JOIN mdm.party y3 ON y3.tenant_id=p_tenant AND y3.id=o.supplier_id
-                                WHERE o.tenant_id=p_tenant AND o.entity_id=p_entity AND o.state IN ('PART_RECEIVED','RECEIVED')
-                                  AND EXISTS (SELECT FROM pur.receipt_evidence re JOIN pur.receipt_line rl ON rl.tenant_id=p_tenant AND rl.parent_id=re.id AND rl.condition='ACCEPTED'
-                                        JOIN inv.movement mv ON mv.tenant_id=p_tenant AND mv.occurrence_id=re.occurrence_id AND mv.movement_slot='pur.receipt_line:'||rl.line_no
-                                       WHERE re.tenant_id=p_tenant AND re.po_id=o.id AND NOT EXISTS (SELECT FROM inv.movement rv WHERE rv.tenant_id=p_tenant AND rv.original_movement_id=mv.id)
-                                         AND rl.base_qty>coalesce((SELECT sum(t.base_qty) FROM pur.invoice_receipt_allocation t WHERE t.tenant_id=p_tenant AND t.receipt_line_id=rl.id), 0))
-                                ORDER BY o.created_at, o.id LIMIT 200) d)) INTO result
+                            'ordered_at', d.created_at) ORDER BY d.n), '[]'::jsonb) FROM billable d WHERE d.n<=200),
+            'more_orders', (SELECT count(*)>200 FROM billable)) INTO result
           FROM shown s JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=s.supplier_id
           LEFT JOIN pur.purchase_order o ON o.tenant_id=p_tenant AND o.id=(s.request->>'po_id')::uuid;
     END IF;
@@ -228,6 +231,7 @@ BEGIN
     SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
     WITH asked AS (   -- the newest request for each name, with the text that was approved (as for account roles, 134)
         SELECT DISTINCT ON (q->>'account_alias') q, r.id, r.state, r.requested_by, r.created_at,
+               (SELECT v.valid_until FROM pol.review_intent_binding v WHERE v.tenant_id=p_tenant AND v.request_id=r.id) AS valid_until,
                (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id
           FROM pol.action_request r CROSS JOIN LATERAL (SELECT r.payload->'requested_payload') p(q)
          WHERE r.tenant_id=p_tenant AND r.action_key='RegisterBankAccount' AND lower(q->>'entity_id')=p_entity::text
@@ -237,7 +241,7 @@ BEGIN
         'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('bank_account_id', b.id, 'account_alias', b.account_alias, 'masked_reference', b.masked_reference, 'currency', b.currency, 'state', b.state,
                     'ledger_account_id', b.ledger_account_id, 'account_code', a.account_code) ORDER BY b.account_alias, b.id), '[]'::jsonb)
                    FROM pay.bank_account b JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=b.ledger_account_id WHERE b.tenant_id=p_tenant AND b.entity_id=p_entity),
-        'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.id, 'state', k.state, 'mine', k.requested_by=me, 'asked_at', k.created_at, 'review_id', k.review_id,
+        'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.id, 'state', k.state, 'mine', k.requested_by=me, 'asked_at', k.created_at, 'valid_until', k.valid_until, 'review_id', k.review_id,
                         'account_alias', k.q->'account_alias', 'masked_reference', k.q->'masked_reference', 'currency', k.q->'currency', 'ledger_account_id', k.q->'ledger_account_id',
                         'account_code', a.account_code) ORDER BY k.created_at DESC, k.id), '[]'::jsonb)
                        FROM asked k LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id::text=lower(k.q->>'ledger_account_id') WHERE k.state<>'ADOPTED'),

@@ -1,20 +1,22 @@
-// Card W2 #178 (lane L2, C10-PURCHASE): C-026 MatchSupplierInvoice r1 (migration 129) and ResolveInvoiceMatch r1 (130), the public commands in front of the
+// Card W2 #178 (lane L2, C10-PURCHASE): C-026 MatchSupplierInvoice r1 (migration 138) and ResolveInvoiceMatch r1 (139), the public commands in front of the
 // invoice writer. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The orders, notes, receipts and bills are
-// REAL: every one is made by its public command (tests/b04-pur-flow.mjs says what is written directly).
+// REAL: every one is made by its public command (tests/lib-b04.mjs says what is written directly).
 //   PMC-01 structure   PMC-02 no live marker   PMC-03 the worked example   PMC-04 one key, one bill   PMC-05 authority   PMC-06 requests that are refused
 //   PMC-07 a bill that does not agree   PMC-08 a number like another bill's: released by another person   PMC-09 withdrawn   PMC-10 judged again
-//   PMC-11 accounts and approval basis   PMC-12 below the command   PMC-13 at the same time   PMC-14 the books at the end   PMC-15 NOT_RUN
+//   PMC-11 accounts and approval basis   PMC-12 below the command   PMC-13 at the same time   PMC-14 the books at the end   PMC-15 NOT_RUN   PMC-16 an order approved without a setting
 // Usage: node tests/b04-pur-match-command-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS} from './lib-b04.mjs';
-import {purchaseWorld,iso,sleep} from './b04-pur-flow.mjs';
+import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sleep} from './lib-b04.mjs';
 
 const H=await harness('b04pmc',['buyer','shop','clerk','chief','chief2','both','setter','nob','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
 const why=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
 const READS=['iam.scope_decision','iam.authority_decision'],writes=c=>Object.fromEntries(Object.entries(c).filter(([k])=>!READS.includes(k)));
+const DEFAULT=(await admin`SELECT to_regclass('pol.default_approval_route') IS NOT NULL d`)[0].d;
 const worlds=await setup({a:[...ROUTE_MEMBERS,'buyer','shop','clerk','chief','chief2','both','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pp:await H.routePolicy(o.a,'AuthorizePurchase'),pb:await H.routePolicy(o.b,'AuthorizePurchase')})});
+  {beforePin:async o=>{const pp=await H.routePolicy(o.a,'AuthorizePurchase');
+    // tenant B never adopts an approval setting where the chain has the default route of K-158 (C10-ENGINE's card): its order is approved on that route
+    if(DEFAULT)for(const r of ['rev1','rev2'])await o.b.grant(r,'ReviewAction');else await H.routePolicy(o.b,'AuthorizePurchase');return {pp};}});
 const A=worlds.a,B=worlds.b,POL=worlds.extra.pp.policyVersionId;
 const F=await purchaseWorld(H,A,B);
 const MATCH='MatchSupplierInvoice',RESOLVE='ResolveInvoiceMatch';
@@ -197,7 +199,7 @@ await test('PMC-11',async(o,ok)=>{
   // one order received at two businesses of the entity
   const po=await F.order([[I.flour,'20','60']]),r1=await F.receive(po,[[0,'10']]),r2=await F.receive(po,[[0,'10']],{s:F.SWEET});
   const both=(n,rs=[r1,r2])=>F.bill(po,rs,[{qty:String(10*rs.length),price:'60',alloc:rs.map(r=>[r.lines[0],'10'])}],{invoice_number:n});
-  const AP2=await F.account(A.T,F.EA.E,'2010','LIABILITY');await F.changeRole(F.EA,'SUPPLIER_PAYABLE',AP2,{business_id:F.SWEETS.id});
+  const AP2=await F.account(A.T,F.EA.E,'2010','LIABILITY');await F.roleReviewed('setter',F.EA,'SUPPLIER_PAYABLE',AP2,{business_id:F.SWEETS.id,effective_from:iso(1500)});await sleep(1700);
   const split=await nw(()=>match(both('SPLIT-1')));o.split=split.out;ok(split.out.startsWith('55000:HELD: INVOICE_PAYABLE_SPLIT_HELD')&&empty(writes(split.changed)),'two businesses with different payable accounts on one bill: held');
   await match(both('SPLIT-2',[r1]));await match(both('SPLIT-3',[r2]));o.sweets=await F.balance(AP2);ok(o.sweets==='-600','one bill for each business: the sweet shop\'s goes to its own account');
   // an order whose approval cannot be found
@@ -224,6 +226,8 @@ await test('PMC-12',async(o,ok)=>{
   o.app=await refusal(()=>w`SELECT count(*) FROM pur.invoice_match_resolution`);ok(o.app.startsWith('42501:'),'the application cannot read the table');
   // a bill the command did not enter keeps no request
   const sd=await F.delivered();await F.whileSuspended(A,async()=>{for(const [k,f] of [['a bill',()=>match(sd.bill())],['a release',()=>resolve('chief',A,release(c.held,[c.first]))]]){const x=await nw(f);o['suspended: '+k]=x.out;ok(x.out==='55000:HELD: tenant not ACTIVE'&&empty(x.changed),k+' in a suspended workspace: held | '+x.out);}});
+  const occ=await occOf(c.held),rename=(from,to)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE ops.command_receipt SET action_key=${to} WHERE occurrence_id=${occ} AND action_key=${from}`;});
+  await rename('MatchSupplierInvoice','Other');try{const x=await nw(()=>resolve('chief',A,release(c.held,[c.first])));o.not_kept=x.out;ok(x.out.startsWith('55000:HELD: INVOICE_REQUEST_NOT_KEPT')&&empty(writes(x.changed)),'a held bill the command did not enter cannot be released | '+x.out);}finally{await rename('Other','MatchSupplierInvoice');}
   const m=await refusal(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE ops.command_receipt SET action_key='Other' WHERE occurrence_id=${await occOf(c.held)}`;await tx`SET LOCAL session_replication_role=origin`;
     await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SET LOCAL ROLE c10_definer`;const [x]=await tx`SELECT c.result_projection->'request' r FROM pur.invoice_match m LEFT JOIN ops.command_receipt c ON c.occurrence_id=m.occurrence_id AND c.action_key='MatchSupplierInvoice' WHERE m.id=${c.held}`;throw new Error(x.r===null?'none':'kept');}));ok(m==='none','without its command receipt a bill has no request to release');
 });
@@ -254,6 +258,17 @@ await test('PMC-14',async(o,ok)=>{
     FROM org.legal_entity e JOIN fin.account a ON a.entity_id=e.id JOIN fin.journal_line l ON l.account_id=a.id GROUP BY e.id`;
   ok(o.books.length===3&&o.books.every(x=>x.payable===x.open&&Number(x.payable)+Number(x.grni)===Number(x.received)),'in every legal entity: payable account = open payables, and payable + goods received not invoiced = goods received at the order\'s price');
 });
+
+// ======================================================================== an order approved where the workspace has no approval setting (K-158)
+if(DEFAULT)await test('PMC-16',async(o,ok)=>{
+  o.adopted=(await admin`SELECT count(*)::int n FROM pol.settings_adoption WHERE tenant_id=${B.T}`)[0].n;ok(o.adopted===0,'tenant B has no approval setting');
+  const po=await F.order([[F.IB,'7','10']],{X:B,who:'other',E:F.EB}),r=await F.receive(po,[[0,'7']]),q=F.bill(po,[r],[{qty:'7',price:'10',alloc:[[r.lines[0],'7']]}]);
+  const x=await nw(()=>F.match('other',B,q));o.changed=writes(x.changed);o.out=x.out;ok(x.out==='OK'&&same(o.changed,POSTED),'the bill of an order approved on the default route posts');
+  [o.j]=await admin`SELECT j.policy_version_id IS NULL AS no_setting, j.default_route_id=d.id AS route, (SELECT x.default_route_id=d.id FROM pol.effect_enforcement x WHERE x.tenant_id=m.tenant_id AND x.action_key='AuthorizePurchase' ORDER BY x.id LIMIT 1) AS ordered
+      FROM pur.invoice_match m JOIN fin.journal j ON j.occurrence_id=m.occurrence_id JOIN pol.default_approval_route d ON d.tenant_id=m.tenant_id WHERE m.tenant_id=${B.T} AND m.invoice_number=${q.invoice_number}`;
+  ok(o.j?.no_setting&&o.j.route&&o.j.ordered,'its journal names the default route the order was approved on, and no setting');
+});
+else notRun('PMC-16','An order approved on the default route (K-158): this chain has no default route yet.',['C10-ENGINE\'s default approval route in the chain']);
 
 notRun('PMC-15','Not built in r1: the release of a bill held for its price, its quantity, the order or its limit; payment terms per supplier; tax; another currency; more than one payable account on a bill; the document behind a release for the second person\'s screen; real bills.',
   ['the price variance rule and its account (K-140)','an approval above the order for a bill (own card)','payment terms per supplier','the tax rule (B07)','the FX rate rule','K-156 document of a money approval','Operational Activation']);
