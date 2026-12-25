@@ -5,10 +5,11 @@
 //   * the same file again writes nothing; a seed that is not whole is refused and writes nothing;
 //   * every receipt says that it is the seed, each with one occurrence and one audit record, and none names the Owner as its actor;
 //   * another workspace gets nothing.
+// The seed is rendered alone here, so that the rows counted are its own, whatever files follow it; the slice test applies it with all of them in one unit.
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import test from 'node:test';
-import {demoWorkspace,withPostgres,BATCH,DEMO_KEY,SEED_NUMBER} from './app-demo-lib.mjs';
+import {demoWorkspace,withPostgres,DEMO_KEY,SEED_NUMBER} from './app-demo-lib.mjs';
 
 if (process.argv.length===2) {
   test('The demo bakery is written once, through the protected batch, and only into the demo workspace',()=>{
@@ -17,12 +18,12 @@ if (process.argv.length===2) {
 } else await exercise(process.argv[2]);
 
 async function exercise(host) {
-  const LEDGER={'foundation.migration':BATCH};     // the seed and the files after it, one ledger row each
+  const LEDGER={'foundation.migration':1};
   for (const [db,armed,said] of [['bare',false,'no live synthetic marker'],['armed',true,'no demo workspace']]) {
     const D=await demoWorkspace(host,db);
     try {
       if(armed)await D.arm();
-      const before=await D.census(),notices=await D.apply(D.batch());
+      const before=await D.census(),notices=await D.apply(D.batch(SEED_NUMBER));
       assert.ok(notices.some(n=>n.includes(said)),db+': '+notices.join(' | '));
       assert.deepEqual(D.delta(before,await D.census()),LEDGER,db);
     } finally {await D.end();}
@@ -36,13 +37,13 @@ async function exercise(host) {
     await admin`INSERT INTO sas.tenant (id,version,created_at,updated_at,name,plan_version_id,state,setup_key,bootstrap_principal_id,bootstrap_fingerprint)
       SELECT ${other},1,now(),now(),'Synthetic other workspace',plan_version_id,'RESERVED','another-workspace',bootstrap_principal_id,bootstrap_fingerprint FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
     const [{id:T}]=await admin`SELECT id FROM sas.tenant WHERE setup_key=${DEMO_KEY}`;
-    const before=await D.census(),notices=await D.apply(D.batch()),after=await D.census();
+    const before=await D.census(),notices=await D.apply(D.batch(SEED_NUMBER)),after=await D.census();
     assert.ok(notices.some(n=>n.includes('one bakery, two sites, ten items, one supplier written')),notices.join(' | '));
-    assert.deepEqual(D.delta(before,after),{'aud.audit_record':36,'fin.account':11,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':BATCH,
+    assert.deepEqual(D.delta(before,after),{'aud.audit_record':36,'fin.account':11,'fin.account_role_assignment':9,'fin.fiscal_period':1,'foundation.migration':1,
       'iam.authority_grant':10,'iam.membership':1,'iam.principal':1,'iam.scope_decision':38,'iam.scope_registry':6,'mdm.business_item_profile':10,'mdm.item':10,
       'mdm.party':1,'mdm.party_role':1,'mdm.unit':2,'ops.command_receipt':36,'ops.occurrence':36,'org.business':1,'org.business_entity':1,'org.legal_entity':1,
       'org.locale_policy':1,'org.location':2,'org.site':2});
-    assert.equal(Number((await admin`SELECT max(sequence) n FROM foundation.migration`)[0].n)>=SEED_NUMBER,true);
+    assert.equal(Number((await admin`SELECT max(sequence) n FROM foundation.migration`)[0].n),SEED_NUMBER);
 
     // what it is
     const names=q=>q.then(r=>r.map(x=>Object.values(x).join('|')));
