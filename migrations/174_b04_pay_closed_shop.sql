@@ -14,7 +14,7 @@
 --   PAID FROM A DRAWER: still refused there (23503 expense_reversal_no_shift), because the money goes back only into a running drawer of the same shop and a closed shop has none (169).
 --
 -- K-3: replaces pay.guard_site_close_drawers (169) and api.reverse_operating_expense (172), each checked by hash first; signature, owner and ACL unchanged, the changed lines are marked 174.
--- Renumbering: the file name and the marks. Tests: tests/b04-pay-closed-shop-postgres.mjs (receipt key b04_pcs_postgres).
+-- Renumbering: the file name and the marks. Tests: tests/b04-pay-closed-shop-postgres.mjs (receipt key b04_pcl_postgres).
 
 DO $check$ BEGIN
     IF EXISTS (SELECT FROM (VALUES
