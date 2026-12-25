@@ -10,7 +10,9 @@
 // says HELD for each. The switch goes when they are in canonical.
 // The valuation method definition is not in the seed (K-159 (1)): the test first proves that without it the opening is HELD, then registers it by the
 // native route with real reviews by other members (ui/tests/lib-ui-money.mjs registerMethod says which part has no console op yet).
-// FIXTURE setup, not product: the approval policies' first genesis route, NORMAL resource mode, the platform root, the release row, and the paper of
+// The platform root, the release record and the two platform grants come from the demo members file in the same batch (E-135).
+// FIXTURE setup, not product: the approval policies' first genesis route, the work class of OpenEvidenceIntent
+// (K-177: Protected DEV has no resource mode, so it holds that first step of every paper; no resource mode is set up here), and the paper of
 // the valuation method (the console refuses that family, asserted).
 // The console at 390 px is opened after every step, in Bangla, and must show the screen asked for and the figures of that step;
 // UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
@@ -40,12 +42,19 @@ if (process.argv.length===2) {
 
 async function exercise(host) {
   const members=['opener','approver','buyer','keeper','req','sign','publisher','adopter','rev1','rev2','clerk','payer','setter'];
-  const H=await uiHarness('flow',[...members,'registrar','checker'],{socketDir:host,database:'flow'}),{admin,w,verify,bearer,key,P,S}=H,result={};
+  const H=await uiHarness('flow',[...members,'registrar','checker','demo_approver','demo_clerk'],{socketDir:host,database:'flow'}),{admin,w,verify,bearer,key,P,S}=H,result={};
   const D=await demoWorkspace(host,'flow',S('owner'));let app,pictures;
   try {
     // ======================================================================== the workspace and its people
-    await H.setup({});await H.normalMode();await D.signIn();await D.bootstrap();
-    assert.ok((await D.apply(D.batch())).some(n=>n.includes('one bakery, two sites, ten items, one supplier written')));
+    await H.setup({});await D.arm();await D.signIn();await D.bootstrap();
+    // the four synthetic sign-ins that Protected DEV has: the demo members option gives two of them the platform part of the method route
+    await admin`INSERT INTO auth.users (id,email) VALUES (${S('demo_approver')},'demo-reviewer-a@core10-demo.test'),(${S('demo_clerk')},'demo-staff@core10-demo.test'),
+      (${S('registrar')},'demo-supervisor@core10-demo.test'),(${S('checker')},'demo-reviewer-b@core10-demo.test')`;
+    const said=await D.apply(D.batch());
+    // FIXTURE until K-177 (1): OpenEvidenceIntent is OPTIONAL work, and a deployment without a resource mode, as Protected DEV is, holds it
+    assert.equal((await admin`SELECT count(*)::int n FROM sas.resource_mode_history`)[0].n,0);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.action_work_class SET work_class='MANDATORY' WHERE action_key='OpenEvidenceIntent'`;});
+    assert.ok(said.some(n=>n.includes('one bakery, two sites, ten items, one supplier written'))&&said.some(n=>n.endsWith('grants written, platform access ON')),said.join(' | '));
     const [{t:T,r:R,p:owner}]=await admin`SELECT t.id t,s.id r,t.bootstrap_principal_id p FROM sas.tenant t JOIN iam.scope_registry s ON s.tenant_id=t.id AND s.scope_kind='TENANT' WHERE t.setup_key=${DEMO_KEY}`;
     P.owner=owner;
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify)),now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000);

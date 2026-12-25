@@ -23,7 +23,7 @@ import {settingsArtifactBytes,createApprovalSettingsService} from '../../src/app
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../../src/restricted-runtime-postgres.ts';
 import {makeFixtures} from '../../tests/lib-pg-fixtures.mjs';
 import {supportHarness} from '../../tests/b02-synthetic-harness.mjs';
-import {platformGrant,provisionIsolation,syntheticRoot} from '../../tests/lib-synthetic-root.mjs';
+import {provisionIsolation} from '../../tests/lib-synthetic-root.mjs';
 
 export const ROUTE_MEMBERS=['req','sign','publisher','adopter','rev1','rev2'];
 export const DAY=86_400_000;
@@ -208,18 +208,15 @@ export async function registerMethod(H,{T,R,who,registrar,checker,done,send,revi
     if(no.status!==200)throw Object.assign(new Error(JSON.stringify(no)),{refusal:[no.status,no.body.reason]});
     return {hash,intent_id,artifact_id:no.body.receipt.artifact_id};
   };
-  // 1. the capability: a PASS of the current release, reviewed by one platform person and registered by another
-  const root=await syntheticRoot(admin),release=uuid(),at=new Date(Date.now()-60000);
-  await platformGrant(admin,root,{principal:P[registrar],capability:'RegisterCapability'});
-  await platformGrant(admin,root,{principal:P[checker],capability:'ReviewCapabilityRegistration'});
-  await admin`INSERT INTO aud.release_identity (id,tenant_id,version,created_at,updated_at,release_key,repository_artifact_hash,commit_ref,build_manifest_hash,environment)
-    VALUES (${release},${T},1,${at},${at},'demo-slice1',${sha('repo')},${sha('commit').slice(0,40)},${sha('build')},'SYNTH-STAGING')`;
+  // 1. the capability: a PASS of the current release, reviewed by one platform person and registered by another. Platform root, release record and the
+  //    two platform grants are the demo members file's (E-135): nothing of it is set up here.
+  const [{release,environment}]=await admin`SELECT id release,environment FROM aud.release_identity WHERE tenant_id=${T}`;
   const [h]=await admin`SELECT handler_key,schema_version FROM pol.capability_handler_schema WHERE action_key=${ACTION}`,version=ACTION+'/1';
   const document={family_key:'method_version_ref',action_key:ACTION,version_key:version,...h};
   if(h.schema_version!==VALUATION.schema)throw new Error('another schema is selected: '+h.schema_version);
   const refused_method=await paper(version,{...document,method:'FIFO'}).then(()=>null,e=>{if(!e.refusal)throw e;return e.refusal;});
   const doc=await paper(version,{...document,method:VALUATION.method}),proof=doc;
-  const {evidence_receipt_id}=await call(who,(tx,s)=>tx`SELECT * FROM api.record_evidence(${s},${T}::uuid,${R}::uuid,'aud.release_identity',${release}::uuid,'SYNTH-STAGING',${proof.hash},
+  const {evidence_receipt_id}=await call(who,(tx,s)=>tx`SELECT * FROM api.record_evidence(${s},${T}::uuid,${R}::uuid,'aud.release_identity',${release}::uuid,${environment},${proof.hash},
     'demo.slice1.release','PASS',${proof.artifact_id}::uuid,${key('proof')})`);
   const [{d:digest}]=await admin`SELECT api._capability_request_digest(${ACTION},${h.handler_key},${h.schema_version},'{}'::uuid[],${evidence_receipt_id}::uuid,${T}::uuid) d`;
   const {review_id}=await call(checker,(tx,s)=>tx`SELECT * FROM api.review_capability_registration(${s},${digest},'APPROVE','synthetic capability review',${new Date(Date.now()+3600000)}::timestamptz,${key('cap-review')})`);
