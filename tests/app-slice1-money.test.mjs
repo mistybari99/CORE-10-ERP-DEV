@@ -468,9 +468,12 @@ with sync_playwright() as p:
     use=dict(open_item_id=ids['ITEM2'],tender_id=ids['TENDER'],amount='100.25',currency='BDT')
     asked=sent('request_advance_use_approval')[0]
     assert asked['scope_id']==ids['T'] and asked['input'].pop('valid_until') and asked['input']==use
+    main=lambda *words:expect(page.locator('.ap-desk .ap-buy-send')).to_have_text([w(x) for x in words])    # one main button at a time
+    main('ap.desk.checkApproval')
     page.evaluate('world.approved=true')
     tap('ap.desk.checkApproval')
     expect(app).to_contain_text(w('ap.desk.approved'))
+    main('ap.desk.useNow')
     look('advance-approved')
     tap('ap.desk.useNow')
     expect(app).to_contain_text(w('ap.desk.used'))

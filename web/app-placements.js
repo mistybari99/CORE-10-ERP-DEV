@@ -73,6 +73,20 @@ export const APP_PLACEMENTS = Object.freeze([
     register_purchase_slip: 'ap.read.register_purchase_slip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
     request_direct_purchase_approval: 'ap.read.request_direct_purchase_approval ap.desk.ask ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price ws.field.valid_until',
     b04_record_direct_purchase: 'ap.read.b04_record_direct_purchase ap.desk.savePurchase ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'S10', {
+    stock_places: 'ap.read.stock_places ap.desk.store ap.desk.sheet',
+    b04_issue_stock: 'ap.read.b04_issue_stock ap.desk.saveUse ap.desk.sheetNo ap.desk.usedAt ap.desk.store ap.site ws.field.item_id ws.field.qty'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'S10', {
+    open_stock_sheet: 'ap.read.open_stock_sheet ap.desk.sheetNo ap.desk.saveSheet',
+    register_stock_sheet: 'ap.read.register_stock_sheet ap.desk.sheetNo ap.desk.saveSheet'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'B27 S10', {
+    request_waste_approval: 'ap.read.request_waste_approval ap.desk.ask ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo ap.desk.worth ws.field.valid_until',
+    b04_record_disposition: 'ap.read.b04_record_disposition ap.desk.saveWaste ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'S11 B24', {
+    b04_record_count: 'ap.read.b04_record_count ap.desk.saveCount ap.desk.store ap.desk.countedAt ap.desk.counted ap.desk.sheetNo',
+    stock_counts: 'ap.read.stock_counts ap.desk.counted ap.desk.noCount',
+    request_count_approval: 'ap.read.request_count_approval ap.desk.ask ap.desk.counted ap.desk.pickLine ws.field.reason ap.desk.worth ws.field.valid_until',
+    b04_approve_count_adjustment: 'ap.read.b04_approve_count_adjustment ap.desk.saveAdjust ap.desk.counted ap.desk.pickLine ws.field.reason'}),
   ...at('task', 'app-actions.js', 'app-verified-profile', 'O04 B02', {
     activation_status: 'ap.read.activation_status',
     activate_profile_verified: 'ap.read.activate_profile_verified ap.profilePlan ap.actProof ws.field.effective_from',
@@ -171,6 +185,14 @@ export const APP_FIELD_WORDS = Object.freeze({
     intent_id: 'ap.desk.saveSlip', expires_at: 'ap.desk.saveSlip', captured_at: 'ap.desk.saveSlip'})])),
   ...Object.fromEntries(['request_direct_purchase_approval', 'b04_record_direct_purchase'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_id: 'ap.desk.slipNo',
     bought_at: 'ap.desk.boughtAt', lines: 'ws.field.item_id ws.field.qty ap.desk.price ap.desk.store'})])),
+  ...Object.fromEntries(['open_stock_sheet', 'register_stock_sheet'].map(op => [op, Object.freeze({sheet_kind: 'ap.desk.saveSheet', sheet_no: 'ap.desk.sheetNo',
+    intent_id: 'ap.desk.saveSheet', expires_at: 'ap.desk.saveSheet', captured_at: 'ap.desk.saveSheet'})])),
+  b04_issue_stock: Object.freeze({location_id: 'ap.desk.store', purpose_ref: 'ap.site', lines: 'ws.field.item_id ws.field.qty', actual_at: 'ap.desk.usedAt', sheet_id: 'ap.desk.sheetNo'}),
+  ...Object.fromEntries(['request_waste_approval', 'b04_record_disposition'].map(op => [op, Object.freeze({item_id: 'ws.field.item_id', uom_id: 'ws.field.qty', location_id: 'ap.desk.store',
+    disposition_kind: 'ap.desk.conditionTitle', sheet_id: 'ap.desk.sheetNo', approved_limit: 'ap.desk.worth'})])),
+  b04_record_count: Object.freeze({location_id: 'ap.desk.store', snapshot_at: 'ap.desk.countedAt', observations: 'ap.desk.counted', sheet_id: 'ap.desk.sheetNo'}),
+  ...Object.fromEntries(['request_count_approval', 'b04_approve_count_adjustment'].map(op => [op, Object.freeze({count_id: 'ap.desk.counted', discrepancy_ids: 'ap.desk.pickLine',
+    approved_limit: 'ap.desk.worth'})])),
   record_purchase_request_synthetic: Object.freeze({site_id: 'ap.site', lines: 'ws.field.item_id ws.field.qty ws.field.description'}),
 });
 
@@ -190,7 +212,8 @@ export const APP_SCREENS = Object.freeze({
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles'], request_account_role_change: ['account_roles']}),
-  b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements']}),
+  b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),
+  b04_transfer: group('B04', null, '', {open_stock_sheet: ['stock_places'], register_stock_sheet: ['stock_places'], request_count_approval: ['stock_counts']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
   pack_retirement: group('B02', 'pack_assignments', 'RetirePack', {retire_pack: ['pack_assignments'], transition_capability_assignment: []}),
   reactivation: group('B02', 'business_reactivation', 'ConfigureBusinessReactivation', {set_business_reactivation: []}),

@@ -259,9 +259,12 @@ with sync_playwright() as p:
     page.evaluate("world.state='SUBMITTED'")
     fresh()
     page.locator('.ap-desk-asked button').click()
+    main=lambda *words:expect(page.locator('.ap-desk .ap-buy-send')).to_have_text([w(x) for x in words])    # one main button at a time
+    main('ap.desk.checkApproval')
     page.evaluate("world.state='APPROVED'")
     tap('ap.desk.checkApproval')
     says('ap.desk.approved')
+    main('ap.desk.savePurchase')
     # The goods go into the store of that site, so the right to receive goods there is needed too. The approval is not lost.
     page.evaluate('world.noStoreRight=true')
     tap('ap.desk.savePurchase')
