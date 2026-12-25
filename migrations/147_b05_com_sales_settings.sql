@@ -1,11 +1,11 @@
--- 136 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): schema com and the sales settings.
+-- 147 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): schema com and the sales settings.
 -- Sources: the Owner's L2-sale order (one walk-in customer per business; every choice that can go two ways is an option with a default), D-03,
 -- H-21.34, H-20.3. Put to control in K_Corrections with the other sale recommendations.
 --
 -- What it is: what a business says once, before it sells anything over the counter.
 --   * T com.sales_setting: append-only revisions per (tenant, business); T com.sales_setting_site: from which location a site sells, per revision.
 --   * SetSalesSettings (api.set_sales_settings; not in the Master's command index, control assigns the C number): one revision. Authority at the
---     BUSINESS scope. K-1 NONMONETARY SUPPORTED at birth and K-5 MANDATORY, as SetAccountRole (122): it posts nothing, every change is audited.
+--     BUSINESS scope. K-1 NONMONETARY SUPPORTED at birth and K-5 MANDATORY, as SetAccountRole (130): it posts nothing, every change is audited.
 --   * api._sales_setting_at_work(tenant, business): private, for the sale and the price list. The newest revision; 55000 SALES_SETTINGS_MISSING.
 --     It takes the business's settings lock in SHARE mode, so a change and a sale never cross: call it BEFORE any item, pool or slot lock.
 --   * api.sales_settings(subject, tenant, business): the read of the settings screen; revision 0 with the defaults when nothing is set yet.
@@ -23,15 +23,15 @@
 --     location; with several locations its sale is HELD until this says which one.
 -- What is never a setting (H-20.3): balanced and single posting, no sale below zero stock without the item's own setting, append-only history.
 -- Lock order: authority, key, com.sales_setting:<tenant> (writers only), com.sales_setting:<tenant>:<business>.
--- K-3: replaces no function. Renumbering: the file name and the two '136' in the registry rows at the end.
+-- K-3: replaces no function. Renumbering: the file name and the two '147' in the registry rows at the end.
 -- Tests: tests/b05-sales-settings-postgres.mjs (receipt key b05_sales_settings_postgres).
 
 DO $check$ BEGIN
     IF to_regclass('mdm.party_role') IS NULL OR to_regclass('org.location') IS NULL OR to_regprocedure('api._mint_scoped(text,uuid,uuid,text)') IS NULL
        OR to_regprocedure('api._ui_owner_reads(text,uuid,uuid)') IS NULL OR to_regprocedure('sas.live_synthetic_marker()') IS NULL
        OR to_regprocedure('ops._s4_uuid(jsonb)') IS NULL OR to_regprocedure('mdm._tenant_root(uuid)') IS NULL THEN
-        RAISE EXCEPTION '136 requires 061, 070, 084, 106 and 114' USING ERRCODE='55000'; END IF;
-    IF to_regnamespace('com') IS NOT NULL THEN RAISE EXCEPTION '136 expects no schema com before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '147 requires 061, 070, 084, 106 and 114' USING ERRCODE='55000'; END IF;
+    IF to_regnamespace('com') IS NOT NULL THEN RAISE EXCEPTION '147 expects no schema com before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -304,6 +304,6 @@ GRANT EXECUTE ON FUNCTION api.set_sales_settings(text, uuid, jsonb, text), api.s
 
 -- ---------------------------------------------------------------- 5. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('SetSalesSettings','NONMONETARY','set_sales_settings','136','SUPPORTED',false);
+    ('SetSalesSettings','NONMONETARY','set_sales_settings','147','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('SetSalesSettings','MANDATORY','{set_sales_settings}','136','L2-sale: the walk-in customer, the discount limit and where a counter sells from; a precondition of a counter sale, posts nothing');
+    ('SetSalesSettings','MANDATORY','{set_sales_settings}','147','L2-sale: the walk-in customer, the discount limit and where a counter sells from; a precondition of a counter sale, posts nothing');

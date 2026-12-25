@@ -312,9 +312,9 @@ END $$;
 
 -- ---------------------------------------------------------------- 5. registry (K-1 successor key, K-5) and grants
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterGoodsReceiptEvidence','NONMONETARY','register_evidence_artifact','124','SUPPORTED',false);
+    ('RegisterGoodsReceiptEvidence','NONMONETARY','register_evidence_artifact','132','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RegisterGoodsReceiptEvidence','MANDATORY','{register_evidence_artifact}','124',
+    ('RegisterGoodsReceiptEvidence','MANDATORY','{register_evidence_artifact}','132',
      'B04 E4 goods receipt note (Center K-149 (3)): C/299 GOODS_RECEIPT_NOTE / GOODS_RECEIPT_INTENT, synthetic-only c25.goods-receipt-note.synthetic.r1');
 
 REVOKE ALL ON FUNCTION ops.goods_receipt_note_schema(), ops.goods_receipt_note_violation(bytea) FROM PUBLIC;

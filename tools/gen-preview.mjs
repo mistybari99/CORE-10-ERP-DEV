@@ -324,6 +324,9 @@ const master = 'master/experience/07E37R/01_CURRENT_SCREEN_FIELD_LAYOUT_BINDINGS
 if (existsSync(new URL(master, root))) throw new Error('Master layout is now available. Replace the fallback with its verified bindings.');
 const coverage = JSON.parse(read('ui/reports/COVERAGE.json'));
 const words = JSON.parse(read('web/workspace-locales.json')).messages;
+// The console's words are frozen. The name of an operation that only the app has is in the app's own words, under the key its screen shows.
+const appWords = JSON.parse(read('web/app-locales.json')).messages;
+const named = (op, action) => words['ws.op.' + op] ?? appWords['ws.op.' + op] ?? appWords['ap.read.' + op] ?? appWords['ap.design.' + action];
 const groups = ['CONTEXT_READBACK', 'REQUIRED_INPUT', 'CONDITIONAL_INPUT', 'OPTIONAL_DETAILS'];
 const commands = Object.fromEntries(Object.entries(design).map(([name, spec]) => [name, {
   fields: spec.split(' ').filter(Boolean).map(token => {
@@ -342,12 +345,14 @@ for (const row of coverage.ops) {
   if (template) template.operations.push(op);
   // Keep variants separate. Hidden inputs supplied by a record are context, never editable text.
   const fields = row.fields.map(f => [f.name, f.type, f.optional ? 3 : 1]);
+  // A held command that only the app has gets its form from here: its inputs are inputs, not a record's read-back.
+  const appForm = outcome === 'HELD' && row.screens.length > 0 && row.screens.every(s => s.screen.startsWith('app:'));
   for (const [name, rule] of Object.entries(spec.fields)) {
-    if (!row.fields.some(f => f.name === name)) fields.push([name, Array.isArray(rule) ? 'choice' : rule.replace(/\?$/, ''), 0]);
+    if (!row.fields.some(f => f.name === name)) fields.push([name, Array.isArray(rule) ? 'choice' : rule.replace(/\?$/, ''), !appForm ? 0 : String(rule).endsWith('?') ? 3 : 1]);
   }
   operations[op] = { action, fields };
-  for (const key of ['ws.op.' + op, ...fields.map(([name]) => 'ws.field.' + name)]) {
-    if (words[key]) labels[key] = Object.fromEntries(['BN','ENG_BNG','EN'].map(p => [p, words[key][p]]));
+  for (const [key, word] of [['ws.op.' + op, named(op, action)], ...fields.map(([name]) => ['ws.field.' + name, words['ws.field.' + name]])]) {
+    if (word) labels[key] = Object.fromEntries(['BN','ENG_BNG','EN'].map(p => [p, word[p]]));
   }
 }
 if (Object.keys(commands).length !== 310 || coverage.ops.length !== Object.keys(CONSOLE_OPS).length) throw new Error('Incomplete sources');

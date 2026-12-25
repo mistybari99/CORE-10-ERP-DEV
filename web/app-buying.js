@@ -36,10 +36,15 @@ export function purchasePayload(route,target,input) {
 
 // Keep one server page. The next cursor must be the last visible request,
 // never a page offset or a caller-supplied route parameter.
-export function historyCursor(body,after,receipt) {
+export function historyCursor(body,after,receipt,trail=[]) {
   const ids=body.rows.map(row=>row.purchase_request_id);
   const next=body.next_after_request_id;
-  if (ids.length>200 || new Set(ids).size!==ids.length || (after && (!ids.length || ids.includes(after))) ||
+  // The first request never uses an offset. A missing boundary on an
+  // incomplete first page must not look like the end of history.
+  const anchors=new Set(trail);
+  if (after) anchors.add(after);
+  if ((body.page!==undefined && body.page!==(after?null:0)) || (!after && !body.complete && next==null) ||
+      ids.length>200 || new Set(ids).size!==ids.length || (after && !ids.length) || ids.some(id=>anchors.has(id)) ||
       (next!=null && (!next || next!==ids.at(-1) || body.complete)) ||
       (receipt && (!body.complete || next!=null || ids.some(id=>id!==receipt)))) throw Error();
   return next ?? null;
@@ -78,7 +83,10 @@ export function currentPurchaseSelection(body,site,goods,lines) {
 
 export function purchasePage(ctx) {
   const {el,t,info,num,ws,r,bar,place,catalog,marker,read,post,current,draw,chip,asOfRow,uuid,
-    displayName,unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
+    unitName,validRequestQuantity,latinDigits,dhakaInstant,stamp,attempts,groups,options,cache}=ctx;
+  // Items and sites carry names typed by people (Oil_5L, WH-1). Show and store them as typed:
+  // the app's displayName drops such names as technical codes, and a stored line is append-only.
+  const displayName=name=>typeof name==='string' && name.trim() ? name : t('ap.task');
   const key=[ws.tenant_id,ws.scope_id,r.business,r.site,r.op].join('/');
   const previous=cache.get(key);
   // Keep only this form's editable draft on re-entry. Picker and readback data
@@ -125,8 +133,7 @@ export function purchasePage(ctx) {
             uuid.test(line.item_id) && uuid.test(line.uom_id) && typeof line.quantity==='string' &&
             validRequestQuantity(decimal(line.quantity))));
         if (rows.length!==body.rows.length) throw Error();
-        state.next=historyCursor(body,state.after,receipt);
-        if (state.next && state.trail?.includes(state.next)) throw Error();
+        state.next=historyCursor(body,state.after,receipt,state.trail);
         state.offset=state.fromEnd && rows.length ? Math.floor((rows.length-1)/20)*20 : 0;
         state.fromEnd=false;
         state.rows=rows;

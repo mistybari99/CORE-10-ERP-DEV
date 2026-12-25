@@ -37,11 +37,11 @@ const iso=t=>new Date(t).toISOString();
 const B04_HELD=[
   'b04_consume_commitment','b04_post_journal','b04_reverse_journal','b04_register_chart_definition','b04_publish_fx_rate','b04_close_period',
   'b04_reopen_period','b04_recognize_receivable','b04_allocate_open_item','b04_reverse_tender_allocation','b04_reserve_stock',
-  'b04_release_reservation','b04_reverse_stock_movement','b04_record_disposition','b04_approve_count_adjustment','b04_confirm_receipt',
-  'b04_dispatch_stock','b04_issue_stock','b04_move_stock_within_site','b04_record_count','b04_approve_fefo_exception','b04_open_recall',
+  'b04_release_reservation','b04_confirm_receipt',
+  'b04_dispatch_stock','b04_move_stock_within_site','b04_approve_fefo_exception','b04_open_recall',
   'b04_pack_stock','b04_place_quality_hold','b04_record_inspection','b04_release_quality','b04_prepare_recall_trace_snapshot',
-  'b04_trace_lot_genealogy','b04_validate_material_compatibility','b04_approve_supplier_qualification','b04_authorize_purchase',
-  'b04_certify_grower_delivery','b04_close_purchase_order','b04_match_supplier_invoice','b04_publish_rfq','b04_record_receipt_evidence',
+  'b04_trace_lot_genealogy','b04_validate_material_compatibility','b04_approve_supplier_qualification',
+  'b04_certify_grower_delivery','b04_close_purchase_order','b04_match_supplier_invoice','b04_publish_rfq',
   'b04_record_supplier_quote','b04_record_trade_document','b04_register_trade_shipment','b04_resolve_advance','b04_return_supplier_goods',
   'b04_record_purchase_request','b04_register_non_invoice_supplier_credit_basis','b04_record_cash_handover','b04_record_cash_tender',
   'b04_record_manual_bank_tender','b04_record_verified_capture','b04_resolve_diversion','b04_manage_cash_shift','b04_authorize_refund',
@@ -160,7 +160,7 @@ try{
     const ops=Object.entries(CONSOLE_OPS).filter(([k,s])=>k.startsWith('b04_')&&s.outcome==='HELD');o.count=ops.length;
     ok(JSON.stringify(ops.map(([k])=>k))===JSON.stringify(B04_HELD),'the named list is exactly the route\'s held B04 commands');
     const bad=[];for(const [op,s] of ops){const x={};if(!await held('owner',op,s.reason,x))bad.push(op);}o.bad=bad;
-    ok(ops.length===72&&bad.length===0,'every other B04 command is held with its key, nothing written');
+    ok(ops.length===65&&bad.length===0,'every other B04 command is held with its key, nothing written');
     const c=await census();const v=await cmd('viewer','request_budget_approval',{entity_id:E,period_id:PJ,purpose_key:'ops.x',approved_amount:'1',valid_until:iso(Date.now()+DAY)});
     o.viewer=v.body;ok(v.body.code==='not_authorized'&&empty(delta(c,await census())),'no action: refused, nothing written');
   });

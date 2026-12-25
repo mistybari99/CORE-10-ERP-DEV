@@ -5,6 +5,7 @@
 // verified subject. The adapter maps typed console fields to the writer's request; it adds only values the writer accepts as its sole
 // supported option (e.g. the tenant-root scope of the workspace, SCOPE_ALL). It decides nothing: authority, holds, validity, replay and
 // effects are the writer's. Reads come from the UI read functions (migrations 067-078), which re-prove authority the same way.
+import {createHash} from 'node:crypto';
 import type postgres from 'postgres';
 import {bindSubjectIfRequired} from './subject-assertion.ts';
 import type {WorkspaceConsoleDeps} from './workspace-console-route.ts';
@@ -40,7 +41,10 @@ const writer=(fn:string,action:string,pick:(i:In)=>Record<string,unknown>,extra:
   const b=await basis(q,s,t,sc,action,pick(i));
   return one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,{...b.request,...extra(i)} as never,k]));});
 // The S1 writers (067) take (subject, tenant, request jsonb, key). Their absence (canonical today) reads as undefined function -> HELD.
-const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)'};
+const S1_SIG:Record<string,string>={define_fiscal_period:'api.define_fiscal_period(text,uuid,jsonb,text)',publish_chart_of_accounts:'api.publish_chart_of_accounts(text,uuid,jsonb,text)',
+  set_account_role:'api.set_account_role(text,uuid,jsonb,text)',authorize_purchase:'api.authorize_purchase(text,uuid,jsonb,text)',
+  record_receipt_evidence:'api.record_receipt_evidence(text,uuid,jsonb,text)',reverse_stock_movement:'api.reverse_stock_movement(text,uuid,jsonb,text)',
+  issue_stock:'api.issue_stock(text,uuid,jsonb,text)',record_disposition:'api.record_disposition(text,uuid,jsonb,text)',record_count:'api.record_count(text,uuid,jsonb,text)'};
 const present=async(q:Q,fn:string)=>{const [r]=await q<{f:boolean}[]>`SELECT to_regprocedure(${S1_SIG[fn]}) IS NOT NULL AS f`;
   if(!r?.f)throw Object.assign(new Error('undefined function'),{code:'42883'});};
 const native=(fn:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,i,k}:Ctx)=>{await present(q,fn);
@@ -49,6 +53,20 @@ const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_action(${s},${t}::uuid,${sc}::uuid,${action},${json(q,pick(i))}::jsonb,${i.reason as string},
     ${[] as string[]}::uuid[],NULL::bigint,${i.valid_until as string}::timestamptz,${k})`);
   return {request_id:r.request_id,action_key:action,state:r.state,required_reviewers:r.required_reviewers,audit_seq:r.audit_seq,replayed:r.replayed};});
+// E4: the same request goes to the approval and to the writer, so both are built in one place. A receipt names one delivery note.
+const orderOf=(i:In)=>({entity_id:i.entity_id,supplier_id:i.supplier_id,currency:i.currency,approved_limit:i.approved_limit,lines:i.lines});
+const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:i.actual_at,evidence_ids:[i.note_id]});
+// The delivery note (132) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
+// registering it state the same digest and no screen handles a file.
+const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.synthetic.r1',label:'SYNTHETIC delivery note (NOT OPERATIONAL)',
+  note_no:i.note_no,po_id:String(i.po_id).toLowerCase()});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// E5, E6: the stock sheet (135) is made the same way, from its kind and the number on the paper.
+const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthetic.r1',label:'SYNTHETIC stock sheet (NOT OPERATIONAL)',
+  sheet_no:i.sheet_no,sheet_kind:i.sheet_kind});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
+const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
+// The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
+const documentId=(t:string,k:string)=>createHash('sha256').update(t+' '+k).digest('hex').slice(0,32).replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-');
 // ReviewAction (052): the row's request exactly as read; no evidence ids; the writer compares version, stage, payload hash and route again.
 const review=(decision:'APPROVE'|'REJECT'|'RETURN'|'ACKNOWLEDGE')=>async({q,s,t,i,k}:Ctx)=>{
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.review_action(${s},${t}::uuid,${i.request_id as string}::uuid,${decision},${i.reason as string},
@@ -97,6 +115,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   forms:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_paper_forms(${s},${t}::uuid,${sc}::uuid)`}),
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
+  opening_plan:async({q,s,t,sc,i})=>one(await q<{plan:Record<string,unknown>}[]>`SELECT api.ui_opening_plan(${s},${t}::uuid,${sc}::uuid,${(i.batch_id as string|undefined)??null}::uuid) AS plan`).plan,
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
   // UI-10 reader (B02-F): RegisterRoleKey or AssignRoleKey at the scope.
@@ -107,12 +126,77 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   // UI-09 reader (B02-E): any hierarchy or site writer's action at the scope.
   hierarchy:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_business_hierarchy(${s},${t}::uuid,${sc}::uuid)`}),
   treasury:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_treasury(${s},${t}::uuid,${sc}::uuid)`})),
+  manual_purchase_options:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,NULL::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.page as number|undefined)??0}::integer,NULL::uuid,NULL::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
+  purchase_requests:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_purchase_requests(${s},${t}::uuid,${sc}::uuid,${(i.site_id as string|undefined)??null}::uuid,NULL::uuid,${(i.page as number|undefined)??0}::integer,${(i.purchase_request_id as string|undefined)??null}::uuid,${(i.after_request_id as string|undefined)??null}::uuid,${(i.business_id as string|undefined)??null}::uuid) AS report`).report,
+  // R1 (#181): stock on hand and stock value per site and item, from the rows the 116 stock engine wrote.
+  stock_on_hand:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_on_hand',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  stock_valuation:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_valuation',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  receipts:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_documents(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'receipts',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  stock_movements:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_stock_documents(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'stock_movements',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  stock_places:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_places(${s},${t}::uuid,${sc}::uuid,${(i.location_id as string|undefined)??null}::uuid,
+    ${(i.after_account_id as string|undefined)??null}::uuid) AS r`).r,
+  stock_counts:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_stock_counts(${s},${t}::uuid,${sc}::uuid,${(i.count_id as string|undefined)??null}::uuid,
+    ${(i.after_count_id as string|undefined)??null}::uuid) AS r`).r,
+  account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
+  purchase_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_purchase_orders(${s},${t}::uuid,${sc}::uuid,${(i.po_id as string|undefined)??null}::uuid,
+    ${(i.after_po_id as string|undefined)??null}::uuid) AS r`).r,
+  supplier_bills:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_bills',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  supplier_payables:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_payables',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  supplier_payments:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_supplier_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'supplier_payments',
+    ${(i.as_of as string|undefined)??null}::timestamptz,${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  journals:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'journals',
+    ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
+    ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  trial_balance:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_ledger_report(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,'trial_balance',
+    ${(i.from_at as string|undefined)??null}::timestamptz,${(i.as_of as string|undefined)??null}::timestamptz,
+    ${(i.page as number|undefined)??0}::integer,${(i.snapshot as string|undefined)??null}::text) AS report`).report,
+  // C-301 / C-299 (#270, #280): the caller's evidence intents and the registered evidence of the two admitted 105 pairs; metadata only.
+  // C-21 StageOpeningR1 (#282): the opening sources of this scope and the batches staged from them. for_stage is set only by the route's own
+  // check before the writer: the read then refuses unless the exact source belongs to the workspace scope.
+  opening_staging:async({q,s,t,sc,i})=>one(await q<{report:unknown}[]>`SELECT api.ui_opening_staging(${s},${t}::uuid,${sc}::uuid,${(i.artifact_id as string|undefined)?.toLowerCase()??null}::uuid,${i.for_stage===true}::boolean) AS report`).report,
+  // #350 (#352): the legal entities where the caller may open an intent or register evidence, and the open opening intents of a chosen one.
+  evidence_places:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_places(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  evidence_intents:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_evidence_intents(${s},${t}::uuid,${sc}::uuid) AS report`).report,
+  rule_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'RULE_DEFINITION') AS report`).report,
+  opening_evidence:async({q,s,t,sc})=>one(await q<{report:unknown}[]>`SELECT api.ui_registered_evidence(${s},${t}::uuid,${sc}::uuid,'OPENING_IMPORT') AS report`).report,
   b04_books:b04(async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_b04_books(${s},${t}::uuid,${sc}::uuid)`})),
 };
 // The B03 writers take one jsonb request (060-063); the request is built here from the typed console fields exactly as the writer reads it.
 const b03=(fn:string)=>async(q:Q,s:string,t:string,req:Record<string,unknown>,k:string)=>
   one(await q.unsafe<Record<string,unknown>[]>(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[s,t,req as never,k]));
+// C-299 (#280): only the two pairs admitted by 105. A retry must keep its original quarantine object id.
+const registerEvidence=(opening:boolean)=>async({q,s,t,sc,i,k}:Ctx)=>{
+  const request={scope_id:sc.toLowerCase(),kind:opening?'OPENING_SOURCE_DOCUMENT':'RULE_DEFINITION_DOCUMENT',
+    subject_kind:opening?'OPENING_IMPORT_INTENT':'RULE_DEFINITION_INTENT',subject_id:(i.intent_id as string|undefined)?.toLowerCase(),
+    quarantined_object_ref:t.toLowerCase()+'/'+(i.quarantine_id as string|undefined)?.toLowerCase(),
+    expected_content_hash:i.expected_content_hash,captured_at:i.captured_at,source_description:i.source_description,
+    content_base64:i.content_base64};
+  const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+  return {...row,state:'QUARANTINED'};
+};
 const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
+  // C-21 StageOpeningR1 (106): header row 1 and one-to-one mappings only; the writer takes the scope from the source and proves authority there.
+  stage_opening_r1:async({q,s,t,i,k})=>{
+    const row_mapping={template_version_id:(i.template_version_id as string|undefined)?.toLowerCase(),header_row:1,
+      source_timezone:i.source_timezone,blank_policy:i.blank_policy,mappings:i.mappings};
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.stage_opening(${s},${t}::uuid,${json(q,{artifact_id:(i.artifact_id as string|undefined)?.toLowerCase(),
+      as_of:i.as_of,source_hash:i.source_hash,row_mapping})}::jsonb,${k})`);
+  },
+  register_rule_definition_evidence:registerEvidence(false),
+  register_opening_source_evidence:registerEvidence(true),
+  // C-301 OpenEvidenceIntent (058): the workspace scope is the intent scope.
+  open_evidence_intent:async({q,s,t,sc,i,k})=>{
+    const request={scope_id:sc.toLowerCase(),intent_kind:i.intent_kind,intent_key:i.intent_key,target_key:i.target_key,
+      version_key:i.version_key,target_digest:i.target_digest,expires_at:i.expires_at};
+    const row=one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,${json(q,request)}::jsonb,${k})`);
+    return {intent_id:row.intent_id,command_receipt_id:row.command_receipt_id,audit_seq:row.audit_seq,replayed:row.replayed,state:'RECORDED'};
+  },
   // B02-F: AddMember (048) adds a membership at the workspace's root (the writer finds the root itself); RegisterRoleKey and AssignRoleKey (051)
   // at the workspace's root scope. ASSIGN carries no reason and REVOKE no end time, exactly as the writer requires.
   add_member:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.add_member(${s},${t}::uuid,${i.principal_id as string}::uuid,
@@ -157,6 +241,13 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     ${i.site_id as string}::uuid,${i.effective_at as string}::timestamptz,${i.reason as string},${i.review_evidence_id as string}::uuid,
     ${i.reconciliation_ids as string[]}::uuid[],${i.expected_version as number}::integer,${k})`),
   // GrantAuthority (048/051): the workspace scope is the grant scope; SCOPE_ALL and the registered field default are the only supported narrowing.
+  record_purchase_request_synthetic:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.record_purchase_request_synthetic(${s},${t}::uuid,${json(q,{
+      needed_at:i.needed_at,reason:i.reason,
+      entity_id:(i.entity_id as string|undefined)?.toLowerCase(),site_id:(i.site_id as string|undefined)?.toLowerCase(),
+      lines:(i.lines as {item_id:string;uom_id:string}[]|undefined)?.map(line=>({
+        ...line,item_id:line.item_id.toLowerCase(),uom_id:line.uom_id.toLowerCase()
+      }))
+    })}::jsonb,${k})`),
   grant_authority:async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.grant_authority(${s},${t}::uuid,${json(q,{
     subject_id:i.subject_id,action_key:i.action_key,scope_id:sc,valid_from:i.valid_from,valid_to:i.valid_to,effect:i.effect,delegable:i.delegable,
     record_selector_kind:'SCOPE_ALL',field_mode:'REGISTERED_ACTION_DEFAULT'})}::jsonb,${k})`),
@@ -200,6 +291,10 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   capture_occurrence:async({q,s,t,i,k})=>b03('capture_occurrence')(q,s,t,{form_version_id:i.form_version_id,origin_id:i.origin_id,occurred_at:i.occurred_at,
     actual_facts:{form_schema_version_id:i.form_version_id,values:i.values,form_hash:i.form_hash},evidence_ids:[]},k),
   resolve_duplicate:async({q,s,t,i,k})=>b03('resolve_duplicate')(q,s,t,{dedup_case_id:i.dedup_case_id,decision:i.decision,reason:i.reason,evidence_ids:[]},k),
+  // ApproveOpening (122): two independent reviewers decide on the server's own amount and digest; then a holder posts the batch, whole.
+  request_opening_approval:askApproval('ApproveOpening',i=>({batch_id:i.batch_id})),
+  approve_opening:b04(async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.approve_opening(${s},${t}::uuid,
+    ${json(q,{batch_id:i.batch_id,review_receipt_id:i.review_receipt_id})}::jsonb,${k})`)),
   revoke_authority:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.revoke_authority(${s},${t}::uuid,${i.grant_id as string}::uuid,${i.reason as string},${k})`),
   review_approve:review('APPROVE'),
   review_reject:review('REJECT'),
@@ -228,11 +323,43 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   // request without review_id). The request writer is merged on canonical, so the S1 writer's presence is checked first: without it the
   // step is HELD B04_NOT_ON_CANONICAL like every other B04 step.
   b04_request_period_approval:askRequest('DefineFiscalPeriod','define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on})),
+  // E1 (#169, #345): the 084 public journal writers take the typed request as it is. Both ops are HELD on the route, so nothing reaches these
+  // adapters today and neither is named in OP_FUNCTIONS (UI-B06: no HELD op names a function).
+  b04_post_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.post_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
+  b04_reverse_journal:async({q,s,t,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.reverse_journal(${s},${t}::uuid,${json(q,i)}::jsonb,${k})`),
   b04_define_fiscal_period:native('define_fiscal_period',i=>({entity_id:i.entity_id,starts_on:i.starts_on,ends_on:i.ends_on,review_id:i.review_id})),
   b04_request_chart_approval:askRequest('PublishChartOfAccounts','publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
   b04_publish_chart_of_accounts:native('publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,account_definition_ref:i.account_definition_ref,
     effective_from:i.effective_from,review_id:i.review_id})),
+  // E4 (129 to 133): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
+  set_account_role:native('set_account_role',i=>({entity_id:i.entity_id,business_id:i.business_id??null,role_key:i.role_key,account_id:i.account_id,
+    expected_revision:i.expected_revision,effective_from:i.effective_from})),
+  request_purchase_approval:askApproval('AuthorizePurchase',orderOf),
+  b04_authorize_purchase:native('authorize_purchase',orderOf),
+  open_delivery_note:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'GOODS_RECEIPT',intent_key:k,target_key:'goods_receipt',version_key:'c25-r1',target_digest:noteOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_delivery_note:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=noteOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'GOODS_RECEIPT_NOTE',subject_kind:'GOODS_RECEIPT_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Delivery note '+i.note_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  request_receipt_approval:askApproval('RecordReceiptEvidence',receiptOf),
+  b04_record_receipt_evidence:native('record_receipt_evidence',receiptOf),
+  request_stock_reversal:askRequest('ReverseStockMovement','reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id})),
+  b04_reverse_stock_movement:native('reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id,review_id:i.review_id})),
+  // E5, E6 (135 to 137): the stock sheet, goods used at a site, waste, a count and its differences.
+  open_stock_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'STOCK_SHEET',intent_key:k,target_key:'stock_sheet',version_key:'e5-r1',target_digest:sheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_stock_sheet:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=sheetOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'STOCK_SHEET',subject_kind:'STOCK_SHEET_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Stock sheet '+i.sheet_no,content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
+  b04_issue_stock:native('issue_stock',i=>({location_id:i.location_id,purpose_ref:i.purpose_ref,lines:i.lines,actual_at:i.actual_at,evidence_id:i.sheet_id})),
+  request_waste_approval:askApproval('RecordDisposition',i=>({...wasteOf(i),approved_limit:i.approved_limit})),
+  b04_record_disposition:native('record_disposition',wasteOf),
+  b04_record_count:native('record_count',i=>({location_id:i.location_id,snapshot_at:i.snapshot_at,observations:i.observations,evidence_ids:[i.sheet_id]})),
+  request_count_approval:askApproval('ApproveCountAdjustment',i=>({...differenceOf(i),approved_limit:i.approved_limit})),
+  b04_approve_count_adjustment:writer('approve_count_adjustment','ApproveCountAdjustment',differenceOf),
 };
 
 // M1b Owner preview rule (2026-12-14 00:30 Asia/Dhaka): for every op this adapter serves, the api.* functions it calls (a B04 approval request
@@ -240,12 +367,27 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
 // every one of them exists in THIS database and the application role may execute it, and a command or the gated read only when this database
 // passes the DEMO gate (072). It decides nothing else: each writer still re-proves authority, holds and the gate. tests/workspace-console-bind
 // UI-B06 checks that these names are exactly the calls in this file.
+// The earlier and current report contracts have the same SQL names. Match
+// the executable overload, not a different function in the same namespace.
+const PURCHASE_SIGNATURE='api.ui_purchase_requests(text,uuid,uuid,uuid,uuid,integer,uuid,uuid,uuid)';
+const LEDGER_SIGNATURE='api.ui_ledger_report(text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,integer,text)';
 export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.freeze({
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
-  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],reviews:['api.ui_review_queue'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],
+  request_opening_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
+  journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],
+  stock_on_hand:['api.ui_stock_report'],stock_valuation:['api.ui_stock_report'],
+  supplier_bills:['api.ui_supplier_report'],supplier_payables:['api.ui_supplier_report'],supplier_payments:['api.ui_supplier_report'],
+  manual_purchase_options:['api.ui_purchase_requests'],purchase_requests:['api.ui_purchase_requests'],
+  record_purchase_request_synthetic:['api.record_purchase_request_synthetic'],
+  opening_staging:['api.ui_opening_staging'],stage_opening_r1:['api.stage_opening'],
+  evidence_places:['api.ui_evidence_places'],
+  evidence_intents:['api.ui_evidence_intents'],open_evidence_intent:['api.open_evidence_intent'],
+  rule_evidence:['api.ui_registered_evidence'],opening_evidence:['api.ui_registered_evidence'],
+  register_rule_definition_evidence:['api.register_evidence_artifact'],register_opening_source_evidence:['api.register_evidence_artifact'],
   hierarchy:['api.ui_business_hierarchy'],treasury:['api.ui_b04_treasury'],b04_books:['api.ui_b04_books'],add_member:['api.add_member'],
   register_role_key:['api.register_role_key'],assign_role:['api.assign_role_key'],revoke_role:['api.assign_role_key'],enroll_device:['api.enroll_device'],
   revoke_device:['api.revoke_device'],switch_context:['api.switch_context'],check_scope:['api.resolve_scope'],delegate_authority:['api.grant_authority'],
@@ -264,6 +406,16 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   publish_credit_policy:['api.ui_b04_effect_basis','api.publish_credit_policy'],b04_request_period_approval:['api.request_action','api.define_fiscal_period'],
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
+  account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],purchase_orders:['api.ui_purchase_orders'],
+  receipts:['api.ui_stock_documents'],stock_movements:['api.ui_stock_documents'],
+  request_purchase_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.authorize_purchase'],b04_authorize_purchase:['api.authorize_purchase'],
+  open_delivery_note:['api.open_evidence_intent'],register_delivery_note:['api.register_evidence_artifact'],
+  request_receipt_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.record_receipt_evidence'],b04_record_receipt_evidence:['api.record_receipt_evidence'],
+  request_stock_reversal:['api.request_action','api.reverse_stock_movement'],b04_reverse_stock_movement:['api.reverse_stock_movement'],
+  stock_places:['api.ui_stock_places'],stock_counts:['api.ui_stock_counts'],open_stock_sheet:['api.open_evidence_intent'],register_stock_sheet:['api.register_evidence_artifact'],
+  b04_issue_stock:['api.issue_stock'],request_waste_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.record_disposition'],b04_record_disposition:['api.record_disposition'],
+  b04_record_count:['api.record_count'],request_count_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.approve_count_adjustment'],
+  b04_approve_count_adjustment:['api.ui_b04_effect_basis','api.approve_count_adjustment'],
 });
 const GATED_READS=new Set(['resolve_effective_configuration']);
 
@@ -296,7 +448,9 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   // the catalog answers unavailable, so a broken probe never quietly hides a working screen (review of the rework F3).
   const refusal=(e:unknown)=>{const c=(e as {code?:unknown})?.code;return c==='42501'||c==='55000';};
   // my_authority needs 1..64 action keys (067 ui_read_invalid otherwise): one fixed key the overview asks about (review of the rework F1).
-  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']}};
+  const PROBE_INPUT:Readonly<Record<string,Record<string,unknown>>>={my_authority:{actions:['GrantAuthority']},
+    // Separate probe cache keys: the two 105 pairs need different grants.
+    rule_evidence:{pair:'RULE_DEFINITION'},opening_evidence:{pair:'OPENING_IMPORT'}};
   const released=async(authorization:string,place?:{readonly tenantId:string;readonly scopeId:string}):Promise<ReadonlySet<string>>=>{
     const s=typeof authorization==='string'&&authorization.length?await verify(authorization):null;
     if(!s)throw new TypeError('restricted_unauthenticated');
@@ -310,7 +464,9 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
       if(!facts||Date.now()-facts.at>30_000)facts={at:Date.now(),rows:await q<{f:string;bound:boolean}[]>`SELECT p.proname AS f,
           bool_or(CASE WHEN p.prokind='f' THEN pg_catalog.pg_get_functiondef(p.oid) ~ '_require_bound_subject[[:space:]]*[(]' ELSE false END) AS bound
         FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
-        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE') GROUP BY p.proname`};
+        WHERE n.nspname='api' AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')
+        AND (p.proname<>'ui_purchase_requests' OR p.oid=pg_catalog.to_regprocedure(${PURCHASE_SIGNATURE}))
+        AND (p.proname<>'ui_ledger_report' OR p.oid=pg_catalog.to_regprocedure(${LEDGER_SIGNATURE})) GROUP BY p.proname`};
       const rows=facts.rows;
       const have=new Set(rows.filter(r=>bound||!r.bound).map(r=>'api.'+r.f));
       let demo=false;
@@ -336,7 +492,7 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
   };
   // BUILT (Owner 2026-12-16): the ops whose every api.* function is deployed and executable by this role, for a verified subject. One catalog
   // query, read once per 30 s per server instance; no binding, no DEMO gate and no read is run for the caller, so the listing cannot be held up
-  // or hidden by a read. Each call is still refused by the database exactly as before. Functions are matched by name: if only one overload of a
+  // or hidden by a read. Each call is still refused by the database exactly as before. Other functions are matched by name: if only one overload of a
   // name were executable the op would be listed and its call would still fail closed (42501 -> 403, 42883 -> 503), as with released().
   let deployed:{at:number;fns:ReadonlySet<string>}|null=null;
   // Same 30 s lifetime for direct deployment probes in a long-lived server.
@@ -360,7 +516,9 @@ export function createWorkspaceConsole(sql:postgres.Sql,verify:Verify,options:Co
       const catalog=async(q:postgres.Sql|Q)=>q<{f:string}[]>`SELECT DISTINCT p.proname AS f
         FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
         WHERE n.nspname='api' AND p.proname=ANY(${names}::name[])
-        AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')`;
+        AND pg_catalog.has_function_privilege(p.oid,'EXECUTE')
+        AND (p.proname<>'ui_purchase_requests' OR p.oid=pg_catalog.to_regprocedure(${PURCHASE_SIGNATURE}))
+        AND (p.proname<>'ui_ledger_report' OR p.oid=pg_catalog.to_regprocedure(${LEDGER_SIGNATURE}))`;
       const client:postgres.Sql|Pick<postgres.Sql,'begin'>=sql;
       const rows=typeof client==='function'?await catalog(client):await client.begin(catalog);
       const fns=new Set(rows.map(r=>'api.'+r.f));

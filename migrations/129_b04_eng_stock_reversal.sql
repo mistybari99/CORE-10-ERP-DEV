@@ -29,7 +29,7 @@
 -- Not here: serials and lots (E7); a reversal by a site's own grant; a read of reversals (L4).
 -- K-3: replaces api.reverse_stock_movement (created by 088, checked by hash first). Creates api._reversible_stock_sources and
 -- inv.guard_movement_reversal_insert. K-1 ReverseStockMovement HELD (from 070) -> SUPPORTED by K-130; K-5 MANDATORY.
--- Renumbering: the file name AND the '121' in the promotion call and in the K-5 row at the end.
+-- Renumbering: the file name AND the '129' in the promotion call and in the K-5 row at the end.
 -- Tests: tests/b04-eng-reversal-postgres.mjs (receipt key b04_er_postgres).
 
 DO $check$ BEGIN
@@ -156,7 +156,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 4. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('ReverseStockMovement', 'reverse_stock_movement', '070', '121');
+SELECT iam._promote_grantable_action('ReverseStockMovement', 'reverse_stock_movement', '070', '129');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReverseStockMovement','MANDATORY','{reverse_stock_movement}','121',
+    ('ReverseStockMovement','MANDATORY','{reverse_stock_movement}','129',
      'B04 E8 C-210 ReverseStockMovement r1 (Center H-21.4 E8): synthetic-only reversal of one stock movement and its journal through the 116 / 118 stock engine, from an adopted NONMONETARY request (052)');

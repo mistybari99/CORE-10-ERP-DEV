@@ -1,11 +1,11 @@
--- 138 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES; card B5-3): the counter sale.
+-- 149 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES; card B5-3): the counter sale.
 -- Sources: Master C-040 CommitOrder (request and result unchanged), T-058 com.customer_order, T-072 com.order_line, FE-009, FE-013, FE-014, FE-092; the
--- Owner's L2-sale order (income and cost of goods by the E5 issue path); H-20.3, H-21.2 (a), H-21.34; K-149 with 135 (account roles). Points for control
+-- Owner's L2-sale order (income and cost of goods by the E5 issue path); H-20.3, H-21.2 (a), H-21.34; K-149 with 146 (account roles). Points for control
 -- are in K_Corrections with the lane's others.
 --
 -- What one CommitOrder does, in one transaction, for goods handed over at the counter:
 --   * the goods leave the location the counter sells from, first expiry first out: per line (and lot) one stock movement with its journal
---     Dr COST_OF_GOODS / Cr the item's inventory account, by the engine and helpers of IssueStock (127, 129);
+--     Dr COST_OF_GOODS / Cr the item's inventory account, by the engine and helpers of IssueStock (140, 143);
 --   * one revenue journal: Dr CUSTOMER_RECEIVABLE (what is to be paid), Dr SALES_DISCOUNT (what was given away), Cr SALES_REVENUE (list value);
 --   * the customer's open item on the receivable line. Cash is a second command, RecordCashTender: a sale never says money came in;
 --   * T com.customer_order and T com.order_line; one occurrence, one receipt, one audit row.
@@ -15,7 +15,7 @@
 --
 -- Rules:
 --   * The server's price: price_version_id must be the list in force at this moment, and the line's item and unit must be on it. requested_price may
---     only be lower: the difference is a discount, at most max_discount_percent of the list price (136). Tax is zero until B07.
+--     only be lower: the difference is a discount, at most max_discount_percent of the list price (147). Tax is zero until B07.
 --   * A line's list value and its value to pay are rounded to two decimals, half away from zero; the discount is their difference.
 --   * On an OPEN cash shift, in the shift's currency. Authority at the shift's SITE; the seller need not be the cashier.
 --   * Whoever is not the walk-in customer must be a customer of the business. The walk-in customer never leaves with an open bill as credit; a named
@@ -28,15 +28,15 @@
 --   api._reversible_stock_sources(). FE-083 (an evidence subject order_id) has no column yet and stays closed.
 -- Lock order: authority, key, com.sales_setting (share), com.price_rule (share), pay.cash_custodian, fin.account_role (share), profiles and stock pools,
 --   com.order_code, then the engines' own.
--- The open item is written under the flag of the payment writers (c10.w3_payment_writer, 132): the sale is their third producer beside the supplier
---   invoice and the payments. K-3: replaces no function. Renumbering: the file name and the two '138' in the registry rows at the end.
+-- The open item is written under the flag of the payment writers (c10.w3_payment_writer, 137): the sale is their third producer beside the supplier
+--   invoice and the payments. K-3: replaces no function. Renumbering: the file name and the two '149' in the registry rows at the end.
 -- Tests: tests/b05-counter-sale-postgres.mjs (receipt key b05_counter_sale_postgres).
 
 DO $check$ BEGIN
     IF to_regclass('com.price_rule') IS NULL OR to_regprocedure('api._cash_shift_position(uuid,uuid)') IS NULL OR to_regprocedure('api._issue_lot_split(uuid,uuid,uuid,uuid,uuid,numeric,uuid,timestamptz)') IS NULL
        OR to_regprocedure('pay.check_w3_allocation_tender()') IS NULL THEN
-        RAISE EXCEPTION '138 requires 129, 132, 133 and 137' USING ERRCODE='55000'; END IF;
-    IF to_regclass('com.customer_order') IS NOT NULL THEN RAISE EXCEPTION '138 expects no customer order before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '149 requires 143, 137, 144 and 148' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.customer_order') IS NOT NULL THEN RAISE EXCEPTION '149 expects no customer order before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -213,7 +213,7 @@ $$;
 --   {order_id, reservation_ids: []}. order_code: <site code>-<yymmdd of the business day>-<number>, without gaps per legal entity, site code and day.
 -- Refusals after authority, in this order: 23514 commit_order_request_invalid (DETAIL); 55000 SYNTHETIC_CONTEXT_REQUIRED; under the key the stored result or 23505; 55000
 --   SALE_MEMBER_HELD, SALE_CHANNEL_HELD, SALE_DELIVERY_HELD; 55000 SALES_SETTINGS_MISSING; 23514 sale_shift_not_open, sale_currency_mismatch,
---   sale_customer_not_a_customer; 23514 sale_unpaid_before_next; 55000 SELL_FROM_MISSING; 55000 ACCOUNT_ROLE_UNASSIGNED; 23514 sale_site_not_active, 55000 BUSINESS_TIMEZONE_HELD (129), SALE_POLICY_HELD; 55000 PRICE_LIST_MISSING; 23514
+--   sale_customer_not_a_customer; 23514 sale_unpaid_before_next; 55000 SELL_FROM_MISSING; 55000 ACCOUNT_ROLE_UNASSIGNED; 23514 sale_site_not_active, 55000 BUSINESS_TIMEZONE_HELD (143), SALE_POLICY_HELD; 55000 PRICE_LIST_MISSING; 23514
 --   sale_price_version_not_in_force; per line (DETAIL) 23514 sale_item_not_on_price_list, sale_price_above_list, sale_discount_above_limit, sale_amount_too_small,
 --   sale_item_not_sold_here, and those of the unit, lot and stock helpers; those of the two engines.
 CREATE FUNCTION api.commit_order(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
@@ -301,7 +301,7 @@ BEGIN
     INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
       VALUES (occ,p_tenant,1,at,at,'com.customer_order',oid::text,h,w.actor_id,at,at,'RECORDED');
 
-    -- ---------------------------------------------------------- the goods and their cost: the path of IssueStock (129), line by line
+    -- ---------------------------------------------------------- the goods and their cost: the path of IssueStock (143), line by line
     BEGIN
         FOR ln IN SELECT * FROM jsonb_to_recordset(lines) x(line_no int, item_id uuid, uom_id uuid, qty numeric) ORDER BY line_no LOOP
             n := ln.line_no;
@@ -366,6 +366,6 @@ GRANT EXECUTE ON FUNCTION api.commit_order(text, uuid, jsonb, text) TO c10_app_w
 
 -- ---------------------------------------------------------------- 4. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('CommitOrder','MONETARY','commit_order','138','SUPPORTED',false);
+    ('CommitOrder','MONETARY','commit_order','149','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('CommitOrder','MANDATORY','{commit_order}','138','B5-3 C-040 CommitOrder r1: synthetic-only counter sale, stock, cost, income and receivable in one transaction');
+    ('CommitOrder','MANDATORY','{commit_order}','149','B5-3 C-040 CommitOrder r1: synthetic-only counter sale, stock, cost, income and receivable in one transaction');

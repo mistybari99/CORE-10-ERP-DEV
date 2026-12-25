@@ -122,7 +122,7 @@ try{
     ok(r.status===200&&Array.isArray(r.body.rows)&&r.body.rows.length===0,'a member reads: no batch, no crosswalk');
     o.outsider=(await call('outsider','openings',base)).body;ok(o.outsider?.code==='not_authorized','non-member refused');
     ok(empty(delta(c,await census())),'reads write nothing');
-    for(const [op,r] of [['stage_opening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'],['approve_opening','OPENING_POSTING_HELD'],['register_identity_crosswalk','CROSSWALK_HELD']])
+    for(const [op,r] of [['stage_opening','OPENING_EVIDENCE_PAIR_NOT_ADMITTED'],['register_identity_crosswalk','CROSSWALK_HELD']])
       ok(await held('owner',op,r,o),`${op} held (${r}) before the database`);
   });
   ok=true;

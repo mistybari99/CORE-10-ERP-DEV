@@ -1,18 +1,52 @@
-import {H} from './ops-spec.ts';
+import {R, C, H} from './ops-spec.ts';
+
+// The lines of an issue and of a count, checked before any database call; quantities stay decimal strings with the writer's own digits (136, 137).
+// What a line may name but the writers hold (lots, serials, another source or place) is not offered here. A counted quantity may be zero.
+const QTY=/^(0|[1-9]\d{0,25})(\.\d{1,12})?$/;
+const rows=(value:unknown,keys:string)=>Array.isArray(value)&&value.length>=1&&value.length<=1000&&
+  value.every(l=>!!l&&typeof l==='object'&&!Array.isArray(l)&&Object.keys(l).sort().join()===keys);
+export function validIssueLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  if(!rows(value,'item_id,line_key,qty,uom_id'))return false;
+  const lines=value as Record<string,unknown>[];
+  return lines.every(l=>typeof l.line_key==='string'&&/^[A-Za-z0-9_.:/-]{1,160}$/.test(l.line_key)&&uuid(l.item_id)&&uuid(l.uom_id)&&
+    typeof l.qty==='string'&&QTY.test(l.qty)&&/[1-9]/.test(l.qty))&&new Set(lines.map(l=>l.line_key)).size===lines.length;
+}
+export function validCountLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  if(!rows(value,'account_id,observed_qty,uom_id'))return false;
+  const lines=value as Record<string,unknown>[];
+  return lines.every(l=>uuid(l.account_id)&&uuid(l.uom_id)&&typeof l.observed_qty==='string'&&QTY.test(l.observed_qty))&&
+    new Set(lines.map(l=>String(l.account_id).toLowerCase())).size===lines.length;
+}
+
+const SHEET=['ISSUE','WASTE','COUNT'] as const;
+const waste={item_id:'uuid',uom_id:'uuid',location_id:'uuid',qty:'decimal',disposition_kind:['DAMAGED','EXPIRED','SPOILED'],reason:'text',sheet_id:'uuid'} as const;
+const difference={count_id:'uuid',discrepancy_ids:'uuid_list',reason:'text'} as const;
 
 export const STOCK_OPS = {
   // UI-B04-S4 (070): every command HELD by its writer; the key is the writer's own hold key
   b04_reserve_stock:H('ReserveStock','STOCK_SOURCE_NOT_ADMITTED'),
   b04_release_reservation:H('ReleaseReservation','STOCK_SOURCE_NOT_ADMITTED'),
-  b04_reverse_stock_movement:H('ReverseStockMovement','STOCK_SOURCE_NOT_ADMITTED'),
-  b04_record_disposition:H('RecordDisposition','LOT_BRANCH_HELD'),
-  // UI-B04-S5 (071): every command HELD by its writer; the key is the writer's own hold key
-  b04_approve_count_adjustment:H('ApproveCountAdjustment','STOCK_SOURCE_NOT_ADMITTED'),
+  // E4 (129): a movement of an opening or a goods receipt goes back whole, once, after the review of exactly this request.
+  request_stock_reversal:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',valid_until:'instant'}),requiresReads:['stock_movements']},
+  b04_reverse_stock_movement:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',review_id:'uuid'}),requiresReads:['stock_movements']},
+  // E5, E6 (135 to 137): the paper of an issue, a waste or a count is opened, then registered with the same two facts, at the site it belongs to.
+  stock_places:R({location_id:'uuid?',after_account_id:'uuid?'}),
+  open_stock_sheet:{...C('OpenEvidenceIntent',{sheet_kind:SHEET,sheet_no:'key',expires_at:'instant'}),requiresReads:['stock_places']},
+  register_stock_sheet:{...C('RegisterStockSheetEvidence',{intent_id:'uuid',sheet_kind:SHEET,sheet_no:'key',captured_at:'instant'}),requiresReads:['stock_places']},
+  // Waste: two reviews of exactly these goods; approved_limit is the highest value the approval covers, the value itself is the moment's.
+  request_waste_approval:{...C('RecordDisposition',{...waste,approved_limit:'decimal',valid_until:'instant'}),requiresReads:['stock_places']},
+  b04_record_disposition:{...C('RecordDisposition',waste),requiresReads:['stock_places']},
+  // UI-B04-S5 (071): what is still held is HELD by its writer; the key is the writer's own hold key
+  // C-209: the server finds the review of exactly these differences and this reason; the writer checks it again.
+  stock_counts:R({count_id:'uuid?',after_count_id:'uuid?'}),
+  request_count_approval:{...C('ApproveCountAdjustment',{...difference,approved_limit:'decimal',valid_until:'instant'}),requiresReads:['stock_counts']},
+  b04_approve_count_adjustment:{...C('ApproveCountAdjustment',difference),requiresReads:['stock_counts']},
   b04_confirm_receipt:H('ConfirmReceipt','STOCK_SOURCE_NOT_ADMITTED'),
   b04_dispatch_stock:H('DispatchStock','STOCK_SOURCE_NOT_ADMITTED'),
-  b04_issue_stock:H('IssueStock','STOCK_SOURCE_NOT_ADMITTED'),
+  // Goods used up at the site they leave: purpose_ref is that site (K-152 (1)); any other purpose is held by the writer.
+  b04_issue_stock:{...C('IssueStock',{location_id:'uuid',purpose_ref:'uuid',lines:'issue_lines',actual_at:'instant',sheet_id:'uuid'}),requiresReads:['stock_places']},
   b04_move_stock_within_site:H('MoveStockWithinSite','STOCK_SOURCE_NOT_ADMITTED'),
-  b04_record_count:H('RecordCount','EVIDENCE_PRODUCER_HELD'),
+  b04_record_count:{...C('RecordCount',{location_id:'uuid',snapshot_at:'instant',observations:'count_lines',sheet_id:'uuid'}),requiresReads:['stock_places']},
   // UI-B04-S6 (072): every command HELD by its writer; the key is the writer's own hold key
   b04_approve_fefo_exception:H('ApproveFEFOException','FORWARD_LINK_HELD'),
   b04_open_recall:H('OpenRecall','LOT_BRANCH_HELD'),

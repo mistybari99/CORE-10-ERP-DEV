@@ -30,7 +30,7 @@
 -- For the commands that use it (disclosed): a clearing entry (invoice against goods received, payment against payable) takes the account of the
 -- line it clears, never the role again: the role may have moved to another account in between. A change of the INVENTORY account while a pool
 -- holds units stays HELD by the stock engine (STOCK_ACCOUNT_CHANGE_HELD, 116).
--- K-3: replaces no function; creates the two above and the guard. Renumbering: the file name and the two '122' in the registry rows at the end.
+-- K-3: replaces no function; creates the two above and the guard. Renumbering: the file name and the two '130' in the registry rows at the end.
 -- Tests: tests/b04-eng-roles-postgres.mjs (receipt key b04_ar_postgres).
 
 DO $check$ BEGIN
@@ -240,6 +240,6 @@ GRANT EXECUTE ON FUNCTION api.set_account_role(text, uuid, jsonb, text) TO c10_a
 
 -- ---------------------------------------------------------------- 5. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('SetAccountRole','NONMONETARY','set_account_role','122','SUPPORTED',false);
+    ('SetAccountRole','NONMONETARY','set_account_role','130','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('SetAccountRole','MANDATORY','{set_account_role}','122','K-149 (1) account roles: which account each engine command posts to, an engine precondition for E4, E5, E6, W2, W3 and W4');
+    ('SetAccountRole','MANDATORY','{set_account_role}','130','K-149 (1) account roles: which account each engine command posts to, an engine precondition for E4, E5, E6, W2, W3 and W4');

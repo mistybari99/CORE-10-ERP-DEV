@@ -1,24 +1,24 @@
--- 135 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
--- Sources: Center K-149 (1) (account roles, 122), the Owner's L2-sale order (SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE join K-149),
+-- 146 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
+-- Sources: Center K-149 (1) (account roles, 130), the Owner's L2-sale order (SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE join K-149),
 -- H-20.3, H-21.34 (a choice is a setting with a default). Put to control with the other sale recommendations in K_Corrections.
 --
--- What it is: three more roles for fin.account_role_assignment and SetAccountRole. Everything else of 122 stays as it is.
+-- What it is: three more roles for fin.account_role_assignment and SetAccountRole. Everything else of 130 stays as it is.
 --   * SALES_REVENUE        an INCOME account. A counter sale credits the list value of what was sold.
 --   * SALES_DISCOUNT       an INCOME account (shown against the revenue) or an EXPENSE account (shown as a cost of selling): both are common, so
 --                          the entity chooses by the account it names. It may be the revenue account itself: then only the net is seen there.
---   * CUSTOMER_RECEIVABLE  an ASSET account, for itself alone like every other balance-sheet role (122): what customers owe is never mixed with
+--   * CUSTOMER_RECEIVABLE  an ASSET account, for itself alone like every other balance-sheet role (130): what customers owe is never mixed with
 --                          another balance.
--- Nothing is defaulted: without an account for a role a sale is HELD by name (ACCOUNT_ROLE_UNASSIGNED, 122).
--- K-3: replaces api.set_account_role (122 body, sha256 696f99d9...) with three changes: the own-account list and two lines of the kind table.
--- Renumbering: the file name only (the K-1 and K-5 rows of SetAccountRole keep '122', where the function was created).
+-- Nothing is defaulted: without an account for a role a sale is HELD by name (ACCOUNT_ROLE_UNASSIGNED, 130).
+-- K-3: replaces api.set_account_role (130 body, sha256 696f99d9...) with three changes: the own-account list and two lines of the kind table.
+-- Renumbering: the file name only (the K-1 and K-5 rows of SetAccountRole keep '130', where the function was created).
 -- Tests: tests/b04-eng-roles-postgres.mjs (receipt key b04_ar_postgres).
 
 DO $check$ BEGIN
     IF to_regclass('fin.account_role_assignment') IS NULL OR to_regprocedure('api.set_account_role(text,uuid,jsonb,text)') IS NULL THEN
-        RAISE EXCEPTION '135 requires 122' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '146 requires 130' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_account_role(text,uuid,jsonb,text)'::regprocedure)
          <> '696f99d9acb042e6f4c56d0e8eae654f0a24f019fbae70f68bb8eb01c7d5e657' THEN
-        RAISE EXCEPTION '135 expects the 122 body of api.set_account_role' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '146 expects the 130 body of api.set_account_role' USING ERRCODE='55000'; END IF;
 END $check$;
 
 ALTER TABLE fin.account_role_assignment DROP CONSTRAINT ara_role_known;
