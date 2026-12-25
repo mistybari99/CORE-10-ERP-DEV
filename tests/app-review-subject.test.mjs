@@ -51,6 +51,10 @@ START=r"""async ([catalog,lang])=>{
     12:['ApproveCountAdjustment','300','BDT',{count_id:COUNT,discrepancy_ids:[LESS,BILL1.replace('e','f')],reason:'Spilled'}],
     14:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:NONE,qty:'12',unit_price:'50'}]}],
     15:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'99.75',currency:'BDT'}]};
+  // a customer's advance that goes back while the customer owes the shop; it takes the place of 15 at the end
+  const KEPT='eeeeeeec-1111-4111-8111-111111111111', IN='eeeeeeed-1111-4111-8111-111111111111';
+  names.push(N(IN,'PAYMENT',null,{customer_label:'Rahim',paid_at:at}));
+  window.goesBack=owes=>{ names.push(N(KEPT,'CUSTOMER_ADVANCE','Rahim',{site_label:'North',taken_at:at,amount:'40',currency:'BDT',owes})); asked[15]=['RecordVerifiedRefund','40','BDT',{refund_id:KEPT,original_tender_id:IN,amount:'40',currency:'BDT'}]; };
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -173,6 +177,13 @@ with sync_playwright() as engine:
         # The paper says another amount than the request: both stand there, neither is dropped.
         show(15)
         for text in (d('100.25'),d('99.75')): expect(paper).to_contain_text(text)
+        # Money goes back to a customer who still owes this shop: whoever approves is told how much, and may still approve.
+        page.evaluate("goesBack('42.5')")
+        show(1); show(15)
+        for text in ('Rahim','North',d('40'),w('ap.sale.owesHere').replace('{n}','৳'+d('42.5'))): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        expect(paper.locator('a[href*="/review_approve/"]')).to_be_visible()
+        fits('advance-back')
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')

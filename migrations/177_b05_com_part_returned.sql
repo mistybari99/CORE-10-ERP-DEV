@@ -336,8 +336,7 @@ BEGIN
     plan := api._accept_return_plan(p_tenant, q); net := (plan->>'amount')::numeric; gross := (plan->>'gross')::numeric;
 
     -- ---------------------------------------------------------- the approval: of exactly this, by somebody who had no hand in the sale
-    no := ARRAY[w.actor_id, o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
-          || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
+    no := ARRAY[w.actor_id] || com.sale_hands(p_tenant, o.id);
     root := mdm._tenant_root(p_tenant);
     reqid := api._approved_request_without(p_tenant, root, 'AcceptReturn', w.actor_id, plan->>'amount', plan->>'currency', plan->>'effect_digest', no);
     IF reqid IS NULL THEN RAISE EXCEPTION 'enforcement_held:APPROVAL_INVALID' USING ERRCODE='C1E01'; END IF;

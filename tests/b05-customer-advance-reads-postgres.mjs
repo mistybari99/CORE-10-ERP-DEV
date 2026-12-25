@@ -114,6 +114,14 @@ await test('CR-08',async(o,ok)=>{
   ok(t.kind==='PAYMENT'&&t.label===null&&t.customer_label==='Synthetic Salma','the cash that brought it');const m=await subject('kash');ok(name(m,a.id).label==='Synthetic Salma'&&!('amount' in name(m,a.id)),'who only asked reads no amount here');
 });
 
+// K-186 (1): the advance may go back all the same, but who gives it and who approves it are told what the customer still owes this shop
+await test('CR-10',async(o,ok)=>{
+  const of=async(t,who='kash')=>(await counter(who)).advances.find(x=>x.tender_id===t),t=await leave(12,SALMA),a=await of(t),was=Number(a.owes),s=await bill(4,SALMA);await pay(2,{order_id:s});
+  o.owes=(await of(t)).owes;ok(Number(o.owes)===was+40&&(await counter()).advances.filter(x=>x.customer_id!==SALMA).every(x=>x.owes==='0'),'40 of this sale more than before, and nothing of it beside another customer');
+  const id=await ask('kash',back(a)),subject=who=>as(who,tx=>tx`SELECT api.ui_review_subject(${S(who)},${A.T}::uuid,${A.R}::uuid,${id}::uuid) r`).then(r=>r[0].r.names.find(x=>x.id===a.id));
+  ok((await subject('rev1')).owes===o.owes,'who approves reads the same');ok(!('owes' in await subject('kash')),'who only asked reads no amount here');await approve(id);
+  await tender('kash',A,{cash_shift_id:SH,order_id:s,amount:'40',currency:'XTS'});ok(Number((await of(t)).owes)===was,'paid: nothing of it is left');await refund('kash',A,{...back(a)});ok(!(await of(t)),'and what was approved still goes back');
+});
 await test('CR-09',async(o,ok)=>{
   for(const k of ['customer_payments','daily_sales']){const a=await report('owner',A.R,null,k);await leave(3,SALMA);
     const again=await report('owner',A.R,null,k,{as_of:a.as_of,snapshot:a.snapshot});ok(JSON.stringify(again.rows)===JSON.stringify(a.rows)&&again.snapshot===a.snapshot,k+': the report of the time before says what it said then');

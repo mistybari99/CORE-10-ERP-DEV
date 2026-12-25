@@ -12,6 +12,7 @@
 //   CA-09  given back wrongly: no approval, one of the people in it, another amount, used in between, another drawer, too little cash, paper.
 //   CA-10  a sale paid by an advance is taken back, whole and in part: the cash goes back, once.
 //   CA-11  walls: the second lines behind every writer; a supplier's payment never touches a customer's advance; tenant isolation.
+//   CA-13  who put the advance on the bill does not approve that the sale comes back, whole or in part (K-186 (2)).
 //   CA-12  at the end: cash, receivable and the advance account agree with drawers, bills and advances.
 // Usage: node tests/b05-customer-advance-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,fmt,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
@@ -183,6 +184,14 @@ await test('CA-10',async(o,ok)=>{
   await refund('kash',A,{refund_id:rl.return_id,original_tender_id:y.t,amount:'2.5',currency:'XTS',cash_shift_id:SH});ok(await due(p)==='0'&&(await books())[1]===f[1],'8 from the first cash, 2.5 from the second');
 });
 
+await test('CA-13',async(o,ok)=>{
+  const n=no(ok),t=await leave(50),whole=await bill(2),part=await bill(2);for(const s of [whole,part])await useAdvance('kash2',A,await use(s,t,21));
+  const [l]=await admin`SELECT id, uom_id FROM com.order_line WHERE order_id=${part}`,q={order_id:whole,reason:'Synthetic: brought back'},p={order_id:part,reason:'Synthetic: one is bad',return_lines:[{original_line_id:l.id,qty:'1',uom_id:l.uom_id,condition:'GOOD',disposition:'RESTOCK'}]};
+  o.hands=(await admin`SELECT com.sale_hands(${A.T}::uuid,${whole}::uuid) h`)[0].h;ok(new Set(o.hands).size===2&&o.hands.includes(P.kash)&&o.hands.includes(P.kash2),'who sold and took the advance, and who used it');
+  await F.approveReturn('mina',A,q,['kash2','rev1','rev2']);o.whole=await n('approved by who used the advance','23514:cancel_order_same_person',()=>F.cancel('mina',A,q),'approval');const c=await F.takeBack('mina',A,q);ok(c.cancellation_id,'approved by others it comes back');
+  await F.approveReturn('mina',A,p,['kash2','rev1','rev2']);o.part=await n('a part, the same','23514:accept_return_same_person',()=>F.accept('mina',A,p),'approval');const b=await F.takePart('mina',A,p);ok(b.return_id,'approved by others the part comes back');
+  for(const [refund_id,amount] of [[c.cancellation_id,'21'],[b.return_id,'10.5']])await refund('kash',A,{refund_id,original_tender_id:t,amount,currency:'XTS',cash_shift_id:SH});
+});
 await test('CA-11',async(o,ok)=>{
   const t=await leave(25),s=await bill(1),a=await adv(t),si=await itemOf(s),ev=await paper();
   const raw=f=>refusal(()=>F.inside(A.T,async tx=>{await tx`SELECT set_config('c10.w3_payment_writer','1',true)`;await f(tx);throw new Error('fine');}));

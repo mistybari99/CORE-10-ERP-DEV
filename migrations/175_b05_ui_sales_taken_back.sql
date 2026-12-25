@@ -303,8 +303,7 @@ BEGIN
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
     -- does not count (173), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
-        hands := ARRAY[o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
-              || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
+        hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k

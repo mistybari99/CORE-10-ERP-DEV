@@ -597,6 +597,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
     parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids'],head));
     if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
+    // An advance goes back while its customer still owes the shop: whoever approves it is told, and decides.
+    const kept=names.get(doc.refund_id);
+    if (Number(kept?.owes)>0) parts.push(el('p',{className:'ap-note',text:t('ap.sale.owesHere',{n:money(kept.owes,kept.currency)})}));
     if (doc.disposition_kind || counted.length) parts.push(el('p',{className:'ap-note',text:t('ap.desk.worthWhy')}));
     for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
     const whole=doc.lines && orderTotal(doc.lines);

@@ -366,7 +366,8 @@ export function salesPage(ctx) {
   function advanceCard(x) {
     const q=draft.asking ? null : x.requests.find(a=>a.mine && !a.outdated) ?? x.requests.find(a=>!a.outdated) ?? x.requests[0], can=on('request_advance_refund_approval');
     const ask=()=>go('request_advance_refund_approval',{refund_id:x.id,original_tender_id:x.tender_id,amount:x.left,currency:x.currency,valid_until:clock(86400000)},ws.scope_id);
-    return [el('section',{className:'ap-card'},el('strong',{text:displayName(x.customer_label,'ap.sale.customer')}),facts([['ap.sale.advanceTaken',stamp(x.taken_at)+' · '+t('ap.dhaka')],['ap.sale.got',money(x.amount,x.currency)],['ap.sale.advance',money(x.left,x.currency)]])),
+    return [el('section',{className:'ap-card'},el('strong',{text:displayName(x.customer_label,'ap.sale.customer')}),facts([['ap.sale.advanceTaken',stamp(x.taken_at)+' · '+t('ap.dhaka')],['ap.sale.got',money(x.amount,x.currency)],['ap.sale.advance',money(x.left,x.currency)]]),
+        Number(x.owes)>0 ? el('p',{className:'ap-note',text:t('ap.sale.owesHere',{n:money(x.owes,x.currency)})}) : null),
       q ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.giveBack')+' '+money(q.refund.amount,x.currency)}),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+q.state)}),
         q.outdated ? el('p',{className:'ap-note',text:t('ap.sale.advanceOutdated')}) : q.approver_involved ? el('p',{className:'ap-note',text:t('ap.sale.advanceInvolved')})
           : q.can_finish && on('b04_record_verified_refund') ? noTill() ?? [tillField(),submit(t('ap.sale.giveNow',{n:money(q.refund.amount,x.currency)}),()=>go('b04_record_verified_refund',{...q.refund,cash_shift_id:draft.till},state.scope))]

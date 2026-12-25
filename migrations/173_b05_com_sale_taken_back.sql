@@ -89,6 +89,16 @@ $$;
 REVOKE ALL ON FUNCTION fin.open_item_taken_back(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION fin.open_item_taken_back(uuid,uuid) TO c10_definer;
 
+-- who had a hand in a sale: who sold, whose drawer it was, who took money for it. None of them approves that it comes back
+CREATE FUNCTION com.sale_hands(p_tenant uuid, p_order uuid) RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT array_remove(ARRAY[o.sold_by, c.custodian_id], NULL)
+           || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = a.tender_id WHERE a.tenant_id = p_tenant AND a.open_item_id = o.open_item_id AND t.actor_id IS NOT NULL)
+      FROM com.customer_order o LEFT JOIN pay.cash_shift c ON c.tenant_id = p_tenant AND c.id = o.cash_shift_id WHERE o.tenant_id = p_tenant AND o.id = p_order
+$$;
+REVOKE ALL ON FUNCTION com.sale_hands(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION com.sale_hands(uuid,uuid) TO c10_definer;
+
 -- the second line behind every writer: no new money on it. The name sorts after check_b04_open_item_allocation (087), which has taken the bill's lock by then
 CREATE FUNCTION fin.check_open_item_not_taken_back() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
@@ -192,8 +202,7 @@ BEGIN
     plan := api._cancel_order_plan(p_tenant, q);
 
     -- ---------------------------------------------------------- the approval: of exactly this, by somebody who had no hand in the sale
-    no := ARRAY[w.actor_id, o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
-          || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
+    no := ARRAY[w.actor_id] || com.sale_hands(p_tenant, o.id);
     root := mdm._tenant_root(p_tenant);
     reqid := api._approved_request_without(p_tenant, root, 'CancelOrder', w.actor_id, plan->>'amount', plan->>'currency', plan->>'effect_digest', no);
     IF reqid IS NULL THEN RAISE EXCEPTION 'enforcement_held:APPROVAL_INVALID' USING ERRCODE='C1E01'; END IF;

@@ -16,7 +16,7 @@ DO $check$ DECLARE x record; BEGIN
     FOR x IN SELECT * FROM (VALUES
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', '52a7016d39d75816e5ab9126355f33c63b89c339ee728c7ef870a2c5b59c00fc'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', 'ae7a6d2cafe30fb70844708d12b9b2032051db6c58a37476817e1ea2e97c1c8a'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '61c5757f785bbe14278c944f672d38012e0746278cb6ee83e949e54940a3bf3e'),
+        ('api.ui_sale(text,uuid,uuid,uuid)', '9e8c20115daf57b697b2146f08347cd21104e94c2ed42ffc7a339c0c0e9f1e55'),
         ('api._ui_names(uuid,uuid[],boolean)', '7b9af6dda592444921e42c1e650dca7e9b358088aeb5239e73ca249d6586b1b6')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '185 base differs from the reviewed body of 179 or 181: %', x.f USING ERRCODE='55000'; END IF;
@@ -32,6 +32,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      WHERE j.tenant_id = p_tenant AND j.effect_slot = 'pay.customer_advance' AND l.business_id = p_business AND (p_site IS NULL OR l.site_id = p_site)
 $$;
 REVOKE ALL ON FUNCTION api._customer_advances(uuid, uuid, uuid) FROM PUBLIC;
+-- what a customer still owes one shop for its sales (private). An advance may go back all the same; who gives it and who approves it see this first (K-186 (1))
+CREATE FUNCTION api._customer_owes(p_tenant uuid, p_site uuid, p_party uuid, p_currency text) RETURNS numeric
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT coalesce(sum(greatest(api._order_unpaid(p_tenant, o.open_item_id), 0)), 0) FROM com.customer_order o
+     WHERE o.tenant_id = p_tenant AND o.site_id = p_site AND o.customer_id = p_party AND o.currency = p_currency AND o.open_item_id IS NOT NULL
+$$;
+REVOKE ALL ON FUNCTION api._customer_owes(uuid, uuid, uuid, text) FROM PUBLIC;
+ALTER FUNCTION api._customer_owes(uuid, uuid, uuid, text) OWNER TO c10_definer;
 ALTER FUNCTION api._customer_advances(uuid, uuid, uuid) OWNER TO c10_definer;
 
 CREATE OR REPLACE FUNCTION api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text DEFAULT NULL) RETURNS jsonb
@@ -122,7 +130,7 @@ BEGIN
           CROSS JOIN LATERAL (SELECT (r.value#>>'{refund,amount}')::numeric <> k.left_over AS old,
                  EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=(r.value->>'request_id')::uuid AND d.decision='APPROVE' AND d.reviewer_id=k.actor_id) AS involved) v)
     SELECT owes || jsonb_build_object('advances_count', (SELECT count(*) FROM kept), 'advances', coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'tender_id', k.tender_id, 'customer_id', k.party_id, 'customer_label', p.name,
-             'taken_at', k.taken_at, 'currency', k.currency, 'amount', trim_scale(k.amount)::text, 'left', trim_scale(k.left_over)::text,
+             'taken_at', k.taken_at, 'currency', k.currency, 'amount', trim_scale(k.amount)::text, 'left', trim_scale(k.left_over)::text, 'owes', trim_scale(api._customer_owes(p_tenant, p_site, k.party_id, k.currency))::text,
              'requests', (SELECT coalesce(jsonb_agg(a.facts ORDER BY a.m), '[]') FROM asked a WHERE a.id=k.id)) ORDER BY k.n), '[]'))
       INTO owes FROM kept k JOIN mdm.party p ON p.tenant_id=p_tenant AND p.id=k.party_id WHERE k.n <= 200;
 
@@ -291,8 +299,7 @@ BEGIN
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
     -- does not count (173), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
-        hands := ARRAY[o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
-              || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
+        hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k
@@ -383,7 +390,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                WHERE j.effect_slot <> 'pay.customer_advance'
     -- money a customer left (183): whose, where and when
     UNION ALL SELECT i.id, 'CUSTOMER_ADVANCE', y.name, jsonb_build_object('site_label', s.name, 'taken_at', n.actual_at)
-                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency, 'owes', trim_scale(api._customer_owes(p_tenant, l.site_id, t.party_id, t.currency))::text) ELSE '{}'::jsonb END
                 FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id AND j.effect_slot = 'pay.customer_advance'
                 JOIN pay.tender n ON n.tenant_id = p_tenant AND n.occurrence_id = j.occurrence_id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = l.site_id

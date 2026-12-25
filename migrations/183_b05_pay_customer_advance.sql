@@ -284,6 +284,16 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      WHERE t.tenant_id = p_tenant AND t.id = p_tender AND t.direction = 'INFLOW'
 $$;
 
+-- who had a hand in a sale: who sold, whose drawer it was, who took money for it, and who put the customer's advance on its bill (K-186 (2)). None of them approves that it comes back
+CREATE OR REPLACE FUNCTION com.sale_hands(p_tenant uuid, p_order uuid) RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    SELECT array_remove(ARRAY[o.sold_by, c.custodian_id], NULL)
+           || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = a.tender_id WHERE a.tenant_id = p_tenant AND a.open_item_id = o.open_item_id AND t.actor_id IS NOT NULL)
+           || ARRAY(SELECT x.actor_id FROM fin.open_item_allocation a JOIN ops.occurrence x ON x.tenant_id = p_tenant AND x.id = a.occurrence_id
+                     WHERE a.tenant_id = p_tenant AND a.open_item_id = o.open_item_id AND a.original_allocation_id IS NULL AND x.actor_id IS NOT NULL)
+      FROM com.customer_order o LEFT JOIN pay.cash_shift c ON c.tenant_id = p_tenant AND c.id = o.cash_shift_id WHERE o.tenant_id = p_tenant AND o.id = p_order
+$$;
+
 -- Refusals after authority, in this order: under the key the stored result or 23505; 23503 customer_advance_unknown; 23514 customer_advance_of_another_customer; 55000
 --   CUSTOMER_ADVANCE_OTHER_SITE_HELD; 23514 customer_advance_currency_mismatch; 55000 CUSTOMER_ADVANCE_POLICY_HELD; 23514 customer_advance_nothing_owed; 23505
 --   customer_advance_used_up; 23514 customer_advance_amount_mismatch (DETAIL the amount); then the journal engine's own.

@@ -18,7 +18,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api._ui_names(uuid,uuid[],boolean)', '4aa62a88c44627300def2af4dad9d63b57723f30a9fcf80ed593b5739dd45294'),
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', 'e5d275393bde60200f40f72c186f6e1cf2428eb35b2989c9bdaabb569669cbff'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', '975eb1d3ba35ff3ac61d292f89b8ff02c0e53b7b7ad1f98b395c8262c609bf2e'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '208ab2b09aea87855db5ee31739e39479443685e8e785c497d225ba08de64f2b'),
+        ('api.ui_sale(text,uuid,uuid,uuid)', 'bfcd2b5b8ef5e8f4e0624b59f8c9534557b02e8cad4fb30ce265b843ebde6dfd'),
         ('api.ui_below_cost(text,uuid,uuid,uuid,uuid,timestamptz,integer,text)', '44b8080a3593354ef54a1ad9f759e8a2b3a5de239c7eeed52964a1400a9dba71')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '179 base differs from the reviewed body of 175 or 176: %', x.f USING ERRCODE='55000'; END IF;
@@ -329,8 +329,7 @@ BEGIN
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
     -- does not count (173), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
-        hands := ARRAY[o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
-              || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
+        hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k

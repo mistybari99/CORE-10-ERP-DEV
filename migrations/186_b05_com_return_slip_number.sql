@@ -18,8 +18,8 @@ DO $check$ DECLARE x record; BEGIN
         RAISE EXCEPTION '186 goes in the same train as 180: a return with a slip and no number stands already' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api._return_paper_stands(uuid,uuid,uuid,text,jsonb)', 'a582f7287358aa9068a3f9e78925abb216b26947d7113f1542662ee0dffd3c7d'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '26688953e6692b5fe196ee31c2bf9d42bf52deea3d67072f4400d921a5f3ba94'),
-        ('api._ui_names(uuid,uuid[],boolean)', 'f521fcb3e610231b654ef6f13356c2d7bfa69d977f5ca1169a5e5b601a2c4a9e')) v(f, h) LOOP
+        ('api.ui_sale(text,uuid,uuid,uuid)', 'f41b66ee30d0512eb75e18db7d5f36b6f20856d9cf507aaca2f0ecf960e2d59e'),
+        ('api._ui_names(uuid,uuid[],boolean)', '3a0b4700068a5e9b71f83def45882bafa3c3aa29a343c4ba461435a9e320602f')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '186 base differs from the reviewed body of 181 or 185: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
@@ -118,8 +118,7 @@ BEGIN
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
     -- does not count (173), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
-        hands := ARRAY[o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
-              || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
+        hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k
@@ -210,7 +209,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                WHERE j.effect_slot <> 'pay.customer_advance'
     -- money a customer left (183): whose, where and when
     UNION ALL SELECT i.id, 'CUSTOMER_ADVANCE', y.name, jsonb_build_object('site_label', s.name, 'taken_at', n.actual_at)
-                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency, 'owes', trim_scale(api._customer_owes(p_tenant, l.site_id, t.party_id, t.currency))::text) ELSE '{}'::jsonb END
                 FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id AND j.effect_slot = 'pay.customer_advance'
                 JOIN pay.tender n ON n.tenant_id = p_tenant AND n.occurrence_id = j.occurrence_id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = l.site_id
