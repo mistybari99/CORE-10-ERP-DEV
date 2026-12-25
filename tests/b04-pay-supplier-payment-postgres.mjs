@@ -149,7 +149,7 @@ await test('PSP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
-  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation'],'pay.tender':['guard_b04_producer','tender_fits_its_drawer']}),
+  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','guard_allocation_not_an_expense'],'pay.tender':['guard_b04_producer','tender_fits_its_drawer']}),
     'each has its producer guard, which fires before 087\'s own check');
   o.after=(await admin`SELECT pg_get_triggerdef(g.oid) d, g.tgenabled e FROM pg_trigger g WHERE g.tgname='check_w3_allocation_tender'`)[0];
   ok(o.after?.e==='O'&&/ AFTER INSERT ON fin\.open_item_allocation REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT /.test(o.after.d),'allocations are checked against their tender once per statement');

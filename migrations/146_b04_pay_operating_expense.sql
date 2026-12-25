@@ -184,7 +184,6 @@ END $$;
 ALTER TABLE pay.tender DROP CONSTRAINT tender_facts_of_one_source,
     ADD COLUMN expense_account_id uuid,
     ADD CONSTRAINT tender_expense_account_id_fkey FOREIGN KEY (tenant_id, expense_account_id) REFERENCES fin.account(tenant_id, id) ON DELETE RESTRICT,
-    ADD COLUMN expense_tender_id uuid GENERATED ALWAYS AS (CASE WHEN expense_account_id IS NOT NULL THEN id END) STORED,   -- the tender itself, when it is an expense's
     ADD CONSTRAINT tender_expense_out_only CHECK (expense_account_id IS NULL OR (direction = 'OUTFLOW' AND amount > 0)),
     ADD CONSTRAINT tender_facts_of_one_source CHECK (CASE
         WHEN bank_account_id IS NOT NULL THEN kind = 'MANUAL_BANK' AND basis_digest IS NOT NULL AND num_nonnulls(party_id, expense_account_id) >= 1
@@ -228,6 +227,7 @@ CREATE TABLE fin.expense_voucher (
     CONSTRAINT expense_voucher_request_once UNIQUE (tenant_id, request_digest),
     CONSTRAINT expense_voucher_journal_once UNIQUE (tenant_id, journal_id),
     CONSTRAINT expense_voucher_tender_once UNIQUE (tenant_id, tender_id),
+    CONSTRAINT expense_voucher_tender_account UNIQUE (tenant_id, tender_id, expense_account_id),
     CONSTRAINT expense_voucher_open_item_once UNIQUE (tenant_id, open_item_id),
     CONSTRAINT expense_voucher_occurrence_id_fkey FOREIGN KEY (tenant_id, occurrence_id) REFERENCES ops.occurrence(tenant_id, id) ON DELETE RESTRICT,
     CONSTRAINT expense_voucher_business_id_fkey FOREIGN KEY (tenant_id, business_id) REFERENCES org.business(tenant_id, id) ON DELETE RESTRICT,
@@ -240,8 +240,8 @@ CREATE TABLE fin.expense_voucher (
     CONSTRAINT expense_voucher_tender_id_fkey FOREIGN KEY (tenant_id, tender_id) REFERENCES pay.tender(tenant_id, id) ON DELETE RESTRICT,
     CONSTRAINT expense_voucher_open_item_id_fkey FOREIGN KEY (tenant_id, open_item_id) REFERENCES fin.open_item(tenant_id, id) ON DELETE RESTRICT
 );
-ALTER TABLE pay.tender ADD CONSTRAINT tender_expense_has_voucher FOREIGN KEY (tenant_id, expense_tender_id) REFERENCES fin.expense_voucher(tenant_id, tender_id) DEFERRABLE INITIALLY DEFERRED;
-CREATE INDEX tender_expense_tender_id_idx ON pay.tender(tenant_id, expense_tender_id) WHERE expense_tender_id IS NOT NULL;
+-- the tender of an expense has its voucher, over the same account, when the transaction ends; a tender without an expense account is not asked (MATCH SIMPLE)
+ALTER TABLE pay.tender ADD CONSTRAINT tender_expense_has_voucher FOREIGN KEY (tenant_id, id, expense_account_id) REFERENCES fin.expense_voucher(tenant_id, tender_id, expense_account_id) DEFERRABLE INITIALLY DEFERRED;
 CREATE INDEX expense_voucher_business_id_idx ON fin.expense_voucher(tenant_id, business_id);
 CREATE INDEX expense_voucher_site_id_idx ON fin.expense_voucher(tenant_id, site_id);
 CREATE INDEX expense_voucher_expense_account_id_idx ON fin.expense_voucher(tenant_id, expense_account_id);
