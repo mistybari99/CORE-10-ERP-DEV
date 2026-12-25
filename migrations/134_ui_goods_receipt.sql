@@ -1,4 +1,4 @@
--- 134 (PROVISIONAL number, set on #113; lane L4). The reads behind the four commands of C10-ENGINE's E4 (129 to 133): SetAccountRole,
+-- 134 (PROVISIONAL number, set on #113; lane L4). The reads behind the four commands of C10-ENGINE's E4 (123, 124, 131 to 133): SetAccountRole,
 -- AuthorizePurchase, RecordReceiptEvidence, ReverseStockMovement. Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_account_roles: which account a legal entity, or one business of it, uses for each role, now and next; its revision; the accounts
 --     to choose from. Who reads: the Owner (114, H-21.12), else SetAccountRole at the entity's own scope, where the command asks for it.
@@ -7,17 +7,17 @@
 --     the receipts, notes and places of that site.
 --   * api.ui_stock_documents: 'receipts' (B18, S07: one row per received line) and 'stock_movements' (B30: every movement, whether it can be
 --     reversed, and the newest request to reverse it). Same request, paging and snapshot rule as the stock report (121). No amount in either.
---   * api.ui_b04_effect_basis (123): its body unchanged, plus AuthorizePurchase and RecordReceiptEvidence (only for goods above the order).
+--   * api.ui_b04_effect_basis (126): its body unchanged, plus AuthorizePurchase and RecordReceiptEvidence (only for goods above the order).
 -- A reviewer of a money action (056) sees the amount and the digest. The goods of an order that is only asked for are stored nowhere before
 -- the order is given, so no read can show them; that needs C10-ENGINE and is not decided here.
--- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (123), checked by hash.
+-- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (126), checked by hash.
 DO $check$ BEGIN
     IF to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._purchase_order_plan(uuid,jsonb)') IS NULL
        OR to_regprocedure('api._reversible_stock_sources()') IS NULL OR to_regclass('fin.account_role_assignment') IS NULL THEN
-        RAISE EXCEPTION '134 requires the stock reversal, account roles, purchase order and goods receipt (129 to 133)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '134 requires the stock reversal, account roles, purchase order and goods receipt (123, 124, 131 to 133)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
        <> '12d6b95816fea0fa75eb8871a05bf99d59dd8508030346601dc16e181198a0fe' THEN
-        RAISE EXCEPTION '134 base differs from the reviewed 123 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '134 base differs from the reviewed 126 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
@@ -115,7 +115,7 @@ BEGIN
           FROM fin.account_role_assignment x LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=x.account_id
          WHERE x.tenant_id=p_tenant AND x.entity_id=p_entity
     ), asked AS (
-        -- a change of what is already there needs another person (130): the newest request of each place and role, with the text that was approved
+        -- a change of what is already there needs another person (124): the newest request of each place and role, with the text that was approved
         SELECT DISTINCT ON (q->>'business_id', q->>'role_key') q, r.id, r.state, r.requested_by, r.created_at,
                (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id
           FROM pol.action_request r CROSS JOIN LATERAL (SELECT r.payload->'requested_payload') p(q)
@@ -248,7 +248,7 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     SELECT s.* INTO place FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind IN ('TENANT','ENTITY','BUSINESS','SITE');
     IF NOT FOUND OR p_report IS NULL OR p_report NOT IN ('receipts','stock_movements') THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    -- A movement is reversed by authority at the tenant root (129), so only there does that authority read the list.
+    -- A movement is reversed by authority at the tenant root (123), so only there does that authority read the list.
     IF NOT is_owner AND p_report='stock_movements' AND place.scope_kind<>'TENANT' THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     IF sas.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: stock documents are read only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
