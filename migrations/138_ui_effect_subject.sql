@@ -19,9 +19,11 @@ END $check$;
 CREATE FUNCTION api._ui_may_vote(p_subject text, p_tenant uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
-    PERFORM api._prove_scoped(p_subject, p_tenant, mdm._tenant_root(p_tenant), 'ReviewAction');
+    -- outside the block below: a subject that is not bound is refused, never answered with false (_ui_open_requests asks here first)
+    PERFORM api._require_bound_subject(p_subject);
+    BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, mdm._tenant_root(p_tenant), 'ReviewAction');
+    EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
     RETURN true;
-EXCEPTION WHEN insufficient_privilege THEN RETURN false;
 END $$;
 
 CREATE FUNCTION api._ui_open_requests(p_subject text, p_tenant uuid, p_action text)
