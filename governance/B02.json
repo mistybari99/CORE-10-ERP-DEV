@@ -3977,7 +3977,8 @@
         "136": "B04-E4-RECEIPT",
         "137": "B04-K138-DIRECT-PURCHASE",
         "138": "B04-E5-STOCK-SHEET",
-        "139": "B04-E5-ISSUE-WASTE"
+        "139": "B04-E5-ISSUE-WASTE",
+        "140": "B04-E6-COUNT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4508,6 +4509,10 @@
           "api._reversible_stock_sources",
           "api.issue_stock",
           "api.record_disposition"
+        ],
+        "B04-E6-COUNT": [
+          "api.approve_count_adjustment",
+          "api.record_count"
         ]
       },
       "lane_number_map": {

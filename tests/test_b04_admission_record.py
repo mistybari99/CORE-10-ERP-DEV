@@ -683,7 +683,7 @@ class B04SlicesReceiptGate(unittest.TestCase):
 
     def test_b04_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
     def test_b04_gate_registered(self): self.assertIn('b04_slices_postgres', self.gates.SPEC)
-    def test_b04_suites_are_s1_to_s12_and_s7md(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)) + ('s7md', 'ej', 'es', 'ec', 'ep', 'eo', 'em', 'er', 'ar', 'eh', 'vm', 'ef', 'eq', 'eg', 'ed', 'ei'))  # Q07: S4-S12; G-FIN-02: S7MD; E1 (113): EJ; E2 (116 provisional): ES; 131: EH; 132: VM; 133: EF; 134: EQ; 136: EG; 137: ED; 139: EI
+    def test_b04_suites_are_s1_to_s12_and_s7md(self): self.assertEqual(self.gates.B04_SUITES, tuple('s%d' % n for n in range(1, 13)) + ('s7md', 'ej', 'es', 'ec', 'ep', 'eo', 'em', 'er', 'ar', 'eh', 'vm', 'ef', 'eq', 'eg', 'ed', 'ei', 'ek'))  # Q07: S4-S12; G-FIN-02: S7MD; E1 (113): EJ; E2 (116 provisional): ES; 131: EH; 132: VM; 133: EF; 134: EQ; 136: EG; 137: ED; 139: EI; 140: EK
     # E1 (migration 113, card #169): the journal engine integrity suite is required, every case kept, its NOT_RUN case keeps a re-entry
     def test_b04_ej_missing(self): self.rejects(lambda r: self.s(r).pop('b04_ej_postgres'))
     def test_b04_ej_replay_case_failed(self): self.rejects(lambda r: self.s(r)['b04_ej_cases'].__setitem__('EJ-05', 'FAIL'))
