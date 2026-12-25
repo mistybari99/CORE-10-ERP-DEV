@@ -1798,7 +1798,8 @@ export function deskPage(ctx) {
           const got=state.shelf.filter(x=>seen[x.account_id]?.qty);
           if (!got.length) return say('ap.desk.qtyNone');
           // Nothing left is a count too.
-          if (got.length>1000 || !got.every(x=>entry(x).qty==='0' || validRequestQuantity(entry(x).qty))) return say('ap.desk.countRule');
+          if (got.length>1000) return say('ap.desk.countMany');
+          if (!got.every(x=>entry(x).qty==='0' || validRequestQuantity(entry(x).qty))) return say('ap.desk.countRule');
           if (!got.every(unitOf)) return say('ap.choose');
           const snapshot_at=momentOf('counted',draft.from);
           if (!snapshot_at) return say('ap.no.future');

@@ -78,6 +78,7 @@ SCRIPT=r"""async()=>{
       const root=scope===T;
       if (world.readFails && root) return no(world.readFails,'unavailable');
       if (root ? world.siteOnly : !site(scope)) return no(403,'forbidden');
+      if (input.location_id && world.crowd) return {location_id:input.location_id,site_id:S,next_after:null,rows:Array.from({length:1001},(_,i)=>({...shelf(root)[1],account_id:'dddddddd-1111-4111-8111-'+String(i).padStart(12,'0')}))};
       if (input.location_id) return {location_id:input.location_id,site_id:S,next_after:input.after_account_id?null:acc[SUGAR],rows:input.location_id===ROOM?[]:input.after_account_id?shelf(root).slice(2):shelf(root).slice(0,2)};
       const mine=x=>root||x.site_id===site(scope);
       return {rows:[],next_after:null,more_sheets:!!world.many,sheets:world.sheets.filter(mine),requests:root?requests('waste'):[],
@@ -427,8 +428,15 @@ with sync_playwright() as p:
     tap('ap.desk.saveSheet')
     warns('ap.desk.sheetRule')
     page.locator('#sheetNo').fill('WS-3')
+    # The answer to the second step is lost: the same press again names the same place, and no second sheet is opened.
+    before=len(sent('open_stock_sheet'))
+    page.evaluate("world.drop='register_stock_sheet'")
+    tap('ap.desk.saveSheet')
+    warns('ap.desk.unknown')
     tap('ap.desk.saveSheet')
     says('ap.desk.sheetSaved')
+    twice=sent('register_stock_sheet')[-2:]
+    assert len(sent('open_stock_sheet'))==before+1 and twice[0]==twice[1],twice
     expect(page.locator('.ap-cards')).to_contain_text('WS-৩')
     assert sent('register_stock_sheet')[-1]['input']['sheet_no']=='WS-3'
     look('waste-site')
@@ -441,6 +449,17 @@ with sync_playwright() as p:
     page.locator('#place').select_option(ids['SHELF'])
     says('ap.desk.newestOnly')
     page.evaluate('world.many=false')
+    # More goods than one count holds: the page says that, and nothing about how a quantity is written.
+    page.evaluate('world.crowd=true')
+    go(here+'/stock/S11','b04_record_count')
+    page.locator('#place').select_option(ids['SHELF'])
+    page.locator('#sheetNo').fill('CT-9')
+    for _ in range(20): page.locator('.ap-desk button',has_text=w('ap.moreRows').split('{')[0].strip()).first.click()
+    expect(page.locator('.ap-desk [id$="-qty"]')).to_have_count(1001)
+    page.evaluate('''()=>document.querySelectorAll('.ap-desk [id$="-qty"]').forEach(x=>{ x.value='1'; x.dispatchEvent(new Event('input',{bubbles:true})); })''')
+    tap('ap.desk.reviewReceipt')
+    warns('ap.desk.countMany')
+    page.evaluate('world.crowd=false')
     # The list of the company cannot be read just now: that is said. The shorter list of one site is not put in its place.
     page.evaluate('Object.assign(world,{siteOnly:false,readFails:500})')
     go(here+'/stock/S10','b04_record_disposition')
