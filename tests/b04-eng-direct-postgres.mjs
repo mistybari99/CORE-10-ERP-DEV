@@ -307,6 +307,8 @@ await test('ED-10',async(o,ok)=>{
   const ctx=()=>as('shop',async tx=>{await tx`SELECT set_config('c10.aud_tenant','sentinel',true)`;const z=one(await tx`SELECT * FROM api.record_direct_purchase(${S('shop')},${A.T}::uuid,${tx.json(qc)},${kc})`);return [z.replayed,(await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c].join();});
   const qc=await ready([D(I.oil,1,34)]),kc=key('ctx');o.context=[await ctx(),await ctx()];o.context_plan=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant','sentinel',true)`;const z=await R([D(I.oil,1,34)]);await tx`SELECT api._direct_purchase_plan(${A.T}::uuid,api._direct_purchase_request(${tx.json(z)}::jsonb),clock_timestamp())`;return (await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c;});
   ok(o.context.join(' ')==='false,sentinel true,sentinel'&&o.context_plan==='sentinel','the caller\'s tenant context is given back: by the command, its replay and the plan');
+  // the replay too: it answers before anything is written, so no later check would refuse an old snapshot
+  o.snapshot=(await nw(()=>buy('shop',A,qc,kc,{begin:f=>w.begin('ISOLATION LEVEL REPEATABLE READ',f)}))).out;ok(o.snapshot.startsWith('C1E03:'),'an older snapshot is refused, also for a replay');
 });
 
 // ======================================================================== order numbers
