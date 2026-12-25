@@ -1484,7 +1484,7 @@
         ]
       },
       "fin.account_role_assignment": {
-        "migration": "migrations/130_b04_eng_account_roles.sql",
+        "migration": "migrations/124_b04_eng_account_roles.sql",
         "line": 50,
         "purpose": "Append-only revisions of which account of a legal entity's chart plays each posting role (inventory, goods received not invoiced, cost of goods, waste, count difference, opening equity, supplier payable and advance, cash over and short), per entity with an own row for a business, read through api._account_role_at by the engine commands",
         "master_basis": [

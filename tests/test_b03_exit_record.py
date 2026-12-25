@@ -887,7 +887,7 @@ M112 = 'migrations/112_b03_c168_publish_master_attribute.sql'
 # Center K-133 (Owner approval E-125; K-3 slice B03-K133-ITEM-PROFILE): the per-business item profile revisions of 115
 M115 = 'migrations/115_b03_business_item_profile.sql'
 # Center K-149 (1) (K-3 slice B04-K149-ACCOUNT-ROLES): which account of an entity's chart plays each posting role
-M130 = 'migrations/130_b04_eng_account_roles.sql'
+M124 = 'migrations/124_b04_eng_account_roles.sql'
 # Center K-154 (5) (K-3 slice B04-W2-RESOLVE): the one answer of another person to a supplier bill stored HELD
 M139 = 'migrations/139_b04_pur_resolve_invoice_match.sql'
 # Center K-152 (K-3 slice B04-E5-ISSUE-WASTE): a recorded waste
@@ -902,7 +902,7 @@ SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_
                       M107: ('B04', ('foundation.demo_environment_binding',)),
                       M112: ('B03', ('iam.grantable_action_history',)),
                       M115: ('B03', ('mdm.business_item_profile',)),
-                      M130: ('B04', ('fin.account_role_assignment',)),
+                      M124: ('B04', ('fin.account_role_assignment',)),
                       M139: ('B04', ('pur.invoice_match_resolution',)),
                       M146: ('B04', ('inv.disposition',)),
                       M150: ('B04', ('pay.cash_shift_event',)),

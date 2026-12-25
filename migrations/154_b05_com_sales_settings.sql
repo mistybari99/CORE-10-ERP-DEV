@@ -5,7 +5,7 @@
 -- What it is: what a business says once, before it sells anything over the counter.
 --   * T com.sales_setting: append-only revisions per (tenant, business); T com.sales_setting_site: from which location a site sells, per revision.
 --   * SetSalesSettings (api.set_sales_settings; not in the Master's command index, control assigns the C number): one revision. Authority at the
---     BUSINESS scope. K-1 NONMONETARY SUPPORTED at birth and K-5 MANDATORY, as SetAccountRole (130): it posts nothing, every change is audited.
+--     BUSINESS scope. K-1 NONMONETARY SUPPORTED at birth and K-5 MANDATORY, as SetAccountRole (124): it posts nothing, every change is audited.
 --   * api._sales_setting_at_work(tenant, business): private, for the sale and the price list. The newest revision; 55000 SALES_SETTINGS_MISSING.
 --     It takes the business's settings lock in SHARE mode, so a change and a sale never cross: call it BEFORE any item, pool or slot lock.
 --   * api.sales_settings(subject, tenant, business): the read of the settings screen; revision 0 with the defaults when nothing is set yet.

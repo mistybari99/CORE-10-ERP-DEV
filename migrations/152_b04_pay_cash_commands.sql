@@ -1,7 +1,7 @@
 -- 152 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W4 #180, lane L2, C10-PURCHASE): the public commands of a cashier's
 -- drawer: C-201 ManageCashShift r1 and C-052 RecordCashHandover r1. H-21.32, H-21.33 (4).
 -- Sources: Center K-146 (all points), K-155 (all points), K-149 (1) (account roles), K-130 (promotion); BP_Command_Fields C-201 (rows 5309-5335), C-052
--- (rows 1390-1417); 150 (the private engine: everything that is written is written there), 130 (roles), 145 (the evidence pair as the pattern).
+-- (rows 1390-1417); 150 (the private engine: everything that is written is written there), 124 (roles), 145 (the evidence pair as the pattern).
 --
 -- What 152 opens, and only that:
 --   * ManageCashShift: OPEN, CLOSE, HOLD, RELEASE (150) and POST_DIFFERENCE, all at the SITE scope. RecordCashHandover at the same scope. K-1 promotion of the two
@@ -25,7 +25,7 @@
 -- Limits: the first drawer of a site fixes the site's cash account (150); after the role gets another account, that site's drawers no longer open
 --   (cash_shift_site_ledger_mismatch) until a rule for moving the money exists. A difference with more than six decimals cannot be approved (056), so it cannot be posted.
 -- Still HELD: RecordCashTender (C-260), ResolveDiversion (C-056); everything 150 holds; a real count sheet.
--- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (145) and api.set_account_role (130), each checked by hash first. A later migration that
+-- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (145) and api.set_account_role (124), each checked by hash first. A later migration that
 --   replaces them too starts from the bodies below.
 -- Renumbering: the file name and the '152' in the registry rows. Tests: tests/b04-pay-cash-command-postgres.mjs (receipt key b04_pcc_postgres).
 
