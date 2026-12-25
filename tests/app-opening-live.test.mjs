@@ -66,7 +66,7 @@ def exercise(info,browser,count):
             layout(p,lang,'opening' if op=='stage_opening' else None)
             p.locator('.ap-sheet button[type=submit]').click()
             expect(p.locator('.ap-form [role=status]')).to_be_visible()
-        # ApproveOpening is open (C-22, 122): no held control. The form says that sending from it is still to come, and sends nothing.
+        # ApproveOpening is open (C-22, 126): no held control. The form says that sending from it is still to come, and sends nothing.
         p.goto(base+'approve_opening')
         expect(p.locator('.ap-form')).to_be_visible()
         expect(p.locator('.ap-held-control')).to_have_count(0)

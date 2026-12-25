@@ -1562,6 +1562,13 @@
    "BN": "অনুরোধটি বোঝা যায়নি। কিছুই বদলানো হয়নি।",
    "ENG_BNG": "Request বোঝা যায়নি। কিছুই বদলানো হয়নি।"
   },
+  "ws.err.request_too_large": {
+   "type": "error",
+   "terms": [],
+   "EN": "This is too large to send at once. Send a smaller part. Nothing was changed.",
+   "BN": "একবারে পাঠানোর জন্য এটা অনেক বড়। ছোট ভাগ করে পাঠান। কিছুই বদলানো হয়নি।",
+   "ENG_BNG": "একবারে পাঠানোর জন্য এটা অনেক বড়। ছোট ভাগ করে পাঠান। কিছুই বদলানো হয়নি।"
+  },
   "ws.screen.overview": {
    "type": "label",
    "terms": [

@@ -602,7 +602,8 @@
     "reason": "'synthetic'",
     "evidence_id": "gen_random_uuid()",
     "review_id": "gen_random_uuid()"
-   }
+   },
+   "produced_by": "api.reverse_stock_movement (E8, migration 123)"
   },
   "inv.reservation": {
    "columns": [
@@ -865,11 +866,6 @@
    "kind": "NONMONETARY",
    "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ReleaseReservation moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
   },
-  "ReverseStockMovement": {
-   "fn": "reverse_stock_movement",
-   "kind": "NONMONETARY",
-   "message": "55000:HELD: STOCK_SOURCE_NOT_ADMITTED: ReverseStockMovement moves, reserves, issues or reverses stock and no stock can exist: no stock movement producer is admitted (opening import C22 is HELD; RecordReceiptEvidence is HELD in B04-S7) and the INV_MOVEMENT / INV_RESERVATION effect kinds are not opened on 058; re-entry the first admitted stock movement producer with its INV effect kind K-3 handover on 058, and the Q-2(i) native journal route for any FIN effect (MC04 combined ruling 2026-12-11)"
-  },
   "RecordDisposition": {
    "fn": "record_disposition",
    "kind": "MONETARY",
@@ -877,7 +873,17 @@
   }
  },
  "no_route": {},
- "built": {},
+ "built": {
+  "ReverseStockMovement": {
+   "fn": "reverse_stock_movement",
+   "kind": "NONMONETARY",
+   "work_class": "MANDATORY",
+   "migration": "123",
+   "produces": [
+    "inv.movement_reversal"
+   ]
+  }
+ },
  "schemas_created": [
   "inv"
  ],
