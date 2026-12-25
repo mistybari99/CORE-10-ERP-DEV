@@ -116,7 +116,7 @@ SCRIPT=r'''async()=>{
       rows:[{row_key:'1',business_label:'Bakery',site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'25',value:'1250.50'}]})}),
     account_roles:()=>({as_of:at,entity_id:E,accounts:[{account_id:ACC,account_code:'1300',account_kind:'ASSET'},{account_id:PLACE,account_code:'1310',account_kind:'ASSET'}],requests:world.change?[world.change]:[],businesses:[{business_id:B,business_label:'Bakery'}],
       rows:world.role?[{business_id:null,role_key:'INVENTORY',revision:3,account_id:null,account_code:null,effective_from:null,next:{account_id:ACC,account_code:'1300',effective_from:'2026-12-25T10:00:00Z'}}]:[]}),
-    purchase_orders:(input,scope)=>input.po_id?{...order(),rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'T20 flour',uom_id:KG,unit:'kg',base_uom_id:KG,base_unit:'kg',ordered:'10',received:'0',remaining:'10',...(scope===T?{unit_price:'50.25'}:{})}],
+    purchase_orders:(input,scope)=>world.ordersFail?no(world.ordersFail,'forbidden'):input.po_id?{...order(),rows:[{po_line_id:LINE,line_no:1,item_id:ITEM,item_label:'T20 flour',uom_id:KG,unit:'kg',base_uom_id:KG,base_unit:'kg',ordered:'10',received:'0',remaining:'10',...(scope===T?{unit_price:'50.25'}:{})}],
       requests:world.above?[world.above]:[],notes:[],places:scope===SS?[{location_id:PLACE,location_code:'SHELF-1',location_kind:'STORE'}]:[],...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}
       :{requests:world.asked&&!world.given?[{...world.asked,state:world.approved?'APPROVED':'SUBMITTED'}]:[],rows:world.given?[{...order(),...(scope===T?{currency:'BDT',total:'502.5',approved_limit:'502.5'}:{})}]:[],next_after:null},
     receipts:input=>list(input,[{business_id:B,site_id:S,site_label:'North WH-1',location_code:'SHELF-1',item_label:'T20 flour',unit:'kg',quantity:'12',document_label:'PO-000001 / 1',note_no:'DN-7',received_on:'2026-12-25',received_at:'2026-12-24T23:30:00Z',supplier_label:'Synthetic mill'}]
@@ -149,7 +149,7 @@ SCRIPT=r'''async()=>{
 }'''
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    page=browser.new_page(viewport=dict(width=390,height=844))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')    # a colour is measured when it has settled
     page.set_default_timeout(10000)
     # Text that cannot be told from what is behind it: less than 4.5 to 1, read as the browser paints it.
     FAINT=r'''()=>{
@@ -193,7 +193,6 @@ with sync_playwright() as p:
                 if width==390:
                     for theme in ('light','dark','system'):
                         page.evaluate("t=>document.documentElement.dataset.theme=t",theme)
-                        page.wait_for_timeout(250)          # colours change over a moment
                         faint=page.evaluate(FAINT)
                         assert not faint,(name,lang,theme,faint)
                 if os.getenv('APP_SHOTS') and width in (390,1280): page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{name}-{lang}-{width}.png'),full_page=True)
@@ -231,11 +230,26 @@ with sync_playwright() as p:
     expect(app).to_contain_text(w('ap.desk.askedOrders'))
     expect(page.locator('.ap-desk-asked')).to_contain_text(w('ap.desk.askerFinishes'))
     expect(page.locator('.ap-desk-asked button')).to_have_count(0)
-    page.evaluate('world.asked.mine=true')
+    # An approval that has ended is not offered. The server may still call it approved.
+    page.evaluate("Object.assign(world.asked,{mine:true,until:world.asked.valid_until,valid_until:'2026-01-01T00:00:00Z'})")
+    reopen()
+    expect(page.locator('#supplier')).to_be_visible()
+    expect(page.locator('.ap-desk-asked')).to_have_count(0)
+    page.evaluate('world.asked.valid_until=world.asked.until')
+    # The list of orders fails: an approval could be behind it, so the page says so. Who may not read it still gets the form.
+    page.evaluate("world.ordersFail=500")
+    reopen()
+    expect(page.locator('.ap-desk [role=alert]')).not_to_be_empty()
+    expect(page.locator('#supplier')).to_have_count(0)
+    page.evaluate("world.ordersFail=403")
+    reopen()
+    expect(page.locator('#supplier')).to_be_visible()
+    page.evaluate("world.ordersFail=null")
     reopen()
     expect(page.locator('.ap-desk-asked')).to_contain_text('৳৫০২.৫')
     look('order-asked')
     page.locator('.ap-desk-asked button').click()
+    expect(page.locator('.ap-desk a[href$="/approvals/O07"]')).to_be_visible()      # where a wrong request is taken back
     # Changing it starts from what was asked, not from an empty form.
     tap('ap.buy.change')
     expect(page.locator('#line-0-qty')).to_have_value('১০')
@@ -292,6 +306,13 @@ with sync_playwright() as p:
     page.evaluate('world.siteOnly=false')
     tap('ap.desk.ask')
     expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    # Goods asked for another order are not shown with this one.
+    page.evaluate("world.above.receipt.po_id=ids.ITEM")
+    reopen()
+    page.locator('.ap-order').click()
+    expect(page.locator('#got-0-qty')).to_be_visible()
+    expect(page.locator('.ap-desk-asked')).to_have_count(0)
+    page.evaluate("world.above.receipt.po_id=ids.PO")
     # Opened again after the approval: the same goods, the same second of arrival.
     reopen()
     page.locator('.ap-order').click()
@@ -378,7 +399,26 @@ with sync_playwright() as p:
     tap('ap.again')
     expect(app).to_contain_text(w('ap.desk.askerFinishes'))
     expect(page.get_by_role('button',name=w('ap.desk.changeNow'))).to_have_count(0)
+    # The request of the company is not that of one business, and an account of its own beside the company's needs others too.
     page.evaluate("world.change.mine=true")
+    page.locator('#forBusiness').select_option(ids['B'])
+    expect(page.get_by_role('button',name=w('ap.desk.changeNow'))).to_have_count(0)
+    page.locator('#account').select_option(ids['PLACE'])
+    page.locator('#reason').fill('An account of its own')
+    before=len(sent('set_account_role'))
+    company=page.evaluate('world.change')
+    tap('ap.desk.ask')
+    expect(app).to_contain_text(w('ap.desk.waitingWhy'))
+    assert len(sent('set_account_role'))==before and sent('request_account_role_change')[-1]['input']['business_id']==ids['B']
+    page.locator('#forBusiness').select_option('')
+    expect(page.get_by_role('button',name=w('ap.desk.ask'))).to_be_visible()
+    # The approval ends before the change starts: it cannot be used any more, and the page asks again.
+    page.evaluate("c=>{ world.change={...c,valid_until:'2026-01-01T00:00:00Z'}; }",company)
+    tap('ap.again')
+    expect(app).to_contain_text(w('ap.desk.closed'))
+    expect(page.get_by_role('button',name=w('ap.desk.changeNow'))).to_have_count(0)
+    expect(page.get_by_role('button',name=w('ap.desk.ask'))).to_be_visible()
+    page.evaluate("world.change.valid_until=null")
     tap('ap.again')
     look('role-approved')
     tap('ap.desk.changeNow')

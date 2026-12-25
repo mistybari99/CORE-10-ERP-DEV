@@ -21,7 +21,10 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   create_impact_preview:'CreateImpactPreview',enable_tracking_synthetic:'EnableTracking',refresh_projection:'RefreshProjection',
   request_opening_approval:'ApproveOpening',set_account_role:'SetAccountRole',request_purchase_approval:'AuthorizePurchase',
   open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence',
-  request_stock_reversal:'ReverseStockMovement',request_account_role_change:'SetAccountRole',publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute',
+  request_stock_reversal:'ReverseStockMovement',request_account_role_change:'SetAccountRole',b04_resolve_invoice_match:'ResolveInvoiceMatch',
+  request_bank_account:'RegisterBankAccount',register_bank_account:'RegisterBankAccount',open_bank_advice:'OpenEvidenceIntent',register_bank_advice:'RegisterBankPaymentEvidence',
+  request_supplier_payment_approval:'RecordManualBankTender',request_advance_use_approval:'AllocateOpenItem',
+  publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute',
   commit_order:'CommitOrder',prepare_price_list:'PreparePriceList',approve_price:'ApprovePrice',set_sales_settings:'SetSalesSettings',open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
