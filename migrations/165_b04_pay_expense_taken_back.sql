@@ -82,6 +82,7 @@ ALTER TABLE pay.tender DROP CONSTRAINT tender_facts_of_one_source, DROP CONSTRAI
     ADD CONSTRAINT tender_cash_out_only CHECK (cash_shift_id IS NULL OR ((direction = 'OUTFLOW' OR expense_reversal_id IS NOT NULL) AND amount > 0)),
     ADD CONSTRAINT tender_has_its_expense_reversal FOREIGN KEY (tenant_id, id, expense_reversal_id) REFERENCES fin.expense_reversal(tenant_id, tender_id, id) ON DELETE RESTRICT DEFERRABLE INITIALLY DEFERRED;
 CREATE UNIQUE INDEX tender_expense_reversal_once ON pay.tender(tenant_id, expense_reversal_id);
+CREATE INDEX tender_has_its_expense_reversal_idx ON pay.tender(tenant_id, id, expense_reversal_id);
 
 -- the reversal against what it says was written, whoever writes it. Of the approver it knows only that they did not ask and did not record the expense; the command knows the rest.
 CREATE FUNCTION fin.check_expense_reversal() RETURNS trigger
@@ -134,13 +135,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                'side', CASE WHEN x.credit_base > 0 AND a.account_kind = 'LIABILITY' THEN 'PAYABLE'
                             WHEN x.debit_base > 0 AND a.account_kind = 'ASSET' THEN 'RECEIVABLE' END,
                'original', trim_scale(i.original_amount)::text, 'allocated', trim_scale(al.fwd)::text, 'reversed', trim_scale(al.rev)::text,
-               'outstanding', CASE WHEN back.id IS NOT NULL THEN '0' ELSE trim_scale(i.original_amount - al.fwd + al.rev)::text END,
-               'state', CASE WHEN back.id IS NOT NULL THEN 'TAKEN_BACK' WHEN al.fwd - al.rev = 0 THEN 'OPEN' WHEN al.fwd - al.rev = i.original_amount THEN 'CLEARED' ELSE 'PARTIAL' END)
+               'outstanding', CASE WHEN back.taken THEN '0' ELSE trim_scale(i.original_amount - al.fwd + al.rev)::text END,
+               'state', CASE WHEN back.taken THEN 'TAKEN_BACK' WHEN al.fwd - al.rev = 0 THEN 'OPEN' WHEN al.fwd - al.rev = i.original_amount THEN 'CLEARED' ELSE 'PARTIAL' END)
       FROM fin.open_item i
       JOIN fin.journal_line x ON x.tenant_id = i.tenant_id AND x.id = i.journal_line_id
       JOIN fin.journal j ON j.tenant_id = x.tenant_id AND j.id = x.journal_id
       JOIN fin.account a ON a.tenant_id = x.tenant_id AND a.id = x.account_id
-      LEFT JOIN fin.journal back ON back.tenant_id = j.tenant_id AND back.original_journal_id = j.id   -- 165: what was taken back is owed no more
+      -- 165: what was taken back is owed no more. Asked once for the one bill, by the index of 113: as a join it can meet every journal with every journal, and row security asks for the marker each time
+      CROSS JOIN LATERAL (SELECT count(*) > 0 AS taken FROM fin.journal g WHERE g.tenant_id = j.tenant_id AND g.original_journal_id = j.id) back
       CROSS JOIN LATERAL (SELECT coalesce(sum(o.amount) FILTER (WHERE o.original_allocation_id IS NULL), 0) AS fwd,
                                  coalesce(sum(o.amount) FILTER (WHERE o.original_allocation_id IS NOT NULL), 0) AS rev
                             FROM fin.open_item_allocation o WHERE o.tenant_id = i.tenant_id AND o.open_item_id = i.id) al
@@ -216,7 +218,7 @@ BEGIN
         SELECT i.id, i.party_id, i.entity_id, i.due_date, i.original_amount, i.currency, j.occurrence_id, j.posted_at,
                x.site_id, s.name AS site_name, x.credit_base>0 AS is_bill,
                -- 165: taken back since, as the books stood then: neither a bill nor owed
-               EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id AND g.created_at<=as_of_time) AS taken_back
+               EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id AND g.original_journal_id IS NOT NULL AND g.created_at<=as_of_time) AS taken_back
           FROM fin.open_item i
           JOIN fin.journal_line x ON x.tenant_id=i.tenant_id AND x.id=i.journal_line_id
           JOIN fin.account a ON a.tenant_id=x.tenant_id AND a.id=x.account_id
@@ -315,7 +317,7 @@ BEGIN
           JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=x.account_id
           JOIN fin.journal j ON j.tenant_id=p_tenant AND j.id=x.journal_id
          WHERE i.tenant_id=p_tenant AND i.entity_id=p_entity
-           AND NOT EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id)   -- 165: taken back, so not owed
+           AND NOT EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id AND g.original_journal_id IS NOT NULL)   -- 165: taken back, so not owed
            AND ((x.credit_base>0 AND a.account_kind='LIABILITY') OR (x.debit_base>0 AND a.account_kind='ASSET' AND j.effect_slot ~ '^pay[.]advance(:|$)'))
     ), used AS (
         SELECT o.open_item_id, sum(CASE WHEN o.original_allocation_id IS NULL THEN o.amount ELSE -o.amount END) AS net FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant GROUP BY o.open_item_id
