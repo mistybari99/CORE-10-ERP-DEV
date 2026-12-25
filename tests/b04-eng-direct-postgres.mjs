@@ -260,6 +260,8 @@ await test('ED-07',async(o,ok)=>{
 await test('ED-08',async(o,ok)=>{
   const ls=[D(I.salt,3,20)],SUP2=await party('setter',A);
   await refusedPlan(ok,o,'unknown','23503:direct_purchase_note_unknown',await R(ls,{evidence_id:uuid()}));
+  const [paper]=await admin`SELECT artifact_id id, kind FROM ops.artifact_provenance WHERE tenant_id=${A.T} AND kind<>'GOODS_RECEIPT_NOTE' LIMIT 1`;o.kind=paper?.kind;ok(Boolean(paper),'the company holds a document of another kind');
+  await refusedPlan(ok,o,'other_kind','23503:direct_purchase_note_unknown',await R(ls,{evidence_id:paper?.id??uuid()}));
   await refusedPlan(ok,o,'delivery_note','23514:direct_purchase_note_is_a_delivery_note',await R(ls,{evidence_id:await note(uuid())}));
   await refusedPlan(ok,o,'other_seller','23514:direct_purchase_note_names_another_supplier',await R(ls,{evidence_id:await slip(SUP2,'60')}));
   await refusedPlan(ok,o,'other_total','23514:direct_purchase_total_differs_from_note',await R(ls,{total:'61'}));
@@ -303,7 +305,8 @@ await test('ED-10',async(o,ok)=>{
   const qa=await ready([D(I.oil,1,32)],{no:{note_no:'TWIN'}}),qb=await ready([D(I.oil,1,33)],{no:{note_no:'TWIN'}});
   o.race_number=(await Promise.all([call('shop',qa,key('r')),call('shop',qb,key('r'))])).sort();ok(o.race_number.join()==='23505:direct_purchase_note_no_already_recorded,bought','two slips with one number of one seller at once: one purchase');
   const ctx=()=>as('shop',async tx=>{await tx`SELECT set_config('c10.aud_tenant','sentinel',true)`;const z=one(await tx`SELECT * FROM api.record_direct_purchase(${S('shop')},${A.T}::uuid,${tx.json(qc)},${kc})`);return [z.replayed,(await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c].join();});
-  const qc=await ready([D(I.oil,1,34)]),kc=key('ctx');o.context=[await ctx(),await ctx()];ok(o.context.join(' ')==='false,sentinel true,sentinel','the caller\'s tenant context is given back');
+  const qc=await ready([D(I.oil,1,34)]),kc=key('ctx');o.context=[await ctx(),await ctx()];o.context_plan=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant','sentinel',true)`;const z=await R([D(I.oil,1,34)]);await tx`SELECT api._direct_purchase_plan(${A.T}::uuid,api._direct_purchase_request(${tx.json(z)}::jsonb),clock_timestamp())`;return (await tx`SELECT current_setting('c10.aud_tenant',true) c`)[0].c;});
+  ok(o.context.join(' ')==='false,sentinel true,sentinel'&&o.context_plan==='sentinel','the caller\'s tenant context is given back: by the command, its replay and the plan');
 });
 
 // ======================================================================== order numbers
