@@ -1002,6 +1002,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     layout('stock-site')
     link(site+'/stock/S07').click()
     # A task that is built but not yet live may stand folded away.
+    link(site+'/stock/S07/f/b04_confirm_receipt').wait_for(state='attached')     # the page is there before the fold is looked for
     if page.locator('.ap-fold:not([open])').count(): page.locator('.ap-fold>summary').first.click()
     link(site+'/stock/S07/f/b04_confirm_receipt').click()
     expect(page.locator('.ap-sheet')).to_contain_text('Synthetic Main Branch')
