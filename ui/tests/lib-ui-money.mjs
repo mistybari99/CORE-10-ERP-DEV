@@ -120,7 +120,7 @@ export async function demoWorkspace(host,database,owner=uuid()) {
   const tmp=mkdtempSync(join(tmpdir(),'c10-flow-'));
   // One simple-query message in one implicit transaction, as deploy/supabase/apply-simple.mjs sends it. Returns the notices.
   const apply=async text=>{const notices=[],s=connect(OWNER_ROLE,notices);try{await s.unsafe(text).simple();return notices;}finally{await s.end();}};
-  // The batch may open a schema (168: com), as the hosted batches with 084, 088, 091, 092 and 095 did.
+  // The batch may open a schema (174: com), as the hosted batches with 084, 088, 091, 092 and 095 did.
   // Two test files, or two databases of one file, share the cluster's roles; the grants below are per database.
   await admin.unsafe(`CREATE ROLE ${OWNER_ROLE} LOGIN NOSUPERUSER CREATEROLE BYPASSRLS NOCREATEDB NOREPLICATION;
     GRANT c10_definer TO ${OWNER_ROLE} WITH ADMIN TRUE, INHERIT FALSE, SET FALSE;

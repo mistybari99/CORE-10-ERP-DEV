@@ -1,11 +1,11 @@
-// B04 engine, account roles (migrations 124, 167 and 182 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
+// B04 engine, account roles (migrations 124, 173 and 188 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
 // chart a legal entity, or one business of it, uses for each role an engine command posts to. Center H-20.3, H-21.2(a), H-21.5, D-03. Real
 // PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ar).
 //   AR-01  structure: the command (definer-owned, pinned search_path, EXECUTE for the application writer only), the private resolver, K-1
 //          SUPPORTED NONMONETARY, K-5 MANDATORY; the table: forced row security, append-only, INSERT for the definer only, both policies on the
 //          live marker, every foreign key led by an index; nothing replaced.
 //   AR-02  no live marker: malformed 23514; a granted, valid call is HELD; nothing written.
-//   AR-03  the worked example: the entity's default for all twelve roles (167 adds the three of a sale); every business resolves it; one row, receipt and audit row per call.
+//   AR-03  the worked example: the entity's default for all twelve roles (173 adds the three of a sale); every business resolves it; one row, receipt and audit row per call.
 //   AR-04  a business's own account goes first, only for that business and only for that role; cleared, it is the entity's default again; set
 //          again it counts again.
 //   AR-05  never a guess: a role without an account, before its start, for another entity or with an account that is no longer active: HELD by

@@ -903,11 +903,11 @@ M159 = 'migrations/159_b04_eng_issue_and_waste.sql'
 # Center K-162 (1): the options of a business (K-3 slice B04-ENG-BUSINESS-OPTION)
 M165 = 'migrations/165_b04_eng_business_option.sql'
 # Center K-163 (K-3 slice B05-SALES-SETTINGS): how a business sells
-M168 = 'migrations/168_b05_com_sales_settings.sql'
+M174 = 'migrations/174_b05_com_sales_settings.sql'
 # Center K-163 (K-3 slice B05-5-PRICE-LIST): a price list before it is approved
-M169 = 'migrations/169_b05_com_price_list.sql'
+M175 = 'migrations/175_b05_com_price_list.sql'
 # Center K-170 (K-3 slice B05-7-SALE-TAKEN-BACK): a whole counter sale taken back
-M173 = 'migrations/173_b05_com_sale_taken_back.sql'
+M179 = 'migrations/179_b05_com_sale_taken_back.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
                       M112: ('B03', ('iam.grantable_action_history',)),
@@ -920,9 +920,9 @@ SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_
                       M159: ('B04', ('inv.disposition',)),
                       M150: ('B04', ('pay.cash_shift_event',)),
                       M165: ('B04', ('pol.option_definition', 'pol.option_value')),
-                      M168: ('B05', ('com.sales_setting', 'com.sales_setting_site')),
-                      M169: ('B05', ('com.price_draft', 'com.price_line')),
-                      M173: ('B05', ('com.order_cancellation',))}
+                      M174: ('B05', ('com.sales_setting', 'com.sales_setting_site')),
+                      M175: ('B05', ('com.price_draft', 'com.price_line')),
+                      M179: ('B05', ('com.order_cancellation',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):

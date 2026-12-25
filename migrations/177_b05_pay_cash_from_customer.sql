@@ -1,4 +1,4 @@
--- 171 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordCashTender, cash from a customer.
+-- 177 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordCashTender, cash from a customer.
 -- Sources: Master C-260 RecordCashTender, C-218 (SplitTender stays HELD), T-pay.tender, FE-013; H-20.3, H-21.2a (every site's cash is its own), H-21.34,
 -- the Owner's L2-sale order (RecordCashTender on a W4 shift), K-130 (promotion). Requires 144 to 150. Choices are put to control in K_Corrections.
 --
@@ -13,7 +13,7 @@
 --     is wrong or cut to whole seconds never stops money at the counter. A time that is given is judged as it stands.
 --   * the source: evidence_id is required when no sale is named. For a sale it may be absent: the sale itself is the paper. A paper counts once, for cash in
 --     and cash out together (the index of 151).
---   * who: allowed RecordCashTender at the site; by the setting cash_only_into_own_drawer (168, default true) only the person who holds the drawer.
+--   * who: allowed RecordCashTender at the site; by the setting cash_only_into_own_drawer (174, default true) only the person who holds the drawer.
 --     No second person: money coming in is counted by the one who answers for the drawer and is proven at the close.
 --   * the way back of such money is not built: ReverseTenderAllocation is K-1 HELD, and the supplier's reversal (144) would make a supplier's advance of it,
 --     so the database refuses a reversal of an INFLOW allocation, whoever writes it.
@@ -21,24 +21,29 @@
 -- K-3: replaces api.record_cash_tender (074) and pay.check_w3_allocation_tender (149: it took every bill with a debit for an advance), both by body hash.
 --   pay.check_w4_cash_tender (151) already lets money in without asking whether the drawer has enough.
 -- Changes three constraints of pay.tender (151).
--- Renumbering: the file name and the three '171' at the end.
+-- Renumbering: the file name and the three '177' at the end.
 -- Tests: tests/b05-cash-tender-postgres.mjs (receipt key b05_cash_tender_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._order_unpaid(uuid,uuid)') IS NULL OR to_regprocedure('api._cash_shift_lowest(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('api._w3_two_lines(text,text,text,text,text,text)') IS NULL THEN
-        RAISE EXCEPTION '171 requires 144 to 170' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '177 requires 144 to 176' USING ERRCODE='55000'; END IF;
+    IF (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c WHERE c.conrelid = 'pay.tender'::regclass AND c.conname = 'tender_facts_of_one_source') NOT LIKE '%expense_reversal_id%' THEN
+        RAISE EXCEPTION '177 extends the tender rule of 172' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'api.record_cash_tender(text,uuid,jsonb,text)'::regprocedure) <> '7b64dfdb5e02d4dccc115d9554c307837fcb5a578acff486ed1b917c1ac3c45c'
        OR (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'pay.check_w3_allocation_tender()'::regprocedure) <> '860966d14fdc57b4fc1934691603f9c51ced80faa65fe83faf72fd06e1ba88e5' THEN
-        RAISE EXCEPTION '171 base differs from the reviewed 074 / 149 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '177 base differs from the reviewed 074 / 149 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: a drawer's tender goes out with an approver or comes in without one
 ALTER TABLE pay.tender DROP CONSTRAINT tender_facts_of_one_source, DROP CONSTRAINT tender_cash_out_only,
     ADD CONSTRAINT tender_facts_of_one_source CHECK (CASE
-        WHEN bank_account_id IS NOT NULL THEN kind = 'MANUAL_BANK' AND basis_digest IS NOT NULL AND num_nonnulls(party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id) = 6 AND num_nonnulls(cash_shift_id, actor_id, approver_id) = 0
-        WHEN cash_shift_id IS NOT NULL THEN kind = 'MANUAL_CASH' AND basis_digest IS NOT NULL AND num_nonnulls(party_id, direction, actual_at, actor_id) = 4 AND num_nonnulls(external_ref, bank_ledger_account_id) = 0
-             AND CASE direction WHEN 'OUTFLOW' THEN num_nonnulls(evidence_id, approver_id) = 2 ELSE approver_id IS NULL END
-        ELSE kind NOT IN ('MANUAL_BANK','MANUAL_CASH') AND num_nonnulls(party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id, actor_id, approver_id) = 0 END),
+        WHEN bank_account_id IS NOT NULL THEN kind = 'MANUAL_BANK' AND basis_digest IS NOT NULL AND num_nonnulls(party_id, expense_account_id) >= 1 AND num_nonnulls(direction, actual_at, external_ref, evidence_id, bank_ledger_account_id) = 5 AND num_nonnulls(cash_shift_id, actor_id, approver_id, expense_reversal_id) = 0
+        -- the money of an expense that was taken back (172): into a drawer, without a party
+        WHEN cash_shift_id IS NOT NULL AND expense_reversal_id IS NOT NULL THEN kind = 'MANUAL_CASH' AND basis_digest IS NOT NULL AND direction = 'INFLOW'
+             AND num_nonnulls(direction, actual_at, actor_id, approver_id) = 4 AND num_nonnulls(party_id, expense_account_id, evidence_id, external_ref, bank_ledger_account_id) = 0
+        WHEN cash_shift_id IS NOT NULL THEN kind = 'MANUAL_CASH' AND basis_digest IS NOT NULL AND num_nonnulls(party_id, expense_account_id) >= 1 AND num_nonnulls(direction, actual_at, actor_id) = 3 AND num_nonnulls(external_ref, bank_ledger_account_id) = 0
+             AND CASE direction WHEN 'OUTFLOW' THEN num_nonnulls(evidence_id, approver_id) = 2 ELSE party_id IS NOT NULL AND approver_id IS NULL END
+        ELSE kind NOT IN ('MANUAL_BANK','MANUAL_CASH') AND num_nonnulls(party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id, actor_id, approver_id, expense_account_id, expense_reversal_id) = 0 END),
     ADD CONSTRAINT tender_cash_positive CHECK (cash_shift_id IS NULL OR amount > 0);
 
 -- the check behind every writer of an allocation: the 149 body, and money that comes in pays a customer's bill
@@ -54,7 +59,7 @@ BEGIN
     IF EXISTS (SELECT FROM new_rows n JOIN pay.tender t ON t.tenant_id = n.tenant_id AND t.id = n.tender_id JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id
                 WHERE n.original_allocation_id IS NULL AND (i.party_id IS DISTINCT FROM t.party_id OR i.currency <> t.currency)) THEN
         RAISE EXCEPTION 'open_item_allocation_tender_mismatch' USING ERRCODE='23514'; END IF;
-    -- an advance is only used by allocations of the tender it came from; a customer's bill is a debit too, and money coming in pays it (171)
+    -- an advance is only used by allocations of the tender it came from; a customer's bill is a debit too, and money coming in pays it (177)
     IF EXISTS (SELECT FROM new_rows n JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id JOIN fin.journal_line l ON l.tenant_id = i.tenant_id AND l.id = i.journal_line_id
                  JOIN fin.journal j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
                 WHERE n.original_allocation_id IS NULL AND l.debit_base > 0
@@ -110,7 +115,7 @@ BEGIN
         SELECT f.k INTO bad FROM (VALUES (1,'cash_shift_id','uuid',true),(2,'order_id','uuid',false),(3,'party_id','uuid',false),(4,'amount','amount',true),(5,'currency','currency',true),
                 (6,'actual_at','instant',false),(7,'evidence_id','uuid',false)) f(n, k, kind, needed)
          WHERE (f.needed OR q ? f.k) AND api._w4_field_fault(q, f.k, f.kind) IS NOT NULL ORDER BY f.n LIMIT 1; END IF;
-    IF bad IS NULL AND scale(trim_scale((q->>'amount')::numeric)) > 2 THEN bad := 'amount'; END IF;              -- a bill has two decimals (170)
+    IF bad IS NULL AND scale(trim_scale((q->>'amount')::numeric)) > 2 THEN bad := 'amount'; END IF;              -- a bill has two decimals (176)
     IF bad IS NULL AND NOT q ? 'order_id' THEN bad := CASE WHEN NOT q ? 'party_id' THEN 'order_id' WHEN NOT q ? 'evidence_id' THEN 'evidence_id' END; END IF;
     IF bad IS NOT NULL THEN RAISE EXCEPTION 'record_cash_tender_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
     RETURN jsonb_strip_nulls(jsonb_build_object('cash_shift_id', lower(q->>'cash_shift_id'), 'order_id', lower(q->>'order_id'), 'party_id', lower(q->>'party_id'),
@@ -241,6 +246,6 @@ ALTER FUNCTION api._cash_tender_request(jsonb) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api.record_cash_tender(text, uuid, jsonb, text) TO c10_app_writer;
 
 -- ---------------------------------------------------------------- 4. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordCashTender', 'record_cash_tender', '074', '171');
+SELECT iam._promote_grantable_action('RecordCashTender', 'record_cash_tender', '074', '177');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordCashTender','MANDATORY','{record_cash_tender}','171','L2-sale C-260 RecordCashTender r1: synthetic-only cash from a customer into an open drawer, tender, journal and allocation in one transaction');
+    ('RecordCashTender','MANDATORY','{record_cash_tender}','177','L2-sale C-260 RecordCashTender r1: synthetic-only cash from a customer into an open drawer, tender, journal and allocation in one transaction');

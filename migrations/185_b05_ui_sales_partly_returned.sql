@@ -1,18 +1,18 @@
--- 179 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a sale of which a part came back.
--- Requires 172 to 178. Reads only; it writes nothing and opens no authority but one: who may take goods back (AcceptReturn) reads the sale and the list of sales.
+-- 185 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a sale of which a part came back.
+-- Requires 178 to 184. Reads only; it writes nothing and opens no authority but one: who may take goods back (AcceptReturn) reads the sale and the list of sales.
 --   * ui_sales_counter: what came back is not waited for. give_back lists the cash still owed for parts too (whole says which of the two it is).
 --   * ui_sales_report: owed and to_give_back after the returns, returned, and the state RETURNED when all of it came back in parts. daily_sales puts each return on
 --     its own day (back_parts, back_net, back_cost, and back_waste: the cost of what was thrown away, which is in back_cost too). What is still to be given back
 --     stands on the day of the newest return of that sale.
 --   * ui_sale: how much of each line came back and is left, the returns, the requests for a part (outdated: another part came back since, so it is asked again), and
 --     refund: the next cash to give back, one step at a time, because each step changes what is owed.
---   * ui_below_cost (176): the goods the customer kept. A line that came back in full is no loss of a sale any more.
---   * api._ui_may_finish and api._ui_names (175): a part comes back at its own shop; a line of a sale by the name of its goods, for the review page.
--- K-3: replaces five functions of 175 and one of 176, by body hash; everything else in them is as it was.
+--   * ui_below_cost (182): the goods the customer kept. A line that came back in full is no loss of a sale any more.
+--   * api._ui_may_finish and api._ui_names (181): a part comes back at its own shop; a line of a sale by the name of its goods, for the review page.
+-- K-3: replaces five functions of 181 and one of 182, by body hash; everything else in them is as it was.
 -- Renumbering: the file name only. Tests: tests/b05-part-return-reads-postgres.mjs (receipt key b05_part_return_reads_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regclass('com.return_case') IS NULL OR to_regprocedure('com.return_owed_back(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '179 requires 177 and 178' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.return_case') IS NULL OR to_regprocedure('com.return_owed_back(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '185 requires 183 and 184' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api._ui_may_finish(text,uuid,text,jsonb)', 'a1ac4036c6dfbcbf7ddd3f4bb85b580a3b250c4d96a2194184c1e9eb82d506e4'),
         ('api._ui_names(uuid,uuid[],boolean)', '4aa62a88c44627300def2af4dad9d63b57723f30a9fcf80ed593b5739dd45294'),
@@ -21,7 +21,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api.ui_sale(text,uuid,uuid,uuid)', 'bfcd2b5b8ef5e8f4e0624b59f8c9534557b02e8cad4fb30ce265b843ebde6dfd'),
         ('api.ui_below_cost(text,uuid,uuid,uuid,uuid,timestamptz,integer,text)', '44b8080a3593354ef54a1ad9f759e8a2b3a5de239c7eeed52964a1400a9dba71')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '179 base differs from the reviewed body of 175 or 176: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '185 base differs from the reviewed body of 181 or 182: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -36,7 +36,7 @@ END $$;
 REVOKE ALL ON FUNCTION api._return_request_stands(uuid, uuid, jsonb) FROM PUBLIC;
 ALTER FUNCTION api._return_request_stands(uuid, uuid, jsonb) OWNER TO c10_definer;
 
--- who can finish an approved request: the 175 body, and a part of a sale comes back at the shop of the sale
+-- who can finish an approved request: the 181 body, and a part of a sale comes back at the shop of the sale
 CREATE OR REPLACE FUNCTION api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sc uuid;
@@ -49,6 +49,8 @@ BEGIN
         SELECT api._entity_scope(p_tenant, b.entity_id) INTO sc FROM pay.bank_account b WHERE b.tenant_id = p_tenant AND b.id = (p_document->>'bank_account_id')::uuid;
     ELSIF p_action = 'AllocateOpenItem' THEN
         SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
+    ELSIF p_action = 'RecordOperatingExpense' THEN
+        SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->>'evidence_id')::uuid AND v.kind = 'EXPENSE_VOUCHER';
     ELSIF p_action IN ('CancelOrder','AcceptReturn') THEN
         SELECT g.id INTO sc FROM com.customer_order o JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = o.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL
          WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'order_id')::uuid;
@@ -59,7 +61,7 @@ BEGIN
     RETURN true;
 END $$;
 
--- what the ids of a document are called: the 175 body, and a line of a sale
+-- what the ids of a document are called: the 181 body, and a line of a sale
 CREATE OR REPLACE FUNCTION api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean) RETURNS TABLE (id uuid, kind text, label text, facts jsonb)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     WITH ids AS MATERIALIZED (SELECT DISTINCT u AS id FROM unnest(p_ids) u)
@@ -79,17 +81,21 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 || CASE WHEN p_money THEN jsonb_build_object('unit_price', trim_scale(t.unit_price)::text) ELSE '{}'::jsonb END
                 FROM ids i JOIN pur.purchase_line t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = t.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = t.uom_id
     UNION ALL SELECT i.id, 'BANK_ACCOUNT', t.account_alias, NULL FROM ids i JOIN pay.bank_account t ON t.tenant_id = p_tenant AND t.id = i.id
-    -- a bill by the number the supplier gave it; an opening balance has none
-    UNION ALL SELECT i.id, 'BILL', m.invoice_number, jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
+    -- a bill by the number the supplier gave it, a running cost still owed by its words; an opening balance has neither
+    UNION ALL SELECT i.id, 'BILL', coalesce(m.invoice_number, v.description), jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
                 FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
                 LEFT JOIN pur.invoice_match m ON m.tenant_id = p_tenant AND m.occurrence_id = j.occurrence_id AND m.state = 'MATCHED'
+                LEFT JOIN fin.expense_voucher v ON v.tenant_id = p_tenant AND v.occurrence_id = j.occurrence_id
     -- the earlier payment whose rest is used, by the bank's reference
     UNION ALL SELECT i.id, 'PAYMENT', t.external_ref, jsonb_build_object('paid_at', t.actual_at)
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END FROM ids i JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = i.id
     UNION ALL SELECT i.id, 'DOCUMENT', NULL, jsonb_build_object('document_kind', t.kind, 'registered_at', f.created_at) FROM ids i JOIN ops.artifact_provenance t ON t.tenant_id = p_tenant AND t.artifact_id = i.id
                 JOIN ops.evidence_artifact f ON f.tenant_id = p_tenant AND f.id = i.id
+    -- whose drawer pays: the keeper's newest one at the shop the same request names, by the shop and the time it was opened
+    UNION ALL SELECT i.id, 'DRAWER', w.d->>'site_label', w.d-'site_label' FROM ids i JOIN iam.principal o ON o.id = i.id JOIN ids x ON true JOIN org.site t ON t.tenant_id = p_tenant AND t.id = x.id
+                CROSS JOIN LATERAL (SELECT api._ui_drawer(p_tenant, t.id, i.id) AS d) w WHERE w.d IS NOT NULL
     -- a line of a count that differs. Who may ask for its adjustment reads the books on the count page
     UNION ALL SELECT i.id, 'COUNT_DIFFERENCE', m.name, jsonb_build_object('difference', trim_scale(t.signed_base_delta)::text, 'unit', u.unit_code, 'counted', trim_scale(o.base_qty)::text)
                 FROM ids i JOIN inv.count_discrepancy t ON t.tenant_id = p_tenant AND t.id = i.id JOIN inv.count_observation o ON o.tenant_id = p_tenant AND o.id = t.observation_id
@@ -327,14 +333,14 @@ BEGIN
     SELECT x.* INTO st FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=o.business_id ORDER BY x.revision DESC LIMIT 1;
     partly := EXISTS (SELECT FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id);
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
-    -- does not count (173), and the page says so before anybody presses the button
+    -- does not count (179), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
         hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k
           CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=k.request_id AND d.decision='APPROVE' AND d.reviewer_id = ANY (hands)) AS involved) v
-         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (177)
+         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (183)
         PERFORM api._aud_context(p_tenant);
         -- the same for a part. When another part came back in between, this one is another return than the one that was approved, and has to be asked again
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
@@ -346,7 +352,7 @@ BEGIN
         PERFORM api._aud_context(p_tenant);
     END IF;
     -- the next cash to give back for a part: the newest return that is still owed something, out of the payment that covers it with the fewest steps.
-    -- A return this person approved comes last: they may not give its money (178)
+    -- A return this person approved comes last: they may not give its money (184)
     SELECT r.id AS return_id, a.tender_id, t.actual_at, t.currency, least(r.owed, a.rest) AS amount INTO step
       FROM (SELECT x.id, x.returned_at, x.approver_id, com.return_owed_back(p_tenant, x.id) AS owed FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id) r
       JOIN (SELECT y.id, y.tender_id, y.amount - coalesce((SELECT sum(b.amount) FROM fin.open_item_allocation b WHERE b.tenant_id=p_tenant AND b.original_allocation_id=y.id), 0) AS rest

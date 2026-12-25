@@ -1,15 +1,15 @@
--- 173 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): CancelOrder, a whole counter sale is taken back.
--- Sources: Master C-268 CancelOrder; H-20.3 (reversal by link, never an edit), H-21.2 (a), H-21.34, K-157 (1), K-158 (who approves). Requires 167 to 172.
+-- 179 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): CancelOrder, a whole counter sale is taken back.
+-- Sources: Master C-268 CancelOrder; H-20.3 (reversal by link, never an edit), H-21.2 (a), H-21.34, K-157 (1), K-158 (who approves). Requires 173 to 178.
 -- Choices are put to control in K_Corrections.
 --
--- What one CancelOrder does, in one transaction, for a sale of CommitOrder (170):
+-- What one CancelOrder does, in one transaction, for a sale of CommitOrder (176):
 --   * every movement of goods of the sale is reversed by link at its own value: the goods lie again where they were sold from, in the same lot, and the cost
 --     of goods goes down by the same amount. Goods that came back spoiled are thrown away next, by RecordDisposition: that loss is then seen as a loss;
 --   * the sale's income journal is reversed by link, so income, discount and what the customer owes go down together;
 --   * T com.order_cancellation says who took it back, why, who approved, and what the customer had paid by then. One per sale, append-only.
 -- The sale itself is not changed: com.customer_order stays COMMITTED, as it was sold; that a cancellation exists is its state from then on.
 -- Money: nothing leaves a drawer here (Master: returns, waste and refund are separate). What the customer had paid is owed back to them; it is paid out by
---   RecordVerifiedRefund (174). Until then the allocation stands, and the receivable account shows what the business owes.
+--   RecordVerifiedRefund (180). Until then the allocation stands, and the receivable account shows what the business owes.
 --   A bill whose journal is reversed owes nothing: api._order_unpaid says 0, and the database refuses new money on it, whoever writes it.
 -- Who: allowed CancelOrder at the site of the sale and at the workspace's root (the right to ask at the root is that of 056, K-157 (1)), with an approval of
 --   exactly this: sale, reason, paper, amount. The approver is none of: who takes back, who sold, whose drawer it was, who took the money.
@@ -18,17 +18,17 @@
 --   approving vote when it is given.
 -- Lock order: authority, key, the sale (com.order_cancellation), stock pools (159), the bill (fin.open_item), then the engines' own. RecordCashTender takes a
 --   drawer and then the bill, CommitOrder a drawer and then the pools: no circle.
--- K-3: replaces api._order_unpaid (170) and api.ui_b04_effect_basis (161: one more action), both by body hash. Renumbering: the file name and the two '173' at the end.
+-- K-3: replaces api._order_unpaid (176) and api.ui_b04_effect_basis (161: one more action), both by body hash. Renumbering: the file name and the two '179' at the end.
 -- Tests: tests/b05-sale-return-postgres.mjs (receipt key b05_sale_return_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._cash_tender_request(jsonb)') IS NULL OR to_regprocedure('api._approved_request_without(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL
        OR to_regprocedure('api._lock_stock_pools(uuid,uuid,uuid,uuid,uuid[])') IS NULL THEN
-        RAISE EXCEPTION '173 requires 159 to 172' USING ERRCODE='55000'; END IF;
-    IF to_regclass('com.order_cancellation') IS NOT NULL THEN RAISE EXCEPTION '173 expects no cancellation before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '179 requires 159 to 178' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.order_cancellation') IS NOT NULL THEN RAISE EXCEPTION '179 expects no cancellation before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'api._order_unpaid(uuid,uuid)'::regprocedure) <> '17f333891697b063b558c8dc16fc3c3d7489421cf94983dc3a94df89c949511c'
        OR (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure) <> '053b84ecfa7e5a218637e9547ea964fc248f6eb317a43af80628318f63c96cc3' THEN
-        RAISE EXCEPTION '173 base differs from the reviewed 170 / 161 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '179 base differs from the reviewed 176 / 161 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage (not in the Master: C-268 names no table; put to control)
@@ -107,9 +107,10 @@ BEGIN
     RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION fin.check_open_item_not_taken_back() FROM PUBLIC;
-CREATE TRIGGER check_open_item_not_taken_back BEFORE INSERT ON fin.open_item_allocation FOR EACH ROW WHEN (NEW.original_allocation_id IS NULL) EXECUTE FUNCTION fin.check_open_item_not_taken_back();
+-- after guard_allocation_not_taken_back (172), which holds the open item's lock and answers first; 183 adds the rule for a part
+CREATE TRIGGER guard_open_item_not_taken_back BEFORE INSERT ON fin.open_item_allocation FOR EACH ROW WHEN (NEW.original_allocation_id IS NULL) EXECUTE FUNCTION fin.check_open_item_not_taken_back();
 
--- what a customer still has to pay for an order (170): 0 when it was free, and 0 when it was taken back
+-- what a customer still has to pay for an order (176): 0 when it was free, and 0 when it was taken back
 CREATE OR REPLACE FUNCTION api._order_unpaid(p_tenant uuid, p_open_item uuid) RETURNS numeric
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT coalesce((SELECT CASE WHEN fin.open_item_taken_back(p_tenant, i.id) THEN 0 ELSE
@@ -252,7 +253,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','CancelOrder') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','RecordOperatingExpense','CancelOrder') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -298,6 +299,11 @@ BEGIN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: goods are bought without an order only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
         plan := api._direct_purchase_plan(p_tenant, api._direct_purchase_request(q), clock_timestamp());
         d := plan->>'effect_digest'; amt := plan->>'total'; cur := plan->>'currency';
+    ELSIF p_action = 'RecordOperatingExpense' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: an expense is recorded only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        plan := api._operating_expense_plan(p_tenant, api._operating_expense_request(q));
+        d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action IN ('RecordManualBankTender','AllocateOpenItem') THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
@@ -357,6 +363,6 @@ GRANT EXECUTE ON FUNCTION api.cancel_order(text, uuid, jsonb, text) TO c10_app_w
 
 -- ---------------------------------------------------------------- 6. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('CancelOrder','MONETARY','cancel_order','173','SUPPORTED',false);
+    ('CancelOrder','MONETARY','cancel_order','179','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('CancelOrder','MANDATORY','{cancel_order}','173','L2-sale C-268 CancelOrder r1: synthetic-only whole counter sale taken back, stock, cost, income and receivable reversed by link in one transaction');
+    ('CancelOrder','MANDATORY','{cancel_order}','179','L2-sale C-268 CancelOrder r1: synthetic-only whole counter sale taken back, stock, cost, income and receivable reversed by link in one transaction');

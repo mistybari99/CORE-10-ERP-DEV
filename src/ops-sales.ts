@@ -1,7 +1,7 @@
 import {R,C} from './ops-spec.ts';
 
 // The lines of a price list and of a sale, and where each shop sells from, checked before any database call. Amounts stay decimal strings with the
-// digits of the writers (168, 169, 170). What a line may name but the writers hold (services, lots, serials, reservations) is not offered here.
+// digits of the writers (174, 175, 176). What a line may name but the writers hold (services, lots, serials, reservations) is not offered here.
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const objects=(value:unknown,most:number,keys:readonly string[]):value is Record<string,unknown>[]=>Array.isArray(value)&&value.length<=most&&
   value.every(l=>plain(l)&&Object.keys(l).sort().join()===[...keys,...(Object.hasOwn(l,'requested_price')&&keys.includes('line_key')?['requested_price']:[])].sort().join());
@@ -28,7 +28,7 @@ export function validSellFrom(value:unknown,uuid:(v:unknown)=>boolean):boolean {
 
 const slip={order_id:'uuid',reason:'text',return_lines:'return_lines?',paper_no:'text'} as const;
 export const SALES_OPS = {
-  // B32 (168, 169, 172): the price lists and the sales options of one business, with everything their two screens choose from.
+  // B32 (174, 175, 178): the price lists and the sales options of one business, with everything their two screens choose from.
   sales_setup:R({business_id:'uuid',price_rule_id:'uuid?',find:'text?'}),
   // An option that is not sent keeps its value; the revision is the one the read gave, 0 when nobody has set anything yet.
   set_sales_settings:{...C('SetSalesSettings',{business_id:'uuid',expected_revision:'int',walk_in_customer_id:'uuid?',price_needs_second_person:'bool?',max_discount_percent:'decimal?',
@@ -37,19 +37,19 @@ export const SALES_OPS = {
   // A list is prepared first and published after: by the same person, or by another one where the business has chosen so.
   prepare_price_list:{...C('PreparePriceList',{scope_id:'uuid',expected_revision:'int',lines:'price_lines',note:'text?',replaces_waiting:'bool?'}),requiresReads:['sales_setup']},
   approve_price:{...C('ApprovePrice',{scope_id:'uuid',price_rule_id:'uuid',effective_from:'instant',proof_id:'uuid'}),requiresReads:['sales_setup']},
-  // S12 (170, 172): a sale at the counter: goods, cost, income and what the customer owes in one transaction. The price is the published one.
+  // S12 (176, 178): a sale at the counter: goods, cost, income and what the customer owes in one transaction. The price is the published one.
   sales_counter:R({business_id:'uuid',site_id:'uuid',find:'text?'}),
   sale:R({order_id:'uuid'}),
   commit_order:{...C('CommitOrder',{customer_id:'uuid',price_version_id:'uuid',cash_shift_id:'uuid',currency:'key',channel:['COUNTER'],delivery_method:['HAND_OVER'],order_lines:'sale_lines'}),
     requiresReads:['sales_counter']},
-  // B31 (180, 181): the slip the customer signed, where the business asks for one: opened and registered before the approval is asked for. It names the whole
+  // B31 (186, 187): the slip the customer signed, where the business asks for one: opened and registered before the approval is asked for. It names the whole
   // return, so its fields are those of the request; with return_lines it is some of the goods, without them the whole sale.
   open_return_slip:{...C('OpenEvidenceIntent',{...slip,expires_at:'instant'}),requiresReads:['sale']},
   register_return_slip:{...C('RegisterSaleReturnEvidence',{...slip,intent_id:'uuid',captured_at:'instant'}),requiresReads:['sale']},
-  // B31 (173): a whole sale taken back. The approval is asked for exactly this sale and this reason; the same request is then carried out.
+  // B31 (179): a whole sale taken back. The approval is asked for exactly this sale and this reason; the same request is then carried out.
   request_sale_return_approval:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',valid_until:'instant'}),requiresReads:['sale']},
   cancel_order:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',review_id:'uuid?'}),requiresReads:['sale']},
-  // B31 (177, 178): some of the goods come back. Asked for and carried out in the same way; each return needs its own approval.
+  // B31 (183, 184): some of the goods come back. Asked for and carried out in the same way; each return needs its own approval.
   request_part_return_approval:{...C('AcceptReturn',{order_id:'uuid',reason:'text',return_lines:'return_lines',evidence_ids:'uuid[]?',valid_until:'instant'}),requiresReads:['sale']},
   accept_return:{...C('AcceptReturn',{order_id:'uuid',reason:'text',return_lines:'return_lines',evidence_ids:'uuid[]?',review_id:'uuid?'}),requiresReads:['sale']},
 };

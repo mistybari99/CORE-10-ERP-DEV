@@ -1,19 +1,19 @@
--- 181 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): two choices of a business about returns.
--- Sources: K-170 (3) and (5) as ruled on 2026-12-25 (paper and time limit are options, default not required and none), H-21.34, H-20.3. Requires 176 to 180.
---   * return_paper_required, default no. With yes, a sale is taken back (CancelOrder) or some of its goods come back (AcceptReturn) only with the slip of 180, for exactly
+-- 187 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): two choices of a business about returns.
+-- Sources: K-170 (3) and (5) as ruled on 2026-12-25 (paper and time limit are options, default not required and none), H-21.34, H-20.3. Requires 182 to 186.
+--   * return_paper_required, default no. With yes, a sale is taken back (CancelOrder) or some of its goods come back (AcceptReturn) only with the slip of 186, for exactly
 --     this return: 23514 return_paper_required. A slip that is given is read whatever the choice is: another return, another shop or another command is 23514
 --     return_slip_mismatch (DETAIL the first member that differs), a slip of a return that was made is 23505 return_slip_used. Other papers are kept by link as before.
 --   * return_days_limit, default none. A return is asked for at the latest that many days after the day of the sale, in days of the business; 0 is the day itself:
 --     23514 return_too_late, DETAIL the last day. The day somebody ASKED counts, not the day it was approved or done: a slow approval costs the customer nothing.
 --     The request is refused when it is made, and the database refuses the return itself, whoever writes it.
 --   * Both stand for the return of a sale that was made before the choice: what counts is the choice in force when the goods come back.
---   * the money (174, 178) asks for no paper of its own and has no limit: it follows a return that was allowed.
--- K-3: replaces api.set_sales_settings and api.ui_sales_setup (176), api._cancel_order_plan, api._accept_return_plan and api.ui_b04_effect_basis (177) and api.ui_sale (179), each by
---   body hash. api.sales_settings (176) gets two more result columns, so it is dropped and made again with the same owner and grant. Everything else in them is as it was.
--- Renumbering: the file name and the '181' in the messages. Tests: tests/b05-return-choices-postgres.mjs (receipt key b05_return_choices_postgres).
+--   * the money (180, 184) asks for no paper of its own and has no limit: it follows a return that was allowed.
+-- K-3: replaces api.set_sales_settings and api.ui_sales_setup (182), api._cancel_order_plan, api._accept_return_plan and api.ui_b04_effect_basis (183) and api.ui_sale (185), each by
+--   body hash. api.sales_settings (182) gets two more result columns, so it is dropped and made again with the same owner and grant. Everything else in them is as it was.
+-- Renumbering: the file name and the '187' in the messages. Tests: tests/b05-return-choices-postgres.mjs (receipt key b05_return_choices_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regprocedure('ops.sale_return_slip_schema()') IS NULL OR to_regclass('com.return_case') IS NULL THEN RAISE EXCEPTION '181 requires 176 to 180' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('ops.sale_return_slip_schema()') IS NULL OR to_regclass('com.return_case') IS NULL THEN RAISE EXCEPTION '187 requires 182 to 186' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.set_sales_settings(text,uuid,jsonb,text)', 'e65450769bf41a283a314ffb509a2a338132767662c0f4a98e19f35957bd9bfa'),
         ('api.sales_settings(text,uuid,uuid)', 'c79d35722f5ef1ad0d57ddb881110973682ec44cdfcbe2e9a87f7e23d87e3368'),
@@ -23,7 +23,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '3fe460b2c2b82c753e99957db546448efaa2af53d646653b0cddee70972a6c5d'),
         ('api.ui_sale(text,uuid,uuid,uuid)', 'b610202bf13421c6ec0ab060746db9b74b8b6afdfd405938dc263617ccf018f2')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '181 base differs from the reviewed body of 176, 177 or 179: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '187 base differs from the reviewed body of 182, 183 or 185: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -79,7 +79,7 @@ REVOKE ALL ON FUNCTION com.check_return_in_time() FROM PUBLIC;
 CREATE TRIGGER check_return_in_time BEFORE INSERT ON com.order_cancellation FOR EACH ROW EXECUTE FUNCTION com.check_return_in_time();
 CREATE TRIGGER check_return_in_time BEFORE INSERT ON com.return_case FOR EACH ROW EXECUTE FUNCTION com.check_return_in_time();
 
--- ---------------------------------------------------------------- 4. SetSalesSettings (176) with the two choices, its read and the screen's
+-- ---------------------------------------------------------------- 4. SetSalesSettings (182) with the two choices, its read and the screen's
 CREATE OR REPLACE FUNCTION api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (setting_id uuid, revision bigint, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -287,7 +287,7 @@ BEGIN
     RETURN result;
 END $$;
 
--- ---------------------------------------------------------------- 5. what a return is (177), with its paper; what is approved, in time
+-- ---------------------------------------------------------------- 5. what a return is (183), with its paper; what is approved, in time
 CREATE OR REPLACE FUNCTION api._cancel_order_plan(p_tenant uuid, q jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE o com.customer_order; r jsonb := q - 'review_id'; amt text; mv jsonb;
@@ -365,7 +365,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','CancelOrder','AcceptReturn') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','RecordOperatingExpense','CancelOrder','AcceptReturn') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -411,6 +411,11 @@ BEGIN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: goods are bought without an order only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
         plan := api._direct_purchase_plan(p_tenant, api._direct_purchase_request(q), clock_timestamp());
         d := plan->>'effect_digest'; amt := plan->>'total'; cur := plan->>'currency';
+    ELSIF p_action = 'RecordOperatingExpense' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: an expense is recorded only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        plan := api._operating_expense_plan(p_tenant, api._operating_expense_request(q));
+        d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action IN ('RecordManualBankTender','AllocateOpenItem') THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
@@ -467,7 +472,7 @@ BEGIN
     RETURN QUERY SELECT amt, cur, d, q;
 END $$;
 
--- ---------------------------------------------------------------- 6. one sale (179), with the rules of its business
+-- ---------------------------------------------------------------- 6. one sale (185), with the rules of its business
 CREATE OR REPLACE FUNCTION api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); place iam.scope_registry; o com.customer_order; me uuid; z com.order_cancellation; st com.sales_setting; owner_reads boolean; asked jsonb := '[]'; parts jsonb := '[]'; hands uuid[]; partly boolean; step record; result jsonb;
@@ -491,14 +496,14 @@ BEGIN
     SELECT x.* INTO st FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=o.business_id ORDER BY x.revision DESC LIMIT 1;
     partly := EXISTS (SELECT FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id);
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
-    -- does not count (173), and the page says so before anybody presses the button
+    -- does not count (179), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
         hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k
           CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=k.request_id AND d.decision='APPROVE' AND d.reviewer_id = ANY (hands)) AS involved) v
-         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (177)
+         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (183)
         PERFORM api._aud_context(p_tenant);
         -- the same for a part. When another part came back in between, this one is another return than the one that was approved, and has to be asked again
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
@@ -510,7 +515,7 @@ BEGIN
         PERFORM api._aud_context(p_tenant);
     END IF;
     -- the next cash to give back for a part: the newest return that is still owed something, out of the payment that covers it with the fewest steps.
-    -- A return this person approved comes last: they may not give its money (178)
+    -- A return this person approved comes last: they may not give its money (184)
     SELECT r.id AS return_id, a.tender_id, t.actual_at, t.currency, least(r.owed, a.rest) AS amount INTO step
       FROM (SELECT x.id, x.returned_at, x.approver_id, com.return_owed_back(p_tenant, x.id) AS owed FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id) r
       JOIN (SELECT y.id, y.tender_id, y.amount - coalesce((SELECT sum(b.amount) FROM fin.open_item_allocation b WHERE b.tenant_id=p_tenant AND b.original_allocation_id=y.id), 0) AS rest

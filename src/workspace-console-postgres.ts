@@ -86,7 +86,7 @@ const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthet
 const drawerOf=said('site_id','custodian_id','action','actual_at','counted_amount','currency','cash_shift_id');
 const cashSheetOf=(i:In)=>{const body=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command:'ManageCashShift',
   request:drawerOf(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
-// B31: the slip of a return (180) says the whole return, in the words of the request that follows it, and the number on the customer's paper.
+// B31: the slip of a return (186) says the whole return, in the words of the request that follows it, and the number on the customer's paper.
 const slipFacts=said('order_id','reason','return_lines');
 const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-slip.synthetic.r1',label:'SYNTHETIC return slip (NOT OPERATIONAL)',
   command:i.return_lines===undefined?'CancelOrder':'AcceptReturn',paper_no:i.paper_no,request:slipFacts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
@@ -175,7 +175,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   purchase_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_purchase_orders(${s},${t}::uuid,${sc}::uuid,${(i.po_id as string|undefined)??null}::uuid,
     ${(i.after_po_id as string|undefined)??null}::uuid) AS r`).r,
   direct_purchases:async({q,s,t,sc})=>one(await q<{r:unknown}[]>`SELECT api.ui_direct_purchases(${s},${t}::uuid,${sc}::uuid) AS r`).r,
-  // R4 (172, 175): what the counter and the price screens need, and the four sales reports
+  // R4 (178, 181): what the counter and the price screens need, and the four sales reports
   sales_setup:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_setup(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.price_rule_id as string|undefined)??null}::uuid,${(i.find as string|undefined)??null}::text) AS r`).r,
   sales_counter:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_counter(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid,${(i.find as string|undefined)??null}::text) AS r`).r,
   cash_drawers:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_cash_drawers(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS r`).r,

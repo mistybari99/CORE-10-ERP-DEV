@@ -1,5 +1,5 @@
--- 185 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a customer's advance.
--- Requires 172 to 184. Reads only; it writes nothing. It opens authority once: who may use an advance at a shop (AllocateOpenItem) reads the counter of that shop.
+-- 191 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a customer's advance.
+-- Requires 178 to 190. Reads only; it writes nothing. It opens authority once: who may use an advance at a shop (AllocateOpenItem) reads the counter of that shop.
 --   * ui_sales_counter: advances, the customers' money this shop still holds, with what was asked for giving it back (outdated: used in between; approver_involved: the
 --     approval does not count). customer_advance_allowed among the settings; advance_missing when the account is not chosen (sales go on). Each open bill names its open item and says
 --     whether its customer has a name of their own (named): only then can money stay in it.
@@ -8,18 +8,18 @@
 --   * ui_sales_report, customer_payments: every row says what it is (kind); an advance names no sale. All rows but FROM_ADVANCE add up to the cash.
 --   * ui_sale: a payment out of an advance says so and stands at the moment it was used.
 --   * api._ui_names: a customer's advance and a customer's cash by the customer, for the review page. It was called a supplier's bill.
--- K-3: replaces three functions of 179 and one of 181, by body hash; everything else in them is as it was.
--- Renumbering: the file name and the '185' in the messages. Tests: tests/b05-customer-advance-reads-postgres.mjs (receipt key b05_customer_advance_reads_postgres).
+-- K-3: replaces three functions of 185 and one of 187, by body hash; everything else in them is as it was.
+-- Renumbering: the file name and the '191' in the messages. Tests: tests/b05-customer-advance-reads-postgres.mjs (receipt key b05_customer_advance_reads_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regprocedure('api._advance_refund_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '185 requires 184' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._advance_refund_plan(uuid,jsonb)') IS NULL THEN RAISE EXCEPTION '191 requires 190' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', '52a7016d39d75816e5ab9126355f33c63b89c339ee728c7ef870a2c5b59c00fc'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', 'ae7a6d2cafe30fb70844708d12b9b2032051db6c58a37476817e1ea2e97c1c8a'),
         ('api.ui_sale(text,uuid,uuid,uuid)', '9e8c20115daf57b697b2146f08347cd21104e94c2ed42ffc7a339c0c0e9f1e55'),
         ('api._ui_names(uuid,uuid[],boolean)', '7b9af6dda592444921e42c1e650dca7e9b358088aeb5239e73ca249d6586b1b6')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '185 base differs from the reviewed body of 179 or 181: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '191 base differs from the reviewed body of 185 or 187: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -120,7 +120,7 @@ BEGIN
     SELECT owes || jsonb_build_object('give_back_count', (SELECT count(*) FROM back), 'give_back', coalesce(jsonb_agg(jsonb_build_object('order_id', b.id, 'order_code', b.order_code,
              'customer_label', b.name, 'cancelled_at', b.at, 'whole', b.whole, 'currency', b.currency, 'amount', trim_scale(b.amount)::text) ORDER BY b.n), '[]')) INTO owes FROM back b WHERE b.n <= 200;
     -- the customers' money this shop still holds, oldest first; and what was asked for giving it back. The request comes back whole, so closing the page forgets
-    -- nothing. An advance used in between has another rest: that request is outdated. Who took the money cannot be the one who approves (184)
+    -- nothing. An advance used in between has another rest: that request is outdated. Who took the money cannot be the one who approves (190)
     SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until, 'can_finish', k.can_finish, 'refund', k.document)
              ORDER BY k.asked_at DESC, k.request_id), '[]') INTO held FROM api._ui_open_requests(p_subject, p_tenant, 'RecordVerifiedRefund') k;
     PERFORM api._aud_context(p_tenant);
@@ -202,7 +202,7 @@ BEGIN
     ), settled AS MATERIALIZED (
         SELECT x.id, x.created_at, x.open_item_id, x.tender_id, x.original_allocation_id, x.occurrence_id, x.amount, CASE WHEN x.original_allocation_id IS NULL THEN x.amount ELSE -x.amount END AS net
           FROM fin.open_item_allocation x JOIN sold s ON s.open_item_id=x.open_item_id WHERE x.tenant_id=p_tenant AND x.created_at<=as_of_time
-    ), kept AS MATERIALIZED (   -- a customer's advance (183): cash that came for no sale, and the same money given back (184)
+    ), kept AS MATERIALIZED (   -- a customer's advance (189): cash that came for no sale, and the same money given back (190)
         SELECT z.id, z.tender_id, z.party_id, z.entity_id, z.site_id, z.currency, r.id AS back_id, r.actual_at AS back_at, z.taken_at, z.amount, r.amount AS back
           FROM api._customer_advances(p_tenant, p_business, p_site) z LEFT JOIN pay.tender r ON r.tenant_id=p_tenant AND r.refund_of_advance_id=z.id AND r.created_at<=as_of_time
          WHERE p_report IN ('customer_payments','daily_sales') AND z.recorded_at<=as_of_time AND (only_entity IS NULL OR z.entity_id=only_entity)
@@ -297,14 +297,14 @@ BEGIN
     SELECT x.* INTO st FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=o.business_id ORDER BY x.revision DESC LIMIT 1;
     partly := EXISTS (SELECT FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id);
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
-    -- does not count (173), and the page says so before anybody presses the button
+    -- does not count (179), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
         hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                  'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
           FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k
           CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=k.request_id AND d.decision='APPROVE' AND d.reviewer_id = ANY (hands)) AS involved) v
-         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (177)
+         WHERE k.document->>'order_id' = o.id::text AND NOT partly;   -- after a part came back nobody can take back the whole (183)
         PERFORM api._aud_context(p_tenant);
         -- the same for a part. When another part came back in between, this one is another return than the one that was approved, and has to be asked again
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
@@ -316,7 +316,7 @@ BEGIN
         PERFORM api._aud_context(p_tenant);
     END IF;
     -- the next cash to give back for a part: the newest return that is still owed something, out of the payment that covers it with the fewest steps.
-    -- A return this person approved comes last: they may not give its money (178)
+    -- A return this person approved comes last: they may not give its money (184)
     SELECT r.id AS return_id, a.tender_id, t.actual_at, t.currency, least(r.owed, a.rest) AS amount INTO step
       FROM (SELECT x.id, x.returned_at, x.approver_id, com.return_owed_back(p_tenant, x.id) AS owed FROM com.return_case x WHERE x.tenant_id=p_tenant AND x.order_id=o.id) r
       JOIN (SELECT y.id, y.tender_id, y.amount - coalesce((SELECT sum(b.amount) FROM fin.open_item_allocation b WHERE b.tenant_id=p_tenant AND b.original_allocation_id=y.id), 0) AS rest
@@ -353,7 +353,7 @@ BEGIN
                     CROSS JOIN LATERAL (SELECT coalesce(sum(n.qty), 0) AS back FROM com.return_line n WHERE n.tenant_id=p_tenant AND n.original_line_id=l.id) k WHERE l.tenant_id=p_tenant AND l.order_id=o.id),
         'payments', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'tender_id', coalesce(r.id, a.tender_id), 'paid_at', v.at, 'from_advance', v.used, 'amount', trim_scale(CASE WHEN a.original_allocation_id IS NULL THEN a.amount ELSE -a.amount END)::text) ORDER BY v.at, a.id), '[]')
                        FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=p_tenant AND t.id=a.tender_id LEFT JOIN pay.tender r ON r.tenant_id=p_tenant AND r.refund_of_allocation_id=a.original_allocation_id AND r.occurrence_id=a.occurrence_id
-                       -- settled out of an advance (183): it happened when the advance was used, not when that cash came
+                       -- settled out of an advance (189): it happened when the advance was used, not when that cash came
                        CROSS JOIN LATERAL (SELECT a.original_allocation_id IS NULL AND a.occurrence_id<>t.occurrence_id AS used, coalesce(r.actual_at, CASE WHEN a.occurrence_id<>t.occurrence_id THEN a.created_at ELSE t.actual_at END) AS at) v
                       WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id))
       INTO result FROM org.business b, org.site s, org.legal_entity e, mdm.party c
@@ -381,14 +381,15 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 || CASE WHEN p_money THEN jsonb_build_object('unit_price', trim_scale(t.unit_price)::text) ELSE '{}'::jsonb END
                 FROM ids i JOIN pur.purchase_line t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = t.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = t.uom_id
     UNION ALL SELECT i.id, 'BANK_ACCOUNT', t.account_alias, NULL FROM ids i JOIN pay.bank_account t ON t.tenant_id = p_tenant AND t.id = i.id
-    -- a bill by the number the supplier gave it; an opening balance has none
-    UNION ALL SELECT i.id, 'BILL', m.invoice_number, jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
+    -- a bill by the number the supplier gave it, a running cost still owed by its words; an opening balance has neither
+    UNION ALL SELECT i.id, 'BILL', coalesce(m.invoice_number, v.description), jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
                 FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
                 LEFT JOIN pur.invoice_match m ON m.tenant_id = p_tenant AND m.occurrence_id = j.occurrence_id AND m.state = 'MATCHED'
+                LEFT JOIN fin.expense_voucher v ON v.tenant_id = p_tenant AND v.occurrence_id = j.occurrence_id
                WHERE j.effect_slot <> 'pay.customer_advance'
-    -- money a customer left (183): whose, where and when
+    -- money a customer left (189): whose, where and when
     UNION ALL SELECT i.id, 'CUSTOMER_ADVANCE', y.name, jsonb_build_object('site_label', s.name, 'taken_at', n.actual_at)
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency, 'owes', trim_scale(api._customer_owes(p_tenant, l.site_id, t.party_id, t.currency))::text) ELSE '{}'::jsonb END
                 FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
@@ -400,6 +401,9 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 LEFT JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
     UNION ALL SELECT i.id, 'DOCUMENT', NULL, jsonb_build_object('document_kind', t.kind, 'registered_at', f.created_at) FROM ids i JOIN ops.artifact_provenance t ON t.tenant_id = p_tenant AND t.artifact_id = i.id
                 JOIN ops.evidence_artifact f ON f.tenant_id = p_tenant AND f.id = i.id
+    -- whose drawer pays: the keeper's newest one at the shop the same request names, by the shop and the time it was opened
+    UNION ALL SELECT i.id, 'DRAWER', w.d->>'site_label', w.d-'site_label' FROM ids i JOIN iam.principal o ON o.id = i.id JOIN ids x ON true JOIN org.site t ON t.tenant_id = p_tenant AND t.id = x.id
+                CROSS JOIN LATERAL (SELECT api._ui_drawer(p_tenant, t.id, i.id) AS d) w WHERE w.d IS NOT NULL
     -- a line of a count that differs. Who may ask for its adjustment reads the books on the count page
     UNION ALL SELECT i.id, 'COUNT_DIFFERENCE', m.name, jsonb_build_object('difference', trim_scale(t.signed_base_delta)::text, 'unit', u.unit_code, 'counted', trim_scale(o.base_qty)::text)
                 FROM ids i JOIN inv.count_discrepancy t ON t.tenant_id = p_tenant AND t.id = i.id JOIN inv.count_observation o ON o.tenant_id = p_tenant AND o.id = t.observation_id

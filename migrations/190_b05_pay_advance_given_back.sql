@@ -1,27 +1,27 @@
--- 184 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the rest of a customer's advance goes back in cash.
--- Sources: Master C-262 RecordVerifiedRefund; H-20.3, H-21.2 (a), H-21.34, K-157 (1) and K-158 (who approves). Requires 152, 174, 178 and 183. Choices are put to control.
+-- 190 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the rest of a customer's advance goes back in cash.
+-- Sources: Master C-262 RecordVerifiedRefund; H-20.3, H-21.2 (a), H-21.34, K-157 (1) and K-158 (who approves). Requires 152, 180, 184 and 189. Choices are put to control.
 --
---   * RecordVerifiedRefund as it is: refund_id names what goes back. It may now be an advance (its open item, 183) and original_tender_id the cash that brought it.
+--   * RecordVerifiedRefund as it is: refund_id names what goes back. It may now be an advance (its open item, 189) and original_tender_id the cash that brought it.
 --   * All that is left of the advance goes back in one step, told and exact: 23514 cash_refund_amount_mismatch (DETAIL what is left); nothing left is 23505
 --     cash_refund_already_given. To keep a part, the customer leaves it anew: every advance is then one cash of one moment.
 --   * Always approved by another person: no sale was taken back here, so nobody has looked at it yet. The approval (the route of 056, at the workspace's root as for
 --     CancelOrder) is of exactly this customer's cash, amount and paper; the drawer and the moment are the cashier's. It is given by nobody who gives the money, holds
 --     the drawer or took the advance: C1E01 APPROVAL_INVALID, 23514 cash_refund_same_person. An advance used in between has another rest, so the approval no longer serves.
---   * Everything else is as 174 has it: an open drawer of the same shop with enough cash, the paper, one journal (debit the advance, credit the drawer's cash).
+--   * Everything else is as 180 has it: an open drawer of the same shop with enough cash, the paper, one journal (debit the advance, credit the drawer's cash).
 -- For a sale taken back and for goods that came back nothing changes.
--- K-3: replaces api.record_verified_refund (178), pay.check_customer_cash_reversal (174), api.ui_b04_effect_basis (181) and api._ui_may_finish (179), each by body hash.
--- Renumbering: the file name and the '184' in the messages. Tests: tests/b05-customer-advance-postgres.mjs (receipt key b05_customer_advance_postgres).
+-- K-3: replaces api.record_verified_refund (184), pay.check_customer_cash_reversal (180), api.ui_b04_effect_basis (187) and api._ui_may_finish (185), each by body hash.
+-- Renumbering: the file name and the '190' in the messages. Tests: tests/b05-customer-advance-postgres.mjs (receipt key b05_customer_advance_postgres).
 
 DO $check$ DECLARE x record; BEGIN
     IF to_regprocedure('api._customer_advance(uuid,uuid)') IS NULL OR to_regprocedure('api._approved_request_without(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL THEN
-        RAISE EXCEPTION '184 requires 152 and 183' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '190 requires 152 and 189' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.record_verified_refund(text,uuid,jsonb,text)', '9d7e9b6f147dcd6f2a62d58e7ea48dd37cbed9632843372822bac4c86c3b71dc'),
         ('pay.check_customer_cash_reversal()', '59db1afa4c6f154812504c91023e8477f5684fc810f8952558d9deed084eb573'),
         ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', 'f98238554360e51ec412f9d6b55eec17e442e7c09eafd2456c883f542bd91eb4'),
         ('api._ui_may_finish(text,uuid,text,jsonb)', 'df153f2036010b02b8134893fb5c2b477aa138992edf9270b5cd528f85cbc36a')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '184 base differs from the reviewed body of 174, 178, 179 or 181: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '190 base differs from the reviewed body of 180, 184, 185 or 187: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -45,13 +45,13 @@ BEGIN
     IF EXISTS (SELECT FROM pay.tender t WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.direction = 'INFLOW')
        AND NOT EXISTS (SELECT FROM pay.tender r WHERE r.tenant_id = NEW.tenant_id AND r.refund_of_allocation_id = NEW.original_allocation_id AND r.occurrence_id = NEW.occurrence_id AND r.amount = NEW.amount) THEN
         RAISE EXCEPTION 'HELD: CUSTOMER_CASH_REVERSAL_HELD: money taken from a customer comes off the bill only when it is given back (RecordVerifiedRefund); re-entry ReverseTenderAllocation (C-219)' USING ERRCODE='55000'; END IF;
-    -- cash that gave an advance back is gone: the advance does not come back by link (184)
+    -- cash that gave an advance back is gone: the advance does not come back by link (190)
     IF EXISTS (SELECT FROM pay.tender t WHERE t.tenant_id = NEW.tenant_id AND t.id = NEW.tender_id AND t.refund_of_advance_id IS NOT NULL) THEN
         RAISE EXCEPTION 'HELD: CUSTOMER_CASH_REVERSAL_HELD: an advance that was given back is not opened again; take a new one (RecordCashTender)' USING ERRCODE='55000'; END IF;
     RETURN NEW;
 END $$;
 
--- ---------------------------------------------------------------- 2. what is approved (private; it writes nothing). q: the C-262 request in canonical form (174)
+-- ---------------------------------------------------------------- 2. what is approved (private; it writes nothing). q: the C-262 request in canonical form (180)
 CREATE FUNCTION api._advance_refund_plan(p_tenant uuid, q jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE a record; r jsonb := q - 'cash_shift_id' - 'actual_at' - 'provider_message_id';
@@ -68,7 +68,7 @@ END $$;
 REVOKE ALL ON FUNCTION api._advance_refund_plan(uuid,jsonb) FROM PUBLIC;
 ALTER FUNCTION api._advance_refund_plan(uuid,jsonb) OWNER TO c10_definer;
 
--- ---------------------------------------------------------------- 3. RecordVerifiedRefund (C-262): the 178 body, and an advance
+-- ---------------------------------------------------------------- 3. RecordVerifiedRefund (C-262): the 184 body, and an advance
 CREATE OR REPLACE FUNCTION api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -114,7 +114,7 @@ BEGIN
     IF q ? 'verified_evidence_id' AND NOT EXISTS (SELECT FROM ops.evidence_artifact e WHERE e.tenant_id=p_tenant AND e.id=(q->>'verified_evidence_id')::uuid) THEN
         RAISE EXCEPTION 'cash_refund_evidence_unknown' USING ERRCODE='23503'; END IF;
 
-    -- ---------------------------------------------------------- the cancellation, the return or the advance (184), and the payment (all append-only: no lock is needed to read them)
+    -- ---------------------------------------------------------- the cancellation, the return or the advance (190), and the payment (all append-only: no lock is needed to read them)
     SELECT x.at AS cancelled_at, x.approver_id, x.return_id, o.id AS order_id, o.site_id, o.customer_id, o.open_item_id, o.entity_id, l.account_id, l.business_id, l.site_id AS bill_site, false AS advance INTO c
       FROM (SELECT z.id, z.order_id, z.cancelled_at AS at, z.approver_id, NULL::uuid AS return_id FROM com.order_cancellation z WHERE z.tenant_id=p_tenant AND z.id=(q->>'refund_id')::uuid
             UNION ALL SELECT r.id, r.order_id, r.returned_at, r.approver_id, r.id FROM com.return_case r WHERE r.tenant_id=p_tenant AND r.id=(q->>'refund_id')::uuid) x
@@ -158,7 +158,7 @@ BEGIN
     IF amt <> due THEN RAISE EXCEPTION 'cash_refund_amount_mismatch' USING ERRCODE='23514', DETAIL=trim_scale(due)::text; END IF;
     IF amt > api._cash_shift_lowest(p_tenant, shift, paid_at) THEN RAISE EXCEPTION 'cash_refund_not_enough_cash' USING ERRCODE='23514'; END IF;
 
-    -- ---------------------------------------------------------- an advance: nothing was approved before, so exactly this is approved by somebody who had no hand in it (as in 173)
+    -- ---------------------------------------------------------- an advance: nothing was approved before, so exactly this is approved by somebody who had no hand in it (as in 179)
     IF c.advance THEN
         plan := api._advance_refund_plan(p_tenant, q);
         no := ARRAY[w.actor_id, sh.custodian_id] || ARRAY(SELECT t.actor_id FROM pay.tender t WHERE t.tenant_id=p_tenant AND t.id=(q->>'original_tender_id')::uuid);
@@ -210,7 +210,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','CancelOrder','AcceptReturn','RecordVerifiedRefund') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDirectPurchase','RecordDisposition','ApproveCountAdjustment','RecordOperatingExpense','CancelOrder','AcceptReturn','RecordVerifiedRefund') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -256,6 +256,11 @@ BEGIN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: goods are bought without an order only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
         plan := api._direct_purchase_plan(p_tenant, api._direct_purchase_request(q), clock_timestamp());
         d := plan->>'effect_digest'; amt := plan->>'total'; cur := plan->>'currency';
+    ELSIF p_action = 'RecordOperatingExpense' THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: an expense is recorded only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        plan := api._operating_expense_plan(p_tenant, api._operating_expense_request(q));
+        d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action IN ('RecordManualBankTender','AllocateOpenItem') THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
@@ -330,6 +335,8 @@ BEGIN
         SELECT api._entity_scope(p_tenant, b.entity_id) INTO sc FROM pay.bank_account b WHERE b.tenant_id = p_tenant AND b.id = (p_document->>'bank_account_id')::uuid;
     ELSIF p_action = 'AllocateOpenItem' THEN
         SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
+    ELSIF p_action = 'RecordOperatingExpense' THEN
+        SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->>'evidence_id')::uuid AND v.kind = 'EXPENSE_VOUCHER';
     ELSIF p_action IN ('CancelOrder','AcceptReturn') THEN
         SELECT g.id INTO sc FROM com.customer_order o JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = o.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL
          WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'order_id')::uuid;

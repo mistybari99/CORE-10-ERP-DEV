@@ -1,4 +1,4 @@
--- 167 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
+-- 173 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
 -- Sources: Center K-149 (1) (account roles, 124), the Owner's L2-sale order (SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE join K-149),
 -- H-20.3, H-21.34 (a choice is a setting with a default). Put to control with the other sale recommendations in K_Corrections.
 --
@@ -15,15 +15,15 @@
 
 DO $check$ BEGIN
     IF to_regclass('fin.account_role_assignment') IS NULL OR to_regprocedure('api.set_account_role(text,uuid,jsonb,text)') IS NULL THEN
-        RAISE EXCEPTION '167 requires 124 and 152' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '173 requires 124 and 152' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_account_role(text,uuid,jsonb,text)'::regprocedure)
          <> '662540df2fb446072eaa0f5a4de8b448d5f5017ba8d5ced00aebde7f24b544d1' THEN
-        RAISE EXCEPTION '167 expects the 152 body of api.set_account_role' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '173 expects the 152 body of api.set_account_role' USING ERRCODE='55000'; END IF;
 END $check$;
 
 ALTER TABLE fin.account_role_assignment DROP CONSTRAINT ara_role_known;
 ALTER TABLE fin.account_role_assignment ADD CONSTRAINT ara_role_known CHECK (role_key IN ('INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',
-    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE'));
+    'STOCK_COUNT_DIFFERENCE','OPENING_EQUITY','SUPPLIER_PAYABLE','SUPPLIER_ADVANCE','CASH_OVER_SHORT','CASH_ON_HAND','OWNER_SUSPENSE','SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE'));
 
 CREATE OR REPLACE FUNCTION api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (assignment_id uuid, revision bigint, command_receipt_id uuid, audit_seq bigint, replayed boolean)
@@ -32,7 +32,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp A
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); kp text := '^[A-Za-z0-9_.:/-]{1,160}$';
         uu text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
         iso text := '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}([.][0-9]{1,6})?)?(Z|[+-][0-9]{2}:[0-9]{2})$';
-        own text[] := ARRAY['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','CUSTOMER_RECEIVABLE'];
+        own text[] := ARRAY['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','OWNER_SUSPENSE','CUSTOMER_RECEIVABLE'];
         q jsonb := p_request; ok boolean; h char(64); w record; prior ops.command_receipt; escope uuid; ent uuid; biz uuid; rk text; acct uuid;
         kinds text[]; acc record; ef timestamptz; at timestamptz; exp bigint; prev fin.account_role_assignment; mk uuid; s bigint; res jsonb;
         aid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); d pol.review_decision; r pol.action_request; rv uuid;
@@ -67,7 +67,7 @@ BEGIN
     IF ef IS NULL OR NOT isfinite(ef) THEN RAISE EXCEPTION 'account_role_request_invalid' USING ERRCODE='23514'; END IF;
     biz := (q->>'business_id')::uuid; rk := q->>'role_key'; acct := (q->>'account_id')::uuid; exp := (q->>'expected_revision')::bigint;
     rv := (q->>'review_id')::uuid;
-    kinds := CASE WHEN rk IN ('INVENTORY','SUPPLIER_ADVANCE','CASH_ON_HAND','CUSTOMER_RECEIVABLE') THEN ARRAY['ASSET'] WHEN rk IN ('GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE') THEN ARRAY['LIABILITY']
+    kinds := CASE WHEN rk IN ('INVENTORY','SUPPLIER_ADVANCE','CASH_ON_HAND','CUSTOMER_RECEIVABLE') THEN ARRAY['ASSET'] WHEN rk IN ('GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OWNER_SUSPENSE') THEN ARRAY['LIABILITY']
                   WHEN rk = 'OPENING_EQUITY' THEN ARRAY['EQUITY'] WHEN rk IN ('COST_OF_GOODS','STOCK_WASTE','STOCK_COUNT_DIFFERENCE') THEN ARRAY['EXPENSE']
                   WHEN rk IN ('CASH_OVER_SHORT','SALES_DISCOUNT') THEN ARRAY['EXPENSE','INCOME'] WHEN rk = 'SALES_REVENUE' THEN ARRAY['INCOME'] END;
     IF kinds IS NULL THEN RAISE EXCEPTION 'account_role_unknown' USING ERRCODE='23514'; END IF;

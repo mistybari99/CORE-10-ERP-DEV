@@ -1,4 +1,4 @@
-// The sales reads know a sale that was taken back (migration 175 PLACEHOLDER; H-20.3, H-21.28), receipt key b05_return_reads_postgres.
+// The sales reads know a sale that was taken back (migration 181 PLACEHOLDER; H-20.3, H-21.28), receipt key b05_return_reads_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Every number is checked against the ledger, not against the read itself.
 //   RR-01  structure: three reads replaced in place, still for the application writer only; the helper is private.
 //   RR-02  the counter: a sale taken back waits for no money; the cash that is still to go back is listed until it went back.

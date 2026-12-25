@@ -1,4 +1,4 @@
-// The sales reads know a customer's advance (migration 185 PLACEHOLDER; H-20.3, H-21.2a, H-21.28), receipt key b05_customer_advance_reads_postgres.
+// The sales reads know a customer's advance (migration 191 PLACEHOLDER; H-20.3, H-21.2a, H-21.28), receipt key b05_customer_advance_reads_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Every number is checked against the ledger, not against the read itself.
 //   CR-01  structure: the reads replaced in place, still for the application writer only; the helper is private.
 //   CR-02  the counter: whose money lies here and how much is left; an open bill names its open item, so the page can use the advance; the choice and the missing account.

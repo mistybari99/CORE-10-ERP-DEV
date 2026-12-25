@@ -1,6 +1,6 @@
-// RecordVerifiedRefund, a customer's cash goes back (migration 174 PLACEHOLDER; Master C-262; H-20.3, H-21.2a, H-21.34), receipt key b05_cash_refund_postgres.
-// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Bills by CommitOrder (170), money in by RecordCashTender (171), sales
-// taken back by CancelOrder (173), the drawers by the private shift engine of 150.
+// RecordVerifiedRefund, a customer's cash goes back (migration 180 PLACEHOLDER; Master C-262; H-20.3, H-21.2a, H-21.34), receipt key b05_cash_refund_postgres.
+// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Bills by CommitOrder (176), money in by RecordCashTender (177), sales
+// taken back by CancelOrder (179), the drawers by the private shift engine of 150.
 //   CR-01  structure: the command kept its signature, K-1 by the K-130 path, K-5; the constraints of a tender; the second lines.
 //   CR-02  a paid sale: tender out, journal, the payment off the bill by link, one receipt, one audit row; the drawer holds less, the receivable is even.
 //   CR-03  a bill paid in two parts at two drawers: two steps, each its own amount; from a later shift than the one it came into.

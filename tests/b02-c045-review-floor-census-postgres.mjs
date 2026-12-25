@@ -143,7 +143,7 @@ const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset
 const EVIDENCE={'org.business_lifecycle':{review_id:'ops.evidence_artifact'},'org.site_lifecycle':{review_id:'ops.evidence_artifact'},
   'sas.tenant_lifecycle':{review_id:'ops.evidence_artifact'}};
 // the column pattern matches 'preview': a simulation preview, no review reference (exact matched columns pinned; no FK into a review table)
-// 169 (B05-5): approved_by of a price list is the member who published it (org.member), no review reference
+// 175 (B05-5): approved_by of a price list is the member who published it (org.member), no review reference
 const NAME_ONLY={'com.price_rule':['approved_by'],'pol.tracking_version':['preview_id'],'sim.impact_preview':['preview_evidence_id']};
 // 151 (card #180 W4): approver_id is the person whose approval a cash payment carries (iam.principal), never a review reference: the table has no foreign
 // key into a review table, and a CHECK keeps the approver apart from the person who paid. Its writers are the two private payment writers (CF-02, CF-03).
@@ -192,8 +192,8 @@ const WRITERS={
   'api.apply_resource_policy/2':['sas.resource_degradation_policy'],
   'api.apply_support_lifecycle/4':['sas.support_lifecycle_setting'],
   'api.assign_independent_check/8':['aud.verification_case'],
-  'api.cancel_order/4':['com.order_cancellation'],                          // 173 C-268: a whole sale taken back, with its approval
-  'api.accept_return/4':['com.return_case','com.return_line'],              // 177 C-043: some goods of a sale come back, with their approval
+  'api.cancel_order/4':['com.order_cancellation'],                          // 179 C-268: a whole sale taken back, with its approval
+  'api.accept_return/4':['com.return_case','com.return_line'],              // 183 C-043: some goods of a sale come back, with their approval
   'api.approve_count_adjustment/4':['inv.count_adjustment','inv.count_adjustment_line'],   // 160 E6: C-209, the approved difference of a count
   'api.authorize_purchase/4':['pur.purchase_line','pur.purchase_order'],  // 135 K-149 (2): the order, C-024
   'api.cast_review/5':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
@@ -239,9 +239,9 @@ const WRITERS={
   'fin._register_chart_definition/8':['pol.registered_definition'],
   'api._post_supplier_payment/6':['pay.tender'],                         // 144 W3: the private writer of a bank payment (no approver)
   'api._post_supplier_cash_payment/8':['pay.tender'],                    // 151 W4: the private writer of a cash payment (approver_id)
-  'api.record_cash_tender/4':['fin.open_item_allocation','pay.tender'],      // 171 C-260: cash from a customer (no approver)
-  'api.record_verified_refund/4':['fin.open_item_allocation','pay.tender'],  // 174 C-262: cash given back (approver_id)
-  'api._use_customer_advance/6':['fin.open_item_allocation'],               // 183: a customer's own advance pays the customer's bill
+  'api.record_cash_tender/4':['fin.open_item_allocation','pay.tender'],      // 177 C-260: cash from a customer (no approver)
+  'api.record_verified_refund/4':['fin.open_item_allocation','pay.tender'],  // 180 C-262: cash given back (approver_id)
+  'api._use_customer_advance/6':['fin.open_item_allocation'],               // 189: a customer's own advance pays the customer's bill
   'api._post_payment_effects/13':['fin.open_item_allocation'],              // 144 W3
   'api._post_advance_use/6':['fin.open_item_allocation'],                   // 149
   'api._reverse_supplier_payment_allocation/6':['fin.open_item_allocation'],   // 144 W3
@@ -295,7 +295,7 @@ const ROLE={
   PAYMENT_WRITER:['api._post_supplier_payment/6','api._post_supplier_cash_payment/8'],
   // the private writers of an allocation: a supplier's payment, the use of an advance of either side and a correction (W2W3_WRITERS as well)
   ALLOCATION_WRITER:['api._post_payment_effects/13','api._post_advance_use/6','api._reverse_supplier_payment_allocation/6','api._use_customer_advance/6'],
-  // 171 C-260: cash that comes in from a customer needs no second person (K-163 (5)); it names no approver and consumes no approval
+  // 177 C-260: cash that comes in from a customer needs no second person (K-163 (5)); it names no approver and consumes no approval
   CASH_IN:['api.record_cash_tender/4'],
   // 152: finds the approved request that a command then hands to api._enforce_native_effect; reads only, decides nothing
   APPROVAL_FINDER:['api._approved_request_without/8'],
@@ -311,7 +311,7 @@ const ROLE={
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
   READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_business_options/4','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
-  // 181: a return after the last day of the business is refused; it reads when the approval was asked for
+  // 187: a return after the last day of the business is refused; it reads when the approval was asked for
   TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
     'pol.require_enforcement_current/0','pol.guard_effect_subject_insert/0','pur.order_state_after_reversal/0',
@@ -330,9 +330,9 @@ const ADOPT={
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
-  'api.cancel_order/4':{via:'api._enforce_native_effect'},         // 173 C-268: an approval of exactly this sale taken back
-  'api.record_verified_refund/4':{via:'api._enforce_native_effect'},   // 184 C-262: a customer's advance given back, an approval of exactly this rest
-  'api.accept_return/4':{via:'api._enforce_native_effect'},        // 177 C-043: an approval of exactly these goods coming back
+  'api.cancel_order/4':{via:'api._enforce_native_effect'},         // 179 C-268: an approval of exactly this sale taken back
+  'api.record_verified_refund/4':{via:'api._enforce_native_effect'},   // 190 C-262: a customer's advance given back, an approval of exactly this rest
+  'api.accept_return/4':{via:'api._enforce_native_effect'},        // 183 C-043: an approval of exactly these goods coming back
   'api.record_direct_purchase/4':{via:'api._enforce_native_effect'},   // 141 K-138: always with an approval of its own
   'api.approve_count_adjustment/4':{via:'api._enforce_native_effect'},   // 160 E6: C-209, always with an approval, never by the counter
   'api.record_disposition/4':{via:'api._enforce_native_effect'},       // 159 E5: C-033, always with an approval of its own
@@ -365,8 +365,8 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
-// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-025 RecordReceiptEvidence r1 (137), C-206 IssueStock r1, C-033 RecordDisposition r1 (159), C-209 ApproveCountAdjustment r1 (160), C-040 CommitOrder (170), C-268 CancelOrder (173) and C-043 AcceptReturn (177) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','api._post_cash_count_difference/6','api._post_payment_effects/13','api._post_stock_movement/7','api._post_supplier_invoice_match/6','api._reverse_supplier_payment_allocation/6','api._use_customer_advance/6','api.accept_return/4','api.cancel_order/4','api.commit_order/4','api.record_cash_tender/4','api.record_verified_refund/4'],'api._post_stock_movement/7':['api.accept_return/4','api.approve_count_adjustment/4','api.approve_opening/4','api.cancel_order/4','api.commit_order/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3, 123 E8 and 137 E4: the public writers on the stock engine; 170 and 171: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit); 173 and 174: the sale taken back has its approval, the money given back is bound to it; 183: a customer's own advance pays the customer's bill, called by allocate_open_item alone
+// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-025 RecordReceiptEvidence r1 (137), C-206 IssueStock r1, C-033 RecordDisposition r1 (159), C-209 ApproveCountAdjustment r1 (160), C-040 CommitOrder (176), C-268 CancelOrder (179) and C-043 AcceptReturn (183) only)
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_advance_use/6','api._post_cash_count_difference/6','api._post_payment_effects/13','api._post_stock_movement/7','api._post_supplier_invoice_match/6','api._reverse_supplier_payment_allocation/6','api._use_customer_advance/6','api.accept_return/4','api.cancel_order/4','api.commit_order/4','api.record_cash_tender/4','api.record_verified_refund/4'],'api._post_stock_movement/7':['api.accept_return/4','api.approve_count_adjustment/4','api.approve_opening/4','api.cancel_order/4','api.commit_order/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3, 123 E8 and 137 E4: the public writers on the stock engine; 176 and 177: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit); 179 and 180: the sale taken back has its approval, the money given back is bound to it; 189: a customer's own advance pays the customer's bill, called by allocate_open_item alone
 // the private purchase and payment writers and their only callers: 143 (card #178 W2) a supplier's bill; 144 (#179 W3) a bank payment, its effects and a
 // corrected allocation; 149 the use of an advance; 150 and 151 (#180 W4) a cashier's drawer, a handover, a counted difference and a cash payment. They call
 // no gateway and consume no approval: the public command that calls them does (ADOPT), or needs none (145 MatchSupplierInvoice, 146 ResolveInvoiceMatch,

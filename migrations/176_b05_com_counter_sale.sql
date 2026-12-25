@@ -1,6 +1,6 @@
--- 170 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES; card B5-3): the counter sale.
+-- 176 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES; card B5-3): the counter sale.
 -- Sources: Master C-040 CommitOrder (request and result unchanged), T-058 com.customer_order, T-072 com.order_line, FE-009, FE-013, FE-014, FE-092; the
--- Owner's L2-sale order (income and cost of goods by the E5 issue path); H-20.3, H-21.2 (a), H-21.34; K-149 with 167 (account roles). Points for control
+-- Owner's L2-sale order (income and cost of goods by the E5 issue path); H-20.3, H-21.2 (a), H-21.34; K-149 with 173 (account roles). Points for control
 -- are in K_Corrections with the lane's others.
 --
 -- What one CommitOrder does, in one transaction, for goods handed over at the counter:
@@ -15,7 +15,7 @@
 --
 -- Rules:
 --   * The server's price: price_version_id must be the list in force at this moment, and the line's item and unit must be on it. requested_price may
---     only be lower: the difference is a discount, at most max_discount_percent of the list price (168). Tax is zero until B07.
+--     only be lower: the difference is a discount, at most max_discount_percent of the list price (174). Tax is zero until B07.
 --   * A line's list value and its value to pay are rounded to two decimals, half away from zero; the discount is their difference.
 --   * On an OPEN cash shift, in the shift's currency. Authority at the shift's SITE; the seller need not be the cashier.
 --   * Whoever is not the walk-in customer must be a customer of the business. Whoever is or was the walk-in customer never gets credit; a named
@@ -29,14 +29,14 @@
 -- Lock order: authority, key, com.sales_setting (share), com.price_rule (share), pay.cash_custodian, fin.account_role (share), profiles and stock pools,
 --   com.order_code, then the engines' own.
 -- The open item is written under the flag of the payment writers (c10.w3_payment_writer, 144): the sale is their third producer beside the supplier
---   invoice and the payments. K-3: replaces no function. Renumbering: the file name and the two '170' in the registry rows at the end.
+--   invoice and the payments. K-3: replaces no function. Renumbering: the file name and the two '176' in the registry rows at the end.
 -- Tests: tests/b05-counter-sale-postgres.mjs (receipt key b05_counter_sale_postgres).
 
 DO $check$ BEGIN
     IF to_regclass('com.price_rule') IS NULL OR to_regprocedure('api._cash_shift_position(uuid,uuid)') IS NULL OR to_regprocedure('api._issue_lot_split(uuid,uuid,uuid,uuid,uuid,numeric,uuid,timestamptz)') IS NULL
        OR to_regprocedure('pay.check_w3_allocation_tender()') IS NULL THEN
-        RAISE EXCEPTION '170 requires 166, 144, 150 and 169' USING ERRCODE='55000'; END IF;
-    IF to_regclass('com.customer_order') IS NOT NULL THEN RAISE EXCEPTION '170 expects no customer order before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '176 requires 166, 144, 150 and 175' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.customer_order') IS NOT NULL THEN RAISE EXCEPTION '176 expects no customer order before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -366,6 +366,6 @@ GRANT EXECUTE ON FUNCTION api.commit_order(text, uuid, jsonb, text) TO c10_app_w
 
 -- ---------------------------------------------------------------- 4. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('CommitOrder','MONETARY','commit_order','170','SUPPORTED',false);
+    ('CommitOrder','MONETARY','commit_order','176','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('CommitOrder','MANDATORY','{commit_order}','170','B5-3 C-040 CommitOrder r1: synthetic-only counter sale, stock, cost, income and receivable in one transaction');
+    ('CommitOrder','MANDATORY','{commit_order}','176','B5-3 C-040 CommitOrder r1: synthetic-only counter sale, stock, cost, income and receivable in one transaction');

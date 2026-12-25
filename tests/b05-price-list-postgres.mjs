@@ -1,4 +1,4 @@
-// L2-sale, the price list of a business (migration 169 PLACEHOLDER; Master C-041, T-074, FE-093; H-20.3, H-21.34), receipt key b05_price_list_postgres.
+// L2-sale, the price list of a business (migration 175 PLACEHOLDER; Master C-041, T-074, FE-093; H-20.3, H-21.34), receipt key b05_price_list_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain.
 //   PL-01  structure: two commands, two reads, private helpers, K-1 and K-5; three tables: row security, guards, append-only, indexes; T-074's keys.
 //   PL-02  no live marker: a wrong request 23514, a right one HELD; nothing written.

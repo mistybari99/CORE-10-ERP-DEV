@@ -1,5 +1,5 @@
--- 175 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a sale that was taken back.
--- Requires 172, 173 and 174. Reads only; it writes nothing and opens no authority but one: who may take a sale back (CancelOrder) or give its cash back
+-- 181 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the sales reads know a sale that was taken back.
+-- Requires 178, 179 and 180. Reads only; it writes nothing and opens no authority but one: who may take a sale back (CancelOrder) or give its cash back
 -- (RecordVerifiedRefund) reads the sale, and the second also the counter of the shop.
 --   * ui_sales_counter: a sale taken back waits for no money. give_back lists those whose cash is still to go back.
 --   * ui_sales_report: the state CANCELLED, owing nothing. daily_sales says each thing on its own day: a day that is over keeps its sales, and what was taken back
@@ -7,12 +7,12 @@
 --   * ui_sale: the cancellation, each payment still to be given back (RecordVerifiedRefund gives one back whole) and the drawers of the shop. requests: a return
 --     that was asked for and is not done yet, with its reason, and whether this person can finish it (K-156, closes K-170 (8)).
 --   * api._ui_may_finish (157): a sale is taken back by who holds CancelOrder at its shop. api._ui_names (161): a sale by its number, for the review page.
--- ui_cash_drawers (172) needs no change: it asks api._order_unpaid, which 173 taught.
--- K-3: replaces the three functions of 172, one of 157 and one of 161, by body hash; everything else in them is as it was.
+-- ui_cash_drawers (178) needs no change: it asks api._order_unpaid, which 179 taught.
+-- K-3: replaces the three functions of 178, one of 157 and one of 161, by body hash; everything else in them is as it was.
 -- Renumbering: the file name only. Tests: tests/b05-return-reads-postgres.mjs (receipt key b05_return_reads_postgres).
 
 DO $check$ DECLARE x record; BEGIN
-    IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('api._cash_refund_request(jsonb)') IS NULL THEN RAISE EXCEPTION '175 requires 172, 173 and 174' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.order_cancellation') IS NULL OR to_regprocedure('api._cash_refund_request(jsonb)') IS NULL THEN RAISE EXCEPTION '181 requires 178, 179 and 180' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', '8c742a34a9ddb5d1c7ae8e4150ac66adca6c5b500ef248569d58fe981829b2dd'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', '5b300e1fc217a31f8b4abeef6ae0b1e8161bd636a63853151d70f92e79cacafd'),
@@ -20,7 +20,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api._ui_may_finish(text,uuid,text,jsonb)', '79de66883a65ed145550d603481fb520977abef1a656424932d8b8b6c27f02d2'),
         ('api._ui_names(uuid,uuid[],boolean)', '8960ba777b2ec110f7d218ec3b240286202ef55c4c56c966794f742038f07074')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '175 base differs from the reviewed body of 157, 161 or 172: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '181 base differs from the reviewed body of 157, 161 or 178: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -47,6 +47,8 @@ BEGIN
         SELECT api._entity_scope(p_tenant, b.entity_id) INTO sc FROM pay.bank_account b WHERE b.tenant_id = p_tenant AND b.id = (p_document->>'bank_account_id')::uuid;
     ELSIF p_action = 'AllocateOpenItem' THEN
         SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
+    ELSIF p_action = 'RecordOperatingExpense' THEN
+        SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->>'evidence_id')::uuid AND v.kind = 'EXPENSE_VOUCHER';
     ELSIF p_action = 'CancelOrder' THEN
         SELECT g.id INTO sc FROM com.customer_order o JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = o.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL
          WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'order_id')::uuid;
@@ -77,17 +79,21 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 || CASE WHEN p_money THEN jsonb_build_object('unit_price', trim_scale(t.unit_price)::text) ELSE '{}'::jsonb END
                 FROM ids i JOIN pur.purchase_line t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = t.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = t.uom_id
     UNION ALL SELECT i.id, 'BANK_ACCOUNT', t.account_alias, NULL FROM ids i JOIN pay.bank_account t ON t.tenant_id = p_tenant AND t.id = i.id
-    -- a bill by the number the supplier gave it; an opening balance has none
-    UNION ALL SELECT i.id, 'BILL', m.invoice_number, jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
+    -- a bill by the number the supplier gave it, a running cost still owed by its words; an opening balance has neither
+    UNION ALL SELECT i.id, 'BILL', coalesce(m.invoice_number, v.description), jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
                 FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
                 JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
                 LEFT JOIN pur.invoice_match m ON m.tenant_id = p_tenant AND m.occurrence_id = j.occurrence_id AND m.state = 'MATCHED'
+                LEFT JOIN fin.expense_voucher v ON v.tenant_id = p_tenant AND v.occurrence_id = j.occurrence_id
     -- the earlier payment whose rest is used, by the bank's reference
     UNION ALL SELECT i.id, 'PAYMENT', t.external_ref, jsonb_build_object('paid_at', t.actual_at)
                 || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END FROM ids i JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = i.id
     UNION ALL SELECT i.id, 'DOCUMENT', NULL, jsonb_build_object('document_kind', t.kind, 'registered_at', f.created_at) FROM ids i JOIN ops.artifact_provenance t ON t.tenant_id = p_tenant AND t.artifact_id = i.id
                 JOIN ops.evidence_artifact f ON f.tenant_id = p_tenant AND f.id = i.id
+    -- whose drawer pays: the keeper's newest one at the shop the same request names, by the shop and the time it was opened
+    UNION ALL SELECT i.id, 'DRAWER', w.d->>'site_label', w.d-'site_label' FROM ids i JOIN iam.principal o ON o.id = i.id JOIN ids x ON true JOIN org.site t ON t.tenant_id = p_tenant AND t.id = x.id
+                CROSS JOIN LATERAL (SELECT api._ui_drawer(p_tenant, t.id, i.id) AS d) w WHERE w.d IS NOT NULL
     -- a line of a count that differs. Who may ask for its adjustment reads the books on the count page
     UNION ALL SELECT i.id, 'COUNT_DIFFERENCE', m.name, jsonb_build_object('difference', trim_scale(t.signed_base_delta)::text, 'unit', u.unit_code, 'counted', trim_scale(o.base_qty)::text)
                 FROM ids i JOIN inv.count_discrepancy t ON t.tenant_id = p_tenant AND t.id = i.id JOIN inv.count_observation o ON o.tenant_id = p_tenant AND o.id = t.observation_id
@@ -301,7 +307,7 @@ BEGIN
     SELECT x.* INTO z FROM com.order_cancellation x WHERE x.tenant_id=p_tenant AND x.order_id=o.id;
     SELECT x.* INTO st FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=o.business_id ORDER BY x.revision DESC LIMIT 1;
     -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
-    -- does not count (173), and the page says so before anybody presses the button
+    -- does not count (179), and the page says so before anybody presses the button
     IF z.id IS NULL THEN
         hands := com.sale_hands(p_tenant, o.id);
         SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
