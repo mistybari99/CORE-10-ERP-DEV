@@ -129,6 +129,7 @@ async function exercise(host) {
     // the definer may put an end date on these two memberships and on no other, and may change nothing else in one; rolled back
     const asDefinerBack=text=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;const x=await tx.unsafe(text);throw Object.assign(new Error('back'),{x});}).catch(e=>e.message==='back'?e.x.map(r=>r.principal_id).sort():e.code);
     assert.deepEqual(await asDefinerBack('UPDATE iam.membership SET valid_to=clock_timestamp() RETURNING principal_id'),[P.registrar,P.checker].sort(),'only these two, only in the demo workspace');
+    assert.deepEqual((await admin`SELECT attname::text a FROM pg_attribute WHERE attrelid='iam.membership'::regclass AND attnum>0 AND NOT attisdropped AND has_column_privilege('c10_definer',attrelid,attnum,'UPDATE') ORDER BY 1`).map(r=>r.a),['updated_at','valid_to','version'],'these columns and no other');
     assert.deepEqual([await asDefinerBack(`UPDATE iam.membership SET valid_to=now()+interval '1 day' RETURNING principal_id`),await asDefinerBack(`UPDATE iam.membership SET state='ENDED' RETURNING principal_id`),
       await asDefinerBack(`UPDATE iam.membership SET principal_id='${P.stranger}' RETURNING principal_id`),await asDefinerBack(`DELETE FROM iam.membership`)],['42501','42501','42501','42501']);
     // no application role, and not the definer either, can write, widen or revive a platform grant

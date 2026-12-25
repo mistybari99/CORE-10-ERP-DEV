@@ -4,7 +4,7 @@
 -- an opening; and two more synthetic people may register and review a capability, which the stock valuation method needs (K-159 (1), 053). Those two
 -- are members of the workspace without any right, so that they can open the page of the method (K-178). OFF: exactly those grants are revoked and
 -- those two memberships end; nothing is deleted. ON is the default there; no other workspace can have it.
--- PROVISIONAL number 154: the final number is given when the train is composed. It comes after the demo seed, because a grant holds only at its
+-- It comes after the demo seed, because a grant holds only at its
 -- exact scope (051: nothing is inherited) and the seed makes the legal entity, the business and the sites.
 --
 -- Three parts:
@@ -251,9 +251,9 @@ ALTER FUNCTION api.set_demo_members(text,uuid,jsonb,text) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api.set_demo_members(text,uuid,jsonb,text) TO c10_app_writer;
 
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('SetDemoMembers','NONMONETARY','set_demo_members','154','SUPPORTED',false);
+    ('SetDemoMembers','NONMONETARY','set_demo_members','162','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('SetDemoMembers','MANDATORY','{set_demo_members}','154','K-158 (3), H-21.34: the demo members option of the DEV demo workspace; OFF must always be possible');
+    ('SetDemoMembers','MANDATORY','{set_demo_members}','162','K-158 (3), H-21.34: the demo members option of the DEV demo workspace; OFF must always be possible');
 
 -- ---------------------------------------------------------------- 3. the first ON
 DO $on$
