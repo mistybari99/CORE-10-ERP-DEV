@@ -513,7 +513,9 @@
     "basis_digest",
     "cash_shift_id",
     "actor_id",
-    "approver_id"
+    "approver_id",
+    "expense_account_id",
+    "expense_reversal_id"
    ],
    "fks": [
     {
@@ -633,6 +635,48 @@
      "target_columns": [
       "id"
      ]
+    },
+    {
+     "name": "tender_expense_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "expense_account_id"
+     ],
+     "target": "fin.account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_expense_has_voucher",
+     "columns": [
+      "tenant_id",
+      "id",
+      "expense_account_id"
+     ],
+     "target": "fin.expense_voucher",
+     "target_columns": [
+      "tenant_id",
+      "tender_id",
+      "expense_account_id"
+     ],
+     "deferred": true
+    },
+    {
+     "name": "tender_has_its_expense_reversal",
+     "columns": [
+      "tenant_id",
+      "id",
+      "expense_reversal_id"
+     ],
+     "target": "fin.expense_reversal",
+     "target_columns": [
+      "tenant_id",
+      "tender_id",
+      "id"
+     ],
+     "deferred": true
     }
    ],
    "closed_links": [],
@@ -681,13 +725,16 @@
    },
    "produced_by": [
     "api._post_supplier_payment (W3 private payment writer, migration 144)",
-    "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)"
+    "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)",
+    "api.record_operating_expense (C-318 RecordOperatingExpense, migration 167)",
+    "api.reverse_operating_expense (K-167 (8) ReverseOperatingExpense, migration 172)"
    ],
    "extra": {
     "checks": {
      "facts_of_one_source": "the facts of a bank payment, of a cash payment, or of neither",
      "cash_other_approver": "the person who approved is not the person who paid",
-     "cash_out_only": "a drawer only pays out here"
+     "cash_out_only": "a drawer only pays out here, except that a taken back expense comes back in",
+     "expense_out_only": "an expense is money that goes out"
     },
     "bad": {
      "facts_of_one_source": {
@@ -714,6 +761,10 @@
       "actor_id": "gen_random_uuid()",
       "approver_id": "gen_random_uuid()",
       "basis_digest": "repeat('a',64)"
+     },
+     "expense_out_only": {
+      "direction": "'INFLOW'",
+      "expense_account_id": "gen_random_uuid()"
      }
     }
    }
@@ -830,12 +881,30 @@
    "produces": [
     "pay.bank_account"
    ]
+  },
+  "RecordOperatingExpense": {
+   "fn": "record_operating_expense",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "167",
+   "produces": [
+    "pay.tender"
+   ]
+  },
+  "ReverseOperatingExpense": {
+   "fn": "reverse_operating_expense",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "172",
+   "produces": [
+    "pay.tender"
+   ]
   }
  },
  "schemas_created": [
   "pay"
  ],
- "fk_count": 31,
+ "fk_count": 34,
  "engines": {
   "_post_supplier_payment": {
    "migration": "144",

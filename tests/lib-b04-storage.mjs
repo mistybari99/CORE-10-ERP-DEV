@@ -68,7 +68,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
       const uq=Object.values(defs).filter(d=>d.contype==='u').map(d=>d.d.replace(/^UNIQUE (NULLS NOT DISTINCT )?\(|\)$/g,''));
       for(const k of ts.uniques)ok(uq.includes(k.join(', ')),t+': unique ('+k.join(', ')+')');
       for(const f of ts.fks){const d=defs[f.name];
-        ok(d&&d.v&&d.d===`FOREIGN KEY (${f.columns.join(', ')}) REFERENCES ${f.target}(${f.target_columns.join(', ')}) ON DELETE RESTRICT`,t+': FK '+f.name+' validated to '+f.target);}
+        ok(d&&d.v&&d.d===`FOREIGN KEY (${f.columns.join(', ')}) REFERENCES ${f.target}(${f.target_columns.join(', ')}) ON DELETE RESTRICT${f.deferred?' DEFERRABLE INITIALLY DEFERRED':''}`,t+': FK '+f.name+' validated to '+f.target);}
       const fkn=Object.values(defs).filter(d=>d.contype==='f').length;r.fks=fkn;
       ok(fkn===ts.fks.length+(ts.columns.includes('tenant_id')?1:0),t+': no FK beyond the spec');
       for(const [c,why] of ts.closed_links){const has=Object.values(defs).some(d=>d.d===`CHECK ((${c} IS NULL))`);

@@ -67,7 +67,7 @@ const R={
   over:'23514:supplier_payment_over_allocated',exceeds:'23514:supplier_payment_exceeds_tender',future:'23514:supplier_payment_in_future',early:'23514:supplier_payment_before_bill',
   dup:'23505:supplier_payment_duplicate_reference',post:'23514:supplier_payment_post_invalid',basis:'23514:supplier_payment_basis_mismatch',account:'23514:supplier_payment_account_invalid',
   scope:'23514:supplier_payment_scope_mismatch',ledger:'23514:supplier_payment_bank_ledger_mismatch',reopened:'23514:supplier_payment_before_reversal',
-  noBill:'55000:HELD: PAYMENT_WITHOUT_BILL_HELD: a payment that names no bill is a pure advance to the supplier; re-entry a control ruling on advances without a bill',conflict:'23505:supplier_payment_effect_conflict',
+  conflict:'23505:supplier_payment_effect_conflict',
   unarmedPost:'55000:HELD: PAYMENT_NOT_ADMITTED: supplier payments are posted only inside a live synthetic isolation context (H-20.3, 084 Q-1(a))',
   rPost:'23514:allocation_reversal_post_invalid',rConflict:'23505:allocation_reversal_effect_conflict',rUnknown:'23503:allocation_reversal_original_unknown',rOfRev:'23514:allocation_reversal_of_reversal',
   rDone:'23505:allocation_reversal_already_reversed',rCur:'23514:allocation_reversal_currency_mismatch',rAbove:'23514:allocation_reversal_above_original',rEvidence:'23503:allocation_reversal_evidence_unknown',
@@ -134,7 +134,7 @@ await test('PSP-01',async(o,ok)=>{
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+("?pay"?\\s*\\.|"?fin"?\\s*\\.\\s*"?open_item)'} ORDER BY 1`).map(r=>r.f);
   o.writers=o.writers.filter(f=>!(BANKS&&f==='api.register_bank_account')&&!(OPEN.includes('AllocateOpenItem')&&f==='api._post_advance_use'));
-  ok(eq(o.writers,['api._post_cash_count_difference','api._post_payment_effects','api._post_supplier_cash_payment','api._post_supplier_invoice_match','api._post_supplier_payment','api._record_cash_handover','api._record_cash_shift_action','api._reverse_supplier_payment_allocation','api._w3_advance_item']),'only the invoice writer, the two payment writers with their two helpers and the four cash writers of 150 and 151 write a pay.* table, an open item or an allocation');
+  ok(eq(o.writers,['api._post_cash_count_difference','api._post_payment_effects','api._post_supplier_cash_payment','api._post_supplier_invoice_match','api._post_supplier_payment','api._record_cash_handover','api._record_cash_shift_action','api._reverse_supplier_payment_allocation','api._w3_advance_item','api.record_operating_expense','api.reverse_operating_expense']),'only the invoice writer, the two payment writers with their two helpers, the four cash writers of 150 and 151 and the two expense commands write a pay.* table, an open item or an allocation');
   // the ruled storage (K-145 (2), (3))
   o.cons=Object.fromEntries((await admin`SELECT conname n, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname IN ('tender_bank_facts_all_or_none','tender_cash_shift_unadmitted','tender_bank_reference_once','tender_direction_known','open_item_allocation_tender_id_fkey')`).map(r=>[r.n,r.d]));
   ok(eq(o.cons,{tender_bank_reference_once:'UNIQUE (tenant_id, bank_account_id, external_ref)',
@@ -149,7 +149,7 @@ await test('PSP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
-  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation'],'pay.tender':['guard_b04_producer','tender_fits_its_drawer']}),
+  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','guard_allocation_not_an_expense','guard_allocation_not_taken_back'],'pay.tender':['guard_b04_producer','tender_fits_its_drawer']}),
     'each has its producer guard, which fires before 087\'s own check');
   o.after=(await admin`SELECT pg_get_triggerdef(g.oid) d, g.tgenabled e FROM pg_trigger g WHERE g.tgname='check_w3_allocation_tender'`)[0];
   ok(o.after?.e==='O'&&/ AFTER INSERT ON fin\.open_item_allocation REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT /.test(o.after.d),'allocations are checked against their tender once per statement');
@@ -444,7 +444,7 @@ await test('PSP-05',async(o,ok)=>{
   const [{b:billed}]=await admin`SELECT j.posted_at b FROM fin.open_item i JOIN fin.journal_line x ON x.id=i.journal_line_id JOIN fin.journal j ON j.id=x.journal_id WHERE i.id=${p}`;
   await no('a payment a millisecond before its bill',R.early,tender({actual_at:new Date(new Date(billed).getTime()-1).toISOString()}),[{open_item_id:p,amount:'1'}],'allocations[1]');
   ok((await why(()=>planPay(A.T,tender({actual_at:new Date(billed).toISOString()}),[{open_item_id:p,amount:'1'}]))).out==='OK','a payment at the very instant of its bill is accepted');
-  await no('a payment that names no bill',R.noBill,tender(),[]);
+  {const n=await planPay(A.T,tender(),[]);ok(n.totals.unallocated===n.totals.tender&&n.allocations.length===0,'a payment that names no bill: planned as a whole advance (K-162 (2)); its writer asks for the shop');}
   await no('1001 allocations',R.request,tender(),Array.from({length:1001},()=>({open_item_id:uuid(),amount:'1'})),'allocations');
   await no('an INFLOW',R.inflow,tender({direction:'INFLOW'}),[{open_item_id:p,amount:'1'}]);
   // an open item that is not a payable: one put on the DEBIT line of an invoice journal (through the producer guard's door, as the definer)
