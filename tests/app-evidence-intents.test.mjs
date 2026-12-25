@@ -215,7 +215,11 @@ async function exercise(socketDir,database) {
     assert.equal(received.status,200,JSON.stringify(received.body));
     assert.equal(received.body.receipt.state,'QUARANTINED');
     assert.ok(!(await picks()).some(row=>row.intent_id===ref));
-    assert.ok((await call('registrar','opening_evidence',{},here)).body.rows.some(row=>row.intent_id===ref));
+    // Staff see only what they registered themselves; the Owner sees both.
+    const registered=async(who,place)=>(await call(who,'opening_evidence',{},place)).body.rows.map(row=>row.intent_id);
+    assert.deepEqual(await registered('registrar',here),[ref]);
+    assert.deepEqual(await registered('author',here),[recorded.body.receipt.intent_id]);
+    assert.deepEqual(await registered('maker',here),[ref,recorded.body.receipt.intent_id]);
     await admin`UPDATE iam.scope_registry SET valid_to=clock_timestamp() WHERE tenant_id=${A.T} AND id=${scope}`;
     assert.equal((await call('registrar',places,{},here)).status,403);
     assert.equal((await call('author',read,{},{scope_id:scope})).status,403);
