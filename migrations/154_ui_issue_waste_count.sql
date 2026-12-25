@@ -325,18 +325,21 @@ BEGIN
     IF p_location IS NULL AND p_after IS NOT NULL THEN RAISE EXCEPTION 'invalid stock place request' USING ERRCODE='22023'; END IF;
 
     IF p_location IS NULL THEN
+        WITH waiting AS MATERIALIZED (
+            SELECT v.artifact_id, s.id AS site_id, s.name, f.created_at, convert_from(f.object_bytes, 'UTF8')::jsonb AS doc FROM ops.artifact_provenance v
+              JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
+              JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=v.scope_id JOIN org.site s ON s.tenant_id=p_tenant AND s.id=g.site_id
+              WHERE v.tenant_id=p_tenant AND v.kind='STOCK_SHEET' AND (place.site_id IS NULL OR s.id=place.site_id) AND (place.business_id IS NULL OR s.business_id=place.business_id)
+              AND NOT EXISTS (SELECT FROM inv.stock_issue x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)
+              AND NOT EXISTS (SELECT FROM inv.disposition x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)
+              AND NOT EXISTS (SELECT FROM inv.count_session x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)
+              ORDER BY f.created_at DESC, v.artifact_id LIMIT 201)
         SELECT jsonb_build_object(
             -- a sheet serves one command; the newest 200 that none has used
             'sheets', (SELECT coalesce(jsonb_agg(jsonb_build_object('sheet_id', n.artifact_id, 'sheet_no', n.doc->>'sheet_no', 'sheet_kind', n.doc->>'sheet_kind',
                           'site_id', n.site_id, 'site_label', n.name, 'registered_at', n.created_at) ORDER BY n.created_at DESC, n.artifact_id), '[]'::jsonb)
-                         FROM (SELECT v.artifact_id, s.id AS site_id, s.name, f.created_at, convert_from(f.object_bytes, 'UTF8')::jsonb AS doc FROM ops.artifact_provenance v
-                                 JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
-                                 JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=v.scope_id JOIN org.site s ON s.tenant_id=p_tenant AND s.id=g.site_id
-                                WHERE v.tenant_id=p_tenant AND v.kind='STOCK_SHEET' AND (place.site_id IS NULL OR s.id=place.site_id) AND (place.business_id IS NULL OR s.business_id=place.business_id)
-                                  AND NOT EXISTS (SELECT FROM inv.stock_issue x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)
-                                  AND NOT EXISTS (SELECT FROM inv.disposition x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)
-                                  AND NOT EXISTS (SELECT FROM inv.count_session x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)
-                                ORDER BY f.created_at DESC, v.artifact_id LIMIT 200) n),
+                         FROM (SELECT * FROM waiting ORDER BY created_at DESC, artifact_id LIMIT 200) n),
+            'more_sheets', (SELECT count(*)>200 FROM waiting),
             'places', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code, 'location_kind', l.kind, 'site_id', s.id, 'site_label', s.name)
                           ORDER BY s.name, s.id, l.location_code, l.id), '[]'::jsonb)
                          FROM org.location l JOIN org.site s ON s.tenant_id=p_tenant AND s.id=l.site_id

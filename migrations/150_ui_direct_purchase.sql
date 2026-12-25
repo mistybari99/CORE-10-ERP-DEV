@@ -292,6 +292,7 @@ BEGIN
         'slips', (SELECT coalesce(jsonb_agg(jsonb_build_object('slip_id', x.artifact_id, 'slip_no', x.doc->>'note_no', 'supplier_id', x.doc->>'supplier_id', 'supplier_label', x.supplier_name,
                       'site_id', x.site_id, 'site_label', x.site_name, 'registered_at', x.created_at)
                       || CASE WHEN money THEN jsonb_build_object('total', x.doc->>'total', 'currency', x.base_currency) ELSE '{}'::jsonb END ORDER BY x.n), '[]'::jsonb) FROM named x WHERE x.n<=200),
+        'more_slips', (SELECT count(*)>200 FROM named),
         'places', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code, 'location_kind', l.kind, 'site_id', s.id, 'site_label', s.name, 'can_receive', s.id=ANY(receives))
                       ORDER BY s.name, s.id, l.location_code, l.id), '[]'::jsonb)
                      FROM org.location l JOIN org.site s ON s.tenant_id=p_tenant AND s.id=l.site_id
