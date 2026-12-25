@@ -215,13 +215,19 @@ async function exercise(socketDir,database) {
     const open_=async(who='buyer',input={},scope=A.R)=>(await read(who,'purchase_orders',input,scope)).requests;
     await quiet(async()=>{const x=await send('buyer','request_purchase_approval',asking,A.R,onceKey);assert.deepEqual([x.body.status,x.body.receipt.approval_request_id],['REPLAYED',ask.approval_request_id]);
       assert.notEqual((await send('buyer','request_purchase_approval',{...asking,approved_limit:'6001'},A.R,onceKey)).status,200,'one key, one request');});
-    // ---- what was asked is kept (134) and read back by who asked and who may vote, by nobody else (138)
+    // ---- what was asked is kept (134) and read back by who asked and who may vote, by nobody else (138), except the Owner (140; the workspace was set up for maker)
     const subject=(who,request_id,scope=A.R)=>read(who,'review_subject',{request_id},scope);
     assert.deepEqual((await open_()).map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.supplier_label,r.entity_label,r.order,Date.parse(r.valid_until)]),
       [[ask.approval_request_id,'SUBMITTED',true,false,'Synthetic mill','Synthetic Trading Ltd',wanted,Date.parse(asking.valid_until)]]);
     for(const [who,mine] of [['buyer',true],['rev1',false]]){const x=await subject(who,ask.approval_request_id);
       assert.deepEqual([x.document,x.amount,x.currency,x.action_key,x.mine,x.state],[wanted,'6000','XTS','AuthorizePurchase',mine,'SUBMITTED'],who);
       assert.deepEqual(x.names.map(n=>[n.kind,n.label]),[['ENTITY','Synthetic Trading Ltd'],['ITEM','Synthetic flour'],['ITEM','Synthetic sugar'],['PARTY','Synthetic mill'],['UNIT','kg']]);}
+    // K-169: the Owner reads the same document and finds the request on the page; that gives neither a vote nor the right to finish
+    assert.deepEqual(await subject('maker',ask.approval_request_id),await subject('rev1',ask.approval_request_id));
+    const ownersView=async(input={},scope=A.R)=>(await open_('maker',input,scope)).map(r=>[r.request_id,r.state,r.mine,r.can_finish]);
+    assert.deepEqual((await open_('maker')).map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.order]),[[ask.approval_request_id,'SUBMITTED',false,false,wanted]]);
+    await quiet(async()=>assert.equal((await reviewBy('maker',ask.approval_request_id)).status,403,'reading gives no vote'));
+    await closed(['maker'],'review_subject',{request_id:ask.approval_request_id},leaf);await closed(['maker'],'review_subject',{request_id:randomUUID()},A.R);
     await closed(['shop','head','accountant','nobody','outsider'],'review_subject',{request_id:ask.approval_request_id},A.R);
     await closed(['rev1'],'review_subject',{request_id:randomUUID()},A.R);await closed(['rev1'],'review_subject',{request_id:ask.approval_request_id},leaf);
     for(const input of [{},{request_id:null}])assert.equal((await call('rev1','review_subject',input)).status,400);
@@ -241,6 +247,8 @@ async function exercise(socketDir,database) {
     assert.deepEqual((await open_()).map(r=>r.request_id),[twin.approval_request_id,ask.approval_request_id]);
     await approve(twin.approval_request_id);
     assert.deepEqual((await open_()).map(r=>[r.state,r.can_finish]),[['APPROVED',true],['APPROVED',true]]);
+    assert.deepEqual(await ownersView(),[twin,ask].map(x=>[x.approval_request_id,'APPROVED',false,false]),'the Owner holds no AuthorizePurchase');
+    await quiet(async()=>assert.equal((await send('maker','b04_authorize_purchase',wanted)).status,403));
     assert.deepEqual([ask.amount,ask.currency,ask.action_key,ask.state],['6000','XTS','AuthorizePurchase','SUBMITTED']);
     // ---- the page was opened again: the approved order is finished with what the read gives, and then it is not open any more
     const finish=(await open_()).find(r=>r.request_id===ask.approval_request_id);
@@ -328,6 +336,12 @@ async function exercise(socketDir,database) {
     assert.ok((await subject('head',more.approval_request_id)).names.every(n=>n.unit_price===undefined),'no price for who asked and sees none on the order');
     assert.equal((await reviewBy('rev1',more.approval_request_id)).status,200);
     const {receipt:kept,can_finish}=(await open_('head',{po_id:po},one.scope))[0];assert.equal(can_finish,true);
+    // the Owner: first without the right, then with it at the other site, then at the site of the note, which is where the command asks
+    const finishes=async()=>(await ownersView({po_id:po})).map(r=>r.slice(1));
+    assert.deepEqual(await finishes(),[['APPROVED',false,false]]);
+    await grantAt('maker','RecordReceiptEvidence',two.scope);assert.deepEqual(await finishes(),[['APPROVED',false,false]]);
+    await grantAt('maker','RecordReceiptEvidence',one.scope);assert.deepEqual(await finishes(),[['APPROVED',false,true]]);
+    assert.ok((await subject('maker',more.approval_request_id)).names.some(n=>n.unit_price==='50'),'the Owner sees the price');
     await quiet(async()=>refused(send('head','b04_record_receipt_evidence',{...above,receipt_lines:[got(flour,'42')]},one.scope),409,'RECEIPT_ABOVE_ORDER_HELD'));
     const second=await done('head','b04_record_receipt_evidence',kept,one.scope);
     assert.deepEqual(await open_('head',{po_id:po}),[]);
