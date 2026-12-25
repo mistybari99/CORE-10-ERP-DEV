@@ -167,7 +167,9 @@ await test('CS-10',async(o,ok)=>{
   o.roles=await withDetail(()=>sell('seller',A,X.order(shz,[[I.cake,pcs,'1']])));ok(o.roles===H5('ACCOUNT_ROLE_UNASSIGNED: COST_OF_GOODS has no account at that date; re-entry SetAccountRole for the legal entity or the business')+' [COST_OF_GOODS]','no account for the cost');
   // the other tenant has everything but a policy; its entity has no open period
   const W=await F.shop(B,{boss:'other',owner:'owner',policy:POL,name:'Synthetic other tenant'}),bp=await F.unit(B,'PCS','COUNT',0),bi=await F.item('other',B,'Foreign cake',bp);await F.profile('other',B,W.B,bi,bp);await sleep(400);await W.publish([[bi,bp,'5']]);await F.grantAt(B,'other','CommitOrder',W.S.scope);
-  o.b={X:W,sh:await F.openShift(B,W.S,'cash3',W.a.CASH),item:bi,unit:bp};const pol=await withDetail(()=>sell('other',B,W.order(o.b.sh,[[bi,bp,'1']])));ok(pol.startsWith(H5('SALE_POLICY_HELD')),'no policy: '+pol.slice(0,60));globalThis.W=o.b;delete o.b;
+  o.b={X:W,sh:await F.openShift(B,W.S,'cash3',W.a.CASH),item:bi,unit:bp};const pol=o.pol=await withDetail(()=>sell('other',B,W.order(o.b.sh,[[bi,bp,'1']])));o.def=await F.hasDefaultRoute();
+  // where the chain has the default route of K-158 it serves a tenant without a setting, and the next thing missing is named: the period
+  ok(o.def?!pol.includes('SALE_POLICY_HELD')&&pol!=='OK':pol.startsWith(H5('SALE_POLICY_HELD')),'no setting: '+pol.slice(0,90));globalThis.W=o.b;delete o.b;
 });
 
 await test('CS-11',async(o,ok)=>{

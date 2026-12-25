@@ -19,6 +19,8 @@ export function salesFixtures(H,tag){
   const until=async(f,ms=8000)=>{const t=Date.now();while(Date.now()-t<ms){if(await f())return true;await sleep(50);}return false;};
   // is a backend waiting for an advisory lock of this database
   const waiting=()=>until(async()=>(await admin`SELECT count(*)::int n FROM pg_locks l WHERE l.locktype='advisory' AND NOT l.granted AND l.database=(SELECT oid FROM pg_database WHERE datname=current_database())`)[0].n>0);
+  // K-158 (1): a chain that has the default approval route serves a tenant without a setting
+  const hasDefaultRoute=async()=>(await admin`SELECT to_regprocedure('pol.default_route_applies(uuid,text)') IS NOT NULL AS a`)[0].a;
   const PROFILE=uuid();
   const profileVersion=()=>admin`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${PROFILE},1,now(),now(),${tag+'-'+PROFILE.slice(0,8)},
     ${admin.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2025-01-01T00:00:00Z',
@@ -121,5 +123,5 @@ export function salesFixtures(H,tag){
   const inside=(T,f)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return f(tx);});
   // The items of H-21.5 a B05 card owes (b05/design/contracts.json): each is proved by the cases of the suite named beside it, all of them PASS.
   const integrity=async map=>{for(const [id,cases] of Object.entries(map))await H.test(id,async(o,ok)=>{o.proved_by=cases;ok(cases.length>0,'no case named');for(const c of cases)ok(H.OUT[c]?.status==='PASS',c+' did not pass');});};
-  return {integrity,session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,sell,tender,timezone,lot,occurrence,proof,shiftAct,openShift,position,owed,balance,onHand,shop,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
+  return {hasDefaultRoute,integrity,session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,sell,tender,timezone,lot,occurrence,proof,shiftAct,openShift,position,owed,balance,onHand,shop,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
 }

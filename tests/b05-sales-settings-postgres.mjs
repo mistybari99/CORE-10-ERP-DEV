@@ -28,7 +28,7 @@ const read=(who,X,b)=>as(who,tx=>tx`SELECT * FROM api.sales_settings(${S(who)},$
 
 await test('SS-01',async(o,ok)=>{
   for(const s of ['api.set_sales_settings(text,uuid,jsonb,text)','api.sales_settings(text,uuid,uuid)']){o[s]=await F.fn(s);ok(F.isPublic(o[s]),s+': definer-owned, pinned search_path, EXECUTE for the application writer only');}
-  for(const s of ['api._sales_business_scope(uuid,uuid)','api._sales_reader(text,uuid,uuid,text[])','api._is_customer_of(uuid,uuid,uuid,timestamptz)','api._sales_setting_at_work(uuid,uuid)'])ok(F.isPrivate(await F.fn(s)),s+': private');
+  for(const s of ['api._sales_business_scope(uuid,uuid)','api._sales_reader(text,uuid,uuid,text[])','api._is_customer_of(uuid,uuid,uuid,timestamptz)','api._sales_setting_at_work(uuid,uuid)','api._has_effect_rule(uuid,text,timestamptz)','api._effect_rule(uuid,text,timestamptz)'])ok(F.isPrivate(await F.fn(s)),s+': private');
   o.k1=await F.k1('SetSalesSettings');ok(o.k1.s==='SUPPORTED'&&o.k1.sk==='NONMONETARY'&&o.k1.h==='set_sales_settings'&&!o.k1.f&&o.k1.k5==='MANDATORY:{set_sales_settings}','K-1 SUPPORTED NONMONETARY, no default grant, K-5 MANDATORY');
   for(const [t,n] of [['com.sales_setting',6],['com.sales_setting_site',3]]){const x=o[t]=await F.table(t);ok(x.good&&x.fks===n,t+': row security, guards, policies, indexes');}
   const [u]=await admin`SELECT has_schema_privilege('c10_app_writer','com','USAGE') OR has_schema_privilege('c10_app_reader','com','USAGE') a`;ok(!u.a,'the application has nothing on the schema');

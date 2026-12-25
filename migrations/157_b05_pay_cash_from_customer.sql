@@ -182,7 +182,7 @@ BEGIN
         IF EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id=p_tenant AND x.evidence_id=(q->>'evidence_id')::uuid AND x.cash_shift_id IS NOT NULL) THEN
             RAISE EXCEPTION 'cash_tender_paper_used' USING ERRCODE='23505'; END IF;
     END IF;
-    SELECT x.policy_version_id INTO pv FROM pol.effective_approval_settings(p_tenant, mdm._tenant_root(p_tenant), 'RecordCashTender', clock_timestamp()) x;
+    pv := api._effect_rule(p_tenant, 'RecordCashTender', clock_timestamp());
     IF pv IS NULL THEN RAISE EXCEPTION 'HELD: CASH_TENDER_POLICY_HELD: no approval policy is in force for RecordCashTender; re-entry its settings at the tenant root' USING ERRCODE='55000'; END IF;
 
     -- ---------------------------------------------------------- the bills: the sale named, or the customer's own, oldest first

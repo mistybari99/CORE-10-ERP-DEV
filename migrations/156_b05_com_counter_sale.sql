@@ -280,7 +280,7 @@ BEGIN
     at := clock_timestamp();
     IF org.site_state(p_tenant, sit, at) IS DISTINCT FROM 'ACTIVE' THEN RAISE EXCEPTION 'sale_site_not_active' USING ERRCODE='23514'; END IF;
     SELECT x.site_code||'-'||to_char(api._business_day(p_tenant, biz, at), 'YYMMDD') INTO pre FROM org.site x WHERE x.tenant_id=p_tenant AND x.id=sit;
-    SELECT x.policy_version_id INTO pv FROM pol.effective_approval_settings(p_tenant, mdm._tenant_root(p_tenant), 'CommitOrder', at) x;
+    pv := api._effect_rule(p_tenant, 'CommitOrder', at);
     IF pv IS NULL THEN RAISE EXCEPTION 'HELD: SALE_POLICY_HELD: no approval policy is in force for CommitOrder; re-entry its settings at the tenant root' USING ERRCODE='55000'; END IF;
     pr := api._price_version_at(p_tenant, psc, at);
     IF pr.id <> (q->>'price_version_id')::uuid THEN RAISE EXCEPTION 'sale_price_version_not_in_force' USING ERRCODE='23514'; END IF;

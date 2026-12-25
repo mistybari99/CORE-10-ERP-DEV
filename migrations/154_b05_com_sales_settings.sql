@@ -8,6 +8,7 @@
 --     BUSINESS scope. K-1 NONMONETARY SUPPORTED at birth and K-5 MANDATORY, as SetAccountRole (124): it posts nothing, every change is audited.
 --   * api._sales_setting_at_work(tenant, business): private, for the sale and the price list. The newest revision; 55000 SALES_SETTINGS_MISSING.
 --     It takes the business's settings lock in SHARE mode, so a change and a sale never cross: call it BEFORE any item, pool or slot lock.
+--   * api._effect_rule(tenant, action, at) and api._has_effect_rule: private, the rule a sale and its cash post under.
 --   * api.sales_settings(subject, tenant, business): the read of the settings screen; revision 0 with the defaults when nothing is set yet.
 --
 -- The settings (member: default; an absent member keeps what the previous revision said, in the first revision it takes the default):
@@ -153,6 +154,25 @@ BEGIN
     IF NOT FOUND THEN
         RAISE EXCEPTION 'HELD: SALES_SETTINGS_MISSING: the business has no sales settings yet; re-entry SetSalesSettings' USING ERRCODE='55000'; END IF;
     RETURN s;
+END $$;
+
+-- The rule a sale and cash from a customer post under: the approval setting of the action in force at the tenant root, else the default route of K-158 (1)
+-- when the chain has it and it serves the action (pol.default_route_applies). A setting that was adopted and then ended is never replaced by the default.
+-- api._post_native_journal puts either id into its own column. Without a rule both commands stay HELD.
+CREATE FUNCTION api._has_effect_rule(p_tenant uuid, p_action text, p_at timestamptz) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM pol.effective_approval_settings(p_tenant, mdm._tenant_root(p_tenant), p_action, p_at) x WHERE x.policy_version_id IS NOT NULL) THEN RETURN true; END IF;
+    IF to_regprocedure('pol.default_route_applies(uuid,text)') IS NULL THEN RETURN false; END IF;
+    RETURN pol.default_route_applies(p_tenant, p_action);
+END $$;
+CREATE FUNCTION api._effect_rule(p_tenant uuid, p_action text, p_at timestamptz) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE r uuid;
+BEGIN
+    SELECT x.policy_version_id INTO r FROM pol.effective_approval_settings(p_tenant, mdm._tenant_root(p_tenant), p_action, p_at) x;
+    IF r IS NULL AND api._has_effect_rule(p_tenant, p_action, p_at) THEN SELECT d.id INTO r FROM api._default_approval_route(p_tenant) d; END IF;
+    RETURN r;
 END $$;
 
 -- ---------------------------------------------------------------- 3. SetSalesSettings
@@ -302,7 +322,7 @@ END $$;
 
 DO $own$ DECLARE f text; BEGIN
     FOREACH f IN ARRAY ARRAY['api._sales_business_scope(uuid,uuid)','api._sales_reader(text,uuid,uuid,text[])','api._is_customer_of(uuid,uuid,uuid,timestamptz)','api._stands_for_walk_ins(uuid,uuid)',
-                             'api._sales_setting_at_work(uuid,uuid)','api.set_sales_settings(text,uuid,jsonb,text)','api.sales_settings(text,uuid,uuid)'] LOOP
+                             'api._sales_setting_at_work(uuid,uuid)','api._has_effect_rule(uuid,text,timestamptz)','api._effect_rule(uuid,text,timestamptz)','api.set_sales_settings(text,uuid,jsonb,text)','api.sales_settings(text,uuid,uuid)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', f);
     END LOOP;

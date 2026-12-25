@@ -73,7 +73,7 @@ BEGIN
     BEGIN PERFORM api._business_day(p_tenant, p_business, at); EXCEPTION WHEN object_not_in_prerequisite_state THEN lack := lack || 'BUSINESS_TIMEZONE_HELD'::text; END;
     IF org.site_state(p_tenant, p_site, at) IS DISTINCT FROM 'ACTIVE' THEN lack := lack || 'sale_site_not_active'::text; END IF;
     FOREACH a IN ARRAY ARRAY['CommitOrder','RecordCashTender'] LOOP
-        IF NOT EXISTS (SELECT FROM pol.effective_approval_settings(p_tenant, mdm._tenant_root(p_tenant), a, at) x WHERE x.policy_version_id IS NOT NULL) THEN
+        IF NOT api._has_effect_rule(p_tenant, a, at) THEN
             lack := lack || CASE a WHEN 'CommitOrder' THEN 'SALE_POLICY_HELD' ELSE 'CASH_TENDER_POLICY_HELD' END; END IF;
     END LOOP;
     FOREACH a IN ARRAY ARRAY['COST_OF_GOODS','SALES_REVENUE','CUSTOMER_RECEIVABLE'] || CASE WHEN st.max_discount_percent > 0 THEN ARRAY['SALES_DISCOUNT'] ELSE '{}' END LOOP

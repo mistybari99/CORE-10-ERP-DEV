@@ -158,7 +158,10 @@ await test('CT-10',async(o,ok)=>{
   o.settings=await n('no settings','55000:HELD: SALES_SETTINGS_MISSING: the business has no sales settings yet; re-entry SetSalesSettings',()=>tender('nob',A,cash(1,{cash_shift_id:shz,order_id:uuid()})));
   const W=await F.shop(B,{boss:'other',owner:'owner',policy:worlds.extra.b.policyVersionId,name:'Synthetic other tenant'}),u=await F.unit(B,'PCS','COUNT',0),it=await F.item('other',B,'Foreign cake',u);await F.profile('other',B,W.B,it,u);await sleep(400);await W.stock(it,u,5,5);await W.publish([[it,u,'5']]);
   for(const a of ['CommitOrder','RecordCashTender'])await F.grantAt(B,'cash3',a,W.S.scope);const sb=await F.openShift(B,W.S,'cash3',W.a.CASH),s=await sell('cash3',B,W.order(sb,[[it,u,'1']]));
-  o.policy=await n('no policy','55000:HELD: CASH_TENDER_POLICY_HELD: no approval policy is in force for RecordCashTender; re-entry its settings at the tenant root',()=>tender('cash3',B,cash(5,{cash_shift_id:sb,order_id:s.order_id})));
+  o.def=await F.hasDefaultRoute();const pay5=()=>tender('cash3',B,cash(5,{cash_shift_id:sb,order_id:s.order_id}));
+  if(!o.def)o.policy=await n('no policy','55000:HELD: CASH_TENDER_POLICY_HELD: no approval policy is in force for RecordCashTender; re-entry its settings at the tenant root',pay5);
+  else{await pay5();[o.route]=await admin`SELECT count(*)::int n, bool_and(to_jsonb(j)->>'policy_version_id' IS NULL AND to_jsonb(j)->>'default_route_id' IS NOT NULL) ok FROM fin.journal j WHERE j.tenant_id=${B.T} AND j.effect_slot LIKE 'pay.allocation:%'`;
+    ok(o.route.n===1&&o.route.ok,'no setting: the cash posts under the default route of K-158 and its journal names that route');}
   o.foreign=await n('a sale of another tenant','23503:cash_tender_order_unknown',()=>tender('kash',A,cash(1,{order_id:s.order_id})));
 });
 
@@ -169,7 +172,7 @@ await test('CT-11',async(o,ok)=>{
   const raw=over=>refusal(()=>F.inside(A.T,async tx=>{await tx`SELECT set_config('c10.w3_payment_writer','1',true)`;const id=await F.occurrence(A,'pay.tender'),r={id:uuid(),tenant_id:A.T,version:1,created_at:new Date(),updated_at:new Date(),occurrence_id:id,tender_slot:'pay.tender',amount:'1',currency:'XTS',kind:'MANUAL_CASH',party_id:X.walkIn,direction:'INFLOW',actual_at:new Date(),evidence_id:ev,cash_shift_id:SH,actor_id:P.kash,approver_id:null,basis_digest:'a'.repeat(64),...over};await tx`INSERT INTO pay.tender ${tx(r)}`;throw new Error('fine');}));
   for(const [k,v,want] of [['fits',{},'fine'],['in_with_an_approver',{approver_id:P.boss},'tender_facts_of_one_source'],['out_without_an_approver',{direction:'OUTFLOW'},'tender_facts_of_one_source'],['out_without_a_paper',{direction:'OUTFLOW',approver_id:P.boss,evidence_id:null},'tender_facts_of_one_source'],['nothing',{amount:'0'},'tender_cash_positive'],
     ['no_direction',{direction:null},'tender_facts_of_one_source'],['no_person',{actor_id:null},'tender_facts_of_one_source'],['too_much_out',{direction:'OUTFLOW',approver_id:P.boss,amount:'100000'},'tender_cash_shift_mismatch'],['another_currency',{currency:'XXX'},'tender_cash_shift_mismatch']]){const r=o[k]=await raw(v);ok(r.includes(want),k+': '+want);}
-  const seen=await F.inside(B.T,tx=>tx`SELECT count(*)::int n FROM pay.tender`);ok(seen[0].n===0,'the other tenant sees none of it');
+  const seen=await F.inside(B.T,tx=>tx`SELECT count(*)::int n FROM pay.tender x WHERE x.tenant_id=${A.T}`);ok(seen[0].n===0,'the other tenant sees none of it');
 });
 
 await test('CT-12',async(o,ok)=>{
