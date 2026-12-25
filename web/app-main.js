@@ -423,7 +423,7 @@ export function operationCapability(catalog, op, ctx) {
   const meta=catalog.ops[op];
   if (meta.kind==='read') {
     const part=ctx.reads?.[op];
-    if (part?.failed!==undefined) return part.failed===403 ? 'BUILT_HELD' : 'VERIFICATION_FAILED';
+    if (part?.failed!==undefined) return part.failed===403 ? 'NOT_GIVEN' : 'VERIFICATION_FAILED';
     if (Array.isArray(part?.rows)) return 'READ_ONLY';
     // Live, but not read here yet. That is neither access nor "not live": the person has to open it.
     return catalog.visibility==='RELEASED_ONLY' && !ctx.scoped ? 'READ_ONLY' : 'OPEN';
@@ -448,23 +448,24 @@ function commandGrant(catalog,op,ctx) {
   const plan=actionPlan(op,ctx.registry?.operations?.[op],catalog,ctx.marker,ctx.ws);
   if (!plan || !Object.values(catalog.screens??{}).some(s=>s.ops?.includes(op))) return 'BUILT_HELD';
   const facts=ctx.authority;
-  if (!facts || facts.failed===403) return 'BUILT_HELD';
+  if (!facts) return 'BUILT_HELD';
+  if (facts.failed===403) return 'NOT_GIVEN';
   if (!Array.isArray(facts.rows)) return 'VERIFICATION_FAILED';
   const matches=facts.rows.filter(f=>f?.action_key===meta.action);
   if (matches.length!==1 || typeof matches[0].allowed!=='boolean') return 'VERIFICATION_FAILED';
   const [grant]=matches;
-  if (!grant.allowed) return 'BUILT_HELD';
+  if (!grant.allowed) return 'NOT_GIVEN';
   if (!['ROOT_ALLOW_FACT','SCOPED_ALLOW_FACT','DELEGATED_ALLOW_FACT'].includes(grant.fact)) return 'VERIFICATION_FAILED';
-  if (['grant_authority','grant_authority_below_root'].includes(op) && grant.fact!=='ROOT_ALLOW_FACT') return 'BUILT_HELD';
+  if (['grant_authority','grant_authority_below_root'].includes(op) && grant.fact!=='ROOT_ALLOW_FACT') return 'NOT_GIVEN';
   if (grant.valid_to!=null) {
     if (publicationInstant(grant.valid_to)===null || !Number.isFinite(facts.now?.())) return 'VERIFICATION_FAILED';
-    if (Date.parse(grant.valid_to)<=facts.now()) return 'BUILT_HELD';
+    if (Date.parse(grant.valid_to)<=facts.now()) return 'NOT_GIVEN';
   }
   return {plan};
 }
 export function capabilitySummary(states) {
   // One successful read cannot hide another failure or establish write access.
-  return ['VERIFICATION_FAILED','OPERATIONAL','OPEN','READ_ONLY','BUILT_HELD'].find(s=>states.includes(s)) ?? 'PLANNED';
+  return ['VERIFICATION_FAILED','OPERATIONAL','OPEN','READ_ONLY','NOT_GIVEN','BUILT_HELD'].find(s=>states.includes(s)) ?? 'PLANNED';
 }
 export function screenCapability(catalog,row,ctx) {
   if (!catalog || ctx.failed) return 'VERIFICATION_FAILED';
@@ -1041,14 +1042,19 @@ export function mountApp(root, options = {}) {
 
   // ---- drawing ----
   const chip = state => el('span', { className: 'ap-chip ap-chip-' + state.toLowerCase(), text: t('ap.mstate.' + state) });
-  // Center H-21.35 (2): a list shows the tasks a person can do. What is built but not live is one line with a count.
+  // Center H-21.35 (2): a list shows the tasks a person can do. What this person was not given, and what is built but not live, is one line each with a count.
   // What is only designed is left out, until this device asks for it: 'core10.planned' is '1' (shown) or absent (hidden, the default).
-  const isHeld = state => ['BUILT','BUILT_HELD'].includes(state), isPlanned = state => ['DESIGN','PLANNED'].includes(state);
+  const isHeld = state => ['BUILT','BUILT_HELD','NOT_GIVEN'].includes(state), isPlanned = state => ['DESIGN','PLANNED'].includes(state);
   function fold(key, title, n, open, ...body) {
     const folds=data.folds ??= new Set();
     return el('details',{className:'ap-fold',open:open || folds.has(key),
       ontoggle:e=>{ if (!open) folds[e.target.open?'add':'delete'](key); }},el('summary',{text:title+' · '+num(n)}),...body);
   }
+  // rows: [state, <li>], held ones only.
+  const heldFolds = (key, rows, open) => ['NOT_GIVEN','BUILT_HELD'].map(state=>{
+    const items=rows.filter(([own])=>(own==='NOT_GIVEN')===(state==='NOT_GIVEN'));
+    return items.length ? fold(key+(state==='NOT_GIVEN' ? ' given' : ''),t('ap.mstate.'+state),items.length,open,el('ul',{className:'ap-rows'},items.map(([,node])=>node))) : null;
+  });
   const plannedSwitch = (n, changed = draw) => n ? el('label',{className:'ap-planned'},el('input',{type:'checkbox',checked:showPlanned,onchange:e=>{
     showPlanned=e.target.checked;
     try { if (showPlanned) localStorage.setItem('core10.planned','1'); else localStorage.removeItem('core10.planned'); } catch { /* This visit only. */ }
@@ -1060,7 +1066,7 @@ export function mountApp(root, options = {}) {
     const held=rows.filter(([state])=>isHeld(state)), others=rows.filter(([state])=>!isHeld(state));
     const list=items=>el('ul',{className:'ap-rows'},items.map(([,node])=>node));
     if (alone && !others.length) return [list(held)];
-    return [others.length ? list(others) : null, held.length ? fold(key,t('ap.mstate.BUILT_HELD'),held.length,false,list(held)) : null].filter(Boolean);
+    return [others.length ? list(others) : null, ...heldFolds(key,held,false)].filter(Boolean);
   }
   // On its own page a task is already open, so the badge says only that the server has it on.
   const pageChip = state => chip(state==='OPEN' ? 'LIVE' : state);
@@ -1436,6 +1442,7 @@ export function mountApp(root, options = {}) {
         requests.delete(id);
         owner.authorities.set(id,answer);
         if (answer && listRoot.isConnected) updateBadges();
+        if (answer) owner.rightsArrived?.();
       });
     }
     const stateOf = rows => {
@@ -1465,7 +1472,7 @@ export function mountApp(root, options = {}) {
       return aliases.get(row).includes(query);
     }
     let shownQuery='', placed='';
-    const placing=()=>screens.map(row=>{ const state=stateOf([row]); return isHeld(state) ? 1 : isPlanned(state) ? 2 : 0; }).join('');
+    const placing=()=>screens.map(row=>{ const state=stateOf([row]); return state==='NOT_GIVEN' ? 3 : isHeld(state) ? 1 : isPlanned(state) ? 2 : 0; }).join('');
     function render(query) {
       const sections = [];
       let planned=0;
@@ -1484,12 +1491,13 @@ export function mountApp(root, options = {}) {
           if (isPlanned(state) && !showPlanned) continue;
           const target = ['O01','B01','S01'].includes(row.id) ? home : row.id === 'B03' ? { ...home, view: 'sites' }
             : { ...home, hub: packs ? 'PACKS' : hub, screen: row.id };
-          (isHeld(state) ? held : open).push(el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), badge([row]))));
+          const item=el('li', {}, link(target, 'ap-row', el('span', { className: 'ap-row-name', text: t('ap.screen.' + row.id) }), badge([row])));
+          if (isHeld(state)) held.push([state,item]); else open.push(item);
         }
         if (!open.length && !held.length) continue;
         sections.push(el('section', { className: 'ap-group' }, el('h3', { className: 'ap-h', text: title }),
           open.length ? el('ul', { className: 'ap-rows' }, open) : null,
-          held.length ? fold('menu '+group,t('ap.mstate.BUILT_HELD'),held.length,!!query,el('ul',{className:'ap-rows'},held)) : null));
+          heldFolds('menu '+group,held,!!query)));
       }
       list.replaceChildren(...(sections.length ? sections : [el('p', { text: t('ap.empty') })]),
         ...[plannedSwitch(planned,()=>render(shownQuery))].filter(Boolean));
@@ -1953,7 +1961,7 @@ export function mountApp(root, options = {}) {
         const initial=owner.initial.get(ws.tenant_id)?.[op];
         const state=opState(catalog,op)!=='LIVE' ? 'BUILT_HELD' : verified.get(op) ??
           (catalog.ops[op].kind==='read' ? operationCapability(catalog,op,{reads:{[op]:initial},scoped:true}) : given(op,facts,now));
-        groups.get(state).push(op);
+        groups.get(state==='NOT_GIVEN' ? 'denied' : state).push(op);
       }
       result.replaceChildren();
       for (const [state,items] of groups) {
@@ -1983,6 +1991,13 @@ export function mountApp(root, options = {}) {
       }
       if (!result.childElementCount) result.append(el('p',{text:t('ap.empty')}));
     }
+    // The menu asked about rights and the answer comes only now: sort the tasks again, and keep the place of the keyboard.
+    owner.rightsArrived=()=>{
+      if (!current()) return;
+      const at=result.contains(document.activeElement) ? document.activeElement.hash : null;
+      render();
+      if (at) [...result.querySelectorAll('a')].find(a=>a.hash===at)?.focus();
+    };
     // The rights the menu already asked for. A right at one branch or company is not in that answer, so such a task stays to be opened.
     function given(op,facts,now) {
       const rows=facts?.rows?.filter(x=>x?.action_key===catalog.ops[op].action);
@@ -2017,7 +2032,7 @@ export function mountApp(root, options = {}) {
             (op==='register_barcode' ? row.kind==='ITEM' && row.state==='ACTIVE' : row.kind==='UNIT')).map(row=>row.id));
           if (codes.size<(op==='publish_conversion'?2:1)) state='needs';
         }
-        verified.set(op,state==='BUILT_HELD'?'denied':state==='OPEN'?'open':state);
+        verified.set(op,['BUILT_HELD','NOT_GIVEN'].includes(state)?'denied':state==='OPEN'?'open':state);
       }
       const remaining=authority.rows?.filter(row=>row.valid_to && row.allowed).map(row=>Date.parse(row.valid_to)-authority.now?.())
         .filter(ms=>Number.isFinite(ms) && ms>0) ?? [];

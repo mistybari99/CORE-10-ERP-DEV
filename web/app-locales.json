@@ -418,6 +418,7 @@
    "BN": "তৈরি, এখনো চালু নয়",
    "ENG_BNG": "Built, not live yet"
   },
+  "ap.mstate.NOT_GIVEN": {"type": "label", "terms": [], "EN": "Not given to you yet", "BN": "এখনো আপনাকে দেওয়া হয়নি", "ENG_BNG": "এখনো আপনাকে দেওয়া হয়নি"},
   "ap.mstate.PLANNED": {
    "type": "label",
    "terms": [],
