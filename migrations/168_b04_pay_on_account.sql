@@ -1,4 +1,4 @@
--- 163 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): two rules of a supplier payment, C-261 and C-202.
+-- 168 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): two rules of a supplier payment, C-261 and C-202.
 -- Sources: Center K-162 (2) and (3), ruled YES 2026-12-25; K-145, K-154; 144 (engine), 148 (C-261), 149 (C-202), 146 (a held bill), 152 (the choice among approvals).
 --
 -- (2) A PAYMENT ON ACCOUNT. Until now money that left the bank before its bill was entered could not be recorded. C-261 now also takes a payment that names no bill but one
@@ -23,7 +23,7 @@
 
 DO $check$ BEGIN
     IF to_regprocedure('api._approved_request_without(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL OR to_regclass('pur.invoice_match_resolution') IS NULL THEN
-        RAISE EXCEPTION '163 requires 144, 146, 148, 149 and 152' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '168 requires 144, 146, 148, 149 and 152' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api._plan_supplier_payment(uuid,jsonb,jsonb)','48220760d1bef347c8f5c8c0fbedc903797792937f878937b21c34af60d38fcb'),
             ('api._post_supplier_payment(uuid,uuid,uuid,jsonb,jsonb,jsonb)','d459360007bdff87f6254abf7c2c4bd747697509c1360346bc51268db5adadda'),
@@ -33,7 +33,7 @@ DO $check$ BEGIN
             ('api.record_manual_bank_tender(text,uuid,jsonb,text)','7456aa3e2a6039bf709d2c3f17403168f4d11820eb9f2f34f5fb3741fa3a9de6'),
             ('api.allocate_open_item(text,uuid,jsonb,text)','5004c179a893a07caf06ea0df6428be30f49723e51a96baac9a9b6e832f3596d')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '163: an installed body of the supplier payment differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '168: an installed body of the supplier payment differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. who may not approve

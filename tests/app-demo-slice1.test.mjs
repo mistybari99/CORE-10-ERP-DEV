@@ -9,9 +9,10 @@
 // after the order and the receipt: while the console has no `supplier_invoices`, their commands must be refused and write nothing, and the result
 // says HELD for each. The switch goes when they are in canonical.
 // The valuation method definition is not in the seed (K-159 (1)): the test first proves that without it the opening is HELD, then registers it by the
-// native route with real reviews by other members (ui/tests/lib-ui-money.mjs registerMethod says which part has no console op yet).
-// FIXTURE setup, not product: the approval policies' first genesis route, NORMAL resource mode, the platform root, the release row, and the paper of
-// the valuation method (the console refuses that family, asserted).
+// native route with real reviews by other members (ui/tests/lib-ui-money.mjs registerMethod: every step is a console operation).
+// The platform root, the release record and the two platform grants come from the demo members file in the same batch (E-135).
+// FIXTURE setup, not product: the approval policies' first genesis route, and the paper of the valuation method (the console refuses that
+// family, asserted). No resource mode is set up here, as on Protected DEV (K-177).
 // The console at 390 px is opened after every step, in Bangla, and must show the screen asked for and the figures of that step;
 // UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
 import assert from 'node:assert/strict';
@@ -40,12 +41,18 @@ if (process.argv.length===2) {
 
 async function exercise(host) {
   const members=['opener','approver','buyer','keeper','req','sign','publisher','adopter','rev1','rev2','clerk','payer','setter'];
-  const H=await uiHarness('flow',[...members,'registrar','checker'],{socketDir:host,database:'flow'}),{admin,w,verify,bearer,key,P,S}=H,result={};
+  const H=await uiHarness('flow',[...members,'registrar','checker','demo_approver','demo_clerk'],{socketDir:host,database:'flow'}),{admin,w,verify,bearer,key,P,S}=H,result={};
   const D=await demoWorkspace(host,'flow',S('owner'));let app,pictures;
   try {
     // ======================================================================== the workspace and its people
-    await H.setup({});await H.normalMode();await D.signIn();await D.bootstrap();
-    assert.ok((await D.apply(D.batch())).some(n=>n.includes('one bakery, two sites, ten items, one supplier written')));
+    await H.setup({});await D.arm();await D.signIn();await D.bootstrap();
+    // the four synthetic sign-ins that Protected DEV has: the demo members option gives two of them the platform part of the method route
+    await admin`INSERT INTO auth.users (id,email) VALUES (${S('demo_approver')},'demo-reviewer-a@core10-demo.test'),(${S('demo_clerk')},'demo-staff@core10-demo.test'),
+      (${S('registrar')},'demo-supervisor@core10-demo.test'),(${S('checker')},'demo-reviewer-b@core10-demo.test')`;
+    const said=await D.apply(D.batch());
+    // Protected DEV measures nothing; the first step of every paper is mandatory work since 163 (K-177 (1)), so it is not held there
+    assert.equal((await admin`SELECT count(*)::int n FROM sas.resource_mode_history`)[0].n,0);
+    assert.ok(said.some(n=>n.includes('one bakery, two sites, ten items, one supplier written'))&&said.some(n=>n.endsWith('grants written, platform access ON')),said.join(' | '));
     const [{t:T,r:R,p:owner}]=await admin`SELECT t.id t,s.id r,t.bootstrap_principal_id p FROM sas.tenant t JOIN iam.scope_registry s ON s.tenant_id=t.id AND s.scope_kind='TENANT' WHERE t.setup_key=${DEMO_KEY}`;
     P.owner=owner;
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify)),now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000);
@@ -67,6 +74,7 @@ async function exercise(host) {
     const flour=items['ডেমো ময়দা'.normalize('NFC')],sugar=items['ডেমো চিনি'.normalize('NFC')],egg=items['ডেমো ডিম'.normalize('NFC')];
 
     // the Owner adds the people and gives each the grant for his own work, through the route
+    // registrar and checker are members already, without any right: the demo members option made them (K-178)
     for(const who of members)await done('owner','add_member',{principal_id:P[who]});
     const grant=(who,action_key,place_id)=>done('owner',place_id?'grant_authority_below_root':'grant_authority',{subject_id:P[who],action_key,...(place_id?{place_id}:{}),
       valid_from:now(-25),valid_to:now(7200000),effect:'ALLOW',delegable:false});
@@ -81,9 +89,9 @@ async function exercise(host) {
     const setup=(who,action)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
       VALUES (${uuid()},${T},1,${vf},${vf},${m[who]},${action},${R},NULL,NULL,${vf},NULL,NULL,'ALLOW') ON CONFLICT DO NOTHING`;
     // A workspace without approval settings needs one independent reviewer (131, K-158): nothing is set up here until the bank account.
-    let reviewers=['rev1'];for(const [who,a] of [['rev1','ReviewAction'],['req','RegisterRuleDefinition']])await grant(who,a);
-    for(const a of ['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'])await grant('req',a);
-    await grant('req','RecordEvidence');
+    let reviewers=['rev1'];await grant('rev1','ReviewAction');
+    // The method needs no more people than the DEV demo workspace has (E-133, E-135): one asks and registers, as its store clerk may, one reviews.
+    for(const a of ['OpenEvidenceIntent','RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'])await grant('opener',a);
     const review=async request=>{for(const who of reviewers){const r=(await read(who,'reviews')).rows.find(x=>x.id===request||x.request_id===request);assert.ok(r,who+' sees the request');
       await done(who,'review_approve',{request_id:request,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
         route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});}};
@@ -111,8 +119,8 @@ async function exercise(host) {
     assert.match(JSON.stringify(blocked.body),/OPENING_METHOD_NOT_REGISTERED/);
     await quiet(async()=>assert.notEqual((await send('approver','request_opening_approval',{batch_id:early.batch_id,valid_until:until()})).status,200));
     result.opening_without_method='HELD';
-    // the method, by the native route: 'req' asks, others review, 'req' registers what they approved
-    const method=await registerMethod(H,{T,R,who:'req',registrar:'registrar',checker:'checker',done,send,review});
+    // the method, by the native route: 'opener' asks, 'rev1' reviews, 'opener' registers what was approved
+    const method=await registerMethod(H,{T,R,who:'opener',registrar:'registrar',checker:'checker',done,send,read,review});
     assert.deepEqual(await admin`SELECT family_key,(approval_id IS NOT NULL) approved FROM pol.registered_definition WHERE id=${method.definition_id}`.then(r=>r.map(x=>({...x}))),[{family_key:'method_version_ref',approved:true}]);
     assert.deepEqual([new Set(method.reviewers).size,method.reviewers.includes(method.requester)],[reviewers.length,false]);
     // the choice, not only the route (K-160 (2))
@@ -120,7 +128,6 @@ async function exercise(host) {
     const [chosen]=await admin`SELECT d.schema_version,convert_from(a.object_bytes,'UTF8')::jsonb->>'method' AS method,pol.stock_valuation_method(${T}::uuid,now()) in_force FROM pol.registered_definition d
       JOIN ops.evidence_artifact a ON a.id=d.definition_artifact_id WHERE d.id=${method.definition_id}`;
     assert.deepEqual({...chosen},{schema_version:VALUATION.schema,method:VALUATION.method,in_force:[method.definition_id]});
-    for(const op of ['request_method_definition','register_method_definition'])assert.equal(CONSOLE_OPS[op],undefined,op+' is in the console now: walk it here instead of the database function');
     result.method='DONE';
     const batch_id=(await done('opener','stage_opening_r1',sheet(),leaf)).batch_id,plan=()=>read('approver','opening_plan',{batch_id});
     const ready=await plan();
