@@ -1,20 +1,27 @@
--- 144 (PROVISIONAL number; the Integrator sets the final one; #183, #178, #179; lane L4, C10-CONNECT): what the bill and payment screens read.
--- Center H-21.32 (slice 1), H-21.33 (4), K-144, K-145, K-149, K-151, K-154, K-161; R-08, H-21.12 (Owner reads). The commands are 138 to 142.
+-- 148 (PROVISIONAL number; the Integrator sets the final one; #183, #178, #179; lane L4, C10-CONNECT): what the bill and payment screens read.
+-- Center H-21.32 (slice 1), H-21.33 (4), K-144, K-145, K-149, K-151, K-154, K-161; R-08, H-21.12 (Owner reads). The commands are 142 to 146.
 --   * api.ui_supplier_invoices: for one order, its lines and the received goods no bill has taken yet; without an order, the bills stored HELD that
 --     wait for a second person, the newest answers, and the orders with goods no bill has taken.
 --   * api.ui_bank_accounts: the bank accounts of a legal entity, the requests for a new one with the text that was approved, and the ledger accounts one may use.
 --   * api.ui_supplier_payment_desk: what a legal entity owes each supplier and has paid ahead; for one supplier the open bills and advances; the
---     bank documents no payment has used. The payer's grants are at the entity and the root (141), the reports of 143 are per business.
---   * api.ui_b04_effect_basis (134): its body unchanged, plus RecordManualBankTender and AllocateOpenItem.
--- Reads only: no command is opened, no table written. A grant at the tenant's root reads every legal entity, as for orders (134).
--- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (134), checked by hash.
+--     bank documents no payment has used. The payer's grants are at the entity and the root (145), the reports of 147 are per business.
+--   * api.ui_b04_effect_basis (138): its body unchanged, plus RecordManualBankTender and AllocateOpenItem.
+--   * api._ui_names (137): plus the bills and the earlier payments that a payment names, for the review page.
+-- A payment or the use of an advance that waits for its approval, or has it and was not carried out yet, is in 'requests' of the desk with
+-- exactly the document that was asked (127, 137), for who asked and who may vote (K-156 (3)).
+-- Reads only: no command is opened, no table written. A grant at the tenant's root reads every legal entity, as for orders (138).
+-- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (138) and
+-- api._ui_names (137), both checked by hash.
 DO $check$ BEGIN
     IF to_regprocedure('api._advance_use_plan(uuid,jsonb)') IS NULL OR to_regprocedure('api._manual_bank_tender_plan(uuid,jsonb)') IS NULL
        OR to_regclass('pur.invoice_match_resolution') IS NULL OR to_regprocedure('api._ui_time_zone(uuid,uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '144 requires the bill and payment commands and the receipt reads (134, 138 to 142)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '148 requires the bill and payment commands and the receipt reads (138, 142 to 146)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
        <> '56e626044fbf00fa8c95aa0905b1617a1752d26845f5882a54b4bf8e3cd15d18' THEN
-        RAISE EXCEPTION '144 base differs from the reviewed 134 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '148 base differs from the reviewed 138 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._ui_names(uuid,uuid[],boolean)'::regprocedure)
+       <> '247349216e2def1d0fb0107399222d5c75c730630bf43b5f9ae14657bfb223bf' THEN
+        RAISE EXCEPTION '148 base differs from the reviewed 137 body of api._ui_names' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
@@ -229,7 +236,7 @@ BEGIN
     IF (place.scope_kind='ENTITY' AND place.entity_id<>p_entity) OR NOT EXISTS (SELECT FROM org.legal_entity e WHERE e.tenant_id=p_tenant AND e.id=p_entity) THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
-    WITH asked AS (   -- the newest request for each name, with the text that was approved (as for account roles, 134)
+    WITH asked AS (   -- the newest request for each name, with the text that was approved (as for account roles, 138)
         SELECT DISTINCT ON (q->>'account_alias') q, r.id, r.state, r.requested_by, r.created_at,
                (SELECT v.valid_until FROM pol.review_intent_binding v WHERE v.tenant_id=p_tenant AND v.request_id=r.id) AS valid_until,
                (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id
@@ -245,7 +252,7 @@ BEGIN
                         'account_alias', k.q->'account_alias', 'masked_reference', k.q->'masked_reference', 'currency', k.q->'currency', 'ledger_account_id', k.q->'ledger_account_id',
                         'account_code', a.account_code) ORDER BY k.created_at DESC, k.id), '[]'::jsonb)
                        FROM asked k LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id::text=lower(k.q->>'ledger_account_id') WHERE k.state<>'ADOPTED'),
-        -- one bank account, one ledger account that nothing else uses (140): no line, no role, no other bank account
+        -- one bank account, one ledger account that nothing else uses (144): no line, no role, no other bank account
         'accounts', (SELECT coalesce(jsonb_agg(jsonb_build_object('account_id', a.id, 'account_code', a.account_code) ORDER BY a.account_code), '[]'::jsonb)
                        FROM fin.account a WHERE a.tenant_id=p_tenant AND a.entity_id=p_entity AND a.state='ACTIVE' AND a.account_kind='ASSET'
                         AND NOT EXISTS (SELECT FROM pay.bank_account b WHERE b.tenant_id=p_tenant AND b.ledger_account_id=a.id)
@@ -255,8 +262,41 @@ BEGIN
     RETURN result;
 END $$;
 
+-- ---------------------------------------------------------------- the names on the review page
+CREATE OR REPLACE FUNCTION api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean) RETURNS TABLE (id uuid, kind text, label text, facts jsonb)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    WITH ids AS MATERIALIZED (SELECT DISTINCT u AS id FROM unnest(p_ids) u)
+    SELECT i.id, 'ENTITY' AS kind, t.legal_name AS label, NULL::jsonb AS facts FROM ids i JOIN org.legal_entity t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'BUSINESS', t.name, NULL FROM ids i JOIN org.business t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'SITE', t.name, NULL FROM ids i JOIN org.site t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'LOCATION', s.name || ' / ' || t.location_code, NULL FROM ids i JOIN org.location t ON t.tenant_id = p_tenant AND t.id = i.id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = t.site_id
+    UNION ALL SELECT i.id, 'PARTY', t.name, NULL FROM ids i JOIN mdm.party t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'ITEM', t.name, NULL FROM ids i JOIN mdm.item t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'UNIT', t.unit_code, NULL FROM ids i JOIN mdm.unit t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'ACCOUNT', t.account_code, NULL FROM ids i JOIN fin.account t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'ORDER', t.order_code, jsonb_build_object('supplier_label', y.name, 'state', t.state) FROM ids i JOIN pur.purchase_order t ON t.tenant_id = p_tenant AND t.id = i.id
+                JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.supplier_id
+    -- a line of an order: what was ordered, to set beside what came
+    UNION ALL SELECT i.id, 'ORDER_LINE', m.name, jsonb_build_object('line_no', t.line_no, 'ordered', trim_scale(t.qty)::text, 'unit', u.unit_code)
+                -- the person who asked may be somebody to whom the order page shows no price
+                || CASE WHEN p_money THEN jsonb_build_object('unit_price', trim_scale(t.unit_price)::text) ELSE '{}'::jsonb END
+                FROM ids i JOIN pur.purchase_line t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = t.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = t.uom_id
+    UNION ALL SELECT i.id, 'BANK_ACCOUNT', t.account_alias, NULL FROM ids i JOIN pay.bank_account t ON t.tenant_id = p_tenant AND t.id = i.id
+    -- a bill by the number the supplier gave it; an opening balance has none
+    UNION ALL SELECT i.id, 'BILL', m.invoice_number, jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
+                FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
+                JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
+                LEFT JOIN pur.invoice_match m ON m.tenant_id = p_tenant AND m.occurrence_id = j.occurrence_id AND m.state = 'MATCHED'
+    -- the earlier payment whose rest is used, by the bank's reference
+    UNION ALL SELECT i.id, 'PAYMENT', t.external_ref, jsonb_build_object('paid_at', t.actual_at)
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END FROM ids i JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'DOCUMENT', NULL, jsonb_build_object('document_kind', t.kind, 'registered_at', f.created_at) FROM ids i JOIN ops.artifact_provenance t ON t.tenant_id = p_tenant AND t.artifact_id = i.id
+                JOIN ops.evidence_artifact f ON f.tenant_id = p_tenant AND f.id = i.id
+$$;
+
 -- ---------------------------------------------------------------- paying a supplier
--- enable_nestloop=off: as in 143, right after an import the tables have no statistics yet
+-- enable_nestloop=off: as in 147, right after an import the tables have no statistics yet
 CREATE FUNCTION api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); a text; ok boolean; place iam.scope_registry; result jsonb;
@@ -328,7 +368,19 @@ BEGIN
                    FROM ops.artifact_provenance v JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
                    JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=v.scope_id AND g.scope_kind='ENTITY' AND g.entity_id=p_entity
                    CROSS JOIN LATERAL (SELECT convert_from(f.object_bytes, 'UTF8')::jsonb AS doc) d
-                  WHERE v.tenant_id=p_tenant AND v.kind='BANK_PAYMENT_ADVICE' AND NOT EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id))) INTO result;
+                  WHERE v.tenant_id=p_tenant AND v.kind='BANK_PAYMENT_ADVICE' AND NOT EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)),
+        -- asked for and not carried out yet; a payment whose bank document was used since is not open any more
+        'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'action_key', k.action_key, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
+                    'can_finish', k.can_finish, 'supplier_id', k.party_id, 'supplier_label', y.name)
+                    || CASE k.action_key WHEN 'RecordManualBankTender' THEN jsonb_build_object('payment', k.document-'direction') ELSE jsonb_build_object('advance_use', k.document) END
+                    ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
+                   FROM (SELECT 'RecordManualBankTender' AS action_key, q.*, (q.document->>'party_id')::uuid AS party_id FROM api._ui_open_requests(p_subject, p_tenant, 'RecordManualBankTender') q
+                           JOIN pay.bank_account b ON b.tenant_id=p_tenant AND b.id=(q.document->>'bank_account_id')::uuid AND b.entity_id=p_entity
+                          WHERE NOT EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id=p_tenant AND x.evidence_id=(q.document->>'evidence_id')::uuid)
+                         UNION ALL
+                         SELECT 'AllocateOpenItem', q.*, i.party_id FROM api._ui_open_requests(p_subject, p_tenant, 'AllocateOpenItem') q
+                           JOIN fin.open_item i ON i.tenant_id=p_tenant AND i.id=(q.document->>'open_item_id')::uuid AND i.entity_id=p_entity) k
+                   JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=k.party_id WHERE p_supplier IS NULL OR k.party_id=p_supplier)) INTO result;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN result;
 END $$;

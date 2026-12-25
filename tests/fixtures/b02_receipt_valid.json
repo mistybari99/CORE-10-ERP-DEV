@@ -1743,7 +1743,10 @@
    "121_ui_purchase_requests.sql",
    "122_b04_eng_journal_marker_policy.sql",
    "123_b04_eng_stock_reversal.sql",
-   "124_b04_eng_account_roles.sql"
+   "124_b04_eng_account_roles.sql",
+   "125_b04_eng_default_approval.sql",
+   "126_b04_eng_valuation_method.sql",
+   "127_b04_eng_effect_subject.sql"
   ],
   "violations": [],
   "changed": {
@@ -1981,7 +1984,29 @@
    "123_b04_eng_stock_reversal.sql": [
     "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
-   "124_b04_eng_account_roles.sql": []
+   "124_b04_eng_account_roles.sql": [],
+   "125_b04_eng_default_approval.sql": [
+    "api._enforce_native_effect(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_amount text, p_currency text, p_effect_digest text, p_approval_request uuid)",
+    "api._open_request(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb, p_valid_until timestamp with time zone, p_required integer, p_policy uuid, p_route uuid, p_route_digest text)",
+    "api._post_native_journal(p_tenant uuid, p_entity uuid, p_occurrence uuid, p_effect_kind text, p_effect_slot text, p_policy_version uuid, p_posted_at timestamp with time zone, p_lines jsonb, p_original_journal uuid)",
+    "api.cast_review(p_subject text, p_tenant uuid, p_request uuid, p_decision text, p_reason text)",
+    "api.request_action(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_requested_payload jsonb, p_reason text, p_evidence_ids uuid[], p_source_expected_version bigint, p_review_until timestamp with time zone, p_idempotency_key text)",
+    "api.request_effect_approval(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_amount text, p_currency text, p_effect_digest text, p_valid_until timestamp with time zone, p_required integer)",
+    "api.review_action(p_subject text, p_tenant uuid, p_request uuid, p_decision text, p_reason text, p_evidence_ids uuid[], p_expected_request_version bigint, p_review_stage_key text, p_request_payload_hash text, p_route_version_id uuid, p_stage_assignment_id uuid, p_idempotency_key text)",
+    "api.ui_review_queue(p_subject text, p_tenant uuid, p_scope uuid)",
+    "pol.effect_approval_valid(p_tenant uuid, p_scope uuid, p_action text, p_request uuid, p_effect_digest text, p_amount text, p_currency text, p_policy uuid, p_actor uuid, p_expiry_minutes integer, p_independent boolean, p_at timestamp with time zone)",
+    "pol.require_enforcement_current()",
+    "pol.require_native_request()",
+    "pol.require_ordinary_review()",
+    "pol.require_ordinary_stage()"
+   ],
+   "126_b04_eng_valuation_method.sql": [
+    "api._opening_posting_plan(p_tenant uuid, p_batch uuid)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)",
+    "api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)"
+   ],
+   "127_b04_eng_effect_subject.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -5942,7 +5967,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1419",
+   "fk_unvalidated_over_total": "0/1427",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10044,7 +10069,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1419",
+   "fk_unvalidated_over_total": "0/1427",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10458,6 +10483,66 @@
    "AR-11": "PASS",
    "AR-12": "PASS",
    "AR-13": "PASS"
+  },
+  "b04_eh_postgres": "pass",
+  "b04_eh_not_run": {
+   "EH-12": [
+    "the whole path of a command on the default route: the suite of each command (C-024, C-025: K-138, E4)",
+    "PublishBudget and TransitionCapabilityAssignment keep needing a setting until their own cards"
+   ]
+  },
+  "b04_eh_cases": {
+   "EH-01": "PASS",
+   "EH-02": "PASS",
+   "EH-03": "PASS",
+   "EH-04": "PASS",
+   "EH-05": "PASS",
+   "EH-06": "PASS",
+   "EH-07": "PASS",
+   "EH-08": "PASS",
+   "EH-09": "PASS",
+   "EH-10": "PASS",
+   "EH-11": "PASS",
+   "EH-12": "NOT_RUN"
+  },
+  "b04_vm_postgres": "pass",
+  "b04_vm_not_run": {
+   "VM-10": [
+    "the opening, the receipt and the direct purchase on a definition made this way: the slice 1 test of C10-FLOW and the suite of each command",
+    "another valuation method: Q-077"
+   ]
+  },
+  "b04_vm_cases": {
+   "VM-01": "PASS",
+   "VM-02": "PASS",
+   "VM-03": "PASS",
+   "VM-04": "PASS",
+   "VM-05": "PASS",
+   "VM-06": "PASS",
+   "VM-07": "PASS",
+   "VM-08": "PASS",
+   "VM-09": "PASS",
+   "VM-10": "NOT_RUN"
+  },
+  "b04_ef_postgres": "pass",
+  "b04_ef_not_run": {
+   "EF-10": [
+    "the reads that show a document to its reviewers and its requester: C10-CONNECT (K-156 (5))",
+    "the order, the receipt, the waste, the count and the payment: with the effect basis of each command",
+    "a money action without a document is refused: before Operational Activation (K-156 (4))"
+   ]
+  },
+  "b04_ef_cases": {
+   "EF-01": "PASS",
+   "EF-02": "PASS",
+   "EF-03": "PASS",
+   "EF-04": "PASS",
+   "EF-05": "PASS",
+   "EF-06": "PASS",
+   "EF-07": "PASS",
+   "EF-08": "PASS",
+   "EF-09": "PASS",
+   "EF-10": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {

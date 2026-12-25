@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix='core10-payment-') as tmp:
 }
 
 async function exercise(socketDir,database) {
-  const members=['maker','owner','buyer','shop','clerk','checker','payer','nobody',...ROUTE_MEMBERS];
+  const members=['maker','owner','buyer','shop','clerk','checker','payer','payer2','nobody',...ROUTE_MEMBERS];
   const H=await uiHarness('sp',[...members,'outsider'],{socketDir,database});
   const {admin,w,bearer,verify,key,S}=H;
   try {
@@ -111,7 +111,7 @@ async function exercise(socketDir,database) {
     const [{id:kg}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`;
     const flour=(await done('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:kg})).item_id;
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'144')`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'148')`;
     await grantAt('owner','SetBusinessItemProfile',businessScope);
     await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:flour,expected_revision:0,
       effective_from:now(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,
@@ -288,9 +288,28 @@ async function exercise(socketDir,database) {
     });
     const ask=await done('payer','request_supplier_payment_approval',{...payment,valid_until:until()},A.R);
     assert.deepEqual([ask.amount,ask.currency,ask.action_key],['700.5','XTS','RecordManualBankTender']);
+    // ---- what was asked is kept and read back by who asked and who may vote (K-156), and by nobody else
+    const waits=async(supplier_id,who='payer',scope=leaf)=>(await desk(supplier_id,who,scope)).requests;
+    const brief=r=>[r.request_id,r.action_key,r.state,r.mine,r.can_finish,r.supplier_label,r.payment??r.advance_use];
+    for(const [supplier_id,scope] of [[null,leaf],[mill,leaf],[mill,A.R]])
+      assert.deepEqual((await waits(supplier_id,'payer',scope)).map(brief),[[ask.approval_request_id,'RecordManualBankTender','SUBMITTED',true,false,'Synthetic mill',payment]]);
+    assert.deepEqual(await waits(trader),[],'another supplier');
+    await grantAt('payer2','RecordManualBankTender',leaf);assert.deepEqual(await waits(mill,'payer2'),[],'another payer who neither asked nor may vote');
+    await grantAt('payer','RecordManualBankTender',leaf2);
+    assert.deepEqual((await read('payer','supplier_payment_desk',{entity_id:entity2},leaf2)).requests,[],'another legal entity');
+    const subject=async(who,request_id)=>read(who,'review_subject',{request_id},A.R);
+    const paper=await subject('rev1',ask.approval_request_id),named=x=>x.names.map(n=>[n.kind,n.label,n.amount]);
+    assert.deepEqual([paper.document,paper.amount,named(paper)],[{...payment,direction:'OUTFLOW'},'700.5',[['BANK_ACCOUNT','main-bank',undefined],['BILL','INV-100','600'],['DOCUMENT',null,undefined],['PARTY','Synthetic mill',undefined]]]);
+    assert.ok(named(await subject('payer',ask.approval_request_id)).every(n=>n[2]===undefined));
+    await closed(['clerk','payer2','outsider'],'review_subject',{request_id:ask.approval_request_id},A.R);
     await approve(ask.approval_request_id);
     await quiet(async()=>refused(send('payer','b04_record_manual_bank_tender',{...payment,allocations:[{open_item_id:first.open_item_id,amount:'599'}]},leaf),409,'APPROVAL_INVALID'));
-    const pk=key('pay'),paid=await done('payer','b04_record_manual_bank_tender',payment,leaf,pk);
+    // a second wish for the same bank document leads nowhere once the first is carried out
+    await done('payer','request_supplier_payment_approval',{...payment,allocations:[{open_item_id:first.open_item_id,amount:'599'}],valid_until:until()},A.R);
+    // the page was opened again: the payment is finished with what the read gives
+    const waiting=await waits(mill),ready=waiting.find(x=>x.request_id===ask.approval_request_id);assert.equal(waiting.length,2);assert.deepEqual([ready.state,ready.can_finish],['APPROVED',true]);
+    const pk=key('pay'),paid=await done('payer','b04_record_manual_bank_tender',ready.payment,leaf,pk);
+    assert.deepEqual(await waits(mill),[],'carried out');
     assert.equal((await send('payer','b04_record_manual_bank_tender',payment,leaf,pk)).body.status,'REPLAYED');
     const left=await desk(mill);
     assert.deepEqual([left.rows.map(r=>[r.owed,r.bills,r.paid_ahead]),left.bills.map(b=>[b.bill_number,b.open]),left.documents,left.more_bills,
@@ -305,8 +324,14 @@ async function exercise(socketDir,database) {
       assert.notEqual((await send('payer','request_advance_use_approval',{...spend,amount:'100.75',valid_until:until()},A.R)).status,200,'more than is left');
       for(const who of ['clerk','rev1'])assert.equal((await send(who,'request_advance_use_approval',{...spend,valid_until:until()},A.R)).status,403,who);
     });
-    await approve((await done('payer','request_advance_use_approval',{...spend,valid_until:until()},A.R)).approval_request_id);
-    await done('payer','b04_allocate_open_item',spend,leaf);
+    const use=(await done('payer','request_advance_use_approval',{...spend,valid_until:until()},A.R)).approval_request_id;
+    assert.deepEqual((await waits(null)).map(brief),[[use,'AllocateOpenItem','SUBMITTED',true,false,'Synthetic mill',spend]]);
+    assert.deepEqual((await read('payer','supplier_payment_desk',{entity_id:entity2},leaf2)).requests,[]);
+    assert.deepEqual(named(await subject('rev2',use)),[['BILL','INV 1-00','400'],['PAYMENT','TXN-1','700.5']]);
+    await approve(use);
+    const [later]=await waits(mill);assert.ok(later.can_finish&&Date.parse(later.valid_until)>Date.now());
+    await done('payer','b04_allocate_open_item',later.advance_use,leaf);
+    assert.deepEqual(await waits(mill),[]);
     const end=await desk(mill);
     assert.deepEqual([end.bills.map(b=>[b.bill_number,b.open]),end.advances.map(a=>a.open),end.rows.map(r=>[r.owed,r.paid_ahead])],[[['INV 1-00','299.75']],['0.25'],[['299.75','0.25']]]);
     assert.deepEqual([await balance('1000'),await balance('1500'),await balance('2000')],['-700.5','0.25','-299.75'],'no new money');

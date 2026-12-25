@@ -27,7 +27,7 @@
 -- Lock order: request key, then the bill and the advances in id order (087's key).
 -- Still HELD: taking such a use back (it goes with ReverseTenderAllocation, C-263), refund of an advance (C-027, B06), receivables (B05).
 -- K-3: replaces api.allocate_open_item (087) and pay.check_w3_allocation_tender (137), both checked by hash first.
--- Renumbering: the file name and the '142' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
+-- Renumbering: the file name and the '146' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._plan_payment_allocations(uuid,uuid,uuid,text,timestamptz,jsonb)') IS NULL OR to_regprocedure('api._entity_scope(uuid,uuid)') IS NULL
@@ -245,7 +245,7 @@ DO $$ DECLARE sig text; BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 7. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('AllocateOpenItem', 'allocate_open_item', '069', '142');
+SELECT iam._promote_grantable_action('AllocateOpenItem', 'allocate_open_item', '069', '146');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('AllocateOpenItem','MANDATORY','{allocate_open_item}','142',
+    ('AllocateOpenItem','MANDATORY','{allocate_open_item}','146',
      'B04 W3 C-202 AllocateOpenItem r1 (K-145 (5)): synthetic-only use of a supplier''s advance for a bill, journal and both open items in one transaction');

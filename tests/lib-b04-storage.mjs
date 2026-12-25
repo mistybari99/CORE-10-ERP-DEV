@@ -20,7 +20,7 @@
 // T-03 checks K-1 SUPPORTED and the K-5 work class of a built command (its behaviour is the slice suite's own W-cases).
 // A private engine (spec.engines, card #170 E2 migration 116) produces slice tables the same way (produced_by names it, guard_b04_producer, the
 // one insert policy) but is no command: T-02 allows it and pins it definer-only with no K-1 row; its behaviour is its own engine suite.
-// A table whose state moves on (state_progress, card #172 E4 migration 133: the state of a purchase order follows its receipts) is still produced
+// A table whose state moves on (state_progress, card #172 E4 migration 136: the state of a purchase order follows its receipts) is still produced
 // the same way, and only that state moves: T-01 checks that c10_definer may update exactly the named columns and delete nothing, that the history
 // trigger refuses everybody else and that the named guard sees every update. Every other table's history trigger refuses everybody.
 import {readFileSync} from 'node:fs';

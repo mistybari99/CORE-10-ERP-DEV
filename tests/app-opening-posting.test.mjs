@@ -95,7 +95,7 @@ async function exercise(socketDir,database) {
       items[name]={id:item_id,code:(await admin`SELECT item_code c FROM mdm.item WHERE id=${item_id}`)[0].c};
     }
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'126')`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'129')`;
     await grantAt('owner','SetBusinessItemProfile',businessScope);
     for(const {id} of Object.values(items))
       await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:id,expected_revision:0,

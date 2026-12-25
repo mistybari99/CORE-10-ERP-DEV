@@ -36,7 +36,7 @@
 -- Still HELD: tax, another currency, a price variance (K-140), inexact shares (K-141), bills above 10000 allocations (K-144 (7)).
 -- Decisions taken here for control to confirm (G-15.1): authority at the entity; due date; date of posting; one payable account per bill.
 -- K-3: replaces api.match_supplier_invoice (091), checked by hash first.
--- Renumbering: the file name and the '138' in the last section. Tests: tests/b04-pur-match-command-postgres.mjs (receipt key b04_pmc_postgres).
+-- Renumbering: the file name and the '142' in the last section. Tests: tests/b04-pur-match-command-postgres.mjs (receipt key b04_pmc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._post_supplier_invoice_match(uuid,uuid,uuid,timestamptz,jsonb,jsonb)') IS NULL OR to_regprocedure('api._plan_supplier_invoice_match(uuid,jsonb)') IS NULL
@@ -170,7 +170,7 @@ ALTER FUNCTION api._supplier_invoice_basis(uuid,jsonb,timestamptz) OWNER TO c10_
 GRANT EXECUTE ON FUNCTION api._supplier_invoice_scope(uuid,uuid), api._supplier_invoice_as_sent(jsonb), api._supplier_invoice_basis(uuid,jsonb,timestamptz) TO c10_definer;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('MatchSupplierInvoice', 'match_supplier_invoice', '073', '138');
+SELECT iam._promote_grantable_action('MatchSupplierInvoice', 'match_supplier_invoice', '073', '142');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('MatchSupplierInvoice','MANDATORY','{match_supplier_invoice}','138',
+    ('MatchSupplierInvoice','MANDATORY','{match_supplier_invoice}','142',
      'B04 W2 C-026 MatchSupplierInvoice r1 (K-144, K-151): synthetic-only supplier bill against an approved order and its receipts, journal and payable in one transaction');

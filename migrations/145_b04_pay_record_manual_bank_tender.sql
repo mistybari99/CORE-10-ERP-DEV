@@ -29,7 +29,7 @@
 -- Lock order: request key, account roles (shared), 'pay.bank_account', 'pay.ledger_account' in id order, the bills in id order (137).
 -- Still HELD: INFLOW (B05), a payment without a bill or before it, another currency, refund of an advance.
 -- K-3: replaces api.record_manual_bank_tender (092), checked by hash first.
--- Renumbering: the file name and the '141' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
+-- Renumbering: the file name and the '145' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._post_supplier_payment(uuid,uuid,uuid,jsonb,jsonb,jsonb)') IS NULL OR to_regprocedure('api._entity_scope(uuid,uuid)') IS NULL
@@ -174,7 +174,7 @@ ALTER FUNCTION api._manual_bank_tender_plan(uuid,jsonb) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api._manual_bank_tender_request(jsonb), api._manual_bank_tender_plan(uuid,jsonb) TO c10_definer;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordManualBankTender', 'record_manual_bank_tender', '074', '141');
+SELECT iam._promote_grantable_action('RecordManualBankTender', 'record_manual_bank_tender', '074', '145');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordManualBankTender','MANDATORY','{record_manual_bank_tender}','141',
+    ('RecordManualBankTender','MANDATORY','{record_manual_bank_tender}','145',
      'B04 W3 C-261 RecordManualBankTender r1 (K-145, K-154): synthetic-only supplier payment from a bank account, its bills and advance in one transaction');
