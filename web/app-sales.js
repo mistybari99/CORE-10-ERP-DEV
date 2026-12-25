@@ -1,0 +1,502 @@
+// L2 (Center H-21.32): the sales screens. The counter (S12), money from a customer (B40, S12), the price list and the sales choices of a business
+// (B32), a cashier's drawer (S13) and one sale's voucher (B31). The server decides everything. A page shows what the server read, keeps the
+// unsent draft, and sends exactly what the person confirmed.
+import {deskOps, ownScope, sendAttempt} from './app-actions.js';
+import {refusalText as commonRefusal} from './app-buying.js';
+
+// What a refusal means for the person who reads it. The server's own key stays behind the info button.
+const REFUSALS={
+  stock:'stock_negative_not_allowed',
+  price:'PRICE_LIST_MISSING sale_price_version_not_in_force price_list_revision_conflict price_list_changed_since_prepared sales_settings_revision_conflict sale_price_above_list price_rule_already_approved',
+  item:'sale_item_not_on_price_list sale_item_not_sold_here price_item_not_sold_here price_item_unknown price_unit_unknown price_unit_without_conversion',
+  discount:'sale_discount_above_limit',
+  unpaid:'sale_unpaid_before_next',
+  drawer:'sale_shift_not_open cash_tender_shift_state cash_shift_state cash_shift_none',
+  other:'cash_tender_not_your_drawer cash_shift_not_your_drawer CASH_TENDER_OTHER_SITE_HELD',
+  more:'CUSTOMER_ADVANCE_HELD cash_tender_nothing_owed',
+  settings:'SALES_SETTINGS_MISSING sales_settings_walk_in_required SELL_FROM_MISSING sell_from_unknown',
+  unchanged:'sales_settings_unchanged',
+  customer:'sale_customer_not_a_customer walk_in_customer_unknown walk_in_customer_not_a_customer walk_in_customer_of_another_business cash_tender_order_of_another_customer',
+  second:'price_same_person cash_shift_same_person',
+  start:'effective_time_not_live effective_time_not_after_previous_version',
+  again:'cash_tender_before_last_event cash_shift_before_last_event cash_shift_already_active cash_tender_before_sale cash_tender_in_future cash_shift_in_future',
+  setup:'SALE_POLICY_HELD CASH_TENDER_POLICY_HELD BUSINESS_TIMEZONE_HELD cash_shift_account_invalid cash_shift_site_ledger_mismatch',
+  small:'sale_amount_too_small'};
+const refusalWord=new Map(Object.entries(REFUSALS).flatMap(([word,keys])=>keys.split(' ').map(key=>[key,word])));
+export const salesRefusal=(reason,has=()=>false)=>refusalWord.has(reason) ? 'ap.sale.no.'+refusalWord.get(reason) : commonRefusal(reason,has);
+
+// Exact decimals as whole numbers of 10^-18. A float would change the money.
+const POINT=10n**18n;
+const whole=value=>{
+  const [,n,f='']=/^(\d+)(?:\.(\d{1,18}))?$/.exec(value ?? '') ?? [];
+  return n===undefined ? null : BigInt(n+f.padEnd(18,'0'));
+};
+const plain=value=>(String(value/POINT)+'.'+String(value%POINT).padStart(18,'0')).replace(/\.?0+$/,'');
+// What the goods in the basket cost. null: something is not filled in, or finer than can be reckoned exactly; the server's own total always follows.
+export function basketTotal(lines) {
+  let sum=0n;
+  for (const {qty,price} of lines) {
+    const a=whole(qty), b=whole(price);
+    if (!a || b===null || (a*b)%POINT) return null;
+    sum+=a*b/POINT;
+  }
+  return lines.length ? plain(sum) : null;
+}
+// What goes back to the customer. null: not enough was given, or nothing is written.
+export function changeDue(given,amount) {
+  const a=whole(given), b=whole(amount);
+  return a===null || b===null || a<b ? null : plain(a-b);
+}
+export const validMoney=(value,zero=false)=>/^(0|[1-9]\d{0,17})(\.\d{1,8})?$/.test(value ?? '') && (zero || /[1-9]/.test(value));
+export const validPercent=value=>validMoney(value,true) && whole(value)<=100n*POINT;
+// The drawers this person may put money into: their own, and those of others only where the business has chosen so.
+export const openTills=book=>book.drawers.filter(d=>d.state==='OPEN' && (d.mine || book.settings?.cash_only_into_own_drawer===false));
+const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has no daylight saving
+
+export function salesPage(ctx) {
+  const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
+    latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
+  const page=deskOps[r.op];
+  const key=['sales',ws.tenant_id,ws.scope_id,r.business,r.site,page,r.record].join('/');
+  let state=cache.get(key);
+  // A draft survives leaving the page. What the server said does not.
+  if (state?.signal?.aborted && !state.loading) state={draft:state.draft};
+  state ??= {draft:{}};
+  if (state.signal!==ctx.signal && !state.loading) state.signal=ctx.signal;
+  cache.set(key,state);
+  const draft=state.draft;
+  const active=()=>current() && cache.get(key)===state;
+  const offline=()=>!!options.offline?.();
+  const lists=catalog.screens ?? {}, groups={counter:[catalog.screens?.sales_counter,lists.b04_tenders],money:[lists.b04_tenders],prices:[catalog.screens?.sales_setup],
+    choices:[lists.sales_setup],drawer:[catalog.screens?.cash_drawers],voucher:[]}[page];
+  const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && groups.some(g=>g?.ops?.includes(op));
+  const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
+  const digits=value=>code(String(value));
+  if (options.languagePicker) bar.append(options.languagePicker());
+  const alert=el('div',{role:'alert'});
+  const wrap=(...children)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
+    el('div',{className:'ap-form ap-desk ap-sales'},el('strong',{text:place}),alert,...children)))];
+  const say=(word,params)=>{ alert.replaceChildren(el('p',{className:'ap-note',text:t(word,params)})); alert.scrollIntoView?.({block:'nearest'}); return null; };
+
+  async function work(run) {
+    if (!active() || state.loading) return;
+    Object.assign(state,{loading:true,error:null});
+    draw();
+    try { await run(); }
+    catch (error) {
+      const reply=error?.reply, failure=error?.failure;
+      if (reply || error?.sent) state.error={word:!reply || reply.status>=500 ? 'ap.desk.unknown' : reply.status===403 ? 'ap.denied'
+        : reply.body?.reason ? salesRefusal(reply.body.reason,has) : 'ap.no.other',
+        ref:reply && ['HTTP '+reply.status,reply.body?.code,reply.body?.reason].filter(Boolean).join(' · ')};
+      else state.error={word:[401,403].includes(failure?.failed) ? 'ap.denied' : failure?.reason ? salesRefusal(failure.reason,has) : 'ws.err.unavailable',
+        ref:failure && ['HTTP '+failure.failed,failure.code,failure.reason].filter(Boolean).join(' · '),read:true};
+    }
+    state.loading=false;
+    if (active()) draw();
+  }
+  const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,undefined,ctx.signal);
+  const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
+  // The server's own time: the moment of the last read and what has passed here since. It is never ahead of the server and never behind the read,
+  // so money is never dated before the sale it pays, whatever the clock of this device says.
+  const saw=body=>{ state.seen={at:Date.parse(body.as_of),here:performance.now()}; return body; };
+  const clock=(ahead=0)=>new Date(state.seen.at+performance.now()-state.seen.here+ahead).toISOString();
+
+  // One confirmed step. Without an answer the same words are sent again with the same key, and nothing else can be done meanwhile: a second sale is
+  // never made by pressing twice. `after` says what follows each command.
+  async function step(op,input,scope) {
+    if (offline()) throw {failure:{failed:0}};
+    draft.pending={op,input,scope};
+    const attempt={}, reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id:scope},input,attempts);
+    if (attempt.result!=='ap.saved') {
+      if (reply && reply.status<500) delete draft.pending;
+      throw {sent:true,reply};
+    }
+    delete draft.pending;
+    await after[op](reply.body.receipt,input,scope);
+  }
+  const go=(op,input,scope)=>void work(()=>step(op,input,scope));
+
+  const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
+    control,hint?el('small',{text:hint}):null);
+  const select=(id,list,value,change,first=t('ap.choose'))=>el('select',{id,onchange:e=>{change(e.target.value);}},
+    first===null?null:el('option',{value:'',text:first}),list.map(([v,text])=>el('option',{value:v,text,selected:v===value})));
+  const numeric=(id,value,change,more={})=>el('input',{id,type:'text',inputmode:'decimal',autocomplete:'off',value:code(value ?? ''),...more,oninput:e=>{
+    const input=e.target, at=input.selectionStart, text=latinDigits(input.value).trim();
+    change(text);
+    input.value=code(text);
+    input.setSelectionRange(at,at);
+  }});
+  const submit=(text,run,more={})=>el('button',{type:'button',className:'ap-button ap-buy-send',text,disabled:offline(),onclick:run,...more});
+  const facts=pairs=>el('dl',{className:'ap-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
+  const good=(word,params,...rest)=>el('section',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word,params)}),...rest);
+  const again=()=>state.seen ? asOfRow(new Date(state.seen.at),()=>void work(()=>PAGES[page].load())) : button('ap.again',()=>void work(()=>PAGES[page].load()));
+
+  // ------------------------------------------------------------------ which shop, and what the server says of it
+  const oneSite=()=>r.site ?? draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+  const siteField=()=>r.site || ctx.sites.length<2 ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
+    id=>{ state.draft={site:id}; state.done=null; void work(()=>PAGES[page].load()); }));
+  async function shopRead(op) {
+    Object.assign(state,{ready:true,site:oneSite(),scope:null,book:null});
+    if (!state.site) return;
+    state.scope=await scopeOf('SITE',state.site);
+    if (!state.scope) return;
+    const body=saw(await ask(op,{business_id:r.business,site_id:state.site},state.scope));
+    if (!body.complete || !Array.isArray(body.drawers) || !Array.isArray(body.missing)) throw Error();
+    state.book=body;
+  }
+  const noShop=()=>!state.site ? wrap(ctx.sites.length ? siteField() : t('ap.sitesNone'))
+    : !state.scope ? wrap(siteField(),el('p',{className:'ap-note',text:t('ap.desk.noPlace')}),button('ap.again',()=>void work(()=>PAGES[page].load()))) : null;
+  // What still has to be set up, with the page where it is done.
+  const missingWord=key=>key.startsWith('ACCOUNT_ROLE_UNASSIGNED:') ? t('ap.sale.lack.role',{name:t('ap.role.'+key.split(':')[1])})
+    : t('ap.sale.lack.'+({PRICE_LIST_MISSING:'price',SALES_SETTINGS_MISSING:'settings',SELL_FROM_MISSING:'from',BUSINESS_TIMEZONE_HELD:'zone',
+      SALE_POLICY_HELD:'policy',CASH_TENDER_POLICY_HELD:'policy'}[key] ?? 'site'));
+  const lacking=list=>list.length ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.lack.title')}),
+    el('ul',{},[...new Set(list.map(missingWord))].map(text=>el('li',{text}))),
+    list.some(x=>['PRICE_LIST_MISSING','SALES_SETTINGS_MISSING','SELL_FROM_MISSING'].includes(x))
+      ? ctx.open({level:'b',business:r.business,hub:'SALES',screen:'B32'},t('ap.screen.B32')) : null) : null;
+  const tillName=d=>t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')+' · '+stamp(d.opened_at);
+  const tillField=()=>{
+    const tills=openTills(state.book);
+    if (!tills.some(d=>d.cash_shift_id===draft.till)) draft.till=tills[0]?.cash_shift_id;
+    return tills.length>1 ? field('till',t('ap.sale.drawer'),select('till',tills.map(d=>[d.cash_shift_id,tillName(d)]),draft.till,id=>{ draft.till=id; },null)) : null;
+  };
+  const noTill=()=>openTills(state.book).length ? null : el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.noDrawer')}),
+    el('p',{text:t(state.book.drawers.some(d=>d.mine && d.state==='HELD')?'ap.sale.drawerHeld':'ap.sale.noDrawerWhy')}),
+    catalog.ops.cash_drawers ? ctx.open({level:'s',business:r.business,site:state.site,hub:'MONEY',screen:'S13',op:'b04_manage_cash_shift'},t('ap.read.b04_manage_cash_shift')) : null);
+
+  // ------------------------------------------------------------------ money for one bill
+  function payForm(bill) {
+    const amount=draft.amount ??= bill.owed;
+    const back=el('strong',{className:'ap-desk-total','aria-live':'polite'});
+    const reckon=()=>{ const n=draft.given ? changeDue(draft.given,draft.amount) : null; back.textContent=n===null ? '' : t('ap.sale.change')+' '+money(n,bill.currency); };
+    reckon();
+    return [tillField(),field('amount',t('ap.sale.amount')+' · '+bill.currency,numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
+      field('given',t('ap.sale.given'),numeric('given',draft.given,value=>{ draft.given=value; reckon(); }),t('ap.sale.givenHint')),back,
+      submit(t('ap.sale.take'),()=>{
+        if (!validMoney(draft.amount)) return say('ap.sale.amountRule');
+        if (whole(draft.amount)>whole(bill.owed)) return say('ap.sale.no.more');
+        if (draft.given && changeDue(draft.given,draft.amount)===null) return say('ap.sale.givenRule');
+        pay(bill,draft.amount);
+      })];
+  }
+  const paying=(bill,amount)=>['b04_record_cash_tender',{cash_shift_id:draft.till,order_id:bill.order_id,amount,currency:bill.currency,actual_at:clock()},state.scope];
+  const pay=(bill,amount)=>{
+    draft.bill={order_id:bill.order_id,order_code:bill.order_code,currency:bill.currency,change:draft.given ? changeDue(draft.given,amount) : null};
+    go(...paying(bill,amount));
+  };
+  const billFacts=bill=>facts([['ap.sale.voucher',code(bill.order_code)],['ap.sale.customer',displayName(bill.customer_label,'ap.sale.customer')],
+    ['ap.sale.soldAt',stamp(bill.sold_at)+' · '+t('ap.dhaka')],['ap.desk.total',money(bill.net,bill.currency)],['ap.desk.open',money(bill.owed,bill.currency)]]);
+  const voucherLink=id=>ctx.open({...r,op:'sale',record:id},t('ap.sale.seeVoucher'));
+  const paidNote=()=>{
+    const x=state.done;
+    return x && good(x.amount===undefined?'ap.sale.soldOnCredit':'ap.sale.paid',{code:code(x.order_code)},
+      el('p',{text:t('ap.desk.total')+' '+money(x.amount ?? x.net,x.currency)}),x.change ? el('p',{className:'ap-desk-total',text:t('ap.sale.change')+' '+money(x.change,x.currency)}) : null,
+      voucherLink(x.order_id));
+  };
+
+  // ------------------------------------------------------------------ S12: the counter
+  const lineKey=x=>x.item_id+'/'+x.uom_id;
+  const counter={
+    load:()=>shopRead('sales_counter'),
+    view() {
+      const stop=noShop();
+      if (stop) return stop;
+      const book=state.book, list=(book.price_list?.lines ?? []).filter(x=>x.on_sale), currency=book.price_list?.currency;
+      const byKey=new Map(list.map(x=>[lineKey(x),x]));
+      const sold=draft.sold && book.unpaid.find(x=>x.order_id===draft.sold);
+      if (sold) return wrap(el('h3',{className:'ap-h',text:t('ap.sale.payNow')}),again(),billFacts(sold),noTill() ?? payForm(sold),
+        sold.on_credit || !book.settings?.walk_in_unpaid_stops_next_sale ? button('ap.sale.payLater',()=>{ delete draft.sold; delete draft.amount; delete draft.given; draw(); }) : null);
+      const basket=draft.basket ??= [];
+      // A product that left the price list leaves the basket too, and the person is told.
+      const gone=basket.filter(x=>!byKey.has(x.key));
+      if (gone.length) { draft.basket=basket.filter(x=>byKey.has(x.key)); state.gone=true; return counter.view(); }
+      const stopped=book.missing.length || !list.length;
+      const waiting=book.unpaid.filter(x=>!x.on_credit);
+      const head=[siteField(),paidNote(),again(),lacking(book.missing),noTill(),state.gone?el('p',{className:'ap-note',text:t('ap.sale.gone')}):null,
+        waiting.length ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.waiting',{n:num(waiting.length)})}),
+          el('div',{className:'ap-cards'},waiting.slice(0,5).map(x=>billRow(x,()=>{ draft.sold=x.order_id; delete draft.amount; delete draft.given; state.done=null; draw(); })))) : null];
+      if (stopped || !on('commit_order')) return wrap(...head,!book.missing.length && !list.length ? t('ap.sale.nothing') : null,on('commit_order')?null:t('ap.denied'));
+      const walkIn=book.walk_in?.id, buyer=draft.customer && book.customers.some(x=>x.id===draft.customer) ? draft.customer : walkIn;
+      const cut=whole(book.settings.max_discount_percent)>0n;
+      const priced=()=>basket.map(x=>({qty:x.qty,price:x.price || byKey.get(x.key).unit_price}));
+      const sumText=()=>{ const n=basketTotal(priced()); return n===null ? '' : t('ap.desk.total')+' '+money(n,currency); };
+      const sum=el('strong',{className:'ap-desk-total','aria-live':'polite'}), reckon=()=>{ sum.textContent=sumText(); };
+      const rows=el('div',{className:'ap-basket'});
+      const drawBasket=()=>{
+        rows.replaceChildren(...(basket.length ? basket.map((x,i)=>{
+          const line=byKey.get(x.key), id='line-'+i+'-', name=displayName(line.item_label);
+          const qty=numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); });
+          const move=n=>{ const now=whole(x.qty) ?? 0n, next=now+BigInt(n)*POINT; if (next<=0n) basket.splice(i,1); else x.qty=plain(next); drawBasket(); };
+          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:name}),
+            el('div',{className:'ap-step'},button('ap.sale.less',()=>move(-1),{text:'−','aria-label':t('ap.sale.less')+' · '+name}),
+              field(id+'qty',t('ws.field.qty')+' · '+unitName(line.unit)+' × '+money(line.unit_price,currency),qty),
+              button('ap.sale.more',()=>move(1),{text:'+','aria-label':t('ap.sale.more')+' · '+name})),
+            cut ? field(id+'price',t('ap.sale.lower'),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); }),t('ap.sale.lowerHint',{n:digits(book.settings.max_discount_percent)})) : null,
+            button('ap.removeItem',()=>{ basket.splice(i,1); drawBasket(); }));
+        }) : [el('p',{className:'ap-card-note',text:t('ap.sale.empty')})]));
+        reckon();
+      };
+      const goods=el('div',{className:'ap-cards ap-goods'});
+      const drawGoods=()=>{
+        const query=latinDigits((draft.find ?? '').trim().toLowerCase());
+        const found=list.filter(x=>!query || latinDigits(displayName(x.item_label).toLowerCase()).includes(query));
+        goods.replaceChildren(...(found.length ? found.slice(0,60).map(x=>el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{
+          const has=basket.find(b=>b.key===lineKey(x));
+          state.done=null; state.gone=false; alert.replaceChildren();
+          if (has) has.qty=plain((whole(has.qty) ?? 0n)+POINT); else basket.push({key:lineKey(x),qty:'1'});
+          drawBasket();
+        }},el('span',{className:'ap-row-name'},el('strong',{text:displayName(x.item_label)}),
+          el('small',{className:'ap-card-note',text:money(x.unit_price,currency)+' / '+unitName(x.unit)})))) : [el('p',{text:t('ap.empty')})]));
+        if (found.length>60) goods.append(el('p',{className:'ap-card-note',text:t('ap.sale.narrow',{n:num(found.length-60)})}));
+      };
+      const sell=cash=>{
+        if (!basket.length) return say('ap.sale.empty');
+        for (const x of basket) {
+          if (!validRequestQuantity(x.qty)) return say('ap.qtyRule');
+          if (x.price && !validMoney(x.price,true)) return say('ap.sale.amountRule');
+        }
+        draft.cash=cash;
+        go('commit_order',{customer_id:buyer,price_version_id:book.price_list.id,cash_shift_id:draft.till,currency,channel:'COUNTER',delivery_method:'HAND_OVER',
+          order_lines:basket.map((x,i)=>{ const line=byKey.get(x.key); return {line_key:String(i+1),item_id:line.item_id,uom_id:line.uom_id,qty:x.qty,
+            ...(x.price && whole(x.price)!==whole(line.unit_price) ? {requested_price:x.price} : {})}; })},state.scope);
+      };
+      const tills=openTills(book).length;
+      const till=tills ? tillField() : null;
+      drawGoods(); drawBasket();
+      return wrap(...head,el('div',{className:'ap-till'},
+        el('section',{className:'ap-card'},el('h3',{className:'ap-h',text:t('ap.sale.goods')}),
+          el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),'aria-label':t('ap.screen.O28'),value:draft.find ?? '',oninput:e=>{ draft.find=e.target.value; drawGoods(); }}),goods),
+        el('section',{className:'ap-card'},el('h3',{className:'ap-h',text:t('ap.sale.basket')}),rows,sum,
+          field('customer',t('ap.sale.customer'),select('customer',[[walkIn,displayName(book.walk_in?.label,'ap.sale.walkIn')],...book.customers.map(x=>[x.id,displayName(x.label,'ap.sale.customer')])],buyer,
+            id=>{ draft.customer=id; draw(); },null)),till,
+          tills ? submit(t('ap.sale.cash'),()=>sell(true)) : null,
+          tills && buyer!==walkIn && book.settings.customer_credit_allowed ? button('ap.sale.credit',()=>sell(false),{disabled:offline()}) : null)));
+    }};
+  const billRow=(x,open)=>el('button',{type:'button',className:'ap-row ap-order',onclick:open},el('span',{className:'ap-row-name'},
+    el('strong',{text:code(x.order_code)}),' · ',displayName(x.customer_label,'ap.sale.customer'),el('small',{className:'ap-card-note',text:stamp(x.sold_at)})),
+    el('strong',{text:money(x.owed,x.currency)}));
+
+  // ------------------------------------------------------------------ B40, S12: money for a bill that is still open
+  const moneyPage={
+    load:()=>shopRead('sales_counter'),
+    view() {
+      const stop=noShop();
+      if (stop) return stop;
+      const {unpaid,unpaid_count}=state.book, bill=unpaid.find(x=>x.order_id===(draft.pick ??= r.record));
+      if (bill) return wrap(billFacts(bill),noTill() ?? (on('b04_record_cash_tender') ? payForm(bill) : t('ap.denied')),
+        button('ap.back',()=>{ draft.pick=''; delete draft.amount; delete draft.given; state.error=null; draw(); }));
+      return wrap(siteField(),paidNote(),again(),noTill(),el('p',{className:'ap-lead',text:t('ap.sale.pickBill')}),
+        unpaid.length ? el('div',{className:'ap-cards'},unpaid.map(x=>billRow(x,()=>{ draft.pick=x.order_id; delete draft.amount; delete draft.given; state.done=null; draw(); }))) : t('ap.sale.noBill'),
+        unpaid_count>unpaid.length ? el('p',{className:'ap-card-note',text:t('ap.sale.moreBills',{n:num(unpaid_count-unpaid.length)})}) : null);
+    }};
+
+  // ------------------------------------------------------------------ B32: the price list
+  async function setupRead(price_rule_id) {
+    state.ready=true;
+    state.scope=await scopeOf('BUSINESS',r.business) ?? ws.scope_id;
+    const body=saw(await ask('sales_setup',{business_id:r.business,...(price_rule_id?{price_rule_id}:{})},state.scope));
+    if (!body.complete || !(body.lists===null || Array.isArray(body.lists))) throw Error();
+    state.setup=body;
+  }
+  const listState=x=>has('ap.sale.list.'+x) ? t('ap.sale.list.'+x) : '';
+  const prices={
+    load:()=>setupRead(draft.shown),
+    view() {
+      const {lists,lines,items,shown,currency,settings}=state.setup;
+      if (!lists) return wrap(t('ap.denied'),again());
+      const top=Math.max(0,...lists.map(x=>Number(x.revision ?? 0)));
+      if (draft.edit) return prices.form(top);
+      const now=lists.find(x=>x.price_rule_id===shown), second=settings?.price_needs_second_person;
+      const start=now?.state==='DRAFT' && on('approve_price') ? second && now.prepared_by_me ? el('p',{className:'ap-note',text:t('ap.sale.secondPerson')})
+        : [field('from',t('ap.sale.startAt')+' · '+t('ap.dhaka'),el('input',{id:'from',type:'datetime-local',value:draft.from ?? '',min:wall(state.seen.at),oninput:e=>{ draft.from=e.target.value; }}),t('ap.sale.startHint')),
+          submit(t('ap.sale.publish'),()=>{
+            // The first list may start at once. A later one starts after the list before it, so a minute is left for this step itself.
+            const chosen=draft.from ? dhakaInstant(draft.from) : null, from=chosen ? chosen.toISOString() : clock(top ? 60000 : 0);
+            if (draft.from && (!chosen || chosen.toISOString()<=clock())) return say('ap.desk.fromRule');
+            go('approve_price',{scope_id:state.setup.price_scope_id,price_rule_id:now.price_rule_id,effective_from:from,proof_id:now.proof_id},state.scope);
+          })] : null;
+      const write=on('prepare_price_list') ? button(lists.length?'ap.sale.newList':'ap.sale.firstList',()=>{
+        const from=lists.find(x=>x.state==='SCHEDULED') ?? lists.find(x=>x.state==='IN_FORCE');
+        // The next list is made from the last published one, so that one's lines are the ones to change.
+        void work(async()=>{
+          if (from && from.price_rule_id!==shown) await setupRead(from.price_rule_id);
+          draft.edit={rows:Object.fromEntries((from ? state.setup.lines : []).map(x=>[lineKey(x),x.unit_price])),extra:[]};
+          state.done=null;
+        });
+      }) : null;
+      return wrap(state.done ? good('ap.sale.'+state.done) : null,again(),write,
+        !lists.length ? el('p',{className:'ap-lead',text:t('ap.sale.noList')}) : null,
+        now ? el('section',{className:'ap-card'},el('strong',{text:listState(now.state)}),facts([['ap.sale.startAt',now.effective_from?stamp(now.effective_from)+' · '+t('ap.dhaka'):''],
+          ['ap.sale.preparedAt',stamp(now.prepared_at)],['ap.sale.note',now.note]]),
+          el('ul',{className:'ap-rows'},lines.slice(0,state.all?lines.length:50).map(x=>el('li',{className:'ap-report-row'},el('strong',{text:displayName(x.item_label)}),
+            el('strong',{text:money(x.unit_price,currency)+' / '+unitName(x.unit)})))),
+          !state.all && lines.length>50 ? button('ap.moreRows',()=>{ state.all=true; draw(); },{text:t('ap.moreRows',{n:num(lines.length-50)})}) : null,start) : null,
+        lists.length>1 || lists.length===1 && !now ? [el('h3',{className:'ap-h',text:t('ap.sale.lists')}),el('div',{className:'ap-cards'},lists.filter(x=>x.price_rule_id!==shown).slice(0,20).map(x=>
+          el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ draft.shown=x.price_rule_id; delete draft.from; state.all=false; state.done=null; void work(()=>setupRead(draft.shown)); }},
+            el('span',{className:'ap-row-name'},el('strong',{text:t('ap.desk.rows',{n:num(x.line_count)})}),el('small',{className:'ap-card-note',text:stamp(x.effective_from ?? x.prepared_at)})),
+            el('span',{className:'ap-chip',text:listState(x.state)}))))].flat() : null);
+    },
+    form(top) {
+      const {items,currency}=state.setup, edit=draft.edit;
+      const every=items.flatMap(i=>i.units.map(u=>({item_id:i.item_id,uom_id:u.uom_id,name:displayName(i.item_label),unit:unitName(u.unit),usual:u.usual})));
+      const shownRow=x=>x.usual || edit.rows[lineKey(x)]!==undefined;
+      const lost=Object.keys(edit.rows).filter(k=>edit.rows[k] && !every.some(x=>lineKey(x)===k)).length;
+      const box=el('div',{className:'ap-rows'});
+      const drawRows=()=>{
+        const query=latinDigits((edit.find ?? '').trim().toLowerCase());
+        const found=every.filter(x=>shownRow(x) && (!query || latinDigits(x.name.toLowerCase()).includes(query)));
+        box.replaceChildren(...found.slice(0,100).map(x=>{
+          const id='price-'+lineKey(x).replace('/','-');
+          return field(id,x.name+' · '+x.unit,numeric(id,edit.rows[lineKey(x)],value=>{ edit.rows[lineKey(x)]=value; }));
+        }),...(found.length>100 ? [el('p',{className:'ap-card-note',text:t('ap.sale.narrow',{n:num(found.length-100)})})] : []));
+      };
+      drawRows();
+      const others=every.filter(x=>!shownRow(x));
+      const back=button('ap.back',()=>{ delete draft.edit; state.error=null; void work(()=>setupRead(draft.shown)); });
+      if (!items.length) return wrap(t('ap.sale.nothing'),ctx.open({level:'b',business:r.business,hub:'ITEMS',screen:'B06'},t('ap.screen.B06')),back);
+      return wrap(el('p',{className:'ap-lead',text:t('ap.sale.listLead',{currency})}),lost?el('p',{className:'ap-note',text:t('ap.sale.lost',{n:num(lost)})}):null,
+        el('input',{type:'search',className:'ap-search',placeholder:t('ap.screen.O28'),'aria-label':t('ap.screen.O28'),value:edit.find ?? '',oninput:e=>{ edit.find=e.target.value; drawRows(); }}),box,
+        others.length ? field('other',t('ap.sale.otherUnit'),select('other',others.map(x=>[lineKey(x),x.name+' · '+x.unit]),'',k=>{ if (k) { edit.rows[k]=''; draw(); } })) : null,
+        field('note',t('ap.sale.note'),el('input',{id:'note',type:'text',maxlength:500,value:edit.note ?? '',oninput:e=>{ edit.note=e.target.value; }})),
+        submit(t('ap.sale.saveList'),()=>{
+          const rows=every.filter(x=>edit.rows[lineKey(x)]);
+          if (!rows.length) return say('ap.sale.oneprice');
+          if (rows.length>1000) return say('ap.sale.tooMany');
+          const bad=rows.find(x=>!validMoney(edit.rows[lineKey(x)]));
+          if (bad) return say('ap.sale.badPrice',{name:bad.name});
+          const note=edit.note?.trim();
+          go('prepare_price_list',{scope_id:state.setup.price_scope_id,expected_revision:top,lines:rows.map(x=>({item_id:x.item_id,uom_id:x.uom_id,unit_price:edit.rows[lineKey(x)]})),
+            ...(note?{note}:{})},state.scope);
+        }),back);
+    }};
+
+  // ------------------------------------------------------------------ B32: the choices of the business
+  const OPTIONS=['customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','price_needs_second_person'];
+  const choices={
+    load:()=>setupRead(),
+    view() {
+      const s=state.setup.settings;
+      if (!s) return wrap(t('ap.denied'),again());
+      const now={walk_in_customer_id:s.walk_in_customer_id ?? '',max_discount_percent:s.max_discount_percent,...Object.fromEntries(OPTIONS.map(k=>[k,s[k]]))};
+      const want=draft.want ??= {...now,places:{}};
+      if (!s.customers.length) return wrap(el('p',{className:'ap-note',text:t('ap.sale.noCustomer')}),ctx.open({level:'b',business:r.business,hub:'PARTIES',screen:'B11'},t('ap.screen.B11')),again());
+      const several=s.sites.filter(x=>x.locations.length>1), placeOf=x=>want.places[x.site_id] ?? (x.chosen ? x.location_id : '');
+      return wrap(state.done ? good('ap.desk.saved') : null,again(),
+        field('walkIn',t('ap.sale.walkIn'),select('walkIn',s.customers.map(x=>[x.id,displayName(x.label,'ap.sale.customer')]),want.walk_in_customer_id,id=>{ want.walk_in_customer_id=id; }),t('ap.sale.walkInHint')),
+        field('discount',t('ap.sale.maxDiscount'),numeric('discount',want.max_discount_percent,value=>{ want.max_discount_percent=value; }),t('ap.sale.maxDiscountHint')),
+        OPTIONS.map(k=>field(k,t('ap.sale.opt.'+k),select(k,[['true',t('ap.sale.yes')],['false',t('ap.sale.no')]],String(want[k]),value=>{ want[k]=value==='true'; },null))),
+        several.map(x=>field('from-'+x.site_id,t('ap.sale.sellFrom',{name:displayName(x.site_label,'ap.site')}),
+          select('from-'+x.site_id,x.locations.map(l=>[l.location_id,publicName(l.location_code) || t('ap.desk.store')]),placeOf(x),id=>{ want.places[x.site_id]=id; }))),
+        on('set_sales_settings') ? submit(t('ap.desk.save'),()=>{
+          if (!want.walk_in_customer_id) return say('ap.sale.walkInRule');
+          if (!validPercent(want.max_discount_percent)) return say('ap.sale.percentRule');
+          const from=s.sites.filter(x=>x.chosen || want.places[x.site_id]).map(x=>({site_id:x.site_id,location_id:placeOf(x)})).filter(x=>x.location_id);
+          const moved=several.some(x=>want.places[x.site_id]!==undefined && want.places[x.site_id]!==(x.chosen ? x.location_id : ''));
+          const changed=Object.keys(now).filter(k=>want[k]!==now[k] && !(k==='max_discount_percent' && whole(want[k])===whole(now[k])));
+          if (!changed.length && !moved) return say('ap.sale.no.unchanged');
+          go('set_sales_settings',{business_id:r.business,expected_revision:Number(s.revision ?? 0),...Object.fromEntries(changed.map(k=>[k,want[k]])),...(moved?{sell_from:from}:{})},state.scope);
+        }) : null);
+    }};
+
+  // ------------------------------------------------------------------ S13: a cashier's drawer
+  // The person counts first. What should have been there is told only after the count.
+  const act=(d,action,counted)=>{
+    const said={site_id:state.site,custodian_id:d?.custodian_id ?? state.book.my_id,action,actual_at:clock(),currency:d?.currency ?? state.book.currency,
+      ...(counted==null?{}:{counted_amount:counted}),...(action==='RELEASE'?{cash_shift_id:d.cash_shift_id}:{})};
+    draft.facts=said;
+    go('open_cash_sheet',{...said,expires_at:clock(3600000)},state.scope);
+  };
+  const drawer={
+    load:()=>shopRead('cash_drawers'),
+    view() {
+      const stop=noShop();
+      if (stop) return stop;
+      const book=state.book, can=['open_cash_sheet','register_cash_sheet','b04_manage_cash_shift'].every(on);
+      const live=book.drawers.filter(d=>d.state!=='CLOSED'), past=book.drawers.filter(d=>d.state==='CLOSED');
+      const mine=live.find(d=>d.mine);
+      const counted=d=>facts([['ap.sale.counted',d.counted && money(d.counted,d.currency)],['ap.sale.expected',d.expected && money(d.expected,d.currency)],
+        ['ap.sale.difference',d.difference && (d.difference.startsWith('-')?'−':'')+money(d.difference.replace('-',''),d.currency)]]);
+      if (draft.sure) {
+        const d=live.find(x=>x.cash_shift_id===draft.sure.id), {action,amount}=draft.sure;
+        return wrap(el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.sure.'+action)}),amount==null ? el('p',{text:t('ap.sale.holdWhy')}) : el('p',{className:'ap-desk-total',text:money(amount,d?.currency ?? book.currency)})),
+          submit(t('ap.sale.do.'+action),()=>{ delete draft.sure; act(d,action,amount); }),button(amount==null?'ap.back':'ap.sale.countAgain',()=>{ delete draft.sure; draw(); }));
+      }
+      const count=(d,action)=>[field('count',t('ap.sale.count.'+action)+' · '+(d?.currency ?? book.currency),numeric('count',draft.count,value=>{ draft.count=value; }),t('ap.sale.countHint.'+action)),
+        submit(t('ap.sale.do.'+action),()=>validMoney(draft.count,true) ? (draft.sure={id:d?.cash_shift_id,action,amount:draft.count},state.done=null,draw()) : say('ap.sale.countRule'))];
+      const holdButton=d=>button('ap.sale.do.HOLD',()=>{ draft.sure={id:d.cash_shift_id,action:'HOLD'}; state.done=null; draw(); });
+      const card=d=>el('section',{className:'ap-card'},el('strong',{text:t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')}),
+        el('span',{className:'ap-chip',text:t('ap.sale.till.'+d.state)}),facts([['ap.sale.openedAt',stamp(d.opened_at)+' · '+t('ap.dhaka')]]),
+        d.state==='HELD' ? [el('p',{text:t('ap.sale.held.'+d.held_for)}),counted(d),can && d.can_release ? submit(t('ap.sale.do.RELEASE'),()=>act(d,'RELEASE')) : el('p',{className:'ap-card-note',text:t('ap.sale.otherReleases')})]
+          : !can ? null : draft.closing===d.cash_shift_id || d.mine ? [...count(d,'CLOSE'),holdButton(d)]
+          : [button('ap.sale.do.CLOSE',()=>{ draft.closing=d.cash_shift_id; delete draft.count; draw(); }),holdButton(d)]);
+      return wrap(siteField(),state.done ? good('ap.sale.did.'+state.done) : null,again(),lacking(book.missing),
+        !mine && can && !book.missing.length && !draft.closing ? el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.openMine')}),...count(null,'OPEN')) : null,
+        !can ? el('p',{className:'ap-note',text:t('ap.denied')}) : null,live.map(card),
+        past.length ? el('details',{},el('summary',{text:t('ap.sale.closed',{n:num(past.length)})}),el('ul',{className:'ap-rows'},past.map(d=>el('li',{className:'ap-report-row'},
+          el('div',{},el('strong',{text:t(d.mine?'ap.sale.myDrawer':'ap.sale.otherDrawer')}),el('small',{className:'ap-card-note',text:stamp(d.closed_at)})),counted(d))))) : null);
+    }};
+
+  // ------------------------------------------------------------------ B31: one sale
+  const voucher={
+    async load() {
+      state.ready=true;
+      if (!r.record) return;
+      const own=r.site ? await scopeOf('SITE',r.site) : await scopeOf('BUSINESS',r.business);
+      try { state.sale=await ask('sale',{order_id:r.record},own ?? ws.scope_id); }
+      catch (error) { if (!own || own===ws.scope_id || error?.failure?.failed!==403) throw error; state.sale=await ask('sale',{order_id:r.record}); }
+      if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments)) throw Error();
+    },
+    view() {
+      const back=ctx.open({level:'b',business:r.business,hub:'SALES',screen:'B31'},t('ap.report.sales')), x=state.sale;
+      if (!x) return wrap(el('p',{className:'ap-lead',text:t('ap.sale.pickSale')}),back);
+      return wrap(el('h3',{className:'ap-h',text:code(x.order_code)}),facts([['ap.sale.seller',publicName(x.business_label)],['ap.site',publicName(x.site_label)],
+        ['ap.sale.customer',displayName(x.customer_label,'ap.sale.customer')],['ap.sale.soldAt',stamp(x.sold_at)+' · '+t('ap.dhaka')]]),
+        el('ul',{className:'ap-rows'},x.lines.map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(l.item_label)}),
+          el('small',{className:'ap-card-note',text:digits(l.qty)+' '+unitName(l.unit)+' × '+money(l.unit_price,x.currency)+(whole(l.discount)?' · '+t('ap.sale.discount')+' '+money(l.discount,x.currency):'')})),
+          el('strong',{text:money(l.net,x.currency)})))),
+        facts([['ap.sale.gross',money(x.gross,x.currency)],['ap.sale.discount',whole(x.discount)?money(x.discount,x.currency):''],['ap.desk.total',money(x.net,x.currency)],
+          ...x.payments.map(p=>['ap.sale.got',money(p.amount.replace('-',''),x.currency)+(p.amount.startsWith('-')?' · '+t('ap.desk.undone'):'')+' · '+stamp(p.paid_at)]),
+          ['ap.desk.open',whole(x.owed)?money(x.owed,x.currency):t('ap.sale.nothingOwed')]]),back);
+    }};
+
+  const after={
+    async commit_order(receipt) {
+      const cash=draft.cash, bill={order_id:receipt.order_id,order_code:receipt.order_code,net:receipt.net_amount,currency:state.book.price_list.currency};
+      Object.assign(draft,{basket:[],cash:false,find:'',customer:undefined});
+      if (whole(receipt.net_amount)===0n || !cash) { state.done=bill; await counter.load(); return; }
+      draft.sold=receipt.order_id;
+      delete draft.amount; delete draft.given;
+      // Read again: the money is dated by a time the server gave after the sale.
+      await counter.load();
+    },
+    async b04_record_cash_tender(receipt,input) {
+      state.done={...draft.bill,amount:input.amount};
+      for (const k of ['bill','amount','given','sold']) delete draft[k];
+      draft.pick='';
+      await PAGES[page].load();
+    },
+    async prepare_price_list(receipt) { delete draft.edit; delete draft.from; draft.shown=receipt.price_rule_id; state.done='prepared'; await setupRead(draft.shown); },
+    async approve_price() { delete draft.shown; delete draft.from; state.done='published'; await setupRead(); },
+    async set_sales_settings() { delete draft.want; state.done=true; await setupRead(); },
+    async open_cash_sheet(receipt,input,scope) { await step('register_cash_sheet',{...draft.facts,intent_id:receipt.intent_id,captured_at:clock()},scope); },
+    async register_cash_sheet(receipt,input,scope) { await step('b04_manage_cash_shift',{...draft.facts,sheet_id:receipt.artifact_id},scope); },
+    async b04_manage_cash_shift(receipt,input) { for (const k of ['facts','count','closing']) delete draft[k]; state.done=input.action; await drawer.load(); }
+  };
+  const PAGES={counter,money:moneyPage,prices,choices,drawer,voucher};
+
+  // Last of all, when every step above is known: a button of these views may run any of them.
+  if (state.loading) return wrap(el('p',{role:'status',text:t('ap.loading')}));
+  if (state.error) {
+    alert.append(el('p',{className:'ap-note'},t(state.error.word),state.error.ref?info(state.error.ref):null));
+    if (state.error.read && !draft.pending) return wrap(button('ap.retry',()=>{ state.error=null; void work(()=>PAGES[page].load()); }));
+  }
+  if (draft.pending) {
+    const {op,input,scope}=draft.pending;
+    return wrap(state.error?null:el('p',{className:'ap-note',text:t('ap.desk.unknown')}),submit(t('ap.sale.sendAgain'),()=>go(op,input,scope)));
+  }
+  if (!state.ready) {
+    if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
+    return wrap(el('p',{role:'status',text:t('ap.loading')}));
+  }
+  return PAGES[page].view();
+}

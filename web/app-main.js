@@ -17,7 +17,7 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 import {activationRead,activationReady,activationWrite,packRead,packWrites} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
-import {deskMenu,deskOps,deskReady,ownScope,stepOps,placeOps} from './app-actions.js';
+import {deskMenu,deskOps,deskReady,ownScope,salesPages,stepOps,placeOps} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -331,13 +331,13 @@ export function screenOps(catalog, row) {
   }
   // The report a screen shows by itself, and the pages with several steps.
   if (REPORTS[row.id]) ops.add(REPORTS[row.id]);
-  if (['B22','S06'].includes(row.id)) for (const op of APP_STOCK_VIEWS) ops.add(op);
+  for (const op of APP_REPORT_VIEWS[REPORTS[row.id]] ?? []) ops.add(op);
   for (const op of Object.keys(deskOps)) if (deskMenu[deskOps[op]].includes(row.id)) ops.add(op);
   return [...ops].filter(op => opState(catalog, op));
 }
 // What a screen lists as tasks: not the report it shows by itself, and not a step inside a page.
 export const taskOps = (catalog, row) => screenOps(catalog, row)
-  .filter(op => !stepOps.includes(op) && op !== REPORTS[row.id] && !APP_STOCK_VIEWS.includes(op));
+  .filter(op => !stepOps.includes(op) && op !== REPORTS[row.id] && !Object.values(APP_REPORT_VIEWS).flat().includes(op));
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
 // #237, #181, #182. A read becoming available must never enable its corresponding writer.
 // Actual routes used by the app. These descriptors carry no permission facts.
@@ -346,7 +346,7 @@ export const APP_LEDGER_SCREENS=Object.freeze([
   Object.freeze({id:'B46',group:'B04',read:'trial_balance'})
 ]);
 export const APP_REPORTS = Object.freeze({B18:'receipts', S07:'receipts', B22:'stock_on_hand', S06:'stock_on_hand', B30:'stock_movements',
-  B19:'supplier_bills', B21:'supplier_payables', B41:'supplier_payments',
+  B19:'supplier_bills', B21:'supplier_payables', B41:'supplier_payments', B31:'sales', B37:'customer_dues', B40:'customer_payments',
   ...Object.fromEntries(APP_LEDGER_SCREENS.map(({id,read})=>[id,read]))});
 
 // Keep the server's exact instant (including microseconds). Never page a
@@ -380,6 +380,9 @@ export function stockPage(body,input) {
 }
 // The stock screens can show the same places by quantity or by value.
 export const APP_STOCK_VIEWS=Object.freeze(['stock_on_hand','stock_valuation']);
+// A screen with two reports of the same places: stock by quantity or by value, sales one by one or by the day. Each has its own read.
+export const APP_REPORT_VIEWS=Object.freeze({stock_on_hand:APP_STOCK_VIEWS,sales:Object.freeze(['sales','daily_sales'])});
+const VIEW_WORDS={stock_on_hand:'ap.stockQty',stock_valuation:'ap.stockValue',sales:'ap.sale.byBill',daily_sales:'ap.report.daily_sales'};
 const REPORTS = APP_REPORTS;
 function reportState(catalog, op) {
   return catalog?.ops?.[op]?.kind === 'read' && opState(catalog,op) === 'LIVE' ? 'LIVE' : 'BUILT';
@@ -403,6 +406,11 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
     if (op.startsWith('supplier_')) return named(row.supplier_label) && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '') &&
       (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','REVERSAL'].includes(row.kind)
         : ['BILL','ADVANCE'].includes(row.kind) && ['OPEN','PARTIAL','CLEARED'].includes(row.state) && exact(row.paid) && exact(row.open));
+    if (['sales','customer_dues'].includes(op)) return UUID.test(row.id) && UUID.test(row.site_id) && named(row.site_label) && named(row.customer_label) && !!row.order_code &&
+      ['PAID','UNPAID','PARTIAL'].includes(row.state) && [row.gross,row.discount,row.net,row.paid,row.owed].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
+    if (op === 'customer_payments') return UUID.test(row.order_id) && named(row.customer_label) && !!row.order_code && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '');
+    if (op === 'daily_sales') return calendarDay(row.day) && UUID.test(row.site_id) && named(row.site_label) && Number.isSafeInteger(row.orders) &&
+      [row.gross,row.discount,row.net,row.received,row.owed].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'stock_movements') return UUID.test(row.movement_id) && ['IN','OUT'].includes(row.direction) && typeof row.can_reverse === 'boolean' &&
       !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity);
     if (op === 'receipts' || APP_STOCK_VIEWS.includes(op))
@@ -1516,9 +1524,10 @@ export function mountApp(root, options = {}) {
     // Quantity or value. The value has its own read and its own time, so the two are never shown side by side as one moment.
     const stock = op === 'stock_on_hand';
     const plain = !money && !stock;
-    const stockKey=[ws.tenant_id,ws.scope_id,r.business,r.site].join('/');
-    if (stock && current.stockView?.key!==stockKey) current.stockView={key:stockKey,op};
-    const shownOp=()=>stock ? current.stockView.op : op;
+    const views=APP_REPORT_VIEWS[op];
+    const placeKey=[ws.tenant_id,ws.scope_id,r.business,r.site,op].join('/');
+    if (views && current.reportView?.key!==placeKey) current.reportView={key:placeKey,op};
+    const shownOp=()=>views ? current.reportView.op : op;
     const signal=routeReads.signal;
     const scope={...input};
     const output=el('div',{className:'ap-report-output'});
@@ -1554,16 +1563,16 @@ export function mountApp(root, options = {}) {
       panel.insertBefore(el('details',{open:view.open,ontoggle:event=>{view.open=event.target.open;}},
         el('summary',{text:t('ap.ledger.period')}),form,error),status);
     }
-    if (stock && reportState(catalog,'stock_valuation')==='LIVE') {
-      const buttons=APP_STOCK_VIEWS.map(view=>el('button',{type:'button',className:'ap-button','aria-pressed':String(view===shownOp()),
-        text:t(view==='stock_valuation'?'ap.stockValue':'ap.stockQty'),onclick:()=>{
+    if (views && reportState(catalog,views[1])==='LIVE') {
+      const buttons=views.map(view=>el('button',{type:'button',className:'ap-button','aria-pressed':String(view===shownOp()),
+        text:t(VIEW_WORDS[view]),onclick:()=>{
           if (view===shownOp()) return;
-          Object.assign(current.stockView,{op:view,request:null});
-          buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(APP_STOCK_VIEWS[i]===view)));
+          Object.assign(current.reportView,{op:view,request:null});
+          buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(views[i]===view)));
           load(input);
         }}));
-      panel.insertBefore(el('div',{className:'ap-stock-views',role:'group','aria-label':t('ap.report.stock_on_hand')},buttons),status);
-    } else if (stock) current.stockView.op=op;
+      panel.insertBefore(el('div',{className:'ap-stock-views',role:'group','aria-label':t('ap.report.'+op)},buttons),status);
+    } else if (views) current.reportView.op=op;
     panel.append(output);
     // Who works at one site or business holds the permission there, so a refusal at the company is asked once more at that place.
     let seat=ws;
@@ -1583,7 +1592,7 @@ export function mountApp(root, options = {}) {
       const live=()=>active() && !signal.aborted && generation===serial;
       const reading=shownOp(), value=reading==='stock_valuation';
       if (money) view.request=request;
-      if (stock) current.stockView.request=request;
+      if (views) current.reportView.request=request;
       const {cutoff,...params}=request;
       const windowEnd=params.snapshot ? cutoff : params.as_of;
       const restart=()=>load(money ? {...scope,...(params.from_at?{from_at:params.from_at}:{}),
@@ -1599,11 +1608,12 @@ export function mountApp(root, options = {}) {
         const render=query=>{
           const entries=[];
           for (const row of body.rows) {
-            const name=money ? ledgerName(row.account_label) : nameOf(row.supplier_label && plain && op!=='receipts' ? row.supplier_label : row.item_label);
+            const name=money ? ledgerName(row.account_label) : nameOf(!plain || op==='receipts' ? row.item_label
+              : row.supplier_label || row.customer_label || row.item_label || row.site_label);
             const relation=row.reversal_of_label ? t('ap.ledger.undo')+' '+ledgerName(row.reversal_of_label)
               : row.reversed_by_label ? t('ap.ledger.reversed')+' '+ledgerName(row.reversed_by_label)
               : row.is_reversal ? t('ap.ledger.reversal') : '';
-            const details=plain ? documentFacts(op,row) : [money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
+            const details=plain ? documentFacts(reading,row) : [money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
               relation,nameOf(row.site_label),nameOf(row.lot_label),
               row.cost_basis==='BUSINESS_AVERAGE' ? t('ap.avgCost') : '',
               op==='journals' ? t('ap.ledger.bookDate')+' '+formatDay(row.posted_on,prof()) : ''].filter(Boolean).join(' · ');
@@ -1620,7 +1630,7 @@ export function mountApp(root, options = {}) {
               const qty=codeText(row.quantity);
               list.append(el('li',{className:'ap-report-row'},
                 el('div',{},el('strong',{text:name}),el('small',{className:'ap-card-note',text:details})),
-                plain ? documentFigures(op,row,r) : money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
+                plain ? documentFigures(reading,row,r,catalog) : money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
                   el('span',{},t('ap.report.'+side)+' ',el('strong',{text:amount(row[side])}))))
                   : value ? el('div',{className:'ap-balances'},el('strong',{className:'ap-stock-value',text:amount(row.value)}),
                       el('span',{text:qty+' '+unitName(row.unit)}))
@@ -1636,7 +1646,7 @@ export function mountApp(root, options = {}) {
           if (!entries.length) list.append(el('li',{text:t(body.complete ? 'ap.empty' : 'ap.fig.cappedUnknown')}));
         };
         render('');
-        if (!value) record({rows:[]});
+        if (reading===op) record({rows:[]});
         status.replaceChildren(asOfRow(new Date(body.as_of),money || plain?restart:refresh));
         if (value) output.append(el('p',{className:'ap-card-note',text:t('ap.stockValueNote')}));
         if (money && (params.from_at || windowEnd)) {
@@ -1661,14 +1671,14 @@ export function mountApp(root, options = {}) {
         if (!live()) return;
         const failure=failureOf(e);
         output.replaceChildren();
-        // The badge speaks for the quantity list. A failed value list says so in its own place.
-        if (!value) record(failure);
+        // The badge speaks for the first list. A failed second list says so in its own place.
+        if (reading===op) record(failure);
         status.replaceChildren(failure.reason==='REPORT_CHANGED'
           ? el('div',{role:'alert',className:'ap-note'},t('ap.ledger.changed'),action('ap.again',restart))
           : failNote(failure,true,reading,restart));
       });
     }
-    load(view?.request ?? (stock ? current.stockView.request : null) ?? input);
+    load(view?.request ?? (views ? current.reportView.request : null) ?? input);
     return panel;
   }
 
@@ -1676,6 +1686,8 @@ export function mountApp(root, options = {}) {
   const dayOf = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? formatAsOf(new Date(value),prof(),'numeric') : '';
   // The second line of one document: what it is, where and when. A document number is what people wrote on the paper.
   function documentFacts(op,row) {
+    if (op==='daily_sales') return [formatDay(row.day,prof()),t('ap.sale.orders',{n:num(row.orders)})].join(' · ');
+    if (row.order_code) return [codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
       op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
@@ -1695,9 +1707,20 @@ export function mountApp(root, options = {}) {
     return el('div',{className:'ap-balances ap-not-in-stock'},el('span',{className:'ap-chip',text:words.join(' · ')}),
       el('s',{className:'ap-stock-balance',text:quantity}),el('small',{className:'ap-card-note',text:t('ap.desk.notInStock')}));
   }
-  function documentFigures(op,row,r) {
+  function documentFigures(op,row,r,catalog) {
     if (op==='receipts') return receiptFigure(row);
     const amount=n=>amountText(n,row.currency,profile==='BN');
+    const figure=(word,n)=>el('span',{},t(word)+' ',el('strong',{text:amount(n)}));
+    if (op==='daily_sales') return el('div',{className:'ap-balances'},el('strong',{text:amount(row.net)}),figure('ap.sale.received',row.received),figure('ap.desk.open',row.owed),
+      row.cost===undefined ? null : figure('ap.sale.cost',row.cost));
+    if (row.order_code) {
+      const owing=/[1-9]/.test(row.owed ?? '');
+      return el('div',{className:'ap-balances'},el('strong',{text:amount(op==='customer_dues' ? row.owed : row.net ?? row.amount)}),
+        op==='sales' ? owing ? figure('ap.desk.open',row.owed) : el('span',{className:'ap-chip',text:t('ap.desk.state.CLEARED')}) : null,
+        owing && opState(catalog,'b04_record_cash_tender')==='LIVE' && opState(catalog,'sales_counter')==='LIVE'
+          ? link({level:'s',business:r.business,site:row.site_id,hub:'MONEY',screen:'S12',op:'b04_record_cash_tender',record:row.id},'ap-button',t('ap.sale.take')) : null,
+        opState(catalog,'sale')==='LIVE' ? link({...r,op:'sale',record:row.order_id ?? row.id},'ap-button',t('ap.sale.seeVoucher')) : null);
+    }
     if (op==='stock_movements') return el('div',{className:'ap-balances'},
       el('strong',{className:'ap-stock-balance',text:(row.direction==='IN'?'+':'−')+codeText(row.quantity)+' '+unitName(row.unit)}),
       row.can_reverse || row.request && !row.reversed_at
@@ -3597,8 +3620,9 @@ export function mountApp(root, options = {}) {
     }
     if (b && deskOps[r.op] && deskReady(catalog,r.op) && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
       const ws=b.workspace, owner=data;
-      const deskPage=editors.get('buying')?.deskPage;
-      if (!deskPage) return loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
+      const selling=salesPages.includes(deskOps[r.op]);
+      const deskPage=selling ? editors.get('sales')?.salesPage : editors.get('buying')?.deskPage;
+      if (!deskPage) return selling ? loadEditor(r,bar,'sales',()=>import('./app-sales.js')) : loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
       const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
       return deskPage({el,t,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,

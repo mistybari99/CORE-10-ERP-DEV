@@ -452,10 +452,11 @@ const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has n
 
 // The account roles of the engine (K-149) and the kinds of account each one takes.
 const ROLE_KINDS={INVENTORY:'ASSET',GOODS_RECEIVED_NOT_INVOICED:'LIABILITY',COST_OF_GOODS:'EXPENSE',STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',
-  OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME'};
+  OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME',
+  CASH_ON_HAND:'ASSET',SALES_REVENUE:'INCOME',SALES_DISCOUNT:'EXPENSE INCOME',CUSTOMER_RECEIVABLE:'ASSET'};
 export function roleAccounts(role,accounts,rows) {
   const kinds=(ROLE_KINDS[role] ?? '').split(' ');
-  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY'];
+  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','CUSTOMER_RECEIVABLE'];
   const taken=new Set(rows.filter(x=>x.role_key!==role && (own.includes(role) || own.includes(x.role_key)))
     .flatMap(x=>[x.account_id,x.next?.account_id]).filter(Boolean));
   return accounts.filter(a=>kinds.includes(a.account_kind) && !taken.has(a.account_id));

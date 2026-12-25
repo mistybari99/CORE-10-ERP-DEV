@@ -63,7 +63,7 @@ def measure(info,browser,lang,width,slow):
         result.update({v['name']:round(v['value']*1000) for v in cdp.send('Performance.getMetrics')['metrics'] if v['name'] in ['ScriptDuration','LayoutDuration','TaskDuration']})
         print(json.dumps(result),flush=True)
         requests=[row[0] for row in result['waterfall']]
-        assert not set(requests).intersection({'app-buying.js','app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
+        assert not set(requests).intersection({'app-buying.js','app-sales.js','app-projections.js','app-scenarios.js','app-evidence.js','app-subjects.js',
           'app-activation.js','app-reactivation.js','preview-registry.json','workspace-locales.json','app-locales.json'})
         for key in ('session','app-text.js','catalog','hierarchy','status','locales.json'):
             assert requests.count(key)==1, key
