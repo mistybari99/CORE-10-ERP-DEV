@@ -208,7 +208,7 @@ await test('EH-07',async(o,ok)=>{
   await A.grant('buyer','ReverseStockMovement');
   const typed=(who,X,a)=>as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${X.T}::uuid,${X.R}::uuid,${a}::text,'{"x":1}'::jsonb,'synthetic'::text,'{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('t')}::text)`);
   o.typed=[await refusal(()=>typed('buyer',A,'SetAccountRole')),await refusal(()=>typed('buyer',A,'ReverseStockMovement'))];
-  ok(o.typed.every(x=>x===ROUTE),'an ordinary request without money is known without a registration, and still needs a policy to route its review');
+  ok(o.typed[0]==='OK'&&o.typed[1]===ROUTE,'an ordinary request without money is known without a registration, and still needs a policy to route its review; K-165 (140) serves a change of an account role');
 });
 
 await test('EH-08',async(o,ok)=>{
