@@ -1,17 +1,19 @@
--- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows of the bills (136, 138, 139)
--- and payments (137, 141, 142). A read only: no command is opened, no table written. The number is final only when the train is composed.
+-- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows of the bills (140, 142, 143)
+-- and payments (141, 145, 146). A read only: no command is opened, no table written. The number is final only when the train is composed.
 --   * supplier_bills: one row per posted bill and site, with what was paid on it and what is left.
 --   * supplier_payables: only what still stands: bills not fully paid, and ADVANCE rows, money already with the supplier and not yet used.
---     An advance is its own row with its payment (tender_id): it is taken off a bill only by AllocateOpenItem (142).
+--     An advance is its own row with its payment (tender_id): it is taken off a bill only by AllocateOpenItem (146).
 --   * supplier_payments: one row per bill that a payment paid, one per reversal of such a row, and one for what a payment left over as an
 --     advance. An advance used for a later bill is an ADVANCE_USED row: no new money. A payment that covers two sites shows each site its own part.
 --   * Every amount is a row of the open item and allocation tables: the open bills of a site equal its payable account, the PAYMENT and
 --     ADVANCE rows of a site equal what its bank lines paid out. Nothing is added across currencies, sites or legal entities.
 --   * Not listed: a bill stored HELD (a price or number that needs a second person). It posted nothing and belongs to no site; it is shown
---     by api.ui_supplier_invoices (144).
+--     by api.ui_supplier_invoices (148).
 -- Continuations: 'as recorded up to as_of', tied to a digest, as in 120 and 122 (REPORT_CHANGED).
 -- Authority: the tenant's root Owner (114, H-21.12), over every legal entity of the business unless he selected one. Otherwise PostJournal,
--- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08).
+-- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08). Bills and payments are entered at the
+-- legal entity, so a holder of one of the last three at an ENTITY scope may select it and name a business or site: he gets the rows of that
+-- entity only, which api.ui_supplier_invoices and api.ui_supplier_payment_desk (148) show him anyway. PostJournal gives no such read.
 -- enable_nestloop=off: right after a large import the tables have no statistics yet; the planner then took them for one row, joined them by
 -- nested loops and ran the row policies for every pair (500 bills: 59 seconds; now under a second).
 -- Synthetic only by the row policies; without a live marker the read answers HELD, never 'nothing owed'.
@@ -24,6 +26,7 @@ DECLARE
     place iam.scope_registry;
     is_owner boolean;
     proved boolean := false;
+    enters boolean := false;
     only_entity uuid;
     action text;
     result jsonb;
@@ -33,10 +36,11 @@ BEGIN
     PERFORM api._require_bound_subject(p_subject);
     is_owner := coalesce(api._ui_owner_reads(p_subject,p_tenant,p_scope),false);
     IF NOT is_owner THEN
-        FOREACH action IN ARRAY ARRAY['PostJournal','MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem'] LOOP
+        FOREACH action IN ARRAY ARRAY['MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem','PostJournal'] LOOP
             BEGIN
                 PERFORM api._prove_scoped(p_subject,p_tenant,p_scope,action);
                 proved := true;
+                enters := action<>'PostJournal';
                 EXIT;
             EXCEPTION WHEN insufficient_privilege THEN NULL;
             END;
@@ -62,8 +66,9 @@ BEGIN
         PERFORM set_config('c10.aud_tenant',coalesce(previous_context,''),true);
         RETURN jsonb_build_object('as_of',as_of_time,'complete',false,'rows','[]'::jsonb);
     END IF;
-    -- R-08 grants do not inherit. Staff must select the exact reporting scope.
-    IF NOT is_owner AND (place.scope_kind<>(CASE WHEN p_site IS NULL THEN 'BUSINESS' ELSE 'SITE' END)
+    -- R-08 grants do not inherit. Staff must select the exact reporting scope, or the legal entity they enter bills and payments for.
+    IF NOT is_owner AND NOT (enters AND place.scope_kind='ENTITY' AND EXISTS (SELECT FROM org.business_entity be
+                                  WHERE be.tenant_id=p_tenant AND be.entity_id=place.entity_id AND be.business_id=p_business)) AND (place.scope_kind<>(CASE WHEN p_site IS NULL THEN 'BUSINESS' ELSE 'SITE' END)
                          OR place.business_id IS DISTINCT FROM p_business OR place.site_id IS DISTINCT FROM p_site) THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
     END IF;

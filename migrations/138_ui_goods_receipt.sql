@@ -1,4 +1,4 @@
--- 134 (PROVISIONAL number, set on #113; lane L4). The reads behind the four commands of C10-ENGINE's E4 (123, 124, 131 to 133): SetAccountRole,
+-- 138 (PROVISIONAL number, set on #113; lane L4). The reads behind the four commands of C10-ENGINE's E4 (123, 124, 134 to 136): SetAccountRole,
 -- AuthorizePurchase, RecordReceiptEvidence, ReverseStockMovement. Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_account_roles: which account a legal entity, or one business of it, uses for each role, now and next; its revision; the accounts
 --     to choose from. Who reads: the Owner (114, H-21.12), else SetAccountRole at the entity's own scope, where the command asks for it.
@@ -8,16 +8,17 @@
 --   * api.ui_stock_documents: 'receipts' (B18, S07: one row per received line) and 'stock_movements' (B30: every movement, whether it can be
 --     reversed, and the newest request to reverse it). Same request, paging and snapshot rule as the stock report (121). No amount in either.
 --   * api.ui_b04_effect_basis (126): its body unchanged, plus AuthorizePurchase and RecordReceiptEvidence (only for goods above the order).
--- A reviewer of a money action (056) sees the amount and the digest. The goods of an order that is only asked for are stored nowhere before
--- the order is given, so no read can show them; that needs C10-ENGINE and is not decided here.
+-- An order or a receipt that waits for its approval, or has it and was not carried out yet, is in 'requests' with exactly the document that was
+-- asked (133, 137), so it can be finished after the page was opened again. The rule of K-156 (3): for the person who asked and for who may vote.
 -- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (126), checked by hash.
 DO $check$ BEGIN
     IF to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._purchase_order_plan(uuid,jsonb)') IS NULL
-       OR to_regprocedure('api._reversible_stock_sources()') IS NULL OR to_regclass('fin.account_role_assignment') IS NULL THEN
-        RAISE EXCEPTION '134 requires the stock reversal, account roles, purchase order and goods receipt (123, 124, 131 to 133)' USING ERRCODE='55000'; END IF;
+       OR to_regprocedure('api._reversible_stock_sources()') IS NULL OR to_regclass('fin.account_role_assignment') IS NULL
+       OR to_regprocedure('api._ui_open_requests(text,uuid,text)') IS NULL THEN
+        RAISE EXCEPTION '138 requires the stock reversal, account roles, purchase order, goods receipt and kept documents (123, 124, 134 to 137)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
        <> '12d6b95816fea0fa75eb8871a05bf99d59dd8508030346601dc16e181198a0fe' THEN
-        RAISE EXCEPTION '134 base differs from the reviewed 126 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '138 base differs from the reviewed 126 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
@@ -117,12 +118,13 @@ BEGIN
     ), asked AS (
         -- a change of what is already there needs another person (124): the newest request of each place and role, with the text that was approved
         SELECT DISTINCT ON (q->>'business_id', q->>'role_key') q, r.id, r.state, r.requested_by, r.created_at,
-               (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id
+               (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id,
+               (SELECT b.valid_until FROM pol.review_intent_binding b WHERE b.tenant_id=p_tenant AND b.request_id=r.id) AS valid_until
           FROM pol.action_request r CROSS JOIN LATERAL (SELECT r.payload->'requested_payload') p(q)
          WHERE r.tenant_id=p_tenant AND r.action_key='SetAccountRole' AND lower(q->>'entity_id')=p_entity::text
          ORDER BY q->>'business_id', q->>'role_key', r.created_at DESC, r.id)
     SELECT jsonb_build_object('entity_id', p_entity, 'as_of', at,
-        'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.id, 'state', k.state, 'mine', k.requested_by=me, 'asked_at', k.created_at, 'review_id', k.review_id,
+        'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.id, 'state', k.state, 'mine', k.requested_by=me, 'asked_at', k.created_at, 'valid_until', k.valid_until, 'review_id', k.review_id,
                         'business_id', k.q->'business_id', 'role_key', k.q->'role_key', 'account_id', k.q->'account_id', 'account_code', a.account_code,
                         'expected_revision', k.q->'expected_revision', 'effective_from', k.q->'effective_from') ORDER BY k.created_at DESC, k.id), '[]'::jsonb)
                        FROM asked k LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id::text=lower(k.q->>'account_id') WHERE k.state<>'ADOPTED'),
@@ -182,6 +184,12 @@ BEGIN
                     ORDER BY s.n) FILTER (WHERE s.n<=100), '[]'::jsonb),
                  'next_after', CASE WHEN count(*)>100 THEN (array_agg(s.id) FILTER (WHERE s.n=100))[1] END) INTO result
           FROM shown s JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=s.supplier_id JOIN org.legal_entity e ON e.tenant_id=p_tenant AND e.id=s.entity_id;
+        -- orders asked for and not given yet. Each is all prices, so only who sees amounts sees one
+        result := result || jsonb_build_object('requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at,
+                    'valid_until', k.valid_until, 'can_finish', k.can_finish, 'supplier_label', y.name, 'entity_label', e.legal_name, 'order', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
+              FROM api._ui_open_requests(p_subject, p_tenant, 'AuthorizePurchase') k JOIN org.legal_entity e ON e.tenant_id=p_tenant AND e.id=(k.document->>'entity_id')::uuid
+              JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=(k.document->>'supplier_id')::uuid
+             WHERE money AND (place.entity_id IS NULL OR e.id=place.entity_id)));
     ELSE
         SELECT x.*, y.name AS supplier_name, e.legal_name INTO o FROM pur.purchase_order x JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=x.supplier_id
           JOIN org.legal_entity e ON e.tenant_id=p_tenant AND e.id=x.entity_id
@@ -192,7 +200,7 @@ BEGIN
             || CASE WHEN money THEN jsonb_build_object('currency', o.currency, 'approved_limit', trim_scale(o.approved_limit)::text,
                  'total', (SELECT trim_scale(sum(l.qty*l.unit_price))::text FROM pur.purchase_line l WHERE l.tenant_id=p_tenant AND l.po_id=o.id)) ELSE '{}'::jsonb END
             || jsonb_build_object(
-            -- the engine's own progress (133): what stands is received and not reversed. Shown in the unit of the order, to 12 places
+            -- the engine's own progress (136): what stands is received and not reversed. Shown in the unit of the order, to 12 places
             'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('po_line_id', z.po_line_id, 'line_no', z.line_no, 'item_id', z.item_id, 'item_label', i.name,
                         'uom_id', z.uom_id, 'unit', u.unit_code, 'base_uom_id', z.base_uom_id, 'base_unit', bu.unit_code, 'ordered', trim_scale(z.qty)::text,
                         'received', trim_scale(round(z.stands*z.den/z.num, 12))::text, 'remaining', trim_scale(greatest(0, z.qty-round(z.stands*z.den/z.num, 12)))::text)
@@ -210,7 +218,19 @@ BEGIN
                       WHERE n.doc->>'po_id'=o.id::text),
             -- where the goods of a receipt may be put: only at a selected site
             'places', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code, 'location_kind', l.kind) ORDER BY l.location_code, l.id), '[]'::jsonb)
-                         FROM org.location l WHERE l.tenant_id=p_tenant AND l.site_id=place.site_id AND l.state='ACTIVE' AND l.effective_from<=statement_timestamp())) INTO result;
+                         FROM org.location l WHERE l.tenant_id=p_tenant AND l.site_id=place.site_id AND l.state='ACTIVE' AND l.effective_from<=statement_timestamp()),
+            -- receipts above this order, asked for and not recorded yet; at a site only those whose note is of that site
+            'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
+                         'can_finish', k.can_finish, 'site_id', v.site_id, 'site_label', v.site_label, 'note_no', v.note_no,
+                         'receipt', (k.document-'evidence_ids') || jsonb_build_object('note_id', k.document->'evidence_ids'->0)) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
+                       FROM api._ui_open_requests(p_subject, p_tenant, 'RecordReceiptEvidence') k
+                       JOIN LATERAL (SELECT s.id AS site_id, s.name AS site_label, convert_from(f.object_bytes, 'UTF8')::jsonb->>'note_no' AS note_no, n.scope_id
+                                       FROM ops.artifact_provenance n JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=n.artifact_id
+                                       JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=n.scope_id JOIN org.site s ON s.tenant_id=p_tenant AND s.id=g.site_id
+                                      WHERE n.tenant_id=p_tenant AND n.artifact_id=(k.document->'evidence_ids'->>0)::uuid AND n.kind='GOODS_RECEIPT_NOTE') v ON true
+                      WHERE lower(k.document->>'po_id')=o.id::text AND (place.site_id IS NULL OR v.scope_id=p_scope)
+                        -- the note was used by another receipt since
+                        AND NOT EXISTS (SELECT FROM pur.receipt_evidence u WHERE u.tenant_id=p_tenant AND u.evidence_ref=(k.document->'evidence_ids'->>0)::uuid))) INTO result;
     END IF;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN result;
@@ -283,7 +303,8 @@ BEGIN
     ), asked AS MATERIALIZED (
         SELECT DISTINCT ON (r.payload->'requested_payload'->>'movement_id') r.payload->'requested_payload'->>'movement_id' AS movement_id, r.id, r.state, r.requested_by, r.created_at,
                r.payload->'requested_payload'->>'reason' AS reason, r.payload->'requested_payload'->>'evidence_id' AS evidence_id,
-               (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id
+               (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id,
+               (SELECT b.valid_until FROM pol.review_intent_binding b WHERE b.tenant_id=p_tenant AND b.request_id=r.id) AS valid_until
           FROM pol.action_request r WHERE p_report='stock_movements' AND r.tenant_id=p_tenant AND r.action_key='ReverseStockMovement'
          ORDER BY r.payload->'requested_payload'->>'movement_id', r.created_at DESC, r.id
     ), receipts AS MATERIALIZED (
@@ -323,7 +344,7 @@ BEGIN
                'source', CASE x.source WHEN 'mdm.opening_posting' THEN 'OPENING' WHEN 'pur.receipt_evidence' THEN 'RECEIPT' WHEN 'inv.movement_reversal' THEN 'REVERSAL' ELSE 'OTHER' END,
                'reverses_id', x.original_id, 'evidence_id', x.evidence_id,
                'can_reverse', x.undone_at IS NULL AND x.source = ANY (api._reversible_stock_sources()),
-               'request', CASE WHEN q.id IS NOT NULL THEN jsonb_build_object('request_id', q.id, 'state', q.state, 'mine', q.requested_by=me, 'asked_at', q.created_at,
+               'request', CASE WHEN q.id IS NOT NULL THEN jsonb_build_object('request_id', q.id, 'state', q.state, 'mine', q.requested_by=me, 'asked_at', q.created_at, 'valid_until', q.valid_until,
                   'reason', q.reason, 'evidence_id', q.evidence_id, 'review_id', q.review_id) END) END ORDER BY x.n), '[]'::jsonb)) INTO result
       FROM numbered x JOIN mdm.item i ON i.tenant_id=p_tenant AND i.id=x.item_id JOIN mdm.unit u ON u.tenant_id=p_tenant AND u.id=x.uom_id
       JOIN org.legal_entity e ON e.tenant_id=p_tenant AND e.id=x.entity_id LEFT JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=x.supplier_id

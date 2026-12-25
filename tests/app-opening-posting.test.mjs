@@ -95,7 +95,7 @@ async function exercise(socketDir,database) {
       items[name]={id:item_id,code:(await admin`SELECT item_code c FROM mdm.item WHERE id=${item_id}`)[0].c};
     }
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'126')`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'129')`;
     await grantAt('owner','SetBusinessItemProfile',businessScope);
     for(const {id} of Object.values(items))
       await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:id,expected_revision:0,
@@ -105,7 +105,7 @@ async function exercise(socketDir,database) {
     for(const [code,kind] of [['1300','ASSET'],['3900','EQUITY']])await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text)`;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${randomUUID()},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     for(const action of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])await grantAt('stager',action,leaf);
     for(const who of ['stager','boss'])await A.grant(who,'ApproveOpening');
     await A.grant('boss','ReviewAction');

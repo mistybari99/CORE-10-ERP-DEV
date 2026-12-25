@@ -126,46 +126,22 @@ export async function moneyPolicies(H,A,actions,currency) {
   }
 }
 
-// The valuation method definition by the native route of migration 053 (K-159 (1)): request, review by other people, registration. No definition,
-// review or approval row is written by hand and no guard is off. Two trees, told apart by the database itself:
-//   - with C10-ENGINE's schema (#432, K-160): the paper goes in through the console and names the method. It says MOVING_AVERAGE; the same paper with
-//     another method is refused. It belongs to ApproveOpening, and it is the paper the capability is proved with;
-//   - without it: the evidence writer (080 C/299) refuses the family method_version_ref (asserted), then the FIXTURE writes the paper's own rows, and
-//     the document names METHOD_ACTION, because none of the 16 actions 053 has a schema for values stock.
+// The stock valuation method by the native route (053 with 132; K-159 (1), K-160): the paper goes in through the console and names MOVING_AVERAGE; the same
+// paper with another method is refused. It is also the paper the capability is proved with. No definition, review or approval row is written by hand.
 // Capability, request and registration have no console op: called as the database's public functions, each by its own signed-in person.
 // Harness, not product: the platform root with its two grants, and the release row, which a deployment writes (049).
-export const METHOD_ACTION='RegisterRuleDefinition',VALUATION={action:'ApproveOpening',schema:'c10.stock-valuation-method.r1',method:'MOVING_AVERAGE'};
-export const hasValuationSchema=async admin=>(await admin`SELECT to_regprocedure('pol.stock_valuation_method(uuid,timestamptz)') IS NOT NULL ok`)[0].ok;
+export const VALUATION={action:'ApproveOpening',schema:'c10.stock-valuation-method.r1',method:'MOVING_AVERAGE'};
 export async function registerMethod(H,{T,R,who,registrar,checker,done,send,review}) {
   const {admin,as,S,P,key}=H,DAY=86400000,sha=b=>createHash('sha256').update(b).digest('hex'),row=q=>q.then(r=>r[0]);
-  const call=(k,f)=>as(k,tx=>row(f(tx,S(k)))),native=await hasValuationSchema(admin),ACTION=native?VALUATION.action:METHOD_ACTION;
+  const call=(k,f)=>as(k,tx=>row(f(tx,S(k)))),ACTION=VALUATION.action;
   const paper=async(version_key,body)=>{
     const bytes=Buffer.from(JSON.stringify(body)),hash=sha(bytes),iso=t=>new Date(t).toISOString().replace(/\.\d+Z$/,'Z');
     const {intent_id}=await done(who,'open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key('method'),target_key:'method_version_ref',version_key,target_digest:hash,
       expires_at:iso(Date.now()+3600000)});
     const no=await send(who,'register_rule_definition_evidence',{intent_id,quarantine_id:uuid(),expected_content_hash:hash,captured_at:iso(Date.now()-1000),
       source_description:'কাল্পনিক পদ্ধতির কাগজ',content_base64:bytes.toString('base64')},R);
-    if(native){
-      if(no.status!==200)throw Object.assign(new Error(JSON.stringify(no)),{refusal:[no.status,no.body.reason]});
-      return {hash,intent_id,artifact_id:no.body.receipt.artifact_id};}
-    if(no.status!==409||no.body.reason!=='RULE_DEFINITION_FAMILY_NOT_ADMITTED')throw new Error('the refusal of the method paper has changed. '+JSON.stringify(no));
-    const at=new Date(Math.ceil((Date.now()+1)/1000)*1000),artifact_id=uuid(),prov=uuid(),occ=uuid(),rcp=uuid(),ref=`${T}/${artifact_id}`;
-    const p={scope_id:R,kind:'RULE_DEFINITION_DOCUMENT',subject_kind:'RULE_DEFINITION_INTENT',subject_id:intent_id,quarantined_object_ref:ref,expected_content_hash:hash,captured_at:iso(at),
-      source_description:'Synthetic method definition'};
-    await new Promise(r=>setTimeout(r,at-Date.now()+20));                    // a whole second, after the intent was opened
-    await admin.begin(async tx=>{                                            // FIXTURE: the paper only
-      const [{ph}]=await tx`SELECT ops.flat_evidence_hash(${tx.json(p)}::jsonb) AS ph`;
-      await tx`INSERT INTO ops.occurrence(id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
-        VALUES(${occ},${T},1,${at},${at},'evidence-test',${rcp},${ph},${P.maker},${at},${at},'CAPTURED')`;
-      await tx`INSERT INTO ops.command_receipt(id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,contract_version,correlation_id,result_projection,effect_refs,aggregate_versions)
-        VALUES(${rcp},${T},1,${at},${at},${occ},'RegisterEvidenceArtifact',${rcp},${ph},'RECORDED',${P.maker},${R},'0.24r-evidence-pair-design',${uuid()},${tx.json({artifact_id,content_hash:hash,status:'QUARANTINED'})},'[]','{}')`;
-      await tx`INSERT INTO ops.evidence_artifact(id,tenant_id,version,created_at,updated_at,object_ref,content_hash,media_type,captured_at,state,object_bytes)
-        VALUES(${artifact_id},${T},1,${at},${at},${ref},${hash},'application/json',${at},'QUARANTINED',${bytes})`;
-      await tx`INSERT INTO ops.artifact_provenance(id,tenant_id,artifact_id,scope_id,producer_receipt_id,kind,subject_kind,subject_ref,content_hash,verification_state,source_payload)
-        VALUES(${prov},${T},${artifact_id},${R},${rcp},'RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT',${intent_id},${hash},'QUARANTINED',${tx.json(p)})`;
-      await tx`INSERT INTO ops.artifact_typed_subject(id,tenant_id,provenance_id,rule_definition_intent_id) VALUES(${uuid()},${T},${prov},${intent_id})`;
-    });
-    return {hash,intent_id,artifact_id};
+    if(no.status!==200)throw Object.assign(new Error(JSON.stringify(no)),{refusal:[no.status,no.body.reason]});
+    return {hash,intent_id,artifact_id:no.body.receipt.artifact_id};
   };
   // 1. the capability: a PASS of the current release, reviewed by one platform person and registered by another
   const root=await syntheticRoot(admin),release=uuid(),at=new Date(Date.now()-60000);
@@ -174,20 +150,16 @@ export async function registerMethod(H,{T,R,who,registrar,checker,done,send,revi
   await admin`INSERT INTO aud.release_identity (id,tenant_id,version,created_at,updated_at,release_key,repository_artifact_hash,commit_ref,build_manifest_hash,environment)
     VALUES (${release},${T},1,${at},${at},'demo-slice1',${sha('repo')},${sha('commit').slice(0,40)},${sha('build')},'SYNTH-STAGING')`;
   const [h]=await admin`SELECT handler_key,schema_version FROM pol.capability_handler_schema WHERE action_key=${ACTION}`,version=ACTION+'/1';
-  const document={family_key:'method_version_ref',action_key:ACTION,version_key:version,...h};let doc,refused_method;
-  if(native){
-    if(h.schema_version!==VALUATION.schema)throw new Error('another schema is selected: '+h.schema_version);
-    refused_method=await paper(version,{...document,method:'FIFO'}).then(()=>null,e=>e.refusal);
-    doc=await paper(version,{...document,method:VALUATION.method});
-  }
-  const proof=doc??await paper(ACTION+'/proof',{capability_proof:'demo-slice1'});
+  const document={family_key:'method_version_ref',action_key:ACTION,version_key:version,...h};
+  if(h.schema_version!==VALUATION.schema)throw new Error('another schema is selected: '+h.schema_version);
+  const refused_method=await paper(version,{...document,method:'FIFO'}).then(()=>null,e=>{if(!e.refusal)throw e;return e.refusal;});
+  const doc=await paper(version,{...document,method:VALUATION.method}),proof=doc;
   const {evidence_receipt_id}=await call(who,(tx,s)=>tx`SELECT * FROM api.record_evidence(${s},${T}::uuid,${R}::uuid,'aud.release_identity',${release}::uuid,'SYNTH-STAGING',${proof.hash},
     'demo.slice1.release','PASS',${proof.artifact_id}::uuid,${key('proof')})`);
   const [{d:digest}]=await admin`SELECT api._capability_request_digest(${ACTION},${h.handler_key},${h.schema_version},'{}'::uuid[],${evidence_receipt_id}::uuid,${T}::uuid) d`;
   const {review_id}=await call(checker,(tx,s)=>tx`SELECT * FROM api.review_capability_registration(${s},${digest},'APPROVE','synthetic capability review',${new Date(Date.now()+3600000)}::timestamptz,${key('cap-review')})`);
   await call(registrar,(tx,s)=>tx`SELECT * FROM api.register_capability(${s},${ACTION},${h.handler_key},${h.schema_version},'{}'::uuid[],${evidence_receipt_id}::uuid,${T}::uuid,${review_id}::uuid,${key('cap')})`);
   // 2. the method: its document, the request, the reviews by other people, the registration
-  doc??=await paper(version,document);
   const {request_id}=await call(who,(tx,s)=>tx`SELECT * FROM api.request_method_definition(${s},${T}::uuid,${R}::uuid,${ACTION},${version},${h.schema_version},${doc.artifact_id}::uuid,${doc.hash},
     ${doc.intent_id}::uuid,${new Date(Date.now()+DAY)}::timestamptz,${key('method-request')})`);
   const register=approval=>call(who,(tx,s)=>tx`SELECT * FROM api.register_method_definition(${s},${T}::uuid,${R}::uuid,${approval}::uuid,${new Date(Date.now()+1000)}::timestamptz,NULL::timestamptz,${key('method')})`);
@@ -195,5 +167,5 @@ export async function registerMethod(H,{T,R,who,registrar,checker,done,send,revi
   const decisions=await admin`SELECT id,reviewer_id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${request_id} ORDER BY reviewed_at DESC`;
   const {definition_id}=await register(decisions[0].id);
   await new Promise(r=>setTimeout(r,1200));
-  return {definition_id,requester:P[who],reviewers:decisions.map(d=>d.reviewer_id),native,refused_method};
+  return {definition_id,requester:P[who],reviewers:decisions.map(d=>d.reviewer_id),refused_method};
 }

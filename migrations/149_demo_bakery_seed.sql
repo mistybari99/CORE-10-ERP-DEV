@@ -1,5 +1,5 @@
 -- DEMO SEED (C10-FLOW, lane L4-demo; Center H-21.32 (3), H-21.33 (7)): one fictitious bakery in the DEV demo workspace, written once.
--- PROVISIONAL number 145: the final number is given by C10-INTEGRATOR when the train is composed (H-21.33 (1)); nothing here names its own number.
+-- PROVISIONAL number 149: the final number is given by C10-INTEGRATOR when the train is composed (H-21.33 (1)); nothing here names its own number.
 --
 -- What it writes, only into the demo workspace made by deploy/supabase/preview/bootstrap-owner.sql (sas.tenant.setup_key 'demo-preview-owner'):
 --   one legal entity (BDT), one bakery business, two sites with one store each, units kg and pc (kept if they are there), the fiscal year that

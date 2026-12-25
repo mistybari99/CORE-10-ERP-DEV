@@ -3962,7 +3962,13 @@
         "121": "UI-B15-PURCHASE",
         "122": "B04-K143B-MARKER",
         "123": "B04-E8-REVERSAL",
-        "124": "B04-K149-ACCOUNT-ROLES"
+        "124": "B04-K149-ACCOUNT-ROLES",
+        "125": "UI-R1-STOCK",
+        "126": "UI-B12-OPENING-PLAN",
+        "127": "UI-EVIDENCE-INTENTS",
+        "128": "UI-EVIDENCE-REGISTERED",
+        "129": "UI-EVIDENCE-PLACES",
+        "130": "UI-B12-OPENING-STAGING"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4358,6 +4364,9 @@
         ],
         "B04-E8-REVERSAL": [
           "api.reverse_stock_movement"
+        ],
+        "UI-B12-OPENING-PLAN": [
+          "api.ui_b04_effect_basis"
         ]
       },
       "lane_number_map": {

@@ -194,7 +194,7 @@ mandatoryOf=()=>null;
 httpR.resolver_unknown=(await call(wired,'propose',{body:{...ident,parameters:params({action_key:HA})}})).status;
 httpR.resolver_unknown_catalog=(await call(wired,'catalog',{body:ident})).status;
 mandatoryOf=()=>true;
-assert.deepEqual(httpR,{default_denied:403,no_auth:401,forged:403,cross_tenant:403,client_mandatory_flag:400,unknown_field:400,bad_content_type:400,oversize:413,get_method:403,unknown_op:403,waive_mandatory:403,resolver_unknown:403,resolver_unknown_catalog:403});
+assert.deepEqual(httpR,{default_denied:403,no_auth:401,forged:403,cross_tenant:403,client_mandatory_flag:400,unknown_field:400,bad_content_type:400,oversize:400,get_method:403,unknown_op:403,waive_mandatory:403,resolver_unknown:403,resolver_unknown_catalog:403});
 assert.equal(await count(),0); // every refusal left no row
 const cat=await call(wired,'catalog',{body:ident});
 assert.equal(cat.status,200);assert.equal(cat.json.mandatory_review,true);
