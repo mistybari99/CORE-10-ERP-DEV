@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "56837efaa58220b5303d4325eab074c898554e93e10948526a0c37fa5cd7ebc9",
- "inputs": 211,
+ "source_sha256": "c08b62bf9a7aac8ed1275bca527ddc04180401f369ccaa60faeec54d99e1a16b",
+ "inputs": 213,
  "app_places_sha256": "3db330a99590939f6b3fb486c1b7c0ee90bdfe515fbdc61cc45d5f6451a66a50",
  "viewports": [
   320,
@@ -21,7 +21,7 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 216,
+  "ops": 221,
   "covered": 203,
   "held": 93,
   "gap_functions": 125
@@ -8068,6 +8068,116 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "direct_purchases",
+   "route": "POST /api/v1/workspace/direct_purchases",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.ui_direct_purchases",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "open_purchase_slip",
+   "route": "POST /api/v1/workspace/open_purchase_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.open_purchase_slip"
+    }
+   ],
+   "tests": [
+    "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_purchase_slip",
+   "route": "POST /api/v1/workspace/register_purchase_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterGoodsReceiptEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.register_purchase_slip"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "request_direct_purchase_approval",
+   "route": "POST /api/v1/workspace/request_direct_purchase_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordDirectPurchase",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.request_direct_purchase_approval"
+    }
+   ],
+   "tests": [],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "b04_record_direct_purchase",
+   "route": "POST /api/v1/workspace/b04_record_direct_purchase",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordDirectPurchase",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [],
+   "fields": [],
+   "database_function": "api.record_direct_purchase",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ws.op.b04_record_direct_purchase"
+    }
+   ],
+   "tests": [
+    "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "b04_record_supplier_quote",
