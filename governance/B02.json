@@ -3963,7 +3963,8 @@
         "122": "B04-K143B-MARKER",
         "123": "B04-E8-REVERSAL",
         "124": "B04-K149-ACCOUNT-ROLES",
-        "125": "B04-K158-DEFAULT-APPROVAL"
+        "125": "B04-K158-DEFAULT-APPROVAL",
+        "126": "B04-K160-VALUATION-METHOD"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4116,16 +4117,30 @@
             "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): B04-S1 (084) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more intent kind, OPENING_IMPORT (target_key opening_batch, at a current ENTITY scope), only under a live synthetic isolation marker; every other OPENING_* kind keeps the exact 084 OPENING_INTENT_KIND_NOT_ADMITTED hold and every other kind, family and action is unchanged"
           }
         ],
-        "api.request_method_definition": {
-          "from": "HW1",
-          "to": "B04-S1",
-          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
-        },
-        "api.register_method_definition": {
-          "from": "HW1",
-          "to": "B04-S1",
-          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
-        },
+        "api.request_method_definition": [
+          {
+            "from": "HW1",
+            "to": "B04-S1",
+            "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+          },
+          {
+            "from": "B04-S1",
+            "to": "B04-K160-VALUATION-METHOD",
+            "reason": "Center K-159 (1) and K-160 (1) (2), ruled 2026-12-25: the document check reads one shared function, and a workspace that never adopted an approval setting uses the default route of 125; the typed forms are not touched. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
+        "api.register_method_definition": [
+          {
+            "from": "HW1",
+            "to": "B04-S1",
+            "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+          },
+          {
+            "from": "B04-S1",
+            "to": "B04-K160-VALUATION-METHOD",
+            "reason": "Center K-159 (1) and K-160 (1) (2), ruled 2026-12-25: an approval given on the default route no longer registers once an approval setting was adopted; the typed forms are not touched. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api.define_fiscal_period": {
           "from": "B04-000R",
           "to": "B04-000R-R1",
@@ -4136,11 +4151,18 @@
           "to": "B04-TRE01",
           "reason": "FIN-M1B-TRE-01 (Lead correction, Plan C rulings 2026-12-14 B; Q07): 100 (slice B04-TRE01) replaces api.release_commitment after 098 (slice B04-D33-TRE) in number order, adding only the live synthetic isolation guard before the idempotent replay. api.release_commitment was created in 095 (slice B04-S11)."
         },
-        "api.register_evidence_artifact": {
-          "from": "HW4",
-          "to": "B03-RD082-R1",
-          "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): HW4 (080) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more C/299 pair, OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (synthetic-only, format c21.opening-source.synthetic.r1, successor key RegisterOpeningSourceEvidence); PARTY_CONSENT_EVIDENCE / PARTY and every other pair keep their exact 080 holds and the RULE_DEFINITION branch is unchanged"
-        },
+        "api.register_evidence_artifact": [
+          {
+            "from": "HW4",
+            "to": "B03-RD082-R1",
+            "reason": "B03 RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08 D1/D5, Lead 5, 18 Dec 2026): HW4 (080) merged first; migration 105 (slice B03-RD082-R1) continues the same function in number order and admits exactly one more C/299 pair, OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (synthetic-only, format c21.opening-source.synthetic.r1, successor key RegisterOpeningSourceEvidence); PARTY_CONSENT_EVIDENCE / PARTY and every other pair keep their exact 080 holds and the RULE_DEFINITION branch is unchanged"
+          },
+          {
+            "from": "B03-RD082-R1",
+            "to": "B04-K160-VALUATION-METHOD",
+            "reason": "Center K-159 (1) and K-160 (1) (2), ruled 2026-12-25: the paper of a method definition (family method_version_ref) is taken with the document check 053 makes, inside a live synthetic isolation context; every other branch is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api.capture_occurrence": {
           "from": "B03-S4-R1",
           "to": "B03-D37",
@@ -4409,6 +4431,12 @@
           "pol.require_native_request",
           "pol.require_ordinary_review",
           "pol.require_ordinary_stage"
+        ],
+        "B04-K160-VALUATION-METHOD": [
+          "api._opening_posting_plan",
+          "api.register_evidence_artifact",
+          "api.register_method_definition",
+          "api.request_method_definition"
         ]
       },
       "lane_number_map": {

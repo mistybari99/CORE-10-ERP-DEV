@@ -1744,7 +1744,8 @@
    "122_b04_eng_journal_marker_policy.sql",
    "123_b04_eng_stock_reversal.sql",
    "124_b04_eng_account_roles.sql",
-   "125_b04_eng_default_approval.sql"
+   "125_b04_eng_default_approval.sql",
+   "126_b04_eng_valuation_method.sql"
   ],
   "violations": [],
   "changed": {
@@ -1997,6 +1998,12 @@
     "pol.require_native_request()",
     "pol.require_ordinary_review()",
     "pol.require_ordinary_stage()"
+   ],
+   "126_b04_eng_valuation_method.sql": [
+    "api._opening_posting_plan(p_tenant uuid, p_batch uuid)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)",
+    "api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)"
    ]
   }
  },
@@ -10495,6 +10502,25 @@
    "EH-10": "PASS",
    "EH-11": "PASS",
    "EH-12": "NOT_RUN"
+  },
+  "b04_vm_postgres": "pass",
+  "b04_vm_not_run": {
+   "VM-10": [
+    "the opening, the receipt and the direct purchase on a definition made this way: the slice 1 test of C10-FLOW and the suite of each command",
+    "another valuation method: Q-077"
+   ]
+  },
+  "b04_vm_cases": {
+   "VM-01": "PASS",
+   "VM-02": "PASS",
+   "VM-03": "PASS",
+   "VM-04": "PASS",
+   "VM-05": "PASS",
+   "VM-06": "PASS",
+   "VM-07": "PASS",
+   "VM-08": "PASS",
+   "VM-09": "PASS",
+   "VM-10": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
