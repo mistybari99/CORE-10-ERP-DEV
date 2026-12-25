@@ -218,6 +218,17 @@ async function exercise(socketDir,database) {
     await done('market','register_delivery_note',{intent_id:of,...dn,captured_at:now(-100)},one.scope);
     assert.deepEqual([(await page()).slips.map(x=>x.slip_id),seen],[seen,[slip2]]);
 
+    // ---- the newest 200 are listed, and the page is told when there are more
+    const fill=async(id,n)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      const plain=async(table,own)=>(await tx`SELECT attname FROM pg_attribute WHERE attrelid=${table}::regclass AND attnum>0 AND NOT attisdropped AND attgenerated=''`).map(c=>c.attname)
+        .reduce((a,c)=>({into:[...a.into,c],from:[...a.from,own[c]??'x.'+c]}),{into:[],from:[]});
+      const file=await plain('ops.evidence_artifact',{id:'i.id',object_ref:"x.tenant_id||'/'||i.id"}),proof=await plain('ops.artifact_provenance',{id:'i.id',artifact_id:'i.id',producer_receipt_id:'i.id',occurrence_id:'i.id',origin_id:'i.id::text'});
+      await tx.unsafe(`CREATE TEMP TABLE copies ON COMMIT DROP AS SELECT gen_random_uuid() AS id FROM generate_series(1,${Number(n)})`);
+      await tx.unsafe(`INSERT INTO ops.evidence_artifact (${file.into}) SELECT ${file.from} FROM ops.evidence_artifact x, copies i WHERE x.id='${id}'`);
+      await tx.unsafe(`INSERT INTO ops.artifact_provenance (${proof.into}) SELECT ${proof.from} FROM ops.artifact_provenance x, copies i WHERE x.artifact_id='${id}'`);});
+    await fill(slip2,199);let many=await page();assert.deepEqual([many.slips.length,many.more_slips],[200,false]);
+    await fill(slip2,1);many=await page();assert.deepEqual([many.slips.length,many.more_slips],[200,true]);
+
     // ---- who may read, and the live marker
     await closed(['shop','clerk','nobody','outsider','rev1'],'direct_purchases',{},A.R);await closed(['shop2','clerk','nobody','outsider'],'direct_purchases',{},one.scope);
     await closed(['market','shop'],'direct_purchases',{},businessScope);await closed(['maker','market'],'direct_purchases',{},leaf);
