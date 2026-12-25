@@ -515,7 +515,10 @@
     "actor_id",
     "approver_id",
     "expense_account_id",
-    "expense_reversal_id"
+    "expense_reversal_id",
+    "refund_of_allocation_id",
+    "return_id",
+    "refund_of_advance_id"
    ],
    "fks": [
     {
@@ -677,6 +680,42 @@
       "id"
      ],
      "deferred": true
+    },
+    {
+     "name": "tender_refund_of_allocation_id_fkey",
+     "columns": [
+      "tenant_id",
+      "refund_of_allocation_id"
+     ],
+     "target": "fin.open_item_allocation",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_return_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_id"
+     ],
+     "target": "com.return_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_refund_of_advance_id_fkey",
+     "columns": [
+      "tenant_id",
+      "refund_of_advance_id"
+     ],
+     "target": "fin.open_item",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -727,13 +766,15 @@
     "api._post_supplier_payment (W3 private payment writer, migration 144)",
     "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)",
     "api.record_operating_expense (C-318 RecordOperatingExpense, migration 167)",
-    "api.reverse_operating_expense (K-167 (8) ReverseOperatingExpense, migration 172)"
+    "api.reverse_operating_expense (K-167 (8) ReverseOperatingExpense, migration 172)",
+    "api.record_cash_tender (RecordCashTender, migration 177)",
+    "api.record_verified_refund (RecordVerifiedRefund, migration 180)"
    ],
    "extra": {
     "checks": {
      "facts_of_one_source": "the facts of a bank payment, of a cash payment, or of neither",
      "cash_other_approver": "the person who approved is not the person who paid",
-     "cash_out_only": "a drawer only pays out here, except that a taken back expense comes back in",
+     "cash_positive": "money in a drawer is above zero, in or out (177; which way it goes is part of the facts)",
      "expense_out_only": "an expense is money that goes out"
     },
     "bad": {
@@ -751,16 +792,17 @@
       "approver_id": "'00000000-0000-4000-8000-000000000001'",
       "basis_digest": "repeat('a',64)"
      },
-     "cash_out_only": {
+     "cash_positive": {
       "kind": "'MANUAL_CASH'",
       "cash_shift_id": "gen_random_uuid()",
       "party_id": "gen_random_uuid()",
-      "direction": "'INFLOW'",
+      "direction": "'OUTFLOW'",
       "actual_at": "now()",
       "evidence_id": "gen_random_uuid()",
       "actor_id": "gen_random_uuid()",
       "approver_id": "gen_random_uuid()",
-      "basis_digest": "repeat('a',64)"
+      "basis_digest": "repeat('a',64)",
+       "amount": "0"
      },
      "expense_out_only": {
       "direction": "'INFLOW'",
@@ -833,11 +875,6 @@
   }
  },
  "commands": {
-  "RecordCashTender": {
-   "fn": "record_cash_tender",
-   "kind": "MONETARY",
-   "message": "55000:HELD: POSTING_NOT_ADMITTED: RecordCashTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
-  },
   "RecordVerifiedCapture": {
    "fn": "record_verified_capture",
    "kind": "MONETARY",
@@ -896,6 +933,24 @@
    "kind": "MONETARY",
    "work_class": "MANDATORY",
    "migration": "172",
+   "produces": [
+    "pay.tender"
+   ]
+  },
+  "RecordCashTender": {
+   "fn": "record_cash_tender",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "177",
+   "produces": [
+    "pay.tender"
+   ]
+  },
+  "RecordVerifiedRefund": {
+   "fn": "record_verified_refund",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "180",
    "produces": [
     "pay.tender"
    ]

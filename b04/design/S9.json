@@ -498,15 +498,23 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "tender_allocation_order_id_fkey",
+     "columns": [
+      "tenant_id",
+      "order_id"
+     ],
+     "target": "com.customer_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ],
+     "closed_by": "176"
     }
    ],
    "closed_links": [],
-   "forward_required": [
-    [
-     "order_id",
-     "com.customer_order"
-    ]
-   ],
+   "forward_required": [],
    "typed_no_fk": [],
    "uniques": [
     [
@@ -614,6 +622,19 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "tender_allocation_line_order_id_fkey",
+     "columns": [
+      "tenant_id",
+      "order_id"
+     ],
+     "target": "com.customer_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ],
+     "closed_by": "176"
     }
    ],
    "closed_links": [
@@ -622,12 +643,7 @@
      "com.guest_check"
     ]
    ],
-   "forward_required": [
-    [
-     "order_id",
-     "com.customer_order"
-    ]
-   ],
+   "forward_required": [],
    "typed_no_fk": [],
    "uniques": [
     [
@@ -1008,14 +1024,22 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "refund_case_return_id_fkey",
+     "columns": [
+      "tenant_id",
+      "return_id"
+     ],
+     "target": "com.return_case",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ],
+     "closed_by": "183"
     }
    ],
-   "closed_links": [
-    [
-     "return_id",
-     "com.return_case"
-    ]
-   ],
+   "closed_links": [],
    "forward_required": [
     [
      "remedy_case_id",
@@ -1346,11 +1370,6 @@
    "kind": "MONETARY",
    "message": "55000:HELD: FORWARD_LINK_HELD: RecordPayrollPayment requires hr.pay_run owned by B06, which is not built; re-entry the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
   },
-  "RecordVerifiedRefund": {
-   "fn": "record_verified_refund",
-   "kind": "MONETARY",
-   "message": "55000:HELD: FORWARD_LINK_HELD: RecordVerifiedRefund requires com.return_case owned by B05, which is not built; re-entry the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
-  },
   "ReversePayrollPayment": {
    "fn": "reverse_payroll_payment",
    "kind": "MONETARY",
@@ -1368,7 +1387,15 @@
   }
  },
  "no_route": {},
- "built": {},
+ "built": {
+  "RecordVerifiedRefund": {
+   "fn": "record_verified_refund",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "180",
+   "produces": []
+  }
+ },
  "schemas_created": [],
  "fk_count": 58
 }

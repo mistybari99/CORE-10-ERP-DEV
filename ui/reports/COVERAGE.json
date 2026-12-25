@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "a30a1fbe60cfddf12028e19a3a3d05406d70820475cbee582231f0b04e379252",
- "inputs": 236,
- "app_places_sha256": "d04137aded3c0a748a20d9f8fddad83934d6352e8b3d8c6cf7721e8eea43de83",
+ "source_sha256": "85efa97717797555506a1e8c32601d180bbe59bf86b98c0a9351cb485e81eec3",
+ "inputs": 257,
+ "app_places_sha256": "7329f61d64fa42b5abb1db105be08b2471e85a0d7f39a10dbc6d996e30e6cc0e",
  "viewports": [
   320,
   360,
@@ -21,9 +21,9 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 238,
-  "covered": 232,
-  "held": 89,
+  "ops": 261,
+  "covered": 255,
+  "held": 86,
   "gap_functions": 119
  },
  "ops": [
@@ -9299,6 +9299,728 @@
    "covered": true
   },
   {
+   "op": "sales_setup",
+   "route": "POST /api/v1/workspace/sales_setup",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B32",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_sales_setup",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.sales_setup",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.lists",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.noList",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "set_sales_settings",
+   "route": "POST /api/v1/workspace/set_sales_settings",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "SetSalesSettings",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B32",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.set_sales_settings",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.set_sales_settings",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.walkIn",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.maxDiscount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.opt.customer_credit_allowed",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.opt.walk_in_unpaid_stops_next_sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.opt.cash_only_into_own_drawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.opt.price_needs_second_person",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.opt.sale_below_cost_stops",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.opt.return_paper_required",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.opt.customer_advance_allowed",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.returnDays",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.sellFrom",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_setup",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "prepare_price_list",
+   "route": "POST /api/v1/workspace/prepare_price_list",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "PreparePriceList",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B32",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.prepare_price_list",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.prepare_price_list",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.listLead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.note",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.replaceNote",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.saveList",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_setup",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.lists",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "approve_price",
+   "route": "POST /api/v1/workspace/approve_price",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ApprovePrice",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B32",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.approve_price",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.approve_price",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.startAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.publish",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_setup",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.lists",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "sales_counter",
+   "route": "POST /api/v1/workspace/sales_counter",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:S12",
+     "as": "task"
+    },
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_sales_counter",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.sales_counter",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.itemFlow.goods",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.basket",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.waiting",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "sale",
+   "route": "POST /api/v1/workspace/sale",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_sale",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.got",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.open",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "commit_order",
+   "route": "POST /api/v1/workspace/commit_order",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CommitOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S12",
+     "as": "task"
+    },
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.commit_order",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.design.CommitOrder",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.customer",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.qty",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.lower",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.cash",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.credit",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.itemFlow.goods",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.drawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.total",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_counter",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "open_return_slip",
+   "route": "POST /api/v1/workspace/open_return_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.open_return_slip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.paperNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takeBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_return_slip",
+   "route": "POST /api/v1/workspace/register_return_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterSaleReturnEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.register_return_slip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.paperNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takeBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_sale_return_approval",
+   "route": "POST /api/v1/workspace/request_sale_return_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CancelOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_sale_return_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takeBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takeBackWhy",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "cancel_order",
+   "route": "POST /api/v1/workspace/cancel_order",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "CancelOrder",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.cancel_order",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.cancel_order",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takeBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.waiting",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.checkApproval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takenBack",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_part_return_approval",
+   "route": "POST /api/v1/workspace/request_part_return_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AcceptReturn",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_part_return_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partWhy",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "accept_return",
+   "route": "POST /api/v1/workspace/accept_return",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AcceptReturn",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.accept_return",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.accept_return",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partNow",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.waiting",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.checkApproval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partOutdated",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partTaken",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.comesBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partHint",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "journals",
    "route": "POST /api/v1/workspace/journals",
    "kind": "read",
@@ -9641,6 +10363,200 @@
    "covered": true
   },
   {
+   "op": "sales",
+   "route": "POST /api/v1/workspace/sales",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_sales_report",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.report.sales",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.byBill",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.open",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.seeVoucher",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "customer_dues",
+   "route": "POST /api/v1/workspace/customer_dues",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B37",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_sales_report",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.report.customer_dues",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.take",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "customer_payments",
+   "route": "POST /api/v1/workspace/customer_payments",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B40",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_sales_report",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.report.customer_payments",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.seeVoucher",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "daily_sales",
+   "route": "POST /api/v1/workspace/daily_sales",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_sales_report",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.report.daily_sales",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.received",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.cost",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "below_cost",
+   "route": "POST /api/v1/workspace/below_cost",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_below_cost",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.report.below_cost",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.loss",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.soldFor",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.cost",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.seeVoucher",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "manual_purchase_options",
    "route": "POST /api/v1/workspace/manual_purchase_options",
    "kind": "read",
@@ -9796,9 +10712,9 @@
    "op": "b04_record_cash_tender",
    "route": "POST /api/v1/workspace/b04_record_cash_tender",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "RecordCashTender",
-   "held_reason": "POSTING_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -9807,21 +10723,122 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.record_cash_tender",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_record_cash_tender",
      "all_profiles": true
+    }
+   ],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs",
+    "tests/ui-workspace-route.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "use_customer_advance",
+   "route": "POST /api/v1/workspace/use_customer_advance",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "AllocateOpenItem",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S12",
+     "as": "task"
     },
     {
-     "message": "ws.hold.POSTING_NOT_ADMITTED",
+     "screen": "app:B40",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.allocate_open_item",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.use_customer_advance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.useAdvance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.advance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_counter",
      "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_advance_refund_approval",
+   "route": "POST /api/v1/workspace/request_advance_refund_approval",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordVerifiedRefund",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S12",
+     "as": "task"
+    },
+    {
+     "screen": "app:B40",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_effect_review",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.request_advance_refund_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.advance",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.giveBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.advanceBackWhy",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sales_counter",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -10439,12 +11456,170 @@
    "covered": true
   },
   {
+   "op": "cash_drawers",
+   "route": "POST /api/v1/workspace/cash_drawers",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_cash_drawers",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.cash_drawers",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.myDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.otherDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.held.CLOSE_COUNT",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "open_cash_sheet",
+   "route": "POST /api/v1/workspace/open_cash_sheet",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.open_cash_sheet",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.count.OPEN",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.count.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.myDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.OPEN",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.RELEASE",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_cash_sheet",
+   "route": "POST /api/v1/workspace/register_cash_sheet",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterCashCountEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.register_cash_sheet",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.count.OPEN",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.count.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.myDrawer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.OPEN",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.CLOSE",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.do.RELEASE",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
    "op": "b04_manage_cash_shift",
    "route": "POST /api/v1/workspace/b04_manage_cash_shift",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "ManageCashShift",
-   "held_reason": "CASH_CUSTODY_NOT_ADMITTED",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -10453,21 +11628,18 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.manage_cash_shift",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_manage_cash_shift",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.CASH_CUSTODY_NOT_ADMITTED",
-     "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs",
+    "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -10612,9 +11784,9 @@
    "op": "b04_record_verified_refund",
    "route": "POST /api/v1/workspace/b04_record_verified_refund",
    "kind": "command",
-   "outcome": "HELD",
+   "outcome": "SUPPORTED",
    "action": "RecordVerifiedRefund",
-   "held_reason": "FORWARD_LINK_HELD",
+   "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
    "screens": [
     {
@@ -10623,21 +11795,17 @@
     }
    ],
    "fields": [],
-   "database_function": null,
-   "demo_gate": null,
+   "database_function": "api.record_verified_refund",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
      "message": "ws.op.b04_record_verified_refund",
      "all_profiles": true
-    },
-    {
-     "message": "ws.hold.FORWARD_LINK_HELD",
-     "all_profiles": true
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs"
+    "ui/tests/ui-00-postgres.mjs"
    ],
    "screenshots": [],
    "covered": true
@@ -11605,19 +12773,11 @@
    "migration": "092_b04_pay_tenders.sql"
   },
   {
-   "function": "api.record_cash_tender",
-   "migration": "092_b04_pay_tenders.sql"
-  },
-  {
    "function": "api.record_verified_capture",
    "migration": "092_b04_pay_tenders.sql"
   },
   {
    "function": "api.resolve_diversion",
-   "migration": "092_b04_pay_tenders.sql"
-  },
-  {
-   "function": "api.manage_cash_shift",
    "migration": "092_b04_pay_tenders.sql"
   },
   {
@@ -11634,10 +12794,6 @@
   },
   {
    "function": "api.record_payroll_payment",
-   "migration": "093_b04_pay_bank_settlement_refund.sql"
-  },
-  {
-   "function": "api.record_verified_refund",
    "migration": "093_b04_pay_bank_settlement_refund.sql"
   },
   {
@@ -11731,6 +12887,18 @@
   {
    "function": "api.reverse_operating_expense",
    "migration": "172_b04_pay_expense_taken_back.sql"
+  },
+  {
+   "function": "api.sales_settings",
+   "migration": "174_b05_com_sales_settings.sql"
+  },
+  {
+   "function": "api.price_lists",
+   "migration": "175_b05_com_price_list.sql"
+  },
+  {
+   "function": "api.price_list_lines",
+   "migration": "175_b05_com_price_list.sql"
   }
  ]
 }

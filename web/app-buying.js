@@ -495,10 +495,11 @@ const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has n
 
 // The account roles of the engine (K-149) and the kinds of account each one takes.
 const ROLE_KINDS={INVENTORY:'ASSET',GOODS_RECEIVED_NOT_INVOICED:'LIABILITY',COST_OF_GOODS:'EXPENSE',STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',
-  OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME'};
+  OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME',
+  CASH_ON_HAND:'ASSET',SALES_REVENUE:'INCOME',SALES_DISCOUNT:'EXPENSE INCOME',CUSTOMER_RECEIVABLE:'ASSET',CUSTOMER_ADVANCE:'LIABILITY'};
 export function roleAccounts(role,accounts,rows) {
   const kinds=(ROLE_KINDS[role] ?? '').split(' ');
-  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY'];
+  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY','CASH_ON_HAND','CUSTOMER_RECEIVABLE','CUSTOMER_ADVANCE'];
   const taken=new Set(rows.filter(x=>x.role_key!==role && (own.includes(role) || own.includes(x.role_key)))
     .flatMap(x=>[x.account_id,x.next?.account_id]).filter(Boolean));
   return accounts.filter(a=>kinds.includes(a.account_kind) && !taken.has(a.account_id));
@@ -507,11 +508,11 @@ export function roleAccounts(role,accounts,rows) {
 // The document comes back exactly as it was sent, with the names behind its ids. Every part of it is shown in words. A part this page has no
 // word or no name for is never dropped in silence: the page says that something is left, and the reference is behind the information button.
 const SUBJECT_WORDS=Object.freeze({entity_id:'ap.desk.entity',supplier_id:'ap.desk.supplier',approved_limit:'ap.desk.limit',account_id:'ap.desk.account',
-  business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',actual_at:'ap.desk.arrived',bought_at:'ap.desk.boughtAt',location_id:'ap.desk.store',
+  business_id:'ap.desk.roleFor',role_key:'ap.desk.roleUse',po_id:'ap.read.purchase_orders',order_id:'ap.read.sale',actual_at:'ap.desk.arrived',bought_at:'ap.desk.boughtAt',location_id:'ap.desk.store',
   condition:'ap.desk.conditionTitle',unit_price:'ap.desk.price',evidence_ids:'ap.desk.papers',evidence_id:'ap.desk.papers',note_id:'ap.desk.papers',
   party_id:'ap.desk.supplier',bank_account_id:'ap.desk.bankFrom',external_ref:'ap.desk.bankRef',open_item_id:'ap.desk.bill',tender_id:'ap.desk.kind.ADVANCE',
   account_alias:'ap.desk.bankName',masked_reference:'ap.desk.bankLast',ledger_account_id:'ap.desk.account',
-  disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf'});
+  refund_id:'ap.sale.advance',original_tender_id:'ap.sale.advanceTaken',disposition_kind:'ap.desk.conditionTitle',count_id:'ap.desk.countOf'});
 // Bookkeeping of the request itself. The amounts it belongs to carry the currency.
 const SUBJECT_QUIET=['line_key','currency','expected_revision','uom_id'];
 const SUBJECT_MONEY=['approved_limit','amount','unit_price'];
@@ -522,13 +523,15 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
   const nameFor=id=>{
     const x=names.get(id);
     if (!x) return null;
-    if (x.kind==='DOCUMENT') return x.registered_at ? stamp(x.registered_at) : null;
+    if (x.kind==='DOCUMENT') return [x.paper_no ? t('ap.sale.slipNo')+' '+code(x.paper_no) : '',x.registered_at ? stamp(x.registered_at) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='ORDER') return [code(x.label),publicName(x.supplier_label)].filter(Boolean).join(' · ');
+    if (x.kind==='SALE') return [code(x.label),publicName(x.site_label),publicName(x.customer_label),stamp(x.sold_at)].filter(Boolean).join(' · ');
     if (x.kind==='ACCOUNT' || x.kind==='BANK_ACCOUNT') return code(x.label);
     // An opening balance has no bill number. Its supplier and its day still say which one it is.
     if (x.kind==='BILL') return [x.label ? code(x.label) : publicName(x.supplier_label),x.due_date ? t('ap.desk.due')+' '+day(x.due_date) : ''].filter(Boolean).join(' · ') || null;
     if (x.kind==='COUNT') return [publicName(x.label),code(x.sheet_no),stamp(x.counted_at)].filter(Boolean).join(' · ');
-    if (x.kind==='PAYMENT') return [code(x.label),stamp(x.paid_at)].filter(Boolean).join(' · ');
+    if (x.kind==='CUSTOMER_ADVANCE') return [publicName(x.label),publicName(x.site_label)].filter(Boolean).join(' · ');
+    if (x.kind==='PAYMENT') return [x.label ? code(x.label) : publicName(x.customer_label),stamp(x.paid_at)].filter(Boolean).join(' · ');
     return x.kind==='UNIT' ? unitName(x.label) : publicName(x.label);
   };
   const say=(key,value)=>{
@@ -568,11 +571,16 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       el('strong',{text:signed(x.difference,code)+' '+unitName(x.unit)}));
   };
   const line=x=>{
-    const from=names.get(x.po_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
-    const id=x.item_id ?? x.po_line_id, name=nameFor(id);
+    const from=names.get(x.po_line_id ?? x.original_line_id), qty=x.qty_received ?? x.qty, unit=nameFor(x.uom_id);
+    const id=x.item_id ?? x.po_line_id ?? x.original_line_id, name=nameFor(id);
     if (x.open_item_id && nameFor(x.open_item_id)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.desk.bill')}),
       el('small',{className:'ap-card-note',text:nameFor(x.open_item_id)}),facts(x,['open_item_id','amount'])),el('strong',{text:money(x.amount,currency)}));
     if (!name || qty===undefined || !unit) return el('li',{className:'ap-report-row'},facts(x));
+    // Goods of a sale that come back: how much of what was sold, and whether it is sold again.
+    if (x.original_line_id && ['RESTOCK','DISCARD'].includes(x.disposition)) return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
+      el('small',{className:'ap-card-note',text:[from?.sold===undefined ? '' : t('ap.sale.wasSold')+' '+code(decimalText(from.sold))+' '+unitName(from.unit),
+        t('ap.sale.comesBack')+' '+code(decimalText(qty))+' '+unit].filter(Boolean).join(' · ')})),
+      el('span',{className:'ap-chip',text:x.disposition==='RESTOCK' ? t('ap.sale.goes.RESTOCK') : t('ap.sale.goes.DISCARD')}));
     const total=x.unit_price===undefined ? null : orderTotal([{qty,unit_price:x.unit_price}]);
     const amount=t(doc.bought_at ? 'ap.desk.bought' : x.qty_received===undefined ? 'ap.desk.ordered' : 'ap.desk.received')+' '+code(decimalText(qty))+' '+unit;
     return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(names.get(id).label)}),
@@ -589,6 +597,9 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
     const counted=Array.isArray(doc.discrepancy_ids) ? doc.discrepancy_ids : [];
     parts.push(facts(doc,[...lists.map(([key])=>key),'discrepancy_ids'],head));
     if (counted.length) parts.push(el('ul',{className:'ap-rows'},counted.map(differs)));
+    // An advance goes back while its customer still owes the shop: whoever approves it is told, and decides.
+    const kept=names.get(doc.refund_id);
+    if (Number(kept?.owes)>0) parts.push(el('p',{className:'ap-note',text:t('ap.sale.owesHere',{n:money(kept.owes,kept.currency)})}));
     if (doc.disposition_kind || counted.length) parts.push(el('p',{className:'ap-note',text:t('ap.desk.worthWhy')}));
     for (const [,rows] of lists) parts.push(el('ul',{className:'ap-rows'},rows.map(line)));
     const whole=doc.lines && orderTotal(doc.lines);

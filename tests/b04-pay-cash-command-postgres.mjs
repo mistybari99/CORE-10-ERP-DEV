@@ -13,7 +13,7 @@ const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
 const empty=c=>Object.keys(c).length===0,same=(a,b)=>JSON.stringify(Object.entries(a).sort())===JSON.stringify(Object.entries(b).sort());
 const why=async f=>{try{await f();return 'OK';}catch(e){return fmt(e)+(e?.detail?' ['+e.detail+']':'');}};
 const READS=['iam.scope_decision','iam.authority_decision'],writes=c=>Object.fromEntries(Object.entries(c).filter(([k])=>!READS.includes(k)));
-const ROLES='CASH_ON_HAND,CASH_OVER_SHORT,COST_OF_GOODS,GOODS_RECEIVED_NOT_INVOICED,INVENTORY,OPENING_EQUITY,OWNER_SUSPENSE,STOCK_COUNT_DIFFERENCE,STOCK_WASTE,SUPPLIER_ADVANCE,SUPPLIER_PAYABLE';
+const ROLES='CASH_ON_HAND,CASH_OVER_SHORT,COST_OF_GOODS,CUSTOMER_ADVANCE,CUSTOMER_RECEIVABLE,GOODS_RECEIVED_NOT_INVOICED,INVENTORY,OPENING_EQUITY,OWNER_SUSPENSE,SALES_DISCOUNT,SALES_REVENUE,STOCK_COUNT_DIFFERENCE,STOCK_WASTE,SUPPLIER_ADVANCE,SUPPLIER_PAYABLE';
 const SHIFT='ManageCashShift',HAND='RecordCashHandover',DOC='RegisterCashCountEvidence',NO='C1E01:enforcement_held:APPROVAL_INVALID';
 const worlds=await setup({a:[...ROUTE_MEMBERS,'karim','rahim','salma','boss','setter','buyer','shop','nob'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({shift:await H.routePolicy(o.a,SHIFT)})});
 const A=worlds.a,B=worlds.b,F=await purchaseWorld(H,A,B),{MAIN,BRANCH,EA}=F;
@@ -47,8 +47,8 @@ await test('PCC-01',async(o,ok)=>{
     const c=await fn(s);ok(!c.def&&c.cfg.includes('pg_catalog')&&!c.app&&!c.reader&&!c.pub,s+': private');}
   o.k=(await admin`SELECT g.action_key a, g.subject_kind sk, g.state s, g.first_owner_default f, (SELECT string_agg(h.from_state||'>'||h.to_state||':'||h.from_migration,',') FROM iam.grantable_action_history h WHERE h.action_key=g.action_key) hist,
       (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key IN (${SHIFT},${HAND},${DOC},'RecordCashTender','ResolveDiversion') ORDER BY 1`).map(r=>[r.a,r.sk,r.s,r.f,r.hist,r.k5]);
-  ok(JSON.stringify(o.k)===JSON.stringify([[SHIFT,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{manage_cash_shift}'],[HAND,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_handover}'],['RecordCashTender','MONETARY','HELD',false,null,null],
-    [DOC,'NONMONETARY','SUPPORTED',false,null,'MANDATORY:{register_evidence_artifact}'],['ResolveDiversion','MONETARY','HELD',false,null,null]]),'K-1 and K-5: the two commands promoted, the sheet\'s key new, tender and diversion HELD');
+  ok(JSON.stringify(o.k)===JSON.stringify([[SHIFT,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{manage_cash_shift}'],[HAND,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_handover}'],['RecordCashTender','MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_tender}'],
+    [DOC,'NONMONETARY','SUPPORTED',false,null,'MANDATORY:{register_evidence_artifact}'],['ResolveDiversion','MONETARY','HELD',false,null,null]]),'K-1 and K-5: the two commands promoted, the sheet\'s key new; cash from a customer promoted by 177, a diversion HELD');
   o.fk=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE contype='f' AND convalidated AND conname='artifact_typed_subject_cash_count'`)[0].n;ok(o.fk===1,'the sheet\'s intent is linked');
 });
 
@@ -70,7 +70,7 @@ await test('PCC-03',async(o,ok)=>{
   o.taken=await why(()=>role('CASH_ON_HAND',F.ACC.a.INV));ok(o.taken.startsWith('23514:'),'the inventory account cannot be the cash account too | '+o.taken);
   await role('CASH_ON_HAND',ACC2.CASH);await role('CASH_OVER_SHORT',ACC2.OS);await F.role('other',B,F.EB,'CASH_ON_HAND',ACC2.CB);
   o.back=await why(()=>role('SUPPLIER_ADVANCE',ACC2.CASH,{business_id:F.SWEETS.id}));ok(o.back.startsWith('23514:'),'and nothing else becomes the cash account | '+o.back);
-  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the eleven roles');
+  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok([...new Set(t.match(/'[A-Z_]+'/g)??[])].map(x=>x.slice(1,-1)).sort().join()===ROLES,'exactly the fifteen roles, with the four of a sale (173, 188)');
 });
 
 // ======================================================================== the count sheet
