@@ -3555,7 +3555,8 @@ export function mountApp(root, options = {}) {
     const box=el('div',{className:'ap-subject-box','aria-live':'polite'});
     const show=()=>{
       const part=cache.get(key), view=editors.get('buying')?.subjectView;
-      box.replaceChildren(part?.failed!==undefined ? failNote(part,true,'review_subject',()=>{ cache.delete(key); start(); })
+      box.replaceChildren(part?.failed===403 ? el('p',{className:'ap-note',role:'note'},t('ap.desk.paperVoters'),info(['HTTP 403',part.code].filter(Boolean).join(' · ')))
+        : part?.failed!==undefined ? failNote(part,true,'review_subject',()=>{ cache.delete(key); start(); })
         : part?.body && view ? view({el,t,has:k=>lang.has(k),info,body:part.body,uuid:UUID,displayName,publicName:nameOf,unitName,code:codeText,day:value=>formatDay(value,prof()),
           stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
           actions:actions?.(part.body) ?? []}) : el('p',{role:'status',text:t('ap.loading')}));

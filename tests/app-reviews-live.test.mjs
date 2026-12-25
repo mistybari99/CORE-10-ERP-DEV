@@ -99,7 +99,8 @@ def exercise(info,browser,count):
                 layout(p,lang)
                 p.goto(base+'reviews')
                 expect(item).to_have_count(1)
-            assert not any(op.startswith('review_') for op in p.posts)
+            assert 'review_subject' in p.posts,'the decision reads what was asked'
+            assert not any(op.startswith('review_') and op!='review_subject' for op in p.posts)
             p.close()
     for actor in ('owner','req','viewer'):
         p=open_page(actor,'EN')
