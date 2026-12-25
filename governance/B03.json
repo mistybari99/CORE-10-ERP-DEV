@@ -20333,6 +20333,16 @@
         "required_by": "migrations/137_b04_eng_goods_receipt.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), K-149 (2) (3), synthetic-only",
         "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 135 promotes AuthorizePurchase and 137 promotes RecordReceiptEvidence, so their rows join the earlier ones. No case id changes."
+      },
+      {
+        "id": "SA-059",
+        "path": "tests/b03-s1r-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "c0e93fa3f1c7106face73f65ff081f9bbd49c3e3ed1aa766723b7acbb1520c1c",
+        "sha256_after": "82a639a7851f57019bb43d16d86228bf09af5e110ca9e1952e262f61a4c08674",
+        "required_by": "migrations/140_b04_eng_default_request.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-164 (8) (a refusal for a missing right gives no reason), synthetic-only",
+        "reason": "R-06 read the word of detail beside 42501; 140 removes it, so the case now requires an empty detail and reads the reason from iam.resolve_scope_fact, which the refusal follows. No case id changes."
       }
     ]
   },

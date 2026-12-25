@@ -3977,7 +3977,8 @@
         "136": "B04-E4-RECEIPT-NOTE",
         "137": "B04-E4-RECEIPT",
         "138": "UI-K156-REVIEW-SUBJECT",
-        "139": "UI-E4-RECEIPT"
+        "139": "UI-E4-RECEIPT",
+        "140": "B04-ENG-DEFAULT-REQUEST"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4225,6 +4226,11 @@
           "from": "UI-B12-OPENING-PLAN",
           "to": "UI-E4-RECEIPT",
           "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order and the receipt; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.request_action": {
+          "from": "B04-K158-DEFAULT-APPROVAL",
+          "to": "B04-ENG-DEFAULT-REQUEST",
+          "reason": "K-165: the request without an amount falls back to the default route when no setting was ever adopted; the rest of the body is that of 132"
         }
       },
       "may_replace": {
@@ -4486,6 +4492,12 @@
         ],
         "UI-E4-RECEIPT": [
           "api.ui_b04_effect_basis"
+        ],
+        "B04-ENG-DEFAULT-REQUEST": [
+          "api._adopt_request",
+          "api._prove_scoped",
+          "api.request_action",
+          "pol.default_route_serves"
         ]
       },
       "lane_number_map": {

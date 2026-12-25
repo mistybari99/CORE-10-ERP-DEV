@@ -1758,7 +1758,8 @@
    "136_b04_eng_goods_receipt_note.sql",
    "137_b04_eng_goods_receipt.sql",
    "138_ui_effect_subject.sql",
-   "139_ui_goods_receipt.sql"
+   "139_ui_goods_receipt.sql",
+   "140_b04_eng_default_request.sql"
   ],
   "violations": [],
   "changed": {
@@ -2045,6 +2046,12 @@
    "138_ui_effect_subject.sql": [],
    "139_ui_goods_receipt.sql": [
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "140_b04_eng_default_request.sql": [
+    "api._adopt_request(p_subject text, p_tenant uuid, p_request uuid, p_action_key text, p_expected_request_version bigint, p_request_payload_hash text, p_effect_digest text, p_effect_refs uuid[], p_result_projection jsonb, p_idempotency_key text)",
+    "api._prove_scoped(p_subject text, p_tenant uuid, p_scope uuid, p_action text)",
+    "api.request_action(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_requested_payload jsonb, p_reason text, p_evidence_ids uuid[], p_source_expected_version bigint, p_review_until timestamp with time zone, p_idempotency_key text)",
+    "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
    ]
   }
  },
@@ -10639,6 +10646,18 @@
    "EG-15": "PASS",
    "EG-16": "PASS",
    "EG-17": "NOT_RUN"
+  },
+  "b04_en_postgres": "pass",
+  "b04_en_not_run": {},
+  "b04_en_cases": {
+   "EN-01": "PASS",
+   "EN-02": "PASS",
+   "EN-03": "PASS",
+   "EN-04": "PASS",
+   "EN-05": "PASS",
+   "EN-06": "PASS",
+   "EN-07": "PASS",
+   "EN-08": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
