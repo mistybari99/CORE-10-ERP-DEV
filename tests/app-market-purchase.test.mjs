@@ -58,7 +58,7 @@ SCRIPT=r"""async()=>{
     grant_places:()=>({rows:[{kind:'PLACE',scope_id:SS,scope_kind:'SITE',label:'North WH-1',entity_id:E,business_id:B,site_id:S},{kind:'PLACE',scope_id:SS2,scope_kind:'SITE',label:'South WH-2',entity_id:E,business_id:B,site_id:S2}]}),
     my_requests:()=>({rows:world.ask?[{kind:'MINE',id:REQ,state:world.state}]:[]}),
     direct_purchases:(input,scope)=>{
-      if (world.readFails) return no(world.readFails,'unavailable');
+      if (world.readFails && scope===T) return no(world.readFails,'unavailable');
       if (scope===T && world.siteOnly) return no(403,'forbidden');
       const site={[SS]:S,[SS2]:S2}[scope], root=scope===T, mine=x=>root||x.site_id===site;
       if (!root && !site) return no(403,'forbidden');
@@ -294,7 +294,7 @@ with sync_playwright() as p:
     tap('ap.desk.newSlip')
     says('ap.desk.noSellers')
     expect(page.locator('#supplier')).to_have_count(0)
-    # A list that cannot be read is said, never shown as empty.
+    # The list of the company cannot be read just now: that is said. The shorter list of one site is not put in its place.
     page.evaluate('world.readFails=500')
     reopen()
     warns('ws.err.unavailable')
