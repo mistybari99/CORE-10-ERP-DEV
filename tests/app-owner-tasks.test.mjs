@@ -2,9 +2,16 @@
 // designed is left out until he asks for it, and the choice stays on the device. An answer that never came is said in its own words.
 import {execFileSync} from 'node:child_process';
 import test from 'node:test';
-import {MENU,screenState} from '../web/app-main.js';
+import assert from 'node:assert/strict';
+import {MENU,capabilitySummary,screenState} from '../web/app-main.js';
 import {placeOps} from '../web/app-actions.js';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
+
+test('One part refused and another not live: the screen is "not given to you yet"', () => {
+  assert.equal(capabilitySummary(['BUILT_HELD','NOT_GIVEN']),'NOT_GIVEN');
+  assert.equal(capabilitySummary(['NOT_GIVEN','OPEN']),'OPEN');
+  assert.equal(capabilitySummary(['BUILT_HELD']),'BUILT_HELD');
+});
 
 test('The task lists: open what can be done, fold what is not live, hide what is planned', () => {
   const ops=Object.entries(CONSOLE_OPS);
@@ -55,6 +62,7 @@ with sync_playwright() as engine:
     browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
     context=browser.new_context(reduced_motion='reduce',viewport=dict(width=390,height=844))
     menu_of=lambda page:page.locator('.ap-directory')
+    index_of=lambda page:page.locator('.ap-work-index')
     def start(lang,hash='#/o/more'):
         page=context.new_page()
         page.errors=[]
@@ -179,6 +187,27 @@ with sync_playwright() as engine:
         page.evaluate("release()")
         expect(index.locator('section',has_text=w('ap.work.can')).locator('a')).to_have_count(2)
         assert page.evaluate("document.activeElement.classList.contains('ap-search')"),'the keyboard stays where it was'
+        assert not page.errors,page.errors
+        page.close()
+        # The same with the keyboard on a task: the task moves to another group, and the keyboard goes with it.
+        page=context.new_page(); page.errors=[]
+        page.on('pageerror',lambda e:page.errors.append(str(e)))
+        page.route('**/*',serve)
+        page.goto('https://screen.invalid/#/o')
+        page.evaluate("window.world={allow:['RegisterItem'],lost:null,slow:'my_authority'}")
+        page.evaluate(START,[catalog,lang])
+        page.wait_for_function("()=>!!window.release")
+        page.evaluate("location.hash='#/o/system/O19'")
+        fold=index_of(page).locator('.ap-fold',has_text=w('ap.work.open'))
+        fold.locator('>summary').click()
+        task=index_of(page).locator('a[href$="/f/register_item"]')
+        for _ in range(20):
+            if task.count(): break
+            fold.locator('button').click()
+        task.focus()
+        page.evaluate("release()")
+        expect(index_of(page).locator('section',has_text=w('ap.work.can')).locator('a')).to_have_count(1)
+        assert page.evaluate("document.activeElement.hash?.endsWith('/f/register_item')"),'the keyboard stays on the task'
         assert not page.errors,page.errors
         page.close()
 
