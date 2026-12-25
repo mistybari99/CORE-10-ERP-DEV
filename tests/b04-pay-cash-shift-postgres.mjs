@@ -7,9 +7,9 @@
 //   SHIPPED_SCHEMA    the database exactly as the migrations leave it.
 //   SYNTHETIC         the same database, armed as a synthetic one. No physical hold is lifted: shifts, events, handovers and journals are
 //                     written by the real 134 writers and the real 113 engine. Sites, accounts and people are synthetic fixtures. The public
-//                     commands stay HELD, so nothing here is an acceptance of a cash shift (acceptance:false).
+//                     commands (136) have their own suite, so nothing here is an acceptance of a cash shift (acceptance:false).
 //
-//   PCS-01  structure: private functions, no K-1 / K-5 row, the ruled storage, guards and policies, the only writers, the HELD stubs.
+//   PCS-01  structure: private functions, no K-1 / K-5 row, the ruled storage, guards and policies, the only writers, the commands beside them.
 //   PCS-02  the two wire contracts.
 //   PCS-03  unarmed: shapes first, then the missing marker; nothing written.
 //   PCS-04  one day at one drawer, with the amounts worked out by hand: opening, cash from and to the safe, close, difference, day read.
@@ -93,7 +93,7 @@ await test('PCS-01',async(o,ok)=>{
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handlers && ${FN}::text[]) k5`)[0];
   ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
   o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('ManageCashShift','RecordCashHandover','RecordCashTender','ResolveDiversion') ORDER BY 1`;
-  ok(o.cmds.length===4&&o.cmds.every(c=>c.state==='HELD'),'the four public cash commands stay K-1 HELD');
+  ok(eq(o.cmds.map(c=>c.action_key+':'+c.state),['ManageCashShift:SUPPORTED','RecordCashHandover:SUPPORTED','RecordCashTender:HELD','ResolveDiversion:HELD']),'the drawer and the handover have their commands (136); a tender and a diversion stay HELD');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pay"?\\s*\\.\\s*"?cash_'} ORDER BY 1`).map(r=>r.f);
   ok(eq(o.writers,['api._post_cash_count_difference','api._record_cash_handover','api._record_cash_shift_action']),'only the three writers write a cash table');

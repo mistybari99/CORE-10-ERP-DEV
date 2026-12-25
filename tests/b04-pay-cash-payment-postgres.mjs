@@ -10,7 +10,7 @@
 //                     through the invoice writer's own flag (the whole chain order, receipt, invoice, payment is the suite of 128). The public
 //                     commands stay HELD, so nothing here is an acceptance of a cash payment (acceptance:false).
 //
-//   PCP-01  structure: private functions, no K-1 / K-5 row, the storage of a cash tender, the HELD stubs.
+//   PCP-01  structure: private functions, no K-1 / K-5 row, the storage of a cash tender, RecordCashTender HELD.
 //   PCP-02  the request form.
 //   PCP-03  unarmed: shapes first, then the missing marker; nothing written.
 //   PCP-04  one payment worked out by hand: two bills and an advance, the drawer, the journals, the close.
@@ -83,7 +83,7 @@ await test('PCP-01',async(o,ok)=>{
     FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname = ANY(${FN}) ORDER BY 1`;
   ok(eq(o.fns.map(f=>[f.n,f.def,f.vol]),[[FN[0],false,'s'],[FN[1],true,'v']])&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),'two functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handlers && ${FN}::text[]) k5`)[0];ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row');
-  o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('RecordCashTender','ManageCashShift','RecordCashHandover') ORDER BY 1`;ok(o.cmds.length===3&&o.cmds.every(c=>c.state==='HELD'),'the public cash commands stay K-1 HELD');
+  o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('RecordCashTender','ManageCashShift','RecordCashHandover') ORDER BY 1`;ok(o.cmds.length===3&&o.cmds.find(c=>c.action_key==='RecordCashTender').state==='HELD','a cash tender has no public command here');
   o.cons=(await admin`SELECT conname n FROM pg_constraint WHERE conrelid='pay.tender'::regclass AND contype IN ('c','f') AND convalidated AND conname = ANY(${['tender_facts_of_one_source','tender_cash_other_approver','tender_cash_out_only','tender_actor_id_fkey','tender_approver_id_fkey','tender_cash_shift_unadmitted','tender_bank_facts_all_or_none','tender_unadmitted']}) ORDER BY 1`).map(r=>r.n);
   ok(eq(o.cons,['tender_actor_id_fkey','tender_approver_id_fkey','tender_cash_other_approver','tender_cash_out_only','tender_facts_of_one_source']),'a tender is a bank\'s, a drawer\'s or neither; the hold on cash_shift_id is gone');
   o.ix=(await admin`SELECT pg_get_indexdef('pay.tender_cash_voucher_once'::regclass) d`)[0].d;ok(o.ix.startsWith('CREATE UNIQUE INDEX')&&o.ix.endsWith('(tenant_id, evidence_id) WHERE (cash_shift_id IS NOT NULL)'),'one voucher, one cash payment');
