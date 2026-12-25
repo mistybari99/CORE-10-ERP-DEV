@@ -4628,6 +4628,28 @@ def _b04_slices(entry, gate):
 SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
 
 
+# B05 cards (b05/design/contracts.json): receipt key b05_slices_postgres of tests/postgres.py, fail-closed. Exact key set b05_<suite>_{postgres,cases};
+# every suite 'pass', the case map of each suite pinned exactly from the measured run, and no case may be NOT_RUN: a B05 card that is BUILT
+# (b05/design/contracts.json) proves every item of H-21.5 it owes. A suite is added in the change that adds its migration.
+B05_CASES = {"recipe": {"B5-1-INT-02": "PASS", "B5-1-INT-03": "PASS", "B5-1-INT-07": "PASS", "B5-1-INT-10": "PASS", "B5-1-INT-11": "PASS", "B5-1-INT-12": "PASS", "B5-1-INT-13": "PASS", "B5-1-INT-15": "PASS", "B5-1-INT-16": "PASS", "B5-1-INT-17": "PASS", "B5-1-RB-01": "PASS", "B5-1-RB-02": "PASS", "B5-1-RB-03": "PASS", "B5-1-RB-04": "PASS", "B5-1-RB-05": "PASS", "B5-1-RB-06": "PASS", "B5-1-RB-07": "PASS", "B5-1-RB-08": "PASS", "B5-1-RB-09": "PASS", "B5-1-RB-10": "PASS", "B5-1-RB-10b": "PASS", "B5-1-RB-11": "PASS", "B5-1-RB-12": "PASS", "B5-1-RB-13": "PASS"}}
+
+
+def _b05_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'b05_%s_%s' % (k, part) for k in B05_CASES for part in ('postgres', 'cases')}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k, pinned in B05_CASES.items():
+        if entry[f'b05_{k}_postgres'] != PASS:
+            raise ValueError(f'{gate}.b05_{k}_postgres is not pass: {entry[f"b05_{k}_postgres"]!r}')
+        if entry[f'b05_{k}_cases'] != pinned or set(pinned.values()) != {'PASS'}:
+            raise ValueError(f'{gate}.b05_{k}_cases differs from the pinned case map')
+
+
+SPEC['b05_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b05_slices}
+
+
 # H-2.1 hosted demo marker (migration 107; CORE10 control H-13.1..H-13.3 as cut by the Owner's H-13.5 (2026-12-18 19:22); design
 # docs/H-2.1_DEMO_MARKER_DESIGN.md section 6): receipt key h21_demo_marker_postgres of tests/postgres.py, fail-closed. Exactly the keys
 # h21_demo_marker_postgres ('pass'), h21_demo_marker_cases and h21_demo_marker_not_run; the case map is pinned exactly from the measured run
