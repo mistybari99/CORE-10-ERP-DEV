@@ -26,6 +26,8 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   request_supplier_payment_approval:'RecordManualBankTender',request_advance_use_approval:'AllocateOpenItem',
   open_purchase_slip:'OpenEvidenceIntent',register_purchase_slip:'RegisterGoodsReceiptEvidence',request_direct_purchase_approval:'RecordDirectPurchase',
   b04_record_direct_purchase:'RecordDirectPurchase',
+  open_stock_sheet:'OpenEvidenceIntent',register_stock_sheet:'RegisterStockSheetEvidence',b04_issue_stock:'IssueStock',request_waste_approval:'RecordDisposition',
+  b04_record_disposition:'RecordDisposition',b04_record_count:'RecordCount',request_count_approval:'ApproveCountAdjustment',b04_approve_count_adjustment:'ApproveCountAdjustment',
   publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute',
   commit_order:'CommitOrder',request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',request_part_return_approval:'AcceptReturn',accept_return:'AcceptReturn',b04_record_verified_refund:'RecordVerifiedRefund',prepare_price_list:'PreparePriceList',approve_price:'ApprovePrice',set_sales_settings:'SetSalesSettings',open_return_slip:'OpenEvidenceIntent',register_return_slip:'RegisterSaleReturnEvidence',open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));

@@ -1,7 +1,8 @@
 // Slice 1 on the real screens (Center H-21.32, H-21.33 (7)): a signed browser, the real server and a throwaway synthetic PostgreSQL.
 // The opening stock is posted, an account gets its use, goods are ordered, received above the order and taken back. Then the goods come again and
-// are billed, a bank account is added, the bill is paid with something over, and that advance pays the next bill. Every press is made on the page;
-// only the two reviewers answer through the route. It runs where the server has the operations (migration 144 and before).
+// are billed, a bank account is added, the bill is paid with something over, and that advance pays the next bill. Goods are bought at the market, used,
+// counted and thrown away. Every press is made on the page; only the two reviewers answer through the route. It runs where the server has the
+// operations (migration 144 and before; the market from 150, use, count and waste from 154).
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -339,6 +340,97 @@ def journey(browser,info,server):
         page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07/f/direct_purchases')
         says(page,w('ap.desk.noSlip'))
         page.close()
+
+    # S10, S11, B24, B27: goods are used at the shop, counted there without the books, put right by somebody else, and what went bad leaves the stock.
+    if info['sheets']:
+        before=130 if info['market'] else 110
+        bn=lambda text:text.translate(str.maketrans('0123456789','০১২৩৪৫৬৭৮৯'))
+        def paper_of(action,*texts):
+            desk=person('rev1')
+            desk.goto(origin+'/#/o/approvals/O06')
+            desk.locator('.ap-review a[href*="/review_subject/"]').first.click()
+            paper=desk.locator('.ap-subject')
+            for text in texts: expect(paper).to_contain_text(text)
+            expect(paper.locator('[role=note]')).to_have_count(0)
+            shot(desk,'subject-'+action)
+            desk.close()
+            assert tell('approve '+action)=='approved'
+        page=person('shop')
+        page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S10/f/b04_issue_stock')
+        page.locator('#sheetNo').fill('IS-1')
+        page.locator('#use-0-item').select_option(info['item'])
+        page.locator('#use-0-qty').fill('৯০০')
+        tap(page,'ap.desk.reviewReceipt')
+        tap(page,'ap.desk.saveUse')
+        says(page,w('ap.no.short'))
+        tap(page,'ap.buy.change')
+        page.locator('#use-0-qty').fill('১০')
+        tap(page,'ap.desk.reviewReceipt')
+        shot(page,'use')
+        tap(page,'ap.desk.saveUse')
+        says(page,w('ap.desk.useSaved'))
+        page.wait_for_timeout(3000)
+        page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S11/f/b04_record_count')
+        page.locator('#sheetNo').fill('CT-1')
+        page.locator('#count-0-qty').fill(str(before-11))
+        tap(page,'ap.desk.reviewReceipt')
+        assert bn(str(before-10)) not in page.inner_text('#app')
+        tap(page,'ap.desk.saveCount')
+        says(page,w('ap.desk.countSaved'))
+        page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S11/f/stock_counts')
+        page.locator('.ap-order').click()
+        says(page,w('ap.desk.differs'))
+        assert bn(str(before-10)) not in page.inner_text('#app') and '৳' not in page.inner_text('.ap-desk')
+        shot(page,'count-shop')
+        page.close()
+
+        page=person('head')
+        page.goto(origin+'/#/b/'+business+'/stock/B24/f/stock_counts')
+        page.locator('.ap-order').click()
+        says(page,'−১ ')
+        page.locator('#reason').fill('Synthetic: one kilogram was spilled')
+        tap(page,'ap.desk.ask')
+        says(page,w('ap.desk.waitingWhy'))
+        page.close()
+        paper_of('ApproveCountAdjustment','Oil_৫L','CT-১','−১',w('ap.desk.worthWhy'))
+        page=person('head')
+        page.goto(origin+'/#/b/'+business+'/stock/B24/f/stock_counts')
+        page.locator('.ap-desk-asked button').click()
+        says(page,w('ap.desk.approved'))
+        tap(page,'ap.desk.saveAdjust')
+        says(page,w('ap.desk.adjusted'))
+        shot(page,'count-put-right')
+
+        page.goto(origin+'/#/b/'+business+'/stock/B27/f/b04_record_disposition')
+        tap(page,'ap.desk.newWaste')
+        if page.locator('#place').count(): page.locator('#place').select_option(index=1)
+        page.locator('#item').select_option(info['item'])
+        page.locator('#qty').fill('২')
+        page.locator('#kind').select_option('SPOILED')
+        page.locator('#reason').fill('Synthetic: a bag got wet')
+        page.locator('#sheetNo').fill('WS-1')
+        tap(page,'ap.desk.ask')
+        says(page,w('ap.desk.waitingWhy'))
+        shot(page,'waste-asked')
+        page.close()
+        paper_of('RecordDisposition','Oil_৫L','২',w('ap.desk.condition.SPOILED'),'Synthetic: a bag got wet',w('ap.desk.worthWhy'))
+        page=person('head')
+        page.goto(origin+'/#/b/'+business+'/stock/B27/f/b04_record_disposition')
+        page.locator('.ap-desk-asked button').click()
+        says(page,w('ap.desk.approved'))
+        with page.expect_response(origin+'/api/v1/workspace/b04_record_disposition') as saved:
+            tap(page,'ap.desk.saveWaste')
+        assert saved.value.status==200,saved.value.text()
+        says(page,w('ap.desk.wasteSaved'))
+        page.goto(origin+'/#/b/'+business+'/stock/B30')
+        for source,sheet in (('ISSUE','IS-১'),('COUNT','CT-১'),('WASTE','WS-১')):
+            expect(rows(page).filter(has_text=w('ap.desk.source.'+source)).filter(has_text=sheet)).to_have_count(1)
+        shot(page,'movements')
+        page.close()
+        page=person('maker')
+        page.goto(origin+'/#/b/'+business+'/stock/B22')
+        expect(rows(page).filter(has_text='Oil_৫L')).to_contain_text(bn(str(before-13)))
+        page.close()
     assert not errors,errors
 
 with tempfile.TemporaryDirectory(prefix='core10-slice1-') as tmp:
@@ -375,8 +467,8 @@ async function serve(socketDir,database) {
   try {
     const {A}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
-    const fixture=await moneyFixtures(H,A),market=!!CONSOLE_OPS.b04_record_direct_purchase;
-    await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem',...(market?['RecordDirectPurchase']:[])]);
+    const fixture=await moneyFixtures(H,A),market=!!CONSOLE_OPS.b04_record_direct_purchase,sheets=!!CONSOLE_OPS.b04_record_count;
+    await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem',...(market?['RecordDirectPurchase']:[]),...(sheets?['IssueStock','RecordDisposition','ApproveCountAdjustment']:[])]);
     for (const action of ['ReverseStockMovement','SetAccountRole','RegisterBankAccount'])
       await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),now=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -411,7 +503,7 @@ async function serve(socketDir,database) {
     const supplier=(await done('owner','register_party',{party_name:'Synthetic mill',role_key:'supplier'})).party_id;
     await fixture.period(entity,'2020-01-01','2035-12-31');
     const account={};
-    for (const [code,kind] of [['1300','ASSET'],['1310','ASSET'],['2100','LIABILITY'],['3900','EQUITY'],['2200','LIABILITY'],['1400','ASSET'],['1010','ASSET']])
+    for (const [code,kind] of [['1300','ASSET'],['1310','ASSET'],['2100','LIABILITY'],['3900','EQUITY'],['2200','LIABILITY'],['1400','ASSET'],['1010','ASSET'],['5100','EXPENSE'],['5200','EXPENSE'],['5300','EXPENSE']])
       account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -426,6 +518,11 @@ async function serve(socketDir,database) {
     if (market) {
       await A.grant('buyer','RecordDirectPurchase');
       for (const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','SwitchContext']) await grantAt('buyer',action,siteScope);
+    }
+    if (sheets) {
+      for (const action of ['RegisterStockSheetEvidence','IssueStock','RecordCount']) await grantAt('shop',action,siteScope);
+      for (const action of ['OpenEvidenceIntent','RegisterStockSheetEvidence','SwitchContext']) await grantAt('head',action,siteScope);
+      for (const action of ['RecordDisposition','ApproveCountAdjustment']) await A.grant('head',action);
     }
     await A.grant('accountant','SetAccountRole');      // asking for a change is a request at the root; the change itself is at the entity
     await grantAt('clerk','MatchSupplierInvoice',leaf);
@@ -457,7 +554,7 @@ async function serve(socketDir,database) {
       row_mapping:{template_version_id:randomUUID(),header_row:1,source_timezone:'Asia/Dhaka',mappings:COLS.map(([source_column,,target_key])=>({source_column,target_key,required:true})),
         blank_policy:'REJECT_REQUIRED_BLANK'}})},${key('stage')})`);
     // These accounts already have their use; the screen gives the one that is missing.
-    for (const [role_key,code] of [['INVENTORY','1300'],['SUPPLIER_PAYABLE','2200'],['SUPPLIER_ADVANCE','1400']]) {
+    for (const [role_key,code] of [['INVENTORY','1300'],['SUPPLIER_PAYABLE','2200'],['SUPPLIER_ADVANCE','1400'],...(sheets?[['COST_OF_GOODS','5100'],['STOCK_WASTE','5200'],['STOCK_COUNT_DIFFERENCE','5300']]:[])]) {
       const given=await call('accountant','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},{scope_id:leaf,idempotency_key:key('role')});
       assert.equal(given.status,200,JSON.stringify(given.body));
     }
@@ -467,7 +564,7 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['maker','boss','accountant','buyer','shop','head','clerk','payer','rev1']) users[who]={token:await H.token(who),subject:H.S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,market,sheets,supplier,item,payable:account['2100'],store:account['1310'],bank:account['1010'],users}));
     for await (const message of createInterface({input:process.stdin})) {
       if (message==='grant receive') { await grantAt('buyer','RecordReceiptEvidence',siteScope); console.log(JSON.stringify('granted')); continue; }
       const action=message.replace('approve ','');

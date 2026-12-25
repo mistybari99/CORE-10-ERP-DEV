@@ -23,14 +23,16 @@ START=r"""async ([catalog,lang])=>{
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,SUP,FLOUR,SUGAR,KG,PO,LINE,PLACE]=[1,2,3,4,5,6,7,8,9].map(u), at='2026-12-24T10:00:00Z', until='2026-12-31T10:00:00Z';
   const REQ=n=>'aaaaaaa'+n.toString(16)+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', NONE='ffffffff-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111',
-    [BANK,BILL1,BILL2,PAID,SOLD,SOLD1,SOLD2]=[1,2,3,4,5,6,7].map(n=>'eeeeeee'+n+'-1111-4111-8111-111111111111');
+    [BANK,BILL1,BILL2,PAID,SOLD,SOLD1,SOLD2,COUNT,LESS,MORE]=[1,2,3,4,5,6,7,8,9,'a'].map(n=>'eeeeeee'+n+'-1111-4111-8111-111111111111');
   document.documentElement.dataset.theme='system';
   const N=(id,kind,label,more={})=>({id,kind,label,...more});
   const names=[N(E,'ENTITY','Synthetic Trading'),N(SUP,'PARTY','Synthetic mill'),N(FLOUR,'ITEM','T20 flour'),N(SUGAR,'ITEM','Sugar'),N(KG,'UNIT','kg'),N(PO,'ORDER','PO-000001',{supplier_label:'Synthetic mill',state:'ORDERED'}),
     N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310'),
     N(BANK,'BANK_ACCOUNT','main-bank'),N(BILL1,'BILL','INV-1',{supplier_label:'Synthetic mill',due_date:'2026-12-20',amount:'600',currency:'BDT'}),N(BILL2,'BILL',null,{supplier_label:'Older mill',due_date:'2026-12-22',amount:'90',currency:'BDT'}),
     N(PAID,'PAYMENT','TXN-1',{paid_at:at,amount:'700.5',currency:'BDT'}),N(SOLD,'SALE','BK-7',{sold_at:at,site_label:'North',customer_label:'Rahim',amount:'24.5',currency:'BDT'}),
-    N(SOLD1,'SALE_LINE','T20 cake',{line_no:1,sold:'5',unit:'kg',unit_price:'4.5'}),N(SOLD2,'SALE_LINE','Bun',{line_no:2,sold:'8',unit:'kg',unit_price:'3'})];
+    N(SOLD1,'SALE_LINE','T20 cake',{line_no:1,sold:'5',unit:'kg',unit_price:'4.5'}),N(SOLD2,'SALE_LINE','Bun',{line_no:2,sold:'8',unit:'kg',unit_price:'3'}),
+    N(COUNT,'COUNT','North WH-1 / SHELF-1',{sheet_no:'CT-1',counted_at:at}),
+    N(LESS,'COUNT_DIFFERENCE','T20 flour',{difference:'-2.5',unit:'kg',counted:'7.5'}),N(MORE,'COUNT_DIFFERENCE','Sugar',{difference:'0.25',unit:'kg',counted:'3.25'})];
   const asked={
     1:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'10',unit_price:'50.25'},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'90.5'}]}],
     2:['RecordReceiptEvidence','100.5','BDT',{po_id:PO,receipt_lines:[{po_line_id:LINE,uom_id:KG,location_id:PLACE,qty_received:'12',condition:'ACCEPTED'}],actual_at:at,evidence_ids:[NOTE]}],
@@ -43,6 +45,9 @@ START=r"""async ([catalog,lang])=>{
     9:['RecordDirectPurchase','1025.5','BDT',{supplier_id:SUP,evidence_id:NOTE,bought_at:at,lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'20',unit_price:'50',location_id:PLACE},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'51',location_id:PLACE}]}],
     0:['CancelOrder','24.5','BDT',{order_id:SOLD,reason:'Wrong cake'}],
     13:['AcceptReturn','15','BDT',{order_id:SOLD,reason:'Two were stale',return_lines:[{original_line_id:SOLD1,qty:'2',uom_id:KG,condition:'GOOD',disposition:'RESTOCK'},{original_line_id:SOLD2,qty:'1.5',uom_id:KG,condition:'DAMAGED',disposition:'DISCARD'}]}],
+    10:['RecordDisposition','130','BDT',{item_id:FLOUR,uom_id:KG,location_id:PLACE,qty:'2.5',disposition_kind:'EXPIRED',reason:'Past its date',evidence_id:NOTE}],
+    11:['ApproveCountAdjustment','300','BDT',{count_id:COUNT,discrepancy_ids:[LESS,MORE],reason:'Spilled'}],
+    12:['ApproveCountAdjustment','300','BDT',{count_id:COUNT,discrepancy_ids:[LESS,BILL1.replace('e','f')],reason:'Spilled'}],
     14:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:NONE,qty:'12',unit_price:'50'}]}],
     15:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'99.75',currency:'BDT'}]};
   window.world={mine:false,fail:null,state:'SUBMITTED'};
@@ -147,6 +152,18 @@ with sync_playwright() as engine:
         assert 'RESTOCK' not in paper.inner_text() and w('ap.desk.ordered') not in paper.inner_text()
         expect(paper.locator('[role=note]')).to_have_count(0)
         fits('part-return')
+        # Goods thrown away: what, how much, why, and that the amount is only the highest one.
+        show(10)
+        for text in (d('T20 flour'),d('2.5')+' ',w('ap.desk.condition.EXPIRED'),'Past its date','SHELF',d('130'),w('ap.desk.worthWhy')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('waste')
+        # A count to be put right: which count, and by how much each line goes down or up.
+        show(11)
+        for text in (d('CT-1'),d('T20 flour'),'−'+d('2.5'),d('7.5'),'Sugar','+'+d('0.25'),d('3.25'),'Spilled',w('ap.desk.worthWhy')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('count')
+        show(12)
+        expect(paper.locator('[role=note]')).to_have_text(w('ap.desk.unnamed'))
         # A unit nobody named: the quantity is not said without it, and the page says that something is left.
         show(14)
         expect(paper.locator('[role=note]')).to_have_text(w('ap.desk.unnamed'))
