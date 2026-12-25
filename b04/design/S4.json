@@ -59,6 +59,11 @@
      "tenant_id",
      "item_id",
      "lot_code"
+    ],
+    [
+     "tenant_id",
+     "item_id",
+     "id"
     ]
    ],
    "not_null": [
@@ -82,8 +87,9 @@
     "lot_code": "'synthetic'",
     "expiry_date": "current_date",
     "manufactured_at": "now()",
-    "state": "'synthetic'"
-   }
+    "state": "'ACTIVE'"
+   },
+   "produced_by": "RecordReceiptEvidence"
   },
   "inv.stock_account": {
    "columns": [
@@ -174,13 +180,23 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "stock_account_lot_of_item_fkey",
+     "columns": [
+      "tenant_id",
+      "item_id",
+      "lot_id"
+     ],
+     "target": "inv.stock_lot",
+     "target_columns": [
+      "tenant_id",
+      "item_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [
-    [
-     "lot_id",
-     "C029 lot NULL-only"
-    ],
     [
      "variant_id",
      "C032 variant NULL-only"
@@ -884,12 +900,21 @@
    "work_class": "MANDATORY",
    "migration": "159",
    "produces": []
+  },
+  "RecordReceiptEvidence": {
+   "fn": "record_receipt_evidence",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "137",
+   "produces": [
+    "inv.stock_lot"
+   ]
   }
  },
  "schemas_created": [
   "inv"
  ],
- "fk_count": 32,
+ "fk_count": 33,
  "engines": {
   "_post_stock_movement": {
    "migration": "116",
@@ -898,7 +923,7 @@
     "inv.stock_account",
     "inv.movement"
    ],
-   "revised_by": "118"
+   "revised_by": "118, 166"
   }
  }
 }

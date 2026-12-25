@@ -1784,7 +1784,8 @@
    "162_b04_demo_members.sql",
    "163_b04_eng_evidence_intent_class.sql",
    "164_b04_eng_default_request.sql",
-   "165_b04_eng_business_option.sql"
+   "165_b04_eng_business_option.sql",
+   "166_b04_eng_lots_fefo.sql"
   ],
   "violations": [],
   "changed": {
@@ -2150,7 +2151,22 @@
     "api.request_action(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_requested_payload jsonb, p_reason text, p_evidence_ids uuid[], p_source_expected_version bigint, p_review_until timestamp with time zone, p_idempotency_key text)",
     "pol.default_route_serves(p_tenant uuid, p_scope uuid, p_action text, p_payload jsonb)"
    ],
-   "165_b04_eng_business_option.sql": []
+   "165_b04_eng_business_option.sql": [],
+   "166_b04_eng_lots_fefo.sql": [
+    "api._count_adjustment_plan(p_tenant uuid, p_request jsonb)",
+    "api._disposition_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._disposition_request(p_request jsonb)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_request(p_request jsonb)",
+    "api._issue_stock_request(p_request jsonb)",
+    "api._post_native_journal(p_tenant uuid, p_entity uuid, p_occurrence uuid, p_effect_kind text, p_effect_slot text, p_policy_version uuid, p_posted_at timestamp with time zone, p_lines jsonb, p_original_journal uuid)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api.approve_count_adjustment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.issue_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -6111,7 +6127,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1480",
+   "fk_unvalidated_over_total": "0/1482",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10213,7 +10229,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1480",
+   "fk_unvalidated_over_total": "0/1482",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -11111,6 +11127,39 @@
    "OP-10": "PASS",
    "OP-11": "PASS",
    "OP-12": "PASS"
+  },
+  "b04_el_postgres": "pass",
+  "b04_el_not_run": {
+   "EL-18": [
+    "the serial card",
+    "a setting for another order, which ships empty (K-153 (4))",
+    "lot members of the opening document (K-153 (8))",
+    "lot members of the purchase slip",
+    "the card that gives goods already there their lots (K-153 (1))",
+    "B05 production lots",
+    "a read of the connect lane",
+    "Operational Activation"
+   ]
+  },
+  "b04_el_cases": {
+   "EL-01": "PASS",
+   "EL-02": "PASS",
+   "EL-03": "PASS",
+   "EL-04": "PASS",
+   "EL-05": "PASS",
+   "EL-06": "PASS",
+   "EL-07": "PASS",
+   "EL-08": "PASS",
+   "EL-09": "PASS",
+   "EL-10": "PASS",
+   "EL-11": "PASS",
+   "EL-12": "PASS",
+   "EL-13": "PASS",
+   "EL-14": "PASS",
+   "EL-15": "PASS",
+   "EL-16": "PASS",
+   "EL-17": "PASS",
+   "EL-18": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
