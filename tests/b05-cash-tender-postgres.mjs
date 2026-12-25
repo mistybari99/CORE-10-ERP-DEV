@@ -1,4 +1,4 @@
-// RecordCashTender, cash from a customer (migration 155 PLACEHOLDER; Master C-260; H-20.3, H-21.2a, H-21.34), receipt key b05_cash_tender_postgres.
+// RecordCashTender, cash from a customer (migration 156 PLACEHOLDER; Master C-260; H-20.3, H-21.2a, H-21.34), receipt key b05_cash_tender_postgres.
 // Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. The bills are made by CommitOrder (149), the drawers by
 // the private shift engine of 149 (its public command is C10-PURCHASE's).
 //   CT-01  structure: the command kept its signature, K-1 by the K-130 path, K-5; the constraints of a tender; the two triggers.
@@ -31,7 +31,7 @@ await test('CT-01',async(o,ok)=>{
   ok(F.isPrivate(await F.fn('api._cash_tender_request(jsonb)')),'the request helper is private');
   const k=o.k1=await F.k1('RecordCashTender');ok(k.s==='SUPPORTED'&&k.sk==='MONETARY'&&k.h==='record_cash_tender'&&!k.f&&k.k5==='MANDATORY:{record_cash_tender}','K-1 SUPPORTED MONETARY, no default grant, K-5');
   o.hist=(await admin`SELECT from_state||'>'||to_state||':'||from_migration h FROM iam.grantable_action_history WHERE action_key='RecordCashTender'`).map(r=>r.h);ok(o.hist.join()==='HELD>SUPPORTED:074','promoted by the K-130 path');
-  o.held=(await admin`SELECT string_agg(action_key,',' ORDER BY action_key) h FROM iam.grantable_action WHERE state='HELD' AND action_key IN ('SplitTender','ReverseTenderAllocation','ManageCashShift')`)[0].h;ok(o.held==='ManageCashShift,ReverseTenderAllocation,SplitTender','its neighbours stay HELD');
+  o.held=(await admin`SELECT string_agg(action_key,',' ORDER BY action_key) h FROM iam.grantable_action WHERE state='HELD' AND action_key IN ('SplitTender','ReverseTenderAllocation')`)[0].h;ok(o.held==='ReverseTenderAllocation,SplitTender','its neighbours stay HELD');
   o.trg=(await admin`SELECT tgrelid::regclass||':'||tgname n FROM pg_trigger WHERE tgname IN ('tender_fits_its_drawer','check_customer_cash_reversal') AND tgenabled='O' ORDER BY 1`).map(r=>r.n);ok(o.trg.join()==='fin.open_item_allocation:check_customer_cash_reversal,pay.tender:tender_fits_its_drawer','the second lines');
 });
 

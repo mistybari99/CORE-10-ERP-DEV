@@ -1,4 +1,4 @@
--- 153 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the price list of a business.
+-- 154 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the price list of a business.
 -- Sources: Master C-041 ApprovePrice (request scope_id, price_rule_id, effective_from, proof_id; PREVIEWED to ACTIVE; "prospective immutable
 -- version", "server-derived prices"), T-074 com.price_rule and its three foreign keys (proof_ref names ops.evidence_artifact), FE-093, the Owner's
 -- L2-sale order (one published price list per business), D-03, H-20.3, H-21.34. Points for control are in K_Corrections with the lane's others.
@@ -22,22 +22,22 @@
 --     prices are overwritten by accident.
 --   * An item must be sold by the business (profile ACTIVE, can_sell) and its unit must convert to its base unit: at preparation by the newest
 --     revision of the profile, at approval on the day the list starts.
---   * Setting price_needs_second_person (152): then who prepared the list may not approve it.
+--   * Setting price_needs_second_person (153): then who prepared the list may not approve it.
 -- Held, disclosed: tax inside or on top of a price (B07; the basis is NET_OF_TAX_HELD), a margin or below-cost check (needs an Owner's rule), prices per
 --   customer, quantity or menu, effective_to, configuration sources that name a price rule (FE-093 opens the key only, no producer is added).
 -- Lock order: authority, key, com.sales_setting (share), com.price_rule:<tenant>:<scope>.
 -- K-3: replaces ops.evidence_result_hash (082 body) and ops.bind_evidence_source (082 body), one more server-derived wire each; every other
 --   branch is unchanged. The lists of the evidence pair are extended from what is there, not written again: a pair of another lane stays.
--- Renumbering: the file name and the four '153' in the registry rows at the end.
+-- Renumbering: the file name and the four '154' in the registry rows at the end.
 -- Tests: tests/b05-price-list-postgres.mjs (receipt key b05_price_list_postgres).
 
 DO $check$ BEGIN
     IF to_regclass('com.sales_setting') IS NULL OR to_regprocedure('api._sales_business_scope(uuid,uuid)') IS NULL OR to_regprocedure('api._unit_to_base(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '153 requires 117 and 152' USING ERRCODE='55000'; END IF;
-    IF to_regclass('com.price_rule') IS NOT NULL THEN RAISE EXCEPTION '153 expects no price rule before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '154 requires 117 and 153' USING ERRCODE='55000'; END IF;
+    IF to_regclass('com.price_rule') IS NOT NULL THEN RAISE EXCEPTION '154 expects no price rule before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='ops.bind_evidence_source()'::regprocedure) <> 'c328c0b1436b7d1cb59898dbf5efcff165391517d6c90869a23837a4dc62c5a3'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='ops.evidence_result_hash(text,text,text,jsonb)'::regprocedure) <> '6c95d307667cfe14dbf357d752831fcb270fde6a77dd662a723586cac4e3c460' THEN
-        RAISE EXCEPTION '153 expects the 082 bodies of ops.bind_evidence_source and ops.evidence_result_hash' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '154 expects the 082 bodies of ops.bind_evidence_source and ops.evidence_result_hash' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -215,7 +215,7 @@ BEGIN
       'target_payload_hash',NEW.source_payload->>'target_payload_hash');
   result:=jsonb_build_object('artifact_id',NEW.artifact_id,'content_hash',NEW.content_hash,'status',NEW.verification_state);
  ELSIF TG_TABLE_NAME='artifact_provenance' AND to_jsonb(NEW)->>'kind'='PRICE_LIST_DRAFT' THEN
-   -- 153: the server-derived price list of PreparePriceList, its own wire (never a C/299 upload pair); the draft is bound by the typed
+   -- 154: the server-derived price list of PreparePriceList, its own wire (never a C/299 upload pair); the draft is bound by the typed
    -- subject's foreign key (ops.artifact_typed_subject.price_draft_id)
    action:='PreparePriceList'; revision:='l2.price-list.synthetic.r1';
    SELECT * INTO a FROM ops.evidence_artifact WHERE (tenant_id,id)=(NEW.tenant_id,NEW.artifact_id);
@@ -530,8 +530,8 @@ GRANT EXECUTE ON FUNCTION api.prepare_price_list(text, uuid, jsonb, text), api.a
 
 -- ---------------------------------------------------------------- 7. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('PreparePriceList','NONMONETARY','prepare_price_list','153','SUPPORTED',false),
-    ('ApprovePrice','NONMONETARY','approve_price','153','SUPPORTED',false);
+    ('PreparePriceList','NONMONETARY','prepare_price_list','154','SUPPORTED',false),
+    ('ApprovePrice','NONMONETARY','approve_price','154','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('PreparePriceList','MANDATORY','{prepare_price_list}','153','L2-sale: the draft C-041 approves; posts nothing'),
-    ('ApprovePrice','MANDATORY','{approve_price}','153','C-041: the price list a counter sells at; posts nothing');
+    ('PreparePriceList','MANDATORY','{prepare_price_list}','154','L2-sale: the draft C-041 approves; posts nothing'),
+    ('ApprovePrice','MANDATORY','{approve_price}','154','C-041: the price list a counter sells at; posts nothing');

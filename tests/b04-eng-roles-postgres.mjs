@@ -1,4 +1,4 @@
-// B04 engine, account roles (migrations 130 and 151 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
+// B04 engine, account roles (migrations 130 and 152 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
 // chart a legal entity, or one business of it, uses for each role an engine command posts to. Center H-20.3, H-21.2(a), H-21.5, D-03. Real
 // PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ar).
 //   AR-01  structure: the command (definer-owned, pinned search_path, EXECUTE for the application writer only), the private resolver, K-1

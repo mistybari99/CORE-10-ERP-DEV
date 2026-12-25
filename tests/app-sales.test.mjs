@@ -1,6 +1,6 @@
 // L2 sale (Center H-21.4 R4, K-149, K-152, K-155, K-163): the roles, the options, the price list, a counter sale and its cash, and the four sales
 // reports, for the screens B32, S12, B40, B31, B37 and B46. Throwaway synthetic database only; the restricted application login. Everything a person
-// does goes through the production route; a drawer is opened by the private shift engine (149), whose public command belongs to C10-PURCHASE.
+// does goes through the production route; a drawer is opened by the private shift engine (149).
 //   * each command is listed only when the read that feeds it is deployed too;
 //   * lines are whole and exact, and nothing the writers hold can be named;
 //   * roles of the sale, options with their defaults, a list prepared and published; each step sent again replays;
@@ -82,7 +82,7 @@ async function exercise(socketDir,database) {
     const send=(who,op,input,scope,k=key(op))=>call(who,op,input,scope,{idempotency_key:k});
     const done=async(who,op,input,scope,k=key(op))=>{const r=await send(who,op,input,scope,k);assert.equal(r.status,200,op+' '+JSON.stringify(r.body));
       const again=await send(who,op,input,scope,k);assert.equal(again.body.status,'REPLAYED',op+' again '+JSON.stringify(again.body));return r.body.receipt;};
-    const refused=async(r,status,reason)=>{const x=await r;assert.deepEqual([x.status,x.body.reason],[status,reason],JSON.stringify(x.body));};
+    const refused=async(r,status,reason,say="")=>{const x=await r;assert.deepEqual([x.status,x.body.reason],[status,reason],say+" "+JSON.stringify(x.body));};
     const read=async(who,op,input,scope)=>{const r=await call(who,op,input,scope);assert.equal(r.status,200,op+' '+JSON.stringify(r.body));return r.body;};
     const quiet=async fn=>{const c=await H.census();await fn();const d=H.delta(c,await H.census());
       for(const t of ['com.customer_order','com.price_rule','com.sales_setting','inv.movement','fin.journal','fin.open_item','pay.tender','ops.command_receipt'])assert.equal(d[t],undefined,t);};
@@ -103,7 +103,7 @@ async function exercise(socketDir,database) {
     const setup=(who='boss',scope=shop.scope,more={})=>read(who,'sales_setup',{business_id:shop.id,...more},scope);
     let s=await setup();assert.deepEqual([s.settings.revision,s.settings.walk_in_customer_id,s.lists.length,s.shown,s.items.length],[0,null,0,null,2]);
     await done('boss','set_sales_settings',{business_id:shop.id,expected_revision:0,walk_in_customer_id:walkIn},shop.scope);
-    await refused(send('boss','set_sales_settings',{business_id:shop.id,expected_revision:0,max_discount_percent:'5'},shop.scope),409,undefined);
+    await refused(send('boss','set_sales_settings',{business_id:shop.id,expected_revision:0,max_discount_percent:'5'},shop.scope),422,'sales_settings_revision_conflict');
     await done('boss','set_sales_settings',{business_id:shop.id,expected_revision:1,price_needs_second_person:true,max_discount_percent:'10',customer_credit_allowed:true,sell_from:[{site_id:S1.id,location_id:L1}]},shop.scope);
     s=await setup();assert.deepEqual([s.settings.revision,s.settings.walk_in_customer_id,s.settings.price_needs_second_person,s.settings.max_discount_percent,s.settings.sites[0].chosen],[2,walkIn,true,'10',true]);
 
@@ -111,23 +111,23 @@ async function exercise(socketDir,database) {
     const lines=s.items.map(i=>({item_id:i.item_id,uom_id:i.units[0].uom_id,unit_price:i.item_id===cake?'10.50':'3'}));
     const draft=await done('boss','prepare_price_list',{scope_id:s.price_scope_id,expected_revision:0,lines,note:'Synthetic list'},shop.scope);
     const publish={scope_id:s.price_scope_id,price_rule_id:draft.price_rule_id,proof_id:draft.proof_id,effective_from:now(-1000)};
-    assert.equal((await send('boss','approve_price',publish,shop.scope)).status,409,'not by the person who prepared it');
+    await refused(send('boss','approve_price',publish,shop.scope),422,'price_same_person','not by the person who prepared it');
     await done('second','approve_price',publish,shop.scope);
     s=await setup();assert.deepEqual([s.shown,s.lists[0].state,s.lines.map(l=>l.unit_price).sort()],[draft.price_rule_id,'IN_FORCE',['10.5','3']]);
 
     // ---- the counter: made of what the read gives
     const counter=()=>read('kash','sales_counter',{business_id:shop.id,site_id:S1.id},S1.scope);
     let c=await counter();assert.deepEqual(c.drawers,[]);assert.ok(c.missing.length>0);
-    const drawer=await F.openShift(A,S1,'kash',acc.CASH,'100');c=await counter();assert.deepEqual([c.missing,c.drawers.length,c.drawers[0].mine,c.unpaid_count],[[],1,true,0]);
+    await F.timezone(A,'owner',shop);const drawer=await F.openShift(A,S1,'kash',acc.CASH,'100');c=await counter();assert.deepEqual([c.missing,c.drawers.length,c.drawers[0].mine,c.unpaid_count],[[],1,true,0]);
     const order=(ls,over={})=>({customer_id:c.walk_in.id,price_version_id:c.price_list.id,cash_shift_id:drawer,currency:c.price_list.currency,channel:'COUNTER',delivery_method:'HAND_OVER',
       order_lines:ls.map(([item_id,qty,requested_price],i)=>({line_key:String(i+1),item_id,uom_id:pcs,qty,...(requested_price?{requested_price}:{})})),...over});
     const pay=(order_id,amount)=>({cash_shift_id:drawer,order_id,amount,currency:'XTS',actual_at:now()});
-    await quiet(async()=>assert.equal((await send('kash','commit_order',order([[cake,'1','5']]),S1.scope)).status,409,'above the ceiling of discount'));
+    await quiet(async()=>refused(send('kash','commit_order',order([[cake,'1','5']]),S1.scope),422,'sale_discount_above_limit','above the ceiling of discount'));
     const one=await done('kash','commit_order',order([[cake,'2'],[bun,'3','2.90']]),S1.scope);assert.deepEqual([one.gross_amount,one.discount_amount,one.net_amount],['30','0.3','29.7']);
     c=await counter();assert.deepEqual([c.unpaid_count,c.unpaid[0].order_id,c.unpaid[0].owed],[1,one.order_id,'29.7']);
-    await quiet(async()=>{assert.equal((await send('kash','commit_order',order([[bun,'1']]),S1.scope)).status,409,'the walk-in customer pays first');
-      assert.equal((await send('kash','b04_record_cash_tender',pay(one.order_id,'30'),S1.scope)).status,409,'never more than is owed');
-      assert.equal((await send('kash2','b04_record_cash_tender',pay(one.order_id,'29.7'),S1.scope)).status,409,'not into the drawer of another person');});
+    await quiet(async()=>{await refused(send('kash','commit_order',order([[bun,'1']]),S1.scope),422,'sale_unpaid_before_next','the walk-in customer pays first');
+      await refused(send('kash','b04_record_cash_tender',pay(one.order_id,'30'),S1.scope),409,'CUSTOMER_ADVANCE_HELD','never more than is owed');
+      await refused(send('kash2','b04_record_cash_tender',pay(one.order_id,'29.7'),S1.scope),422,'cash_tender_not_your_drawer','not into the drawer of another person');});
     await done('kash','b04_record_cash_tender',pay(one.order_id,'29.7'),S1.scope);
     const two=await done('kash','commit_order',order([[cake,'4']],{customer_id:rahim}),S1.scope);await done('kash','b04_record_cash_tender',pay(two.order_id,'12'),S1.scope);
     c=await counter();assert.deepEqual([c.unpaid_count,c.unpaid[0].owed,c.unpaid[0].on_credit],[1,'30',true]);

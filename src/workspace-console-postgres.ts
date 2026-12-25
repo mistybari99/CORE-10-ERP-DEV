@@ -148,7 +148,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   account_roles:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_account_roles(${s},${t}::uuid,${sc}::uuid,${(i.entity_id as string|undefined)??null}::uuid) AS r`).r,
   purchase_orders:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_purchase_orders(${s},${t}::uuid,${sc}::uuid,${(i.po_id as string|undefined)??null}::uuid,
     ${(i.after_po_id as string|undefined)??null}::uuid) AS r`).r,
-  // R4 (156): what the counter and the price screens need, and the four sales reports
+  // R4 (157): what the counter and the price screens need, and the four sales reports
   sales_setup:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_setup(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.price_rule_id as string|undefined)??null}::uuid) AS r`).r,
   sales_counter:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sales_counter(${s},${t}::uuid,${sc}::uuid,${(i.business_id as string|undefined)??null}::uuid,${(i.site_id as string|undefined)??null}::uuid) AS r`).r,
   sale:async({q,s,t,sc,i})=>one(await q<{r:unknown}[]>`SELECT api.ui_sale(${s},${t}::uuid,${sc}::uuid,${(i.order_id as string|undefined)??null}::uuid) AS r`).r,
@@ -373,7 +373,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_issue_stock:native('issue_stock',i=>({location_id:i.location_id,purpose_ref:i.purpose_ref,lines:i.lines,actual_at:i.actual_at,evidence_id:i.sheet_id})),
   request_waste_approval:askApproval('RecordDisposition',i=>({...wasteOf(i),approved_limit:i.approved_limit})),
   b04_record_disposition:native('record_disposition',wasteOf),
-  // L2 (152-155): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
+  // L2 (153-156): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
   set_sales_settings:native('set_sales_settings',said('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent','customer_credit_allowed',
     'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sell_from')),
   prepare_price_list:native('prepare_price_list',said('scope_id','expected_revision','lines','note')),
