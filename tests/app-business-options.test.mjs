@@ -96,7 +96,9 @@ async function exercise(socketDir,database) {
       return send(who,'review_approve',{request_id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
         route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'Synthetic: checked and agreed'},A.R);};
     // ======================================================================== what there is to choose
-    const page=(who='accountant',scope=leaf,input={entity_id:entity})=>read(who,'business_options',input,scope);
+    // options that ship with the product come and go with their own cards; this test speaks of its own
+    const page=async(who='accountant',scope=leaf,input={entity_id:entity})=>{const p=await read(who,'business_options',input,scope),own=x=>x.option_key.startsWith('test.');
+      return {...p,options:p.options.filter(own),rows:p.rows.filter(own)};};
     const row=(p,option_key,business_id=null)=>p.rows.find(r=>r.option_key===option_key&&r.business_id===business_id);
     const first=await page();
     assert.deepEqual(first.options.map(o=>[o.option_key,o.value_kind,o.default_value,o.none_allowed,o.loosens,o.place]),
