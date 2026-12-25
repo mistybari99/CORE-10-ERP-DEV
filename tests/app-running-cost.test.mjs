@@ -571,6 +571,7 @@ with sync_playwright() as p:
     assert sent('request_expense_reversal_approval')[-1]['input']['custodian_id']==ids['TILL2']
     # While a request is open the list does not offer the same cost a second time.
     fresh()
+    expect(row('Synthetic power').get_by_role('button',name=w('ap.desk.undo'))).to_be_visible()
     expect(row('Synthetic cab').get_by_role('button',name=w('ap.desk.undo'))).to_have_count(0)
     page.evaluate("Object.assign(world.backs[0],{state:'APPROVED',can_finish:true})")
     fresh()
