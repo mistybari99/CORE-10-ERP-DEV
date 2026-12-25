@@ -111,7 +111,7 @@ for(const a of ['RegisterItem','PublishConversion','RegisterParty'])await A.gran
 const unit=(T,c,d,p)=>admin`SELECT api._publish_synthetic_unit(${T}::uuid, ${c}, ${d}, ${p}::integer) AS id`.then(r=>r[0].id);
 const U={kg:await unit(A.T,'kg','MASS',3),g:await unit(A.T,'g','MASS',0),bag:await unit(A.T,'bag50','MASS',2),third:await unit(A.T,'third','MASS',0),back:await unit(A.T,'back','MASS',0),late:await unit(A.T,'late','MASS',0)},UB=await unit(B.T,'kg','MASS',3);
 const regItem=async(who,T,name,uom)=>(await as(who,tx=>tx`SELECT * FROM api.register_item(${S(who)}, ${T}::uuid, ${tx.json({item_name:name,item_kind:'GOODS',base_uom_id:uom})}, ${key('i')})`))[0].item_id;
-const I={};for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside','late'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
+const I={};for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside','late','bylot'])I[k]=await regItem('setter',A.T,'Synthetic '+k,U.kg);const IB=await regItem('other',B.T,'Synthetic other tenant flour',UB);
 const conv=(from,to,n,d,over={})=>as('setter',tx=>tx`SELECT * FROM api.publish_conversion(${S('setter')}, ${A.T}::uuid, ${tx.json({from_uom_id:from,to_uom_id:to,numerator:n,denominator:d,rounding:'HALF_EVEN',effective_from:iso(-1000),...over})}, ${key('c')})`);
 await conv(U.bag,U.kg,'50','1',{item_id:I.flour});await conv(U.bag,U.kg,'40','1');await conv(U.g,U.kg,'1','1000');await conv(U.third,U.kg,'1','3');await conv(U.kg,U.back,'1','50');await conv(U.late,U.kg,'5','1',{effective_from:iso(30*DAY)});
 const [{n:NUM115}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
@@ -120,7 +120,7 @@ for(const b of [BA,BA2,BX])await grantAt(A,'setter','SetBusinessItemProfile',b.s
 const setProfile=(who,T,q)=>as(who,tx=>tx`SELECT * FROM api.set_business_item_profile(${S(who)}, ${T}::uuid, ${tx.json(q)}, ${key('p')})`);
 const profile=(b,item,over={},who='setter',T=A.T,uom=U.kg)=>setProfile(who,T,{business_id:b.id,item_id:item,expected_revision:0,effective_from:iso(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over});
-for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside'])await profile(BA,I[k]);await profile(BX,I.flour);await profile(BB,IB,{},'other',B.T,UB);
+for(const k of ['flour','sugar','rice','ghee','salt','oil','yeast','mixer','sold','paused','aside'])await profile(BA,I[k]);await profile(BA,I.bylot,{tracking_mode:'LOT'});await profile(BX,I.flour);await profile(BB,IB,{},'other',B.T,UB);
 await profile(BA2,I.flour);await profile(BA2,I.mixer,{roles:['EQUIPMENT'],can_stock:false,can_maintain:true,accounting_class:'ASSET'});await profile(BA2,I.sold,{roles:['SELLABLE'],can_buy:false,can_sell:true});
 await sleep(600);await setProfile('setter',A.T,{business_id:BA.id,item_id:I.paused,expected_revision:1,effective_from:iso(300_000),state:'SUSPENDED'});await profile(BA2,I.paused);
 await sleep(600);await setProfile('setter',A.T,{business_id:BA2.id,item_id:I.paused,expected_revision:1,effective_from:iso(300),state:'SUSPENDED'});
@@ -286,7 +286,7 @@ await test('ED-09',async(o,ok)=>{
   const ghost=uuid();await refusedPlan(ok,o,'seller_no_party','23503:purchase_supplier_unknown',await R([D(I.sugar,1,10)],{sup:ghost}));
   // found by C-025, after the approval: refused as a whole, the approval stays
   const n0=await spent();
-  for(const [k,want,l,opt] of [['other_shop','23503:receipt_location_unknown',D(I.sugar,1,10,{location_id:LA2}),{}],['third','23514:receipt_conversion_inexact',D(I.sugar,1,10,{uom_id:U.third}),{}],['before_roles','55000:HELD: ACCOUNT_ROLE_UNASSIGNED: INVENTORY',D(I.sugar,1,10),{bought_at:iso(-300_000)}]]){
+  for(const [k,want,l,opt] of [['other_shop','23503:receipt_location_unknown',D(I.sugar,1,10,{location_id:LA2}),{}],['third','23514:receipt_conversion_inexact',D(I.sugar,1,10,{uom_id:U.third}),{}],['by_lot','23514:receipt_lot_required',D(I.bylot,1,10),{}],['before_roles','55000:HELD: ACCOUNT_ROLE_UNASSIGNED: INVENTORY',D(I.sugar,1,10),{bought_at:iso(-300_000)}]]){
     const q=await ready([l],opt),x=await nw(()=>withDetail(()=>buy('shop',A,q)));o[k]=x.out;ok(x.out.startsWith(want)&&empty(x.changed),k+': '+want+', no order remains');}
   const eq=await R([D(I.mixer,1,10,{location_id:LB2})],{no:{who:'head',s:SB2}});await allow(eq,{requester:'head'});const x=await nw(()=>buy('head',A,eq));o.equipment=x.out;ok(x.out.startsWith('55000:HELD: RECEIPT_NOT_STOCK_HELD')&&empty(x.changed),'equipment is not stock: HELD');
   ok(await spent()===n0,'none of them used its approval');

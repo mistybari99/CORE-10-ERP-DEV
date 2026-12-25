@@ -16,7 +16,7 @@ import {moneyFixtures, ROUTE_MEMBERS} from '../ui/tests/lib-ui-money.mjs';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 import {validInvoiceLines} from '../src/ops-purchasing.ts';
-import {validPaymentLines} from '../src/ops-payments.ts';
+import {paysOneThing,validPaymentLines} from '../src/ops-payments.ts';
 import {isUuid} from '../src/contract.ts';
 
 const GROUPS={supplier_invoices:['b04_purchase',['b04_match_supplier_invoice','b04_resolve_invoice_match']],
@@ -38,7 +38,9 @@ if (process.argv.length===2) {
     for(const bad of [[],null,{},[null],Array(1001).fill(line),[{...line,note:'x'}],[{...line,qty:1}],[{...line,qty:'0'}],[{...line,unit_price:'-1'}],[{...line,tax_amount:'-1'}],[{...line,tax_amount:0}],
       [{...line,receipt_allocations:[]}],[{...line,receipt_allocations:null}],[{...line,receipt_allocations:[{...part,quantity:'0'}]}],[{...line,receipt_allocations:[{...part,receipt_line_id:'x'}]}],[{...line,receipt_allocations:[{...part,x:1}]}]])
       assert.equal(validInvoiceLines(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
-    for(const bad of [[],null,[null],[pay,pay],[pay,{...pay,open_item_id:id.toUpperCase()}],[{...pay,amount:'0'}],[{...pay,amount:5}],[{...pay,amount:'-5'}],[{...pay,amount:'1.1234567'}],[{...pay,open_item_id:'x'}],[{...pay,x:1}]])
+    // a payment names its bills, or one shop and no bill (168)
+    assert.ok(validPaymentLines([],isUuid)&&paysOneThing({allocations:[pay]})&&paysOneThing({allocations:[],site_id:id})&&!paysOneThing({allocations:[]})&&!paysOneThing({allocations:[pay],site_id:id}));
+    for(const bad of [null,[null],[pay,pay],[pay,{...pay,open_item_id:id.toUpperCase()}],[{...pay,amount:'0'}],[{...pay,amount:5}],[{...pay,amount:'-5'}],[{...pay,amount:'1.1234567'}],[{...pay,open_item_id:'x'}],[{...pay,x:1}]])
       assert.equal(validPaymentLines(bad,isUuid),false,JSON.stringify(bad));
   });
   test('A bill, a held bill, a bank account, a payment and the use of an advance, through the route',()=>{
@@ -358,6 +360,50 @@ async function exercise(socketDir,database) {
     assert.deepEqual(payables.map(r=>[r.kind,r.bill_number,cents(r.open),r.tender_id===paid.result_id]).sort(),
       [['ADVANCE',null,25,true],['BILL','INV 1-00',29975,false],['BILL','INV-300',10000,false],['BILL','T-1',3000,false]]);
     assert.equal(payables.filter(r=>r.kind==='BILL').reduce((sum,r)=>sum+cents(r.open),0),-cents(await balance('2000')));
+
+    // ======================================================================== paid before the bill came: on account, for one shop (168, K-162 (2) and (3))
+    // a shop of another company of the same owner is never offered
+    const far=randomUUID();
+    await admin.begin(async tx=>{
+      await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${far},${A.T},1,now(),now(),'Synthetic far',${profile},'ACTIVE','setup-far')`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},1,now(),now(),${far},${entity2},'2025-01-01T00:00:00Z',NULL)`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},'BUSINESS',${entity2},${far},'2025-01-01T00:00:00Z',NULL)`;});
+    await done('owner','create_site',{business_id:far,site_name:'Synthetic FAR',site_kind:'SHOP',site_code:'FAR',effective_from:now()});
+    const start=await desk();
+    assert.deepEqual([start.shops.map(x=>[x.site_label,x.business_label]),start.suppliers.map(x=>x.supplier_label)],[[['Synthetic ONE','Synthetic bakery'],['Synthetic TWO','Synthetic bakery']],['Synthetic mill','Synthetic trader']]);
+    for(const action of ['OpenEvidenceIntent','RegisterBankPaymentEvidence'])await grantAt('rev2',action,leaf);await grantAt('rev1','MatchSupplierInvoice',leaf);
+    const advised=async(who,external_ref,amount)=>{const f={bank_account_id:bank,external_ref,amount,currency:'XTS',actual_at:now(-10)};
+      const {intent_id}=await done(who,'open_bank_advice',{...f,expires_at:until()},leaf);return {...f,party_id:trader,evidence_id:(await done(who,'register_bank_advice',{...f,intent_id,captured_at:now(-5)},leaf)).artifact_id};};
+    const early={...await advised('payer','TXN-7','50'),allocations:[],site_id:two.id},asked=q=>done('payer','request_supplier_payment_approval',{...q,valid_until:until()},A.R).then(r=>r.approval_request_id);
+    const [openBill]=(await desk(trader)).bills;
+    await quiet(async()=>{
+      for(const bad of [{site_id:undefined},{allocations:[{open_item_id:openBill.open_item_id,amount:'30'}]},{site_id:'x'},{allocations:undefined}])
+        assert.equal((await send('payer','b04_record_manual_bank_tender',{...early,...bad},leaf)).status,400,JSON.stringify(bad));
+      await refused(send('payer','request_supplier_payment_approval',{...early,site_id:randomUUID(),valid_until:until()},A.R),422,'supplier_payment_site_unknown');});
+    const wanted=await asked(early),seen=await subject('rev1',wanted);
+    assert.deepEqual([seen.involved,(await subject('rev2',wanted)).involved,named(seen).filter(n=>n[0]==='SITE'),seen.document],[false,false,[['SITE','Synthetic TWO',undefined]],{...early,direction:'OUTFLOW'}]);
+    await approve(wanted);
+    const [firm]=await waits(trader);assert.deepEqual([firm.can_finish,firm.vote_not_counted,firm.payment],[true,false,early]);
+    const ahead=await done('payer','b04_record_manual_bank_tender',firm.payment,leaf);
+    const held50=await desk(trader);
+    assert.deepEqual([held50.rows.filter(r=>r.supplier_id===trader).map(r=>[r.owed,r.paid_ahead]),held50.advances.map(a=>[a.tender_id,a.site_label,a.open,a.not_for])],[[['30','50']],[[ahead.result_id,'Synthetic TWO','50',[]]]]);
+    // who registered the bank's document agreed to the payment: the vote is given, and does not count
+    const own={...await advised('rev2','TXN-8','20'),allocations:[],site_id:two.id},spoiled=await asked(own);
+    assert.deepEqual([(await subject('rev2',spoiled)).involved,(await subject('rev1',spoiled)).involved],[true,false]);
+    await approve(spoiled);
+    assert.deepEqual((await waits(trader)).map(r=>[r.request_id,r.state,r.can_finish,r.vote_not_counted]),[[spoiled,'APPROVED',false,true]]);
+    await quiet(async()=>refused(send('payer','b04_record_manual_bank_tender',own,leaf),422,'payment_same_person'));
+    // the bill comes. One entered by somebody who agreed to the payment is never paid with it; the clerk's own is
+    const late=async(who,price,number)=>{const po=await delivered(1,price,{supplier_id:trader,s:two});await done(who,'b04_match_supplier_invoice',await billOf(po,number),leaf);return (await desk(trader)).bills.find(b=>b.bill_number===number).open_item_id;};
+    const barred=await late('rev1',12,'T-2'),good=await late('clerk',15,'T-3');
+    const about=(await desk(trader)).advances[0];assert.deepEqual([about.tender_id,about.not_for],[ahead.result_id,[barred]]);
+    const take=(open_item_id,amount)=>({open_item_id,tender_id:ahead.result_id,amount,currency:'XTS'}),askUse=async q=>{const id=(await done('payer','request_advance_use_approval',{...q,valid_until:until()},A.R)).approval_request_id;await approve(id);return id;};
+    const no=await askUse(take(barred,'12')),yes=await askUse(take(good,'15'));
+    const both2=(await waits(trader)).filter(r=>r.use);
+    assert.deepEqual(new Map(both2.map(r=>[r.request_id,[r.can_finish,r.payment_not_for_bill,r.vote_not_counted]])),new Map([[no,[false,true,true]],[yes,[true,false,false]]]));
+    await quiet(async()=>refused(send('payer','b04_allocate_open_item',take(barred,'12'),leaf),422,'payment_same_person'));
+    await done('payer','b04_allocate_open_item',take(good,'15'),leaf);
+    const after50=await desk(trader);assert.deepEqual([after50.advances.map(a=>a.open),after50.bills.some(b=>b.open_item_id===good)],[['35'],false]);
 
     // ---- more than a hundred bills wait: a page at a time, oldest first, each once
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
