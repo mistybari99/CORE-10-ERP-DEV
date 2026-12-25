@@ -64,7 +64,7 @@ await test('CR-03',async(o,ok)=>{
   const no=async(label,f)=>{const x=await nw(f);ok(x.out===AUTH&&empty(x.changed),label+': authority held'+(x.out===AUTH?'':' (got '+x.out+')'));};
   await no('no grant',()=>counter('nob'));await F.grantAt(A,'nob','AllocateOpenItem',X.S.scope);ok((await counter('nob')).advances.length===1,'who may use an advance at a shop reads its counter');await no('but not one sale',()=>sale('nob',s1));await no('nor the day',()=>report('nob',X.S.scope,X.S.id,'daily_sales'));
   const O=await F.site(A,'owner',X.B,'Second shop'),l2=await F.location(A,'owner',O);for(const a of ['CommitOrder','RecordCashTender'])await F.grantAt(A,'rina',a,O.scope);await X.stock(cake,pcs,50,50,{location_id:l2});X.O=O;
-  const sh=await F.openShift(A,O,'rina',X.a.CASH);X.T3=await tender('rina',A,{cash_shift_id:sh,amount:'6',currency:'XTS',party_id:SALMA,advance_amount:'6'}).then(r=>r.result_id);
+  const sh=await F.openShift(A,O,'rina',X.a.CASH);O.shift=sh;X.T3=await tender('rina',A,{cash_shift_id:sh,amount:'6',currency:'XTS',party_id:SALMA,advance_amount:'6'}).then(r=>r.result_id);
   ok((await counter()).advances.map(x=>x.tender_id).join()===T2,'the money of the other shop is not here');ok((await counter('rina',O.scope,O.id)).advances.map(x=>[x.tender_id,x.left].join()).join()===X.T3+',6','it is there');await no('another shop',()=>counter('nob',X.S.scope,O.id));await no('another tenant',()=>counter('other'));
 });
 
@@ -118,6 +118,8 @@ await test('CR-08',async(o,ok)=>{
 await test('CR-10',async(o,ok)=>{
   const of=async(t,who='kash')=>(await counter(who)).advances.find(x=>x.tender_id===t),t=await leave(12,SALMA),a=await of(t),was=Number(a.owes),s=await bill(4,SALMA);await pay(2,{order_id:s});
   o.owes=(await of(t)).owes;ok(Number(o.owes)===was+40&&(await counter()).advances.filter(x=>x.customer_id!==SALMA).every(x=>x.owes==='0'),'40 of this sale more than before, and nothing of it beside another customer');
+  await sell('rina',A,X.order(X.O.shift,[[cake,pcs,'3']],{customer_id:SALMA}));ok((await of(t)).owes===o.owes,'what is owed to the other shop is not told here (H-21.2a)');
+  ok((await counter('rina',X.O.scope,X.O.id)).advances.find(x=>x.tender_id===X.T3).owes==='31.5','and the other shop reads its own alone');
   const id=await ask('kash',back(a)),subject=who=>as(who,tx=>tx`SELECT api.ui_review_subject(${S(who)},${A.T}::uuid,${A.R}::uuid,${id}::uuid) r`).then(r=>r[0].r.names.find(x=>x.id===a.id));
   ok((await subject('rev1')).owes===o.owes,'who approves reads the same');ok(!('owes' in await subject('kash')),'who only asked reads no amount here');await approve(id);
   await tender('kash',A,{cash_shift_id:SH,order_id:s,amount:'40',currency:'XTS'});ok(Number((await of(t)).owes)===was,'paid: nothing of it is left');await refund('kash',A,{...back(a)});ok(!(await of(t)),'and what was approved still goes back');

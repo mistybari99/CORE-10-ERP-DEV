@@ -190,6 +190,10 @@ await test('CA-13',async(o,ok)=>{
   o.hands=(await admin`SELECT com.sale_hands(${A.T}::uuid,${whole}::uuid) h`)[0].h;ok(new Set(o.hands).size===2&&o.hands.includes(P.kash)&&o.hands.includes(P.kash2),'who sold and took the advance, and who used it');
   await F.approveReturn('mina',A,q,['kash2','rev1','rev2']);o.whole=await n('approved by who used the advance','23514:cancel_order_same_person',()=>F.cancel('mina',A,q),'approval');const c=await F.takeBack('mina',A,q);ok(c.cancellation_id,'approved by others it comes back');
   await F.approveReturn('mina',A,p,['kash2','rev1','rev2']);o.part=await n('a part, the same','23514:accept_return_same_person',()=>F.accept('mina',A,p),'approval');const b=await F.takePart('mina',A,p);ok(b.return_id,'approved by others the part comes back');
+  // kash2 only took the money, before there was a sale; kash sold and used it
+  const t2=(await tender('kash2',A,cash(21,{cash_shift_id:SH2,party_id:RAHIM,advance_amount:'21',evidence_id:await paper()}))).result_id,later=await bill(2);await useAdvance('kash',A,await use(later,t2,21));const z={order_id:later,reason:'Synthetic: brought back'};
+  await F.approveReturn('mina',A,z,['kash2','rev1','rev2']);o.taker=await n('approved by who took the advance','23514:cancel_order_same_person',()=>F.cancel('mina',A,z),'approval');const d=await F.takeBack('mina',A,z);
+  await refund('kash',A,{refund_id:d.cancellation_id,original_tender_id:t2,amount:'21',currency:'XTS',cash_shift_id:SH});
   for(const [refund_id,amount] of [[c.cancellation_id,'21'],[b.return_id,'10.5']])await refund('kash',A,{refund_id,original_tender_id:t,amount,currency:'XTS',cash_shift_id:SH});
 });
 await test('CA-11',async(o,ok)=>{
