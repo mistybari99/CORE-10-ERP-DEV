@@ -22,6 +22,7 @@ const primary = {
   request_advance_use_approval: 'api.request_effect_review',
   request_stock_reversal: 'api.request_action',
   request_account_role_change: 'api.request_action',
+  request_business_option: 'api.request_action',
   request_bank_account: 'api.request_action',
   request_direct_purchase_approval: 'api.request_effect_review',
   request_operating_expense_approval: 'api.request_effect_review',
