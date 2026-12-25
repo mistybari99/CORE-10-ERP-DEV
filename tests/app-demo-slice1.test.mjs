@@ -1,6 +1,6 @@
 // Slice 1 on the demo bakery, end to end through the public route (Center H-21.32 (3), H-21.33 (7)); run after every release:
 //   opening stock -> purchase order -> goods receipt -> supplier bill -> bank account and payment -> use of what was paid ahead -> stock, ledger,
-//   trial balance, what is owed.
+//   trial balance, what is owed -> a running cost of the shop, paid out of the Owner's pocket and still owed (C10-REVIEW-2, #470).
 // Everything a person does goes through createWorkspaceConsoleRoute with a signed token, on the demo workspace as Protected DEV has it
 // (ui/tests/lib-ui-money.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo files through the protected batch), and only by the five people
 // the 'demo members' option gives it (E-133, E-135, E-138): the Owner, the approver, the store clerk, the registrar and the checker. Nobody is
@@ -27,7 +27,7 @@ import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-
 import {DEMO_KEY,VALUATION,demoWorkspace,registerMethod,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
-const STEPS=Object.fromEntries(['method','opening','order','receipt','bill','payment','advance','stock','ledger','trial_balance','owed'].map(k=>[k,'DONE']));
+const STEPS=Object.fromEntries(['method','opening','order','receipt','bill','payment','advance','stock','ledger','trial_balance','owed','running_cost'].map(k=>[k,'DONE']));
 if (process.argv.length===2) {
   test('Slice 1 on the demo bakery: opening, order, receipt, bill, payment, stock, ledger and what is owed agree',()=>{
     assert.deepEqual(withPostgres('tests/app-demo-slice1.test.mjs',[]),{opening_without_method:'HELD',...STEPS});
@@ -226,6 +226,25 @@ async function exercise(host) {
     result.owed='DONE';
     await look('08-stock-site-1','b/{business}/s/{site}/stock/S06',['১৫০ কেজি','২৮০ পিস']);await look('09-stock','b/{business}/stock/B22',['১৫০ কেজি','২৮০ পিস','৩০ কেজি']);
     await look('10-journals','b/{business}/money/B42',['৬,০০০','৩,৩০০']);await look('11-trial-balance','b/{business}/reports/B46',['১৮,৯২০','১২,২৬০','৬,৬৬০','৩,৫০০']);
+
+    // ======================================================================== 7. two running costs of site 1: the rent out of the Owner's own pocket, the electricity still owed
+    const costs=()=>read('owner','operating_expenses',{},one.scope),free=(await costs()).choices.accounts;
+    const before=(await read('owner','trial_balance',here)).rows,dues=await owed(),sum=(rows,code)=>rows.filter(x=>x.account_label===code).reduce((n,x)=>n+number(x.debit)-number(x.credit),0);
+    const spend=async(code,over)=>{const facts={site_id:one.id,expense_account_id:free.find(a=>a.account_code===code).expense_account_id,currency:'BDT',actual_at:now(-60),...over};
+      const {intent_id}=await done('owner','open_expense_voucher',{...facts,expires_at:until()},one.scope);
+      const cost={...facts,voucher_id:(await done('owner','register_expense_voucher',{intent_id,...facts,captured_at:now(-10)},one.scope)).artifact_id},ck=key('cost');
+      await quiet(async()=>{assert.equal((await send('demo_clerk','b04_record_operating_expense',cost,one.scope)).status,403);await refused(send('owner','b04_record_operating_expense',cost,one.scope),409,'APPROVAL_INVALID');});
+      await review((await done('owner','request_operating_expense_approval',{...cost,valid_until:until()})).approval_request_id);
+      await done('owner','b04_record_operating_expense',cost,one.scope,ck);
+      assert.equal((await send('owner','b04_record_operating_expense',cost,one.scope,ck)).body.status,'REPLAYED');};
+    await spend('5500',{amount:'120.5',paid_from:'OWNER',description:'কাল্পনিক দোকান ভাড়া'});
+    await spend('5600',{amount:'80',paid_from:'PAYABLE',party_id:supplier,due_date:now(7*86400000).slice(0,10),description:'কাল্পনিক বিদ্যুৎ বিল'});
+    const after=(await read('owner','trial_balance',here)).rows;
+    assert.deepEqual(['5500','5600','2300','2200','1200','1300'].map(c=>sum(after,c)-sum(before,c)),[120.5,80,-120.5,-80,0,0]);
+    assert.equal((await owed()).reduce((n,r)=>n+r[3],0)-dues.reduce((n,r)=>n+r[3],0),80);
+    assert.deepEqual((await costs()).rows.map(r=>[r.paid_from,r.account_code,number(r.amount)]),[['PAYABLE','5600',80],['OWNER','5500',120.5]]);
+    result.running_cost='DONE';
+    await look('12-running-cost','b/{business}/s/{site}/money/S13/f/operating_expenses',['কাল্পনিক দোকান ভাড়া','১২০.৫','কাল্পনিক বিদ্যুৎ বিল','৮০']);
     assert.deepEqual(await people(),five);
     await pictures.end();
     process.stdout.write(JSON.stringify(result));
