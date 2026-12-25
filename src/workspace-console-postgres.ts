@@ -317,7 +317,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
   b04_publish_chart_of_accounts:native('publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,account_definition_ref:i.account_definition_ref,
     effective_from:i.effective_from,review_id:i.review_id})),
-  // E4 (123, 124, 131 to 133): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
+  // E4 (123, 124, 134 to 136): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
   set_account_role:native('set_account_role',i=>({...roleOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
   request_account_role_change:askRequest('SetAccountRole','set_account_role',roleOf),
   request_purchase_approval:askApproval('AuthorizePurchase',orderOf),
