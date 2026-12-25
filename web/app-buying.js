@@ -546,7 +546,8 @@ export function subjectView({el,t,has,info,body,uuid,displayName,publicName,unit
       if (skip.includes(key) || SUBJECT_QUIET.includes(key) && !(key==='currency' && !body.currency && !object.lines)
         || object===doc && key==='amount' && value===body.amount || key==='direction' && value==='OUTFLOW') continue;
       if (Array.isArray(value) && !value.length) continue;
-      const word=wordOf(key), text=say(key,value);
+      // A quantity says its unit. Without the name of the unit it is not said at all.
+      const unit=['qty','qty_received'].includes(key) && object.uom_id, word=wordOf(key), said=say(key,value), text=unit ? said && nameFor(unit) && said+' '+nameFor(unit) : said;
       if (word && text) rows.push(el('dt',{text:word}),el('dd',{text}));
       else { missed++; refs.push(key+': '+(typeof value==='string' ? value : JSON.stringify(value))); }
     }
@@ -1477,25 +1478,29 @@ export function deskPage(ctx) {
   // ------------------------------------------------------------------ B17, S07: goods bought at the market, from the seller's slip and without an order (K-138)
   const market={
     async load() {
-      const site=r.site ?? draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+      let site=r.site ?? state.draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
       Object.assign(state,{ready:true,site,buyer:true,book:null});
+      const atSite=async()=>{ const scope=site && await scopeOf('SITE',site); return scope ? ask('direct_purchases',{},scope) : null; };
       // Who buys reads every slip with its sum. Who only takes in the paper at one site reads the slips of that site, without a sum.
       try { state.book=await ask('direct_purchases'); }
       catch (error) {
         if (error?.failure?.failed!==403) throw error;
         state.buyer=false;
-        const scope=site && await scopeOf('SITE',site);
-        if (scope) state.book=await ask('direct_purchases',{},scope);
+        state.book=await atSite();
       }
       if (!state.book) return;
       if (!['slips','places','requests'].every(x=>Array.isArray(state.book[x])) || !state.book.slips.every(x=>uuid.test(x?.slip_id))) throw Error();
+      const stores=new Set(state.book.places.map(x=>x.site_id));
+      if (!site && stores.size===1) [state.site]=[site]=stores;
+      if (!state.buyer && !Array.isArray(state.book.suppliers)) throw Error();
       const list=async op=>{ try { return (await ask(op)).rows; } catch (error) { if (error?.failure?.failed===403) return null; throw error; } };
-      const parties=await list('parties');
-      state.suppliers=parties && ctx.activeSuppliers(parties);
+      // A slip is written at a site, and that site's list says who may be named on it. Who may open the company's list has it already.
+      const parties=state.buyer ? await list('parties') : null, named=parties ? null : state.buyer ? (await atSite())?.suppliers : state.book.suppliers;
+      state.suppliers=parties ? ctx.activeSuppliers(parties) : named?.map(x=>({id:x.supplier_id,label:x.supplier_label})) ?? null;
       if (state.buyer) takeGoods(await list('items') ?? []);
     },
     view() {
-      const siteField=pickFrom=>r.site ? null : field('site',t('ap.site'),select('site',pickFrom,draft.site ?? state.site,id=>{ draft.site=id; if (state.buyer) draw(); else void work(()=>market.load()); }));
+      const siteField=pickFrom=>r.site ? null : field('site',t('ap.site'),select('site',pickFrom,draft.site ?? state.site,id=>{ draft.site=id; delete draft.supplier; void work(()=>market.load()); }));
       if (state.done) return done('ap.desk.purchaseSaved',state.done,ctx.open({...r,op:'purchase_orders',hub:'BUYING',screen:'B17'},t('ap.screen.B17')),
         button('ap.read.direct_purchases',()=>{ cache.delete(key); draw(); }));
       const again=button('ap.again',()=>void work(()=>market.load()));
@@ -1539,7 +1544,8 @@ export function deskPage(ctx) {
           return t('ap.desk.total')+' '+money(sum,slip.currency)+(rest==='0' ? '' : ' · '+t(rest ? 'ap.desk.slipRest' : 'ap.desk.slipOver',{amount:money(rest ?? over,slip.currency)}));
         };
         const sum=el('strong',{className:'ap-desk-total','aria-live':'polite',text:sumText()});
-        return wrap(head,field('bought',t('ap.desk.boughtAt')+' · '+t('ap.dhaka'),moment('bought',0)),
+        // Said before others are asked: what they agree to can only be recorded by somebody who may also receive goods there.
+        return wrap(head,stores.some(x=>x.can_receive===false) ? el('p',{className:'ap-note',text:t('ap.desk.marketWho')}) : null,field('bought',t('ap.desk.boughtAt')+' · '+t('ap.dhaka'),moment('bought',0)),
           lineFields(lines,slip.currency,()=>{ sum.textContent=sumText(); },(x,id)=>stores.length===1 ? null
             : field(id+'place',t('ap.desk.store'),select(id+'place',stores.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; }))),
           sum,until(),
@@ -1567,7 +1573,7 @@ export function deskPage(ctx) {
         const sites=[...new Map(places.map(x=>[x.site_id,publicName(x.site_label) || t('ap.site')]))];
         const site=r.site ?? (sites.length===1 ? sites[0][0] : draft.site ?? state.site);
         if (!sites.length) return wrap(el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
-        if (!state.suppliers) return wrap(el('p',{className:'ap-note',text:t('ap.desk.noSellers')}),back);
+        if (!state.suppliers) return wrap(sites.length>1 && state.buyer ? siteField(sites) : null,site ? el('p',{className:'ap-note',text:t('ap.desk.noSellers')}) : null,back);
         if (!state.suppliers.length) return wrap(t('ap.desk.noSupplier'),ctx.open({...r,hub:'PARTIES',screen:'B11',op:undefined},t('ap.screen.B11')),back);
         const currency=ctx.entities.find(x=>x.id===ctx.entity)?.currency;
         return wrap(el('h3',{className:'ap-h',text:t('ap.desk.newSlip')}),sites.length>1 && state.buyer ? siteField(sites) : null,
