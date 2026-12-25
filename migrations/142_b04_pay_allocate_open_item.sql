@@ -1,12 +1,12 @@
--- 133 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W3 #179, lane L2, C10-PURCHASE): C-202 AllocateOpenItem r1:
+-- 142 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W3 #179, lane L2, C10-PURCHASE): C-202 AllocateOpenItem r1:
 -- a supplier's advance is used for a later bill. H-21.33 (4).
 -- Sources: K-145 (1), (3), (5) ("applying an advance to a later bill is a C-202 allocation that needs a second person"), K-154 (1); BP_Command_Fields C-202;
--- 087 (open items and the stub), 128 (engine and its checks), 132 (where an advance comes from); 056; 123/125 as the pattern of a public command.
+-- 087 (open items and the stub), 137 (engine and its checks), 141 (where an advance comes from); 056; 131/133 as the pattern of a public command.
 --
 -- What it is: a payment took more than its bills, or a paid bill was taken back, so the supplier owes that money: an advance. This command uses a part of it
 -- for a bill: Dr SUPPLIER_PAYABLE / Cr SUPPLIER_ADVANCE at the bill's business and shop, on the accounts of the two lines it clears. No money moves.
 --
--- What 133 opens, and only that:
+-- What 142 opens, and only that:
 --   * api.allocate_open_item (087 signature, owner, ACL and search_path unchanged), contract c202.allocate-open-item.synthetic.r1; K-1 HELD -> SUPPORTED through
 --     iam._promote_grantable_action; K-5 MANDATORY.
 --   * private: api._advance_use_plan (what is approved; writes nothing), api._post_advance_use (the writer), api._advance_items (the advances of a tender).
@@ -26,24 +26,24 @@
 --   * Never more than the advance still holds, nor than the bill still owes. DATED at the moment it is recorded.
 -- Lock order: request key, then the bill and the advances in id order (087's key).
 -- Still HELD: taking such a use back (it goes with ReverseTenderAllocation, C-263), refund of an advance (C-027, B06), receivables (B05).
--- K-3: replaces api.allocate_open_item (087) and pay.check_w3_allocation_tender (128), both checked by hash first.
+-- K-3: replaces api.allocate_open_item (087) and pay.check_w3_allocation_tender (137), both checked by hash first.
 -- Renumbering: the file name and the '142' in the last section. Tests: tests/b04-pay-bank-command-postgres.mjs (receipt key b04_pbc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._plan_payment_allocations(uuid,uuid,uuid,text,timestamptz,jsonb)') IS NULL OR to_regprocedure('api._entity_scope(uuid,uuid)') IS NULL
        OR to_regprocedure('api._approved_request(uuid,uuid,text,uuid,text,text,text)') IS NULL THEN
-        RAISE EXCEPTION '133 requires 123, 128 and 131' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '142 requires 131, 137 and 140' USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='AllocateOpenItem' AND g.state='HELD' AND g.handler='allocate_open_item' AND g.handler_migration='069')
        OR EXISTS (SELECT FROM sas.action_work_class c WHERE c.action_key='AllocateOpenItem') THEN
-        RAISE EXCEPTION '133 expects AllocateOpenItem HELD at 069 without a K-5 row' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '142 expects AllocateOpenItem HELD at 069 without a K-5 row' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.allocate_open_item(text,uuid,jsonb,text)'::regprocedure)
        <> '541d98f40284b91910e83556d4c17017ff09ce1542a42d3b9eb47aae2b26a173'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='pay.check_w3_allocation_tender()'::regprocedure)
        <> '6758646865f7baee0e23b66f7466b590802728ea77668ca8eb44918c605762ae' THEN
-        RAISE EXCEPTION '133 base differs from the 087 stub or the 128 trigger body' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '142 base differs from the 087 stub or the 137 trigger body' USING ERRCODE='55000'; END IF;
 END $check$;
 
--- ---------------------------------------------------------------- 1. the check behind the writers: the 128 body + the two sides of an advance's use
+-- ---------------------------------------------------------------- 1. the check behind the writers: the 137 body + the two sides of an advance's use
 -- A forward allocation is either the money of its tender (same occurrence), or paid out of an advance of that tender: then the statement that writes it also
 -- takes the same amount from advances of the same tender. The tender's own cap counts what its bills got, not the advance it left.
 CREATE OR REPLACE FUNCTION pay.check_w3_allocation_tender() RETURNS trigger
@@ -101,7 +101,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      ORDER BY j.posted_at, i.id
 $$;
 
--- ---------------------------------------------------------------- 3. the plan: what another person approves and what is written. p_q: the C-202 request in canonical form (128)
+-- ---------------------------------------------------------------- 3. the plan: what another person approves and what is written. p_q: the C-202 request in canonical form (137)
 CREATE FUNCTION api._advance_use_plan(p_tenant uuid, p_q jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); amt numeric := (p_q->>'amount')::numeric; tid uuid := (p_q->>'tender_id')::uuid; bill jsonb; t record; id uuid; pos jsonb;
@@ -140,7 +140,7 @@ BEGIN
             RAISE EXCEPTION 'HELD: ADVANCE_OTHER_SHOP_HELD: the rest of this advance belongs to another shop than the bill; re-entry the transfer rule between shops (H-21.2 (a))'
                 USING ERRCODE='55000'; END IF;
         RAISE EXCEPTION 'allocate_open_item_above_advance' USING ERRCODE='23514'; END IF;
-    -- the same amount may be used again, and a digest is enforced once for ever (035): the digest also says which equal use this is (123)
+    -- the same amount may be used again, and a digest is enforced once for ever (035): the digest also says which equal use this is (131)
     root := mdm._tenant_root(p_tenant);
     LOOP
         rep := rep + 1;

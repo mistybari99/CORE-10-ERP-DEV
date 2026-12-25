@@ -165,6 +165,11 @@ async function exercise(socketDir,database) {
     assert.deepEqual([(await bills()).orders,(await bills()).rows],[[],[]]);
     const po1=await delivered(10,60),po2=await delivered(5,80,{ordered:8,damaged:1});
     assert.deepEqual((await bills()).orders.map(o=>[o.po_id,o.order_code,o.supplier_label,o.currency]),[[po1,'PO-000001','Synthetic mill','XTS'],[po2,'PO-000002','Synthetic mill','XTS']]);
+    // the list of orders ends somewhere, and says so: the read of this database with room for one order instead of 200
+    const [{whole}]=await admin`SELECT pg_get_functiondef('api.ui_supplier_invoices(text,uuid,uuid,uuid,uuid,uuid)'::regprocedure) whole`;
+    const short=whole.replace('LIMIT 201)','LIMIT 2)').replace('d.n<=200','d.n<=1').replace('count(*)>200','count(*)>1');assert.equal(whole.length-short.length,6);
+    assert.equal((await bills()).more_orders,false);
+    await admin.unsafe(short);try{const cut=await bills();assert.deepEqual([cut.orders.map(o=>o.po_id),cut.more_orders],[[po1],true]);}finally{await admin.unsafe(whole);}
     const open1=await bills('clerk',{po_id:po1});
     assert.deepEqual([open1.supplier_id,open1.approved_limit,open1.rows.map(r=>[r.item_label,r.unit,r.unit_price,r.ordered,r.billed]),
         open1.receipt_lines.map(r=>[r.po_line_id===open1.rows[0].po_line_id,r.business_label,r.site_label,r.received,r.unit,r.left,r.base_unit,/^\d{4}-\d\d-\d\d$/.test(r.received_on)])],
@@ -219,6 +224,14 @@ async function exercise(socketDir,database) {
 
     // ---- the number resembles a posted bill: another person says it is another bill, and names the one it resembles
     const alike=await done('clerk','b04_match_supplier_invoice',await billOf(po2,'INV 1-00'),leaf);
+    // the same supplier's bill at another legal entity, written directly: its number is shown, its amount is not
+    const theirs=randomUUID();
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO pur.invoice_match SELECT (jsonb_populate_record(m, ${tx.json({id:theirs,entity_id:entity2,invoice_number:'INV.100',occurrence_id:randomUUID()})}::jsonb)).* FROM pur.invoice_match m WHERE m.id=${posted.result_id}`;
+      await tx`INSERT INTO pur.invoice_match_line SELECT (jsonb_populate_record(l, jsonb_build_object('id',gen_random_uuid(),'parent_id',${theirs}::uuid))).* FROM pur.invoice_match_line l WHERE l.parent_id=${posted.result_id}`;});
+    assert.deepEqual((await bills('checker')).rows[0].similar.map(s=>[s.match_id,s.invoice_number,s.other_entity,s.total,'total' in s]).sort((a,b)=>a[2]-b[2]),
+      [[posted.result_id,'INV-100',false,'600',true],[theirs,'INV.100',true,undefined,false]]);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM pur.invoice_match_line WHERE parent_id=${theirs}`;await tx`DELETE FROM pur.invoice_match WHERE id=${theirs}`;});
     const [look]=(await bills('checker')).rows;
     assert.deepEqual([look.match_id,look.hold_reason,look.can_release,look.total,look.similar.map(s=>[s.match_id,s.invoice_number,s.other_entity,s.total])],
       [alike.result_id,'supplier_invoice_number_similar',true,'400',[[posted.result_id,'INV-100',false,'600']]]);
@@ -236,9 +249,9 @@ async function exercise(socketDir,database) {
       for(const who of ['clerk','nobody'])assert.equal((await send(who,'request_bank_account',{...fields,reason:'Synthetic',valid_until:until()},A.R)).status,403,who);
       await closed(['clerk','nobody','outsider'],'bank_accounts',{entity_id:entity},leaf);await closed(['payer'],'bank_accounts',{entity_id:entity2},leaf);
     });
-    const {request_id}=await done('payer','request_bank_account',{...fields,reason:'Synthetic: the bank we pay from',valid_until:until()},A.R);
+    const bankUntil=until(),{request_id}=await done('payer','request_bank_account',{...fields,reason:'Synthetic: the bank we pay from',valid_until:bankUntil},A.R);
     await reviewBy('rev1',request_id);
-    assert.deepEqual((await banks()).requests.map(r=>[r.request_id,r.mine,r.review_id]),[[request_id,true,null]],'one of two is not an approval');
+    assert.deepEqual((await banks()).requests.map(r=>[r.request_id,r.mine,r.review_id,new Date(r.valid_until).toISOString()]),[[request_id,true,null,bankUntil]],'one of two is not an approval');
     await reviewBy('rev2',request_id);
     const [agreed]=(await banks()).requests;
     assert.deepEqual([agreed.state,agreed.account_code,(await banks('maker',A.R)).requests[0].mine],['APPROVED','1000',false]);
