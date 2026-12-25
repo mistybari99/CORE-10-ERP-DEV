@@ -153,7 +153,7 @@ await test('PIP-01',async(o,ok)=>{
   ok(o.once.startsWith('CREATE UNIQUE INDEX')&&o.once.includes('(tenant_id, supplier_id, api._invoice_number_key(invoice_number))')&&o.once.endsWith("WHERE (state = 'MATCHED'::text)"),'one MATCHED invoice per supplier and strict number key (K-151)');
   o.similar=(await admin`SELECT pg_get_indexdef('pur.invoice_match_number_similar'::regclass) d`)[0].d;ok(o.similar.startsWith('CREATE INDEX')&&o.similar.includes('api._invoice_number_loose_key(invoice_number)'),'the loose key is indexed, not unique');
   o.order=(await admin`SELECT tgname n FROM pg_trigger WHERE tgrelid='fin.open_item'::regclass AND NOT tgisinternal AND tgtype & 7 = 7 ORDER BY tgname`).map(r=>r.n);
-  ok(eq(o.order,['a_guard_b04_producer','check_b04_open_item']),'on fin.open_item the producer guard fires before 087\'s own check');
+  ok(eq(o.order,['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use']),'on fin.open_item the producer guard fires before 087\'s own check');
   o.tables=await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity forced,
       (SELECT pg_get_triggerdef(g.oid) FROM pg_trigger g WHERE g.tgrelid=c.oid AND g.tgname IN ('guard_b04_producer','a_guard_b04_producer') AND g.tgenabled='O') guard,
       has_table_privilege('c10_definer',c.oid,'INSERT') ins, has_table_privilege('c10_definer',c.oid,'UPDATE') upd, has_table_privilege('c10_definer',c.oid,'DELETE') del,
@@ -259,7 +259,7 @@ await profile('setter',A,PAINT,I.paint,U.ltr);await profile('other',B,BB,IB,UB.k
 ctx.MREF=uuid();ctx.MREFB=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   for(const [id,X] of [[ctx.MREF,A],[ctx.MREFB,B]])await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-    VALUES (${id},${X.T},'method_version_ref','moving-average/1',${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
+    VALUES (${id},${X.T},'method_version_ref','moving-average/1',${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
 await sleep(600);AT0=new Date();   // the item profiles are in force 500 ms after they were set
 const lines=jid=>admin`SELECT line_no::int line_no,account_id,trim_scale(debit_base)::text dr,trim_scale(credit_base)::text cr,business_id,site_id,currency FROM fin.journal_line WHERE journal_id=${jid} ORDER BY line_no`;
 const bal=async(acct,where={})=>(await admin`SELECT trim_scale(coalesce(sum(debit_base-credit_base),0))::text b FROM fin.journal_line WHERE account_id=${acct}

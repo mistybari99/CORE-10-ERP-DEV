@@ -1,4 +1,4 @@
--- 119 PROVISIONAL NUMBER (card W3 #179, lane L2, C10-PURCHASE), stacked on 118 (the invoice posting writer). The final number is set on
+-- 144 PROVISIONAL NUMBER (card W3 #179, lane L2, C10-PURCHASE), stacked on 143 (the invoice posting writer). The final number is set on
 -- issue #113 by the Integrator.
 -- The private supplier payment engine: a bank payment to a supplier, what it pays, and the reversal of one such allocation. It opens no
 -- public command.
@@ -6,12 +6,12 @@
 -- 6852-6878: "Actual independent evidence and unique bank reference; no API initiated transfer; ... one tender per bank transaction,
 -- split allocation separate"), C-202 AllocateOpenItem (rows 5336-5360: "Verified tender, positive not above available/open amount"),
 -- C-263 ReverseTenderAllocation (rows 6909-6935: "Same original allocation and remaining reversible amount; no bank movement"), T-102 /
--- T-103 as built in 087, H-20.3 (never relaxed), H-21.2(a), H-21.5; 116 and 118 as the pattern for a private writer.
+-- T-103 as built in 087, H-20.3 (never relaxed), H-21.2(a), H-21.5; 116 and 143 as the pattern for a private writer.
 --
 -- What this migration opens, and only that:
 --   * pay.tender (092, slice S8) and fin.open_item_allocation (087, slice S3) lose their physical CHECK (false) holds. Their only
 --     producers are the two private writers below, run as c10_definer with a transaction-local flag; a direct INSERT without it is
---     refused 55000 by a producer guard trigger. fin.open_item, opened by 118 for the invoice writer, takes this engine as its second
+--     refused 55000 by a producer guard trigger. fin.open_item, opened by 143 for the invoice writer, takes this engine as its second
 --     producer (the supplier advance).
 --   * Columns, on empty tables (K-145 (2), (3)): pay.tender gets bank_account_id, party_id, direction, actual_at, external_ref and
 --     evidence_id, all or none; one tender per bank account and bank reference; bank_ledger_account_id, the ledger account the payment

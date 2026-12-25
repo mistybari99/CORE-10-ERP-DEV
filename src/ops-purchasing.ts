@@ -1,7 +1,7 @@
 import {R,C,H} from './ops-spec.ts';
 
 // The lines of an order and of a goods receipt, checked before any database call. Amounts stay decimal strings; the digits are the writer's own
-// (134, 136). What a line may name but the writers hold (services, lots, serials, inspection) is not offered here.
+// (135, 137). What a line may name but the writers hold (services, lots, serials, inspection) is not offered here.
 const objects=(value:unknown,keys:string)=>Array.isArray(value)&&value.length>=1&&value.length<=1000&&
   value.every(l=>!!l&&typeof l==='object'&&!Array.isArray(l)&&Object.keys(l).sort().join()===keys);
 const amount=(v:unknown,shape:RegExp)=>typeof v==='string'&&shape.test(v)&&/[1-9]/.test(v);
@@ -18,7 +18,7 @@ export function validReceiptLines(value:unknown,uuid:(v:unknown)=>boolean):boole
     typeof l.condition==='string'&&['ACCEPTED','DAMAGED','REJECTED','HOLD'].includes(l.condition));
 }
 
-// A supplier's bill (142): per order line the quantity, price and tax as billed, and which received goods it is for.
+// A supplier's bill (145): per order line the quantity, price and tax as billed, and which received goods it is for.
 export function validInvoiceLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   return objects(value,'po_line_id,qty,receipt_allocations,tax_amount,unit_price')&&(value as Record<string,unknown>[]).every(l=>
     uuid(l.po_line_id)&&amount(l.qty,QTY)&&typeof l.unit_price==='string'&&PRICE.test(l.unit_price)&&typeof l.tax_amount==='string'&&PRICE.test(l.tax_amount)&&
@@ -32,20 +32,20 @@ const receipt={po_id:'uuid',note_id:'uuid',actual_at:'instant',receipt_lines:'re
 export const PURCHASING_OPS = {
   // UI-B04-S7 (073): every command HELD by its writer; the key is the writer's own hold key
   b04_approve_supplier_qualification:H('ApproveSupplierQualification','EVIDENCE_PRODUCER_HELD'),
-  // E4 (134): an order. The approval is for the highest amount and the digest the server computes; the same request is then sent to the writer.
+  // E4 (135): an order. The approval is for the highest amount and the digest the server computes; the same request is then sent to the writer.
   purchase_orders:R({po_id:'uuid?',after_po_id:'uuid?'}),
   request_purchase_approval:{...C('AuthorizePurchase',{...order,valid_until:'instant'}),requiresReads:['purchase_orders']},
   b04_authorize_purchase:{...C('AuthorizePurchase',order),requiresReads:['purchase_orders']},
   b04_certify_grower_delivery:H('CertifyGrowerDelivery','FORWARD_LINK_HELD'),
   b04_close_purchase_order:H('ClosePurchaseOrder','POSTING_NOT_ADMITTED'),
-  // R3 (142, 143): a supplier's bill for goods received. It posts when it agrees with order and receipt; otherwise it is stored HELD, and
+  // R3 (145, 146): a supplier's bill for goods received. It posts when it agrees with order and receipt; otherwise it is stored HELD, and
   // supplier_invoices shows it to another person, who releases it (naming the bills it resembles) or withdraws it.
   supplier_invoices:R({entity_id:'uuid?',po_id:'uuid?',after_match_id:'uuid?'}),
   b04_match_supplier_invoice:{...C('MatchSupplierInvoice',{po_id:'uuid',supplier_id:'uuid',invoice_number:'text',invoice_date:'date',currency:'key',receipt_ids:'uuid[]',
     invoice_lines:'invoice_lines'}),requiresReads:['supplier_invoices']},
   b04_resolve_invoice_match:{...C('ResolveInvoiceMatch',{match_id:'uuid',decision:['RELEASE','WITHDRAW'],reason:'text',other_bill_ids:'uuid[]?'}),requiresReads:['supplier_invoices']},
   b04_publish_rfq:H('PublishRFQ','PURCHASE_REQUEST_SOURCE_HELD'),
-  // E4 (135, 136): goods arrive at a site. The delivery note is opened, then registered with the same two facts; the receipt names the note.
+  // E4 (136, 137): goods arrive at a site. The delivery note is opened, then registered with the same two facts; the receipt names the note.
   // Goods above the order need the approval of exactly this receipt at the tenant root (request_receipt_approval).
   open_delivery_note:{...C('OpenEvidenceIntent',{po_id:'uuid',note_no:'key',expires_at:'instant'}),requiresReads:['purchase_orders']},
   register_delivery_note:{...C('RegisterGoodsReceiptEvidence',{intent_id:'uuid',po_id:'uuid',note_no:'key',captured_at:'instant'}),requiresReads:['purchase_orders']},

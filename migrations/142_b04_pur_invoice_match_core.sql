@@ -1,4 +1,4 @@
--- 117 PROVISIONAL NUMBER (card W2 #178, lane L2), on top of 116 (the E2 stock engine, #407). The final number is set on issue #113 by
+-- 142 PROVISIONAL NUMBER (card W2 #178, lane L2), on top of 116 (the E2 stock engine, #407). The final number is set on issue #113 by
 -- the Integrator in the order the pull requests pass review (note 8025797391); the file is renamed then. No reservation.
 -- The non-posting core of C-026 MatchSupplierInvoice: the Master wire contract and the three-way matching arithmetic, as PRIVATE
 -- functions. It opens nothing.
@@ -83,7 +83,7 @@ END $$;
 -- ---------------------------------------------------------------- 1. the C-026 wire contract, normalized
 -- NFKC first (full-width letters, no-break spaces and the non-breaking hyphen take their plain form), zero-width spaces out, every run of
 -- spaces to one, trimmed, then ASCII lower case ("C": the same on every server; a letter outside ASCII keeps its case). Both keys are
--- IMMUTABLE: they carry indexes in 118.
+-- IMMUTABLE: they carry indexes in 142.
 CREATE FUNCTION api._invoice_number_key(p_number text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT lower(btrim(regexp_replace(regexp_replace(normalize(p_number, NFKC), '[\u200B\uFEFF]', '', 'g'),

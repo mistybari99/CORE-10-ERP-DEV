@@ -67,6 +67,7 @@
    "EN": "Find a task",
    "ENG_BNG": "কাজ খুঁজুন"
   },
+  "ap.work.can": {"type": "label", "terms": [], "EN": "You can do these", "BN": "আপনি করতে পারেন", "ENG_BNG": "আপনি করতে পারেন"},
   "ap.work.open": {
    "type": "label",
    "terms": [],
@@ -77,9 +78,9 @@
   "ap.work.denied": {
    "type": "label",
    "terms": [],
-   "BN": "এখানে অনুমতি পাওয়া যায়নি",
-   "EN": "Access unavailable here",
-   "ENG_BNG": "এখানে access নেই"
+   "BN": "এখনো আপনাকে দেওয়া হয়নি",
+   "EN": "Not given to you yet",
+   "ENG_BNG": "এখনো আপনাকে দেওয়া হয়নি"
   },
   "ap.work.needs": {
    "type": "label",
@@ -417,6 +418,7 @@
    "BN": "তৈরি, এখনো চালু নয়",
    "ENG_BNG": "Built, not live yet"
   },
+  "ap.mstate.NOT_GIVEN": {"type": "label", "terms": [], "EN": "Not given to you yet", "BN": "এখনো আপনাকে দেওয়া হয়নি", "ENG_BNG": "এখনো আপনাকে দেওয়া হয়নি"},
   "ap.mstate.PLANNED": {
    "type": "label",
    "terms": [],
@@ -1035,6 +1037,7 @@
    "BN": "এই তথ্য এখনো আপনার জন্য খোলা হয়নি। আপনার অনুমতি ঠিক করা হলে খুলবে।",
    "ENG_BNG": "এই তথ্য এখনো আপনার জন্য খোলা হয়নি। আপনার Authority ঠিক করা হলে খুলবে।"
   },
+  "ap.why.none": {"type": "error", "terms": [], "EN": "No answer came in time. Check the connection and try again.", "BN": "সময়ের মধ্যে উত্তর আসেনি। সংযোগ দেখে আবার চেষ্টা করুন।", "ENG_BNG": "সময়ের মধ্যে উত্তর আসেনি। Connection দেখে আবার try করুন।"},
   "ap.why.other": {
    "type": "error",
    "terms": [],
@@ -10043,6 +10046,7 @@
    "BN": "ফর্ম খুলে দেখে নিতে পারেন। কিছু সংরক্ষণ হবে না।",
    "ENG_BNG": "Open a form to preview it. Nothing will be saved."
   },
+  "ap.plannedShow": {"type": "label", "terms": [], "EN": "Show planned tasks too ({n})", "BN": "পরিকল্পনায় থাকা কাজও দেখান ({n}টি)", "ENG_BNG": "Planned কাজও দেখান ({n}টি)", "params": {"n": "count"}},
   "ap.designs": {
    "type": "label",
    "terms": [],

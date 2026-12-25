@@ -1,4 +1,4 @@
--- 138 (PROVISIONAL number, set on #113; lane L4). The reads behind the four commands of C10-ENGINE's E4 (123, 124, 134 to 136): SetAccountRole,
+-- 139 (PROVISIONAL number, set on #113; lane L4). The reads behind the four commands of C10-ENGINE's E4 (123, 124, 135 to 137): SetAccountRole,
 -- AuthorizePurchase, RecordReceiptEvidence, ReverseStockMovement. Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_account_roles: which account a legal entity, or one business of it, uses for each role, now and next; its revision; the accounts
 --     to choose from. Who reads: the Owner (114, H-21.12), else SetAccountRole at the entity's own scope, where the command asks for it.
@@ -9,16 +9,16 @@
 --     reversed, and the newest request to reverse it). Same request, paging and snapshot rule as the stock report (121). No amount in either.
 --   * api.ui_b04_effect_basis (126): its body unchanged, plus AuthorizePurchase and RecordReceiptEvidence (only for goods above the order).
 -- An order or a receipt that waits for its approval, or has it and was not carried out yet, is in 'requests' with exactly the document that was
--- asked (133, 137), so it can be finished after the page was opened again. The rule of K-156 (3): for the person who asked and for who may vote.
+-- asked (134, 138), so it can be finished after the page was opened again. The rule of K-156 (3): for the person who asked and for who may vote.
 -- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (126), checked by hash.
 DO $check$ BEGIN
     IF to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._purchase_order_plan(uuid,jsonb)') IS NULL
        OR to_regprocedure('api._reversible_stock_sources()') IS NULL OR to_regclass('fin.account_role_assignment') IS NULL
        OR to_regprocedure('api._ui_open_requests(text,uuid,text)') IS NULL THEN
-        RAISE EXCEPTION '138 requires the stock reversal, account roles, purchase order, goods receipt and kept documents (123, 124, 134 to 137)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '139 requires the stock reversal, account roles, purchase order, goods receipt and kept documents (123, 124, 135 to 138)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
        <> '12d6b95816fea0fa75eb8871a05bf99d59dd8508030346601dc16e181198a0fe' THEN
-        RAISE EXCEPTION '138 base differs from the reviewed 126 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '139 base differs from the reviewed 126 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
@@ -200,7 +200,7 @@ BEGIN
             || CASE WHEN money THEN jsonb_build_object('currency', o.currency, 'approved_limit', trim_scale(o.approved_limit)::text,
                  'total', (SELECT trim_scale(sum(l.qty*l.unit_price))::text FROM pur.purchase_line l WHERE l.tenant_id=p_tenant AND l.po_id=o.id)) ELSE '{}'::jsonb END
             || jsonb_build_object(
-            -- the engine's own progress (136): what stands is received and not reversed. Shown in the unit of the order, to 12 places
+            -- the engine's own progress (137): what stands is received and not reversed. Shown in the unit of the order, to 12 places
             'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('po_line_id', z.po_line_id, 'line_no', z.line_no, 'item_id', z.item_id, 'item_label', i.name,
                         'uom_id', z.uom_id, 'unit', u.unit_code, 'base_uom_id', z.base_uom_id, 'base_unit', bu.unit_code, 'ordered', trim_scale(z.qty)::text,
                         'received', trim_scale(round(z.stands*z.den/z.num, 12))::text, 'remaining', trim_scale(greatest(0, z.qty-round(z.stands*z.den/z.num, 12)))::text)

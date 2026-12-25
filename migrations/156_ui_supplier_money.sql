@@ -1,28 +1,51 @@
--- 148 (PROVISIONAL number; the Integrator sets the final one; #183, #178, #179; lane L4, C10-CONNECT): what the bill and payment screens read.
--- Center H-21.32 (slice 1), H-21.33 (4), K-144, K-145, K-149, K-151, K-154, K-161; R-08, H-21.12 (Owner reads). The commands are 142 to 146.
+-- 156 (PROVISIONAL number; the Integrator sets the final one; #183, #178, #179; lane L4, C10-CONNECT): what the bill and payment screens read.
+-- Center H-21.32 (slice 1), H-21.33 (4), K-144, K-145, K-149, K-151, K-154, K-161; R-08, H-21.12 (Owner reads). The commands are 145 to 149.
 --   * api.ui_supplier_invoices: for one order, its lines and the received goods no bill has taken yet; without an order, the bills stored HELD that
 --     wait for a second person, the newest answers, and the orders with goods no bill has taken.
 --   * api.ui_bank_accounts: the bank accounts of a legal entity, the requests for a new one with the text that was approved, and the ledger accounts one may use.
 --   * api.ui_supplier_payment_desk: what a legal entity owes each supplier and has paid ahead; for one supplier the open bills and advances; the
---     bank documents no payment has used. The payer's grants are at the entity and the root (145), the reports of 147 are per business.
---   * api.ui_b04_effect_basis (138): its body unchanged, plus RecordManualBankTender and AllocateOpenItem.
---   * api._ui_names (137): plus the bills and the earlier payments that a payment names, for the review page.
+--     bank documents no payment has used. The payer's grants are at the entity and the root (148), the reports of 155 are per business.
+--   * api.ui_b04_effect_basis (139): its body unchanged, plus RecordManualBankTender and AllocateOpenItem.
+--   * api._ui_names (138): plus the bills and the earlier payments that a payment names, for the review page.
 -- A payment or the use of an advance that waits for its approval, or has it and was not carried out yet, is in 'requests' of the desk with
--- exactly the document that was asked (127, 137), for who asked and who may vote (K-156 (3)).
--- Reads only: no command is opened, no table written. A grant at the tenant's root reads every legal entity, as for orders (138).
--- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (138) and
--- api._ui_names (137), both checked by hash.
+-- exactly the document that was asked (127, 138), for who asked and who may vote (K-156 (3)).
+-- Reads only: no command is opened, no table written. A grant at the tenant's root reads every legal entity, as for orders (139).
+-- Without the live synthetic marker every read answers HELD, never an empty list. K-3: replaces api.ui_b04_effect_basis (139),
+-- api._ui_names (138) and api._ui_may_finish (154), each checked by hash.
 DO $check$ BEGIN
     IF to_regprocedure('api._advance_use_plan(uuid,jsonb)') IS NULL OR to_regprocedure('api._manual_bank_tender_plan(uuid,jsonb)') IS NULL
        OR to_regclass('pur.invoice_match_resolution') IS NULL OR to_regprocedure('api._ui_time_zone(uuid,uuid,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '148 requires the bill and payment commands and the receipt reads (138, 142 to 146)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '156 requires the bill and payment commands and the receipt reads (139, 145 to 149)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
        <> '56e626044fbf00fa8c95aa0905b1617a1752d26845f5882a54b4bf8e3cd15d18' THEN
-        RAISE EXCEPTION '148 base differs from the reviewed 138 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '156 base differs from the reviewed 139 body of api.ui_b04_effect_basis' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._ui_names(uuid,uuid[],boolean)'::regprocedure)
        <> '247349216e2def1d0fb0107399222d5c75c730630bf43b5f9ae14657bfb223bf' THEN
-        RAISE EXCEPTION '148 base differs from the reviewed 137 body of api._ui_names' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '156 base differs from the reviewed 138 body of api._ui_names' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._ui_may_finish(text,uuid,text,jsonb)'::regprocedure)
+       <> '9f5630b22354bfafafc77d261e92567eebb3e6a65308090b42e6af1d8ce2ea60' THEN
+        RAISE EXCEPTION '156 base differs from the reviewed 154 body of api._ui_may_finish' USING ERRCODE='55000'; END IF;
 END $check$;
+
+-- A payment and the use of an advance ask at the company of the bank account or of the bill (148, 149).
+CREATE OR REPLACE FUNCTION api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sc uuid;
+BEGIN
+    -- outside the block below: a subject that is not bound is refused, never answered with false
+    PERFORM api._require_bound_subject(p_subject);
+    IF p_action = 'RecordReceiptEvidence' THEN
+        SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->'evidence_ids'->>0)::uuid AND v.kind = 'GOODS_RECEIPT_NOTE';
+    ELSIF p_action = 'RecordManualBankTender' THEN
+        SELECT api._entity_scope(p_tenant, b.entity_id) INTO sc FROM pay.bank_account b WHERE b.tenant_id = p_tenant AND b.id = (p_document->>'bank_account_id')::uuid;
+    ELSIF p_action = 'AllocateOpenItem' THEN
+        SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
+    ELSE sc := mdm._tenant_root(p_tenant); END IF;
+    BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN true;
+END $$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
 RETURNS TABLE (amount text, currency text, effect_digest text, request jsonb)
@@ -242,7 +265,7 @@ BEGIN
     IF (place.scope_kind='ENTITY' AND place.entity_id<>p_entity) OR NOT EXISTS (SELECT FROM org.legal_entity e WHERE e.tenant_id=p_tenant AND e.id=p_entity) THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
-    WITH asked AS (   -- the newest request for each name, with the text that was approved (as for account roles, 138)
+    WITH asked AS (   -- the newest request for each name, with the text that was approved (as for account roles, 139)
         SELECT DISTINCT ON (q->>'account_alias') q, r.id, r.state, r.requested_by, r.created_at,
                (SELECT v.valid_until FROM pol.review_intent_binding v WHERE v.tenant_id=p_tenant AND v.request_id=r.id) AS valid_until,
                (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id
@@ -258,7 +281,7 @@ BEGIN
                         'account_alias', k.q->'account_alias', 'masked_reference', k.q->'masked_reference', 'currency', k.q->'currency', 'ledger_account_id', k.q->'ledger_account_id',
                         'account_code', a.account_code) ORDER BY k.created_at DESC, k.id), '[]'::jsonb)
                        FROM asked k LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id::text=lower(k.q->>'ledger_account_id') WHERE k.state<>'ADOPTED'),
-        -- one bank account, one ledger account that nothing else uses (144): no line, no role, no other bank account
+        -- one bank account, one ledger account that nothing else uses (147): no line, no role, no other bank account
         'accounts', (SELECT coalesce(jsonb_agg(jsonb_build_object('account_id', a.id, 'account_code', a.account_code) ORDER BY a.account_code), '[]'::jsonb)
                        FROM fin.account a WHERE a.tenant_id=p_tenant AND a.entity_id=p_entity AND a.state='ACTIVE' AND a.account_kind='ASSET'
                         AND NOT EXISTS (SELECT FROM pay.bank_account b WHERE b.tenant_id=p_tenant AND b.ledger_account_id=a.id)
@@ -302,7 +325,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 $$;
 
 -- ---------------------------------------------------------------- paying a supplier
--- enable_nestloop=off: as in 147, right after an import the tables have no statistics yet
+-- enable_nestloop=off: as in 155, right after an import the tables have no statistics yet
 CREATE FUNCTION api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); a text; ok boolean; place iam.scope_registry; result jsonb;

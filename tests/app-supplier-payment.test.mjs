@@ -304,6 +304,10 @@ async function exercise(socketDir,database) {
     await closed(['clerk','payer2','outsider'],'review_subject',{request_id:ask.approval_request_id},A.R);
     await approve(ask.approval_request_id);
     await quiet(async()=>refused(send('payer','b04_record_manual_bank_tender',{...payment,allocations:[{open_item_id:first.open_item_id,amount:'599'}]},leaf),409,'APPROVAL_INVALID'));
+    // can_finish: only for who holds this very action at this company, not for everybody who may see the request
+    await A.grant('checker','ReviewAction');await A.grant('payer2','ReviewAction');await grantAt('checker','AllocateOpenItem',leaf);
+    const finish=async()=>Promise.all(['payer','payer2','checker'].map(async who=>(await waits(mill,who)).map(r=>[r.state,r.can_finish])));
+    assert.deepEqual(await finish(),[[['APPROVED',true]],[['APPROVED',true]],[['APPROVED',false]]]);
     // a second wish for the same bank document leads nowhere once the first is carried out
     await done('payer','request_supplier_payment_approval',{...payment,allocations:[{open_item_id:first.open_item_id,amount:'599'}],valid_until:until()},A.R);
     // the page was opened again: the payment is finished with what the read gives
@@ -329,6 +333,7 @@ async function exercise(socketDir,database) {
     assert.deepEqual((await read('payer','supplier_payment_desk',{entity_id:entity2},leaf2)).requests,[]);
     assert.deepEqual(named(await subject('rev2',use)),[['BILL','INV 1-00','400'],['PAYMENT','TXN-1','700.5']]);
     await approve(use);
+    assert.deepEqual(await finish(),[[['APPROVED',true]],[['APPROVED',false]],[['APPROVED',true]]]);
     const [later]=await waits(mill);assert.ok(later.can_finish&&Date.parse(later.valid_until)>Date.now());
     await done('payer','b04_allocate_open_item',later.use,leaf);
     assert.deepEqual(await waits(mill),[]);

@@ -30,7 +30,7 @@ const b04=<T>(f:(c:Ctx)=>Promise<T>)=>async(c:Ctx):Promise<T>=>{
 interface Basis{amount:string;currency:string;effect_digest:string;request:Record<string,unknown>}
 const basis=async(q:Q,s:string,t:string,sc:string,action:string,req:Record<string,unknown>):Promise<Basis>=>
   one(await q<Basis[]>`SELECT * FROM api.ui_b04_effect_basis(${s},${t}::uuid,${sc}::uuid,${action},${json(q,req)}::jsonb)`);
-// Asking for an approval of money (133, K-156): the server works out amount, currency and digest from this very request and keeps it, so the
+// Asking for an approval of money (134, K-156): the server works out amount, currency and digest from this very request and keeps it, so the
 // reviewer reads what is asked (review_subject) and the person who asked can finish it later. The same key gives the same request again.
 const askApproval=(action:string,pick:(i:In)=>Record<string,unknown>)=>b04(async({q,s,t,sc,i,k}:Ctx)=>{
   const r=one(await q<Record<string,unknown>[]>`SELECT * FROM api.request_effect_review(${s},${t}::uuid,${sc}::uuid,${action},${json(q,pick(i))}::jsonb,
@@ -58,14 +58,14 @@ const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>
 const orderOf=(i:In)=>({entity_id:i.entity_id,supplier_id:i.supplier_id,currency:i.currency,approved_limit:i.approved_limit,lines:i.lines});
 const roleOf=(i:In)=>({entity_id:i.entity_id,business_id:i.business_id??null,role_key:i.role_key,account_id:i.account_id,expected_revision:i.expected_revision,effective_from:i.effective_from});
 const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:i.actual_at,evidence_ids:[i.note_id]});
-// R3: a payment is money that left the bank (OUTFLOW); the bank's document (144) states the same facts, written once here.
+// R3: a payment is money that left the bank (OUTFLOW); the bank's document (147) states the same facts, written once here.
 const bankOf=(i:In)=>({entity_id:i.entity_id,account_alias:i.account_alias,currency:i.currency,masked_reference:i.masked_reference,ledger_account_id:i.ledger_account_id});
 const adviceFacts=(i:In)=>({bank_account_id:String(i.bank_account_id).toLowerCase(),external_ref:i.external_ref,amount:i.amount,currency:i.currency,actual_at:i.actual_at});
 const paymentOf=(i:In)=>({...adviceFacts(i),party_id:i.party_id,direction:'OUTFLOW',evidence_id:i.evidence_id,allocations:i.allocations});
 const useOf=(i:In)=>({open_item_id:i.open_item_id,tender_id:i.tender_id,amount:i.amount,currency:i.currency});
 const adviceOf=(i:In)=>{const body=JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...adviceFacts(i)});
   return {body,hash:createHash('sha256').update(body).digest('hex')};};
-// The delivery note (135) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
+// The delivery note (136) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
 // registering it state the same digest and no screen handles a file.
 const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.synthetic.r1',label:'SYNTHETIC delivery note (NOT OPERATIONAL)',
   note_no:i.note_no,po_id:String(i.po_id).toLowerCase()});return {body,hash:createHash('sha256').update(body).digest('hex')};};
@@ -338,7 +338,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
     account_definition_ref:i.account_definition_ref,effective_from:i.effective_from})),
   b04_publish_chart_of_accounts:native('publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,account_definition_ref:i.account_definition_ref,
     effective_from:i.effective_from,review_id:i.review_id})),
-  // E4 (123, 124, 134 to 136): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
+  // E4 (123, 124, 135 to 137): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
   set_account_role:native('set_account_role',i=>({...roleOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
   request_account_role_change:askRequest('SetAccountRole','set_account_role',roleOf),
   request_purchase_approval:askApproval('AuthorizePurchase',orderOf),
@@ -353,7 +353,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_record_receipt_evidence:native('record_receipt_evidence',receiptOf),
   request_stock_reversal:askRequest('ReverseStockMovement','reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id})),
   b04_reverse_stock_movement:native('reverse_stock_movement',i=>({movement_id:i.movement_id,reason:i.reason,evidence_id:i.evidence_id,review_id:i.review_id})),
-  // R3 (142 to 146): the supplier's bill, the bank account, the bank's document, the payment and the use of an advance.
+  // R3 (145 to 149): the supplier's bill, the bank account, the bank's document, the payment and the use of an advance.
   b04_match_supplier_invoice:native('match_supplier_invoice',i=>({po_id:i.po_id,supplier_id:i.supplier_id,invoice_number:i.invoice_number,invoice_date:i.invoice_date,currency:i.currency,
     receipt_ids:i.receipt_ids,invoice_lines:i.invoice_lines})),
   b04_resolve_invoice_match:native('resolve_invoice_match',i=>({match_id:i.match_id,decision:i.decision,reason:i.reason,...(i.other_bill_ids===undefined?{}:{other_bill_ids:i.other_bill_ids})})),

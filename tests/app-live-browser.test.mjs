@@ -951,6 +951,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     page.goto(origin+business+'/buying/B15')
     held = link(business+'/buying/B15/f/b04_record_purchase_request')
     assert catalog['b04_record_purchase_request']['outcome']=='HELD'
+    page.locator('.ap-fold>summary').click()
     expect(held.locator('.ap-chip')).to_have_text(labels['ap.mstate.BUILT'][lang])
     held.click()
     page.locator('.ap-sheet [type=submit]').click()

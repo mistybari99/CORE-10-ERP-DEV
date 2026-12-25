@@ -10,7 +10,8 @@
     "account_alias",
     "currency",
     "masked_reference",
-    "state"
+    "state",
+    "ledger_account_id"
    ],
    "fks": [
     {
@@ -20,6 +21,18 @@
       "entity_id"
      ],
      "target": "org.legal_entity",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "bank_account_ledger_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "ledger_account_id"
+     ],
+     "target": "fin.account",
      "target_columns": [
       "tenant_id",
       "id"
@@ -38,6 +51,15 @@
      "tenant_id",
      "entity_id",
      "account_alias"
+    ],
+    [
+     "tenant_id",
+     "ledger_account_id"
+    ],
+    [
+     "tenant_id",
+     "id",
+     "ledger_account_id"
     ]
    ],
    "not_null": [
@@ -47,7 +69,8 @@
     "account_alias",
     "currency",
     "masked_reference",
-    "state"
+    "state",
+    "ledger_account_id"
    ],
    "sample": {
     "id": "$id",
@@ -56,7 +79,20 @@
     "account_alias": "'synthetic'",
     "currency": "'XTS'",
     "masked_reference": "'synthetic'",
-    "state": "'synthetic'"
+    "state": "'synthetic'",
+    "ledger_account_id": "gen_random_uuid()"
+   },
+   "produced_by": "api.register_bank_account (RegisterBankAccount, migration 147)",
+   "producer_hold": "HELD: BANK_ACCOUNT_PRODUCER_ONLY: pay.bank_account is produced only by api.register_bank_account (RegisterBankAccount)",
+   "extra": {
+    "checks": {
+     "reference_is_masked": "at most four digits of the account number, in the reference and in the alias"
+    },
+    "bad": {
+     "reference_is_masked": {
+      "masked_reference": "'12345'"
+     }
+    }
    }
   },
   "pay.cash_custody": {
@@ -75,7 +111,11 @@
     "evidence_ref",
     "state",
     "from_custodian_ref_kind",
-    "to_custodian_ref_kind"
+    "to_custodian_ref_kind",
+    "cash_shift_id",
+    "to_cash_shift_id",
+    "actor_id",
+    "basis_digest"
    ],
    "fks": [
     {
@@ -99,6 +139,40 @@
      "target": "ops.evidence_artifact",
      "target_columns": [
       "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cash_custody_cash_shift_id_fkey",
+     "columns": [
+      "tenant_id",
+      "cash_shift_id"
+     ],
+     "target": "pay.cash_shift",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cash_custody_to_cash_shift_id_fkey",
+     "columns": [
+      "tenant_id",
+      "to_cash_shift_id"
+     ],
+     "target": "pay.cash_shift",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cash_custody_actor_id_fkey",
+     "columns": [
+      "actor_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
       "id"
      ]
     }
@@ -131,7 +205,9 @@
     "evidence_ref",
     "state",
     "from_custodian_ref_kind",
-    "to_custodian_ref_kind"
+    "to_custodian_ref_kind",
+    "actor_id",
+    "basis_digest"
    ],
    "sample": {
     "id": "$id",
@@ -146,9 +222,39 @@
     "currency": "'XTS'",
     "actual_at": "now()",
     "evidence_ref": "gen_random_uuid()",
-    "state": "'synthetic'",
+    "state": "'RECORDED'",
     "from_custodian_ref_kind": "'iam.principal'",
-    "to_custodian_ref_kind": "'iam.principal'"
+    "to_custodian_ref_kind": "'iam.principal'",
+    "cash_shift_id": "gen_random_uuid()",
+    "to_cash_shift_id": "gen_random_uuid()",
+    "actor_id": "gen_random_uuid()",
+    "basis_digest": "repeat('a',64)"
+   },
+   "produced_by": "api._record_cash_handover (W4 private cash writer, migration 150)",
+   "producer_hold": "HELD: pay.cash_custody is produced only by its B04 S8 cash writer (D-30)",
+   "extra": {
+    "checks": {
+     "recorded": "a handover is written once, RECORDED, with an amount above zero",
+     "two_parties": "the giver is not the receiver",
+     "of_a_shift": "at least one drawer, and not the same one twice",
+     "person_has_shift": "a person takes part with their own drawer"
+    },
+    "bad": {
+     "recorded": {
+      "amount": "0"
+     },
+     "two_parties": {
+      "from_custodian_ref": "'00000000-0000-4000-8000-000000000001'",
+      "to_custodian_ref": "'00000000-0000-4000-8000-000000000001'"
+     },
+     "of_a_shift": {
+      "cash_shift_id": "'00000000-0000-4000-8000-000000000001'",
+      "to_cash_shift_id": "'00000000-0000-4000-8000-000000000001'"
+     },
+     "person_has_shift": {
+      "to_cash_shift_id": "NULL"
+     }
+    }
    }
   },
   "pay.cash_shift": {
@@ -164,7 +270,14 @@
     "closed_at",
     "opening_amount",
     "currency",
-    "state"
+    "state",
+    "evidence_id",
+    "occurrence_id",
+    "actor_id",
+    "cash_ledger_account_id",
+    "previous_count",
+    "difference_limit",
+    "basis_digest"
    ],
    "fks": [
     {
@@ -188,6 +301,52 @@
      "target_columns": [
       "id"
      ]
+    },
+    {
+     "name": "cash_shift_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cash_shift_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "cash_shift_actor_id_fkey",
+     "columns": [
+      "actor_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
+      "id"
+     ]
+    },
+    {
+     "name": "cash_shift_cash_ledger_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "cash_ledger_account_id"
+     ],
+     "target": "fin.account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -203,6 +362,10 @@
      "site_id",
      "custodian_id",
      "opened_at"
+    ],
+    [
+     "tenant_id",
+     "occurrence_id"
     ]
    ],
    "not_null": [
@@ -216,7 +379,12 @@
     "opened_at",
     "opening_amount",
     "currency",
-    "state"
+    "state",
+    "evidence_id",
+    "occurrence_id",
+    "actor_id",
+    "cash_ledger_account_id",
+    "basis_digest"
    ],
    "sample": {
     "id": "$id",
@@ -227,10 +395,27 @@
     "site_id": "gen_random_uuid()",
     "custodian_id": "gen_random_uuid()",
     "opened_at": "now()",
-    "closed_at": "now()",
+    "closed_at": "NULL",
     "opening_amount": "1",
     "currency": "'XTS'",
-    "state": "'synthetic'"
+    "state": "'OPEN'",
+    "evidence_id": "gen_random_uuid()",
+    "occurrence_id": "gen_random_uuid()",
+    "actor_id": "gen_random_uuid()",
+    "cash_ledger_account_id": "gen_random_uuid()",
+    "basis_digest": "repeat('a',64)"
+   },
+   "produced_by": "api._record_cash_shift_action (W4 private cash writer, migration 150)",
+   "producer_hold": "HELD: pay.cash_shift is produced only by its B04 S8 cash writer (D-30)",
+   "extra": {
+    "checks": {
+     "written_at_open": "the row is the opening; every later state is an event of pay.cash_shift_event"
+    },
+    "bad": {
+     "written_at_open": {
+      "closed_at": "now()"
+     }
+    }
    }
   },
   "pay.payment_attempt": {
@@ -317,7 +502,18 @@
     "tender_slot",
     "amount",
     "currency",
-    "kind"
+    "kind",
+    "bank_account_id",
+    "party_id",
+    "direction",
+    "actual_at",
+    "external_ref",
+    "evidence_id",
+    "bank_ledger_account_id",
+    "basis_digest",
+    "cash_shift_id",
+    "actor_id",
+    "approver_id"
    ],
    "fks": [
     {
@@ -343,6 +539,100 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "tender_bank_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "bank_account_id"
+     ],
+     "target": "pay.bank_account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_party_id_fkey",
+     "columns": [
+      "tenant_id",
+      "party_id"
+     ],
+     "target": "mdm.party",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_evidence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "evidence_id"
+     ],
+     "target": "ops.evidence_artifact",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_bank_ledger_account_id_fkey",
+     "columns": [
+      "tenant_id",
+      "bank_ledger_account_id"
+     ],
+     "target": "fin.account",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_credits_its_bank",
+     "columns": [
+      "tenant_id",
+      "bank_account_id",
+      "bank_ledger_account_id"
+     ],
+     "target": "pay.bank_account",
+     "target_columns": [
+      "tenant_id",
+      "id",
+      "ledger_account_id"
+     ]
+    },
+    {
+     "name": "tender_cash_shift_id_fkey",
+     "columns": [
+      "tenant_id",
+      "cash_shift_id"
+     ],
+     "target": "pay.cash_shift",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
+    },
+    {
+     "name": "tender_actor_id_fkey",
+     "columns": [
+      "actor_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
+      "id"
+     ]
+    },
+    {
+     "name": "tender_approver_id_fkey",
+     "columns": [
+      "approver_id"
+     ],
+     "target": "iam.principal",
+     "target_columns": [
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -357,6 +647,11 @@
      "tenant_id",
      "occurrence_id",
      "tender_slot"
+    ],
+    [
+     "tenant_id",
+     "bank_account_id",
+     "external_ref"
     ]
    ],
    "not_null": [
@@ -383,6 +678,44 @@
     "amount": "1",
     "currency": "'XTS'",
     "kind": "'synthetic'"
+   },
+   "produced_by": [
+    "api._post_supplier_payment (W3 private payment writer, migration 144)",
+    "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)"
+   ],
+   "extra": {
+    "checks": {
+     "facts_of_one_source": "the facts of a bank payment, of a cash payment, or of neither",
+     "cash_other_approver": "the person who approved is not the person who paid",
+     "cash_out_only": "a drawer only pays out here"
+    },
+    "bad": {
+     "facts_of_one_source": {
+      "kind": "'MANUAL_CASH'"
+     },
+     "cash_other_approver": {
+      "kind": "'MANUAL_CASH'",
+      "cash_shift_id": "gen_random_uuid()",
+      "party_id": "gen_random_uuid()",
+      "direction": "'OUTFLOW'",
+      "actual_at": "now()",
+      "evidence_id": "gen_random_uuid()",
+      "actor_id": "'00000000-0000-4000-8000-000000000001'",
+      "approver_id": "'00000000-0000-4000-8000-000000000001'",
+      "basis_digest": "repeat('a',64)"
+     },
+     "cash_out_only": {
+      "kind": "'MANUAL_CASH'",
+      "cash_shift_id": "gen_random_uuid()",
+      "party_id": "gen_random_uuid()",
+      "direction": "'INFLOW'",
+      "actual_at": "now()",
+      "evidence_id": "gen_random_uuid()",
+      "actor_id": "gen_random_uuid()",
+      "approver_id": "gen_random_uuid()",
+      "basis_digest": "repeat('a',64)"
+     }
+    }
    }
   },
   "pay.clearing_item": {
@@ -449,20 +782,10 @@
   }
  },
  "commands": {
-  "RecordCashHandover": {
-   "fn": "record_cash_handover",
-   "kind": "MONETARY",
-   "message": "55000:HELD: CASH_CUSTODY_NOT_ADMITTED: RecordCashHandover records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted); re-entry B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
-  },
   "RecordCashTender": {
    "fn": "record_cash_tender",
    "kind": "MONETARY",
    "message": "55000:HELD: POSTING_NOT_ADMITTED: RecordCashTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
-  },
-  "RecordManualBankTender": {
-   "fn": "record_manual_bank_tender",
-   "kind": "MONETARY",
-   "message": "55000:HELD: POSTING_NOT_ADMITTED: RecordManualBankTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
   },
   "RecordVerifiedCapture": {
    "fn": "record_verified_capture",
@@ -473,17 +796,74 @@
    "fn": "resolve_diversion",
    "kind": "MONETARY",
    "message": "55000:HELD: CASH_CUSTODY_NOT_ADMITTED: ResolveDiversion records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted); re-entry B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+  }
+ },
+ "no_route": {},
+ "built": {
+  "RecordManualBankTender": {
+   "fn": "record_manual_bank_tender",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "148",
+   "produces": []
   },
   "ManageCashShift": {
    "fn": "manage_cash_shift",
    "kind": "MONETARY",
-   "message": "55000:HELD: CASH_CUSTODY_NOT_ADMITTED: ManageCashShift records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted); re-entry B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
+   "work_class": "MANDATORY",
+   "migration": "152",
+   "produces": []
+  },
+  "RecordCashHandover": {
+   "fn": "record_cash_handover",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "152",
+   "produces": []
+  },
+  "RegisterBankAccount": {
+   "fn": "register_bank_account",
+   "kind": "NONMONETARY",
+   "work_class": "MANDATORY",
+   "migration": "147",
+   "malformed": "bank_account_request_invalid",
+   "produces": [
+    "pay.bank_account"
+   ]
   }
  },
- "no_route": {},
- "built": {},
  "schemas_created": [
   "pay"
  ],
- "fk_count": 15
+ "fk_count": 31,
+ "engines": {
+  "_post_supplier_payment": {
+   "migration": "144",
+   "card": "#179 W3",
+   "produces": [
+    "pay.tender"
+   ]
+  },
+  "_record_cash_shift_action": {
+   "migration": "150",
+   "card": "#180 W4",
+   "produces": [
+    "pay.cash_shift"
+   ]
+  },
+  "_record_cash_handover": {
+   "migration": "150",
+   "card": "#180 W4",
+   "produces": [
+    "pay.cash_custody"
+   ]
+  },
+  "_post_supplier_cash_payment": {
+   "migration": "151",
+   "card": "#180 W4",
+   "produces": [
+    "pay.tender"
+   ]
+  }
+ }
 }

@@ -1,19 +1,19 @@
--- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows of the bills (140, 142, 143)
--- and payments (141, 145, 146). A read only: no command is opened, no table written. The number is final only when the train is composed.
+-- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows of the bills (143, 145, 146)
+-- and payments (144, 148, 149). A read only: no command is opened, no table written. The number is final only when the train is composed.
 --   * supplier_bills: one row per posted bill and site, with what was paid on it and what is left.
 --   * supplier_payables: only what still stands: bills not fully paid, and ADVANCE rows, money already with the supplier and not yet used.
---     An advance is its own row with its payment (tender_id): it is taken off a bill only by AllocateOpenItem (146).
+--     An advance is its own row with its payment (tender_id): it is taken off a bill only by AllocateOpenItem (149).
 --   * supplier_payments: one row per bill that a payment paid, one per reversal of such a row, and one for what a payment left over as an
 --     advance. An advance used for a later bill is an ADVANCE_USED row: no new money. A payment that covers two sites shows each site its own part.
 --   * Every amount is a row of the open item and allocation tables: the open bills of a site equal its payable account, the PAYMENT and
 --     ADVANCE rows of a site equal what its bank lines paid out. Nothing is added across currencies, sites or legal entities.
 --   * Not listed: a bill stored HELD (a price or number that needs a second person). It posted nothing and belongs to no site; it is shown
---     by api.ui_supplier_invoices (148).
+--     by api.ui_supplier_invoices (156).
 -- Continuations: 'as recorded up to as_of', tied to a digest, as in 120 and 122 (REPORT_CHANGED).
 -- Authority: the tenant's root Owner (114, H-21.12), over every legal entity of the business unless he selected one. Otherwise PostJournal,
 -- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08). Bills and payments are entered at the
 -- legal entity, so a holder of one of the last three at an ENTITY scope may select it and name a business or site: he gets the rows of that
--- entity only, which api.ui_supplier_invoices and api.ui_supplier_payment_desk (148) show him anyway. PostJournal gives no such read.
+-- entity only, which api.ui_supplier_invoices and api.ui_supplier_payment_desk (156) show him anyway. PostJournal gives no such read.
 -- enable_nestloop=off: right after a large import the tables have no statistics yet; the planner then took them for one row, joined them by
 -- nested loops and ran the row policies for every pair (500 bills: 59 seconds; now under a second).
 -- Synthetic only by the row policies; without a live marker the read answers HELD, never 'nothing owed'.

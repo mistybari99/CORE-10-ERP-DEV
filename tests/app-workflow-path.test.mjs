@@ -96,6 +96,8 @@ with sync_playwright() as p:
         select.select_option('buy')
         flow.locator('a[href$="/B15"]').click()
         page.wait_for_url('**/buying/B15')
+        page.wait_for_selector('.ap-fold')
+        if page.locator('.ap-fold:not([open])').count(): page.locator('.ap-fold>summary').click()
         expect(page.locator('a[href$="/f/b04_record_purchase_request"]')).to_be_visible()
         page.go_back()
         expect(select).to_have_value('buy')

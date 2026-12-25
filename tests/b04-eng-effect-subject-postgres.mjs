@@ -1,4 +1,4 @@
-// B04 engine, the document of a money approval (migration 133 PROVISIONAL; Center K-156, ruled 2026-12-25), receipt key b04_ef_postgres: what is
+// B04 engine, the document of a money approval (migration 134 PROVISIONAL; Center K-156, ruled 2026-12-25), receipt key b04_ef_postgres: what is
 // approved is kept with the request, so the reviewer and the person who asked can read it back. Real PostgreSQL, SYNTHETIC data only, a throwaway
 // database migrated through the whole chain (tests/postgres.py B04 loop, key ef).
 //   EF-01  structure: forced row security, the definer only, append-only, the private guard and one command for the application.

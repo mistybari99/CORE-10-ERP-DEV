@@ -20309,30 +20309,50 @@
         "path": "tests/b03-tr001-postgres.mjs",
         "change": "MODIFY",
         "sha256_before": "e4dc468a67ca5431a25e201567f3e98efd8282fb51368cfb383a5f99bc858ac9",
-        "sha256_after": "ca3363dd69452d086269c6173c9cd996c4d7c479c29f01ed546dd6b9affa44d0",
-        "required_by": "migrations/131_b04_eng_default_approval.sql",
-        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-158 (1) (2), K-159 (1), K-160, synthetic-only",
-        "reason": "MC04-TR001-06 pins the database-wide FK total; the default approval route adds six FKs (the tenant of pol.default_approval_route, and the route named by a stage, a review (route, and stage with the same route), an enforcement and a journal), so the pin moves 0/1419 -> 0/1425, with every FK still validated. No case id or other assertion changes."
+        "sha256_after": "6772a7244f7de04331767e40ca1023efe78a53c7235f934c672f8198717859c0",
+        "required_by": "migrations/131_h2136_workspace_owner.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER H-21.36 (1), H-21.37 (1)",
+        "reason": "FK pin 0/1419 to 0/1421: iam.workspace_owner names its tenant and its Owner's principal"
       },
       {
         "id": "SA-057",
         "path": "tests/b03-tr001-postgres.mjs",
         "change": "MODIFY",
-        "sha256_before": "ca3363dd69452d086269c6173c9cd996c4d7c479c29f01ed546dd6b9affa44d0",
-        "sha256_after": "ca318d1c35cf108c535684efaf0dfbcf3d345bf1a8856946ae66df61dcde0686",
-        "required_by": "migrations/133_b04_eng_effect_subject.sql",
-        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-156 (1) to (5), synthetic-only",
-        "reason": "MC04-TR001-06 pins the database-wide FK total; the document of a money approval adds two FKs (the request and the person of pol.effect_subject), so the pin moves 0/1425 -> 0/1427, with every FK still validated. No case id or other assertion changes."
+        "sha256_before": "6772a7244f7de04331767e40ca1023efe78a53c7235f934c672f8198717859c0",
+        "sha256_after": "6d5c5d81d70c5b669c5a0ec8cabfaa3d25fcec8f0a657a76f24cab5f8cf889d0",
+        "required_by": "migrations/136_b04_eng_goods_receipt_note.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-149 (3), K-156 (1) to (5), K-158 (1) (2), K-159 (1), K-160, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total, 0/1421 to 0/1430: 132 adds six (pol.default_approval_route and the route named by a stage, a review, an enforcement and a journal), 134 adds two (pol.effect_subject), 136 adds one (ops.artifact_typed_subject.goods_receipt_intent_id). No case id or other assertion changes."
       },
       {
         "id": "SA-058",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "cd2f6f1c5f710f53cf28d6979fc05fcf3acc26d6b13cabcfe6660bc05891a75f",
+        "sha256_after": "8d3e5af219605e15fffedfa560084b9322586ba2a51d204a2733dd2e8222cde3",
+        "required_by": "migrations/137_b04_eng_goods_receipt.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), K-149 (2) (3), synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 135 promotes AuthorizePurchase and 137 promotes RecordReceiptEvidence, so their rows join the earlier ones. No case id changes."
+      },
+      {
+        "id": "SA-059",
         "path": "tests/b03-tr001-postgres.mjs",
         "change": "MODIFY",
-        "sha256_before": "ca318d1c35cf108c535684efaf0dfbcf3d345bf1a8856946ae66df61dcde0686",
-        "sha256_after": "110d4fe8610bcdfd07eb4191607d5adf4c14748fbf0c9034b700b9372519d703",
-        "required_by": "migrations/135_b04_eng_goods_receipt_note.sql",
-        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-149 (3), H-21.2 (a), synthetic-only",
-        "reason": "MC04-TR001-06 pins the database-wide FK total; the delivery note adds one FK (ops.artifact_typed_subject.goods_receipt_intent_id), so the pin moves 0/1427 -> 0/1428, with every FK still validated. No case id or other assertion changes."
+        "sha256_before": "6d5c5d81d70c5b669c5a0ec8cabfaa3d25fcec8f0a657a76f24cab5f8cf889d0",
+        "sha256_after": "01ce47c226db4a3a37dc4f52ca941f37615f70fedab4f94b18464e8bcbcbe04b",
+        "required_by": "migrations/152_b04_pay_cash_commands.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-138, K-146, K-155, K-161, cards #178, #179 and #180, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total. 140, 142, 145, 148 and 149 add none; 141 adds one (pur.purchase_order.direct_note_id, the document a purchase was written from), 143 two (pur.invoice_match, pur.invoice_receipt_allocation), 144 five (pay.tender and fin.open_item_allocation), 146 seven (pur.invoice_match_resolution), 147 three (the ledger account of a bank account, a payment credits its own bank, the bank payment advice intent), 150 thirteen (pay.cash_shift, pay.cash_shift_event, pay.cash_custody and the shift of a tender), 151 two (who paid and who approved a cash payment) and 152 one (the count sheet intent): thirty-four in all, 0/1430 -> 0/1464, every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-060",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "8d3e5af219605e15fffedfa560084b9322586ba2a51d204a2733dd2e8222cde3",
+        "sha256_after": "b8dd1b915cfaf9c9fb3261d7188defdb723fd67f36c3edb3efd308784685bee0",
+        "required_by": "migrations/152_b04_pay_cash_commands.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), cards #178, #179 and #180, synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 145 promotes MatchSupplierInvoice, 148 RecordManualBankTender, 149 AllocateOpenItem and 152 ManageCashShift and RecordCashHandover, so their five rows join. No case id changes."
       }
     ]
   },
