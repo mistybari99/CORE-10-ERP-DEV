@@ -3971,7 +3971,8 @@
         "130": "UI-B12-OPENING-STAGING",
         "131": "B04-K158-DEFAULT-APPROVAL",
         "132": "B04-K160-VALUATION-METHOD",
-        "133": "B04-K156-EFFECT-SUBJECT"
+        "133": "B04-K156-EFFECT-SUBJECT",
+        "134": "B04-K149-PURCHASE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4447,6 +4448,9 @@
           "api.register_evidence_artifact",
           "api.register_method_definition",
           "api.request_method_definition"
+        ],
+        "B04-K149-PURCHASE": [
+          "api.authorize_purchase"
         ]
       },
       "lane_number_map": {

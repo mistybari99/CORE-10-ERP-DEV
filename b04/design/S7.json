@@ -81,7 +81,8 @@
     "currency": "'XTS'",
     "approved_limit": "1",
     "state": "'synthetic'"
-   }
+   },
+   "produced_by": "AuthorizePurchase"
   },
   "pur.receipt_evidence": {
    "columns": [
@@ -265,7 +266,8 @@
     "qty": "1",
     "uom_id": "gen_random_uuid()",
     "unit_price": "1"
-   }
+   },
+   "produced_by": "AuthorizePurchase"
   },
   "pur.receipt_line": {
    "columns": [
@@ -3325,11 +3327,6 @@
    "kind": "NONMONETARY",
    "message": "55000:HELD: EVIDENCE_PRODUCER_HELD: ApproveSupplierQualification requires an ops.evidence_artifact and its producer C/299 RegisterEvidenceArtifact is HELD (058, D-14); re-entry an admitted evidence artifact producer (C/299) for this evidence kind"
   },
-  "AuthorizePurchase": {
-   "fn": "authorize_purchase",
-   "kind": "MONETARY",
-   "message": "55000:HELD: MASTER_CONTRACT_GAP: AuthorizePurchase must write pur.purchase_order.entity_id and pur.purchase_line.description (both NOT NULL), and its Master request carries no entity, no purchase request and no line description; service_ref and project_spend_basis also point to later packages (B06); re-entry an MC04 / Lane C Master correction that names the source of the order entity and the line description (no value is invented, R02)"
-  },
   "CertifyGrowerDelivery": {
    "fn": "certify_grower_delivery",
    "kind": "MONETARY",
@@ -3407,6 +3404,16 @@
     "pur.manual_demand",
     "pur.purchase_request",
     "pur.purchase_request_line"
+   ]
+  },
+  "AuthorizePurchase": {
+   "fn": "authorize_purchase",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "134",
+   "produces": [
+    "pur.purchase_order",
+    "pur.purchase_line"
    ]
   }
  },

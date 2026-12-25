@@ -1752,7 +1752,8 @@
    "130_ui_opening_staging.sql",
    "131_b04_eng_default_approval.sql",
    "132_b04_eng_valuation_method.sql",
-   "133_b04_eng_effect_subject.sql"
+   "133_b04_eng_effect_subject.sql",
+   "134_b04_eng_authorize_purchase.sql"
   ],
   "violations": [],
   "changed": {
@@ -2020,7 +2021,10 @@
     "api.register_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_approval_id uuid, p_effective_from timestamp with time zone, p_effective_to timestamp with time zone, p_idempotency_key text)",
     "api.request_method_definition(p_subject text, p_tenant uuid, p_scope uuid, p_action_key text, p_version_key text, p_schema_version text, p_definition_artifact_id uuid, p_definition_hash text, p_evidence_intent_id uuid, p_review_until timestamp with time zone, p_idempotency_key text)"
    ],
-   "133_b04_eng_effect_subject.sql": []
+   "133_b04_eng_effect_subject.sql": [],
+   "134_b04_eng_authorize_purchase.sql": [
+    "api.authorize_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -10218,7 +10222,6 @@
   "b04_s7_not_run": {
    "T-06": [
     "RecordPurchaseRequest: a demand source from its owning package (B05/B06/B07, Q-4) and an MC04 / Lane C Master correction adding purchase request line storage (DEMAND_SOURCE_HELD, D-34); PublishRFQ follows it (PURCHASE_REQUEST_SOURCE_HELD)",
-    "AuthorizePurchase: an MC04 / Lane C Master correction naming the source of the order entity and the line description (MASTER_CONTRACT_GAP, D-34)",
     "the Q-2(i) native journal route for invoice posting (MC04 combined ruling 2026-12-11); RecognizeSupplierCreditNote stays a held contract with no route (A5)",
     "C/299 evidence producer for receipt evidence",
     "B07 agreement / grower contract for trade shipments (Q-4)"
@@ -10557,6 +10560,32 @@
    "EF-08": "PASS",
    "EF-09": "PASS",
    "EF-10": "NOT_RUN"
+  },
+  "b04_eq_postgres": "pass",
+  "b04_eq_not_run": {
+   "EQ-14": [
+    "C-025 RecordReceiptEvidence (E4 #172): the state goes from ORDERED to PART_RECEIVED and RECEIVED with its own guard",
+    "an approved exchange rate source and rule",
+    "the B06 project basis and the receipt rule for services",
+    "a ruled value for stock that costs nothing",
+    "C-027 ClosePurchaseOrder"
+   ]
+  },
+  "b04_eq_cases": {
+   "EQ-01": "PASS",
+   "EQ-02": "PASS",
+   "EQ-03": "PASS",
+   "EQ-04": "PASS",
+   "EQ-05": "PASS",
+   "EQ-06": "PASS",
+   "EQ-07": "PASS",
+   "EQ-08": "PASS",
+   "EQ-09": "PASS",
+   "EQ-10": "PASS",
+   "EQ-11": "PASS",
+   "EQ-12": "PASS",
+   "EQ-13": "PASS",
+   "EQ-14": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
