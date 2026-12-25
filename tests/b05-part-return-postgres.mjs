@@ -36,7 +36,7 @@ await test('PB-01',async(o,ok)=>{
   for(const s of ['api._accept_return_request(jsonb)','api._accept_return_plan(uuid,jsonb)'])ok(F.isPrivate(await F.fn(s)),s+': private');
   for(const s of ['com.bill_returned(uuid,uuid)','com.return_owed_back(uuid,uuid)','com.check_return_line()','com.check_sale_comes_back_one_way()']){const f=await F.fn(s);ok(!f.def&&!f.pub&&!f.app&&!f.reader,s+': no way in from outside');}
   const k=o.k1=await F.k1('AcceptReturn');ok(k.s==='SUPPORTED'&&k.sk==='MONETARY'&&k.h==='accept_return'&&!k.f&&k.k5==='MANDATORY:{accept_return}','K-1 SUPPORTED MONETARY, no default grant, K-5');
-  for(const t of ['com.return_case','com.return_line']){const x=o[t]=await F.table(t,t==='com.return_case'?['check_sale_comes_back_one_way:O']:['check_return_line:O']);ok(x.good,t+': row security, guards, policies, indexes');}
+  for(const t of ['com.return_case','com.return_line']){const x=o[t]=await F.table(t,t==='com.return_case'?['check_return_in_time:O','check_sale_comes_back_one_way:O']:['check_return_line:O']);ok(x.good,t+': row security, guards, policies, indexes');}
   o.trg=(await admin`SELECT tgrelid::regclass||':'||tgname n FROM pg_trigger WHERE tgname IN ('check_return_line','check_sale_comes_back_one_way') AND tgenabled='O' ORDER BY 1`).map(r=>r.n);
   ok(o.trg.join()==='com.order_cancellation:check_sale_comes_back_one_way,com.return_case:check_sale_comes_back_one_way,com.return_line:check_return_line','the second lines');
   const [i]=await admin`SELECT pg_get_indexdef('pay.tender_one_whole_refund'::regclass) d`;ok(i.d.includes('UNIQUE')&&i.d.endsWith('WHERE (return_id IS NULL)'),'a sale taken back whole gives each payment back once');

@@ -34,7 +34,7 @@ await test('SR-01',async(o,ok)=>{
   for(const s of ['api._cancel_order_request(jsonb)','api._cancel_order_plan(uuid,jsonb)','api._order_unpaid(uuid,uuid)'])ok(F.isPrivate(await F.fn(s)),s+': private');
   for(const s of ['fin.open_item_taken_back(uuid,uuid)','fin.check_open_item_not_taken_back()']){const f=await F.fn(s);ok(!f.def&&!f.pub&&!f.app&&!f.reader,s+': no way in from outside');}
   const k=o.k1=await F.k1('CancelOrder');ok(k.s==='SUPPORTED'&&k.sk==='MONETARY'&&k.h==='cancel_order'&&!k.f&&k.k5==='MANDATORY:{cancel_order}','K-1 SUPPORTED MONETARY, no default grant, K-5');
-  const x=o.table=await F.table('com.order_cancellation',['check_sale_comes_back_one_way:O']);ok(x.good&&x.fks===10,'row security, guards, policies, indexes');
+  const x=o.table=await F.table('com.order_cancellation',['check_return_in_time:O','check_sale_comes_back_one_way:O']);ok(x.good&&x.fks===10,'row security, guards, policies, indexes');
   o.trg=(await admin`SELECT tgenabled e, tgrelid::regclass::text t FROM pg_trigger WHERE tgname='check_open_item_not_taken_back'`)[0];ok(o.trg.e==='O'&&o.trg.t==='fin.open_item_allocation','the second line');
 });
 
