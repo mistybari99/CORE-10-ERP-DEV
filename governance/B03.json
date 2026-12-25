@@ -20423,6 +20423,36 @@
         "required_by": "migrations/166_b04_eng_lots_fefo.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-153 (1) (an item may be kept by lot; ruled 2026-12-25), synthetic-only",
         "reason": "IP-04 required LOT and a required expiry date to be on hold; 166 admits both, so the case now requires that SERIAL stays on hold, that an expiry date needs a lot, and that a lot needs stock. No case id changes."
+      },
+      {
+        "id": "SA-068",
+        "path": "tests/b03-s2-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "8acdff8fd88d46d0ceb3d8ec505512aaf6912bbb0d67316d70a6473d140f4990",
+        "sha256_after": "edbc531b8c26893af7a5ab8b6fdc334dd4aec71c6aaf17d21c06bb9e57b90b1d",
+        "required_by": "migrations/168_b05_com_sales_settings.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-163, K-175, H-21.34, K-3 slices B05-SALES-SETTINGS, B05-5-PRICE-LIST, B05-3-COUNTER-SALE, B05-7-SALE-TAKEN-BACK and B05-8-PART-RETURNED, synthetic-only",
+        "reason": "P-01 and P-08 require that no schema com exists; the first B05 cards create it. The cases now require that com holds exactly the tables of the built B05 cards and that com.consent_record is still absent. No case id changes."
+      },
+      {
+        "id": "SA-069",
+        "path": "tests/b03-c168-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "8e6c93d5860bfd17a3f00d48988d34e3cc226a4bc91657f39a99463cd27a5e61",
+        "sha256_after": "adee2186f2c09caf9009b74a1b30370085f9c7da91d3b401f879f9b465a64895",
+        "required_by": "migrations/174_b05_pay_cash_back_to_customer.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), K-163, K-170, K-3 slices B05-CASH-TENDER and B05-CASH-REFUND, synthetic-only",
+        "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 171 promotes RecordCashTender and 174 promotes RecordVerifiedRefund. No case id changes."
+      },
+      {
+        "id": "SA-070",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "32fafd3d15ee3ca071b4583d7e4afea3efe3ada2a27928070928659300e77c2e",
+        "sha256_after": "7ea9a0be8086050011a43647bc81b0f2e37e7042171b46adc2039222b3e9721f",
+        "required_by": "migrations/183_b05_pay_customer_advance.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-163, K-170, K-175, K-181, lane L2-sale (H-21.4), synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; the sale adds seventy-eight FKs (nine at 168, nineteen at 169, twenty-one at 170, ten at 173, one at 174, fifteen at 177, one at 178, one at 180, one at 183), so the pin moves 0/1482 -> 0/1560, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },

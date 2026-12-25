@@ -1785,7 +1785,27 @@
    "163_b04_eng_evidence_intent_class.sql",
    "164_b04_eng_default_request.sql",
    "165_b04_eng_business_option.sql",
-   "166_b04_eng_lots_fefo.sql"
+   "166_b04_eng_lots_fefo.sql",
+   "167_b05_com_account_roles.sql",
+   "168_b05_com_sales_settings.sql",
+   "169_b05_com_price_list.sql",
+   "170_b05_com_counter_sale.sql",
+   "171_b05_pay_cash_from_customer.sql",
+   "172_b05_ui_sales_reads.sql",
+   "173_b05_com_sale_taken_back.sql",
+   "174_b05_pay_cash_back_to_customer.sql",
+   "175_b05_ui_sales_taken_back.sql",
+   "176_b05_com_sale_below_cost.sql",
+   "177_b05_com_part_returned.sql",
+   "178_b05_pay_cash_back_for_part.sql",
+   "179_b05_ui_sales_partly_returned.sql",
+   "180_b05_com_return_slip.sql",
+   "181_b05_com_return_choices.sql",
+   "182_b05_com_customer_advance_choice.sql",
+   "183_b05_pay_customer_advance.sql",
+   "184_b05_pay_advance_given_back.sql",
+   "185_b05_ui_customer_advance.sql",
+   "186_b05_com_return_slip_number.sql"
   ],
   "violations": [],
   "changed": {
@@ -2166,6 +2186,103 @@
     "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "167_b05_com_account_roles.sql": [
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "168_b05_com_sales_settings.sql": [],
+   "169_b05_com_price_list.sql": [
+    "ops.bind_evidence_source()",
+    "ops.evidence_result_hash(action text, revision text, state text, projection jsonb)"
+   ],
+   "170_b05_com_counter_sale.sql": [],
+   "171_b05_pay_cash_from_customer.sql": [
+    "api.record_cash_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_w3_allocation_tender()"
+   ],
+   "172_b05_ui_sales_reads.sql": [],
+   "173_b05_com_sale_taken_back.sql": [
+    "api._order_unpaid(p_tenant uuid, p_open_item uuid)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "174_b05_pay_cash_back_to_customer.sql": [
+    "api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_customer_cash_reversal()"
+   ],
+   "175_b05_ui_sales_taken_back.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text)",
+    "api.ui_sales_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "176_b05_com_sale_below_cost.sql": [
+    "api.sales_settings(p_subject text, p_tenant uuid, p_business uuid)",
+    "api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text)"
+   ],
+   "177_b05_com_part_returned.sql": [
+    "api._cancel_order_plan(p_tenant uuid, q jsonb)",
+    "api._order_unpaid(p_tenant uuid, p_open_item uuid)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "fin.check_open_item_not_taken_back()"
+   ],
+   "178_b05_pay_cash_back_for_part.sql": [
+    "api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_cash_refund()"
+   ],
+   "179_b05_ui_sales_partly_returned.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_below_cost(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_as_of timestamp with time zone, p_page integer, p_snapshot text)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text)",
+    "api.ui_sales_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "180_b05_com_return_slip.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "181_b05_com_return_choices.sql": [
+    "api._accept_return_plan(p_tenant uuid, q jsonb)",
+    "api._cancel_order_plan(p_tenant uuid, q jsonb)",
+    "api.sales_settings(p_subject text, p_tenant uuid, p_business uuid)",
+    "api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text)"
+   ],
+   "182_b05_com_customer_advance_choice.sql": [
+    "api._open_item_position(p_tenant uuid, p_open_item uuid)",
+    "api.sales_settings(p_subject text, p_tenant uuid, p_business uuid)",
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_sales_settings(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid, p_find text)",
+    "api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "183_b05_pay_customer_advance.sql": [
+    "api._cash_tender_request(p_request jsonb)",
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_cash_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_w3_allocation_tender()"
+   ],
+   "184_b05_pay_advance_given_back.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "pay.check_customer_cash_reversal()"
+   ],
+   "185_b05_ui_customer_advance.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text)",
+    "api.ui_sales_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "186_b05_com_return_slip_number.sql": [
+    "api._return_paper_stands(p_tenant uuid, p_business uuid, p_site uuid, p_command text, q jsonb)",
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)"
    ]
   }
  },
@@ -4399,8 +4516,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 144,
-   "screens": 35,
+   "ops": 170,
+   "screens": 41,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -6127,7 +6244,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1560",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10229,7 +10346,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1560",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
