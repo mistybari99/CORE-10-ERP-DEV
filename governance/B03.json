@@ -20313,6 +20313,16 @@
         "required_by": "migrations/125_b04_eng_default_approval.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-158 (1) (the default approval route, ruled 2026-12-25), K-3 slice B04-K158-DEFAULT-APPROVAL, synthetic-only",
         "reason": "MC04-TR001-06 pins the database-wide FK total; 125 adds exactly six FKs: the tenant of pol.default_approval_route, and the route named by pol.approval_stage_assignment, pol.review_decision (the route, and the stage with the same route), pol.effect_enforcement and fin.journal, so the pin moves 0/1419 -> 0/1425, with every FK still validated. No case id or other assertion changes."
+      },
+      {
+        "id": "SA-057",
+        "path": "tests/b03-tr001-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "6c5e6e1d41a1081c993274c3e9d1a89fe007a87cdfca0366dcceb629ad915aec",
+        "sha256_after": "b3f24b4fddb09371e1bdc56b6703e499b7e15d20fd79860165ebdd53328b70c7",
+        "required_by": "migrations/127_b04_eng_effect_subject.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-156 (1) (the document of a money approval, ruled 2026-12-25), K-3 slice B04-K156-EFFECT-SUBJECT, synthetic-only",
+        "reason": "MC04-TR001-06 pins the database-wide FK total; 127 adds exactly two FKs: the request and the person of pol.effect_subject, so the pin moves 0/1425 -> 0/1427, with every FK still validated. No case id or other assertion changes."
       }
     ]
   },

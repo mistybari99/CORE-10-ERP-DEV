@@ -3964,7 +3964,8 @@
         "123": "B04-E8-REVERSAL",
         "124": "B04-K149-ACCOUNT-ROLES",
         "125": "B04-K158-DEFAULT-APPROVAL",
-        "126": "B04-K160-VALUATION-METHOD"
+        "126": "B04-K160-VALUATION-METHOD",
+        "127": "B04-K156-EFFECT-SUBJECT"
       },
       "handover": {
         "pol.require_native_request": [
