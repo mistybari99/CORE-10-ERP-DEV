@@ -1,14 +1,14 @@
--- 142 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E5 #173, second part, lane L1, C10-ENGINE): goods leave the stock.
+-- 159 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E5 #173, second part, lane L1, C10-ENGINE): goods leave the stock.
 -- C-206 IssueStock r1 (used up at the site) and C-033 RecordDisposition r1 (waste).
 -- Sources: Center K-152 (1)-(5), (8) (ruled 2026-12-25);
 -- K-149 (1) (account roles); BP_Commands / BP_Command_Fields C-206, C-033; 088 / 089 (tables and stubs); 116 / 118 (stock engine); 123 (reversal);
--- 124 (roles); 135 (approval lookup); 137 (the receipt, the pattern); 141 (the sheet); H-20.3, H-21.2 (a), H-21.5.
+-- 124 (roles); 135 (approval lookup); 137 (the receipt, the pattern); 158 (the sheet); H-20.3, H-21.2 (a), H-21.5.
 --
 -- C-206: goods leave one place of one site because they are used there. For every line, in ONE transaction, one stock movement at the pool's moving
 --   average with its journal, Dr COST_OF_GOODS / Cr the account the pool stands on, on the site's business and the site. Nobody types a value.
 -- C-033: goods of one item at one place are thrown away. One movement, Dr STOCK_WASTE / Cr the account the pool stands on.
 --
--- What 142 opens, and only that:
+-- What 159 opens, and only that:
 --   * inv.stock_issue loses its CHECK (false); purpose kind 'org.site' joins the six of 089; sheet_no (the number on the sheet) is added.
 --   * inv.disposition, new, append-only: what was thrown away, why, on which sheet and by which approval (no 088 table holds kind and reason).
 --   * api.issue_stock and api.record_disposition (signatures, owner, ACL and search_path unchanged). Contracts c206.issue-stock.synthetic.r1 and
@@ -17,7 +17,7 @@
 --   * private helpers: api._stock_sheet_place, api._stock_base_quantity, api._lock_stock_pools, api._stock_pool_basis, api._approved_ceiling,
 --     api._issue_stock_request, api._disposition_request, api._disposition_plan.
 --
--- IssueStock request: location_id, purpose_ref, lines[1..1000] of {line_key, item_id, qty, uom_id}, actual_at, evidence_id (an ISSUE sheet of 141).
+-- IssueStock request: location_id, purpose_ref, lines[1..1000] of {line_key, item_id, qty, uom_id}, actual_at, evidence_id (an ISSUE sheet of 158).
 --   lot_id, serial_ids, source_line_id and a place of its own on a line are HELD by name when given.
 -- RecordDisposition request: item_id, uom_id, location_id, qty, disposition_kind, reason, evidence_ids (exactly one, a WASTE sheet). item_id and
 --   uom_id stand in for the Master's lot_id, which is HELD until lots exist (E7); so is a second evidence id.
@@ -43,23 +43,23 @@
 --   actor or payload 23505), plan, approval, writes.
 -- Not here: issues for an order, a work order or a project (their own cards); reservations; a waste limit without a second person (a setting, K-152 (4)).
 -- K-3: replaces api.issue_stock (089), api.record_disposition (088) and api._reversible_stock_sources (137), each checked by hash first.
--- Renumbering: the file name and the '142' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
+-- Renumbering: the file name and the '159' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('ops.stock_sheet_violation(bytea)') IS NULL OR to_regprocedure('api._unit_to_base(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NULL
        OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL OR to_regprocedure('api._stock_pool_site(uuid,uuid,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '142 requires 118, 124, 137 and 141' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '159 requires 118, 124, 137 and 158' USING ERRCODE='55000'; END IF;
     IF to_regclass('inv.disposition') IS NOT NULL OR to_regprocedure('api._stock_pool_basis(uuid,uuid,uuid,uuid,uuid)') IS NOT NULL
        OR NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid = 'inv.stock_issue'::regclass AND conname = 'stock_issue_unadmitted')
        OR (SELECT count(*) FROM iam.grantable_action g WHERE g.state='HELD' AND (g.action_key, g.handler, g.handler_migration) IN (('IssueStock','issue_stock','071'),('RecordDisposition','record_disposition','070'))) <> 2 THEN
-        RAISE EXCEPTION '142 expects IssueStock and RecordDisposition HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '159 expects IssueStock and RecordDisposition HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.issue_stock(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '78e35b387da8cb147c57867f2c5badd62ab564d4510290dd812c127fbfdcbc1c'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.record_disposition(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '0c00ccff77de583ce5224774c224703ef524c88949a3dfba8a15dc8e2151e01b'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._reversible_stock_sources()'::regprocedure)
         IS DISTINCT FROM '16fa839ffd42df0ab1a28d9f98697f649883d7cf083f388b6c6b796b1648ca5a' THEN
-        RAISE EXCEPTION '142 base differs from the reviewed body of api.issue_stock, api.record_disposition or api._reversible_stock_sources' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '159 base differs from the reviewed body of api.issue_stock, api.record_disposition or api._reversible_stock_sources' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -468,8 +468,8 @@ CREATE OR REPLACE FUNCTION api._reversible_stock_sources() RETURNS text[]
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$ SELECT ARRAY['mdm.opening_posting','pur.receipt_evidence','inv.stock_issue','inv.disposition'] $$;
 
 -- ---------------------------------------------------------------- 7. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('IssueStock', 'issue_stock', '071', '142');
-SELECT iam._promote_grantable_action('RecordDisposition', 'record_disposition', '070', '142');
+SELECT iam._promote_grantable_action('IssueStock', 'issue_stock', '071', '159');
+SELECT iam._promote_grantable_action('RecordDisposition', 'record_disposition', '070', '159');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('IssueStock','MANDATORY','{issue_stock}','142','B04 E5 C-206 IssueStock r1 (K-152): synthetic-only issue of goods used at a site, stock and journal in one transaction'),
-    ('RecordDisposition','MANDATORY','{record_disposition}','142','B04 E5 C-033 RecordDisposition r1 (K-152): synthetic-only waste with another person''s approval, stock and journal in one transaction');
+    ('IssueStock','MANDATORY','{issue_stock}','159','B04 E5 C-206 IssueStock r1 (K-152): synthetic-only issue of goods used at a site, stock and journal in one transaction'),
+    ('RecordDisposition','MANDATORY','{record_disposition}','159','B04 E5 C-033 RecordDisposition r1 (K-152): synthetic-only waste with another person''s approval, stock and journal in one transaction');

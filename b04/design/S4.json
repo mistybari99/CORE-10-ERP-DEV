@@ -898,7 +898,7 @@
    "fn": "record_disposition",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "142",
+   "migration": "159",
    "produces": []
   },
   "RecordReceiptEvidence": {
@@ -923,7 +923,7 @@
     "inv.stock_account",
     "inv.movement"
    ],
-   "revised_by": "118, 144"
+   "revised_by": "118, 166"
   }
  }
 }

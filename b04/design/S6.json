@@ -2998,7 +2998,7 @@
    "fn": "record_count",
    "kind": "NONMONETARY",
    "work_class": "MANDATORY",
-   "migration": "143",
+   "migration": "160",
    "produces": [
     "inv.serial_count_snapshot",
     "inv.count_discrepancy"
@@ -3008,7 +3008,7 @@
    "fn": "approve_count_adjustment",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "143",
+   "migration": "160",
    "produces": [
     "inv.count_adjustment_line"
    ]

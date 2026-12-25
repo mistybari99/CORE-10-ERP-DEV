@@ -1,5 +1,5 @@
-// B04 engine, E5 #173 goods leave the stock: the stock sheet (migration 141 PROVISIONAL, K-152 (3)), C-206 IssueStock r1 and C-033 RecordDisposition r1
-// (migration 142 PROVISIONAL, K-152 (1)-(5), (8)), receipt key b04_ei_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130, K-149 (1). Real PostgreSQL,
+// B04 engine, E5 #173 goods leave the stock: the stock sheet (migration 158 PROVISIONAL, K-152 (3)), C-206 IssueStock r1 and C-033 RecordDisposition r1
+// (migration 159 PROVISIONAL, K-152 (1)-(5), (8)), receipt key b04_ei_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130, K-149 (1). Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ei).
 //   EI-01  structure: signatures, ACL, private helpers, K-1 / K-5, the two tables, the reversal list.
 //   EI-02  no live marker: the sheet's intent, the sheet, the issue and the waste are HELD; malformed 23514 first; nothing written.

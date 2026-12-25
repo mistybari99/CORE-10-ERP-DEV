@@ -712,7 +712,7 @@
    "fn": "issue_stock",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "142",
+   "migration": "159",
    "produces": [
     "inv.stock_issue"
    ]
@@ -721,7 +721,7 @@
    "fn": "record_count",
    "kind": "NONMONETARY",
    "work_class": "MANDATORY",
-   "migration": "143",
+   "migration": "160",
    "produces": [
     "inv.count_session",
     "inv.count_observation"
@@ -731,7 +731,7 @@
    "fn": "approve_count_adjustment",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "143",
+   "migration": "160",
    "produces": [
     "inv.count_adjustment"
    ]

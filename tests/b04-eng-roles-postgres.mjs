@@ -69,7 +69,7 @@ await test('AR-01',async(o,ok)=>{
         AND (i.indkey::int2[])[0:array_length(k.conkey,1)-1]=k.conkey)) unindexed, (SELECT count(*)::int FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f') fks
     FROM pg_class c WHERE c.oid='fin.account_role_assignment'::regclass`;o.table=t;
   ok(t.rls&&t.force&&t.ins&&!t.upd&&!t.app,'the table: forced row security, INSERT for the definer only, nothing for the application');
-  ok(JSON.stringify(t.trg)==='["guard_account_role_producer:O","preserve_account_role_history:O"]'&&JSON.stringify(t.pol)==='["c10_definer_insert:a:c10_definer:true","c10_definer_select:r:c10_definer:true"]','the producer guard, the append-only guard, both policies on tenant and live marker');
+  ok(JSON.stringify(t.trg)==='["guard_account_role_producer:O","guard_role_not_a_bank:O","preserve_account_role_history:O"]'&&JSON.stringify(t.pol)==='["c10_definer_insert:a:c10_definer:true","c10_definer_select:r:c10_definer:true"]','the producer guard, the 147 guard (no role on the ledger account of a bank account), the append-only guard, both policies on tenant and live marker');
   ok(t.unindexed===null&&t.fks===7,'seven foreign keys, each led by an index');
 });
 

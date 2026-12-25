@@ -1632,7 +1632,10 @@
     "invoice_number",
     "invoice_date",
     "currency",
-    "state"
+    "state",
+    "occurrence_id",
+    "basis_digest",
+    "hold_reason"
    ],
    "fks": [
     {
@@ -1658,6 +1661,18 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "invoice_match_occurrence_id_fkey",
+     "columns": [
+      "tenant_id",
+      "occurrence_id"
+     ],
+     "target": "ops.occurrence",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -1670,9 +1685,7 @@
     ],
     [
      "tenant_id",
-     "supplier_id",
-     "entity_id",
-     "invoice_number"
+     "occurrence_id"
     ]
    ],
    "not_null": [
@@ -1686,7 +1699,9 @@
     "invoice_number",
     "invoice_date",
     "currency",
-    "state"
+    "state",
+    "occurrence_id",
+    "basis_digest"
    ],
    "sample": {
     "id": "$id",
@@ -1699,8 +1714,11 @@
     "invoice_number": "'synthetic'",
     "invoice_date": "current_date",
     "currency": "'XTS'",
-    "state": "'synthetic'"
-   }
+    "state": "'MATCHED'",
+    "occurrence_id": "gen_random_uuid()",
+    "basis_digest": "repeat('0',64)"
+   },
+   "produced_by": "api._post_supplier_invoice_match (W2 private posting writer, migration 143)"
   },
   "pur.invoice_match_line": {
    "columns": [
@@ -1775,7 +1793,8 @@
     "unit_price": "1",
     "tax_amount": "1",
     "receipt_line_ids": "'{}'::jsonb"
-   }
+   },
+   "produced_by": "api._post_supplier_invoice_match (W2 private posting writer, migration 143)"
   },
   "pur.invoice_receipt_allocation": {
    "columns": [
@@ -1786,7 +1805,8 @@
     "base_qty",
     "base_uom_id",
     "conversion_version_ref",
-    "occurrence_id"
+    "occurrence_id",
+    "uom_id"
    ],
    "fks": [
     {
@@ -1836,6 +1856,18 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "invoice_receipt_allocation_uom_id_fkey",
+     "columns": [
+      "tenant_id",
+      "uom_id"
+     ],
+     "target": "mdm.unit",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ]
     }
    ],
    "closed_links": [],
@@ -1861,8 +1893,8 @@
     "receipt_line_id",
     "base_qty",
     "base_uom_id",
-    "conversion_version_ref",
-    "occurrence_id"
+    "occurrence_id",
+    "uom_id"
    ],
    "sample": {
     "id": "$id",
@@ -1872,8 +1904,10 @@
     "base_qty": "1",
     "base_uom_id": "gen_random_uuid()",
     "conversion_version_ref": "gen_random_uuid()",
-    "occurrence_id": "gen_random_uuid()"
-   }
+    "occurrence_id": "gen_random_uuid()",
+    "uom_id": "gen_random_uuid()"
+   },
+   "produced_by": "api._post_supplier_invoice_match (W2 private posting writer, migration 143)"
   },
   "pur.noninvoice_credit_basis": {
    "columns": [
@@ -3370,11 +3404,6 @@
    "kind": "MONETARY",
    "message": "55000:HELD: POSTING_NOT_ADMITTED: ClosePurchaseOrder produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
   },
-  "MatchSupplierInvoice": {
-   "fn": "match_supplier_invoice",
-   "kind": "MONETARY",
-   "message": "55000:HELD: POSTING_NOT_ADMITTED: MatchSupplierInvoice produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
-  },
   "PublishRFQ": {
    "fn": "publish_rfq",
    "kind": "MONETARY",
@@ -3458,15 +3487,33 @@
    "fn": "record_direct_purchase",
    "kind": "MONETARY",
    "work_class": "MANDATORY",
-   "migration": "140",
+   "migration": "141",
    "produces": [
     "pur.purchase_order",
     "pur.purchase_line"
    ]
+  },
+  "MatchSupplierInvoice": {
+   "fn": "match_supplier_invoice",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "145",
+   "produces": []
   }
  },
  "schemas_created": [
   "pur"
  ],
- "fk_count": 161
+ "fk_count": 163,
+ "engines": {
+  "_post_supplier_invoice_match": {
+   "migration": "143",
+   "card": "#178 W2",
+   "produces": [
+    "pur.invoice_match",
+    "pur.invoice_match_line",
+    "pur.invoice_receipt_allocation"
+   ]
+  }
+ }
 }

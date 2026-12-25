@@ -1,4 +1,4 @@
-// B04 engine, E6 #174 counting the stock: C-031 RecordCount r1 and C-209 ApproveCountAdjustment r1 (migration 143 PROVISIONAL, K-152 (3)-(8)), receipt
+// B04 engine, E6 #174 counting the stock: C-031 RecordCount r1 and C-209 ApproveCountAdjustment r1 (migration 160 PROVISIONAL, K-152 (3)-(8)), receipt
 // key b04_ek_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130, K-149 (1). Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through
 // the whole chain (tests/postgres.py B04 loop, key ek).
 //   EK-01  structure: signatures, ACL, private helpers, K-1 / K-5, the six tables and what each still refuses.

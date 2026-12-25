@@ -1,4 +1,4 @@
-// B04 engine, E7 #175 lots, expiry dates and FEFO (migration 144 PROVISIONAL, K-153 (1)-(9)), receipt key b04_el_postgres. Center H-20.2, H-20.3, H-21.2 (a),
+// B04 engine, E7 #175 lots, expiry dates and FEFO (migration 166 PROVISIONAL, K-153 (1)-(9)), receipt key b04_el_postgres. Center H-20.2, H-20.3, H-21.2 (a),
 // H-21.5, K-137, K-152 (2). Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key el).
 //   EL-01  structure: private helpers, the lot table opened behind its guard, the constraints, no new right for the application.
 //   EL-02  the item profile: LOT and expiry_required; SERIAL held; no change of tracking once goods moved.
@@ -374,6 +374,9 @@ await test('EL-13',async(o,ok)=>{
   o.now=await parts(await use([L(I.rice,12)],{actual_at:await t()}));ok(o.now==='R-2:10 R-1:2','used now: by date');
   await refused(ok,o,{too_late:[()=>use([L(I.rice,5)],{actual_at:t2}),'23514:stock_negative_not_allowed']});ok(await held(I.rice)==='R-1:4','what left since is not there twice');
   o.rest=await parts(await use([L(I.rice,4)],{actual_at:t2}));ok(o.rest==='R-1:4'&&await held(I.rice)==='','exactly what stayed');
+  // the same lot code filled again: what lies there now was not there between the first goods and the second
+  await gr('R-3',day(30),10,await t());const t3=await t();await use([L(I.rice,10)],{actual_at:await t()});await gr('R-3',day(30),10,await t());ok(await held(I.rice)==='R-3:10','one lot, emptied and filled again');
+  await refused(ok,o,{refilled:[()=>use([L(I.rice,1)],{actual_at:t3}),'23514:stock_negative_not_allowed']});ok(await held(I.rice)==='R-3:10','the second delivery is not used for the day of the first');
 });
 
 // ======================================================================== places, shops, businesses, companies
@@ -417,7 +420,7 @@ await test('EL-17',async(o,ok)=>{
   t=Date.now();const v2=await use([L(I.big,300)]);o.issue_ms=Date.now()-t;const ls=(await lineOf(v2))[0].lots,ex=Object.fromEntries((await admin`SELECT id, expiry_date::text e FROM inv.stock_lot WHERE item_id=${I.big}`).map(r=>[r.id,r.e])),ds=ls.map(z=>ex[z.lot_id]);ok(ls.length===300&&o.issue_ms<60000&&ds.join()===[...ds].sort().join()&&await held(I.big)==='','one line takes them all, in the order of their dates');
 });
 
-notRun('EL-18','Not built in r1: serials; a right to leave the FEFO order; an opening (C-22) of goods kept by lot; a change between bulk and lots once goods moved; the day a lot was made; a price per lot; a recall of a lot; a warning before the date; real deliveries.',
-  ['the serial card','a setting for another order, which ships empty (K-153 (4))','lot members of the opening document (K-153 (8))','the card that gives goods already there their lots (K-153 (1))','B05 production lots','a read of the connect lane','Operational Activation']);
+notRun('EL-18','Not built in r1: serials; a right to leave the FEFO order; an opening (C-22) of goods kept by lot; buying such goods at the market (C-317: receipt_lot_required, tests/b04-eng-direct-postgres.mjs); a change between bulk and lots once goods moved; the day a lot was made; a price per lot; a recall of a lot; a warning before the date; real deliveries.',
+  ['the serial card','a setting for another order, which ships empty (K-153 (4))','lot members of the opening document (K-153 (8))','lot members of the purchase slip','the card that gives goods already there their lots (K-153 (1))','B05 production lots','a read of the connect lane','Operational Activation']);
 
 await finish('b04_el_postgres');

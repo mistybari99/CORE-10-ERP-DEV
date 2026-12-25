@@ -20,6 +20,8 @@
 // T-03 checks K-1 SUPPORTED and the K-5 work class of a built command (its behaviour is the slice suite's own W-cases).
 // A private engine (spec.engines, card #170 E2 migration 116) produces slice tables the same way (produced_by names it, guard_b04_producer, the
 // one insert policy) but is no command: T-02 allows it and pins it definer-only with no K-1 row; its behaviour is its own engine suite.
+// A table with more than one producer lists them all in produced_by; producer_hold is the exact text of a producer guard with its own words, and
+// malformed the exact refusal of a built command that is not named after its function.
 import {readFileSync} from 'node:fs';
 import {harness,uuid,refusal,UNBOUND} from './lib-b04.mjs';
 
@@ -95,7 +97,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
           bool_or(has_function_privilege('c10_app_writer',p.oid,'EXECUTE') OR has_function_privilege('c10_app_reader',p.oid,'EXECUTE')) client,
           (SELECT count(*)::int FROM iam.grantable_action g WHERE g.handler=${fn}) k1, count(*)::int n FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname=${fn}`;
       o['engine:'+fn]=x;ok(x.n===1&&x.def&&x.owner&&!x.client&&x.k1===0,fn+': private engine (SECURITY DEFINER, owned by c10_definer, no client EXECUTE, no K-1 row), migration '+e.migration);
-      for(const t of e.produces)ok(spec.tables[t]?.produced_by?.startsWith('api.'+fn),t+': produced_by names the engine '+fn);}
+      for(const t of e.produces)ok([spec.tables[t]?.produced_by].flat().some(x=>x?.split(' ')[0]==='api.'+fn),t+': produced_by names the engine '+fn);}
     // K-3 (B02 configuration engine, 055): no slice function's text matches the B02 G-object pattern that
     // tests/b02-configuration-engine-postgres.mjs H09 scans, not even inside a HELD message (D-29).
     const fns=[...Object.values(spec.commands),...Object.values(BUILT)].map(c=>c.fn);
@@ -124,7 +126,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
       const z=await nw(()=>unbound(tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json({})},${key(c.fn)})`));
       ok(z.out===UNBOUND&&empty(z.changed),cmd+': unbound 42501');
       const bad=await nw(()=>as('clerk',tx=>tx`SELECT * FROM ${tx.unsafe('api.'+c.fn)}(${S('clerk')},${A.T}::uuid,${tx.json('x')},${key(c.fn)})`));
-      ok(bad.out===`23514:${c.fn}_request_invalid`&&empty(bad.changed),cmd+': malformed 23514');
+      ok(bad.out===`23514:${c.malformed??c.fn+'_request_invalid'}`&&empty(bad.changed),cmd+': malformed 23514');
       const [g]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key=${cmd}`;
       ok(g&&g.subject_kind===c.kind&&g.handler===c.fn&&g.handler_migration===migration&&g.state==='SUPPORTED'&&!g.first_owner_default,cmd+': K-1 '+c.kind+' SUPPORTED at '+migration);
       const [k5]=await admin`SELECT work_class,handlers::text h,handler_migration m FROM sas.action_work_class WHERE action_key=${cmd}`;
@@ -140,7 +142,7 @@ export async function storageSuite(slice,receiptKey,{notRun=[],extraTests=null,w
       const tr=await refusal(()=>admin`TRUNCATE ${admin.unsafe(t)}`);
       ok(u===`23514:${n} identity is immutable`&&d===u&&(tr===u||tr==='0A000:cannot truncate a table referenced in a foreign key constraint'),t+': update / delete / truncate refused');
       if(spec.tables[t].produced_by){const x=await nw(()=>admin.unsafe(row(t)));
-        o[t]=x.out;ok(x.out===`55000:HELD: ${t} is produced only by its B04 ${slice} writer (D-30)`&&empty(x.changed),t+': owner insert refused by the producer guard');continue;}
+        o[t]=x.out;ok(x.out==='55000:'+(spec.tables[t].producer_hold??`HELD: ${t} is produced only by its B04 ${slice} writer (D-30)`)&&empty(x.changed),t+': owner insert refused by the producer guard');continue;}
       const x=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(row(t));}));
       o[t]=x.out;ok(x.out.startsWith('23514:')&&x.out.includes(n+'_unadmitted')&&empty(x.changed),t+': owner insert of a valid row refused by the physical hold');}
   });

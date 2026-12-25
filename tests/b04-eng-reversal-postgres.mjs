@@ -61,7 +61,7 @@ await test('ER-01',async(o,ok)=>{
   ok(o.command?.def&&o.command.owner==='c10_definer'&&o.command.cfg==='{"search_path=pg_catalog, pg_temp"}'&&o.command.app&&!o.command.reader&&!o.command.pub
     &&o.command.ret==='TABLE(result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)','the command: the 088 signature and result, definer-owned, pinned search_path, EXECUTE for the application writer only');
   o.sources=await fn('api._reversible_stock_sources()');ok(o.sources?.owner==='c10_definer'&&!o.sources.app&&!o.sources.reader&&!o.sources.pub,'the list of sources: private');
-  o.list=(await admin`SELECT api._reversible_stock_sources() s`)[0].s;ok(JSON.stringify(o.list)==='["mdm.opening_posting","pur.receipt_evidence","inv.stock_issue","inv.disposition"]','the opening posting, the goods receipt since 137, issue and waste since 142');
+  o.list=(await admin`SELECT api._reversible_stock_sources() s`)[0].s;ok(JSON.stringify(o.list)==='["mdm.opening_posting","pur.receipt_evidence","inv.stock_issue","inv.disposition"]','the opening posting, the goods receipt since 137, issue and waste since 159');
   [o.k1]=await admin`SELECT g.subject_kind sk, g.handler h, g.state s, (SELECT x.from_state||'>'||x.to_state||':'||x.from_migration FROM iam.grantable_action_history x WHERE x.action_key=g.action_key) hist,
       (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key='ReverseStockMovement'`;
   ok(o.k1?.s==='SUPPORTED'&&o.k1.sk==='NONMONETARY'&&o.k1.h==='reverse_stock_movement'&&o.k1.hist==='HELD>SUPPORTED:070'&&o.k1.k5==='MANDATORY:{reverse_stock_movement}','K-1 SUPPORTED through the K-130 history from 070, K-5 MANDATORY');
