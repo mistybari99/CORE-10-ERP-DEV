@@ -153,7 +153,10 @@ await test('EQ-03',async(o,ok)=>{
   ok(m.state==='RECORDED'&&m.v==='c24.authorize-purchase.synthetic.r1'&&m.actor_id===P.buyer&&m.scope_id===A.R&&m.e==='[]'&&m.ns==='pur.purchase_order'&&m.oi===r.result_id&&m.seq===r.audit_seq&&m.amount==='9000.5'&&m.cur==='XTS'&&m.outcome==='PERMITTED_WITH_APPROVAL','receipt, occurrence, audit and the enforcement of the ceiling');
   const [c]=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${B.T},true)`;return tx`SELECT current_setting('c10.aud_tenant') v`;});ok(c.v===B.T,'fixture: the context setting');
   o.context=await as('buyer',async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await tx`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${tx.json(q)},${(await admin`SELECT idempotency_key k FROM ops.command_receipt WHERE id=${r.command_receipt_id}`)[0].k})`;return (await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;});
-  ok(o.context==='kept','the caller\'s own context is given back');
+  const q2=await approved(Q([L(I.sugar,1,10)],'10'));
+  o.context_first=await as('buyer',async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await tx`SELECT api._purchase_order_plan(${A.T}::uuid,api._purchase_order_request(${tx.json(q2)}::jsonb))`;const p=(await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;
+    await tx`SELECT * FROM api.authorize_purchase(${S('buyer')},${A.T}::uuid,${tx.json(q2)},${key('ctx')})`;return p+','+(await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;},admin);
+  ok(o.context==='kept'&&o.context_first==='kept,kept','the caller\'s own context is given back: by a replay, by the plan and by a first order');
 });
 
 // ======================================================================== authorization before any read
