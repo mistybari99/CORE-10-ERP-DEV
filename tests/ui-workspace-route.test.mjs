@@ -387,3 +387,28 @@ test('PV-13 every explore-only op posted in BUILT is refused held NOT_RELEASED b
   }
   assert.deepEqual(calls.filter(c=>c[0]!=='built'),[],'the adapter is never called for an explore-only op');
 });
+// Commands of slice 1 that the frozen console also names, so coverage asks for their route test here.
+const passes=async(op,input,bads)=>{
+  const {deps,calls}=fakes(),route=createWorkspaceConsoleRoute(deps),key='ui-'+op.replaceAll('_','-');
+  const send=q=>post(route,op,{tenant_id:T,scope_id:S,input:q,idempotency_key:key});
+  assert.equal((await send(input)).status,200,op);
+  assert.deepEqual(calls,[['command',op,AUTH,T,S,input,key]]);
+  for(const [i,bad] of bads.entries()){const q={...input,...bad};for(const f of Object.keys(q))if(q[f]===undefined)delete q[f];
+    assert.equal((await send(q)).status,400,op+' '+i);}
+  assert.equal(calls.length,1,op+': what is malformed never reaches the database');
+};
+test('UI-R10 an order and a receipt forward exactly their fields and lines; malformed ones never reach the database',async()=>{
+  const line={line_key:'a',item_id:U,uom_id:U,qty:'10',unit_price:'5.5'},got={po_line_id:U,qty_received:'4',uom_id:U,location_id:U,condition:'ACCEPTED'};
+  await passes('b04_authorize_purchase',{entity_id:U,supplier_id:U,currency:'XTS',approved_limit:'55',lines:[line]},
+    [{lines:[]},{lines:[line,line]},{lines:[{...line,qty:'0'}]},{lines:[{...line,unit_price:5.5}]},{lines:[{...line,note:'x'}]},{approved_limit:'x'},{supplier_id:undefined},{amount:'55'}]);
+  await passes('b04_record_receipt_evidence',{po_id:U,note_id:U,actual_at:'2026-12-24T10:00:00Z',receipt_lines:[got]},
+    [{receipt_lines:[]},{receipt_lines:[{...got,condition:'LOST'}]},{receipt_lines:[{...got,qty_received:'-1'}]},{receipt_lines:[{...got,lot_code:'L'}]},{actual_at:'today'},{note_id:undefined},{evidence_ids:[U]}]);
+});
+test('UI-R11 a bill, a payment and the use of an advance forward exactly their fields; malformed ones never reach the database',async()=>{
+  const part={receipt_line_id:U,quantity:'4',uom_id:U},line={po_line_id:U,qty:'4',unit_price:'5.5',tax_amount:'0',receipt_allocations:[part]};
+  await passes('b04_match_supplier_invoice',{po_id:U,supplier_id:U,invoice_number:'INV-1',invoice_date:'2026-12-24',currency:'XTS',receipt_ids:[U],invoice_lines:[line]},
+    [{invoice_lines:[]},{invoice_lines:[{...line,receipt_allocations:[]}]},{invoice_lines:[{...line,qty:4}]},{invoice_date:'24-12-2026'},{receipt_ids:U},{supplier_id:undefined},{due_date:'2026-12-31'}]);
+  await passes('b04_record_manual_bank_tender',{bank_account_id:U,party_id:U,external_ref:'TXN-1',amount:'22',currency:'XTS',actual_at:'2026-12-24T10:00:00Z',evidence_id:U,allocations:[{open_item_id:U,amount:'22'}]},
+    [{allocations:[]},{allocations:[{open_item_id:U,amount:'0'}]},{allocations:[{open_item_id:U,amount:'1'},{open_item_id:U,amount:'1'}]},{amount:22},{evidence_id:undefined},{direction:'INFLOW'}]);
+  await passes('b04_allocate_open_item',{open_item_id:U,tender_id:U,amount:'5',currency:'XTS'},[{amount:'x'},{tender_id:undefined},{allocation_kind:'X'}]);
+});

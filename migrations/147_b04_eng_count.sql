@@ -45,7 +45,7 @@
 -- Not here: serials and lots (E7 and later), a count of goods owned by somebody else, a limit without a second person (K-152 (4)), and the list of
 --   accounts to count for a screen (a read of the connect lane; it must not show the quantity of the books).
 -- K-3: replaces api.record_count and api.approve_count_adjustment (089), each checked by hash first.
--- Renumbering: the file name and the '141' in the last section. Tests: tests/b04-eng-count-postgres.mjs (receipt key b04_ec_postgres).
+-- Renumbering: the file name and the '147' in the last section. Tests: tests/b04-eng-count-postgres.mjs (receipt key b04_ec_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._stock_sheet_place(uuid,uuid,text,uuid,timestamptz,timestamptz)') IS NULL OR to_regprocedure('api._stock_pool_basis(uuid,uuid,uuid,uuid,uuid)') IS NULL
@@ -412,8 +412,8 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordCount', 'record_count', '071', '141');
-SELECT iam._promote_grantable_action('ApproveCountAdjustment', 'approve_count_adjustment', '071', '141');
+SELECT iam._promote_grantable_action('RecordCount', 'record_count', '071', '147');
+SELECT iam._promote_grantable_action('ApproveCountAdjustment', 'approve_count_adjustment', '071', '147');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordCount','MANDATORY','{record_count}','141','B04 E6 C-031 RecordCount r1 (K-152): synthetic-only blind count with the movement watermark of every account; no stock moves'),
-    ('ApproveCountAdjustment','MANDATORY','{approve_count_adjustment}','141','B04 E6 C-209 ApproveCountAdjustment r1 (K-152): synthetic-only count difference with other people''s approval, stock and journal in one transaction');
+    ('RecordCount','MANDATORY','{record_count}','147','B04 E6 C-031 RecordCount r1 (K-152): synthetic-only blind count with the movement watermark of every account; no stock moves'),
+    ('ApproveCountAdjustment','MANDATORY','{approve_count_adjustment}','147','B04 E6 C-209 ApproveCountAdjustment r1 (K-152): synthetic-only count difference with other people''s approval, stock and journal in one transaction');

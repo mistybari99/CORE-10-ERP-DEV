@@ -20,7 +20,7 @@ import {validOrderLines,validReceiptLines} from '../src/ops-purchasing.ts';
 import {isUuid} from '../src/contract.ts';
 import {validReport} from '../web/app-main.js';
 
-const GROUPS={account_roles:['account_roles',['set_account_role']],
+const GROUPS={account_roles:['account_roles',['set_account_role','request_account_role_change']],
   purchase_orders:['b04_purchase',['request_purchase_approval','b04_authorize_purchase','open_delivery_note','register_delivery_note','request_receipt_approval','b04_record_receipt_evidence']],
   stock_movements:['b04_stock',['request_stock_reversal','b04_reverse_stock_movement']]};
 if (process.argv.length===2) {
@@ -75,7 +75,8 @@ async function exercise(socketDir,database) {
     await H.normalMode();
     const fixture=await moneyFixtures(H,A);
     await fixture.routeMoney(['AuthorizePurchase','RecordReceiptEvidence']);
-    await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,'ReverseStockMovement'::text,'NONMONETARY'::text)`);
+    for(const action of ['ReverseStockMovement','SetAccountRole'])      // the kind of an action in a workspace: K-158 (2)
+      await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),entity2=await fixture.entity('Synthetic Second Ltd');
     const now=(ms=0)=>new Date(Date.now()+ms).toISOString(),until=()=>now(3600000);
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
@@ -139,6 +140,9 @@ async function exercise(socketDir,database) {
     for(const action of ['AuthorizePurchase','RecordReceiptEvidence','ReverseStockMovement','SetAccountRole'])await B.grant('outsider',action);
     await new Promise(resolve=>setTimeout(resolve,1200));     // the item profiles are in force
 
+    const reviewBy=async(who,request_id,seenBy=who)=>{const r=(await read(seenBy,'reviews',{},A.R)).rows.find(x=>x.id===request_id||x.request_id===request_id);assert.ok(r,who+' sees the request');
+      return send(who,'review_approve',{request_id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
+        route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'Synthetic: checked and agreed'},A.R);};
     // ======================================================================== account roles
     const roles=(who='accountant',input={entity_id:entity},scope=leaf)=>read(who,'account_roles',input,scope);
     const empty=await roles();
@@ -157,16 +161,42 @@ async function exercise(socketDir,database) {
     assert.equal((await done('accountant','set_account_role',firstRole,leaf,rk)).revision,'1');
     assert.equal((await send('accountant','set_account_role',firstRole,leaf,rk)).body.status,'REPLAYED');
     await done('accountant','set_account_role',set('GOODS_RECEIVED_NOT_INVOICED',account['2100'],0,{effective_from:now(-2000)}),leaf);
-    await done('accountant','set_account_role',set('INVENTORY',account['1310'],0,{business_id:cafe.id,effective_from:now(400)}),leaf);
-    await new Promise(resolve=>setTimeout(resolve,500));
+    await closed(['accountant'],'account_roles',{entity_id:entity},A.R);
+    // A business's own account beside the entity's, and every later change, needs other people (C-312): asked for at the root, approved by two,
+    // carried out by the person who asked, with exactly the fields that were approved.
+    const own=set('INVENTORY',account['1310'],0,{business_id:cafe.id,effective_from:now(5000)});
+    await quiet(async()=>{
+      await refused(send('accountant','set_account_role',own,leaf),409,'ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW');
+      assert.equal((await send('accountant','request_account_role_change',{...own,reason:'Synthetic: own store account',valid_until:until()},A.R)).status,403,'the grant at the entity does not ask');
+    });
+    await A.grant('accountant','SetAccountRole');
+    const ownAsked=async()=>(await roles()).requests.find(r=>r.business_id===cafe.id);
+    const change=async(q,reason)=>{const {request_id}=await done('accountant','request_account_role_change',{...q,reason,valid_until:until()},A.R);
+      assert.deepEqual([(await ownAsked()).request_id,(await ownAsked()).mine,(await ownAsked()).review_id],[request_id,true,null]);
+      assert.equal((await reviewBy('rev1',request_id)).status,200);assert.equal((await ownAsked()).review_id,null,'one of two is not an approval');
+      assert.equal((await reviewBy('rev2',request_id)).status,200);
+      const r=await ownAsked();assert.deepEqual([r.state,typeof r.review_id],['APPROVED','string']);
+      const fields={entity_id:entity};for(const k of ['business_id','role_key','account_id','expected_revision','effective_from','review_id'])fields[k]=r[k];
+      return fields;};
+    const agreed=await change(own,'Synthetic: own store account');
+    assert.deepEqual({...agreed,review_id:undefined},{...own,review_id:undefined},'the read gives back exactly what was asked');
+    assert.equal((await roles('maker',{entity_id:entity},A.R)).requests[0].mine,false);
+    await quiet(async()=>{
+      assert.notEqual((await send('accountant','set_account_role',{...agreed,account_id:account['1300']},leaf)).status,200,'another account was not approved');
+      await refused(send('accountant','set_account_role',{...agreed,review_id:randomUUID()},leaf),422,'account_role_review_unknown');
+    });
+    const ak=key('own');
+    assert.equal((await done('accountant','set_account_role',agreed,leaf,ak)).revision,'1');
+    assert.equal((await send('accountant','set_account_role',agreed,leaf,ak)).body.status,'REPLAYED');
+    assert.equal(await ownAsked(),undefined,'what was carried out is no open request');
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,Date.parse(own.effective_from)-Date.now()+100)));
     await refused(send('accountant','set_account_role',set('INVENTORY',account['1310'],0,{business_id:cafe.id,effective_from:now(400)}),leaf),422,'account_role_revision_conflict');
     const later=now(86400000);
-    await done('accountant','set_account_role',set('INVENTORY',null,1,{business_id:cafe.id,effective_from:later}),leaf);
+    await done('accountant','set_account_role',await change(set('INVENTORY',null,1,{business_id:cafe.id,effective_from:later}),'Synthetic: back to the default'),leaf);
     const shown=(await roles()).rows.map(r=>[r.business_label,r.role_key,r.revision,r.account_code,r.next&&[r.next.account_code,Date.parse(r.next.effective_from)]]);
     assert.deepEqual(shown,[[null,'GOODS_RECEIVED_NOT_INVOICED',1,'2100',null],[null,'INVENTORY',1,'1300',null],['Synthetic cafe','INVENTORY',2,'1310',[null,Date.parse(later)]]]);
     assert.deepEqual((await roles('maker',{entity_id:entity},A.R)).rows.length,3);              // the Owner, at the root
     await closed(['buyer','shop','outsider'],'account_roles',{entity_id:entity},leaf);
-    await closed(['accountant'],'account_roles',{entity_id:entity},A.R);
     await closed(['accountant'],'account_roles',{entity_id:entity2},leaf);
     await closed(['maker'],'account_roles',{entity_id:entity2},leaf);
     await closed(['maker'],'account_roles',{entity_id:randomUUID()},A.R);
@@ -174,9 +204,6 @@ async function exercise(socketDir,database) {
     // ======================================================================== the order
     const line=(line_key,item,qty,unit_price)=>({line_key,item_id:items[item],uom_id:kg,qty,unit_price});
     const wanted={entity_id:entity,supplier_id:supplier,currency:'XTS',approved_limit:'6000',lines:[line('a','Synthetic flour','100','50'),line('b','Synthetic sugar','2.5','90.5')]};
-    const reviewBy=async(who,request_id,seenBy=who)=>{const r=(await read(seenBy,'reviews',{},A.R)).rows.find(x=>x.id===request_id||x.request_id===request_id);assert.ok(r,who+' sees the request');
-      return send(who,'review_approve',{request_id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
-        route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'Synthetic: checked and agreed'},A.R);};
     const approve=async id=>{for(const who of ['rev1','rev2'])assert.equal((await reviewBy(who,id)).status,200,who);};
     await quiet(async()=>{
       await refused(send('buyer','b04_authorize_purchase',wanted),409,'APPROVAL_INVALID');

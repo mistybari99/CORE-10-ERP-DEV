@@ -23,6 +23,7 @@
 import {createHash} from 'node:crypto';
 import postgres from 'postgres';
 import {harness,uuid,refusal,fmt,one,DAY,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
+import {accountRoles} from './lib-b04-roles.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
 
 const [, , , socketDir, database]=process.argv;
@@ -324,7 +325,9 @@ await test('EC-09',async(o,ok)=>{
   const c6=await counted([O(C.yeast,0)]),v6=await adjust('head',A,await allow(AQ(c6.v.result_id,c6.d),'100'));o.zero=[await at(C.yeast),(await books(v6))[0].v];ok(o.zero[0]==='0','nothing found: the place is empty in the books');
   const c7=await counted([O(C.paused,4)]);x=await nw(async()=>adjust('head',A,await allow(AQ(c7.v.result_id,c7.d),'100')));o.paused=x.out;ok(x.out==='55000:ITEM_PROFILE_SUSPENDED','an item set aside: its difference waits until it is taken up again');
   // the account of the day of the count
-  const c8=await counted([O(C.sugar,47)]);await role('setter',A,EA,'STOCK_COUNT_DIFFERENCE',ACC.DIFF2,{expected_revision:1,effective_from:iso(300)});await sleep(700);const v8=await adjust('head',A,await allow(AQ(c8.v.result_id,c8.d),'200')),c9=await counted([O(C.sugar,46)]),v9=await adjust('head',A,await allow(AQ(c9.v.result_id,c9.d),'100'));
+  const c8=await counted([O(C.sugar,47)]);const RO=accountRoles(H),to=iso(4000);await RO.open(A,['setter']);
+  await RO.change('setter',A,{entity_id:EA.E,role_key:'STOCK_COUNT_DIFFERENCE',account_id:ACC.DIFF2,expected_revision:1,effective_from:to});await sleep(Math.max(0,Date.parse(to)-Date.now())+200);   // reviewed by two others (130)
+  const v8=await adjust('head',A,await allow(AQ(c8.v.result_id,c8.d),'200')),c9=await counted([O(C.sugar,46)]),v9=await adjust('head',A,await allow(AQ(c9.v.result_id,c9.d),'100'));
   o.account=[(await books(v8))[0].jl.startsWith(`D:${ACC.DIFF}:`),(await books(v9))[0].jl.startsWith(`D:${ACC.DIFF2}:`)];ok(o.account.every(Boolean),'the account of the day of the count');
   const cx=await count('head',A,await Q([O(CX,9)],{location_id:LX,no:{s:SX}}));x=await nw(async()=>adjust('clerk',A,await allow(AQ(cx.result_id,(await discs(cx)).map(z=>z.id)),'100')));o.no_role=x.out;ok(x.out.startsWith('55000:HELD: ACCOUNT_ROLE_UNASSIGNED: STOCK_COUNT_DIFFERENCE'),'an entity without the account: HELD');
 });

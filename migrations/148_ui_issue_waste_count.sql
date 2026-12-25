@@ -1,4 +1,4 @@
--- Lane L4; the number is final only when the train is composed. The reads behind the four commands of C10-ENGINE's E5 and E6 (139 to 141): IssueStock, RecordDisposition,
+-- Lane L4; the number is final only when the train is composed. The reads behind the four commands of C10-ENGINE's E5 and E6 (145 to 147): IssueStock, RecordDisposition,
 -- RecordCount, ApproveCountAdjustment (Center K-152, proposed and not ruled yet: this file follows the engine and changes with the ruling).
 -- Read only: no table, grant, hold or registry row changes here.
 --   * api.ui_stock_places: the sheets no command has used, the places, and at one place the stock accounts with their item and the units a quantity
@@ -8,18 +8,18 @@
 --   * api.ui_stock_counts: the counts, and one count line by line. A site's RecordCount sees what was counted at that site and which lines differ,
 --     never by how much; the root (ApproveCountAdjustment, ReviewAction) and the Owner see the books, the difference and what it is worth now.
 --   * api.ui_stock_documents (134): 'stock_movements' names an issue, a waste and a count difference, with the sheet, the kind and the reason.
---   * api.ui_b04_effect_basis (134): plus RecordDisposition and ApproveCountAdjustment. Every other branch is the 134 text.
+--   * api.ui_b04_effect_basis (144): plus RecordDisposition and ApproveCountAdjustment. Every other branch is the 144 text.
 -- A reviewer of a waste sees the amount and the digest only: the goods of a waste that is only asked for are stored nowhere (as with an order, 134).
 -- Without the live synthetic marker every read answers HELD, never an empty list. K-3: both replaced bodies are checked by hash first.
 DO $check$ BEGIN
     IF to_regprocedure('api._disposition_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._count_adjustment_plan(uuid,jsonb)') IS NULL
        OR to_regprocedure('api._approved_ceiling(uuid,uuid,text,uuid,text,text)') IS NULL OR to_regprocedure('api._stock_pool_totals(uuid,uuid,uuid,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION 'the issue, waste and count reads require the stock sheet, issue and count engines (139 to 141)' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'the issue, waste and count reads require the stock sheet, issue and count engines (145 to 147)' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)'::regprocedure)
-        IS DISTINCT FROM '56e626044fbf00fa8c95aa0905b1617a1752d26845f5882a54b4bf8e3cd15d18'
+        IS DISTINCT FROM 'd8a38f1d60a115194e4d52b87f34722215872f518bedf0f6eca9e74d68fd5e82'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_stock_documents(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)'::regprocedure)
         IS DISTINCT FROM 'e95a5492097a0f40cdb55f0fd025b31e2d08145fae77ce565a5286f32ccbc275' THEN
-        RAISE EXCEPTION 'the base differs from the reviewed 134 body of api.ui_b04_effect_basis or api.ui_stock_documents' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION 'the base differs from the reviewed 144 body of api.ui_b04_effect_basis or the 134 body of api.ui_stock_documents' USING ERRCODE='55000'; END IF;
 END $check$;
 
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
@@ -35,7 +35,7 @@ BEGIN
     IF p_tenant IS NULL OR p_scope IS NULL OR jsonb_typeof(q) IS DISTINCT FROM 'object'
        OR NOT EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT') THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
-    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordDisposition','ApproveCountAdjustment') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
+    IF p_action NOT IN ('PublishBudget','ReserveHeadroom','PublishCreditPolicy','ApproveOpening','AuthorizePurchase','RecordReceiptEvidence','RecordManualBankTender','AllocateOpenItem','RecordDisposition','ApproveCountAdjustment') THEN RAISE EXCEPTION 'effect_basis_request_invalid' USING ERRCODE='23514'; END IF;
     PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, p_action);
     PERFORM api._aud_context(p_tenant);
     IF p_action = 'PublishBudget' THEN
@@ -76,6 +76,12 @@ BEGIN
         -- within the order the command asks for no approval, so none is opened
         IF jsonb_array_length(plan->'above_order') = 0 THEN RAISE EXCEPTION 'receipt_needs_no_approval' USING ERRCODE='23514'; END IF;
         d := plan->>'effect_digest'; amt := plan->>'total'; cur := plan->>'currency';
+    ELSIF p_action IN ('RecordManualBankTender','AllocateOpenItem') THEN
+        IF sas.live_synthetic_marker() IS NULL THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: a supplier is paid only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+        plan := CASE p_action WHEN 'RecordManualBankTender' THEN api._manual_bank_tender_plan(p_tenant, api._manual_bank_tender_request(q))
+                              ELSE api._advance_use_plan(p_tenant, api._open_item_allocation_request(q)) END;
+        d := plan->>'effect_digest'; amt := plan->>'amount'; cur := plan->>'currency';
     ELSIF p_action IN ('RecordDisposition','ApproveCountAdjustment') THEN
         IF sas.live_synthetic_marker() IS NULL THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: waste and count differences are posted only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
@@ -227,7 +233,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- what the pools of many items hold, in one pass (private; it writes nothing)
--- The same sums as the engine's api._stock_pool_totals (141), which asks for one item at a time: a page of 200 or a count of 1,000 lines needs one pass.
+-- The same sums as the engine's api._stock_pool_totals (147), which asks for one item at a time: a page of 200 or a count of 1,000 lines needs one pass.
 CREATE FUNCTION api._ui_pool_totals(p_tenant uuid, p_entity uuid, p_business uuid, p_site uuid, p_items uuid[]) RETURNS TABLE (item_id uuid, qty numeric, value numeric)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
     WITH want AS MATERIALIZED (SELECT i AS item_id, api._stock_pool_site(p_tenant, p_business, i, p_site) AS site_id FROM (SELECT DISTINCT x AS i FROM unnest(p_items) x) d),
