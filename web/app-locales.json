@@ -12880,6 +12880,7 @@
   "ap.desk.changeReason": {"type": "label", "terms": [], "EN": "Write why you are changing it.", "BN": "কেন বদলাচ্ছেন লিখুন।", "ENG_BNG": "কেন change করছেন লিখুন।"},
   "ap.desk.changeAsked": {"type": "label", "terms": [], "EN": "A change is asked for", "BN": "বদলের অনুরোধ আছে", "ENG_BNG": "Change request আছে"},
   "ap.desk.askerFinishes": {"type": "label", "terms": [], "EN": "The person who asked finishes the work.", "BN": "যিনি চেয়েছেন, তিনিই কাজটি শেষ করবেন।", "ENG_BNG": "যিনি request করেছেন, তিনিই কাজটি শেষ করবেন।"},
+  "ap.desk.youFinish": {"type": "label", "terms": [], "EN": "You can finish this one too.", "BN": "এই কাজটি আপনিও শেষ করতে পারেন।", "ENG_BNG": "এই কাজটি আপনিও শেষ করতে পারেন।"},
   "ap.read.request_account_role_change": {"type": "label", "terms": [], "EN": "Ask to change an account", "BN": "হিসাব বদলের অনুমোদন চান", "ENG_BNG": "Account change-এর approval চান"}
  }
 }
