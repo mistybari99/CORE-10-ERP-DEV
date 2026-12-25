@@ -455,7 +455,8 @@ END $$;
 --   cash_shift_actor_unknown, 23503 cash_shift_evidence_unknown; 23503 cash_handover_party_unknown (DETAIL from / to); 55000 HELD:
 --   CASH_HANDOVER_SEVERAL_SHIFTS_HELD, 55000 HELD: CASH_HANDOVER_WITHOUT_SHIFT_HELD, 23514 cash_shift_state, 23514
 --   cash_shift_currency_mismatch, 23514 cash_shift_before_last_event, 55000 HELD: CASH_HANDOVER_BETWEEN_SITES_HELD, 23514 cash_shift_not_enough_cash.
-CREATE FUNCTION api._record_cash_handover(p_tenant uuid, p_occurrence uuid, p_actor uuid, p_request jsonb) RETURNS jsonb
+-- p_site: the site the handover happened at, when the caller knows it: a person's drawer is looked for there only. Without it a person with drawers at two sites is HELD.
+CREATE FUNCTION api._record_cash_handover(p_tenant uuid, p_occurrence uuid, p_actor uuid, p_request jsonb, p_site uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); flag0 text := current_setting('c10.w4_cash_writer', true);
         q jsonb; digest text; old record; at timestamptz; acted_at timestamptz; ends text[]; k text; i int; r record; short boolean := false; cid uuid := gen_random_uuid();
@@ -491,7 +492,7 @@ BEGIN
             RAISE EXCEPTION 'cash_handover_party_unknown' USING ERRCODE='23503', DETAIL=CASE i WHEN 1 THEN 'from' ELSE 'to' END; END IF;
         kinds[i] := 'iam.principal';
         SELECT count(*) AS n, min(s.id::text)::uuid AS shift_id, min(s.site_id::text)::uuid AS site_id INTO r FROM pay.cash_shift s
-         WHERE s.tenant_id = p_tenant AND s.custodian_id = ends[i]::uuid
+         WHERE s.tenant_id = p_tenant AND s.custodian_id = ends[i]::uuid AND (p_site IS NULL OR s.site_id = p_site)
            AND NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE');
         IF r.n > 1 THEN
             RAISE EXCEPTION 'HELD: CASH_HANDOVER_SEVERAL_SHIFTS_HELD: this person has an active shift at more than one site, and C-052 names no site; re-entry a site on the request' USING ERRCODE='55000'; END IF;
