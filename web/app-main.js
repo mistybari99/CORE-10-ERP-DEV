@@ -333,6 +333,8 @@ export function screenOps(catalog, row) {
   if (REPORTS[row.id]) ops.add(REPORTS[row.id]);
   if (['B22','S06'].includes(row.id)) for (const op of APP_STOCK_VIEWS) ops.add(op);
   for (const op of Object.keys(deskOps)) if (deskMenu[deskOps[op]].includes(row.id)) ops.add(op);
+  // An advance to a supplier is used under B21, not among what customers owe (B37).
+  if (row.id==='B37') ops.delete('b04_allocate_open_item');
   return [...ops].filter(op => opState(catalog, op));
 }
 // What a screen lists as tasks: not the report it shows by itself, and not a step inside a page.
@@ -401,7 +403,7 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
     if (row?.business_id !== route.business || (row.tenant_id !== undefined && row.tenant_id !== tenant) ||
         (route.site && row.site_id !== route.site) || (row.site_id !== null && !UUID.test(row.site_id))) return false;
     if (op.startsWith('supplier_')) return named(row.supplier_label) && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '') &&
-      (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','REVERSAL'].includes(row.kind)
+      (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','ADVANCE_USED','REVERSAL'].includes(row.kind)
         : ['BILL','ADVANCE'].includes(row.kind) && ['OPEN','PARTIAL','CLEARED'].includes(row.state) && exact(row.paid) && exact(row.open));
     if (op === 'stock_movements') return UUID.test(row.movement_id) && ['IN','OUT'].includes(row.direction) && typeof row.can_reverse === 'boolean' &&
       !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity);
@@ -610,10 +612,10 @@ export function amountText(amount, currency, bn) {
   return (currency === 'BDT' ? '৳' : currency + ' ') + (bn ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value);
 }
 
-// app-text.js carries a message as [BN,ENG_BNG,EN], followed by what differs from a plain label. The locale files pass through unchanged.
+// app-text.js carries a message as [BN,ENG_BNG,EN] (0 or 2 in the middle: the same text as there), followed by what differs from a plain label. The locale files pass through unchanged.
 export function unpackBundle(bundle) {
   return {...bundle,messages:Object.fromEntries(Object.entries(bundle?.messages ?? {}).map(([key,m])=>
-    [key,Array.isArray(m) ? {type:'label',terms:[],BN:m[0],ENG_BNG:m[1],EN:m[2],...m[3]} : m]))};
+    [key,Array.isArray(m) ? {type:'label',terms:[],BN:m[0],ENG_BNG:m[m[1]] ?? m[1],EN:m[2],...m[3]} : m]))};
 }
 // Address -> place. Anything that does not parse is the owner board (never an error page for a typed address).
 export function parseRoute(hash) {
@@ -3603,7 +3605,7 @@ export function mountApp(root, options = {}) {
       return deskPage({el,t,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
         current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
         validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
-        stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
+        stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),day:value=>formatDay(value,prof()),
         entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? data.businesses.filter(x=>x.workspace.tenant_id===ws.tenant_id).flatMap(x=>x.sites ?? []),
         attempts,signal:routeReads.signal,options,languagePicker:options.languagePicker,cache:data.desks ??= new Map(),
         open:(route,text)=>link(route,'ap-button',text),go:route=>{ location.hash=routeHash(route); }});

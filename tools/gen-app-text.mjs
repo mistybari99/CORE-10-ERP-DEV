@@ -4,10 +4,10 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 const asset=name=>new URL('../web/'+name,import.meta.url);
 const sources=['app-locales.json','workspace-locales.json'].map(name=>JSON.parse(readFileSync(asset(name))));
-// Three texts per message, and only what is not a plain label. unpackBundle in web/app-main.js puts the rest back.
+// Three texts per message (0 or 2 in the middle: the same text as there), and only what is not a plain label. unpackBundle in web/app-main.js puts the rest back.
 const compact=bundle=>({...bundle,messages:Object.fromEntries(Object.entries(bundle.messages).map(([key,{BN,ENG_BNG,EN,type,terms,...rest}])=>{
   const more={...(type==='label'?{}:{type}),...(terms.length?{terms}:{}),...rest};
-  return [key,[BN,ENG_BNG,EN,...(Object.keys(more).length?[more]:[])]];
+  return [key,[BN,ENG_BNG===EN?2:ENG_BNG===BN?0:ENG_BNG,EN,...(Object.keys(more).length?[more]:[])]];
 }))});
 const pack=value=>gzipSync(JSON.stringify(value),{level:9}).toString('base64');
 const layout=JSON.parse(readFileSync(asset('preview-registry.json')));
