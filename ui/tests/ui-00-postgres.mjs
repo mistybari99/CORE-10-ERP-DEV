@@ -103,6 +103,7 @@ try{
     // refuse it not_authorized).
     // E4 and E8 (123, 135, 137): the stock reversal, the purchase order and the goods receipt are deployed writers too, but each names the reads
     // its form needs (requiresReads). This owner holds none of those reads, so they are deployed and not listed.
+    // 162 and 165 (C-318, K-139) add a shop's running cost; its page reads operating_expenses.
     // The same holds for goods used, waste and a count with its difference (159, 160).
     // The same holds for goods bought without an order (141).
     // The same holds for the bill, its answer, the bank payment and the use of an advance (145, 146, 148, 149).
@@ -118,7 +119,7 @@ try{
     o.b04_expected=o.b04_deployed.filter(k=>(CONSOLE_OPS[k].requiresReads??[]).every(r=>!!c.body.ops[r]));
     ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_expected),'a B04 writer is listed exactly when every function it calls is deployed here and every read it needs is listed');
     o.b04_waiting=o.b04_deployed.filter(k=>!o.b04_expected.includes(k));
-    ok(JSON.stringify(o.b04_waiting)===JSON.stringify(['b04_allocate_open_item','b04_approve_count_adjustment','b04_authorize_purchase','b04_issue_stock','b04_match_supplier_invoice','b04_record_count','b04_record_direct_purchase','b04_record_disposition','b04_record_manual_bank_tender','b04_record_receipt_evidence','b04_resolve_invoice_match','b04_reverse_stock_movement']),'exactly the stock, purchase, bill and payment commands are deployed and wait for a read this owner does not hold');
+    ok(JSON.stringify(o.b04_waiting)===JSON.stringify(['b04_allocate_open_item','b04_approve_count_adjustment','b04_authorize_purchase','b04_issue_stock','b04_match_supplier_invoice','b04_record_count','b04_record_direct_purchase','b04_record_disposition','b04_record_manual_bank_tender','b04_record_operating_expense','b04_record_receipt_evidence','b04_resolve_invoice_match','b04_reverse_stock_movement']),'exactly the stock, purchase, bill and payment commands are deployed and wait for a read this owner does not hold');
     // Q07: FIN S11 (095, replaced in 098 and 100) deploys api.release_commitment, the only function ReleaseCommitment calls, so it was listed
     // from Q07 on. Q08: 101 deploys api.ui_b04_effect_basis, the read every other money writer also calls, so every B04 money writer is listed.
     ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval','publish_budget','publish_credit_policy','release_commitment','request_budget_approval','request_credit_approval','request_reserve_approval','reserve_headroom']),'exactly the four FIN S1 period and chart commands and the seven B04 money writers are listed writers');
