@@ -11,9 +11,8 @@
 // The valuation method definition is not in the seed (K-159 (1)): the test first proves that without it the opening is HELD, then registers it by the
 // native route with real reviews by other members (ui/tests/lib-ui-money.mjs registerMethod: every step is a console operation).
 // The platform root, the release record and the two platform grants come from the demo members file in the same batch (E-135).
-// FIXTURE setup, not product: the approval policies' first genesis route, the work class of OpenEvidenceIntent
-// (K-177: Protected DEV has no resource mode, so it holds that first step of every paper; no resource mode is set up here), and the paper of
-// the valuation method (the console refuses that family, asserted).
+// FIXTURE setup, not product: the approval policies' first genesis route, and the paper of the valuation method (the console refuses that
+// family, asserted). No resource mode is set up here, as on Protected DEV (K-177).
 // The console at 390 px is opened after every step, in Bangla, and must show the screen asked for and the figures of that step;
 // UI_SHOT_DIR=<dir> keeps the pictures. SYNTHETIC data only.
 import assert from 'node:assert/strict';
@@ -51,9 +50,8 @@ async function exercise(host) {
     await admin`INSERT INTO auth.users (id,email) VALUES (${S('demo_approver')},'demo-reviewer-a@core10-demo.test'),(${S('demo_clerk')},'demo-staff@core10-demo.test'),
       (${S('registrar')},'demo-supervisor@core10-demo.test'),(${S('checker')},'demo-reviewer-b@core10-demo.test')`;
     const said=await D.apply(D.batch());
-    // FIXTURE until K-177 (1): OpenEvidenceIntent is OPTIONAL work, and a deployment without a resource mode, as Protected DEV is, holds it
+    // Protected DEV measures nothing; the first step of every paper is mandatory work since 163 (K-177 (1)), so it is not held there
     assert.equal((await admin`SELECT count(*)::int n FROM sas.resource_mode_history`)[0].n,0);
-    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.action_work_class SET work_class='MANDATORY' WHERE action_key='OpenEvidenceIntent'`;});
     assert.ok(said.some(n=>n.includes('one bakery, two sites, ten items, one supplier written'))&&said.some(n=>n.endsWith('grants written, platform access ON')),said.join(' | '));
     const [{t:T,r:R,p:owner}]=await admin`SELECT t.id t,s.id r,t.bootstrap_principal_id p FROM sas.tenant t JOIN iam.scope_registry s ON s.tenant_id=t.id AND s.scope_kind='TENANT' WHERE t.setup_key=${DEMO_KEY}`;
     P.owner=owner;

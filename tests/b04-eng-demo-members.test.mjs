@@ -117,7 +117,7 @@ async function exercise(host) {
     assert.deepEqual((await admin`SELECT r.event_kind,r.previous_root_record_id,(SELECT array_agg(p.auth_subject ORDER BY p.auth_subject) FROM iam.principal p WHERE p.id IN (r.root_principal_id,r.independent_witness_principal_id)) who
       FROM sas.platform_root_trust_record r`).map(r=>({...r})),[{event_kind:'ESTABLISH',previous_root_record_id:null,who:['synthetic-seed/demo-platform-root','synthetic-seed/demo-platform-witness']}]);
     const [rel,...more]=await admin`SELECT r.tenant_id,r.release_key,r.environment,r.commit_ref,aud.activation_release(${T}::uuid)=r.id AS current,
-      r.repository_artifact_hash=(SELECT encode(sha256(convert_to(string_agg(m.sequence||':'||m.sha256,E'\\n' ORDER BY m.sequence),'UTF8')),'hex') FROM foundation.migration m WHERE m.name<>${FILE}) AS ledger FROM aud.release_identity r`;
+      r.repository_artifact_hash=(SELECT encode(sha256(convert_to(string_agg(m.sequence||':'||m.sha256,E'\\n' ORDER BY m.sequence),'UTF8')),'hex') FROM foundation.migration m WHERE m.sequence<(SELECT o.sequence FROM foundation.migration o WHERE o.name=${FILE})) AS ledger FROM aud.release_identity r`;
     assert.deepEqual([more.length,{...rel,commit_ref:rel.commit_ref.length}],[0,{tenant_id:T,release_key:ROOT,environment:'PROTECTED-DEV-DEMO',commit_ref:40,current:true,ledger:true}]);
     // registrar and checker: members without any right (K-178)
     const seats=async()=>(await admin`SELECT m.principal_id p,m.id,m.valid_to IS NULL AS open,m.state,m.scope_id=${R} AS root FROM iam.membership m WHERE m.tenant_id=${T} AND m.principal_id IN (${P.registrar},${P.checker}) ORDER BY m.valid_from`)
