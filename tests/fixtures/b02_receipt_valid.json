@@ -1759,7 +1759,9 @@
    "137_b04_eng_goods_receipt.sql",
    "138_ui_effect_subject.sql",
    "139_ui_goods_receipt.sql",
-   "140_b04_eng_direct_purchase.sql"
+   "140_b04_eng_direct_purchase.sql",
+   "141_b04_eng_stock_sheet.sql",
+   "142_b04_eng_issue_and_waste.sql"
   ],
   "violations": [],
   "changed": {
@@ -2051,6 +2053,15 @@
     "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "ops.goods_receipt_note_violation(p_body bytea)"
+   ],
+   "141_b04_eng_stock_sheet.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "142_b04_eng_issue_and_waste.sql": [
+    "api._reversible_stock_sources()",
+    "api.issue_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -6012,7 +6023,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1431",
+   "fk_unvalidated_over_total": "0/1439",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10114,7 +10125,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1431",
+   "fk_unvalidated_over_total": "0/1439",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10670,6 +10681,37 @@
    "ED-12": "PASS",
    "ED-13": "PASS",
    "ED-14": "NOT_RUN"
+  },
+  "b04_ei_postgres": "pass",
+  "b04_ei_not_run": {
+   "EI-18": [
+    "the card of each purpose (B05, C-206)",
+    "C-030 reservations",
+    "E7 lots, expiry and FEFO",
+    "the setting for a waste limit with the card that first needs it",
+    "the approved rounding rule and its account (K-141)",
+    "Operational Activation"
+   ]
+  },
+  "b04_ei_cases": {
+   "EI-01": "PASS",
+   "EI-02": "PASS",
+   "EI-03": "PASS",
+   "EI-04": "PASS",
+   "EI-05": "PASS",
+   "EI-06": "PASS",
+   "EI-07": "PASS",
+   "EI-08": "PASS",
+   "EI-09": "PASS",
+   "EI-10": "PASS",
+   "EI-11": "PASS",
+   "EI-12": "PASS",
+   "EI-13": "PASS",
+   "EI-14": "PASS",
+   "EI-15": "PASS",
+   "EI-16": "PASS",
+   "EI-17": "PASS",
+   "EI-18": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
