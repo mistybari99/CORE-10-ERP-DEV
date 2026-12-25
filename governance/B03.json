@@ -20353,6 +20353,16 @@
         "required_by": "migrations/152_b04_pay_cash_commands.sql",
         "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); C10-OWNER-MASTER K_Corrections K-130 (the one-way promotion of an action on hold, with history), cards #178, #179 and #180, synthetic-only",
         "reason": "C-06 reads the whole K-130 history and requires exactly the named promotions; 145 promotes MatchSupplierInvoice, 148 RecordManualBankTender, 149 AllocateOpenItem and 152 ManageCashShift and RecordCashHandover, so their five rows join. No case id changes."
+      },
+      {
+        "id": "SA-061",
+        "path": "tests/b03-s1-postgres.mjs",
+        "change": "MODIFY",
+        "sha256_before": "1b4e8feb6da942f99633684dd52c2efb9f72d52fc4558527e15a121181423884",
+        "sha256_after": "5dec25a7ad2df49085b33a2c97c7e36379b5c8a437bf5f466d48b1fe48eb7cc4",
+        "required_by": "migrations/154_b04_eng_evidence_intent_class.sql",
+        "ruling_section": "MC04-FINAL-B03EXIT-B04-20261211 section 0 (transition rule: existing receipt history stays immutable, successors are appended); K-177 (1) (the first step of every paper is mandatory work)",
+        "reason": "S1-00 and S1-13 pinned the OPTIONAL class of 058. 154 moves that one registry row to MANDATORY, so S1-00 now shows the command admitted in a deployment that measures nothing and S1-13 reads the new class. No case id changes."
       }
     ]
   },

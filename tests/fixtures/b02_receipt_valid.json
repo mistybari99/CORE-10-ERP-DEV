@@ -1772,7 +1772,8 @@
    "150_b04_pay_cash_shift.sql",
    "151_b04_pay_cash_payment.sql",
    "152_b04_pay_cash_commands.sql",
-   "153_demo_bakery_seed.sql"
+   "153_demo_bakery_seed.sql",
+   "154_b04_eng_evidence_intent_class.sql"
   ],
   "violations": [],
   "changed": {
@@ -2095,7 +2096,8 @@
     "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
-   "153_demo_bakery_seed.sql": []
+   "153_demo_bakery_seed.sql": [],
+   "154_b04_eng_evidence_intent_class.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -10959,6 +10961,15 @@
    "PCC-13": "PASS",
    "PCC-14": "NOT_RUN",
    "PCC-15": "PASS"
+  },
+  "b04_ek_postgres": "pass",
+  "b04_ek_not_run": {},
+  "b04_ek_cases": {
+   "EK-01": "PASS",
+   "EK-02": "PASS",
+   "EK-03": "PASS",
+   "EK-04": "PASS",
+   "EK-05": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

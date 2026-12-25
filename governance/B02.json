@@ -3991,7 +3991,8 @@
         "150": "B04-W4-CASH-SHIFT",
         "151": "B04-W4-CASH-PAYMENT",
         "152": "B04-W4-CASH-COMMANDS",
-        "153": "DEMO-BAKERY-SEED"
+        "153": "DEMO-BAKERY-SEED",
+        "154": "B04-ENG-EVIDENCE-CLASS"
       },
       "handover": {
         "pol.require_native_request": [
