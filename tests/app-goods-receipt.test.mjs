@@ -67,14 +67,14 @@ with tempfile.TemporaryDirectory(prefix='core10-receipt-') as tmp:
 }
 
 async function exercise(socketDir,database) {
-  const members=['maker','owner','buyer','shop','shop2','head','accountant','nobody',...ROUTE_MEMBERS];
+  const members=['maker','owner','buyer','buyer2','shop','shop2','head','accountant','nobody',...ROUTE_MEMBERS];
   const H=await uiHarness('gr',[...members,'outsider'],{socketDir,database});
   const {admin,w,bearer,verify,key,P,S}=H;
   try {
     const {A,B}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
     const fixture=await moneyFixtures(H,A);
-    await fixture.routeMoney(['AuthorizePurchase','RecordReceiptEvidence']);
+    await fixture.routeMoney(['AuthorizePurchase']);          // a receipt above the order goes by the default approval (131): one other person
     for(const action of ['ReverseStockMovement','SetAccountRole'])      // the kind of an action in a workspace: K-158 (2)
       await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),entity2=await fixture.entity('Synthetic Second Ltd');
@@ -117,7 +117,7 @@ async function exercise(socketDir,database) {
     const items={};
     for(const name of ['Synthetic flour','Synthetic sugar'])items[name]=(await done('owner','register_item',{item_name:name,item_kind:'GOODS',base_uom_id:kg})).item_id;
     const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
-    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'138')`;
     for(const b of [bakery,far]){await grantAt('owner','SetBusinessItemProfile',b.scope);
       for(const id of Object.values(items))
         await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:b.id,item_id:id,expected_revision:0,
@@ -130,7 +130,7 @@ async function exercise(socketDir,database) {
       account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${randomUUID()},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     await grantAt('accountant','SetAccountRole',leaf);
     await A.grant('buyer','AuthorizePurchase');
     for(const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'])
@@ -211,8 +211,23 @@ async function exercise(socketDir,database) {
       for(const who of ['shop','rev1'])assert.equal((await send(who,'request_purchase_approval',{...wanted,valid_until:until()})).status,403,who);
       for(const bad of [{amount:'1'},{lines:[]},{currency:undefined}])assert.equal((await send('buyer','request_purchase_approval',{...wanted,valid_until:until(),...bad})).status,400);
     });
-    const ask=await done('buyer','request_purchase_approval',{...wanted,valid_until:until()});
-    assert.deepEqual([ask.amount,ask.currency,ask.action_key,ask.state],['6000','XTS','AuthorizePurchase','SUBMITTED']);
+    const asking={...wanted,valid_until:until()},onceKey=key('ask'),ask=await done('buyer','request_purchase_approval',asking,A.R,onceKey);
+    const open_=async(who='buyer',input={},scope=A.R)=>(await read(who,'purchase_orders',input,scope)).requests;
+    await quiet(async()=>{const x=await send('buyer','request_purchase_approval',asking,A.R,onceKey);assert.deepEqual([x.body.status,x.body.receipt.approval_request_id],['REPLAYED',ask.approval_request_id]);
+      assert.notEqual((await send('buyer','request_purchase_approval',{...asking,approved_limit:'6001'},A.R,onceKey)).status,200,'one key, one request');});
+    // ---- what was asked is kept (133) and read back by who asked and who may vote, by nobody else (137)
+    const subject=(who,request_id,scope=A.R)=>read(who,'review_subject',{request_id},scope);
+    assert.deepEqual((await open_()).map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.supplier_label,r.entity_label,r.order,Date.parse(r.valid_until)]),
+      [[ask.approval_request_id,'SUBMITTED',true,false,'Synthetic mill','Synthetic Trading Ltd',wanted,Date.parse(asking.valid_until)]]);
+    for(const [who,mine] of [['buyer',true],['rev1',false]]){const x=await subject(who,ask.approval_request_id);
+      assert.deepEqual([x.document,x.amount,x.currency,x.action_key,x.mine,x.state],[wanted,'6000','XTS','AuthorizePurchase',mine,'SUBMITTED'],who);
+      assert.deepEqual(x.names.map(n=>[n.kind,n.label]),[['ENTITY','Synthetic Trading Ltd'],['ITEM','Synthetic flour'],['ITEM','Synthetic sugar'],['PARTY','Synthetic mill'],['UNIT','kg']]);}
+    await closed(['shop','head','accountant','nobody','outsider'],'review_subject',{request_id:ask.approval_request_id},A.R);
+    await closed(['rev1'],'review_subject',{request_id:randomUUID()},A.R);await closed(['rev1'],'review_subject',{request_id:ask.approval_request_id},leaf);
+    for(const input of [{},{request_id:null}])assert.equal((await call('rev1','review_subject',input)).status,400);
+    await A.grant('buyer2','AuthorizePurchase');
+    assert.deepEqual(await open_('buyer2'),[],'another buyer who neither asked nor may vote');
+    await closed(['buyer2'],'review_subject',{request_id:ask.approval_request_id},A.R);
     assert.notEqual((await reviewBy('buyer',ask.approval_request_id,'rev1')).status,200,'the requester cannot review');
     assert.equal((await reviewBy('rev1',ask.approval_request_id)).status,200);
     await quiet(async()=>refused(send('buyer','b04_authorize_purchase',wanted),409,'APPROVAL_INVALID'));
@@ -221,7 +236,18 @@ async function exercise(socketDir,database) {
       await refused(send('buyer','b04_authorize_purchase',{...wanted,lines:[wanted.lines[0],line('b','Synthetic sugar','3','90.5')]}),409,'APPROVAL_INVALID');
       await refused(send('rev1','b04_authorize_purchase',wanted),403,undefined);
     });
-    const ok=key('order'),ordered=await done('buyer','b04_authorize_purchase',wanted,A.R,ok),po=ordered.result_id;
+    // asked twice: both can be approved, one order comes of it
+    const twin=await done('buyer','request_purchase_approval',{...wanted,valid_until:until()});
+    assert.deepEqual((await open_()).map(r=>r.request_id),[twin.approval_request_id,ask.approval_request_id]);
+    await approve(twin.approval_request_id);
+    assert.deepEqual((await open_()).map(r=>[r.state,r.can_finish]),[['APPROVED',true],['APPROVED',true]]);
+    assert.deepEqual([ask.amount,ask.currency,ask.action_key,ask.state],['6000','XTS','AuthorizePurchase','SUBMITTED']);
+    // ---- the page was opened again: the approved order is finished with what the read gives, and then it is not open any more
+    const finish=(await open_()).find(r=>r.request_id===ask.approval_request_id);
+    assert.deepEqual([finish.state,finish.can_finish],['APPROVED',true]);
+    const life=Date.parse(finish.valid_until)-Date.now();assert.ok(life>0&&life!==Date.parse(asking.valid_until)-Date.now());
+    const ok=key('order'),ordered=await done('buyer','b04_authorize_purchase',finish.order,A.R,ok),po=ordered.result_id;
+    assert.deepEqual(await open_(),[],'used, and its twin leads nowhere');
     const again=await send('buyer','b04_authorize_purchase',wanted,A.R,ok);
     assert.deepEqual([again.body.status,again.body.receipt.result_id],['REPLAYED',po]);
     await quiet(async()=>refused(send('buyer','b04_authorize_purchase',wanted),409,'APPROVAL_INVALID'));
@@ -291,9 +317,32 @@ async function exercise(socketDir,database) {
     });
     const more=await done('head','request_receipt_approval',{...above,valid_until:until()});
     assert.deepEqual([more.amount,more.action_key],['2050','RecordReceiptEvidence']);
-    await approve(more.approval_request_id);
+    for(const scope of [A.R,one.scope])assert.deepEqual((await open_('head',{po_id:po},scope)).map(r=>[r.request_id,r.state,r.mine,r.can_finish,r.site_label,r.note_no,r.receipt]),
+      [[more.approval_request_id,'SUBMITTED',true,false,'Synthetic ONE','DN-2',above]]);
+    noMoney(await read('head','purchase_orders',{po_id:po},one.scope));
+    assert.deepEqual(await open_('shop',{po_id:po},one.scope),[]);assert.deepEqual(await open_('buyer',{po_id:po}),[]);
+    await grantAt('head','RecordReceiptEvidence',two.scope);assert.deepEqual(await open_('head',{po_id:po},two.scope),[],'the note of another site');
+    const goods=await subject('rev1',more.approval_request_id);
+    assert.deepEqual(goods.names.filter(n=>['ORDER','ORDER_LINE','LOCATION','DOCUMENT'].includes(n.kind)).map(n=>[n.kind,n.label,n.ordered??n.supplier_label??n.document_kind??n.kind,n.unit_price]),
+      [['DOCUMENT',null,'GOODS_RECEIPT_NOTE',undefined],['LOCATION','Synthetic ONE / STORE-ONE','LOCATION',undefined],['ORDER','PO-000001','Synthetic mill',undefined],['ORDER_LINE','Synthetic flour','100','50']]);
+    assert.ok((await subject('head',more.approval_request_id)).names.every(n=>n.unit_price===undefined),'no price for who asked and sees none on the order');
+    assert.equal((await reviewBy('rev1',more.approval_request_id)).status,200);
+    const {receipt:kept,can_finish}=(await open_('head',{po_id:po},one.scope))[0];assert.equal(can_finish,true);
     await quiet(async()=>refused(send('head','b04_record_receipt_evidence',{...above,receipt_lines:[got(flour,'42')]},one.scope),409,'RECEIPT_ABOVE_ORDER_HELD'));
-    const second=await done('head','b04_record_receipt_evidence',above,one.scope);
+    const second=await done('head','b04_record_receipt_evidence',kept,one.scope);
+    assert.deepEqual(await open_('head',{po_id:po}),[]);
+    // ---- an approval whose time is over (the expiry of this workspace's setting) is not open, nor is a request nobody decided in time
+    const late={...wanted,approved_limit:'7000'},lateAsk=await done('buyer','request_purchase_approval',{...late,valid_until:until()});
+    await approve(lateAsk.approval_request_id);assert.equal((await open_()).length,1);
+    // who may vote and may order too sees it; whoever approved it cannot be the one who carries it out
+    for(const [who,action] of [['buyer2','ReviewAction'],['head','ReviewAction'],['rev1','AuthorizePurchase']])await A.grant(who,action);
+    assert.deepEqual(await open_('head'),[],'no order with its prices for who sees no amount here');
+    assert.deepEqual([(await open_('buyer2')).map(r=>[r.mine,r.can_finish]),(await open_('rev1')).map(r=>[r.mine,r.can_finish])],[[[false,true]],[[false,false]]]);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`UPDATE pol.review_decision SET reviewed_at=reviewed_at-interval '40 days' WHERE tenant_id=${A.T} AND request_id=${lateAsk.approval_request_id}`;});
+    assert.deepEqual(await open_(),[]);
+    await done('buyer','request_purchase_approval',{...late,approved_limit:'7001',valid_until:now(2500)});assert.equal((await open_()).length,1);
+    await new Promise(resolve=>setTimeout(resolve,2600));assert.deepEqual(await open_(),[]);
     assert.deepEqual(await progress(),['RECEIVED','101/0','2.5/0']);
 
     // ======================================================================== the receipts (B18, S07)
@@ -351,6 +400,7 @@ async function exercise(socketDir,database) {
     const asked=await done('head','request_stock_reversal',{...undo,valid_until:until()});
     const requestOf=async who=>(await moves(who)).rows.find(r=>r.movement_id===target.movement_id).request;
     const open1=await requestOf('head');
+    assert.ok(Date.parse(open1.valid_until)>Date.now());
     assert.deepEqual([open1.request_id,open1.mine,open1.review_id,open1.reason,open1.evidence_id],[asked.request_id,true,null,undo.reason,undo.evidence_id]);
     assert.equal((await requestOf('rev1')).mine,false);
     assert.equal((await reviewBy('rev1',asked.request_id)).status,200);

@@ -44,7 +44,7 @@ def exercise(info,browser,count):
                     assert isinstance(data['expected_request_version'],int)
                     p.allow=False
                     return route.continue_()
-                if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
+                if op in ['catalog','status','hierarchy','reviews','my_requests','review_subject'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
             route.abort()
         p.route('**/*',guard)

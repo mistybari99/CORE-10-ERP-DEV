@@ -1,7 +1,7 @@
 import {R,C,H} from './ops-spec.ts';
 
 // The lines of an order and of a goods receipt, checked before any database call. Amounts stay decimal strings; the digits are the writer's own
-// (131, 133). What a line may name but the writers hold (services, lots, serials, inspection) is not offered here.
+// (134, 136). What a line may name but the writers hold (services, lots, serials, inspection) is not offered here.
 const objects=(value:unknown,keys:string)=>Array.isArray(value)&&value.length>=1&&value.length<=1000&&
   value.every(l=>!!l&&typeof l==='object'&&!Array.isArray(l)&&Object.keys(l).sort().join()===keys);
 const amount=(v:unknown,shape:RegExp)=>typeof v==='string'&&shape.test(v)&&/[1-9]/.test(v);
@@ -24,7 +24,7 @@ const receipt={po_id:'uuid',note_id:'uuid',actual_at:'instant',receipt_lines:'re
 export const PURCHASING_OPS = {
   // UI-B04-S7 (073): every command HELD by its writer; the key is the writer's own hold key
   b04_approve_supplier_qualification:H('ApproveSupplierQualification','EVIDENCE_PRODUCER_HELD'),
-  // E4 (131): an order. The approval is for the highest amount and the digest the server computes; the same request is then sent to the writer.
+  // E4 (134): an order. The approval is for the highest amount and the digest the server computes; the same request is then sent to the writer.
   purchase_orders:R({po_id:'uuid?',after_po_id:'uuid?'}),
   request_purchase_approval:{...C('AuthorizePurchase',{...order,valid_until:'instant'}),requiresReads:['purchase_orders']},
   b04_authorize_purchase:{...C('AuthorizePurchase',order),requiresReads:['purchase_orders']},
@@ -32,7 +32,7 @@ export const PURCHASING_OPS = {
   b04_close_purchase_order:H('ClosePurchaseOrder','POSTING_NOT_ADMITTED'),
   b04_match_supplier_invoice:H('MatchSupplierInvoice','POSTING_NOT_ADMITTED'),
   b04_publish_rfq:H('PublishRFQ','PURCHASE_REQUEST_SOURCE_HELD'),
-  // E4 (132, 133): goods arrive at a site. The delivery note is opened, then registered with the same two facts; the receipt names the note.
+  // E4 (135, 136): goods arrive at a site. The delivery note is opened, then registered with the same two facts; the receipt names the note.
   // Goods above the order need the approval of exactly this receipt at the tenant root (request_receipt_approval).
   open_delivery_note:{...C('OpenEvidenceIntent',{po_id:'uuid',note_no:'key',expires_at:'instant'}),requiresReads:['purchase_orders']},
   register_delivery_note:{...C('RegisterGoodsReceiptEvidence',{intent_id:'uuid',po_id:'uuid',note_no:'key',captured_at:'instant'}),requiresReads:['purchase_orders']},

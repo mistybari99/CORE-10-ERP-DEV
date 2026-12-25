@@ -479,6 +479,8 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 /* Slice 1 pages: opening, orders, goods receipt, reversal, account roles. */
 .ap-desk-facts{display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr);gap:.35rem var(--s2);margin:0;overflow-wrap:anywhere}
 .ap-desk-facts dt{color:var(--muted)}
+.ap-subject{display:grid;gap:var(--s2);min-width:0;margin-block-end:var(--s2)}
+.ap-subject .ap-desk-sum{margin:0;max-width:none;text-align:end}
 .ap-desk-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .ap-desk{overflow-wrap:anywhere}
 .ap-desk :is(input,select,textarea){width:100%;min-width:0;min-height:44px;box-sizing:border-box}

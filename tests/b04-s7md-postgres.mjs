@@ -384,7 +384,7 @@ await test('MC04-FIN02-R01',async(o,ok)=>{
   const ref={purchase_request_id:q.purpose_ref};
   await deny(o,ok,'rfq',()=>as('buyer',tx=>tx`SELECT * FROM api.publish_rfq(
     ${S('buyer')},${A.T},${tx.json(ref)},${key('rfq')})`),'55000:HELD: PURCHASE_REQUEST_SOURCE_HELD:');
-  // the order is written since 131, from its own members only: a purchase request is no source of an order
+  // the order is written since 134, from its own members only: a purchase request is no source of an order
   await deny(o,ok,'purchaseOrder',()=>as('buyer',tx=>tx`SELECT * FROM api.authorize_purchase(
     ${S('buyer')},${A.T},${tx.json(ref)},${key('po')})`),'23514:authorize_purchase_request_invalid');
   o.openAfter=await open();

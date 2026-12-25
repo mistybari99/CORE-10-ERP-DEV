@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "6f27c09350cf1705c33c661c5b6e50038bf46310165a7e7dd82ce58618dbb3e9",
- "inputs": 197,
- "app_places_sha256": "62ba0463d94019275537e7b83821f7c434d9edddeefd8d13e5603e289d406de2",
+ "source_sha256": "326f94e750955281425c99062137b2a9a82ef423d159afe9d285a2abf99e44ef",
+ "inputs": 201,
+ "app_places_sha256": "0d005bf7f45d20f5dca1047eb18b22eeb14a14f0ed179bee1038d4c9e60c36d0",
  "viewports": [
   320,
   360,
@@ -21,8 +21,8 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 202,
-  "covered": 202,
+  "ops": 203,
+  "covered": 203,
   "held": 96,
   "gap_functions": 128
  },
@@ -3421,7 +3421,7 @@
     }
    ],
    "fields": [],
-   "database_function": "api.request_effect_approval",
+   "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -3571,6 +3571,52 @@
     "EN-63-chart-set",
     "EN-64-period-review"
    ],
+   "covered": true
+  },
+  {
+   "op": "review_subject",
+   "route": "POST /api/v1/workspace/review_subject",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:O06",
+     "as": "task"
+    },
+    {
+     "screen": "app:O07",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_review_subject",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.review_subject",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.askedAt",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.askedSum",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-review-subject.test.mjs"
+   ],
+   "screenshots": [],
    "covered": true
   },
   {
@@ -5441,7 +5487,7 @@
      "sent": true
     }
    ],
-   "database_function": "api.request_effect_approval",
+   "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5592,7 +5638,7 @@
      "sent": true
     }
    ],
-   "database_function": "api.request_effect_approval",
+   "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -5797,7 +5843,7 @@
      "sent": true
     }
    ],
-   "database_function": "api.request_effect_approval",
+   "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -7660,7 +7706,7 @@
     }
    ],
    "fields": [],
-   "database_function": "api.request_effect_approval",
+   "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
@@ -7972,7 +8018,7 @@
     }
    ],
    "fields": [],
-   "database_function": "api.request_effect_approval",
+   "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
