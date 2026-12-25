@@ -4001,7 +4001,9 @@
         "160": "B04-E6-COUNT",
         "161": "UI-E5E6-STOCK-SHEET",
         "162": "B04-DEMO-MEMBERS",
-        "163": "B04-ENG-EVIDENCE-CLASS"
+        "163": "B04-ENG-EVIDENCE-CLASS",
+        "164": "B04-ENG-DEFAULT-REQUEST",
+        "165": "B04-ENG-BUSINESS-OPTION"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4311,6 +4313,11 @@
           "from": "UI-W2W3-SUPPLIER-MONEY",
           "to": "UI-E5E6-STOCK-SHEET",
           "reason": "K-156 (3): continues the helper of 156 in number order and adds a count and a line of it that differs; every earlier name is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.request_action": {
+          "from": "B04-K158-DEFAULT-APPROVAL",
+          "to": "B04-ENG-DEFAULT-REQUEST",
+          "reason": "K-165: the request without an amount falls back to the default route when no setting was ever adopted; the rest of the body is that of 132"
         }
       },
       "may_replace": {
@@ -4635,6 +4642,12 @@
         ],
         "B04-DEMO-MEMBERS": [
           "sas.trust_lineage_ref"
+        ],
+        "B04-ENG-DEFAULT-REQUEST": [
+          "api._adopt_request",
+          "api._prove_scoped",
+          "api.request_action",
+          "pol.default_route_serves"
         ]
       },
       "lane_number_map": {
