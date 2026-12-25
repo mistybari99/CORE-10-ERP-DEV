@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 68,
+    "count": 69,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -162,6 +162,25 @@
           "tests/b02-staff-authority-postgres.mjs"
         ],
         "mc04_review": "second action registry? its subject_kind MONETARY/NONMONETARY duplicates pol.action_subject_kind (032, per tenant) for the same action keys"
+      },
+      "iam.workspace_owner": {
+        "migration": "migrations/131_h2136_workspace_owner.sql",
+        "line": 30,
+        "purpose": "Who the Owner of a workspace is: append-only, one row per statement with its reason, database login and time; the newest row counts, without a row it is the first owner named at provisioning. Used by reads only",
+        "master_basis": [
+          "C10-OWNER-MASTER H-21.36 (1) and H-21.37 (1) (ruled 2026-12-25): the Owner is defined by his own identity, not by who created a workspace",
+          "C10-OWNER-MASTER E-123 / H-21.12: the Owner reads everything of his own"
+        ],
+        "package": "B02",
+        "writers": [
+          "iam.record_workspace_owner"
+        ],
+        "sole_writer": "iam.record_workspace_owner",
+        "writer_note": "Executed by the database owner only (a migration or a reviewed operator unit); no application role may run it; HELD without the live synthetic marker",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/app-owner-reads-all-workspaces.test.mjs"
+        ]
       },
       "iam.owner_bootstrap": {
         "migration": "migrations/048_staff_authority.sql",

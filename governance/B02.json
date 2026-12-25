@@ -3968,7 +3968,8 @@
         "127": "UI-EVIDENCE-INTENTS",
         "128": "UI-EVIDENCE-REGISTERED",
         "129": "UI-EVIDENCE-PLACES",
-        "130": "UI-B12-OPENING-STAGING"
+        "130": "UI-B12-OPENING-STAGING",
+        "131": "B02-H2136-WORKSPACE-OWNER"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4367,6 +4368,10 @@
         ],
         "UI-B12-OPENING-PLAN": [
           "api.ui_b04_effect_basis"
+        ],
+        "B02-H2136-WORKSPACE-OWNER": [
+          "api._ui_owner_reads",
+          "api.support_grants"
         ]
       },
       "lane_number_map": {

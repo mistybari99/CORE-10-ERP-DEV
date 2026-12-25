@@ -212,7 +212,7 @@ header .ap-find{margin:0}
 .ap-chip-operational{color:var(--positive);background:var(--success)}
 .ap-chip-open{color:var(--link);background:var(--soft)}
 .ap-chip-read_only{color:var(--link);background:var(--soft)}
-.ap-chip-built_held{color:var(--warn);background:var(--caution)}
+.ap-chip-built_held,.ap-chip-not_given{color:var(--warn);background:var(--caution)}
 .ap-chip-planned{color:var(--muted);background:var(--soft)}
 .ap-chip-verification_failed{color:var(--danger);background:var(--error)}
 header button.ap-context{margin:0 auto 0 0;border:0;font:inherit;font-weight:600;cursor:pointer;line-height:44px}

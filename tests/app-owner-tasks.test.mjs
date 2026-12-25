@@ -3,18 +3,22 @@
 import {execFileSync} from 'node:child_process';
 import test from 'node:test';
 import {MENU,screenState} from '../web/app-main.js';
+import {placeOps} from '../web/app-actions.js';
 import {CONSOLE_OPS} from '../src/workspace-console-route.ts';
 
 test('The task lists: open what can be done, fold what is not live, hide what is planned', () => {
   const ops=Object.entries(CONSOLE_OPS);
-  const catalog={visibility:'BUILT',ops:Object.fromEntries(ops.filter(([,o])=>o.outcome==='SUPPORTED')),
+  const catalog={visibility:'BUILT',ops:{...Object.fromEntries(ops.filter(([,o])=>o.outcome==='SUPPORTED')),
+    // Done at one site, so the company's list of rights cannot tell. Counted as live here, whatever this server has.
+    b04_record_receipt_evidence:{...CONSOLE_OPS.b04_record_receipt_evidence,outcome:'SUPPORTED'}},
     screens:{all:{ops:ops.map(([op])=>op),authority:[]}},explore:{ops:Object.fromEntries(ops.filter(([,o])=>o.outcome!=='SUPPORTED'))}};
-  const owner=MENU.filter(row=>row.id[0]==='O').map(row=>[row.id,screenState(catalog,row)]);
+  const owner=MENU.filter(row=>row.id[0]==='O').map(row=>[row.id,screenState(catalog,row),row.group]);
+  const atPlace=placeOps.filter(op=>catalog.ops[op]?.kind==='command');
   execFileSync('python3',['-c',String.raw`
-import json,os,sys
+import json,os,re,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
-catalog,owner=json.loads(sys.argv[1])
+catalog,owner,at_place=json.loads(sys.argv[1])
 words=json.loads(Path('web/app-locales.json').read_text())['messages']
 shots=os.getenv('APP_SHOTS')
 def serve(route):
@@ -35,18 +39,22 @@ START=r"""async ([catalog,lang])=>{
     if(op==='catalog') return {status:200,body:catalog};
     asked.push(op);
     if(op===world.lost) throw Error('no answer');
+    if(op===world.refused) return {status:403,body:{code:'not_authorized'}};
+    if(op===world.slow) await new Promise(resolve=>{ window.release=()=>{ world.slow=null; resolve(); }; });
     if(op==='my_authority') return {status:200,date:'Thu, 24 Dec 2026 00:00:00 GMT',body:{rows:input.actions.map(action_key=>({action_key,allowed:world.allow.includes(action_key),fact:world.allow.includes(action_key)?'ROOT_ALLOW_FACT':'DENY_FACT',valid_to:ends[action_key]??null}))}};
     if(catalog.ops[op]?.kind!=='read') throw Error('a list never writes');
     return {status:200,body:{as_of:at,complete:true,rows:op==='status'?[{tenant_id:T,scope_id:T,tenant_name:'Demo',synthetic:true,environment_kind:'DEMO',synthetic_scope:true,production_allowed:false,outbound_allowed:false,operational_activation:false}]
       :op==='hierarchy'?[{kind:'BUSINESS',id:'22222222-2222-4222-8222-222222222222',label:'Bakery',state:'ACTIVE',subkind:'T01'}]:[]}};
   }});
 }"""
-planned={id for id,state in owner if state=='DESIGN'}
-built={id for id,state in owner if state=='BUILT'}
-assert planned and built
+planned={id for id,state,_ in owner if state=='DESIGN'}
+built={id for id,state,_ in owner if state=='BUILT'}
+only_planned={group for _,_,group in owner}-{group for _,state,group in owner if state!='DESIGN'}
+assert planned and built and at_place
 with sync_playwright() as engine:
     browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
     context=browser.new_context(reduced_motion='reduce',viewport=dict(width=390,height=844))
+    menu_of=lambda page:page.locator('.ap-directory')
     def start(lang,hash='#/o/more'):
         page=context.new_page()
         page.errors=[]
@@ -68,7 +76,12 @@ with sync_playwright() as engine:
         assert not seen() & built,seen() & built
         folds=menu.locator('.ap-fold')
         assert folds.count()>=1 and menu.locator('.ap-fold[open]').count()==0
-        expect(folds.first.locator('>summary')).to_contain_text(w('ap.mstate.BUILT_HELD'))
+        expect(folds.filter(has_text=w('ap.mstate.BUILT_HELD')).first).to_be_visible()
+        # The number in the line is the number of tasks in it.
+        digits=lambda text:int(re.sub(r'\D','',text.translate(str.maketrans('০১২৩৪৫৬৭৮৯','0123456789'))))
+        def counted(all):
+            for i in range(all.count()): assert digits(all.nth(i).locator('>summary').inner_text().split('·')[-1])==all.nth(i).locator('li').count(),all.nth(i).inner_text()
+        counted(folds)
         switch=page.locator('.ap-planned input')
         expect(switch).not_to_be_checked()
         for width in (320,360,390,768,1280):
@@ -120,6 +133,66 @@ with sync_playwright() as engine:
         lines.filter(has_text=w('ap.mstate.BUILT_HELD')).locator('>summary').click()
         expect(index.locator('.ap-chip-built_held').first).to_be_visible()
 
+        # A task done at one branch cannot be told from the company's list, so it is never called "not given".
+        page.evaluate("()=>{ for(let b; b=[...document.querySelectorAll('.ap-work-index .ap-fold button')][0];) b.click(); }")
+        denied=lines.filter(has_text=w('ap.work.denied')).locator('a').evaluate_all('all=>all.map(a=>a.hash)')
+        assert not {x.split('/')[-1] for x in denied} & set(at_place),denied
+
+        # The answer about rights comes late. The menu and this page both sort themselves again when it does; nobody has to leave and come back.
+        page.close()
+        page=context.new_page(); page.errors=[]
+        page.on('pageerror',lambda e:page.errors.append(str(e)))
+        page.route('**/*',serve)
+        page.goto('https://screen.invalid/#/o/more')
+        page.evaluate("window.world={allow:['RegisterItem','RegisterParty','RegisterBarcode'],lost:null,slow:'my_authority'}")
+        # Without the lists, so that only the rights decide where a task stands.
+        few={**catalog,'ops':{op:meta for op,meta in catalog['ops'].items() if meta['kind']=='command' or op in ('status','hierarchy','my_authority')}}
+        page.evaluate(START,[few,lang])
+        page.wait_for_function("()=>!!window.release")
+        where="()=>Object.fromEntries([...document.querySelectorAll('.ap-directory a')].map(a=>[a.hash,a.closest('.ap-fold')?.querySelector('summary').textContent.split(' · ')[0] ?? '']))"
+        before=page.evaluate(where)
+        page.evaluate("release()")
+        page.wait_for_function("before=>JSON.stringify(("+where+")())!==JSON.stringify(before)",arg=before)
+        after=page.evaluate(where)
+        page.evaluate("location.hash='#/o'")
+        expect(page.locator('.ap-tiles')).to_be_visible()
+        page.evaluate("location.hash='#/o/more'")
+        expect(menu_of(page)).to_be_visible()
+        assert page.evaluate(where)==after,'the same as after leaving and coming back'
+        page.close()
+        page=context.new_page(); page.errors=[]
+        page.on('pageerror',lambda e:page.errors.append(str(e)))
+        page.route('**/*',serve)
+        page.goto('https://screen.invalid/#/o')
+        page.evaluate("window.world={allow:['RegisterItem','RegisterParty','RegisterBarcode'],lost:null,slow:'my_authority'}")
+        page.evaluate(START,[catalog,lang])
+        page.wait_for_function("()=>!!window.release")
+        # On Home a group with nothing but plans is left out.
+        tiles={x.split('/')[-1].lower() for x in page.locator('.ap-tiles a').evaluate_all('all=>all.map(a=>a.hash)')}
+        assert only_planned and tiles and not tiles & {x.lower() for x in only_planned},tiles
+        page.evaluate("location.hash='#/o/system/O19'")
+        index=page.locator('.ap-work-index')
+        expect(index.locator('.ap-fold',has_text=w('ap.work.open')).locator('>summary')).to_be_visible()
+        assert index.locator('section',has_text=w('ap.work.can')).count()==0
+        index.locator('.ap-search').fill('')
+        index.locator('.ap-search').focus()
+        page.evaluate("release()")
+        expect(index.locator('section',has_text=w('ap.work.can')).locator('a')).to_have_count(2)
+        assert page.evaluate("document.activeElement.classList.contains('ap-search')"),'the keyboard stays where it was'
+        assert not page.errors,page.errors
+        page.close()
+
+        # The list of businesses is live, but not for this person. That is "not given to you", never "not live yet".
+        page=context.new_page(); page.errors=[]
+        page.route('**/*',serve)
+        page.goto('https://screen.invalid/#/o/more')
+        page.evaluate("window.world={allow:[],lost:null,refused:'hierarchy'}")
+        page.evaluate(START,[catalog,lang])
+        fold=page.locator('.ap-directory .ap-fold',has=page.locator('a[href$="/O02"]'))
+        expect(fold.locator('>summary')).to_contain_text(w('ap.mstate.NOT_GIVEN'))
+        counted(page.locator('.ap-directory .ap-fold'))
+        if shots: page.screenshot(path=f'{shots}/tasks-notgiven-{lang}-390.png',full_page=True)
+
         # Opened directly, nothing has been asked about rights. That stays so, and what is unknown is one line, not a list.
         page.close()
         page=start(lang,'#/o/system/O19')
@@ -140,5 +213,5 @@ with sync_playwright() as engine:
         if shots: page.screenshot(path=f'{shots}/tasks-noanswer-{lang}-390.png')
         page.close()
     browser.close()
-`,JSON.stringify([catalog,owner])],{stdio:['ignore','inherit','inherit']});
+`,JSON.stringify([catalog,owner,atPlace])],{stdio:['ignore','inherit','inherit']});
 });
