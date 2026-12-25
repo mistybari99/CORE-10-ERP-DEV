@@ -149,7 +149,7 @@ SCRIPT=r'''async()=>{
 }'''
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    page=browser.new_page(viewport=dict(width=390,height=844))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')    # a colour is measured when it has settled
     page.set_default_timeout(10000)
     # Text that cannot be told from what is behind it: less than 4.5 to 1, read as the browser paints it.
     FAINT=r'''()=>{
@@ -193,7 +193,6 @@ with sync_playwright() as p:
                 if width==390:
                     for theme in ('light','dark','system'):
                         page.evaluate("t=>document.documentElement.dataset.theme=t",theme)
-                        page.wait_for_timeout(250)          # colours change over a moment
                         faint=page.evaluate(FAINT)
                         assert not faint,(name,lang,theme,faint)
                 if os.getenv('APP_SHOTS') and width in (390,1280): page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{name}-{lang}-{width}.png'),full_page=True)

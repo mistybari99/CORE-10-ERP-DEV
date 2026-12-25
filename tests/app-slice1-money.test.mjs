@@ -56,7 +56,7 @@ words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],
 w=lambda key:words[key]['BN']
 def serve(route):
     name=route.request.url.split('/')[-1]
-    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html ','<html data-theme="system" '))   # the shell always sets a theme
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
 SCRIPT=r'''async()=>{
@@ -86,7 +86,7 @@ SCRIPT=r'''async()=>{
         receipt_lines:world.posted?[]:[{receipt_id:REC,receipt_line_id:GOT,po_line_id:LINE,received_at:at,received_on:'2026-12-24',business_label:'Bakery',site_label:'North WH-1',received:'10',unit:'kg',left:'10',base_uom_id:KG,base_unit:'kg'}]}
       // The first page is full of older bills. The new one is on the next page.
       :input.after_match_id?{entity_id:E,rows:world.held&&world.late?[world.held]:[],next_after:null,orders:[],answered:[]}
-      :{entity_id:E,rows:world.held&&!world.late?[world.held]:[],next_after:world.late?ALIKE:null,answered:world.answered,orders:world.posted?[]:[{po_id:PO,order_code:'PO-000001',supplier_id:SUP,supplier_label:'Synthetic mill',currency:'BDT',ordered_at:at}]},
+      :{entity_id:E,rows:world.held&&!world.late?[world.held]:[],next_after:world.late?ALIKE:null,more_orders:world.many,answered:world.answered,orders:world.posted?[]:[{po_id:PO,order_code:'PO-000001',supplier_id:SUP,supplier_label:'Synthetic mill',currency:'BDT',ordered_at:at}]},
     b04_match_supplier_invoice:input=>{
       const line=input.invoice_lines[0], reason=line.unit_price!=='60'?'supplier_invoice_price_mismatch':input.invoice_number==='INV 1'?'supplier_invoice_number_similar':null;
       if (reason) world.held={match_id:BILL,invoice_number:input.invoice_number,invoice_date:input.invoice_date,currency:'BDT',supplier_id:SUP,supplier_label:'Synthetic mill',entered_at:at,mine:true,hold_reason:reason,can_release:false,can_withdraw:false,
@@ -98,7 +98,7 @@ SCRIPT=r'''async()=>{
     b04_resolve_invoice_match:input=>(world.answered=[{match_id:BILL,invoice_number:world.held.invoice_number,supplier_label:'Synthetic mill',decision:input.decision,reason:input.reason,answered_at:at,released_match_id:null}],world.held=null,ok({result_id:REQ})),
     bank_accounts:(input,scope)=>scope!==ES?no(403,'forbidden'):{entity_id:E,currency:'BDT',rows:world.banks?[{bank_account_id:BANK,account_alias:'main-bank',masked_reference:'**** 0001',currency:'BDT',state:'ACTIVE',ledger_account_id:LEDGER,account_code:'1000'}]:[],
       requests:world.bankAsk?[world.bankAsk]:[],accounts:world.banks?[]:[{account_id:LEDGER,account_code:'1000'}]},
-    request_bank_account:({entity_id,reason,valid_until,...input},scope)=>scope!==T?no(403,'forbidden'):(world.bankAsk={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null,account_code:'1000',...input},ok({request_id:REQ})),
+    request_bank_account:({entity_id,reason,...input},scope)=>scope!==T?no(403,'forbidden'):(world.bankAsk={request_id:REQ,state:'SUBMITTED',mine:true,asked_at:at,review_id:null,account_code:'1000',...input},ok({request_id:REQ})),
     register_bank_account:(input,scope)=>scope!==ES||input.review_id!==REVIEW?no(409,'held','BANK_ACCOUNT_NEEDS_REVIEW'):(world.banks=true,world.bankAsk=null,ok({result_id:BANK})),
     supplier_payment_desk:(input,scope)=>scope!==ES?no(403,'forbidden'):{entity_id:E,supplier_id:input.supplier_id??null,rows:[{supplier_id:SUP,supplier_label:'Synthetic mill',currency:'BDT',owed:world.paid?'400':'1000',bills:2,first_due:'2026-12-20',paid_ahead:world.paid?world.used?'0.25':'100.5':'0'}],
       bills:!input.supplier_id?[]:[...(world.paid?[]:[bill(ITEM1,'INV-1',S,'North WH-1','600')]),bill(ITEM2,'INV-2',S,'North WH-1','400'),bill(LINE,'INV-3',S2,'South WH-2','50')],more_bills:false,
@@ -126,8 +126,19 @@ SCRIPT=r'''async()=>{
 }'''
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
-    page=browser.new_page(viewport=dict(width=390,height=844))
+    page=browser.new_page(viewport=dict(width=390,height=844),reduced_motion='reduce')    # a colour is measured when it has settled
     page.set_default_timeout(10000)
+    # Text that cannot be told from what is behind it: less than 4.5 to 1, read as the browser paints it.
+    FAINT=r'''()=>{
+      const pen=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true});
+      const over=layers=>{ pen.clearRect(0,0,1,1); for (const c of ['#fff',...layers]) { pen.fillStyle=c; pen.fillRect(0,0,1,1); } return [...pen.getImageData(0,0,1,1).data].slice(0,3); };
+      const light=rgb=>rgb.map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+      return [...document.querySelectorAll('#app *')].filter(e=>e.offsetParent && !e.closest(':disabled,svg') && [...e.childNodes].some(n=>n.nodeType===3 && n.data.trim())).map(e=>{
+        const back=[]; for (let x=e;x;x=x.parentElement) back.unshift(getComputedStyle(x).backgroundColor);
+        const [a,b]=[light(over(back)),light(over([...back,getComputedStyle(e).color]))].sort((x,y)=>y-x);
+        return [e.textContent.trim().slice(0,30),e.className,+((a+.05)/(b+.05)).toFixed(2)];
+      }).filter(x=>x[2]<4.5);
+    }'''
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',serve)
@@ -156,6 +167,11 @@ with sync_playwright() as p:
                 text=page.inner_text('#app')
                 bad=[x for x in list(ids.values())+['UTC','undefined','null','NaN','_','ap.','SUBMITTED','APPROVED','RELEASE'] if x in text]
                 assert not bad,(name,lang,width,bad,text)
+                if width==390:
+                    for theme in ('light','dark','system'):
+                        page.evaluate("t=>document.documentElement.dataset.theme=t",theme)
+                        faint=page.evaluate(FAINT)
+                        assert not faint,(name,lang,theme,faint)
                 if os.getenv('APP_SHOTS') and width in (390,1280): page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{name}-{lang}-{width}.png'),full_page=True)
         page.set_viewport_size(dict(width=390,height=844))
     def enter_bill(number,price):
@@ -177,6 +193,10 @@ with sync_playwright() as p:
     page.goto(root+'/buying/B19')
     page.locator('#app a[href*="b04_match_supplier_invoice"]').first.click()
     expect(app).to_contain_text(w('ap.desk.pickBillOrder'))
+    expect(app).not_to_contain_text(w('ap.list.bound'))
+    page.evaluate('world.many=true')
+    tap('ap.again')
+    expect(app).to_contain_text(w('ap.list.bound'))
     page.get_by_role('button',name='PO-').click()
     expect(app).to_contain_text(w('ap.desk.notBilled')+' ১০')
     expect(page.locator('#bill-0-qty')).to_have_value('')
@@ -292,7 +312,12 @@ with sync_playwright() as p:
     tap('ap.again')
     expect(app).to_contain_text(w('ap.desk.askerFinishes'))
     expect(page.get_by_role('button',name=w('ap.desk.bankAdd'))).to_have_count(0)
-    page.evaluate('world.bankAsk.mine=true')
+    # An approval whose time has passed is not offered, whoever asked.
+    page.evaluate("Object.assign(world.bankAsk,{mine:true,until:world.bankAsk.valid_until,valid_until:'2026-01-01T00:00:00Z'})")
+    tap('ap.again')
+    expect(app).to_contain_text(w('ap.desk.closed'))
+    expect(page.get_by_role('button',name=w('ap.desk.bankAdd'))).to_have_count(0)
+    page.evaluate('world.bankAsk.valid_until=world.bankAsk.until')
     tap('ap.again')
     look('bank-approved')
     tap('ap.desk.bankAdd')

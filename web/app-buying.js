@@ -573,9 +573,13 @@ export function deskPage(ctx) {
   const done=(word,receipt,...rest)=>(state.told=true,wrap(el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word)}),
     receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest));
   // Who decides next. The request and its two reviewers live in the approvals list.
-  const waiting=(request,actions=[])=>el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.waiting')}),
-    el('p',{text:t(request?.state==='APPROVED'?'ap.desk.approved':request?.state && request.state!=='SUBMITTED'?'ap.desk.closed':'ap.desk.waitingWhy')}),
-    actions);
+  // An approval that is no longer valid cannot be used; the page says so instead of offering the last step.
+  const waiting=(request,actions=[])=>{
+    const until=request?.valid_until, late=until && Date.parse(until)<=Date.now();
+    return el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.waiting')}),
+      el('p',{text:t(late || request?.state && !['SUBMITTED','APPROVED'].includes(request.state)?'ap.desk.closed':request?.state==='APPROVED'?'ap.desk.approved':'ap.desk.waitingWhy')}),
+      until ? el('small',{text:t('ws.field.valid_until')+' · '+stamp(until)+' · '+t('ap.dhaka')}) : null,late ? null : actions);
+  };
 
   if (state.loading) return wrap(el('p',{role:'status',text:t('ap.loading')}));
   if (state.error) {
@@ -1102,7 +1106,8 @@ export function deskPage(ctx) {
       const order=state.order;
       if (!order) return wrap(company.pick(),el('p',{className:'ap-lead',text:t('ap.desk.pickBillOrder')}),
         state.book.orders.length ? el('ul',{className:'ap-cards'},state.book.orders.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>void work(()=>bills.pick(x.po_id))},
-          el('span',{className:'ap-row-name'},el('strong',{text:code(x.order_code)}),' · ',displayName(x.supplier_label,'ap.desk.supplier'),el('small',{className:'ap-card-note',text:stamp(x.ordered_at)})))))) : t('ap.desk.noBillOrder'),again());
+          el('span',{className:'ap-row-name'},el('strong',{text:code(x.order_code)}),' · ',displayName(x.supplier_label,'ap.desk.supplier'),el('small',{className:'ap-card-note',text:stamp(x.ordered_at)})))))) : t('ap.desk.noBillOrder'),
+        state.book.more_orders ? el('p',{className:'ap-note',text:t('ap.list.bound')}) : null,again());
       const lines=order.rows.map(row=>({row,got:order.receipt_lines.filter(x=>x.po_line_id===row.po_line_id)})).filter(x=>x.got.length);
       const entry=id=>draft.lines[id] ??= {};
       const priced=()=>lines.map(({row})=>({row,...entry(row.po_line_id)})).filter(x=>x.qty || x.price);
