@@ -1785,7 +1785,14 @@
    "163_b04_eng_evidence_intent_class.sql",
    "164_b04_eng_default_request.sql",
    "165_b04_eng_business_option.sql",
-   "166_b04_eng_lots_fefo.sql"
+   "166_b04_eng_lots_fefo.sql",
+   "167_b04_pay_operating_expense.sql",
+   "168_b04_pay_on_account.sql",
+   "169_b04_pay_drawer_rules.sql",
+   "170_ui_operating_expense.sql",
+   "171_ui_payment_on_account.sql",
+   "172_b04_pay_expense_taken_back.sql",
+   "173_b04_demo_costs.sql"
   ],
   "violations": [],
   "changed": {
@@ -2166,6 +2173,44 @@
     "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "167_b04_pay_operating_expense.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "168_b04_pay_on_account.sql": [
+    "api._manual_bank_tender_plan(p_tenant uuid, p_q jsonb)",
+    "api._manual_bank_tender_request(p_request jsonb)",
+    "api._payment_effects(p_tenant uuid, p_occurrence uuid, p_tender uuid)",
+    "api._plan_supplier_payment(p_tenant uuid, p_tender jsonb, p_allocations jsonb)",
+    "api._post_supplier_payment(p_tenant uuid, p_occurrence uuid, p_policy_version uuid, p_tender jsonb, p_allocations jsonb, p_basis jsonb)",
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_manual_bank_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "169_b04_pay_drawer_rules.sql": [
+    "api._cash_difference_plan(p_tenant uuid, p_request jsonb)",
+    "api._cash_shift_position(p_tenant uuid, p_shift uuid)",
+    "api._post_cash_count_difference(p_tenant uuid, p_occurrence uuid, p_actor uuid, p_policy_version uuid, p_request jsonb, p_basis jsonb)"
+   ],
+   "170_ui_operating_expense.sql": [
+    "api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_review_subject(p_subject text, p_tenant uuid, p_scope uuid, p_request uuid)"
+   ],
+   "171_ui_payment_on_account.sql": [
+    "api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean)",
+    "api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "172_b04_pay_expense_taken_back.sql": [
+    "api._open_item_position(p_tenant uuid, p_open_item uuid)",
+    "api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid)",
+    "api.ui_supplier_payment_desk(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid, p_supplier uuid)",
+    "api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "173_b04_demo_costs.sql": [
+    "api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash character, p_reason text, p_people uuid[])"
    ]
   }
  },
@@ -4399,7 +4444,7 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 144,
+   "ops": 149,
    "screens": 35,
    "status_read": "held",
    "visibility": "BUILT"
@@ -6127,7 +6172,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1506",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10229,7 +10274,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1482",
+   "fk_unvalidated_over_total": "0/1506",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -11160,6 +11205,111 @@
    "EL-16": "PASS",
    "EL-17": "PASS",
    "EL-18": "NOT_RUN"
+  },
+  "b04_pex_postgres": "pass",
+  "b04_pex_not_run": {
+   "PEX-17": [
+    "a card for the reversal of an expense",
+    "a card for paying the owner back",
+    "B04 tax",
+    "K-162 (1) the store of options",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_pex_cases": {
+   "PEX-01": "PASS",
+   "PEX-02": "PASS",
+   "PEX-03": "PASS",
+   "PEX-04": "PASS",
+   "PEX-05": "PASS",
+   "PEX-06": "PASS",
+   "PEX-07": "PASS",
+   "PEX-08": "PASS",
+   "PEX-09": "PASS",
+   "PEX-10": "PASS",
+   "PEX-11": "PASS",
+   "PEX-12": "PASS",
+   "PEX-13": "PASS",
+   "PEX-14": "PASS",
+   "PEX-15": "PASS",
+   "PEX-16": "PASS",
+   "PEX-17": "NOT_RUN"
+  },
+  "b04_poa_postgres": "pass",
+  "b04_poa_not_run": {
+   "POA-12": [
+    "a ruling on cash advances",
+    "H-21.2 (a) transfers between shops",
+    "C-027 refund (B06)",
+    "lane L3 screens",
+    "Operational Activation"
+   ]
+  },
+  "b04_poa_cases": {
+   "POA-01": "PASS",
+   "POA-02": "PASS",
+   "POA-03": "PASS",
+   "POA-04": "PASS",
+   "POA-05": "PASS",
+   "POA-06": "PASS",
+   "POA-07": "PASS",
+   "POA-08": "PASS",
+   "POA-09": "PASS",
+   "POA-10": "PASS",
+   "POA-11": "PASS",
+   "POA-12": "NOT_RUN"
+  },
+  "b04_pdr_postgres": "pass",
+  "b04_pdr_not_run": {
+   "PDR-12": [
+    "a card for the change of cashiers",
+    "K-162 (1) the store of options",
+    "a ruling on closing a site",
+    "lane L3 screens",
+    "Operational Activation"
+   ]
+  },
+  "b04_pdr_cases": {
+   "PDR-01": "PASS",
+   "PDR-02": "PASS",
+   "PDR-03": "PASS",
+   "PDR-04": "PASS",
+   "PDR-05": "PASS",
+   "PDR-06": "PASS",
+   "PDR-07": "PASS",
+   "PDR-08": "PASS",
+   "PDR-09": "PASS",
+   "PDR-10": "PASS",
+   "PDR-11": "PASS",
+   "PDR-12": "NOT_RUN"
+  },
+  "b04_peb_postgres": "pass",
+  "b04_peb_not_run": {
+   "PEB-15": [
+    "the bank's document of money that comes back",
+    "a ruling who may do it for a closed shop",
+    "a card for an entry between expense accounts",
+    "K-156 document of a money approval",
+    "Operational Activation"
+   ]
+  },
+  "b04_peb_cases": {
+   "PEB-01": "PASS",
+   "PEB-02": "PASS",
+   "PEB-03": "PASS",
+   "PEB-04": "PASS",
+   "PEB-05": "PASS",
+   "PEB-06": "PASS",
+   "PEB-07": "PASS",
+   "PEB-08": "PASS",
+   "PEB-09": "PASS",
+   "PEB-10": "PASS",
+   "PEB-11": "PASS",
+   "PEB-12": "PASS",
+   "PEB-13": "PASS",
+   "PEB-14": "PASS",
+   "PEB-15": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
