@@ -3977,7 +3977,8 @@
         "136": "B04-E4-RECEIPT-NOTE",
         "137": "B04-E4-RECEIPT",
         "138": "UI-K156-REVIEW-SUBJECT",
-        "139": "UI-E4-RECEIPT"
+        "139": "UI-E4-RECEIPT",
+        "140": "B04-K138-DIRECT-PURCHASE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4225,6 +4226,11 @@
           "from": "UI-B12-OPENING-PLAN",
           "to": "UI-E4-RECEIPT",
           "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order and the receipt; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+        },
+        "api.record_receipt_evidence": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-K138-DIRECT-PURCHASE",
+          "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -4486,6 +4492,11 @@
         ],
         "UI-E4-RECEIPT": [
           "api.ui_b04_effect_basis"
+        ],
+        "B04-K138-DIRECT-PURCHASE": [
+          "api._goods_receipt_plan",
+          "api.record_receipt_evidence",
+          "ops.goods_receipt_note_violation"
         ]
       },
       "lane_number_map": {
