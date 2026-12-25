@@ -1,4 +1,4 @@
-// The demo members option (migrations/NNN_b04_demo_members.sql; Center E-131, E-133, E-135, E-136, H-21.33 (8) A, H-21.34, K-158 (3), K-166 (7)) in the protected batch, on
+// The demo members option (migrations/NNN_b04_demo_members.sql; Center E-131, E-133, E-135, E-136, H-21.33 (8) A, H-21.34, K-158 (3), K-166 (7), K-178) in the protected batch, on
 // the hosted shape of ui/tests/lib-ui-money.mjs. SYNTHETIC data only, throwaway local databases. Checked here:
 //   * no marker, no demo workspace, a sign-in that is not there: no grant, only the two registry rows (and the seed's rows, where it runs);
 //   * ON by the batch: exactly the listed grants for the Owner, the approver and the store clerk at the root, the entity, the business and both
@@ -7,6 +7,7 @@
 //     gave and the switch itself; ON gives them back; the batch never switches it ON again; a replay writes nothing;
 //   * the platform part: one synthetic root, one release record, two platform grants for two other people, each for one capability only; OFF ends the
 //     grants, ON on screen does not give them back, a release does; no application role can write or widen one;
+//   * registrar and checker are members without any right while the option is ON; OFF ends exactly the memberships the option made;
 //   * nobody else can switch it, and no other workspace can have it, also with the same people and the same right;
 //   * a site made later gets its grants from the next ON; the r1 bootstrap still verifies;
 //   * every refusal, each with nothing written.
@@ -118,7 +119,18 @@ async function exercise(host) {
     const [rel,...more]=await admin`SELECT r.tenant_id,r.release_key,r.environment,r.commit_ref,aud.activation_release(${T}::uuid)=r.id AS current,
       r.repository_artifact_hash=(SELECT encode(sha256(convert_to(string_agg(m.sequence||':'||m.sha256,E'\\n' ORDER BY m.sequence),'UTF8')),'hex') FROM foundation.migration m WHERE m.name<>${FILE}) AS ledger FROM aud.release_identity r`;
     assert.deepEqual([more.length,{...rel,commit_ref:rel.commit_ref.length}],[0,{tenant_id:T,release_key:ROOT,environment:'PROTECTED-DEV-DEMO',commit_ref:40,current:true,ledger:true}]);
-    assert.equal((await admin`SELECT count(*)::int n FROM iam.membership WHERE tenant_id=${T} AND principal_id IN (${P.registrar},${P.checker})`)[0].n,0,'no right in the demo workspace');
+    // registrar and checker: members without any right (K-178)
+    const seats=async()=>(await admin`SELECT m.principal_id p,m.id,m.valid_to IS NULL AS open,m.state,m.scope_id=${R} AS root FROM iam.membership m WHERE m.tenant_id=${T} AND m.principal_id IN (${P.registrar},${P.checker}) ORDER BY m.valid_from`)
+      .map(m=>({who:m.p===P.registrar?'registrar':'checker',id:m.id,open:m.open,plain:m.state==='ACTIVE'&&m.root}));
+    const seated=async()=>(await seats()).filter(m=>m.open).map(m=>m.who).sort(),BOTH=['checker','registrar'];
+    const rightless=async label=>{assert.equal((await admin`SELECT count(*)::int n FROM iam.authority_grant g JOIN iam.membership m ON m.id=g.membership_id WHERE m.tenant_id=${T} AND m.principal_id IN (${P.registrar},${P.checker})`)[0].n,0,label);
+      for(const who of BOTH)for(const a of [...new Set(PEOPLE.flatMap(p=>ACTIONS[p])),'SetDemoMembers'])if(state.get(a)!=='HELD')assert.equal(await fact(who,T,R,a),'NO_CURRENT_GRANT',`${label} ${who} ${a}`);};
+    assert.deepEqual((await seats()).map(m=>[m.who,m.open,m.plain]).sort(),BOTH.map(w=>[w,true,true]));await rightless('on');
+    // the definer may put an end date on these two memberships and on no other, and may change nothing else in one; rolled back
+    const asDefinerBack=text=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;const x=await tx.unsafe(text);throw Object.assign(new Error('back'),{x});}).catch(e=>e.message==='back'?e.x.map(r=>r.principal_id).sort():e.code);
+    assert.deepEqual(await asDefinerBack('UPDATE iam.membership SET valid_to=clock_timestamp() RETURNING principal_id'),[P.registrar,P.checker].sort(),'only these two, only in the demo workspace');
+    assert.deepEqual([await asDefinerBack(`UPDATE iam.membership SET valid_to=now()+interval '1 day' RETURNING principal_id`),await asDefinerBack(`UPDATE iam.membership SET state='ENDED' RETURNING principal_id`),
+      await asDefinerBack(`UPDATE iam.membership SET principal_id='${P.stranger}' RETURNING principal_id`),await asDefinerBack(`DELETE FROM iam.membership`)],['42501','42501','42501','42501']);
     // no application role, and not the definer either, can write, widen or revive a platform grant
     const asDefiner=text=>admin.begin(async tx=>{await tx`SET LOCAL ROLE c10_definer`;const x=await tx.unsafe(text);return x.count;}).then(n=>n,e=>e.code);
     const INSERT=`INSERT INTO sas.platform_authority_grant SELECT gen_random_uuid(),principal_id,'ProvisionTenant',scope_kind,tenant_id,now(),valid_to,'ACTIVE',authority_evidence_digest,root_trust_record_id FROM sas.platform_authority_grant LIMIT 1`;
@@ -154,7 +166,7 @@ async function exercise(host) {
     await refuse('signed in as another','42501','',()=>call('stranger',OFF,{subject:S('owner')}));
     await refuse('unknown workspace','42501','authority held',()=>call('owner',OFF,{tenant:uuid()}));
     for(const req of [ON,OFF])await refuse('another workspace, with the right to switch','55000','HELD: DEMO_MEMBERS_NOT_A_DEMO_WORKSPACE:',()=>call('otherboss',req,{tenant:other}));
-    for(const f of ['api.set_demo_members(text,uuid,jsonb,text)','api._switch_demo_members(uuid,boolean,uuid,boolean,text,character,text,uuid,uuid)']) {
+    for(const f of ['api.set_demo_members(text,uuid,jsonb,text)','api._switch_demo_members(uuid,boolean,uuid,boolean,text,character,text,uuid[])']) {
       const [x]=await admin`SELECT has_function_privilege('c10_app_writer',${f},'EXECUTE') writer,has_function_privilege('c10_app_reader',${f},'EXECUTE') reader,pg_get_userbyid(proowner) o FROM pg_proc WHERE oid=${f}::regprocedure`;
       assert.deepEqual({...x},{writer:f.startsWith('api.set'),reader:false,o:'c10_definer'},f);}
 
@@ -169,7 +181,8 @@ async function exercise(host) {
     assert.deepEqual(await live(),own);await judge(false,'off');assert.deepEqual(await platform(),SET('REVOKED'));await reach(false);
     assert.deepEqual([await asDefiner(`UPDATE sas.platform_authority_grant SET state='ACTIVE'`),(await platform()).join()],[0,SET('REVOKED').join()],'ended for good');
     assert.deepEqual((await admin`SELECT id,revoked_at IS NULL AS live FROM iam.authority_grant WHERE id IN (${child},${own2})`).map(r=>[r.id===child?'child':'own',r.live]).sort(),[['child',false],['own',true]]);
-    assert.equal((await admin`SELECT count(*)::int n FROM iam.membership WHERE tenant_id=${T} AND principal_id IN (${P.approver},${P.clerk}) AND state='ACTIVE'`)[0].n,2);
+    assert.equal((await admin`SELECT count(*)::int n FROM iam.membership WHERE tenant_id=${T} AND principal_id IN (${P.approver},${P.clerk}) AND state='ACTIVE' AND valid_to IS NULL`)[0].n,2);
+    const first=await seats();assert.deepEqual(first.map(m=>[m.who,m.open,m.plain]).sort(),BOTH.map(w=>[w,false,true]),'ended, not deleted');
     // the same request again, another request under the same key, OFF twice, the batch
     const c2=await H.census();assert.deepEqual({...await call('owner',OFF,{k})},{...off,replayed:true});assert.deepEqual(H.delta(c2,await H.census()),{'iam.scope_decision':1},'replay');
     await refuse('key reused','23505','idempotency_key_reused_with_different_payload',()=>call('owner',ON,{k}));
@@ -179,6 +192,7 @@ async function exercise(host) {
     const on=await call('owner',ON);assert.deepEqual([on.state,on.revision,on.changed,on.grants,on.platform_access],['ON','4',true,EACH*SCOPES,'OFF']);
     assert.deepEqual(await platform(),SET('REVOKED'),'a switch on screen makes no platform grant');await reach(false);
     assert.deepEqual(await live(),all);await judge(true,'on again');
+    assert.deepEqual(await seated(),BOTH);assert.equal((await seats()).length,4);assert.ok((await seats()).filter(m=>m.open).every(m=>!first.some(f=>f.id===m.id)),'new memberships');await rightless('on again');
     // a release gives the platform part back while the option is ON, once
     const c4=await D.census();assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));
     assert.deepEqual(D.delta(c4,await D.census()),{'aud.audit_record':1,'ops.command_receipt':1,'ops.occurrence':1,'sas.platform_authority_grant':2,'sas.trust_isolation_class':2});
@@ -193,6 +207,14 @@ async function exercise(host) {
       assert.equal((await admin`SELECT count(*)::int n FROM iam.authority_grant WHERE id=ANY(${given}::uuid[]) AND revoked_at IS NULL`)[0].n,3,'a person gave them');}
     assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.authority_grant WHERE id=ANY(${given}::uuid[])`;});
+    // a membership that a person gave registrar and checker while the option was OFF is not the option's: ON uses it, OFF leaves it
+    await call('owner',OFF);assert.deepEqual(await seated(),[]);const theirs=[];for(const who of BOTH)theirs.push(await join(T,R,who));
+    const mineOnly=async()=>(await seats()).filter(m=>m.open).map(m=>m.id).sort();
+    for(const req of [ON,OFF,ON]){assert.equal((await call('owner',req)).state,req.state);assert.deepEqual(await mineOnly(),[...theirs].sort(),req.state);}
+    assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));await call('owner',OFF);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.membership WHERE id=ANY(${theirs}::uuid[])`;});
+    await call('owner',ON);assert.deepEqual(await seated(),BOTH);assert.ok((await D.apply(FIRST_ON)).includes('demo members: ON, 0 grants written, platform access ON'));await reach(true);await rightless('at the end');
+    for(const m of (await admin`SELECT principal_id,id FROM iam.membership WHERE tenant_id=${T} AND valid_to IS NULL`))member[m.principal_id]=m.id;
 
     // ------------------------------------------------------------------ refusals: each on damaged data, each with nothing written, the damage taken back
     const whole=await H.census();
@@ -200,11 +222,10 @@ async function exercise(host) {
     const damage=async(label,code,sql,undo,ways=['batch','switch'])=>{await raw(sql);
       for(const way of ways)await refuse(label+' '+way,'55000','HELD: '+code+':',()=>way==='batch'?D.apply(FIRST_ON):call('owner',ON));
       await raw(undo);assert.deepEqual(H.delta(whole,await H.census()),{},label);};
-    const extra=uuid(),twin=uuid(),access=uuid(),people={owner:OWNER,approver:P.approver,clerk:P.clerk};
-    const add=(who,action)=>[`INSERT INTO iam.authority_grant SELECT '${extra}',g.tenant_id,1,now(),now(),g.membership_id,'${action}',g.scope_id,NULL,NULL,now(),NULL,NULL,'ALLOW'
-        FROM iam.authority_grant g WHERE g.tenant_id='${T}' AND g.membership_id='${member[people[who]]}' LIMIT 1`,`DELETE FROM iam.authority_grant WHERE id='${extra}'`];
-    for(const who of ['approver','clerk']) {
-      const s=S(who),mail=who==='clerk'?CLERK:APPROVER,mine=`tenant_id='${T}' AND principal_id='${P[who]}'`;
+    const extra=uuid(),twin=uuid(),access=uuid(),people={owner:OWNER,approver:P.approver,clerk:P.clerk,registrar:P.registrar,checker:P.checker},MAIL={approver:APPROVER,clerk:CLERK,registrar:REGISTRAR,checker:CHECKER};
+    const add=(who,action)=>[`INSERT INTO iam.authority_grant VALUES ('${extra}','${T}',1,now(),now(),'${member[people[who]]}','${action}','${R}',NULL,NULL,now(),NULL,NULL,'ALLOW')`,`DELETE FROM iam.authority_grant WHERE id='${extra}'`];
+    for(const who of ['approver','clerk','registrar','checker']) {
+      const s=S(who),mail=MAIL[who],mine=`tenant_id='${T}' AND principal_id='${P[who]}'`;
       for(const [set,back] of [["banned_until=now()+interval '1 day'",'banned_until=NULL'],['deleted_at=now()','deleted_at=NULL'],['is_anonymous=true','is_anonymous=false']])
         await damage(who+' sign-in '+set,'DEMO_MEMBERS_SIGN_IN',`UPDATE auth.users SET ${set} WHERE id='${s}'`,`UPDATE auth.users SET ${back} WHERE id='${s}'`,['batch']);
       await damage(who+' two sign-ins','DEMO_MEMBERS_SIGN_IN',`INSERT INTO auth.users (id,email) VALUES ('${twin}',upper('${mail}'))`,`DELETE FROM auth.users WHERE id='${twin}'`,['batch']);
@@ -221,16 +242,13 @@ async function exercise(host) {
       await damage(who+' was removed','DEMO_MEMBERS_MEMBERSHIP_ENDED',`UPDATE iam.membership SET state='ENDED' WHERE ${mine}`,`UPDATE iam.membership SET state='ACTIVE' WHERE ${mine}`);
       await damage(who+' holds more','DEMO_MEMBERS_BOTH_SIDES',...add(who,'ApproveOpening'));
     }
-    for(const who of ['registrar','checker']) {
-      const s=S(who),mail=who==='registrar'?REGISTRAR:CHECKER,m=uuid();
-      await damage(who+' sign-in blocked','DEMO_MEMBERS_SIGN_IN',`UPDATE auth.users SET banned_until=now()+interval '1 day' WHERE id='${s}'`,`UPDATE auth.users SET banned_until=NULL WHERE id='${s}'`,['batch']);
-      await damage(who+' two sign-ins','DEMO_MEMBERS_SIGN_IN',`INSERT INTO auth.users (id,email) VALUES ('${twin}',upper('${mail}'))`,`DELETE FROM auth.users WHERE id='${twin}'`,['batch']);
-      await damage(who+' blocked','DEMO_MEMBERS_PLATFORM_PERSON',`UPDATE iam.principal SET state='SUSPENDED' WHERE id='${P[who]}'`,`UPDATE iam.principal SET state='ACTIVE' WHERE id='${P[who]}'`,['batch']);
-      await damage(who+' is the Owner','DEMO_MEMBERS_PLATFORM_PERSON',`UPDATE sas.tenant SET bootstrap_principal_id='${P[who]}' WHERE id='${T}'`,`UPDATE sas.tenant SET bootstrap_principal_id='${OWNER}' WHERE id='${T}'`,['batch']);
-      await damage(who+' may act in the demo workspace','DEMO_MEMBERS_PLATFORM_PERSON',`INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,valid_to,state) VALUES ('${m}','${T}',1,now(),now(),'${P[who]}','${R}',now(),NULL,'ACTIVE');
-          INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect) VALUES ('${extra}','${T}',1,now(),now(),'${m}','ReviewAction','${R}',NULL,NULL,now(),NULL,NULL,'ALLOW')`,
-        `DELETE FROM iam.authority_grant WHERE id='${extra}';DELETE FROM iam.membership WHERE id='${m}'`,['batch']);
-    }
+    // no right at all for these two, also none that the approver, the clerk or the Owner may hold
+    for(const who of BOTH)for(const a of ['ReviewAction','RecordEvidence','RegisterItem'])await damage(`${who} holds ${a}`,'DEMO_MEMBERS_BOTH_SIDES',...add(who,a));
+    await damage('registrar and checker are one person','DEMO_MEMBERS_ONE_PERSON',`UPDATE ops.command_receipt SET result_projection=result_projection||'{"checker_id":"${P.registrar}"}' WHERE tenant_id='${T}' AND action_key='SetDemoMembers'`,
+      `UPDATE ops.command_receipt SET result_projection=result_projection||'{"checker_id":"${P.checker}"}' WHERE tenant_id='${T}' AND action_key='SetDemoMembers'`);
+    const [{id:rootId,m:marker}]=await admin`SELECT record_id id,isolation_marker_id m FROM sas.trust_isolation_class WHERE record_kind='ROOT'`;
+    await damage('the root stands under an older marker','DEMO_MEMBERS_OTHER_ROOT',`UPDATE sas.trust_isolation_class SET isolation_marker_id='${uuid()}' WHERE record_id='${rootId}'`,
+      `UPDATE sas.trust_isolation_class SET isolation_marker_id='${marker}' WHERE record_id='${rootId}'`,['batch']);
     await damage('another platform root','DEMO_MEMBERS_OTHER_ROOT',`INSERT INTO sas.platform_root_trust_record SELECT '${access}',root_principal_id,owner_authorization_digest,independent_witness_principal_id,ceremony_evidence_digest,'another-root',event_kind,NULL,effective_at,valid_until FROM sas.platform_root_trust_record`,
       `DELETE FROM sas.platform_root_trust_record WHERE id='${access}'`,['batch']);
     await damage('clerk reviews','DEMO_MEMBERS_BOTH_SIDES',...add('clerk','ReviewAction'));

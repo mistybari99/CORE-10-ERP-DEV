@@ -1,8 +1,9 @@
 -- DEMO MEMBERS (C10-INTEGRATOR, lane L0; Owner's yes 2026-12-24 and 2026-12-25, Center E-131, E-133, E-135, E-136, H-21.33 (8) A,
--- H-21.34, K-158 (3), K-166 (7)): one option of the DEV demo
+-- H-21.34, K-158 (3), K-166 (7), K-178): one option of the DEV demo
 -- workspace. ON: the Owner may carry out the B04 commands of slice 1, one synthetic approver may review, one synthetic store clerk may only stage
--- an opening; and two more synthetic people may register and review a capability, which the stock valuation method needs (K-159 (1), 053). OFF: exactly
--- those grants are revoked; nothing is deleted. ON is the default there; no other workspace can have it.
+-- an opening; and two more synthetic people may register and review a capability, which the stock valuation method needs (K-159 (1), 053). Those two
+-- are members of the workspace without any right, so that they can open the page of the method (K-178). OFF: exactly those grants are revoked and
+-- those two memberships end; nothing is deleted. ON is the default there; no other workspace can have it.
 -- PROVISIONAL number 154: the final number is given when the train is composed. It comes after the demo seed, because a grant holds only at its
 -- exact scope (051: nothing is inherited) and the seed makes the legal entity, the business and the sites.
 --
@@ -17,15 +18,16 @@
 -- Both directions. OFF -> ON: gives what is missing at every current TENANT, ENTITY, BUSINESS and SITE scope, so ON once more also covers a site
 -- made later. ON -> OFF: revokes every live grant this option gave, with everything delegated from it. A grant a person gave stays as it is.
 -- Posted openings, journals, orders and reviews are history and are not touched. Work that is still open waits: its next step asks for authority
--- again and is refused until the option is ON. The memberships stay, without authority.
+-- again and is refused until the option is ON. Approver and clerk stay members, without authority. The memberships the option made for registrar and
+-- checker end (valid_to); ON makes new ones. A membership a person gave them stays as it is.
 --
--- The platform part follows the option in one direction only on screen. OFF revokes both platform grants at once. ON on screen gives the three members
+-- The platform part follows the option in one direction only on screen. OFF revokes both platform grants at once. ON on screen gives the members
 -- back and says platform_access OFF: 039 lets only the deployment write a platform grant, and a workspace's switch must never make one. A later run
 -- of part 3 by a release gives them back while the option is ON. The root and the release record are history and stay; without a grant they open
 -- nothing. A registered capability and a registered method stay registered.
 --
--- Never an option (H-20.3): the three never overlap. The Owner gets no approval action, the approver only reviews, the clerk only stages; every
--- command keeps its own check that another person approved it. A grant for an action that is still HELD opens nothing (051 ACTION_NOT_REGISTERED).
+-- Never an option (H-20.3): the five never overlap. The Owner gets no approval action, the approver only reviews, the clerk only stages, registrar
+-- and checker hold nothing in the workspace; every command keeps its own check that another person approved it. A grant for an action that is still HELD opens nothing (051 ACTION_NOT_REGISTERED).
 -- Refused, with nothing written: a DENY or a revocation by a person, an ended membership, a person who holds the other side.
 --
 -- Disclosed for the review:
@@ -38,16 +40,17 @@
 --   * A platform grant is not bound to one workspace: 044 reads only grants of kind PLATFORM. What keeps these two in the demo: they hang on a root
 --     that 039 classes as synthetic, so they are dead without this database's live marker; they carry these two capabilities and nothing else; 053
 --     registers only SYNTHETIC capabilities; they end by themselves after 90 days. Registrar and checker are two more synthetic sign-ins on the
---     reserved domain, not the Owner, the approver or the clerk, and hold no right in the demo workspace. Root and witness are principals that no
+--     reserved domain, not the Owner, the approver or the clerk, and hold no right in the demo workspace; ON is refused while one of them does. Root and witness are principals that no
 --     provider can sign in as. If any other platform root is there, nothing is written.
---   * c10_definer may now set these two grants, and no others, from ACTIVE to REVOKED (one column, one policy). It still can write no grant.
+--   * c10_definer may now set these two grants, and no others, from ACTIVE to REVOKED (one column, one policy). It still can write no grant. It may
+--     also put an end date on an open membership in the demo workspace, only of a person with a platform grant under the demo root (one policy).
 --   * The release record names the commit this file was built on; its two hashes are taken from the ledger and from the selected capability schemas
 --     of this database, so anybody can work them out again. It claims no test: the proof is a person's RecordEvidence.
 --   * The method route also asks one member for RegisterRuleDefinitionEvidence, RegisterRuleDefinition and RecordEvidence. They are NOT given here.
 --   * The state of the option is its newest receipt (contract_version 'demo-members.synthetic.r1'), which lists the grants given or revoked.
 --
 -- Where the batch does nothing (a NOTICE, no grant): no live synthetic marker, no demo workspace, or one of the four sign-ins that is not there. So a clean
--- database, CI and a production-shaped database get only the two functions, the one policy and the two registry rows. If a person switched the option OFF, a
+-- database, CI and a production-shaped database get only the two functions, the two policies and the two registry rows. If a person switched the option OFF, a
 -- later run of part 3 leaves it OFF.
 -- Tests: tests/b04-eng-demo-members.test.mjs.
 
@@ -58,10 +61,10 @@ DO $check$ BEGIN
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the switch
--- p_approver and p_clerk count only for the first ON; afterwards the people are those of the first receipt. The result says whether anything
+-- p_people (approver, clerk, registrar, checker) counts only for the first ON; afterwards the people are those of the first receipt. The result says whether anything
 -- changed; without a change the batch (p_batch) writes nothing at all, a person's request still gets its receipt.
 CREATE FUNCTION api._switch_demo_members(p_tenant uuid, p_on boolean, p_actor uuid, p_batch boolean, p_key text, p_hash char(64), p_reason text,
-    p_approver uuid, p_clerk uuid) RETURNS jsonb
+    p_people uuid[]) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE
     c_version constant text := 'demo-members.synthetic.r1';
@@ -76,7 +79,7 @@ DECLARE
     -- not given here: the Owner may give these to the clerk on screen (K-160 (3)); they are the clerk's side, the approver may not hold them
     c_clerk_may constant text[] := ARRAY['RegisterRuleDefinitionEvidence','RegisterRuleDefinition','RecordEvidence'];
     ctx0 text := current_setting('c10.aud_tenant', true); t sas.tenant; root uuid; at timestamptz; last jsonb; n bigint; missing text; people jsonb := '[]'; plat uuid[];
-    who record; m uuid; given uuid[]; closed uuid[]; ids uuid[]; x uuid; s uuid; first boolean := true; changed boolean; res jsonb; a bigint;
+    who record; m uuid; given uuid[]; closed uuid[]; joined uuid[]; ended uuid[]; new_members uuid[] := '{}'; ids uuid[]; x uuid; s uuid; first boolean := true; changed boolean; res jsonb; a bigint;
     occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
 BEGIN
     SELECT * INTO t FROM sas.tenant y WHERE y.id=p_tenant;
@@ -90,11 +93,15 @@ BEGIN
     SELECT count(*) INTO n FROM ops.command_receipt c WHERE c.tenant_id=p_tenant AND c.action_key='SetDemoMembers' AND c.contract_version=c_version;
     SELECT c.result_projection INTO last FROM ops.command_receipt c WHERE c.tenant_id=p_tenant AND c.action_key='SetDemoMembers' AND c.contract_version=c_version
        AND (c.result_projection->>'revision')::bigint=n;
-    IF last IS NULL AND (p_approver IS NULL OR p_clerk IS NULL OR NOT p_on) THEN
+    IF last IS NULL AND (p_people IS NULL OR NOT p_on) THEN
         RAISE EXCEPTION 'HELD: DEMO_MEMBERS_NOT_SET_UP: the option was never set up in this workspace; nothing written' USING ERRCODE='55000'; END IF;
-    p_approver := coalesce((last->>'approver_id')::uuid, p_approver); p_clerk := coalesce((last->>'clerk_id')::uuid, p_clerk);
+    IF last IS NOT NULL THEN
+        p_people := ARRAY[last->>'approver_id',last->>'clerk_id',last->>'registrar_id',last->>'checker_id']::uuid[]; END IF;
     SELECT coalesce(array_agg(g::uuid) FILTER (WHERE c.result_projection->>'state'='ON'), '{}'), coalesce(array_agg(g::uuid) FILTER (WHERE c.result_projection->>'state'='OFF'), '{}')
       INTO given, closed FROM ops.command_receipt c CROSS JOIN LATERAL jsonb_array_elements_text(c.result_projection->'grant_ids') g
+     WHERE c.tenant_id=p_tenant AND c.action_key='SetDemoMembers' AND c.contract_version=c_version;
+    SELECT coalesce(array_agg(y::uuid) FILTER (WHERE c.result_projection->>'state'='ON'), '{}'), coalesce(array_agg(y::uuid) FILTER (WHERE c.result_projection->>'state'='OFF'), '{}')
+      INTO joined, ended FROM ops.command_receipt c CROSS JOIN LATERAL jsonb_array_elements_text(c.result_projection->'membership_ids') y
      WHERE c.tenant_id=p_tenant AND c.action_key='SetDemoMembers' AND c.contract_version=c_version;
     SELECT r.id INTO root FROM iam.scope_registry r WHERE r.tenant_id=p_tenant AND r.scope_kind='TENANT' AND r.valid_from<=at AND (r.valid_to IS NULL OR at<r.valid_to);
 
@@ -105,20 +112,24 @@ BEGIN
          WHERE NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key=k);
         IF missing IS NOT NULL THEN
             RAISE EXCEPTION 'HELD: DEMO_MEMBERS_UNKNOWN_ACTION: not in the registry: %; nothing written', missing USING ERRCODE='55000'; END IF;
-        IF t.bootstrap_principal_id=p_approver OR t.bootstrap_principal_id=p_clerk OR p_approver=p_clerk THEN
-            RAISE EXCEPTION 'HELD: DEMO_MEMBERS_ONE_PERSON: the Owner, the approver and the clerk must be three people; nothing written' USING ERRCODE='55000'; END IF;
-        FOR who IN SELECT * FROM (VALUES (1,'owner',t.bootstrap_principal_id,c_owner),(2,'approver',p_approver,c_approver),(3,'clerk',p_clerk,c_clerk)) v(o,part,principal,actions) ORDER BY o LOOP
+        IF (SELECT count(DISTINCT u) FROM unnest(p_people||t.bootstrap_principal_id) u)<>5 THEN
+            RAISE EXCEPTION 'HELD: DEMO_MEMBERS_ONE_PERSON: Owner, approver, clerk, registrar and checker must be five people; nothing written' USING ERRCODE='55000'; END IF;
+        FOR who IN SELECT * FROM (VALUES (1,'owner',t.bootstrap_principal_id,c_owner),(2,'approver',p_people[1],c_approver),(3,'clerk',p_people[2],c_clerk),
+                                     (4,'registrar',p_people[3],'{}'),(5,'checker',p_people[4],'{}')) v(o,part,principal,actions) ORDER BY o LOOP
             IF NOT EXISTS (SELECT FROM iam.principal p WHERE p.id=who.principal AND p.state='ACTIVE') OR (who.o>1 AND (
-                   EXISTS (SELECT FROM sas.platform_authority_grant g WHERE g.principal_id=who.principal) OR EXISTS (SELECT FROM sas.support_grant g WHERE g.support_principal_id=who.principal))) THEN
-                RAISE EXCEPTION 'HELD: DEMO_MEMBERS_PRINCIPAL: the % has no active principal, or holds platform or support access; nothing written', who.part USING ERRCODE='55000'; END IF;
+                   EXISTS (SELECT FROM sas.platform_authority_grant g LEFT JOIN sas.platform_root_trust_record r ON r.id=g.root_trust_record_id
+                            WHERE g.principal_id=who.principal AND (who.o<4 OR r.policy_version_key IS DISTINCT FROM c_version))
+                   OR EXISTS (SELECT FROM sas.support_grant g WHERE g.support_principal_id=who.principal))) THEN
+                RAISE EXCEPTION 'HELD: DEMO_MEMBERS_PRINCIPAL: the % has no active principal, or holds platform or support access of another kind; nothing written', who.part USING ERRCODE='55000'; END IF;
             SELECT y.id INTO m FROM iam.membership y WHERE y.tenant_id=p_tenant AND y.principal_id=who.principal AND y.scope_id=root AND y.state='ACTIVE'
                AND y.valid_from<=at AND (y.valid_to IS NULL OR at<y.valid_to);
             IF m IS NULL THEN
-                IF who.o=1 OR EXISTS (SELECT FROM iam.membership y WHERE y.tenant_id=p_tenant AND y.principal_id=who.principal) THEN
+                IF who.o=1 OR EXISTS (SELECT FROM iam.membership y WHERE y.tenant_id=p_tenant AND y.principal_id=who.principal AND NOT y.id=ANY(ended)) THEN
                     RAISE EXCEPTION 'HELD: DEMO_MEMBERS_MEMBERSHIP_ENDED: the membership of the % is not current; nothing written', who.part USING ERRCODE='55000'; END IF;
                 m := gen_random_uuid();
                 INSERT INTO iam.membership (id,tenant_id,version,created_at,updated_at,principal_id,scope_id,valid_from,valid_to,state)
                   VALUES (m,p_tenant,1,at,at,who.principal,root,at,NULL,'ACTIVE');
+                IF who.o>3 THEN new_members := new_members || m; END IF;
             END IF;
             -- one person never holds both sides, and nothing a person decided is overruled
             IF EXISTS (SELECT FROM iam.authority_grant g WHERE g.tenant_id=p_tenant AND g.membership_id=m AND g.revoked_at IS NULL AND g.effect='ALLOW'
@@ -150,13 +161,17 @@ BEGIN
                                           UNION SELECT c.id FROM d JOIN iam.authority_grant c ON c.tenant_id=p_tenant AND c.parent_grant_id=d.id)
                      SELECT g.id FROM d JOIN iam.authority_grant g ON g.tenant_id=p_tenant AND g.id=d.id WHERE g.revoked_at IS NULL ORDER BY g.id);
         UPDATE iam.authority_grant g SET revoked_at=at, version=g.version+1, updated_at=at WHERE g.tenant_id=p_tenant AND g.id=ANY(ids);
+        -- the memberships the option made for registrar and checker; approver and clerk stay members
+        WITH w AS (UPDATE iam.membership y SET valid_to=at, version=y.version+1, updated_at=at WHERE y.tenant_id=p_tenant AND y.id=ANY(joined) AND y.valid_to IS NULL RETURNING y.id)
+        SELECT coalesce(array_agg(w.id ORDER BY w.id), '{}') INTO new_members FROM w;
         WITH w AS (UPDATE sas.platform_authority_grant g SET state='REVOKED' FROM sas.platform_root_trust_record r
                     WHERE r.id=g.root_trust_record_id AND r.policy_version_key=c_version AND g.state='ACTIVE' RETURNING g.id)
         SELECT coalesce(array_agg(w.id ORDER BY w.id), '{}') INTO plat FROM w;
     END IF;
 
     changed := cardinality(ids)>0 OR (cardinality(plat)>0 AND (NOT p_on OR to_jsonb(plat) IS DISTINCT FROM last->'platform_grant_ids')) OR last->>'state' IS DISTINCT FROM CASE WHEN p_on THEN 'ON' ELSE 'OFF' END;
-    res := jsonb_build_object('state',CASE WHEN p_on THEN 'ON' ELSE 'OFF' END,'revision',n+1,'changed',changed,'by_batch',p_batch,'approver_id',p_approver,'clerk_id',p_clerk,
+    res := jsonb_build_object('state',CASE WHEN p_on THEN 'ON' ELSE 'OFF' END,'revision',n+1,'changed',changed,'by_batch',p_batch,'approver_id',p_people[1],'clerk_id',p_people[2],
+                              'registrar_id',p_people[3],'checker_id',p_people[4],'membership_ids',to_jsonb(new_members),
                               'reason',p_reason,'grant_ids',to_jsonb(ids),'platform_grant_ids',to_jsonb(plat),
                               'platform_access',CASE WHEN p_on AND cardinality(plat)=2 THEN 'ON' ELSE 'OFF' END);
     IF p_batch AND NOT changed THEN
@@ -181,14 +196,21 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN res || jsonb_build_object('receipt_id',rcp,'audit_seq',a);
 END $$;
-REVOKE ALL ON FUNCTION api._switch_demo_members(uuid,boolean,uuid,boolean,text,character,text,uuid,uuid) FROM PUBLIC;
-ALTER FUNCTION api._switch_demo_members(uuid,boolean,uuid,boolean,text,character,text,uuid,uuid) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api._switch_demo_members(uuid,boolean,uuid,boolean,text,character,text,uuid[]) FROM PUBLIC;
+ALTER FUNCTION api._switch_demo_members(uuid,boolean,uuid,boolean,text,character,text,uuid[]) OWNER TO c10_definer;
 -- the switch may end the platform grants of the demo root, and nothing else about any platform grant
 GRANT UPDATE (state) ON sas.platform_authority_grant TO c10_definer;
 GRANT EXECUTE ON FUNCTION sas.trust_lineage_ref(jsonb,text) TO c10_definer;   -- 039's guard on every such change calls it; it only reads the row it is given
 CREATE POLICY c10_definer_end_demo ON sas.platform_authority_grant FOR UPDATE TO c10_definer
     USING (state='ACTIVE' AND EXISTS (SELECT FROM sas.platform_root_trust_record r WHERE r.id=root_trust_record_id AND r.policy_version_key='demo-members.synthetic.r1'))
     WITH CHECK (state='REVOKED');
+-- and end the memberships it made for the two people who hold them
+GRANT UPDATE (valid_to, version, updated_at) ON iam.membership TO c10_definer;
+CREATE POLICY c10_definer_end_demo ON iam.membership FOR UPDATE TO c10_definer
+    USING (valid_to IS NULL AND EXISTS (SELECT FROM sas.tenant t WHERE t.id=tenant_id AND t.setup_key='demo-preview-owner')
+           AND EXISTS (SELECT FROM sas.platform_authority_grant g JOIN sas.platform_root_trust_record r ON r.id=g.root_trust_record_id
+                        WHERE g.principal_id=membership.principal_id AND r.policy_version_key='demo-members.synthetic.r1'))
+    WITH CHECK (valid_to<=clock_timestamp());
 
 -- ---------------------------------------------------------------- 2. SetDemoMembers: the Owner's switch
 CREATE FUNCTION api.set_demo_members(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
@@ -219,7 +241,7 @@ BEGIN
         r := prior.result_projection || jsonb_build_object('receipt_id',prior.id,'audit_seq',
                (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id=p_tenant AND a.occurrence_id=prior.occurrence_id AND a.action_key='SetDemoMembers'));
     ELSE
-        r := api._switch_demo_members(p_tenant, q->>'state'='ON', w.actor_id, false, p_idempotency_key, h, q->>'reason', NULL, NULL);
+        r := api._switch_demo_members(p_tenant, q->>'state'='ON', w.actor_id, false, p_idempotency_key, h, q->>'reason', NULL);
     END IF;
     RETURN QUERY SELECT r->>'state', (r->>'revision')::bigint, (r->>'changed')::boolean, jsonb_array_length(r->'grant_ids'), r->>'platform_access', (r->>'receipt_id')::uuid, (r->>'audit_seq')::bigint, prior.id IS NOT NULL;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
@@ -266,14 +288,8 @@ BEGIN
         me := gen_random_uuid();
         INSERT INTO iam.principal (id,version,created_at,updated_at,auth_subject,state) VALUES (me,1,at,at,'synthetic-seed/demo-members','ACTIVE');
     END IF;
-    -- the platform part: root, release record, two grants (E-135). Written here and nowhere else.
-    IF people[3]=people[4] OR people[3:4] && (people[1:2]||t.bootstrap_principal_id) OR EXISTS (SELECT FROM unnest(people[3:4]) u WHERE
-             NOT EXISTS (SELECT FROM iam.principal x WHERE x.id=u AND x.state='ACTIVE') OR EXISTS (SELECT FROM sas.support_grant g WHERE g.support_principal_id=u)
-          OR EXISTS (SELECT FROM iam.membership m JOIN iam.authority_grant g ON g.tenant_id=m.tenant_id AND g.membership_id=m.id
-                      WHERE m.tenant_id=t.id AND m.principal_id=u AND g.revoked_at IS NULL AND g.effect='ALLOW')
-          OR EXISTS (SELECT FROM sas.platform_authority_grant g LEFT JOIN sas.platform_root_trust_record y ON y.id=g.root_trust_record_id
-                      WHERE g.principal_id=u AND y.policy_version_key IS DISTINCT FROM c_key)) THEN
-        RAISE EXCEPTION 'HELD: DEMO_MEMBERS_PLATFORM_PERSON: registrar and checker must be two active people of their own, with no other access; nothing written' USING ERRCODE='55000'; END IF;
+    -- the platform part: root, release record, two grants (E-135). Written here and nowhere else. The switch below judges all five people; if it
+    -- refuses, none of this stays.
     IF EXISTS (SELECT FROM sas.platform_root_trust_record y WHERE y.policy_version_key<>c_key) THEN
         RAISE EXCEPTION 'HELD: DEMO_MEMBERS_OTHER_ROOT: another platform root is in this database; nothing written' USING ERRCODE='55000'; END IF;
     SELECT y.id INTO root_id FROM sas.platform_root_trust_record y WHERE y.policy_version_key=c_key;
@@ -293,7 +309,7 @@ BEGIN
         INSERT INTO aud.release_identity (id,tenant_id,version,created_at,updated_at,release_key,repository_artifact_hash,commit_ref,build_manifest_hash,environment)
           SELECT gen_random_uuid(),t.id,1,at,at,c_key,
                  (SELECT encode(sha256(convert_to(coalesce(string_agg(y.sequence||':'||y.sha256,E'\n' ORDER BY y.sequence),''),'UTF8')),'hex') FROM foundation.migration y),
-                 'c35fd62e3e59fd15905497255803d31da43d97e0',
+                 'd2b032dcb5309a7506fc47f636183387a6a805c2',
                  (SELECT encode(sha256(convert_to(string_agg(y.action_key||':'||y.handler_key||':'||y.schema_version,E'\n' ORDER BY y.action_key COLLATE "C"),'UTF8')),'hex') FROM pol.capability_handler_schema y),
                  'PROTECTED-DEV-DEMO';
     END IF;
@@ -305,7 +321,7 @@ BEGIN
         END IF;
     END LOOP;
     r := api._switch_demo_members(t.id, true, me, true, 'demo-members/batch/'||gen_random_uuid()::text,
-           api._payload_hash(jsonb_build_object('action','SetDemoMembers','tenant_id',t.id,'request',jsonb_build_object('state','ON','reason','DEV-BOOTSTRAP-R2'))), 'DEV-BOOTSTRAP-R2', people[1], people[2]);
+           api._payload_hash(jsonb_build_object('action','SetDemoMembers','tenant_id',t.id,'request',jsonb_build_object('state','ON','reason','DEV-BOOTSTRAP-R2'))), 'DEV-BOOTSTRAP-R2', people);
     -- the switch itself, once, outside the option: OFF never takes it away
     SELECT s.id INTO root FROM iam.scope_registry s WHERE s.tenant_id=t.id AND s.scope_kind='TENANT';
     SELECT m.id INTO owner_m FROM iam.membership m WHERE m.tenant_id=t.id AND m.principal_id=t.bootstrap_principal_id AND m.scope_id=root AND m.state='ACTIVE';
