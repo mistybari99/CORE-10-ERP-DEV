@@ -1753,7 +1753,17 @@
    "131_b04_eng_authorize_purchase.sql",
    "132_b04_eng_goods_receipt_note.sql",
    "133_b04_eng_goods_receipt.sql",
-   "134_ui_goods_receipt.sql"
+   "134_ui_goods_receipt.sql",
+   "135_b04_pur_invoice_match_core.sql",
+   "136_b04_pur_invoice_post_engine.sql",
+   "137_b04_pay_supplier_payment.sql",
+   "138_b04_pur_match_supplier_invoice.sql",
+   "139_b04_pur_resolve_invoice_match.sql",
+   "140_b04_pay_bank_account.sql",
+   "141_b04_pay_record_manual_bank_tender.sql",
+   "142_b04_pay_allocate_open_item.sql",
+   "143_ui_supplier_report.sql",
+   "144_ui_supplier_money.sql"
   ],
   "violations": [],
   "changed": {
@@ -2012,6 +2022,28 @@
     "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
    "134_ui_goods_receipt.sql": [
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "135_b04_pur_invoice_match_core.sql": [],
+   "136_b04_pur_invoice_post_engine.sql": [],
+   "137_b04_pay_supplier_payment.sql": [],
+   "138_b04_pur_match_supplier_invoice.sql": [
+    "api.match_supplier_invoice(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "139_b04_pur_resolve_invoice_match.sql": [],
+   "140_b04_pay_bank_account.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "141_b04_pay_record_manual_bank_tender.sql": [
+    "api.record_manual_bank_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "142_b04_pay_allocate_open_item.sql": [
+    "api.allocate_open_item(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_w3_allocation_tender()"
+   ],
+   "143_ui_supplier_report.sql": [],
+   "144_ui_supplier_money.sql": [
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
    ]
   }

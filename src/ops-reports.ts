@@ -10,4 +10,6 @@ const stockRead = ():OpSpec => ({
 });
 export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead(), stock_on_hand:stockRead(), stock_valuation:stockRead(),
   // E4: goods receipts (B18, S07) and every stock movement with its reversal (B30)
-  receipts:stockRead(), stock_movements:stockRead()};
+  receipts:stockRead(), stock_movements:stockRead(),
+  // R3 (#183): what the business owes its suppliers. Same shape as the stock reads.
+  supplier_bills:stockRead(), supplier_payables:stockRead(), supplier_payments:stockRead()};
