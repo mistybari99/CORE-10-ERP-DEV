@@ -12731,6 +12731,7 @@
   "ap.read.open_delivery_note": {"type": "label", "terms": [], "EN": "Enter a delivery note", "BN": "চালানের নম্বর লিখুন", "ENG_BNG": "Delivery note number দিন"},
   "ap.read.register_delivery_note": {"type": "label", "terms": [], "EN": "Register a delivery note", "BN": "চালান জমা দিন", "ENG_BNG": "Delivery note জমা দিন"},
   "ap.read.request_receipt_approval": {"type": "label", "terms": [], "EN": "Ask to approve goods above the order", "BN": "বেশি মাল নেওয়ার অনুমোদন চান", "ENG_BNG": "বেশি মাল receive-এর approval চান"},
-  "ap.read.request_stock_reversal": {"type": "label", "terms": [], "EN": "Ask to approve a stock reversal", "BN": "মজুতের এন্ট্রি বাতিলের অনুমোদন চান", "ENG_BNG": "Stock entry reverse-এর approval চান"}
+  "ap.read.request_stock_reversal": {"type": "label", "terms": [], "EN": "Ask to approve a stock reversal", "BN": "মজুতের এন্ট্রি বাতিলের অনুমোদন চান", "ENG_BNG": "Stock entry reverse-এর approval চান"},
+  "ap.report.stock_valuation": {"type": "label", "terms": [], "EN": "Stock value", "BN": "মজুতের দাম", "ENG_BNG": "Stock value"}
  }
 }

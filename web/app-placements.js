@@ -18,7 +18,7 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('board', 'app-main.js', 'app-scope-boards', 'S01', {site_board: 'ap.kpi.locations'}),
   ...at('task', 'app-main.js', 'app-ledger-browser', 'B42', {journals: 'ap.report.journals ap.ledger.start ap.ledger.end'}),
   ...at('task', 'app-main.js', 'app-ledger-browser', 'B46', {trial_balance: 'ap.report.trial_balance ap.ledger.start ap.ledger.end'}),
-  ...at('task', 'app-main.js', 'app-reports', 'B22 S06', {stock_on_hand: 'ap.report.stock_on_hand ap.stockQty', stock_valuation: 'ap.stockValue ap.stockValueNote'}),
+  ...at('task', 'app-main.js', 'app-reports', 'B22 S06', {stock_on_hand: 'ap.report.stock_on_hand ap.stockQty', stock_valuation: 'ap.report.stock_valuation ap.stockValue ap.stockValueNote'}),
   ...at('task', 'app-actions.js', 'app-purchase-screen', 'B15', {
     purchase_requests: 'ap.read.purchase_requests',
     record_purchase_request_synthetic: 'ws.op.record_purchase_request_synthetic ap.site ws.field.needed_at ws.field.reason ws.field.item_id ws.field.qty ws.field.description',

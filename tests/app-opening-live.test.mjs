@@ -66,12 +66,11 @@ def exercise(info,browser,count):
             layout(p,lang,'opening' if op=='stage_opening' else None)
             p.locator('.ap-sheet button[type=submit]').click()
             expect(p.locator('.ap-form [role=status]')).to_be_visible()
-        # ApproveOpening is open (C-22, 122): no held control. The form says that sending from it is still to come, and sends nothing.
+        # ApproveOpening is open (C-22): its page stands where the held form was. Nothing is staged here, so it says so and offers no sending.
         p.goto(base+'approve_opening')
-        expect(p.locator('.ap-form')).to_be_visible()
+        expect(p.locator('#app')).to_contain_text({'EN':'No opening stock list has been staged yet','ENG_BNG':'Opening stock-এর কোনো list এখনো তোলা হয়নি','BN':'শুরুর মজুতের কোনো তালিকা এখনো তোলা হয়নি'}[lang])
         expect(p.locator('.ap-held-control')).to_have_count(0)
-        expect(p.locator('#app')).to_contain_text({'EN':'Submission from this form is pending','ENG_BNG':'Submission from this form is pending','BN':'এই ফর্ম থেকে জমা দেওয়ার সুবিধা এখনো'}[lang])
-        expect(p.locator('.ap-sheet button[type=submit]')).to_be_disabled()
+        expect(p.locator('.ap-sheet button[type=submit]')).to_have_count(0)
         layout(p,lang)
         assert not p.writes
         p.close()
