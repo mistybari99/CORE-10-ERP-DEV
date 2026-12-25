@@ -2,14 +2,14 @@
 //   opening stock -> purchase order -> goods receipt -> supplier bill -> bank account and payment -> use of what was paid ahead -> stock, ledger,
 //   trial balance, what is owed.
 // Everything a person does goes through createWorkspaceConsoleRoute with a signed token, on the demo workspace as Protected DEV has it
-// (tests/lib-synthetic-root.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo seed through the protected batch). Different people:
+// (ui/tests/lib-ui-money.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo seed through the protected batch). Different people:
 // the Owner gives the grants; one stages the opening, another posts it; a buyer; a shop keeper of site 1; a bill clerk; one opens the bank account,
 // another pays; two reviewers.
 // A step the product does not do yet is asserted HELD, never skipped and never called passed. The bill and the payments (steps 4 and 5) join a train
 // after the order and the receipt: while the console has no `supplier_invoices`, their commands must be refused and write nothing, and the result
 // says HELD for each. The switch goes when they are in canonical.
 // The valuation method definition is not in the seed (K-159 (1)): the test first proves that without it the opening is HELD, then registers it by the
-// native route with real reviews by other members (tests/lib-synthetic-root.mjs registerMethod says which part has no console op yet).
+// native route with real reviews by other members (ui/tests/lib-ui-money.mjs registerMethod says which part has no console op yet).
 // FIXTURE setup, not product: the approval policies' first genesis route, NORMAL resource mode, the platform root, the release row, and the paper of
 // the valuation method (the console refuses that family, asserted).
 // The console at 390 px is opened after every step, in Bangla, and must show the screen asked for and the figures of that step;
@@ -25,7 +25,7 @@ import {createApp} from '../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
-import {DEMO_KEY,VALUATION,demoWorkspace,moneyPolicies,registerMethod,withPostgres} from './lib-synthetic-root.mjs';
+import {DEMO_KEY,VALUATION,demoWorkspace,moneyPolicies,registerMethod,withPostgres} from '../ui/tests/lib-ui-money.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
 // The lists of bills and payments on B19 and B41 come with C10-SCREENS' pages (#428); without them those two pages are opened, but show no figure to check.
