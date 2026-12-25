@@ -484,8 +484,8 @@ export function billAllocations(row,receipts,qty) {
   });
 }
 // An approval is asked for an amount with at most six decimals, never below the total.
-export function approvalLimit(total) {
-  const value=whole(total), step=10n**12n;
+export function approvalLimit(total,places=6) {
+  const value=whole(total), step=10n**BigInt(18-places);
   return value===null ? null : plainNumber((value+step-1n)/step*step);
 }
 export const validPrice=value=>/^(0|[1-9]\d{0,19})(\.\d{1,8})?$/.test(value ?? '') && /[1-9]/.test(value);
@@ -1675,10 +1675,10 @@ export function deskPage(ctx) {
   const placeText=x=>publicName(x.location_code) || t('ap.desk.store');
   const shelfUnits=x=>x.units.map(u=>[u.uom_id,unitName(u.unit)]);
   const amountOf=(qty,unit)=>digits(qty)+' '+unitName(unit);
-  const momentOf=id=>{
-    // The field has minutes only. Untouched it means now.
-    const at=draft[id+'Set'] ? instantOf(id) : new Date(Date.now()+(state.skew ?? 0)-2000).toISOString();
-    return at && Date.parse(at)<=Date.now()+(state.skew ?? 0) ? at : null;
+  const momentOf=(id,from)=>{
+    // The field has minutes only. Untouched it means now, or the moment the page gives.
+    const at=draft[id+'Set'] ? instantOf(id) : new Date(from ?? Date.now()-2000).toISOString();
+    return at && Date.parse(at)<=Date.now() ? at : null;
   };
   // Work at one site, asked and read at that site: who counts there must not be told what the books hold, whatever else they may do.
   const floor={
@@ -1693,7 +1693,7 @@ export function deskPage(ctx) {
     },
     place:()=>state.book.places.find(x=>x.location_id===draft.place),
     head() {
-      const move=change=>{ change(); for (const x of ['lines','seen','shown']) delete draft[x]; void work(()=>PAGES[page].load()); };
+      const move=change=>{ change(); for (const x of ['lines','seen','shown','from']) delete draft[x]; if (!draft.countedSet) delete draft.counted; void work(()=>PAGES[page].load()); };
       const site=r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,id=>move(()=>{ draft.site=id; delete draft.place; delete draft.sheet; })));
       if (!ctx.sites.length) return t('ap.sitesNone');
       if (!state.site) return site;
@@ -1750,6 +1750,8 @@ export function deskPage(ctx) {
       if (state.done) return done('ap.desk.countSaved',state.done,list,fresh('ap.read.b04_record_count'));
       if (!on('b04_record_count')) return wrap(t('ap.denied'));
       if (!state.shelf?.length) return wrap(floor.head(),again());
+      // The count begins when the goods are shown. Whatever moves from then on makes the server ask for a new one.
+      draft.from ??= Date.now()-2000;
       const seen=draft.seen ??= {}, entry=x=>seen[x.account_id] ??= {unit:x.base_uom_id};
       const filled=state.shelf.filter(x=>seen[x.account_id]?.qty), blank=state.shelf.length-filled.length;
       const unitOf=x=>x.units.find(u=>u.uom_id===entry(x).unit)?.unit;
@@ -1758,7 +1760,16 @@ export function deskPage(ctx) {
           blank ? el('p',{className:'ap-note',text:t('ap.desk.notCounted',{n:num(blank)})}) : null),
         submit('ap.desk.saveCount',()=>void work(async()=>{
           const sheet_id=await paper.keep('COUNT',state.site,state.scope);
-          state.done=await send('b04_record_count',{...state.review,sheet_id},state.scope);
+          try { state.done=await send('b04_record_count',{...state.review,sheet_id},state.scope); }
+          catch (error) {
+            // Goods moved since: what was counted no longer holds, so nothing of it is kept.
+            if (/COUNT_STOCK_MOVED/.test(error?.reply?.body?.reason)) {
+              state.review=null;
+              for (const x of ['seen','counted','countedSet']) delete draft[x];
+              draft.from=Date.now();
+            }
+            throw error;
+          }
           state.review=null;
           state.draft={site:draft.site};
         })),floor.change());
@@ -1778,7 +1789,7 @@ export function deskPage(ctx) {
           // Nothing left is a count too.
           if (got.length>1000 || !got.every(x=>entry(x).qty==='0' || validRequestQuantity(entry(x).qty))) return say('ap.desk.countRule');
           if (!got.every(unitOf)) return say('ap.choose');
-          const snapshot_at=momentOf('counted');
+          const snapshot_at=momentOf('counted',draft.from);
           if (!snapshot_at) return say('ap.no.future');
           Object.assign(state,{error:null,review:{location_id:draft.place,snapshot_at,observations:got.map(x=>({account_id:x.account_id,observed_qty:entry(x).qty,uom_id:entry(x).unit}))}});
           draw();
@@ -1789,7 +1800,7 @@ export function deskPage(ctx) {
   const siteChoice=()=>r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,id=>{ state.draft={site:id}; void work(()=>PAGES[page].load()); }));
   // Nothing of the company and no place of one's own at the site: say that, and let the person choose another site.
   const nowhere=()=>wrap(ctx.sites.length ? siteChoice() : t('ap.sitesNone'),state.site ? el('p',{className:'ap-note',text:t('ap.desk.noPlace')}) : null,again());
-  // The highest worth an approval covers. Left empty it is the worth of today, when the page can tell it.
+  // The highest worth an approval covers. Left empty it is the worth of today, up to the next hundredth, when the page can tell it.
   const ceiling=(worth,currency)=>field('limit',t('ap.desk.worth')+(currency ? ' · '+currency : ''),numeric('limit',draft.limit,value=>{ draft.limit=value; }),
     [worth ? t('ap.desk.worthNow',{amount:money(worth,currency)}) : '',t('ap.desk.worthRule')].filter(Boolean).join(' '));
   const currencyHere=()=>ctx.entities.find(x=>x.id===ctx.entity)?.currency;
@@ -1831,7 +1842,7 @@ export function deskPage(ctx) {
         if (!state.shelf.length) return wrap(where,el('p',{className:'ap-note',text:t('ap.desk.shelfEmpty')}),back);
         const g=state.shelf.find(x=>x.item_id===draft.item), currency=currencyHere();
         // The average cost is per base unit. In another unit the page does not guess.
-        const worth=()=>g && draft.unit===g.base_uom_id && g.average_cost && validRequestQuantity(draft.qty) ? approvalLimit(orderTotal([{qty:draft.qty,unit_price:g.average_cost}])) : null;
+        const worth=()=>g && draft.unit===g.base_uom_id && g.average_cost && validRequestQuantity(draft.qty) ? approvalLimit(orderTotal([{qty:draft.qty,unit_price:g.average_cost}]),2) : null;
         const limit=ceiling(worth(),currency), hint=limit.querySelector('small');
         const reckon=()=>{ const n=worth(); hint.textContent=[n ? t('ap.desk.worthNow',{amount:money(n,currency)}) : '',t('ap.desk.worthRule')].filter(Boolean).join(' '); };
         return wrap(el('p',{className:'ap-lead',text:t('ap.desk.wasteLead')}),where,
@@ -1937,7 +1948,7 @@ export function deskPage(ctx) {
       const waits=rows.filter(x=>x.discrepancy_id && !x.adjusted_at), ready=waits.filter(x=>!x.moved_since), pick=draft.pick ??= {};
       const chosen=()=>ready.filter(x=>pick[x.discrepancy_id] ?? true);
       // Only when the page knows what every chosen line is worth can it say what all of them are worth.
-      const worth=()=>{ const list=chosen(); return list.length && list.every(x=>x.value_now) ? approvalLimit(decimalSum(list.map(x=>x.value_now))) : null; };
+      const worth=()=>{ const list=chosen(); return list.length && list.every(x=>x.value_now) ? approvalLimit(decimalSum(list.map(x=>x.value_now)),2) : null; };
       const may=state.wide && ready.length && !open.mine && on('request_count_approval') && on('b04_approve_count_adjustment'), currency=currencyHere();
       return wrap(all,el('h3',{className:'ap-h',text:counts.title(open)}),el('small',{text:t('ap.desk.countedAt')+' '+stamp(open.counted_at)+' · '+t('ap.dhaka')}),
         state.wide ? askedCards('ap.desk.askedCounts',openRequests(open.requests,'adjustment'),askedLine,take) : null,

@@ -242,6 +242,7 @@ with sync_playwright() as p:
     go(here+'/stock/S11','b04_record_count')
     page.locator('#place').select_option(ids['SHELF'])
     expect(page.locator('.ap-buy-line')).to_have_count(3)
+    began=page.evaluate('Date.now()')
     look('count')
     page.locator('#sheetNo').fill('CT-1')
     tap('ap.desk.reviewReceipt')
@@ -258,11 +259,23 @@ with sync_playwright() as p:
     text=page.inner_text('#app')
     assert not [x for x in BOOKS if x in text],text
     assert not page.evaluate("s=>asked.filter(x=>x.op==='stock_places' && x.scope_id!==s)",ids['SS']),'the page of the counter never asks the company'
+    # Goods moved while somebody counted: what was typed no longer holds and is not kept. The new count begins now.
+    page.evaluate("world.refuse='COUNT_STOCK_MOVED'")
+    tap('ap.desk.saveCount')
+    warns('ap.no.moved')
+    expect(page.locator('#count-0-qty')).to_have_value('')
+    page.evaluate('world.refuse=null')
+    page.locator('#count-0-unit').select_option(ids['BAG'])
+    page.locator('#count-0-qty').fill('30')
+    page.locator('#count-1-qty').fill('0')
+    tap('ap.desk.reviewReceipt')
     tap('ap.desk.saveCount')
     says('ap.desk.countSaved')
-    seen=sent('b04_record_count')[-1]
-    moment=seen['input'].pop('snapshot_at')
-    assert moment.endswith('Z') and seen['scope_id']==ids['SS'],seen
+    first,seen=sent('b04_record_count')
+    moment=lambda x:page.evaluate('x=>Date.parse(x)',x['input'].pop('snapshot_at'))
+    one,two=moment(first),moment(seen)
+    assert began-10000<one<=began<two,(began,one,two)      # the moment the goods were shown, not the moment the count was handed in
+    assert seen['scope_id']==ids['SS'],seen
     assert seen['input']==dict(location_id=ids['SHELF'],sheet_id=ids['SHEET'],observations=[dict(account_id=ids['AF'],observed_qty='30',uom_id=ids['BAG']),dict(account_id=ids['AS'],observed_qty='0',uom_id=ids['KG'])]),seen
     # Who counts sees which lines differ, never by how much, and is offered nothing to correct.
     page.evaluate('Object.assign(world,{siteOnly:true,mine:true})')
@@ -343,6 +356,8 @@ with sync_playwright() as p:
     expect(page.locator('#place option')).to_have_count(4)
     page.locator('#place').select_option(ids['SHELF'])
     page.locator('#item').select_option(ids['SUGAR'])
+    page.locator('#qty').fill('1.333')
+    expect(page.locator('.ap-desk')).to_contain_text(w('ap.desk.worthNow').replace('{amount}','৳১২০.৬৪'))   # 120.6365: a highest sum goes up
     page.locator('#qty').fill('1.5')
     expect(page.locator('.ap-desk')).to_contain_text(w('ap.desk.worthNow').replace('{amount}','৳১৩৫.৭৫'))
     tap('ap.desk.ask')
