@@ -674,9 +674,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         supplier.click()
         order=page.locator('.ap-supplier-step[href*="/f/b04_authorize_purchase/"]')
         expect(order).to_be_visible()
-        # A supplier's bill has no page yet: once the server takes bills, the held form is gone and the step waits for its page.
-        billing=catalog['b04_match_supplier_invoice']['outcome']=='SUPPORTED'
-        assert page.locator('.ap-supplier-step').count()==(4 if billing else 5)
+        assert page.locator('.ap-supplier-step').count()==5
         layout('supplier-links')
         ref=order.get_attribute('href').split('/')[-1]
         demand=page.locator('.ap-supplier-demand a')
@@ -707,7 +705,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
                         ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
                         ('buying/B16','b04_publish_rfq')]:
-            if op=='b04_authorize_purchase' and ordering or op=='b04_match_supplier_invoice' and billing: continue
+            if op=='b04_authorize_purchase' and ordering: continue
             page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
             if op=='b04_match_supplier_invoice' and catalog[op]['outcome']=='SUPPORTED':
                 # A bill has its own page too: it belongs to a legal entity, and this workspace has none.
