@@ -98,6 +98,12 @@ const R={
 const W2=['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line','pur.invoice_match','pur.invoice_match_line','pur.invoice_receipt_allocation'];
 // since 118 (the posting writer): the three match tables are opened for api._post_supplier_invoice_match only; orders and receipts stay held
 const HELD4=W2.slice(0,4),OPEN3=W2.slice(4);
+// orders and receipts are opened by the goods receipt stack (E4) for its own two commands; this suite runs before and after it, and still writes its
+// order and receipt fixtures directly: with triggers off (the producer guard), every constraint of the tables stays in force
+const E4=(await admin`SELECT to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NOT NULL x`)[0].x;
+const PUB=(await admin`SELECT state='SUPPORTED' x FROM iam.grantable_action WHERE action_key='MatchSupplierInvoice'`)[0].x;   // the public command (C-026) is admitted by its own migration and has its own suite
+const direct=f=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;return f(tx);});
+const receiptLine=(tx,row)=>tx`INSERT INTO pur.receipt_line ${tx(E4?row:(({base_qty,...r})=>r)(row))}`;
 const canon=(req,tx=admin)=>tx`SELECT api._supplier_invoice_request(${tx.json(req)}::jsonb) AS r`.then(r=>r[0].r);
 const plan=(T,req,tx=admin)=>tx`SELECT api._plan_supplier_invoice_match(${T}::uuid,${tx.json(req)}::jsonb) AS r`.then(r=>r[0].r);
 // a refusal with its DETAIL (the first offending path)
@@ -125,31 +131,31 @@ await test('PIM-01',async(o,ok)=>{
   o.rls=Object.fromEntries((await admin`SELECT c.oid::regclass::text t, c.relrowsecurity AND c.relforcerowsecurity f,
       (SELECT pg_get_expr(q.polqual,q.polrelid) FROM pg_policy q WHERE q.polrelid=c.oid AND q.polname='c10_definer_select') u
     FROM pg_class c WHERE c.oid = ANY(${[...W2,'mdm.conversion','mdm.item','org.location','fin.fiscal_period']}::regclass[])`).map(r=>[r.t,r.f?r.u:'NOT FORCED']));
-  ok([...HELD4,'mdm.conversion','mdm.item','org.location'].every(t=>o.rls[t]==='(tenant_id = aud.rls_tenant())')
-    &&OPEN3.every(t=>o.rls[t]==='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))')
+  ok([...(E4?[]:HELD4),'mdm.conversion','mdm.item','org.location'].every(t=>o.rls[t]==='(tenant_id = aud.rls_tenant())')
+    &&[...(E4?HELD4:[]),...OPEN3].every(t=>o.rls[t]==='((tenant_id = aud.rls_tenant()) AND (sas.live_synthetic_marker() IS NOT NULL))')
     &&o.rls['fin.fiscal_period']==='((tenant_id = aud.rls_tenant()) AND (synthetic_marker_id = sas.live_synthetic_marker()))',
     'forced row security with the definer tenant policy on the tenant tables the plan reads; the three match tables (118) and fiscal periods are bound to the live marker too');
   o.k1_new=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE handler LIKE '%supplier_invoice%' AND handler<>'match_supplier_invoice'`)[0].n;
   ok(o.k1_new===0,'no K-1 row: the core is not a command');
   [o.k1]=await admin`SELECT subject_kind,handler,handler_migration,state,first_owner_default FROM iam.grantable_action WHERE action_key='MatchSupplierInvoice'`;
-  ok(eq(o.k1,{subject_kind:'MONETARY',handler:'match_supplier_invoice',handler_migration:'073',state:'HELD',first_owner_default:false}),'MatchSupplierInvoice stays K-1 MONETARY HELD at 073');
-  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key='MatchSupplierInvoice'`)[0].n;ok(o.k5===0,'no K-5 row');
+  ok(o.k1.subject_kind==='MONETARY'&&o.k1.handler==='match_supplier_invoice'&&!o.k1.first_owner_default&&(PUB||(o.k1.state==='HELD'&&o.k1.handler_migration==='073')),'MatchSupplierInvoice: K-1 MONETARY, HELD at 073 or admitted by its own migration');
+  o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key='MatchSupplierInvoice'`)[0].n;ok(o.k5===(PUB?1:0),'no K-5 row before the command is admitted');
   o.stub=(await admin`SELECT md5(prosrc) m FROM pg_proc WHERE oid='api.match_supplier_invoice(text,uuid,jsonb,text)'::regprocedure`)[0].m;
-  ok(o.stub==='e8b673d78d356cb85feefadeada80eba','api.match_supplier_invoice is the 091 HELD stub, byte for byte');
+  ok(PUB||o.stub==='e8b673d78d356cb85feefadeada80eba','api.match_supplier_invoice is the 091 HELD stub, byte for byte, until its own migration');
   o.unheld=(await admin`SELECT c.oid::regclass::text t FROM pg_class c WHERE c.relnamespace='pur'::regnamespace AND c.relkind='r'
       AND NOT EXISTS (SELECT FROM pg_constraint k WHERE k.conrelid=c.oid AND k.conname LIKE '%\_unadmitted')`).map(r=>r.t).sort();
-  ok(eq(o.unheld,[...OPEN3,'pur.manual_demand','pur.purchase_request','pur.purchase_request_line'].sort()),'without a physical hold: the three 103 tables and, since 118, the three match tables; every other pur.* table keeps its CHECK (false)');
+  ok(eq(o.unheld,[...(E4?HELD4:[]),...OPEN3,...(await admin`SELECT to_regclass('pur.invoice_match_resolution') t`)[0].t?['pur.invoice_match_resolution']:[],'pur.manual_demand','pur.purchase_request','pur.purchase_request_line'].sort()),'without a physical hold: the three 103 tables and, since 118, the three match tables; every other pur.* table keeps its CHECK (false)');
   o.holds=(await admin`SELECT conrelid::regclass::text t, pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid = ANY(${W2}::regclass[]) AND conname LIKE '%\_unadmitted'`).map(r=>r.t+' '+r.d).sort();
-  ok(eq(o.holds,HELD4.map(t=>t+' CHECK (false)').sort()),'orders, order lines, receipts and receipt lines keep CHECK (false)');
+  ok(eq(o.holds,E4?[]:HELD4.map(t=>t+' CHECK (false)').sort()),'orders, order lines, receipts and receipt lines: CHECK (false), or opened by E4');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pur"?\\s*\\.\\s*"?('+W2.map(t=>t.split('.')[1]).join('|')+')\\M'}`).map(r=>r.f);
-  ok(eq(o.writers,['api._post_supplier_invoice_match']),'one function writes the match tables, the 118 posting writer; none writes orders or receipts');
+  ok(eq(o.writers.sort(),[...(E4?['api.authorize_purchase','api.record_receipt_evidence','pur.order_state_after_reversal']:[]),'api._post_supplier_invoice_match'].sort()),'one function writes the match tables, the 118 posting writer; orders and receipts are written by nobody, or by the E4 commands');
   o.priv=await admin`SELECT c.oid::regclass::text t, has_table_privilege('c10_definer',c.oid,'INSERT,UPDATE,DELETE') definer_write,
       has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE') app,
       (SELECT count(*)::int FROM pg_policies q WHERE q.schemaname='pur' AND q.tablename=c.relname AND q.cmd<>'SELECT') write_policies FROM pg_class c WHERE c.oid = ANY(${W2}::regclass[])`;
   o.ins=await admin`SELECT c.oid::regclass::text t, has_table_privilege('c10_definer',c.oid,'INSERT') i, has_table_privilege('c10_definer',c.oid,'UPDATE') u, has_table_privilege('c10_definer',c.oid,'DELETE') d
       FROM pg_class c WHERE c.oid = ANY(${W2}::regclass[])`;
-  ok(o.priv.length===7&&o.priv.every(x=>!x.app&&x.write_policies===(OPEN3.includes(x.t)?1:0))&&o.ins.every(x=>x.i===OPEN3.includes(x.t)&&!x.u&&!x.d),
+  ok(o.priv.length===7&&o.priv.every(x=>!x.app&&x.write_policies===(OPEN3.includes(x.t)?1:E4?(x.t==='pur.purchase_order'?2:1):0))&&o.ins.every(x=>x.i===(E4||OPEN3.includes(x.t))&&!x.u&&!x.d),
     'c10_definer may INSERT only into the three match tables (one insert policy each, 118) and may update or delete nothing; the app role has nothing');
   o.key=(await admin`SELECT pg_get_indexdef('pur.invoice_match_number_once'::regclass) d`)[0].d;
   ok(o.key==="CREATE UNIQUE INDEX invoice_match_number_once ON pur.invoice_match USING btree (tenant_id, supplier_id, api._invoice_number_key(invoice_number)) WHERE (state = 'MATCHED'::text)",
@@ -264,8 +270,8 @@ await A.grant('clerk','MatchSupplierInvoice');
 await test('PIM-04',async(o,ok)=>{
   o.evidence=SHIPPED;
   const full=REQ(),call=(who,conn,req=full)=>conn(tx=>tx`SELECT * FROM api.match_supplier_invoice(${S(who)},${A.T}::uuid,${tx.json(req)},${key('msi')})`);
-  const x=await nw(()=>call('clerk',f=>as('clerk',f)));o.public=x.out;ok(x.out===R.stub&&empty(x.changed),'the public command: HELD with the exact 091 reason for a complete Master request, nothing written');
-  const y=await nw(()=>call('other',f=>as('other',f)));ok(y.out===R.stub&&empty(y.changed),'HELD before authority (a caller with no grant gets the same answer)');
+  const x=await nw(()=>call('clerk',f=>as('clerk',f)));o.public=x.out;ok(x.out===(PUB?'42501:authority held':R.stub)&&empty(x.changed),'the public command (no such order, once it is admitted): HELD with the exact 091 reason for a complete Master request, nothing written');
+  const y=await nw(()=>call('other',f=>as('other',f)));ok(y.out===(PUB?'42501:authority held':R.stub)&&empty(y.changed),'HELD before authority (a caller with no grant gets the same answer)');
   const z=await nw(()=>call('clerk',unbound));ok(z.out===UNBOUND&&empty(z.changed),'unbound 42501');
   const m=await nw(()=>call('clerk',f=>as('clerk',f),'x'));ok(m.out==='23514:match_supplier_invoice_request_invalid'&&empty(m.changed),'malformed envelope 23514');
   const p=await nw(()=>plan(A.T,full));o.plan=p.out;ok(p.out===R.po&&empty(p.changed),'the plan: no such order (none can exist while AuthorizePurchase is HELD), nothing written');
@@ -281,14 +287,14 @@ await test('PIM-04',async(o,ok)=>{
     await tx`INSERT INTO pur.invoice_match (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,invoice_number,invoice_date,currency,state,occurrence_id,basis_digest)
       VALUES (${uuid()},${A.T},1,now(),now(),${uuid()},${uuid()},'INV-X','2026-01-10','XTS','MATCHED',${uuid()},${'0'.repeat(64)})`;throw new Error('accepted, rolled back');}));
   ok(o.superuser_no_triggers==='accepted, rolled back','(the boundary of the guard, recorded: with triggers disabled a superuser insert is accepted)');
-  const po=await nw(()=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+  const po=await nw(()=>admin.begin(async tx=>{if(!E4)await tx`SET LOCAL session_replication_role=replica`;
     await tx`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
       VALUES (${uuid()},${A.T},1,now(),now(),${uuid()},${uuid()},'PO-X','XTS','1','RECEIVED')`;}));
-  o.owner_order=po.out;ok(po.out.startsWith('23514:')&&po.out.includes('purchase_order_unadmitted')&&empty(po.changed),'the owner cannot insert an order: the physical hold refuses it');
+  o.owner_order=po.out;ok(E4?po.out.startsWith('55000:HELD: '):po.out.startsWith('23514:')&&po.out.includes('purchase_order_unadmitted'),'the owner cannot insert an order: the physical hold, or the producer guard of E4, refuses it');ok(empty(po.changed),'nothing written');
 });
 
 // ======================================================================== SIMULATED ADMISSION (this throwaway database only)
-for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT ${t.split('.')[1]}_unadmitted`);
+for(const t of HELD4)await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${t.split('.')[1]}_unadmitted`);
 
 // fixtures: legal entities, businesses, sites, locations (direct synthetic rows), units, items, conversions, suppliers (their own writers)
 const entity=async(T,cur='XTS')=>{const E=uuid();
@@ -343,20 +349,24 @@ const MILLS=await party('setter',A,'Synthetic Mills'),TRADERS=await party('sette
 await sleep(1100);   // the conversions are in force from about now; every receipt below is dated after them
 
 let nOrder=0;
-const order=async({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',limit='9'.repeat(30),lines},tx=admin)=>{const id=uuid(),ids=[];let n=0;
+const order=({X=A,supplier=MILLS,entity=EA,currency='XTS',state='PART_RECEIVED',limit='9'.repeat(30),lines})=>direct(async tx=>{const id=uuid(),ids=[];let n=0;
   await tx`INSERT INTO pur.purchase_order (id,tenant_id,version,created_at,updated_at,supplier_id,entity_id,order_code,currency,approved_limit,state)
     VALUES (${id},${X.T},1,now(),now(),${supplier},${entity},${'PO-SYN-'+(++nOrder)},${currency},${limit},${state})`;
   for(const l of lines){const lid=uuid();ids.push(lid);
     await tx`INSERT INTO pur.purchase_line (id,tenant_id,version,created_at,updated_at,po_id,line_no,item_id,description,qty,uom_id,unit_price)
       VALUES (${lid},${X.T},1,now(),now(),${id},${++n},${l.item??null},${l.description??'Synthetic order line'},${l.qty},${l.uom},${l.price})`;}
-  return {id,lines:ids,supplier,entity,currency,X};};
+  return {id,lines:ids,spec:lines,supplier,entity,currency,X};});
+// what the receipt command stores as the base quantity: the factor in force for the order line's item at the receipt (1 for the base unit itself)
+const toBase=(T,line,uom,at,tx=admin)=>tx`SELECT i.base_uom_id b, c.numerator n, c.denominator d FROM pur.purchase_line pl JOIN mdm.item i ON i.id=pl.item_id LEFT JOIN LATERAL (
+    SELECT z.numerator, z.denominator FROM mdm.conversion z WHERE z.tenant_id=${T} AND z.from_uom_id=${uom} AND z.to_uom_id=i.base_uom_id AND (z.item_id=i.id OR z.item_id IS NULL) AND z.effective_from<=${at}
+     ORDER BY z.item_id NULLS LAST, z.effective_from DESC LIMIT 1) c ON true WHERE pl.id=${line}`.then(([r])=>!r||r.b===uom||r.n===null?1:Number(r.n)/Number(r.d));
 const receipt=async(po,{at=new Date(),state='RECORDED',lines})=>{const X=po.X,id=uuid(),ids=[];let n=0;
   const ev=await seedEvidence(X.T,X.R,X.vf,{key:'grn-'+id.slice(0,8),body:JSON.stringify({synthetic_goods_receipt:id})});const O=await occ(X.T);
-  await admin`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
-    VALUES (${id},${X.T},1,now(),now(),${po.id},${O},${at},${ev.artifact},${state})`;
+  await direct(tx=>tx`INSERT INTO pur.receipt_evidence (id,tenant_id,version,created_at,updated_at,po_id,occurrence_id,actual_at,evidence_ref,state)
+    VALUES (${id},${X.T},1,now(),now(),${po.id},${O},${at},${ev.artifact},${state})`);
   for(const l of lines){const lid=uuid();ids.push(lid);
-    await admin`INSERT INTO pur.receipt_line (id,tenant_id,parent_id,line_no,po_line_id,qty_received,uom_id,lot_code,inspection_ref,location_id,condition)
-      VALUES (${lid},${X.T},${id},${++n},${po.lines[l.line??0]},${l.qty},${l.uom},NULL,NULL,${l.loc??MAIN.loc},${l.condition??'ACCEPTED'})`;}
+    const base_qty=String(Math.min(9e25,Number((Number(l.qty)*await toBase(X.T,po.lines[l.line??0],l.uom,at)).toFixed(12))));   // the plan does not read it
+    await direct(tx=>receiptLine(tx,{id:lid,tenant_id:X.T,parent_id:id,line_no:++n,po_line_id:po.lines[l.line??0],qty_received:l.qty,uom_id:l.uom,location_id:l.loc??MAIN.loc,condition:l.condition??'ACCEPTED',base_qty}));}
   return {id,lines:ids,at};};
 let nInv=0;
 // the request a clerk would send: one invoice line per entry, each with its allocations [receipt line, quantity, unit]
@@ -699,8 +709,9 @@ await test('PIM-10',async(o,ok)=>{
   await deny('invoice in another currency than the order',{...good(),currency:'XTT'},R.currency);
   await deny('unknown receipt',{...good(),receipt_ids:[r.id,uuid()]},R.receipt);
   await deny('a receipt of another order',{...good(),receipt_ids:[r.id,ro.id]},R.receipt,ro.id);
-  const rd=await receipt(po,{state:'DISPUTED',lines:[{line:0,qty:'5',uom:U.kg}]});
-  await deny('a receipt that is not RECORDED',invoice(po,[rd],[{line:0,qty:'5',price:'60',alloc:[[rd.lines[0],'5',U.kg]]}]),R.rstate,rd.id);
+  let disputed;if(!E4){const rd=await receipt(po,{state:'DISPUTED',   // E4 admits recorded receipts only
+   lines:[{line:0,qty:'5',uom:U.kg}]});
+  await deny('a receipt that is not RECORDED',invoice(po,[rd],[{line:0,qty:'5',price:'60',alloc:[[rd.lines[0],'5',U.kg]]}]),R.rstate,rd.id);disputed=rd.id;}
   await deny('an order line of another order',invoice(po,[r],[{line:0,qty:'10',price:'60',alloc:[[r.lines[0],'10',U.kg]]}],{invoice_lines:[{...good().invoice_lines[0],po_line_id:other.lines[0]}]}),R.line,'invoice_lines[1]');
   await deny('an unknown order line',{...good(),invoice_lines:[{...good().invoice_lines[0],po_line_id:uuid()}]},R.line);
   await deny('an unknown receipt line',invoice(po,[r],[{line:0,qty:'10',price:'60',alloc:[[uuid(),'10',U.kg]]}]),R.rline);
@@ -714,7 +725,7 @@ await test('PIM-10',async(o,ok)=>{
   const rx=await receipt(po,{lines:[{line:0,qty:'5',uom:U.kg,loc:STORE.loc}]});
   await deny('received at a business of another legal entity',invoice(po,[rx],[{line:0,qty:'5',price:'60',alloc:[[rx.lines[0],'5',U.kg]]}]),R.scope);
   // only goods received in the condition ACCEPTED can be billed (K-144 (3), K-149 (4))
-  for(const c of ['DAMAGED','REJECTED','HOLD','accepted','GOOD']){const rc0=await receipt(po,{lines:[{line:0,qty:'5',uom:U.kg,condition:c}]});
+  for(const c of ['DAMAGED','REJECTED','HOLD',...(E4?[]:['accepted','GOOD'])]){const rc0=await receipt(po,{lines:[{line:0,qty:'5',uom:U.kg,condition:c}]});
     await deny('received in the condition '+c,invoice(po,[rc0],[{line:0,qty:'5',price:'60',alloc:[[rc0.lines[0],'5',U.kg]]}]),R.cond,'invoice_lines[1] receipt_line '+rc0.lines[0]);}
   const rlc=await receipt(po,{lines:[{line:0,qty:'5',uom:U.kg,loc:LATER.loc,condition:'DAMAGED'}]});
   await deny('damaged and received outside the legal entity: the condition first',invoice(po,[rlc],[{line:0,qty:'5',price:'60',alloc:[[rlc.lines[0],'5',U.kg]]}]),R.cond);
@@ -730,7 +741,7 @@ await test('PIM-10',async(o,ok)=>{
   await deny('an unknown order line on line 2 before a price fault on line 1',two,R.line,'invoice_lines[2]');
   // adjacent kinds of the fixed order, each pair in one request
   const unknownId='ffffffff-0000-4000-8000-000000000001',unknownId2='00000000-0000-4000-8000-000000000002';
-  await deny('an unknown receipt and a DISPUTED one: unknown first',{...good(),receipt_ids:[rd.id,unknownId,r.id]},R.receipt,unknownId);
+  if(!E4)await deny('an unknown receipt and a DISPUTED one: unknown first',{...good(),receipt_ids:[disputed,unknownId,r.id]},R.receipt,unknownId);
   await deny('two unknown receipts: the first in canonical (sorted) order is named',{...good(),receipt_ids:[unknownId,unknownId2,r.id]},R.receipt,unknownId2);
   await deny('a missing conversion on line 2 before an inexact one on line 1',
     invoice(po,[r],[{line:0,qty:'1',price:'60',alloc:[[r.lines[0],'1',U.tola]]},{line:1,qty:'1',price:'90',alloc:[[r.lines[1],'1',U.pc]]}]),R.cmiss,'invoice_lines[2] receipt_line '+r.lines[1]);

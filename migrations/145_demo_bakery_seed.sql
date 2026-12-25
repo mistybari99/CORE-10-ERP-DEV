@@ -1,5 +1,5 @@
 -- DEMO SEED (C10-FLOW, lane L4-demo; Center H-21.32 (3), H-21.33 (7)): one fictitious bakery in the DEV demo workspace, written once.
--- PROVISIONAL number 139: the final number is given by C10-INTEGRATOR when the train is composed (H-21.33 (1)); nothing here names its own number.
+-- PROVISIONAL number 145: the final number is given by C10-INTEGRATOR when the train is composed (H-21.33 (1)); nothing here names its own number.
 --
 -- What it writes, only into the demo workspace made by deploy/supabase/preview/bootstrap-owner.sql (sas.tenant.setup_key 'demo-preview-owner'):
 --   one legal entity (BDT), one bakery business, two sites with one store each, units kg and pc (kept if they are there), the fiscal year that
@@ -17,7 +17,7 @@
 -- Each action gets an exact-scope grant, a decision that the 029/051 guard checks against that grant, and the grant is REVOKED before this
 -- transaction ends: no other session ever sees a usable one. Businesses, sites, locations, units, the fiscal period and accounts go through
 -- the existing private writers (050, 057, 061, 084). The legal entity, items, profiles, the supplier and the account roles have no private
--- writer, so this file writes the rows their commands write (050, 060, 062, 115/120, 130), each with its occurrence, receipt and audit record;
+-- writer, so this file writes the rows their commands write (050, 060, 062, 115/118, 130), each with its occurrence, receipt and audit record;
 -- the receipts say contract_version 'demo-seed.synthetic.r1', so a seeded row is always told apart from a person's command.
 -- No trigger, guard, policy or constraint is switched off or changed. The four functions below are dropped at the end: nothing callable remains.
 --
@@ -176,7 +176,7 @@ BEGIN
     PERFORM api._demo_seed_close(p_tenant,p_principal,'PublishChartOfAccounts',escope,c_key||'/chart',c,'org.legal_entity',ent,
         c_note || jsonb_build_object('account_ids',accounts));
 
-    -- ten items (062 RegisterItem) with what the bakery does with each (115/120 SetBusinessItemProfile)
+    -- ten items (062 RegisterItem) with what the bakery does with each (115/118 SetBusinessItemProfile)
     FOR r IN SELECT * FROM (VALUES
         ('flour','ডেমো ময়দা','kg','RAW_MATERIAL'),('sugar','ডেমো চিনি','kg','RAW_MATERIAL'),('butter','ডেমো মাখন','kg','RAW_MATERIAL'),
         ('yeast','ডেমো ইস্ট','kg','RAW_MATERIAL'),('egg','ডেমো ডিম','pc','RAW_MATERIAL'),('cake-box','ডেমো কেকের বাক্স','pc','PACKAGING'),

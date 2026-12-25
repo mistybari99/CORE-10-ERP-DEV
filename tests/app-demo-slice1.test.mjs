@@ -1,15 +1,14 @@
 // Slice 1 on the demo bakery, end to end through the public route (Center H-21.32 (3), H-21.33 (7)); run after every release:
-//   opening stock -> purchase order -> goods receipt -> supplier bill -> payment -> stock, ledger, trial balance, what is owed.
+//   opening stock -> purchase order -> goods receipt -> supplier bill -> bank account and payment -> use of what was paid ahead -> stock, ledger,
+//   trial balance, what is owed.
 // Everything a person does goes through createWorkspaceConsoleRoute with a signed token, on the demo workspace as Protected DEV has it
-// (tests/app-demo-lib.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo seed through the protected batch). Six different people:
-// the Owner gives the grants; one stages the opening, another posts it; a buyer; a shop keeper of site 1; two reviewers.
+// (tests/app-demo-lib.mjs: hosted-shaped owner, bootstrap-owner.sql, the demo seed through the protected batch). Different people:
+// the Owner gives the grants; one stages the opening, another posts it; a buyer; a shop keeper of site 1; a bill clerk; one opens the bank account,
+// another pays; two reviewers.
 // A step the product does not do yet is asserted HELD, never skipped and never called passed. When it is wired this test fails there: then the
 // step is written for real and the checklist on #112 changes with it.
 // The valuation method definition is not in the seed (K-159 (1)): the test first proves that without it the opening is HELD, then registers it by the
 // native route with real reviews by other members (tests/app-demo-lib.mjs registerMethod says which part has no console op yet).
-// The bill and the payment: their public commands come with C10-PURCHASE's migrations (#423), their console ops later. Without those migrations both are
-// asserted HELD. With them each is walked as the database's public function by its own signed-in person (the reviews go through the console), and the
-// result says NO_SCREEN, not DONE: a person cannot do it in the app yet. The console op is asserted HELD either way.
 // FIXTURE setup, not product: the approval policies' first genesis route, NORMAL resource mode, the platform root, the release row, and the paper of
 // the valuation method (the console refuses that family, asserted).
 // The console at 390 px is opened after every step, in Bangla, and must show the screen asked for and the figures of that step;
@@ -17,7 +16,7 @@
 import assert from 'node:assert/strict';
 import {createHash,randomUUID as uuid} from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
 import test from 'node:test';
 import {uiHarness} from '../ui/tests/lib-ui.mjs';
@@ -28,17 +27,17 @@ import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-
 import {DEMO_KEY,demoWorkspace,moneyPolicies,registerMethod,withPostgres} from './app-demo-lib.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
-const COMMANDS=['match_supplier_invoice','bank_account','record_manual_bank_tender'].every(n=>readdirSync(new URL('../migrations/',import.meta.url)).some(f=>/^\d{3}_b04_(pur|pay)_/.test(f)&&f.endsWith('_'+n+'.sql')));
-const STEPS={opening_without_method:'HELD',method:'DONE',opening:'DONE',order:'DONE',receipt:'DONE',...(COMMANDS?{bill:'NO_SCREEN',payment:'NO_SCREEN'}:{bill:'HELD',payment:'HELD'}),
-  stock:'DONE',ledger:'DONE',trial_balance:'DONE',owed:COMMANDS?'DONE':'EMPTY'};
+// The lists of bills and payments on B19 and B41 come with C10-SCREENS' pages (#428); without them those two pages are opened, but show no figure to check.
+const LISTS=readFileSync(new URL('../web/app-placements.js',import.meta.url),'utf8').includes('supplier_bills')?x=>x:()=>[];
+const STEPS=Object.fromEntries(['method','opening','order','receipt','bill','payment','advance','stock','ledger','trial_balance','owed'].map(k=>[k,'DONE']));
 if (process.argv.length===2) {
-  test('Slice 1 on the demo bakery: opening, order, receipt, stock and ledger agree; bill and payment '+(COMMANDS?'work in the database and have no screen yet':'are still HELD'),()=>{
-    assert.deepEqual(withPostgres('tests/app-demo-slice1.test.mjs',[]),STEPS);
+  test('Slice 1 on the demo bakery: opening, order, receipt, bill, payment, stock, ledger and what is owed agree',()=>{
+    assert.deepEqual(withPostgres('tests/app-demo-slice1.test.mjs',[]),{opening_without_method:'HELD',...STEPS});
   });
 } else await exercise(process.argv[2]);
 
 async function exercise(host) {
-  const members=['opener','approver','buyer','keeper','req','sign','publisher','adopter','rev1','rev2',...(COMMANDS?['clerk','payer','setter']:[])];
+  const members=['opener','approver','buyer','keeper','req','sign','publisher','adopter','rev1','rev2','clerk','payer','setter'];
   const H=await uiHarness('flow',[...members,'registrar','checker'],{socketDir:host,database:'flow'}),{admin,w,verify,bearer,key,P,S}=H,result={};
   const D=await demoWorkspace(host,'flow',S('owner'));let app,pictures;
   try {
@@ -72,14 +71,14 @@ async function exercise(host) {
     for(const a of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])await grant('opener',a,leaf);
     await grant('approver','ApproveOpening');await grant('buyer','AuthorizePurchase');
     for(const a of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence'])await grant('keeper',a,one.scope);
-    if(COMMANDS){await grant('clerk','MatchSupplierInvoice',leaf);
-      for(const a of ['OpenEvidenceIntent','RegisterBankPaymentEvidence','RecordManualBankTender'])await grant('payer',a,leaf);
-      await grant('setter','RegisterBankAccount',leaf);await grant('setter','RegisterBankAccount');await grant('payer','RecordManualBankTender');}   // who asks for the review needs the right at the root too
+    await grant('clerk','MatchSupplierInvoice',leaf);
+    for(const a of ['OpenEvidenceIntent','RegisterBankPaymentEvidence'])await grant('payer',a,leaf);
+    for(const [who,a] of [['setter','RegisterBankAccount'],['payer','RecordManualBankTender'],['payer','AllocateOpenItem']]){await grant(who,a,leaf);await grant(who,a);}   // who asks for a review needs the right at the root too
     const m=Object.fromEntries((await admin`SELECT principal_id,id FROM iam.membership WHERE tenant_id=${T}`).map(r=>[Object.keys(P).find(k=>P[k]===r.principal_id),r.id])),vf=new Date();
     // The approval policies' own rights, and RecordEvidence, are not in the grant registry, so the console refuses them: given here as setup.
     const setup=(who,action)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
       VALUES (${uuid()},${T},1,${vf},${vf},${m[who]},${action},${R},NULL,NULL,${vf},NULL,NULL,'ALLOW')`;
-    await moneyPolicies(H,{T,R,m,vf,grant:setup},['ApproveOpening','AuthorizePurchase',...(COMMANDS?['RecordManualBankTender']:[])],'BDT');
+    await moneyPolicies(H,{T,R,m,vf,grant:setup},['ApproveOpening','AuthorizePurchase','RecordManualBankTender','AllocateOpenItem'],'BDT');
     for(const a of ['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'])await grant('req',a);
     await setup('req','RecordEvidence');
     const review=async request=>{for(const who of ['rev1','rev2']){const r=(await read(who,'reviews')).rows.find(x=>x.id===request||x.request_id===request);assert.ok(r,who+' sees the request');
@@ -158,56 +157,54 @@ async function exercise(host) {
     result.receipt='DONE';
     await look('05-receipt','b/{business}/buying/B18',['৫০ কেজি','২৮০ পিস']);
 
-    // ======================================================================== 4 and 5. the bill and the payment: no console op today
+    // ======================================================================== 4. the supplier's bill for the flour; the bill for the eggs comes later
     const here={business_id:business},number=t=>Number(t);
-    const held=async(...ops)=>{for(const op of ops){assert.equal(CONSOLE_OPS[op]?.outcome,'HELD',op+' is wired now: write this step for real and change the checklist on #112');
-      await quiet(async()=>{const r=await send('owner',op,{});assert.deepEqual([r.status,r.body.code],[403,'held'],op+' '+JSON.stringify(r.body));});}return COMMANDS?'NO_SCREEN':'HELD';};
-    result.bill=await held('b04_match_supplier_invoice');
-    result.payment=await held('b04_record_manual_bank_tender','b04_allocate_open_item');       // C-261 and C-202 (K-145)
-    const bills=async()=>(await read('owner','supplier_bills',here)).rows.map(r=>[r.bill_number,r.state,number(r.amount),number(r.paid),number(r.open)]);
-    const owed=async()=>(await read('owner','supplier_payables',here)).rows.map(r=>[r.supplier_id,r.site_id,r.currency,number(r.open)]);
+    const bills=async()=>(await read('owner','supplier_bills',here)).rows.map(r=>[r.bill_number,r.state,number(r.amount),number(r.open)]).sort();
+    const owed=async()=>(await read('owner','supplier_payables',here)).rows.map(r=>[r.kind,r.bill_number,r.site_id===one.id,number(r.open)]).sort();
     assert.deepEqual([await bills(),await owed()],[[],[]]);
-    if(COMMANDS){
-      const command=(who,name,input,k=key(name))=>H.as(who,tx=>tx`SELECT * FROM ${tx.unsafe('api.'+name)}(${S(who)},${T}::uuid,${tx.json(input)}::jsonb,${k})`.then(r=>r[0]));
-      const stops=(fn,why)=>quiet(()=>assert.rejects(fn,why)),stored=async v=>(await admin`SELECT result_projection p FROM ops.command_receipt WHERE id=${v.command_receipt_id}`)[0].p;
-      // the supplier's bill for what arrived: 50 kg at 66 and 280 eggs at 12
-      const arrived=await admin`SELECT r.id,r.parent_id receipt,r.po_line_id,p.item_id FROM pur.receipt_line r JOIN pur.purchase_line p ON p.id=r.po_line_id WHERE r.tenant_id=${T}`;
-      const billed=(item,qty,unit_price)=>{const r=arrived.find(x=>x.item_id===item.id);return {po_line_id:r.po_line_id,qty,unit_price,tax_amount:'0',receipt_allocations:[{receipt_line_id:r.id,quantity:qty,uom_id:item.uom}]};};
-      const paperBill={po_id,supplier_id:supplier,invoice_number:'DEMO-INV-1',invoice_date:now().slice(0,10),currency:'BDT',receipt_ids:[arrived[0].receipt],invoice_lines:[billed(flour,'50','66'),billed(egg,'280','12')]},bk=key('bill');
-      await stops(()=>command('keeper','match_supplier_invoice',paperBill),{code:'42501'});
-      const bill=await stored(await command('clerk','match_supplier_invoice',paperBill,bk));
-      assert.deepEqual([bill.state,bill.totals.gross,bill.journal_ids.length,bill.open_item_ids.length],['MATCHED','6660',1,1]);
-      assert.equal((await command('clerk','match_supplier_invoice',paperBill,bk)).replayed,true);
-      assert.deepEqual(await bills(),[['DEMO-INV-1','OPEN',6660,0,6660]]);assert.deepEqual(await owed(),[[supplier,one.id,'BDT',6660]]);
-      await look('06-bill','b/{business}/buying/B19',['DEMO-INV-১','৬,৬৬০']);
-      // the bank account (K-161 (5)): one person asks, two others review, then it is registered; its ledger account is the seed's 1200
-      const [{id:ledger_account_id}]=await admin`SELECT id FROM fin.account WHERE tenant_id=${T} AND account_code='1200'`;
-      const account={entity_id:entity,account_alias:'demo-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id};
-      await stops(()=>command('setter','register_bank_account',account),/BANK_ACCOUNT_NEEDS_REVIEW/);
-      await H.as('sign',tx=>tx`SELECT api.register_action(${S('sign')},${T}::uuid,${R}::uuid,'RegisterBankAccount','NONMONETARY')`);
-      const {request_id}=await H.as('setter',tx=>tx`SELECT * FROM api.request_action(${S('setter')},${T}::uuid,${R}::uuid,'RegisterBankAccount',${tx.json(account)}::jsonb,'কাল্পনিক ব্যাংক হিসাব','{}'::uuid[],
-        NULL::bigint,${until()}::timestamptz,${key('bank-ask')})`.then(r=>r[0]));
-      await review(request_id);
-      const [{id:review_id}]=await admin`SELECT id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${request_id} ORDER BY reviewed_at DESC LIMIT 1`;
-      const bank_account_id=(await command('setter','register_bank_account',{...account,review_id})).result_id;
-      // the payment: the bank's document, an approval by two others for exactly this payment, then the record
-      const facts={bank_account_id,external_ref:'DEMO-TXN-1',amount:'6660',currency:'BDT',actual_at:now(-20)};
-      const advice=JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',...facts}),digest=createHash('sha256').update(advice).digest('hex');
-      const opened=await command('payer','open_evidence_intent',{scope_id:leaf,intent_kind:'BANK_PAYMENT',intent_key:key('advice'),target_key:'bank_payment',version_key:'c261-r1',target_digest:digest,expires_at:until()});
-      const evidence_id=(await command('payer','register_evidence_artifact',{scope_id:leaf,kind:'BANK_PAYMENT_ADVICE',subject_kind:'BANK_PAYMENT_INTENT',subject_id:opened.intent_id,quarantined_object_ref:T+'/'+uuid(),
-        expected_content_hash:digest,captured_at:now(-10),source_description:'কাল্পনিক ব্যাংকের কাগজ',content_base64:Buffer.from(advice).toString('base64')})).artifact_id;
-      const payment={...facts,party_id:supplier,direction:'OUTFLOW',evidence_id,allocations:[{open_item_id:bill.open_item_ids[0],amount:'6660'}]},pk=key('pay');
-      await stops(()=>command('payer','record_manual_bank_tender',payment),/APPROVAL_INVALID/);
-      // what is approved: the digest of the command's own plan, which the console op will take from the server as the opening and the order do
-      const [{plan:due}]=await admin`SELECT api._manual_bank_tender_plan(${T}::uuid,api._manual_bank_tender_request(${admin.json(payment)}::jsonb)) plan`;
-      await review((await H.as('payer',tx=>tx`SELECT * FROM api.request_effect_approval(${S('payer')},${T}::uuid,${R}::uuid,'RecordManualBankTender',${due.amount},${due.currency},${due.effect_digest},${until()},NULL)`.then(r=>r[0]))).request_id);
-      const paid=await stored(await command('payer','record_manual_bank_tender',payment,pk));
-      assert.deepEqual([paid.state,paid.totals,paid.advance],['RECORDED',{tender:'6660',allocated:'6660',unallocated:'0'},null]);
-      assert.equal((await command('payer','record_manual_bank_tender',payment,pk)).replayed,true);
-      assert.deepEqual(await bills(),[['DEMO-INV-1','CLEARED',6660,6660,0]]);
-      assert.deepEqual((await read('owner','supplier_payments',here)).rows.map(r=>[r.bill_number,r.bank_reference,number(r.amount)]),[['DEMO-INV-1','DEMO-TXN-1',6660]]);
-      await look('07-payment','b/{business}/money/B41',['DEMO-TXN-১','৬,৬৬০']);
-    } else {await look('06-bill','b/{business}/buying/B19');await look('07-payment','b/{business}/money/B41');}
+    // the bill as the page builds it from the read: what arrived and no bill took yet, at the order's price
+    const billOf=async(item,invoice_number)=>{const d=await read('clerk','supplier_invoices',{entity_id:entity,po_id},leaf),l=d.rows.find(r=>r.item_label===item.name),
+        parts=d.receipt_lines.filter(r=>r.po_line_id===l.po_line_id);
+      return {po_id,supplier_id:d.supplier_id,invoice_number,invoice_date:now().slice(0,10),currency:d.currency,receipt_ids:[...new Set(parts.map(r=>r.receipt_id))],invoice_lines:[{po_line_id:l.po_line_id,
+        qty:String(parts.reduce((n,r)=>n+number(r.left),0)),unit_price:l.unit_price,tax_amount:'0',receipt_allocations:parts.map(r=>({receipt_line_id:r.receipt_line_id,quantity:r.left,uom_id:r.base_uom_id}))}]};};
+    const flourBill=await billOf(flour,'DEMO-INV-1'),bk=key('bill');
+    await quiet(async()=>assert.equal((await send('keeper','b04_match_supplier_invoice',flourBill,leaf)).status,403));
+    await done('clerk','b04_match_supplier_invoice',flourBill,leaf,bk);
+    assert.equal((await send('clerk','b04_match_supplier_invoice',flourBill,leaf,bk)).body.status,'REPLAYED');
+    await quiet(async()=>refused(send('clerk','b04_match_supplier_invoice',flourBill,leaf),409,'supplier_invoice_duplicate'));
+    assert.deepEqual([await bills(),await owed()],[[['DEMO-INV-1','OPEN',3300,3300]],[['BILL','DEMO-INV-1',true,3300]]]);
+    result.bill='DONE';
+    await look('06-bill','b/{business}/buying/B19',LISTS(['DEMO-INV-১','৩,৩০০']));
+
+    // ======================================================================== 5. the bank account (K-161 (5): others review it), then the payment
+    await H.as('sign',tx=>tx`SELECT api.register_action(${S('sign')},${T}::uuid,${R}::uuid,'RegisterBankAccount','NONMONETARY')`);       // K-158 (2)
+    const banks=()=>read('setter','bank_accounts',{entity_id:entity},leaf),offered=(await banks()).accounts;
+    assert.ok(offered.some(a=>a.account_code==='1200'),'the seed\'s bank account is free');
+    const account={entity_id:entity,account_alias:'demo-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:offered.find(a=>a.account_code==='1200').account_id};
+    await quiet(async()=>refused(send('setter','register_bank_account',account,leaf),409,'BANK_ACCOUNT_NEEDS_REVIEW'));
+    await review((await done('setter','request_bank_account',{...account,reason:'কাল্পনিক ব্যাংক হিসাব',valid_until:until()})).request_id);
+    const bank_account_id=(await done('setter','register_bank_account',{...account,review_id:(await banks()).requests[0].review_id},leaf)).result_id;
+    const desk=()=>read('payer','supplier_payment_desk',{entity_id:entity,supplier_id:supplier},leaf);
+    const facts={bank_account_id,external_ref:'DEMO-TXN-1',amount:'3500',currency:'BDT',actual_at:now(-20)};      // 200 more than the bill
+    const advice=await done('payer','open_bank_advice',{...facts,expires_at:until()},leaf);
+    const evidence_id=(await done('payer','register_bank_advice',{...facts,intent_id:advice.intent_id,captured_at:now(-10)},leaf)).artifact_id;
+    const payment={...facts,party_id:supplier,evidence_id,allocations:[{open_item_id:(await desk()).bills[0].open_item_id,amount:'3300'}]},pk=key('pay');
+    await quiet(async()=>refused(send('payer','b04_record_manual_bank_tender',payment,leaf),409,'APPROVAL_INVALID'));
+    await review((await done('payer','request_supplier_payment_approval',{...payment,valid_until:until()})).approval_request_id);
+    const tender_id=(await done('payer','b04_record_manual_bank_tender',payment,leaf,pk)).result_id;
+    assert.equal((await send('payer','b04_record_manual_bank_tender',payment,leaf,pk)).body.status,'REPLAYED');
+    assert.deepEqual([await bills(),await owed()],[[['DEMO-INV-1','CLEARED',3300,0]],[['ADVANCE',null,true,200]]]);
+    result.payment='DONE';
+    await look('07-payment','b/{business}/money/B41',LISTS(['DEMO-TXN-১','৩,৩০০']));
+    // the eggs are billed; the 200 paid ahead goes to that bill, no new money moves
+    await done('clerk','b04_match_supplier_invoice',await billOf(egg,'DEMO-INV-2'),leaf);
+    const use={open_item_id:(await desk()).bills[0].open_item_id,tender_id,amount:'200',currency:'BDT'};
+    await quiet(async()=>refused(send('payer','b04_allocate_open_item',use,leaf),409,'APPROVAL_INVALID'));
+    await review((await done('payer','request_advance_use_approval',{...use,valid_until:until()})).approval_request_id);
+    await done('payer','b04_allocate_open_item',use,leaf);
+    assert.deepEqual([await bills(),await owed()],[[['DEMO-INV-1','CLEARED',3300,0],['DEMO-INV-2','PARTIAL',3360,3160]],[['BILL','DEMO-INV-2',true,3160]]]);
+    result.advance='DONE';
+    await look('07b-owed','b/{business}/buying/B19',LISTS(['DEMO-INV-২','৩,১৬০']));
 
     // ======================================================================== 6. the stock, the ledger, the trial balance and what is owed agree
     const stock=(await read('owner','stock_on_hand',here)).rows.map(r=>[r.site_label,r.item_label,r.quantity]).sort();
@@ -221,17 +218,14 @@ async function exercise(host) {
     assert.ok(journals.length>0);result.ledger='DONE';
     const trial=(await read('owner','trial_balance',here)).rows,balance=code=>{const r=trial.filter(x=>x.account_label===code);assert.ok(r.length,code+' '+JSON.stringify(trial[0]));
       return r.reduce((n,x)=>n+number(x.debit)-number(x.credit),0);};
-    // billed and paid: the goods received (2100) and the supplier (2200) are settled, and the bank (1200, no opening balance in the demo) has paid
-    assert.deepEqual([balance('1300'),balance('2100'),balance('3100')],[total,COMMANDS?0:-6660,-12260]);
-    if(COMMANDS)assert.deepEqual([balance('2200'),balance('1200')],[0,-6660]);
+    // all goods received are billed (2100 is settled); the bank (1200, no opening balance in the demo) paid 3,500; nothing is left paid ahead (1400)
+    assert.deepEqual(['1200','1300','1400','2100','2200','3100'].map(balance),[-3500,total,0,0,-3160,-12260]);
     assert.equal(total,18920);
     const [{d,c}]=await admin`SELECT sum(debit_base)::text d,sum(credit_base)::text c FROM fin.journal_line WHERE tenant_id=${T}`;
     assert.equal(d,c);result.trial_balance='DONE';
-    // nothing is owed on a bill: with the commands because it is paid (6,660 was shown before the payment), without them because there is no bill; then the
-    // goods stand in 2100, received and not billed
-    assert.deepEqual(await owed(),[]);result.owed=COMMANDS?'DONE':'EMPTY';
+    assert.equal((await owed()).reduce((n,r)=>n+r[3],0),-balance('2200'));result.owed='DONE';       // the list of what is owed says what the ledger says
     await look('08-stock-site-1','b/{business}/s/{site}/stock/S06',['১৫০ কেজি','২৮০ পিস']);await look('09-stock','b/{business}/stock/B22',['১৫০ কেজি','২৮০ পিস','৩০ কেজি']);
-    await look('10-journals','b/{business}/money/B42',['৬,০০০','৩,৩০০']);await look('11-trial-balance','b/{business}/reports/B46',['১৮,৯২০','১২,২৬০','৬,৬৬০']);
+    await look('10-journals','b/{business}/money/B42',['৬,০০০','৩,৩০০']);await look('11-trial-balance','b/{business}/reports/B46',['১৮,৯২০','১২,২৬০','৬,৬৬০','৩,৫০০']);
     await pictures.end();
     process.stdout.write(JSON.stringify(result));
   } finally {pictures?.stop();await new Promise(r=>app?app.close(r):r());await D.end();await w.end();await admin.end();}

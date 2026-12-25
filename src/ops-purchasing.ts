@@ -18,6 +18,14 @@ export function validReceiptLines(value:unknown,uuid:(v:unknown)=>boolean):boole
     typeof l.condition==='string'&&['ACCEPTED','DAMAGED','REJECTED','HOLD'].includes(l.condition));
 }
 
+// A supplier's bill (138): per order line the quantity, price and tax as billed, and which received goods it is for.
+export function validInvoiceLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  return objects(value,'po_line_id,qty,receipt_allocations,tax_amount,unit_price')&&(value as Record<string,unknown>[]).every(l=>
+    uuid(l.po_line_id)&&amount(l.qty,QTY)&&typeof l.unit_price==='string'&&PRICE.test(l.unit_price)&&typeof l.tax_amount==='string'&&PRICE.test(l.tax_amount)&&
+    objects(l.receipt_allocations,'quantity,receipt_line_id,uom_id')&&(l.receipt_allocations as Record<string,unknown>[]).every(a=>
+      uuid(a.receipt_line_id)&&uuid(a.uom_id)&&amount(a.quantity,QTY)));
+}
+
 const order={entity_id:'uuid',supplier_id:'uuid',currency:'key',approved_limit:'decimal',lines:'order_lines'} as const;
 const receipt={po_id:'uuid',note_id:'uuid',actual_at:'instant',receipt_lines:'receipt_lines'} as const;
 
@@ -30,7 +38,12 @@ export const PURCHASING_OPS = {
   b04_authorize_purchase:{...C('AuthorizePurchase',order),requiresReads:['purchase_orders']},
   b04_certify_grower_delivery:H('CertifyGrowerDelivery','FORWARD_LINK_HELD'),
   b04_close_purchase_order:H('ClosePurchaseOrder','POSTING_NOT_ADMITTED'),
-  b04_match_supplier_invoice:H('MatchSupplierInvoice','POSTING_NOT_ADMITTED'),
+  // R3 (138, 139): a supplier's bill for goods received. It posts when it agrees with order and receipt; otherwise it is stored HELD, and
+  // supplier_invoices shows it to another person, who releases it (naming the bills it resembles) or withdraws it.
+  supplier_invoices:R({entity_id:'uuid?',po_id:'uuid?',after_match_id:'uuid?'}),
+  b04_match_supplier_invoice:{...C('MatchSupplierInvoice',{po_id:'uuid',supplier_id:'uuid',invoice_number:'text',invoice_date:'date',currency:'key',receipt_ids:'uuid[]',
+    invoice_lines:'invoice_lines'}),requiresReads:['supplier_invoices']},
+  b04_resolve_invoice_match:{...C('ResolveInvoiceMatch',{match_id:'uuid',decision:['RELEASE','WITHDRAW'],reason:'text',other_bill_ids:'uuid[]?'}),requiresReads:['supplier_invoices']},
   b04_publish_rfq:H('PublishRFQ','PURCHASE_REQUEST_SOURCE_HELD'),
   // E4 (132, 133): goods arrive at a site. The delivery note is opened, then registered with the same two facts; the receipt names the note.
   // Goods above the order need the approval of exactly this receipt at the tenant root (request_receipt_approval).
