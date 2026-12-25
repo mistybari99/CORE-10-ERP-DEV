@@ -1763,7 +1763,21 @@
    "141_b04_pay_record_manual_bank_tender.sql",
    "142_b04_pay_allocate_open_item.sql",
    "143_ui_supplier_report.sql",
-   "144_ui_supplier_money.sql"
+   "144_ui_supplier_money.sql",
+   "145_b04_eng_stock_sheet.sql",
+   "146_b04_eng_issue_and_waste.sql",
+   "147_b04_eng_count.sql",
+   "148_ui_issue_waste_count.sql",
+   "149_b04_eng_lots_fefo.sql",
+   "150_b04_pay_cash_shift.sql",
+   "151_b04_pay_cash_payment.sql",
+   "152_b04_pay_cash_commands.sql",
+   "153_b05_com_account_roles.sql",
+   "154_b05_com_sales_settings.sql",
+   "155_b05_com_price_list.sql",
+   "156_b05_com_counter_sale.sql",
+   "157_b05_pay_cash_from_customer.sql",
+   "158_b05_ui_sales_reads.sql"
   ],
   "violations": [],
   "changed": {
@@ -2045,7 +2059,62 @@
    "143_ui_supplier_report.sql": [],
    "144_ui_supplier_money.sql": [
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
-   ]
+   ],
+   "145_b04_eng_stock_sheet.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "146_b04_eng_issue_and_waste.sql": [
+    "api._reversible_stock_sources()",
+    "api.issue_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "147_b04_eng_count.sql": [
+    "api.approve_count_adjustment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_count(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "148_ui_issue_waste_count.sql": [
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)",
+    "api.ui_stock_documents(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ],
+   "149_b04_eng_lots_fefo.sql": [
+    "api._count_adjustment_plan(p_tenant uuid, p_request jsonb)",
+    "api._disposition_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._disposition_request(p_request jsonb)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_request(p_request jsonb)",
+    "api._issue_stock_request(p_request jsonb)",
+    "api._post_native_journal(p_tenant uuid, p_entity uuid, p_occurrence uuid, p_effect_kind text, p_effect_slot text, p_policy_version uuid, p_posted_at timestamp with time zone, p_lines jsonb, p_original_journal uuid)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api.approve_count_adjustment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.issue_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "150_b04_pay_cash_shift.sql": [],
+   "151_b04_pay_cash_payment.sql": [],
+   "152_b04_pay_cash_commands.sql": [
+    "api.manage_cash_shift(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_cash_handover(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "153_b05_com_account_roles.sql": [
+    "api.set_account_role(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "154_b05_com_sales_settings.sql": [],
+   "155_b05_com_price_list.sql": [
+    "ops.bind_evidence_source()",
+    "ops.evidence_result_hash(action text, revision text, state text, projection jsonb)"
+   ],
+   "156_b05_com_counter_sale.sql": [],
+   "157_b05_pay_cash_from_customer.sql": [
+    "api.record_cash_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_w3_allocation_tender()"
+   ],
+   "158_b05_ui_sales_reads.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -4278,8 +4347,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 78,
-   "screens": 24,
+   "ops": 148,
+   "screens": 37,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -6006,7 +6075,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1412",
+   "fk_unvalidated_over_total": "0/1513",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10108,7 +10177,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1412",
+   "fk_unvalidated_over_total": "0/1513",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10474,6 +10543,123 @@
    "EO-14": "PASS",
    "EO-15": "PASS",
    "EO-16": "NOT_RUN"
+  }
+ },
+ "b05_slices_postgres": {
+  "b05_sales_settings_postgres": "pass",
+  "b05_sales_settings_cases": {
+   "SS-01": "PASS",
+   "SS-02": "PASS",
+   "SS-03": "PASS",
+   "SS-04": "PASS",
+   "SS-05": "PASS",
+   "SS-06": "PASS",
+   "SS-07": "PASS",
+   "SS-08": "PASS",
+   "SS-09": "PASS",
+   "SS-10": "PASS",
+   "SS-11": "PASS",
+   "SS-12": "PASS"
+  },
+  "b05_price_list_postgres": "pass",
+  "b05_price_list_cases": {
+   "B5-5-INT-02": "PASS",
+   "B5-5-INT-03": "PASS",
+   "B5-5-INT-10": "PASS",
+   "B5-5-INT-11": "PASS",
+   "B5-5-INT-12": "PASS",
+   "B5-5-INT-13": "PASS",
+   "B5-5-INT-15": "PASS",
+   "B5-5-INT-16": "PASS",
+   "B5-5-INT-17": "PASS",
+   "PL-01": "PASS",
+   "PL-02": "PASS",
+   "PL-03": "PASS",
+   "PL-04": "PASS",
+   "PL-05": "PASS",
+   "PL-06": "PASS",
+   "PL-07": "PASS",
+   "PL-08": "PASS",
+   "PL-09": "PASS",
+   "PL-10": "PASS",
+   "PL-11": "PASS",
+   "PL-12": "PASS",
+   "PL-13": "PASS",
+   "PL-14": "PASS",
+   "PL-15": "PASS"
+  },
+  "b05_counter_sale_postgres": "pass",
+  "b05_counter_sale_cases": {
+   "B5-3-INT-01": "PASS",
+   "B5-3-INT-02": "PASS",
+   "B5-3-INT-03": "PASS",
+   "B5-3-INT-04": "PASS",
+   "B5-3-INT-05": "PASS",
+   "B5-3-INT-06": "PASS",
+   "B5-3-INT-07": "PASS",
+   "B5-3-INT-08": "PASS",
+   "B5-3-INT-09": "PASS",
+   "B5-3-INT-10": "PASS",
+   "B5-3-INT-11": "PASS",
+   "B5-3-INT-12": "PASS",
+   "B5-3-INT-13": "PASS",
+   "B5-3-INT-14": "PASS",
+   "B5-3-INT-15": "PASS",
+   "B5-3-INT-16": "PASS",
+   "B5-3-INT-17": "PASS",
+   "B5-3-INT-18": "PASS",
+   "CS-01": "PASS",
+   "CS-02": "PASS",
+   "CS-03": "PASS",
+   "CS-04": "PASS",
+   "CS-05": "PASS",
+   "CS-06": "PASS",
+   "CS-07": "PASS",
+   "CS-08": "PASS",
+   "CS-09": "PASS",
+   "CS-10": "PASS",
+   "CS-11": "PASS",
+   "CS-12": "PASS",
+   "CS-13": "PASS",
+   "CS-14": "PASS",
+   "CS-15": "PASS",
+   "CS-16": "PASS",
+   "CS-17": "PASS",
+   "CS-18": "PASS",
+   "CS-19": "PASS",
+   "CS-20": "PASS"
+  },
+  "b05_cash_tender_postgres": "pass",
+  "b05_cash_tender_cases": {
+   "CT-01": "PASS",
+   "CT-02": "PASS",
+   "CT-03": "PASS",
+   "CT-04": "PASS",
+   "CT-05": "PASS",
+   "CT-06": "PASS",
+   "CT-07": "PASS",
+   "CT-08": "PASS",
+   "CT-09": "PASS",
+   "CT-10": "PASS",
+   "CT-11": "PASS",
+   "CT-12": "PASS",
+   "CT-13": "PASS"
+  },
+  "b05_sales_reads_postgres": "pass",
+  "b05_sales_reads_cases": {
+   "SR-01": "PASS",
+   "SR-02": "PASS",
+   "SR-03": "PASS",
+   "SR-04": "PASS",
+   "SR-05": "PASS",
+   "SR-06": "PASS",
+   "SR-07": "PASS",
+   "SR-08": "PASS",
+   "SR-09": "PASS",
+   "SR-10": "PASS",
+   "SR-11": "PASS",
+   "SR-12": "PASS",
+   "SR-13": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

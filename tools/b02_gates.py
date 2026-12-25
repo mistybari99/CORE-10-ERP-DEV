@@ -253,12 +253,12 @@ register('runtime_compose', ['runtime_compose'], {
     'app_role': _eq('42501'), 'lifecycle_routes': _eq({'denied_without_authority': True, 'invalid_rejected': True, 'nothing_effective': True}),
     'trust_mounted': _eq(True), 'provider_client': _eq('fail_closed'),
     # Owner 2026-12-16 ("তাহলে আসল সফটওয়্যার এ দেখার স্ক্রিন এর ব্যবস্থা করো"; supersedes the M1b P1 preview rule of 2026-12-14): the composed
-    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (78 ops on 24 screens at
+    # console is BUILT. It lists every SUPPORTED op whose api functions are deployed and executable by the runtime role (148 ops on 37 screens at
     # this chain: 109 added grant_places and grant_authority_below_root; 120 adds journals and trial_balance, 121 the purchase request screen with
     # manual_purchase_options, purchase_requests and record_purchase_request_synthetic; runtime-compose computes the same set independently from pg_proc). Nothing is opened by listing: with no DEMO marker and no
     # pinned subject key a listed read is refused 'held', a listed command is refused ENVIRONMENT_NOT_DEMO with no receipt, and a step that is
     # not SUPPORTED stays unlisted and refused NOT_RELEASED.
-    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 78, 'screens': 24, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
+    'workspace_console': _eq({'visibility': 'BUILT', 'ops': 148, 'screens': 37, 'status_read': 'held', 'command': 'ENVIRONMENT_NOT_DEMO', 'hidden_step': 'NOT_RELEASED'})})
 
 # UI-F1 (plan Q02a): the composed runtime binds the caller's token once a subject trust key is pinned; all five cases must pass.
 register('runtime_bound_session', ['ui_f1_runtime_bound_session'], {
@@ -1379,7 +1379,7 @@ register('tenant_suspension_postgres', [], {
     'precondition': _eq({'without_044': 'refused: 045 requires 044', 'nothing_applied': 't'}),
     'restore': _eq({'owner_acl_policy_census_equal': True,
  'row_census_equal': True,
- 'fk_unvalidated_over_total': '0/1412',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397; B04-H21-DEMO-MARKER (H-2.1, Owner H-13.5): +1 at 107 (foundation.demo_environment_binding.marker_id), measured on 001..107 = 0/1398; B03-C168 (K-130): +2 at 112 (mdm.attribute_version.synthetic_marker_id, iam.grantable_action_history.action_key), measured on 001..112 = 0/1400; B04-E1-JOURNAL (card #169): +3 at 113 (fin.journal.synthetic_marker_id, fin.journal_line business and site of business), measured on 001..113 = 0/1403; +0 at 114; +9 at 115 (K-133 mdm.business_item_profile: tenant, synthetic marker, business, item, stock / purchase / sales units, predecessor, command receipt), measured on 001..115 = 0/1412
+ 'fk_unvalidated_over_total': '0/1513',  # 388 through 047; +14 FKs at 048; +32 FKs at 049; +37 FKs at 050; +20 FKs at 051; +7 FKs at 052; +16 FKs at 053; +13 FKs at 054; +57 FKs at 055; B03 (provisional): +9 at 058, +12 at 059, +14 at 060, +2 at 061, +18 at 062, +15 at 063, +25 at 064; +5 at 065 (HW1); +0 at 066 (HW2); UI screens: +0 at 067..078; TR (Q04, lane numbers 067..071): +0 at 079 (HW3), +0 at 080 (HW4), +1 at 081 (HW5), +1 at 082 (HW6), +0 at 083 (TR-001); B04 (Q06, FIN lane numbers 067..069): +24 at 084 (B04-S1), +0 at 085 (LEAD-K3-UNION), +9 at 086 (B04-S2), +8 at 087 (B04-S3); Q07: +32 at 088 (B04-S4), +31 at 089, +148 at 090, +145 at 091, +15 at 092, +58 at 093, +26 at 094, +86 at 095, +112 at 096 (B04-S12), total measured on 001..099 = 0/1381, one more than the handoff patches sum (653), 097..100 add no REFERENCES clause; UI-07/UI-13 B04 reads (Q08): +0 at 101..102; G-FIN-02 (FIN lane 082): +15 at 103 (B04-S7-MD1), measured on 001..103 = 0/1396; B03-S4-R1: +0 at 104; RD-082 opening pair (Control CORE10_Q_BATON_CONTROL_3 C3-08): +1 at 105 (B03-RD082-R1, ops.artifact_typed_subject.opening_import_intent_id), measured on 001..105 = 0/1397; B04-H21-DEMO-MARKER (H-2.1, Owner H-13.5): +1 at 107 (foundation.demo_environment_binding.marker_id), measured on 001..107 = 0/1398; B03-C168 (K-130): +2 at 112 (mdm.attribute_version.synthetic_marker_id, iam.grantable_action_history.action_key), measured on 001..112 = 0/1400; B04-E1-JOURNAL (card #169): +3 at 113 (fin.journal.synthetic_marker_id, fin.journal_line business and site of business), measured on 001..113 = 0/1403; +0 at 114; +9 at 115 (K-133 mdm.business_item_profile: tenant, synthetic marker, business, item, stock / purchase / sales units, predecessor, command receipt), measured on 001..115 = 0/1412; +25 at 135 to 144 (W2, W3 and R3, measured by C10-SALES); +1 at 145 (B04-E5-STOCK-SHEET); +7 at 146 (B04-E5-ISSUE-WASTE); +1 at 147 (B04-E6-COUNT); +2 at 149 (B04-E7-LOTS); +13 at 150 (B04-W4-DRAWER); +2 at 151 (B04-W4-CASH-PAYMENT); +1 at 152 (B04-W4-COMMANDS); +9 at 154 (B05-SALES-SETTINGS); +19 at 155 (B05-5-PRICE-LIST); +21 at 156 (B05-3-COUNTER-SALE)
  'restricted_behaviour_after_restore': True,
  'projection_guard_after_restore': 'refused',
  'version_rewind_after_restore': 'refused',
@@ -4626,6 +4626,32 @@ def _b04_slices(entry, gate):
 
 
 SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
+
+
+# B05 cards (lane L2-sale, K-163): receipt key b05_slices_postgres of tests/postgres.py, fail-closed. Exact key set b05_<suite>_{postgres,cases};
+# every suite 'pass', the case map of each suite pinned exactly from the measured run, and no case may be NOT_RUN: a B05 card that is BUILT
+# (b05/design/contracts.json) proves every item of H-21.5 it owes. A suite is added in the change that adds its migration.
+B05_CASES = {"sales_settings": {"SS-01": "PASS", "SS-02": "PASS", "SS-03": "PASS", "SS-04": "PASS", "SS-05": "PASS", "SS-06": "PASS", "SS-07": "PASS", "SS-08": "PASS", "SS-09": "PASS", "SS-10": "PASS", "SS-11": "PASS", "SS-12": "PASS"},
+             "price_list": {"B5-5-INT-02": "PASS", "B5-5-INT-03": "PASS", "B5-5-INT-10": "PASS", "B5-5-INT-11": "PASS", "B5-5-INT-12": "PASS", "B5-5-INT-13": "PASS", "B5-5-INT-15": "PASS", "B5-5-INT-16": "PASS", "B5-5-INT-17": "PASS", "PL-01": "PASS", "PL-02": "PASS", "PL-03": "PASS", "PL-04": "PASS", "PL-05": "PASS", "PL-06": "PASS", "PL-07": "PASS", "PL-08": "PASS", "PL-09": "PASS", "PL-10": "PASS", "PL-11": "PASS", "PL-12": "PASS", "PL-13": "PASS", "PL-14": "PASS", "PL-15": "PASS"},
+             "counter_sale": {"B5-3-INT-01": "PASS", "B5-3-INT-02": "PASS", "B5-3-INT-03": "PASS", "B5-3-INT-04": "PASS", "B5-3-INT-05": "PASS", "B5-3-INT-06": "PASS", "B5-3-INT-07": "PASS", "B5-3-INT-08": "PASS", "B5-3-INT-09": "PASS", "B5-3-INT-10": "PASS", "B5-3-INT-11": "PASS", "B5-3-INT-12": "PASS", "B5-3-INT-13": "PASS", "B5-3-INT-14": "PASS", "B5-3-INT-15": "PASS", "B5-3-INT-16": "PASS", "B5-3-INT-17": "PASS", "B5-3-INT-18": "PASS", "CS-01": "PASS", "CS-02": "PASS", "CS-03": "PASS", "CS-04": "PASS", "CS-05": "PASS", "CS-06": "PASS", "CS-07": "PASS", "CS-08": "PASS", "CS-09": "PASS", "CS-10": "PASS", "CS-11": "PASS", "CS-12": "PASS", "CS-13": "PASS", "CS-14": "PASS", "CS-15": "PASS", "CS-16": "PASS", "CS-17": "PASS", "CS-18": "PASS", "CS-19": "PASS", "CS-20": "PASS"},
+             "cash_tender": {"CT-01": "PASS", "CT-02": "PASS", "CT-03": "PASS", "CT-04": "PASS", "CT-05": "PASS", "CT-06": "PASS", "CT-07": "PASS", "CT-08": "PASS", "CT-09": "PASS", "CT-10": "PASS", "CT-11": "PASS", "CT-12": "PASS", "CT-13": "PASS"},
+             "sales_reads": {"SR-01": "PASS", "SR-02": "PASS", "SR-03": "PASS", "SR-04": "PASS", "SR-05": "PASS", "SR-06": "PASS", "SR-07": "PASS", "SR-08": "PASS", "SR-09": "PASS", "SR-10": "PASS", "SR-11": "PASS", "SR-12": "PASS", "SR-13": "PASS"}}
+
+
+def _b05_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'b05_%s_%s' % (k, part) for k in B05_CASES for part in ('postgres', 'cases')}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k, pinned in B05_CASES.items():
+        if entry[f'b05_{k}_postgres'] != PASS:
+            raise ValueError(f'{gate}.b05_{k}_postgres is not pass: {entry[f"b05_{k}_postgres"]!r}')
+        if entry[f'b05_{k}_cases'] != pinned or set(pinned.values()) != {'PASS'}:
+            raise ValueError(f'{gate}.b05_{k}_cases differs from the pinned case map')
+
+
+SPEC['b05_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b05_slices}
 
 
 # H-2.1 hosted demo marker (migration 107; CORE10 control H-13.1..H-13.3 as cut by the Owner's H-13.5 (2026-12-18 19:22); design

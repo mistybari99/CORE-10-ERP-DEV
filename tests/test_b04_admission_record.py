@@ -713,3 +713,23 @@ class B04SlicesReceiptGate(unittest.TestCase):
     def test_b04_not_run_without_reentry(self): self.rejects(lambda r: self.s(r)['b04_s1_not_run'].__setitem__('F-09', []))
     def test_b04_not_run_keys_differ(self): self.rejects(lambda r: self.s(r)['b04_s2_not_run'].__setitem__('P-01', ['x']))
     def test_b04_section_not_object(self): self.rejects(lambda r: r.__setitem__('b04_slices_postgres', ['pass']))
+
+
+class B05SlicesReceiptGate(unittest.TestCase):
+    """L2-sale: strict gate of the receipt section b05_slices_postgres in tools/b02_gates.py (the B04SlicesReceiptGate pattern). Kept here because
+    this file is on the CI allow-list and run by CI."""
+    setUpClass, rejects = B04SlicesReceiptGate.__dict__['setUpClass'], B04SlicesReceiptGate.rejects
+
+    def s(self, r): return r['b05_slices_postgres']
+
+    def test_b05_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
+    def test_b05_suites(self): self.assertEqual(list(self.gates.B05_CASES), ['sales_settings', 'price_list', 'counter_sale', 'cash_tender', 'sales_reads'])
+    def test_b05_gate_absent(self): self.rejects(lambda r: r.pop('b05_slices_postgres'))
+    def test_b05_section_not_object(self): self.rejects(lambda r: r.__setitem__('b05_slices_postgres', ['pass']))
+    def test_b05_missing_suite(self): self.rejects(lambda r: self.s(r).pop('b05_counter_sale_postgres'))
+    def test_b05_extra_key(self): self.rejects(lambda r: self.s(r).__setitem__('b05_menu_postgres', 'pass'))
+    def test_b05_suite_not_pass(self): self.rejects(lambda r: self.s(r).__setitem__('b05_price_list_postgres', 'fail'))
+    def test_b05_failed_case(self): self.rejects(lambda r: self.s(r)['b05_counter_sale_cases'].__setitem__('CS-02', 'FAIL'))
+    def test_b05_dropped_case(self): self.rejects(lambda r: self.s(r)['b05_cash_tender_cases'].pop('CT-09'))
+    def test_b05_unlisted_case(self): self.rejects(lambda r: self.s(r)['b05_sales_reads_cases'].__setitem__('SR-99', 'PASS'))
+    def test_b05_integrity_item_not_run(self): self.rejects(lambda r: self.s(r)['b05_counter_sale_cases'].__setitem__('B5-3-INT-02', 'NOT_RUN'))

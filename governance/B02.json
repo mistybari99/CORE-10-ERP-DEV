@@ -3982,7 +3982,21 @@
         "141": "B04-W3-BANK-TENDER",
         "142": "B04-W3-ALLOCATE",
         "143": "UI-R3-SUPPLIERS",
-        "144": "UI-W2-W3-COMMANDS"
+        "144": "UI-W2-W3-COMMANDS",
+        "145": "B04-E5-STOCK-SHEET",
+        "146": "B04-E5-ISSUE-WASTE",
+        "147": "B04-E6-COUNT",
+        "148": "UI-E5-E6",
+        "149": "B04-E7-LOTS",
+        "150": "B04-W4-DRAWER",
+        "151": "B04-W4-CASH-PAYMENT",
+        "152": "B04-W4-COMMANDS",
+        "153": "B05-SALE-ROLES",
+        "154": "B05-SALES-SETTINGS",
+        "155": "B05-5-PRICE-LIST",
+        "156": "B05-3-COUNTER-SALE",
+        "157": "B05-CASH-TENDER",
+        "158": "UI-R4-SALES"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4108,16 +4122,30 @@
           "to": "TR-001",
           "reason": "G-TR-01, MC04 TR-AUTH-SCOPE-r1. C/300 pins the current chain in the existing server evidence bytes."
         },
-        "ops.bind_evidence_source": {
-          "from": "HW5",
-          "to": "HW6",
-          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the IMPACT_PREVIEW_EVIDENCE / SERVER_DERIVED branch (the C/300 receipt wire); the other branches unchanged"
-        },
-        "ops.evidence_result_hash": {
-          "from": "HW5",
-          "to": "HW6",
-          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
-        },
+        "ops.bind_evidence_source": [
+          {
+            "from": "HW5",
+            "to": "HW6",
+            "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the IMPACT_PREVIEW_EVIDENCE / SERVER_DERIVED branch (the C/300 receipt wire); the other branches unchanged"
+          },
+          {
+            "from": "HW6",
+            "to": "B05-5-PRICE-LIST",
+            "reason": "B5-5 (C-041, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the server-derived price list of PreparePriceList is one more wire; the other branches are unchanged"
+          }
+        ],
+        "ops.evidence_result_hash": [
+          {
+            "from": "HW5",
+            "to": "HW6",
+            "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
+          },
+          {
+            "from": "HW6",
+            "to": "B05-5-PRICE-LIST",
+            "reason": "B5-5 (C-041, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the server-derived price list of PreparePriceList is one more wire; the other branches are unchanged"
+          }
+        ],
         "api.open_evidence_intent": [
           {
             "from": "HW1",
@@ -4138,6 +4166,16 @@
             "from": "B04-E4-RECEIPT-NOTE",
             "to": "B04-W3-BANK-ACCOUNT",
             "reason": "W3 (H-21.33 (4), K-161): the goods receipt note merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W3-BANK-ACCOUNT",
+            "to": "B04-E5-STOCK-SHEET",
+            "reason": "E5 (H-21.4, K-152 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, STOCK_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-E5-STOCK-SHEET",
+            "to": "B04-W4-COMMANDS",
+            "reason": "W4 (K-146 (2)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
           }
         ],
         "api.request_method_definition": {
@@ -4175,6 +4213,16 @@
             "from": "B04-E4-RECEIPT-NOTE",
             "to": "B04-W3-BANK-ACCOUNT",
             "reason": "W3 (H-21.33 (4), K-161): the goods receipt note merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W3-BANK-ACCOUNT",
+            "to": "B04-E5-STOCK-SHEET",
+            "reason": "E5 (H-21.4, K-152 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, STOCK_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-E5-STOCK-SHEET",
+            "to": "B04-W4-COMMANDS",
+            "reason": "W4 (K-146 (2)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
           }
         ],
         "api.capture_occurrence": {
@@ -4192,8 +4240,63 @@
             "from": "UI-E4-RECEIPT",
             "to": "UI-W2-W3-COMMANDS",
             "reason": "W2/W3 console wiring (H-21.33 (4)): the receipt reads merged first; this migration continues the same read in number order and adds the approval basis of the bank payment and of the use of an advance; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W2-W3-COMMANDS",
+            "to": "UI-E5-E6",
+            "reason": "E5/E6 console wiring: the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of waste and of a count difference is added; the basis of every earlier action is unchanged"
           }
-        ]
+        ],
+        "api._reversible_stock_sources": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-E5-ISSUE-WASTE",
+          "reason": "E5 (H-21.4, K-152): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; an issue and a waste may go back by ReverseMovement as well; every earlier source is unchanged"
+        },
+        "api._post_native_journal": {
+          "from": "B04-E2-R2",
+          "to": "B04-E7-LOTS",
+          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        },
+        "api._post_stock_movement": {
+          "from": "B04-E2-R2",
+          "to": "B04-E7-LOTS",
+          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        },
+        "api.approve_count_adjustment": {
+          "from": "B04-E6-COUNT",
+          "to": "B04-E7-LOTS",
+          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        },
+        "api.issue_stock": {
+          "from": "B04-E5-ISSUE-WASTE",
+          "to": "B04-E7-LOTS",
+          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        },
+        "api.record_disposition": {
+          "from": "B04-E5-ISSUE-WASTE",
+          "to": "B04-E7-LOTS",
+          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        },
+        "api.record_receipt_evidence": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-E7-LOTS",
+          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        },
+        "api.set_business_item_profile": {
+          "from": "B04-E2-R2",
+          "to": "B04-E7-LOTS",
+          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        },
+        "api.set_account_role": {
+          "from": "B04-W4-COMMANDS",
+          "to": "B05-SALE-ROLES",
+          "reason": "L2-sale (K-149, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the three roles of a sale are added, SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE; every other role is unchanged"
+        },
+        "pay.check_w3_allocation_tender": {
+          "from": "B04-W3-ALLOCATE",
+          "to": "B05-CASH-TENDER",
+          "reason": "L2-sale (C-260, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; money that comes in may pay a customer's bill; the rule of money that goes out is unchanged"
+        }
       },
       "may_replace": {
         "D": [
@@ -4446,6 +4549,56 @@
         ],
         "UI-W2-W3-COMMANDS": [
           "api.ui_b04_effect_basis"
+        ],
+        "B04-E5-STOCK-SHEET": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "B04-E5-ISSUE-WASTE": [
+          "api._reversible_stock_sources",
+          "api.issue_stock",
+          "api.record_disposition"
+        ],
+        "B04-E6-COUNT": [
+          "api.approve_count_adjustment",
+          "api.record_count"
+        ],
+        "UI-E5-E6": [
+          "api.ui_b04_effect_basis",
+          "api.ui_stock_documents"
+        ],
+        "B04-E7-LOTS": [
+          "api._count_adjustment_plan",
+          "api._disposition_plan",
+          "api._disposition_request",
+          "api._goods_receipt_plan",
+          "api._goods_receipt_request",
+          "api._issue_stock_request",
+          "api._post_native_journal",
+          "api._post_stock_movement",
+          "api.approve_count_adjustment",
+          "api.issue_stock",
+          "api.record_disposition",
+          "api.record_receipt_evidence",
+          "api.set_business_item_profile"
+        ],
+        "B04-W4-COMMANDS": [
+          "api.manage_cash_shift",
+          "api.open_evidence_intent",
+          "api.record_cash_handover",
+          "api.register_evidence_artifact",
+          "api.set_account_role"
+        ],
+        "B05-SALE-ROLES": [
+          "api.set_account_role"
+        ],
+        "B05-5-PRICE-LIST": [
+          "ops.bind_evidence_source",
+          "ops.evidence_result_hash"
+        ],
+        "B05-CASH-TENDER": [
+          "api.record_cash_tender",
+          "pay.check_w3_allocation_tender"
         ]
       },
       "lane_number_map": {
