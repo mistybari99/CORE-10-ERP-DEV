@@ -128,6 +128,16 @@ async function exercise(socketDir,database) {
     // ======================================================================== the slip
     const empty=await page('shop',one.scope);
     assert.deepEqual([empty.slips,empty.requests,empty.places.map(p=>[p.location_id,p.site_id])],[[],[],[[one.place,one.id]]]);
+    // the shop can fill in the slip from this one answer; the root names no supplier, because a slip is written at a site
+    const mine=async scope=>(await page('shop',scope)).suppliers.map(x=>[x.supplier_id,x.supplier_label]);
+    assert.deepEqual([await mine(one.scope),(await page()).suppliers],[[[mill,'Synthetic mill'],[trader,'Synthetic trader']],[]]);
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE mdm.party_role SET scope_id=${leaf} WHERE party_id=${mill}`;});
+    assert.equal((await mine(one.scope)).length,2,'a supplier of this company only');
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE mdm.party_role SET scope_id=${businessScope} WHERE party_id=${mill}`;});
+    assert.deepEqual(await mine(one.scope),[[trader,'Synthetic trader']],'a role the order does not accept is not offered');
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE mdm.party_role SET scope_id=${A.R},valid_to=now() WHERE party_id=${mill}`;});
+    assert.deepEqual(await mine(one.scope),[[trader,'Synthetic trader']],'an ended role');
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE mdm.party_role SET valid_to=NULL WHERE party_id=${mill}`;});
     const facts={supplier_id:trader,slip_no:'M-17',total:'1025.5'},ik=key('slip');
     const opened=await done('market','open_purchase_slip',{...facts,expires_at:until()},one.scope,ik);
     const document={intent_id:opened.intent_id,...facts,captured_at:now(-200)},dk=key('doc');
@@ -146,7 +156,7 @@ async function exercise(socketDir,database) {
     assert.deepEqual(await shown('maker',businessScope),[{...row,total:'1025.5',currency:'XTS'}],'the Owner, one business');
     assert.deepEqual(await shown('shop',one.scope),[row],'a site is not told what was paid');
     assert.deepEqual([await shown('shop2',two.scope),await shown('maker',two.scope)],[[],[]],'only the slips of the own site');
-    assert.deepEqual((await page()).places.map(p=>p.location_code),['STORE-ONE','STORE-TWO']);
+    assert.deepEqual((await page()).places.map(p=>[p.location_code,p.can_receive]),[['STORE-ONE',true],['STORE-TWO',false]],'where he may receive goods is said before others are asked');
 
     // ======================================================================== the approval
     const line={line_key:'a',item_id:flour,uom_id:kg,qty:'20',unit_price:'50',location_id:one.place};
