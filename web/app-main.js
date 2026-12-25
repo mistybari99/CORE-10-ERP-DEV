@@ -291,7 +291,8 @@ const PACK_ACTIONS = {
   PC1: 'RegisterProject RecordProjectDocument CloseProject',
   PC2: 'PublishBOQ ApproveVariation',
   PC3: 'CertifyProgress RecordMilestoneEvidence ReleaseRetention',
-  PC4: 'IssueStock ReturnProjectMaterial',
+  // Material for a project is its own task. The plain issue of stock (B24) carries no project, so it does not open this page.
+  PC4: 'ReturnProjectMaterial',
   PE1: 'PublishChannelPage RollbackChannelPage',
   PE2: 'CommitOrder ReserveStock RecordDelivery MatchSettlement',
   PS1: 'RegisterServiceJob PublishQuote ScheduleService RecordWorkTime AcceptService',
@@ -1619,7 +1620,7 @@ export function mountApp(root, options = {}) {
               const qty=codeText(row.quantity);
               list.append(el('li',{className:'ap-report-row'},
                 el('div',{},el('strong',{text:name}),el('small',{className:'ap-card-note',text:details})),
-                plain && op!=='receipts' ? documentFigures(op,row,r) : money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
+                plain ? documentFigures(op,row,r) : money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
                   el('span',{},t('ap.report.'+side)+' ',el('strong',{text:amount(row[side])}))))
                   : value ? el('div',{className:'ap-balances'},el('strong',{className:'ap-stock-value',text:amount(row.value)}),
                       el('span',{text:qty+' '+unitName(row.unit)}))
@@ -1681,13 +1682,21 @@ export function mountApp(root, options = {}) {
       supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
       row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : '',
       op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
-      row.condition && row.condition!=='ACCEPTED' ? t('ap.desk.condition.'+row.condition) : '',
-      op==='receipts' ? dayOf(row.received_at) || formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
+      op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
       row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
-      row.reversed_at ? t('ap.desk.undone') : ''].filter(Boolean).join(' · ');
+      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : ''].filter(Boolean).join(' · ');
+  }
+  // Only goods that were accepted and not taken back are in stock. Any other line says so beside its quantity, which is struck out.
+  function receiptFigure(row) {
+    const words=[row.condition==='ACCEPTED' ? '' : t(['DAMAGED','REJECTED','HOLD'].includes(row.condition) ? 'ap.desk.condition.'+row.condition : 'ap.desk.conditionUnknown'),
+      row.reversed_at ? t('ap.desk.undone') : ''].filter(Boolean), quantity=codeText(row.quantity)+' '+unitName(row.unit);
+    if (!words.length) return el('strong',{className:'ap-stock-balance',text:quantity});
+    return el('div',{className:'ap-balances ap-not-in-stock'},el('span',{className:'ap-chip',text:words.join(' · ')}),
+      el('s',{className:'ap-stock-balance',text:quantity}),el('small',{className:'ap-card-note',text:t('ap.desk.notInStock')}));
   }
   function documentFigures(op,row,r) {
+    if (op==='receipts') return receiptFigure(row);
     const amount=n=>amountText(n,row.currency,profile==='BN');
     if (op==='stock_movements') return el('div',{className:'ap-balances'},
       el('strong',{className:'ap-stock-balance',text:(row.direction==='IN'?'+':'−')+codeText(row.quantity)+' '+unitName(row.unit)}),
@@ -2508,9 +2517,9 @@ export function mountApp(root, options = {}) {
             demand===requestOp ? el('span',{text:t('ap.work.open')}) : chip('BUILT_HELD'))));
         const steps=[['B11','b04_approve_supplier_qualification'],['B16','b04_publish_rfq'],
           ['B16','b04_record_supplier_quote'],['B17','b04_authorize_purchase'],['B19','b04_match_supplier_invoice']];
-        const links=steps.filter(([,op])=>opState(catalog,op)==='BUILT').map(([screen,op])=>
+        const links=steps.filter(([,op])=>opState(catalog,op)==='BUILT' || deskOps[op] && deskReady(catalog,op)).map(([screen,op])=>
           link({...r,hub:screen==='B11'?'PARTIES':'BUYING',screen,op},'ap-row ap-supplier-step',
-            el('span',{className:'ap-row-name',text:opLabel(op)}),chip('BUILT')));
+            el('span',{className:'ap-row-name',text:opLabel(op)}),opState(catalog,op)==='BUILT' ? chip('BUILT') : el('span',{text:t('ap.work.open')})));
         if (links.length) page.push(el('div',{className:'ap-cards'},links));
       }
       if (r.op === 'units' && row.kind === 'UNIT') {

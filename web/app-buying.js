@@ -670,6 +670,8 @@ export function deskPage(ctx) {
       else {
         const [parties,items]=[await ask('parties'),await ask('items')];
         state.suppliers=ctx.activeSuppliers(parties.rows);
+        // Opened from a supplier's own page: that supplier is chosen already, and can be changed.
+        if (state.suppliers.some(x=>x.id===r.record)) draft.supplier ??= r.record;
         state.goods=ctx.requestGoods(items.rows).filter(x=>uuid.test(x.id) && uuid.test(x.base_uom_id));
         state.itemRows=items.rows;
       }
