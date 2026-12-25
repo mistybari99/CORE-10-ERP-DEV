@@ -216,7 +216,7 @@ export const APP_SCREENS = Object.freeze({
   b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements']}),
   sales_setup: group('B04', 'sales_setup', 'SetSalesSettings PreparePriceList ApprovePrice', {set_sales_settings: ['sales_setup'], prepare_price_list: ['sales_setup'], approve_price: ['sales_setup']}),
   sales_counter: group('B04', 'sales_counter', 'CommitOrder', {commit_order: ['sales_counter']}),
-  sale_return: group('B04', 'sale', 'CancelOrder', {request_sale_return_approval: ['sale'], cancel_order: ['sale']}),
+  sale_return: group('B04', 'sale', 'CancelOrder AcceptReturn', {request_sale_return_approval: ['sale'], cancel_order: ['sale'], request_part_return_approval: ['sale'], accept_return: ['sale']}),
   cash_drawers: group('B04', 'cash_drawers', 'ManageCashShift RegisterCashCountEvidence', {open_cash_sheet: ['cash_drawers'], register_cash_sheet: ['cash_drawers'], b04_manage_cash_shift: ['cash_drawers']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
   pack_retirement: group('B02', 'pack_assignments', 'RetirePack', {retire_pack: ['pack_assignments'], transition_capability_assignment: []}),
