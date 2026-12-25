@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "08b66da4c730050565cf36ec7c7b30e939914b632fed3170147abae77c480247",
- "inputs": 224,
- "app_places_sha256": "6cb21fc34ca8bafdc804c7427db4fd9458563216da0dbc106b525f59c0eaf178",
+ "source_sha256": "e3275a9785bd2fcf570ff5a92dc7c4bd265c6c9caaf8b4a93cc68e4125020d6f",
+ "inputs": 225,
+ "app_places_sha256": "540060e6dc0c82e98d179f099f8fd9c207f3356bb47205ea2b2f816e34068a33",
  "viewports": [
   320,
   360,
@@ -21,10 +21,10 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 227,
-  "covered": 227,
+  "ops": 233,
+  "covered": 233,
   "held": 89,
-  "gap_functions": 121
+  "gap_functions": 116
  },
  "ops": [
   {
@@ -2921,6 +2921,318 @@
     "{lang}-18-barcodes",
     "EN-19-barcode-refused"
    ],
+   "covered": true
+  },
+  {
+   "op": "method_definitions",
+   "route": "POST /api/v1/workspace/method_definitions",
+   "kind": "read",
+   "outcome": "SUPPORTED",
+   "action": null,
+   "held_reason": null,
+   "authority": "the UI-xx reader re-proves the caller's grant",
+   "screens": [
+    {
+     "screen": "app:B12",
+     "as": "task"
+    },
+    {
+     "screen": "app:O23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.ui_method_definitions",
+   "demo_gate": null,
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.method_definitions",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.rule",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.average",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-stock-rule.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "record_release_evidence",
+   "route": "POST /api/v1/workspace/record_release_evidence",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RecordEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B12",
+     "as": "task"
+    },
+    {
+     "screen": "app:O23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.record_evidence",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.design.RecordEvidence",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.proof",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.release",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.seen",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.proofNow",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-stock-rule.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "review_capability_registration",
+   "route": "POST /api/v1/workspace/review_capability_registration",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "ReviewCapabilityRegistration",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B12",
+     "as": "task"
+    },
+    {
+     "screen": "app:O23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.review_capability_registration",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.review_capability_registration",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.check",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.proof",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.yes",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.no",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-stock-rule.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_capability",
+   "route": "POST /api/v1/workspace/register_capability",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterCapability",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B12",
+     "as": "task"
+    },
+    {
+     "screen": "app:O23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_capability",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.design.RegisterCapability",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.list",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.rule",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.proof",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.check",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.listNow",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-stock-rule.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "request_method_definition",
+   "route": "POST /api/v1/workspace/request_method_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B12",
+     "as": "task"
+    },
+    {
+     "screen": "app:O23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.request_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.design.RegisterRuleDefinition",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.rule",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.paper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-stock-rule.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": true
+  },
+  {
+   "op": "register_method_definition",
+   "route": "POST /api/v1/workspace/register_method_definition",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterRuleDefinition",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B12",
+     "as": "task"
+    },
+    {
+     "screen": "app:O23",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_method_definition",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.design.RegisterRuleDefinition",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.answer",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.start",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.startNow",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.method.openingAfter",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-stock-rule.test.mjs"
+   ],
+   "screenshots": [],
    "covered": true
   },
   {
@@ -10965,10 +11277,6 @@
    "migration": "048_staff_authority.sql"
   },
   {
-   "function": "api.record_evidence",
-   "migration": "049_evidence_verification_audit.sql"
-  },
-  {
    "function": "api.set_verification_independence",
    "migration": "049_evidence_verification_audit.sql"
   },
@@ -10995,22 +11303,6 @@
   {
    "function": "api.adopt_request",
    "migration": "052_request_lifecycle.sql"
-  },
-  {
-   "function": "api.review_capability_registration",
-   "migration": "053_capability_and_method_definitions.sql"
-  },
-  {
-   "function": "api.register_capability",
-   "migration": "053_capability_and_method_definitions.sql"
-  },
-  {
-   "function": "api.request_method_definition",
-   "migration": "053_capability_and_method_definitions.sql"
-  },
-  {
-   "function": "api.register_method_definition",
-   "migration": "053_capability_and_method_definitions.sql"
   },
   {
    "function": "api.revalidate_device",
