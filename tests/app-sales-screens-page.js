@@ -25,7 +25,7 @@ export async function start(words) {
   const list=(input,rows)=>({as_of:at,snapshot:'f'.repeat(64),page:0,next_page:null,complete:true,business_id:input.business_id,site_id:input.site_id??null,rows});
   const commands={set_sales_settings:'SetSalesSettings',prepare_price_list:'PreparePriceList',approve_price:'ApprovePrice',commit_order:'CommitOrder',b04_record_cash_tender:'RecordCashTender',
     open_cash_sheet:'OpenEvidenceIntent',register_cash_sheet:'RegisterCashCountEvidence',b04_manage_cash_shift:'ManageCashShift',
-    request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',request_part_return_approval:'AcceptReturn',accept_return:'AcceptReturn',b04_record_verified_refund:'RecordVerifiedRefund'};
+    open_return_slip:'OpenEvidenceIntent',register_return_slip:'RegisterSaleReturnEvidence',request_sale_return_approval:'CancelOrder',cancel_order:'CancelOrder',request_part_return_approval:'AcceptReturn',accept_return:'AcceptReturn',b04_record_verified_refund:'RecordVerifiedRefund'};
   const shift={}, owedBack=()=>world.sales.filter(x=>x.back?.left);
   const answers={
     hierarchy:()=>({rows:[{kind:'ENTITY',id:E,label:'Synthetic company',currency:'BDT',state:'ACTIVE'},{kind:'BUSINESS',id:B,parent_id:E,label:'Bakery',state:'ACTIVE',subkind:'T01'},
@@ -38,7 +38,7 @@ export async function start(words) {
         lists:world.lists.map(({lines,...x})=>({...x,line_count:lines.length,prepared_by_me:x.by===world.me})),
         lines:(shown?.lines ?? []).map(x=>({...x,item_label:label[x.item_id],unit:'pcs',...(world.noCost?{}:{cost:x.item_id===CAKE?'10.76923077':'2.5',below_cost:x.item_id===CAKE})})),
         items:[CAKE,BUN].map(item_id=>({item_id,item_label:label[item_id],units:[{uom_id:PCS,unit:'pcs',usual:true}]})),items_more:world.items_more ?? 0,
-        settings:{revision:world.settings?1:0,walk_in_customer_id:null,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true,cash_only_into_own_drawer:true,price_needs_second_person:false,sale_below_cost_stops:false,
+        settings:{revision:world.settings?1:0,walk_in_customer_id:null,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true,cash_only_into_own_drawer:true,price_needs_second_person:false,sale_below_cost_stops:false,return_paper_required:false,return_days_limit:null,
           ...world.settings,walk_in_customer_label:people[world.settings?.walk_in_customer_id] ?? null,sites:[{site_id:S,site_label:'North WH-1',location_id:world.from ?? SHELF,chosen:!!world.from,locations:[{location_id:SHELF,location_code:'SHELF-1'},{location_id:BACK,location_code:'BACK-2'}]}],
           ...crowd(input.find,[{id:WALK,label:people[WALK]},{id:RAHIM,label:people[RAHIM]}])}}; },
     sales_counter:input=>({as_of:at,complete:true,business_id:B,site_id:S,site_label:'North WH-1',missing:missing(),settings:world.settings,walk_in:world.settings?{id:WALK,label:people[WALK]}:null,sells_from:SHELF,
@@ -53,7 +53,7 @@ export async function start(words) {
       currency:'BDT',amount:x.paid,paid_at:at}))),
     daily_sales:input=>list(input,[{day:'2026-12-24',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'14',back_orders:1,back_net:'24',given_back:'9',to_give_back:'15',back_cost:'4',back_parts:1,back_waste:'1.25'}]),
     below_cost:input=>list(input,[{id:RECEIPT,order_id:SALE(1),order_code:'BK-1',sold_at:at,day:'2026-12-24',item_id:CAKE,item_label:label[CAKE],qty:'1',unit:'pcs',net:'8',cost:'10.5',loss:'2.5',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT'}]),
-    sale:input=>{ const x=world.sales.find(y=>y.id===input.order_id); return {as_of:at,complete:true,...row(x),business_label:'Bakery',returned:x.returned ?? '0',
+    sale:input=>{ const x=world.sales.find(y=>y.id===input.order_id); return {as_of:at,complete:true,...row(x),business_label:'Bakery',returned:x.returned ?? '0',return_rules:world.rules ?? {paper_required:false,days_limit:null,last_day:null,too_late:false},
       returns:x.parts ?? [],refund:x.refund ? {return_id:SHELF,tender_id:RECEIPT,paid_at:at,currency:'BDT',cash_only_from_own_drawer:true,drawers:drawers(),...x.refund} : null,
       return_requests:world.partAsked?.order_id===x.id ? [{request_id:PROOF,state:world.partState ?? 'SUBMITTED',mine:true,asked_at:at,valid_until:'2099-01-01T00:00:00Z',can_finish:world.partState==='APPROVED' && !world.partOld,approver_involved:false,outdated:!!world.partOld,return:world.partAsked}] : [],
       lines:x.lines.map((l,i)=>({id:LINE(i+1),line_no:i+1,precision:0,left:String(l.qty-(l.back ?? 0)),returned:String(l.back ?? 0),item_id:l.item_id,item_label:label[l.item_id],
@@ -61,7 +61,8 @@ export async function start(words) {
       cancellation:x.back?{id:BACK,cancelled_at:at,reason:x.back.reason,paid:x.paid,cash_only_from_own_drawer:true,drawers:drawers(),give_back:x.back.left?[{tender_id:RECEIPT,paid_at:at,amount:x.back.left,currency:'BDT'}]:[]}:null,
       requests:x.back || !world.returnAsked ? [] : [{request_id:PROOF,state:world.approved?'APPROVED':'SUBMITTED',mine:world.mineAsked!==false,asked_at:at,valid_until:'2099-01-01T00:00:00Z',can_finish:!!world.approved && !world.involved,
         approver_involved:!!world.involved,return:world.returnAsked}]}; },
-    request_sale_return_approval:({order_id,reason})=>{ world.returnAsked={order_id,reason}; return ok({approval_request_id:PROOF}); },
+    open_return_slip:()=>ok({intent_id:RECEIPT}),register_return_slip:()=>ok({artifact_id:PROOF}),
+    request_sale_return_approval:({valid_until,...input})=>{ world.returnAsked=input; return ok({approval_request_id:PROOF}); },
     cancel_order:input=>{ if (!world.approved) return no(409,'not_approved','APPROVAL_INVALID'); const x=world.sales.find(y=>y.id===input.order_id); Object.assign(x,{back:{reason:input.reason,left:x.paid==='0'?null:x.paid},owed:'0'}); return ok({cancellation_id:BACK}); },
     request_part_return_approval:({valid_until,...input})=>{ world.partAsked=input; world.partOld=false; world.partState='SUBMITTED'; return ok({approval_request_id:PROOF}); },
     accept_return:input=>{ const x=world.sales.find(y=>y.id===input.order_id); for (const l of input.return_lines) { const y=x.lines[Number(l.original_line_id.at(-1))-1]; y.back=(y.back ?? 0)+Number(l.qty); }
@@ -69,7 +70,7 @@ export async function start(words) {
       delete world.partAsked; return ok({return_id:SHELF,amount:'24'}); },
     b04_record_verified_refund:input=>{ const part=world.sales.find(x=>x.refund); if (input.refund_id===SHELF) { part.refund=input.amount==='20' ? {all:'4',amount:'4'} : null; return ok({}); } delete world.sales.find(x=>x.back?.left===input.amount).back.left; return ok({}); },
     set_sales_settings:input=>{ const {business_id,expected_revision,sell_from,...rest}=input; world.settings={walk_in_customer_id:null,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true,
-      cash_only_into_own_drawer:true,price_needs_second_person:false,sale_below_cost_stops:false,...world.settings,...rest}; if (sell_from) world.from=sell_from[0].location_id; return ok({revision:1}); },
+      cash_only_into_own_drawer:true,price_needs_second_person:false,sale_below_cost_stops:false,return_paper_required:false,return_days_limit:null,...world.settings,...rest}; if (sell_from) world.from=sell_from[0].location_id; return ok({revision:1}); },
     prepare_price_list:input=>{ world.lists.unshift({price_rule_id:LIST,state:'DRAFT',revision:null,effective_from:null,effective_to:null,currency:'BDT',note:input.note ?? null,replaces_waiting:input.replaces_waiting===true,proof_id:PROOF,prepared_at:at,by:world.me,lines:input.lines});
       return ok({price_rule_id:LIST,proof_id:PROOF}); },
     approve_price:input=>{ Object.assign(world.lists[0],{state:'IN_FORCE',revision:1,effective_from:input.effective_from}); return ok({}); },
@@ -139,14 +140,16 @@ export async function start(words) {
     // B32, choices: only what was changed is sent, at the business's own place.
     async()=>{ await go(b+'/sales/B32/f/set_sales_settings'); await tap('ap.desk.save'); await sees('ap.sale.walkInRule'); same(count('set_sales_settings'),0);
       await fill('walkIn',WALK); await fill('discount','১০০.৫'); await tap('ap.desk.save'); await sees('ap.sale.percentRule'); await fill('discount','১০'); await fill('customer_credit_allowed','true');
-      await fill('price_needs_second_person','true'); await fill('sale_below_cost_stops','true'); await fill('from-'+S,BACK); return 'choices'; },
+      await fill('price_needs_second_person','true'); await fill('sale_below_cost_stops','true'); await fill('return_paper_required','true'); for (const x of ['৪০০০','1.5']) { await fill('returnDays',x); await tap('ap.desk.save'); await sees('ap.sale.daysRule'); } await fill('returnDays','৭'); await fill('from-'+S,BACK); return 'choices'; },
     async()=>{ await tap('ap.desk.save'); await sees('ap.desk.saved'); const x=last('set_sales_settings'); same(x.scope_id,BS);
-      same(x.input,{business_id:B,expected_revision:0,walk_in_customer_id:WALK,max_discount_percent:'10',customer_credit_allowed:true,price_needs_second_person:true,sale_below_cost_stops:true,sell_from:[{site_id:S,location_id:BACK}]});
+      same(x.input,{business_id:B,expected_revision:0,walk_in_customer_id:WALK,max_discount_percent:'10',customer_credit_allowed:true,price_needs_second_person:true,sale_below_cost_stops:true,return_paper_required:true,return_days_limit:7,sell_from:[{site_id:S,location_id:BACK}]});
       await tap('ap.desk.save'); await sees('ap.sale.no.unchanged'); same(count('set_sales_settings'),1); },
     // A server that does not know a choice yet: the page does not ask about it, and does not send it.
-    async()=>{ const now=answers.sales_setup; answers.sales_setup=input=>{ const x=now(input); delete x.settings.sale_below_cost_stops; return x; };
-      await go(b+'/sales/B32'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.opt.price_needs_second_person'); hides('ap.sale.opt.sale_below_cost_stops');
-      answers.sales_setup=now; await go(b+'/sales/B32'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.opt.sale_below_cost_stops'); },
+    async()=>{ const now=answers.sales_setup; answers.sales_setup=input=>{ const x=now(input); for (const k of ['sale_below_cost_stops','return_paper_required','return_days_limit']) delete x.settings[k]; return x; };
+      await go(b+'/sales/B32'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.opt.price_needs_second_person'); for (const k of ['opt.sale_below_cost_stops','opt.return_paper_required','returnDays']) hides('ap.sale.'+k);
+      answers.sales_setup=now; await go(b+'/sales/B32'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.opt.sale_below_cost_stops');
+      // An empty limit is no limit, and it is sent as that.
+      same(document.getElementById('returnDays').value,'৭'); await fill('returnDays',''); await tap('ap.desk.save'); await sees('ap.desk.saved'); same(last('set_sales_settings').input,{business_id:B,expected_revision:1,return_days_limit:null}); },
     // B32, prices: a product without a price stays off the list; the person who prepared it does not start it where the business asks for two.
     async()=>{ await go(b+'/sales/B32/f/prepare_price_list'); await sees('ap.sale.noList'); await tap('ap.sale.firstList'); await tap('ap.sale.saveList'); await sees('ap.sale.oneprice');
       await fill(`price-${CAKE}-${PCS}`,'০'); await tap('ap.sale.saveList'); await sees('ap.sale.badPrice',{name:'Synthetic cake'}); await fill(`price-${CAKE}-${PCS}`,'১০.৫০'); await fill(`price-${BUN}-${PCS}`,'3'); await fill('note','Synthetic list'); return 'prices-form'; },
@@ -227,6 +230,19 @@ export async function start(words) {
       if (named('ap.sale.takeBack')) throw Error('the whole cannot come back any more'); await until(()=>named('ap.sale.partBack'),'the rest may come back'); return 'part-back'; },
     async()=>{ await tap2('ap.sale.giveNow',{n:'৳২০'}); await tap2('ap.sale.giveNow',{n:'৳৪'}); await until(()=>!text().includes(w('ap.sale.giveBack')),'all is given back'); same(last('b04_record_verified_refund').input,{refund_id:SHELF,original_tender_id:RECEIPT,cash_shift_id:TILL,amount:'4',currency:'BDT'});
       await go(b+'/sales/B31'); await tap('ap.sale.byBill'); await says(w('ap.sale.takenBack')+' ৳২৪'); return 'sales-part'; },
+    // The business asks for the customer's slip and sets a last day. The slip is written first, in the words of the request, at the shop; a lost answer sends the same step again.
+    async()=>{ world.returnAsked=null; world.approved=false; world.rules={paper_required:true,days_limit:7,last_day:'2099-01-05',too_late:false}; world.sales.push({id:SALE(4),order_code:'BK-4',customer_id:RAHIM,on_credit:true,gross:'31.5',net:'31.5',paid:'0',owed:'31.5',lines:[{item_id:CAKE,qty:'3'}]});
+      await go(b+'/sales/B31'); await go(b+'/sales/B31/f/sale/'+SALE(4)); await sees('ap.sale.returnUntil',{date:'৫ জানুয়ারি, ২০৯৯'}); await tap('ap.sale.takeBack'); await fill('reason','Synthetic slip'); await tap('ap.desk.ask'); await sees('ap.sale.paperRule');
+      same([count('open_return_slip'),count('request_sale_return_approval')],[0,1]); await fill('paper',' R-17 '); return 'slip-form'; },
+    async()=>{ world.drop='register_return_slip'; await tap('ap.desk.ask'); await sees('ap.desk.unknown'); same(count('request_sale_return_approval'),1); await tap('ap.sale.sendAgain'); await sees('ap.desk.asked.SUBMITTED');
+      const [x,y]=sent.filter(z=>z.op==='register_return_slip'),{expires_at,...open}=last('open_return_slip').input,{captured_at,...filed}=y.input,{valid_until,...asks}=last('request_sale_return_approval').input; same([y.key,y.input],[x.key,x.input],'the same step again'); same(count('open_return_slip'),1);
+      same([open,filed,asks],[{order_id:SALE(4),reason:'Synthetic slip',paper_no:'R-17'},{order_id:SALE(4),reason:'Synthetic slip',paper_no:'R-17',intent_id:RECEIPT},{order_id:SALE(4),reason:'Synthetic slip',evidence_id:PROOF}]);
+      same([last('open_return_slip').scope_id,y.scope_id,last('request_sale_return_approval').scope_id],[SS,SS,T]); return 'slip-asked'; },
+    async()=>{ await tap('ap.sale.partBack'); await fill('back-1','1'); await fill('reason','Synthetic one'); await tap('ap.desk.ask'); await sees('ap.sale.paperRule'); await fill('paper','R-18'); await tap('ap.desk.ask'); await sees('ap.sale.goes.RESTOCK');
+      const {valid_until,...asks}=last('request_part_return_approval').input,return_lines=[{original_line_id:LINE(1),qty:'1',uom_id:PCS,condition:'GOOD',disposition:'RESTOCK'}]; same(asks,{order_id:SALE(4),reason:'Synthetic one',return_lines,evidence_ids:[PROOF]}); same(last('open_return_slip').input.return_lines,return_lines); },
+    // After the last day nobody can ask, but what was asked in time is still finished.
+    async()=>{ world.rules.too_late=true; world.partState='APPROVED'; world.returnAsked=null; await go(b+'/sales/B31'); await go(b+'/sales/B31/f/sale/'+SALE(4)); await sees('ap.sale.returnOver',{date:'৫ জানুয়ারি, ২০৯৯'}); if (named('ap.sale.takeBack') || named('ap.desk.askNew')) throw Error('it would be refused');
+      world.refuse.accept_return=[422,'invalid_request','return_paper_required']; await tap('ap.sale.partNow'); await sees('ap.sale.no.paper'); await tap('ap.sale.partNow'); await sees('ap.sale.did.PART'); if (named('ap.sale.partBack')) throw Error('it would be refused'); world.rules=null; return 'slip-late'; },
     // The drawer is counted before anything about it is told; a difference holds it until another person has looked.
     async()=>{ await go(s+'/money/S13/f/b04_manage_cash_shift'); await sees('ap.sale.countHint.CLOSE'); if (/গোনার আগে দেখে নিন/.test(text())) throw Error('nothing is unpaid'); hides('ap.sale.difference'); await fill('count','১২০'); await tap('ap.sale.do.CLOSE'); await sees('ap.sale.sure.CLOSE'); await tap('ap.sale.do.CLOSE');
       await sees('ap.sale.held.CLOSE_COUNT'); await says('−৳৪'); await sees('ap.sale.otherReleases'); if (named('ap.sale.do.RELEASE')) throw Error('its own keeper releases it'); return 'drawer-held'; },

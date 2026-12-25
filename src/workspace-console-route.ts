@@ -107,7 +107,7 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   b04_bank:{group:'B04',authority:['ImportBankStatement','MatchBankStatement','MatchSettlement','SplitTender','AuthorizeRefund','RecordVerifiedRefund','RecordPayrollPayment','ReversePayrollPayment'],ops:{b04_import_bank_statement:[],b04_match_bank_statement:[],b04_match_settlement:[],b04_split_tender:[],b04_authorize_refund:[],b04_record_verified_refund:[],b04_record_payroll_payment:[],b04_reverse_payroll_payment:[]}},
   sales_setup:{group:'B04',read:'sales_setup',authority:['SetSalesSettings','PreparePriceList','ApprovePrice'],ops:{set_sales_settings:['sales_setup'],prepare_price_list:['sales_setup'],approve_price:['sales_setup']}},
   sales_counter:{group:'B04',read:'sales_counter',authority:['CommitOrder'],ops:{commit_order:['sales_counter']}},
-  sale_return:{group:'B04',read:'sale',authority:['CancelOrder','AcceptReturn'],ops:{request_sale_return_approval:['sale'],cancel_order:['sale'],request_part_return_approval:['sale'],accept_return:['sale']}},
+  sale_return:{group:'B04',read:'sale',authority:['CancelOrder','AcceptReturn','RegisterSaleReturnEvidence'],ops:{open_return_slip:['sale'],register_return_slip:['sale'],request_sale_return_approval:['sale'],cancel_order:['sale'],request_part_return_approval:['sale'],accept_return:['sale']}},
   b04_costing:{group:'B04',authority:['AllocateCost','AllocateLandedCost','PublishPeriodAllocationSchedule','ExecutePeriodAllocationSlot'],ops:{b04_allocate_cost:[],b04_allocate_landed_cost:[],b04_publish_period_allocation_schedule:[],b04_execute_period_allocation_slot:[]}},
   b04_group:{group:'B04',authority:['DefineConsolidationPerimeter','MatchIntercompany','GenerateConsolidatedClose','PublishAssetBookVersion','PrepareAssetEffectBasis','RecognizeAssetEffect'],ops:{b04_define_consolidation_perimeter:[],b04_match_intercompany:[],b04_generate_consolidated_close:[],b04_publish_asset_book_version:[],b04_prepare_asset_effect_basis:[],b04_recognize_asset_effect:[]}},
 });
@@ -227,6 +227,8 @@ function check(rule:Rule,v:unknown):boolean{
     case 'price_lines':return validPriceLines(v,isUuid);
     case 'sale_lines':return validSaleLines(v,isUuid);
     case 'return_lines':return validReturnLines(v,isUuid);
+    // a number of days, or null: no limit
+    case 'day_limit':return v===null||check('int',v)&&(v as number)<=3650;
     case 'sell_from':return validSellFrom(v,isUuid);
     case 'uuid_list':return Array.isArray(v)&&v.length>=1&&v.length<=1000&&v.every(isUuid)&&new Set(v.map(x=>x.toLowerCase())).size===v.length;
     case 'bought_lines':return validBoughtLines(v,isUuid);

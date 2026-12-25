@@ -246,6 +246,8 @@
  "ws.field.scope_id": {"BN":"অংশ","ENG_BNG":"Scope","EN":"Part"},
  "ws.op.approve_price": {"BN":"দামের তালিকা চালু করুন","ENG_BNG":"Price list চালু করুন","EN":"Start a price list"},
  "ws.op.commit_order": {"BN":"কাউন্টারে বিক্রি","ENG_BNG":"Counter sale","EN":"Counter sale"},
+ "ws.op.open_return_slip": {"BN":"ফেরতের কাগজ খুলুন","ENG_BNG":"Return slip খুলুন","EN":"Start a return slip"},
+ "ws.op.register_return_slip": {"BN":"ফেরতের কাগজ জমা দিন","ENG_BNG":"Return slip জমা দিন","EN":"File a return slip"},
  "ws.op.request_sale_return_approval": {"BN":"বিক্রি ফেরতের অনুমোদন চান","ENG_BNG":"Sale ফেরতের approval চান","EN":"Ask to take back a sale"},
  "ws.op.cancel_order": {"BN":"পুরো বিক্রি ফেরত","ENG_BNG":"পুরো sale ফেরত","EN":"Take back a sale"},
  "ws.op.request_part_return_approval": {"BN":"কিছু মাল ফেরতের অনুমোদন চান","ENG_BNG":"কিছু মাল ফেরতের approval চান","EN":"Ask to take back some goods"},

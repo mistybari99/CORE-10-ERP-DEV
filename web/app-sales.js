@@ -24,6 +24,8 @@ const REFUSALS={
   second:'price_same_person cash_shift_same_person cancel_order_same_person accept_return_same_person',
   approver:'cash_refund_same_person',
   taken:'order_already_cancelled open_item_taken_back cash_refund_already_given cash_refund_nothing_owed',
+  paper:'return_paper_required return_slip_mismatch return_slip_used sale_return_slip_invalid',
+  late:'return_too_late',
   back:'return_more_than_sold order_partly_returned accept_return_review_mismatch',
   start:'effective_time_not_live effective_time_not_after_previous_version',
   again:'cash_refund_before_last_event cash_tender_before_last_event cash_shift_before_last_event cash_shift_already_active cash_tender_before_sale cash_tender_in_future cash_shift_in_future',
@@ -399,7 +401,8 @@ export function salesPage(ctx) {
     }};
 
   // ------------------------------------------------------------------ B32: the choices of the business
-  const OPTIONS=['customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','price_needs_second_person','sale_below_cost_stops'];
+  const OPTIONS=['customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','price_needs_second_person','sale_below_cost_stops','return_paper_required'];
+  const validDays=value=>value==='' || /^\d{1,4}$/.test(value) && Number(value)<=3650;
   const choices={
     load:()=>setupRead(),
     view() {
@@ -407,6 +410,8 @@ export function salesPage(ctx) {
       if (!s) return wrap(t('ap.denied'),again());
       const options=OPTIONS.filter(k=>typeof s[k]==='boolean');   // a server that does not know a choice yet is not asked about it
       const now={walk_in_customer_id:s.walk_in_customer_id ?? '',max_discount_percent:s.max_discount_percent,...Object.fromEntries(options.map(k=>[k,s[k]]))};
+      const limited='return_days_limit' in s;
+      if (limited) now.return_days_limit=s.return_days_limit===null ? '' : String(s.return_days_limit);
       const want=draft.want ??= {...now,places:{}};
       if (!s.customers.length && !draft.who) return wrap(el('p',{className:'ap-note',text:t('ap.sale.noCustomer')}),ctx.open({level:'b',business:r.business,hub:'PARTIES',screen:'B11'},t('ap.screen.B11')),again());
       // The one set now, or the one just chosen, stays on the list whatever the search shows.
@@ -418,16 +423,18 @@ export function salesPage(ctx) {
         findPerson(s.customers_more),
         field('discount',t('ap.sale.maxDiscount'),numeric('discount',want.max_discount_percent,value=>{ want.max_discount_percent=value; }),t('ap.sale.maxDiscountHint')),
         options.map(k=>field(k,t('ap.sale.opt.'+k),select(k,[['true',t('ws.yes')],['false',t('ws.no')]],String(want[k]),value=>{ want[k]=value==='true'; },null))),
+        limited ? field('returnDays',t('ap.sale.returnDays'),numeric('returnDays',want.return_days_limit,value=>{ want.return_days_limit=value; }),t('ap.sale.returnDaysHint')) : null,
         several.map(x=>field('from-'+x.site_id,t('ap.sale.sellFrom',{name:displayName(x.site_label,'ap.site')}),
           select('from-'+x.site_id,x.locations.map(l=>[l.location_id,publicName(l.location_code) || t('ap.desk.store')]),placeOf(x),id=>{ want.places[x.site_id]=id; }))),
         on('set_sales_settings') ? submit(t('ap.desk.save'),()=>{
           if (!want.walk_in_customer_id) return say('ap.sale.walkInRule');
           if (!validPercent(want.max_discount_percent)) return say('ap.sale.percentRule');
+          if (limited && !validDays(want.return_days_limit)) return say('ap.sale.daysRule');
           const from=s.sites.filter(x=>x.chosen || want.places[x.site_id]).map(x=>({site_id:x.site_id,location_id:placeOf(x)})).filter(x=>x.location_id);
           const moved=several.some(x=>want.places[x.site_id]!==undefined && want.places[x.site_id]!==(x.chosen ? x.location_id : ''));
           const changed=Object.keys(now).filter(k=>want[k]!==now[k] && !(k==='max_discount_percent' && whole(want[k])===whole(now[k])));
           if (!changed.length && !moved) return say('ap.sale.no.unchanged');
-          go('set_sales_settings',{business_id:r.business,expected_revision:Number(s.revision ?? 0),...Object.fromEntries(changed.map(k=>[k,want[k]])),...(moved?{sell_from:from}:{})},state.scope);
+          go('set_sales_settings',{business_id:r.business,expected_revision:Number(s.revision ?? 0),...Object.fromEntries(changed.map(k=>[k,k!=='return_days_limit' ? want[k] : want[k]==='' ? null : Number(want[k])])),...(moved?{sell_from:from}:{})},state.scope);
         }) : null);
     }};
 
@@ -493,8 +500,24 @@ export function salesPage(ctx) {
           el('strong',{text:money(l.net,x.currency)})))),
         facts([['ws.field.price',money(x.gross,x.currency)],['ap.sale.discount',whole(x.discount)?money(x.discount,x.currency):''],['ap.desk.total',money(x.net,x.currency)],['ap.sale.takenBack',whole(x.returned)?money(x.returned,x.currency):''],
           ...x.payments.map(p=>[p.amount.startsWith('-')?'ap.sale.did.GIVEN':'ap.sale.got',money(p.amount.replace('-',''),x.currency)+' · '+stamp(p.paid_at)]),
-          ['ap.desk.open',whole(x.owed)?money(x.owed,x.currency):t('ap.sale.nothingOwed')]]),x.returns.length ? partsBack(x) : null,x.cancellation ? giveBack(x) : [x.refund ? giveBackPart(x.refund) : null,draft.back ? null : partReturn(x),draft.part ? null : takeBack(x)],back);
+          ['ap.desk.open',whole(x.owed)?money(x.owed,x.currency):t('ap.sale.nothingOwed')]]),x.returns.length ? partsBack(x) : null,x.cancellation ? giveBack(x) : [...returnNote(x),x.refund ? giveBackPart(x.refund) : null,draft.back ? null : partReturn(x),draft.part ? null : takeBack(x)],back);
     }};
+  // What the business asks for a return: until when, and with which paper. A server that does not know these choices asks for nothing.
+  const slipOps=['open_return_slip','register_return_slip'];
+  const mayAsk=(op,x)=>on(op) && !x.return_rules?.too_late && (!x.return_rules?.paper_required || slipOps.every(on));
+  function returnNote(x) {
+    const rules=x.return_rules ?? {}, date=rules.last_day && ctx.day(rules.last_day);
+    if (!state.scope || !on('cancel_order') && !on('accept_return') || !x.lines.some(l=>whole(l.left))) return [];
+    return [date ? el('p',{className:'ap-note',text:t(rules.too_late ? 'ap.sale.returnOver' : 'ap.sale.returnUntil',{date})}) : null,
+      rules.paper_required && !rules.too_late && !slipOps.every(on) ? el('p',{className:'ap-note',text:t('ap.sale.paperOther')}) : null];
+  }
+  const paperField=x=>x.return_rules?.paper_required ? field('paper',t('ap.sale.paperNo'),el('input',{id:'paper',type:'text',maxlength:80,autocomplete:'off',value:draft.paper ?? '',oninput:e=>{ draft.paper=e.target.value; }}),t('ap.sale.paperHint')) : null;
+  // With a paper the slip is written first, in the words of the request; the request then names it.
+  function askReturn(x,op,said) {
+    if (!x.return_rules?.paper_required) return go(op,{...said,valid_until:clock(86400000)},ws.scope_id);
+    const paper_no=draft.paper?.trim();
+    return paper_no ? go('open_return_slip',{...said,paper_no,expires_at:clock(3600000)},state.scope) : say('ap.sale.paperRule');
+  }
   const goes=l=>t('ap.sale.goes.'+(l.disposition==='RESTOCK' ? 'RESTOCK' : 'DISCARD'));
   // What came back so far, each time with its reason.
   const partsBack=x=>el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.partTaken')}),x.returns.map(p=>el('div',{className:'ap-group'},
@@ -504,7 +527,7 @@ export function salesPage(ctx) {
   // Some of the goods come back. Another person allows exactly these goods first; when others came back in between, it has to be asked again.
   function partReturn(x) {
     if (!state.scope || !on('accept_return') || !x.lines.some(l=>whole(l.left))) return null;
-    const byId=new Map(x.lines.map(l=>[l.id,l])), can=on('request_part_return_approval');
+    const byId=new Map(x.lines.map(l=>[l.id,l])), can=mayAsk('request_part_return_approval',x);
     const q=draft.part ? null : x.return_requests.find(a=>a.mine && !a.outdated) ?? x.return_requests.find(a=>!a.outdated) ?? x.return_requests[0];
     if (q) return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.partBack')}),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+q.state)}),el('p',{text:q.return.reason}),
       el('ul',{className:'ap-rows'},q.return.return_lines.filter(l=>byId.has(l.original_line_id)).map(l=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(byId.get(l.original_line_id).item_label)}),
@@ -512,23 +535,22 @@ export function salesPage(ctx) {
       q.outdated ? el('p',{className:'ap-note',text:t('ap.sale.partOutdated')}) : q.approver_involved ? el('p',{className:'ap-note',text:t('ap.sale.approverInvolved')})
         : q.can_finish ? submit(t('ap.sale.partNow'),()=>go('accept_return',q.return,state.scope)) : el('p',{className:'ap-card-note',text:t(q.mine ? 'ap.desk.waitingWhy' : 'ap.desk.askerFinishes')}),
       q.can_finish || q.outdated ? null : button('ap.desk.checkApproval',()=>void work(()=>voucher.load())),
-      can ? button('ap.desk.askNew',()=>{ Object.assign(draft,{part:{},reason:q.return.reason}); state.done=state.error=null; draw(); }) : null);
+      can ? button('ap.desk.askNew',()=>{ Object.assign(draft,{part:{},reason:q.return.reason,paper:''}); state.done=state.error=null; draw(); }) : null);
     if (!can) return null;
-    if (!draft.part) return button('ap.sale.partBack',()=>{ draft.part={}; delete draft.reason; state.done=null; draw(); });
+    if (!draft.part) return button('ap.sale.partBack',()=>{ draft.part={}; delete draft.reason; delete draft.paper; state.done=null; draw(); });
     const part=draft.part;
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.partBack')}),el('p',{text:t('ap.sale.partWhy')}),
       x.lines.filter(l=>whole(l.left)).map(l=>{ const mine=part[l.id] ??= {}, name='back-'+l.line_no;
         return el('div',{className:'ap-group'},field(name,displayName(l.item_label)+' · '+t('ap.sale.comesBack')+' ('+unitName(l.unit)+')',numeric(name,mine.qty,value=>{ mine.qty=value; }),t('ap.sale.partHint',{n:digits(l.left)+' '+unitName(l.unit)})),
           select(name+'-goes',['RESTOCK','DISCARD'].map(v=>[v,goes({disposition:v})]),mine.goes ?? 'RESTOCK',v=>{ mine.goes=v; },null,displayName(l.item_label))); }),
-      reasonField(),
+      reasonField(),paperField(x),
       submit(t('ap.desk.ask'),()=>{
         const lines=x.lines.filter(l=>whole(l.left) && /[1-9]/.test(part[l.id]?.qty ?? '')), bad=x.lines.find(l=>{ const n=part[l.id]?.qty; return n && (!validRequestQuantity(n,l.precision) && /[^0.]/.test(n) || whole(n)>whole(l.left)); });
         if (bad) return say('ap.sale.partRule',{name:displayName(bad.item_label),n:digits(bad.left)+' '+unitName(bad.unit)});
         if (!lines.length) return say('ap.sale.partNone');
         const reason=draft.reason?.trim();
         if (!reason) return say('ap.sale.reasonRule');
-        go('request_part_return_approval',{order_id:x.id,reason,return_lines:lines.map(l=>({original_line_id:l.id,qty:part[l.id].qty,uom_id:l.uom_id,...(part[l.id].goes==='DISCARD' ? {condition:'DAMAGED',disposition:'DISCARD'} : {condition:'GOOD',disposition:'RESTOCK'})})),
-          valid_until:clock(86400000)},ws.scope_id);
+        askReturn(x,'request_part_return_approval',{order_id:x.id,reason,return_lines:lines.map(l=>({original_line_id:l.id,qty:part[l.id].qty,uom_id:l.uom_id,...(part[l.id].goes==='DISCARD' ? {condition:'DAMAGED',disposition:'DISCARD'} : {condition:'GOOD',disposition:'RESTOCK'})}))});
       }),button('ap.back',()=>{ delete draft.part; state.error=null; draw(); }));
   }
   const reasonField=()=>field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }}));
@@ -551,15 +573,15 @@ export function salesPage(ctx) {
       q.approver_involved ? el('p',{className:'ap-note',text:t('ap.sale.approverInvolved')}) : q.can_finish ? submit(t('ap.sale.takeBack'),()=>go('cancel_order',q.return,state.scope))
         : el('p',{className:'ap-card-note',text:t(q.mine ? 'ap.desk.waitingWhy' : 'ap.desk.askerFinishes')}),
       q.can_finish ? null : button('ap.desk.checkApproval',()=>void work(()=>voucher.load())),
-      on('request_sale_return_approval') ? button('ap.desk.askNew',()=>{ Object.assign(draft,{back:true,reason:q.return.reason}); state.done=state.error=null; draw(); }) : null);
-    if (!on('request_sale_return_approval')) return null;
-    if (!draft.back) return button('ap.sale.takeBack',()=>{ draft.back=true; delete draft.reason; state.done=null; draw(); });
+      mayAsk('request_sale_return_approval',x) ? button('ap.desk.askNew',()=>{ Object.assign(draft,{back:true,reason:q.return.reason,paper:''}); state.done=state.error=null; draw(); }) : null);
+    if (!mayAsk('request_sale_return_approval',x)) return null;
+    if (!draft.back) return button('ap.sale.takeBack',()=>{ draft.back=true; delete draft.reason; delete draft.paper; state.done=null; draw(); });
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takeBack')}),el('p',{text:t('ap.sale.takeBackWhy')}),
-      reasonField(),
+      reasonField(),paperField(x),
       submit(t('ap.desk.ask'),()=>{
         const reason=draft.reason?.trim();
         if (!reason) return say('ap.sale.reasonRule');
-        go('request_sale_return_approval',{order_id:x.id,reason,valid_until:clock(86400000)},ws.scope_id);
+        askReturn(x,'request_sale_return_approval',{order_id:x.id,reason});
       }),button('ap.back',()=>{ delete draft.back; state.error=null; draw(); }));
   }
   // What the customer had paid goes out of an open drawer, each payment whole.
@@ -574,8 +596,13 @@ export function salesPage(ctx) {
   }
 
   const after={
-    async request_sale_return_approval() { delete draft.back; delete draft.reason; await voucher.load(); },
-    async request_part_return_approval() { delete draft.part; delete draft.reason; await voucher.load(); },
+    async open_return_slip(receipt,{expires_at,...said},scope) { await step('register_return_slip',{...said,intent_id:receipt.intent_id,captured_at:clock()},scope); },
+    async register_return_slip({artifact_id},{paper_no,intent_id,captured_at,...said}) {
+      await step(...said.return_lines ? ['request_part_return_approval',{...said,evidence_ids:[artifact_id],valid_until:clock(86400000)},ws.scope_id]
+        : ['request_sale_return_approval',{...said,evidence_id:artifact_id,valid_until:clock(86400000)},ws.scope_id]);
+    },
+    async request_sale_return_approval() { delete draft.back; delete draft.reason; delete draft.paper; await voucher.load(); },
+    async request_part_return_approval() { delete draft.part; delete draft.reason; delete draft.paper; await voucher.load(); },
     async accept_return() { state.done='PART'; await voucher.load(); },
     async cancel_order() { delete draft.back; delete draft.reason; state.done='BACK'; await voucher.load(); },
     async b04_record_verified_refund() { state.done='GIVEN'; await voucher.load(); },

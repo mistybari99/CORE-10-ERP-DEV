@@ -23,7 +23,7 @@ import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {salesFixtures,sleep} from './b05-sales-fixtures.mjs';
 
 const GROUPS=[['sales_setup','sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['sales_counter','sales_counter',['commit_order']],['sales_counter','b04_tenders',['b04_record_cash_tender']],['cash_drawers','cash_drawers',['open_cash_sheet','register_cash_sheet','b04_manage_cash_shift']],
-  ['sale','sale_return',['request_sale_return_approval','cancel_order','request_part_return_approval','accept_return']],['sale','b04_bank',['b04_record_verified_refund']]];
+  ['sale','sale_return',['open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return']],['sale','b04_bank',['b04_record_verified_refund']]];
 if (process.argv.length===2) {
   test('Each command is listed only when the read that feeds it is deployed too',async()=>{
     const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
@@ -208,12 +208,26 @@ async function exercise(socketDir,database) {
     for(let left=2;left--;){const p=(await first()).refund;if(!p)break;await done('kash','b04_record_verified_refund',{refund_id:p.return_id,original_tender_id:p.tender_id,cash_shift_id:next,amount:p.amount,currency:'XTS'},S1.scope);}
     assert.deepEqual([(await first()).refund,(await first()).owed,(await counter()).give_back_count],[null,'0',0]);assert.equal((await rep('sales')).rows.find(x=>x.id===one.order_id).returned,taken.amount);const d2=(await rep('daily_sales')).rows[0];assert.deepEqual([d2.back_parts,d2.to_give_back],[1,'0']);
 
+    // ---- the customer's slip and the last day, where the business asks for them: the slip says the whole return, and the approval is asked for with it
+    const sold=()=>read('kash','sale',{order_id:lost.order_id},S1.scope),gone3={order_id:lost.order_id,reason:'Synthetic: a slip'};assert.deepEqual((await sold()).return_rules,{paper_required:false,days_limit:null,last_day:null,too_late:false});
+    await choose({return_paper_required:true,return_days_limit:0});const chosen=(await setup()).settings,said=(await sold()).return_rules;assert.deepEqual([chosen.return_paper_required,chosen.return_days_limit,said.paper_required,said.days_limit,said.too_late],[true,0,true,0,false]);
+    for(const v of [3651,-1,'7',1.5])assert.equal((await send('boss','set_sales_settings',{business_id:shop.id,expected_revision:chosen.revision,return_days_limit:v},shop.scope)).status,400,'days '+v);
+    const until={valid_until:now(86400000)};await quiet(async()=>refused(send('kash','request_sale_return_approval',{...gone3,...until},A.R),422,'return_paper_required','no slip'));
+    const paperOf=async(facts,paper_no)=>{const q={...facts,paper_no},{intent_id}=await done('kash','open_return_slip',{...q,expires_at:now(3600000)},S1.scope);return (await done('kash','register_return_slip',{...q,intent_id,captured_at:now(-1)},S1.scope)).artifact_id;};
+    {const {intent_id}=await done('kash','open_return_slip',{...gone3,paper_no:'R-1',expires_at:now(3600000)},S1.scope);assert.equal((await send('kash','register_return_slip',{...gone3,paper_no:'R-1',intent_id,captured_at:now(-1)},S1.scope)).status,403);}await F.grantAt(A,'kash','RegisterSaleReturnEvidence',S1.scope);await sleep(300);
+    const piece=(await sold()).lines[0],some={...gone3,return_lines:[comes(piece,'1',true)]},slip1=await paperOf(gone3,'R-1'),slip2=await paperOf(some,'R-2');
+    await quiet(async()=>refused(send('kash','request_sale_return_approval',{...gone3,evidence_id:slip2,...until},A.R),422,'return_slip_mismatch','the slip of some goods'));
+    const askP=await send('kash','request_part_return_approval',{...some,evidence_ids:[slip2],...until},A.R);assert.equal(askP.status,200,JSON.stringify(askP.body));
+    const askW=await send('kash','request_sale_return_approval',{...gone3,evidence_id:slip1,...until},A.R);assert.equal(askW.status,200,JSON.stringify(askW.body));for(const r of ['rev1','rev2'])await F.vote(r,A,askW.body.receipt.approval_request_id);
+    const mine=(await sold()).requests[0];assert.deepEqual([mine.can_finish,mine.return],[true,{...gone3,evidence_id:slip1}]);await done('kash','cancel_order',mine.return,S1.scope);assert.ok((await sold()).cancellation);await choose({return_paper_required:false,return_days_limit:null});assert.equal((await setup()).settings.return_days_limit,null);
+
     // ---- who may, and who not
     for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place],['below_cost',place]]){
       assert.equal((await call('nobody',op,input,op==='sales_setup'?shop.scope:S1.scope)).status,403,op);assert.equal((await call('outsider',op,input,A.R)).status,403,op);assert.equal((await call('outsider',op,input,B.R,{},B)).status,403,op);}
     await quiet(async()=>{for(const [op,input,scope] of [['set_sales_settings',{business_id:shop.id,expected_revision:2,customer_credit_allowed:false},shop.scope],['prepare_price_list',{scope_id:shop.scope,expected_revision:1,lines},shop.scope],
       ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope],['open_cash_sheet',{...opening,expires_at:now(60000)},S1.scope],
       ['register_cash_sheet',{...opening,intent_id:next,captured_at:now(-1)},S1.scope],['b04_manage_cash_shift',{...opening,sheet_id:paper},S1.scope],
+      ['open_return_slip',{...gone3,paper_no:'R-3',expires_at:now(60000)},S1.scope],['register_return_slip',{...gone3,paper_no:'R-3',intent_id:next,captured_at:now(-1)},S1.scope],
       ['request_sale_return_approval',{...back,valid_until:now(60000)},A.R],['cancel_order',back,S1.scope],['request_part_return_approval',{...part,valid_until:now(60000)},A.R],['accept_return',part,S1.scope],['b04_record_verified_refund',refund,S1.scope]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
       for(const input of [order([[bun,'1']],{channel:'WEB'}),order([[bun,'1']],{delivery_method:'COURIER'}),{...order([[bun,'1']]),site_id:S1.id},order([])])assert.equal((await send('kash','commit_order',input,S1.scope)).status,400);});
     // ---- without the live synthetic marker

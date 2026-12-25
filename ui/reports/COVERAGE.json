@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "c02f0fcc4db6672fea06df612fee0bb59a09afd3304c7d9278f1b304772ff08f",
- "inputs": 235,
- "app_places_sha256": "3a0bd17aba2ffd2087a80364636d0203ce0c125785ccd7f63e431d94bffaa294",
+ "source_sha256": "e00ecec1a08d9cc5722027516909dfc7e19268f2ffc11ef17545d5cb358e0309",
+ "inputs": 237,
+ "app_places_sha256": "71b292d007535f6c11de0ac32b0ee7d8b79627b5c627c41321d71221f9ce4995",
  "viewports": [
   320,
   360,
@@ -21,7 +21,7 @@
  ],
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
-  "ops": 246,
+  "ops": 248,
   "covered": 239,
   "held": 86,
   "gap_functions": 121
@@ -8908,6 +8908,14 @@
      "all_profiles": true
     },
     {
+     "message": "ap.sale.opt.return_paper_required",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.returnDays",
+     "all_profiles": true
+    },
+    {
      "message": "ap.sale.sellFrom",
      "all_profiles": true
     },
@@ -9179,6 +9187,106 @@
    ],
    "screenshots": [],
    "covered": true
+  },
+  {
+   "op": "open_return_slip",
+   "route": "POST /api/v1/workspace/open_return_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "OpenEvidenceIntent",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.open_evidence_intent",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.open_return_slip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.paperNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takeBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
+  },
+  {
+   "op": "register_return_slip",
+   "route": "POST /api/v1/workspace/register_return_slip",
+   "kind": "command",
+   "outcome": "SUPPORTED",
+   "action": "RegisterSaleReturnEvidence",
+   "held_reason": null,
+   "authority": "the writer proves the caller's grant for the action at the workspace scope",
+   "screens": [
+    {
+     "screen": "app:B31",
+     "as": "task"
+    }
+   ],
+   "fields": [],
+   "database_function": "api.register_evidence_artifact",
+   "demo_gate": "api.ui_require_demo_environment (UI-06)",
+   "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
+   "language_keys": [
+    {
+     "message": "ap.read.register_return_slip",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.sale",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.paperNo",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.takeBack",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.sale.partBack",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
+   "screenshots": [],
+   "covered": false
   },
   {
    "op": "request_sale_return_approval",

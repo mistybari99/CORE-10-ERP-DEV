@@ -37,13 +37,14 @@ test('A refusal of a sale has its own words, and an unknown one is still explain
   assert.equal(salesRefusal('sale_unpaid_before_next'),'ap.sale.no.unpaid');
   assert.equal(salesRefusal('cancel_order_same_person'),'ap.sale.no.second');
   assert.equal(salesRefusal('accept_return_same_person'),'ap.sale.no.second');
+  assert.deepEqual(['return_paper_required','return_slip_mismatch','return_slip_used','return_too_late'].map(x=>salesRefusal(x)),['ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.paper','ap.sale.no.late']);
   assert.equal(salesRefusal('return_more_than_sold'),'ap.sale.no.back');
   assert.equal(salesRefusal('cash_refund_not_enough_cash'),'ap.sale.no.till');
   assert.equal(salesRefusal('something_new'),'ap.no.other');
 });
 test('Each task opens with the list it reads, a step inside it is not a task of its own, and a place of work is asked for',()=>{
   const feeds=[['sales_counter',['commit_order','b04_record_cash_tender']],['sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['cash_drawers',['b04_manage_cash_shift']]];
-  for (const op of ['sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund']) assert.ok(stepOps.includes(op) && salesPages.includes(deskOps[op]),op);
+  for (const op of ['sales_counter','sales_setup','cash_drawers','open_cash_sheet','register_cash_sheet','sale','open_return_slip','register_return_slip','request_sale_return_approval','cancel_order','request_part_return_approval','accept_return','b04_record_verified_refund']) assert.ok(stepOps.includes(op) && salesPages.includes(deskOps[op]),op);
   const ops=Object.fromEntries(Object.keys(deskOps).map(op=>[op,{kind:'command',outcome:'SUPPORTED',action:'CommitOrder'}]));
   for (const [read,commands] of feeds) for (const op of commands) {
     assert.ok(salesPages.includes(deskOps[op]) && placeOps.includes(op),op);

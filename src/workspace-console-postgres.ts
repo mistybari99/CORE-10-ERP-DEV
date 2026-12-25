@@ -86,6 +86,10 @@ const sheetOf=(i:In)=>{const body=JSON.stringify({schema:'e5.stock-sheet.synthet
 const drawerOf=said('site_id','custodian_id','action','actual_at','counted_amount','currency','cash_shift_id');
 const cashSheetOf=(i:In)=>{const body=JSON.stringify({schema:'c201.cash-count-sheet.synthetic.r1',label:'SYNTHETIC cash count sheet (NOT OPERATIONAL)',command:'ManageCashShift',
   request:drawerOf(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
+// B31: the slip of a return (172) says the whole return, in the words of the request that follows it, and the number on the customer's paper.
+const slipFacts=said('order_id','reason','return_lines');
+const returnSlipOf=(i:In)=>{const body=JSON.stringify({schema:'c268.sale-return-slip.synthetic.r1',label:'SYNTHETIC return slip (NOT OPERATIONAL)',
+  command:i.return_lines===undefined?'CancelOrder':'AcceptReturn',paper_no:i.paper_no,request:slipFacts(i)});return {body,hash:createHash('sha256').update(body).digest('hex')};};
 const wasteOf=(i:In)=>({item_id:i.item_id,uom_id:i.uom_id,location_id:i.location_id,qty:i.qty,disposition_kind:i.disposition_kind,reason:i.reason,evidence_ids:[i.sheet_id]});
 const differenceOf=(i:In)=>({count_id:i.count_id,discrepancy_ids:i.discrepancy_ids,reason:i.reason});
 // The document's id follows from the tenant and the idempotency key, so the same command sent again names the same document.
@@ -413,7 +417,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_record_disposition:native('record_disposition',wasteOf),
   // L2 (159-163): a business's sales options, its price list, a counter sale and the cash it brings. A field that is not sent is not in the request.
   set_sales_settings:native('set_sales_settings',said('business_id','expected_revision','walk_in_customer_id','price_needs_second_person','max_discount_percent','customer_credit_allowed',
-    'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','sell_from')),
+    'walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','sale_below_cost_stops','return_paper_required','return_days_limit','sell_from')),
   open_cash_sheet:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'CASH_COUNT',intent_key:k,target_key:'cash_count',version_key:'c201-r1',target_digest:cashSheetOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
   register_cash_sheet:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=cashSheetOf(i),tenant=t.toLowerCase();
@@ -425,6 +429,12 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   approve_price:native('approve_price',said('scope_id','price_rule_id','effective_from','proof_id')),
   commit_order:native('commit_order',said('customer_id','price_version_id','cash_shift_id','currency','channel','delivery_method','order_lines')),
   b04_record_cash_tender:native('record_cash_tender',said('cash_shift_id','order_id','party_id','amount','currency','actual_at','evidence_id')),
+  open_return_slip:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
+    ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'SALE_RETURN',intent_key:k,target_key:'sale_return',version_key:'c268-r1',target_digest:returnSlipOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
+  register_return_slip:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=returnSlipOf(i),tenant=t.toLowerCase();
+    return one(await q<Record<string,unknown>[]>`SELECT * FROM api.register_evidence_artifact(${s},${t}::uuid,
+      ${json(q,{scope_id:sc.toLowerCase(),kind:'SALE_RETURN_SLIP',subject_kind:'SALE_RETURN_INTENT',subject_id:i.intent_id,quarantined_object_ref:tenant+'/'+documentId(tenant,k),
+        expected_content_hash:hash,captured_at:i.captured_at,source_description:'Return slip',content_base64:Buffer.from(body).toString('base64')})}::jsonb,${k})`);}),
   request_sale_return_approval:askApproval('CancelOrder',said('order_id','reason','evidence_id')),
   cancel_order:native('cancel_order',said('order_id','reason','evidence_id','review_id')),
   request_part_return_approval:askApproval('AcceptReturn',said('order_id','reason','return_lines','evidence_ids')),
@@ -510,7 +520,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   cash_drawers:['api.ui_cash_drawers'],open_cash_sheet:['api.open_evidence_intent'],register_cash_sheet:['api.register_evidence_artifact'],b04_manage_cash_shift:['api.manage_cash_shift'],
   sales_setup:['api.ui_sales_setup'],sales_counter:['api.ui_sales_counter'],sale:['api.ui_sale'],sales:['api.ui_sales_report'],customer_dues:['api.ui_sales_report'],
   customer_payments:['api.ui_sales_report'],daily_sales:['api.ui_sales_report'],below_cost:['api.ui_below_cost'],set_sales_settings:['api.set_sales_settings'],prepare_price_list:['api.prepare_price_list'],
-  approve_price:['api.approve_price'],commit_order:['api.commit_order'],request_sale_return_approval:['api.request_effect_review','api.cancel_order'],cancel_order:['api.cancel_order'],request_part_return_approval:['api.request_effect_review','api.accept_return'],accept_return:['api.accept_return'],b04_record_verified_refund:['api.record_verified_refund'],b04_record_cash_tender:['api.record_cash_tender'],
+  approve_price:['api.approve_price'],commit_order:['api.commit_order'],open_return_slip:['api.open_evidence_intent'],register_return_slip:['api.register_evidence_artifact'],request_sale_return_approval:['api.request_effect_review','api.cancel_order'],cancel_order:['api.cancel_order'],request_part_return_approval:['api.request_effect_review','api.accept_return'],accept_return:['api.accept_return'],b04_record_verified_refund:['api.record_verified_refund'],b04_record_cash_tender:['api.record_cash_tender'],
   supplier_invoices:['api.ui_supplier_invoices'],b04_match_supplier_invoice:['api.match_supplier_invoice'],b04_resolve_invoice_match:['api.resolve_invoice_match'],
   bank_accounts:['api.ui_bank_accounts'],request_bank_account:['api.request_action','api.register_bank_account'],register_bank_account:['api.register_bank_account'],
   supplier_payment_desk:['api.ui_supplier_payment_desk'],open_bank_advice:['api.open_evidence_intent'],register_bank_advice:['api.register_evidence_artifact'],

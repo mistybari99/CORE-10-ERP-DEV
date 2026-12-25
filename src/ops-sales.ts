@@ -26,12 +26,13 @@ export function validSellFrom(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   return objects(value,500,['site_id','location_id'])&&value.every(l=>uuid(l.site_id)&&uuid(l.location_id))&&new Set(value.map(l=>String(l.site_id).toLowerCase())).size===value.length;
 }
 
+const slip={order_id:'uuid',reason:'text',return_lines:'return_lines?',paper_no:'text'} as const;
 export const SALES_OPS = {
   // B32 (160, 161, 164): the price lists and the sales options of one business, with everything their two screens choose from.
   sales_setup:R({business_id:'uuid',price_rule_id:'uuid?',find:'text?'}),
   // An option that is not sent keeps its value; the revision is the one the read gave, 0 when nobody has set anything yet.
   set_sales_settings:{...C('SetSalesSettings',{business_id:'uuid',expected_revision:'int',walk_in_customer_id:'uuid?',price_needs_second_person:'bool?',max_discount_percent:'decimal?',
-    customer_credit_allowed:'bool?',walk_in_unpaid_stops_next_sale:'bool?',cash_only_into_own_drawer:'bool?',sale_below_cost_stops:'bool?',sell_from:'sell_from?'}),requiresReads:['sales_setup']},
+    customer_credit_allowed:'bool?',walk_in_unpaid_stops_next_sale:'bool?',cash_only_into_own_drawer:'bool?',sale_below_cost_stops:'bool?',return_paper_required:'bool?',return_days_limit:'day_limit?',sell_from:'sell_from?'}),requiresReads:['sales_setup']},
   // replaces_waiting: this list takes the place of one that was published and has not started yet.
   // A list is prepared first and published after: by the same person, or by another one where the business has chosen so.
   prepare_price_list:{...C('PreparePriceList',{scope_id:'uuid',expected_revision:'int',lines:'price_lines',note:'text?',replaces_waiting:'bool?'}),requiresReads:['sales_setup']},
@@ -41,6 +42,10 @@ export const SALES_OPS = {
   sale:R({order_id:'uuid'}),
   commit_order:{...C('CommitOrder',{customer_id:'uuid',price_version_id:'uuid',cash_shift_id:'uuid',currency:'key',channel:['COUNTER'],delivery_method:['HAND_OVER'],order_lines:'sale_lines'}),
     requiresReads:['sales_counter']},
+  // B31 (172, 173): the slip the customer signed, where the business asks for one: opened and registered before the approval is asked for. It names the whole
+  // return, so its fields are those of the request; with return_lines it is some of the goods, without them the whole sale.
+  open_return_slip:{...C('OpenEvidenceIntent',{...slip,expires_at:'instant'}),requiresReads:['sale']},
+  register_return_slip:{...C('RegisterSaleReturnEvidence',{...slip,intent_id:'uuid',captured_at:'instant'}),requiresReads:['sale']},
   // B31 (165): a whole sale taken back. The approval is asked for exactly this sale and this reason; the same request is then carried out.
   request_sale_return_approval:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',valid_until:'instant'}),requiresReads:['sale']},
   cancel_order:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',review_id:'uuid?'}),requiresReads:['sale']},
