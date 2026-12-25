@@ -7,8 +7,10 @@
 --     that was asked for is shown, as the order page shows no price there.
 --   * api.ui_purchase_orders (138): 'direct' says that an order was written from a purchase slip. Everything else is the 138 text.
 --   * api.ui_b04_effect_basis (148): plus RecordDirectPurchase. Every other branch is the 148 text.
+--   * api._ui_open_requests (137): can_finish also asks whether the reader holds the action where its command proves it, for every page that lists
+--     requests. Everything else is the 137 text.
 -- Without the live synthetic marker every read answers HELD, never an empty list. No table, grant, hold or registry row changes here.
--- K-3: both replaced bodies are checked by hash first. Renumbering: the file name and the '150' in the messages. Tests: tests/app-direct-purchase.test.mjs.
+-- K-3: the three replaced bodies are checked by hash first. Renumbering: the file name and the '150' in the messages. Tests: tests/app-direct-purchase.test.mjs.
 DO $check$ BEGIN
     IF to_regprocedure('api._direct_purchase_plan(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._ui_open_requests(text,uuid,text)') IS NULL THEN
         RAISE EXCEPTION '150 requires the direct purchase (149) and the open requests (137)' USING ERRCODE='55000'; END IF;
@@ -17,7 +19,60 @@ DO $check$ BEGIN
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.ui_purchase_orders(text,uuid,uuid,uuid,uuid)'::regprocedure)
         IS DISTINCT FROM '907905391f0aae3a3c29e75af852c8936e61a7557f6ec4c9d85e8615aeafc4c4' THEN
         RAISE EXCEPTION '150 base differs from the reviewed body of api.ui_b04_effect_basis (148) or api.ui_purchase_orders (138)' USING ERRCODE='55000'; END IF;
+    IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._ui_open_requests(text,uuid,text)'::regprocedure)
+        IS DISTINCT FROM 'f6240248a909e3540a1554b495b38d91ca6d20957c289d176f6b1a8121e96e5b' THEN
+        RAISE EXCEPTION '150 base differs from the reviewed 137 body of api._ui_open_requests' USING ERRCODE='55000'; END IF;
 END $check$;
+
+-- ---------------------------------------------------------------- who can finish an approved request
+-- Found by C10-REVIEW-2 on #427: 137 said can_finish to anybody who may see the request, also to somebody the command refuses. The scope is the one
+-- each command proves: the site of the paper for goods above an order (136), the company of the bank account or of the open item for money (145,
+-- 146), the workspace root for every other action. An action with another scope that is not named here answers no, never yes, below the root.
+CREATE FUNCTION api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sc uuid;
+BEGIN
+    IF p_action = 'RecordReceiptEvidence' THEN
+        SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->'evidence_ids'->>0)::uuid AND v.kind = 'GOODS_RECEIPT_NOTE';
+    ELSIF p_action = 'RecordManualBankTender' THEN
+        SELECT api._entity_scope(p_tenant, b.entity_id) INTO sc FROM pay.bank_account b WHERE b.tenant_id = p_tenant AND b.id = (p_document->>'bank_account_id')::uuid;
+    ELSIF p_action = 'AllocateOpenItem' THEN
+        SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
+    ELSE sc := mdm._tenant_root(p_tenant); END IF;
+    PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN true;
+EXCEPTION WHEN insufficient_privilege THEN RETURN false;
+END $$;
+ALTER FUNCTION api._ui_may_finish(text,uuid,text,jsonb) OWNER TO c10_definer;
+REVOKE ALL ON FUNCTION api._ui_may_finish(text,uuid,text,jsonb) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION api._ui_open_requests(p_subject text, p_tenant uuid, p_action text)
+RETURNS TABLE (request_id uuid, state text, mine boolean, asked_at timestamptz, valid_until timestamptz, can_finish boolean, document jsonb)
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE root uuid; me uuid; votes boolean := api._ui_may_vote(p_subject, p_tenant); at timestamptz := clock_timestamp(); rule record; mins integer;
+BEGIN
+    PERFORM api._aud_context(p_tenant);
+    root := mdm._tenant_root(p_tenant);
+    SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
+    SELECT * INTO rule FROM pol.approval_rule_in_force(p_tenant, root, p_action, at);
+    mins := (rule.parameters->>'expiry_minutes')::integer;
+    RETURN QUERY
+      SELECT r.id, r.state, r.requested_by = me, r.created_at,
+             CASE WHEN r.state = 'APPROVED' THEN (SELECT max(d.reviewed_at) FROM pol.review_decision d WHERE d.tenant_id = p_tenant AND d.request_id = r.id AND d.decision = 'APPROVE')
+                       + make_interval(mins => mins) ELSE b.valid_until END,
+             -- 056 takes it from anybody who holds the action where the command asks for it, except from a person who approved it
+             r.state = 'APPROVED' AND coalesce(pol.effect_approval_valid(p_tenant, root, p_action, r.id, x.effect_digest::text, x.amount, x.currency, rule.rule_id, me, mins, true, at), false)
+               AND api._ui_may_finish(p_subject, p_tenant, p_action, x.document),
+             x.document
+        FROM pol.action_request r JOIN pol.effect_subject x ON x.tenant_id = p_tenant AND x.request_id = r.id
+        JOIN pol.review_intent_binding b ON b.tenant_id = p_tenant AND b.request_id = r.id
+       WHERE r.tenant_id = p_tenant AND r.scope_id = root AND r.action_key = p_action AND (r.requested_by = me OR votes)
+         AND CASE WHEN r.state = 'APPROVED' THEN coalesce(pol.effect_approval_valid(p_tenant, root, p_action, r.id, x.effect_digest::text, x.amount, x.currency, rule.rule_id, r.requested_by, mins, true, at), false)
+                  ELSE r.state IN ('SUBMITTED','PENDING') AND b.valid_until > at END
+         -- one digest is enforced once for ever (035): a second approval of the same effect leads nowhere after the first was used
+         AND NOT EXISTS (SELECT FROM pol.effect_enforcement u WHERE u.tenant_id = p_tenant AND u.scope_id = root AND u.action_key = p_action AND u.effect_digest = x.effect_digest);
+END $$;
 
 -- ---------------------------------------------------------------- the basis of an approval: the 148 body + RecordDirectPurchase
 CREATE OR REPLACE FUNCTION api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)
