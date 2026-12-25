@@ -17,7 +17,7 @@
 -- Each action gets an exact-scope grant, a decision that the 029/051 guard checks against that grant, and the grant is REVOKED before this
 -- transaction ends: no other session ever sees a usable one. Businesses, sites, locations, units, the fiscal period and accounts go through
 -- the existing private writers (050, 057, 061, 084). The legal entity, items, profiles, the supplier and the account roles have no private
--- writer, so this file writes the rows their commands write (050, 060, 062, 115/118, 130), each with its occurrence, receipt and audit record;
+-- writer, so this file writes the rows their commands write (050, 060, 062, 115/118, 124), each with its occurrence, receipt and audit record;
 -- the receipts say contract_version 'demo-seed.synthetic.r1', so a seeded row is always told apart from a person's command.
 -- No trigger, guard, policy or constraint is switched off or changed. The four functions below are dropped at the end: nothing callable remains.
 --
@@ -160,7 +160,7 @@ BEGIN
         ('5100','EXPENSE','COST_OF_GOODS'),('5200','EXPENSE','STOCK_WASTE'),('5300','EXPENSE','STOCK_COUNT_DIFFERENCE'),('5400','EXPENSE','CASH_OVER_SHORT')) v(code,kind,role) LOOP
         accounts := accounts || jsonb_build_object(r.code, api._publish_synthetic_account(p_tenant,ent,r.code,r.kind,NULL));
         CONTINUE WHEN r.role IS NULL;                     -- 1100 cash, 1200 bank (RegisterBankAccount takes one without a role)
-        -- which account the engines post to (130 SetAccountRole, the entity's first revision)
+        -- which account the engines post to (124 SetAccountRole, the entity's first revision)
         rid := gen_random_uuid();
         SELECT * INTO c FROM api._demo_seed_open(p_tenant,p_principal,mem,'SetAccountRole',escope,c_key||'/role/'||r.role,
             jsonb_build_object('entity_id',ent,'role_key',r.role,'account_id',accounts->>r.code,'expected_revision',0));
