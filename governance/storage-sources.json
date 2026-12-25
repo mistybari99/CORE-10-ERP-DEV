@@ -1689,44 +1689,6 @@
           "tests/b05-sale-return-postgres.mjs",
           "tests/app-sales.test.mjs"
         ]
-      },
-      "com.return_case": {
-        "migration": "migrations/169_b05_com_part_returned.sql",
-        "line": 41,
-        "purpose": "Append-only: one row per return of some goods of a sale, with the reason, who approved it, the amounts and the links to the journal and the receipt",
-        "master_basis": [
-          "Master T-079 com.return_case and C-043 AcceptReturn",
-          "C10-OWNER-MASTER K_Corrections K-174 (lane L2-sale)"
-        ],
-        "package": "B05",
-        "writers": [
-          "api.accept_return"
-        ],
-        "sole_writer": "api.accept_return",
-        "synthetic_or_test_only": false,
-        "tests": [
-          "tests/b05-part-return-postgres.mjs",
-          "tests/app-sales.test.mjs"
-        ]
-      },
-      "com.return_line": {
-        "migration": "migrations/169_b05_com_part_returned.sql",
-        "line": 84,
-        "purpose": "How much of which line of the sale came back, what became of it, and its share of the money and the cost",
-        "master_basis": [
-          "Master T-080 com.return_line and C-043 AcceptReturn",
-          "C10-OWNER-MASTER K_Corrections K-174 (lane L2-sale)"
-        ],
-        "package": "B05",
-        "writers": [
-          "api.accept_return"
-        ],
-        "sole_writer": "api.accept_return",
-        "synthetic_or_test_only": false,
-        "tests": [
-          "tests/b05-part-return-postgres.mjs",
-          "tests/app-sales.test.mjs"
-        ]
       }
     }
   }

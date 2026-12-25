@@ -36,8 +36,8 @@ const onlyDecisions=c=>Object.keys(c).every(k=>k==='iam.scope_decision');
 const HELD_KEY=(m,k)=>m.startsWith('55000:HELD: '+k+':');
 const call=fn=>(who,X,req,ik,conn)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),X.T,req,ik]).then(one),conn);
 const regParty=call('register_party'),regContact=call('register_party_contact'),pubAttr=call('publish_master_attribute');
-// B05-1, B05-3, B05-5 and B5-7 (160 to 165). A new B05 card adds its tables here; consent_record comes only with RecordConsent.
-const COM=['customer_order','order_cancellation','order_line','price_draft','price_line','price_rule','sales_setting','sales_setting_site'];
+// B05-1, B05-3, B05-5, B5-7 and B5-8 (160 to 169). A new B05 card adds its tables here; consent_record comes only with RecordConsent.
+const COM=['customer_order','order_cancellation','order_line','price_draft','price_line','price_rule','return_case','return_line','sales_setting','sales_setting_site'];
 const TABLES=['mdm.party','mdm.party_role','mdm.attribute_version','mdm.party_contact'];
 
 let A,B,SUB;

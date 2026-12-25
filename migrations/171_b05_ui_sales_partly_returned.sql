@@ -14,7 +14,7 @@
 DO $check$ DECLARE x record; BEGIN
     IF to_regclass('com.return_case') IS NULL OR to_regprocedure('com.return_owed_back(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '171 requires 169 and 170' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
-        ('api._ui_may_finish(text,uuid,text,jsonb)', '3a77fd4bb879ed2130b8268dce3da7bb297eed61c4a0ee94926f03f8729dd7c8'),
+        ('api._ui_may_finish(text,uuid,text,jsonb)', 'a1ac4036c6dfbcbf7ddd3f4bb85b580a3b250c4d96a2194184c1e9eb82d506e4'),
         ('api._ui_names(uuid,uuid[],boolean)', '4aa62a88c44627300def2af4dad9d63b57723f30a9fcf80ed593b5739dd45294'),
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', 'e5d275393bde60200f40f72c186f6e1cf2428eb35b2989c9bdaabb569669cbff'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', '975eb1d3ba35ff3ac61d292f89b8ff02c0e53b7b7ad1f98b395c8262c609bf2e'),
@@ -41,6 +41,8 @@ CREATE OR REPLACE FUNCTION api._ui_may_finish(p_subject text, p_tenant uuid, p_a
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sc uuid;
 BEGIN
+    -- outside the block below: a subject that is not bound is refused, never answered with false
+    PERFORM api._require_bound_subject(p_subject);
     IF p_action = 'RecordReceiptEvidence' THEN
         SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->'evidence_ids'->>0)::uuid AND v.kind = 'GOODS_RECEIPT_NOTE';
     ELSIF p_action = 'RecordManualBankTender' THEN
@@ -51,10 +53,10 @@ BEGIN
         SELECT g.id INTO sc FROM com.customer_order o JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = o.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL
          WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'order_id')::uuid;
     ELSE sc := mdm._tenant_root(p_tenant); END IF;
-    PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
     RETURN true;
-EXCEPTION WHEN insufficient_privilege THEN RETURN false;
 END $$;
 
 -- what the ids of a document are called: the 167 body, and a line of a sale
