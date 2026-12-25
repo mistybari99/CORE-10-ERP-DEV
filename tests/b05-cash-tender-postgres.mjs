@@ -50,7 +50,7 @@ const cash=(amount,over={})=>({cash_shift_id:SH,amount:String(amount),currency:'
 const paper=async(Y=A)=>(await H.seedEvidence(Y.T,Y.R,Y.vf,{key:'paper-'+uuid().slice(0,8),body:JSON.stringify({synthetic_receipt:uuid()})})).artifact;
 const due=async id=>{const [r]=await admin`SELECT open_item_id i FROM com.customer_order WHERE id=${id}`;return F.owed(A,r.i);},expected=async s=>(await F.position(A,s)).expected;
 const no=ok=>async(label,want,f,detail)=>{const x=await nw(f),d=await withDetail(f),w=want+(detail===undefined?'':' ['+detail+']');ok(d===w&&effect(x.changed)===NONE,label+': '+w+(d===w?'':' (got '+d+')'));return d;};
-const ADV='55000:HELD: CUSTOMER_ADVANCE_HELD: more money than is owed is an advance of the customer; re-entry the advance card (give back the change and record what stays)';
+const ADV='55000:HELD: CUSTOMER_ADVANCE_HELD: more money than is owed is an advance of the customer; re-entry name what is left over in advance_amount, or give back the change and record what stays';
 
 await test('CT-02',async(o,ok)=>{
   const s=await bill(4);o.blocked=await refusal(()=>bill(1));ok(o.blocked==='23514:sale_unpaid_before_next','the walk-in sale is not paid: no next sale');

@@ -163,7 +163,7 @@ await test('PB-10',async(o,ok)=>{
 });
 
 await test('PB-11',async(o,ok)=>{
-  const n=no(ok),s=await bill([['cake',4]]);await part(s,[[1,1]]);ok(await due(s)==='31.5','three of four are owed');o.more=await n('the whole bill, though a part came back','55000:HELD: CUSTOMER_ADVANCE_HELD: more money than is owed is an advance of the customer; re-entry the advance card (give back the change and record what stays)',()=>pay(s,42),'31.5');
+  const n=no(ok),s=await bill([['cake',4]]);await part(s,[[1,1]]);ok(await due(s)==='31.5','three of four are owed');o.more=await n('the whole bill, though a part came back','55000:HELD: CUSTOMER_ADVANCE_HELD: more money than is owed is an advance of the customer; re-entry name what is left over in advance_amount, or give back the change and record what stays',()=>pay(s,42),'31.5');
   await pay(s,'31.5');ok(await due(s)==='0','paid');o.paid=await n('once more','23514:cash_tender_nothing_owed',()=>pay(s,1));await part(s,[[1,1]]);ok(await due(s)==='0','never below nothing');
   o.race=[];for(let i=0;i<6;i++){const u=await bill([['cake',2]]),z=await some(u,[[1,1]]);await approveReturn('mina',A,z);const [r,p]=await Promise.all([sleep(i*10).then(()=>refusal(()=>accept('mina',A,z))),refusal(()=>pay(u,21,'kash2').then(()=>undefined))]);o.race.push(r+'/'+p);
     ok(r==='OK'&&(p==='OK'||p.startsWith('55000:HELD: CUSTOMER_ADVANCE_HELD')),'a customer paying at the same moment: paid and owed back, or refused ('+r+'/'+p+')');ok(await due(u)===(p==='OK'?'0':'10.5'),'and the bill is right either way');}
