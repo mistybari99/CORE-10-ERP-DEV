@@ -90,7 +90,7 @@ END $$;
 -- ---------------------------------------------------------------- account roles
 CREATE FUNCTION api.ui_account_roles(p_subject text, p_tenant uuid, p_scope uuid, p_entity uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); place iam.scope_registry; at timestamptz := statement_timestamp(); result jsonb;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); place iam.scope_registry; at timestamptz := statement_timestamp(); me uuid; result jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -108,12 +108,24 @@ BEGIN
         RETURN jsonb_build_object('rows', '[]'::jsonb); END IF;
     IF (place.scope_kind='ENTITY' AND place.entity_id<>p_entity) OR NOT EXISTS (SELECT FROM org.legal_entity e WHERE e.tenant_id=p_tenant AND e.id=p_entity) THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
     WITH all_rows AS (
         SELECT x.*, a.account_code, row_number() OVER (PARTITION BY x.business_id, x.role_key ORDER BY x.revision DESC) AS newest,
                row_number() OVER (PARTITION BY x.business_id, x.role_key, x.effective_from<=at ORDER BY x.revision DESC) AS newest_of_side
           FROM fin.account_role_assignment x LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=x.account_id
-         WHERE x.tenant_id=p_tenant AND x.entity_id=p_entity)
+         WHERE x.tenant_id=p_tenant AND x.entity_id=p_entity
+    ), asked AS (
+        -- a change of what is already there needs another person (130): the newest request of each place and role, with the text that was approved
+        SELECT DISTINCT ON (q->>'business_id', q->>'role_key') q, r.id, r.state, r.requested_by, r.created_at,
+               (SELECT d.id FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=r.id AND d.decision='APPROVE' AND r.state='APPROVED' ORDER BY d.reviewed_at DESC, d.id LIMIT 1) AS review_id
+          FROM pol.action_request r CROSS JOIN LATERAL (SELECT r.payload->'requested_payload') p(q)
+         WHERE r.tenant_id=p_tenant AND r.action_key='SetAccountRole' AND lower(q->>'entity_id')=p_entity::text
+         ORDER BY q->>'business_id', q->>'role_key', r.created_at DESC, r.id)
     SELECT jsonb_build_object('entity_id', p_entity, 'as_of', at,
+        'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.id, 'state', k.state, 'mine', k.requested_by=me, 'asked_at', k.created_at, 'review_id', k.review_id,
+                        'business_id', k.q->'business_id', 'role_key', k.q->'role_key', 'account_id', k.q->'account_id', 'account_code', a.account_code,
+                        'expected_revision', k.q->'expected_revision', 'effective_from', k.q->'effective_from') ORDER BY k.created_at DESC, k.id), '[]'::jsonb)
+                       FROM asked k LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id::text=lower(k.q->>'account_id') WHERE k.state<>'ADOPTED'),
         -- one row for each role somebody has set: the entity's default (no business), then each business. `next` is a change that waits for its day
         'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('business_id', l.business_id, 'business_label', b.name, 'role_key', l.role_key, 'revision', l.revision,
                     'account_id', c.account_id, 'account_code', c.account_code, 'effective_from', c.effective_from,
