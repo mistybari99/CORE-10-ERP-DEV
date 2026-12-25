@@ -292,6 +292,15 @@ async function exercise(socketDir,database) {
     for(const [who,input,scope] of [['clerk',entire,entityScope],['clerk',entire,scope2],['clerk',{business_id:business2},scope2],['staff',entire,scope2],['staff',{business_id:foreign},entityScope],
       ['staff',{business_id:business,site_id:three},entityScope],['staff',{business_id:randomUUID()},entityScope],['staff',entire,A.R]])
       assert.equal((await at(who,input,scope)).status,403,who+JSON.stringify(input));
+    // the second entity gets a business of its own: its people read that one, and still not the first entity's
+    const business3=randomUUID();
+    await admin`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key)
+      VALUES (${business3},${A.T},1,now(),now(),'Synthetic second shop',${profile},'ACTIVE','setup-supplier-3')`;
+    await admin`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
+      SELECT ${randomUUID()},tenant_id,1,now(),now(),${business3},${entity2},'2025-01-01T00:00:00Z',NULL FROM org.business WHERE id=${business}`;
+    const own=await at('clerk',{business_id:business3},scope2);
+    assert.deepEqual([own.status,own.body.rows],[200,[]]);
+    assert.equal((await at('clerk',entire,scope2)).status,403);
 
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
