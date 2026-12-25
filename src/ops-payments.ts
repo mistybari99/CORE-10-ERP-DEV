@@ -46,7 +46,9 @@ export const PAYMENTS_OPS = {
   b04_import_bank_statement:H('ImportBankStatement','EVIDENCE_PRODUCER_HELD'),
   b04_match_settlement:H('MatchSettlement','TENDER_NOT_ADMITTED'),
   b04_record_payroll_payment:H('RecordPayrollPayment','FORWARD_LINK_HELD'),
-  b04_record_verified_refund:H('RecordVerifiedRefund','FORWARD_LINK_HELD'),
+  // C-262 (160): one payment of a sale that was taken back goes out of an open drawer, whole. refund_id names the taking back.
+  b04_record_verified_refund:{...C('RecordVerifiedRefund',{refund_id:'uuid',original_tender_id:'uuid',cash_shift_id:'uuid',amount:'decimal',currency:'key',actual_at:'instant?',verified_evidence_id:'uuid?'}),
+    requiresReads:['sale']},
   b04_reverse_payroll_payment:H('ReversePayrollPayment','FORWARD_LINK_HELD'),
   b04_split_tender:H('SplitTender','FORWARD_LINK_HELD'),
   b04_match_bank_statement:H('MatchBankStatement','TENDER_NOT_ADMITTED'),

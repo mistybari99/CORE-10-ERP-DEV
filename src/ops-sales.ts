@@ -36,4 +36,7 @@ export const SALES_OPS = {
   sale:R({order_id:'uuid'}),
   commit_order:{...C('CommitOrder',{customer_id:'uuid',price_version_id:'uuid',cash_shift_id:'uuid',currency:'key',channel:['COUNTER'],delivery_method:['HAND_OVER'],order_lines:'sale_lines'}),
     requiresReads:['sales_counter']},
+  // B31 (159): a whole sale taken back. The approval is asked for exactly this sale and this reason; the same request is then carried out.
+  request_sale_return_approval:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',valid_until:'instant'}),requiresReads:['sale']},
+  cancel_order:{...C('CancelOrder',{order_id:'uuid',reason:'text',evidence_id:'uuid?',review_id:'uuid?'}),requiresReads:['sale']},
 };

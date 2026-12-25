@@ -1,5 +1,6 @@
 // Public labels and field layouts only. Regenerate after source changes, then run
 // tests/app-performance.test.mjs. No catalog, permissions or session state.
+import {deskOps,salesPages,stepOps} from '../web/app-actions.js';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 const asset=name=>new URL('../web/'+name,import.meta.url);
@@ -13,8 +14,10 @@ const pack=value=>gzipSync(JSON.stringify(value),{level:9,memLevel:9}).toString(
 // The words only the sales pages use come with those pages (web/app-sales-text.js), so nobody else waits for them at the start.
 const others=readdirSync(new URL('../web/',import.meta.url)).filter(f=>/^app-.*\.js$/.test(f) && !['app-sales.js','app-sales-text.js','app-text.js','app-placements.js'].includes(f))
   .map(f=>readFileSync(asset(f),'utf8')).join('\n');
+// So does the name of a step inside one of those pages: it is no task in a list.
+const salesSteps=new Set(stepOps.filter(op=>salesPages.includes(deskOps[op])).map(op=>'ap.read.'+op));
 const packed=sources.map(compact), later={};
-for (const [key,message] of Object.entries(packed[0].messages)) if (key.startsWith('ap.sale.') && !others.includes(`'${key}'`)) {
+for (const [key,message] of Object.entries(packed[0].messages)) if ((key.startsWith('ap.sale.') || salesSteps.has(key)) && !others.includes(`'${key}'`)) {
   later[key]=message;
   delete packed[0].messages[key];
 }

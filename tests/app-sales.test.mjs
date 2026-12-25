@@ -6,6 +6,7 @@
 //   * roles of the sale, options with their defaults, a list prepared and published; each step sent again replays;
 //   * the sale is made of what the counter read gave; the price comes from the list, a lower one is refused above the ceiling;
 //   * an unpaid walk-in sale stops the next one; cash pays it, never more than is owed; a regular customer buys on credit where allowed;
+//   * a whole sale is taken back after two reviewers approved it, its money goes back out of the drawer, and the reports say so;
 //   * sales, dues, payments and the day agree with each other and with the ledger;
 //   * every read and command: the exact grant and the Owner, nobody else; another tenant; HELD without the live synthetic marker.
 import assert from 'node:assert/strict';
@@ -21,7 +22,8 @@ import {isUuid} from '../src/contract.ts';
 import {makeFixtures} from './lib-pg-fixtures.mjs';
 import {salesFixtures,sleep} from './b05-sales-fixtures.mjs';
 
-const GROUPS=[['sales_setup','sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['sales_counter','sales_counter',['commit_order']],['sales_counter','b04_tenders',['b04_record_cash_tender']],['cash_drawers','cash_drawers',['open_cash_sheet','register_cash_sheet','b04_manage_cash_shift']]];
+const GROUPS=[['sales_setup','sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['sales_counter','sales_counter',['commit_order']],['sales_counter','b04_tenders',['b04_record_cash_tender']],['cash_drawers','cash_drawers',['open_cash_sheet','register_cash_sheet','b04_manage_cash_shift']],
+  ['sale','sale_return',['request_sale_return_approval','cancel_order']],['sale','b04_bank',['b04_record_verified_refund']]];
 if (process.argv.length===2) {
   test('Each command is listed only when the read that feeds it is deployed too',async()=>{
     const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
@@ -73,7 +75,7 @@ async function exercise(socketDir,database) {
   try {
     const {A,B}=await H.setup({A:members,B:['outsider']});
     await H.normalMode();
-    const {policy,cash}=await moneyFixtures(H,A).routeMoney(['CommitOrder','RecordCashTender']).then(r=>({policy:r.CommitOrder,cash:r.RecordCashTender}));assert.ok(policy&&cash);
+    const {policy,cash}=await moneyFixtures(H,A).routeMoney(['CommitOrder','RecordCashTender','CancelOrder','RecordVerifiedRefund']).then(r=>({policy:r.CommitOrder,cash:r.RecordCashTender}));assert.ok(policy&&cash);
     const F=salesFixtures({...H,seedEvidence:makeFixtures(admin,P.maker).seedEvidence},'app-sales');
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;for(const X of [A,B])await tx`UPDATE sas.tenant SET bootstrap_principal_id=${P.owner} WHERE id=${X.T}`;});
     const now=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -162,12 +164,29 @@ async function exercise(socketDir,database) {
     const tb=await rep('trial_balance','owner',A.R,place);assert.ok(tb.rows.length>=5);
     assert.equal((await call('owner','sales',{...place,page:1})).status,400,'a later page names its snapshot');
 
+    // ---- the credit sale comes back: asked with a reason, approved, the goods and the bill first, then what was paid out of the drawer
+    const back={order_id:two.order_id,reason:'Synthetic: the wrong cake'},owed2=v2=>v2.cancellation.give_back,voucher=()=>read('kash','sale',{order_id:two.order_id},S1.scope);
+    assert.equal((await send('kash','cancel_order',back,S1.scope)).status,403);for(const scope of [S1.scope,A.R])await F.grantAt(A,'kash','CancelOrder',scope);await F.grantAt(A,'kash','RecordVerifiedRefund',S1.scope);await sleep(300);
+    await quiet(async()=>refused(send('kash','cancel_order',back,S1.scope),409,'APPROVAL_INVALID','nobody has approved it'));
+    const asked=await send('kash','request_sale_return_approval',{...back,valid_until:now(86400000)},A.R);assert.equal(asked.status,200,JSON.stringify(asked.body));const {amount,currency,approval_request_id}=asked.body.receipt;assert.deepEqual([amount,currency],['42','XTS']);
+    for(const r of ['rev1','rev2'])await F.vote(r,A,approval_request_id);
+    await quiet(async()=>refused(send('kash','cancel_order',{...back,reason:'Another reason'},S1.scope),409,'APPROVAL_INVALID','another reason than the approved one'));
+    assert.equal((await done('kash','cancel_order',back,S1.scope)).paid_amount,'12');await quiet(async()=>refused(send('kash','cancel_order',{...back},S1.scope),409,'order_already_cancelled','once'));
+    const gone=await voucher();assert.deepEqual([gone.owed,owed2(gone).length,owed2(gone)[0].amount,gone.cancellation.drawers.map(x=>x.cash_shift_id)],['0',1,'12',[next]]);c=await counter();assert.deepEqual([c.unpaid_count,c.give_back_count,c.give_back[0].order_id,c.give_back[0].amount],[0,1,two.order_id,'12']);
+    const refund={refund_id:gone.cancellation.id,original_tender_id:owed2(gone)[0].tender_id,cash_shift_id:next,amount:'12',currency:'XTS'};
+    await quiet(async()=>refused(send('kash','b04_record_verified_refund',{...refund,amount:'11'},S1.scope),422,'cash_refund_amount_mismatch','each payment whole'));
+    await done('kash','b04_record_verified_refund',refund,S1.scope);assert.deepEqual([owed2(await voucher()),(await counter()).give_back_count],[[],0]);
+    const after=(await rep('daily_sales')).rows[0];assert.deepEqual([after.back_orders,after.back_net,after.given_back,after.to_give_back,after.owed],[1,'42','12','0','0']);
+    assert.deepEqual((await rep('sales')).rows.map(x=>x.state).sort(),['CANCELLED','PAID']);assert.equal(sum((await rep('customer_payments')).rows,'amount'),29.7);assert.equal((await rep('customer_dues')).rows.length,0);
+    assert.deepEqual([await F.balance(acc.CUSTOMER_RECEIVABLE),await F.balance(acc.CASH),await F.balance(acc.SALES_REVENUE)],['0','29.7','-30']);
+
     // ---- who may, and who not
     for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place]]){
       assert.equal((await call('nobody',op,input,op==='sales_setup'?shop.scope:S1.scope)).status,403,op);assert.equal((await call('outsider',op,input,A.R)).status,403,op);assert.equal((await call('outsider',op,input,B.R,{},B)).status,403,op);}
     await quiet(async()=>{for(const [op,input,scope] of [['set_sales_settings',{business_id:shop.id,expected_revision:2,customer_credit_allowed:false},shop.scope],['prepare_price_list',{scope_id:shop.scope,expected_revision:1,lines},shop.scope],
       ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope],['open_cash_sheet',{...opening,expires_at:now(60000)},S1.scope],
-      ['register_cash_sheet',{...opening,intent_id:next,captured_at:now(-1)},S1.scope],['b04_manage_cash_shift',{...opening,sheet_id:paper},S1.scope]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
+      ['register_cash_sheet',{...opening,intent_id:next,captured_at:now(-1)},S1.scope],['b04_manage_cash_shift',{...opening,sheet_id:paper},S1.scope],
+      ['request_sale_return_approval',{...back,valid_until:now(60000)},A.R],['cancel_order',back,S1.scope],['b04_record_verified_refund',refund,S1.scope]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
       for(const input of [order([[bun,'1']],{channel:'WEB'}),order([[bun,'1']],{delivery_method:'COURIER'}),{...order([[bun,'1']]),site_id:S1.id},order([])])assert.equal((await send('kash','commit_order',input,S1.scope)).status,400);});
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');

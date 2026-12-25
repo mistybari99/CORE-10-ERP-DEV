@@ -410,7 +410,7 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
       (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','ADVANCE_USED','REVERSAL'].includes(row.kind)
         : ['BILL','ADVANCE'].includes(row.kind) && ['OPEN','PARTIAL','CLEARED'].includes(row.state) && exact(row.paid) && exact(row.open));
     if (['sales','customer_dues'].includes(op)) return UUID.test(row.id) && UUID.test(row.site_id) && named(row.site_label) && named(row.customer_label) && !!row.order_code &&
-      ['PAID','UNPAID','PARTIAL'].includes(row.state) && [row.gross,row.discount,row.net,row.paid,row.owed].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
+      ['PAID','UNPAID','PARTIAL','CANCELLED'].includes(row.state) && [row.gross,row.discount,row.net,row.paid,row.owed].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'customer_payments') return UUID.test(row.order_id) && named(row.customer_label) && !!row.order_code && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'daily_sales') return calendarDay(row.day) && UUID.test(row.site_id) && named(row.site_label) && Number.isSafeInteger(row.orders) &&
       [row.gross,row.discount,row.net,row.received,row.owed].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
@@ -1720,11 +1720,12 @@ export function mountApp(root, options = {}) {
     const amount=n=>amountText(n,row.currency,profile==='BN');
     const figure=(word,n)=>el('span',{},t(word)+' ',el('strong',{text:amount(n)}));
     if (op==='daily_sales') return el('div',{className:'ap-balances'},el('strong',{text:amount(row.net)}),figure('ap.sale.received',row.received),figure('ap.desk.open',row.owed),
+      /[1-9]/.test(row.back_net ?? '') ? figure('ap.sale.takenBack',row.back_net) : null,/[1-9]/.test(row.given_back ?? '') ? figure('ap.sale.did.GIVEN',row.given_back) : null,
       row.cost===undefined ? null : figure('ap.sale.cost',row.cost));
     if (row.order_code) {
       const owing=/[1-9]/.test(row.owed ?? '');
       return el('div',{className:'ap-balances'},el('strong',{text:amount(op==='customer_dues' ? row.owed : row.net ?? row.amount)}),
-        op==='sales' ? owing ? figure('ap.desk.open',row.owed) : el('span',{className:'ap-chip',text:t('ap.desk.state.CLEARED')}) : null,
+        op==='sales' ? owing ? figure('ap.desk.open',row.owed) : el('span',{className:'ap-chip',text:t(row.state==='CANCELLED' ? 'ap.sale.takenBack' : 'ap.desk.state.CLEARED')}) : null,
         owing && opState(catalog,'b04_record_cash_tender')==='LIVE' && opState(catalog,'sales_counter')==='LIVE'
           ? link({level:'s',business:r.business,site:row.site_id,hub:'MONEY',screen:'S12',op:'b04_record_cash_tender',record:row.id},'ap-button',t('ap.sale.take')) : null,
         opState(catalog,'sale')==='LIVE' ? link({...r,op:'sale',record:row.order_id ?? row.id},'ap-button',t('ap.sale.seeVoucher')) : null);

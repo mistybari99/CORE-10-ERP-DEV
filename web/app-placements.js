@@ -33,7 +33,11 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S12 B31', {
     sales_counter: 'ap.read.sales_counter ap.itemFlow.goods ap.sale.basket ap.sale.waiting',
     commit_order: 'ap.design.CommitOrder ap.sale.customer ws.field.qty ap.sale.lower ap.sale.cash ap.sale.credit ap.itemFlow.goods ap.sale.drawer ap.desk.total ap.read.sales_counter'}),
-  ...at('task', 'app-sales.js', 'app-sales-screens', 'B31', {sale: 'ap.read.sale ap.sale.voucher ap.sale.got ap.desk.open'}),
+  ...at('task', 'app-sales.js', 'app-sales-screens', 'B31', {
+    sale: 'ap.read.sale ap.sale.voucher ap.sale.got ap.desk.open',
+    request_sale_return_approval: 'ap.read.request_sale_return_approval ap.sale.takeBack ap.sale.takeBackWhy ws.field.reason ap.desk.ask',
+    cancel_order: 'ap.read.cancel_order ap.sale.takeBack ap.desk.waiting ap.desk.checkApproval ap.sale.takenBack',
+    b04_record_verified_refund: 'ap.read.b04_record_verified_refund ap.sale.giveBack ap.sale.giveNow ap.sale.drawer ap.sale.takenBack'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B32', {
     sales_setup: 'ap.read.sales_setup ap.sale.lists ap.sale.noList',
     prepare_price_list: 'ap.read.prepare_price_list ap.sale.listLead ap.sale.note ap.sale.replaceNote ap.sale.saveList ap.read.sales_setup ap.sale.lists',

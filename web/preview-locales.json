@@ -242,6 +242,8 @@
  "ws.field.scope_id": {"BN":"অংশ","ENG_BNG":"Scope","EN":"Part"},
  "ws.op.approve_price": {"BN":"দামের তালিকা চালু করুন","ENG_BNG":"Price list চালু করুন","EN":"Start a price list"},
  "ws.op.commit_order": {"BN":"কাউন্টারে বিক্রি","ENG_BNG":"Counter sale","EN":"Counter sale"},
+ "ws.op.request_sale_return_approval": {"BN":"বিক্রি ফেরতের অনুমোদন চান","ENG_BNG":"Sale ফেরতের approval চান","EN":"Ask to take back a sale"},
+ "ws.op.cancel_order": {"BN":"পুরো বিক্রি ফেরত","ENG_BNG":"পুরো sale ফেরত","EN":"Take back a sale"},
  "ws.op.record_purchase_request_synthetic": {"BN":"কেনার আবেদন করুন","ENG_BNG":"Purchase request করুন","EN":"Request a purchase"},
  "ws.op.b04_record_cash_handover": {"BN":"নগদ হস্তান্তর রেকর্ড","ENG_BNG":"Cash Handover Record","EN":"Record a cash handover"},
  "ws.op.b04_record_cash_tender": {"BN":"নগদ পেমেন্ট রেকর্ড","ENG_BNG":"Cash Payment Record","EN":"Record a cash payment"},
