@@ -42,10 +42,12 @@ $$;
 CREATE FUNCTION api._sees_sale_cost(p_subject text, p_tenant uuid, p_scope uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 BEGIN
+    -- outside the block below: a subject that is not bound is refused, never answered with false
+    PERFORM api._require_bound_subject(p_subject);
     IF coalesce(api._ui_owner_reads(p_subject, p_tenant, p_scope), false) THEN RETURN true; END IF;
-    PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, 'PostJournal');
+    BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, 'PostJournal');
+    EXCEPTION WHEN insufficient_privilege THEN RETURN false; END;
     RETURN true;
-EXCEPTION WHEN insufficient_privilege THEN RETURN false;
 END $$;
 
 -- what one unit of each line of a price list costs now; no row for goods without stock or without a conversion
