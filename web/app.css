@@ -337,7 +337,7 @@ a.ap-card:has(.ap-card-name){border-left:3px solid var(--blue)}
 
 /* Shared working surfaces. Keep amount and state in view when descriptions wrap. */
 :root[data-theme] .rail{background:var(--blue)}
-:root[data-theme] main>section button{background:var(--action);color:white}
+:root[data-theme] main>section button:not(.ap-row,.ap-card){background:var(--action);color:white}
 :root[data-theme] main>section input{background:var(--surface);color:var(--ink)}
 header .bar:has(.ap-context) .brand{flex:none}
 header .bar:has(.ap-context) :is(.lang-switch,select){min-width:0}

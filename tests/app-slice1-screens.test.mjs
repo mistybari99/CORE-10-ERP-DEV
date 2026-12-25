@@ -86,7 +86,7 @@ words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],
 w=lambda key:words[key]['BN']
 def serve(route):
     name=route.request.url.split('/')[-1]
-    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html ','<html data-theme="system" '))   # the shell always sets a theme
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path='web/'+name)
     route.abort()
 SCRIPT=r'''async()=>{
@@ -151,6 +151,17 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
     page=browser.new_page(viewport=dict(width=390,height=844))
     page.set_default_timeout(10000)
+    # Text that cannot be told from what is behind it: less than 4.5 to 1, read as the browser paints it.
+    FAINT=r'''()=>{
+      const pen=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true});
+      const over=layers=>{ pen.clearRect(0,0,1,1); for (const c of ['#fff',...layers]) { pen.fillStyle=c; pen.fillRect(0,0,1,1); } return [...pen.getImageData(0,0,1,1).data].slice(0,3); };
+      const light=rgb=>rgb.map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+      return [...document.querySelectorAll('#app *')].filter(e=>e.offsetParent && !e.closest(':disabled,svg') && [...e.childNodes].some(n=>n.nodeType===3 && n.data.trim())).map(e=>{
+        const back=[]; for (let x=e;x;x=x.parentElement) back.unshift(getComputedStyle(x).backgroundColor);
+        const [a,b]=[light(over(back)),light(over([...back,getComputedStyle(e).color]))].sort((x,y)=>y-x);
+        return [e.textContent.trim().slice(0,30),e.className,+((a+.05)/(b+.05)).toFixed(2)];
+      }).filter(x=>x[2]<4.5);
+    }'''
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.route('**/*',serve)
@@ -179,6 +190,12 @@ with sync_playwright() as p:
                 text=page.inner_text('#app')
                 bad=[x for x in list(ids.values())+['UTC','undefined','null','NaN','_','ap.','INVENTORY','ORDERED'] if x in text]
                 assert not bad,(name,lang,width,bad,text)
+                if width==390:
+                    for theme in ('light','dark','system'):
+                        page.evaluate("t=>document.documentElement.dataset.theme=t",theme)
+                        page.wait_for_timeout(250)          # colours change over a moment
+                        faint=page.evaluate(FAINT)
+                        assert not faint,(name,lang,theme,faint)
                 if os.getenv('APP_SHOTS') and width in (390,1280): page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{name}-{lang}-{width}.png'),full_page=True)
         page.set_viewport_size(dict(width=390,height=844))
 
