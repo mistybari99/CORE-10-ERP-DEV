@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "e8d0ab80045f714eed748dbc742cfe76326eb6904cf3e1426c65e1641b2efd66",
+ "source_sha256": "6cbebf8540090aaaf06e49d1e900e04491c40b663913929ca442d6848de55f6c",
  "inputs": 232,
- "app_places_sha256": "7cbc45d05a023bcecf4670e8fdd566ab460735f710d87a668a67af9eabca644b",
+ "app_places_sha256": "5086da13946f476e3879fa684578f918bade1b0b92c9e42d70bf75f4bf9f4b52",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 244,
-  "covered": 237,
+  "covered": 238,
   "held": 86,
   "gap_functions": 121
  },
@@ -9814,9 +9814,11 @@
      "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-sales-screens.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "manual_purchase_options",

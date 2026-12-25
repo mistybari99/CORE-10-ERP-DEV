@@ -380,6 +380,18 @@ async function exercise(socketDir,database) {
       assert.equal((await read(who,'stock_counts',{count_id:big.count_id},scope)).rows.length,1000);assert.ok(Date.now()-t<15000,who+' '+(Date.now()-t));
     }
 
+    // ---- the newest 200 are listed, and the page is told when there are more
+    const fill=async(id,n)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      const plain=async(table,own)=>(await tx`SELECT attname FROM pg_attribute WHERE attrelid=${table}::regclass AND attnum>0 AND NOT attisdropped AND attgenerated=''`).map(c=>c.attname)
+        .reduce((a,c)=>({into:[...a.into,c],from:[...a.from,own[c]??'x.'+c]}),{into:[],from:[]});
+      const file=await plain('ops.evidence_artifact',{id:'i.id',object_ref:"x.tenant_id||'/'||i.id"}),proof=await plain('ops.artifact_provenance',{id:'i.id',artifact_id:'i.id',producer_receipt_id:'i.id',occurrence_id:'i.id',origin_id:'i.id::text'});
+      await tx.unsafe(`CREATE TEMP TABLE copies ON COMMIT DROP AS SELECT gen_random_uuid() AS id FROM generate_series(1,${Number(n)})`);
+      await tx.unsafe(`INSERT INTO ops.evidence_artifact (${file.into}) SELECT ${file.from} FROM ops.evidence_artifact x, copies i WHERE x.id='${id}'`);
+      await tx.unsafe(`INSERT INTO ops.artifact_provenance (${proof.into}) SELECT ${proof.from} FROM ops.artifact_provenance x, copies i WHERE x.artifact_id='${id}'`);});
+    const spare=await sheet('keeper','ISSUE','IS-SPARE'),unused=(await read('keeper','stock_places',{},one.scope)).sheets.length;
+    await fill(spare,200-unused);let many=await read('keeper','stock_places',{},one.scope);assert.deepEqual([many.sheets.length,many.more_sheets],[200,false]);
+    await fill(spare,1);many=await read('keeper','stock_places',{},one.scope);assert.deepEqual([many.sheets.length,many.more_sheets],[200,true]);
+
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
     try{
