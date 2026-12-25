@@ -1787,7 +1787,8 @@
    "165_b04_eng_business_option.sql",
    "166_b04_eng_lots_fefo.sql",
    "167_b04_eng_lot_date.sql",
-   "168_b04_eng_slip_withdraw.sql"
+   "168_b04_eng_slip_withdraw.sql",
+   "169_b05_mfg_recipe_bom.sql"
   ],
   "violations": [],
   "changed": {
@@ -2179,6 +2180,9 @@
    ],
    "168_b04_eng_slip_withdraw.sql": [
     "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)"
+   ],
+   "169_b05_mfg_recipe_bom.sql": [
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -6140,7 +6144,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1491",
+   "fk_unvalidated_over_total": "0/1505",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10242,7 +10246,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1491",
+   "fk_unvalidated_over_total": "0/1505",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -11219,6 +11223,35 @@
    "SW-08": "PASS",
    "SW-09": "PASS",
    "SW-10": "NOT_RUN"
+  }
+ },
+ "b05_slices_postgres": {
+  "b05_recipe_postgres": "pass",
+  "b05_recipe_cases": {
+   "B5-1-INT-02": "PASS",
+   "B5-1-INT-03": "PASS",
+   "B5-1-INT-07": "PASS",
+   "B5-1-INT-10": "PASS",
+   "B5-1-INT-11": "PASS",
+   "B5-1-INT-12": "PASS",
+   "B5-1-INT-13": "PASS",
+   "B5-1-INT-15": "PASS",
+   "B5-1-INT-16": "PASS",
+   "B5-1-INT-17": "PASS",
+   "B5-1-RB-01": "PASS",
+   "B5-1-RB-02": "PASS",
+   "B5-1-RB-03": "PASS",
+   "B5-1-RB-04": "PASS",
+   "B5-1-RB-05": "PASS",
+   "B5-1-RB-06": "PASS",
+   "B5-1-RB-07": "PASS",
+   "B5-1-RB-08": "PASS",
+   "B5-1-RB-09": "PASS",
+   "B5-1-RB-10": "PASS",
+   "B5-1-RB-10b": "PASS",
+   "B5-1-RB-11": "PASS",
+   "B5-1-RB-12": "PASS",
+   "B5-1-RB-13": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

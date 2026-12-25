@@ -4006,7 +4006,8 @@
         "165": "B04-ENG-BUSINESS-OPTION",
         "166": "B04-E7-LOTS-FEFO",
         "167": "B04-ENG-LOT-DATE",
-        "168": "B04-ENG-SLIP-WITHDRAW"
+        "168": "B04-ENG-SLIP-WITHDRAW",
+        "169": "B05-1-RECIPE"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4375,11 +4376,18 @@
           "to": "B04-E7-LOTS-FEFO",
           "reason": "Center K-153 (ruled 2026-12-25): the lot of a waste. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.set_business_item_profile": {
-          "from": "B04-E2-R2",
-          "to": "B04-E7-LOTS-FEFO",
-          "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "api.set_business_item_profile": [
+          {
+            "from": "B04-E2-R2",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-E7-LOTS-FEFO",
+            "to": "B05-1-RECIPE",
+            "reason": "Center K-150 (5) (ruled 2026-12-24): can_manufacture is accepted once the business has switched production on. Everything else in the function is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api._disposition_plan": {
           "from": "B04-E7-LOTS-FEFO",
           "to": "B04-ENG-LOT-DATE",
@@ -4740,6 +4748,9 @@
         ],
         "B04-ENG-SLIP-WITHDRAW": [
           "api._direct_purchase_plan"
+        ],
+        "B05-1-RECIPE": [
+          "api.set_business_item_profile"
         ]
       },
       "lane_number_map": {
