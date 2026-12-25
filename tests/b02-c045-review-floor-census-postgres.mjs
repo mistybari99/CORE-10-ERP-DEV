@@ -283,7 +283,7 @@ const ROLE={
   PLAN:['api.compose_profile/8','api.preview_activation/4'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.resource_policy/1',
+  READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_effect_basis/5','api.ui_bank_accounts/4','api.ui_b04_treasury/3','api.ui_method_definitions/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_review_subject/4','api.ui_sale/4','api.ui_sales_counter/6','api.ui_stock_counts/5','api.ui_stock_documents/9','api.ui_stock_places/5','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   // 173: a return after the last day of the business is refused; it reads when the approval was asked for
   TRIGGER:['com.check_return_in_time/0','aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
@@ -305,6 +305,7 @@ const ADOPT={
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
   'api.cancel_order/4':{via:'api._enforce_native_effect'},         // 165 C-268: an approval of exactly this sale taken back
+  'api.record_verified_refund/4':{via:'api._enforce_native_effect'},   // 176 C-262: a customer's advance given back, an approval of exactly this rest
   'api.accept_return/4':{via:'api._enforce_native_effect'},        // 169 C-043: an approval of exactly these goods coming back
   'api.record_direct_purchase/4':{via:'api._enforce_native_effect'},   // 137 K-138: always with an approval of its own
   'api.approve_count_adjustment/4':{via:'api._enforce_native_effect'},   // 153 E6: C-209, always with an approval of its own
@@ -333,7 +334,7 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
 // the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-25 RecordReceiptEvidence r1 (136), C-206 IssueStock r1 and C-033 RecordDisposition r1 (152), C-040 CommitOrder (162), C-268 CancelOrder (165) and C-043 AcceptReturn (169) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api.accept_return/4','api.cancel_order/4','api.commit_order/4','api.record_cash_tender/4','api.record_verified_refund/4'],'api._post_stock_movement/7':['api.accept_return/4','api.approve_count_adjustment/4','api.approve_opening/4','api.cancel_order/4','api.commit_order/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3: the first public writer on the stock engine; 162 and 163: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit); 165 and 166: the sale taken back has its approval, the money given back is bound to it
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api._use_customer_advance/6','api.accept_return/4','api.cancel_order/4','api.commit_order/4','api.record_cash_tender/4','api.record_verified_refund/4'],'api._post_stock_movement/7':['api.accept_return/4','api.approve_count_adjustment/4','api.approve_opening/4','api.cancel_order/4','api.commit_order/4','api.issue_stock/4','api.record_disposition/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3: the first public writer on the stock engine; 162 and 163: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit); 165 and 166: the sale taken back has its approval, the money given back is bound to it; 175: a customer's own advance pays the customer's bill, called by allocate_open_item alone
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._approved_ceiling/6','api._approved_request/7','api._enforce_native_effect/8','api._ui_open_requests/3','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',

@@ -10882,6 +10882,33 @@
    "RC-10": "PASS",
    "RC-11": "PASS",
    "RC-12": "PASS"
+  },
+  "b05_customer_advance_postgres": "pass",
+  "b05_customer_advance_cases": {
+   "CA-01": "PASS",
+   "CA-02": "PASS",
+   "CA-03": "PASS",
+   "CA-04": "PASS",
+   "CA-05": "PASS",
+   "CA-06": "PASS",
+   "CA-07": "PASS",
+   "CA-08": "PASS",
+   "CA-09": "PASS",
+   "CA-10": "PASS",
+   "CA-11": "PASS",
+   "CA-12": "PASS"
+  },
+  "b05_customer_advance_reads_postgres": "pass",
+  "b05_customer_advance_reads_cases": {
+   "CR-01": "PASS",
+   "CR-02": "PASS",
+   "CR-03": "PASS",
+   "CR-04": "PASS",
+   "CR-05": "PASS",
+   "CR-06": "PASS",
+   "CR-07": "PASS",
+   "CR-08": "PASS",
+   "CR-09": "PASS"
   }
  },
  "h21_demo_marker_postgres": {
