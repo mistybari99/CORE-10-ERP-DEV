@@ -1,13 +1,20 @@
 // Public labels and field layouts only. Regenerate after source changes, then run
 // tests/app-performance.test.mjs. No catalog, permissions or session state.
-import {readFileSync,writeFileSync} from 'node:fs';
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 const asset=name=>new URL('../web/'+name,import.meta.url);
 const sources=['app-locales.json','workspace-locales.json'].map(name=>JSON.parse(readFileSync(asset(name))));
 // Three texts per message (0 or 2 in the middle: the same text as there), and only what is not a plain label. unpackBundle in web/app-main.js puts the rest back.
 // The old console's own words stay in its file: the app never asks for them, so no phone loads them with the app.
 const consoleOnly=key=>/^(ux\.(?!formGroup\.|infoText\.)|ws\.intro\.)/.test(key);
-const compact=bundle=>({...bundle,messages:Object.fromEntries(Object.entries(bundle.messages).filter(([key])=>!consoleOnly(key)).map(([key,{BN,ENG_BNG,EN,type,terms,...rest}])=>{
+// Nor does it carry a word that nothing names: not in full, and not by a beginning the code adds the rest to ('ws.value.'+x).
+const files=(folder,own)=>readdirSync(new URL('../'+folder+'/',import.meta.url)).filter(own).map(name=>readFileSync(new URL('../'+folder+'/'+name,import.meta.url),'utf8'));
+const code=[...files('web',name=>/^(app-|shell).*\.js$/.test(name) && name!=='app-text.js'),...files('src',name=>name.endsWith('.ts')),readFileSync(asset('preview-registry.json'),'utf8')].join('\n');
+const named=new Set([...code.matchAll(/\b(?:ap|ws|ux)\.[\w.]*\w/g)].map(([key])=>key));
+const begun=[...new Set([...code.matchAll(/['"`]((?:ap|ws|ux)\.[\w.]*)(?:['"`]\s*\+|\$\{)|['"`]((?:ap|ws|ux)\.(?:[\w.]*\.)?)['"`]/g)].map(m=>m[1] ?? m[2]))];
+const unused=key=>!named.has(key) && !begun.some(start=>key.startsWith(start));
+// Where a bundle came from and who read it stays in the source too.
+const compact=({source,review,eng_bng_style,...bundle})=>({...bundle,messages:Object.fromEntries(Object.entries(bundle.messages).filter(([key])=>!consoleOnly(key) && !unused(key)).map(([key,{BN,ENG_BNG,EN,type,terms,...rest}])=>{
   const more={...(type==='label'?{}:{type}),...(terms.length?{terms}:{}),...rest};
   return [key,[BN,ENG_BNG===EN?2:ENG_BNG===BN?0:ENG_BNG,EN,...(Object.keys(more).length?[more]:[])]];
 }))});
