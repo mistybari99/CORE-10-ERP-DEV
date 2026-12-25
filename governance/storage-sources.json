@@ -179,7 +179,7 @@
         "writer_note": "Executed by the database owner only (a migration or a reviewed operator unit); no application role may run it; HELD without the live synthetic marker",
         "synthetic_or_test_only": false,
         "tests": [
-          "tests/owner-reads-all-workspaces.test.mjs"
+          "tests/app-owner-reads-all-workspaces.test.mjs"
         ]
       },
       "iam.owner_bootstrap": {

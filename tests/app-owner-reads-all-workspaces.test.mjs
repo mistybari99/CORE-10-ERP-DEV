@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory(prefix='core10-owner-') as tmp:
     try:
         psql('CREATE DATABASE app_owner')
         psql(run_pg.migration_sql(Path('migrations')),db='app_owner')
-        subprocess.run(['node','tests/owner-reads-all-workspaces.test.mjs',str(sock),'app_owner'],check=True)
+        subprocess.run(['node','tests/app-owner-reads-all-workspaces.test.mjs',str(sock),'app_owner'],check=True)
     finally:
         subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
 `], {encoding: 'utf8'}));
