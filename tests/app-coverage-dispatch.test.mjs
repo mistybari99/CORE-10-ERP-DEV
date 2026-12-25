@@ -15,6 +15,7 @@ const primary = {
   request_budget_approval: 'api.request_effect_approval',
   request_reserve_approval: 'api.request_effect_approval',
   request_credit_approval: 'api.request_effect_approval',
+  request_opening_approval: 'api.request_effect_approval',
   b04_request_period_approval: 'api.request_action',
   b04_request_chart_approval: 'api.request_action',
   b04_define_fiscal_period: 'api.define_fiscal_period',

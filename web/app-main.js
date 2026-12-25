@@ -17,6 +17,7 @@ import {subjectRead,subjectReady,subjectWrite} from './app-actions.js';
 import {activationRead,activationReady,activationWrite,packRead,packWrites} from './app-actions.js';
 import {placesRead,intentRead,intentReady,stageRead,stageReady,evidencePairs,evidencePair,artifactReady,stageWrite,intentWrite} from './app-actions.js';
 import {productFinder,purchaseReady,APP_REQUEST_SCREEN,requestOp,optionsOp,resultsOp} from './app-actions.js';
+import {deskMenu,deskOps,deskReady,ownScope,stepOps,placeOps} from './app-actions.js';
 import { actionPlan, actionSheet, synthetic, sendAttempt } from './app-actions.js';
 import { createLanguage, validateBundle, isProfileId, SAFE_FAILURE } from './language.js';
 
@@ -58,7 +59,7 @@ export const MENU = [
   ['O20', 'Reports', 'b04_define_consolidation_perimeter b04_generate_consolidated_close', ''],
   ['O21', 'Group', 'b04_match_intercompany', ''],
   ['O22', 'Money', 'treasury request_budget_approval publish_budget request_reserve_approval reserve_headroom release_commitment b04_consume_commitment', ''],
-  ['O23', 'Money', 'b04_books b04_request_period_approval b04_define_fiscal_period b04_request_chart_approval b04_publish_chart_of_accounts b04_register_chart_definition b04_publish_fx_rate', ''],
+  ['O23', 'Money', 'b04_books account_roles set_account_role b04_request_period_approval b04_define_fiscal_period b04_request_chart_approval b04_publish_chart_of_accounts b04_register_chart_definition b04_publish_fx_rate', ''],
   ['O24', 'Money', 'b04_approve_funding_plan b04_assign_restricted_fund', ''],
   ['O25', 'Audit', '', ''],
   ['O26', 'Backup', '', ''],
@@ -76,12 +77,12 @@ export const MENU = [
   ['B09', 'Items', 'barcodes register_barcode register_barcode_variant register_barcode_scheme register_barcode_pack', ''],
   ['B10', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute', ''],
   ['B11', 'Parties', 'parties register_party register_party_person register_party_alias register_party_contact publish_master_attribute b04_approve_supplier_qualification', ''],
-  ['B12', 'Opening', 'openings stage_opening approve_opening register_identity_crosswalk', ''],
+  ['B12', 'Opening', 'openings stage_opening opening_plan approve_opening register_identity_crosswalk', ''],
   ['B13', 'Capture', 'forms capture_occurrence publish_form_version capture_with_evidence offline_replay', ''],
   ['B14', 'Capture', 'duplicates resolve_duplicate resolve_duplicate_distinct', ''],
   ['B15', 'Buying', 'b04_record_purchase_request', ''],
   ['B16', 'Buying', 'b04_publish_rfq b04_record_supplier_quote', ''],
-  ['B17', 'Buying', 'b04_authorize_purchase b04_close_purchase_order', ''],
+  ['B17', 'Buying', 'purchase_orders b04_authorize_purchase b04_close_purchase_order', ''],
   ['B18', 'Buying', 'b04_confirm_receipt b04_record_receipt_evidence', ''],
   ['B19', 'Buying', 'b04_match_supplier_invoice', ''],
   ['B20', 'Buying', 'b04_return_supplier_goods', ''],
@@ -130,7 +131,7 @@ export const MENU = [
   ['S04', 'Setup', 'hierarchy pause_site resume_site close_site', ''],
   ['S05', 'People', 'grant_authority_below_root', ''],
   ['S06', 'Stock', '', ''],
-  ['S07', 'Stock', 'b04_confirm_receipt', ''],
+  ['S07', 'Stock', 'b04_confirm_receipt b04_record_receipt_evidence', ''],
   ['S08', 'Stock', 'b04_dispatch_stock', ''],
   ['S09', 'Stock', 'b04_move_stock_within_site', ''],
   ['S10', 'Stock', 'b04_issue_stock', ''],
@@ -290,7 +291,8 @@ const PACK_ACTIONS = {
   PC1: 'RegisterProject RecordProjectDocument CloseProject',
   PC2: 'PublishBOQ ApproveVariation',
   PC3: 'CertifyProgress RecordMilestoneEvidence ReleaseRetention',
-  PC4: 'IssueStock ReturnProjectMaterial',
+  // Material for a project is its own task. The plain issue of stock (B24) carries no project, so it does not open this page.
+  PC4: 'ReturnProjectMaterial',
   PE1: 'PublishChannelPage RollbackChannelPage',
   PE2: 'CommitOrder ReserveStock RecordDelivery MatchSettlement',
   PS1: 'RegisterServiceJob PublishQuote ScheduleService RecordWorkTime AcceptService',
@@ -327,8 +329,15 @@ export function screenOps(catalog, row) {
         if (meta?.kind === 'command' && actions.has(meta.action)) ops.add(op);
     }
   }
+  // The report a screen shows by itself, and the pages with several steps.
+  if (REPORTS[row.id]) ops.add(REPORTS[row.id]);
+  if (['B22','S06'].includes(row.id)) for (const op of APP_STOCK_VIEWS) ops.add(op);
+  for (const op of Object.keys(deskOps)) if (deskMenu[deskOps[op]].includes(row.id)) ops.add(op);
   return [...ops].filter(op => opState(catalog, op));
 }
+// What a screen lists as tasks: not the report it shows by itself, and not a step inside a page.
+export const taskOps = (catalog, row) => screenOps(catalog, row)
+  .filter(op => !stepOps.includes(op) && op !== REPORTS[row.id] && !APP_STOCK_VIEWS.includes(op));
 const bestState = states => states.includes('LIVE') ? 'LIVE' : states.includes('BUILT') ? 'BUILT' : 'DESIGN';
 // #237, #181, #182. A read becoming available must never enable its corresponding writer.
 // Actual routes used by the app. These descriptors carry no permission facts.
@@ -336,7 +345,8 @@ export const APP_LEDGER_SCREENS=Object.freeze([
   Object.freeze({id:'B42',group:'B04',read:'journals'}),
   Object.freeze({id:'B46',group:'B04',read:'trial_balance'})
 ]);
-const REPORTS = Object.freeze({B18:'receipts', S07:'receipts', B22:'stock_on_hand', S06:'stock_on_hand',
+export const APP_REPORTS = Object.freeze({B18:'receipts', S07:'receipts', B22:'stock_on_hand', S06:'stock_on_hand', B30:'stock_movements',
+  B19:'supplier_bills', B21:'supplier_payables', B41:'supplier_payments',
   ...Object.fromEntries(APP_LEDGER_SCREENS.map(({id,read})=>[id,read]))});
 
 // Keep the server's exact instant (including microseconds). Never page a
@@ -358,17 +368,19 @@ export function ledgerPage(body,input) {
       (input.as_of && !sameTime(body.as_of,input.as_of))) return false;
   return {page,next:body.next_page,as_of:body.as_of,snapshot:body.snapshot};
 }
-// A stock report comes in pages of 500 rows without a pinned snapshot, so every page shows its own time.
-// null: the server sent no page. false: the page does not fit the request.
+// Stock, documents and supplier accounts come in pages of 500 rows. The next page belongs to the same moment: it is asked for with
+// the time and the fingerprint of the first page. null: the server sent no page. false: the page does not fit the request.
 export function stockPage(body,input) {
   const page=input.page??0;
   if (body.page===undefined && body.next_page===undefined) return page ? false : null;
   if (body.page!==page || body.rows.length>500 || body.complete!==(page===0 && body.next_page===null) ||
+      !/^[0-9a-f]{64}$/.test(body.snapshot) || (input.snapshot && body.snapshot!==input.snapshot) ||
       (body.next_page!==null && (body.next_page!==page+1 || body.rows.length!==500))) return false;
-  return {page,next:body.next_page};
+  return {page,next:body.next_page,as_of:body.as_of,snapshot:body.snapshot};
 }
 // The stock screens can show the same places by quantity or by value.
 export const APP_STOCK_VIEWS=Object.freeze(['stock_on_hand','stock_valuation']);
+const REPORTS = APP_REPORTS;
 function reportState(catalog, op) {
   return catalog?.ops?.[op]?.kind === 'read' && opState(catalog,op) === 'LIVE' ? 'LIVE' : 'BUILT';
 }
@@ -384,10 +396,15 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
       typeof body.as_of !== 'string' || !calendarDay(body.as_of.slice(0,10)) ||
       !/T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(body.as_of) || !Number.isFinite(Date.parse(body.as_of))) return false;
   const exact = v => typeof v === 'string' && /^-?\d+(?:\.\d+)?$/.test(v);
-  const named = v => !!readableName(v);
+  const named = v => !!typedName(v);
   return body.rows.every(row => {
     if (row?.business_id !== route.business || (row.tenant_id !== undefined && row.tenant_id !== tenant) ||
         (route.site && row.site_id !== route.site) || (row.site_id !== null && !UUID.test(row.site_id))) return false;
+    if (op.startsWith('supplier_')) return named(row.supplier_label) && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '') &&
+      (op === 'supplier_payments' ? ['PAYMENT','ADVANCE','REVERSAL'].includes(row.kind)
+        : ['BILL','ADVANCE'].includes(row.kind) && ['OPEN','PARTIAL','CLEARED'].includes(row.state) && exact(row.paid) && exact(row.open));
+    if (op === 'stock_movements') return UUID.test(row.movement_id) && ['IN','OUT'].includes(row.direction) && typeof row.can_reverse === 'boolean' &&
+      !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity);
     if (op === 'receipts' || APP_STOCK_VIEWS.includes(op))
       return !!row.site_id && named(row.site_label) && named(row.item_label) && named(row.unit) && exact(row.quantity) &&
         (op !== 'stock_valuation' || (exact(row.value) && /^[A-Z]{3}$/.test(row.currency ?? ''))) &&
@@ -412,6 +429,8 @@ export function operationCapability(catalog, op, ctx) {
     return catalog.visibility==='RELEASED_ONLY' && !ctx.scoped ? 'READ_ONLY' : 'OPEN';
   }
   const grant=commandGrant(catalog,op,ctx);
+  // Given at a site or a legal entity, so the company's own permission list cannot tell. The page asks at that place.
+  if (!grant.plan && placeOps.includes(op) && !ctx.offline && !ctx.pack && ctx.ws && synthetic(ctx.marker,ctx.ws)) return 'OPEN';
   if (!grant.plan) return grant;
   const {plan}=grant;
   for (const source of plan.reads) {
@@ -457,7 +476,7 @@ export function screenCapability(catalog,row,ctx) {
   if (coverage==='DESIGN') return 'PLANNED';
   if (coverage==='BUILT') return 'BUILT_HELD';
   if (['O19','O28'].includes(row.id)) return 'READ_ONLY';
-  const states=screenOps(catalog,row).map(op=>operationCapability(catalog,op,{...ctx,pack:row.id.startsWith('P')}));
+  const states=taskOps(catalog,row).map(op=>operationCapability(catalog,op,{...ctx,pack:row.id.startsWith('P')}));
   if (row.id==='O14' && (catalog.approvalOverview || catalog.support)) states.push('READ_ONLY');
   return capabilitySummary(states);
 }
@@ -467,10 +486,10 @@ export function screenState(catalog, row) {
   if (row.id === 'O14') return catalog?.approvalOverview || catalog?.support ||
     [subjectRead,subjectWrite].some(op=>opState(catalog,op)==='LIVE') ? 'LIVE' : 'BUILT';
   if (catalog?.ops && ['O19','O28'].includes(row.id)) return 'LIVE';
-  const state = bestState(screenOps(catalog, row).map(op => opState(catalog, op)));
+  const state = bestState(taskOps(catalog, row).map(op => opState(catalog, op)));
   // Center PB4 and PB5 map directly to the stock tasks in the server's preview inventory.
   if (['PB4','PB5'].includes(row.id) && state === 'BUILT' &&
-      screenOps(catalog,row).some(op => Object.hasOwn(catalog?.explore?.ops ?? {},op))) return 'BUILT';
+      taskOps(catalog,row).some(op => Object.hasOwn(catalog?.explore?.ops ?? {},op))) return 'BUILT';
   // A held shared operation alone does not establish that a pack is built.
   return row.id.startsWith('P') && state !== 'LIVE' ? 'DESIGN' : state;
 }
@@ -483,6 +502,12 @@ export function readableName(value, bangla = false, actions = new Set()) {
   if (typeof value !== 'string' || !value.trim() ||
     /[\da-f]{8}-[\da-f]{4}-|\d{4}-\d\d-\d\d|\bUTC\b|\b(?:WH-|FAC-|T)\d+\b|\bapi\.|_/i.test(value) ||
     value.split(/[^a-zA-Z0-9]+/).some(word => actions.has(word))) return null;
+  return bangla ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value;
+}
+// The name of a business, site, product, supplier or shelf was typed by a person, so Oil_5L, T20 biscuit and WH-1 are names, not codes.
+// Hiding one makes two products look the same. Only a missing name or a machine identifier has nothing to show.
+export function typedName(value, bangla = false) {
+  if (typeof value !== 'string' || !value.trim() || /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-/i.test(value)) return null;
   return bangla ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value;
 }
 export function humanLabel(op, row) {
@@ -585,6 +610,11 @@ export function amountText(amount, currency, bn) {
   return (currency === 'BDT' ? '৳' : currency + ' ') + (bn ? value.replace(/\d/g, n => '০১২৩৪৫৬৭৮৯'[n]) : value);
 }
 
+// app-text.js carries a message as [BN,ENG_BNG,EN], followed by what differs from a plain label. The locale files pass through unchanged.
+export function unpackBundle(bundle) {
+  return {...bundle,messages:Object.fromEntries(Object.entries(bundle?.messages ?? {}).map(([key,m])=>
+    [key,Array.isArray(m) ? {type:'label',terms:[],BN:m[0],ENG_BNG:m[1],EN:m[2],...m[3]} : m]))};
+}
 // Address -> place. Anything that does not parse is the owner board (never an error page for a typed address).
 export function parseRoute(hash) {
   const s = String(hash ?? '').replace(/^#\/?/, '').split('/').filter(Boolean);
@@ -805,9 +835,10 @@ export function mountApp(root, options = {}) {
         return await r.json();
       } finally { clearTimeout(timer); }
     };
-    const [[app,ws],preview]=await (options.staticAssets?.() ?? Promise.all([
+    const [labels,preview]=await (options.staticAssets?.() ?? Promise.all([
       options.labels?.() ?? Promise.all([get('/app-locales.json'),get('/workspace-locales.json')]),
       get('/preview-registry.json').catch(()=>null)]));
+    const [app,ws]=labels.map(unpackBundle);
     registry = preview;
     actionNames = new Set([...Object.keys(preview?.commands ?? {}), ...Object.values(preview?.operations ?? {}).map(x => x.action)]);
     if (validateBundle(app, { structuralOnly: true }).length || validateBundle(ws, { structuralOnly: true }).length) throw new Error('locale');
@@ -1034,6 +1065,7 @@ export function mountApp(root, options = {}) {
   const unitName = unit => profile === 'BN' && ['pc','box','kg','g'].includes(unit)
     ? t('ap.unit.'+unit) : publicName(unit);
   const publicName = name => readableName(name,profile === 'BN',actionNames);
+  const nameOf = name => typedName(name,profile === 'BN');
   const paperName = row => row.form_name==='synthetic-goods-received-v1' ? t('ap.goodsForm')
     : publicName(row.form_name)?.replaceAll('-',' ') || t('ws.screen.forms');
   // The server numbers an entry, and an account whose own name it does not send. Say the number in the reader's language.
@@ -1041,7 +1073,7 @@ export function mountApp(root, options = {}) {
     const [,kind,n]=/^(Account|Journal) (\d+)$/.exec(name ?? '') ?? [];
     return kind ? t('ap.ledger.'+kind.toLowerCase(),{n:profile==='BN' ? publicName(n) : n}) : publicName(name);
   };
-  const displayName = (name, fallback = 'ap.task') => publicName(name) || t(fallback);
+  const displayName = (name, fallback = 'ap.task') => nameOf(name) || t(fallback);
   // A refused or failed read: 'could not read', the plain reason, and its status and code behind the info button (#150, U7).
   // A workspace has no reliable role flag. A refused read cannot establish missing membership.
   const failRef = f => ['HTTP ' + (f.status ?? f.failed), f.code, f.reason].filter(Boolean).join(' · ');
@@ -1483,8 +1515,9 @@ export function mountApp(root, options = {}) {
     const money = op === 'journals' || op === 'trial_balance';
     // Quantity or value. The value has its own read and its own time, so the two are never shown side by side as one moment.
     const stock = op === 'stock_on_hand';
+    const plain = !money && !stock;
     const stockKey=[ws.tenant_id,ws.scope_id,r.business,r.site].join('/');
-    if (stock && current.stockView?.key!==stockKey) current.stockView={key:stockKey,op,page:0};
+    if (stock && current.stockView?.key!==stockKey) current.stockView={key:stockKey,op};
     const shownOp=()=>stock ? current.stockView.op : op;
     const signal=routeReads.signal;
     const scope={...input};
@@ -1525,42 +1558,55 @@ export function mountApp(root, options = {}) {
       const buttons=APP_STOCK_VIEWS.map(view=>el('button',{type:'button',className:'ap-button','aria-pressed':String(view===shownOp()),
         text:t(view==='stock_valuation'?'ap.stockValue':'ap.stockQty'),onclick:()=>{
           if (view===shownOp()) return;
-          Object.assign(current.stockView,{op:view,page:0});
+          Object.assign(current.stockView,{op:view,request:null});
           buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(APP_STOCK_VIEWS[i]===view)));
           load(input);
         }}));
       panel.insertBefore(el('div',{className:'ap-stock-views',role:'group','aria-label':t('ap.report.stock_on_hand')},buttons),status);
     } else if (stock) current.stockView.op=op;
     panel.append(output);
+    // Who works at one site or business holds the permission there, so a refusal at the company is asked once more at that place.
+    let seat=ws;
+    async function ask(name,params) {
+      try { return await read(seat,name,params,undefined,signal); }
+      catch (error) {
+        if (seat!==ws || failureOf(error).failed!==403) throw error;
+        const scope_id=await ownScope(op=>read(ws,op,{},undefined,signal),catalog,r.site?'SITE':'BUSINESS',r.site ?? r.business).catch(()=>null);
+        if (!scope_id) throw error;
+        const body=await read({...ws,scope_id},name,params,undefined,signal);
+        seat={...ws,scope_id};
+        return body;
+      }
+    }
     function load(request) {
       const serial=++generation;
       const live=()=>active() && !signal.aborted && generation===serial;
       const reading=shownOp(), value=reading==='stock_valuation';
       if (money) view.request=request;
-      if (stock) current.stockView.page=request.page??0;
+      if (stock) current.stockView.request=request;
       const {cutoff,...params}=request;
       const windowEnd=params.snapshot ? cutoff : params.as_of;
-      const restart=()=>load({...scope,...(params.from_at?{from_at:params.from_at}:{}),
-        ...(windowEnd?{as_of:windowEnd}:{})});
+      const restart=()=>load(money ? {...scope,...(params.from_at?{from_at:params.from_at}:{}),
+        ...(windowEnd?{as_of:windowEnd}:{})} : input);
       output.replaceChildren();
       status.replaceChildren(t('ap.loading'));
-      void read(ws,reading,params,undefined,signal).then(body => {
+      void ask(reading,params).then(body => {
         if (!live()) return;
         if (!validReport(body,r,ws.tenant_id,reading)) throw Error('shape');
-        const page=money ? ledgerPage(body,params) : stock ? stockPage(body,params) : null;
+        const page=money ? ledgerPage(body,params) : stockPage(body,params);
         if (page===false) throw Error('page');
         const list=el('ul',{className:'ap-rows'});
         const render=query=>{
           const entries=[];
           for (const row of body.rows) {
-            const name=money ? ledgerName(row.account_label) : publicName(row.item_label);
+            const name=money ? ledgerName(row.account_label) : nameOf(row.supplier_label && plain && op!=='receipts' ? row.supplier_label : row.item_label);
             const relation=row.reversal_of_label ? t('ap.ledger.undo')+' '+ledgerName(row.reversal_of_label)
               : row.reversed_by_label ? t('ap.ledger.reversed')+' '+ledgerName(row.reversed_by_label)
               : row.is_reversal ? t('ap.ledger.reversal') : '';
-            const details=[money ? ledgerName(row.document_label) : publicName(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
-              relation,publicName(row.site_label),publicName(row.lot_label),
-              op==='journals' ? t('ap.ledger.bookDate')+' '+formatDay(row.posted_on,prof())
-                : formatDay(op==='receipts'?row.received_on:null,prof())].filter(Boolean).join(' · ');
+            const details=plain ? documentFacts(op,row) : [money ? ledgerName(row.document_label) : nameOf(row.document_label),row.visible_line_no ? t('ap.ledger.line')+' '+num(row.visible_line_no) : '',
+              relation,nameOf(row.site_label),nameOf(row.lot_label),
+              row.cost_basis==='BUSINESS_AVERAGE' ? t('ap.avgCost') : '',
+              op==='journals' ? t('ap.ledger.bookDate')+' '+formatDay(row.posted_on,prof()) : ''].filter(Boolean).join(' · ');
             if (query && !latinDigits(name+' '+details).toLowerCase().includes(query)) continue;
             entries.push({row,name,details});
           }
@@ -1571,10 +1617,10 @@ export function mountApp(root, options = {}) {
             while (shown<end) {
               const {row,name,details}=entries[shown++];
               const amount=n=>amountText(n,row.currency,profile==='BN');
-              const qty=money ? '' : profile==='BN' ? row.quantity.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]) : row.quantity;
+              const qty=codeText(row.quantity);
               list.append(el('li',{className:'ap-report-row'},
                 el('div',{},el('strong',{text:name}),el('small',{className:'ap-card-note',text:details})),
-                money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
+                plain ? documentFigures(op,row,r) : money ? el('div',{className:'ap-balances'},...['debit','credit'].map(side =>
                   el('span',{},t('ap.report.'+side)+' ',el('strong',{text:amount(row[side])}))))
                   : value ? el('div',{className:'ap-balances'},el('strong',{className:'ap-stock-value',text:amount(row.value)}),
                       el('span',{text:qty+' '+unitName(row.unit)}))
@@ -1591,7 +1637,7 @@ export function mountApp(root, options = {}) {
         };
         render('');
         if (!value) record({rows:[]});
-        status.replaceChildren(asOfRow(new Date(body.as_of),money?restart:refresh));
+        status.replaceChildren(asOfRow(new Date(body.as_of),money || plain?restart:refresh));
         if (value) output.append(el('p',{className:'ap-card-note',text:t('ap.stockValueNote')}));
         if (money && (params.from_at || windowEnd)) {
           const clock=new Intl.DateTimeFormat(prof().formatter,{timeZone:ZONE,numberingSystem:prof().numbering,
@@ -1601,7 +1647,7 @@ export function mountApp(root, options = {}) {
             text:[t('ap.dhaka'),bound('start',params.from_at),bound('end',windowEnd)].filter(Boolean).join(' · ')}));
         }
         if (page && !body.complete) {
-          const move=n=>load(stock ? {...scope,page:n} : {...scope,...(params.from_at?{from_at:params.from_at}:{}),
+          const move=n=>load({...scope,...(params.from_at?{from_at:params.from_at}:{}),
             page:n,snapshot:page.snapshot,as_of:page.as_of,cutoff:windowEnd});
           output.append(el('div',{className:'ap-ledger-pages'},
             el('span',{text:t('ap.ledger.page')+' '+num(page.page+1)}),
@@ -1617,13 +1663,48 @@ export function mountApp(root, options = {}) {
         output.replaceChildren();
         // The badge speaks for the quantity list. A failed value list says so in its own place.
         if (!value) record(failure);
-        status.replaceChildren(money && failure.reason==='REPORT_CHANGED'
+        status.replaceChildren(failure.reason==='REPORT_CHANGED'
           ? el('div',{role:'alert',className:'ap-note'},t('ap.ledger.changed'),action('ap.again',restart))
-          : failNote(failure,true,reading,money?restart:stock?()=>load(input):refresh));
+          : failNote(failure,true,reading,restart));
       });
     }
-    load(view?.request ?? (stock && current.stockView.page ? {...input,page:current.stockView.page} : input));
+    load(view?.request ?? (stock ? current.stockView.request : null) ?? input);
     return panel;
+  }
+
+  const codeText = value => typeof value === 'string' && value.length <= 80 && !UUID.test(value) ? (profile === 'BN' ? value.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]) : value) : '';
+  const dayOf = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? formatAsOf(new Date(value),prof(),'numeric') : '';
+  // The second line of one document: what it is, where and when. A document number is what people wrote on the paper.
+  function documentFacts(op,row) {
+    const supplier=op.startsWith('supplier_');
+    return [op==='receipts' ? nameOf(row.document_label) : '',
+      op==='stock_movements' && ['OPENING','RECEIPT','REVERSAL'].includes(row.source) ? t('ap.desk.source.'+row.source) : '',
+      supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
+      row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : '',
+      op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
+      op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
+      row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
+      row.bank_reference ? t('ap.desk.bankRef')+' '+codeText(row.bank_reference) : '',
+      row.reversed_at && op!=='receipts' ? t('ap.desk.undone') : ''].filter(Boolean).join(' · ');
+  }
+  // Only goods that were accepted and not taken back are in stock. Any other line says so beside its quantity, which is struck out.
+  function receiptFigure(row) {
+    const words=[row.condition==='ACCEPTED' ? '' : t(['DAMAGED','REJECTED','HOLD'].includes(row.condition) ? 'ap.desk.condition.'+row.condition : 'ap.desk.conditionUnknown'),
+      row.reversed_at ? t('ap.desk.undone') : ''].filter(Boolean), quantity=codeText(row.quantity)+' '+unitName(row.unit);
+    if (!words.length) return el('strong',{className:'ap-stock-balance',text:quantity});
+    return el('div',{className:'ap-balances ap-not-in-stock'},el('span',{className:'ap-chip',text:words.join(' · ')}),
+      el('s',{className:'ap-stock-balance',text:quantity}),el('small',{className:'ap-card-note',text:t('ap.desk.notInStock')}));
+  }
+  function documentFigures(op,row,r) {
+    if (op==='receipts') return receiptFigure(row);
+    const amount=n=>amountText(n,row.currency,profile==='BN');
+    if (op==='stock_movements') return el('div',{className:'ap-balances'},
+      el('strong',{className:'ap-stock-balance',text:(row.direction==='IN'?'+':'−')+codeText(row.quantity)+' '+unitName(row.unit)}),
+      row.can_reverse || row.request && !row.reversed_at
+        ? link({...r,op:'b04_reverse_stock_movement',record:row.movement_id},'ap-button ap-undo',t(row.request?'ap.desk.undoState':'ap.desk.undo')) : null);
+    return el('div',{className:'ap-balances'},el('strong',{text:amount(row.amount)}),
+      row.open===undefined ? null : el('span',{},t(row.kind==='ADVANCE'?'ap.desk.unused':'ap.desk.open')+' ',el('strong',{text:amount(row.open)})),
+      row.state ? el('span',{className:'ap-chip',text:t('ap.desk.state.'+row.state)}) : null);
   }
 
   function stockHome(r,b,catalog,rows) {
@@ -1955,7 +2036,7 @@ export function mountApp(root, options = {}) {
     for (const ws of (b ? [b.workspace] : session.workspaces.filter(w => w.scope_kind === 'TENANT'))) {
       const catalog = data.catalogs.get(ws.tenant_id);
       if (!catalog) { page.push(el('p', { text: t('ap.fig.error') })); continue; }
-      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : screenOps(catalog, row);
+      const ops = row.id === 'O19' ? [...new Set([...Object.keys(catalog.ops ?? {}), ...Object.keys(catalog.explore?.ops ?? {})])] : taskOps(catalog, row);
       let shown = ops.filter(op => opState(catalog, op));
       for (const op of shown) bound.add((catalog.ops?.[op] ?? catalog.explore?.ops?.[op])?.action);
       const base = { ...r, tenant: b ? undefined : ws.tenant_id };
@@ -1975,8 +2056,9 @@ export function mountApp(root, options = {}) {
           if (button) toolbar.append(button);
         } else if (primary) toolbar.append(link({...base,op:primary},'ap-button ap-add', '+', el('span',{className:'ap-sr',text:opLabel(primary)})));
         if (readOp==='parties') toolbar.append(link({...base,screen:undefined,op:'parties'},'ap-button',opLabel('parties')));
+        if (readOp==='openings' && b && opState(catalog,'opening_plan')==='LIVE') toolbar.append(link({...base,op:'opening_plan'},'ap-button',opLabel('opening_plan')));
         page.push(toolbar,...recordPage({...base,op:readOp},ws,place,true));
-        const extras = shown.filter(op => op !== readOp && op !== primary);
+        const extras = shown.filter(op => op !== readOp && op !== primary && op !== 'opening_plan');
         if (!extras.length) continue;
         if (!b) actions.push(el('h4',{text:displayName(ws.name)}));
         shown = extras;
@@ -2303,7 +2385,7 @@ export function mountApp(root, options = {}) {
       if (r.op === 'my_authority' && action) return label('ws.moneyStep.'+row.action_key,
         label('ap.design.'+row.action_key,opLabel(action)));
       return safe(row.name) || safe(row.form_name) || safe(row.item_label) || safe(row.tenant_name)
-        || safe(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
+        || nameOf(humanLabel(r.op, row)) || (action && opLabel(action)) || label('ws.value.' + row.kind, opLabel(r.op));
     };
     const details = row => {
       const pairs = [];
@@ -2424,7 +2506,7 @@ export function mountApp(root, options = {}) {
           ...(r.op==='roles' ? [row.reviewer_role,row.principal_id] : []),
           ...(r.op === 'profile' && row.kind === 'PLAN' ? [row.profile_version_id,...(Array.isArray(row.reasons)?row.reasons:[])] : [])
         ].filter(Boolean).join(' · '))));
-      if (r.op==='parties' && r.screen==='B11' && activeSuppliers([row]).length && publicName(row.name)) {
+      if (r.op==='parties' && r.screen==='B11' && activeSuppliers([row]).length && nameOf(row.name)) {
         // Demand has no supplier field. Pass the reference only to held
         // supplier pickers, never as qualification or authority to order.
         const demand=purchaseReady(catalog) ? requestOp : 'b04_record_purchase_request';
@@ -2435,9 +2517,9 @@ export function mountApp(root, options = {}) {
             demand===requestOp ? el('span',{text:t('ap.work.open')}) : chip('BUILT_HELD'))));
         const steps=[['B11','b04_approve_supplier_qualification'],['B16','b04_publish_rfq'],
           ['B16','b04_record_supplier_quote'],['B17','b04_authorize_purchase'],['B19','b04_match_supplier_invoice']];
-        const links=steps.filter(([,op])=>opState(catalog,op)==='BUILT').map(([screen,op])=>
+        const links=steps.filter(([,op])=>opState(catalog,op)==='BUILT' || deskOps[op] && deskReady(catalog,op)).map(([screen,op])=>
           link({...r,hub:screen==='B11'?'PARTIES':'BUYING',screen,op},'ap-row ap-supplier-step',
-            el('span',{className:'ap-row-name',text:opLabel(op)}),chip('BUILT')));
+            el('span',{className:'ap-row-name',text:opLabel(op)}),opState(catalog,op)==='BUILT' ? chip('BUILT') : el('span',{text:t('ap.work.open')})));
         if (links.length) page.push(el('div',{className:'ap-cards'},links));
       }
       if (r.op === 'units' && row.kind === 'UNIT') {
@@ -2746,16 +2828,16 @@ export function mountApp(root, options = {}) {
   function supplierField(b, name, title, id, record) {
     const host = el('div', { className:'ap-suppliers' });
     previewChoices(b, 'parties', host, rows => {
-      const suppliers = activeSuppliers(rows).filter(row => publicName(row.name));
+      const suppliers = activeSuppliers(rows).filter(row => nameOf(row.name));
       if (!suppliers.length) return null;
       const selected=suppliers.filter(row=>row.id===record).length===1 ? record : null;
       if (name === 'supplier_ids') {
         return el('div', { className:'ap-supplier-list', role:'group', 'aria-labelledby':id },
-          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id,checked:row.id===selected}), publicName(row.name))));
+          suppliers.map(row => el('label', {}, el('input',{type:'checkbox',value:row.id,checked:row.id===selected}), nameOf(row.name))));
       }
       return el('select', { 'aria-labelledby':id, 'aria-required':'true' },
         el('option',{value:'',text:t('ap.choose')}),
-        suppliers.map(row => el('option', {value:row.id,selected:row.id===selected,text:publicName(row.name)})));
+        suppliers.map(row => el('option', {value:row.id,selected:row.id===selected,text:nameOf(row.name)})));
     });
     return el('div', { className:'ap-field' }, el('div',{className:'ap-field-title'},
       el('strong',{id,text:title}),info(label('ws.hint.'+name,title)+' · '+name)),host);
@@ -2793,7 +2875,7 @@ export function mountApp(root, options = {}) {
     const host = el('div',{className:receiving ? 'ap-field ap-receive' : 'ap-field ap-request'});
     previewChoices(b,'items',host,rows => {
       const items = requestGoods(rows).filter(item =>
-        UUID.test(item.id) && UUID.test(item.base_uom_id) && publicName(item.label) && unitName(item.base_unit));
+        UUID.test(item.id) && UUID.test(item.base_uom_id) && nameOf(item.label) && unitName(item.base_unit));
       if (!items.length) return null;
       const list = el('div');
       const codes=itemBarcodes(rows);
@@ -2816,7 +2898,7 @@ export function mountApp(root, options = {}) {
         };
         const unit = el('strong',{className:'ap-unit'});
         const product = el('select',{},el('option',{text:t('ap.choose'),value:''}),
-          items.map(item => el('option',{text:publicName(item.label),value:item.id})));
+          items.map(item => el('option',{text:nameOf(item.label),value:item.id})));
         let precision = null;
         product.onchange = () => {
           const item = items.find(item => item.id === product.value);
@@ -2924,7 +3006,7 @@ export function mountApp(root, options = {}) {
         if (opState(cat,source) === 'LIVE' && cat.ops[source].kind === 'read') {
           void readPart(ws,source,undefined,routeReads.signal).then(answer => {
             if (current !== data || !control.isConnected) return;
-            const titleOf = row => publicName(source === 'items' ? row.label : row.name);
+            const titleOf = row => nameOf(source === 'items' ? row.label : row.name);
             const items = answer.rows?.filter(row => row?.state === 'ACTIVE' && UUID.test(row.id) && titleOf(row) &&
               (source === 'items' ? row.kind === 'ITEM' : Array.isArray(row.roles) && row.roles.includes('customer')));
             control.replaceChildren(el('option',{value:'',text:t(items?.length ? 'ap.choose' : items ? 'ap.empty' : 'ws.err.unavailable')}));
@@ -3512,6 +3594,19 @@ export function mountApp(root, options = {}) {
         digits:value=>profile==='BN'?value.replace(/\d/g,n=>'০১২৩৪৫৬৭৮৯'[n]):value,
         purchaseOpen:()=>owner===data && [requestOp,optionsOp,resultsOp].includes(parseRoute(location.hash).op),
         attempts,groups:registry?.groups,signal:routeReads.signal,options,cache:data.purchases ??= new Map()});
+    }
+    if (b && deskOps[r.op] && deskReady(catalog,r.op) && synthetic(data.markers.get(b.workspace.tenant_id),b.workspace)) {
+      const ws=b.workspace, owner=data;
+      const deskPage=editors.get('buying')?.deskPage;
+      if (!deskPage) return loadEditor(r,bar,'buying',()=>import('./app-buying.js'));
+      const rows=(data.initial.get(ws.tenant_id)?.hierarchy?.rows ?? []);
+      return deskPage({el,t,has:key=>lang.has(key),info,num,ws,r,bar,place,catalog,read,post:(op,body)=>session.post(op,body),
+        current:()=>owner===data && routeHash(parseRoute(location.hash))===routeHash(r),draw,chip,asOfRow,uuid:UUID,displayName,publicName:nameOf,unitName,
+        validRequestQuantity,latinDigits,dhakaInstant,activeSuppliers,requestGoods,itemConversions,code:codeText,
+        stamp:value=>formatAsOf(new Date(value),prof(),'numeric'),money:(amount,currency)=>amountText(amount,currency,profile==='BN'),
+        entity:data.parents.get(ws.tenant_id+'/'+r.business),entities:rows.filter(x=>x?.kind==='ENTITY' && UUID.test(x.id)),sites:b.sites ?? [],
+        attempts,signal:routeReads.signal,options,languagePicker:options.languagePicker,cache:data.desks ??= new Map(),
+        open:(route,text)=>link(route,'ap-button',text)});
     }
     if (b && ['publish_master_attribute','request_attribute_publication','master_attributes'].includes(r.op)) return publicationPage(r,b.workspace,place,catalog,bar);
     const spec = registry?.operations?.[r.op];

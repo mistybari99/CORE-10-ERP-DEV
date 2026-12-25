@@ -1,0 +1,278 @@
+// Slice 1 on the real screens (Center H-21.32, H-21.33 (7)): a signed browser, the real server and a throwaway synthetic PostgreSQL.
+// The opening stock is posted, an account gets its use, goods are ordered, received above the order and taken back. Every press is made on
+// the page; only the two reviewers answer through the route. It runs where the server has the operations (migration 134 and before).
+import assert from 'node:assert/strict';
+import {createHash,randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import test from 'node:test';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+import {moneyFixtures,ROUTE_MEMBERS} from '../ui/tests/lib-ui-money.mjs';
+import {createApp} from '../src/server.ts';
+import {composeRuntime} from '../src/runtime.ts';
+import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
+import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+
+const NEEDED=['opening_plan','approve_opening','set_account_role','purchase_orders','b04_authorize_purchase','b04_record_receipt_evidence','b04_reverse_stock_movement','stock_on_hand'];
+if (process.argv.length===2 && NEEDED.every(op=>CONSOLE_OPS[op])) {
+  test('Opening stock, account, order, receipt and reversal are done on the screens and the stock follows',()=>{
+    execFileSync('python3',['-c',String.raw`
+import json,os,re,subprocess,sys,tempfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+sys.path.insert(0,'ui/tests')
+import run_pg
+words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**json.loads(Path('web/app-locales.json').read_text())['messages']}
+w=lambda key:words[key]['BN']
+
+def journey(browser,info,server):
+    origin,business,site=info['origin'],info['business'],info['site']
+    errors=[]
+    def tell(message):
+        server.stdin.write(message+'\n')
+        server.stdin.flush()
+        return json.loads(server.stdout.readline())
+    def person(role):
+        user=info['users'][role]
+        session=json.dumps(dict(access_token=user['token'],token_type='bearer',expires_in=3600,expires_at=4102444800,refresh_token='synthetic-not-used',
+            user=dict(id=user['subject'],aud='authenticated',app_metadata={},user_metadata={},is_anonymous=False)))
+        page=browser.new_page(locale='en-US',viewport=dict(width=390,height=844))
+        page.set_default_timeout(15000)
+        page.on('pageerror',lambda e:errors.append(role+': '+str(e)))
+        page.add_init_script(f"localStorage.setItem('core10.auth.{origin}/auth/v1', {json.dumps(session)})")
+        page.add_init_script("localStorage.setItem('core10.language', 'BN')")
+        page.goto(origin+'/#/o')
+        return page
+    def shot(page,name):
+        text=page.inner_text('#app')
+        assert not re.search(r'[0-9a-f]{8}-[0-9a-f]{4}-|UTC|undefined|NaN',text),text
+        if os.getenv('APP_SHOTS'):
+            for width in (390,1280):
+                page.set_viewport_size(dict(width=width,height=844))
+                page.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'live-{name}-{width}.png'))
+            page.set_viewport_size(dict(width=390,height=844))
+    tap=lambda page,key:page.get_by_role('button',name=w(key),exact=True).click()
+    says=lambda page,text:expect(page.locator('#app')).to_contain_text(text)
+    rows=lambda page:page.locator('.ap-report-row')
+
+    # B12: the plan of the staged sheet, two reviews, then the stock is there with its value.
+    page=person('boss')
+    page.goto(origin+'/#/b/'+business+'/opening/B12/f/approve_opening')
+    says(page,w('ap.desk.ask'))
+    says(page,'৫,০০০')
+    shot(page,'opening')
+    tap(page,'ap.desk.ask')
+    says(page,w('ap.desk.waitingWhy'))
+    assert tell('approve ApproveOpening')=='approved'
+    tap(page,'ap.again')
+    tap(page,'ap.desk.postOpening')
+    says(page,w('ap.desk.openingPosted').split(':')[0])
+    page.close()
+
+    # O23: the account of goods that came without a bill is still missing; it gets one now.
+    page=person('accountant')
+    page.goto(origin+'/#/o/money/O23/'+info['tenant']+'/f/set_account_role')
+    says(page,w('ap.role.GOODS_RECEIVED_NOT_INVOICED'))
+    rows(page).filter(has_text=w('ap.role.GOODS_RECEIVED_NOT_INVOICED')).get_by_role('button').click()
+    page.locator('#account').select_option(info['payable'])
+    with page.expect_response(origin+'/api/v1/workspace/set_account_role') as saved:
+        tap(page,'ap.desk.save')
+    assert saved.value.status==200,saved.value.text()
+    says(page,'২১০০')
+    shot(page,'roles')
+    page.close()
+
+    # B17: the buyer asks, two people approve, the buyer gives the very same order.
+    page=person('buyer')
+    page.goto(origin+'/#/b/'+business+'/buying/B17/f/b04_authorize_purchase')
+    page.locator('#supplier').select_option(info['supplier'])
+    page.locator('#line-0-item').select_option(info['item'])
+    page.locator('#line-0-qty').fill('১০')
+    page.locator('#line-0-price').fill('60')
+    tap(page,'ap.desk.ask')
+    says(page,w('ap.desk.waitingWhy'))
+    tap(page,'ap.desk.giveOrder')
+    says(page,w('ap.no.approval'))
+    assert tell('approve AuthorizePurchase')=='approved'
+    tap(page,'ap.desk.checkApproval')
+    says(page,w('ap.desk.approved'))
+    tap(page,'ap.desk.giveOrder')
+    says(page,w('ap.desk.orderGiven'))
+    shot(page,'order')
+    page.close()
+
+    # S07: who receives goods works at one site, sees no price, and needs an approval for more than was ordered.
+    page=person('shop')
+    page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07/f/b04_record_receipt_evidence')
+    page.locator('.ap-order').click()
+    page.locator('#noteNo').fill('DN-7')
+    page.locator('#got-0-qty').fill('12')
+    assert not re.search('৳|৬০',page.inner_text('.ap-desk'))
+    tap(page,'ap.desk.reviewReceipt')
+    tap(page,'ap.desk.saveReceipt')
+    says(page,w('ap.desk.aboveTitle'))
+    shot(page,'receipt-above')
+    tap(page,'ap.buy.change')
+    page.locator('#got-0-qty').fill('10')
+    tap(page,'ap.desk.reviewReceipt')
+    tap(page,'ap.desk.saveReceipt')
+    says(page,w('ap.desk.receiptSaved'))
+    page.goto(origin+'/#/b/'+business+'/s/'+site+'/stock/S07')
+    expect(page.locator('#app')).to_contain_text('DN-৭')
+    shot(page,'receipts')
+    page.close()
+
+    # B22: 100 kg at 50 and 10 kg at 60 are 110 kg worth 5,600.
+    page=person('maker')
+    def stock(quantity,value):
+        page.goto(origin+'/#/o')
+        page.goto(origin+'/#/b/'+business+'/stock/B22')
+        flour=rows(page).filter(has_text='Oil_৫L')
+        expect(flour).to_have_count(1)
+        expect(flour).to_contain_text(quantity)
+        page.locator('.ap-stock-views button').nth(1).click()
+        expect(flour.locator('.ap-stock-value')).to_contain_text(value)
+    stock('১১০','৫,৬০০')
+    shot(page,'stock')
+
+    # B30: the receipt goes back; the stock is again what the opening gave.
+    head=person('head')
+    head.goto(origin+'/#/b/'+business+'/stock/B30')
+    rows(head).filter(has_text=w('ap.desk.source.RECEIPT')).locator('.ap-undo').click()
+    head.locator('#reason').fill('Counted wrong')
+    tap(head,'ap.desk.ask')
+    says(head,w('ap.desk.waitingWhy'))
+    assert tell('approve ReverseStockMovement')=='approved'
+    tap(head,'ap.again')
+    tap(head,'ap.desk.undoNow')
+    says(head,w('ap.desk.undone'))
+    shot(head,'undone')
+    head.close()
+    stock('১০০','৫,০০০')
+    page.close()
+    assert not errors,errors
+
+with tempfile.TemporaryDirectory(prefix='core10-slice1-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_slice1')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_slice1')
+        with subprocess.Popen(['node','tests/app-slice1-live.test.mjs',str(sock),'app_slice1'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True) as server:
+            try:
+                info=json.loads(server.stdout.readline())
+                with sync_playwright() as engine:
+                    browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
+                    journey(browser,info,server)
+                    browser.close()
+            finally:
+                server.stdin.close()
+        assert server.returncode==0
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{stdio:['ignore','inherit','inherit']});
+  });
+} else if (process.argv.length>2) {
+  await serve(...process.argv.slice(2));
+}
+
+// Only the disposable, socket-only database created above.
+async function serve(socketDir,database) {
+  let server;
+  const members=['maker','owner','stager','boss','buyer','shop','head','accountant',...ROUTE_MEMBERS];
+  const H=await uiHarness('s1',[...members,'outsider'],{socketDir,database});
+  const {admin,w,bearer,verify,key,trust,S}=H;
+  try {
+    const {A}=await H.setup({A:members,B:['outsider']});
+    await H.normalMode();
+    const fixture=await moneyFixtures(H,A);
+    await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence']);
+    await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,'ReverseStockMovement'::text,'NONMONETARY'::text)`);
+    const entity=await fixture.entity(),now=(ms=0)=>new Date(Date.now()+ms).toISOString();
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
+    const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
+    const done=async(who,op,input)=>{const r=await call(who,op,input,{idempotency_key:key(op)});assert.equal(r.status,200,op+' '+JSON.stringify(r.body));return r.body.receipt;};
+    const grantAt=(who,action,scope)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
+      VALUES (${randomUUID()},${A.T},1,${A.vf},${A.vf},${A.m[who]},${action},${scope},NULL,NULL,${A.vf},NULL,NULL,'ALLOW')`;
+    const leaf=randomUUID(),profile=randomUUID(),business=randomUUID(),businessScope=randomUUID();
+    await admin.begin(async tx=>{
+      await tx`INSERT INTO pro.profile_version (id,version,created_at,updated_at,profile_key,definition,state) VALUES (${profile},1,now(),now(),'synthetic-slice1',
+        ${tx.json({family:'PROFILE',schema_version:'profile.v1',artifact_hash:'a'.repeat(64),effective_from:'2025-01-01T00:00:00Z',
+          parameters:{profile_key:'synthetic-slice1',required_methods:['fixture'],conditional_methods:[],excluded_methods:[],pack_version_ids:[],proof_id:randomUUID()}})},'READY')`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,valid_from) VALUES (${leaf},${A.T},'ENTITY',${entity},now()-interval '1 day')`;
+      await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${business},${A.T},1,now(),now(),'Synthetic bakery',${profile},'ACTIVE','setup-slice1')`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},1,now(),now(),${business},${entity},'2025-01-01T00:00:00Z',NULL)`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${businessScope},${A.T},'BUSINESS',${entity},${business},'2025-01-01T00:00:00Z',NULL)`;
+    });
+    for (const action of ['CreateSite','ConfigureLocation','RegisterItem','RegisterParty']) await A.grant('owner',action);
+    const site=(await done('owner','create_site',{business_id:business,site_name:'Synthetic WH-1',site_kind:'SHOP',site_code:'ONE',effective_from:now()})).site_id;
+    await done('owner','configure_location',{site_id:site,location_code:'SHELF-1',location_kind:'STORE',effective_from:now()});
+    const [{scope:siteScope}]=await admin`SELECT id scope FROM iam.scope_registry WHERE tenant_id=${A.T} AND scope_kind='SITE' AND site_id=${site}`;
+    const [{id:kg}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'kg','MASS',3) AS id`;
+    const {item_id:item}=await done('owner','register_item',{item_name:'Oil_5L',item_kind:'GOODS',base_uom_id:kg});
+    const [{c:item_code}]=await admin`SELECT item_code c FROM mdm.item WHERE id=${item}`;
+    const [{n}]=await admin`SELECT handler_migration n FROM iam.grantable_action WHERE action_key='SetBusinessItemProfile'`;
+    await admin`SELECT iam._promote_grantable_action('SetBusinessItemProfile','set_business_item_profile',${n},'134')`;
+    await grantAt('owner','SetBusinessItemProfile',businessScope);
+    await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:item,expected_revision:0,
+      effective_from:now(300),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,
+      accounting_class:'INVENTORY',tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:kg,purchase_uom_id:kg,sales_uom_id:kg})},${key('p')})`);
+    const supplier=(await done('owner','register_party',{party_name:'Synthetic mill',role_key:'supplier'})).party_id;
+    await fixture.period(entity,'2020-01-01','2035-12-31');
+    const account={};
+    for (const [code,kind] of [['1300','ASSET'],['2100','LIABILITY'],['3900','EQUITY']])
+      account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+    for (const action of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1']) await grantAt('stager',action,leaf);
+    await A.grant('boss','ApproveOpening');
+    await A.grant('boss','StageOpening');
+    for (const action of ['SetAccountRole','SwitchContext']) await grantAt('accountant',action,leaf);
+    for (const action of ['AuthorizePurchase','RegisterItem','RegisterParty']) await A.grant('buyer',action);
+    for (const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence','SwitchContext']) await grantAt('shop',action,siteScope);
+    await A.grant('head','ReverseStockMovement');
+    // Business pages need the hierarchy read (074), which today answers only holders of a hierarchy or site writer's action at the root.
+    // A person with nothing but the grant of the work cannot open them yet (#389). Remove this line when such a read exists.
+    for (const who of ['boss','accountant','buyer','shop','head']) await A.grant(who,'ConfigureLocation');
+    await new Promise(resolve=>setTimeout(resolve,1200));     // the item profile is in force before the opening date
+    const COLS=[['site','KEY','stock.site_code'],['loc','KEY','stock.location_code'],['item','KEY','stock.item_code'],['uom','KEY','stock.uom_code'],['qty','DECIMAL','stock.qty'],
+      ['value','DECIMAL','stock.value'],['inv','KEY','stock.inventory_account_code'],['off','KEY','stock.offset_account_code']];
+    const sheet=JSON.stringify({schema:'c21.opening-source.synthetic.r1',label:'SYNTHETIC opening stock (NOT OPERATIONAL)',header:COLS.map(([column,kind])=>({column,kind})),
+      rows:[['ONE','SHELF-1',item_code,'kg','100','5000','1300','3900']]});
+    const hash=createHash('sha256').update(sheet).digest('hex'),stage=fn=>H.as('stager',fn).then(r=>r[0]);
+    const intent=await stage(tx=>tx`SELECT * FROM api.open_evidence_intent(${S('stager')},${A.T}::uuid,${tx.json({scope_id:leaf,intent_kind:'OPENING_IMPORT',intent_key:key('sheet'),
+      target_key:'opening_batch',version_key:'c21-r1',target_digest:hash,expires_at:now(3600000)})}::jsonb,${key('intent')})`);
+    const paper=await stage(tx=>tx`SELECT * FROM api.register_evidence_artifact(${S('stager')},${A.T}::uuid,${tx.json({scope_id:leaf,kind:'OPENING_SOURCE_DOCUMENT',subject_kind:'OPENING_IMPORT_INTENT',
+      subject_id:intent.intent_id,quarantined_object_ref:`${A.T}/${randomUUID()}`,expected_content_hash:hash,captured_at:now(-200),source_description:'SYNTHETIC opening stock document (NOT OPERATIONAL)',
+      content_base64:Buffer.from(sheet).toString('base64')})}::jsonb,${key('art')})`);
+    await stage(tx=>tx`SELECT * FROM api.stage_opening(${S('stager')},${A.T}::uuid,${tx.json({as_of:now(-200),artifact_id:paper.artifact_id,source_hash:hash,
+      row_mapping:{template_version_id:randomUUID(),header_row:1,source_timezone:'Asia/Dhaka',mappings:COLS.map(([source_column,,target_key])=>({source_column,target_key,required:true})),
+        blank_policy:'REJECT_REQUIRED_BLANK'}})},${key('stage')})`);
+    // The stock account already has its use; the screen gives the other one.
+    const inventory=await call('accountant','set_account_role',{entity_id:entity,role_key:'INVENTORY',account_id:account['1300'],expected_revision:0,effective_from:now(-2000)},{scope_id:leaf,idempotency_key:key('role')});
+    assert.equal(inventory.status,200,JSON.stringify(inventory.body));
+    // Replace provider lookup only. The server and database verify locally signed subjects.
+    const auth={getUser:async jwt=>({data:{user:{id:JSON.parse(Buffer.from(jwt.split('.')[1],'base64url')).sub,is_anonymous:false}},error:null})};
+    server=composeRuntime({authIssuer:trust.issuer,authAudience:trust.audience,authAlgorithm:trust.algorithm,authPublicKeys:JSON.stringify(trust.publicKeys),browserAuthUrl:'/auth/v1'},{createApp,sql:w,auth}).app;
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const users={};
+    for (const who of ['maker','boss','accountant','buyer','shop','head']) users[who]={token:await H.token(who),subject:H.S(who)};
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,supplier,item,payable:account['2100'],users}));
+    for await (const message of createInterface({input:process.stdin})) {
+      const action=message.replace('approve ','');
+      for (const who of ['rev1','rev2']) {
+        const {body}=await call(who,'reviews',{}),r=body.rows.find(x=>x.action_key===action);
+        assert.ok(r,who+' sees '+action+' '+JSON.stringify(body.rows));
+        const answer=await call(who,'review_approve',{request_id:r.request_id??r.id,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
+          route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'Synthetic: checked and agreed'},{idempotency_key:key('review')});
+        assert.equal(answer.status,200,JSON.stringify(answer.body));
+      }
+      console.log(JSON.stringify('approved'));
+    }
+  } finally {
+    server?.close();
+    await Promise.all([admin.end(),w.end()]);
+  }
+}
