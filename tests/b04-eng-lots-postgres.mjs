@@ -192,6 +192,7 @@ await test('EL-01',async(o,ok)=>{
   const LOTFK='FOREIGN KEY (tenant_id, item_id, lot_id) REFERENCES inv.stock_lot(tenant_id, item_id, id) ON DELETE RESTRICT';
   ok(Object.keys(defs).length===9&&/'BULK'.*'LOT'/.test(defs.bip_tracking_mode)&&!/SERIAL/.test(defs.bip_tracking_mode)&&defs.stock_lot_of_item==='UNIQUE (tenant_id, item_id, id)'&&defs.stock_account_lot_of_item_fkey===LOTFK&&defs.disposition_lot_id_fkey===LOTFK,'the four holds are gone, nine rules stand in their place; a place and a waste can only name a lot of their own item');
   ok(defs.bip_lot_needs_stock==="CHECK (((tracking_mode <> 'LOT'::text) OR can_stock))"&&defs.bip_expiry_needs_lot==="CHECK (((NOT expiry_required) OR (tracking_mode = 'LOT'::text)))",'a profile itself: lots only for goods kept in stock, a must-date only for lots');
+  ok(defs.receipt_line_expiry_of_lot==='CHECK (((expiry_date IS NULL) OR (lot_code IS NOT NULL)))','a line on paper itself: no date without its lot');
   o.pol=(await admin`SELECT pg_get_expr(polqual,polrelid) e FROM pg_policy WHERE polrelid='inv.stock_account'::regclass AND polname='c10_definer_select'`)[0].e;ok(o.pol.includes('rls_tenant')&&/SELECT sas\.live_synthetic_marker/.test(o.pol),'the tenant and the live marker still rule the stock accounts');
   o.k3=(await admin`SELECT count(*)::int n FROM pol.tracking_version`)[0].n;ok(o.k3===0,'no second tracking authority: tracking_version stays empty (K-134)');
 });
@@ -263,6 +264,9 @@ await test('EL-06',async(o,ok)=>{
   for(const [k,f,want] of [['no_lot',post(I.cream),'55000:HELD: STOCK_LOT_REQUIRED'],['unknown',post(I.cream,{lot_id:uuid()}),'23503:stock_lot_unknown'],['other_item',post(I.cheese,{lot_id:c1}),'23503:stock_lot_unknown'],['other_company',post(I.cream,{lot_id:await lotOf(IB,'M-X')}),'23503:stock_lot_unknown'],['bulk',post(I.salt,{lot_id:c1}),'23514:stock_lot_not_tracked'],
     ['issue_no_lot',post(I.cream,{direction:'ISSUE',value:undefined}),'55000:HELD: STOCK_LOT_REQUIRED']]){const r=o[k]=await stock(f);ok(r[0].startsWith(want)&&r[1],k+': '+want+' (an opening of such an item meets the same hold)');}
   const row=(item,code)=>admin`INSERT INTO inv.stock_lot SELECT (jsonb_populate_record(g, ${admin.json({id:uuid(),lot_code:code})}::jsonb)).* FROM inv.stock_lot g WHERE g.id=${c1}`;
+  // one slot, one movement, one lot: the same slot again with another lot is another movement
+  const c2=await lotOf(I.cream,'C-2');o.slot=[];await admin.begin(async tx=>{const id=await occ(),again=lot=>tx.savepoint(sp=>sp`SELECT api._post_stock_movement(${A.T}::uuid,${id}::uuid,'m1',${POL}::uuid,${at},${sp.json({direction:'RECEIPT',entity_id:EA.E,business_id:BA.id,location_id:LA,item_id:I.cream,qty:'1',uom_id:U.kg,inventory_account_id:ACC.INV,offset_account_id:ACC.GRNI,method_version_ref:MREF,value:'10',lot_id:lot})}::jsonb,NULL::uuid) AS r`.then(r=>r[0].r.replayed===true?'AGAIN':'NEW')).catch(fmt),at=iso(-50);
+    for(const l of [c1,c1,c2])o.slot.push(await again(l));throw ROLL;}).catch(e=>{if(e!==ROLL)throw e;});ok(o.slot.join()==='NEW,AGAIN,23505:stock_effect_slot_conflict','one slot carries one lot: '+o.slot);
   o.writer=await refusal(()=>row(I.cream,'C-Z'));ok(o.writer!=='OK'&&!o.writer.startsWith('4'),'no lot outside the receipt, not even for the owner of the database');
   o.change=await refusal(()=>admin`UPDATE inv.stock_lot SET expiry_date=${day(99)}::date WHERE id=${c1}`);o.remove=await refusal(()=>admin`DELETE FROM inv.stock_lot WHERE id=${c1}`);ok(o.change!=='OK'&&o.remove!=='OK','a lot is never changed or removed');
   const [n]=await admin`SELECT count(*)::int n FROM inv.stock_lot WHERE lot_code='C-Z' OR expiry_date=${day(99)}::date`;ok(n.n===0,'and nothing stayed');
@@ -305,14 +309,15 @@ await test('EL-09',async(o,ok)=>{
   await take('LA',I.butter,10,[[5,'B-0',day(0)],[5,'B-1',day(1)],[5,'B-2',day(30)]]);await refused(ok,o,{east:[()=>take('LB2',I.butter,10,[[1,'B-0',day(0)]]),'23514:receipt_lot_expired']});o.east_today=okOr(await value(()=>take('LB2',I.butter,10,[[1,'B-1',day(1)]])));ok(o.east_today==='OK','each business by its own calendar');
   const v0=await use([L(I.butter,1)]);o.last_day=await parts(v0);ok(o.last_day==='B-0:1','on its last day a lot still leaves, and first');
   const [b0,b1,b2]=await Promise.all(['B-0','B-1','B-2'].map(c=>lotOf(I.butter,c)));o.early=(await nw(async()=>waste('head',A,await WQ(b0,1,{disposition_kind:'EXPIRED'})))).out;ok(o.early==='23514:disposition_lot_not_expired','on its last day it is not expired goods yet');
-  await sleep(60);const before=iso(-30);await sleep(60);
+  const late=await RQ('LA',I.butter,10,[[1,'B-0',day(0)]]);await sleep(60);const before=iso(-30);await sleep(60);
   // midnight: the business moves to the zone where the next day has begun
   await zone(A,BA,EAST,'owner',ZA);await sleep(60);
   const v1=await use([L(I.butter,2)]);o.next_day=await parts(v1);ok(o.next_day==='B-1:2','a day later it is passed over; the lot whose last day is today goes');
   await refused(ok,o,{named:[()=>use([L(I.butter,1,{lot_id:b0})]),'23514:stock_lot_expired'],only_expired:[()=>use([L(I.butter,9)]),'23514:stock_only_expired_left'],edge_expired:[()=>use([L(I.butter,12)]),'23514:stock_only_expired_left'],more:[()=>use([L(I.butter,'12.001')]),'23514:stock_negative_not_allowed'],
     received:[()=>take('LA',I.butter,10,[[1,'B-0',day(0)]]),'23514:receipt_lot_expired'],not_yet:[async()=>waste('head',A,await WQ(b1,1,{disposition_kind:'EXPIRED'})),'23514:disposition_lot_not_expired'],undated:[async()=>waste('head',A,await WQ(await lotOf(I.cream,'C-2'),1,{disposition_kind:'EXPIRED'})),'23514:disposition_lot_not_expired']});
   const v2=await use([L(I.butter,1)],{actual_at:before});o.day_before=await parts(v2);ok(o.day_before==='B-0:1','goods used yesterday and written down today: the day they were used decides');
-  const x=await nw(()=>throwAway(b0,3,{disposition_kind:'EXPIRED'}));o.gone=x.out;ok(x.out==='OK'&&await held(I.butter)==='B-1:3 B-2:5','the rest of it leaves as expired waste');
+  o.late=okOr(await value(()=>receive('head',A,late)));ok(o.late==='OK','goods that came on their last day and are written down a day later: the day they came decides');
+  const x=await nw(()=>throwAway(b0,4,{disposition_kind:'EXPIRED'}));o.gone=x.out;ok(x.out==='OK'&&await held(I.butter)==='B-1:3 B-2:5','the rest of it leaves as expired waste');
   await refused(ok,o,{then:[()=>use([L(I.butter,9)]),'23514:stock_negative_not_allowed']});o.all=await parts(await use([L(I.butter,8)]));ok(o.all==='B-1:3 B-2:5','all good goods can leave');
 });
 
@@ -322,6 +327,7 @@ await test('EL-10',async(o,ok)=>{
   const q=await WQ(h2,'1.5',{disposition_kind:'SPOILED'}),W=over=>async()=>waste('head',A,{...await WQ(h2,1),...over});
   await refused(ok,o,{no_lot:[W({lot_id:undefined,item_id:I.honey,uom_id:U.kg}),'23514:stock_lot_required'],no_lot_no_item:[W({lot_id:null}),'23514:record_disposition_request_invalid'],lot_text:[W({lot_id:'x'}),'23514:record_disposition_request_invalid'],item_text:[W({item_id:'x'}),'23514:record_disposition_request_invalid'],unknown:[W({lot_id:uuid()}),'23503:stock_lot_unknown'],
     other_company:[W({lot_id:await lotOf(IB,'M-X')}),'23503:stock_lot_unknown'],other_item:[W({item_id:I.cream}),'23514:stock_lot_of_another_item'],bulk:[W({item_id:I.salt,uom_id:U.kg}),'23514:stock_lot_of_another_item'],unapproved:[()=>waste('head',A,q),'55000:HELD: DISPOSITION_APPROVAL_HELD']});
+  await profile(BA2,I.honey,{effective_from:iso(250)});await sleep(400);await refused(ok,o,{bulk_there:[W({location_id:LB2,evidence_ids:[await sheet('WASTE',PL.LB2)]}),'23514:stock_lot_not_tracked']});
   await allowWaste(q,'15');await refused(ok,o,{other_lot:[()=>waste('head',A,{...q,lot_id:h1}),'55000:HELD: DISPOSITION_APPROVAL_HELD']});
   let v;const x=await nw(async()=>{v=await waste('head',A,q);});o.out=x.out;o.changed=effect(x.changed);ok(x.out==='OK'&&o.changed==='disposition:1,movement:1,cost_layer:1,journal:1,journal_line:2,command_receipt:1,occurrence:1,audit_record:1,effect_enforcement:1','approved: posted once');
   const [r]=await admin`SELECT item_id=${I.honey} i, uom_id=${U.kg} u, lot_id=${h2} l, trim_scale(base_qty)::text b, disposition_kind k FROM inv.disposition WHERE id=${v.result_id}`,[m]=await books(v);o.row=[r,m];
