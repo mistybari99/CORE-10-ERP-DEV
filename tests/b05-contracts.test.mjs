@@ -1,4 +1,4 @@
-// B5-0 (issue #185, lane L5): fail-first contracts for the B05 cards B5-1..B5-7 (Center H-21.4; Done means H-21.5).
+// B5-0 (issue #185, lane L5): fail-first contracts for the B05 cards B5-1..B5-8 (Center H-21.4; Done means H-21.5).
 // Static, no database, synthetic only. It reads b05/design/contracts.json and the locked Master extract embedded in
 // tools/package_gate.py (MASTER_EXTRACT) at test time, never a hand copy. It is green while every card is DESIGN and no
 // migration builds B05 early; it turns red when a card lands silently (DESIGN guard) or is flipped to BUILT without meeting
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTRACTS = 'b05/design/contracts.json';
 const RUNNER = 'tests/postgres.py';
-const CARD_IDS = ['B5-1', 'B5-2', 'B5-5', 'B5-3', 'B5-7', 'B5-6', 'B5-4'];   // in the order they build on each other; B5-5 and B5-6 were split from B5-3 (K-163), B5-7 from B5-6 (K-170)
+const CARD_IDS = ['B5-1', 'B5-2', 'B5-5', 'B5-3', 'B5-7', 'B5-8', 'B5-6', 'B5-4'];   // in the order they build on each other; B5-5 and B5-6 were split from B5-3 (K-163), B5-7 from B5-6 (K-170); B5-8 is the rest of the refund clause (K-174)
 // Center H-21.5 "Done means": the engine-card integrity suite and the read checks, in this order (item I-NN).
 const H21_5 = [
   'balanced journal of two lines or more', 'idempotent replay', 'one writer per effect with direct INSERT refused',
@@ -412,7 +412,7 @@ const cards = () => C().cards;
 const ownerOf = kind => { const m = new Map(); for (const c of cards()) for (const x of kind === 'actions' ? c.actions : Object.keys(c.tables)) m.set(x, [...(m.get(x) ?? []), c.card]); return m; };
 const packageOfTable = t => Object.entries(master.packages).find(([, p]) => p.tables.includes(t))?.[0] ?? null;
 
-test('B5-0-01 the contract file parses; cards are exactly B5-1..B5-7, each DESIGN or BUILT, synthetic', () => {
+test('B5-0-01 the contract file parses; cards are exactly B5-1..B5-8, each DESIGN or BUILT, synthetic', () => {
   const c = C();
   assert.equal(c.package, 'B05');
   assert.equal(c.synthetic, true);

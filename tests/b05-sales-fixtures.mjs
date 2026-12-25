@@ -75,13 +75,14 @@ export function salesFixtures(H,tag){
   // ---- the commands of the lane
   const command=fn=>(who,X,q,ik=key(fn.slice(0,6)),conn=w)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),X.T,tx.json(q),ik]).then(one),conn);
   const settings=command('set_sales_settings'),prepare=command('prepare_price_list'),approve=command('approve_price');
-  const sell=command('commit_order'),tender=command('record_cash_tender'),cancel=command('cancel_order'),refund=command('record_verified_refund');
+  const sell=command('commit_order'),tender=command('record_cash_tender'),cancel=command('cancel_order'),refund=command('record_verified_refund'),accept=command('accept_return');
   // C-268 needs an approval of exactly this request: the server says what is asked (ui_b04_effect_basis), other people vote until it is approved
-  const askReturn=async(who,X,q)=>{const b=await as(who,tx=>tx`SELECT * FROM api.ui_b04_effect_basis(${S(who)},${X.T}::uuid,${X.R}::uuid,'CancelOrder',${tx.json(q)})`.then(one));
-    return as(who,tx=>tx`SELECT * FROM api.request_effect_approval(${S(who)},${X.T}::uuid,${X.R}::uuid,'CancelOrder',${b.amount},${b.currency},${b.effect_digest},${iso(864e5)}::timestamptz,NULL)`.then(one)).then(r=>r.request_id);};
+  const askReturn=async(who,X,q)=>{const b=await as(who,tx=>tx`SELECT * FROM api.ui_b04_effect_basis(${S(who)},${X.T}::uuid,${X.R}::uuid,${q.return_lines?'AcceptReturn':'CancelOrder'},${tx.json(q)})`.then(one));
+    return as(who,tx=>tx`SELECT * FROM api.request_effect_approval(${S(who)},${X.T}::uuid,${X.R}::uuid,${q.return_lines?'AcceptReturn':'CancelOrder'},${b.amount},${b.currency},${b.effect_digest},${iso(864e5)}::timestamptz,NULL)`.then(one)).then(r=>r.request_id);};
   const vote=(who,X,id,d='APPROVE')=>as(who,tx=>tx`SELECT * FROM api.cast_review(${S(who)},${X.T}::uuid,${id}::uuid,${d},'synthetic independent review')`.then(one));
   const approveReturn=async(who,X,q,voters=['rev1','rev2'])=>{const id=await askReturn(who,X,q);for(const v of voters)if((await vote(v,X,id)).request_state==='APPROVED')break;return id;};
   const takeBack=async(who,X,q,voters)=>{await approveReturn(who,X,q,voters);return cancel(who,X,q);};
+  const takePart=async(who,X,q,voters)=>{await approveReturn(who,X,q,voters);return accept(who,X,q);};   // some of the goods (169), a whole sale above (165)
   const timezone=async(X,who,Bz,tz='Asia/Dhaka')=>{const O=uuid(),d=await decideFor(admin,X,P)(who,'CreateSite');await admin.begin(async tx=>{
     await tx`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${O},${X.T},1,now(),now(),'org.locale_policy',${O},${'0'.repeat(64)},${P[who]},now(),now(),'RECORDED')`;
     await tx`INSERT INTO org.locale_policy (id,tenant_id,occurrence_id,version,created_at,state,scope_id,business_id,entity_id,locale,timezone,currency,jurisdiction,effective_from,review_id,language_profile_key,language_resource_manifest_digest,
@@ -135,5 +136,5 @@ export function salesFixtures(H,tag){
   const inside=(T,f)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return f(tx);});
   // The items of H-21.5 a B05 card owes (b05/design/contracts.json): each is proved by the cases of the suite named beside it, all of them PASS.
   const integrity=async map=>{for(const [id,cases] of Object.entries(map))await H.test(id,async(o,ok)=>{o.proved_by=cases;ok(cases.length>0,'no case named');for(const c of cases)ok(H.OUT[c]?.status==='PASS',c+' did not pass');});};
-  return {hasDefaultRoute,outOfForce,integrity,session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,sell,tender,cancel,refund,askReturn,vote,approveReturn,takeBack,timezone,lot,occurrence,proof,shiftAct,openShift,position,owed,balance,onHand,shop,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
+  return {hasDefaultRoute,outOfForce,integrity,session,until,waiting,profileVersion,entity,business,site,location,grantAt,party,unit,item,conv,profilesOn,setProfile,profile,period,account,role,method,stockIn,sell,tender,cancel,refund,askReturn,vote,approveReturn,takeBack,accept,takePart,timezone,lot,occurrence,proof,shiftAct,openShift,position,owed,balance,onHand,shop,command,settings,prepare,approve,fn,isPublic,isPrivate,table,k1,inside};
 }
