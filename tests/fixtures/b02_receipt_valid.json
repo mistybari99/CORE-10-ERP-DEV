@@ -1759,7 +1759,8 @@
    "137_b04_eng_direct_purchase.sql",
    "138_b04_eng_stock_sheet.sql",
    "139_b04_eng_issue_and_waste.sql",
-   "140_b04_eng_count.sql"
+   "140_b04_eng_count.sql",
+   "141_b04_eng_lots_fefo.sql"
   ],
   "violations": [],
   "changed": {
@@ -2056,6 +2057,21 @@
    "140_b04_eng_count.sql": [
     "api.approve_count_adjustment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "api.record_count(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "141_b04_eng_lots_fefo.sql": [
+    "api._count_adjustment_plan(p_tenant uuid, p_request jsonb)",
+    "api._disposition_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._disposition_request(p_request jsonb)",
+    "api._goods_receipt_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)",
+    "api._goods_receipt_request(p_request jsonb)",
+    "api._issue_stock_request(p_request jsonb)",
+    "api._post_native_journal(p_tenant uuid, p_entity uuid, p_occurrence uuid, p_effect_kind text, p_effect_slot text, p_policy_version uuid, p_posted_at timestamp with time zone, p_lines jsonb, p_original_journal uuid)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api.approve_count_adjustment(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.issue_stock(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_disposition(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ]
   }
  },
@@ -6017,7 +6033,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1438",
+   "fk_unvalidated_over_total": "0/1440",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10119,7 +10135,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1438",
+   "fk_unvalidated_over_total": "0/1440",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10732,6 +10748,38 @@
    "EK-13": "PASS",
    "EK-14": "PASS",
    "EK-15": "NOT_RUN"
+  },
+  "b04_el_postgres": "pass",
+  "b04_el_not_run": {
+   "EL-18": [
+    "the serial card",
+    "a setting for another order, which ships empty (K-153 (4))",
+    "lot members of the opening document (K-153 (8))",
+    "the card that gives goods already there their lots (K-153 (1))",
+    "B05 production lots",
+    "a read of the connect lane",
+    "Operational Activation"
+   ]
+  },
+  "b04_el_cases": {
+   "EL-01": "PASS",
+   "EL-02": "PASS",
+   "EL-03": "PASS",
+   "EL-04": "PASS",
+   "EL-05": "PASS",
+   "EL-06": "PASS",
+   "EL-07": "PASS",
+   "EL-08": "PASS",
+   "EL-09": "PASS",
+   "EL-10": "PASS",
+   "EL-11": "PASS",
+   "EL-12": "PASS",
+   "EL-13": "PASS",
+   "EL-14": "PASS",
+   "EL-15": "PASS",
+   "EL-16": "PASS",
+   "EL-17": "PASS",
+   "EL-18": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
