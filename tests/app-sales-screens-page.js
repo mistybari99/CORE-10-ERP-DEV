@@ -143,6 +143,10 @@ export async function start(words) {
     async()=>{ await tap('ap.desk.save'); await sees('ap.desk.saved'); const x=last('set_sales_settings'); same(x.scope_id,BS);
       same(x.input,{business_id:B,expected_revision:0,walk_in_customer_id:WALK,max_discount_percent:'10',customer_credit_allowed:true,price_needs_second_person:true,sale_below_cost_stops:true,sell_from:[{site_id:S,location_id:BACK}]});
       await tap('ap.desk.save'); await sees('ap.sale.no.unchanged'); same(count('set_sales_settings'),1); },
+    // A server that does not know a choice yet: the page does not ask about it, and does not send it.
+    async()=>{ const now=answers.sales_setup; answers.sales_setup=input=>{ const x=now(input); delete x.settings.sale_below_cost_stops; return x; };
+      await go(b+'/sales/B32'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.opt.price_needs_second_person'); hides('ap.sale.opt.sale_below_cost_stops');
+      answers.sales_setup=now; await go(b+'/sales/B32'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.sale.opt.sale_below_cost_stops'); },
     // B32, prices: a product without a price stays off the list; the person who prepared it does not start it where the business asks for two.
     async()=>{ await go(b+'/sales/B32/f/prepare_price_list'); await sees('ap.sale.noList'); await tap('ap.sale.firstList'); await tap('ap.sale.saveList'); await sees('ap.sale.oneprice');
       await fill(`price-${CAKE}-${PCS}`,'০'); await tap('ap.sale.saveList'); await sees('ap.sale.badPrice',{name:'Synthetic cake'}); await fill(`price-${CAKE}-${PCS}`,'১০.৫০'); await fill(`price-${BUN}-${PCS}`,'3'); await fill('note','Synthetic list'); return 'prices-form'; },
@@ -172,7 +176,9 @@ export async function start(words) {
     async()=>{ await fill('line-1-price','২.৭'); await says('৳২৩.৭'); await fill('line-1-price',''); await says('৳২৪'); await fill('line-0-qty','0'); await tap('ap.sale.cash'); await sees('ap.qtyRule'); await fill('line-0-qty','২');
       world.refuse.commit_order=[409,'conflict','stock_negative_not_allowed']; await tap('ap.sale.cash'); await sees('ap.sale.no.stock'); same(last('commit_order').scope_id,SS);
       same(last('commit_order').input,{customer_id:WALK,price_version_id:LIST,cash_shift_id:TILL,currency:'BDT',channel:'COUNTER',delivery_method:'HAND_OVER',
-        order_lines:[{line_key:'1',item_id:CAKE,uom_id:PCS,qty:'2'},{line_key:'2',item_id:BUN,uom_id:PCS,qty:'1'}]}); await says('bun'); return 'counter-refused'; },
+        order_lines:[{line_key:'1',item_id:CAKE,uom_id:PCS,qty:'2'},{line_key:'2',item_id:BUN,uom_id:PCS,qty:'1'}]}); await says('bun');
+      // This business stops a sale below cost: the seller reads that in plain words, and the basket stays.
+      world.refuse.commit_order=[422,'rejected','sale_below_cost']; await tap('ap.sale.cash'); await sees('ap.sale.no.cost'); await says('bun'); return 'counter-refused'; },
     // The answer of the sale is lost: nothing but the same sale can be sent, and it is made once.
     async()=>{ world.drop='commit_order'; await tap('ap.sale.cash'); await sees('ap.desk.unknown'); if (root.querySelector('.ap-goods')) throw Error('a new sale is possible'); const key=last('commit_order').key;
       const answer=answers.commit_order; answers.commit_order=()=>ok({order_id:SALE(1),order_code:'BK-1',net_amount:'24'}); await tap('ap.sale.sendAgain'); await sees('ap.sale.payNow'); answers.commit_order=answer;
