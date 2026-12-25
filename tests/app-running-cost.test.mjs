@@ -31,7 +31,7 @@ test('The cash of the drawers and what the owner is owed each have an account of
 });
 test('A running cost from the voucher to the books, and money paid before the bill, in a real browser',{skip:process.env.UI_SKIP_BROWSER==='1'},()=>{
   execFileSync('python3',['-c',String.raw`
-import json,os
+import json,os,re
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 words={**json.loads(Path('web/workspace-locales.json').read_text())['messages'],**json.loads(Path('web/app-locales.json').read_text())['messages']}
@@ -50,8 +50,8 @@ SCRIPT=r"""async()=>{
     world:{vouchers:[],docs:[],rows:[],ask:null,state:'SUBMITTED',drawers:2,roles:[],clerk:false,noAsk:false,noBank:false,drop:null,refuse:null,lost:false,pay:null,involved:false}});
   const at='2026-12-24T10:00:00Z',ok=(receipt={})=>({status:200,body:{status:'COMMITTED',receipt:{command_receipt_id:REQ,...receipt}}}),no=(status,code,reason)=>({status,body:{code,reason}});
   const flat=x=>JSON.stringify(Object.entries(x).sort()),same=(a,b)=>flat(a)===flat(b);
-  const reads=['hierarchy','status','my_authority','operating_expenses','account_roles','grant_places','my_requests','supplier_payment_desk','supplier_payments','review_subject','reviews'];
-  const commands={open_expense_voucher:'OpenEvidenceIntent',register_expense_voucher:'RegisterExpenseEvidence',request_operating_expense_approval:'RecordOperatingExpense',b04_record_operating_expense:'RecordOperatingExpense',
+  const reads=['hierarchy','status','my_authority','operating_expenses','cash_drawers','account_roles','grant_places','my_requests','supplier_payment_desk','supplier_payments','review_subject','reviews'];
+  const commands={open_expense_voucher:'OpenEvidenceIntent',register_expense_voucher:'RegisterExpenseEvidence',b04_manage_cash_shift:'ManageCashShift',request_operating_expense_approval:'RecordOperatingExpense',b04_record_operating_expense:'RecordOperatingExpense',
     open_bank_advice:'OpenEvidenceIntent',register_bank_advice:'RegisterBankPaymentEvidence',request_supplier_payment_approval:'RecordManualBankTender',b04_record_manual_bank_tender:'RecordManualBankTender',
     request_advance_use_approval:'AllocateOpenItem',b04_allocate_open_item:'AllocateOpenItem',review_approve:'ReviewAction',review_reject:'ReviewAction',review_return:'ReviewAction'};
   const code=x=>x===POWER?'5200':'5100', shop=x=>x===S?'North WH-1':'South WH-2';
@@ -340,6 +340,8 @@ with sync_playwright() as p:
     expect(page.locator('#site')).to_have_count(0)
     pick('from','CASH')
     says('ap.cost.noDrawer')
+    expect(page.locator('.ap-note a')).to_have_attribute('href',re.compile('/s/'+ids['S']+'/money/S13/f/b04_manage_cash_shift$'))      # one step to the page that opens a drawer
+    look('nodrawer')
     pick('from','OWNER')
     says('ap.cost.noRole')
     look('norole')

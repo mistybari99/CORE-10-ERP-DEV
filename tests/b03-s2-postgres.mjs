@@ -3,7 +3,7 @@
 //   P-01  tables T/245 mdm.party, T/247 mdm.party_role, T/236 mdm.attribute_version, T/246 mdm.party_contact: FORCE RLS, append-only,
 //         producer guard, no client, reader or PUBLIC privilege; the guard trigger function has no EXECUTE grant (as 058, 059);
 //         mdm.party_contact is also physically held: with triggers bypassed a valid row violates CHECK party_contact_unadmitted; MC04 C1 FE-081 HELD: consent_ref CHECK IS NULL with no FK, T/55 com.consent_record and the
-//         com schema not created (no pull-forward); T/437 not created (e21r held).
+//         com schema only for the B05 cards that are built (175 on; no pull-forward); T/437 not created (e21r held).
 //   P-02  RegisterParty: party + roles at two scopes, RECORDED no-effect receipt, occurrence, audit; party_code server-derived; result ids.
 //   P-03  RegisterParty replay (only the authority decisions) returns the same party AND the same role_ids in request order (6 roles), also
 //         when an instant is written with another explicit offset; changed payload / other actor 23505, nothing else written.
@@ -15,7 +15,7 @@
 //   P-06  RegisterParty authority: unbound, no grant, grant at one role scope only, other tenant scope: refused, nothing written.
 //   P-07  RegisterPartyContact (MC04 C1 FE-081 HELD; OD-A4 safe default CONSENT_REQUIRED): unbound refused; invalid 23514 first; then
 //         consent_ref CONSENT_REF_HELD, otherwise CONTACT_CONSENT_HELD, 55000 before authority (with and without a grant); nothing written.
-//   P-08  RecordConsent (C/125) is not built: no function, no K-1 / K-5 row, no consent table, no com schema.
+//   P-08  RecordConsent (C/125) is not built: no function, no K-1 / K-5 row, no consent table; com holds only the tables of the B05 cards.
 //   P-09  PublishMasterAttribute (060 stub, replaced by the 112 writer, card #117 / Q-D-060-C168): invalid 23514 first; then, on this
 //         never-armed database, 55000 ATTRIBUTE_PUBLICATION_SYNTHETIC_ONLY before authority, admission or any write, with and without a grant. The positive, refusal, negative and idempotency proof is tests/b03-c168-postgres.mjs.
 //   P-10  producer guard: a direct owner insert into mdm.party / party_role is 55000 HELD; into mdm.party_contact 55000 CONTACT_CONSENT_HELD;
@@ -36,6 +36,8 @@ const onlyDecisions=c=>Object.keys(c).every(k=>k==='iam.scope_decision');
 const HELD_KEY=(m,k)=>m.startsWith('55000:HELD: '+k+':');
 const call=fn=>(who,X,req,ik,conn)=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),X.T,req,ik]).then(one),conn);
 const regParty=call('register_party'),regContact=call('register_party_contact'),pubAttr=call('publish_master_attribute');
+// B05-1, B05-3, B05-5, B5-7 and B5-8 (175 to 184). A new B05 card adds its tables here; consent_record comes only with RecordConsent.
+const COM=['customer_order','order_cancellation','order_line','price_draft','price_line','price_rule','return_case','return_line','sales_setting','sales_setting_site'];
 const TABLES=['mdm.party','mdm.party_role','mdm.attribute_version','mdm.party_contact'];
 
 let A,B,SUB;
@@ -88,8 +90,8 @@ await test('P-01',async(o,ok)=>{
   o.consent_check=(await admin`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conrelid='mdm.party_contact'::regclass AND contype='c'
     AND pg_get_constraintdef(oid) LIKE '%consent_ref%'`).map(r=>r.d);
   ok(o.consent_check.includes('CHECK ((consent_ref IS NULL))'),'FE-081: consent_ref CHECK IS NULL');
-  const [n]=await admin`SELECT to_regclass('com.consent_record') IS NULL AS t,to_regnamespace('com') IS NULL AS s`;o.consent_absent=n;
-  ok(n.t&&n.s,'T/55 com.consent_record and the com schema not created (no pull-forward)');
+  const [n]=await admin`SELECT to_regclass('com.consent_record') IS NULL AS t,NOT EXISTS (SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('com') AND c.relkind IN ('r','p') AND c.relname <> ALL (${COM})) AS s`;o.consent_absent=n;
+  ok(n.t&&n.s,'T/55 com.consent_record not created; com holds only the tables of the built B05 cards (no pull-forward)');
   ok((await admin`SELECT to_regclass('mdm.party_initial_attribute_value') IS NULL AS n`)[0].n,'T/437 not created (e21r held)');
 });
 
@@ -181,7 +183,7 @@ await test('P-08',async(o,ok)=>{
   o.function=(await admin`SELECT count(*)::int n FROM pg_proc WHERE proname='record_consent'`)[0].n;ok(o.function===0,'RecordConsent not built');
   o.k1=(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE action_key='RecordConsent'`)[0].n;ok(o.k1===0,'no K-1 row');
   o.k5=(await admin`SELECT count(*)::int n FROM sas.action_work_class WHERE action_key='RecordConsent'`)[0].n;ok(o.k5===0,'no K-5 row');
-  const [n]=await admin`SELECT to_regclass('com.consent_record') IS NULL AS t,to_regnamespace('com') IS NULL AS s`;o.absent=n;ok(n.t&&n.s,'no consent table, no com schema');
+  const [n]=await admin`SELECT to_regclass('com.consent_record') IS NULL AS t,NOT EXISTS (SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('com') AND c.relkind IN ('r','p') AND c.relname <> ALL (${COM})) AS s`;o.absent=n;ok(n.t&&n.s,'no consent table; com holds only the tables of the built B05 cards');
 });
 
 await test('P-09',async(o,ok)=>{

@@ -1,8 +1,9 @@
 # B05 design contracts (card B5-0, issue #185, lane L5)
 
 `contracts.json` holds the contract each B05 card must meet. B5-0 writes these contracts before any
-B05 code exists. The cards are B5-1 recipe/BOM, B5-2 transform/yield, B5-3 order/POS and B5-4 tender
-and day close (Center H-21.4). The contracts come from the locked Master extract embedded in
+B05 code exists. The cards are B5-1 recipe/BOM, B5-2 transform/yield, B5-3 counter sale and B5-4 tender
+and day close (Center H-21.4). B5-5 price list, B5-6 menu and prepared goods and B5-7 whole counter sale
+taken back were split from B5-3, and B5-8 is a part of a sale returned, so that the counter sale can be BUILT while the rest is still DESIGN. The contracts come from the locked Master extract embedded in
 `tools/package_gate.py` (`MASTER_EXTRACT`). They are pinned by its SHA-256, so a Master change turns
 the check red until someone derives the contracts again.
 
