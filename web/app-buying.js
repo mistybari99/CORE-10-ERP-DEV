@@ -1,5 +1,5 @@
 // #264. The site grant supplies the entity. No demand reference or user-entered keys.
-import {sendAttempt, synthetic, requestOp,optionsOp,resultsOp,purchaseReady,productFinder} from './app-actions.js';
+import {deskOps, ownScope, sendAttempt, synthetic, requestOp,optionsOp,resultsOp,purchaseReady,productFinder} from './app-actions.js';
 
 const validTime = value => typeof value==='string' && /T.*(Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
 const report = body => Array.isArray(body?.rows) && typeof body.complete==='boolean' && validTime(body.as_of);
@@ -267,7 +267,7 @@ export function purchasePage(ctx) {
         const selected=state.goods.find(x=>x.item_id===id);
         line.item=id;
         line.unit=selected?.uom_id;
-        description.value=line.description=selected?displayName(selected.item_label):'';
+        description.value=line.description=selected?.item_label?.trim()?selected.item_label:'';
       });
     const qty=el('input',{id:prefix+'qty',type:'text',required:true,inputmode:'decimal',value:ctx.digits(line.qty??''),
       oninput:e=>{
@@ -387,3 +387,542 @@ export function purchasePage(ctx) {
   queueMicrotask(()=>{ if (review.isConnected) review.focus(); });
   return wrap(review);
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// Slice 1 (H-21.32): opening stock (B12), account roles (O23), purchase order (B17), goods receipt (B18, S07) and reversal (B30).
+// The server decides everything. A page shows what the server read, keeps the unsent draft, and sends exactly what the person confirmed.
+
+// What a refusal means for the person who reads it. The server's own key stays behind the info button.
+const REFUSALS={
+  approval:'APPROVAL_INVALID APPROVAL_REQUIRED opening_review_invalid stock_reversal_review_invalid',
+  self:'opening_stager_cannot_approve opening_stager_cannot_review',
+  done:'opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded',
+  account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active',
+  method:'OPENING_METHOD_NOT_REGISTERED OPENING_METHOD_AMBIGUOUS RECEIPT_METHOD_HELD',
+  profile:'ITEM_PROFILE_MISSING ITEM_PROFILE_SUSPENDED purchase_item_not_bought_here receipt_item_not_bought_here RECEIPT_NOT_STOCK_HELD opening_row_not_stock stock_item_not_stockable',
+  unit:'purchase_unit_unknown purchase_unit_without_conversion receipt_unit_unknown receipt_unit_without_conversion receipt_conversion_inexact RECEIPT_ORDER_UNIT_HELD opening_unit_unknown',
+  precision:'purchase_qty_precision receipt_qty_precision opening_qty_precision',
+  rounding:'PURCHASE_ROUNDING_HELD RECEIPT_ROUNDING_HELD',
+  goods:'PURCHASE_FREE_GOODS_HELD PURCHASE_SERVICE_HELD purchase_item_unknown opening_item_unknown',
+  currency:'PURCHASE_CURRENCY_HELD account_role_account_currency',
+  supplier:'purchase_supplier_not_active purchase_supplier_unknown',
+  limit:'purchase_limit_below_total purchase_limit_not_enforceable receipt_total_not_enforceable opening_total_not_enforceable',
+  above:'RECEIPT_ABOVE_ORDER_HELD',
+  note:'receipt_note_names_another_order receipt_note_unknown evidence_intent_digest_mismatch',
+  future:'receipt_date_in_future',
+  place:'receipt_location_unknown receipt_site_not_active receipt_site_not_of_order_entity opening_location_unknown opening_site_not_active opening_site_unknown',
+  row:'opening_row_incomplete opening_row_amount_invalid opening_batch_not_validated opening_batch_empty',
+  first:'opening_stock_not_first',
+  kind:'account_role_account_kind account_role_account_has_another_role',
+  changed:'account_role_revision_conflict purchase_order_busy REPORT_CHANGED',
+  time:'effective_time_not_live effective_time_not_after_previous_revision',
+  nothing:'account_role_nothing_to_clear account_role_default_needs_account',
+  source:'STOCK_REVERSAL_SOURCE_HELD RECEIPT_ORDER_BASIS_HELD RECEIPT_LEDGER_HELD stock_reversal_of_reversal',
+  practice:'SYNTHETIC_CONTEXT_REQUIRED SYNTHETIC_MARKER_REQUIRED OPENING_POSTING_HELD'};
+const refusalWord=new Map(Object.entries(REFUSALS).flatMap(([word,keys])=>keys.split(' ').map(key=>[key,word])));
+export function refusalText(reason,has=()=>false) {
+  if (refusalWord.has(reason)) return 'ap.no.'+refusalWord.get(reason);
+  return ['ws.hold.','ws.reason.'].map(x=>x+reason).find(has) ?? 'ap.no.other';
+}
+
+// Exact decimals as whole numbers of 10^-18. A float would change the money a person approves.
+const SCALE=18, POINT=10n**18n;
+const whole=text=>{
+  const [,n,f='']=/^(\d+)(?:\.(\d{1,18}))?$/.exec(text ?? '') ?? [];
+  return n===undefined ? null : BigInt(n+f.padEnd(SCALE,'0'));
+};
+const plainNumber=value=>decimal(String(value/POINT)+'.'+String(value%POINT).padStart(SCALE,'0'));
+export function orderTotal(lines) {
+  let sum=0n;
+  for (const {qty,unit_price} of lines) {
+    const a=whole(qty), b=whole(unit_price);
+    if (!a || !b || (a*b)%POINT) return null;
+    sum+=a*b/POINT;
+  }
+  return lines.length ? plainNumber(sum) : null;
+}
+// An approval is asked for an amount with at most six decimals, never below the total.
+export function approvalLimit(total) {
+  const value=whole(total), step=10n**12n;
+  return value===null ? null : plainNumber((value+step-1n)/step*step);
+}
+export const validPrice=value=>/^(0|[1-9]\d{0,19})(\.\d{1,8})?$/.test(value ?? '') && /[1-9]/.test(value);
+export const validNoteNumber=value=>/^[A-Za-z0-9_.:/-]{1,160}$/.test(value ?? '');
+const wall=ms=>new Date(ms+6*3600000).toISOString().slice(0,16);  // Dhaka has no daylight saving
+
+// The account roles of the engine (K-149) and the kinds of account each one takes.
+const ROLE_KINDS={INVENTORY:'ASSET',GOODS_RECEIVED_NOT_INVOICED:'LIABILITY',COST_OF_GOODS:'EXPENSE',STOCK_WASTE:'EXPENSE',STOCK_COUNT_DIFFERENCE:'EXPENSE',
+  OPENING_EQUITY:'EQUITY',SUPPLIER_PAYABLE:'LIABILITY',SUPPLIER_ADVANCE:'ASSET',CASH_OVER_SHORT:'EXPENSE INCOME'};
+export function roleAccounts(role,accounts,rows) {
+  const kinds=(ROLE_KINDS[role] ?? '').split(' ');
+  const own=['INVENTORY','SUPPLIER_ADVANCE','GOODS_RECEIVED_NOT_INVOICED','SUPPLIER_PAYABLE','OPENING_EQUITY'];
+  const taken=new Set(rows.filter(x=>x.role_key!==role && (own.includes(role) || own.includes(x.role_key)))
+    .flatMap(x=>[x.account_id,x.next?.account_id]).filter(Boolean));
+  return accounts.filter(a=>kinds.includes(a.account_kind) && !taken.has(a.account_id));
+}
+export function deskPage(ctx) {
+  const {el,t,has,info,num,ws,r,bar,place,catalog,read,current,draw,asOfRow,uuid,displayName,publicName,unitName,code,stamp,money,
+    latinDigits,dhakaInstant,validRequestQuantity,attempts,options,cache}=ctx;
+  const page=deskOps[r.op];
+  const key=[ws.tenant_id,ws.scope_id,r.business,r.site,page,page==='orders'?r.op:r.record].join('/');
+  let state=cache.get(key);
+  // A draft survives leaving the page. What the server said does not.
+  if (state?.signal?.aborted && !state.loading) state={draft:state.draft,once:state.once,done:state.done};
+  state ??= {draft:{},once:{}};
+  if (state.signal!==ctx.signal && !state.loading) state.signal=ctx.signal;
+  cache.set(key,state);
+  const draft=state.draft;
+  const active=()=>current() && cache.get(key)===state;
+  const offline=()=>!!options.offline?.();
+  const group={opening:catalog.screens?.openings,roles:catalog.screens?.account_roles,orders:catalog.screens?.b04_purchase,
+    receive:catalog.screens?.b04_purchase,reverse:catalog.screens?.b04_stock}[page];
+  const on=op=>catalog.ops[op]?.kind==='command' && catalog.ops[op].outcome==='SUPPORTED' && !!group?.ops?.includes(op);
+  const button=(name,onclick,more={})=>el('button',{type:'button',className:'ap-button',text:t(name),onclick,...more});
+  const digits=value=>code(decimalText(value));
+  if (options.languagePicker) bar.append(options.languagePicker());
+  const alert=el('div',{role:'alert'});
+  const wrap=(...children)=>[el('div',{className:'ap-shade'},el('section',{className:'ap-sheet'},bar,
+    el('div',{className:'ap-form ap-desk'},el('strong',{text:place}),alert,...children)))];
+  const say=(word,params)=>{ alert.replaceChildren(el('p',{className:'ap-note',text:t(word,params)})); alert.scrollIntoView?.({block:'nearest'}); return null; };
+
+  async function work(run) {
+    if (!active() || state.loading) return;
+    Object.assign(state,{loading:true,error:null});
+    draw();
+    try { await run(); }
+    catch (error) {
+      const reply=error?.reply, failure=error?.failure;
+      if (reply || error?.sent) {
+        state.error={word:error.word ?? (!reply || reply.status>=500 ? 'ap.desk.unknown' : reply.status===403 ? 'ap.denied'
+          : reply.body?.reason ? refusalText(reply.body.reason,has) : 'ap.no.other'),
+          ref:reply && ['HTTP '+reply.status,reply.body?.code,reply.body?.reason].filter(Boolean).join(' · '),reason:reply?.body?.reason};
+        if (reply && reply.status<500) state.once={};   // refused: nothing was written, so the next try takes a new time
+      } else {
+        state.error={word:[401,403].includes(failure?.failed) ? 'ap.denied' : failure?.reason ? refusalText(failure.reason,has) : 'ws.err.unavailable',
+          ref:failure && ['HTTP '+failure.failed,failure.code,failure.reason].filter(Boolean).join(' · '),read:true};
+      }
+    }
+    state.loading=false;
+    if (active()) draw();
+  }
+  // The same confirmed step keeps its key and its times until the server answers, so sending again never does it twice.
+  const once=(name,make)=>state.once[name] ??= make();
+  async function send(op,input,scope_id=ws.scope_id) {
+    if (offline()) throw {failure:{failed:0}};
+    const attempt={};
+    const reply=await sendAttempt(attempt,ctx.post,op,{...ws,scope_id},input,attempts);
+    if (attempt.result!=='ap.saved') throw {sent:true,reply};
+    return reply.body.receipt;
+  }
+  const ask=(op,input={},scope_id=ws.scope_id)=>read({...ws,scope_id},op,input,undefined,ctx.signal);
+  const scopeOf=(kind,id)=>ownScope(ask,catalog,kind,id);
+  const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
+    control,hint?el('small',{text:hint}):null);
+  const select=(id,list,value,change)=>el('select',{id,required:true,onchange:e=>{change(e.target.value);}},
+    el('option',{value:'',text:t('ap.choose')}),list.map(([v,text])=>el('option',{value:v,text,selected:v===value})));
+  const numeric=(id,value,change)=>el('input',{id,type:'text',inputmode:'decimal',autocomplete:'off',value:code(value ?? ''),oninput:e=>{
+    const input=e.target, at=input.selectionStart, text=latinDigits(input.value);
+    change(text);
+    input.value=code(text);
+    input.setSelectionRange(at,at);
+  }});
+  const moment=(id,fallback)=>el('input',{id,type:'datetime-local',required:true,value:draft[id] ??= wall(Date.now()+fallback),
+    oninput:e=>{ draft[id]=e.target.value; draft[id+'Set']=true; }});
+  const until=()=>field('until',t('ws.field.valid_until')+' · '+t('ap.dhaka'),moment('until',86400000));
+  const instantOf=id=>{
+    const at=dhakaInstant(draft[id] ?? '');
+    return at ? at.toISOString() : null;
+  };
+  const later=id=>{ const at=instantOf(id); return at && Date.parse(at)>Date.now() ? at : null; };
+  const submit=(text,run)=>el('button',{type:'button',className:'ap-button ap-buy-send',text:t(text),disabled:offline(),onclick:run});
+  const facts=pairs=>el('dl',{className:'ap-desk-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
+  const done=(word,receipt,...rest)=>wrap(el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word)}),
+    receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest);
+  // Who decides next. The request and its two reviewers live in the approvals list.
+  const waiting=(request,actions=[])=>el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.waiting')}),
+    el('p',{text:t(request?.state==='APPROVED'?'ap.desk.approved':request?.state && request.state!=='SUBMITTED'?'ap.desk.closed':'ap.desk.waitingWhy')}),
+    actions);
+
+  if (state.loading) return wrap(el('p',{role:'status',text:t('ap.loading')}));
+  if (state.error) {
+    alert.append(el('p',{className:'ap-note'},t(state.error.word),state.error.ref?info(state.error.ref):null));
+    if (state.error.read) return wrap(button('ap.retry',()=>{ state.error=null; void work(()=>PAGES[page].load()); }));
+  }
+
+  // ------------------------------------------------------------------ B12: the staged opening sheet, its approval and its posting
+  const opening={
+    async load() {
+      const batches=(await ask('openings')).rows.filter(x=>x?.kind==='BATCH' && uuid.test(x.id));
+      state.batches=batches;
+      const id=draft.batch ?? (batches.length===1 ? batches[0].id : null);
+      state.plan=id && batches.some(x=>x.id===id) ? await ask('opening_plan',{batch_id:id}) : null;
+      if (state.plan && !['READY','NOT_READY','POSTED'].includes(state.plan.state)) throw Error();
+      if (state.plan) draft.batch=id;
+      state.ready=true;
+    },
+    view() {
+      const choose=field('batch',t('ap.desk.batch'),select('batch',state.batches.map((x,i)=>[x.id,[num(i+1),stamp(x.as_of),t('ap.desk.rows',{n:num(x.row_count)})].join(' · ')]),
+        draft.batch,id=>{ draft.batch=id; void work(()=>opening.load()); }));
+      if (!state.batches.length) return wrap(t('ap.desk.noBatch'),ctx.open({...r,op:'stage_opening_r1',record:undefined},t('ap.read.stage_opening_r1')));
+      const plan=state.plan;
+      if (!plan) return wrap(choose);
+      const head=[choose,facts([['ap.desk.entity',publicName(plan.entity_label)],['ap.stageAsOf',stamp(plan.as_of)+' · '+t('ap.dhaka')]])];
+      if (plan.state==='POSTED') return wrap(...head,el('p',{className:'ap-note ap-desk-done',text:t('ap.desk.openingPosted',{time:stamp(plan.posted_at)})}),
+        ctx.open({...r,hub:'STOCK',screen:'B22',op:undefined,record:undefined},t('ap.screen.B22')));
+      if (plan.state==='NOT_READY') return wrap(...head,el('p',{className:'ap-note',role:'alert'},t('ap.desk.notReady')+' ',t(refusalText(plan.reason,has)),
+        info([plan.reason,plan.row_key].filter(Boolean).join(' · '))),button('ap.again',()=>void work(()=>opening.load())));
+      const list=el('ul',{className:'ap-rows'},plan.rows.slice(0,state.all?plan.rows.length:25).map(x=>el('li',{className:'ap-report-row'},
+        el('div',{},el('strong',{text:displayName(x.item_label)}),el('small',{className:'ap-card-note',text:[publicName(x.business_label),publicName(x.site_label),publicName(x.location_code)].filter(Boolean).join(' · ')})),
+        el('div',{className:'ap-balances'},el('strong',{text:money(x.value,plan.currency)}),el('span',{text:digits(x.quantity)+' '+unitName(x.unit)})))));
+      const more=!state.all && plan.rows.length>25 ? button('ap.moreRows',()=>{ state.all=true; draw(); },{text:t('ap.moreRows',{n:plan.rows.length-25})}) : null;
+      const total=facts([['ap.desk.total',money(plan.total,plan.currency)]]);
+      const asked=plan.approval;
+      const live=asked && ['SUBMITTED','APPROVED'].includes(asked.state);
+      const step=!on('approve_opening') ? null
+        : plan.staged_by_me ? el('p',{className:'ap-note',text:t('ap.desk.openingSelf')})
+        : asked?.state==='APPROVED' && asked.review_id ? [waiting(asked),submit('ap.desk.postOpening',()=>void work(async()=>{
+            state.receipt=await send('approve_opening',{batch_id:draft.batch,review_receipt_id:asked.review_id});
+            await opening.load();
+          }))]
+        : live ? waiting(asked) : null;
+      const request=!live && on('request_opening_approval') ? [asked?waiting(asked):null,until(),submit('ap.desk.ask',()=>{
+        if (!later('until')) return say('ap.desk.untilRule');
+        const input=once('ask',()=>({batch_id:draft.batch,valid_until:later('until')}));
+        void work(async()=>{ await send('request_opening_approval',input); state.once={}; await opening.load(); });
+      })] : null;
+      return wrap(...head,total,list,more,step,request,button('ap.again',()=>void work(()=>opening.load())));
+    }};
+
+  // ------------------------------------------------------------------ O23: which account plays which role
+  const roles={
+    async load() {
+      const entity=ctx.entity ?? draft.entity ?? (ctx.entities.length===1 ? ctx.entities[0].id : null);
+      state.ready=true;
+      state.entity=entity;
+      if (!entity) return;
+      state.scope=await scopeOf('ENTITY',entity) ?? ws.scope_id;
+      state.book=await ask('account_roles',{entity_id:entity},state.scope);
+      state.skew=Date.parse(state.book.as_of)-Date.now() || 0;
+      if (!Array.isArray(state.book.rows) || !Array.isArray(state.book.accounts) || !Array.isArray(state.book.businesses)) throw Error();
+    },
+    view() {
+      const pick=ctx.entity ? null : field('entity',t('ap.desk.entity'),select('entity',ctx.entities.map(x=>[x.id,displayName(x.label)]),state.entity,
+        id=>{ draft.entity=id; void work(()=>roles.load()); }));
+      if (!state.entity) return wrap(ctx.entities.length ? pick : t('ap.empty'));
+      const {rows,accounts,businesses}=state.book;
+      const row=(role,business)=>rows.find(x=>x.role_key===role && (x.business_id ?? null)===(business ?? null));
+      const kindWord=kind=>has('ws.value.'+kind) ? t('ws.value.'+kind) : '';
+      const accountName=(id,text)=>[code(text ?? accounts.find(a=>a.account_id===id)?.account_code ?? ''),
+        kindWord(accounts.find(a=>a.account_id===id)?.account_kind)].filter(Boolean).join(' · ');
+      const head=[pick,asOfRow(new Date(state.book.as_of),()=>void work(()=>roles.load()))];
+      if (!draft.role || !on('set_account_role')) return wrap(...head,el('p',{className:'ap-lead',text:t('ap.desk.rolesLead')}),
+        el('ul',{className:'ap-rows'},Object.keys(ROLE_KINDS).map(role=>{
+          const main=row(role), own=rows.filter(x=>x.role_key===role && x.business_id && x.account_id);
+          return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.role.'+role)}),
+            el('small',{className:'ap-card-note',text:[main?.account_id ? accountName(main.account_id,main.account_code) : t('ap.desk.roleNone'),
+              main?.next ? t('ap.desk.roleNext',{time:stamp(main.next.effective_from),name:accountName(main.next.account_id,main.next.account_code)}) : '',
+              ...own.map(x=>publicName(x.business_label)+': '+accountName(x.account_id,x.account_code))].filter(Boolean).join(' · ')})),
+            on('set_account_role') ? button('ap.desk.change',()=>{ Object.assign(draft,{role,forBusiness:'',account:'',from:undefined,fromSet:false}); state.saved=null; draw(); },
+              {'aria-label':t('ap.desk.change')+' · '+t('ap.role.'+role)}) : null);
+        })));
+      const now=row(draft.role,draft.forBusiness || null);
+      // The first account of a use may start at once, so goods can be received today. Every later change starts later.
+      const first=!now && !draft.forBusiness;
+      const choices=roleAccounts(draft.role,accounts,rows).map(a=>[a.account_id,[code(a.account_code),kindWord(a.account_kind)].filter(Boolean).join(' · ')]);
+      if (draft.forBusiness && now) choices.push(['default',t('ap.desk.roleDefault')]);
+      return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),
+        field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; if (!draft.fromSet) draft.from=undefined; draw(); }},
+          el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
+          businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id})))),
+        choices.length ? field('account',t('ap.desk.account'),select('account',choices,draft.account,id=>{ draft.account=id; }))
+          : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),
+        field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 300000)),
+        choices.length ? submit('ap.desk.save',()=>{
+          if (!draft.account) return say('ap.choose');
+          const from=first && !draft.fromSet ? once('now '+[state.entity,draft.role,draft.account],()=>new Date(Date.now()+state.skew-1000).toISOString()) : later('from');
+          if (!from) return say('ap.desk.fromRule');
+          const input={entity_id:state.entity,...(draft.forBusiness?{business_id:draft.forBusiness}:{}),role_key:draft.role,
+            account_id:draft.account==='default'?null:draft.account,expected_revision:Number(now?.revision ?? 0),effective_from:from};
+          void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={}; await roles.load(); });
+        }) : null,button('ap.back',()=>{ state.draft={}; state.error=null; draw(); }));
+    }};
+
+  // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
+  const stateWord=x=>has('ap.desk.order.'+x) ? t('ap.desk.order.'+x) : '';
+  const orderLine=(x,...extra)=>el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:displayName(x.item_label)}),
+    el('small',{className:'ap-card-note',text:[t('ap.desk.ordered')+' '+digits(x.ordered)+' '+unitName(x.unit),t('ap.desk.received')+' '+digits(x.received),
+      t('ap.desk.left')+' '+digits(x.remaining)].join(' · ')})),...extra);
+  async function orderList(scope,after) {
+    const body=await ask('purchase_orders',after?{after_po_id:after}:{},scope);
+    if (!Array.isArray(body.rows) || !body.rows.every(x=>uuid.test(x?.po_id) && typeof x.order_code==='string')) throw Error();
+    state.orders=[...(after?state.orders:[]),...body.rows];
+    state.next=body.next_after ?? null;
+  }
+  const orderCards=(list,open)=>el('ul',{className:'ap-cards'},list.map(x=>el('li',{},el('button',{type:'button',className:'ap-row ap-order',onclick:()=>open(x)},
+    el('span',{className:'ap-row-name'},el('strong',{text:code(x.order_code)}),' · ',displayName(x.supplier_label,'ap.desk.supplier'),
+      el('small',{className:'ap-card-note',text:[stamp(x.ordered_at),x.total===undefined?'':money(x.total,x.currency)].filter(Boolean).join(' · ')})),
+    el('span',{className:'ap-chip',text:stateWord(x.state)})))));
+  const moreOrders=scope=>state.next ? button('ap.desk.older',()=>void work(()=>orderList(scope,state.next))) : null;
+  const writing=r.op!=='purchase_orders';
+  const orders={
+    async load() {
+      if (!writing) await orderList();
+      else {
+        const [parties,items]=[await ask('parties'),await ask('items')];
+        state.suppliers=ctx.activeSuppliers(parties.rows);
+        // Opened from a supplier's own page: that supplier is chosen already, and can be changed.
+        if (state.suppliers.some(x=>x.id===r.record)) draft.supplier ??= r.record;
+        state.goods=ctx.requestGoods(items.rows).filter(x=>uuid.test(x.id) && uuid.test(x.base_uom_id));
+        state.itemRows=items.rows;
+      }
+      state.ready=true;
+    },
+    view() { return writing ? orders.form() : orders.list(); },
+    list() {
+      if (state.order) return wrap(button('ap.back',()=>{ state.order=null; draw(); }),el('h3',{className:'ap-h',text:code(state.order.order_code)}),
+        facts([['ap.desk.supplier',publicName(state.order.supplier_label)],['ap.desk.entity',publicName(state.order.entity_label)],['ap.desk.orderedAt',stamp(state.order.ordered_at)],
+          ['ap.desk.state',stateWord(state.order.state)],['ap.desk.total',state.order.total===undefined?'':money(state.order.total,state.order.currency)],
+          ['ap.desk.limit',state.order.approved_limit===undefined?'':money(state.order.approved_limit,state.order.currency)]]),
+        el('ul',{className:'ap-rows'},state.order.rows.map(x=>orderLine(x,x.unit_price===undefined?null:el('strong',{text:money(x.unit_price,state.order.currency)})))));
+      return wrap(on('b04_authorize_purchase') ? ctx.open({...r,op:'b04_authorize_purchase'},t('ap.desk.newOrder')) : null,
+        state.orders.length ? orderCards(state.orders,x=>void work(async()=>{ state.order=await ask('purchase_orders',{po_id:x.po_id}); })) : t('ap.desk.noOrder'),
+        moreOrders(),button('ap.again',()=>void work(()=>orderList())));
+    },
+    form() {
+      const entity=ctx.entities.find(x=>x.id===(ctx.entity ?? draft.entity));
+      if (state.done) return done('ap.desk.orderGiven',state.done,ctx.open({...r,op:'purchase_orders'},t('ap.screen.B17')),
+        button('ap.desk.newOrder',()=>{ cache.delete(key); draw(); }));
+      if (!on('b04_authorize_purchase')) return wrap(t('ap.denied'));
+      const lines=draft.lines ??= [{}];
+      const item=x=>state.goods.find(g=>g.id===x.item);
+      const units=g=>[{id:g.base_uom_id,label:g.base_unit,precision:g.precision},...ctx.itemConversions(g,state.itemRows).filter(c=>c.to_uom_id===g.base_uom_id && uuid.test(c.from_uom_id))
+        .map(c=>({id:c.from_uom_id,label:c.from_unit,precision:state.itemRows.find(u=>u.kind==='UNIT' && u.id===c.from_uom_id)?.unit_precision ?? 12}))]
+        .filter((u,i,all)=>all.findIndex(o=>o.id===u.id)===i);
+      const cleaned=()=>lines.map((x,i)=>({line_key:String(i+1),item_id:x.item,uom_id:x.unit,qty:x.qty,unit_price:x.price}));
+      const locked=!!draft.asked;
+      const total=()=>lines.every(x=>validRequestQuantity(x.qty) && validPrice(x.price)) ? orderTotal(cleaned()) : null;
+      const order=()=>{
+        if (!entity || !/^[A-Z]{3}$/.test(entity.currency ?? '')) return say('ap.desk.entityRule');
+        if (!draft.supplier) return say('ap.desk.supplierRule');
+        for (const x of lines) {
+          const g=item(x), u=g && units(g).find(u=>u.id===x.unit);
+          if (!u) return say('ap.choose');
+          if (!validRequestQuantity(x.qty)) return say('ap.qtyRule');
+          if (!validRequestQuantity(x.qty,u.precision)) return say('ap.unitScale',{n:u.precision});
+          if (!validPrice(x.price)) return say('ap.desk.priceRule');
+        }
+        const sum=total();
+        if (!sum) return say('ap.no.rounding');
+        const limit=draft.limit || approvalLimit(sum);
+        if (!/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(limit) || whole(limit)<whole(sum)) return say('ap.no.limit');
+        return {entity_id:entity.id,supplier_id:draft.supplier,currency:entity.currency,approved_limit:limit,lines:cleaned()};
+      };
+      const summary=input=>el('section',{className:'ap-card'},facts([['ap.desk.entity',displayName(entity.label)],
+        ['ap.desk.supplier',displayName(state.suppliers.find(x=>x.id===input.supplier_id)?.label,'ap.desk.supplier')],
+        ['ap.desk.total',money(orderTotal(input.lines),input.currency)],['ap.desk.limit',money(input.approved_limit,input.currency)]]),
+        input.lines.map((x,i)=>{
+          const g=state.goods.find(g=>g.id===x.item_id);
+          return el('div',{className:'ap-buy-summary'},el('strong',{text:num(i+1)+' · '+displayName(g?.label)}),
+            el('span',{text:digits(x.qty)+' '+unitName(g && units(g).find(u=>u.id===x.uom_id)?.label)+' × '+money(x.unit_price,input.currency)}));
+        }));
+      if (locked) return wrap(summary(draft.asked),waiting(state.request,[
+          button('ap.desk.checkApproval',()=>void work(async()=>{
+            state.request=(await ask('my_requests')).rows.find(x=>x?.id===draft.request) ?? null;
+          })),
+          submit('ap.desk.giveOrder',()=>void work(async()=>{
+            state.done=await send('b04_authorize_purchase',draft.asked);
+            state.draft={};
+          }))]),
+        button('ap.buy.change',()=>{ delete draft.asked; delete draft.request; state.request=null; state.error=null; draw(); }),
+        el('small',{text:t('ap.desk.sameOrder')}));
+      if (!state.suppliers.length || !state.goods.length) return wrap(t(state.suppliers.length?'ap.desk.noGoods':'ap.desk.noSupplier'),
+        ctx.open(state.suppliers.length?{...r,hub:'ITEMS',screen:'B06',op:undefined}:{...r,hub:'PARTIES',screen:'B11',op:undefined},t(state.suppliers.length?'ap.screen.B06':'ap.screen.B11')));
+      const sumText=()=>{ const n=total(); return n && entity ? t('ap.desk.total')+' '+money(n,entity.currency) : ''; };
+      const sum=el('strong',{className:'ap-desk-total','aria-live':'polite',text:sumText()});
+      const reckon=()=>{ sum.textContent=sumText(); };
+      return wrap(ctx.entity ? null : field('entity',t('ap.desk.entity'),select('entity',ctx.entities.map(x=>[x.id,displayName(x.label)]),draft.entity,id=>{ draft.entity=id; draw(); })),
+        field('supplier',t('ap.desk.supplier'),select('supplier',state.suppliers.map(x=>[x.id,displayName(x.label,'ap.desk.supplier')]),draft.supplier,id=>{ draft.supplier=id; })),
+        lines.map((x,i)=>{
+          const g=item(x), id='line-'+i+'-';
+          const pick=select(id+'item',state.goods.map(g=>[g.id,displayName(g.label)]),x.item,value=>{ x.item=value; x.unit=state.goods.find(g=>g.id===value)?.base_uom_id; draw(); });
+          const qty=numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); });
+          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:t('ws.field.item_id')+' '+num(i+1)}),
+            field(id+'item',t('ws.field.item_id'),pick),g ? null : productFinder(ctx,pick,qty),
+            g && units(g).length>1 ? field(id+'unit',t('ap.desk.unit'),select(id+'unit',units(g).map(u=>[u.id,unitName(u.label)]),x.unit,value=>{ x.unit=value; })) : null,
+            field(id+'qty',t('ws.field.qty')+(g && units(g).length===1 ? ' · '+unitName(g.base_unit) : ''),qty),
+            field(id+'price',t('ap.desk.price')+(entity?.currency ? ' · '+entity.currency : ''),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); })),
+            lines.length>1 ? button('ap.removeItem',()=>{ lines.splice(i,1); draw(); }) : null);
+        }),
+        lines.length<1000 ? button('ap.addItem',()=>{ lines.push({}); draw(); }) : null,sum,
+        field('limit',t('ap.desk.limit'),numeric('limit',draft.limit,value=>{ draft.limit=value; }),t('ap.desk.limitHint')),until(),
+        submit('ap.desk.ask',()=>{
+          const input=order();
+          if (!input) return;
+          if (!later('until')) return say('ap.desk.untilRule');
+          const body=once('ask',()=>({...input,valid_until:later('until')}));
+          // A changed order is another request, never a repeat of the last one.
+          if (JSON.stringify({...input,valid_until:0})!==JSON.stringify({...body,valid_until:0})) { state.once={}; Object.assign(body,{...input,valid_until:later('until')}); }
+          void work(async()=>{
+            const receipt=await send('request_purchase_approval',body);
+            Object.assign(draft,{asked:input,request:receipt.approval_request_id});
+            state.once={};
+          });
+        }));
+    }};
+
+  // ------------------------------------------------------------------ B18, S07: goods arrive at one site
+  const CONDITIONS=['ACCEPTED','DAMAGED','REJECTED','HOLD'];
+  const receive={
+    async load() {
+      const site=r.site ?? draft.site ?? (ctx.sites.length===1 ? ctx.sites[0].id : null);
+      Object.assign(state,{ready:true,site,scope:null,orders:[]});
+      if (!site) return;
+      state.scope=await scopeOf('SITE',site);
+      if (!state.scope) return;
+      await orderList(state.scope);
+      if (draft.po) await receive.pick(draft.po);
+    },
+    async pick(po) {
+      const body=await ask('purchase_orders',{po_id:po},state.scope);
+      if (!Array.isArray(body.rows) || !Array.isArray(body.notes) || !Array.isArray(body.places)) throw Error();
+      if (draft.po!==po) Object.assign(draft,{po,lines:body.rows.map(x=>({line:x.po_line_id,condition:'ACCEPTED',place:body.places.length===1?body.places[0].location_id:''})),
+        note:body.notes.length===1?body.notes[0].note_id:'',noteNo:'',above:false,actual:undefined,actualSet:false});
+      state.order=body;
+    },
+    view() {
+      const siteField=r.site ? null : field('site',t('ap.site'),select('site',ctx.sites.map(x=>[x.id,displayName(x.name,'ap.site')]),state.site,
+        id=>{ state.draft={site:id}; state.order=null; void work(()=>receive.load()); }));
+      if (state.done) return done(state.doneWord,state.done,ctx.open({...r,op:undefined,record:undefined},t('ap.report.receipts')),
+        button('ap.desk.another',()=>{ cache.delete(key); draw(); }));
+      if (!state.site) return wrap(ctx.sites.length ? siteField : t('ap.sitesNone'));
+      if (!state.scope) return wrap(siteField,el('p',{className:'ap-note',text:t('ap.desk.noPlace')}),button('ap.again',()=>void work(()=>receive.load())));
+      if (!state.order) {
+        const open=state.orders.filter(x=>['ORDERED','PART_RECEIVED'].includes(x.state));
+        return wrap(siteField,el('p',{className:'ap-lead',text:t('ap.desk.pickOrder')}),
+          open.length ? orderCards(open,x=>void work(()=>receive.pick(x.po_id))) : t('ap.desk.noOpenOrder'),moreOrders(state.scope),
+          button('ap.again',()=>void work(()=>orderList(state.scope))));
+      }
+      const {rows,notes,places}=state.order;
+      const byLine=id=>rows.find(x=>x.po_line_id===id);
+      const back=button('ap.back',()=>{ state.order=null; state.error=null; state.draft={site:draft.site}; draw(); });
+      const head=[siteField,el('h3',{className:'ap-h',text:code(state.order.order_code)+' · '+displayName(state.order.supplier_label,'ap.desk.supplier')})];
+      if (!places.length) return wrap(...head,el('p',{className:'ap-note',text:t('ap.desk.noStore')}),back);
+      const build=()=>{
+        // The field has minutes only. Untouched it means now: a cut minute would lie before an order given seconds ago.
+        const at=draft.actualSet ? instantOf('actual') : new Date(Date.now()-2000).toISOString();
+        if (!at || Date.parse(at)>Date.now()) return say('ap.no.future');
+        if (!draft.note && !validNoteNumber(draft.noteNo)) return say('ap.desk.noteRule');
+        const used=draft.lines.filter(x=>x.qty);
+        if (!used.length) return say('ap.desk.qtyNone');
+        for (const x of used) {
+          if (!validRequestQuantity(x.qty)) return say('ap.qtyRule');
+          if (!x.place) return say('ap.desk.storeRule');
+        }
+        return {actual_at:at,receipt_lines:used.map(x=>({po_line_id:x.line,uom_id:byLine(x.line).uom_id,location_id:x.place,qty_received:x.qty,condition:x.condition}))};
+      };
+      // The paper first: the note is opened and registered for this order at this site, then the receipt names it.
+      const noteId=async()=>{
+        if (draft.note) return draft.note;
+        const note_no=draft.noteNo, stampNote=draft.paper?.no===note_no && draft.paper.po===draft.po ? draft.paper : draft.paper={no:note_no,po:draft.po};
+        stampNote.intent ??= (await send('open_delivery_note',{po_id:draft.po,note_no,expires_at:stampNote.expires ??= new Date(Date.now()+3600000).toISOString()},state.scope)).intent_id;
+        const {artifact_id}=await send('register_delivery_note',{intent_id:stampNote.intent,po_id:draft.po,note_no,captured_at:stampNote.at ??= new Date(Date.now()-5000).toISOString()},state.scope);
+        return draft.note=artifact_id;
+      };
+      if (state.review) {
+        const input=state.review;
+        const save=()=>void work(async()=>{
+          const receipt={po_id:draft.po,note_id:await noteId(),...input};
+          try { state.done=await send('b04_record_receipt_evidence',receipt,state.scope); }
+          catch (error) {
+            if (error?.reply?.body?.reason==='RECEIPT_ABOVE_ORDER_HELD') draft.above=true;
+            throw error;
+          }
+          // Only accepted goods stand as stock. The last sentence says what happened to these goods.
+          const good=input.receipt_lines.filter(x=>x.condition==='ACCEPTED').length;
+          state.doneWord='ap.desk.'+(good===input.receipt_lines.length ? 'receiptSaved' : good ? 'receiptPart' : 'receiptNone');
+          state.draft={};
+        });
+        return wrap(...head,el('section',{className:'ap-card'},facts([['ap.desk.note',code(notes.find(x=>x.note_id===draft.note)?.note_no ?? draft.noteNo)],['ap.desk.arrived',stamp(input.actual_at)+' · '+t('ap.dhaka')]]),
+          input.receipt_lines.map(x=>el('div',{className:'ap-buy-summary'},el('strong',{text:displayName(byLine(x.po_line_id).item_label)}),
+            el('span',{text:[digits(x.qty_received)+' '+unitName(byLine(x.po_line_id).unit),t('ap.desk.condition.'+x.condition),publicName(places.find(p=>p.location_id===x.location_id)?.location_code)].filter(Boolean).join(' · ')})))),
+          draft.above ? el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.aboveTitle')}),
+            on('request_receipt_approval') && !draft.asked ? [until(),submit('ap.desk.ask',()=>{
+              if (!later('until')) return say('ap.desk.untilRule');
+              const body=once('ask',()=>({po_id:draft.po,note_id:draft.note,...input,valid_until:later('until')}));
+              void work(async()=>{
+                try { await send('request_receipt_approval',body); }
+                catch (error) {
+                  if (error?.reply?.status===403) error.word='ap.desk.aboveWho';   // a grant for one site does not ask for the company
+                  throw error;
+                }
+                state.once={};
+                draft.asked=true;
+              });
+            })] : el('p',{text:t('ap.desk.waitingWhy')})) : null,
+          submit('ap.desk.saveReceipt',save),
+          draft.asked ? null : button('ap.buy.change',()=>{ state.review=null; state.error=null; draft.above=false; draw(); }));
+      }
+      return wrap(...head,
+        notes.length ? field('note',t('ap.desk.note'),el('select',{id:'note',onchange:e=>{ draft.note=e.target.value; draw(); }},el('option',{value:'',text:t('ap.desk.newNote'),selected:!draft.note}),
+          notes.map(x=>el('option',{value:x.note_id,text:code(x.note_no)+' · '+stamp(x.registered_at),selected:draft.note===x.note_id})))) : null,
+        draft.note ? null : field('noteNo',t('ap.desk.noteNo'),el('input',{id:'noteNo',type:'text',maxlength:160,autocomplete:'off',value:draft.noteNo ?? '',oninput:e=>{ draft.noteNo=latinDigits(e.target.value.trim()); }}),t('ap.desk.noteRule')),
+        field('actual',t('ap.desk.arrived')+' · '+t('ap.dhaka'),moment('actual',0)),
+        draft.lines.map((x,i)=>{
+          const line=byLine(x.line), id='got-'+i+'-';
+          return el('fieldset',{className:'ap-buy-line'},el('legend',{text:displayName(line.item_label)}),
+            el('small',{className:'ap-card-note',text:[t('ap.desk.ordered')+' '+digits(line.ordered)+' '+unitName(line.unit),t('ap.desk.left')+' '+digits(line.remaining)].join(' · ')}),
+            field(id+'qty',t('ap.desk.gotNow')+' · '+unitName(line.unit),numeric(id+'qty',x.qty,value=>{ x.qty=value; })),
+            field(id+'condition',t('ap.desk.conditionTitle'),el('select',{id:id+'condition',onchange:e=>{ x.condition=e.target.value; }},CONDITIONS.map(c=>el('option',{value:c,text:t('ap.desk.condition.'+c),selected:x.condition===c})))),
+            field(id+'place',t('ap.desk.store'),select(id+'place',places.map(p=>[p.location_id,publicName(p.location_code) || t('ap.desk.store')]),x.place,value=>{ x.place=value; })),
+            button('ap.desk.split',()=>{ draft.lines.splice(i+1,0,{...x,qty:'',condition:'DAMAGED'}); draw(); }));
+        }),
+        submit('ap.desk.reviewReceipt',()=>{ const input=build(); if (input) { state.review=input; state.error=null; draw(); } }),back);
+    }};
+
+  // ------------------------------------------------------------------ B30: one movement goes back whole, once
+  const reverse={
+    async load() {
+      if (!r.record) { state.ready=true; return; }
+      const input={business_id:r.business,...(r.site?{site_id:r.site}:{})};
+      let body=await ask('stock_movements',input);
+      for (let page=1;page<=20;page++) {
+        state.row=body.rows.find(x=>x.movement_id===r.record) ?? null;
+        if (state.row || body.next_page==null) break;
+        body=await ask('stock_movements',{...input,page,as_of:body.as_of,snapshot:body.snapshot});
+      }
+      state.ready=true;
+    },
+    view() {
+      const row=state.row;
+      if (!row) return wrap(el('p',{className:'ap-lead',text:t('ap.desk.pickMovement')}),ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements')));
+      const asked=row.request, live=asked && ['SUBMITTED','APPROVED'].includes(asked.state);
+      const card=el('section',{className:'ap-card'},el('strong',{text:displayName(row.item_label)}),facts([
+        ['ws.field.qty',(row.direction==='IN'?'+':'−')+digits(row.quantity)+' '+unitName(row.unit)],['ap.site',publicName(row.site_label)],['ap.desk.store',publicName(row.location_code)],
+        ['ap.desk.when',stamp(row.occurred_at)+' · '+t('ap.dhaka')],['ws.field.reason',asked?.reason]]));
+      const back=ctx.open({...r,op:undefined,record:undefined},t('ap.screen.B30'));
+      if (row.reversed_at) return wrap(card,el('p',{className:'ap-note ap-desk-done',role:'status',text:t('ap.desk.undone')}),back);
+      if (!row.can_reverse) return wrap(card,el('p',{className:'ap-note',text:t('ap.no.source')}),back);
+      if (live) return wrap(card,waiting(asked,asked.state==='APPROVED' && asked.review_id && on('b04_reverse_stock_movement') ? [submit('ap.desk.undoNow',()=>void work(async()=>{
+        await send('b04_reverse_stock_movement',{movement_id:row.movement_id,reason:asked.reason,evidence_id:asked.evidence_id,review_id:asked.review_id});
+        await reverse.load();
+      }))] : []),button('ap.again',()=>void work(()=>reverse.load())),back);
+      if (!on('request_stock_reversal') || !uuid.test(row.evidence_id)) return wrap(card,t('ap.denied'),back);
+      return wrap(card,asked?waiting(asked):null,el('p',{className:'ap-lead',text:t('ap.desk.undoWhy')}),
+        field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:1000,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),until(),
+        submit('ap.desk.ask',()=>{
+          const reason=draft.reason?.trim();
+          if (!reason) return say('ap.desk.reasonRule');
+          if (!later('until')) return say('ap.desk.untilRule');
+          const body=once('ask',()=>({movement_id:row.movement_id,reason,evidence_id:row.evidence_id,valid_until:later('until')}));
+          body.reason=reason;
+          void work(async()=>{ await send('request_stock_reversal',body); state.once={}; await reverse.load(); });
+        }),back);
+    }};
+  const PAGES={opening,roles,orders,receive,reverse};
+  if (!state.ready) {
+    if (!state.error) queueMicrotask(()=>void work(()=>PAGES[page].load()));
+    return wrap(el('p',{role:'status',text:t('ap.loading')}));
+  }
+  return PAGES[page].view();
+}
+const decimalText=value=>decimal(String(value).includes('.') ? String(value) : String(value)+'.');

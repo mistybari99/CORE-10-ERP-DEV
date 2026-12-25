@@ -889,16 +889,16 @@ M115 = 'migrations/115_b03_business_item_profile.sql'
 # Center K-149 (1) (K-3 slice B04-K149-ACCOUNT-ROLES): which account of an entity's chart plays each posting role
 M124 = 'migrations/124_b04_eng_account_roles.sql'
 # Center K-158 (1) (K-3 slice B04-K158-DEFAULT-APPROVAL): the default approval route of a tenant
-M125 = 'migrations/125_b04_eng_default_approval.sql'
+M131 = 'migrations/131_b04_eng_default_approval.sql'
 # Center K-156 (1) (K-3 slice B04-K156-EFFECT-SUBJECT): the document of a money approval
-M127 = 'migrations/127_b04_eng_effect_subject.sql'
+M133 = 'migrations/133_b04_eng_effect_subject.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
                       M107: ('B04', ('foundation.demo_environment_binding',)),
                       M112: ('B03', ('iam.grantable_action_history',)),
                       M115: ('B03', ('mdm.business_item_profile',)),
                       M124: ('B04', ('fin.account_role_assignment',)),
-                      M125: ('B04', ('pol.default_approval_route',)),
-                      M127: ('B04', ('pol.effect_subject',))}
+                      M131: ('B04', ('pol.default_approval_route',)),
+                      M133: ('B04', ('pol.effect_subject',))}
 
 
 def historical_storage_problems(proofs, exit_proofs, exit_storage):

@@ -18,12 +18,32 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('board', 'app-main.js', 'app-scope-boards', 'S01', {site_board: 'ap.kpi.locations'}),
   ...at('task', 'app-main.js', 'app-ledger-browser', 'B42', {journals: 'ap.report.journals ap.ledger.start ap.ledger.end'}),
   ...at('task', 'app-main.js', 'app-ledger-browser', 'B46', {trial_balance: 'ap.report.trial_balance ap.ledger.start ap.ledger.end'}),
-  ...at('task', 'app-main.js', 'app-reports', 'B22 S06', {stock_on_hand: 'ap.report.stock_on_hand ap.stockQty', stock_valuation: 'ap.stockValue ap.stockValueNote'}),
+  ...at('task', 'app-main.js', 'app-reports', 'B22 S06', {stock_on_hand: 'ap.report.stock_on_hand ap.stockQty', stock_valuation: 'ap.report.stock_valuation ap.stockValue ap.stockValueNote'}),
   ...at('task', 'app-actions.js', 'app-purchase-screen', 'B15', {
     purchase_requests: 'ap.read.purchase_requests',
     record_purchase_request_synthetic: 'ws.op.record_purchase_request_synthetic ap.site ws.field.needed_at ws.field.reason ws.field.item_id ws.field.qty ws.field.description',
   }),
   ...at('choices', 'app-actions.js', 'app-purchase-screen', 'B15', {manual_purchase_options: 'ap.site ws.field.item_id'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B18 S07', {receipts: 'ap.report.receipts ap.desk.note'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B30', {stock_movements: 'ap.report.stock_movements ap.desk.undo'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B19', {supplier_bills: 'ap.report.supplier_bills ap.desk.bill ap.desk.due ap.desk.open'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B21', {supplier_payables: 'ap.report.supplier_payables ap.desk.open ap.desk.unused'}),
+  ...at('task', 'app-main.js', 'app-slice1-screens', 'B41', {supplier_payments: 'ap.report.supplier_payments ap.desk.bankRef'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B12', {opening_plan: 'ap.read.opening_plan ap.desk.batch ap.stageAsOf ap.desk.total'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'O23', {
+    account_roles: 'ap.read.account_roles ap.desk.rolesLead',
+    set_account_role: 'ap.read.set_account_role ap.desk.roleFor ap.desk.account ws.field.effective_from',
+  }),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B17', {purchase_orders: 'ap.read.purchase_orders ap.desk.ordered ap.desk.received ap.desk.left'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B12', {request_opening_approval: 'ap.read.request_opening_approval ap.desk.ask ap.desk.batch ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B17', {
+    request_purchase_approval: 'ap.read.request_purchase_approval ap.desk.ask ap.desk.supplier ws.field.item_id ws.field.qty ap.desk.price ap.desk.limit ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B18 S07', {
+    open_delivery_note: 'ap.read.open_delivery_note ap.desk.noteNo ap.desk.ordered',
+    register_delivery_note: 'ap.read.register_delivery_note ap.desk.noteNo ap.desk.ordered',
+    request_receipt_approval: 'ap.read.request_receipt_approval ap.desk.ask ap.desk.aboveTitle ap.desk.ordered ap.desk.note ap.desk.when ws.field.item_id ws.field.qty ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-slice1-screens', 'B30', {
+    request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
   ...at('task', 'app-actions.js', 'app-verified-profile', 'O04 B02', {
     activation_status: 'ap.read.activation_status',
     activate_profile_verified: 'ap.read.activate_profile_verified ap.profilePlan ap.actProof ws.field.effective_from',
@@ -83,13 +103,36 @@ export const APP_PLACEMENTS = Object.freeze([
 // The label of a command's field, where it is not the field's own word ws.field.<name>. The coverage check asks for a label of every field
 // except the business and the legal entity, which come from the place the person has chosen.
 export const APP_FIELD_WORDS = Object.freeze({
+  // The app fills in what the person never types: a digest and a file number come from the chosen document, a revision from the list.
+  open_evidence_intent: Object.freeze({intent_kind: 'ap.evType', intent_key: 'ap.evName', target_key: 'ap.evBlueprint', version_key: 'ws.field.version',
+    target_digest: 'ap.evSource', expires_at: 'ap.evUntil'}),
+  ...Object.fromEntries(['register_opening_source_evidence', 'register_rule_definition_evidence'].map(op => [op, Object.freeze({
+    intent_id: 'ap.evPickIntent', quarantine_id: 'ap.evSource', expected_content_hash: 'ap.evSource', captured_at: 'ap.evSource',
+    source_description: 'ap.evDescription', content_base64: 'ap.evSource'})])),
+  stage_opening_r1: Object.freeze({artifact_id: 'ap.stageFile', source_hash: 'ap.evSource', as_of: 'ap.stageAsOf', template_version_id: 'ap.evSource',
+    source_timezone: 'ap.stageAsOf', blank_policy: 'ap.stagePolicy', mappings: 'ap.stageMap'}),
+  request_opening_approval: Object.freeze({batch_id: 'ap.desk.batch'}),
+  set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account'}),
+  request_purchase_approval: Object.freeze({supplier_id: 'ap.desk.supplier', currency: 'ap.desk.limit', approved_limit: 'ap.desk.limit', lines: 'ws.field.item_id ws.field.qty ap.desk.price'}),
+  open_delivery_note: Object.freeze({po_id: 'ap.desk.ordered', note_no: 'ap.desk.noteNo', expires_at: 'ap.desk.noteNo'}),
+  register_delivery_note: Object.freeze({intent_id: 'ap.desk.noteNo', po_id: 'ap.desk.ordered', note_no: 'ap.desk.noteNo', captured_at: 'ap.desk.noteNo'}),
+  request_receipt_approval: Object.freeze({po_id: 'ap.desk.ordered', note_id: 'ap.desk.note', actual_at: 'ap.desk.when',
+    receipt_lines: 'ws.field.item_id ws.field.qty'}),
+  request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
   record_purchase_request_synthetic: Object.freeze({site_id: 'ap.site', lines: 'ws.field.item_id ws.field.qty ws.field.description'}),
 });
 
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
-const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ')), ops: Object.freeze(ops)});
+const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ').filter(Boolean)), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
-  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic', {record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests']}),
+  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic', {
+    record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
+    open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
+  }),
+  // The old console's entry names the permissions of this group already.
+  openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
+  account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles']}),
+  b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
   pack_retirement: group('B02', 'pack_assignments', 'RetirePack', {retire_pack: ['pack_assignments'], transition_capability_assignment: []}),
   reactivation: group('B02', 'business_reactivation', 'ConfigureBusinessReactivation', {set_business_reactivation: []}),
