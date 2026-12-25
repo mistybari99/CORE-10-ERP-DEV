@@ -48,7 +48,7 @@
 -- Decisions taken here for control to confirm (G-15.1): the order code; the supplier role at the root or the entity; tax_class_ref HELD.
 -- Known limit for E4: the order's state must move from ORDERED to PART_RECEIVED and RECEIVED (#406 reads it), and 091 refuses every UPDATE.
 --   C-025 brings that change with its own guard; 123 writes only ORDERED.
--- K-3: replaces api.authorize_purchase (created by 091, checked by hash first). Renumbering: the file name and the '123' in the last section.
+-- K-3: replaces api.authorize_purchase (created by 091, checked by hash first). Renumbering: the file name and the '131' in the last section.
 -- Tests: tests/b04-eng-purchase-postgres.mjs (receipt key b04_eq_postgres).
 
 DO $check$ BEGIN
@@ -285,7 +285,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('AuthorizePurchase', 'authorize_purchase', '073', '123');
+SELECT iam._promote_grantable_action('AuthorizePurchase', 'authorize_purchase', '073', '131');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('AuthorizePurchase','MANDATORY','{authorize_purchase}','123',
+    ('AuthorizePurchase','MANDATORY','{authorize_purchase}','131',
      'K-149 (2), C-024 AuthorizePurchase r1: synthetic-only purchase order with item lines, with the 056 effect approval; the order every goods receipt (E4) is recorded against');

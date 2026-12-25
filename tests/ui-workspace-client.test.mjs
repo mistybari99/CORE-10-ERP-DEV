@@ -1,8 +1,11 @@
 // UI thread (ui/workspace): browser-side helpers of the workspace screens and their catalog. No business rule is tested here because the
 // browser holds none: these checks cover input shaping, idempotency keys, refusal wording and that every shown control has its words.
+import {APP_FIELD_WORDS,APP_PLACEMENTS,servedScreens} from '../web/app-placements.js';
+import {APP_LEDGER_SCREENS,MENU,opState,screenOps} from '../web/app-main.js';
+import {APP_REQUEST_SCREEN} from '../web/app-actions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {validateBundle,createLanguage,PROFILE_IDS} from '../web/language.js';
 import {SCREENS,buildInput,localInstant,attemptKey,refusalMessage,NOW,FIELD_TYPES,isDemoEnvironment,shownScreens,readsToLoad,menuGroups} from '../web/workspace.js';
 import {CONSOLE_OPS,CONSOLE_SCREENS} from '../src/workspace-console-route.ts';
@@ -128,7 +131,8 @@ test('UI-C11 B03-B: typed paper-form facts, held capture and duplicate branches,
   assert.deepEqual(resolve.fields.map(f=>f.name),['reason','confirm']);assert.deepEqual(resolve.fill({id:'c1'}),{dedup_case_id:'c1',decision:'SAME_OCCURRENCE'});
   assert.equal(resolve.when({state:'OPEN',can_resolve:false}),false);assert.equal(resolve.when({state:'RESOLVED',can_resolve:true}),false);
   assert.deepEqual(open.actions.map(x=>x.op),['stage_opening','approve_opening','register_identity_crosswalk']);
-  for(const x of open.actions)assert.equal(CONSOLE_OPS[x.op].outcome,'HELD',x.op+' held');
+  // approve_opening opened with its own migration (C-22, 122); staging through 064 and the crosswalk stay held
+  for(const x of open.actions)assert.equal(CONSOLE_OPS[x.op].outcome,x.op==='approve_opening'?'SUPPORTED':'HELD',x.op);
   const tokens=['capture_request_invalid','form_version_unknown','occurred_at_in_future','form_not_in_force','form_superseded','capture_form_mismatch',
     'form_action_not_allowed','capture_facts_invalid','occurrence_origin_conflict','occurrence_origin_captured_by_another_actor','dedup_request_invalid',
     'dedup_case_unknown','dedup_case_not_open','dedup_decision_not_resolving'];
@@ -168,6 +172,31 @@ test('UI-C12 UI-00: DEMO environment only from every ruled server field; confirm
       used.add(x.lookup.op);
     }
     for(const a of [...(x.actions??[]),...(x.list?.rowActions??[]),...(x.extraLists??[]).flatMap(l=>l.rowActions??[])]){used.add(a.op);for(const f of a.fields??[])if(f.source?.read)used.add(f.source.read);}}
+  // The old console is frozen (#168): an op it never had is on the app. The list alone proves nothing, so every place of a served op is
+  // checked against the app's own objects. The app lists every command with a design action of the screen, form or no form, so the action is
+  // hidden here: the app has to name the op itself. Boards, stock reports and the pick lists of other forms have no exported link yet: they
+  // are refused until the app exports one.
+  assert.doesNotMatch(readFileSync(new URL('../web/app-placements.js',import.meta.url),'utf8'),/^\s*import\b|\bimport\s*\(/m,'the placements are data only');
+  assert.equal(new Set(APP_PLACEMENTS.map(p=>p.op)).size,APP_PLACEMENTS.length,'one entry for each op');
+  const catalog={ops:CONSOLE_OPS,screens:Object.fromEntries(Object.entries(CONSOLE_SCREENS).map(([id,s])=>[id,{...s,ops:Object.keys(s.ops)}]))};
+  for(const p of APP_PLACEMENTS)if(CONSOLE_OPS[p.op]){
+    const spec=CONSOLE_OPS[p.op];
+    assert.ok(p.menu.length,p.op+': no screen');
+    if(spec.outcome==='SUPPORTED')assert.equal(opState(catalog,p.op),'LIVE',p.op+': the app does not open it');
+    // words: its own title, and for a command the label of every field but the business and the entity, which come from the chosen place
+    assert.ok(p.words.length&&(p.as!=='task'||['ws.op.'+p.op,'ap.read.'+p.op,'ap.report.'+p.op,'ap.design.'+spec.action].some(k=>p.words.includes(k))),p.op+': its title is not in words');
+    if(spec.kind==='command')for(const f of Object.keys(spec.fields??{}).filter(f=>!['business_id','entity_id'].includes(f)))
+      for(const k of (APP_FIELD_WORDS[p.op]?.[f]??'ws.field.'+f).split(' '))assert.ok(p.words.includes(k),`${p.op}: no label for ${f}`);
+    const named={...catalog,ops:{...CONSOLE_OPS,[p.op]:{...spec,action:null}}};
+    if(p.as!=='task')assert.equal(CONSOLE_OPS[p.op].kind,'read',p.op+': a command is a task, never '+p.as);
+    for(const id of p.menu){
+      const row=MENU.find(r=>r.id===id);
+      assert.ok(row,`${p.op}: the app has no screen ${id}`);
+      assert.ok(p.as==='task'?screenOps(named,row).includes(p.op)||APP_LEDGER_SCREENS.some(s=>s.id===id&&s.read===p.op)
+        :p.as==='choices'&&APP_REQUEST_SCREEN.id===id&&APP_REQUEST_SCREEN.optionsOp===p.op,`${p.op}: the app does not reach it as ${p.as} on ${id}`);
+    }
+    used.add(p.op);
+  }
   assert.deepEqual(Object.keys(CONSOLE_OPS).filter(k=>!used.has(k)),[],'every console op is on a screen');
   assert.deepEqual([...used].filter(k=>!CONSOLE_OPS[k]),[],'every screen op is a console op');
 });
@@ -343,17 +372,28 @@ test('MC04-UI002-03/05 native configuration keys, words and no command or privat
 });
 
 // ---- M1b Owner preview rule: the browser shows only what the server's catalog lists; it decides nothing itself.
+const sorted=ops=>Object.fromEntries(Object.entries(ops).map(([k,v])=>[k,[...v].sort()]));
 test('PV-C01 the server screen index is exactly the screens, reads, lookups, commands and feeding reads of the browser registry',()=>{
+  // What the app needs beyond the frozen console, limited to the ops this server has. An id the console also has is an addition to it.
+  const app=servedScreens(CONSOLE_OPS),own=new Set(SCREENS.map(s=>s.id));
+  // and only groups the app really looks for: a name in a comment does not count
+  const web=new URL('../web/',import.meta.url);
+  const code=readdirSync(web).filter(f=>/^app-.*\.js$/.test(f)&&!['app-text.js','app-placements.js'].includes(f))
+    .map(f=>readFileSync(new URL(f,web),'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|[^:])\/\/.*$/gm,'')).join('\n');
+  for(const id of Object.keys(app))assert.ok(id===APP_REQUEST_SCREEN.source||new RegExp(`\\.screens\\??\\.${id}\\b`).test(code),'the app looks for the group '+id);
   for(const s of SCREENS){
     const every=[...(s.actions??[]),...(s.list?.rowActions??[]),...(s.extraLists??[]).flatMap(x=>x.rowActions??[])];
     const ops={};
     for(const a of every)ops[a.op]=[...new Set([...(ops[a.op]??[]),...(a.fields??[]).map(f=>f.source?.read).filter(Boolean)])].sort();
     const want={group:s.group,...(s.read?{read:s.read}:{}),...(s.link?{link:true}:{}),...(s.always?{always:true}:{}),...(s.lookup?{lookup:s.lookup.op}:{}),...(s.authority?{authority:s.authority}:{}),ops};
+    if(app[s.id]){assert.equal(app[s.id].group,s.group,s.id);assert.ok(!app[s.id].read||app[s.id].read===s.read,s.id+': one list');for(const a of app[s.id].authority)assert.ok(Object.keys(app[s.id].ops).some(op=>CONSOLE_OPS[op].action===a),s.id+': no app op needs '+a);assert.deepEqual(Object.keys(app[s.id].ops).filter(op=>Object.hasOwn(ops,op)),[],s.id+': the app cannot replace what the console expects');want.authority=[...app[s.id].authority,...(want.authority??[])];Object.assign(want.ops,sorted(app[s.id].ops));}
     const got=CONSOLE_SCREENS[s.id];
     assert.ok(got,s.id);
     assert.deepEqual({...got,ops:Object.fromEntries(Object.entries(got.ops).map(([k,v])=>[k,[...v].sort()]))},want,s.id);
   }
-  assert.deepEqual(Object.keys(CONSOLE_SCREENS).sort(),SCREENS.map(s=>s.id).sort());
+  const extra=Object.entries(app).filter(([id])=>!own.has(id));
+  for(const [id,want] of extra)assert.deepEqual({...CONSOLE_SCREENS[id],ops:sorted(CONSOLE_SCREENS[id]?.ops??{})},{...want,ops:sorted(want.ops)},id);
+  assert.deepEqual(Object.keys(CONSOLE_SCREENS).sort(),[...own,...extra.map(([id])=>id)].sort());
 });
 test('PV-C02 nothing is shown before the server catalog arrives; only the screens, commands, lookups and facts it lists are shown',()=>{
   assert.deepEqual(shownScreens(null),[]);

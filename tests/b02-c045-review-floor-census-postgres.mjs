@@ -263,7 +263,7 @@ const ROLE={
   PLAN:['api.compose_profile/8','api.preview_activation/4'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api.support_lifecycle/3','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_my_requests/3','api.ui_review_queue/3','api.resource_policy/1',
+  READ:['api.support_lifecycle/3','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   TRIGGER:['aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
@@ -282,6 +282,7 @@ const ADOPT={
   'api.publish_chart_of_accounts/4':{via:'api._adopt_request'},
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
+  'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
   'api.reserve_headroom/4':{via:'api._enforce_native_effect'},
   'api.transition_platform_subscription/14':{via:'api._consume_native_effect_approval'},
@@ -301,8 +302,8 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
-// the stock engine itself is private, has no caller and writes no review column)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7']};
+// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 only, 119)
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4']};   // 119 E3: the first public writer on the stock engine
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
@@ -558,7 +559,7 @@ await test('CF-03',async(o,ok)=>{
     chk(privateOk(f)&&eq(got,ENGINE_CALLERS[f]??[]),f,'private and called only by its pinned subledger writers: '+JSON.stringify(diff(new Set(got),new Set(ENGINE_CALLERS[f]??[]))));
     chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f)),f,'HELD outside a live synthetic marker');
     chk(/'SUBLEDGER',\s*NULL,\s*NULL,\s*mk\)/.test(body(f))&&![...BY.get(f)?.calls??[]].some(c=>GATEWAYS.includes(c)),f,'writes a SUBLEDGER journal with no request, no review, the live marker; consumes no approval');}
-  {const f='api._post_stock_movement/7',got=callersOf(BY.get(f)?.nm);chk(BY.has(f)&&got.length===0,f,'the stock engine is called by no function yet: '+JSON.stringify(got));}
+  {const f='api._post_stock_movement/7',got=callersOf(BY.get(f)?.nm);chk(BY.has(f)&&eq(got,ENGINE_CALLERS[f]??[]),f,'the stock engine is called only by its pinned writers: '+JSON.stringify(got));}
   for(const f of ROLE.SYNTHETIC_GENESIS){chk(privateOk(f)&&callersOf(BY.get(f)?.nm).length===0,f,'private and called by no function');
     chk(/mk\s*:=\s*sas\.live_synthetic_marker\(\);\s*IF\s+mk\s+IS\s+NULL\s+THEN\s+RAISE\s+EXCEPTION\s+'HELD:/.test(body(f))&&/'(OPEN|ACTIVE)',\s*mk\)/.test(body(f)),f,'HELD outside a live synthetic marker');}
   // release: only the unspent remainder of an existing reservation, never the commitment or the envelope; CONSUME is HELD

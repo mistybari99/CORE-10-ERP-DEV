@@ -6,6 +6,25 @@ import {createHash} from 'node:crypto';
 import {uuid,one,DAY} from './lib-b04.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
 
+// SetAccountRole (130, C-312): a role's first account needs nobody else; a change is reviewed by two other people through the 052 route, then sent again
+// with review_id by the person who asked. (The same helper as tests/b04-eng-roles-lib.mjs of C10-SALES's branch.)
+function accountRoles(H){
+  const {admin,w,S,key,as}=H;
+  // once per world: SetAccountRole is a NONMONETARY action of the tenant, and these people may ask for a change
+  const open=async(X,people)=>{await as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${X.T}::uuid,${X.R}::uuid,'SetAccountRole'::text,'NONMONETARY'::text)`);
+    for(const k of people)await X.grant(k,'SetAccountRole');};
+  const set=(who,X,q,ik=key('ar'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
+  const ask=(who,X,q,action='SetAccountRole')=>as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${X.T}::uuid,${X.R}::uuid,${action}::text,${tx.json(q)}::jsonb,'synthetic change of an account role'::text,
+    '{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('ar-ask')}::text)`.then(one));
+  const vote=async(who,X,id,decision='APPROVE')=>{const [i]=await admin`SELECT r.version::int v, r.payload_hash::text h, s.id stage, s.stage_key sk, s.policy_version_id route FROM pol.action_request r
+      JOIN pol.approval_stage_assignment s ON (s.tenant_id,s.request_id)=(r.tenant_id,r.id) WHERE r.id=${id}`;
+    return as(who,tx=>tx`SELECT * FROM api.review_action(${S(who)},${X.T}::uuid,${id}::uuid,${decision},'synthetic review','{}'::uuid[],${i.v}::bigint,${i.sk},${i.h},${i.route}::uuid,${i.stage}::uuid,${key('ar-rv')})`.then(one));};
+  // the same request with the review of two other people
+  const approved=async(who,X,q)=>{const r=await ask(who,X,q);await vote('rev1',X,r.request_id);return {...q,review_id:(await vote('rev2',X,r.request_id)).review_id};};
+  const change=async(who,X,q,ik)=>set(who,X,await approved(who,X,q),ik);
+  return {open,set,ask,vote,approved,change};
+}
+
 export const sha=s=>createHash('sha256').update(s).digest('hex');
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const iso=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -67,6 +86,10 @@ export const purchaseWorld=async(H,A,B)=>{
     for(const [X,E] of [[A,EA],[A,EA2],[B,EB]])await admin`SELECT api._publish_synthetic_fiscal_period(${X.T}::uuid,${E.E}::uuid,${first}::date,${last}::date)`;
     for(const e of [EA,EA2])await grantAt(A,'setter','SetAccountRole',e.L);await grantAt(B,'other','SetAccountRole',EB.L);
     const role=W.role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json({entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over})},${key('role')})`);
+    // since 130 an account of a business that differs from the entity's own needs two reviewers: the request they saw, then the command
+    const RO=accountRoles(H);let ready;const roleQ=(E,role_key,account_id,over)=>({entity_id:E.E,role_key,account_id,expected_revision:0,...over});
+    W.roleApproved=async(who,E,role_key,account_id,over)=>{await (ready??=RO.open(A,[who]));return RO.approved(who,A,roleQ(E,role_key,account_id,over));};
+    W.roleReviewed=async(who,E,role_key,account_id,over)=>RO.set(who,A,await W.roleApproved(who,E,role_key,account_id,over));W.roleSet=RO.set;
     W.ACC={};for(const [k,who,X,E] of [['a','setter',A,EA],['a2','setter',A,EA2],['b','other',B,EB]]){const c=W.ACC[k]={INV:await account(X.T,E.E,'1300'),GRNI:await account(X.T,E.E,'2100','LIABILITY'),AP:await account(X.T,E.E,'2000','LIABILITY'),ADV:await account(X.T,E.E,'1500')};
       await role(who,X,E,'INVENTORY',c.INV);await role(who,X,E,'GOODS_RECEIVED_NOT_INVOICED',c.GRNI);if(k!=='a2')await role(who,X,E,'SUPPLIER_PAYABLE',c.AP);await role(who,X,E,'SUPPLIER_ADVANCE',c.ADV);}
     for(const X of [A,B])await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;

@@ -369,7 +369,8 @@
     "qty",
     "uom_id",
     "original_movement_id",
-    "occurred_at"
+    "occurred_at",
+    "request_digest"
    ],
    "fks": [
     {
@@ -457,7 +458,8 @@
     "movement_slot",
     "qty",
     "uom_id",
-    "occurred_at"
+    "occurred_at",
+    "request_digest"
    ],
    "extra": {
     "checks": {
@@ -501,7 +503,8 @@
     "qty": "1",
     "uom_id": "gen_random_uuid()",
     "original_movement_id": "gen_random_uuid()",
-    "occurred_at": "now()"
+    "occurred_at": "now()",
+    "request_digest": "repeat('0', 64)"
    },
    "produced_by": "api._post_stock_movement (E2 private engine, migration 116)"
   },
@@ -886,7 +889,8 @@
    "produces": [
     "inv.stock_account",
     "inv.movement"
-   ]
+   ],
+   "revised_by": "118"
   }
  }
 }

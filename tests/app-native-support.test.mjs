@@ -130,6 +130,8 @@ def exercise(browser, info, psql):
         owner.locator('.ap-support button').first.click()
     owner.evaluate("location.hash='#/o'")
     expect(owner.locator('.ap-support')).to_have_count(0)
+    # The board draws itself once more when its own figures arrive. Only the late support reply may not redraw it.
+    expect(owner.locator('.ap-board-report [role=status]')).to_have_count(0)
     owner.evaluate("document.querySelector('.ap-page').dataset.kept='yes'")
     with owner.expect_response(endpoint):
         pending[0].continue_()

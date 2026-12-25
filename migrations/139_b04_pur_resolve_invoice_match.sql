@@ -1,15 +1,15 @@
--- 130 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W2 #178, lane L2, C10-PURCHASE): ResolveInvoiceMatch r1,
+-- 139 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W2 #178, lane L2, C10-PURCHASE): ResolveInvoiceMatch r1,
 -- what another person does with a supplier bill that was stored HELD. Ruled by K-154 (5) under H-21.28; K-144 (4), K-151. The Master names no command
 -- for it; its number is C-313 (K-161 (4)).
 --
--- What it is: a bill that does not agree with its order, or whose number resembles another bill's, is stored HELD by C-026 (127/129) and has no effect.
+-- What it is: a bill that does not agree with its order, or whose number resembles another bill's, is stored HELD by C-026 (136/138) and has no effect.
 -- One other person looks at it once and says:
 --   * RELEASE, 'this is another bill': the bill is posted as C-026 would have posted it, now, from the request kept with it. That person names the bills
---     it resembles (other_bill_ids); a resembled bill that is not named still holds it, a named one it does not resemble is refused (127).
+--     it resembles (other_bill_ids); a resembled bill that is not named still holds it, a named one it does not resemble is refused (136).
 --   * WITHDRAW, 'this bill does not count' (the same bill, or a wrong one): nothing is posted, ever, from it. The right bill can be entered again.
 -- The HELD bill itself is never changed (it is append-only); the answer is a row beside it, and a released bill is a second, MATCHED match.
 --
--- What 130 opens, and only that:
+-- What 139 opens, and only that:
 --   * table pur.invoice_match_resolution: append-only, one row for a HELD match, produced only by api.resolve_invoice_match as c10_definer under the live
 --     synthetic marker. A row guard keeps the second person, the HELD state and the link to the released bill also below the command.
 --   * api.resolve_invoice_match, contract resolve-invoice-match.synthetic.r1; K-1 SUPPORTED MONETARY (a release makes a payable), no default grant; K-5 MANDATORY.
@@ -18,21 +18,21 @@
 -- Result: result_id (the resolution), command_receipt_id, audit_seq, replayed. The projection names the decision, the released match, journals and payables.
 --
 -- Rules:
---   * WHERE: the scope of the bill's legal entity, as 129. An unknown bill and a bill of an entity without a grant give one and the same answer (42501).
+--   * WHERE: the scope of the bill's legal entity, as 138. An unknown bill and a bill of an entity without a grant give one and the same answer (42501).
 --   * WHO: never the person who entered the bill (42501 invoice_resolution_needs_another_person), for both decisions.
 --   * WHAT can be released in r1: only a bill held for its number. A dearer or cheaper price waits for the variance rule and its account (K-140); a bill whose
 --     quantities do not add up is wrong and is entered again; above the ordered quantity or the order's limit needs its own approval of that amount. For
 --     all of them RELEASE is HELD with that re-entry, and WITHDRAW works.
---   * At the release everything is judged again by the plan of 126 and the writer of 127. When the bill no longer agrees, the release is refused as a whole.
--- Lock order: request key, the bill ('pur.invoice_match_resolution:<tenant>:<match>'), then as 129.
--- K-3: replaces no function. Renumbering: the file name and the two '130' in the last section.
+--   * At the release everything is judged again by the plan of 135 and the writer of 136. When the bill no longer agrees, the release is refused as a whole.
+-- Lock order: request key, the bill ('pur.invoice_match_resolution:<tenant>:<match>'), then as 138.
+-- K-3: replaces no function. Renumbering: the file name and the two '139' in the last section.
 -- Tests: tests/b04-pur-match-command-postgres.mjs (receipt key b04_pmc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._supplier_invoice_basis(uuid,jsonb,timestamptz)') IS NULL OR to_regprocedure('api._supplier_invoice_as_sent(jsonb)') IS NULL THEN
-        RAISE EXCEPTION '130 requires 129' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '139 requires 138' USING ERRCODE='55000'; END IF;
     IF to_regclass('pur.invoice_match_resolution') IS NOT NULL OR EXISTS (SELECT FROM iam.grantable_action WHERE action_key='ResolveInvoiceMatch') THEN
-        RAISE EXCEPTION '130 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '139 expects none of its objects before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. table
@@ -194,7 +194,7 @@ GRANT EXECUTE ON FUNCTION api.resolve_invoice_match(text,uuid,jsonb,text) TO c10
 
 -- ---------------------------------------------------------------- 4. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ResolveInvoiceMatch','MONETARY','resolve_invoice_match','130','SUPPORTED',false);
+    ('ResolveInvoiceMatch','MONETARY','resolve_invoice_match','139','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ResolveInvoiceMatch','MANDATORY','{resolve_invoice_match}','130',
+    ('ResolveInvoiceMatch','MANDATORY','{resolve_invoice_match}','139',
      'B04 W2 ResolveInvoiceMatch r1 (K-154 (5), K-151): synthetic-only release or withdrawal of a HELD supplier bill by a person who did not enter it');

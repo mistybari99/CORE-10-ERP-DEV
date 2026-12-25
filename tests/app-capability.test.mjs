@@ -26,7 +26,10 @@ test('Capability is distinct from deployment, readable lists and unrelated grant
     assert.equal(screen('B06',{authority}),'VERIFICATION_FAILED');
   assert.equal(screen('B06',{reads:{items:{failed:503}}}),'VERIFICATION_FAILED');
   assert.equal(screen('B06',{}, {...catalog,screens:{}}),'READ_ONLY');
-  assert.equal(screen('B06',{}, {ops:{items:CONSOLE_OPS.items},visibility:'BUILT'}),'BUILT_HELD');
+  assert.equal(screen('B06',{}, {ops:{items:CONSOLE_OPS.items},visibility:'BUILT'}),'OPEN');
+  // A person who may write must not be told that a live task is off, only because its lists were not opened yet.
+  assert.equal(screen('B06',{},{...catalog,visibility:'BUILT'}),'OPEN');
+  assert.equal(screen('B06',{authority:null},{...catalog,visibility:'BUILT',ops:{register_item:CONSOLE_OPS.register_item}}),'BUILT_HELD');
   assert.equal(screen('B06',{reads:{items:{rows:[]}}},{ops:{items:CONSOLE_OPS.items},visibility:'BUILT'}),'READ_ONLY');
   assert.equal(screen('PB1'),'PLANNED');
   assert.equal(operationCapability({explore:catalog},'register_item',ctx),'BUILT_HELD');

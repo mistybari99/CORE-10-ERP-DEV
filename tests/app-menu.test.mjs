@@ -29,6 +29,8 @@ test('S3 packs stay designs and explore never grants a task', () => {
   const purchase = MENU.find(x => x.id === 'B15');
   assert.equal(screenState({}, purchase), 'DESIGN');
   assert.equal(screenState({ explore: { ops: CONSOLE_OPS } }, purchase), 'BUILT');
-  assert.equal(screenState({ ops: CONSOLE_OPS }, purchase), 'BUILT');
+  // The stored requests open the screen for reading. The held request alone does not.
+  assert.equal(screenState({ ops: CONSOLE_OPS }, purchase), CONSOLE_OPS.purchase_requests ? 'LIVE' : 'BUILT');
+  assert.equal(screenState({ ops: { b04_record_purchase_request: CONSOLE_OPS.b04_record_purchase_request } }, purchase), 'BUILT');
   assert.equal(screenState({ ops: { b04_record_purchase_request: { outcome: 'SUPPORTED' } } }, purchase), 'LIVE');
 });

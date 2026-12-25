@@ -1,4 +1,4 @@
--- 134 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 131 (bank accounts). The final number is set on
+-- 143 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 140 (bank accounts). The final number is set on
 -- issue #113 by the Integrator.
 -- The private cash shift engine: a cashier's drawer from its counted opening to its counted close, cash handed over, and the posting of a
 -- counted shortage or excess after another person approved it. It opens no public command.
@@ -148,7 +148,7 @@ BEGIN
         RAISE EXCEPTION 'cash_ledger_account_in_other_use' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
-CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON pay.bank_account FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();   -- a bank payment credits its bank's account (131)
+CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON pay.bank_account FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();   -- a bank payment credits its bank's account (140)
 CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON fin.open_item FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();
 
 GRANT SELECT, INSERT ON pay.cash_shift_event TO c10_definer;
@@ -270,7 +270,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
       FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.id = p_shift
 $$;
 
--- a handover against its drawers, whoever writes it: the second line behind the writer, as for an allocation (128) and a cash payment
+-- a handover against its drawers, whoever writes it: the second line behind the writer, as for an allocation (137) and a cash payment
 CREATE FUNCTION pay.check_w4_custody() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE k text; e record; pos jsonb; spots uuid[] := ARRAY[]::uuid[]; place uuid;

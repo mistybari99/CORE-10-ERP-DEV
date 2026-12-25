@@ -1735,7 +1735,25 @@
    "113_b04_eng_journal_engine.sql",
    "114_h2112_owner_reads_all_scopes.sql",
    "115_b03_business_item_profile.sql",
-   "116_b04_eng_stock_engine.sql"
+   "116_b04_eng_stock_engine.sql",
+   "117_b04_eng_journal_commit_check.sql",
+   "118_b04_eng_stock_engine_r2.sql",
+   "119_b04_eng_opening_posting.sql",
+   "120_ui_ledger_report.sql",
+   "121_ui_purchase_requests.sql",
+   "122_ui_stock_report.sql",
+   "123_ui_opening_plan.sql",
+   "124_ui_evidence_intents.sql",
+   "125_ui_registered_evidence.sql",
+   "126_ui_evidence_places.sql",
+   "127_ui_opening_staging.sql",
+   "128_b04_eng_journal_marker_policy.sql",
+   "129_b04_eng_stock_reversal.sql",
+   "130_b04_eng_account_roles.sql",
+   "131_b04_eng_authorize_purchase.sql",
+   "132_b04_eng_goods_receipt_note.sql",
+   "133_b04_eng_goods_receipt.sql",
+   "134_ui_goods_receipt.sql"
   ],
   "violations": [],
   "changed": {
@@ -1957,7 +1975,45 @@
     "api.ui_staff_authority(p_subject text, p_tenant uuid, p_scope uuid)"
    ],
    "115_b03_business_item_profile.sql": [],
-   "116_b04_eng_stock_engine.sql": []
+   "116_b04_eng_stock_engine.sql": [],
+   "117_b04_eng_journal_commit_check.sql": [],
+   "118_b04_eng_stock_engine_r2.sql": [
+    "api._post_native_journal(p_tenant uuid, p_entity uuid, p_occurrence uuid, p_effect_kind text, p_effect_slot text, p_policy_version uuid, p_posted_at timestamp with time zone, p_lines jsonb, p_original_journal uuid)",
+    "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
+    "api.set_business_item_profile(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "119_b04_eng_opening_posting.sql": [
+    "api.approve_opening(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "120_ui_ledger_report.sql": [],
+   "121_ui_purchase_requests.sql": [],
+   "122_ui_stock_report.sql": [],
+   "123_ui_opening_plan.sql": [
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "124_ui_evidence_intents.sql": [],
+   "125_ui_registered_evidence.sql": [],
+   "126_ui_evidence_places.sql": [],
+   "127_ui_opening_staging.sql": [],
+   "128_b04_eng_journal_marker_policy.sql": [],
+   "129_b04_eng_stock_reversal.sql": [
+    "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "130_b04_eng_account_roles.sql": [],
+   "131_b04_eng_authorize_purchase.sql": [
+    "api.authorize_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "132_b04_eng_goods_receipt_note.sql": [
+    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "133_b04_eng_goods_receipt.sql": [
+    "api._reversible_stock_sources()",
+    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "134_ui_goods_receipt.sql": [
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -4190,8 +4246,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 73,
-   "screens": 23,
+   "ops": 78,
+   "screens": 24,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -9954,18 +10010,14 @@
    "C21-NE-07": "NOT_RUN"
   },
   "b03_c21ff_postgres": "pass",
-  "b03_c21ff_not_run": {
-   "C21-FF-06": [
-    "C22 ApproveOpening admission (OD-A3 INDEPENDENT_REVIEWER_REQUIRED: the stager may not approve its own batch)"
-   ]
-  },
+  "b03_c21ff_not_run": {},
   "b03_c21ff_cases": {
    "C21-FF-01": "PASS",
    "C21-FF-02": "PASS",
    "C21-FF-03": "PASS",
    "C21-FF-04": "PASS",
    "C21-FF-05": "PASS",
-   "C21-FF-06": "NOT_RUN",
+   "C21-FF-06": "PASS",
    "C21-FF-07": "PASS",
    "C21-FF-08": "PASS",
    "C21-FF-09": "PASS",
@@ -10331,6 +10383,65 @@
    "ES-14": "PASS",
    "ES-15": "PASS",
    "ES-16": "NOT_RUN"
+  },
+  "b04_ec_postgres": "pass",
+  "b04_ec_not_run": {},
+  "b04_ec_cases": {
+   "EC-01": "PASS",
+   "EC-02": "PASS",
+   "EC-03": "PASS",
+   "EC-04": "PASS",
+   "EC-05": "PASS",
+   "EC-06": "PASS",
+   "EC-07": "PASS",
+   "EC-08": "PASS",
+   "EC-09": "PASS"
+  },
+  "b04_ep_postgres": "pass",
+  "b04_ep_not_run": {},
+  "b04_ep_cases": {
+   "EP-01": "PASS",
+   "EP-02": "PASS",
+   "EP-03": "PASS",
+   "EP-04": "PASS",
+   "EP-05": "PASS",
+   "EP-06": "PASS",
+   "EP-07": "PASS",
+   "EP-08": "PASS",
+   "EP-09": "PASS",
+   "EP-10": "PASS",
+   "EP-11": "PASS",
+   "EP-12": "PASS",
+   "EP-13": "PASS",
+   "EP-14": "PASS",
+   "EP-15": "PASS"
+  },
+  "b04_eo_postgres": "pass",
+  "b04_eo_not_run": {
+   "EO-16": [
+    "fin.open_item producer admitted (W2 / W3) and an approved account-role map: opening receivable, payable, cash and ledger lines in the same command",
+    "E7 TR-D lot / expiry with FEFO (card #175): tracked opening stock",
+    "E8 ReverseStockMovement (card #176): reversal of a posted opening by link",
+    "K-3 handover of INV_MOVEMENT / FIN_JOURNAL on ops.guard_b03_effect_insert (095): COMMITTED receipts with committed effect slots"
+   ]
+  },
+  "b04_eo_cases": {
+   "EO-01": "PASS",
+   "EO-02": "PASS",
+   "EO-03": "PASS",
+   "EO-04": "PASS",
+   "EO-05": "PASS",
+   "EO-06": "PASS",
+   "EO-07": "PASS",
+   "EO-08": "PASS",
+   "EO-09": "PASS",
+   "EO-10": "PASS",
+   "EO-11": "PASS",
+   "EO-12": "PASS",
+   "EO-13": "PASS",
+   "EO-14": "PASS",
+   "EO-15": "PASS",
+   "EO-16": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {

@@ -1,13 +1,13 @@
 // B04 card W4 (#180, lane L2, C10-PURCHASE): the private cash shift engine, receipt key b04_pcs_postgres.
-// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (134 this engine).
-// Under test (migration 134, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
+// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (143 this engine).
+// Under test (migration 143, all private, definer-only): the wire contracts C-201 and C-052, api._record_cash_shift_action,
 // api._record_cash_handover, api._post_cash_count_difference, api._cash_shift_position and api._cash_day (control's ruling K-146).
 //
 // Evidence (observed.evidence on every case):
 //   SHIPPED_SCHEMA    the database exactly as the migrations leave it.
 //   SYNTHETIC         the same database, armed as a synthetic one. No physical hold is lifted: shifts, events, handovers and journals are
-//                     written by the real 134 writers and the real 113 engine. Sites, accounts and people are synthetic fixtures. The public
-//                     commands (136) have their own suite, so nothing here is an acceptance of a cash shift (acceptance:false).
+//                     written by the real 143 writers and the real 113 engine. Sites, accounts and people are synthetic fixtures. The public
+//                     commands (145) have their own suite, so nothing here is an acceptance of a cash shift (acceptance:false).
 //
 //   PCS-01  structure: private functions, no K-1 / K-5 row, the ruled storage, guards and policies, the only writers, the commands beside them.
 //   PCS-02  the two wire contracts.
@@ -43,7 +43,7 @@ const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw RO
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const why=async f=>{try{return {out:'OK',value:await f()};}catch(e){return {out:e?.code?`${e.code}:${e.message}`:String(e?.message??e),detail:e?.detail??null};}};
-const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 134 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
+const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: shifts, events, handovers and journals by the real 143 writers and the 113 engine; people, sites and accounts are fixtures (acceptance:false)';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk','setter'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({pa:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.pa.policyVersionId;
@@ -93,7 +93,7 @@ await test('PCS-01',async(o,ok)=>{
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handlers && ${FN}::text[]) k5`)[0];
   ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row: the core is not a command');
   o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('ManageCashShift','RecordCashHandover','RecordCashTender','ResolveDiversion') ORDER BY 1`;
-  ok(eq(o.cmds.map(c=>c.action_key+':'+c.state),['ManageCashShift:SUPPORTED','RecordCashHandover:SUPPORTED','RecordCashTender:HELD','ResolveDiversion:HELD']),'the drawer and the handover have their commands (136); a tender and a diversion stay HELD');
+  ok(eq(o.cmds.map(c=>c.action_key+':'+c.state),['ManageCashShift:SUPPORTED','RecordCashHandover:SUPPORTED','RecordCashTender:HELD','ResolveDiversion:HELD']),'the drawer and the handover have their commands (145); a tender and a diversion stay HELD');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema')
       AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pay"?\\s*\\.\\s*"?cash_'} ORDER BY 1`).map(r=>r.f);
   ok(eq(o.writers,['api._post_cash_count_difference','api._record_cash_handover','api._record_cash_shift_action']),'only the three writers write a cash table');
@@ -462,7 +462,7 @@ await test('PCS-12',async(o,ok)=>{
   await hand(OUT,MINA,'100');o.past=await refusal(()=>admin.begin(tx=>direct(tx,out('50',t9))));ok(o.past===M,'dated before the drawer was emptied, what it holds again now is not there | '+o.past);
   await hold({s:m.s,who:MINA});const t8=new Date(at());await release({s:m.s,who:MINA});o.in_hold=await refusal(()=>admin.begin(tx=>direct(tx,out('1',t8))));ok(o.in_hold===M,'dated into a hold that is over: refused | '+o.in_hold);
   const t7=new Date(at());await sleep(20);const LATER=await safe(A,'owner',m.s,new Date().toISOString());o.no_safe_yet=await refusal(()=>admin.begin(tx=>direct(tx,{...out('1',t7),to_custodian_ref:LATER})));ok(o.no_safe_yet===M,'into a safe that does not exist yet at that moment: refused | '+o.no_safe_yet);await close('100',{s:m.s,who:MINA});
-  // one use per ledger account, from both sides: a bank account (131) and a drawer
+  // one use per ledger account, from both sides: a bank account (140) and a drawer
   const under=async(f2)=>{let out;await rolledBack(async tx=>{out=await why(()=>tx.savepoint(q=>f2(q)));});return out;};
   const bank=async(tx,led)=>{await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`INSERT INTO pay.bank_account ${tx({id:uuid(),tenant_id:A.T,entity_id:EA,account_alias:'w4-'+uuid().slice(0,2).replace(/[0-9]/g,'x'),currency:'XTS',masked_reference:'**1',state:'ACTIVE',ledger_account_id:led})}`;await tx`RESET ROLE`;};
   const s9=await newSite(),FREE=await account(A.T,EA,'1002');o.use_bank=(await under(async tx=>{await open('1',{s:s9,led:FREE},{},tx);await bank(tx,FREE);})).out;ok(o.use_bank===R.use,'a drawer\'s ledger account does not become a bank\'s | '+o.use_bank);
@@ -517,7 +517,7 @@ notRun('PCS-15','the public cash commands stay HELD: this card builds the privat
   'the evidence pair CASH_COUNT_SHEET on C/299 (K-146 (2), synthetic DEV only, its own small migration on top of the engine lane\'s evidence functions); here an artifact only has to exist',
   'the account role CASH_OVER_SHORT (fin.account_role_assignment, lane L1) and a role for the cash account itself (a ruling is for control); here the caller names both accounts',
   'the setting for a difference above which an opening or a close is HELD (it ships empty); here the caller passes its value',
-  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 135 with its own suite (pcp)',
+  'cash from customers (B05); cash paid to a supplier out of a drawer is migration 144 with its own suite (pcp)',
   'cash that leaves its site, cash outside a drawer (a safe, a courier), several evidence documents, ResolveDiversion (C-056)',
   'a posting for an opening that differs from the last close: the difference is stored and released by a second person, but no journal moves it yet (for control)',
 ]);
