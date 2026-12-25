@@ -175,6 +175,8 @@ await test('OP-06',async(o,ok)=>{
   // a stricter value that waits is not called off by one person
   await set('acct',A,q('test.limit','100',1,{effective_from:now(HOUR)}));await held('call_off_a_stricter_one',q('test.limit','800',2));await held('call_off_later',q('test.limit','500',2,{effective_from:now(2*HOUR)}));
   await held('own_value_past_a_stricter_one',q('test.limit','300',1,{...own,effective_from:now(HOUR/2),mode:'INHERIT',value:undefined}));
+  const B3=await business(A,F.E),three={business_id:B3.id};await set('acct',A,q('test.limit','90',0,three));await set('acct',A,q('test.limit','40',1,{...three,effective_from:now(HOUR)}));await held('call_off_a_stricter_one_of_the_business',q('test.limit','60',2,three));
+  await held('business_back_to_a_looser_entity',q('test.limit',undefined,2,three));
   const B2=await business(A,F.E);await held('own_value_beside_a_stricter_one',q('test.limit','800',0,{business_id:B2.id}));await set('acct',A,q('test.limit','90',0,{business_id:B2.id}));
   // asked: other people decide; what was reviewed, by the person who asked, for this action, once
   const good=q('test.limit','5000',2),r=await ask('acct',A,good);o.self=await refusal(()=>vote('acct',A,r.request_id));ok(o.self.startsWith('42501:'),'the requester cannot review');
@@ -193,12 +195,12 @@ await test('OP-06',async(o,ok)=>{
 
 await test('OP-07',async(o,ok)=>{
   // a small generator with a fixed seed, so a failure can be repeated
-  let seed=20261225;const rnd=n=>{seed=(seed*1103515245+12345)%2147483648;return Math.floor(seed/65536)%n;};
+  let seed=20261225;const rnd=n=>{seed=(seed+0x6D2B79F5)|0;let x=Math.imul(seed^seed>>>15,1|seed);x=x+Math.imul(x^x>>>7,61|x)^x;return Math.floor(((x^x>>>14)>>>0)/4294967296*n);};
   const defs={'test.limit':{l:'HIGHER',d:'1000',vals:['500','1000','2000',null]},'test.days':{l:'HIGHER',d:null,vals:['5','30',null]},'test.floor':{l:'LOWER',d:'10',vals:['5','10','20']},'test.allow_more':{l:'TRUE',d:'false',vals:['true','false']}};
   const looser=(l,a,b)=>{if(a===b)return false;if(l==='TRUE')return b==='true';if(a===null)return false;if(b===null)return true;return l==='HIGHER'?Number(b)>Number(a):Number(b)<Number(a);};
   const T0=Date.parse('2027-01-01T00:00:00Z'),day=t=>new Date(T0+t*86400_000);const biz=BA.id,src=one(await admin`SELECT command_receipt_id c, synthetic_marker_id m FROM pol.option_value LIMIT 1`);
   const at=(rows,b,t,d)=>{for(const place of b===null?[null]:[b,null]){const r=rows.filter(x=>x.b===place&&x.t<=t).at(-1);if(r&&r.mode!=='INHERIT')return r.v;}return d;};
-  o.runs=0;o.loosening=0;o.wrong=[];
+  o.runs=0;o.loosening=0;o.wrong=[];const seenAll=new Set(),kinds={};
   for(let i=0;i<400;i++){const k=Object.keys(defs)[rnd(4)],{l,d,vals}=defs[k],rows=[],mk=first=>{const m=rnd(5)===0&&!first?'INHERIT':'VALUE',v=vals[rnd(vals.length)];return m==='INHERIT'?{mode:m,v:null}:{mode:v===null?'NONE':'VALUE',v};};
     for(let j=rnd(6);j>0;j--){const b=rnd(2)?biz:null;rows.push({b,t:rnd(10),...mk(!rows.some(x=>x.b===b))});}
     const c={b:rnd(2)?biz:null,t:rnd(10)};Object.assign(c,mk(!rows.some(x=>x.b===c.b)));
@@ -208,7 +210,8 @@ await test('OP-07',async(o,ok)=>{
         VALUES (${uuid()},${A.T},1,'2026-12-01','2026-12-01',${E},${r.b},${k},${r.mode},${r.v},'model',${n[p]},${day(r.t)},${n[p]>1?uuid():null},${uuid()},${src.m})`;}
       got=one(await tx`SELECT pol.option_change_loosens(${A.T}::uuid,${E}::uuid,${c.b}::uuid,${k},${c.mode},${c.v}::text,${day(c.t)}::timestamptz) v`).v;
       seen=(await tx`SELECT (SELECT value FROM pol.option_in_force(${A.T}::uuid,${E}::uuid,${c.b}::uuid,${k},${day(0)}::timestamptz+make_interval(days=>g))) v FROM generate_series(0,11) g ORDER BY g`).map(r=>r.v);throw new Error('back');}).catch(e=>{if(e.message!=='back')throw e;});
-    o.runs++;o.loosening+=want;if(got!==want||seen.some((v,t)=>v!==at(rows,c.b,t,d)))o.wrong.push({k,rows,c,want,got,seen});}
+    o.runs++;o.loosening+=want;seenAll.add(JSON.stringify([k,rows,c]));const kind=(c.b?'business ':'entity ')+c.mode+(want?' loosens':' does not');kinds[kind]=(kinds[kind]??0)+1;if(got!==want||seen.some((v,t)=>v!==at(rows,c.b,t,d)))o.wrong.push({k,rows,c,want,got,seen});}
+  o.different=seenAll.size;o.kinds=kinds;ok(o.different>350&&Object.keys(kinds).length>=10&&Object.values(kinds).every(n=>n>=3),'the histories differ, and every kind of change is among them: '+JSON.stringify(kinds));
   if(o.wrong.length)o.wrong=o.wrong.slice(0,2);ok(o.runs===400&&o.loosening>50&&o.loosening<350&&o.wrong.length===0,'the value in force and the rule agree with the model in 400 random histories, '+o.loosening+' of them loosening');
 });
 
