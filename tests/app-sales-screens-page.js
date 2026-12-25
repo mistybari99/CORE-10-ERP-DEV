@@ -34,7 +34,7 @@ export async function start(words) {
     sales_setup:input=>{ const shown=world.lists.find(x=>x.price_rule_id===(input.price_rule_id ?? world.lists.find(y=>y.state==='IN_FORCE')?.price_rule_id ?? world.lists[0]?.price_rule_id));
       return {as_of:at,complete:true,business_id:B,business_label:'Bakery',price_scope_id:BS,currency:'BDT',shown:shown?.price_rule_id ?? null,
         lists:world.lists.map(({lines,...x})=>({...x,line_count:lines.length,prepared_by_me:x.by===world.me})),
-        lines:(shown?.lines ?? []).map(x=>({...x,item_label:label[x.item_id],unit:'pcs',...(world.noCost?{}:{cost:x.item_id===CAKE?'10.76923077':'3.5',below_cost:x.item_id===BUN})})),
+        lines:(shown?.lines ?? []).map(x=>({...x,item_label:label[x.item_id],unit:'pcs',...(world.noCost?{}:{cost:x.item_id===CAKE?'10.76923077':'2.5',below_cost:x.item_id===CAKE})})),
         items:[CAKE,BUN].map(item_id=>({item_id,item_label:label[item_id],units:[{uom_id:PCS,unit:'pcs',usual:true}]})),items_more:world.items_more ?? 0,
         settings:{revision:world.settings?1:0,walk_in_customer_id:null,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true,cash_only_into_own_drawer:true,price_needs_second_person:false,sale_below_cost_stops:false,
           ...world.settings,walk_in_customer_label:people[world.settings?.walk_in_customer_id] ?? null,sites:[{site_id:S,site_label:'North WH-1',location_id:world.from ?? SHELF,chosen:!!world.from,locations:[{location_id:SHELF,location_code:'SHELF-1'},{location_id:BACK,location_code:'BACK-2'}]}],
@@ -143,7 +143,7 @@ export async function start(words) {
     async()=>{ world.me=OTHER; await go(b+'/sales/B32/f/approve_price'); await sees('ap.sale.startHint'); world.refuse.approve_price=[409,'conflict','price_list_changed_since_prepared']; await tap('ap.sale.publish'); await sees('ap.sale.no.price');
       same([last('approve_price').input.price_rule_id,last('approve_price').input.proof_id,last('approve_price').scope_id],[LIST,PROOF,BS]);
       const from=Date.parse(last('approve_price').input.effective_from)-Date.parse(at); if (!(from>=0 && from<60000)) throw Error('the first list starts now, by the time of the server: '+from);
-      await tap('ap.sale.publish'); await sees('ap.sale.published'); await sees('ap.sale.list.IN_FORCE'); await says(w('ap.sale.cost')+' ৳১০.৭৭'); await says(w('ap.sale.cost')+' ৳৩.৫'); same(text().split(w('ap.sale.belowCost')).length,2); world.me=ME; return 'prices'; },
+      await tap('ap.sale.publish'); await sees('ap.sale.published'); await sees('ap.sale.list.IN_FORCE'); await says(w('ap.sale.cost')+' ৳১০.৭৭'); await says(w('ap.sale.cost')+' ৳২.৫'); same(text().split(w('ap.sale.belowCost')).length,2); world.me=ME; return 'prices'; },
     // B32: a list with a wrong date waits. The next one either follows it or, said in plain words, takes its place.
     async()=>{ world.lists.unshift({...world.lists[0],price_rule_id:RECEIPT,state:'SCHEDULED',revision:2,effective_from:'2027-12-20T04:00:00.000Z',lines:[{item_id:CAKE,uom_id:PCS,unit_price:'99'}]}); await go(b+'/sales/B32/f/prepare_price_list'); await sees('ap.sale.list.SCHEDULED');
       await tap('ap.sale.newList'); await until(()=>document.getElementById(`price-${CAKE}-${PCS}`)?.value==='৯৯','an ordinary next list follows the waiting one'); if (/বাদ যাবে/.test(text())) throw Error('it replaces nothing'); [...root.querySelectorAll('.ap-sheet button')].filter(x=>x.innerText.trim()==='ফিরে যান').at(-1).click();
