@@ -162,6 +162,8 @@ async function exercise(socketDir,database) {
     const listed=(await page()).requests;
     assert.deepEqual(listed.map(({request_id,asked_at,valid_until,...r})=>r),[{state:'SUBMITTED',mine:true,can_finish:false,vote_not_counted:false,site_label:'Synthetic ONE',account_code:'5100',party_label:null,account_alias:null,expense:cost}]);
     assert.deepEqual([await waiting('manager',one.scope),await waiting('manager2',two.scope),await waiting('clerk',one.scope)],[[[first,'SUBMITTED',true,false,false]],[],[]]);
+    // rev2 may vote and files vouchers at the shop: the request is on their review page, not on this one
+    assert.deepEqual([(await read('rev2','reviews',{},A.R)).rows.some(r=>(r.request_id??r.id)===first),await waiting('rev2',one.scope)],[true,[]]);
     // the reviewer reads it all; the cashier whose drawer pays is told before the vote that it will not count
     const subject=await read('rev1','review_subject',{request_id:first});
     assert.deepEqual([subject.action_key,subject.amount,subject.currency,subject.involved,subject.document],['RecordOperatingExpense','120.5','XTS',false,{...fare,evidence_id:voucher}]);
@@ -228,6 +230,20 @@ async function exercise(socketDir,database) {
     for(const op of ['supplier_payables','supplier_bills'])assert.deepEqual((await read('maker',op,{business_id:business},A.R)).rows.map(r=>[r.kind,r.description,r.bill_number,r.supplier_label]),[['BILL','Synthetic rent',null,'Synthetic landlord']],op);
     const label=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;return tx`SELECT kind,label FROM api._ui_names(${A.T}::uuid,ARRAY[${debt.open_item_id}::uuid],true)`;});
     assert.deepEqual(label.map(x=>[x.kind,x.label]),[['BILL','Synthetic rent']]);
+
+    // ---- money paid ahead that the person who wrote the cost down agreed to never pays that cost, whoever approves its use (163)
+    const [{id:adv}]=await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,'1500','ASSET',NULL::text) AS id`;account['1500']=adv;await role('SUPPLIER_ADVANCE','1500');
+    for(const action of ['RecordManualBankTender','AllocateOpenItem']){await grantAt('bank',action,leaf);await A.grant('bank',action);}await A.grant('manager','ReviewAction');
+    const desk=()=>read('bank','supplier_payment_desk',{entity_id:entity,supplier_id:landlord},leaf);
+    assert.deepEqual((await desk()).suppliers,[{supplier_id:landlord,supplier_label:'Synthetic landlord'}],'a customer is not paid ahead');
+    const sum={bank_account_id:bankId,external_ref:'TXN-10',amount:'40',currency:'XTS',actual_at:now(-30)},si=(await done('bank','open_bank_advice',{...sum,expires_at:until()},leaf)).intent_id;
+    const early={...sum,party_id:landlord,evidence_id:(await done('bank','register_bank_advice',{...sum,intent_id:si,captured_at:now(-20)},leaf)).artifact_id,allocations:[],site_id:one.id};
+    await reviewBy('manager',(await done('bank','request_supplier_payment_approval',{...early,valid_until:until()})).approval_request_id);
+    const ahead=(await done('bank','b04_record_manual_bank_tender',early,leaf)).result_id,use={open_item_id:debt.open_item_id,tender_id:ahead,amount:'40',currency:'XTS'};
+    await reviewBy('rev1',(await done('bank','request_advance_use_approval',{...use,valid_until:until()})).approval_request_id);
+    const stuck=await desk();
+    assert.deepEqual([stuck.advances.map(a=>[a.tender_id,a.not_for]),stuck.requests.map(r=>[r.state,r.can_finish,r.vote_not_counted,r.payment_not_for_bill])],[[[ahead,[debt.open_item_id]]],[['APPROVED',false,false,true]]]);
+    await quiet(async()=>refused(send('bank','b04_allocate_open_item',use,leaf),422,'payment_same_person'));
 
     // ---- a hundred expenses are listed, then the next page starts after the last one; the newest 200 vouchers, and the page is told when there are more
     const copies=async(table,where,own,n)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
