@@ -6,7 +6,7 @@
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
  "source_sha256": "8e0854ab290abae634649b76e7bbfd9532a35d2540654b83aa211758c75781e1",
  "inputs": 230,
- "app_places_sha256": "540060e6dc0c82e98d179f099f8fd9c207f3356bb47205ea2b2f816e34068a33",
+ "app_places_sha256": "bbe131863c809b9136128a22efcbdd2e017e5e02eee36f500c014ce3fd9892b5",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 238,
-  "covered": 232,
+  "covered": 238,
   "held": 89,
   "gap_functions": 116
  },
@@ -10160,6 +10160,10 @@
      "all_profiles": true
     },
     {
+     "message": "ap.desk.aheadFor",
+     "all_profiles": true
+    },
+    {
      "message": "ws.field.valid_until",
      "all_profiles": true
     }
@@ -10168,7 +10172,7 @@
     "tests/app-slice1-money.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_record_manual_bank_tender",
@@ -10259,15 +10263,43 @@
    "action": null,
    "held_reason": null,
    "authority": "the UI-xx reader re-proves the caller's grant",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.ui_operating_expenses",
    "demo_gate": null,
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
-   "language_keys": [],
-   "tests": [],
+   "language_keys": [
+    {
+     "message": "ap.read.operating_expenses",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.lead",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.recorded",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.none",
+     "all_profiles": true
+    }
+   ],
+   "tests": [
+    "tests/app-running-cost.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "open_expense_voucher",
@@ -10277,21 +10309,88 @@
    "action": "OpenEvidenceIntent",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.open_evidence_intent",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.open_expense_voucher"
+     "message": "ap.read.open_expense_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_expense_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.new",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.what",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.account",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.from",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.party",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankFrom",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankRef",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.due",
+     "all_profiles": true
     }
    ],
    "tests": [
-    "tests/ui-workspace-route.test.mjs"
+    "tests/ui-workspace-route.test.mjs",
+    "tests/app-running-cost.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "register_expense_voucher",
@@ -10301,21 +10400,84 @@
    "action": "RegisterExpenseEvidence",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.register_evidence_artifact",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.register_expense_voucher"
+     "message": "ap.read.register_expense_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.saveVoucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.what",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.account",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.from",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.party",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankFrom",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankRef",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.due",
+     "all_profiles": true
     }
    ],
    "tests": [
-    "tests/ui-workspace-route.test.mjs"
+    "tests/ui-workspace-route.test.mjs",
+    "tests/app-running-cost.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "request_operating_expense_approval",
@@ -10325,19 +10487,91 @@
    "action": "RecordOperatingExpense",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_effect_review",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_operating_expense_approval"
+     "message": "ap.read.request_operating_expense_approval",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_expense_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.valid_until",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.what",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.account",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.from",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.party",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankFrom",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankRef",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.due",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-running-cost.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_record_operating_expense",
@@ -10347,22 +10581,89 @@
    "action": "RecordOperatingExpense",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:B41",
+     "as": "task"
+    },
+    {
+     "screen": "app:S13",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.record_operating_expense",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.b04_record_operating_expense"
+     "message": "ap.read.b04_record_operating_expense",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.save",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.read.register_expense_voucher",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.site",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.what",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.account",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.amount",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.at",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.from",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.party",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.cost.whose",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankFrom",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankRef",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.bankPaper",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.due",
+     "all_profiles": true
     }
    ],
    "tests": [
     "ui/tests/ui-00-postgres.mjs",
-    "tests/ui-workspace-route.test.mjs"
+    "tests/ui-workspace-route.test.mjs",
+    "tests/app-running-cost.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_record_verified_capture",

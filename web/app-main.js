@@ -1735,7 +1735,7 @@ export function mountApp(root, options = {}) {
       supplier && row.kind!=='BILL' && row.kind!=='PAYMENT' ? t('ap.desk.kind.'+row.kind) : '',
       row.waste_kind && ['DAMAGED','EXPIRED','SPOILED'].includes(row.waste_kind) ? t('ap.desk.condition.'+row.waste_kind) : '',
       row.sheet_no ? t('ap.desk.sheetNo')+' '+codeText(row.sheet_no) : '',
-      row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : '',
+      row.note_no ? t('ap.desk.note')+' '+codeText(row.note_no) : '', row.bill_number ? t('ap.desk.bill')+' '+codeText(row.bill_number) : nameOf(row.description),
       op==='receipts' ? nameOf(row.supplier_label) : '', nameOf(row.site_label), nameOf(row.location_code),
       op==='receipts' ? formatDay(row.received_on,prof()) : '', dayOf(row.occurred_at), dayOf(row.paid_at),
       row.bill_date ? formatDay(row.bill_date,prof()) : '', row.due_date ? t('ap.desk.due')+' '+formatDay(row.due_date,prof()) : '',
@@ -3665,7 +3665,7 @@ export function mountApp(root, options = {}) {
     if (b && r.op==='review_subject' && state==='LIVE') return [el('div',{className:'ap-shade'},el('section',{className:'ap-sheet','aria-label':title},bar,
       el('div',{className:'ap-form ap-desk'},el('strong',{text:place}),r.record ? subjectPanel(b.workspace,r.record,body=>
         (body.mine ? ['withdraw_request'] : ['review_approve','review_reject','review_return','review_acknowledge'])
-          .filter(op=>['SUBMITTED','PENDING'].includes(body.state) && opState(catalog,op))
+          .filter(op=>['SUBMITTED','PENDING'].includes(body.state) && opState(catalog,op) && !(op==='review_approve' && body.involved===true))
           .map(op=>link({...r,op,screen:body.mine ? 'O07' : 'O06'},'ap-button',opLabel(op))))
         : el('p',{},t('ap.desk.pickRequest'),' ',link({level:'o',hub:'APPROVALS',screen:'O06'},'ap-button',t('ap.screen.O06'))))))];
     if (b && [activationRead,activationWrite].includes(r.op)) {
