@@ -18,6 +18,12 @@ export function validReceiptLines(value:unknown,uuid:(v:unknown)=>boolean):boole
     typeof l.condition==='string'&&['ACCEPTED','DAMAGED','REJECTED','HOLD'].includes(l.condition));
 }
 
+// Goods bought without an order (141): an order's line, and where its goods were put.
+export function validBoughtLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
+  return objects(value,'item_id,line_key,location_id,qty,unit_price,uom_id')&&(value as Record<string,unknown>[]).every(l=>uuid(l.location_id))&&
+    validOrderLines((value as Record<string,unknown>[]).map(({location_id:_,...l})=>l),uuid);
+}
+
 // A supplier's bill (145): per order line the quantity, price and tax as billed, and which received goods it is for.
 export function validInvoiceLines(value:unknown,uuid:(v:unknown)=>boolean):boolean {
   return objects(value,'po_line_id,qty,receipt_allocations,tax_amount,unit_price')&&(value as Record<string,unknown>[]).every(l=>
@@ -28,6 +34,8 @@ export function validInvoiceLines(value:unknown,uuid:(v:unknown)=>boolean):boole
 
 const order={entity_id:'uuid',supplier_id:'uuid',currency:'key',approved_limit:'decimal',lines:'order_lines'} as const;
 const receipt={po_id:'uuid',note_id:'uuid',actual_at:'instant',receipt_lines:'receipt_lines'} as const;
+const slip={supplier_id:'uuid',slip_no:'key',total:'decimal'} as const;
+const bought={supplier_id:'uuid',slip_id:'uuid',bought_at:'instant',lines:'bought_lines'} as const;
 
 export const PURCHASING_OPS = {
   // UI-B04-S7 (073): every command HELD by its writer; the key is the writer's own hold key
@@ -51,6 +59,13 @@ export const PURCHASING_OPS = {
   register_delivery_note:{...C('RegisterGoodsReceiptEvidence',{intent_id:'uuid',po_id:'uuid',note_no:'key',captured_at:'instant'}),requiresReads:['purchase_orders']},
   request_receipt_approval:{...C('RecordReceiptEvidence',{...receipt,valid_until:'instant'}),requiresReads:['purchase_orders']},
   b04_record_receipt_evidence:{...C('RecordReceiptEvidence',receipt),requiresReads:['purchase_orders']},
+  // K-138 (141): goods bought at the market. The purchase slip is opened, then registered at the site with the same three facts. The purchase names the
+  // slip, always needs the approval of another person, and is order and receipt at once; it is sent at the tenant root.
+  direct_purchases:R(),
+  open_purchase_slip:{...C('OpenEvidenceIntent',{...slip,expires_at:'instant'}),requiresReads:['direct_purchases']},
+  register_purchase_slip:{...C('RegisterGoodsReceiptEvidence',{intent_id:'uuid',...slip,captured_at:'instant'}),requiresReads:['direct_purchases']},
+  request_direct_purchase_approval:{...C('RecordDirectPurchase',{...bought,valid_until:'instant'}),requiresReads:['direct_purchases']},
+  b04_record_direct_purchase:{...C('RecordDirectPurchase',bought),requiresReads:['direct_purchases']},
   b04_record_supplier_quote:H('RecordSupplierQuote','EVIDENCE_PRODUCER_HELD'),
   b04_record_trade_document:H('RecordTradeDocument','FORWARD_LINK_HELD'),
   b04_register_trade_shipment:H('RegisterTradeShipment','FORWARD_LINK_HELD'),
