@@ -3981,7 +3981,8 @@
         "140": "B04-K138-DIRECT-PURCHASE",
         "141": "B04-E5-STOCK-SHEET",
         "142": "B04-E5-ISSUE-WASTE",
-        "143": "B04-E6-COUNT"
+        "143": "B04-E6-COUNT",
+        "144": "B04-E7-LOTS-FEFO"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4210,11 +4211,18 @@
           "to": "B04-K158-DEFAULT-APPROVAL",
           "reason": "Center K-158 (1) (2), ruled 2026-12-25: the request may stand on the default approval route, so its stage names that route. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api._post_native_journal": {
-          "from": "B04-E2-R2",
-          "to": "B04-K158-DEFAULT-APPROVAL",
-          "reason": "Center K-158 (1) (2), ruled 2026-12-25: a journal names the policy version or the default approval route it was approved under; lines, balance and slots are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "api._post_native_journal": [
+          {
+            "from": "B04-E2-R2",
+            "to": "B04-K158-DEFAULT-APPROVAL",
+            "reason": "Center K-158 (1) (2), ruled 2026-12-25: a journal names the policy version or the default approval route it was approved under; lines, balance and slots are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-K158-DEFAULT-APPROVAL",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): one check of the journal engine is asked by key, with the same answer. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api.cast_review": {
           "from": "E",
           "to": "B04-K158-DEFAULT-APPROVAL",
@@ -4240,15 +4248,52 @@
           "to": "UI-E4-RECEIPT",
           "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order and the receipt; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
         },
-        "api.record_receipt_evidence": {
-          "from": "B04-E4-RECEIPT",
-          "to": "B04-K138-DIRECT-PURCHASE",
-          "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
-        },
+        "api.record_receipt_evidence": [
+          {
+            "from": "B04-E4-RECEIPT",
+            "to": "B04-K138-DIRECT-PURCHASE",
+            "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-K138-DIRECT-PURCHASE",
+            "to": "B04-E7-LOTS-FEFO",
+            "reason": "Center K-153 (ruled 2026-12-25): a receipt makes the lot it brings in. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api._reversible_stock_sources": {
           "from": "B04-E4-RECEIPT",
           "to": "B04-E5-ISSUE-WASTE",
           "reason": "Center K-152 (8): C-210 may reverse an issue and a waste too; the sources before them are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api._goods_receipt_plan": {
+          "from": "B04-K138-DIRECT-PURCHASE",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): lot code and expiry date of a received line. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api._post_stock_movement": {
+          "from": "B04-E2-R2",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): the stock engine moves a lot and refuses goods kept by lot without one. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.approve_count_adjustment": {
+          "from": "B04-E6-COUNT",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): a difference is booked on the lot that was counted. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.issue_stock": {
+          "from": "B04-E5-ISSUE-WASTE",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): goods leave by the earliest expiry date. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.record_disposition": {
+          "from": "B04-E5-ISSUE-WASTE",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): the lot of a waste. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api.set_business_item_profile": {
+          "from": "B04-E2-R2",
+          "to": "B04-E7-LOTS-FEFO",
+          "reason": "Center K-153 (ruled 2026-12-25): the tracking mode LOT and a required expiry date may be stored; SERIAL is still refused. What is not about lots is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -4528,6 +4573,21 @@
         "B04-E6-COUNT": [
           "api.approve_count_adjustment",
           "api.record_count"
+        ],
+        "B04-E7-LOTS-FEFO": [
+          "api._count_adjustment_plan",
+          "api._disposition_plan",
+          "api._disposition_request",
+          "api._goods_receipt_plan",
+          "api._goods_receipt_request",
+          "api._issue_stock_request",
+          "api._post_native_journal",
+          "api._post_stock_movement",
+          "api.approve_count_adjustment",
+          "api.issue_stock",
+          "api.record_disposition",
+          "api.record_receipt_evidence",
+          "api.set_business_item_profile"
         ]
       },
       "lane_number_map": {
