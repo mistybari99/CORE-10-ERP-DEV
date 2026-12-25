@@ -1,13 +1,13 @@
 // B04 card W4 (#180, lane L2, C10-PURCHASE): a supplier paid in cash out of a drawer, receipt key b04_pcp_postgres.
-// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (121 this writer).
-// Under test (migration 121, private, definer-only): api._cash_payment_request and api._post_supplier_cash_payment (control's rulings K-145 (4),
-// (5) and K-146 (3), (5)), together with the helpers of 119 and the drawers of 120 that they use.
+// PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain (135 this writer).
+// Under test (migration 135, private, definer-only): api._cash_payment_request and api._post_supplier_cash_payment (control's rulings K-145 (4),
+// (5) and K-146 (3), (5)), together with the helpers of 128 and the drawers of 134 that they use.
 //
 // Evidence (observed.evidence on every case):
 //   SHIPPED_SCHEMA    the database exactly as the migrations leave it.
-//   SYNTHETIC         the same database, armed as a synthetic one. Drawers, payments and journals are written by the real 120, 121 and 113
+//   SYNTHETIC         the same database, armed as a synthetic one. Drawers, payments and journals are written by the real 134, 135 and 113
 //                     code. The BILLS are fixtures: a real journal of the 113 engine, and its payable open item put in by the definer
-//                     through the invoice writer's own flag (the whole chain order, receipt, invoice, payment is the suite of 119). The public
+//                     through the invoice writer's own flag (the whole chain order, receipt, invoice, payment is the suite of 128). The public
 //                     commands stay HELD, so nothing here is an acceptance of a cash payment (acceptance:false).
 //
 //   PCP-01  structure: private functions, no K-1 / K-5 row, the storage of a cash tender, the HELD stubs.
@@ -16,7 +16,7 @@
 //   PCP-04  one payment worked out by hand: two bills and an advance, the drawer, the journals, the close.
 //   PCP-05  every refusal of the payment, with nothing written.
 //   PCP-06  the drawer decides: HOLD, closed, dates, the cash that is there, one voucher once.
-//   PCP-07  a wrong allocation corrected by the 119 reversal: the bill opens again, the drawer does not move.
+//   PCP-07  a wrong allocation corrected by the 128 reversal: the bill opens again, the drawer does not move.
 //   PCP-08  idempotent replay on the occurrence; anything else there is 23505.
 //   PCP-09  two sessions: the same cash, the same bill, the same voucher, a close, crossed payments.
 //   PCP-10  the tender table behind the writers.
@@ -41,7 +41,7 @@ const rolledBack=async f=>{try{await admin.begin(async tx=>{await f(tx);throw RO
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const session=()=>postgres({host:socketDir,user:'postgres',database,max:1,onnotice:()=>{}});
 const why=async f=>{try{return {out:'OK',value:await f()};}catch(e){return {out:e?.code?`${e.code}:${e.message}`:String(e?.message??e),detail:e?.detail??null};}};
-const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: drawers, payments and journals by the real 120, 121 and 113 code; bills, people, sites and accounts are fixtures (acceptance:false)';
+const SHIPPED='SHIPPED_SCHEMA',SYN='SYNTHETIC: drawers, payments and journals by the real 134, 135 and 113 code; bills, people, sites and accounts are fixtures (acceptance:false)';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'clerk','setter'],b:[...ROUTE_MEMBERS,'other']},{beforePin:async o=>({pa:await H.routePolicy(o.a,'PostJournal')})});
 const A=worlds.a,B=worlds.b,POLICY=worlds.extra.pa.policyVersionId;
@@ -83,12 +83,12 @@ await test('PCP-01',async(o,ok)=>{
     FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname = ANY(${FN}) ORDER BY 1`;
   ok(eq(o.fns.map(f=>[f.n,f.def,f.vol]),[[FN[0],false,'s'],[FN[1],true,'v']])&&o.fns.every(f=>f.owner==='c10_definer'&&f.cfg==='{"search_path=pg_catalog, pg_temp"}'&&!f.app&&!f.reader&&!f.pub&&f.definer),'two functions: definer-owned, pinned search_path, no app, reader or PUBLIC EXECUTE');
   o.k=(await admin`SELECT (SELECT count(*)::int FROM iam.grantable_action WHERE handler = ANY(${FN})) k1,(SELECT count(*)::int FROM sas.action_work_class WHERE handlers && ${FN}::text[]) k5`)[0];ok(o.k.k1===0&&o.k.k5===0,'no K-1 and no K-5 row');
-  o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('RecordCashTender','ManageCashShift','RecordManualBankTender','AllocateOpenItem') ORDER BY 1`;ok(o.cmds.length===4&&o.cmds.every(c=>c.state===(c.action_key==='RecordCashTender'?'SUPPORTED':'HELD')),'the public commands stay K-1 HELD, but cash from a customer (139)');
+  o.cmds=await admin`SELECT action_key,state FROM iam.grantable_action WHERE action_key IN ('RecordCashTender','ManageCashShift','RecordCashHandover') ORDER BY 1`;ok(o.cmds.length===3&&o.cmds.every(c=>c.state===(c.action_key==='RecordCashTender'?'SUPPORTED':'HELD')),'the public cash commands stay K-1 HELD, but cash from a customer (155)');
   o.cons=(await admin`SELECT conname n FROM pg_constraint WHERE conrelid='pay.tender'::regclass AND contype IN ('c','f') AND convalidated AND conname = ANY(${['tender_facts_of_one_source','tender_cash_other_approver','tender_cash_out_only','tender_cash_positive','tender_actor_id_fkey','tender_approver_id_fkey','tender_cash_shift_unadmitted','tender_bank_facts_all_or_none','tender_unadmitted']}) ORDER BY 1`).map(r=>r.n);
   ok(eq(o.cons,['tender_actor_id_fkey','tender_approver_id_fkey','tender_cash_other_approver','tender_cash_positive','tender_facts_of_one_source']),'a tender is a bank\'s, a drawer\'s or neither; the hold on cash_shift_id is gone');
   o.ix=(await admin`SELECT pg_get_indexdef('pay.tender_cash_voucher_once'::regclass) d`)[0].d;ok(o.ix.startsWith('CREATE UNIQUE INDEX')&&o.ix.endsWith('(tenant_id, evidence_id) WHERE (cash_shift_id IS NOT NULL)'),'one voucher, one cash payment');
   o.writers=(await admin`SELECT DISTINCT n.nspname||'.'||p.proname f FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND p.prosrc ~* ${'(insert\\s+into|merge\\s+into|update|delete\\s+from)\\s+"?pay"?\\s*\\.\\s*"?tender\\M'} ORDER BY 1`).map(r=>r.f);
-  ok(eq(o.writers,['api._post_supplier_cash_payment','api._post_supplier_payment','api.record_cash_tender']),'three writers of a tender: from a drawer, from a bank account, and into a drawer (139)');
+  ok(eq(o.writers,['api._post_supplier_cash_payment','api._post_supplier_payment','api.record_cash_tender']),'three writers of a tender: from a drawer, from a bank account, and into a drawer (155)');
 });
 
 // ======================================================================== the request form
@@ -219,10 +219,13 @@ await test('PCP-05',async(o,ok)=>{
   const adv=a=>({amount:'601',basis:{advance_account_id:a}});for(const [label,a] of [['an unknown advance account',uuid()],['a liability',ctx.AP],['another entity\'s account',ctx.ADV2],['this drawer\'s own cash account',ctx.CASH]])await no(label,R.account,()=>cashOut(d,pr,adv(a)));
   const under=async(sql,f)=>{let e;await rolledBack(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;e=await refusal(()=>tx.savepoint(q=>f(q)));});return e;};
   o.inactive=await under(`UPDATE fin.account SET state='INACTIVE' WHERE id='${ctx.ADV}'`,q=>cashOut(d,pr,adv(ctx.ADV),q));ok(o.inactive===R.account,'an inactive advance account is refused');
-  o.bank=await under(`ALTER TABLE pay.tender DROP CONSTRAINT tender_bank_account_id_fkey`,async q=>{await q`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await q`SET LOCAL ROLE c10_definer`;const O2=await occ(A.T,admin);
+  const BK=await account(A.T,EA,'1510');o.bank=await under('SELECT 1',async q=>{await q`SELECT set_config('c10.aud_tenant',${A.T},true)`;await q`SET LOCAL ROLE c10_definer`;
+    await q`INSERT INTO pay.bank_account ${q({id:uuid(),tenant_id:A.T,entity_id:EA,account_alias:'pcp-bank',currency:'XTS',masked_reference:'**1',state:'ACTIVE',ledger_account_id:BK})}`;await q`RESET ROLE`;return cashOut(d,pr,adv(BK),q);});ok(o.bank===R.account,'a bank\'s ledger account as the advance account is refused | '+o.bank);
+  o.bank_doc=await under(`ALTER TABLE pay.tender DROP CONSTRAINT tender_bank_account_id_fkey, DROP CONSTRAINT tender_credits_its_bank`,async q=>{const O2=await occ(A.T,admin),V=await voucher();await q`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await q`SET LOCAL ROLE c10_definer`;
     await q`INSERT INTO pay.tender (id,tenant_id,version,created_at,updated_at,occurrence_id,tender_slot,amount,currency,kind,bank_account_id,party_id,direction,actual_at,external_ref,evidence_id,bank_ledger_account_id,basis_digest)
-      VALUES (${uuid()},${A.T},1,now(),now(),${O2},'pay.tender',1,'XTS','MANUAL_BANK',${uuid()},${MILLS},'OUTFLOW',now(),'T-9',${EV},${ctx.ADV},${'a'.repeat(64)})`;await q`RESET ROLE`;await q`SELECT set_config('c10.w3_payment_writer','',true)`;return cashOut(d,pr,adv(ctx.ADV),q);});ok(o.bank===R.account,'a bank\'s ledger account as the advance account is refused');
+      VALUES (${uuid()},${A.T},1,now(),now(),${O2},'pay.tender',1,'XTS','MANUAL_BANK',${uuid()},${MILLS},'OUTFLOW',now(),'T-8',${V},${ctx.CASH_X},${'a'.repeat(64)})`;await q`RESET ROLE`;await q`SELECT set_config('c10.w3_payment_writer','',true)`;return cashOut(d,pr,{q:{evidence_id:V}},q);});ok(o.bank_doc==='OK','a document that stands under a bank payment is no used cash voucher: one voucher, one cash payment');
   o.other_business=await under(`UPDATE org.site SET business_id='${PAINT}' WHERE id='${BRANCH}'`,q=>cashOut(d,[[b3,'5']],{},q));ok(o.other_business===R.otherSite,'the site decides, whatever its business');
+  const TWIN=await business(A,EA,'Synthetic second business of the same entity');o.moved_business=await under(`UPDATE org.site SET business_id='${TWIN}' WHERE id='${d.s}'`,q=>cashOut(d,pr,{},q));ok(o.moved_business===R.otherSite,'a bill of this very site, but of the business it belonged to before, is not paid from the drawer of the new one');
   o.closed=await under(`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id='${EA}'`,q=>cashOut(d,pr,{},q));ok(o.closed==='23514:journal_period_not_open','into a closed period the journal engine refuses it');
   ok((await owed(b)).outstanding==='600'&&await expected(d.id)==='1000','after all of them the bill still owes 600 and the drawer still holds 1000');await close('1000',{s:d.s});
 });
@@ -303,12 +306,23 @@ await test('PCP-10',async(o,ok)=>{
       ['a bank reference on a cash tender',{external_ref:'T-1'},'tender_facts_of_one_source'],['a bank ledger account on a cash tender',{bank_ledger_account_id:ctx.CASH_X},'tender_facts_of_one_source'],['both sources',{bank_account_id:uuid(),external_ref:'T-1',bank_ledger_account_id:ctx.CASH_X},'tender_facts_of_one_source'],['neither source, but a supplier',{cash_shift_id:null},'tender_facts_of_one_source'],
       ['approved by the recorder',{actor_id:RINA,approver_id:RINA},'tender_cash_other_approver'],['cash coming in with an approver',{direction:'INFLOW'},'tender_facts_of_one_source'],['nothing paid',{amount:'0'},'tender_cash_positive'],['the same voucher',{evidence_id:row.evidence_id},'tender_cash_voucher_once'],['an unknown shift',{cash_shift_id:uuid()},'tender_cash_shift_id_fkey'],['a bank kind on a drawer',{kind:'MANUAL_BANK'},'tender_facts_of_one_source'],['no digest',{basis_digest:null},'tender_facts_of_one_source']]){o.lines[label]=await con(x);ok(o.lines[label]===want,label+': '+want);}
   o.none=await ins({cash_shift_id:null,party_id:null,direction:null,actual_at:null,evidence_id:null,actor_id:null,approver_id:null,kind:'CARD'});ok(o.none==='accepted, rolled back','neither source and no fact: the form B05 will use');
-  const bankRow={kind:'MANUAL_BANK',cash_shift_id:null,actor_id:null,approver_id:null,external_ref:'T-1',bank_ledger_account_id:ctx.CASH_X,bank_account_id:uuid()};o.bank=[await con(bankRow),await con({...bankRow,actor_id:KARIM}),await con({...bankRow,external_ref:null})];ok(eq(o.bank,['tender_bank_account_id_fkey','tender_facts_of_one_source','tender_facts_of_one_source']),'a bank tender carries all bank facts and no cash fact');
+  o.half=[await con({cash_shift_id:null,party_id:null,direction:null,actual_at:null,evidence_id:null,actor_id:KARIM,approver_id:null,kind:'CARD'}),await con({cash_shift_id:null,party_id:null,direction:null,actual_at:null,evidence_id:null,actor_id:null,approver_id:BOSS,kind:'CARD'})];ok(o.half.every(x=>x==='tender_facts_of_one_source'),'neither source, but a person of a cash payment: refused');
+  const bankRow={kind:'MANUAL_BANK',cash_shift_id:null,actor_id:null,approver_id:null,external_ref:'T-1',bank_ledger_account_id:ctx.CASH_X,bank_account_id:uuid()};o.bank=[await con(bankRow),await con({...bankRow,actor_id:KARIM}),await con({...bankRow,external_ref:null}),await con({...bankRow,basis_digest:null})];ok(eq(o.bank,['tender_bank_account_id_fkey','tender_facts_of_one_source','tender_facts_of_one_source','tender_facts_of_one_source']),'a bank tender carries all bank facts and no cash fact');
   const bare={cash_shift_id:null,party_id:null,direction:null,actual_at:null,evidence_id:null,actor_id:null,approver_id:null};o.nameless=[await con({...bare,kind:'MANUAL_CASH'}),await con({...bare,kind:'MANUAL_BANK'}),await con({...bankRow,kind:'MANUAL_CASH'})];ok(o.nameless.every(x=>x==='tender_facts_of_one_source'),'a cash or bank tender without its source is refused');
   // the drawer's own second line, whoever writes the row
-  const T='23514:tender_cash_shift_mismatch';o.drawer={cur:await ins({currency:'XTT'}),above:await ins({amount:'50.00000001'}),custodian:await ins({actor_id:RINA,approver_id:KARIM}),early:await ins({actual_at:new Date(row.actual_at.getTime()-86400000)})};
-  await hold({s:d.s});o.drawer.held=await ins();await release({s:d.s});ok((await ins({actual_at:new Date()}))==='accepted, rolled back','released, it fits again');
-  await close('50',{s:d.s});o.drawer.closed=await ins({actual_at:new Date(),amount:'1'});ok(Object.values(o.drawer).every(x=>x===T),'another currency, more than the drawer holds, its cashier as approver, before the opening, on hold, after the close: refused by the table');
+  const T='23514:tender_cash_shift_mismatch';o.drawer={cur:await ins({currency:'XTT'}),above:await ins({amount:'50.00000001'}),custodian:await ins({actor_id:RINA,approver_id:KARIM}),early:await ins({actual_at:new Date(row.actual_at.getTime()-86400000)}),future:await ins({actual_at:new Date(Date.now()+60_000)})};
+  await hold({s:d.s});o.drawer.held=await ins();const inHold=new Date(at());await release({s:d.s});o.drawer.past_hold=await ins({actual_at:inHold,amount:'1'});ok((await ins({actual_at:new Date()}))==='accepted, rolled back','released, it fits again');
+  await close('50',{s:d.s});o.drawer.closed=await ins({actual_at:new Date(),amount:'1'});ok(Object.values(o.drawer).every(x=>x===T),'another currency, more than the drawer holds, its cashier as approver, before the opening, in the future, on hold, after the close: refused by the table');
+  // against another writer at the same time, and against its own past
+  const direct=async(tx,x)=>{const O2=await occ(),V=await voucher();await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;await tx`INSERT INTO pay.tender ${tx({...row,id:uuid(),occurrence_id:O2,evidence_id:V,actual_at:new Date(),...x})}`;throw new Error('accepted, rolled back');};
+  const g=await fresh('100'),b7=await bill('60',{s:g.s}),b8=await bill('40',{s:g.s}),t9=new Date(at());
+  o.race=await race(tx=>cashOut(g,[[b7,'60']],{},tx),tx=>direct(tx,{cash_shift_id:g.id,amount:'60'}));ok(eq(o.race,[true,'OK',T]),'60 through the writer and 60 written directly at the same time, of 100: the second waits and is refused | '+o.race);
+  const rr=session();try{o.stale=(await why(()=>rr.begin('isolation level repeatable read',async tx=>{await tx`SELECT count(*) FROM pay.tender`;await cashOut(g,[[b8,'40']]);await direct(tx,{cash_shift_id:g.id,amount:'40'});}))).out;}finally{await rr.end();}ok(o.stale.startsWith('C1E03'),'a writer with an old picture of the drawer is refused | '+o.stale);
+  await hand(OUT,g.who,'100');o.past=await refusal(()=>admin.begin(tx=>direct(tx,{cash_shift_id:g.id,amount:'50',actual_at:t9})));ok(o.past===T,'dated before the drawer was emptied, what it holds again now is not there | '+o.past);await close('100',{s:g.s});
+  // customer cash comes in through its own command (155); written directly for one transaction, the drawer already counts it the right way round
+  const e=await fresh('100');await rolledBack(async tx=>{const O2=await occ(A.T,tx),V=await voucher(),t1=at();await tx`SET LOCAL ROLE c10_definer`;await tx`SELECT set_config('c10.aud_tenant',${A.T},true), set_config('c10.w3_payment_writer','1',true)`;
+    await tx`INSERT INTO pay.tender ${tx({...row,id:uuid(),occurrence_id:O2,evidence_id:V,cash_shift_id:e.id,direction:'INFLOW',approver_id:null,amount:'250',actual_at:t1})}`;const p=(await tx`SELECT api._cash_shift_position(${A.T}::uuid,${e.id}::uuid) AS r, api._cash_shift_lowest(${A.T}::uuid,${e.id}::uuid,${t1}::timestamptz)::float8 AS l`)[0];o.inflow=p;
+    ok(p.r.tenders_in==='250'&&p.r.tenders_out==='0'&&p.r.expected==='350'&&p.r.last_at===t1.replace('Z','000Z')&&p.l===350,'cash that comes in may be more than the drawer held, and raises what it holds from that moment on');});await close('100',{s:e.s});
 });
 
 // ======================================================================== isolation
@@ -332,7 +346,9 @@ await test('PCP-12',async(o,ok)=>{
       +coalesce((SELECT sum(i.original_amount) FROM fin.journal j JOIN fin.journal_line l ON l.journal_id=j.id JOIN fin.open_item i ON i.journal_line_id=l.id WHERE j.occurrence_id=t.occurrence_id AND j.effect_slot='pay.advance'),0)`;ok(split.length===0,'every payment is its bills plus its advance');
   const ap=await admin`SELECT x.site_id FROM fin.open_item i JOIN fin.journal_line x ON x.id=i.journal_line_id LEFT JOIN LATERAL (SELECT sum(CASE WHEN a.original_allocation_id IS NULL THEN a.amount ELSE -a.amount END) v FROM fin.open_item_allocation a WHERE a.open_item_id=i.id) al ON true
       WHERE x.account_id=${ctx.AP} GROUP BY 1 HAVING sum(i.original_amount-coalesce(al.v,0))<>(SELECT sum(l.credit_base-l.debit_base) FROM fin.journal_line l WHERE l.account_id=${ctx.AP} AND l.site_id=x.site_id)`;ok(ap.length===0,'what the open bills say equals the payable account, site by site');
-  const neg=await admin`SELECT s.id FROM pay.cash_shift s WHERE s.opening_amount-coalesce((SELECT sum(amount) FROM pay.tender t WHERE t.cash_shift_id=s.id),0)-coalesce((SELECT sum(amount) FROM pay.cash_custody c WHERE c.cash_shift_id=s.id),0)+coalesce((SELECT sum(amount) FROM pay.cash_custody c WHERE c.to_cash_shift_id=s.id),0)<0`;ok(neg.length===0,'no drawer ever paid cash it did not hold');
+  const neg=await admin`SELECT s.id FROM pay.cash_shift s WHERE s.opening_amount-coalesce((SELECT sum(amount) FROM pay.tender t WHERE t.cash_shift_id=s.id),0)-coalesce((SELECT sum(amount) FROM pay.cash_custody c WHERE c.cash_shift_id=s.id),0)+coalesce((SELECT sum(amount) FROM pay.cash_custody c WHERE c.to_cash_shift_id=s.id),0)<0`;ok(neg.length===0,'no drawer ends below zero');
+  const low=await admin`SELECT x.id FROM (SELECT v.id, v.o+sum(sum(v.m)) OVER (PARTITION BY v.id ORDER BY v.at) b FROM (SELECT s.id,s.opening_amount o,s.opened_at at,0::numeric m FROM pay.cash_shift s UNION ALL SELECT s.id,s.opening_amount,t.actual_at,-t.amount FROM pay.tender t JOIN pay.cash_shift s ON s.id=t.cash_shift_id
+      UNION ALL SELECT s.id,s.opening_amount,c.actual_at,CASE WHEN c.cash_shift_id=s.id THEN -c.amount ELSE c.amount END FROM pay.cash_custody c JOIN pay.cash_shift s ON s.id IN (c.cash_shift_id,c.to_cash_shift_id)) v GROUP BY v.id,v.o,v.at) x WHERE x.b<0`;ok(low.length===0,'and at no moment of its day did a drawer hold less than nothing');
   const bad=await admin`SELECT journal_id FROM fin.journal_line GROUP BY journal_id,business_id,site_id HAVING sum(debit_base)<>sum(credit_base)`;ok(bad.length===0,'every journal balances at every business and site');
   const who=await admin`SELECT t.id FROM pay.tender t JOIN pay.cash_shift s ON s.id=t.cash_shift_id WHERE t.approver_id IN (t.actor_id,s.custodian_id)`;ok(who.length===0,'nobody approved their own payment');
 });

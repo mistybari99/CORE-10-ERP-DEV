@@ -1,4 +1,4 @@
-// B04 engine, account roles (migrations 130 and 146 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
+// B04 engine, account roles (migrations 130 and 151 PROVISIONAL; Center K-149 (1), ruled 2026-12-24), receipt key b04_ar_postgres: which account of its
 // chart a legal entity, or one business of it, uses for each role an engine command posts to. Center H-20.3, H-21.2(a), H-21.5, D-03. Real
 // PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ar).
 //   AR-01  structure: the command (definer-owned, pinned search_path, EXECUTE for the application writer only), the private resolver, K-1
@@ -70,7 +70,7 @@ await test('AR-01',async(o,ok)=>{
         AND (i.indkey::int2[])[0:array_length(k.conkey,1)-1]=k.conkey)) unindexed, (SELECT count(*)::int FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f') fks
     FROM pg_class c WHERE c.oid='fin.account_role_assignment'::regclass`;o.table=t;
   ok(t.rls&&t.force&&t.ins&&!t.upd&&!t.app,'the table: forced row security, INSERT for the definer only, nothing for the application');
-  ok(JSON.stringify(t.trg)==='["guard_account_role_producer:O","preserve_account_role_history:O"]'&&JSON.stringify(t.pol)==='["c10_definer_insert:a:c10_definer:true","c10_definer_select:r:c10_definer:true"]','the producer guard, the append-only guard, both policies on tenant and live marker');
+  ok(JSON.stringify(t.trg)==='["guard_account_role_producer:O","guard_role_not_a_bank:O","preserve_account_role_history:O"]'&&JSON.stringify(t.pol)==='["c10_definer_insert:a:c10_definer:true","c10_definer_select:r:c10_definer:true"]','the producer guard, the guard against a bank\'s own account (146), the append-only guard, both policies on tenant and live marker');
   ok(t.unindexed===null&&t.fks===7,'seven foreign keys, each led by an index');
 });
 

@@ -1,9 +1,9 @@
--- 151 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what the sales screens read.
+-- 156 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what the sales screens read.
 -- Sources: Center H-21.4 R4 (the day's sales, with C10-CONNECT), H-21.5, H-21.12 (Owner reads, 114), H-20.3; screens S12, B40, B31, B37, B46.
 -- Reads only: no command is opened, no table written, no function replaced.
 --   * api.ui_sales_counter: everything one counter needs before a sale: the price list in force, the walk-in customer, the limits of the business,
 --     its customers, the drawers open at this shop, the bills not paid here, and by name what is still missing (missing[]). It decides nothing:
---     CommitOrder (149) and RecordCashTender (150) check every point again.
+--     CommitOrder (154) and RecordCashTender (155) check every point again.
 --   * api.ui_sales_report: sales (one row per sale), customer_dues (what is still owed, bill by bill), customer_payments (one row per bill a payment
 --     paid) and daily_sales (one row per shop and day: sold, taken in, still owed, and what the goods cost).
 --   * api.ui_sale: one sale with its lines and payments, for the voucher.
@@ -18,7 +18,7 @@
 -- Renumbering: the file name only. Tests: tests/b05-sales-reads-postgres.mjs (receipt key b05_sales_reads_postgres).
 DO $check$ BEGIN
     IF to_regprocedure('api.commit_order(text,uuid,jsonb,text)') IS NULL OR to_regprocedure('api._cash_tender_request(jsonb)') IS NULL THEN
-        RAISE EXCEPTION '151 requires 149 and 150' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '156 requires 154 and 155' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the counter

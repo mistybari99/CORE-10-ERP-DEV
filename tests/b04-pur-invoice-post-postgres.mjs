@@ -545,6 +545,11 @@ await test('PIP-07c',async(o,ok)=>{
       const less=await nw(()=>post({o:O,when,req:r,basis:ok_(o.pair[0])}));ok(less.out===R.conflict&&empty(less.changed),'another confirmation on that occurrence: 23505');
       const d=await simple(),dup=await nw(()=>send(d.inv('10000',{invoice_number:'inv 121'}),{basis:ok_(p.match_id)}));ok(dup.out===R.dup&&same(dup.changed,{'ops.occurrence':1}),"'inv 121' is INV 121: refused, whatever is confirmed");
     }}
+  // eleven bills that differ only in where the dash stands: the reason names eight and counts the rest, and the next answer names the others
+  const D='123456789012',ids=[];for(let i=1;i<=10;i++){const z=await simple(),r=await send(z.inv('10000',{invoice_number:'LM-'+D.slice(0,i)+'-'+D.slice(i)}),ids.length?{basis:ok_(...ids)}:{});ids.push(r.match_id);}
+  const z=await simple(),z11=z.inv('10000',{invoice_number:'LM-'+D.slice(0,11)+'-'+D.slice(11)}),srt=[...ids].sort(),many=await send(z11);o.many=many.hold_reason;
+  ok(many.state==='HELD'&&many.hold_reason==='supplier_invoice_number_similar: '+srt.slice(0,8).join(', ')+' and 2 more','the eleventh similar number: held, eight bills named and two counted');
+  const rest=await send(z11,{basis:ok_(...srt.slice(0,8))});ok(rest.hold_reason==='supplier_invoice_number_similar: '+srt.slice(8).join(', ')&&(await send(z11,{basis:ok_(...ids)})).state==='MATCHED','with those eight confirmed the last two are named; with all ten it posts');
   const e=await simple();ok((await refusal(()=>send(e.inv('10000',{invoice_number:'INV-PLAIN-77'}),{basis:ok_(uuid())})))===R.confirm,'a confirmation for a number that resembles nothing: refused');
   for(const [label,v] of [['an empty list',[]],['not a list','x'],['a null',null],['an id that is no uuid',['1']],['a number',[1]],['a null among the ids',[null]],['101 ids',Array.from({length:101},uuid)]])
     ok((await refusal(()=>send(e.inv(),{basis:{...B0,confirmed_other_bills:v}})))===R.invalid,'confirmed_other_bills '+label+': 23514');

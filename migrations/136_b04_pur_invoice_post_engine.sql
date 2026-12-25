@@ -244,7 +244,9 @@ BEGIN
     IF hold IS NULL THEN                                                             -- K-151: a number that resembles another bill's
         IF NOT other_bills <@ (plan->'posting_facts'->'similar_bills') THEN
             RAISE EXCEPTION 'supplier_invoice_confirmation_mismatch' USING ERRCODE='23514'; END IF;
-        SELECT string_agg(x, ', ' ORDER BY x) INTO hold_at FROM jsonb_array_elements_text(plan->'posting_facts'->'similar_bills') x WHERE NOT other_bills ? x;
+        -- the first eight by id and how many more: the reason stays short, and a release that names these eight is told the next ones
+        SELECT string_agg(y.x, ', ' ORDER BY y.x) FILTER (WHERE y.n <= 8) || CASE WHEN count(*) > 8 THEN format(' and %s more', count(*) - 8) ELSE '' END INTO hold_at
+          FROM (SELECT x, row_number() OVER (ORDER BY x) AS n FROM jsonb_array_elements_text(plan->'posting_facts'->'similar_bills') x WHERE NOT other_bills ? x) y;
         IF hold_at IS NOT NULL THEN hold := 'supplier_invoice_number_similar'; END IF;
     END IF;
     IF hold IS NOT NULL THEN                                                         -- K-144 (4): stored HELD, no allocation, no journal, no payable

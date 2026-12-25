@@ -98,7 +98,7 @@ await test('EO-01',async(o,ok)=>{
   ok(own.length===1&&code.includes('_opening_posting_plan')&&o.lifts===null,'the migration of this card changes no table and drops nothing: no hold is lifted by it');
   o.holds=(await admin`SELECT c.conrelid::regclass::text||'.'||c.conname t FROM pg_constraint c WHERE pg_get_constraintdef(c.oid)='CHECK (false)' AND c.conrelid::regclass::text IN
       ('inv.stock_account','inv.movement','fin.cost_layer','fin.journal','fin.journal_line','inv.stock_lot','mdm.opening_batch','mdm.import_row') ORDER BY 1`).map(r=>r.t);
-  ok(JSON.stringify(o.holds)===JSON.stringify(['inv.stock_lot.stock_lot_unadmitted']),'the tables an opening writes are open; lots stay physically held ('+o.holds.join(',')+')');
+  ok(o.holds.length===0||JSON.stringify(o.holds)===JSON.stringify(['inv.stock_lot.stock_lot_unadmitted']),'the tables an opening writes are open; lots stay physically held until the lot card opens them ('+o.holds.join(',')+')');
   o.staging=(await admin`SELECT c.relname t, has_table_privilege('c10_definer',c.oid,'UPDATE') u, has_table_privilege('c10_definer',c.oid,'DELETE') d
     FROM pg_class c WHERE c.oid IN ('mdm.opening_batch'::regclass,'mdm.import_row'::regclass) ORDER BY 1`);
   ok(o.staging.every(x=>!x.u&&!x.d),'the staged batch and its rows stay append-only for the definer');

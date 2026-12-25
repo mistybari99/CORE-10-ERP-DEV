@@ -26,6 +26,7 @@
 import {createHash} from 'node:crypto';
 import postgres from 'postgres';
 import {harness,uuid,refusal,fmt,one,DAY,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
+import {accountRoles} from './lib-b04-roles.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
 
 const [, , , socketDir, database]=process.argv;
@@ -403,7 +404,8 @@ await test('EI-14',async(o,ok)=>{
 // ======================================================================== accounts, method, pools
 await test('EI-15',async(o,ok)=>{
   // the INVENTORY role moves to another account; the goods still leave from the account they stand on; the other side follows the day
-  await role('setter',A,EA,'INVENTORY',ACC.INV2,{expected_revision:1,effective_from:iso(400)});await role('setter',A,EA,'COST_OF_GOODS',ACC.COGS2,{expected_revision:1,effective_from:iso(700)});const before=iso(-100);await sleep(900);
+  const RO=accountRoles(H);await RO.open(A,['setter']);const move=(role_key,account_id,ms)=>RO.approved('setter',A,{entity_id:EA.E,role_key,account_id,expected_revision:1,effective_from:iso(ms)});
+  const m1=await move('INVENTORY',ACC.INV2,2000),m2=await move('COST_OF_GOODS',ACC.COGS2,2300);await RO.set('setter',A,m1);await RO.set('setter',A,m2);const before=iso(-100);await sleep(2500);
   const v1=await issue('shop',A,await Q([L(I.flour,1)],{actual_at:before})),v2=await issue('shop',A,await Q([L(I.flour,1)],{actual_at:iso(-50)})),[a]=await books(v1),[b]=await books(v2);o.jl=[a.jl,b.jl];
   ok(a.jl.startsWith(`D:${ACC.COGS}:`)&&a.jl.includes(`C:${ACC.INV}:`)&&b.jl.startsWith(`D:${ACC.COGS2}:`)&&b.jl.includes(`C:${ACC.INV}:`),'out of the account the pool stands on; cost to the account of that day');
   // another method version in force: the pool goes on under its own

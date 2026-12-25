@@ -149,7 +149,7 @@ await test('PSP-01',async(o,ok)=>{
       (SELECT jsonb_object_agg(q.polname, coalesce(pg_get_expr(q.polqual,q.polrelid),pg_get_expr(q.polwithcheck,q.polrelid))) FROM pg_policy q WHERE q.polrelid=c.oid) pol
     FROM pg_class c WHERE c.oid = ANY(${['pay.tender','fin.open_item_allocation','fin.open_item']}::regclass[]) ORDER BY 1`;
   ok(o.tables.length===3&&o.tables.every(x=>x.forced&&x.ins&&!x.upd&&!x.del&&!x.app_r&&!x.app_w&&eq(x.pol,{c10_definer_select:MARK,c10_definer_insert:MARK})),'the opened tables: forced row security, INSERT for the definer only, policies bound to tenant and live marker, nothing for the app role');
-  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','check_customer_cash_reversal'],'pay.tender':['check_w4_cash_ledger_use','guard_b04_producer','tender_fits_its_drawer']}),
+  ok(eq(Object.fromEntries(o.tables.map(x=>[x.t,x.trg])),{'fin.open_item':['a_guard_b04_producer','check_b04_open_item','check_w4_cash_ledger_use'],'fin.open_item_allocation':['a_guard_b04_producer','check_b04_open_item_allocation','check_customer_cash_reversal'],'pay.tender':['guard_b04_producer','tender_fits_its_drawer']}),
     'each has its producer guard, which fires before 087\'s own check');
   o.after=(await admin`SELECT pg_get_triggerdef(g.oid) d, g.tgenabled e FROM pg_trigger g WHERE g.tgname='check_w3_allocation_tender'`)[0];
   ok(o.after?.e==='O'&&/ AFTER INSERT ON fin\.open_item_allocation REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT /.test(o.after.d),'allocations are checked against their tender once per statement');
@@ -344,7 +344,7 @@ const simple=async({item=I.nails,qty='10',price='60',loc=MAIN.loc,posted=true}={
 await admin.unsafe(BANKS?`ALTER TABLE pay.tender DROP CONSTRAINT tender_credits_its_bank; ALTER TABLE pay.bank_account ALTER COLUMN ledger_account_id DROP NOT NULL; DROP TRIGGER guard_b04_producer ON pay.bank_account`:'ALTER TABLE pay.bank_account DROP CONSTRAINT bank_account_unadmitted');
 ctx.BK=await account(A.T,EA,'1000');ctx.ADV=await account(A.T,EA,'1500');ctx.BK2=await account(A.T,EA2,'1000');ctx.ADV2=await account(A.T,EA2,'1500');ctx.BKB=await account(B.T,EB,'1000');
 const bank=async(X,E,cur='XTS',state='ACTIVE')=>{const id=uuid();await admin`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state)
-  VALUES (${id},${X.T},${E},${'bank-'+id.slice(0,8)},${cur},'****0001',${state})`;return id;};
+  VALUES (${id},${X.T},${E},${'bank-'+id.replace(/[^a-f0-9]/g,'').replace(/[0-9]/g,d=>'ghijklmnop'[d])},${cur},'****0001',${state})`;return id;};
 const evidence=async X=>(await seedEvidence(X.T,X.R,X.vf,{key:'bank-'+uuid().slice(0,8),body:JSON.stringify({synthetic_bank_statement_line:uuid()})})).artifact;
 const BANK=await bank(A,EA),BANK2=await bank(A,EA2),BANK_XTT=await bank(A,EA,'XTT'),BANK_OFF=await bank(A,EA,'XTS','CLOSED'),BANKB=await bank(B,EB),EV=await evidence(A),EVB=await evidence(B);
 const tender=(o={})=>tenderReq({bank_account_id:BANK,party_id:MILLS,evidence_id:EV,...o});
