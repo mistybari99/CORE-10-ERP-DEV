@@ -5,7 +5,7 @@ import test from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {basketTotal,changeDue,openTills,salesRefusal,validMoney,validPercent} from '../web/app-sales.js';
 import {deskOps,deskReady,placeOps,salesPages,stepOps} from '../web/app-actions.js';
-import {APP_REPORTS,MENU,screenOps,taskOps,validReport} from '../web/app-main.js';
+import {APP_REPORTS,MENU,screenOps,screenState,taskOps,validReport} from '../web/app-main.js';
 
 test('The basket and the change are exact, and nothing is guessed',()=>{
   const line=(qty,price)=>({qty,price});
@@ -44,6 +44,9 @@ test('Each task opens with the list it reads, a step inside it is not a task of 
     assert.equal(deskReady({ops:{[read]:{kind:'read',outcome:'SUPPORTED'}}},op),true,op);
   }
   const at=id=>MENU.find(x=>x.id===id);
+  // The server sells over the counter only: a custom order and an online order do not become live with it.
+  for (const id of ['PB6','PE2']) assert.equal(screenState({ops:{commit_order:ops.commit_order}},at(id)),'DESIGN',id);
+  assert.equal(screenState({ops:{commit_order:ops.commit_order,sales_counter:{kind:'read',outcome:'SUPPORTED'}}},at('S12')),'LIVE');
   for (const id of ['S12','S13','B32','B31']) for (const op of stepOps) assert.ok(!taskOps({ops},at(id)).includes(op),id+' '+op);
   assert.ok(taskOps({ops},at('S12')).includes('commit_order') && taskOps({ops},at('S13')).includes('b04_manage_cash_shift') && taskOps({ops},at('B32')).includes('prepare_price_list'));
   assert.ok(screenOps({ops},at('S13')).includes('open_cash_sheet') && screenOps({ops},at('B31')).includes('sale'),'the screen still reaches the step');

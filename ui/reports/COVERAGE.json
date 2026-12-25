@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "97a6e772cacbad70ed8cf2c5d0189ca3a794d1b6857a5e73485b01a0be22a3d8",
+ "source_sha256": "753bc9c75bf77131633b6bfc7a5917eb3e65ca061a3540ffc85d314e64fa034b",
  "inputs": 222,
- "app_places_sha256": "22408b42833a3d99cacfe0806d0f35437885f19d18337429b4e310acde24fdf5",
+ "app_places_sha256": "4ea40c69e44243d4401a3a16f693104867769bfc8b68125f3e1f0a2f7dd7629f",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 235,
-  "covered": 214,
+  "covered": 218,
   "held": 87,
   "gap_functions": 122
  },
@@ -6603,7 +6603,7 @@
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -6927,6 +6927,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
@@ -7102,6 +7103,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-client.test.mjs"
    ],
    "screenshots": [],
@@ -7171,9 +7173,11 @@
      "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_confirm_receipt",
@@ -7267,9 +7271,11 @@
      "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_move_stock_within_site",
@@ -7329,9 +7335,11 @@
      "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_approve_fefo_exception",
@@ -7798,6 +7806,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -7914,7 +7923,7 @@
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -7938,7 +7947,9 @@
      "message": "ws.op.b04_resolve_invoice_match"
     }
    ],
-   "tests": [],
+   "tests": [
+    "ui/tests/ui-00-postgres.mjs"
+   ],
    "screenshots": [],
    "covered": false
   },
@@ -8151,6 +8162,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -8526,6 +8538,10 @@
      "all_profiles": true
     },
     {
+     "message": "ap.sale.replaceNote",
+     "all_profiles": true
+    },
+    {
      "message": "ap.sale.saveList",
      "all_profiles": true
     },
@@ -8542,7 +8558,7 @@
     "tests/app-sales-screens.test.mjs"
    ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "approve_price",
@@ -9415,6 +9431,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -9591,7 +9608,7 @@
     }
    ],
    "tests": [
-    "ui/tests/ui-b04-postgres.mjs",
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],
@@ -9870,6 +9887,7 @@
     }
    ],
    "tests": [
+    "ui/tests/ui-00-postgres.mjs",
     "tests/ui-workspace-route.test.mjs"
    ],
    "screenshots": [],

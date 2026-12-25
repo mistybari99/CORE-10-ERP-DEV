@@ -541,7 +541,7 @@ await test('A15',async(o,ok)=>{
   ok(o.valid_member==='OK','a member with exactly one admitted source passes the CHECKs');
   for(const k of ['zero_sources','two_sources','non_admitted_existing_target','attestation'])ok(String(o[k]).startsWith('23514:'),k+': 23514');
   ok(Object.values(o.forward).every(v=>v.startsWith('23514:'))&&o.forward_columns_present===5,'forward-FK columns non-NULL: 23514');
-  ok(o.receipt_valid==='OK','a receipt without the forward link passes');ok(o.forward_fks===25,'T/466 carries 25 FK constraints (forward links omitted)');
+  ok(o.receipt_valid==='OK','a receipt without the forward link passes');ok(o.forward_fks===27,'T/466 carries 27 FK constraints (com_price_rule_id linked by 155, FE-093, and com_order_line_id by 156, FE-092; the other forward links omitted)');
 });
 await test('A16',async(o,ok)=>{const r=await nw(()=>define('adm',A,{scope:B.R,key:'a16'}));Object.assign(o,r);ok(r.out===AUTH&&empty(r.changed),'cross-tenant scope: 42501 authority held, NW');});
 await test('A17',async(o,ok)=>{

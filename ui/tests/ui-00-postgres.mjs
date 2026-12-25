@@ -107,10 +107,13 @@ try{
       WHERE n.nspname||'.'||p.proname = ANY(${fns}) AND pg_catalog.has_function_privilege(${appRole},p.oid,'EXECUTE')`).map(r=>r.f));
     o.b04_expected=b04w.filter(k=>CONSOLE_OPS[k].outcome==='SUPPORTED'&&(OP_FUNCTIONS[k]??[]).length>0&&OP_FUNCTIONS[k].every(f=>dep.has(f))).sort();
     o.b04_listed=cmds.filter(k=>b04w.includes(k)).sort();
-    ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_expected),'a B04 writer is listed exactly when every function it calls is deployed here');
+    // A command that needs a list first (requiresReads) is listed only where that list answers; this owner holds no B04 read, so it is hidden.
+    o.b04_fed=o.b04_expected.filter(k=>(CONSOLE_OPS[k].requiresReads??[]).every(r=>c.body.ops[r]));
+    ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_fed),'a B04 writer is listed exactly when every function it calls is deployed here and the lists it needs answer');
+    ok(o.b04_expected.filter(k=>!o.b04_fed.includes(k)).every(k=>CONSOLE_OPS[k].requiresReads?.length),'only a missing list hides a deployed writer');
     // Q07: FIN S11 (095, replaced in 098 and 100) deploys api.release_commitment, the only function ReleaseCommitment calls, so it was listed
     // from Q07 on. Q08: 101 deploys api.ui_b04_effect_basis, the read every other money writer also calls, so every B04 money writer is listed.
-    ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval','publish_budget','publish_credit_policy','release_commitment','request_budget_approval','request_credit_approval','request_reserve_approval','reserve_headroom']),'exactly the four FIN S1 period and chart commands and the seven B04 money writers are deployed writers');
+    ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_allocate_open_item','b04_approve_count_adjustment','b04_authorize_purchase','b04_define_fiscal_period','b04_issue_stock','b04_manage_cash_shift','b04_match_supplier_invoice','b04_publish_chart_of_accounts','b04_record_cash_tender','b04_record_count','b04_record_disposition','b04_record_manual_bank_tender','b04_record_receipt_evidence','b04_request_chart_approval','b04_request_period_approval','b04_resolve_invoice_match','b04_reverse_stock_movement','publish_budget','publish_credit_policy','release_commitment','request_budget_approval','request_credit_approval','request_reserve_approval','reserve_headroom']),'exactly the four FIN S1 period and chart commands, the seven B04 money writers and the thirteen writers promoted through K-130 are deployed writers');
     ok(money.every(k=>cmds.includes(k)),'every B04 money writer is listed');
     ok(Object.values(c.body.ops).every(x=>x.outcome==='SUPPORTED'),'still no HELD step');
     o.staff=c.body.screens?.staff;ok(o.staff?.ops.includes('grant_authority')&&o.staff.authority.includes('GrantAuthority'),'the staff screen shows the released step and its fact');

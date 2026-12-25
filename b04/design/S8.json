@@ -454,11 +454,6 @@
    "kind": "MONETARY",
    "message": "55000:HELD: CASH_CUSTODY_NOT_ADMITTED: RecordCashHandover records cash custody, count or handover and needs a verified cash tender and custodian evidence (C/299 HELD) with FIN cash effects (Q-2(i) native journal route, not admitted); re-entry B04-S8 RecordCashTender with the Q-2(i) native journal route and an admitted custody evidence kind"
   },
-  "RecordCashTender": {
-   "fn": "record_cash_tender",
-   "kind": "MONETARY",
-   "message": "55000:HELD: POSTING_NOT_ADMITTED: RecordCashTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
-  },
   "RecordManualBankTender": {
    "fn": "record_manual_bank_tender",
    "kind": "MONETARY",
@@ -481,7 +476,15 @@
   }
  },
  "no_route": {},
- "built": {},
+ "built": {
+  "RecordCashTender": {
+   "fn": "record_cash_tender",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "157",
+   "produces": []
+  }
+ },
  "schemas_created": [
   "pay"
  ],

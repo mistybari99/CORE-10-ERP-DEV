@@ -36,7 +36,7 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B31', {sale: 'ap.read.sale ap.sale.voucher ap.sale.got ap.desk.open'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'B32', {
     sales_setup: 'ap.read.sales_setup ap.sale.lists ap.sale.noList',
-    prepare_price_list: 'ap.read.prepare_price_list ap.sale.listLead ap.sale.note ap.sale.saveList ap.read.sales_setup ap.sale.lists',
+    prepare_price_list: 'ap.read.prepare_price_list ap.sale.listLead ap.sale.note ap.sale.replaceNote ap.sale.saveList ap.read.sales_setup ap.sale.lists',
     approve_price: 'ap.read.approve_price ap.sale.startAt ap.sale.publish ap.read.sales_setup ap.sale.lists',
     set_sales_settings: 'ap.read.set_sales_settings ap.sale.walkIn ap.sale.maxDiscount ap.sale.opt.customer_credit_allowed ap.sale.opt.walk_in_unpaid_stops_next_sale ap.sale.opt.cash_only_into_own_drawer ap.sale.opt.price_needs_second_person ap.sale.sellFrom ap.read.sales_setup'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S13', {

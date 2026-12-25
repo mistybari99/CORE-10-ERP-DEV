@@ -326,7 +326,8 @@ export function screenOps(catalog, row) {
   if (actions.size) {
     for (const source of [catalog?.ops, catalog?.explore?.ops]) {
       for (const [op, meta] of Object.entries(source ?? {}))
-        if (meta?.kind === 'command' && actions.has(meta.action)) ops.add(op);
+        // The server sells over the counter only. A custom order (PB6) or an online order (PE2) is still a design.
+        if (meta?.kind === 'command' && actions.has(meta.action) && !(op==='commit_order' && row.id.startsWith('P'))) ops.add(op);
     }
   }
   // The report a screen shows by itself, and the pages with several steps.

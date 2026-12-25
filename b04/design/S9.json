@@ -498,15 +498,23 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "tender_allocation_order_id_fkey",
+     "columns": [
+      "tenant_id",
+      "order_id"
+     ],
+     "target": "com.customer_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ],
+     "closed_by": "156"
     }
    ],
    "closed_links": [],
-   "forward_required": [
-    [
-     "order_id",
-     "com.customer_order"
-    ]
-   ],
+   "forward_required": [],
    "typed_no_fk": [],
    "uniques": [
     [
@@ -614,6 +622,19 @@
       "tenant_id",
       "id"
      ]
+    },
+    {
+     "name": "tender_allocation_line_order_id_fkey",
+     "columns": [
+      "tenant_id",
+      "order_id"
+     ],
+     "target": "com.customer_order",
+     "target_columns": [
+      "tenant_id",
+      "id"
+     ],
+     "closed_by": "156"
     }
    ],
    "closed_links": [
@@ -622,12 +643,7 @@
      "com.guest_check"
     ]
    ],
-   "forward_required": [
-    [
-     "order_id",
-     "com.customer_order"
-    ]
-   ],
+   "forward_required": [],
    "typed_no_fk": [],
    "uniques": [
     [
