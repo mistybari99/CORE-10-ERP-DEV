@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 75,
+    "count": 76,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1632,6 +1632,25 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b05-price-list-postgres.mjs",
+          "tests/app-sales.test.mjs"
+        ]
+      },
+      "com.order_cancellation": {
+        "migration": "migrations/159_b05_com_sale_taken_back.sql",
+        "line": 35,
+        "purpose": "Append-only: one row per whole sale taken back, with the reason, who approved it and the links to the journal and the bill",
+        "master_basis": [
+          "CancelOrder (Master C-268): the Master names the command and no table for it; the sale itself stays as it was sold",
+          "C10-OWNER-MASTER K_Corrections K-169 (lane L2-sale)"
+        ],
+        "package": "B05",
+        "writers": [
+          "api.cancel_order"
+        ],
+        "sole_writer": "api.cancel_order",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b05-sale-return-postgres.mjs",
           "tests/app-sales.test.mjs"
         ]
       }

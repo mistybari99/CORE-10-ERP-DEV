@@ -397,12 +397,74 @@
    "note": "Narrowed (lane L2-sale, K-163): a sale over the counter, handed over at once. Orders that wait, menus and prepared goods are B5-6. com.customer_order.cash_shift_id references pay.cash_shift (B04 W4). SetSalesSettings and com.sales_setting are not in the Master; they hold the walk-in customer and the options of a business."
   },
   {
+   "card": "B5-7",
+   "title": "B5-7 whole counter sale taken back",
+   "lane": "L2-sale",
+   "state": "BUILT",
+   "actions": ["CancelOrder"],
+   "functions": ["api.cancel_order"],
+   "tables": {},
+   "forward_edges": [],
+   "suite": "tests/b05-sale-return-postgres.mjs",
+   "receipt_key": "b05_sale_return_postgres",
+   "integrity_cases": [
+    {"id": "B5-7-INT-01", "item": "I-01"},
+    {"id": "B5-7-INT-02", "item": "I-02"},
+    {"id": "B5-7-INT-03", "item": "I-03"},
+    {"id": "B5-7-INT-04", "item": "I-04"},
+    {"id": "B5-7-INT-05", "item": "I-05"},
+    {"id": "B5-7-INT-06", "item": "I-06"},
+    {"id": "B5-7-INT-10", "item": "I-10"},
+    {"id": "B5-7-INT-11", "item": "I-11"},
+    {"id": "B5-7-INT-12", "item": "I-12"},
+    {"id": "B5-7-INT-13", "item": "I-13"},
+    {"id": "B5-7-INT-14", "item": "I-14"},
+    {"id": "B5-7-INT-15", "item": "I-15"},
+    {"id": "B5-7-INT-16", "item": "I-16"},
+    {"id": "B5-7-INT-17", "item": "I-17"},
+    {"id": "B5-7-INT-18", "item": "I-18"}
+   ],
+   "integrity_not_applicable": [
+    {"item": "I-07", "reason": "No quantity is converted: each movement goes back by link with the quantity and the value it left with."},
+    {"item": "I-08", "reason": "Goods only come back in; nothing leaves the shelf."},
+    {"item": "I-09", "reason": "No lot is chosen: every lot gets back exactly what left it (SR-02)."}
+   ],
+   "depends_on": {
+    "cards": ["B5-3"],
+    "packages": [
+     {
+      "package": "B04",
+      "engine": "E1 journal",
+      "actions": ["PostJournal", "ReverseJournal"]
+     },
+     {
+      "package": "B04",
+      "engine": "E2 stock writer",
+      "actions": ["ReverseStockMovement"]
+     },
+     {
+      "package": "B04",
+      "engine": "W4 cash shift",
+      "actions": ["ManageCashShift"]
+     },
+     {
+      "package": "B04",
+      "role": "period",
+      "actions": ["ClosePeriod"]
+     }
+    ]
+   },
+   "exit_gate_clauses": ["refund", "duplicate protection"],
+   "needs_control": [],
+   "note": "Split from B5-6 (lane L2-sale, K-169): a whole counter sale goes back, after another person approved it. com.order_cancellation is not in the Master; it holds the reason, the approver and the links. What the customer had paid goes back by the B04 command RecordVerifiedRefund (160, suite tests/b05-cash-refund-postgres.mjs). A part of a sale needs AcceptReturn and com.return_case."
+  },
+  {
    "card": "B5-6",
-   "title": "B5-6 order changes, menu and prepared goods",
+   "title": "B5-6 menu and prepared goods",
    "lane": "L5",
    "state": "DESIGN",
-   "actions": ["CancelOrder", "PublishMenu", "VoidPreparedOrder"],
-   "functions": ["api.cancel_order", "api.publish_menu", "api.void_prepared_order"],
+   "actions": ["PublishMenu", "VoidPreparedOrder"],
+   "functions": ["api.publish_menu", "api.void_prepared_order"],
    "tables": {
     "com.menu_item_version_binding": {
      "fk_columns": [
@@ -492,7 +554,7 @@
    },
    "exit_gate_clauses": ["WIP and loss", "duplicate protection"],
    "needs_control": [],
-   "note": "What B5-3 held besides the counter sale. Guest checks and table sessions are not in this card: the Master extract has no cross-package FK tying them to com.customer_order (intra-B05 FKs are not in the extract) and the Center pack map puts ManageTableSession, MergeGuestChecks and PartitionGuestCheck in the restaurant pack PR2. VoidPreparedOrder records prepared-goods loss with waste evidence; it needs no kitchen ticket (no Master FK to com.kitchen_ticket). FE-083 waits for a column: ops.artifact_typed_subject has no order_id yet."
+   "note": "What B5-3 held besides the counter sale and its return (B5-7). Guest checks and table sessions are not in this card: the Master extract has no cross-package FK tying them to com.customer_order (intra-B05 FKs are not in the extract) and the Center pack map puts ManageTableSession, MergeGuestChecks and PartitionGuestCheck in the restaurant pack PR2. VoidPreparedOrder records prepared-goods loss with waste evidence; it needs no kitchen ticket (no Master FK to com.kitchen_ticket). FE-083 waits for a column: ops.artifact_typed_subject has no order_id yet."
   },
   {
    "card": "B5-4",
@@ -574,14 +636,14 @@
    },
    {
     "clause": "refund",
-    "served_by": [],
+    "served_by": ["B5-7"],
     "needs_control": [
-     {"code": "CARD_PLAN_GAP", "text": "Refund needs AcceptReturn / AuthorizeRemedy (com.return_case, com.customer_remedy; B04 AuthorizeRefund via FE-012/FE-132); no H-21.4 card owns them."}
+     {"code": "CARD_PLAN_GAP", "text": "B5-7 gives back a whole counter sale. Refund of a part of a sale needs AcceptReturn / AuthorizeRemedy (com.return_case, com.customer_remedy; B04 AuthorizeRefund via FE-012/FE-132); no H-21.4 card owns them."}
     ]
    },
    {
     "clause": "duplicate protection",
-    "served_by": ["B5-1", "B5-2", "B5-5", "B5-3", "B5-6", "B5-4"]
+    "served_by": ["B5-1", "B5-2", "B5-5", "B5-3", "B5-7", "B5-6", "B5-4"]
    },
    {
     "clause": "digital entitlement separate from platform",

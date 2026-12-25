@@ -1362,11 +1362,6 @@
    "kind": "MONETARY",
    "message": "55000:HELD: FORWARD_LINK_HELD: RecordPayrollPayment requires hr.pay_run owned by B06, which is not built; re-entry the owning package B06 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
   },
-  "RecordVerifiedRefund": {
-   "fn": "record_verified_refund",
-   "kind": "MONETARY",
-   "message": "55000:HELD: FORWARD_LINK_HELD: RecordVerifiedRefund requires com.return_case owned by B05, which is not built; re-entry the owning package B05 with the exact same-tenant FK and its native writer (MC04 combined ruling 2026-12-11 Q-4)"
-  },
   "ReversePayrollPayment": {
    "fn": "reverse_payroll_payment",
    "kind": "MONETARY",
@@ -1384,7 +1379,15 @@
   }
  },
  "no_route": {},
- "built": {},
+ "built": {
+  "RecordVerifiedRefund": {
+   "fn": "record_verified_refund",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "160",
+   "produces": []
+  }
+ },
  "schemas_created": [],
  "fk_count": 58
 }

@@ -3996,7 +3996,10 @@
         "155": "B05-5-PRICE-LIST",
         "156": "B05-3-COUNTER-SALE",
         "157": "B05-CASH-TENDER",
-        "158": "UI-R4-SALES"
+        "158": "UI-R4-SALES",
+        "159": "B05-7-SALE-TAKEN-BACK",
+        "160": "B05-CASH-REFUND",
+        "161": "UI-R4-TAKEN-BACK"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4245,6 +4248,11 @@
             "from": "UI-W2-W3-COMMANDS",
             "to": "UI-E5-E6",
             "reason": "E5/E6 console wiring: the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of waste and of a count difference is added; the basis of every earlier action is unchanged"
+          },
+          {
+            "from": "UI-E5-E6",
+            "to": "B05-7-SALE-TAKEN-BACK",
+            "reason": "L2-sale (C-268, K-169): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of a sale taken back is added; the basis of every earlier action is unchanged"
           }
         ],
         "api._reversible_stock_sources": {
@@ -4599,6 +4607,19 @@
         "B05-CASH-TENDER": [
           "api.record_cash_tender",
           "pay.check_w3_allocation_tender"
+        ],
+        "B05-7-SALE-TAKEN-BACK": [
+          "api._order_unpaid",
+          "api.ui_b04_effect_basis"
+        ],
+        "B05-CASH-REFUND": [
+          "api.record_verified_refund",
+          "pay.check_customer_cash_reversal"
+        ],
+        "UI-R4-TAKEN-BACK": [
+          "api.ui_sale",
+          "api.ui_sales_counter",
+          "api.ui_sales_report"
         ]
       },
       "lane_number_map": {

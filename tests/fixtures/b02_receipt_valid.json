@@ -1777,7 +1777,10 @@
    "155_b05_com_price_list.sql",
    "156_b05_com_counter_sale.sql",
    "157_b05_pay_cash_from_customer.sql",
-   "158_b05_ui_sales_reads.sql"
+   "158_b05_ui_sales_reads.sql",
+   "159_b05_com_sale_taken_back.sql",
+   "160_b05_pay_cash_back_to_customer.sql",
+   "161_b05_ui_sales_taken_back.sql"
   ],
   "violations": [],
   "changed": {
@@ -2114,7 +2117,20 @@
     "api.record_cash_tender(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
     "pay.check_w3_allocation_tender()"
    ],
-   "158_b05_ui_sales_reads.sql": []
+   "158_b05_ui_sales_reads.sql": [],
+   "159_b05_com_sale_taken_back.sql": [
+    "api._order_unpaid(p_tenant uuid, p_open_item uuid)",
+    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
+   ],
+   "160_b05_pay_cash_back_to_customer.sql": [
+    "api.record_verified_refund(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
+    "pay.check_customer_cash_reversal()"
+   ],
+   "161_b05_ui_sales_taken_back.sql": [
+    "api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid)",
+    "api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text)",
+    "api.ui_sales_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text, p_as_of timestamp with time zone, p_page integer, p_snapshot text)"
+   ]
   }
  },
  "genesis_coordinator_postgres": {
@@ -4347,8 +4363,8 @@
   "workspace_console": {
    "command": "ENVIRONMENT_NOT_DEMO",
    "hidden_step": "NOT_RELEASED",
-   "ops": 148,
-   "screens": 37,
+   "ops": 151,
+   "screens": 39,
    "status_read": "held",
    "visibility": "BUILT"
   }
@@ -6075,7 +6091,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1513",
+   "fk_unvalidated_over_total": "0/1524",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10177,7 +10193,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1513",
+   "fk_unvalidated_over_total": "0/1524",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10708,6 +10724,65 @@
    "SR-11": "PASS",
    "SR-12": "PASS",
    "SR-13": "PASS"
+  },
+  "b05_sale_return_postgres": "pass",
+  "b05_sale_return_cases": {
+   "B5-7-INT-01": "PASS",
+   "B5-7-INT-02": "PASS",
+   "B5-7-INT-03": "PASS",
+   "B5-7-INT-04": "PASS",
+   "B5-7-INT-05": "PASS",
+   "B5-7-INT-06": "PASS",
+   "B5-7-INT-10": "PASS",
+   "B5-7-INT-11": "PASS",
+   "B5-7-INT-12": "PASS",
+   "B5-7-INT-13": "PASS",
+   "B5-7-INT-14": "PASS",
+   "B5-7-INT-15": "PASS",
+   "B5-7-INT-16": "PASS",
+   "B5-7-INT-17": "PASS",
+   "B5-7-INT-18": "PASS",
+   "SR-01": "PASS",
+   "SR-02": "PASS",
+   "SR-03": "PASS",
+   "SR-04": "PASS",
+   "SR-05": "PASS",
+   "SR-06": "PASS",
+   "SR-07": "PASS",
+   "SR-08": "PASS",
+   "SR-09": "PASS",
+   "SR-10": "PASS",
+   "SR-11": "PASS",
+   "SR-12": "PASS",
+   "SR-13": "PASS",
+   "SR-14": "PASS",
+   "SR-15": "PASS"
+  },
+  "b05_cash_refund_postgres": "pass",
+  "b05_cash_refund_cases": {
+   "CR-01": "PASS",
+   "CR-02": "PASS",
+   "CR-03": "PASS",
+   "CR-04": "PASS",
+   "CR-05": "PASS",
+   "CR-06": "PASS",
+   "CR-07": "PASS",
+   "CR-08": "PASS",
+   "CR-09": "PASS",
+   "CR-10": "PASS",
+   "CR-11": "PASS",
+   "CR-12": "PASS",
+   "CR-13": "PASS"
+  },
+  "b05_return_reads_postgres": "pass",
+  "b05_return_reads_cases": {
+   "RR-01": "PASS",
+   "RR-02": "PASS",
+   "RR-03": "PASS",
+   "RR-04": "PASS",
+   "RR-05": "PASS",
+   "RR-06": "PASS",
+   "RR-07": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

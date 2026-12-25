@@ -14,6 +14,9 @@
 //   SR-11  what is asked: only by who may take back; not for a sale that is taken back already.
 //   SR-12  without an open period nothing is written.
 //   SR-13  at the end the books agree with the sales that stand, account by account, and nothing is owed on a sale taken back.
+//   SR-14  without the live synthetic marker nothing is written.
+//   SR-15  the reads: definer-owned, nothing for another tenant, and their totals are those of the ledger.
+//   B5-7-INT-*  the items of H-21.5 this card owes, each with the cases that prove it.
 // Usage: node tests/b05-sale-return-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,fmt,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
@@ -165,4 +168,21 @@ await test('SR-13',async(o,ok)=>{
   const [g]=await admin`SELECT trim_scale(sum(CASE WHEN m.to_account_id=a.id THEN c.base_value ELSE -c.base_value END))::text v FROM inv.movement m JOIN fin.cost_layer c ON c.movement_id=m.id JOIN inv.stock_account a ON a.id=coalesce(m.to_account_id,m.from_account_id) WHERE m.tenant_id=${A.T}`;ok(+g.v===b.INVENTORY,'the goods are worth what the ledger says');
   const w=await admin`SELECT o.id, o.open_item_id i FROM com.customer_order o JOIN com.order_cancellation c ON c.order_id=o.id WHERE o.tenant_id=${A.T} AND o.open_item_id IS NOT NULL`;let sum=0;for(const z of w)sum+=+await F.owed(A,z.i);ok(w.length>9&&sum===0,'nothing is owed on a sale taken back');
 });
+
+await test('SR-14',async(o,ok)=>{
+  const s=(await bill([['cake',1]])).order_id,q=why(s);await approveReturn('mina',A,q);await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');let x;try{x=await nw(()=>cancel('mina',A,q));}finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
+  o.out=x.out;ok(x.out!=='OK'&&effect(x.changed)===NONE,'the marker is not live: nothing written');ok(await refusal(()=>cancel('mina',A,q))==='OK','live again: the same request is carried out');
+});
+
+await test('SR-15',async(o,ok)=>{
+  for(const s of ['api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)','api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)','api.ui_sale(text,uuid,uuid,uuid)','api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)']){const f=await F.fn(s);ok(f.def&&f.owner==='c10_definer'&&f.cfg.includes('search_path=pg_catalog, pg_temp')&&f.app&&!f.pub,s+': definer-owned, pinned search_path');}
+  const report=(who,T,scope)=>as(who,tx=>tx`SELECT api.ui_sales_report(${S(who)},${T}::uuid,${scope}::uuid,${X.B.id}::uuid,NULL::uuid,'daily_sales',NULL::timestamptz,0,NULL::text) r`).then(r=>r[0].r),sale=(who,T,scope,id)=>as(who,tx=>tx`SELECT api.ui_sale(${S(who)},${T}::uuid,${scope}::uuid,${id}::uuid) r`).then(r=>r[0].r);
+  const rows=(await report('boss',A.T,X.B.scope)).rows,sum=k=>rows.reduce((n,r)=>n+Math.round(+r[k]*10000),0)/10000;o.day=rows;const [c]=await admin`SELECT count(*)::int n, trim_scale(sum(amount))::text v FROM com.order_cancellation WHERE tenant_id=${A.T}`;
+  ok(sum('back_orders')===c.n&&sum('back_net')===+c.v&&(sum('owed')-sum('to_give_back')).toFixed(4)===(+await F.balance(X.a.CUSTOMER_RECEIVABLE)).toFixed(4),'what came back is what was taken back; owed less what is still to give back is the balance of the ledger');
+  const [z]=await admin`SELECT order_id FROM com.order_cancellation WHERE tenant_id=${A.T} LIMIT 1`;ok((await sale('mina',A.T,X.S.scope,z.order_id)).cancellation!==null,'the voucher says it');
+  o.foreign=[await refusal(()=>report('other',B.T,B.R)),await refusal(()=>report('other',A.T,X.B.scope)),await refusal(()=>sale('other',B.T,B.R,z.order_id))];ok(o.foreign.every(x=>/^42501/.test(x)),'another tenant reads nothing, by its own place or by this one');
+});
+
+await F.integrity({'B5-7-INT-01':['SR-02','SR-13'],'B5-7-INT-02':['SR-07'],'B5-7-INT-03':['SR-09'],'B5-7-INT-04':['SR-12'],'B5-7-INT-05':['SR-02','SR-09'],'B5-7-INT-06':['SR-02','SR-12'],'B5-7-INT-10':['SR-01','SR-09'],'B5-7-INT-11':['SR-06'],
+  'B5-7-INT-12':['SR-02','SR-07'],'B5-7-INT-13':['SR-14'],'B5-7-INT-14':['SR-08'],'B5-7-INT-15':['SR-12'],'B5-7-INT-16':['SR-15'],'B5-7-INT-17':['SR-15'],'B5-7-INT-18':['SR-13','SR-15']});
 await finish('b05_sale_return_postgres');
