@@ -536,7 +536,7 @@ export function deskPage(ctx) {
   };
   const later=id=>{ const at=instantOf(id); return at && Date.parse(at)>Date.now() ? at : null; };
   const submit=(text,run)=>el('button',{type:'button',className:'ap-button ap-buy-send',text:t(text),disabled:offline(),onclick:run});
-  const facts=pairs=>el('dl',{className:'ap-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
+  const facts=pairs=>el('dl',{className:'ap-desk-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
   const done=(word,receipt,...rest)=>wrap(el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word)}),
     receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest);
   // Who decides next. The request and its two reviewers live in the approvals list.

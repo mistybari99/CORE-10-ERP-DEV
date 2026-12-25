@@ -477,9 +477,9 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 #app .ap-stock-views button[aria-pressed=true]{border-color:var(--link);color:var(--link);font-weight:700}
 
 /* Slice 1 pages: opening, orders, goods receipt, reversal, account roles. */
-.ap-facts{display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr);gap:.35rem var(--s2);margin:0;overflow-wrap:anywhere}
-.ap-facts dt{color:var(--muted)}
-.ap-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.ap-desk-facts{display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr);gap:.35rem var(--s2);margin:0;overflow-wrap:anywhere}
+.ap-desk-facts dt{color:var(--muted)}
+.ap-desk-facts dd{margin:0;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
 .ap-desk{overflow-wrap:anywhere}
 .ap-desk :is(input,select,textarea){width:100%;min-width:0;min-height:44px;box-sizing:border-box}
 .ap-desk .ap-order{width:100%;text-align:start}
