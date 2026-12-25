@@ -54,6 +54,10 @@ const RBASE={'fin.expense_reversal':1,'fin.journal':1,'fin.journal_line':2,'pol.
 const rolled=async(sql,f)=>{let e;try{await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(sql);await tx`SET LOCAL session_replication_role=origin`;e=await refusal(()=>tx.savepoint(async t=>{await f(t);}));throw new Error('undo');});}catch(x){if(x.message!=='undo')throw x;}return e;};
 // a drawer opens with what the same person counted last (another count is a difference to settle first) and closes with what it must hold
 const LAST={},DR={},till=async who=>{DR[who]=(await drawer(who,'OPEN',LAST[who]??1000)).result_id;return DR[who];},shut=async who=>{LAST[who]=Number((await pos(DR[who])).expected);await drawer(who,'CLOSE',LAST[who]);};
+// the lists the screens show: every open amount of a supplier, by the report and by the payment desk, as the person who pays reads them
+const listed=async(at=null)=>as('payer',async tx=>{const rep=async k=>(await tx`SELECT api.ui_supplier_report(${S('payer')},${A.T}::uuid,${EA.L}::uuid,${F.BAKERY.id}::uuid,NULL,${k},${at}::timestamptz) r`)[0].r;
+  const b=await rep('supplier_bills'),p=await rep('supplier_payables'),d=(await tx`SELECT api.ui_supplier_payment_desk(${S('payer')},${A.T}::uuid,${EA.L}::uuid,${EA.E}::uuid,${F.TRADER}::uuid) r`)[0].r;
+  return {bills:b.rows.map(x=>x.id),owed:p.rows.filter(x=>x.kind==='BILL').reduce((s,x)=>s+Number(x.open),0),open:p.rows.map(x=>x.id),desk:d.bills.map(x=>x.open_item_id),deskOwed:d.rows.reduce((s,x)=>s+Number(x.owed),0),snapshot:p.snapshot};});
 const planOf=q=>t=>t`SELECT api._expense_reversal_plan(${A.T}::uuid,api._expense_reversal_request(${t.json(q)}::jsonb))`;
 
 // ======================================================================== structure
@@ -108,8 +112,12 @@ await test('PEB-04',async(o,ok)=>{
 await test('PEB-05',async(o,ok)=>{
   const ap0=await F.balance(F.ACC.a.AP),e=await spent('PAYABLE',300,{party_id:F.TRADER,expense_account_id:ACC.POWER});let v;const q=of(e);await rapprove('boss',q);
   const late=await F.payment(BANK,[[e.open_item_id,300]],{party_id:F.TRADER});await F.payApproved(late);
-  const x=await nw(async()=>{v=await back('boss',q);});ok(x.out==='OK'&&same(writes(x.changed),RBASE),'one reversal and its journal, no tender | '+x.out);
+  const m0=(await admin`SELECT clock_timestamp()::text t`)[0].t,l0=await listed(),x=await nw(async()=>{v=await back('boss',q);});ok(x.out==='OK'&&same(writes(x.changed),RBASE),'one reversal and its journal, no tender | '+x.out);
   const i=o.item=await F.position(A,e.open_item_id);ok(i.outstanding==='0'&&i.state==='TAKEN_BACK'&&i.original==='300','nothing is owed any more');ok(await F.balance(F.ACC.a.AP)===ap0&&await F.balance(ACC.POWER)==='0','the suppliers\' account and the expense are as before');
+  const l1=await listed(),was=await listed(m0),id=e.open_item_id;o.lists=[l0,l1,was].map(l=>[l.owed,l.deskOwed,l.bills.includes(id),l.open.includes(id),l.desk.includes(id)]);
+  ok(l0.bills.includes(id)&&l0.open.includes(id)&&l0.desk.includes(id)&&!l1.bills.includes(id)&&!l1.open.includes(id)&&!l1.desk.includes(id),'the lists of bills, of what is owed and of what can be paid showed it before and do not now');
+  ok(-Number(ap0)===l1.owed&&l1.owed===l1.deskOwed&&l0.owed===l1.owed+300,'both lists come to what the suppliers\' account says');ok(was.bills.includes(id)&&was.owed===l0.owed,'as of the moment before, the report still shows it');
+  o.page=await refusal(()=>as('payer',tx=>tx`SELECT api.ui_supplier_report(${S('payer')},${A.T}::uuid,${EA.L}::uuid,${F.BAKERY.id}::uuid,NULL,'supplier_payables',now(),0,${l0.snapshot})`));ok(o.page.startsWith('55000:HELD: REPORT_CHANGED'),'a report begun before does not go on | '+o.page);
   o.late=await refusal(()=>F.pay('payer',A,late));ok(o.late==='23514:supplier_payment_over_allocated','a payment approved before pays it no more | '+o.late);
   const e2=await spent('PAYABLE',100,{party_id:F.TRADER}),pay=await F.payment(BANK,[[e2.open_item_id,40]],{party_id:F.TRADER});await F.payApproved(pay);await F.pay('payer',A,pay);
   o.paid=await why(()=>rplan(of(e2)));ok(o.paid==='23514:expense_reversal_is_paid [40]','40 of 100 is paid: not taken back | '+o.paid);ok((await F.position(A,e2.open_item_id)).outstanding==='60','and 60 is still owed');
@@ -142,6 +150,7 @@ await test('PEB-08',async(o,ok)=>{
 await test('PEB-09',async(o,ok)=>{
   const e=await spent('OWNER',5),q=of(e),r=(l,f,want)=>refused(o,ok,l,f,want);await rapprove('boss',q);
   await r('no right at the shop',()=>back('setter',q),AUTH);await r('the right at another shop only',()=>back('nob',q),AUTH);await r('another tenant',()=>back('other',q,key('x'),B),AUTH);await r('an expense that does not exist',()=>back('boss',of({expense_voucher_id:uuid()})),AUTH);
+  o.telling=[await why(()=>back('setter',q)),await why(()=>back('setter',of({expense_voucher_id:uuid()})))];ok(o.telling[0]===o.telling[1],'without the right nobody learns whether an expense exists | '+o.telling);
   o.unbound=await refusal(()=>w.begin(tx=>tx`SELECT * FROM api.reverse_operating_expense(${S('boss')},${A.T}::uuid,${tx.json(q)},${key('u')})`));ok(o.unbound.startsWith(UNBOUND),'nobody signed in | '+o.unbound);
   await F.whileSuspended(A,async()=>r('a suspended workspace',()=>back('boss',q),'55000:HELD: tenant not ACTIVE'));
   for(const [k,f] of [['no idempotency key',()=>back('boss',q,'')],['a list',()=>back('boss',[q])]])await r(k,f,'23514:reverse_operating_expense_request_invalid');await r('an unknown field',()=>back('boss',{...q,note:'x'}),'23514:expense_reversal_request_invalid');
@@ -159,9 +168,10 @@ await test('PEB-10',async(o,ok)=>{
   const rel={site_id:MAIN.id,custodian_id:P.karim,action:'RELEASE',actual_at:at(),currency:'XTS'};await F.shift('boss',A,{...rel,evidence_id:await F.sheet('boss',SHIFT,rel)});ok(await why(()=>rplan(K))==='OK','(released: it passes)');
   o.suspended=await rolled(`UPDATE iam.membership SET state='SUSPENDED' WHERE tenant_id='${A.T}' AND principal_id='${P.karim}'`,planOf(K));ok(o.suspended==='23503:expense_reversal_custodian_unknown','a suspended cashier gets no money | '+o.suspended);
   o.account=await rolled(`UPDATE pay.cash_shift SET cash_ledger_account_id='${ACC.CASH2}' WHERE custodian_id='${P.karim}'`,planOf(K));ok(o.account==='23514:expense_reversal_cash_account','a drawer of another cash account | '+o.account);
+  o.shop=await rolled(`UPDATE pay.cash_shift SET site_id='${BRANCH.id}' WHERE custodian_id='${P.karim}'`,planOf(K));ok(o.shop==='23503:expense_reversal_no_shift','a drawer of another shop | '+o.shop);
   o.period=await rolled(`UPDATE fin.fiscal_period SET state='CLOSED' WHERE entity_id='${EA.E}'`,planOf(of(own)));ok(o.period==='23514:expense_reversal_period_closed','a closed period | '+o.period);
   for(const [k,a] of [['the expense account no longer used',ACC.RENT],['the owner\'s account no longer used',ACC.OWN]]){o[k]=await rolled(`UPDATE fin.account SET state='INACTIVE' WHERE id='${a}'`,planOf(of(own)));ok(o[k]==='23514:expense_reversal_account_invalid',k+' | '+o[k]);}
-  const d0=(await rplan(K)).effect_digest,d1=(await rplan({...K,reason:'another'})).effect_digest;ok(d0!==d1,'the approval covers the reason');await shut('karim');await no('the drawer that paid is closed',async()=>K,'23503:expense_reversal_no_shift');
+  const d0=(await rplan(K)).effect_digest,d1=(await rplan({...K,reason:'another'})).effect_digest;ok(d0!==d1,'the approval covers the reason');await shut('karim');await till('karim');const d3=(await rplan(K)).effect_digest;ok(d3!==d0,'and the drawer: after a closing the next one needs another approval');await shut('karim');await no('the drawer that paid is closed',async()=>K,'23503:expense_reversal_no_shift');
   const d2=await rplan(R);ok(d2.effect_digest!==d0&&d2.paid_by===P.karim,'another drawer needs another approval');await shut('rahim');
 });
 
@@ -200,7 +210,7 @@ await test('PEB-13',async(o,ok)=>{
   o.change=await refusal(()=>admin`UPDATE fin.expense_reversal SET reason='x' WHERE id=${r.id}`);ok(o.change!=='OK','a reversal is never changed | '+o.change);
   const D=await till('karim'),[{t}]=await admin`SELECT to_jsonb(x) t FROM pay.tender x WHERE id=${c.tender_id}`,T={table:'pay.tender'},O2=uuid(),[oc]=await admin`SELECT * FROM ops.occurrence WHERE id=${t.occurrence_id}`;await admin`INSERT INTO ops.occurrence ${admin({...oc,id:O2,origin_id:O2})}`;
   const n={...t,id:uuid(),occurrence_id:O2,cash_shift_id:D,actual_at:new Date(),expense_reversal_id:uuid()};
-  is('money into a drawer without its reversal',await put(n,T),'23503:insert or update on table "tender" violates foreign key constraint "tender_expense_reversal_id_fkey"');is('money into a drawer for nothing',await put({...n,expense_reversal_id:null},T),'23514:');is('a taken back expense that takes money out',await put({...n,direction:'OUTFLOW'},T),'23514:');is('with a payee',await put({...n,party_id:F.TRADER},T),'23514:');
+  is('money into a drawer without its reversal',await put(n,T),'23503:insert or update on table "tender" violates foreign key constraint "tender_has_its_expense_reversal"');is('money into a drawer for the reversal of what no drawer paid',await put({...n,expense_reversal_id:r.id},T),'23503:');is('money that goes neither in nor out',await put({...n,direction:null},T),'23514:');is('money into a drawer for nothing',await put({...n,expense_reversal_id:null},T),'23514:');is('a taken back expense that takes money out',await put({...n,direction:'OUTFLOW'},T),'23514:');is('with a payee',await put({...n,party_id:F.TRADER},T),'23514:');
   is('a second tender for one reversal',await put({...n,expense_reversal_id:t.expense_reversal_id},T),'23505:');is('of a bank',await put({...n,cash_shift_id:null,bank_account_id:BANK,kind:'MANUAL_BANK'},T),'23514:');is('into a closed drawer',await put({...n,cash_shift_id:t.cash_shift_id},T),'23514:tender_cash_shift_mismatch');await shut('karim');
   const [gone]=await admin`SELECT v.open_item_id id FROM fin.expense_reversal r JOIN fin.expense_voucher v ON v.id=r.expense_voucher_id WHERE v.open_item_id IS NOT NULL LIMIT 1`,[{al}]=await admin`SELECT to_jsonb(x) al FROM fin.open_item_allocation x LIMIT 1`;is('a payment on what was taken back',await put({...al,id:uuid(),open_item_id:gone.id,amount:'1'},{table:'fin.open_item_allocation'}),'23514:open_item_allocation_taken_back');
 });
@@ -215,7 +225,7 @@ await test('PEB-14',async(o,ok)=>{
   const e=Number(await F.balance(ACC.RENT))+Number(await F.balance(ACC.POWER));ok(Math.abs(e-Number(z.stands))<1e-9,'the expense accounts hold exactly the vouchers that stand | '+e);ok(Number(await F.balance(ACC.CASH))===-Number(z.cash),'cash fell by exactly the cash vouchers that stand');
 });
 
-notRun('PEB-15','Not built in r1: taking back what a bank account paid; taking back a part; an entry from one expense account to another; taking back a reversal; the document of the approval on the reviewer\'s screen.',
-  ['the bank\'s document of money that comes back','a card for an entry between expense accounts','K-156 document of a money approval','Operational Activation']);
+notRun('PEB-15','Not built in r1: taking back what a bank account paid; taking back a part; an entry from one expense account to another; taking back a reversal; taking back an expense of a shop whose scope has ended; the document of the approval on the reviewer\'s screen.',
+  ['the bank\'s document of money that comes back','a ruling who may do it for a closed shop','a card for an entry between expense accounts','K-156 document of a money approval','Operational Activation']);
 
 await finish('b04_peb_postgres');

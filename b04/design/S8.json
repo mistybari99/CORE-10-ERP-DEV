@@ -664,14 +664,16 @@
      "deferred": true
     },
     {
-     "name": "tender_expense_reversal_id_fkey",
+     "name": "tender_has_its_expense_reversal",
      "columns": [
       "tenant_id",
+      "id",
       "expense_reversal_id"
      ],
      "target": "fin.expense_reversal",
      "target_columns": [
       "tenant_id",
+      "tender_id",
       "id"
      ],
      "deferred": true
