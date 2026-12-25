@@ -39,8 +39,8 @@
 //          cost layer is visible to the definer; a tenant not ACTIVE is refused.
 //   ES-14  request shape: malformed direction, uuid, quantity (zero, more than 12 places), value (missing on a receipt, present on an issue,
 //          more than 8 places), unknown key, slot, both or neither of request and original: 23514, nothing written.
-//   ES-15  tracked items and FEFO stay held: no stock account carries a lot; a LOT / expiry profile cannot be stored (115); the engine refuses any
-//          tracking other than BULK with STOCK_TRACKING_HELD before any write.
+//   ES-15  tracking: goods in bulk carry no lot, and a lot named for them is refused before any write; serials cannot be stored. Lots and their
+//          order (164) are tests/b04-eng-lots-postgres.mjs.
 //   ES-16  NOT_RUN with re-entry: the H-21.5 items that need the public stock command (authorization before field refusal, one audit row per
 //          command, FEFO allocation over lots).
 // Fixture rows that no admitted writer can produce yet (legal entities, businesses, sites, locations, the method_version_ref definition) are
@@ -95,8 +95,8 @@ await test('ES-01',async(o,ok)=>{
         'fin.cost_layer','fin.actual_cost_pool','fin.cost_allocation_line','fin.cost_allocation_source_line','fin.landed_cost_basis','fin.period_allocation_schedule','fin.period_allocation_line')
       GROUP BY 1 ORDER BY 1`).map(r=>[r.t,r.n]));
   ok(JSON.stringify(Object.keys(o.holds))===JSON.stringify(['fin.actual_cost_pool','fin.cost_allocation_line','fin.cost_allocation_source_line','fin.landed_cost_basis',
-    'fin.period_allocation_line','fin.period_allocation_schedule','inv.custody_record','inv.reservation','inv.reservation_event','inv.stock_lot']),
-    'exactly stock_account, movement and cost_layer (116) and movement_reversal (123) lost their hold; every other stock and costing table keeps it');
+    'fin.period_allocation_line','fin.period_allocation_schedule','inv.custody_record','inv.reservation','inv.reservation_event']),
+    'exactly stock_account, movement and cost_layer (116), movement_reversal (123) and stock_lot (164) lost their hold; every other stock and costing table keeps it');
   o.guards=(await admin`SELECT tgrelid::regclass::text t FROM pg_trigger WHERE tgname='guard_b04_producer' AND tgfoid='inv.guard_e2_stock_engine_insert'::regproc ORDER BY 1`).map(r=>r.t);
   ok(JSON.stringify(o.guards)===JSON.stringify(['fin.cost_layer','inv.movement','inv.stock_account']),'the producer guard sits on the three opened tables');
   o.cmds=(await admin`SELECT action_key k, state, (SELECT count(*)::int FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g
@@ -658,27 +658,23 @@ await test('ES-14',async(o,ok)=>{
   const bad={'direction':rq('MOVE','1'),'entity uuid':{...rq('ISSUE','1'),entity_id:'x'},'zero quantity':rq('ISSUE','0'),'13 places':rq('ISSUE','1.0000000000001'),
     '27 digits':rq('ISSUE','1'.repeat(27)),'numeric quantity':{...rq('ISSUE','1'),qty:1},'receipt without value':{...rq('RECEIPT','1',{value:'1'}),value:undefined},
     'issue with value':{...rq('ISSUE','1'),value:'1'},'value with 9 places':rq('RECEIPT','1',{value:'1.000000001'}),'zero value':rq('RECEIPT','1',{value:'0'}),
-    'unknown key':{...rq('ISSUE','1'),lot_id:uuid()},'array request':[rq('ISSUE','1')]};
+    'unknown key':{...rq('ISSUE','1'),batch_id:uuid()},'lot not a uuid':{...rq('ISSUE','1'),lot_id:'x'},'lot null':{...rq('ISSUE','1'),lot_id:null},'array request':[rq('ISSUE','1')]};
   for(const [label,req] of Object.entries(bad)){const clean=JSON.parse(JSON.stringify(req));const x=await nw(async()=>call({o:uuid(),slot:'shape',req:clean}));o[label]=x.out;
     ok(x.out===R.invalid&&empty(x.changed),label+': 23514, nothing written');}
   for(const s of ['',' ','a'.repeat(121),'slot with space']){const x=await nw(()=>call({o:uuid(),slot:s,req:rq('ISSUE','1')}));ok(x.out===R.invalid,'slot '+JSON.stringify(s.slice(0,12))+': 23514');}
 });
 
-// ======================================================================== tracked items and FEFO stay held
+// ======================================================================== goods in bulk; lots are the lot suite's
 await test('ES-15',async(o,ok)=>{
-  o.lots=(await admin`SELECT count(*)::int n FROM inv.stock_account WHERE lot_id IS NOT NULL`)[0].n;ok(o.lots===0,'no stock account carries a lot (C029)');
-  o.lot_profile=await refusal(()=>as('setter',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('setter')}, ${A.T}::uuid, ${tx.json({business_id:BA,item_id:ctx.bare,expected_revision:0,
+  o.lots=(await admin`SELECT count(*)::int n FROM inv.stock_account WHERE lot_id IS NOT NULL`)[0].n;ok(o.lots===0,'goods kept in bulk: no stock account carries a lot');
+  o.serial_profile=await refusal(()=>as('setter',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('setter')}, ${A.T}::uuid, ${tx.json({business_id:BA,item_id:ctx.bare,expected_revision:0,
     effective_from:new Date(Date.now()+500).toISOString(),roles:['RAW_MATERIAL'],can_buy:true,can_sell:false,can_stock:true,can_manufacture:false,can_rent:false,can_maintain:false,accounting_class:'INVENTORY',
-    tracking_mode:'LOT',expiry_required:true,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:ctx.U.kg,purchase_uom_id:ctx.U.kg,sales_uom_id:ctx.U.kg})}, ${key('p')})`));
-  ok(/^(55000|23514):/.test(o.lot_profile),'a LOT / expiry item profile cannot be stored (115 TRACKING_MODE_HELD)');
-  const [src]=await admin`SELECT prosrc FROM pg_proc WHERE oid='api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)'::regprocedure`;
-  const i=src.prosrc.indexOf("prof.tracking_mode <> 'BULK' OR prof.expiry_required"),w=src.prosrc.indexOf('INSERT INTO inv.movement');
-  ok(i>0&&w>i&&src.prosrc.includes('HELD: STOCK_TRACKING_HELD'),'the engine refuses any tracking other than BULK (FEFO) with STOCK_TRACKING_HELD before any write');
-  ok(src.prosrc.includes("VALUES (acct,p_tenant,1,at,at,loc,ent,NULL,itm,NULL,'AVAILABLE',loc,'org.location',NULL)"),'the engine writes every stock account with lot_id and variant_id NULL');
+    tracking_mode:'SERIAL',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:ctx.U.kg,purchase_uom_id:ctx.U.kg,sales_uom_id:ctx.U.kg})}, ${key('p')})`));
+  ok(o.serial_profile.startsWith('55000:HELD: TRACKING_MODE_HELD'),'a SERIAL item profile cannot be stored (TRACKING_MODE_HELD)');
+  const x=await nw(async()=>call({o:uuid(),slot:'lot',req:{...rq('ISSUE','1'),lot_id:uuid()}}));o.lot=x.out;ok(x.out==='23514:stock_lot_not_tracked'&&empty(x.changed),'a lot named for goods kept in bulk: refused, nothing written');
 });
 
-notRun('ES-16','authorization before field refusal, one audit row per command and FEFO allocation over lots need the public stock command (IssueStock, ConfirmReceipt, ReverseStockMovement) and admitted lots; this card builds the private engine only and keeps those commands HELD',
-  ['E4 ConfirmReceipt (card #172) or the first IssueStock card: K-1 SUPPORTED with its own K-5 row, authorization before field refusal, one command receipt and one audit row per command in the same transaction as this engine call, a retry returns the original receipt',
-   'E7 TR-D lot / expiry with FEFO (card #175, C029 re-entry, tracking LOT / SERIAL in K-133): lots on inv.stock_account, earliest expiry first, inv.fefo_exception approval']);
+notRun('ES-16','authorization before field refusal, one audit row per command need the public stock command (IssueStock, ConfirmReceipt, ReverseStockMovement); this card builds the private engine only and keeps those commands HELD',
+  ['E4 ConfirmReceipt (card #172) or the first IssueStock card: K-1 SUPPORTED with its own K-5 row, authorization before field refusal, one command receipt and one audit row per command in the same transaction as this engine call, a retry returns the original receipt']);
 
 await finish('b04_es_postgres');

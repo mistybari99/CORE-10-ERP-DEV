@@ -4628,6 +4628,41 @@ def _b04_slices(entry, gate):
 SPEC['b04_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b04_slices}
 
 
+# B05 cards (lane L2-sale, K-163): receipt key b05_slices_postgres of tests/postgres.py, fail-closed. Exact key set b05_<suite>_{postgres,cases};
+# every suite 'pass', the case map of each suite pinned exactly from the measured run, and no case may be NOT_RUN: a B05 card that is BUILT
+# (b05/design/contracts.json) proves every item of H-21.5 it owes. A suite is added in the change that adds its migration.
+B05_CASES = {"sales_settings": {"SS-01": "PASS", "SS-02": "PASS", "SS-03": "PASS", "SS-04": "PASS", "SS-05": "PASS", "SS-06": "PASS", "SS-07": "PASS", "SS-08": "PASS", "SS-09": "PASS", "SS-10": "PASS", "SS-11": "PASS", "SS-12": "PASS"},
+             "price_list": {"B5-5-INT-02": "PASS", "B5-5-INT-03": "PASS", "B5-5-INT-10": "PASS", "B5-5-INT-11": "PASS", "B5-5-INT-12": "PASS", "B5-5-INT-13": "PASS", "B5-5-INT-15": "PASS", "B5-5-INT-16": "PASS", "B5-5-INT-17": "PASS", "PL-01": "PASS", "PL-02": "PASS", "PL-03": "PASS", "PL-04": "PASS", "PL-05": "PASS", "PL-06": "PASS", "PL-07": "PASS", "PL-08": "PASS", "PL-09": "PASS", "PL-10": "PASS", "PL-11": "PASS", "PL-12": "PASS", "PL-13": "PASS", "PL-14": "PASS", "PL-15": "PASS"},
+             "counter_sale": {"B5-3-INT-01": "PASS", "B5-3-INT-02": "PASS", "B5-3-INT-03": "PASS", "B5-3-INT-04": "PASS", "B5-3-INT-05": "PASS", "B5-3-INT-06": "PASS", "B5-3-INT-07": "PASS", "B5-3-INT-08": "PASS", "B5-3-INT-09": "PASS", "B5-3-INT-10": "PASS", "B5-3-INT-11": "PASS", "B5-3-INT-12": "PASS", "B5-3-INT-13": "PASS", "B5-3-INT-14": "PASS", "B5-3-INT-15": "PASS", "B5-3-INT-16": "PASS", "B5-3-INT-17": "PASS", "B5-3-INT-18": "PASS", "CS-01": "PASS", "CS-02": "PASS", "CS-03": "PASS", "CS-04": "PASS", "CS-05": "PASS", "CS-06": "PASS", "CS-07": "PASS", "CS-08": "PASS", "CS-09": "PASS", "CS-10": "PASS", "CS-11": "PASS", "CS-12": "PASS", "CS-13": "PASS", "CS-14": "PASS", "CS-15": "PASS", "CS-16": "PASS", "CS-17": "PASS", "CS-18": "PASS", "CS-19": "PASS", "CS-20": "PASS"},
+             "cash_tender": {"CT-01": "PASS", "CT-02": "PASS", "CT-03": "PASS", "CT-04": "PASS", "CT-05": "PASS", "CT-06": "PASS", "CT-07": "PASS", "CT-08": "PASS", "CT-09": "PASS", "CT-10": "PASS", "CT-11": "PASS", "CT-12": "PASS", "CT-13": "PASS"},
+             "sales_reads": {"SR-01": "PASS", "SR-02": "PASS", "SR-03": "PASS", "SR-04": "PASS", "SR-05": "PASS", "SR-06": "PASS", "SR-07": "PASS", "SR-08": "PASS", "SR-09": "PASS", "SR-10": "PASS", "SR-11": "PASS", "SR-12": "PASS", "SR-13": "PASS"},
+             "sale_return": {"B5-7-INT-01": "PASS", "B5-7-INT-02": "PASS", "B5-7-INT-03": "PASS", "B5-7-INT-04": "PASS", "B5-7-INT-05": "PASS", "B5-7-INT-06": "PASS", "B5-7-INT-10": "PASS", "B5-7-INT-11": "PASS", "B5-7-INT-12": "PASS", "B5-7-INT-13": "PASS", "B5-7-INT-14": "PASS", "B5-7-INT-15": "PASS", "B5-7-INT-16": "PASS", "B5-7-INT-17": "PASS", "B5-7-INT-18": "PASS", "SR-01": "PASS", "SR-02": "PASS", "SR-03": "PASS", "SR-04": "PASS", "SR-05": "PASS", "SR-06": "PASS", "SR-07": "PASS", "SR-08": "PASS", "SR-09": "PASS", "SR-10": "PASS", "SR-11": "PASS", "SR-12": "PASS", "SR-13": "PASS", "SR-14": "PASS", "SR-15": "PASS"},
+             "cash_refund": {"CR-01": "PASS", "CR-02": "PASS", "CR-03": "PASS", "CR-04": "PASS", "CR-05": "PASS", "CR-06": "PASS", "CR-07": "PASS", "CR-08": "PASS", "CR-09": "PASS", "CR-10": "PASS", "CR-11": "PASS", "CR-12": "PASS", "CR-13": "PASS"},
+             "return_reads": {"RR-01": "PASS", "RR-02": "PASS", "RR-03": "PASS", "RR-04": "PASS", "RR-05": "PASS", "RR-06": "PASS", "RR-07": "PASS", "RR-08": "PASS", "RR-09": "PASS"},
+             "below_cost": {"BC-01": "PASS", "BC-02": "PASS", "BC-03": "PASS", "BC-04": "PASS", "BC-05": "PASS", "BC-06": "PASS", "BC-07": "PASS", "BC-08": "PASS", "BC-09": "PASS", "BC-10": "PASS", "BC-11": "PASS"},
+             "part_return": {"B5-8-INT-01": "PASS", "B5-8-INT-02": "PASS", "B5-8-INT-03": "PASS", "B5-8-INT-04": "PASS", "B5-8-INT-05": "PASS", "B5-8-INT-06": "PASS", "B5-8-INT-07": "PASS", "B5-8-INT-10": "PASS", "B5-8-INT-11": "PASS", "B5-8-INT-12": "PASS", "B5-8-INT-13": "PASS", "B5-8-INT-14": "PASS", "B5-8-INT-15": "PASS", "B5-8-INT-16": "PASS", "B5-8-INT-17": "PASS", "B5-8-INT-18": "PASS", "PB-01": "PASS", "PB-02": "PASS", "PB-03": "PASS", "PB-04": "PASS", "PB-05": "PASS", "PB-06": "PASS", "PB-07": "PASS", "PB-08": "PASS", "PB-09": "PASS", "PB-10": "PASS", "PB-11": "PASS", "PB-12": "PASS", "PB-13": "PASS", "PB-14": "PASS", "PB-15": "PASS", "PB-16": "PASS", "PB-17": "PASS", "PB-18": "PASS"},
+             "part_return_reads": {"PR-01": "PASS", "PR-02": "PASS", "PR-03": "PASS", "PR-04": "PASS", "PR-05": "PASS", "PR-06": "PASS", "PR-07": "PASS", "PR-08": "PASS", "PR-09": "PASS"},
+             "return_choices": {"RC-01": "PASS", "RC-02": "PASS", "RC-03": "PASS", "RC-04": "PASS", "RC-05": "PASS", "RC-06": "PASS", "RC-07": "PASS", "RC-08": "PASS", "RC-09": "PASS", "RC-10": "PASS", "RC-11": "PASS", "RC-12": "PASS", "RC-13": "PASS", "RC-14": "PASS", "RC-15": "PASS"},
+             "customer_advance": {"CA-01": "PASS", "CA-02": "PASS", "CA-03": "PASS", "CA-04": "PASS", "CA-05": "PASS", "CA-06": "PASS", "CA-07": "PASS", "CA-08": "PASS", "CA-09": "PASS", "CA-10": "PASS", "CA-11": "PASS", "CA-12": "PASS"},
+             "customer_advance_reads": {"CR-01": "PASS", "CR-02": "PASS", "CR-03": "PASS", "CR-04": "PASS", "CR-05": "PASS", "CR-06": "PASS", "CR-07": "PASS", "CR-08": "PASS", "CR-09": "PASS"}}
+
+
+def _b05_slices(entry, gate):
+    if not isinstance(entry, dict):
+        raise ValueError(gate + ': section must be an object')
+    expected = {'b05_%s_%s' % (k, part) for k in B05_CASES for part in ('postgres', 'cases')}
+    if set(entry) != expected:
+        raise ValueError(f'{gate}: key set differs; missing {sorted(expected - set(entry))} unexpected {sorted(set(entry) - expected)}')
+    for k, pinned in B05_CASES.items():
+        if entry[f'b05_{k}_postgres'] != PASS:
+            raise ValueError(f'{gate}.b05_{k}_postgres is not pass: {entry[f"b05_{k}_postgres"]!r}')
+        if entry[f'b05_{k}_cases'] != pinned or set(pinned.values()) != {'PASS'}:
+            raise ValueError(f'{gate}.b05_{k}_cases differs from the pinned case map')
+
+
+SPEC['b05_slices_postgres'] = {'pass': [], 'other': {}, 'whole': _b05_slices}
+
+
 # H-2.1 hosted demo marker (migration 107; CORE10 control H-13.1..H-13.3 as cut by the Owner's H-13.5 (2026-12-18 19:22); design
 # docs/H-2.1_DEMO_MARKER_DESIGN.md section 6): receipt key h21_demo_marker_postgres of tests/postgres.py, fail-closed. Exactly the keys
 # h21_demo_marker_postgres ('pass'), h21_demo_marker_cases and h21_demo_marker_not_run; the case map is pinned exactly from the measured run

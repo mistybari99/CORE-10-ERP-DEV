@@ -309,7 +309,8 @@
     "inspection_ref",
     "location_id",
     "condition",
-    "base_qty"
+    "base_qty",
+    "expiry_date"
    ],
    "fks": [
     {
@@ -411,7 +412,8 @@
     "inspection_ref": "gen_random_uuid()",
     "location_id": "gen_random_uuid()",
     "condition": "'ACCEPTED'",
-    "base_qty": "1"
+    "base_qty": "1",
+    "expiry_date": "current_date"
    },
    "produced_by": "RecordReceiptEvidence"
   },

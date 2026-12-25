@@ -681,13 +681,15 @@
    },
    "produced_by": [
     "api._post_supplier_payment (W3 private payment writer, migration 144)",
-    "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)"
+    "api._post_supplier_cash_payment (W4 private cash payment writer, migration 151)",
+    "api.record_cash_tender (RecordCashTender, migration 169)",
+    "api.record_verified_refund (RecordVerifiedRefund, migration 172)"
    ],
    "extra": {
     "checks": {
      "facts_of_one_source": "the facts of a bank payment, of a cash payment, or of neither",
      "cash_other_approver": "the person who approved is not the person who paid",
-     "cash_out_only": "a drawer only pays out here"
+     "cash_positive": "money in a drawer is above zero, in or out (169; which way it goes is part of the facts)"
     },
     "bad": {
      "facts_of_one_source": {
@@ -704,16 +706,17 @@
       "approver_id": "'00000000-0000-4000-8000-000000000001'",
       "basis_digest": "repeat('a',64)"
      },
-     "cash_out_only": {
+     "cash_positive": {
       "kind": "'MANUAL_CASH'",
       "cash_shift_id": "gen_random_uuid()",
       "party_id": "gen_random_uuid()",
-      "direction": "'INFLOW'",
+      "direction": "'OUTFLOW'",
       "actual_at": "now()",
       "evidence_id": "gen_random_uuid()",
       "actor_id": "gen_random_uuid()",
       "approver_id": "gen_random_uuid()",
-      "basis_digest": "repeat('a',64)"
+      "basis_digest": "repeat('a',64)",
+      "amount": "0"
      }
     }
    }
@@ -782,11 +785,6 @@
   }
  },
  "commands": {
-  "RecordCashTender": {
-   "fn": "record_cash_tender",
-   "kind": "MONETARY",
-   "message": "55000:HELD: POSTING_NOT_ADMITTED: RecordCashTender produces a FIN journal, payable, receivable or allocation effect; it may post only through the private api._post_native_journal in its own locked transaction with its typed native basis (MC04 combined ruling 2026-12-11 Q-2(i)), and no journal producer is admitted; re-entry B04 admission: the native journal route, the owning writer and its effect kind K-3 handover on 058"
-  },
   "RecordVerifiedCapture": {
    "fn": "record_verified_capture",
    "kind": "MONETARY",
@@ -830,6 +828,13 @@
    "produces": [
     "pay.bank_account"
    ]
+  },
+  "RecordCashTender": {
+   "fn": "record_cash_tender",
+   "kind": "MONETARY",
+   "work_class": "MANDATORY",
+   "migration": "169",
+   "produces": []
   }
  },
  "schemas_created": [
