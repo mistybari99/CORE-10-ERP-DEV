@@ -1,10 +1,10 @@
--- 154 (PROVISIONAL file number; the final number is set by the Integrator at the train; card K-139, lane L2, C10-PURCHASE): RecordOperatingExpense r1, a shop's
+-- 162 (PROVISIONAL file number; the final number is set by the Integrator at the train; card K-139, lane L2, C10-PURCHASE): RecordOperatingExpense r1, a shop's
 -- running cost: rent, power, transport, petty cash.
 -- Sources: Center K-139 (ruled YES: a table fin.expense_voucher and this command; Dr expense / Cr cash, bank, payable or owner suspense through
 -- api._post_native_journal, with business and site; also the cash-out command of K-155 (8)); K-145 (4) (voucher, second person), K-161 (1), (7); C-260 speaks of a
 -- "separate cash expense action"; 144 (tender, open item), 147 (bank account and document), 150 to 152 (the drawer, its commands, the evidence pair as the pattern).
 --
--- What 154 opens, and only that:
+-- What 162 opens, and only that:
 --   * C-318 RecordOperatingExpense (K-167 (1); api.record_operating_expense), authority at the shop's SITE scope, K-1 MONETARY SUPPORTED at birth, K-5 MANDATORY.
 --   * the pair EXPENSE_VOUCHER / EXPENSE_INTENT on C/301 and C/299, authority key RegisterExpenseEvidence, SITE scope, synthetic only.
 --   * the account role OWNER_SUSPENSE: a LIABILITY account of its own: what the business owes its owner for costs paid out of their own pocket.
@@ -35,20 +35,20 @@
 --   back, and paying the owner back (both later cards, with a second person); real vouchers.
 -- Changes pay.tender: a tender of an expense names its expense account and may have no party. Stops when the rule of 151 is not the installed one, so a later
 --   branch that widened it (cash from a customer) is never narrowed unseen.
--- K-3: replaces api.open_evidence_intent, api.register_evidence_artifact and api.set_account_role (152), each checked by hash first.
--- Renumbering: the file name and the '154' in the registry rows. Tests: tests/b04-pay-expense-postgres.mjs (receipt key b04_pex_postgres).
+-- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (158) and api.set_account_role (152), each checked by hash first.
+-- Renumbering: the file name and the '162' in the registry rows. Tests: tests/b04-pay-expense-postgres.mjs (receipt key b04_pex_postgres).
 
 DO $check$
 BEGIN
-    IF to_regprocedure('api._cash_shift_lowest(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('ops.cash_count_sheet_schema()') IS NULL
+    IF to_regprocedure('api._cash_shift_lowest(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('ops.cash_count_sheet_schema()') IS NULL OR to_regprocedure('ops.stock_sheet_schema()') IS NULL
        OR to_regprocedure('api._approved_request_without(uuid,uuid,text,uuid,text,text,text,uuid[])') IS NULL OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '154 requires 124, 144, 147 and 150 to 152' USING ERRCODE='55000'; END IF;
-    IF EXISTS (SELECT FROM (VALUES ('api.open_evidence_intent','9ba378c24b01de4ce42505b3a0457b2292aa81dfd98138beb4d534d229f42031'), ('api.register_evidence_artifact','e9d82c1c6aa638e64c1dc11c8fd47d041f8817de0909943b12c3260848bd93b8'), ('api.set_account_role','662540df2fb446072eaa0f5a4de8b448d5f5017ba8d5ced00aebde7f24b544d1')) v(f, h)
+        RAISE EXCEPTION '162 requires 124, 144, 147, 150 to 152 and 158' USING ERRCODE='55000'; END IF;
+    IF EXISTS (SELECT FROM (VALUES ('api.open_evidence_intent','ac73acaf9c77bd9473a071e0e5d02c068cc380a1d97f1f8a6457ef7484ce921c'), ('api.register_evidence_artifact','4d3a51cde71f56ede1562001423746a7a8de433bd528871fc2c2c6ecd7b91a9a'), ('api.set_account_role','662540df2fb446072eaa0f5a4de8b448d5f5017ba8d5ced00aebde7f24b544d1')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = (v.f || '(text,uuid,jsonb,text)')::regprocedure)) THEN
-        RAISE EXCEPTION '154: an installed body of C/301, C/299 or C-312 differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '162: an installed body of C/301, C/299 or C-312 differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
          WHERE c.conrelid IN ('pay.tender'::regclass, 'fin.account_role_assignment'::regclass) AND c.conname IN ('tender_facts_of_one_source','ara_role_known')) IS DISTINCT FROM '664147ef0898084f8e5c74081757d67d111142e0cf55544b8bd7862faf27b4b4' THEN
-        RAISE EXCEPTION '154: the tender or account role rule differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '162: the tender or account role rule differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the role of the owner's account
@@ -369,34 +369,37 @@ END $$;
 
 ALTER TABLE ops.evidence_intent DROP CONSTRAINT evidence_intent_intent_kind_check;
 ALTER TABLE ops.evidence_intent ADD CONSTRAINT evidence_intent_intent_kind_check
-    CHECK (intent_kind IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','CASH_COUNT','EXPENSE'));
+    CHECK (intent_kind IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','CASH_COUNT','STOCK_SHEET','EXPENSE'));
 ALTER TABLE ops.evidence_intent ADD CONSTRAINT evidence_intent_expense_target CHECK (intent_kind <> 'EXPENSE' OR target_key = 'operating_expense');
 ALTER TABLE ops.artifact_provenance DROP CONSTRAINT artifact_provenance_pair;
 ALTER TABLE ops.artifact_provenance ADD CONSTRAINT artifact_provenance_pair CHECK ((kind,subject_kind) IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),
     ('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT'),('RPT_SOURCE_MANIFEST','SERVER_DERIVED'),
     ('IMPACT_PREVIEW_EVIDENCE','SERVER_DERIVED'),('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),
-    ('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT'),('EXPENSE_VOUCHER','EXPENSE_INTENT')));
+    ('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT'),('STOCK_SHEET','STOCK_SHEET_INTENT'),('EXPENSE_VOUCHER','EXPENSE_INTENT')));
 -- the pair's intent is an EXPENSE intent (the provenance FK binds tenant, scope, intent and kind)
 ALTER TABLE ops.artifact_provenance ALTER COLUMN intent_kind SET EXPRESSION AS
     (CASE WHEN subject_kind='RULE_DEFINITION_INTENT' THEN 'RULE_DEFINITION' WHEN subject_kind='OPENING_IMPORT_INTENT' THEN 'OPENING_IMPORT'
           WHEN subject_kind='GOODS_RECEIPT_INTENT' THEN 'GOODS_RECEIPT' WHEN subject_kind='BANK_PAYMENT_INTENT' THEN 'BANK_PAYMENT'
-          WHEN subject_kind='CASH_COUNT_INTENT' THEN 'CASH_COUNT' WHEN subject_kind='EXPENSE_INTENT' THEN 'EXPENSE' WHEN subject_kind='SERVER_DERIVED' THEN NULL ELSE subject_kind END);
+          WHEN subject_kind='CASH_COUNT_INTENT' THEN 'CASH_COUNT' WHEN subject_kind='STOCK_SHEET_INTENT' THEN 'STOCK_SHEET'
+          WHEN subject_kind='EXPENSE_INTENT' THEN 'EXPENSE' WHEN subject_kind='SERVER_DERIVED' THEN NULL ELSE subject_kind END);
 ALTER TABLE ops.artifact_typed_subject ADD COLUMN expense_intent_id uuid;
 ALTER TABLE ops.artifact_typed_subject DROP CONSTRAINT artifact_typed_subject_one;
 ALTER TABLE ops.artifact_typed_subject ADD CONSTRAINT artifact_typed_subject_one
-    CHECK (num_nonnulls(capability_blueprint_id,rule_definition_intent_id,report_definition_id,simulation_run_id,opening_import_intent_id,goods_receipt_intent_id,bank_payment_intent_id,cash_count_intent_id,expense_intent_id)=1);
+    CHECK (num_nonnulls(capability_blueprint_id,rule_definition_intent_id,report_definition_id,simulation_run_id,opening_import_intent_id,goods_receipt_intent_id,
+                        bank_payment_intent_id,cash_count_intent_id,stock_sheet_intent_id,expense_intent_id)=1);
 ALTER TABLE ops.artifact_typed_subject ALTER COLUMN subject_kind SET EXPRESSION AS
     (CASE WHEN capability_blueprint_id IS NOT NULL THEN 'CAPABILITY_BLUEPRINT' WHEN report_definition_id IS NOT NULL OR simulation_run_id IS NOT NULL THEN 'SERVER_DERIVED'
           WHEN opening_import_intent_id IS NOT NULL THEN 'OPENING_IMPORT_INTENT' WHEN goods_receipt_intent_id IS NOT NULL THEN 'GOODS_RECEIPT_INTENT'
           WHEN bank_payment_intent_id IS NOT NULL THEN 'BANK_PAYMENT_INTENT' WHEN cash_count_intent_id IS NOT NULL THEN 'CASH_COUNT_INTENT'
-          WHEN expense_intent_id IS NOT NULL THEN 'EXPENSE_INTENT' ELSE 'RULE_DEFINITION_INTENT' END);
+          WHEN stock_sheet_intent_id IS NOT NULL THEN 'STOCK_SHEET_INTENT' WHEN expense_intent_id IS NOT NULL THEN 'EXPENSE_INTENT' ELSE 'RULE_DEFINITION_INTENT' END);
 ALTER TABLE ops.artifact_typed_subject ALTER COLUMN subject_ref SET EXPRESSION AS
-    (coalesce(capability_blueprint_id,rule_definition_intent_id,report_definition_id,simulation_run_id,opening_import_intent_id,goods_receipt_intent_id,bank_payment_intent_id,cash_count_intent_id,expense_intent_id));
+    (coalesce(capability_blueprint_id,rule_definition_intent_id,report_definition_id,simulation_run_id,opening_import_intent_id,goods_receipt_intent_id,
+              bank_payment_intent_id,cash_count_intent_id,stock_sheet_intent_id,expense_intent_id));
 ALTER TABLE ops.artifact_typed_subject ADD CONSTRAINT artifact_typed_subject_expense FOREIGN KEY (tenant_id,expense_intent_id)
     REFERENCES ops.evidence_intent(tenant_id,id) ON DELETE RESTRICT;
 CREATE INDEX artifact_typed_subject_expense ON ops.artifact_typed_subject(tenant_id, expense_intent_id) WHERE expense_intent_id IS NOT NULL;
 
--- ---------------------------------------------------------------- 5. C/301 OpenEvidenceIntent: the 152 body + EXPENSE
+-- ---------------------------------------------------------------- 5. C/301 OpenEvidenceIntent: the 158 body + EXPENSE
 CREATE OR REPLACE FUNCTION api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (intent_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -427,11 +430,11 @@ BEGIN
     IF (q->>'intent_kind') LIKE 'OPENING%' AND (q->>'intent_kind') <> 'OPENING_IMPORT' THEN
         RAISE EXCEPTION 'HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind %; re-entry MC04 19:53 Q-1 ACCEPT-MODIFIED: OPENING_IMPORT is a design candidate only (b03/candidate/e1_evidence_pairs.sql); B03 admission + RD-082 held-contract admission',
             q->>'intent_kind' USING ERRCODE='55000'; END IF;
-    IF (q->>'intent_kind') NOT IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','CASH_COUNT','EXPENSE') THEN
+    IF (q->>'intent_kind') NOT IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','CASH_COUNT','STOCK_SHEET','EXPENSE') THEN
         RAISE EXCEPTION 'evidence_intent_kind_unknown' USING ERRCODE='23514'; END IF;
     IF (q->>'intent_kind') = 'OPENING_IMPORT' AND (q->>'target_key') <> 'opening_batch' THEN
         RAISE EXCEPTION 'evidence_intent_opening_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 136: GOODS_RECEIPT alone names the goods receipt
+    -- 124: GOODS_RECEIPT alone names the goods receipt
     IF (q->>'intent_kind') = 'GOODS_RECEIPT' AND (q->>'target_key') <> 'goods_receipt' THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_target_invalid' USING ERRCODE='23514'; END IF;
     -- 147: BANK_PAYMENT alone names the bank payment
@@ -440,7 +443,10 @@ BEGIN
     -- 152: CASH_COUNT alone names the cash count
     IF (q->>'intent_kind') = 'CASH_COUNT' AND (q->>'target_key') <> 'cash_count' THEN
         RAISE EXCEPTION 'evidence_intent_cash_count_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 154: EXPENSE alone names the operating expense
+    -- 158: STOCK_SHEET alone names a stock sheet
+    IF (q->>'intent_kind') = 'STOCK_SHEET' AND (q->>'target_key') <> 'stock_sheet' THEN
+        RAISE EXCEPTION 'evidence_intent_stock_sheet_target_invalid' USING ERRCODE='23514'; END IF;
+    -- 162: EXPENSE alone names the operating expense
     IF (q->>'intent_kind') = 'EXPENSE' AND (q->>'target_key') <> 'operating_expense' THEN
         RAISE EXCEPTION 'evidence_intent_expense_target_invalid' USING ERRCODE='23514'; END IF;
     -- every RULE_DEFINITION target except the two 053 families and the B04 S1 chart family (account_definition_ref, 067) goes through the
@@ -452,7 +458,7 @@ BEGIN
     -- CAPABILITY_BLUEPRINT, method_version_ref, the four HW1 families and (105) OPENING_IMPORT are consumed only inside a live synthetic
     -- isolation context (053 B-2, 065 HW1, 106 StageOpening r1); outside it an intent would be a dead end (MC04 1yIAjyfw A5), so it is HELD
     -- before authority, like its consumer.
-    IF ((q->>'intent_kind') IN ('CAPABILITY_BLUEPRINT','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','CASH_COUNT','EXPENSE') OR ((q->>'intent_kind') = 'RULE_DEFINITION' AND (q->>'target_key') <> 'APPROVAL'))
+    IF ((q->>'intent_kind') IN ('CAPABILITY_BLUEPRINT','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','CASH_COUNT','STOCK_SHEET','EXPENSE') OR ((q->>'intent_kind') = 'RULE_DEFINITION' AND (q->>'target_key') <> 'APPROVAL'))
        AND sas.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent % / % has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer''s own non-synthetic admission',
             q->>'intent_kind', q->>'target_key' USING ERRCODE='55000'; END IF;
@@ -478,7 +484,7 @@ BEGIN
     IF (q->>'intent_kind') = 'OPENING_IMPORT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_opening_scope_not_entity' USING ERRCODE='23514'; END IF;
-    -- 136: a goods receipt is recorded where the goods arrive, at a current SITE scope
+    -- 124: a goods receipt is recorded where the goods arrive, at a current SITE scope
     IF (q->>'intent_kind') = 'GOODS_RECEIPT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_scope_not_site' USING ERRCODE='23514'; END IF;
@@ -490,7 +496,11 @@ BEGIN
     IF (q->>'intent_kind') = 'CASH_COUNT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_cash_count_scope_not_site' USING ERRCODE='23514'; END IF;
-    -- 154: an expense belongs to a shop, at a current SITE scope
+    -- 158: a stock sheet is written where the stock is, at a current SITE scope
+    IF (q->>'intent_kind') = 'STOCK_SHEET'
+       AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
+        RAISE EXCEPTION 'evidence_intent_stock_sheet_scope_not_site' USING ERRCODE='23514'; END IF;
+    -- 162: an expense belongs to a shop, at a current SITE scope
     IF (q->>'intent_kind') = 'EXPENSE'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_expense_scope_not_site' USING ERRCODE='23514'; END IF;
@@ -517,12 +527,12 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- ---------------------------------------------------------------- 6. C/299 RegisterEvidenceArtifact: the 152 body + the expense voucher
+-- ---------------------------------------------------------------- 6. C/299 RegisterEvidenceArtifact: the 158 body + the expense voucher
 CREATE OR REPLACE FUNCTION api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (artifact_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; ps jsonb; opening boolean; note boolean; bank boolean; cash boolean; spent boolean; pk text; psk text;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; ps jsonb; opening boolean; note boolean; bank boolean; cash boolean; sheet boolean; spent boolean; pk text; psk text;
         ik text; act text; v text;
         sc uuid; aid uuid; b bytea; cap timestamptz; it ops.evidence_intent; w record; prior ops.command_receipt; src jsonb; h text; res jsonb;
         at timestamptz; s bigint; occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); prov uuid := gen_random_uuid();
@@ -539,15 +549,19 @@ BEGIN
     IF (q->>'kind', q->>'subject_kind') IN (('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 154: the expense voucher; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
+    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 136: the goods receipt note joins them; 147: the bank payment advice too; 152: the cash count sheet; 158: the stock sheet; 162: the expense voucher; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
     IF (q->>'kind', q->>'subject_kind') NOT IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),
-                                               ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT'),('EXPENSE_VOUCHER','EXPENSE_INTENT')) THEN
+                                               ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT'),
+                                               ('STOCK_SHEET','STOCK_SHEET_INTENT'),
+                                               ('EXPENSE_VOUCHER','EXPENSE_INTENT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / %; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    opening := q->>'kind' = 'OPENING_SOURCE_DOCUMENT'; note := q->>'kind' = 'GOODS_RECEIPT_NOTE'; bank := q->>'kind' = 'BANK_PAYMENT_ADVICE'; cash := q->>'kind' = 'CASH_COUNT_SHEET'; spent := q->>'kind' = 'EXPENSE_VOUCHER';
-    ps := CASE WHEN opening THEN ops.opening_source_schema() WHEN note THEN ops.goods_receipt_note_schema() WHEN bank THEN ops.bank_payment_advice_schema() WHEN cash THEN ops.cash_count_sheet_schema() WHEN spent THEN ops.expense_voucher_schema() ELSE ops.rule_definition_pair_schema() END;
+    opening := q->>'kind' = 'OPENING_SOURCE_DOCUMENT'; note := q->>'kind' = 'GOODS_RECEIPT_NOTE'; bank := q->>'kind' = 'BANK_PAYMENT_ADVICE'; cash := q->>'kind' = 'CASH_COUNT_SHEET';
+    sheet := q->>'kind' = 'STOCK_SHEET';
+    spent := q->>'kind' = 'EXPENSE_VOUCHER';
+    ps := CASE WHEN opening THEN ops.opening_source_schema() WHEN note THEN ops.goods_receipt_note_schema() WHEN bank THEN ops.bank_payment_advice_schema() WHEN cash THEN ops.cash_count_sheet_schema() WHEN sheet THEN ops.stock_sheet_schema() WHEN spent THEN ops.expense_voucher_schema() ELSE ops.rule_definition_pair_schema() END;
     pk := ps->>'kind'; psk := ps->>'subject_kind'; act := ps->>'authority_action';
-    ik := CASE WHEN opening THEN 'OPENING_IMPORT' WHEN note THEN 'GOODS_RECEIPT' WHEN bank THEN 'BANK_PAYMENT' WHEN cash THEN 'CASH_COUNT' WHEN spent THEN 'EXPENSE' ELSE 'RULE_DEFINITION' END;
+    ik := CASE WHEN opening THEN 'OPENING_IMPORT' WHEN note THEN 'GOODS_RECEIPT' WHEN bank THEN 'BANK_PAYMENT' WHEN cash THEN 'CASH_COUNT' WHEN sheet THEN 'STOCK_SHEET' WHEN spent THEN 'EXPENSE' ELSE 'RULE_DEFINITION' END;
     -- HW4 / 105: 1. structure: exactly the eight flat strings and content_base64
     ok := (SELECT count(*) FROM jsonb_object_keys(q)) = 9
           AND NOT EXISTS (SELECT FROM jsonb_each(q) e WHERE e.key NOT IN ('scope_id','kind','subject_kind','subject_id','quarantined_object_ref',
@@ -564,6 +578,9 @@ BEGIN
     sc := (q->>'scope_id')::uuid; aid := split_part(q->>'quarantined_object_ref', '/', 2)::uuid;
     -- 2. hold before authority: synthetic only
     IF sas.live_synthetic_marker() IS NULL THEN
+        IF spent THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact EXPENSE_VOUCHER / EXPENSE_INTENT (c10.expense-voucher.synthetic.r1) is synthetic-only (K-139); a real voucher stays HELD; re-entry its own admission at Operational Activation'
+                USING ERRCODE='55000'; END IF;
         IF opening THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT (c21.opening-source.synthetic.r1) is synthetic-only; a real opening source document stays HELD (RD-082 opening pair admitted synthetic-only, Control CORE10_Q_BATON_CONTROL_3 C3-08 D1)'
                 USING ERRCODE='55000'; END IF;
@@ -576,8 +593,8 @@ BEGIN
         IF cash THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact CASH_COUNT_SHEET / CASH_COUNT_INTENT (c201.cash-count-sheet.synthetic.r1) is synthetic-only (K-146 (2)); a real count sheet stays HELD; re-entry its own admission at Operational Activation'
                 USING ERRCODE='55000'; END IF;
-        IF spent THEN
-            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact EXPENSE_VOUCHER / EXPENSE_INTENT (c10.expense-voucher.synthetic.r1) is synthetic-only (K-139); a real voucher stays HELD; re-entry its own admission at Operational Activation'
+        IF sheet THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact STOCK_SHEET / STOCK_SHEET_INTENT (e5.stock-sheet.synthetic.r1) is synthetic-only (K-152 (3)); a real stock sheet stays HELD; re-entry its own admission at Operational Activation'
                 USING ERRCODE='55000'; END IF;
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact RULE_DEFINITION_DOCUMENT / RULE_DEFINITION_INTENT (mc04.rule-definition-pair.synthetic.r1) is synthetic-only; real evidence bytes are OA-R5'
             USING ERRCODE='55000'; END IF;
@@ -596,6 +613,9 @@ BEGIN
     ELSIF cash THEN
         v := ops.cash_count_sheet_violation(b);
         IF v IS NOT NULL THEN RAISE EXCEPTION 'cash_count_sheet_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
+    ELSIF sheet THEN
+        v := ops.stock_sheet_violation(b);
+        IF v IS NOT NULL THEN RAISE EXCEPTION 'stock_sheet_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
     ELSIF spent THEN
         v := ops.expense_voucher_violation(b);
         IF v IS NOT NULL THEN RAISE EXCEPTION 'expense_voucher_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
@@ -630,7 +650,7 @@ BEGIN
     at := clock_timestamp();
     IF it.expires_at <= at THEN RAISE EXCEPTION 'evidence_intent_expired' USING ERRCODE='23514'; END IF;
     IF it.target_digest <> q->>'expected_content_hash' THEN RAISE EXCEPTION 'evidence_intent_digest_mismatch' USING ERRCODE='23514'; END IF;
-    IF NOT opening AND NOT note AND NOT bank AND NOT cash AND NOT spent AND it.target_key <> 'method_version_ref' AND (it.target_key = 'APPROVAL' OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
+    IF NOT opening AND NOT note AND NOT bank AND NOT cash AND NOT sheet AND NOT spent AND it.target_key <> 'method_version_ref' AND (it.target_key = 'APPROVAL' OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
         RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: RegisterEvidenceArtifact for target %; %', it.target_key,
             coalesce(pol.typed_definition_admission(it.target_key), 'the 053 chain keeps its own evidence') USING ERRCODE='55000'; END IF;
     IF NOT opening AND it.target_key = 'method_version_ref' THEN   -- K-160 (1): exactly the document its version calls for
@@ -662,6 +682,8 @@ BEGIN
         INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,bank_payment_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
     ELSIF cash THEN
         INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,cash_count_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
+    ELSIF sheet THEN
+        INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,stock_sheet_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
     ELSIF spent THEN
         INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,expense_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
     ELSE
@@ -860,10 +882,10 @@ GRANT EXECUTE ON FUNCTION ops.expense_voucher_schema(), ops.expense_voucher_viol
 
 -- ---------------------------------------------------------------- 10. registry: new keys, SUPPORTED at birth, then K-5
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RecordOperatingExpense','MONETARY','record_operating_expense','154','SUPPORTED',false),
-    ('RegisterExpenseEvidence','NONMONETARY','register_evidence_artifact','154','SUPPORTED',false);
+    ('RecordOperatingExpense','MONETARY','record_operating_expense','162','SUPPORTED',false),
+    ('RegisterExpenseEvidence','NONMONETARY','register_evidence_artifact','162','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordOperatingExpense','MANDATORY','{record_operating_expense}','154',
+    ('RecordOperatingExpense','MANDATORY','{record_operating_expense}','162',
      'B04 RecordOperatingExpense r1 (Center K-139): synthetic-only operating expense of a shop, paid from a drawer or a bank account, owed, or paid by the owner, with its voucher and a second person'),
-    ('RegisterExpenseEvidence','MANDATORY','{register_evidence_artifact}','154',
+    ('RegisterExpenseEvidence','MANDATORY','{register_evidence_artifact}','162',
      'B04 expense voucher (Center K-139): C/299 EXPENSE_VOUCHER / EXPENSE_INTENT, synthetic-only c10.expense-voucher.synthetic.r1');

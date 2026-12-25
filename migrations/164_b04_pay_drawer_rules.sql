@@ -1,4 +1,4 @@
--- 156 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): two rules of a cashier's drawer.
+-- 164 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): two rules of a cashier's drawer.
 -- Sources: Center K-162 (4) and K-164 (7), ruled YES 2026-12-25; K-146, K-155; 150 (engine), 152 (C-201), 042 (a site is closed).
 --
 -- (4) THE DIFFERENCE OF AN OPENING COUNT reaches the ledger like the one of a closing count: C-201 POST_DIFFERENCE, whose fields then repeat the opening (its time and its sheet).
@@ -20,13 +20,13 @@
 -- Renumbering: the file name. Tests: tests/b04-pay-drawer-rules-postgres.mjs (receipt key b04_pdr_postgres).
 
 DO $check$ BEGIN
-    IF to_regclass('pay.cash_shift_event') IS NULL OR to_regclass('org.site_lifecycle') IS NULL THEN RAISE EXCEPTION '156 requires 042, 150 and 152' USING ERRCODE='55000'; END IF;
+    IF to_regclass('pay.cash_shift_event') IS NULL OR to_regclass('org.site_lifecycle') IS NULL THEN RAISE EXCEPTION '164 requires 042, 150 and 152' USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM (VALUES
             ('api._cash_shift_position(uuid,uuid)','7468bca67fb8d6f828ac5a0700520ae078139430fa4ebf31e5c1e81920a6e0af'),
             ('api._post_cash_count_difference(uuid,uuid,uuid,uuid,jsonb,jsonb)','580c0b1b4b14673e5533c1b285f8398403fe15bfcbd265d8f426e964463cbfd1'),
             ('api._cash_difference_plan(uuid,jsonb)','abb9f37d8682ff76eb3d0dea3059ff1b1535105455553828776177cc094b0a8d')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(v.f))) THEN
-        RAISE EXCEPTION '156: an installed body of the cash drawer differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '164: an installed body of the cash drawer differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the event
