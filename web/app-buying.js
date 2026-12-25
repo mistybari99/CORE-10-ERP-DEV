@@ -394,7 +394,7 @@ export function purchasePage(ctx) {
 
 // What a refusal means for the person who reads it. The server's own key stays behind the info button.
 const REFUSALS={
-  approval:'APPROVAL_INVALID APPROVAL_REQUIRED opening_review_invalid stock_reversal_review_invalid',
+  approval:'APPROVAL_INVALID APPROVAL_REQUIRED ACCOUNT_ROLE_CHANGE_NEEDS_REVIEW account_role_review_unknown review_not_an_approval opening_review_invalid stock_reversal_review_invalid',
   self:'opening_stager_cannot_approve opening_stager_cannot_review',
   done:'opening_batch_already_posted stock_movement_already_reversed request_already_adopted receipt_note_already_used receipt_note_no_already_recorded',
   account:'stock_account_invalid opening_account_unknown opening_offset_not_equity ACCOUNT_ROLE_UNASSIGNED ACCOUNT_ROLE_ACCOUNT_NOT_ACTIVE account_role_account_not_active',
@@ -620,31 +620,56 @@ export function deskPage(ctx) {
           const main=row(role), own=rows.filter(x=>x.role_key===role && x.business_id && x.account_id);
           return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.role.'+role)}),
             el('small',{className:'ap-card-note',text:[main?.account_id ? accountName(main.account_id,main.account_code) : t('ap.desk.roleNone'),
+              (state.book.requests ?? []).some(x=>x.role_key===role && ['SUBMITTED','APPROVED'].includes(x.state)) ? t('ap.desk.changeAsked') : '',
               main?.next ? t('ap.desk.roleNext',{time:stamp(main.next.effective_from),name:accountName(main.next.account_id,main.next.account_code)}) : '',
               ...own.map(x=>publicName(x.business_label)+': '+accountName(x.account_id,x.account_code))].filter(Boolean).join(' · ')})),
             on('set_account_role') ? button('ap.desk.change',()=>{ Object.assign(draft,{role,forBusiness:'',account:'',from:undefined,fromSet:false}); state.saved=null; draw(); },
               {'aria-label':t('ap.desk.change')+' · '+t('ap.role.'+role)}) : null);
         })));
       const now=row(draft.role,draft.forBusiness || null);
+      // Changing an account that is already there needs other people. The request and its approval stay on this page.
+      const change=!!(now || draft.forBusiness && row(draft.role,null));
+      const asked=(state.book.requests ?? []).find(x=>x.role_key===draft.role && (x.business_id ?? null)===(draft.forBusiness || null));
+      const inTime=asked && Date.parse(asked.effective_from)>Date.now()+state.skew;
+      const who=field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; if (!draft.fromSet) draft.from=undefined; draw(); }},
+        el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
+        businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id}))));
+      const leave=button('ap.back',()=>{ state.draft={}; state.error=null; draw(); });
+      if (asked && inTime && ['SUBMITTED','APPROVED'].includes(asked.state)) return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),who,
+        facts([['ap.desk.account',asked.account_id ? accountName(asked.account_id,asked.account_code) : t('ap.desk.roleDefault')],
+          ['ws.field.effective_from',stamp(asked.effective_from)+' · '+t('ap.dhaka')]]),
+        waiting(asked,asked.state==='APPROVED' && asked.review_id ? asked.mine ? submit('ap.desk.changeNow',()=>void work(async()=>{
+          await send('set_account_role',{entity_id:state.entity,...(asked.business_id?{business_id:asked.business_id}:{}),role_key:asked.role_key,account_id:asked.account_id,
+            expected_revision:Number(asked.expected_revision),effective_from:asked.effective_from,review_id:asked.review_id},state.scope);
+          state.once={}; state.draft={}; await roles.load();
+        })) : el('p',{className:'ap-note',text:t('ap.desk.askerFinishes')}) : null),
+        leave);
       // The first account of a use may start at once, so goods can be received today. Every later change starts later.
       const first=!now && !draft.forBusiness;
       const choices=roleAccounts(draft.role,accounts,rows).map(a=>[a.account_id,[code(a.account_code),kindWord(a.account_kind)].filter(Boolean).join(' · ')]);
       if (draft.forBusiness && now) choices.push(['default',t('ap.desk.roleDefault')]);
       return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),
-        field('forBusiness',t('ap.desk.roleFor'),el('select',{id:'forBusiness',onchange:e=>{ draft.forBusiness=e.target.value; draft.account=''; if (!draft.fromSet) draft.from=undefined; draw(); }},
-          el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
-          businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id})))),
+        who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : 'ap.desk.changeWhy')}) : null,
         choices.length ? field('account',t('ap.desk.account'),select('account',choices,draft.account,id=>{ draft.account=id; }))
           : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),
-        field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 300000)),
-        choices.length ? submit('ap.desk.save',()=>{
+        field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 86400000)),
+        change ? field('reason',t('ws.field.reason'),el('textarea',{id:'reason',required:true,maxlength:1000,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})) : null,
+        choices.length && (!change || on('request_account_role_change')) ? submit(change ? 'ap.desk.ask' : 'ap.desk.save',()=>{
           if (!draft.account) return say('ap.choose');
           const from=first && !draft.fromSet ? once('now '+[state.entity,draft.role,draft.account],()=>new Date(Date.now()+state.skew-1000).toISOString()) : later('from');
           if (!from) return say('ap.desk.fromRule');
           const input={entity_id:state.entity,...(draft.forBusiness?{business_id:draft.forBusiness}:{}),role_key:draft.role,
             account_id:draft.account==='default'?null:draft.account,expected_revision:Number(now?.revision ?? 0),effective_from:from};
+          if (change) {
+            const reason=draft.reason?.trim();
+            if (!reason) return say('ap.desk.changeReason');
+            // The change has to be carried out before it starts, so the approval ends then; a week at most.
+            const body=once(JSON.stringify([input,reason]),()=>({...input,reason,
+              valid_until:new Date(Math.min(Date.parse(from),Date.now()+604800000)).toISOString()}));
+            return void work(async()=>{ await send('request_account_role_change',body); state.once={}; Object.assign(draft,{reason:'',account:''}); await roles.load(); });
+          }
           void work(async()=>{ await send('set_account_role',input,state.scope); state.once={}; state.draft={}; await roles.load(); });
-        }) : null,button('ap.back',()=>{ state.draft={}; state.error=null; draw(); }));
+        }) : null,leave);
     }};
 
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it

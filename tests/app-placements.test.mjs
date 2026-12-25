@@ -21,7 +21,7 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   create_impact_preview:'CreateImpactPreview',enable_tracking_synthetic:'EnableTracking',refresh_projection:'RefreshProjection',
   request_opening_approval:'ApproveOpening',set_account_role:'SetAccountRole',request_purchase_approval:'AuthorizePurchase',
   open_delivery_note:'OpenEvidenceIntent',register_delivery_note:'RegisterGoodsReceiptEvidence',request_receipt_approval:'RecordReceiptEvidence',
-  request_stock_reversal:'ReverseStockMovement',publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute'};
+  request_stock_reversal:'ReverseStockMovement',request_account_role_change:'SetAccountRole',publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
 test('every placement is a real place in the app: its screens reach the operation',()=>{

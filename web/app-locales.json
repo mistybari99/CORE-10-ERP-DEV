@@ -12734,6 +12734,13 @@
   "ap.read.request_stock_reversal": {"type": "label", "terms": [], "EN": "Ask to approve a stock reversal", "BN": "মজুতের এন্ট্রি বাতিলের অনুমোদন চান", "ENG_BNG": "Stock entry reverse-এর approval চান"},
   "ap.report.stock_valuation": {"type": "label", "terms": [], "EN": "Stock value", "BN": "মজুতের দাম", "ENG_BNG": "Stock value"},
   "ap.desk.notInStock": {"type": "label", "terms": [], "EN": "Not in stock", "BN": "মজুতে নেই", "ENG_BNG": "Stock-এ নেই"},
-  "ap.desk.conditionUnknown": {"type": "label", "terms": [], "EN": "Condition not known", "BN": "অবস্থা জানা নেই", "ENG_BNG": "Condition জানা নেই"}
+  "ap.desk.conditionUnknown": {"type": "label", "terms": [], "EN": "Condition not known", "BN": "অবস্থা জানা নেই", "ENG_BNG": "Condition জানা নেই"},
+  "ap.desk.changeNow": {"type": "label", "terms": [], "EN": "Change now", "BN": "এখন বদলান", "ENG_BNG": "এখন change করুন"},
+  "ap.desk.changeWhy": {"type": "label", "terms": [], "EN": "Changing an account that is already set needs two other people. It affects later entries only.", "BN": "আগে বসানো হিসাব বদলাতে অন্য দুজনের অনুমোদন লাগে। বদল শুধু সামনের এন্ট্রিতে লাগবে।", "ENG_BNG": "আগের account বদলাতে অন্য দুজনের approval লাগে। Change শুধু সামনের entry-তে লাগবে।"},
+  "ap.desk.changeLate": {"type": "label", "terms": [], "EN": "The start time passed before the change was made. Ask again with a new time.", "BN": "অনুমোদন শেষ হওয়ার আগেই শুরুর সময় পেরিয়ে গেছে। নতুন সময় দিয়ে আবার চান।", "ENG_BNG": "Approval শেষ হওয়ার আগেই start time পেরিয়ে গেছে। নতুন সময় দিয়ে আবার চান।"},
+  "ap.desk.changeReason": {"type": "label", "terms": [], "EN": "Write why you are changing it.", "BN": "কেন বদলাচ্ছেন লিখুন।", "ENG_BNG": "কেন change করছেন লিখুন।"},
+  "ap.desk.changeAsked": {"type": "label", "terms": [], "EN": "A change is asked for", "BN": "বদলের অনুরোধ আছে", "ENG_BNG": "Change request আছে"},
+  "ap.desk.askerFinishes": {"type": "label", "terms": [], "EN": "The person who asked finishes the work.", "BN": "যিনি চেয়েছেন, তিনিই কাজটি শেষ করবেন।", "ENG_BNG": "যিনি request করেছেন, তিনিই কাজটি শেষ করবেন।"},
+  "ap.read.request_account_role_change": {"type": "label", "terms": [], "EN": "Ask to change an account", "BN": "হিসাব বদলের অনুমোদন চান", "ENG_BNG": "Account change-এর approval চান"}
  }
 }

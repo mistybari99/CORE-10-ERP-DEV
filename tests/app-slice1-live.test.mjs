@@ -13,7 +13,7 @@ import {composeRuntime} from '../src/runtime.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
 
-const NEEDED=['opening_plan','approve_opening','set_account_role','purchase_orders','b04_authorize_purchase','b04_record_receipt_evidence','b04_reverse_stock_movement','stock_on_hand'];
+const NEEDED=['opening_plan','approve_opening','set_account_role','request_account_role_change','purchase_orders','b04_authorize_purchase','b04_record_receipt_evidence','b04_reverse_stock_movement','stock_on_hand'];
 if (process.argv.length===2 && NEEDED.every(op=>CONSOLE_OPS[op])) {
   test('Opening stock, account, order, receipt and reversal are done on the screens and the stock follows',()=>{
     execFileSync('python3',['-c',String.raw`
@@ -80,6 +80,22 @@ def journey(browser,info,server):
     assert saved.value.status==200,saved.value.text()
     says(page,'২১০০')
     shot(page,'roles')
+
+    # The stock account changes from tomorrow: asked for, approved by two others, carried out by the person who asked.
+    line=rows(page).filter(has_text=w('ap.role.INVENTORY'))
+    line.get_by_role('button').click()
+    page.locator('#account').select_option(info['store'])
+    page.locator('#reason').fill('Synthetic: a store account of its own')
+    tap(page,'ap.desk.ask')
+    says(page,w('ap.desk.waitingWhy'))
+    assert tell('approve SetAccountRole')=='approved'
+    tap(page,'ap.again')
+    says(page,w('ap.desk.approved'))
+    shot(page,'role-change')
+    tap(page,'ap.desk.changeNow')
+    says(page,w('ap.desk.rolesLead'))
+    expect(line).to_contain_text('১৩১০')
+    expect(line).to_contain_text('১৩০০')
     page.close()
 
     # B17: the buyer asks, two people approve, the buyer gives the very same order.
@@ -188,7 +204,8 @@ async function serve(socketDir,database) {
     await H.normalMode();
     const fixture=await moneyFixtures(H,A);
     await fixture.routeMoney(['ApproveOpening','AuthorizePurchase','RecordReceiptEvidence']);
-    await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,'ReverseStockMovement'::text,'NONMONETARY'::text)`);
+    for (const action of ['ReverseStockMovement','SetAccountRole'])
+      await H.as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,${action}::text,'NONMONETARY'::text)`);
     const entity=await fixture.entity(),now=(ms=0)=>new Date(Date.now()+ms).toISOString();
     const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
     const call=async(who,op,input,extra={})=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body:{tenant_id:A.T,scope_id:A.R,input,...extra}});
@@ -221,7 +238,7 @@ async function serve(socketDir,database) {
     const supplier=(await done('owner','register_party',{party_name:'Synthetic mill',role_key:'supplier'})).party_id;
     await fixture.period(entity,'2020-01-01','2035-12-31');
     const account={};
-    for (const [code,kind] of [['1300','ASSET'],['2100','LIABILITY'],['3900','EQUITY']])
+    for (const [code,kind] of [['1300','ASSET'],['1310','ASSET'],['2100','LIABILITY'],['3900','EQUITY']])
       account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -233,6 +250,7 @@ async function serve(socketDir,database) {
     for (const action of ['AuthorizePurchase','RegisterItem','RegisterParty']) await A.grant('buyer',action);
     for (const action of ['OpenEvidenceIntent','RegisterGoodsReceiptEvidence','RecordReceiptEvidence','SwitchContext']) await grantAt('shop',action,siteScope);
     await A.grant('head','ReverseStockMovement');
+    await A.grant('accountant','SetAccountRole');      // asking for a change is a request at the root; the change itself is at the entity
     // Business pages need the hierarchy read (074), which today answers only holders of a hierarchy or site writer's action at the root.
     // A person with nothing but the grant of the work cannot open them yet (#389). Remove this line when such a read exists.
     for (const who of ['boss','accountant','buyer','shop','head']) await A.grant(who,'ConfigureLocation');
@@ -259,7 +277,7 @@ async function serve(socketDir,database) {
     await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
     const users={};
     for (const who of ['maker','boss','accountant','buyer','shop','head']) users[who]={token:await H.token(who),subject:H.S(who)};
-    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,supplier,item,payable:account['2100'],users}));
+    console.log(JSON.stringify({origin:'http://127.0.0.1:'+server.address().port,tenant:A.T,business,site,supplier,item,payable:account['2100'],store:account['1310'],users}));
     for await (const message of createInterface({input:process.stdin})) {
       const action=message.replace('approve ','');
       for (const who of ['rev1','rev2']) {
