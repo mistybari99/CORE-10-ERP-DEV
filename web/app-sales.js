@@ -130,7 +130,7 @@ export function salesPage(ctx) {
   }});
   const submit=(text,run,more={})=>el('button',{type:'button',className:'ap-button ap-buy-send',text,disabled:offline(),onclick:run,...more});
   const facts=pairs=>el('dl',{className:'ap-desk-facts'},pairs.filter(([,v])=>v).flatMap(([k,v])=>[el('dt',{text:t(k)}),el('dd',{text:v})]));
-  const good=(word,params,...rest)=>el('section',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word,params)}),...rest);
+  const good=(word,params,...rest)=>el('section',{className:'ap-note ap-desk-done',role:'status'},el('div',{className:'ap-form'},el('strong',{text:t(word,params)}),...rest));
   const again=()=>state.seen ? asOfRow(new Date(state.seen.at),()=>void work(()=>PAGES[page].load())) : button('ap.again',()=>void work(()=>PAGES[page].load()));
 
   // ------------------------------------------------------------------ which shop, and what the server says of it

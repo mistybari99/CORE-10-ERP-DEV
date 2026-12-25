@@ -140,7 +140,8 @@ const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset
 const EVIDENCE={'org.business_lifecycle':{review_id:'ops.evidence_artifact'},'org.site_lifecycle':{review_id:'ops.evidence_artifact'},
   'sas.tenant_lifecycle':{review_id:'ops.evidence_artifact'}};
 // the column pattern matches 'preview': a simulation preview, no review reference (exact matched columns pinned; no FK into a review table)
-const NAME_ONLY={'pol.tracking_version':['preview_id'],'sim.impact_preview':['preview_evidence_id']};
+// 155 (B05-5): approved_by of a price list is the member who published it (org.member), no review reference
+const NAME_ONLY={'com.price_rule':['approved_by'],'pol.tracking_version':['preview_id'],'sim.impact_preview':['preview_evidence_id']};
 // 113 (card #169 E1): review_id here can never hold a value: a CHECK pins it NULL (084 D-10, no Master target) and it has no foreign key. The
 // table's one FK into a review table, posting_basis_request_id -> pol.action_request (the Q-2 MANUAL route), is NULL on every row while the MANUAL
 // route is held by journal_manual_route_held (with journal_manual_names_request: a SUBLEDGER journal names no request). It is no longer STORAGE
@@ -303,7 +304,7 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
 // the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 only, 119)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7'],'api._post_stock_movement/7':['api.approve_opening/4']};   // 119 E3: the first public writer on the stock engine
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api.commit_order/4','api.record_cash_tender/4'],'api._post_stock_movement/7':['api.approve_opening/4','api.commit_order/4']};   // 119 E3: the first public writer on the stock engine; 156 and 157: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit)
 const PRIMITIVE_CALLERS={
   'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',

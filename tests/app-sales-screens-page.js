@@ -61,7 +61,8 @@ export async function start(words) {
     b04_record_cash_tender:input=>{ const x=world.sales.find(y=>y.id===input.order_id); x.paid=input.amount; x.owed=String(Number(x.owed)-Number(input.amount)); return ok({}); },
     open_cash_sheet:()=>ok({intent_id:RECEIPT}),register_cash_sheet:()=>ok({artifact_id:PROOF}),
     b04_manage_cash_shift:input=>{ const open=world.drawers.find(d=>d.state!=='CLOSED');
-      if (input.action==='OPEN') world.drawers.unshift({cash_shift_id:TILL,custodian_id:input.custodian_id,opened_at:at,currency:'BDT',state:'OPEN',held_for:null,closed_at:null});
+      if (input.action==='OPEN') world.drawers.unshift({cash_shift_id:world.drawers.length ? RECEIPT : TILL,custodian_id:input.custodian_id,opened_at:at,currency:'BDT',state:'OPEN',held_for:null,closed_at:null});
+      else if (input.action==='CLOSE' && world.withinLimit) Object.assign(open,{state:'CLOSED',closed_at:at,counted:input.counted_amount,expected:'100',difference:'-1'});
       else if (input.action==='CLOSE') Object.assign(open,{state:'HELD',held_for:'CLOSE_COUNT',counted:input.counted_amount,expected:'124',difference:'-4'});
       else if (input.action==='HOLD') Object.assign(open,{state:'HELD',held_for:'HOLD'});
       else Object.assign(open,{state:'CLOSED',held_for:null,closed_at:at,can_release:false});
@@ -103,6 +104,12 @@ export async function start(words) {
     if (document.documentElement.scrollWidth>innerWidth) return name+' is wider than the screen';
     const small=[...document.querySelectorAll('.ap-desk button:not([hidden]),.ap-desk a,.ap-desk select,.ap-desk input,.ap-report button,.ap-report a')].filter(e=>e.offsetParent && e.getBoundingClientRect().height<44).map(e=>e.textContent.slice(0,30));
     if (small.length) return name+' has small targets: '+small;
+    // Every word on a pressed card can be read: its colour stands out from the card (WCAG 4.5).
+    const light=c=>{ const [r,g,b]=c.match(/[\d.]+/g).map(Number).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4); return .2126*r+.7152*g+.0722*b; };
+    for (const card of document.querySelectorAll('button.ap-row')) for (const e of [card,...card.querySelectorAll('*')]) if (card.offsetParent && e.textContent.trim()) {
+      const [x,y]=[light(getComputedStyle(e).color),light(getComputedStyle(card).backgroundColor)].sort((p,q)=>q-p);
+      if ((x+.05)/(y+.05)<4.5) return name+' cannot be read: '+e.textContent.slice(0,40);
+    }
     const bad=[...Object.values(ids),'UTC','undefined','null','NaN','ap.','CLOSE_COUNT','IN_FORCE','HELD'].filter(x=>text().includes(x));
     return bad.length ? name+' shows '+bad+': '+text() : null;
   };
@@ -171,6 +178,10 @@ export async function start(words) {
       await sees('ap.sale.held.CLOSE_COUNT'); await says('−৳৪'); await sees('ap.sale.otherReleases'); if (named('ap.sale.do.RELEASE')) throw Error('its own keeper releases it'); return 'drawer-held'; },
     async()=>{ await go(s+'/sales/S12/f/commit_order'); await sees('ap.sale.drawerHeld'); world.me=OTHER; world.releasable=true; await go(s+'/money/S13/f/b04_manage_cash_shift'); await tap('ap.sale.do.RELEASE'); await sees('ap.sale.did.RELEASE');
       const {input}=last('b04_manage_cash_shift'); same([input.action,input.cash_shift_id,input.custodian_id,'counted_amount' in input],['RELEASE',TILL,ME,false]); return 'drawer-released'; },
+    // A small difference closes the drawer, and the person sees it at once, not only in the list of earlier drawers.
+    async()=>{ world.me=ME; world.withinLimit=true; await go(s+'/money/S13/f/b04_manage_cash_shift'); await fill('count','100'); await tap('ap.sale.do.OPEN'); await tap('ap.sale.do.OPEN'); await sees('ap.sale.did.OPEN');
+      await fill('count','99'); await tap('ap.sale.do.CLOSE'); await tap('ap.sale.do.CLOSE'); await sees('ap.sale.did.CLOSE'); const told=root.querySelector('.ap-desk-done').innerText;
+      for (const x of [w('ap.sale.difference'),'−৳১','৳৯৯']) if (!told.includes(x)) throw Error('the note does not say '+x+': '+told); return 'drawer-closed'; },
     // Another place than the person's own, and a read the server refuses.
     async()=>{ answers.grant_places=()=>({rows:[]}); await go(b+'/sales/S12/f/commit_order'); await sees('ap.desk.noPlace'); answers.sales_setup=()=>no(403,'not_authorized'); await go(b+'/sales/B32/f/set_sales_settings'); await sees('ap.denied'); }
   ];

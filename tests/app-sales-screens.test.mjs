@@ -70,7 +70,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 def serve(route):
     name=route.request.url.split('/')[-1]
-    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"',''))
+    if not name: return route.fulfill(content_type='text/html',body=Path('web/index.html').read_text().replace('src="/shell.js"','').replace('<html','<html data-theme="light"',1))   # the real shell always sets a theme
     if route.request.method=='GET' and name.endswith(('.js','.css','.json')): return route.fulfill(path=('tests/' if name=='app-sales-screens-page.js' else 'web/')+name)
     route.abort()
 with sync_playwright() as p:
