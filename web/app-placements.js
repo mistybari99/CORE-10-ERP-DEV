@@ -166,7 +166,7 @@ export const APP_SCREENS = Object.freeze({
     open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
     b04_resolve_invoice_match: ['supplier_invoices'],
     open_purchase_slip: ['direct_purchases'], register_purchase_slip: ['direct_purchases'], request_direct_purchase_approval: ['direct_purchases'],
-    b04_record_direct_purchase: ['direct_purchases'],
+    b04_record_direct_purchase: [],
   }),
   b04_tenders: group('B04', null, 'RegisterBankAccount', {request_bank_account: ['bank_accounts'], register_bank_account: ['bank_accounts'], open_bank_advice: ['supplier_payment_desk'],
     register_bank_advice: ['supplier_payment_desk'], request_supplier_payment_approval: ['supplier_payment_desk']}),

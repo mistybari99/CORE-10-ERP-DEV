@@ -24,6 +24,8 @@ const COMMANDS={record_purchase_request_synthetic:'RecordPurchaseRequestSyntheti
   request_stock_reversal:'ReverseStockMovement',request_account_role_change:'SetAccountRole',b04_resolve_invoice_match:'ResolveInvoiceMatch',
   request_bank_account:'RegisterBankAccount',register_bank_account:'RegisterBankAccount',open_bank_advice:'OpenEvidenceIntent',register_bank_advice:'RegisterBankPaymentEvidence',
   request_supplier_payment_approval:'RecordManualBankTender',request_advance_use_approval:'AllocateOpenItem',
+  open_purchase_slip:'OpenEvidenceIntent',register_purchase_slip:'RegisterGoodsReceiptEvidence',request_direct_purchase_approval:'RecordDirectPurchase',
+  b04_record_direct_purchase:'RecordDirectPurchase',
   publish_metric_definition:'PublishMetricDefinition',publish_report:'PublishReport',request_attribute_publication:'PublishMasterAttribute'};
 const placed=new Set(APP_PLACEMENTS.map(p=>p.op));
 
