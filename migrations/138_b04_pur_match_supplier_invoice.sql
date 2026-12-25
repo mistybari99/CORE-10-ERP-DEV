@@ -1,53 +1,53 @@
--- 129 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W2 #178, lane L2, C10-PURCHASE): C-026
--- MatchSupplierInvoice r1, the public command in front of the posting writer of 127. H-21.32 (slice 1), H-21.33 (4); K-144, K-149, K-151, K-154.
--- Sources: those rulings; BP_Commands / BP_Command_Fields C-026; 091 (tables and the stub); 126/127 (plan and writer); 122 (account roles);
--- 123/125 (the order and the receipt, and the pattern of a public command).
+-- 138 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W2 #178, lane L2, C10-PURCHASE): C-026
+-- MatchSupplierInvoice r1, the public command in front of the posting writer of 136. H-21.32 (slice 1), H-21.33 (4); K-144, K-149, K-151, K-154.
+-- Sources: those rulings; BP_Commands / BP_Command_Fields C-026; 091 (tables and the stub); 135/136 (plan and writer); 130 (account roles);
+-- 131/133 (the order and the receipt, and the pattern of a public command).
 --
 -- What it is: a supplier's bill for goods of one approved order that were received. When price, quantity, order and receipt agree it is MATCHED and
 -- posts, in one transaction, Dr GOODS_RECEIVED_NOT_INVOICED / Cr SUPPLIER_PAYABLE per business and site, with its payables. When they do not agree, or
--- its number resembles another bill's, it is stored HELD with the reason: no journal, no payable (127). Everything else is refused and stores nothing.
+-- its number resembles another bill's, it is stored HELD with the reason: no journal, no payable (136). Everything else is refused and stores nothing.
 --
--- What 129 opens, and only that:
+-- What 138 opens, and only that:
 --   * api.match_supplier_invoice (091 signature, owner, ACL and search_path unchanged), contract c26.match-supplier-invoice.synthetic.r1; K-1
 --     HELD -> SUPPORTED through iam._promote_grantable_action; K-5 MANDATORY.
 --   * private helpers: api._supplier_invoice_scope (which scope a bill is judged at), api._supplier_invoice_basis (payable account, due date, policy version),
 --     api._supplier_invoice_as_sent (a kept request in its wire form).
 --
--- Request: the C-026 fields, by the wire contract of 126. Result: result_id (the match, MATCHED or HELD), command_receipt_id, audit_seq, replayed. The
+-- Request: the C-026 fields, by the wire contract of 135. Result: result_id (the match, MATCHED or HELD), command_receipt_id, audit_seq, replayed. The
 --   receipt's projection carries the Master result (match_id, journal_ids, open_item_ids), the state and the hold reason; for a HELD bill also the
---   normalized request itself, because the HELD rows of 127 do not keep the quantities per receipt line and a release (130) needs them.
+--   normalized request itself, because the HELD rows of 136 do not keep the quantities per receipt line and a release (139) needs them.
 --
 -- Rules:
 --   * WHERE: bills are office work, so authority is asked at the LEGAL ENTITY scope of the order. An unknown order and an order of an entity the caller
 --     has no grant for give one and the same answer (42501).
 --   * SECOND PERSON: a bill that agrees with an order other people approved and with goods that were received needs no further approval. A bill that
---     does not agree is HELD, and only another person resolves it (130). Whoever entered a bill may still approve its payment (132): K-162 (3).
---   * POLICY VERSION on the journal: of the approval that allowed the purchase (the order's own enforcement), as 125 does for the receipt.
---   * ACCOUNT: the role SUPPLIER_PAYABLE (122) on the day of posting, business first, then entity. Unassigned: refused with 55000 HELD, and
+--     does not agree is HELD, and only another person resolves it (139). Whoever entered a bill may still approve its payment (141): K-162 (3).
+--   * POLICY VERSION on the journal: of the approval that allowed the purchase (the order's own enforcement), as 133 does for the receipt.
+--   * ACCOUNT: the role SUPPLIER_PAYABLE (130) on the day of posting, business first, then entity. Unassigned: refused with 55000 HELD, and
 --     nothing is stored, unlike a bill that does not agree. One bill has one payable account:
 --     when it covers two businesses whose payables are kept on different accounts it is HELD (enter one bill per business).
 --   * POSTED at the moment it is entered (the receipt already carries the cost on the day the goods came); the engine refuses a closed period.
 --   * DUE DATE = the bill's own date. No approved artifact holds payment terms, and C-026 has no member for them. An earlier due date than agreed
 --     never hides a debt; terms per supplier come with their own card. A bill dated later than tomorrow (UTC) is refused; how old it
 --     may be is not limited.
--- Lock order: request key, 'pur.invoice_match:po:<tenant>:<po>' (K-144 (9)), account roles (shared), then the locks of 127.
+-- Lock order: request key, 'pur.invoice_match:po:<tenant>:<po>' (K-144 (9)), account roles (shared), then the locks of 136.
 -- Order of checks: READ COMMITTED, bound subject, shape (23514), live marker (55000), tenant ACTIVE, authority at the entity, resource admission,
---   replay (another actor or payload 23505), basis, plan and writer (127, each with its own refusals).
+--   replay (another actor or payload 23505), basis, plan and writer (136, each with its own refusals).
 -- Still HELD: tax, another currency, a price variance (K-140), inexact shares (K-141), bills above 10000 allocations (K-144 (7)).
 -- Decisions taken here for control to confirm (G-15.1): authority at the entity; due date; date of posting; one payable account per bill.
 -- K-3: replaces api.match_supplier_invoice (091), checked by hash first.
--- Renumbering: the file name and the '129' in the last section. Tests: tests/b04-pur-match-command-postgres.mjs (receipt key b04_pmc_postgres).
+-- Renumbering: the file name and the '138' in the last section. Tests: tests/b04-pur-match-command-postgres.mjs (receipt key b04_pmc_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._post_supplier_invoice_match(uuid,uuid,uuid,timestamptz,jsonb,jsonb)') IS NULL OR to_regprocedure('api._plan_supplier_invoice_match(uuid,jsonb)') IS NULL
        OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL OR to_regprocedure('api._goods_receipt_plan(uuid,jsonb,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '129 requires 122, 123, 125, 126 and 127' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '138 requires 130, 131, 133, 135 and 136' USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM iam.grantable_action g WHERE g.action_key='MatchSupplierInvoice' AND g.state='HELD' AND g.handler='match_supplier_invoice' AND g.handler_migration='073')
        OR EXISTS (SELECT FROM sas.action_work_class c WHERE c.action_key='MatchSupplierInvoice') THEN
-        RAISE EXCEPTION '129 expects MatchSupplierInvoice HELD at 073 without a K-5 row' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '138 expects MatchSupplierInvoice HELD at 073 without a K-5 row' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.match_supplier_invoice(text,uuid,jsonb,text)'::regprocedure)
        <> 'bc4ddd1a57dd9d94a4b56017158e77228c95fa6b65c87ba3dc0ec7096dfaec43' THEN
-        RAISE EXCEPTION '129 expects the 091 stub of api.match_supplier_invoice' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '138 expects the 091 stub of api.match_supplier_invoice' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the scope a bill is judged at: the current scope of the order's legal entity
@@ -59,14 +59,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
        AND EXISTS (SELECT FROM iam.scope_chain(p_tenant, r.id))
 $$;
 
--- a normalized request (126) in the wire form again: 126 numbers the lines, the wire form has no number. Normalizing it once more gives p_q.
+-- a normalized request (135) in the wire form again: 135 numbers the lines, the wire form has no number. Normalizing it once more gives p_q.
 CREATE FUNCTION api._supplier_invoice_as_sent(p_q jsonb) RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
     SELECT jsonb_set(p_q, '{invoice_lines}', (SELECT jsonb_agg(l - 'line_no' ORDER BY o) FROM jsonb_array_elements(p_q->'invoice_lines') WITH ORDINALITY t(l, o)))
 $$;
 
 -- ---------------------------------------------------------------- 2. what the writer needs and nobody types: the payable account, the due date, the policy version
--- p_q is a normalized request (126). Runs as the definer with the tenant context set, under the order's lock.
+-- p_q is a normalized request (135). Runs as the definer with the tenant context set, under the order's lock.
 CREATE FUNCTION api._supplier_invoice_basis(p_tenant uuid, p_q jsonb, p_at timestamptz) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE ent uuid; pv uuid; biz record; acct uuid; one uuid;
@@ -169,7 +169,7 @@ ALTER FUNCTION api._supplier_invoice_basis(uuid,jsonb,timestamptz) OWNER TO c10_
 GRANT EXECUTE ON FUNCTION api._supplier_invoice_scope(uuid,uuid), api._supplier_invoice_as_sent(jsonb), api._supplier_invoice_basis(uuid,jsonb,timestamptz) TO c10_definer;
 
 -- ---------------------------------------------------------------- 5. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('MatchSupplierInvoice', 'match_supplier_invoice', '073', '129');
+SELECT iam._promote_grantable_action('MatchSupplierInvoice', 'match_supplier_invoice', '073', '138');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('MatchSupplierInvoice','MANDATORY','{match_supplier_invoice}','129',
+    ('MatchSupplierInvoice','MANDATORY','{match_supplier_invoice}','138',
      'B04 W2 C-026 MatchSupplierInvoice r1 (K-144, K-151): synthetic-only supplier bill against an approved order and its receipts, journal and payable in one transaction');

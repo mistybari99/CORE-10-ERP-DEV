@@ -1,4 +1,4 @@
-// Card W2 #178 (lane L2, C10-PURCHASE): C-026 MatchSupplierInvoice r1 (migration 129) and ResolveInvoiceMatch r1 (130), the public commands in front of the
+// Card W2 #178 (lane L2, C10-PURCHASE): C-026 MatchSupplierInvoice r1 (migration 138) and ResolveInvoiceMatch r1 (139), the public commands in front of the
 // invoice writer. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain. The orders, notes, receipts and bills are
 // REAL: every one is made by its public command (tests/b04-pur-flow.mjs says what is written directly).
 //   PMC-01 structure   PMC-02 no live marker   PMC-03 the worked example   PMC-04 one key, one bill   PMC-05 authority   PMC-06 requests that are refused
@@ -197,7 +197,7 @@ await test('PMC-11',async(o,ok)=>{
   // one order received at two businesses of the entity
   const po=await F.order([[I.flour,'20','60']]),r1=await F.receive(po,[[0,'10']]),r2=await F.receive(po,[[0,'10']],{s:F.SWEET});
   const both=(n,rs=[r1,r2])=>F.bill(po,rs,[{qty:String(10*rs.length),price:'60',alloc:rs.map(r=>[r.lines[0],'10'])}],{invoice_number:n});
-  const AP2=await F.account(A.T,F.EA.E,'2010','LIABILITY');await F.role('setter',A,F.EA,'SUPPLIER_PAYABLE',AP2,{business_id:F.SWEETS.id,effective_from:iso(300)});await sleep(500);
+  const AP2=await F.account(A.T,F.EA.E,'2010','LIABILITY');await F.roleReviewed('setter',F.EA,'SUPPLIER_PAYABLE',AP2,{business_id:F.SWEETS.id,effective_from:iso(1500)});await sleep(1700);
   const split=await nw(()=>match(both('SPLIT-1')));o.split=split.out;ok(split.out.startsWith('55000:HELD: INVOICE_PAYABLE_SPLIT_HELD')&&empty(writes(split.changed)),'two businesses with different payable accounts on one bill: held');
   await match(both('SPLIT-2',[r1]));await match(both('SPLIT-3',[r2]));o.sweets=await F.balance(AP2);ok(o.sweets==='-600','one bill for each business: the sweet shop\'s goes to its own account');
   // an order whose approval cannot be found

@@ -151,8 +151,12 @@ def exercise(browser, info, psql):
         if info['tracking']:
             page.goto(path)
             page.locator('a[href$="/f/enable_tracking_synthetic"]').click()
+            targets=[]
+            page.on('response',lambda x:targets.append(x.status) if x.url==endpoint+'preview_targets' else None)
             page.select_option('#scenario-place',value=info['root'])
             page.select_option('#target',value=created.value.json()['receipt']['preview_id'])
+            # Saved previews are read back only when the server offers that read.
+            assert set(targets)==({200} if info['restore'] else set()),targets
             proof('track')
             if info['restore']:
                 expect(page.locator('.ap-restored')).to_have_count(0)
