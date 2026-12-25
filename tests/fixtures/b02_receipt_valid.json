@@ -10881,7 +10881,10 @@
    "RC-09": "PASS",
    "RC-10": "PASS",
    "RC-11": "PASS",
-   "RC-12": "PASS"
+   "RC-12": "PASS",
+   "RC-13": "PASS",
+   "RC-14": "PASS",
+   "RC-15": "PASS"
   },
   "b05_customer_advance_postgres": "pass",
   "b05_customer_advance_cases": {
