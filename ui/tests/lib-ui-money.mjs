@@ -109,7 +109,7 @@ with tempfile.TemporaryDirectory(prefix='core10-flow-') as tmp:
         sys.stdout.write(r.stdout)
         if r.returncode: raise SystemExit(r.returncode)
     finally:
-        subprocess.run([*run_pg.docker,'rm','-f',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+        subprocess.run([*run_pg.docker,'stop','--time','20',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
 `,file,String(SEED_NUMBER-1),JSON.stringify(copies),JSON.stringify(args)],{cwd:root,encoding:'utf8',maxBuffer:1<<26,stdio:['ignore','pipe','inherit']}));
 }
 
