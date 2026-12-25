@@ -166,7 +166,7 @@ await test('R-06',async(o,ok)=>{
   ok(o.page0.startsWith('23514:')&&o.page501.startsWith('23514:')&&o.bad_key.startsWith('23514:')&&o.extra.startsWith('23514:'),'shape refused 23514');
   ok(o.cross_scope_cursor==='23514:projection_cursor_scope_mismatch'&&o.other_tenant_cursor==='23514:projection_cursor_scope_mismatch','cross-scope and other-tenant cursor refused');
   ok(['cursor_extra','cursor_negative','cursor_fraction','cursor_bad_key'].every(n=>o[n]==='23514:projection_read_request_invalid'),'cursor shape exactly {scope_id, projection_key, sequence >= 0 integer}');
-  // K-164 (8) (140): the refusal gives no reason; the reason itself is read from the resolver the refusal follows
+  // K-164 (8) (164): the refusal gives no reason; the reason itself is read from the resolver the refusal follows
   const why=async who=>(await as(who,tx=>tx`SELECT fact FROM iam.resolve_scope_fact(${S(who)},${A.T}::uuid,${A.R}::uuid,'ReadScopedProjection')`,admin)).map(r=>r.fact).join();
   o.why={deny:await why('den'),nogrant:await why('nob')};
   o.deny_detail=await detail(()=>read('den',A,req()));o.nogrant_detail=await detail(()=>read('nob',A,req()));

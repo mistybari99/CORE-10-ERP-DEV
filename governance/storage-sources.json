@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 73,
+    "count": 76,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1556,8 +1556,65 @@
           "tests/b04-eng-effect-subject-postgres.mjs"
         ]
       },
+      "pur.invoice_match_resolution": {
+        "migration": "migrations/146_b04_pur_resolve_invoice_match.sql",
+        "line": 39,
+        "purpose": "The answer to a supplier's bill that was stored HELD because it did not agree with its order or resembled another bill: one append-only row per bill, by another person than the one who entered it, released into the books or withdrawn, with the reason",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-154 (5) and K-161 (4) (ruled): a held bill is released or withdrawn by the command ResolveInvoiceMatch, C-313, by a person who did not enter it",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.resolve_invoice_match"
+        ],
+        "sole_writer": "api.resolve_invoice_match",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-pur-match-command-postgres.mjs"
+        ]
+      },
+      "pay.cash_shift_event": {
+        "migration": "migrations/150_b04_pay_cash_shift.sql",
+        "line": 74,
+        "purpose": "What happens to a cashier's drawer after it was opened: append-only events HOLD, RELEASE, CLOSE (what was counted beside what was expected) and DIFFERENCE (the approved posting of a shortage or an excess), because the shift itself is written once and never changed",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-146 and K-155 (ruled): the drawer's hold, release, close and counted difference",
+          "BP_Command_Fields C-201 ManageCashShift: opening float and closing count distinct, variance review, no extra cash recognition from the count alone"
+        ],
+        "package": "B04",
+        "writers": [
+          "api._record_cash_shift_action",
+          "api._post_cash_count_difference"
+        ],
+        "sole_writer": null,
+        "writer_note": "Two private writers of one migration: the four actions of a drawer, and the posting of a counted difference, which adds the DIFFERENCE event beside its journal; any other insert is refused by the producer guard",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-pay-cash-shift-postgres.mjs",
+          "tests/b04-pay-cash-command-postgres.mjs"
+        ]
+      },
+      "inv.disposition": {
+        "migration": "migrations/159_b04_eng_issue_and_waste.sql",
+        "line": 85,
+        "purpose": "Goods thrown away: one append-only row per waste with the item, place, quantity, kind, reason, stock sheet and approval; its stock movement and journal hang on the same occurrence",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-152 (2) (ruled 2026-12-25): a new append-only table inv.disposition, because no table holds the kind and the reason",
+          "C10-OWNER-MASTER H-20.3 (independent approval is never relaxed): a waste always names its approval"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.record_disposition"
+        ],
+        "sole_writer": "api.record_disposition",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-issue-postgres.mjs"
+        ]
+      },
       "pol.option_definition": {
-        "migration": "migrations/141_b04_eng_business_option.sql",
+        "migration": "migrations/165_b04_eng_business_option.sql",
         "line": 69,
         "purpose": "Which options a business has: the kind of value, the product's default, whether none is a value, where it may be set and which direction loosens a control; rows come from migrations only, each with the command that reads it",
         "master_basis": [
@@ -1566,17 +1623,16 @@
         ],
         "package": "B04",
         "writers": [
-          "rows of later migrations (database owner)"
+          "migrations (no runtime writer)"
         ],
-        "sole_writer": null,
+        "sole_writer": "migrations (no runtime writer)",
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-option-postgres.mjs"
-        ],
-        "writer_note": "Deployment-owned: each option is registered by the migration of the command that reads it; no api writer; immutable"
+        ]
       },
       "pol.option_value": {
-        "migration": "migrations/141_b04_eng_business_option.sql",
+        "migration": "migrations/165_b04_eng_business_option.sql",
         "line": 83,
         "purpose": "The value of an option per legal entity or business: append-only revisions with a start, a reason, a receipt and the live synthetic marker; in force is the highest revision that has started, the business's own first, then the entity's, then the default",
         "master_basis": [

@@ -36,6 +36,14 @@ export const APP_PLACEMENTS = Object.freeze([
     set_account_role: 'ap.read.set_account_role ap.desk.roleFor ap.desk.account ws.field.effective_from ap.desk.changeNow',
     request_account_role_change: 'ap.read.request_account_role_change ap.desk.ask ap.desk.roleFor ap.desk.account ws.field.effective_from ws.field.reason',
   }),
+  ...at('task', 'app-buying.js', 'app-stock-rule', 'B12 O23', {
+    method_definitions: 'ap.read.method_definitions ap.method.lead ap.method.rule ap.method.average',
+    record_release_evidence: 'ap.design.RecordEvidence ap.method.proof ap.method.release ap.method.paper ap.method.seen ap.method.proofNow',
+    review_capability_registration: 'ap.read.review_capability_registration ap.method.check ap.method.proof ws.field.reason ap.method.yes ap.method.no',
+    register_capability: 'ap.design.RegisterCapability ap.method.list ap.method.rule ap.method.proof ap.method.check ap.method.listNow',
+    request_method_definition: 'ap.design.RegisterRuleDefinition ap.method.ask ap.method.rule ap.method.paper ap.desk.ask ws.field.valid_until',
+    register_method_definition: 'ap.design.RegisterRuleDefinition ap.method.answer ap.method.start ap.method.startNow ap.method.openingAfter',
+  }),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B17', {purchase_orders: 'ap.read.purchase_orders ap.desk.ordered ap.desk.received ap.desk.left'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B12', {request_opening_approval: 'ap.read.request_opening_approval ap.desk.ask ap.desk.batch ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B17', {
@@ -46,6 +54,39 @@ export const APP_PLACEMENTS = Object.freeze([
     request_receipt_approval: 'ap.read.request_receipt_approval ap.desk.ask ap.desk.aboveTitle ap.desk.ordered ap.desk.note ap.desk.when ws.field.item_id ws.field.qty ws.field.valid_until'}),
   ...at('task', 'app-buying.js', 'app-slice1-screens', 'B30', {
     request_stock_reversal: 'ap.read.request_stock_reversal ap.desk.ask ap.report.stock_movements ws.field.reason ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-slice1-money', 'B19', {
+    supplier_invoices: 'ap.read.supplier_invoices ap.desk.noBillWaits ap.desk.billAnswered',
+    b04_resolve_invoice_match: 'ap.read.b04_resolve_invoice_match ap.read.supplier_invoices ap.desk.billOther ap.desk.billDrop ap.desk.billAlike ws.field.reason'}),
+  ...at('task', 'app-buying.js', 'app-slice1-money', 'B41', {
+    bank_accounts: 'ap.read.bank_accounts ap.desk.noBank ap.desk.account',
+    request_bank_account: 'ap.read.request_bank_account ap.desk.ask ap.desk.bankName ap.desk.bankLast ap.desk.account ap.desk.paidAmount ws.field.reason ws.field.valid_until',
+    register_bank_account: 'ap.read.register_bank_account ap.desk.bankAdd ap.desk.bankName ap.desk.bankLast ap.desk.account ap.desk.paidAmount',
+    supplier_payment_desk: 'ap.read.supplier_payment_desk ap.desk.owed ap.desk.payWhom',
+    open_bank_advice: 'ap.read.open_bank_advice ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt',
+    register_bank_advice: 'ap.read.register_bank_advice ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt',
+    request_supplier_payment_approval: 'ap.read.request_supplier_payment_approval ap.desk.ask ap.desk.bankPaper ap.desk.bankFrom ap.desk.bankRef ap.desk.paidAmount ap.desk.paidAt ap.desk.supplier ap.desk.payBills ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-slice1-money', 'B21', {
+    request_advance_use_approval: 'ap.read.request_advance_use_approval ap.desk.ask ap.desk.bill ap.desk.kind.ADVANCE ap.desk.useAmount ws.field.valid_until'}),
+  ...at('task', 'app-buying.js', 'app-market-purchase', 'B17 S07', {
+    direct_purchases: 'ap.read.direct_purchases ap.desk.marketLead ap.desk.slips',
+    open_purchase_slip: 'ap.read.open_purchase_slip ap.desk.newSlip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
+    register_purchase_slip: 'ap.read.register_purchase_slip ap.desk.saveSlip ap.desk.supplier ap.desk.slipNo ap.desk.slipTotal',
+    request_direct_purchase_approval: 'ap.read.request_direct_purchase_approval ap.desk.ask ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price ws.field.valid_until',
+    b04_record_direct_purchase: 'ap.read.b04_record_direct_purchase ap.desk.savePurchase ap.desk.supplier ap.desk.slipNo ap.desk.boughtAt ap.desk.store ws.field.item_id ws.field.qty ap.desk.price'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'S10', {
+    stock_places: 'ap.read.stock_places ap.desk.store ap.desk.sheet',
+    b04_issue_stock: 'ap.read.b04_issue_stock ap.desk.saveUse ap.desk.sheetNo ap.desk.usedAt ap.desk.store ap.site ws.field.item_id ws.field.qty'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'S10', {
+    open_stock_sheet: 'ap.read.open_stock_sheet ap.desk.sheetNo ap.desk.saveSheet',
+    register_stock_sheet: 'ap.read.register_stock_sheet ap.desk.sheetNo ap.desk.saveSheet'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'B27 S10', {
+    request_waste_approval: 'ap.read.request_waste_approval ap.desk.ask ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo ap.desk.worth ws.field.valid_until',
+    b04_record_disposition: 'ap.read.b04_record_disposition ap.desk.saveWaste ws.field.item_id ws.field.qty ap.desk.store ap.desk.conditionTitle ws.field.reason ap.desk.sheetNo'}),
+  ...at('task', 'app-buying.js', 'app-stock-work', 'S11 B24', {
+    b04_record_count: 'ap.read.b04_record_count ap.desk.saveCount ap.desk.store ap.desk.countedAt ap.desk.counted ap.desk.sheetNo',
+    stock_counts: 'ap.read.stock_counts ap.desk.counted ap.desk.noCount',
+    request_count_approval: 'ap.read.request_count_approval ap.desk.ask ap.desk.counted ap.desk.pickLine ws.field.reason ap.desk.worth ws.field.valid_until',
+    b04_approve_count_adjustment: 'ap.read.b04_approve_count_adjustment ap.desk.saveAdjust ap.desk.counted ap.desk.pickLine ws.field.reason'}),
   ...at('task', 'app-actions.js', 'app-verified-profile', 'O04 B02', {
     activation_status: 'ap.read.activation_status',
     activate_profile_verified: 'ap.read.activate_profile_verified ap.profilePlan ap.actProof ws.field.effective_from',
@@ -114,6 +155,14 @@ export const APP_FIELD_WORDS = Object.freeze({
   stage_opening_r1: Object.freeze({artifact_id: 'ap.stageFile', source_hash: 'ap.evSource', as_of: 'ap.stageAsOf', template_version_id: 'ap.evSource',
     source_timezone: 'ap.stageAsOf', blank_policy: 'ap.stagePolicy', mappings: 'ap.stageMap'}),
   request_opening_approval: Object.freeze({batch_id: 'ap.desk.batch'}),
+  record_release_evidence: Object.freeze({release_id: 'ap.method.release', environment: 'ap.method.release', artifact_id: 'ap.method.paper', artifact_hash: 'ap.method.paper',
+    test_key: 'ap.method.proof', result: 'ap.method.seen'}),
+  review_capability_registration: Object.freeze({registration_digest: 'ap.method.proof', decision: 'ap.method.yes ap.method.no', valid_until: 'ap.method.check'}),
+  register_capability: Object.freeze({action_key: 'ap.method.rule', handler_key: 'ap.method.rule', schema_version: 'ap.method.rule', proof_id: 'ap.method.proof',
+    review_id: 'ap.method.check'}),
+  request_method_definition: Object.freeze({action_key: 'ap.method.rule', version_key: 'ap.method.rule', schema_version: 'ap.method.rule', artifact_id: 'ap.method.paper',
+    artifact_hash: 'ap.method.paper', intent_id: 'ap.method.paper'}),
+  register_method_definition: Object.freeze({approval_id: 'ap.method.answer', effective_from: 'ap.method.start', effective_to: 'ap.method.start'}),
   set_account_role: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account', review_id: 'ap.desk.changeNow'}),
   request_account_role_change: Object.freeze({role_key: 'ap.desk.roleFor', account_id: 'ap.desk.account', expected_revision: 'ap.desk.account',
     valid_until: 'ws.field.effective_from'}),
@@ -123,20 +172,48 @@ export const APP_FIELD_WORDS = Object.freeze({
   request_receipt_approval: Object.freeze({po_id: 'ap.desk.ordered', note_id: 'ap.desk.note', actual_at: 'ap.desk.when',
     receipt_lines: 'ws.field.item_id ws.field.qty'}),
   request_stock_reversal: Object.freeze({movement_id: 'ap.report.stock_movements', evidence_id: 'ap.report.stock_movements'}),
+  b04_resolve_invoice_match: Object.freeze({match_id: 'ap.read.supplier_invoices', decision: 'ap.desk.billOther ap.desk.billDrop', other_bill_ids: 'ap.desk.billAlike'}),
+  ...Object.fromEntries(['request_bank_account', 'register_bank_account'].map(op => [op, Object.freeze({account_alias: 'ap.desk.bankName', currency: 'ap.desk.paidAmount',
+    masked_reference: 'ap.desk.bankLast', ledger_account_id: 'ap.desk.account', review_id: 'ap.desk.bankAdd'})])),
+  // The five facts of the bank's document, the same in every step of a payment.
+  ...Object.fromEntries(['open_bank_advice', 'register_bank_advice', 'request_supplier_payment_approval'].map(op => [op, Object.freeze({
+    bank_account_id: 'ap.desk.bankFrom', external_ref: 'ap.desk.bankRef', amount: 'ap.desk.paidAmount', currency: 'ap.desk.paidAmount', actual_at: 'ap.desk.paidAt',
+    expires_at: 'ap.desk.bankPaper', intent_id: 'ap.desk.bankPaper', captured_at: 'ap.desk.bankPaper', evidence_id: 'ap.desk.bankPaper',
+    party_id: 'ap.desk.supplier', allocations: 'ap.desk.payBills'})])),
+  request_advance_use_approval: Object.freeze({open_item_id: 'ap.desk.bill', tender_id: 'ap.desk.kind.ADVANCE', amount: 'ap.desk.useAmount', currency: 'ap.desk.useAmount'}),
+  ...Object.fromEntries(['open_purchase_slip', 'register_purchase_slip'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_no: 'ap.desk.slipNo', total: 'ap.desk.slipTotal',
+    intent_id: 'ap.desk.saveSlip', expires_at: 'ap.desk.saveSlip', captured_at: 'ap.desk.saveSlip'})])),
+  ...Object.fromEntries(['request_direct_purchase_approval', 'b04_record_direct_purchase'].map(op => [op, Object.freeze({supplier_id: 'ap.desk.supplier', slip_id: 'ap.desk.slipNo',
+    bought_at: 'ap.desk.boughtAt', lines: 'ws.field.item_id ws.field.qty ap.desk.price ap.desk.store'})])),
+  ...Object.fromEntries(['open_stock_sheet', 'register_stock_sheet'].map(op => [op, Object.freeze({sheet_kind: 'ap.desk.saveSheet', sheet_no: 'ap.desk.sheetNo',
+    intent_id: 'ap.desk.saveSheet', expires_at: 'ap.desk.saveSheet', captured_at: 'ap.desk.saveSheet'})])),
+  b04_issue_stock: Object.freeze({location_id: 'ap.desk.store', purpose_ref: 'ap.site', lines: 'ws.field.item_id ws.field.qty', actual_at: 'ap.desk.usedAt', sheet_id: 'ap.desk.sheetNo'}),
+  ...Object.fromEntries(['request_waste_approval', 'b04_record_disposition'].map(op => [op, Object.freeze({item_id: 'ws.field.item_id', uom_id: 'ws.field.qty', location_id: 'ap.desk.store',
+    disposition_kind: 'ap.desk.conditionTitle', sheet_id: 'ap.desk.sheetNo', approved_limit: 'ap.desk.worth'})])),
+  b04_record_count: Object.freeze({location_id: 'ap.desk.store', snapshot_at: 'ap.desk.countedAt', observations: 'ap.desk.counted', sheet_id: 'ap.desk.sheetNo'}),
+  ...Object.fromEntries(['request_count_approval', 'b04_approve_count_adjustment'].map(op => [op, Object.freeze({count_id: 'ap.desk.counted', discrepancy_ids: 'ap.desk.pickLine',
+    approved_limit: 'ap.desk.worth'})])),
   record_purchase_request_synthetic: Object.freeze({site_id: 'ap.site', lines: 'ws.field.item_id ws.field.qty ws.field.description'}),
 });
 
 // The catalog groups the app looks for, in the shape of the server's screen index. An id the old console also has is an addition to that entry.
 const group = (g, read, authority, ops) => Object.freeze({group: g, ...(read ? {read} : {}), authority: Object.freeze(authority.split(' ').filter(Boolean)), ops: Object.freeze(ops)});
 export const APP_SCREENS = Object.freeze({
-  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic', {
+  b04_purchase: group('B04', null, 'RecordPurchaseRequestSynthetic ResolveInvoiceMatch RecordDirectPurchase', {
     record_purchase_request_synthetic: ['manual_purchase_options', 'purchase_requests'], request_purchase_approval: ['purchase_orders'],
     open_delivery_note: ['purchase_orders'], register_delivery_note: ['purchase_orders'], request_receipt_approval: ['purchase_orders'],
+    b04_resolve_invoice_match: ['supplier_invoices'],
+    open_purchase_slip: ['direct_purchases'], register_purchase_slip: ['direct_purchases'], request_direct_purchase_approval: ['direct_purchases'],
+    b04_record_direct_purchase: [],
   }),
+  b04_tenders: group('B04', null, 'RegisterBankAccount', {request_bank_account: ['bank_accounts'], register_bank_account: ['bank_accounts'], open_bank_advice: ['supplier_payment_desk'],
+    register_bank_advice: ['supplier_payment_desk'], request_supplier_payment_approval: ['supplier_payment_desk']}),
+  b04_open_items: group('B04', null, '', {request_advance_use_approval: ['supplier_payment_desk']}),
   // The old console's entry names the permissions of this group already.
   openings: group('B03', 'openings', '', {request_opening_approval: ['opening_plan']}),
   account_roles: group('B04', 'account_roles', 'SetAccountRole', {set_account_role: ['account_roles'], request_account_role_change: ['account_roles']}),
-  b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements']}),
+  b04_stock: group('B04', null, '', {request_stock_reversal: ['stock_movements'], request_waste_approval: ['stock_places']}),
+  b04_transfer: group('B04', null, '', {open_stock_sheet: ['stock_places'], register_stock_sheet: ['stock_places'], request_count_approval: ['stock_counts']}),
   verified_profile: group('B02', 'activation_status', 'ActivateProfile', {activate_profile_verified: []}),
   pack_retirement: group('B02', 'pack_assignments', 'RetirePack', {retire_pack: ['pack_assignments'], transition_capability_assignment: []}),
   reactivation: group('B02', 'business_reactivation', 'ConfigureBusinessReactivation', {set_business_reactivation: []}),
@@ -145,6 +222,9 @@ export const APP_SCREENS = Object.freeze({
   evidence_places: group('B03', 'evidence_places', 'OpenEvidenceIntent RegisterOpeningSourceEvidence RegisterRuleDefinitionEvidence', {}),
   rule_evidence: group('B03', 'rule_evidence', 'RegisterRuleDefinitionEvidence', {register_rule_definition_evidence: []}),
   opening_evidence: group('B03', 'opening_evidence', 'RegisterOpeningSourceEvidence', {register_opening_source_evidence: []}),
+  method_definitions: group('B03', 'method_definitions', 'RecordEvidence ReviewCapabilityRegistration RegisterCapability RegisterRuleDefinition',
+    {record_release_evidence: ['method_definitions'], review_capability_registration: ['method_definitions'], register_capability: ['method_definitions'],
+      request_method_definition: ['method_definitions'], register_method_definition: ['method_definitions']}),
   opening_staging: group('B03', 'opening_staging', 'StageOpeningR1', {stage_opening_r1: []}),
   scenarios: group('B03', 'scenario_runs', 'RunScenario', {run_scenario: []}),
   impact: group('B03', 'impact_previews', 'CreateImpactPreview', {create_impact_preview: ['scenario_runs']}),

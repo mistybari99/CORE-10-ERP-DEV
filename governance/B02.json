@@ -3978,8 +3978,32 @@
         "137": "B04-E4-RECEIPT",
         "138": "UI-K156-REVIEW-SUBJECT",
         "139": "UI-E4-RECEIPT",
-        "140": "B04-ENG-DEFAULT-REQUEST",
-        "141": "B04-ENG-BUSINESS-OPTION"
+        "140": "B02-H2136-OWNER-STEP-NAMED",
+        "141": "B04-K138-DIRECT-PURCHASE",
+        "142": "B04-W2-MATCH-CORE",
+        "143": "B04-W2-INVOICE-POST",
+        "144": "B04-W3-SUPPLIER-PAYMENT",
+        "145": "B04-W2-MATCH-COMMAND",
+        "146": "B04-W2-RESOLVE-MATCH",
+        "147": "B04-W3-BANK-ACCOUNT",
+        "148": "B04-W3-BANK-TENDER",
+        "149": "B04-W3-ADVANCE-USE",
+        "150": "B04-W4-CASH-SHIFT",
+        "151": "B04-W4-CASH-PAYMENT",
+        "152": "B04-W4-CASH-COMMANDS",
+        "153": "DEMO-BAKERY-SEED",
+        "154": "UI-OWNER-READS-REQUESTS",
+        "155": "UI-R3-SUPPLIER-REPORT",
+        "156": "UI-W2W3-SUPPLIER-MONEY",
+        "157": "UI-K138-DIRECT-PURCHASE",
+        "158": "B04-E5-STOCK-SHEET",
+        "159": "B04-E5-ISSUE-WASTE",
+        "160": "B04-E6-COUNT",
+        "161": "UI-E5E6-STOCK-SHEET",
+        "162": "B04-DEMO-MEMBERS",
+        "163": "B04-ENG-EVIDENCE-CLASS",
+        "164": "B04-ENG-DEFAULT-REQUEST",
+        "165": "B04-ENG-BUSINESS-OPTION"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4135,6 +4159,21 @@
             "from": "B03-RD082-R1",
             "to": "B04-E4-RECEIPT-NOTE",
             "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-E4-RECEIPT-NOTE",
+            "to": "B04-W3-BANK-ACCOUNT",
+            "reason": "W3 (card #179, C-261, K-161): the goods receipt note (B04-E4-RECEIPT-NOTE) merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W3-BANK-ACCOUNT",
+            "to": "B04-W4-CASH-COMMANDS",
+            "reason": "W4 (card #180, K-146 (2), K-155): the bank payment advice (B04-W3-BANK-ACCOUNT) merged first; this migration continues the same function in number order and admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W4-CASH-COMMANDS",
+            "to": "B04-E5-STOCK-SHEET",
+            "reason": "Center K-152 (3): the stock sheet joins the evidence kinds; every other kind and pair is unchanged."
           }
         ],
         "api.request_method_definition": [
@@ -4186,6 +4225,21 @@
             "from": "B04-K160-VALUATION-METHOD",
             "to": "B04-E4-RECEIPT-NOTE",
             "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-E4-RECEIPT-NOTE",
+            "to": "B04-W3-BANK-ACCOUNT",
+            "reason": "W3 (card #179, C-261, K-161): the goods receipt note (B04-E4-RECEIPT-NOTE) merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W3-BANK-ACCOUNT",
+            "to": "B04-W4-CASH-COMMANDS",
+            "reason": "W4 (card #180, K-146 (2), K-155): the bank payment advice (B04-W3-BANK-ACCOUNT) merged first; this migration continues the same function in number order and admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+          },
+          {
+            "from": "B04-W4-CASH-COMMANDS",
+            "to": "B04-E5-STOCK-SHEET",
+            "reason": "Center K-152 (3): the stock sheet joins the evidence kinds; every other kind and pair is unchanged."
           }
         ],
         "api.capture_occurrence": {
@@ -4223,10 +4277,42 @@
           "to": "B04-K158-DEFAULT-APPROVAL",
           "reason": "Center K-158 (1) (2), ruled 2026-12-25: the guard of a review also covers a stage on the default approval route; every other condition stands. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.ui_b04_effect_basis": {
-          "from": "UI-B12-OPENING-PLAN",
-          "to": "UI-E4-RECEIPT",
-          "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order and the receipt; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+        "api.ui_b04_effect_basis": [
+          {
+            "from": "UI-B12-OPENING-PLAN",
+            "to": "UI-E4-RECEIPT",
+            "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order and the receipt; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-E4-RECEIPT",
+            "to": "UI-W2W3-SUPPLIER-MONEY",
+            "reason": "W3 console wiring (H-21.4): continues the read of 139 in number order and adds the approval basis of a supplier payment and of the use of an advance; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-W2W3-SUPPLIER-MONEY",
+            "to": "UI-K138-DIRECT-PURCHASE",
+            "reason": "K-138 console wiring (H-21.4): continues the read of 156 in number order and adds the approval basis of a direct purchase; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          },
+          {
+            "from": "UI-K138-DIRECT-PURCHASE",
+            "to": "UI-E5E6-STOCK-SHEET",
+            "reason": "E5 and E6 console wiring (H-21.4): continues the read of 157 in number order and adds the approval basis of a waste and of a count adjustment; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
+          }
+        ],
+        "api.record_receipt_evidence": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-K138-DIRECT-PURCHASE",
+          "reason": "Center K-138, ruled 2026-12-25: a receipt of goods bought without an order is given inside the purchase itself, by the same command body; a receipt of an order is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+        },
+        "api._reversible_stock_sources": {
+          "from": "B04-E4-RECEIPT",
+          "to": "B04-E5-ISSUE-WASTE",
+          "reason": "Center K-152 (8): C-210 may reverse an issue and a waste too; the sources before them are unchanged."
+        },
+        "api._ui_names": {
+          "from": "UI-W2W3-SUPPLIER-MONEY",
+          "to": "UI-E5E6-STOCK-SHEET",
+          "reason": "K-156 (3): continues the helper of 156 in number order and adds a count and a line of it that differs; every earlier name is unchanged, and the prior body is checked by its hash first"
         },
         "api.request_action": {
           "from": "B04-K158-DEFAULT-APPROVAL",
@@ -4493,6 +4579,69 @@
         ],
         "UI-E4-RECEIPT": [
           "api.ui_b04_effect_basis"
+        ],
+        "B02-H2136-OWNER-STEP-NAMED": [
+          "iam.record_preview_owner_workspaces"
+        ],
+        "B04-K138-DIRECT-PURCHASE": [
+          "api._goods_receipt_plan",
+          "api.record_receipt_evidence",
+          "ops.goods_receipt_note_violation"
+        ],
+        "B04-W2-MATCH-COMMAND": [
+          "api.match_supplier_invoice"
+        ],
+        "B04-W3-BANK-ACCOUNT": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "B04-W3-BANK-TENDER": [
+          "api.record_manual_bank_tender"
+        ],
+        "B04-W3-ADVANCE-USE": [
+          "api.allocate_open_item",
+          "pay.check_w3_allocation_tender"
+        ],
+        "B04-W4-CASH-COMMANDS": [
+          "api.manage_cash_shift",
+          "api.open_evidence_intent",
+          "api.record_cash_handover",
+          "api.register_evidence_artifact",
+          "api.set_account_role"
+        ],
+        "UI-OWNER-READS-REQUESTS": [
+          "api._ui_open_requests",
+          "api.ui_review_subject"
+        ],
+        "UI-W2W3-SUPPLIER-MONEY": [
+          "api._ui_may_finish",
+          "api._ui_names",
+          "api.ui_b04_effect_basis"
+        ],
+        "UI-K138-DIRECT-PURCHASE": [
+          "api.ui_b04_effect_basis",
+          "api.ui_purchase_orders"
+        ],
+        "B04-E5-STOCK-SHEET": [
+          "api.open_evidence_intent",
+          "api.register_evidence_artifact"
+        ],
+        "B04-E5-ISSUE-WASTE": [
+          "api._reversible_stock_sources",
+          "api.issue_stock",
+          "api.record_disposition"
+        ],
+        "B04-E6-COUNT": [
+          "api.approve_count_adjustment",
+          "api.record_count"
+        ],
+        "UI-E5E6-STOCK-SHEET": [
+          "api._ui_names",
+          "api.ui_b04_effect_basis",
+          "api.ui_stock_documents"
+        ],
+        "B04-DEMO-MEMBERS": [
+          "sas.trust_lineage_ref"
         ],
         "B04-ENG-DEFAULT-REQUEST": [
           "api._adopt_request",

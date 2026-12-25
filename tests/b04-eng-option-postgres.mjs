@@ -1,4 +1,4 @@
-// B04 engine, the options of a business: one store and one command (migration 141 PROVISIONAL; Center K-162 (1), ruled 2026-12-25), receipt key
+// B04 engine, the options of a business: one store and one command (migration 165 PROVISIONAL; Center K-162 (1), ruled 2026-12-25), receipt key
 // b04_op_postgres. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key op).
 // The migration registers no option of its own (each option comes with the command that reads it), so the suite registers its own, named test.*.
 //   OP-01  structure: the command and the read (definer-owned, pinned search_path, EXECUTE for the application writer only), the private readers, K-1
@@ -33,7 +33,7 @@ const HOUR=3600_000;
 const worlds=await setup({a:[...ROUTE_MEMBERS,'acct','acct2','nob'],b:[...ROUTE_MEMBERS,'other'],c:[...ROUTE_MEMBERS,'solo']},{beforePin:async o=>{await H.routePolicy(o.a,'PostJournal');}});
 const A=worlds.a,B=worlds.b,C=worlds.c,{ask:askRole,vote}=accountRoles(H);
 const define=(k,kind,def,none,loosens,place,tx=admin)=>tx`INSERT INTO pol.option_definition (option_key,value_kind,default_value,none_allowed,loosens,place,handler_migration,purpose)
-  VALUES (${k},${kind},${def},${none},${loosens},${place},'141','a synthetic option of the test suite')`;
+  VALUES (${k},${kind},${def},${none},${loosens},${place},'165','a synthetic option of the test suite')`;
 await define('test.allow_more','BOOL','false',false,'TRUE','BOTH');await define('test.must_ask','BOOL','true',false,'FALSE','ENTITY');await define('test.pack','BOOL','false',false,'NEVER','BUSINESS');
 await define('test.limit','AMOUNT','1000',true,'HIGHER','BOTH');await define('test.days','WHOLE',null,true,'HIGHER','BOTH');await define('test.floor','PERCENT','10',false,'LOWER','BOTH');
 const grantAt=(X,who,scope,action=ACT)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
@@ -188,9 +188,9 @@ await test('OP-06',async(o,ok)=>{
   const rival=await approved(good),v=await nw(()=>set('acct',A,full));ok(v.out==='OK'&&v.changed['pol.option_value']===1&&v.changed['ops.command_receipt']===1&&v.changed['pol.review_intent_consumption']===1&&await number('test.limit',null,{E:F.E})==='5000'&&await number('test.limit',BF.id,{E:F.E})==='300','reviewed: one revision, one receipt, the approval is used; the business keeps its own');
   const [c]=await admin`SELECT c.request_ref=${r.request_id} rq, c.actor_id a, (SELECT state FROM pol.action_request WHERE id=${r.request_id}) st FROM pol.option_value x JOIN ops.command_receipt c ON c.id=x.command_receipt_id WHERE x.entity_id=${F.E} AND x.option_key='test.limit' AND x.business_id IS NULL ORDER BY x.revision DESC LIMIT 1`;
   ok(c.rq&&c.a===P.acct&&c.st==='ADOPTED','the receipt names the request and the person');await no('used_twice','23505:request_already_adopted',full);await no('overtaken','23514:option_revision_conflict',rival);
-  // a workspace without any approval setting: K-165 names two actions, and this is not one of them
-  const qc=(v,rev=0)=>({...rq('test.limit',v,rev),entity_id:EC.E});o.solo={tighten:(await set('solo',C,qc('10'))).revision,loosen:await refusal(()=>set('solo',C,qc('11',1))),ask:await refusal(()=>ask('solo',C,qc('11',1)))};
-  ok(o.solo.tighten==='1'&&o.solo.loosen===HELD_REVIEW&&o.solo.ask==='23514:review_route_unavailable','without a setting: tightening works, loosening stays HELD, never free');
+  // a workspace without any approval setting: one independent reviewer (K-176 (2); carried out in tests/b04-eng-default-request-postgres.mjs, EN-09)
+  const qc=(v,rev=0)=>({...rq('test.limit',v,rev),entity_id:EC.E});o.solo={tighten:(await set('solo',C,qc('10'))).revision,loosen:await refusal(()=>set('solo',C,qc('11',1))),ask:(await ask('solo',C,qc('11',1))).required_reviewers};
+  ok(o.solo.tighten==='1'&&o.solo.loosen===HELD_REVIEW&&o.solo.ask===1,'without a setting: tightening works, loosening waits for one reviewer, never free');
 });
 
 await test('OP-07',async(o,ok)=>{
@@ -228,6 +228,9 @@ await test('OP-08',async(o,ok)=>{
   let halted;await as('acct',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET state='SUSPENDED' WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
     halted=await refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.set_business_option(${S('acct')},${A.T}::uuid,${z.json(good)},${key('t')})`));throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
   o.tenant=halted;ok(halted==='55000:HELD: tenant not ACTIVE','a tenant that is not ACTIVE: HELD');
+  let gate;await as('acct',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM sas.action_work_class WHERE action_key=${ACT}`;await tx`SET LOCAL session_replication_role=origin`;
+    gate=await refusal(()=>tx.savepoint(z=>z`SELECT * FROM api.set_business_option(${S('acct')},${A.T}::uuid,${z.json(good)},${key('t')})`));throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});
+  o.gate=gate;ok(gate.startsWith('55000:HELD: resource admission'),'it asks the resource gate');
 });
 
 await test('OP-09',async(o,ok)=>{
@@ -270,6 +273,7 @@ await test('OP-11',async(o,ok)=>{
   ok(row('test.limit').waiting.map(x=>x.value).join()==='55.5,40','what waits for its day, without the one that was replaced');ok(!row('test.pack')&&!!row('test.pack',BF.id)&&!!row('test.must_ask')&&!row('test.must_ask',BF.id),'an option only where it may be set');
   ok(v.requests.length===1&&v.requests[0].request_id===r.request_id&&v.requests[0].mine&&v.requests[0].review_id===null&&v.requests[0].asked.mode==='NONE','the open request with exactly what was asked');
   await vote('rev1',A,r.request_id);const d=await vote('rev2',A,r.request_id);o.after=(await readUi('acct',A,F.L,F.E)).requests[0];ok(o.after.state==='APPROVED'&&o.after.review_id===d.review_id,'approved: with the review to carry it out');
+  await set('acct',A,{...q('test.limit',null,4),review_id:d.review_id});o.done=(await readUi('acct',A,F.L,F.E)).requests.length;ok(o.done===0,'carried out: no open request any more');
   // the Owner of this synthetic workspace is not a member of it, so a member without any right takes that place in a rolled back transaction
   let owns;await as('nob',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET bootstrap_principal_id=${P.nob} WHERE id=${A.T}`;await tx`SET LOCAL session_replication_role=origin`;
     owns=one(await tx`SELECT api.ui_business_options(${S('nob')},${A.T}::uuid,${A.R}::uuid,${F.E}::uuid) r`).r;throw ROLL;},admin).catch(e=>{if(e!==ROLL)throw e;});

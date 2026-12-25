@@ -3,6 +3,7 @@
 // application login. Workspaces:
 //   HOME   the one the preview sets up for the Owner           PROV   provisioned for the Owner by an operator (api.provision_independent_tenant)
 //   OTHER  of his account, set up under another principal       RIVAL  another customer's; he is also staff in HOME and OTHER
+//   GUEST  another customer's, where the Owner is only staff at the root: never recorded as his (migration owner_step_named)
 // Checked: before the owner is recorded OTHER refuses him; the one-time step records exactly OTHER and is safe to repeat; then he reads
 // everything in each; staff, the one who set OTHER up, the other customer, an ended or suspended owner and an outsider do not;
 // no application role can record an owner, a row cannot be changed, reading gives no right to write, and without the marker it is HELD.
@@ -54,6 +55,8 @@ async function exercise(socketDir, database) {
     const setUpBy = (who, tag, members) => world(admin, {...P, me: P.maker, maker: P[who]}, PLAN, tag, members);
     const OTHER = await setUpBy('creator', 'other', ['me', 'creator', 'staff', 'rival', 'heir']);
     const RIVAL = await setUpBy('rival', 'rival', ['rival']);
+    const GUEST = await setUpBy('rival', 'guest', ['me', 'rival']);
+    await admin`UPDATE sas.tenant SET setup_key='setup-demo-foods' WHERE id=${OTHER.T}`;
     // ---- without the marker nothing is recorded
     const step = async () => (await admin`SELECT iam.record_preview_owner_workspaces() AS n`)[0].n;
     const record = (x, who, reason = 'synthetic test') => refusal(() => admin`SELECT iam.record_workspace_owner(${x.T}::uuid,${P[who]}::uuid,${reason})`);
@@ -109,6 +112,9 @@ async function exercise(socketDir, database) {
     assert.equal(await step(), 1);
     assert.deepEqual(await rows(), [[OTHER.T, 1, P.maker]]);
     assert.equal(await step(), 0);
+    // where he is only staff he still is only staff, and the customer keeps his own reads
+    await closed('maker', GUEST, reads);
+    assert.deepEqual(await refused('rival', GUEST, reads), []);
 
     // ---- the Owner reads everything in each of his workspaces
     for (const [name, x] of Object.entries({HOME, OTHER, PROV})) assert.deepEqual(await refused('maker', x, reads), [], name);
@@ -117,6 +123,8 @@ async function exercise(socketDir, database) {
     assert.ok(['ENTITY', 'BUSINESS', 'SITE'].every(k => seen.includes(k)));
     const people = async (who, scope) => (await call(who, OTHER, 'staff', {}, scope)).status;
     assert.equal(await people('maker', siteScope), 200, 'and at a place below the root');
+    // the support screen is about the whole workspace: it answers at the root only, for the Owner too
+    assert.equal((await call('maker', OTHER, 'support', {}, siteScope)).status, 403);
 
     // ---- and nobody else: staff, the other customer who is staff here, the one who set OTHER up (his own grants stay his), an outsider
     for (const who of ['staff', 'rival', 'outsider']) for (const x of [HOME, OTHER]) await closed(who, x, reads);
