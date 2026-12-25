@@ -1,4 +1,4 @@
--- 149 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 146 (bank accounts). The final number is set on
+-- 150 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 140 (bank accounts). The final number is set on
 -- issue #113 by the Integrator.
 -- The private cash shift engine: a cashier's drawer from its counted opening to its counted close, cash handed over, and the posting of a
 -- counted shortage or excess after another person approved it. It opens no public command.
@@ -148,7 +148,7 @@ BEGIN
         RAISE EXCEPTION 'cash_ledger_account_in_other_use' USING ERRCODE='23514'; END IF;
     RETURN NEW;
 END $$;
-CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON pay.bank_account FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();   -- a bank payment credits its bank's account (146)
+CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON pay.bank_account FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();   -- a bank payment credits its bank's account (140)
 CREATE TRIGGER check_w4_cash_ledger_use BEFORE INSERT ON fin.open_item FOR EACH ROW EXECUTE FUNCTION pay.check_w4_cash_ledger_use();
 
 GRANT SELECT, INSERT ON pay.cash_shift_event TO c10_definer;

@@ -1,4 +1,4 @@
-// L2-sale, sales settings (migration 153 PLACEHOLDER; Center D-03, H-20.3, H-21.34), receipt key b05_sales_settings_postgres: the walk-in customer of a
+// L2-sale, sales settings (migration 154 PLACEHOLDER; Center D-03, H-20.3, H-21.34), receipt key b05_sales_settings_postgres: the walk-in customer of a
 // business and its choices about selling. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain.
 //   SS-01  structure: the command and the read, the private helpers, K-1 SUPPORTED NONMONETARY and K-5; both tables: forced row security,
 //          producer guard, append-only, both policies, every foreign key led by an index; the application has nothing on the schema.

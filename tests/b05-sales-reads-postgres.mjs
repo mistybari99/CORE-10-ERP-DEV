@@ -1,6 +1,6 @@
-// What the sales screens read (migration 157 PLACEHOLDER; Center H-21.4 R4, H-21.12, K-152 (6), K-155), receipt key b05_sales_reads_postgres.
-// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Sales and payments are made by CommitOrder (155) and
-// RecordCashTender (156), the drawers by the private shift engine of 149 (its public command is C10-PURCHASE's).
+// What the sales screens read (migration 158 PLACEHOLDER; Center H-21.4 R4, H-21.12, K-152 (6), K-155), receipt key b05_sales_reads_postgres.
+// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Sales and payments are made by CommitOrder (156) and
+// RecordCashTender (157), the drawers by the private shift engine of 150 (its public command is C10-PURCHASE's).
 //   SR-01  structure: four reads, definer-owned, for the application writer only; they change nothing.
 //   SR-02  the counter tells what a sale needs, and a sale made of exactly that is accepted.
 //   SR-03  the counter names what is missing, one by one, until nothing is.

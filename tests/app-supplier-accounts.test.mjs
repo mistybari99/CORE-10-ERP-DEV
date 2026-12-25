@@ -1,7 +1,6 @@
 // R3 (#183, Center H-21.4 R3, H-21.5 reads, H-21.15; D-05). Throwaway synthetic database only; the restricted application login reads through the
 // production route. The bills, payments and reversals are made by the real private writers of W2 (136) and W3 (137). SIMULATED in this database
-// only, as in those suites: orders, receipts and the bank account have no producer yet, so their CHECK (false) is dropped here and the rows are
-// direct synthetic rows. Checked here:
+// only: orders, receipts and the bank account are direct synthetic rows; app-supplier-payment walks the same way through the public commands. Checked here:
 //   * a bill per site with what was paid and what is left; OPEN, PARTIAL, CLEARED; a bill over two sites is two rows;
 //   * payables: only what still stands; an advance is its own row and is never taken off a bill;
 //   * payments: a part per bill and site, the rest as an advance, a reversal by link; the bill it paid is open again;
@@ -85,7 +84,7 @@ async function exercise(socketDir,database) {
     const flour=(await done('owner','register_item',{item_name:'Synthetic flour',item_kind:'GOODS',base_uom_id:kg})).item_id;
     const party=async party_name=>(await done('owner','register_party',{party_name,role_key:'supplier'})).party_id;
     const mills=await party('Synthetic Mills'), traders=await party('Synthetic Traders');
-    for(const [action,handler] of [['SetBusinessItemProfile','set_business_item_profile'],['PostJournal','post_journal'],['MatchSupplierInvoice','match_supplier_invoice']]){
+    for(const [action,handler] of [['SetBusinessItemProfile','set_business_item_profile'],['PostJournal','post_journal']]){
       const [{m}]=await admin`SELECT handler_migration AS m FROM iam.grantable_action WHERE action_key=${action}`;
       await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'138')`;
     }
@@ -100,10 +99,12 @@ async function exercise(socketDir,database) {
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
         VALUES (${method},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
-    for(const t of ['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line','pay.bank_account'])
+    for(const t of ['pur.purchase_order','pur.purchase_line','pur.receipt_evidence','pur.receipt_line'])
       await admin.unsafe(`ALTER TABLE ${t} DROP CONSTRAINT IF EXISTS ${t.split('.')[1]}_unadmitted`);
     const bank=randomUUID(),paper=await evidence();
-    await admin`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state) VALUES (${bank},${A.T},${entity},'synthetic-bank','XTS','****0001','ACTIVE')`;
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;       // its producer (140) is tested in app-supplier-payment
+      await tx`INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state,ledger_account_id)
+        VALUES (${bank},${A.T},${entity},'synthetic-bank','XTS','****0001','ACTIVE',${bankLedger})`;});
     await new Promise(resolve=>setTimeout(resolve,700));
 
     // ---- order, receipt and stock at the given sites, then the bill through the W2 writer

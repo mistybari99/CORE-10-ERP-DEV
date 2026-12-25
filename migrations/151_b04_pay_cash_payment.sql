@@ -1,4 +1,4 @@
--- 150 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 149 (the cash shift engine). The final number is set on issue
+-- 151 PROVISIONAL NUMBER (card W4 #180, lane L2, C10-PURCHASE), stacked on 150 (the cash shift engine). The final number is set on issue
 -- #113 by the Integrator.
 -- A supplier paid in cash out of a cashier's drawer. Private, as the bank payment of 137: it opens no public command.
 -- Sources: control's ruling K-145 (4) ("it comes with W4 as a cash-out on a cash shift, voucher evidence, second-person approval"), (5) (the
@@ -131,7 +131,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM mdm.party p WHERE p.tenant_id = p_tenant AND p.id = (q->>'party_id')::uuid) THEN RAISE EXCEPTION 'cash_payment_party_unknown' USING ERRCODE='23503'; END IF;
     IF NOT EXISTS (SELECT FROM ops.evidence_artifact e WHERE e.tenant_id = p_tenant AND e.id = (q->>'evidence_id')::uuid) THEN RAISE EXCEPTION 'cash_payment_evidence_unknown' USING ERRCODE='23503'; END IF;
 
-    -- ---------------------------------------------------------- the drawer, under its custodian's lock (149)
+    -- ---------------------------------------------------------- the drawer, under its custodian's lock (150)
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||p_tenant::text||':'||(q->>'custodian_id'), 0));
     SELECT s.id INTO sid FROM pay.cash_shift s WHERE s.tenant_id = p_tenant AND s.site_id = (q->>'site_id')::uuid AND s.custodian_id = (q->>'custodian_id')::uuid
        AND NOT EXISTS (SELECT FROM pay.cash_shift_event e WHERE e.tenant_id = p_tenant AND e.shift_id = s.id AND e.kind = 'CLOSE');

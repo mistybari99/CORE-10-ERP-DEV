@@ -1,10 +1,10 @@
--- 151 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W4 #180, lane L2, C10-PURCHASE): the public commands of a cashier's
+-- 152 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W4 #180, lane L2, C10-PURCHASE): the public commands of a cashier's
 -- drawer: C-201 ManageCashShift r1 and C-052 RecordCashHandover r1. H-21.32, H-21.33 (4).
 -- Sources: Center K-146 (all points), K-155 (all points), K-149 (1) (account roles), K-130 (promotion); BP_Command_Fields C-201 (rows 5309-5335), C-052
--- (rows 1390-1417); 149 (the private engine: everything that is written is written there), 130 (roles), 146 (the evidence pair as the pattern).
+-- (rows 1390-1417); 150 (the private engine: everything that is written is written there), 130 (roles), 145 (the evidence pair as the pattern).
 --
--- What 151 opens, and only that:
---   * ManageCashShift: OPEN, CLOSE, HOLD, RELEASE (149) and POST_DIFFERENCE, all at the SITE scope. RecordCashHandover at the same scope. K-1 promotion of the two
+-- What 152 opens, and only that:
+--   * ManageCashShift: OPEN, CLOSE, HOLD, RELEASE (150) and POST_DIFFERENCE, all at the SITE scope. RecordCashHandover at the same scope. K-1 promotion of the two
 --     092 stubs, K-5 MANDATORY.
 --   * the pair CASH_COUNT_SHEET / CASH_COUNT_INTENT on C/301 and C/299 (K-146 (2)), authority key RegisterCashCountEvidence, SITE scope, synthetic only.
 --   * the account role CASH_ON_HAND: an ASSET account of its own, for the entity or for one business. A drawer opens on the account in force when it opens.
@@ -14,29 +14,29 @@
 --   names both holders (K-155 (2)). What it says is compared with the request when the action is recorded; one sheet, one action.
 -- Who:
 --   * a drawer is OPENed by the person who will keep it, never in somebody's name; CLOSE and HOLD by anybody allowed at the site ("cashier or independent
---     closer"); RELEASE by neither the custodian nor the one who held it (149).
+--     closer"); RELEASE by neither the custodian nor the one who held it (150).
 --   * a handover is recorded by one of the people in it. That the other one confirms it is a later card (K-155 (2)).
 --   * POST_DIFFERENCE is asked by anybody allowed at the site and at the workspace's root, and approved on the 056 route by people who are neither the custodian, nor the one
 --     who counted, nor the one who asks. One vote of any of the three makes the approval useless here.
--- Disclosed additions to C-201: the actions RELEASE and POST_DIFFERENCE, and cash_shift_id (optional with RELEASE, where 149 asks for it; required with
+-- Disclosed additions to C-201: the actions RELEASE and POST_DIFFERENCE, and cash_shift_id (optional with RELEASE, where 150 asks for it; required with
 --   POST_DIFFERENCE, whose other fields repeat the closing count: site, custodian, currency, actual_at and the sheet of the count).
 -- The limit of a difference (K-146 (4)) is empty: there is no store for such a setting yet (K-162 (1)). So any opening difference puts the drawer on hold, a close is
 --   CLOSED with whatever difference, and no difference reaches the ledger without the approval.
--- Limits: the first drawer of a site fixes the site's cash account (149); after the role gets another account, that site's drawers no longer open
+-- Limits: the first drawer of a site fixes the site's cash account (150); after the role gets another account, that site's drawers no longer open
 --   (cash_shift_site_ledger_mismatch) until a rule for moving the money exists. A difference with more than six decimals cannot be approved (056), so it cannot be posted.
--- Still HELD: RecordCashTender (C-260), ResolveDiversion (C-056); everything 149 holds; a real count sheet.
--- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (146) and api.set_account_role (130), each checked by hash first. A later migration that
+-- Still HELD: RecordCashTender (C-260), ResolveDiversion (C-056); everything 150 holds; a real count sheet.
+-- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact (145) and api.set_account_role (130), each checked by hash first. A later migration that
 --   replaces them too starts from the bodies below.
--- Renumbering: the file name and the '151' in the registry rows. Tests: tests/b04-pay-cash-command-postgres.mjs (receipt key b04_pcc_postgres).
+-- Renumbering: the file name and the '152' in the registry rows. Tests: tests/b04-pay-cash-command-postgres.mjs (receipt key b04_pcc_postgres).
 
 DO $check$
 BEGIN
-    IF to_regprocedure('api._record_cash_shift_action(uuid,uuid,uuid,jsonb,jsonb)') IS NULL OR to_regprocedure('ops.bank_payment_advice_schema()') IS NULL
+    IF to_regprocedure('api._record_cash_shift_action(uuid,uuid,uuid,jsonb,jsonb)') IS NULL OR to_regprocedure('ops.stock_sheet_schema()') IS NULL
        OR to_regprocedure('api._approved_request(uuid,uuid,text,uuid,text,text,text)') IS NULL OR to_regprocedure('api._account_role_at(uuid,uuid,uuid,text,timestamptz)') IS NULL THEN
-        RAISE EXCEPTION '151 requires 130, 131, 146 and 149' USING ERRCODE='55000'; END IF;
-    IF EXISTS (SELECT FROM (VALUES ('api.open_evidence_intent','5ff8b4d6bc2011023bc3ef45fa7bdccacf9a9e668ddac67e47edd88064dc5d3b'), ('api.register_evidence_artifact','645221e0a73b2f1c08be255d6bdd6ec472120dd750e90e42d5ec3959ed2027b0'), ('api.set_account_role','a7efe3384e5f146abfb8d63045edacd7d3ed7bc8d76f96ab64a377794e3669aa')) v(f, h)
+        RAISE EXCEPTION '152 requires 130, 131, 145 and 150' USING ERRCODE='55000'; END IF;
+    IF EXISTS (SELECT FROM (VALUES ('api.open_evidence_intent','d5dfc240dbb459af99fd2f46ba61d96c5a56de7204679aba88bf5c1a00e48dc7'), ('api.register_evidence_artifact','8126b45719d5a3c071f96da4cf1150d8b35163f4e91cc52e3040584b6696b126'), ('api.set_account_role','a7efe3384e5f146abfb8d63045edacd7d3ed7bc8d76f96ab64a377794e3669aa')) v(f, h)
                 WHERE v.h IS DISTINCT FROM (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = (v.f || '(text,uuid,jsonb,text)')::regprocedure)) THEN
-        RAISE EXCEPTION '151: an installed body of C/301, C/299 or C-312 differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '152: an installed body of C/301, C/299 or C-312 differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the role of the cash account
@@ -168,7 +168,7 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 2. the requests (pure: they read no table)
--- C-201: {request: the 149 form, cash_shift_id}. POST_DIFFERENCE has the fields of a RELEASE.
+-- C-201: {request: the 150 form, cash_shift_id}. POST_DIFFERENCE has the fields of a RELEASE.
 CREATE FUNCTION api._manage_cash_shift_request(p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE q jsonb := p_request; act text; bad text;
@@ -254,7 +254,7 @@ ALTER TABLE ops.artifact_typed_subject ADD CONSTRAINT artifact_typed_subject_cas
     REFERENCES ops.evidence_intent(tenant_id,id) ON DELETE RESTRICT;
 CREATE INDEX artifact_typed_subject_cash_count ON ops.artifact_typed_subject(tenant_id, cash_count_intent_id) WHERE cash_count_intent_id IS NOT NULL;
 
--- ---------------------------------------------------------------- 4. C/301 OpenEvidenceIntent: the 146 body + CASH_COUNT
+-- ---------------------------------------------------------------- 4. C/301 OpenEvidenceIntent: the 145 body + CASH_COUNT
 CREATE OR REPLACE FUNCTION api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (intent_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -285,20 +285,20 @@ BEGIN
     IF (q->>'intent_kind') LIKE 'OPENING%' AND (q->>'intent_kind') <> 'OPENING_IMPORT' THEN
         RAISE EXCEPTION 'HELD: OPENING_INTENT_KIND_NOT_ADMITTED: OpenEvidenceIntent intent_kind %; re-entry MC04 19:53 Q-1 ACCEPT-MODIFIED: OPENING_IMPORT is a design candidate only (b03/candidate/e1_evidence_pairs.sql); B03 admission + RD-082 held-contract admission',
             q->>'intent_kind' USING ERRCODE='55000'; END IF;
-    IF (q->>'intent_kind') NOT IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION','OPENING_IMPORT','GOODS_RECEIPT','STOCK_SHEET','BANK_PAYMENT','CASH_COUNT') THEN
+    IF (q->>'intent_kind') NOT IN ('CAPABILITY_BLUEPRINT','RULE_DEFINITION','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','STOCK_SHEET','CASH_COUNT') THEN
         RAISE EXCEPTION 'evidence_intent_kind_unknown' USING ERRCODE='23514'; END IF;
     IF (q->>'intent_kind') = 'OPENING_IMPORT' AND (q->>'target_key') <> 'opening_batch' THEN
         RAISE EXCEPTION 'evidence_intent_opening_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 132: GOODS_RECEIPT alone names the goods receipt
+    -- 124: GOODS_RECEIPT alone names the goods receipt
     IF (q->>'intent_kind') = 'GOODS_RECEIPT' AND (q->>'target_key') <> 'goods_receipt' THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 139: STOCK_SHEET alone names a stock sheet
-    IF (q->>'intent_kind') = 'STOCK_SHEET' AND (q->>'target_key') <> 'stock_sheet' THEN
-        RAISE EXCEPTION 'evidence_intent_stock_sheet_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 146: BANK_PAYMENT alone names the bank payment
+    -- 131: BANK_PAYMENT alone names the bank payment
     IF (q->>'intent_kind') = 'BANK_PAYMENT' AND (q->>'target_key') <> 'bank_payment' THEN
         RAISE EXCEPTION 'evidence_intent_bank_payment_target_invalid' USING ERRCODE='23514'; END IF;
-    -- 151: CASH_COUNT alone names the cash count
+    -- 126: STOCK_SHEET alone names a stock sheet
+    IF (q->>'intent_kind') = 'STOCK_SHEET' AND (q->>'target_key') <> 'stock_sheet' THEN
+        RAISE EXCEPTION 'evidence_intent_stock_sheet_target_invalid' USING ERRCODE='23514'; END IF;
+    -- 152: CASH_COUNT alone names the cash count
     IF (q->>'intent_kind') = 'CASH_COUNT' AND (q->>'target_key') <> 'cash_count' THEN
         RAISE EXCEPTION 'evidence_intent_cash_count_target_invalid' USING ERRCODE='23514'; END IF;
     -- every RULE_DEFINITION target except the two 053 families and the B04 S1 chart family (account_definition_ref, 067) goes through the
@@ -310,7 +310,7 @@ BEGIN
     -- CAPABILITY_BLUEPRINT, method_version_ref, the four HW1 families and (105) OPENING_IMPORT are consumed only inside a live synthetic
     -- isolation context (053 B-2, 065 HW1, 106 StageOpening r1); outside it an intent would be a dead end (MC04 1yIAjyfw A5), so it is HELD
     -- before authority, like its consumer.
-    IF ((q->>'intent_kind') IN ('CAPABILITY_BLUEPRINT','OPENING_IMPORT','GOODS_RECEIPT','STOCK_SHEET','BANK_PAYMENT','CASH_COUNT') OR ((q->>'intent_kind') = 'RULE_DEFINITION' AND (q->>'target_key') <> 'APPROVAL'))
+    IF ((q->>'intent_kind') IN ('CAPABILITY_BLUEPRINT','OPENING_IMPORT','GOODS_RECEIPT','BANK_PAYMENT','STOCK_SHEET','CASH_COUNT') OR ((q->>'intent_kind') = 'RULE_DEFINITION' AND (q->>'target_key') <> 'APPROVAL'))
        AND sas.live_synthetic_marker() IS NULL THEN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: OpenEvidenceIntent % / % has no admitted consumer outside a live synthetic isolation context (B-2); re-entry: the consumer''s own non-synthetic admission',
             q->>'intent_kind', q->>'target_key' USING ERRCODE='55000'; END IF;
@@ -336,19 +336,19 @@ BEGIN
     IF (q->>'intent_kind') = 'OPENING_IMPORT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_opening_scope_not_entity' USING ERRCODE='23514'; END IF;
-    -- 132: a goods receipt is recorded where the goods arrive, at a current SITE scope
+    -- 124: a goods receipt is recorded where the goods arrive, at a current SITE scope
     IF (q->>'intent_kind') = 'GOODS_RECEIPT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_goods_receipt_scope_not_site' USING ERRCODE='23514'; END IF;
-    -- 139: a stock sheet is written where the stock is, at a current SITE scope
-    IF (q->>'intent_kind') = 'STOCK_SHEET'
-       AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
-        RAISE EXCEPTION 'evidence_intent_stock_sheet_scope_not_site' USING ERRCODE='23514'; END IF;
-    -- 146: a bank payment belongs to the legal entity that holds the account, at a current ENTITY scope
+    -- 131: a bank payment belongs to the legal entity that holds the account, at a current ENTITY scope
     IF (q->>'intent_kind') = 'BANK_PAYMENT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'ENTITY') THEN
         RAISE EXCEPTION 'evidence_intent_bank_payment_scope_not_entity' USING ERRCODE='23514'; END IF;
-    -- 151: a drawer is counted where it stands, at a current SITE scope
+    -- 126: a stock sheet is written where the stock is, at a current SITE scope
+    IF (q->>'intent_kind') = 'STOCK_SHEET'
+       AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
+        RAISE EXCEPTION 'evidence_intent_stock_sheet_scope_not_site' USING ERRCODE='23514'; END IF;
+    -- 152: a drawer is counted where it stands, at a current SITE scope
     IF (q->>'intent_kind') = 'CASH_COUNT'
        AND NOT EXISTS (SELECT FROM iam.scope_chain(p_tenant, sc) c WHERE c.scope_id = sc AND c.scope_kind = 'SITE') THEN
         RAISE EXCEPTION 'evidence_intent_cash_count_scope_not_site' USING ERRCODE='23514'; END IF;
@@ -375,12 +375,12 @@ BEGIN
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
 END $$;
 
--- ---------------------------------------------------------------- 5. C/299 RegisterEvidenceArtifact: the 146 body + the cash count sheet
+-- ---------------------------------------------------------------- 5. C/299 RegisterEvidenceArtifact: the 145 body + the cash count sheet
 CREATE OR REPLACE FUNCTION api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (artifact_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; ps jsonb; opening boolean; note boolean; sheet boolean; bank boolean; cash boolean; pk text; psk text;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); q jsonb := p_request; ok boolean; ps jsonb; opening boolean; note boolean; bank boolean; sheet boolean; cash boolean; pk text; psk text;
         ik text; act text; v text;
         sc uuid; aid uuid; b bytea; cap timestamptz; it ops.evidence_intent; w record; prior ops.command_receipt; src jsonb; h text; res jsonb;
         at timestamptz; s bigint; occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); prov uuid := gen_random_uuid();
@@ -397,15 +397,15 @@ BEGIN
     IF (q->>'kind', q->>'subject_kind') IN (('CAPABILITY_SCHEMA','CAPABILITY_BLUEPRINT'),('CAPABILITY_TEST_PLAN','CAPABILITY_BLUEPRINT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / % is a 0.24r original pair; no native producer is admitted in B02 or B03 (only synthetic fixtures write it); re-entry MC04 19:53 Q-1: one native writer per admitted pair, in its own slice with its K-3 handover',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 132: the goods receipt note joins them; 139: the stock sheet; 146: the bank payment advice too; 151: the cash count sheet; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
+    -- 105: the RD-082 opening pair joins the RULE_DEFINITION pair; 124: the goods receipt note joins them; 131: the bank payment advice too; 126: the stock sheet; 152: the cash count sheet; PARTY_CONSENT_EVIDENCE / PARTY and every other subject keep this hold
     IF (q->>'kind', q->>'subject_kind') NOT IN (('RULE_DEFINITION_DOCUMENT','RULE_DEFINITION_INTENT'),('OPENING_SOURCE_DOCUMENT','OPENING_IMPORT_INTENT'),
-                                               ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),('STOCK_SHEET','STOCK_SHEET_INTENT'),('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT')) THEN
+                                               ('GOODS_RECEIPT_NOTE','GOODS_RECEIPT_INTENT'),('BANK_PAYMENT_ADVICE','BANK_PAYMENT_INTENT'),('STOCK_SHEET','STOCK_SHEET_INTENT'),('CASH_COUNT_SHEET','CASH_COUNT_INTENT')) THEN
         RAISE EXCEPTION 'HELD: EVIDENCE_PAIR_NOT_ADMITTED: RegisterEvidenceArtifact % / %; re-entry MC04 19:53 Q-1(c): RD-082 held-contract admission listing only OPENING_SOURCE_DOCUMENT / OPENING_IMPORT_INTENT and PARTY_CONSENT_EVIDENCE / PARTY on the versioned 0.24r addendum; every other subject 55000 before writes',
             q->>'kind', q->>'subject_kind' USING ERRCODE='55000'; END IF;
-    opening := q->>'kind' = 'OPENING_SOURCE_DOCUMENT'; note := q->>'kind' = 'GOODS_RECEIPT_NOTE'; sheet := q->>'kind' = 'STOCK_SHEET'; bank := q->>'kind' = 'BANK_PAYMENT_ADVICE'; cash := q->>'kind' = 'CASH_COUNT_SHEET';
-    ps := CASE WHEN opening THEN ops.opening_source_schema() WHEN note THEN ops.goods_receipt_note_schema() WHEN sheet THEN ops.stock_sheet_schema() WHEN bank THEN ops.bank_payment_advice_schema() WHEN cash THEN ops.cash_count_sheet_schema() ELSE ops.rule_definition_pair_schema() END;
+    opening := q->>'kind' = 'OPENING_SOURCE_DOCUMENT'; note := q->>'kind' = 'GOODS_RECEIPT_NOTE'; bank := q->>'kind' = 'BANK_PAYMENT_ADVICE'; sheet := q->>'kind' = 'STOCK_SHEET'; cash := q->>'kind' = 'CASH_COUNT_SHEET';
+    ps := CASE WHEN opening THEN ops.opening_source_schema() WHEN note THEN ops.goods_receipt_note_schema() WHEN bank THEN ops.bank_payment_advice_schema() WHEN sheet THEN ops.stock_sheet_schema() WHEN cash THEN ops.cash_count_sheet_schema() ELSE ops.rule_definition_pair_schema() END;
     pk := ps->>'kind'; psk := ps->>'subject_kind'; act := ps->>'authority_action';
-    ik := CASE WHEN opening THEN 'OPENING_IMPORT' WHEN note THEN 'GOODS_RECEIPT' WHEN sheet THEN 'STOCK_SHEET' WHEN bank THEN 'BANK_PAYMENT' WHEN cash THEN 'CASH_COUNT' ELSE 'RULE_DEFINITION' END;
+    ik := CASE WHEN opening THEN 'OPENING_IMPORT' WHEN note THEN 'GOODS_RECEIPT' WHEN bank THEN 'BANK_PAYMENT' WHEN sheet THEN 'STOCK_SHEET' WHEN cash THEN 'CASH_COUNT' ELSE 'RULE_DEFINITION' END;
     -- HW4 / 105: 1. structure: exactly the eight flat strings and content_base64
     ok := (SELECT count(*) FROM jsonb_object_keys(q)) = 9
           AND NOT EXISTS (SELECT FROM jsonb_each(q) e WHERE e.key NOT IN ('scope_id','kind','subject_kind','subject_id','quarantined_object_ref',
@@ -428,11 +428,11 @@ BEGIN
         IF note THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact GOODS_RECEIPT_NOTE / GOODS_RECEIPT_INTENT (c25.goods-receipt-note.synthetic.r1) is synthetic-only (K-149 (3)); a real delivery note stays HELD; re-entry its own admission at Operational Activation'
                 USING ERRCODE='55000'; END IF;
-        IF sheet THEN
-            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact STOCK_SHEET / STOCK_SHEET_INTENT (e5.stock-sheet.synthetic.r1) is synthetic-only (K-152 (3)); a real stock sheet stays HELD; re-entry its own admission at Operational Activation'
-                USING ERRCODE='55000'; END IF;
         IF bank THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact BANK_PAYMENT_ADVICE / BANK_PAYMENT_INTENT (c261.bank-payment-advice.synthetic.r1) is synthetic-only (K-145 (6)); a real bank document stays HELD; re-entry its own admission at Operational Activation'
+                USING ERRCODE='55000'; END IF;
+        IF sheet THEN
+            RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact STOCK_SHEET / STOCK_SHEET_INTENT (e5.stock-sheet.synthetic.r1) is synthetic-only (K-152 (3)); a real stock sheet stays HELD; re-entry its own admission at Operational Activation'
                 USING ERRCODE='55000'; END IF;
         IF cash THEN
             RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterEvidenceArtifact CASH_COUNT_SHEET / CASH_COUNT_INTENT (c201.cash-count-sheet.synthetic.r1) is synthetic-only (K-146 (2)); a real count sheet stays HELD; re-entry its own admission at Operational Activation'
@@ -448,12 +448,12 @@ BEGIN
     ELSIF note THEN
         v := ops.goods_receipt_note_violation(b);
         IF v IS NOT NULL THEN RAISE EXCEPTION 'goods_receipt_note_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
-    ELSIF sheet THEN
-        v := ops.stock_sheet_violation(b);
-        IF v IS NOT NULL THEN RAISE EXCEPTION 'stock_sheet_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
     ELSIF bank THEN
         v := ops.bank_payment_advice_violation(b);
         IF v IS NOT NULL THEN RAISE EXCEPTION 'bank_payment_advice_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
+    ELSIF sheet THEN
+        v := ops.stock_sheet_violation(b);
+        IF v IS NOT NULL THEN RAISE EXCEPTION 'stock_sheet_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
     ELSIF cash THEN
         v := ops.cash_count_sheet_violation(b);
         IF v IS NOT NULL THEN RAISE EXCEPTION 'cash_count_sheet_invalid' USING ERRCODE='23514', DETAIL=v; END IF;
@@ -488,7 +488,7 @@ BEGIN
     at := clock_timestamp();
     IF it.expires_at <= at THEN RAISE EXCEPTION 'evidence_intent_expired' USING ERRCODE='23514'; END IF;
     IF it.target_digest <> q->>'expected_content_hash' THEN RAISE EXCEPTION 'evidence_intent_digest_mismatch' USING ERRCODE='23514'; END IF;
-    IF NOT opening AND NOT note AND NOT sheet AND NOT bank AND NOT cash AND (it.target_key IN ('APPROVAL','method_version_ref') OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
+    IF NOT opening AND NOT note AND NOT bank AND NOT sheet AND NOT cash AND (it.target_key IN ('APPROVAL','method_version_ref') OR pol.typed_definition_admission(it.target_key) IS NOT NULL) THEN
         RAISE EXCEPTION 'HELD: RULE_DEFINITION_FAMILY_NOT_ADMITTED: RegisterEvidenceArtifact for target %; %', it.target_key,
             coalesce(pol.typed_definition_admission(it.target_key), 'the 053 chain keeps its own evidence') USING ERRCODE='55000'; END IF;
     IF EXISTS (SELECT FROM ops.artifact_provenance p WHERE p.tenant_id=p_tenant AND p.subject_ref=it.id) THEN
@@ -510,10 +510,10 @@ BEGIN
         INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,opening_import_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
     ELSIF note THEN
         INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,goods_receipt_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
-    ELSIF sheet THEN
-        INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,stock_sheet_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
     ELSIF bank THEN
         INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,bank_payment_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
+    ELSIF sheet THEN
+        INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,stock_sheet_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
     ELSIF cash THEN
         INSERT INTO ops.artifact_typed_subject (id,tenant_id,provenance_id,cash_count_intent_id) VALUES (gen_random_uuid(),p_tenant,prov,it.id);
     ELSE
@@ -577,11 +577,11 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------- 8. C-201 ManageCashShift
--- Result: result_id (the shift), command_receipt_id, audit_seq, replayed. The stored projection holds the 149 answer beside the request's own fields.
+-- Result: result_id (the shift), command_receipt_id, audit_seq, replayed. The stored projection holds the 150 answer beside the request's own fields.
 -- Refusals, in this order: 23514 manage_cash_shift_request_invalid (the frame), 23514 cash_shift_request_invalid (DETAIL the field); 55000 HELD: SYNTHETIC_CONTEXT_REQUIRED,
 --   HELD: tenant not ACTIVE; 42501 (an unknown sheet, a sheet of another site, no right at the site); the stored result, or 23505; then
---   POST_DIFFERENCE: the plan's own (7), C1E01 (no approval of exactly this), 23514 cash_shift_same_person, C1E03 and 055/056's own, 149's own;
---   the others: 23514 cash_sheet_mismatch, 23505 cash_sheet_used, OPEN: 23514 cash_shift_not_your_drawer, 55000 HELD: ACCOUNT_ROLE_UNASSIGNED; 149's own.
+--   POST_DIFFERENCE: the plan's own (7), C1E01 (no approval of exactly this), 23514 cash_shift_same_person, C1E03 and 055/056's own, 150's own;
+--   the others: 23514 cash_sheet_mismatch, 23505 cash_sheet_used, OPEN: 23514 cash_shift_not_your_drawer, 55000 HELD: ACCOUNT_ROLE_UNASSIGNED; 150's own.
 CREATE OR REPLACE FUNCTION api.manage_cash_shift(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -665,7 +665,7 @@ END $$;
 -- Refusals, in this order: 23514 record_cash_handover_request_invalid (the frame), 23514 cash_handover_request_invalid (DETAIL the field); 55000 HELD: SYNTHETIC_CONTEXT_REQUIRED,
 --   HELD: tenant not ACTIVE; 42501 (an unknown sheet, no right at its site); the stored result, or 23505; 23514 cash_sheet_mismatch, 23505
 --   cash_sheet_used; 23514 cash_handover_not_a_party; 23503 cash_handover_party_not_here (DETAIL from / to: not a place of this site and not a person with a
---   running drawer here, whatever else it may be); 149's own.
+--   running drawer here, whatever else it may be); 150's own.
 CREATE OR REPLACE FUNCTION api.record_cash_handover(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
@@ -741,13 +741,13 @@ REVOKE ALL ON FUNCTION ops.cash_count_sheet_schema(), ops.cash_count_sheet_viola
 GRANT EXECUTE ON FUNCTION ops.cash_count_sheet_schema(), ops.cash_count_sheet_violation(bytea) TO c10_definer;
 
 -- ---------------------------------------------------------------- 11. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('ManageCashShift', 'manage_cash_shift', '074', '151');
-SELECT iam._promote_grantable_action('RecordCashHandover', 'record_cash_handover', '074', '151');
+SELECT iam._promote_grantable_action('ManageCashShift', 'manage_cash_shift', '074', '152');
+SELECT iam._promote_grantable_action('RecordCashHandover', 'record_cash_handover', '074', '152');
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('RegisterCashCountEvidence','NONMONETARY','register_evidence_artifact','151','SUPPORTED',false);
+    ('RegisterCashCountEvidence','NONMONETARY','register_evidence_artifact','152','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ManageCashShift','MANDATORY','{manage_cash_shift}','151',
+    ('ManageCashShift','MANDATORY','{manage_cash_shift}','152',
      'B04 W4 C-201 ManageCashShift r1 (K-146, K-155): synthetic-only opening, close, hold, release of a cashier''s drawer and the approved posting of a counted difference'),
-    ('RecordCashHandover','MANDATORY','{record_cash_handover}','151','B04 W4 C-052 RecordCashHandover r1 (K-155 (1), (2)): synthetic-only cash handed over between two drawers, or a drawer and a safe, of one site'),
-    ('RegisterCashCountEvidence','MANDATORY','{register_evidence_artifact}','151',
+    ('RecordCashHandover','MANDATORY','{record_cash_handover}','152','B04 W4 C-052 RecordCashHandover r1 (K-155 (1), (2)): synthetic-only cash handed over between two drawers, or a drawer and a safe, of one site'),
+    ('RegisterCashCountEvidence','MANDATORY','{register_evidence_artifact}','152',
      'B04 W4 cash count sheet (Center K-146 (2)): C/299 CASH_COUNT_SHEET / CASH_COUNT_INTENT, synthetic-only c201.cash-count-sheet.synthetic.r1');

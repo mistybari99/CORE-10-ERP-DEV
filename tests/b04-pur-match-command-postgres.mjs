@@ -197,7 +197,7 @@ await test('PMC-11',async(o,ok)=>{
   // one order received at two businesses of the entity
   const po=await F.order([[I.flour,'20','60']]),r1=await F.receive(po,[[0,'10']]),r2=await F.receive(po,[[0,'10']],{s:F.SWEET});
   const both=(n,rs=[r1,r2])=>F.bill(po,rs,[{qty:String(10*rs.length),price:'60',alloc:rs.map(r=>[r.lines[0],'10'])}],{invoice_number:n});
-  const AP2=await F.account(A.T,F.EA.E,'2010','LIABILITY');await F.roleReviewed('setter',F.EA,'SUPPLIER_PAYABLE',AP2,{business_id:F.SWEETS.id,effective_from:iso(1500)});await sleep(1700);
+  const AP2=await F.account(A.T,F.EA.E,'2010','LIABILITY');await F.changeRole(F.EA,'SUPPLIER_PAYABLE',AP2,{business_id:F.SWEETS.id});
   const split=await nw(()=>match(both('SPLIT-1')));o.split=split.out;ok(split.out.startsWith('55000:HELD: INVOICE_PAYABLE_SPLIT_HELD')&&empty(writes(split.changed)),'two businesses with different payable accounts on one bill: held');
   await match(both('SPLIT-2',[r1]));await match(both('SPLIT-3',[r2]));o.sweets=await F.balance(AP2);ok(o.sweets==='-600','one bill for each business: the sweet shop\'s goes to its own account');
   // an order whose approval cannot be found

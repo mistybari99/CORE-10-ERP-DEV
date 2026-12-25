@@ -243,6 +243,7 @@
  "ws.op.record_purchase_request_synthetic": {"BN":"কেনার আবেদন করুন","ENG_BNG":"Purchase request করুন","EN":"Request a purchase"},
  "ws.op.b04_record_cash_handover": {"BN":"নগদ হস্তান্তর রেকর্ড","ENG_BNG":"Cash Handover Record","EN":"Record a cash handover"},
  "ws.op.b04_record_cash_tender": {"BN":"নগদ পেমেন্ট রেকর্ড","ENG_BNG":"Cash Payment Record","EN":"Record a cash payment"},
+ "ws.op.open_bank_advice": {"BN":"প্রমাণ দেওয়ার অনুরোধ","ENG_BNG":"Open evidence intent","EN":"Open evidence intent"},
  "ws.op.b04_record_manual_bank_tender": {"BN":"হাতে ব্যাংক পেমেন্ট রেকর্ড","ENG_BNG":"Manual Bank Payment Record","EN":"Record a bank payment by hand"},
  "ws.op.b04_record_verified_capture": {"BN":"কার্ড বা মোবাইল পেমেন্ট রেকর্ড","ENG_BNG":"Card/Mobile Payment Record","EN":"Record a card or mobile payment"},
  "ws.op.b04_resolve_diversion": {"BN":"হারানো নগদের মীমাংসা","ENG_BNG":"Cash Diversion Resolve","EN":"Resolve missing cash"},

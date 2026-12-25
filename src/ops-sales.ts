@@ -1,7 +1,7 @@
 import {R,C} from './ops-spec.ts';
 
 // The lines of a price list and of a sale, and where each shop sells from, checked before any database call. Amounts stay decimal strings with the
-// digits of the writers (153, 154, 155). What a line may name but the writers hold (services, lots, serials, reservations) is not offered here.
+// digits of the writers (154, 155, 156). What a line may name but the writers hold (services, lots, serials, reservations) is not offered here.
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const objects=(value:unknown,most:number,keys:readonly string[]):value is Record<string,unknown>[]=>Array.isArray(value)&&value.length<=most&&
   value.every(l=>plain(l)&&Object.keys(l).sort().join()===[...keys,...(Object.hasOwn(l,'requested_price')&&keys.includes('line_key')?['requested_price']:[])].sort().join());
@@ -22,7 +22,7 @@ export function validSellFrom(value:unknown,uuid:(v:unknown)=>boolean):boolean {
 }
 
 export const SALES_OPS = {
-  // B32 (153, 154, 157): the price lists and the sales options of one business, with everything their two screens choose from.
+  // B32 (154, 155, 158): the price lists and the sales options of one business, with everything their two screens choose from.
   sales_setup:R({business_id:'uuid',price_rule_id:'uuid?',find:'text?'}),
   // An option that is not sent keeps its value; the revision is the one the read gave, 0 when nobody has set anything yet.
   set_sales_settings:{...C('SetSalesSettings',{business_id:'uuid',expected_revision:'int',walk_in_customer_id:'uuid?',price_needs_second_person:'bool?',max_discount_percent:'decimal?',
@@ -31,7 +31,7 @@ export const SALES_OPS = {
   // A list is prepared first and published after: by the same person, or by another one where the business has chosen so.
   prepare_price_list:{...C('PreparePriceList',{scope_id:'uuid',expected_revision:'int',lines:'price_lines',note:'text?',replaces_waiting:'bool?'}),requiresReads:['sales_setup']},
   approve_price:{...C('ApprovePrice',{scope_id:'uuid',price_rule_id:'uuid',effective_from:'instant',proof_id:'uuid'}),requiresReads:['sales_setup']},
-  // S12 (155, 157): a sale at the counter: goods, cost, income and what the customer owes in one transaction. The price is the published one.
+  // S12 (156, 158): a sale at the counter: goods, cost, income and what the customer owes in one transaction. The price is the published one.
   sales_counter:R({business_id:'uuid',site_id:'uuid',find:'text?'}),
   sale:R({order_id:'uuid'}),
   commit_order:{...C('CommitOrder',{customer_id:'uuid',price_version_id:'uuid',cash_shift_id:'uuid',currency:'key',channel:['COUNTER'],delivery_method:['HAND_OVER'],order_lines:'sale_lines'}),

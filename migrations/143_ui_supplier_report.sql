@@ -1,17 +1,17 @@
--- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows the private writers of W2 (136,
--- #415) and W3 (137, #417) made. A read only: no command is opened, no table written. The number is final only when the train is composed.
+-- R3 #183 (Center H-21.4 R3, H-21.5, H-21.15; lane L4). What a business owes its suppliers, read from the rows of the bills (136, 138, 139)
+-- and payments (137, 141, 142). A read only: no command is opened, no table written. The number is final only when the train is composed.
 --   * supplier_bills: one row per posted bill and site, with what was paid on it and what is left.
 --   * supplier_payables: only what still stands: bills not fully paid, and ADVANCE rows, money already with the supplier and not yet used.
---     An advance is its own row: it is never taken off a bill here, because no command has done so.
+--     An advance is its own row with its payment (tender_id): it is taken off a bill only by AllocateOpenItem (142).
 --   * supplier_payments: one row per bill that a payment paid, one per reversal of such a row, and one for what a payment left over as an
---     advance. A payment that covers two sites shows each site its own part.
+--     advance. An advance used for a later bill is an ADVANCE_USED row: no new money. A payment that covers two sites shows each site its own part.
 --   * Every amount is a row of the open item and allocation tables: the open bills of a site equal its payable account, the PAYMENT and
 --     ADVANCE rows of a site equal what its bank lines paid out. Nothing is added across currencies, sites or legal entities.
 --   * Not listed: a bill stored HELD (a price or number that needs a second person). It posted nothing and belongs to no site; it is shown
---     with the review of MatchSupplierInvoice, whose command is still HELD.
+--     by api.ui_supplier_invoices (144).
 -- Continuations: 'as recorded up to as_of', tied to a digest, as in 120 and 122 (REPORT_CHANGED).
 -- Authority: the tenant's root Owner (114, H-21.12), over every legal entity of the business unless he selected one. Otherwise PostJournal,
--- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08). All four are HELD today.
+-- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08).
 -- enable_nestloop=off: right after a large import the tables have no statistics yet; the planner then took them for one row, joined them by
 -- nested loops and ran the row policies for every pair (500 bills: 59 seconds; now under a second).
 -- Synthetic only by the row policies; without a live marker the read answers HELD, never 'nothing owed'.
@@ -102,15 +102,18 @@ BEGIN
     ), listed AS (
         -- bills: every bill with what was paid on it; payables: what still stands, bills and advances
         SELECT CASE WHEN b.is_bill THEN 'BILL' ELSE 'ADVANCE' END AS kind, b.id, b.party_id, b.entity_id, b.site_id, b.site_name, b.currency,
-               b.occurrence_id AS bill_occurrence, NULL::uuid AS tender_id, b.due_date, b.posted_at AS at, b.original_amount AS amount, b.paid,
+               b.occurrence_id AS bill_occurrence, CASE WHEN NOT b.is_bill THEN coalesce(
+                 (SELECT g.id FROM pay.tender g WHERE g.tenant_id=p_tenant AND g.occurrence_id=b.occurrence_id),
+                 (SELECT min(g.tender_id::text)::uuid FROM fin.open_item_allocation g WHERE g.tenant_id=p_tenant AND g.occurrence_id=b.occurrence_id AND g.original_allocation_id IS NOT NULL)) END AS tender_id,
+               b.due_date, b.posted_at AS at, b.original_amount AS amount, b.paid,
                NULL::uuid AS reverses
           FROM balances b WHERE (p_report='supplier_bills' AND b.is_bill) OR (p_report='supplier_payables' AND b.original_amount<>b.paid)
         UNION ALL
         -- payments: one row per bill a payment paid, one per reversal of such a row, and what a payment left over as an advance
-        SELECT CASE WHEN o.original_allocation_id IS NULL THEN 'PAYMENT' ELSE 'REVERSAL' END, o.id, i.party_id, i.entity_id, i.site_id, i.site_name, i.currency,
+        SELECT CASE WHEN o.original_allocation_id IS NOT NULL THEN 'REVERSAL' WHEN o.allocation_slot LIKE 'pay.advance_use:%' THEN 'ADVANCE_USED' ELSE 'PAYMENT' END, o.id, i.party_id, i.entity_id, i.site_id, i.site_name, i.currency,
                i.occurrence_id, o.tender_id, NULL, (SELECT g.posted_at FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.entity_id=i.entity_id
                  AND g.occurrence_id=o.occurrence_id AND g.effect_slot=o.allocation_slot), o.amount, NULL, o.original_allocation_id
-          FROM settled o JOIN items i ON i.id=o.open_item_id WHERE p_report='supplier_payments'
+          FROM settled o JOIN items i ON i.id=o.open_item_id WHERE p_report='supplier_payments' AND i.is_bill   -- the advance's own side of a use is not a payment
         UNION ALL
         SELECT 'ADVANCE', i.id, i.party_id, i.entity_id, i.site_id, i.site_name, i.currency, NULL, t.id, NULL, i.posted_at, i.original_amount, NULL, NULL
           FROM items i JOIN pay.tender t ON t.tenant_id=p_tenant AND t.occurrence_id=i.occurrence_id
@@ -129,7 +132,7 @@ BEGIN
         'complete',p_page=0 AND (SELECT count(*) FROM numbered)<=500,
         'business_id',p_business,'site_id',p_site,'rows',coalesce(jsonb_agg(
           jsonb_build_object('id',id,'kind',kind,'business_id',p_business,'site_id',site_id,'site_label',site_name,'supplier_id',party_id,'supplier_label',supplier,
-            'entity_label',legal_name,'currency',currency,'amount',amount::text)
+            'entity_id',entity_id,'entity_label',legal_name,'tender_id',tender_id,'currency',currency,'amount',amount::text)
           || CASE WHEN p_report='supplier_payments' THEN jsonb_build_object('paid_at',at,'bank_reference',external_ref,'bill_number',invoice_number,'reverses_id',reverses)
              ELSE jsonb_build_object('bill_number',invoice_number,'bill_date',invoice_date,'due_date',due_date,'posted_at',at,'paid',paid::numeric(38,8)::text,
                'open',(amount-paid)::numeric(38,8)::text,'state',CASE WHEN paid=0 THEN 'OPEN' WHEN paid=amount THEN 'CLEARED' ELSE 'PARTIAL' END) END

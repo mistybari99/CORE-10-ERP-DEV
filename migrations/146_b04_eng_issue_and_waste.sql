@@ -42,7 +42,7 @@
 --   actor or payload 23505), plan, approval, writes.
 -- Not here: issues for an order, a work order or a project (their own cards); reservations; a waste limit without a second person (a setting, K-152 (4)).
 -- K-3: replaces api.issue_stock (089), api.record_disposition (088) and api._reversible_stock_sources (125), each checked by hash first.
--- Renumbering: the file name and the '140' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
+-- Renumbering: the file name and the '146' in the last section. Tests: tests/b04-eng-issue-postgres.mjs (receipt key b04_ei_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('ops.stock_sheet_violation(bytea)') IS NULL OR to_regprocedure('api._unit_to_base(uuid,uuid,uuid,uuid,timestamptz,timestamptz)') IS NULL
@@ -466,8 +466,8 @@ CREATE OR REPLACE FUNCTION api._reversible_stock_sources() RETURNS text[]
 LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$ SELECT ARRAY['mdm.opening_posting','pur.receipt_evidence','inv.stock_issue','inv.disposition'] $$;
 
 -- ---------------------------------------------------------------- 7. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('IssueStock', 'issue_stock', '071', '140');
-SELECT iam._promote_grantable_action('RecordDisposition', 'record_disposition', '070', '140');
+SELECT iam._promote_grantable_action('IssueStock', 'issue_stock', '071', '146');
+SELECT iam._promote_grantable_action('RecordDisposition', 'record_disposition', '070', '146');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('IssueStock','MANDATORY','{issue_stock}','140','B04 E5 C-206 IssueStock r1 (K-152): synthetic-only issue of goods used at a site, stock and journal in one transaction'),
-    ('RecordDisposition','MANDATORY','{record_disposition}','140','B04 E5 C-033 RecordDisposition r1 (K-152): synthetic-only waste with another person''s approval, stock and journal in one transaction');
+    ('IssueStock','MANDATORY','{issue_stock}','146','B04 E5 C-206 IssueStock r1 (K-152): synthetic-only issue of goods used at a site, stock and journal in one transaction'),
+    ('RecordDisposition','MANDATORY','{record_disposition}','146','B04 E5 C-033 RecordDisposition r1 (K-152): synthetic-only waste with another person''s approval, stock and journal in one transaction');

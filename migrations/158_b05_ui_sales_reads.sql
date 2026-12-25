@@ -1,14 +1,14 @@
--- 157 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what the sales screens read.
+-- 158 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): what the sales screens read.
 -- Sources: Center H-21.4 R4 (the day's sales, with C10-CONNECT), H-21.5, H-21.12 (Owner reads, 114), H-20.3; screens S12, B40, B31, B37, B46.
 -- Reads only: no command is opened, no table written, no function replaced.
 --   * api.ui_sales_counter: everything one counter needs before a sale: the price list in force, the walk-in customer, the limits of the business,
 --     its customers, the drawers open at this shop, the bills not paid here, and by name what is still missing (missing[]). It decides nothing:
---     CommitOrder (155) and RecordCashTender (156) check every point again.
+--     CommitOrder (156) and RecordCashTender (157) check every point again.
 --   * api.ui_sales_report: sales (one row per sale), customer_dues (what is still owed, bill by bill), customer_payments (one row per bill a payment
 --     paid) and daily_sales (one row per shop and day: sold, taken in, still owed, and what the goods cost).
 --   * api.ui_sale: one sale with its lines and payments, for the voucher.
---   * api.ui_sales_setup: the price lists and the sales settings of one business, with everything their two screens choose from (153, 154).
---   * api.ui_cash_drawers: the drawers of one shop, for opening, counting and releasing one (151). A running drawer's cash is not told.
+--   * api.ui_sales_setup: the price lists and the sales settings of one business, with everything their two screens choose from (154, 155).
+--   * api.ui_cash_drawers: the drawers of one shop, for opening, counting and releasing one (152). A running drawer's cash is not told.
 -- The day of a sale is the day in its number, stored at the sale; the day of a payment is the business's own day of actual_at.
 -- received is the money taken in that day, whichever day's sale it pays; owed is what the day's own sales still lack now. So the days of a shop
 --   add up: net = received + owed, over all days.
@@ -16,11 +16,11 @@
 --   scope selected (R-08); daily_sales only the last two. The Owner of the tenant reads all. What goods cost is shown to the Owner and PostJournal only.
 --   PostJournal is K-1 HELD today, so for now that is the Owner alone.
 -- A drawer's cash is never told here: who counts it must not know it (K-155). A stock quantity neither (K-152 (6)).
--- Paging as 138: 'as recorded up to as_of', tied to a digest (REPORT_CHANGED). Without the live synthetic marker: HELD, never an empty list.
+-- Paging as 143: 'as recorded up to as_of', tied to a digest (REPORT_CHANGED). Without the live synthetic marker: HELD, never an empty list.
 -- Renumbering: the file name only. Tests: tests/b05-sales-reads-postgres.mjs (receipt key b05_sales_reads_postgres).
 DO $check$ BEGIN
     IF to_regprocedure('api.commit_order(text,uuid,jsonb,text)') IS NULL OR to_regprocedure('api._cash_tender_request(jsonb)') IS NULL OR to_regprocedure('ops.cash_count_sheet_schema()') IS NULL THEN
-        RAISE EXCEPTION '157 requires 151, 155 and 156' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '158 requires 152, 156 and 157' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- the customers of a business, at most 500, by name; p_find: only names that hold this text. more says how many more there are, so a list that is cut

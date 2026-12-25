@@ -1,5 +1,5 @@
-// B5-3, the counter sale (migration 155 PLACEHOLDER; Master C-040, T-058, T-072; H-20.3, H-21.2, H-21.34), receipt key b05_counter_sale_postgres.
-// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. The cash shifts are opened by the private engine of 149
+// B5-3, the counter sale (migration 156 PLACEHOLDER; Master C-040, T-058, T-072; H-20.3, H-21.2, H-21.34), receipt key b05_counter_sale_postgres.
+// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. The cash shifts are opened by the private engine of 150
 // (its public command is C10-PURCHASE's), stock comes in by the stock engine, everything about selling by its own command.
 //   CS-01  structure: the command, the private helpers, K-1 and K-5; both tables; the forward links FE-009, FE-013, FE-014, FE-092.
 //   CS-02  one sale: goods out, cost, income, receivable, open item, order, lines, one receipt, one audit row; nothing else moved.

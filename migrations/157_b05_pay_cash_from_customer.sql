@@ -1,10 +1,10 @@
--- 156 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordCashTender, cash from a customer.
+-- 157 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): RecordCashTender, cash from a customer.
 -- Sources: Master C-260 RecordCashTender, C-218 (SplitTender stays HELD), T-pay.tender, FE-013; H-20.3, H-21.2a (every site's cash is its own), H-21.34,
--- the Owner's L2-sale order (RecordCashTender on a W4 shift), K-130 (promotion). Requires 137 to 149. Choices are put to control in K_Corrections.
+-- the Owner's L2-sale order (RecordCashTender on a W4 shift), K-130 (promotion). Requires 137 to 150. Choices are put to control in K_Corrections.
 --
 -- What it is: money comes into a drawer that is OPEN, and what the customer owes goes down, in one transaction:
 --   * one pay.tender (MANUAL_CASH, INFLOW) on the shift; per bill one journal (debit the drawer's cash account, credit the receivable account the bill
---     stands on) and one fin.open_item_allocation. The drawer's position (149) already counts an INFLOW: nothing there changes.
+--     stands on) and one fin.open_item_allocation. The drawer's position (150) already counts an INFLOW: nothing there changes.
 --   * which bill: order_id names a sale; without it party_id names a customer, and the oldest bills of that customer at this site are paid first.
 --     Whoever is or was the walk-in customer has no name, so there a sale must be named. A bill of another site is refused as HELD (H-21.2a).
 --   * the amount is what stays in the drawer, never the note that was handed over. Less than owed: the rest stays owed. More than owed: HELD
@@ -12,24 +12,24 @@
 --   * when: actual_at may be absent; then it is the server's time, read once the drawer and the bills are locked. A counter leaves it out, so a clock that
 --     is wrong or cut to whole seconds never stops money at the counter. A time that is given is judged as it stands.
 --   * the source: evidence_id is required when no sale is named. For a sale it may be absent: the sale itself is the paper. A paper counts once, for cash in
---     and cash out together (the index of 150).
---   * who: allowed RecordCashTender at the site; by the setting cash_only_into_own_drawer (153, default true) only the person who holds the drawer.
+--     and cash out together (the index of 151).
+--   * who: allowed RecordCashTender at the site; by the setting cash_only_into_own_drawer (154, default true) only the person who holds the drawer.
 --     No second person: money coming in is counted by the one who answers for the drawer and is proven at the close.
 --   * the way back of such money is not built: ReverseTenderAllocation is K-1 HELD, and the supplier's reversal (137) would make a supplier's advance of it,
 --     so the database refuses a reversal of an INFLOW allocation, whoever writes it.
--- Lock order: authority, key, com.sales_setting (shared), the custodian, the voucher, the open items in id order: the order of 150 and 149.
--- K-3: replaces api.record_cash_tender (074) and pay.check_w3_allocation_tender (148: it took every bill with a debit for an advance), both by body hash.
---   pay.check_w4_cash_tender (150) already lets money in without asking whether the drawer has enough.
--- Changes three constraints of pay.tender (150).
--- Renumbering: the file name and the three '156' at the end.
+-- Lock order: authority, key, com.sales_setting (shared), the custodian, the voucher, the open items in id order: the order of 151 and 150.
+-- K-3: replaces api.record_cash_tender (074) and pay.check_w3_allocation_tender (142: it took every bill with a debit for an advance), both by body hash.
+--   pay.check_w4_cash_tender (151) already lets money in without asking whether the drawer has enough.
+-- Changes three constraints of pay.tender (151).
+-- Renumbering: the file name and the three '157' at the end.
 -- Tests: tests/b05-cash-tender-postgres.mjs (receipt key b05_cash_tender_postgres).
 
 DO $check$ BEGIN
     IF to_regprocedure('api._order_unpaid(uuid,uuid)') IS NULL OR to_regprocedure('api._cash_shift_lowest(uuid,uuid,timestamptz)') IS NULL OR to_regprocedure('api._w3_two_lines(text,text,text,text,text,text)') IS NULL THEN
-        RAISE EXCEPTION '156 requires 137 to 155' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '157 requires 137 to 156' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'api.record_cash_tender(text,uuid,jsonb,text)'::regprocedure) <> '7b64dfdb5e02d4dccc115d9554c307837fcb5a578acff486ed1b917c1ac3c45c'
        OR (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = 'pay.check_w3_allocation_tender()'::regprocedure) <> '860966d14fdc57b4fc1934691603f9c51ced80faa65fe83faf72fd06e1ba88e5' THEN
-        RAISE EXCEPTION '156 base differs from the reviewed 074 / 148 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '157 base differs from the reviewed 074 / 142 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage: a drawer's tender goes out with an approver or comes in without one
@@ -41,7 +41,7 @@ ALTER TABLE pay.tender DROP CONSTRAINT tender_facts_of_one_source, DROP CONSTRAI
         ELSE kind NOT IN ('MANUAL_BANK','MANUAL_CASH') AND num_nonnulls(party_id, direction, actual_at, external_ref, evidence_id, bank_ledger_account_id, actor_id, approver_id) = 0 END),
     ADD CONSTRAINT tender_cash_positive CHECK (cash_shift_id IS NULL OR amount > 0);
 
--- the check behind every writer of an allocation: the 148 body, and money that comes in pays a customer's bill
+-- the check behind every writer of an allocation: the 142 body, and money that comes in pays a customer's bill
 CREATE OR REPLACE FUNCTION pay.check_w3_allocation_tender() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 DECLARE k record;
@@ -54,7 +54,7 @@ BEGIN
     IF EXISTS (SELECT FROM new_rows n JOIN pay.tender t ON t.tenant_id = n.tenant_id AND t.id = n.tender_id JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id
                 WHERE n.original_allocation_id IS NULL AND (i.party_id IS DISTINCT FROM t.party_id OR i.currency <> t.currency)) THEN
         RAISE EXCEPTION 'open_item_allocation_tender_mismatch' USING ERRCODE='23514'; END IF;
-    -- an advance is only used by allocations of the tender it came from; a customer's bill is a debit too, and money coming in pays it (156)
+    -- an advance is only used by allocations of the tender it came from; a customer's bill is a debit too, and money coming in pays it (157)
     IF EXISTS (SELECT FROM new_rows n JOIN fin.open_item i ON i.tenant_id = n.tenant_id AND i.id = n.open_item_id JOIN fin.journal_line l ON l.tenant_id = i.tenant_id AND l.id = i.journal_line_id
                  JOIN fin.journal j ON j.tenant_id = l.tenant_id AND j.id = l.journal_id
                 WHERE n.original_allocation_id IS NULL AND l.debit_base > 0
@@ -110,7 +110,7 @@ BEGIN
         SELECT f.k INTO bad FROM (VALUES (1,'cash_shift_id','uuid',true),(2,'order_id','uuid',false),(3,'party_id','uuid',false),(4,'amount','amount',true),(5,'currency','currency',true),
                 (6,'actual_at','instant',false),(7,'evidence_id','uuid',false)) f(n, k, kind, needed)
          WHERE (f.needed OR q ? f.k) AND api._w4_field_fault(q, f.k, f.kind) IS NOT NULL ORDER BY f.n LIMIT 1; END IF;
-    IF bad IS NULL AND scale(trim_scale((q->>'amount')::numeric)) > 2 THEN bad := 'amount'; END IF;              -- a bill has two decimals (155)
+    IF bad IS NULL AND scale(trim_scale((q->>'amount')::numeric)) > 2 THEN bad := 'amount'; END IF;              -- a bill has two decimals (156)
     IF bad IS NULL AND NOT q ? 'order_id' THEN bad := CASE WHEN NOT q ? 'party_id' THEN 'order_id' WHEN NOT q ? 'evidence_id' THEN 'evidence_id' END; END IF;
     IF bad IS NOT NULL THEN RAISE EXCEPTION 'record_cash_tender_request_invalid' USING ERRCODE='23514', DETAIL=bad; END IF;
     RETURN jsonb_strip_nulls(jsonb_build_object('cash_shift_id', lower(q->>'cash_shift_id'), 'order_id', lower(q->>'order_id'), 'party_id', lower(q->>'party_id'),
@@ -170,7 +170,7 @@ BEGIN
     IF q ? 'evidence_id' AND NOT EXISTS (SELECT FROM ops.evidence_artifact e WHERE e.tenant_id=p_tenant AND e.id=(q->>'evidence_id')::uuid) THEN
         RAISE EXCEPTION 'cash_tender_evidence_unknown' USING ERRCODE='23503'; END IF;
 
-    -- ---------------------------------------------------------- the drawer, under its custodian's lock (149)
+    -- ---------------------------------------------------------- the drawer, under its custodian's lock (150)
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.cash_custodian:'||p_tenant::text||':'||sh.custodian_id::text, 0));
     pos := api._cash_shift_position(p_tenant, shift);
     IF pos->>'state' <> 'OPEN' THEN RAISE EXCEPTION 'cash_tender_shift_state' USING ERRCODE='23514'; END IF;
@@ -241,6 +241,6 @@ ALTER FUNCTION api._cash_tender_request(jsonb) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api.record_cash_tender(text, uuid, jsonb, text) TO c10_app_writer;
 
 -- ---------------------------------------------------------------- 4. registry: the K-130 path, then K-5
-SELECT iam._promote_grantable_action('RecordCashTender', 'record_cash_tender', '074', '156');
+SELECT iam._promote_grantable_action('RecordCashTender', 'record_cash_tender', '074', '157');
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('RecordCashTender','MANDATORY','{record_cash_tender}','156','L2-sale C-260 RecordCashTender r1: synthetic-only cash from a customer into an open drawer, tender, journal and allocation in one transaction');
+    ('RecordCashTender','MANDATORY','{record_cash_tender}','157','L2-sale C-260 RecordCashTender r1: synthetic-only cash from a customer into an open drawer, tender, journal and allocation in one transaction');

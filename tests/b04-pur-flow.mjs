@@ -4,8 +4,8 @@
 // valuation method, accounts and fiscal periods through their synthetic producers. Nothing of an order, a receipt, a bill or a journal is.
 import {createHash} from 'node:crypto';
 import {uuid,one,DAY} from './lib-b04.mjs';
-import {accountRoles} from './b04-eng-roles-lib.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
+import {accountRoles} from './lib-b04-roles.mjs';
 
 export const sha=s=>createHash('sha256').update(s).digest('hex');
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -68,10 +68,12 @@ export const purchaseWorld=async(H,A,B)=>{
     for(const [X,E] of [[A,EA],[A,EA2],[B,EB]])await admin`SELECT api._publish_synthetic_fiscal_period(${X.T}::uuid,${E.E}::uuid,${first}::date,${last}::date)`;
     for(const e of [EA,EA2])await grantAt(A,'setter','SetAccountRole',e.L);await grantAt(B,'other','SetAccountRole',EB.L);
     const role=W.role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json({entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over})},${key('role')})`);
-    // since 130 an account of a business that differs from the entity's own needs two reviewers: the request they saw, then the command
-    const RO=accountRoles(H);let ready;const roleQ=(E,role_key,account_id,over)=>({entity_id:E.E,role_key,account_id,expected_revision:0,...over});
-    W.roleApproved=async(who,E,role_key,account_id,over)=>{await (ready??=RO.open(A,[who]));return RO.approved(who,A,roleQ(E,role_key,account_id,over));};
-    W.roleReviewed=async(who,E,role_key,account_id,over)=>RO.set(who,A,await W.roleApproved(who,E,role_key,account_id,over));W.roleSet=RO.set;
+    // an account beside one that is already there needs the review of two others (130): the reviewed request, ready to be carried out
+    const RO=accountRoles(H);let asked=false;
+    W.roleReviewed=async(E,role_key,account_id,over={})=>{if(!asked){asked=true;await RO.open(A,['setter']);}
+      return RO.approved('setter',A,{entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over});};
+    W.setRole=q=>RO.set('setter',A,q);
+    W.changeRole=async(E,role_key,account_id,over={})=>{const at=iso(4000);await W.setRole(await W.roleReviewed(E,role_key,account_id,{effective_from:at,...over}));await sleep(Math.max(0,Date.parse(over.effective_from??at)-Date.now())+200);};
     W.ACC={};for(const [k,who,X,E] of [['a','setter',A,EA],['a2','setter',A,EA2],['b','other',B,EB]]){const c=W.ACC[k]={INV:await account(X.T,E.E,'1300'),GRNI:await account(X.T,E.E,'2100','LIABILITY'),AP:await account(X.T,E.E,'2000','LIABILITY'),ADV:await account(X.T,E.E,'1500')};
       await role(who,X,E,'INVENTORY',c.INV);await role(who,X,E,'GOODS_RECEIVED_NOT_INVOICED',c.GRNI);if(k!=='a2')await role(who,X,E,'SUPPLIER_PAYABLE',c.AP);await role(who,X,E,'SUPPLIER_ADVANCE',c.ADV);}
     for(const X of [A,B])await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
@@ -131,7 +133,7 @@ export const purchaseWorld=async(H,A,B)=>{
     expected_content_hash:sha(text),captured_at:iso(-1000),source_description:'SYNTHETIC bank document (NOT OPERATIONAL)',content_base64:Buffer.from(text).toString('base64'),...over})}::jsonb,${key('art')})`.then(one)).then(r=>r.artifact_id);
   W.advice=async(t,{who='payer',X=A,E=EA,over={}}={})=>{const text=W.adviceText(t,over);return W.bankArtifact(who,X,E,await W.bankIntent(who,X,E,text),text);};
   // pairs: [payable, amount]; the document is registered with the payment's own facts unless evidence_id is given
-  W.payment=async(bank_account_id,pairs,{amount,party_id=W.MILL,who='payer',X=A,E=EA,...over}={})=>{
+  W.payment=async(bank_account_id,pairs,{amount,party_id=W.MILL,who='payer',X=A,E=EA,...over}={})=>{await sleep(80);   // the bank pays after the bill is in the books
     const t={bank_account_id,party_id,amount:String(amount??pairs.reduce((n,[,a])=>n+Number(a),0)),currency:'XTS',direction:'OUTFLOW',actual_at:iso(-50),external_ref:'TXN-'+(++tx0),...over};
     return {...t,evidence_id:over.evidence_id??await W.advice(t,{who,X,E}),allocations:pairs.map(([open_item_id,a])=>({open_item_id,amount:String(a)}))};};
   W.payPlan=async(X,req)=>(await admin`SELECT api._manual_bank_tender_plan(${X.T}::uuid,api._manual_bank_tender_request(${admin.json(req)}::jsonb)) p`)[0].p;

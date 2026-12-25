@@ -1,4 +1,4 @@
--- 152 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
+-- 153 (PLACEHOLDER file number; C10-INTEGRATOR sets the final one at the train, H-21.33; lane L2-sale, C10-SALES): the account roles of a sale.
 -- Sources: Center K-149 (1) (account roles, 130), the Owner's L2-sale order (SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE join K-149),
 -- H-20.3, H-21.34 (a choice is a setting with a default). Put to control with the other sale recommendations in K_Corrections.
 --
@@ -9,16 +9,16 @@
 --   * CUSTOMER_RECEIVABLE  an ASSET account, for itself alone like every other balance-sheet role (130): what customers owe is never mixed with
 --                          another balance.
 -- Nothing is defaulted: without an account for a role a sale is HELD by name (ACCOUNT_ROLE_UNASSIGNED, 130).
--- K-3: replaces api.set_account_role (151 body, sha256 662540df...) with three changes: the own-account list and two lines of the kind table.
+-- K-3: replaces api.set_account_role (152 body, sha256 662540df...) with three changes: the own-account list and two lines of the kind table.
 -- Renumbering: the file name only (the K-1 and K-5 rows of SetAccountRole keep '130', where the function was created).
 -- Tests: tests/b04-eng-roles-postgres.mjs (receipt key b04_ar_postgres).
 
 DO $check$ BEGIN
     IF to_regclass('fin.account_role_assignment') IS NULL OR to_regprocedure('api.set_account_role(text,uuid,jsonb,text)') IS NULL THEN
-        RAISE EXCEPTION '152 requires 130 and 151' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '153 requires 130 and 152' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.set_account_role(text,uuid,jsonb,text)'::regprocedure)
          <> '662540df2fb446072eaa0f5a4de8b448d5f5017ba8d5ced00aebde7f24b544d1' THEN
-        RAISE EXCEPTION '152 expects the 151 body of api.set_account_role' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '153 expects the 152 body of api.set_account_role' USING ERRCODE='55000'; END IF;
 END $check$;
 
 ALTER TABLE fin.account_role_assignment DROP CONSTRAINT ara_role_known;

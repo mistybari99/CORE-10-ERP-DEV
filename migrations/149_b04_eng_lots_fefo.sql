@@ -1,10 +1,10 @@
--- 143 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E7 #175, lane L1, C10-ENGINE): lots, expiry dates and FEFO.
+-- 149 (PROVISIONAL file number; the final number is set on issue #113 at the train; card E7 #175, lane L1, C10-ENGINE): lots, expiry dates and FEFO.
 -- Sources: Center K-153 (1)-(9) (proposed by C10-ENGINE 2026-12-24, NOT RULED YET: this file is built on the proposal and changes with the ruling);
 -- K-137 / K-152 (2) (C-033 lot_id); K-147 / K-148 (cost per site); H-20.3 ("FEFO once tracked" is never relaxed), H-20.2 (TR-D minimal item-level lot and
 -- expiry setting), H-21.2 (a), H-21.5; BP_Command_Fields C-025, C-033, C-205, C-206; 088 (stock_lot, stock_account), 115 / 118 (profile, engine),
--- 133 (receipt), 140 (issue, waste), 141 (count).
+-- 133 (receipt), 146 (issue, waste), 147 (count).
 --
--- What 143 opens, and only that:
+-- What 149 opens, and only that:
 --   * the item profile's tracking_mode LOT, and expiry_required together with LOT (SERIAL stays HELD). BULK and LOT change into each other only while the
 --     item has no stock movement in that business. The newest revision decides for all stock of the item there, as for the cost scope.
 --   * inv.stock_lot loses its CHECK (false): one lot per tenant, item and lot code, made only by a goods receipt; the same code with another date is
@@ -22,15 +22,15 @@
 -- Not here: serials; an opening (C-22) of a LOT item (the engine holds it: STOCK_LOT_REQUIRED); a right to leave the FEFO order; the change of tracking of an
 --   item with stock; manufactured_at; pol.tracking_version / EnableTracking (055), which stay HELD.
 -- Lock order: request key, sheet number / order / count, lot codes (C-025), account roles (shared), item profiles (shared), pools, each sorted.
--- K-3: replaces thirteen functions of 118, 133, 140 and 141, each checked by hash first; what is not about lots is unchanged in them, but for one
+-- K-3: replaces thirteen functions of 118, 133, 146 and 147, each checked by hash first; what is not about lots is unchanged in them, but for one
 --   check of the journal engine that is asked by key now, with the same answer (it read every stock account of the tenant for each movement).
 -- Renumbering: the file name only. Tests: tests/b04-eng-lots-postgres.mjs (receipt key b04_el_postgres).
 
 DO $check$ BEGIN
-    IF to_regprocedure('api._stock_account_state(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '143 requires 141' USING ERRCODE='55000'; END IF;
+    IF to_regprocedure('api._stock_account_state(uuid,uuid)') IS NULL THEN RAISE EXCEPTION '149 requires 147' USING ERRCODE='55000'; END IF;
     IF to_regprocedure('api._issue_lot_split(uuid,uuid,uuid,uuid,uuid,numeric,uuid,timestamptz)') IS NOT NULL
        OR (SELECT count(*) FROM pg_constraint WHERE conname IN ('stock_lot_unadmitted','stock_account_lot_id_c029','business_item_profile_tracking_mode_check','business_item_profile_expiry_required_check')) <> 4 THEN
-        RAISE EXCEPTION '143 expects lots HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '149 expects lots HELD and none of its objects before it' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._post_stock_movement(uuid,uuid,text,uuid,timestamptz,jsonb,uuid)'::regprocedure)
         IS DISTINCT FROM 'ce8bdf133795b5ae12de82f2e2818230247a57beca960d5659389184f5716aff'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._post_native_journal(uuid,uuid,uuid,text,text,uuid,timestamptz,jsonb,uuid)'::regprocedure)
@@ -57,7 +57,7 @@ DO $check$ BEGIN
         IS DISTINCT FROM '5f42e87c46de9872c551782f1dbfa22043b78b4c76cf3e0628a6a65543dc3695'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.approve_count_adjustment(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM 'ae318273a66c212b4f3c75e72604c677900c432fbebb6437e9e9957cee706a65' THEN
-        RAISE EXCEPTION '143 base differs from the reviewed 118 / 133 / 140 / 141 bodies' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '149 base differs from the reviewed 118 / 133 / 146 / 147 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -317,7 +317,7 @@ BEGIN
         IF prev.id IS NOT NULL AND prev.stock_cost_per_site <> cps AND api._business_item_has_movement(p_tenant, biz, itm) THEN
             RAISE EXCEPTION 'HELD: COST_SCOPE_CHANGE_HELD: the item already has stock movements in this business; changing between one cost for the business and one cost per site needs a revaluation; re-entry the revaluation card (K-141)'
                 USING ERRCODE='55000'; END IF;
-        -- 143: goods already there carry no lot (or carry one), so the mode cannot change once the item has a stock movement in this business
+        -- 149: goods already there carry no lot (or carry one), so the mode cannot change once the item has a stock movement in this business
         IF prev.id IS NOT NULL AND prev.tracking_mode <> q->>'tracking_mode' AND api._business_item_has_movement(p_tenant, biz, itm) THEN
             RAISE EXCEPTION 'HELD: TRACKING_CHANGE_HELD: the item already has stock movements in this business; changing between bulk and lots needs a card that gives those goods their lots'
                 USING ERRCODE='55000'; END IF;
@@ -441,7 +441,7 @@ BEGIN
         IF p_occurred_at < orig.occurred_at THEN RAISE EXCEPTION 'stock_reversal_before_original' USING ERRCODE='23514'; END IF;
         dir := CASE WHEN orig.to_account_id IS NOT NULL THEN 'ISSUE' ELSE 'RECEIPT' END;   -- the reversal moves the other way
         ent := orig.title_entity_id; biz := orig.business_id; loc := orig.location_id; itm := orig.item_id; uom := orig.uom_id;
-        lot := orig.lot_id;                                                    -- the same goods, so the same lot (143)
+        lot := orig.lot_id;                                                    -- the same goods, so the same lot (149)
         qs := orig.qty; val := orig.base_value; mref := orig.method_version_ref;
         SELECT j.id INTO ojid FROM fin.journal j WHERE j.tenant_id = p_tenant AND j.entity_id = ent AND j.occurrence_id = orig.occurrence_id
            AND j.effect_kind = 'FIN_JOURNAL' AND j.effect_slot = 'inv.movement:'||orig.movement_slot;
@@ -467,7 +467,7 @@ BEGIN
         PERFORM pg_advisory_xact_lock_shared(hashtextextended('mdm.business_item_profile:'||p_tenant::text||':'||biz::text||':'||itm::text, 0));
         prof := api._item_profile_at(p_tenant, biz, itm, p_occurred_at);
         IF NOT prof.can_stock THEN RAISE EXCEPTION 'stock_item_not_stockable' USING ERRCODE='23514'; END IF;
-        -- 143: how the item is tracked is, like its cost scope, a property of all its stock here, so the newest revision decides
+        -- 149: how the item is tracked is, like its cost scope, a property of all its stock here, so the newest revision decides
         SELECT * INTO trk FROM api._stock_tracking(p_tenant, biz, itm);
         IF trk.tracking_mode = 'LOT' THEN
             IF lot IS NULL THEN
@@ -719,7 +719,7 @@ BEGIN
     IF slotted AND (p_effect_kind <> 'FIN_JOURNAL' OR NOT EXISTS (
            SELECT FROM inv.movement m
             WHERE m.tenant_id = p_tenant AND m.occurrence_id = p_occurrence AND 'inv.movement:'||m.movement_slot = p_effect_slot
-              -- its stock account by its key (143): behind row security an index is not used for a coalesce(), so every account of the tenant was read
+              -- its stock account by its key (149): behind row security an index is not used for a coalesce(), so every account of the tenant was read
               AND EXISTS (SELECT FROM inv.stock_account a WHERE a.tenant_id = p_tenant AND a.id IN (m.to_account_id, m.from_account_id) AND a.title_entity_id = p_entity))) THEN
         RAISE EXCEPTION 'journal_slot_of_stock_movement' USING ERRCODE='23514'; END IF;
     FOR l IN SELECT e FROM jsonb_array_elements(lines) e LOOP
@@ -758,7 +758,7 @@ BEGIN
               AND jsonb_typeof(l->'condition') = 'string' AND l->>'condition' IN ('ACCEPTED','DAMAGED','REJECTED','HOLD')
               AND jsonb_typeof(l->'qty_received') = 'string' AND (l->>'qty_received') COLLATE "C" ~ '^(0|[1-9][0-9]{0,25})([.][0-9]{1,12})?$';
         IF NOT coalesce(ok, false) OR (l->>'qty_received')::numeric = 0 THEN RAISE EXCEPTION 'record_receipt_evidence_request_invalid' USING ERRCODE='23514'; END IF;
-        -- 143: the lot as printed on the goods, and its expiry date; a date alone names nothing
+        -- 149: the lot as printed on the goods, and its expiry date; a date alone names nothing
         lot := jsonb_strip_nulls(jsonb_build_object('lot_code', l->'lot_code', 'expiry_date', l->'expiry_date'));
         ok := (NOT lot ? 'lot_code' OR (jsonb_typeof(lot->'lot_code') = 'string' AND (lot->>'lot_code') COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$'))
               AND (NOT lot ? 'expiry_date' OR (lot ? 'lot_code' AND jsonb_typeof(lot->'expiry_date') = 'string' AND (lot->>'expiry_date') COLLATE "C" ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
@@ -845,7 +845,7 @@ BEGIN
         IF mod(x, cv.den) <> 0 OR div(x, cv.den) >= E12 * 100000000000000000000000000 THEN
             RAISE EXCEPTION 'receipt_conversion_inexact' USING ERRCODE='23514', DETAIL=n::text; END IF;
         base := div(x, cv.den) * U12; val := NULL;
-        -- 143: a lot only where the business keeps the item by lot; goods taken in need theirs
+        -- 149: a lot only where the business keeps the item by lot; goods taken in need theirs
         SELECT * INTO tr FROM api._stock_tracking(p_tenant, si.business_id, pl.item_id);
         IF l ? 'lot_code' AND tr.tracking_mode IS DISTINCT FROM 'LOT' THEN RAISE EXCEPTION 'receipt_lot_not_tracked' USING ERRCODE='23514', DETAIL=n::text; END IF;
         IF l->>'condition' = 'ACCEPTED' THEN
@@ -938,7 +938,7 @@ BEGIN
     END IF;
     -- one writer of an order's rows at a time (K-144 (9)); the clock is read after the lock and is the receipt's own time
     PERFORM pg_advisory_xact_lock(hashtextextended('pur.invoice_match:po:' || p_tenant::text || ':' || (q->>'po_id'), 0));
-    -- 143: then the lot codes, before anything an approval or a pool locks: two receipts of one new lot make one lot
+    -- 149: then the lot codes, before anything an approval or a pool locks: two receipts of one new lot make one lot
     FOR pk IN SELECT DISTINCT x->>'lot_code' AS code FROM jsonb_array_elements(q->'receipt_lines') x WHERE x ? 'lot_code' ORDER BY 1 LOOP
         PERFORM pg_advisory_xact_lock(hashtextextended('inv.stock_lot:' || p_tenant::text || ':' || pk.code, 0));
     END LOOP;
@@ -1107,7 +1107,7 @@ BEGIN
         FOR ln IN SELECT x FROM jsonb_array_elements(q->'lines') WITH ORDINALITY t(x, o) ORDER BY o LOOP
             n := n + 1;
             b := api._stock_base_quantity(p_tenant, (ln->>'item_id')::uuid, (ln->>'uom_id')::uuid, (ln->>'qty')::numeric, act, at);
-            -- 143: which lots leave is decided here, first expiry first out; an item without lots leaves as one part
+            -- 149: which lots leave is decided here, first expiry first out; an item without lots leaves as one part
             pt := api._issue_lot_split(p_tenant, ent, biz, (ln->>'item_id')::uuid, loc, (b->>'base_qty')::numeric, (ln->>'lot_id')::uuid, act);
             SELECT * INTO bs FROM api._stock_pool_basis(p_tenant, ent, biz, (ln->>'item_id')::uuid, sit);
             IF bs.inventory_account_id IS NULL THEN RAISE EXCEPTION 'stock_negative_not_allowed' USING ERRCODE='23514'; END IF;   -- nothing ever came in
@@ -1172,7 +1172,7 @@ BEGIN
         RAISE EXCEPTION 'HELD: DISPOSITION_MEMBER_HELD: RecordDisposition r1 does not carry %; re-entry a rule for more than one sheet',
             (SELECT string_agg(z, ', ' ORDER BY ord) FROM jsonb_array_elements_text(q->'held') WITH ORDINALITY t(z, ord)) USING ERRCODE='55000'; END IF;
     pl := api._stock_sheet_place(p_tenant, (q->>'evidence_id')::uuid, 'WASTE', (q->>'location_id')::uuid, p_at, p_at);
-    -- 143: a lot says which item it is (its base unit when none is named); an item kept by lot needs one, and only goods past their date are EXPIRED
+    -- 149: a lot says which item it is (its base unit when none is named); an item kept by lot needs one, and only goods past their date are EXPIRED
     IF q ? 'lot_id' THEN
         SELECT z.item_id, z.expiry_date, i.base_uom_id INTO li, ex, lu FROM inv.stock_lot z JOIN mdm.item i ON i.tenant_id = p_tenant AND i.id = z.item_id
          WHERE z.tenant_id = p_tenant AND z.id = (q->>'lot_id')::uuid;

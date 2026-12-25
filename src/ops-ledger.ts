@@ -58,6 +58,6 @@ export const LEDGER_OPS = {
   b04_reopen_period:H('ReopenPeriod','PERIOD_NOT_CLOSABLE'),
   // UI-B04-S3 (069): every command HELD by its writer; the key is the writer's own hold key
   b04_recognize_receivable:H('RecognizeReceivable','RECOGNITION_BASIS_NOT_ADMITTED'),
-  b04_allocate_open_item:H('AllocateOpenItem','TENDER_NOT_ADMITTED'),
+  b04_allocate_open_item:{...C('AllocateOpenItem',{open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'}),requiresReads:['supplier_payment_desk']},
   b04_reverse_tender_allocation:H('ReverseTenderAllocation','ALLOCATION_NOT_ADMITTED'),
 };

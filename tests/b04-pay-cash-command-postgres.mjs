@@ -1,4 +1,4 @@
-// Card W4 #180 (lane L2, C10-PURCHASE): the public commands of a cashier's drawer (migration 151): C-201 ManageCashShift r1, C-052 RecordCashHandover r1, the count
+// Card W4 #180 (lane L2, C10-PURCHASE): the public commands of a cashier's drawer (migration 152): C-201 ManageCashShift r1, C-052 RecordCashHandover r1, the count
 // sheet on C/301 and C/299, the account role CASH_ON_HAND. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 // The private engine behind them has its own suite (tests/b04-pay-cash-shift-postgres.mjs); the world is that of tests/b04-pur-flow.mjs.
 //   PCC-01 structure   PCC-02 no live marker   PCC-03 the cash account   PCC-04 the count sheet   PCC-05 one day at one drawer   PCC-06 one key
@@ -47,7 +47,7 @@ await test('PCC-01',async(o,ok)=>{
   o.k=(await admin`SELECT g.action_key a, g.subject_kind sk, g.state s, g.first_owner_default f, (SELECT string_agg(h.from_state||'>'||h.to_state||':'||h.from_migration,',') FROM iam.grantable_action_history h WHERE h.action_key=g.action_key) hist,
       (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key IN (${SHIFT},${HAND},${DOC},'RecordCashTender','ResolveDiversion') ORDER BY 1`).map(r=>[r.a,r.sk,r.s,r.f,r.hist,r.k5]);
   ok(JSON.stringify(o.k)===JSON.stringify([[SHIFT,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{manage_cash_shift}'],[HAND,'MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_handover}'],['RecordCashTender','MONETARY','SUPPORTED',false,'HELD>SUPPORTED:074','MANDATORY:{record_cash_tender}'],
-    [DOC,'NONMONETARY','SUPPORTED',false,null,'MANDATORY:{register_evidence_artifact}'],['ResolveDiversion','MONETARY','HELD',false,null,null]]),'K-1 and K-5: the two commands promoted, the sheet\'s key new; cash from a customer promoted by 156, a diversion HELD');
+    [DOC,'NONMONETARY','SUPPORTED',false,null,'MANDATORY:{register_evidence_artifact}'],['ResolveDiversion','MONETARY','HELD',false,null,null]]),'K-1 and K-5: the two commands promoted, the sheet\'s key new; cash from a customer promoted by 157, a diversion HELD');
   o.fk=(await admin`SELECT count(*)::int n FROM pg_constraint WHERE contype='f' AND convalidated AND conname='artifact_typed_subject_cash_count'`)[0].n;ok(o.fk===1,'the sheet\'s intent is linked');
 });
 
@@ -69,7 +69,7 @@ await test('PCC-03',async(o,ok)=>{
   o.taken=await why(()=>role('CASH_ON_HAND',F.ACC.a.INV));ok(o.taken.startsWith('23514:'),'the inventory account cannot be the cash account too | '+o.taken);
   await role('CASH_ON_HAND',ACC2.CASH);await role('CASH_OVER_SHORT',ACC2.OS);await F.role('other',B,F.EB,'CASH_ON_HAND',ACC2.CB);
   o.back=await why(()=>role('SUPPLIER_ADVANCE',ACC2.CASH,{business_id:F.SWEETS.id}));ok(o.back.startsWith('23514:'),'and nothing else becomes the cash account | '+o.back);
-  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok((t.match(/'[A-Z_]+'/g)??[]).length===13,'thirteen roles, with the three of a sale (152)');
+  const [{t}]=await admin`SELECT pg_get_constraintdef(oid) t FROM pg_constraint WHERE conname='ara_role_known'`;ok((t.match(/'[A-Z_]+'/g)??[]).length===13,'thirteen roles, with the three of a sale (153)');
 });
 
 // ======================================================================== the count sheet

@@ -25,7 +25,7 @@ import {createHash} from 'node:crypto';
 import postgres from 'postgres';
 import {harness,uuid,refusal,fmt,one,DAY,UNBOUND,AUTH,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {decideFor} from './lib-settings-flow.mjs';
-import {accountRoles} from './b04-eng-roles-lib.mjs';
+import {accountRoles} from './lib-b04-roles.mjs';
 
 const [, , , socketDir, database]=process.argv;
 const H=await harness('b04eg',['buyer','shop','shop2','head','clerk','setter','nob','other']);
