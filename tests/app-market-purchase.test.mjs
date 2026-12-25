@@ -64,7 +64,7 @@ SCRIPT=r"""async()=>{
       if (!root && !site) return no(403,'forbidden');
       return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
         places:[place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
-        suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
+        more_slips:!!world.many,suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
         requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
     open_purchase_slip:({expires_at,...said},scope)=>scope!==SS&&scope!==SS2?no(403,'forbidden'):(world.intent=said,ok({intent_id:INTENT})),
@@ -310,7 +310,11 @@ with sync_playwright() as p:
     tap('ap.desk.newSlip')
     expect(page.locator('#supplier')).to_have_count(0)
     assert w('ap.desk.noSellers') not in page.inner_text('#app')
+    # The supplier belongs to the list of one site. Another site starts without one.
+    page.locator('#site').select_option(ids['S2'])
+    page.locator('#supplier').select_option(ids['SUP'])
     page.locator('#site').select_option(ids['S'])
+    expect(page.locator('#supplier')).to_have_value('')
     page.locator('#supplier').select_option(ids['SUP'])
     page.locator('#slipNo').fill('M-19')
     page.locator('#slipTotal').fill('90')
@@ -326,6 +330,11 @@ with sync_playwright() as p:
     page.locator('#app a[href*="direct_purchases"]').first.click()
     expect(page.locator('.ap-cards')).to_contain_text(d('M-20') if 'd' in globals() else 'M-')
     expect(page.locator('.ap-desk .ap-cards li')).to_have_count(1)
+    assert w('ap.desk.newestOnly') not in page.inner_text('#app')
+    # The server lists the newest slips only: the page says that there are more.
+    page.evaluate('world.many=true')
+    reopen()
+    says('ap.desk.newestOnly')
     # The list of the company cannot be read just now: that is said. The shorter list of one site is not put in its place.
     page.evaluate('world.readFails=500')
     reopen()
