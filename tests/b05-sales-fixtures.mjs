@@ -78,7 +78,7 @@ export function salesFixtures(H,tag){
   const occurrence=async(X,ns='pay.cash_shift')=>{const id=uuid();await admin`INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state) VALUES (${id},${X.T},1,now(),now(),${ns},${id},${'0'.repeat(64)},${P.maker},now(),now(),'RECORDED')`;return id;};
   const proofs=new Map();   // one synthetic counting sheet per tenant stands under every shift event
   const proof=async X=>{if(!proofs.has(X.T))proofs.set(X.T,(await H.seedEvidence(X.T,X.R,X.vf,{key:'sheet-'+uuid().slice(0,8),body:JSON.stringify({synthetic_cash_count:uuid()})})).artifact);return proofs.get(X.T);};
-  // the private shift engine (133); its public command belongs to C10-PURCHASE
+  // the private shift engine (144); its public command belongs to C10-PURCHASE
   const shiftAct=async(X,s,who,action,{by=who,amount='0',basis={}}={})=>(await admin`SELECT api._record_cash_shift_action(${X.T}::uuid,${await occurrence(X)}::uuid,${P[by]}::uuid,${admin.json({site_id:s.id,custodian_id:P[who],action,actual_at:iso(-1),
     ...(['OPEN','CLOSE'].includes(action)?{counted_amount:amount}:{}),currency:'XTS',evidence_id:await proof(X)})}::jsonb,${admin.json(basis)}::jsonb) r`)[0].r;
   const openShift=(X,s,who,cash,amount='100')=>shiftAct(X,s,who,'OPEN',{amount,basis:{cash_ledger_account_id:cash}}).then(r=>r.cash_shift_id);
