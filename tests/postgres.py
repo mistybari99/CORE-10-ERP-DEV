@@ -686,7 +686,8 @@ def run_suite(socket_dir):
         # Every suite runs on its own throwaway database migrated through the whole chain and every case must PASS; a card with a case that does
         # not run stays DESIGN. The case maps are pinned by tools/b02_gates.py. Each database is dropped once recorded.
         b05_slices = {}
-        for b05_key, b05_suite in (('b05_recipe_postgres', 'tests/b05-recipe-postgres.mjs'),):
+        for b05_key, b05_suite in (('b05_recipe_postgres', 'tests/b05-recipe-postgres.mjs'),
+                                   ('b05_transform_postgres', 'tests/b05-transform-postgres.mjs')):
             b05_db = b05_key[:-len('_postgres')]
             psql(f'CREATE DATABASE {b05_db}'); psql(migration, db=b05_db)
             b05_run = subprocess.run(['node', str(root/b05_suite), 'local', str(socket_dir), b05_db], capture_output=True, text=True, env=fixture_env)

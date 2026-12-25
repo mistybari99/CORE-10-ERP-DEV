@@ -723,7 +723,7 @@ class B05SlicesReceiptGate(unittest.TestCase):
     def s(self, r): return r['b05_slices_postgres']
 
     def test_b05_valid_fixture_passes(self): self.assertTrue(self.gates.validate(self.valid))
-    def test_b05_suites(self): self.assertEqual(list(self.gates.B05_CASES), ['recipe'])
+    def test_b05_suites(self): self.assertEqual(list(self.gates.B05_CASES), ['recipe', 'transform'])
     def test_b05_gate_absent(self): self.rejects(lambda r: r.pop('b05_slices_postgres'))
     def test_b05_section_not_object(self): self.rejects(lambda r: r.__setitem__('b05_slices_postgres', ['pass']))
     def test_b05_missing_suite(self): self.rejects(lambda r: self.s(r).pop('b05_recipe_postgres'))
