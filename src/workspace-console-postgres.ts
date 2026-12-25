@@ -54,6 +54,7 @@ const askRequest=(action:string,fn:string,pick:(i:In)=>Record<string,unknown>)=>
   return {request_id:r.request_id,action_key:action,state:r.state,required_reviewers:r.required_reviewers,audit_seq:r.audit_seq,replayed:r.replayed};});
 // E4: the same request goes to the approval and to the writer, so both are built in one place. A receipt names one delivery note.
 const orderOf=(i:In)=>({entity_id:i.entity_id,supplier_id:i.supplier_id,currency:i.currency,approved_limit:i.approved_limit,lines:i.lines});
+const roleOf=(i:In)=>({entity_id:i.entity_id,business_id:i.business_id??null,role_key:i.role_key,account_id:i.account_id,expected_revision:i.expected_revision,effective_from:i.effective_from});
 const receiptOf=(i:In)=>({po_id:i.po_id,receipt_lines:i.receipt_lines,actual_at:i.actual_at,evidence_ids:[i.note_id]});
 // The delivery note (132) is a document of four fields. Its bytes follow from the order and the supplier's note number, so opening and
 // registering it state the same digest and no screen handles a file.
@@ -317,8 +318,8 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_publish_chart_of_accounts:native('publish_chart_of_accounts',i=>({entity_id:i.entity_id,revision:i.revision,account_definition_ref:i.account_definition_ref,
     effective_from:i.effective_from,review_id:i.review_id})),
   // E4 (129 to 133): account roles, the purchase order, the goods receipt and the reversal of a stock movement.
-  set_account_role:native('set_account_role',i=>({entity_id:i.entity_id,business_id:i.business_id??null,role_key:i.role_key,account_id:i.account_id,
-    expected_revision:i.expected_revision,effective_from:i.effective_from})),
+  set_account_role:native('set_account_role',i=>({...roleOf(i),...(i.review_id==null?{}:{review_id:i.review_id})})),
+  request_account_role_change:askRequest('SetAccountRole','set_account_role',roleOf),
   request_purchase_approval:askApproval('AuthorizePurchase',orderOf),
   b04_authorize_purchase:native('authorize_purchase',orderOf),
   open_delivery_note:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
@@ -376,7 +377,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   publish_credit_policy:['api.ui_b04_effect_basis','api.publish_credit_policy'],b04_request_period_approval:['api.request_action','api.define_fiscal_period'],
   b04_define_fiscal_period:['api.define_fiscal_period'],b04_request_chart_approval:['api.request_action','api.publish_chart_of_accounts'],
   b04_publish_chart_of_accounts:['api.publish_chart_of_accounts'],
-  account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],purchase_orders:['api.ui_purchase_orders'],
+  account_roles:['api.ui_account_roles'],set_account_role:['api.set_account_role'],request_account_role_change:['api.request_action','api.set_account_role'],purchase_orders:['api.ui_purchase_orders'],
   receipts:['api.ui_stock_documents'],stock_movements:['api.ui_stock_documents'],
   request_purchase_approval:['api.ui_b04_effect_basis','api.request_effect_approval','api.authorize_purchase'],b04_authorize_purchase:['api.authorize_purchase'],
   open_delivery_note:['api.open_evidence_intent'],register_delivery_note:['api.register_evidence_artifact'],
