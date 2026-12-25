@@ -73,7 +73,8 @@ DECLARE ent uuid; pv uuid; biz record; acct uuid; one uuid;
 BEGIN
     IF (p_q->>'invoice_date')::date > (p_at AT TIME ZONE 'UTC')::date + 1 THEN RAISE EXCEPTION 'supplier_invoice_date_in_future' USING ERRCODE='23514'; END IF;
     SELECT o.entity_id INTO ent FROM pur.purchase_order o WHERE o.tenant_id = p_tenant AND o.id = (p_q->>'po_id')::uuid;
-    SELECT x.policy_version_id INTO pv FROM ops.occurrence oc
+    -- (an order approved on the default route of K-158 names that route instead of a policy version; the column comes with C10-ENGINE's card)
+    SELECT coalesce(x.policy_version_id, (to_jsonb(x)->>'default_route_id')::uuid) INTO pv FROM ops.occurrence oc
       JOIN ops.command_receipt c ON c.tenant_id = p_tenant AND c.occurrence_id = oc.id AND c.action_key = 'AuthorizePurchase'
       JOIN pol.effect_enforcement x ON x.tenant_id = p_tenant AND x.id = (c.result_projection->>'enforcement_id')::uuid
      WHERE (oc.tenant_id, oc.origin_namespace, oc.origin_id) = (p_tenant, 'pur.purchase_order', p_q->>'po_id');

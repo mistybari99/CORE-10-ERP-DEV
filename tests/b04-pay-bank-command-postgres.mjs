@@ -1,12 +1,11 @@
 // Card W3 #179 (lane L2, C10-PURCHASE): the public commands of a supplier payment from a bank: RegisterBankAccount and the bank's document (migration 140),
 // C-261 RecordManualBankTender r1 (141), C-202 AllocateOpenItem r1 (142). PostgreSQL 17, synthetic data only, one throwaway database migrated through the
-// whole chain. Orders, receipts, bills, bank accounts, documents and payments are made by their public commands (tests/b04-pur-flow.mjs says what is not).
+// whole chain. Orders, receipts, bills, bank accounts, documents and payments are made by their public commands (tests/lib-b04.mjs says what is not).
 //   PBC-01 structure   PBC-02 no live marker   PBC-03 a bank account   PBC-04 its refusals   PBC-05 the bank's document   PBC-06 the worked payment
 //   PBC-07 one key   PBC-08 authority   PBC-09 the second person   PBC-10 refusals   PBC-11 what is left over   PBC-12 an advance is used
 //   PBC-13 refusals of that   PBC-14 below the commands   PBC-15 at the same time   PBC-16 the books at the end   PBC-17 NOT_RUN
 // Usage: node tests/b04-pay-bank-command-postgres.mjs local <unix-socket-dir> <database>
-import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS} from './lib-b04.mjs';
-import {purchaseWorld,iso,sleep,sha} from './b04-pur-flow.mjs';
+import {harness,uuid,refusal,fmt,one,AUTH,UNBOUND,ROUTE_MEMBERS,purchaseWorld,iso,sleep,sha} from './lib-b04.mjs';
 
 const H=await harness('b04pbc',['buyer','shop','clerk','payer','payer2','setter','nob','noroot','other']);
 const {admin,w,P,S,key,as,nw,test,notRun,setup,finish}=H;
@@ -152,6 +151,9 @@ await test('PBC-08',async(o,ok)=>{
 });
 await test('PBC-09',async(o,ok)=>{
   const NO='C1E01:enforcement_held:APPROVAL_INVALID',p=await F.payable(),req=await F.payment(BANK,[[p,300]]),plan=await F.payPlan(A,req);
+  // the plans are also read by the console before an approval is asked, without the command's own check of the scope
+  o.no_bank=await why(()=>F.payPlan(A,{...req,bank_account_id:uuid()}));ok(o.no_bank.startsWith('23503:supplier_payment_bank_account_unknown'),'the plan of a payment from an unknown account | '+o.no_bank);
+  o.no_bill=await why(()=>F.usePlan(A,{open_item_id:uuid(),tender_id:uuid(),amount:'1',currency:'XTS'}));ok(o.no_bill.startsWith('23503:allocate_open_item_unknown'),'the plan of an advance for an unknown bill | '+o.no_bill);
   await refused(o,ok,'no approval',()=>F.pay('payer',A,req),NO);
   const id=await F.approve(A,'payer',PAY,{amount:plan.amount,currency:plan.currency,digest:plan.effect_digest},['rev1']);await refused(o,ok,'one of two reviewers',()=>F.pay('payer',A,req),NO);
   o.self=await refusal(()=>F.vote('payer',A,id));ok(o.self!=='OK','the person who asks cannot approve | '+o.self);
