@@ -7,6 +7,7 @@
 --   * api.ui_sales_report: sales (one row per sale), customer_dues (what is still owed, bill by bill), customer_payments (one row per bill a payment
 --     paid) and daily_sales (one row per shop and day: sold, taken in, still owed, and what the goods cost).
 --   * api.ui_sale: one sale with its lines and payments, for the voucher.
+--   * api.ui_sales_setup: the price lists and the sales settings of one business, with everything their two screens choose from (152, 153).
 -- The day of a sale is the day in its number, stored at the sale; the day of a payment is the business's own day of actual_at.
 -- received is the money taken in that day, whichever day's sale it pays; owed is what the day's own sales still lack now. So the days of a shop
 --   add up: net = received + owed, over all days.
@@ -224,8 +225,72 @@ BEGIN
     RETURN result;
 END $$;
 
+-- ---------------------------------------------------------------- 4. what a business is set up with: its price lists and its sales settings
+-- p_price_rule: whose lines to show; without it the list in force. A part the caller may not see is null, never empty: lists (PreparePriceList, ApprovePrice,
+-- SetSalesSettings), settings (SetSalesSettings, CommitOrder). items are the goods the business sells, each in the units a price may name.
+CREATE FUNCTION api.ui_sales_setup(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_price_rule uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz; place iam.scope_registry; me uuid; lists jsonb; lines jsonb; sets jsonb; items jsonb; shown uuid; result jsonb;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);
+    PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
+    PERFORM api._sales_reader(p_subject, p_tenant, p_scope, ARRAY['PreparePriceList','ApprovePrice','SetSalesSettings']);
+    SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
+    PERFORM api._aud_context(p_tenant);
+    IF sas.live_synthetic_marker() IS NULL THEN
+        RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: prices are read only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+    at := clock_timestamp();
+    IF p_business IS NULL AND p_price_rule IS NULL THEN
+        PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+        RETURN jsonb_build_object('as_of', at, 'complete', false); END IF;
+    SELECT s.* INTO place FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope;
+    IF p_business IS NULL OR place.scope_kind='SITE' OR (place.business_id IS NOT NULL AND place.business_id<>p_business)
+       OR (place.entity_id IS NOT NULL AND NOT EXISTS (SELECT FROM iam.scope_registry x WHERE x.tenant_id=p_tenant AND x.id=api._sales_business_scope(p_tenant, p_business) AND x.entity_id=place.entity_id)) THEN
+        RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+
+    BEGIN
+        SELECT coalesce(jsonb_agg(jsonb_build_object('price_rule_id', l.price_rule_id, 'state', l.state, 'revision', l.revision, 'made_from_revision', l.made_from_revision, 'effective_from', l.effective_from,
+                 'effective_to', l.effective_to, 'currency', l.currency, 'line_count', l.line_count, 'note', l.note, 'proof_id', l.proof_id, 'prepared_at', l.prepared_at, 'prepared_by_me', l.prepared_by=me,
+                 'approved_at', l.approved_at) ORDER BY l.prepared_at DESC, l.price_rule_id), '[]') INTO lists FROM api.price_lists(p_subject, p_tenant, p_business) l;
+        shown := coalesce(p_price_rule, (SELECT (x->>'price_rule_id')::uuid FROM jsonb_array_elements(lists) x WHERE x->>'state'='IN_FORCE' LIMIT 1));
+        IF shown IS NOT NULL THEN
+            IF NOT EXISTS (SELECT FROM jsonb_array_elements(lists) x WHERE x->>'price_rule_id'=shown::text) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+            SELECT coalesce(jsonb_agg(jsonb_build_object('item_id', l.item_id, 'item_label', l.item_name, 'uom_id', l.uom_id, 'unit', l.unit_code, 'unit_price', l.unit_price) ORDER BY l.line_no), '[]')
+              INTO lines FROM api.price_list_lines(p_subject, p_tenant, shown) l; END IF;
+    EXCEPTION WHEN insufficient_privilege THEN IF p_price_rule IS NOT NULL THEN RAISE; END IF; lists := NULL; lines := NULL; shown := NULL; END;
+    BEGIN
+        SELECT jsonb_build_object('revision', s.revision, 'changed_at', s.changed_at, 'walk_in_customer_id', s.walk_in_customer_id, 'walk_in_customer_label', s.walk_in_customer_name,
+                 'price_needs_second_person', s.price_needs_second_person, 'max_discount_percent', s.max_discount_percent, 'customer_credit_allowed', s.customer_credit_allowed,
+                 'walk_in_unpaid_stops_next_sale', s.walk_in_unpaid_stops_next_sale, 'cash_only_into_own_drawer', s.cash_only_into_own_drawer,
+                 'sites', (SELECT coalesce(jsonb_agg(jsonb_build_object('site_id', x->'site_id', 'site_label', x->'site_name', 'location_id', x->'location_id', 'chosen', x->'chosen',
+                              'locations', (SELECT coalesce(jsonb_agg(jsonb_build_object('location_id', l.id, 'location_code', l.location_code) ORDER BY l.location_code, l.id), '[]')
+                                              FROM org.location l WHERE l.tenant_id=p_tenant AND l.site_id=(x->>'site_id')::uuid AND l.state='ACTIVE')) ORDER BY n), '[]')
+                             FROM jsonb_array_elements(s.sell_from) WITH ORDINALITY e(x, n)),
+                 'customers', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'label', c.name) ORDER BY c.name, c.id), '[]')
+                                 FROM (SELECT p.id, p.name FROM mdm.party p WHERE p.tenant_id=p_tenant AND EXISTS (SELECT FROM mdm.party_role r WHERE r.tenant_id=p_tenant AND r.party_id=p.id AND r.role_key='customer')
+                                          AND api._is_customer_of(p_tenant, p_business, p.id, at) ORDER BY p.name, p.id LIMIT 500) c))
+          INTO sets FROM api.sales_settings(p_subject, p_tenant, p_business) s;
+    EXCEPTION WHEN insufficient_privilege THEN sets := NULL; END;
+    IF lists IS NOT NULL THEN
+        SELECT coalesce(jsonb_agg(jsonb_build_object('item_id', i.id, 'item_label', i.name, 'units', i.units) ORDER BY i.name, i.id), '[]') INTO items
+          FROM (SELECT g.id, g.name, (SELECT jsonb_agg(jsonb_build_object('uom_id', u.id, 'unit', u.unit_code, 'usual', u.id=pr.sales_uom_id) ORDER BY (u.id=pr.sales_uom_id) DESC, u.unit_code, u.id)
+                         FROM mdm.unit u WHERE u.tenant_id=p_tenant AND (u.id=g.base_uom_id OR EXISTS (SELECT FROM mdm.conversion c WHERE c.tenant_id=p_tenant AND c.from_uom_id=u.id AND c.to_uom_id=g.base_uom_id AND (c.item_id=g.id OR c.item_id IS NULL)))) AS units
+                  FROM (SELECT DISTINCT ON (x.item_id) x.item_id, x.state, x.can_sell, x.sales_uom_id FROM mdm.business_item_profile x WHERE x.tenant_id=p_tenant AND x.business_id=p_business
+                         ORDER BY x.item_id, x.effective_from DESC, x.revision DESC) pr
+                  JOIN mdm.item g ON g.tenant_id=p_tenant AND g.id=pr.item_id WHERE pr.state='ACTIVE' AND pr.can_sell ORDER BY g.name, g.id LIMIT 1000) i; END IF;
+    SELECT jsonb_build_object('as_of', at, 'complete', true, 'business_id', p_business, 'business_label', b.name, 'price_scope_id', r.id, 'currency', e.base_currency::text,
+             'lists', lists, 'shown', shown, 'lines', lines, 'items', items, 'settings', sets)
+      INTO result FROM org.business b JOIN iam.scope_registry r ON r.tenant_id=p_tenant AND r.id=api._sales_business_scope(p_tenant, p_business)
+      JOIN org.legal_entity e ON e.tenant_id=p_tenant AND e.id=r.entity_id WHERE b.tenant_id=p_tenant AND b.id=p_business;
+    IF result IS NULL THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN result;
+END $$;
+
 DO $own$ DECLARE f text; BEGIN
-    FOREACH f IN ARRAY ARRAY['api.ui_sales_counter(text,uuid,uuid,uuid,uuid)','api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)','api.ui_sale(text,uuid,uuid,uuid)'] LOOP
+    FOREACH f IN ARRAY ARRAY['api.ui_sales_counter(text,uuid,uuid,uuid,uuid)','api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)','api.ui_sale(text,uuid,uuid,uuid)',
+                             'api.ui_sales_setup(text,uuid,uuid,uuid,uuid)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
         EXECUTE format('ALTER FUNCTION %s OWNER TO c10_definer', f);
         EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO c10_app_writer', f);

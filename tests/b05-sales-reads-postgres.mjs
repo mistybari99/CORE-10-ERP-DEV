@@ -1,7 +1,7 @@
-// What the sales screens read (migration 151 PLACEHOLDER; Center H-21.4 R4, H-21.12, K-152 (6), K-155), receipt key b05_sales_reads_postgres.
-// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Sales and payments are made by CommitOrder (149) and
-// RecordCashTender (150), the drawers by the private shift engine of 144 (its public command is C10-PURCHASE's).
-//   SR-01  structure: three reads, definer-owned, for the application writer only; they change nothing.
+// What the sales screens read (migration 156 PLACEHOLDER; Center H-21.4 R4, H-21.12, K-152 (6), K-155), receipt key b05_sales_reads_postgres.
+// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Sales and payments are made by CommitOrder (154) and
+// RecordCashTender (155), the drawers by the private shift engine of 149 (its public command is C10-PURCHASE's).
+//   SR-01  structure: four reads, definer-owned, for the application writer only; they change nothing.
 //   SR-02  the counter tells what a sale needs, and a sale made of exactly that is accepted.
 //   SR-03  the counter names what is missing, one by one, until nothing is.
 //   SR-04  the bills not paid here and the drawers; no drawer cash and no stock quantity is told.
@@ -10,6 +10,7 @@
 //   SR-07  one sale with its lines and payments.
 //   SR-08  who reads: the exact scope, the right action, another business, another tenant, unknown things.
 //   SR-09  paging: 501 sales in two pages, a snapshot, a report that changed; a day of 501 sales; malformed requests.
+//   SR-11  the setup of a business: its lists, the lines of one, what it sells and in which units, its settings; each part only for who may see it.
 //   SR-10  (runs first) without the live synthetic marker every read is HELD, never empty.
 // Usage: node tests/b05-sales-reads-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,ROUTE_MEMBERS} from './lib-b04.mjs';
@@ -23,12 +24,13 @@ const A=worlds.a,B=worlds.b,POL=worlds.extra.sale.policyVersionId,{sell,tender}=
 const counter=(who,X,scope,b,s)=>as(who,tx=>tx`SELECT api.ui_sales_counter(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid) r`).then(r=>r[0].r);
 const report=(who,X,scope,b,s,name,{as_of=null,page=0,snapshot=null}={})=>as(who,tx=>tx`SELECT api.ui_sales_report(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${s}::uuid,${name},${as_of}::timestamptz,${page}::integer,${snapshot}::text) r`).then(r=>r[0].r);
 const sale=(who,X,scope,id)=>as(who,tx=>tx`SELECT api.ui_sale(${S(who)},${X.T}::uuid,${scope}::uuid,${id}::uuid) r`).then(r=>r[0].r);
+const setup5=(who,X,scope,b,id=null)=>as(who,tx=>tx`SELECT api.ui_sales_setup(${S(who)},${X.T}::uuid,${scope}::uuid,${b}::uuid,${id}::uuid) r`).then(r=>r[0].r);
 const quiet=async(ok,label,f)=>{let r;const x=await nw(async()=>{r=await f();});ok(x.out==='OK'&&empty(x.changed),label+' changes nothing ('+x.out+')');return r;};
 
 // the tenant's own Owner is the person who set it up (114); the suite's worlds are built without that step, so it is said here
 for(const X of [A,B])await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE sas.tenant SET bootstrap_principal_id=${P.owner} WHERE id=${X.T}`;});
 await test('SR-10',async(o,ok)=>{
-  for(const [k,f] of [['counter',()=>counter('owner',A,A.R,null,null)],['report',()=>report('owner',A,A.R,null,null,'sales')],['sale',()=>sale('owner',A,A.R,null)]]){
+  for(const [k,f] of [['counter',()=>counter('owner',A,A.R,null,null)],['report',()=>report('owner',A,A.R,null,null,'sales')],['sale',()=>sale('owner',A,A.R,null)],['setup',()=>setup5('owner',A,A.R,null)]]){
     const x=await nw(f);o[k]=x.out;ok(x.out.startsWith('55000:HELD: SYNTHETIC_CONTEXT_REQUIRED')&&empty(x.changed),k+': no live marker, no answer');}
 });
 await provisionIsolation(admin,database);await F.profileVersion();await F.profilesOn();
@@ -49,9 +51,9 @@ const pay=(id,amount,shift=SH,who='kash',over={})=>tender(who,A,{cash_shift_id:s
 
 await test('SR-01',async(o,ok)=>{
   o.fn=(await admin`SELECT p.proname n, p.prosecdef d, pg_get_userbyid(p.proowner) w, 'search_path=pg_catalog, pg_temp'=ANY(p.proconfig) c, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
-    has_function_privilege('c10_app_reader',p.oid,'EXECUTE') OR EXISTS(SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0) other FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('ui_sales_counter','ui_sales_report','ui_sale') ORDER BY 1`);
-  ok(o.fn.length===3&&o.fn.every(f=>f.d&&f.w==='c10_definer'&&f.c&&f.app&&!f.other),'definer-owned, pinned search_path, EXECUTE for the application writer only');
-  for(const [k,f] of [['counter',()=>counter('kash',A,X.S.scope,null,null)],['report',()=>report('kash',A,X.S.scope,null,null,'sales')],['sale',()=>sale('kash',A,X.S.scope,null)]]){const r=await quiet(ok,k,f);ok(r.complete===false,k+': a probe names nothing and reads nothing');}
+    has_function_privilege('c10_app_reader',p.oid,'EXECUTE') OR EXISTS(SELECT FROM aclexplode(p.proacl) a WHERE a.grantee=0) other FROM pg_proc p WHERE p.pronamespace='api'::regnamespace AND p.proname IN ('ui_sales_counter','ui_sales_report','ui_sale','ui_sales_setup') ORDER BY 1`);
+  ok(o.fn.length===4&&o.fn.every(f=>f.d&&f.w==='c10_definer'&&f.c&&f.app&&!f.other),'definer-owned, pinned search_path, EXECUTE for the application writer only');
+  for(const [k,f] of [['counter',()=>counter('kash',A,X.S.scope,null,null)],['report',()=>report('kash',A,X.S.scope,null,null,'sales')],['sale',()=>sale('kash',A,X.S.scope,null)],['setup',()=>setup5('boss',A,X.B.scope,null)]]){const r=await quiet(ok,k,f);ok(r.complete===false,k+': a probe names nothing and reads nothing');}
 });
 
 await test('SR-02',async(o,ok)=>{
@@ -136,6 +138,21 @@ await test('SR-08',async(o,ok)=>{
   await no('an unknown report',()=>mine('everything'));await no('no report',()=>mine(null));await no('a shop of another business',()=>report('owner',A,A.R,X.B.id,Y.S.id,'sales'));await no('the counter without a shop',()=>counter('owner',A,A.R,X.B.id,null));
   await no('another tenant, its own root',()=>report('other',B,B.R,X.B.id,null,'sales'));await no('the Owner of another tenant',()=>report('owner',B,B.R,X.B.id,null,'sales'));await no('another tenant, this one',()=>counter('other',A,X.S.scope,X.B.id,X.S.id));
   ok((await report('owner',A,A.R,Y.B.id,null,'sales')).rows.length===0&&(await report('owner',A,A.R,Y.B.id,null,'daily_sales')).rows.length===0,'a business without a sale: an empty list, and it is complete');
+});
+
+await test('SR-11',async(o,ok)=>{
+  const box=await F.unit(A,'BOX','COUNT',0);await as('boss',tx=>tx`SELECT * FROM api.publish_conversion(${S('boss')},${A.T}::uuid,${tx.json({from_uom_id:box,to_uom_id:pcs,numerator:'12',denominator:'1',rounding:'HALF_EVEN',effective_from:iso(-1000),item_id:cake})},${'cv-'+uuid()})`);
+  const s=o.s=await quiet(ok,'the setup',()=>setup5('boss',A,X.B.scope,X.B.id));
+  ok(s.complete&&s.currency==='XTS'&&s.price_scope_id===X.B.scope&&s.shown===X.price&&s.lists.find(l=>l.price_rule_id===X.price).state==='IN_FORCE','the list in force is shown without being asked for');
+  ok(s.lines.map(l=>[l.item_id,l.unit_price,l.unit].join()).join('|')===[[cake,'10.5','PCS'].join(),[bun,'3','PCS'].join()].join('|'),'its lines');
+  ok(s.items.length===1&&s.items[0].item_id===cake&&s.items[0].units.map(u=>u.unit+':'+u.usual).join()==='PCS:true,BOX:false','only what the business sells now, its usual unit first, and every unit that can be counted in it');
+  ok(s.settings.walk_in_customer_id===X.walkIn&&s.settings.customers.some(c=>c.id===RAHIM)&&s.settings.sites[0].locations.length===1&&s.settings.sites[0].location_id===X.L&&s.settings.sites[0].chosen===false,'the settings, the customers and where each shop sells from');
+  const draft=await F.prepare('boss',A,{scope_id:X.B.scope,expected_revision:s.lists.find(l=>l.price_rule_id===X.price).revision,lines:[{item_id:s.items[0].item_id,uom_id:s.items[0].units[1].uom_id,unit_price:'120'}]});
+  const d=await setup5('boss',A,X.B.scope,X.B.id,draft.price_rule_id),row=d.lists.find(l=>l.price_rule_id===draft.price_rule_id);ok(row.state==='DRAFT'&&row.prepared_by_me===true&&row.proof_id===draft.proof_id&&d.lines.length===1&&d.lines[0].unit==='BOX'&&d.lines[0].unit_price==='120','a list prepared from what the read gave, and the lines of exactly that one');
+  ok((await setup5('owner',A,A.R,X.B.id)).lists.length===d.lists.length,'the Owner reads it from the root');
+  await F.grantAt(A,'kash2','ApprovePrice',X.B.scope);const part=await setup5('kash2',A,X.B.scope,X.B.id);ok(part.lists.length===d.lists.length&&part.settings===null,'who may only approve sees the lists and not the settings');
+  for(const [k,f] of [['a seller',()=>setup5('kash',A,X.S.scope,X.B.id)],['nobody',()=>setup5('nob',A,X.B.scope,X.B.id)],['another business',()=>setup5('boss',A,X.B.scope,uuid())],['a list of nobody',()=>setup5('boss',A,X.B.scope,X.B.id,uuid())],['another tenant',()=>setup5('other',B,B.R,X.B.id)],['no business',()=>setup5('boss',A,X.B.scope,null,X.price)]]){
+    const x=await nw(f);ok(x.out===AUTH&&empty(x.changed),k+': authority held (got '+x.out+')');}
 });
 
 await test('SR-09',async(o,ok)=>{

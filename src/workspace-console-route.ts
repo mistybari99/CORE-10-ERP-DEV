@@ -22,6 +22,7 @@ import {STOCK_OPS, validIssueLines, validCountLines} from './ops-stock.ts';
 import {REPORT_OPS} from './ops-reports.ts';
 import {MANUAL_PURCHASE_OPS,validPurchaseLines} from './ops-manual-purchase.ts';
 import {PURCHASING_OPS, validOrderLines, validReceiptLines} from './ops-purchasing.ts';
+import {SALES_OPS, validPriceLines, validSaleLines, validSellFrom} from './ops-sales.ts';
 import {PAYMENTS_OPS} from './ops-payments.ts';
 import {COSTING_OPS} from './ops-costing.ts';
 import {FUNDING_OPS} from './ops-funding.ts';
@@ -49,6 +50,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...LEDGER_OPS,
   ...STOCK_OPS,
   ...PURCHASING_OPS,
+  ...SALES_OPS,
   ...REPORT_OPS,
   ...MANUAL_PURCHASE_OPS,
   ...PAYMENTS_OPS,
@@ -98,8 +100,10 @@ export const CONSOLE_SCREENS:Readonly<Record<string,ScreenSpec>>=Object.freeze({
   b04_transfer:{group:'B04',authority:['DispatchStock','ConfirmReceipt','IssueStock','MoveStockWithinSite','RecordCount','ApproveCountAdjustment'],ops:{b04_dispatch_stock:[],b04_confirm_receipt:[],open_stock_sheet:['stock_places'],register_stock_sheet:['stock_places'],b04_issue_stock:['stock_places'],b04_move_stock_within_site:[],b04_record_count:['stock_places'],request_count_approval:['stock_counts'],b04_approve_count_adjustment:['stock_counts']}},
   b04_quality:{group:'B04',authority:['PlaceQualityHold','RecordInspection','ReleaseQuality','OpenRecall','PrepareRecallTraceSnapshot','TraceLotGenealogy','PackStock','ApproveFEFOException','ValidateMaterialCompatibility'],ops:{b04_place_quality_hold:[],b04_record_inspection:[],b04_release_quality:[],b04_open_recall:[],b04_prepare_recall_trace_snapshot:[],b04_trace_lot_genealogy:[],b04_pack_stock:[],b04_approve_fefo_exception:[],b04_validate_material_compatibility:[]}},
   b04_purchase:{group:'B04',authority:['RecordPurchaseRequestSynthetic','RecordPurchaseRequest','PublishRFQ','RecordSupplierQuote','ApproveSupplierQualification','AuthorizePurchase','RecordReceiptEvidence','MatchSupplierInvoice','ClosePurchaseOrder','ReturnSupplierGoods','RegisterNonInvoiceSupplierCreditBasis','ResolveAdvance','CertifyGrowerDelivery','RecordTradeDocument','RegisterTradeShipment'],ops:{record_purchase_request_synthetic:['manual_purchase_options','purchase_requests'],b04_record_purchase_request:[],b04_publish_rfq:[],b04_record_supplier_quote:[],b04_approve_supplier_qualification:[],request_purchase_approval:['purchase_orders'],b04_authorize_purchase:['purchase_orders'],open_delivery_note:['purchase_orders'],register_delivery_note:['purchase_orders'],request_receipt_approval:['purchase_orders'],b04_record_receipt_evidence:['purchase_orders'],b04_match_supplier_invoice:[],b04_close_purchase_order:[],b04_return_supplier_goods:[],b04_register_non_invoice_supplier_credit_basis:[],b04_resolve_advance:[],b04_certify_grower_delivery:[],b04_record_trade_document:[],b04_register_trade_shipment:[]}},
-  b04_tenders:{group:'B04',authority:['RecordCashTender','RecordManualBankTender','RecordVerifiedCapture','ManageCashShift','RecordCashHandover','ResolveDiversion'],ops:{b04_record_cash_tender:[],b04_record_manual_bank_tender:[],b04_record_verified_capture:[],b04_manage_cash_shift:[],b04_record_cash_handover:[],b04_resolve_diversion:[]}},
+  b04_tenders:{group:'B04',authority:['RecordCashTender','RecordManualBankTender','RecordVerifiedCapture','ManageCashShift','RecordCashHandover','ResolveDiversion'],ops:{b04_record_cash_tender:['sales_counter'],b04_record_manual_bank_tender:[],b04_record_verified_capture:[],b04_manage_cash_shift:[],b04_record_cash_handover:[],b04_resolve_diversion:[]}},
   b04_bank:{group:'B04',authority:['ImportBankStatement','MatchBankStatement','MatchSettlement','SplitTender','AuthorizeRefund','RecordVerifiedRefund','RecordPayrollPayment','ReversePayrollPayment'],ops:{b04_import_bank_statement:[],b04_match_bank_statement:[],b04_match_settlement:[],b04_split_tender:[],b04_authorize_refund:[],b04_record_verified_refund:[],b04_record_payroll_payment:[],b04_reverse_payroll_payment:[]}},
+  sales_setup:{group:'B04',read:'sales_setup',authority:['SetSalesSettings','PreparePriceList','ApprovePrice'],ops:{set_sales_settings:['sales_setup'],prepare_price_list:['sales_setup'],approve_price:['sales_setup']}},
+  sales_counter:{group:'B04',read:'sales_counter',authority:['CommitOrder'],ops:{commit_order:['sales_counter']}},
   b04_costing:{group:'B04',authority:['AllocateCost','AllocateLandedCost','PublishPeriodAllocationSchedule','ExecutePeriodAllocationSlot'],ops:{b04_allocate_cost:[],b04_allocate_landed_cost:[],b04_publish_period_allocation_schedule:[],b04_execute_period_allocation_slot:[]}},
   b04_group:{group:'B04',authority:['DefineConsolidationPerimeter','MatchIntercompany','GenerateConsolidatedClose','PublishAssetBookVersion','PrepareAssetEffectBasis','RecognizeAssetEffect'],ops:{b04_define_consolidation_perimeter:[],b04_match_intercompany:[],b04_generate_consolidated_close:[],b04_publish_asset_book_version:[],b04_prepare_asset_effect_basis:[],b04_recognize_asset_effect:[]}},
 });
@@ -216,6 +220,9 @@ function check(rule:Rule,v:unknown):boolean{
     case 'receipt_lines':return validReceiptLines(v,isUuid);
     case 'issue_lines':return validIssueLines(v,isUuid);
     case 'count_lines':return validCountLines(v,isUuid);
+    case 'price_lines':return validPriceLines(v,isUuid);
+    case 'sale_lines':return validSaleLines(v,isUuid);
+    case 'sell_from':return validSellFrom(v,isUuid);
     case 'uuid_list':return Array.isArray(v)&&v.length>=1&&v.length<=1000&&v.every(isUuid)&&new Set(v.map(x=>x.toLowerCase())).size===v.length;
     case 'uuid_or_null':return v===null||isUuid(v);
     case 'uuid':return isUuid(v);

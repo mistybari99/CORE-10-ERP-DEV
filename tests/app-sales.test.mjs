@@ -1,0 +1,157 @@
+// L2 sale (Center H-21.4 R4, K-149, K-152, K-155, K-163): the roles, the options, the price list, a counter sale and its cash, and the four sales
+// reports, for the screens B32, S12, B40, B31, B37 and B46. Throwaway synthetic database only; the restricted application login. Everything a person
+// does goes through the production route; a drawer is opened by the private shift engine (149), whose public command belongs to C10-PURCHASE.
+//   * each command is listed only when the read that feeds it is deployed too;
+//   * lines are whole and exact, and nothing the writers hold can be named;
+//   * roles of the sale, options with their defaults, a list prepared and published; each step sent again replays;
+//   * the sale is made of what the counter read gave; the price comes from the list, a lower one is refused above the ceiling;
+//   * an unpaid walk-in sale stops the next one; cash pays it, never more than is owed; a regular customer buys on credit where allowed;
+//   * sales, dues, payments and the day agree with each other and with the ledger;
+//   * every read and command: the exact grant and the Owner, nobody else; another tenant; HELD without the live synthetic marker.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import test from 'node:test';
+import {uiHarness} from '../ui/tests/lib-ui.mjs';
+import {moneyFixtures, ROUTE_MEMBERS} from '../ui/tests/lib-ui-money.mjs';
+import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
+import {createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
+import {validPriceLines,validSaleLines,validSellFrom} from '../src/ops-sales.ts';
+import {isUuid} from '../src/contract.ts';
+import {makeFixtures} from './lib-pg-fixtures.mjs';
+import {salesFixtures,sleep} from './b05-sales-fixtures.mjs';
+
+const GROUPS=[['sales_setup','sales_setup',['set_sales_settings','prepare_price_list','approve_price']],['sales_counter','sales_counter',['commit_order']],['sales_counter','b04_tenders',['b04_record_cash_tender']]];
+if (process.argv.length===2) {
+  test('Each command is listed only when the read that feeds it is deployed too',async()=>{
+    const place={tenant_id:'10000000-0000-4000-8000-000000000001',scope_id:'10000000-0000-4000-8000-000000000002'};
+    for(const visibility of ['BUILT','RELEASED_ONLY'])for(const [read,screen,ops] of GROUPS)for(const live of [false,true]){
+      const probe=async()=>new Set(['status',...ops,...(live?[read]:[])]);
+      const {body}=await createWorkspaceConsoleRoute({visibility,built:probe,released:probe})({method:'POST',path:'/api/v1/workspace/catalog',authorization:'synthetic',body:place});
+      for(const op of ops)assert.equal(body.ops[op]!==undefined,live,visibility+op);
+      assert.deepEqual(body.screens[screen]?.ops??[],live?ops:[]);
+    }
+  });
+  test('The lines of a price list and of a sale are whole, exact and nothing else',()=>{
+    const id=randomUUID(),price={item_id:id,uom_id:id,unit_price:'10.50'},line={line_key:'1',item_id:id,uom_id:id,qty:'1.5'},from={site_id:id,location_id:id};
+    assert.ok(validPriceLines([price,{...price,uom_id:randomUUID(),unit_price:'0.00000001'}],isUuid));
+    assert.ok(validSaleLines([line,{...line,line_key:'2',requested_price:'9.99'},{...line,line_key:'3',requested_price:'0'}],isUuid));
+    assert.ok(validSellFrom([],isUuid)&&validSellFrom([from,{...from,site_id:randomUUID()}],isUuid));
+    for(const bad of [[],null,{},[null],Array(1001).fill(price),[price,price],[price,{...price,item_id:id.toUpperCase()}],[{...price,unit_price:'0'}],[{...price,unit_price:10}],[{...price,unit_price:'1.123456789'}],[{...price,unit_price:'01'}],
+      [{...price,unit_price:'-1'}],[{...price,item_id:'x'}],[{...price,requested_price:'1'}],[{item_id:id,uom_id:id}]])assert.equal(validPriceLines(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
+    for(const bad of [[],'x',[line,line],[{...line,qty:'0'}],[{...line,qty:2}],[{...line,line_key:''}],[{...line,line_key:'a b'}],[{...line,lot_id:id}],[{...line,serial_ids:[]}],[{...line,requested_price:null}],[{...line,requested_price:'-1'}],[{...line,uom_id:'x'}]])
+      assert.equal(validSaleLines(bad,isUuid),false,JSON.stringify(bad));
+    for(const bad of [null,[from,from],[{site_id:id}],[{...from,location_id:'x'}],[{...from,more:1}],Array(501).fill(from)])assert.equal(validSellFrom(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
+  });
+  test('Prices are published, goods are sold for cash and on credit, and the day adds up, through the route',()=>{
+    const result=JSON.parse(execFileSync('python3',['-c',String.raw`
+import sys, subprocess, tempfile
+from pathlib import Path
+sys.path.insert(0,'ui/tests')
+import run_pg
+with tempfile.TemporaryDirectory(prefix='core10-sales-') as tmp:
+    sock=Path(tmp)/'socket'
+    sock.mkdir()
+    cid,psql=run_pg.start(sock)
+    try:
+        psql('CREATE DATABASE app_sales')
+        psql(run_pg.migration_sql(Path('migrations')),db='app_sales')
+        subprocess.run(['node','tests/app-sales.test.mjs',str(sock),'app_sales'],check=True)
+    finally:
+        subprocess.run([*run_pg.docker,'stop',cid],check=True,stdout=subprocess.DEVNULL,env=run_pg.env)
+`],{encoding:'utf8'}));
+    assert.equal(result.sales,'pass');
+  });
+} else {
+  await exercise(...process.argv.slice(2));
+}
+
+async function exercise(socketDir,database) {
+  const members=['maker','owner','boss','second','kash','kash2','nobody',...ROUTE_MEMBERS];
+  const H=await uiHarness('sl',[...members,'outsider'],{socketDir,database});
+  const {admin,w,bearer,verify,key,P}=H;
+  try {
+    const {A,B}=await H.setup({A:members,B:['outsider']});
+    await H.normalMode();
+    const {policy,cash}=await moneyFixtures(H,A).routeMoney(['CommitOrder','RecordCashTender']).then(r=>({policy:r.CommitOrder,cash:r.RecordCashTender}));assert.ok(policy&&cash);
+    const F=salesFixtures({...H,seedEvidence:makeFixtures(admin,P.maker).seedEvidence},'app-sales');
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;for(const X of [A,B])await tx`UPDATE sas.tenant SET bootstrap_principal_id=${P.owner} WHERE id=${X.T}`;});
+    const now=(ms=0)=>new Date(Date.now()+ms).toISOString();
+    const route=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify));
+    const call=async(who,op,input,scope=A.R,extra={},X=A)=>route({method:'POST',path:'/api/v1/workspace/'+op,authorization:await bearer(who),body:{tenant_id:X.T,scope_id:scope,input,...extra}});
+    const send=(who,op,input,scope,k=key(op))=>call(who,op,input,scope,{idempotency_key:k});
+    const done=async(who,op,input,scope,k=key(op))=>{const r=await send(who,op,input,scope,k);assert.equal(r.status,200,op+' '+JSON.stringify(r.body));
+      const again=await send(who,op,input,scope,k);assert.equal(again.body.status,'REPLAYED',op+' again '+JSON.stringify(again.body));return r.body.receipt;};
+    const refused=async(r,status,reason)=>{const x=await r;assert.deepEqual([x.status,x.body.reason],[status,reason],JSON.stringify(x.body));};
+    const read=async(who,op,input,scope)=>{const r=await call(who,op,input,scope);assert.equal(r.status,200,op+' '+JSON.stringify(r.body));return r.body;};
+    const quiet=async fn=>{const c=await H.census();await fn();const d=H.delta(c,await H.census());
+      for(const t of ['com.customer_order','com.price_rule','com.sales_setting','inv.movement','fin.journal','fin.open_item','pay.tender','ops.command_receipt'])assert.equal(d[t],undefined,t);};
+
+    // ---- fixtures: one business of one shop, goods on its shelf, accounts; nothing of the sale itself yet
+    await F.profileVersion();await F.profilesOn();for(const a of ['CreateSite','CreateLocation'])await A.grant('owner',a);for(const a of ['RegisterItem','RegisterParty'])await A.grant('boss',a);
+    const E=await F.entity(A);await F.period(A,E,[-1,0,1]);const shop=await F.business(A,E.E,'Synthetic sweets'),S1=await F.site(A,'owner',shop),L1=await F.location(A,'owner',S1);
+    for(const a of ['SetAccountRole'])await F.grantAt(A,'boss',a,E.L);for(const a of ['SetSalesSettings','PreparePriceList','ApprovePrice','SetBusinessItemProfile'])await F.grantAt(A,'boss',a,shop.scope);
+    await F.grantAt(A,'second','ApprovePrice',shop.scope);for(const k of ['kash','kash2'])for(const a of ['CommitOrder','RecordCashTender'])await F.grantAt(A,k,a,S1.scope);
+    const acc={};for(const [k,kind] of [['CASH','ASSET'],['INVENTORY','ASSET'],['CUSTOMER_RECEIVABLE','ASSET'],['EQUITY','EQUITY'],['SALES_REVENUE','INCOME'],['SALES_DISCOUNT','EXPENSE'],['COST_OF_GOODS','EXPENSE']])acc[k]=await F.account(A,E,'10'+Object.keys(acc).length,kind);
+    const pcs=await F.unit(A,'PCS','COUNT',0),cake=await F.item('boss',A,'Synthetic cake',pcs),bun=await F.item('boss',A,'Synthetic bun',pcs);for(const i of [cake,bun])await F.profile('boss',A,shop,i,pcs);await sleep(400);
+    const method=await F.method(A);for(const [i,q,v] of [[cake,100,400],[bun,100,100]])await F.stockIn(A,{E,B:shop,loc:L1,inv:acc.INVENTORY,eq:acc.EQUITY,uom:pcs,policy,method,item:i,qty:q,value:v});
+    const walkIn=await F.party('boss',A),rahim=await F.party('boss',A,[{role_key:'customer'}],'Synthetic Rahim');
+
+    // ---- the accounts of the sale, then the options
+    for(const role_key of ['COST_OF_GOODS','SALES_REVENUE','SALES_DISCOUNT','CUSTOMER_RECEIVABLE'])
+      await done('boss','set_account_role',{entity_id:E.E,role_key,account_id:acc[role_key],expected_revision:0,effective_from:now(-2000)},E.L);
+    const setup=(who='boss',scope=shop.scope,more={})=>read(who,'sales_setup',{business_id:shop.id,...more},scope);
+    let s=await setup();assert.deepEqual([s.settings.revision,s.settings.walk_in_customer_id,s.lists.length,s.shown,s.items.length],[0,null,0,null,2]);
+    await done('boss','set_sales_settings',{business_id:shop.id,expected_revision:0,walk_in_customer_id:walkIn},shop.scope);
+    await refused(send('boss','set_sales_settings',{business_id:shop.id,expected_revision:0,max_discount_percent:'5'},shop.scope),409,undefined);
+    await done('boss','set_sales_settings',{business_id:shop.id,expected_revision:1,price_needs_second_person:true,max_discount_percent:'10',customer_credit_allowed:true,sell_from:[{site_id:S1.id,location_id:L1}]},shop.scope);
+    s=await setup();assert.deepEqual([s.settings.revision,s.settings.walk_in_customer_id,s.settings.price_needs_second_person,s.settings.max_discount_percent,s.settings.sites[0].chosen],[2,walkIn,true,'10',true]);
+
+    // ---- the price list: prepared by one person, published by another, as the business has just chosen
+    const lines=s.items.map(i=>({item_id:i.item_id,uom_id:i.units[0].uom_id,unit_price:i.item_id===cake?'10.50':'3'}));
+    const draft=await done('boss','prepare_price_list',{scope_id:s.price_scope_id,expected_revision:0,lines,note:'Synthetic list'},shop.scope);
+    const publish={scope_id:s.price_scope_id,price_rule_id:draft.price_rule_id,proof_id:draft.proof_id,effective_from:now(-1000)};
+    assert.equal((await send('boss','approve_price',publish,shop.scope)).status,409,'not by the person who prepared it');
+    await done('second','approve_price',publish,shop.scope);
+    s=await setup();assert.deepEqual([s.shown,s.lists[0].state,s.lines.map(l=>l.unit_price).sort()],[draft.price_rule_id,'IN_FORCE',['10.5','3']]);
+
+    // ---- the counter: made of what the read gives
+    const counter=()=>read('kash','sales_counter',{business_id:shop.id,site_id:S1.id},S1.scope);
+    let c=await counter();assert.deepEqual(c.drawers,[]);assert.ok(c.missing.length>0);
+    const drawer=await F.openShift(A,S1,'kash',acc.CASH,'100');c=await counter();assert.deepEqual([c.missing,c.drawers.length,c.drawers[0].mine,c.unpaid_count],[[],1,true,0]);
+    const order=(ls,over={})=>({customer_id:c.walk_in.id,price_version_id:c.price_list.id,cash_shift_id:drawer,currency:c.price_list.currency,channel:'COUNTER',delivery_method:'HAND_OVER',
+      order_lines:ls.map(([item_id,qty,requested_price],i)=>({line_key:String(i+1),item_id,uom_id:pcs,qty,...(requested_price?{requested_price}:{})})),...over});
+    const pay=(order_id,amount)=>({cash_shift_id:drawer,order_id,amount,currency:'XTS',actual_at:now()});
+    await quiet(async()=>assert.equal((await send('kash','commit_order',order([[cake,'1','5']]),S1.scope)).status,409,'above the ceiling of discount'));
+    const one=await done('kash','commit_order',order([[cake,'2'],[bun,'3','2.90']]),S1.scope);assert.deepEqual([one.gross_amount,one.discount_amount,one.net_amount],['30','0.3','29.7']);
+    c=await counter();assert.deepEqual([c.unpaid_count,c.unpaid[0].order_id,c.unpaid[0].owed],[1,one.order_id,'29.7']);
+    await quiet(async()=>{assert.equal((await send('kash','commit_order',order([[bun,'1']]),S1.scope)).status,409,'the walk-in customer pays first');
+      assert.equal((await send('kash','b04_record_cash_tender',pay(one.order_id,'30'),S1.scope)).status,409,'never more than is owed');
+      assert.equal((await send('kash2','b04_record_cash_tender',pay(one.order_id,'29.7'),S1.scope)).status,409,'not into the drawer of another person');});
+    await done('kash','b04_record_cash_tender',pay(one.order_id,'29.7'),S1.scope);
+    const two=await done('kash','commit_order',order([[cake,'4']],{customer_id:rahim}),S1.scope);await done('kash','b04_record_cash_tender',pay(two.order_id,'12'),S1.scope);
+    c=await counter();assert.deepEqual([c.unpaid_count,c.unpaid[0].owed,c.unpaid[0].on_credit],[1,'30',true]);
+
+    // ---- the reports: each other, the voucher, the ledger
+    const place={business_id:shop.id},rep=(op,who='owner',scope=A.R,input=place)=>read(who,op,input,scope);
+    const sales=await rep('sales'),dues=await rep('customer_dues'),paid=await rep('customer_payments'),day=await rep('daily_sales');
+    const sum=(rows,k)=>rows.reduce((n,r)=>n+Math.round(Number(r[k])*100),0)/100;
+    assert.deepEqual([sales.rows.length,paid.rows.length,sum(dues.rows,'owed')],[2,2,30]);assert.equal(sum(paid.rows,'amount'),41.7);assert.equal(day.rows.length,1);assert.equal(day.rows[0].orders,2);
+    assert.equal((await F.balance(acc.CUSTOMER_RECEIVABLE)),'30');assert.equal(await F.balance(acc.CASH),'41.7');assert.equal(await F.balance(acc.SALES_REVENUE),'-72');assert.equal(await F.balance(acc.COST_OF_GOODS),'27');
+    const v=await read('kash','sale',{order_id:one.order_id},S1.scope);assert.equal(v.lines.length,2);assert.equal(v.payments.length,1);
+    const tb=await rep('trial_balance','owner',A.R,place);assert.ok(tb.rows.length>=5);
+    assert.equal((await call('owner','sales',{...place,page:1})).status,400,'a later page names its snapshot');
+
+    // ---- who may, and who not
+    for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place]]){
+      assert.equal((await call('nobody',op,input,op==='sales_setup'?shop.scope:S1.scope)).status,403,op);assert.equal((await call('outsider',op,input,A.R)).status,403,op);assert.equal((await call('outsider',op,input,B.R,{},B)).status,403,op);}
+    await quiet(async()=>{for(const [op,input,scope] of [['set_sales_settings',{business_id:shop.id,expected_revision:2,customer_credit_allowed:false},shop.scope],['prepare_price_list',{scope_id:shop.scope,expected_revision:1,lines},shop.scope],
+      ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope]])assert.equal((await send('nobody',op,input,scope)).status,403,op);
+      for(const input of [order([[bun,'1']],{channel:'WEB'}),order([[bun,'1']],{delivery_method:'COURIER'}),{...order([[bun,'1']]),site_id:S1.id},order([])])assert.equal((await send('kash','commit_order',input,S1.scope)).status,400);});
+    // ---- without the live synthetic marker
+    await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
+    try{for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['sales',place],['daily_sales',place]])await refused(call('owner',op,input,A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');
+    }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
+    console.log(JSON.stringify({sales:'pass'}));
+  } finally { await w.end(); await admin.end(); }
+}
