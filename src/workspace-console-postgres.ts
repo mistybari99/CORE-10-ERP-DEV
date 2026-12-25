@@ -141,7 +141,7 @@ const READS:Record<string,(c:Ctx)=>Promise<unknown>>={
   duplicates:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_duplicate_cases(${s},${t}::uuid,${sc}::uuid)`}),
   // 132 reader: the steps of the method definition path at the workspace root.
   method_definitions:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_method_definitions(${s},${t}::uuid,${sc}::uuid)`}),
-  openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_opening_status(${s},${t}::uuid,${sc}::uuid)`}),
+  openings:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_openings(${s},${t}::uuid,${sc}::uuid)`}),
   opening_plan:async({q,s,t,sc,i})=>one(await q<{plan:Record<string,unknown>}[]>`SELECT api.ui_opening_plan(${s},${t}::uuid,${sc}::uuid,${(i.batch_id as string|undefined)??null}::uuid) AS plan`).plan,
   // UI-08 reader: ReviewAction at the scope (the review queue). UI-07 reader (B04, PROVISIONAL): any S11 action at the scope.
   reviews:async({q,s,t,sc})=>({rows:await q`SELECT * FROM api.ui_review_queue(${s},${t}::uuid,${sc}::uuid)`}),
@@ -461,7 +461,7 @@ export const OP_FUNCTIONS:Readonly<Record<string,readonly string[]>>=Object.free
   status:['api.ui_workspace_status'],my_authority:['api.ui_my_authority'],staff:['api.ui_staff_authority'],grant_places:['api.ui_grant_places'],support:['api.support_grants'],
   lifecycle:['api.ui_tenant_lifecycle'],resource:['api.ui_resource_mode'],resolve_effective_configuration:['api.resolve_effective_configuration'],
   configuration:['api.ui_attribute_schemas'],profile:['api.ui_profile_catalog'],parties:['api.ui_parties'],items:['api.ui_item_master'],units:['api.ui_item_master'],
-  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_opening_status'],opening_plan:['api.ui_opening_plan'],
+  barcodes:['api.ui_item_master'],forms:['api.ui_paper_forms'],duplicates:['api.ui_duplicate_cases'],openings:['api.ui_openings'],opening_plan:['api.ui_opening_plan'],
   request_opening_approval:['api.request_effect_review','api.approve_opening'],approve_opening:['api.approve_opening'],reviews:['api.ui_review_queue'],review_subject:['api.ui_review_subject'],
   roles:['api.ui_reviewer_roles'],devices:['api.ui_devices'],work_context:['api.ui_work_context'],my_requests:['api.ui_my_requests'],
   journals:['api.ui_ledger_report'],trial_balance:['api.ui_ledger_report'],

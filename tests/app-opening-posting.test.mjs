@@ -137,7 +137,23 @@ async function exercise(socketDir,database) {
 
     // ---- the plan
     const before=await H.census();
-    assert.ok((await call('maker','openings',{})).body.rows.some(r=>r.id===batch));
+    // the list: every member sees the batches; the money only whoever may read a plan, and the person who staged it
+    const listed=async(who,of=batch)=>{const r=await call(who,'openings',{});assert.equal(r.status,200,JSON.stringify(r.body));
+      assert.deepEqual(r.body.rows.map(x=>x.id),[twin,wrong,batch],'newest first');const x=r.body.rows.find(x=>x.id===of);return [x.row_count,x.total,x.currency,x.posted_at];};
+    const full=[2,'5250.75','XTS',null],bare=[2,null,null,null];
+    for(const who of ['maker','boss','rev1','stager'])assert.deepEqual(await listed(who),full,who);
+    assert.deepEqual(await listed('maker',wrong),[2,'100','XTS',null],'a list that cannot be posted yet still has a total');
+    for(const who of ['staff','owner'])assert.deepEqual(await listed(who),bare,who);
+    const aside=(sql,...v)=>admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx.unsafe(sql,v);});
+    const theirs="WHERE membership_id=$1 AND action_key='ApproveOpening'";
+    await aside('UPDATE iam.authority_grant SET revoked_at=clock_timestamp() '+theirs,A.m.stager);
+    assert.deepEqual(await listed('stager'),full,'who staged it knows what it is worth');
+    await aside('UPDATE iam.authority_grant SET revoked_at=NULL '+theirs,A.m.stager);
+    const gap=(from,to)=>aside('UPDATE mdm.import_row SET typed_facts=replace(typed_facts::text,$1,$2)::jsonb WHERE batch_id=$3 AND row_key=$4',from,to,twin,'row:1');
+    await gap('stock.value','stock.worth');assert.deepEqual(await listed('maker',twin),bare,'a sum that leaves rows out is never shown');await gap('stock.worth','stock.value');
+    assert.deepEqual(await listed('maker',twin),full);
+    assert.equal((await call('outsider','openings',{})).status,403);
+    for(const [who,scope] of [['outsider',A.R],['maker',leaf]])await assert.rejects(()=>H.as(who,tx=>tx`SELECT * FROM api.ui_openings(${S(who)},${A.T}::uuid,${scope}::uuid)`),{code:'42501'},who);
     const ready=await plan('maker',batch);
     assert.deepEqual([ready.state,ready.total,ready.currency,ready.staged_by_me,ready.approval,ready.entity_label],['READY','5250.75','XTS',false,null,'Synthetic Trading Ltd']);
     const row={business_label:'Synthetic bakery',site_label:'Synthetic ONE',location_code:'SHELF-1',unit:'kg',inventory_account:'1300',offset_account:'3900'};
@@ -196,6 +212,8 @@ async function exercise(socketDir,database) {
     });
     const k=key('post'),posted=await done('boss','approve_opening',input,k);
     assert.deepEqual([posted.state,posted.movement_ids.length,posted.journal_ids.length],['POSTED',2,2]);
+    assert.ok(Math.abs(Date.now()-new Date((await listed('staff'))[3]))<60000);assert.deepEqual((await listed('maker')).slice(0,3),full.slice(0,3),'in the books: the same total');
+    assert.deepEqual([await listed('maker',twin),(await listed('staff')).slice(0,3)],[full,bare.slice(0,3)],'only the one that was posted');
     const again=await send('boss','approve_opening',input,k);
     assert.deepEqual([again.status,again.body.status,again.body.receipt.movement_ids],[200,'REPLAYED',posted.movement_ids]);
     await refused(send('boss','approve_opening',input),409,'opening_batch_already_posted');
