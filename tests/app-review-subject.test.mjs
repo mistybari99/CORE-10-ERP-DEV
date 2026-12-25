@@ -7,7 +7,7 @@ test('The asked document stands above the decision: goods, amounts, prices and n
   const catalog={visibility:'BUILT',ops:Object.fromEntries(Object.entries(CONSOLE_OPS).filter(([,o])=>o.outcome==='SUPPORTED')),
     screens:{reviews:{ops:['review_approve','review_reject','review_return','review_acknowledge'],authority:['ReviewAction']}},explore:{ops:{}}};
   execFileSync('python3',['-c',String.raw`
-import json,os,sys
+import json,os,re,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 catalog=json.loads(sys.argv[1])
@@ -22,7 +22,7 @@ START=r"""async ([catalog,lang])=>{
   const {mountApp}=await import('/app-main.js');
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,SUP,FLOUR,SUGAR,KG,PO,LINE,PLACE]=[1,2,3,4,5,6,7,8,9].map(u), at='2026-12-24T10:00:00Z', until='2026-12-31T10:00:00Z';
-  const REQ=n=>'aaaaaaa'+n+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111',
+  const REQ=n=>'aaaaaaa'+n.toString(16)+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', NONE='ffffffff-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111',
     [BANK,BILL1,BILL2,PAID]=[1,2,3,4].map(n=>'eeeeeee'+n+'-1111-4111-8111-111111111111');
   document.documentElement.dataset.theme='system';
   const N=(id,kind,label,more={})=>({id,kind,label,...more});
@@ -39,7 +39,9 @@ START=r"""async ([catalog,lang])=>{
     6:['RecordManualBankTender','700.5','BDT',{bank_account_id:BANK,external_ref:'1.50',amount:'700.5',currency:'BDT',actual_at:at,party_id:SUP,direction:'OUTFLOW',evidence_id:NOTE,allocations:[{open_item_id:BILL1,amount:'510'},{open_item_id:BILL2,amount:'90'}]}],
     7:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'100.25',currency:'BDT'}],
     8:['RegisterBankAccount',null,null,{entity_id:E,account_alias:'main-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:ACC}],
-    9:['RecordDirectPurchase','1025.5','BDT',{supplier_id:SUP,evidence_id:NOTE,bought_at:at,lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'20',unit_price:'50',location_id:PLACE},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'51',location_id:PLACE}]}]};
+    9:['RecordDirectPurchase','1025.5','BDT',{supplier_id:SUP,evidence_id:NOTE,bought_at:at,lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'20',unit_price:'50',location_id:PLACE},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'51',location_id:PLACE}]}],
+    14:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:NONE,qty:'12',unit_price:'50'}]}],
+    15:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'99.75',currency:'BDT'}]};
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -50,7 +52,7 @@ START=r"""async ([catalog,lang])=>{
     if(op==='review_subject'){
       askedFor.push(input.request_id);
       if(world.fail) return {status:world.fail,body:{code:'not_authorized'}};
-      const [action_key,amount,currency,document]=asked[input.request_id[7]];
+      const [action_key,amount,currency,document]=asked[parseInt(input.request_id[7],16)];
       return {status:200,body:{request_id:world.other ?? input.request_id,action_key,state:world.state,mine:world.mine,asked_at:at,valid_until:until,amount,currency,document,names}};
     }
     if(op==='my_authority') return {status:200,body:{rows:input.actions.map(action_key=>({action_key,allowed:true,fact:'ROOT_ALLOW_FACT',valid_to:null}))}};
@@ -61,7 +63,7 @@ START=r"""async ([catalog,lang])=>{
   }});
 }"""
 T='11111111-1111-4111-8111-111111111111'
-REQ=lambda n:'aaaaaaa%d-1111-4111-8111-111111111111'%n
+REQ=lambda n:'aaaaaaa%x-1111-4111-8111-111111111111'%n
 with sync_playwright() as engine:
     browser=engine.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH','/usr/bin/chromium'))
     for lang in ('BN','ENG_BNG','EN'):
@@ -131,6 +133,13 @@ with sync_playwright() as engine:
         assert w('ap.desk.ordered')+' '+d('20') not in paper.inner_text(),'nothing was ordered'
         expect(paper.locator('[role=note]')).to_have_count(0)
         fits('market')
+        # A unit nobody named: the quantity is not said without it, and the page says that something is left.
+        show(14)
+        expect(paper.locator('[role=note]')).to_have_text(w('ap.desk.unnamed'))
+        assert not re.search(r'(?<!\d)'+d('12')+r'(?!\d)',paper.locator('.ap-rows').inner_text()),paper.inner_text()
+        # The paper says another amount than the request: both stand there, neither is dropped.
+        show(15)
+        for text in (d('100.25'),d('99.75')): expect(paper).to_contain_text(text)
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')

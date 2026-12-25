@@ -63,7 +63,8 @@ SCRIPT=r"""async()=>{
       const site={[SS]:S,[SS2]:S2}[scope], root=scope===T, mine=x=>root||x.site_id===site;
       if (!root && !site) return no(403,'forbidden');
       return {slips:world.bought?[]:world.slips.filter(mine).map(({total,currency,...x})=>root?{...x,total,currency}:x),
-        places:[place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine),
+        places:[place(SHELF,'SHELF-1',S,'North WH-1'),...(world.twoStores?[place(ROOM,'ROOM-2',S,'North WH-1')]:[]),place(FAR,'FAR-1',S2,'South WH-2')].filter(mine).map(x=>({...x,can_receive:!world.noStoreRight})),
+        suppliers:root||world.noSellers?[]:[{supplier_id:SUP,supplier_label:'Synthetic trader'}],
         requests:root&&world.ask&&!world.bought&&['SUBMITTED','APPROVED'].includes(world.state)?[{...world.ask,state:world.state}]:[]};
     },
     open_purchase_slip:({expires_at,...said},scope)=>scope!==SS&&scope!==SS2?no(403,'forbidden'):(world.intent=said,ok({intent_id:INTENT})),
@@ -280,7 +281,8 @@ with sync_playwright() as p:
     expect(page.locator('.ap-order')).to_have_count(0)
     assert '৳' not in page.inner_text('.ap-desk')
     look('site')
-    page.evaluate('world.slips=[]')
+    # The company's list of suppliers is not his. The site's own list says who may be named.
+    page.evaluate('Object.assign(world,{slips:[],noList:true})')
     tap('ap.desk.newSlip')
     page.locator('#supplier').select_option(ids['SUP'])
     page.locator('#slipNo').fill('M-18')
@@ -288,12 +290,23 @@ with sync_playwright() as p:
     tap('ap.desk.saveSlip')
     says('ap.desk.slipSaved')
     assert sent('register_purchase_slip')[-1]['scope_id']==ids['SS']
-    # Without the list of suppliers the page says who can do it, and shows no empty list.
-    page.evaluate('world.noList=true')
+    # Who buys, without the company's list of suppliers: the site is chosen first, and its list is used.
+    page.evaluate("Object.assign(world,{siteOnly:false,slips:[],noList:true,noStoreRight:true})")
+    page.goto(root+'/buying/B17')
     reopen()
+    page.locator('#app a[href*="direct_purchases"]').first.click()
     tap('ap.desk.newSlip')
-    says('ap.desk.noSellers')
     expect(page.locator('#supplier')).to_have_count(0)
+    assert w('ap.desk.noSellers') not in page.inner_text('#app')
+    page.locator('#site').select_option(ids['S'])
+    page.locator('#supplier').select_option(ids['SUP'])
+    page.locator('#slipNo').fill('M-19')
+    page.locator('#slipTotal').fill('90')
+    tap('ap.desk.saveSlip')
+    # The right to receive goods at that site is missing. That is said before anybody is asked to agree.
+    says('ap.desk.marketWho')
+    expect(page.get_by_role('button',name=w('ap.desk.ask'),exact=True)).to_be_visible()
+    page.evaluate('Object.assign(world,{noList:false,noStoreRight:false})')
     # The list of the company cannot be read just now: that is said. The shorter list of one site is not put in its place.
     page.evaluate('world.readFails=500')
     reopen()
