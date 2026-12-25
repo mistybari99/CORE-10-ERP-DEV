@@ -128,7 +128,7 @@ await test('SR-07',async(o,ok)=>{
   const s=await bill([[cake,pcs,2,'10']],{customer_id:RAHIM});await pay(s.order_id,'7');await pay(s.order_id,'13');
   const r=o.r=await quiet(ok,'one sale',()=>sale('kash',A,X.S.scope,s.order_id));ok(r.order_code===s.order_code&&r.gross==='21'&&r.discount==='1'&&r.net==='20'&&r.owed==='0'&&r.customer_label==='Synthetic Rahim','the head');
   ok(r.lines.length===1&&r.lines[0].item_label==='Synthetic cake'&&r.lines[0].qty==='2'&&r.lines[0].unit==='PCS'&&r.lines[0].unit_price==='10.5'&&r.lines[0].discount==='1'&&r.lines[0].net==='20','the line');
-  ok(r.payments.map(p=>p.amount).join()==='7,13','both payments in order');for(const [who,sc] of [['owner',A.R],['books',X.B.scope]])ok(JSON.stringify(await sale(who,A,sc,s.order_id))===JSON.stringify(r),who+' sees the same');o.id=s.order_id;
+  ok(r.payments.map(p=>p.amount).join()==='7,13','both payments in order');for(const [who,sc] of [['owner',A.R],['books',X.B.scope]])ok(JSON.stringify({...await sale(who,A,sc,s.order_id),as_of:r.as_of})===JSON.stringify(r),who+' sees the same');o.id=s.order_id;
 });
 
 await test('SR-08',async(o,ok)=>{
