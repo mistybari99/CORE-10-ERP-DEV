@@ -539,9 +539,18 @@ export function deskPage(ctx) {
   const done=(word,receipt,...rest)=>wrap(el('p',{className:'ap-note ap-desk-done',role:'status'},el('strong',{text:t(word)}),
     receipt?.command_receipt_id ? info(receipt.command_receipt_id) : null),...rest);
   // Who decides next. The request and its two reviewers live in the approvals list.
-  const waiting=(request,actions=[])=>el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.waiting')}),
-    el('p',{text:t(request?.state==='APPROVED'?'ap.desk.approved':request?.state && request.state!=='SUBMITTED'?'ap.desk.closed':'ap.desk.waitingWhy')}),
-    actions);
+  // An approval has an end. After it the server still says APPROVED but refuses the work, so the page looks at the end itself.
+  const ended=x=>!!x?.valid_until && Date.parse(x.valid_until)<=Date.now()+(state.skew ?? 0);
+  const openRequest=x=>['SUBMITTED','APPROVED'].includes(x?.state) && !ended(x);
+  const waiting=(request,actions=[])=>{
+    const closed=ended(request) || !!request?.state && !['SUBMITTED','APPROVED'].includes(request.state);
+    return el('section',{className:'ap-card'},el('strong',{text:t('ap.desk.waiting')}),
+      el('p',{text:t(closed?'ap.desk.closed':request?.state==='APPROVED'?'ap.desk.approved':'ap.desk.waitingWhy')}),
+      request?.valid_until ? el('small',{text:t('ws.field.valid_until')+' · '+stamp(request.valid_until)+' · '+t('ap.dhaka')}) : null,
+      closed ? null : actions,
+      // A wrong request is taken back in the list of one's own requests.
+      closed || request?.mine===false ? null : ctx.open({level:'o',hub:'APPROVALS',screen:'O07'},t('ap.screen.O07')));
+  };
 
   if (state.loading) return wrap(el('p',{role:'status',text:t('ap.loading')}));
   if (state.error) {
@@ -577,7 +586,7 @@ export function deskPage(ctx) {
       const more=!state.all && plan.rows.length>25 ? button('ap.moreRows',()=>{ state.all=true; draw(); },{text:t('ap.moreRows',{n:plan.rows.length-25})}) : null;
       const total=facts([['ap.desk.total',money(plan.total,plan.currency)]]);
       const asked=plan.approval;
-      const live=asked && ['SUBMITTED','APPROVED'].includes(asked.state);
+      const live=openRequest(asked);
       const step=!on('approve_opening') ? null
         : plan.staged_by_me ? el('p',{className:'ap-note',text:t('ap.desk.openingSelf')})
         : asked?.state==='APPROVED' && asked.review_id ? [waiting(asked),submit('ap.desk.postOpening',()=>void work(async()=>{
@@ -620,7 +629,7 @@ export function deskPage(ctx) {
           const main=row(role), own=rows.filter(x=>x.role_key===role && x.business_id && x.account_id);
           return el('li',{className:'ap-report-row'},el('div',{},el('strong',{text:t('ap.role.'+role)}),
             el('small',{className:'ap-card-note',text:[main?.account_id ? accountName(main.account_id,main.account_code) : t('ap.desk.roleNone'),
-              (state.book.requests ?? []).some(x=>x.role_key===role && ['SUBMITTED','APPROVED'].includes(x.state)) ? t('ap.desk.changeAsked') : '',
+              (state.book.requests ?? []).some(x=>x.role_key===role && openRequest(x)) ? t('ap.desk.changeAsked') : '',
               main?.next ? t('ap.desk.roleNext',{time:stamp(main.next.effective_from),name:accountName(main.next.account_id,main.next.account_code)}) : '',
               ...own.map(x=>publicName(x.business_label)+': '+accountName(x.account_id,x.account_code))].filter(Boolean).join(' · ')})),
             on('set_account_role') ? button('ap.desk.change',()=>{ Object.assign(draft,{role,forBusiness:'',account:'',from:undefined,fromSet:false}); state.saved=null; draw(); },
@@ -635,7 +644,7 @@ export function deskPage(ctx) {
         el('option',{value:'',text:t('ap.desk.roleAll'),selected:!draft.forBusiness}),
         businesses.map(b=>el('option',{value:b.business_id,text:displayName(b.business_label),selected:draft.forBusiness===b.business_id}))));
       const leave=button('ap.back',()=>{ state.draft={}; state.error=null; draw(); });
-      if (asked && inTime && ['SUBMITTED','APPROVED'].includes(asked.state)) return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),who,
+      if (inTime && openRequest(asked)) return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),who,
         facts([['ap.desk.account',asked.account_id ? accountName(asked.account_id,asked.account_code) : t('ap.desk.roleDefault')],
           ['ws.field.effective_from',stamp(asked.effective_from)+' · '+t('ap.dhaka')]]),
         waiting(asked,asked.state==='APPROVED' && asked.review_id ? asked.mine ? submit('ap.desk.changeNow',()=>void work(async()=>{
@@ -649,7 +658,7 @@ export function deskPage(ctx) {
       const choices=roleAccounts(draft.role,accounts,rows).map(a=>[a.account_id,[code(a.account_code),kindWord(a.account_kind)].filter(Boolean).join(' · ')]);
       if (draft.forBusiness && now) choices.push(['default',t('ap.desk.roleDefault')]);
       return wrap(...head,el('h3',{className:'ap-h',text:t('ap.role.'+draft.role)}),
-        who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : 'ap.desk.changeWhy')}) : null,
+        who,change ? el('p',{className:'ap-lead',text:t(asked && !inTime ? 'ap.desk.changeLate' : ended(asked) ? 'ap.desk.closed' : 'ap.desk.changeWhy')}) : null,
         choices.length ? field('account',t('ap.desk.account'),select('account',choices,draft.account,id=>{ draft.account=id; }))
           : el('p',{className:'ap-note',text:t('ap.desk.noAccount')}),
         field('from',t('ws.field.effective_from')+' · '+t('ap.dhaka'),moment('from',first ? 0 : 86400000)),
@@ -674,7 +683,7 @@ export function deskPage(ctx) {
 
   // ------------------------------------------------------------------ B17: orders, the approval of one, and giving it
   // What was asked and not yet used comes back from the server, so a closed page loses no approval.
-  const openRequests=(rows,part)=>(rows ?? []).filter(x=>['SUBMITTED','APPROVED'].includes(x?.state) && uuid.test(x.request_id) && x[part]);
+  const openRequests=(rows,part)=>(rows ?? []).filter(x=>openRequest(x) && uuid.test(x.request_id) && x[part]);
   const askedCards=(title,rows,line,open)=>rows.length ? el('div',{className:'ap-desk-asked'},el('h3',{className:'ap-h',text:t(title)}),
     el('ul',{className:'ap-cards'},rows.map(x=>{
       const text=[el('span',{className:'ap-row-name'},...line(x)),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+x.state)})];
@@ -956,7 +965,7 @@ export function deskPage(ctx) {
     view() {
       const row=state.row;
       if (!row) return wrap(el('p',{className:'ap-lead',text:t('ap.desk.pickMovement')}),ctx.open({...r,op:undefined,record:undefined},t('ap.report.stock_movements')));
-      const asked=row.request, live=asked && ['SUBMITTED','APPROVED'].includes(asked.state);
+      const asked=row.request, live=openRequest(asked);
       const card=el('section',{className:'ap-card'},el('strong',{text:displayName(row.item_label)}),facts([
         ['ws.field.qty',(row.direction==='IN'?'+':'−')+digits(row.quantity)+' '+unitName(row.unit)],['ap.site',publicName(row.site_label)],['ap.desk.store',publicName(row.location_code)],
         ['ap.desk.when',stamp(row.occurred_at)+' · '+t('ap.dhaka')],['ws.field.reason',asked?.reason]]));
