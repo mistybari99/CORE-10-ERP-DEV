@@ -50,11 +50,12 @@ export async function start(words) {
     customer_payments:input=>list(input,world.sales.filter(x=>x.paid!=='0').map(x=>({id:RECEIPT,business_id:B,site_id:S,site_label:'North WH-1',order_id:x.id,order_code:x.order_code,customer_id:x.customer_id,customer_label:people[x.customer_id],
       currency:'BDT',amount:x.paid,paid_at:at}))),
     daily_sales:input=>list(input,[{day:'2026-12-24',business_id:B,site_id:S,site_label:'North WH-1',currency:'BDT',orders:2,gross:'34.5',discount:'0.5',net:'34',received:'24',owed:'10',cost:'14',back_orders:1,back_net:'24',given_back:'9',to_give_back:'15',back_cost:'4'}]),
-    my_requests:()=>({rows:[{id:PROOF,state:world.approved?'APPROVED':'SUBMITTED'}]}),
     sale:input=>{ const x=world.sales.find(y=>y.id===input.order_id); return {as_of:at,complete:true,...row(x),business_label:'Bakery',lines:x.lines.map((l,i)=>({line_no:i+1,item_id:l.item_id,item_label:label[l.item_id],
       uom_id:PCS,unit:'pcs',qty:l.qty,unit_price:'10.5',discount:'0',net:x.net})),payments:x.paid==='0'?[]:[{id:RECEIPT,amount:x.paid,paid_at:at}],
-      cancellation:x.back?{id:BACK,cancelled_at:at,reason:x.back.reason,paid:x.paid,cash_only_from_own_drawer:true,drawers:drawers(),give_back:x.back.left?[{tender_id:RECEIPT,paid_at:at,amount:x.back.left,currency:'BDT'}]:[]}:null}; },
-    request_sale_return_approval:()=>ok({approval_request_id:PROOF}),
+      cancellation:x.back?{id:BACK,cancelled_at:at,reason:x.back.reason,paid:x.paid,cash_only_from_own_drawer:true,drawers:drawers(),give_back:x.back.left?[{tender_id:RECEIPT,paid_at:at,amount:x.back.left,currency:'BDT'}]:[]}:null,
+      requests:x.back || !world.returnAsked ? [] : [{request_id:PROOF,state:world.approved?'APPROVED':'SUBMITTED',mine:world.mineAsked!==false,asked_at:at,valid_until:'2099-01-01T00:00:00Z',can_finish:!!world.approved && !world.involved,
+        approver_involved:!!world.involved,return:world.returnAsked}]}; },
+    request_sale_return_approval:({order_id,reason})=>{ world.returnAsked={order_id,reason}; return ok({approval_request_id:PROOF}); },
     cancel_order:input=>{ if (!world.approved) return no(409,'not_approved','APPROVAL_INVALID'); const x=world.sales.find(y=>y.id===input.order_id); Object.assign(x,{back:{reason:input.reason,left:x.paid==='0'?null:x.paid},owed:'0'}); return ok({cancellation_id:BACK}); },
     b04_record_verified_refund:input=>{ delete world.sales.find(x=>x.back?.left===input.amount).back.left; return ok({}); },
     set_sales_settings:input=>{ const {business_id,expected_revision,sell_from,...rest}=input; world.settings={walk_in_customer_id:null,max_discount_percent:'0',customer_credit_allowed:false,walk_in_unpaid_stops_next_sale:true,
@@ -183,9 +184,14 @@ export async function start(words) {
     async()=>{ await go(b+'/money/B40'); await says('৳২৪'); root.querySelector('a[href*="/f/sale/"]').click(); await sees('ap.sale.got'); await says('BK-১'); await sees('ap.sale.nothingOwed'); return 'voucher'; },
     // The whole sale comes back: a reason, the approval of another person, the goods, and then the money out of the person's own drawer.
     async()=>{ await tap('ap.sale.takeBack'); await sees('ap.sale.takeBackWhy'); await tap('ap.desk.ask'); await sees('ap.sale.reasonRule'); same(count('request_sale_return_approval'),0); await fill('reason',' Synthetic wrong cake '); return 'return-form'; },
-    async()=>{ await tap('ap.desk.ask'); await sees('ap.desk.waiting'); const {input,scope_id}=last('request_sale_return_approval'); same([input.order_id,input.reason,scope_id],[SALE(1),'Synthetic wrong cake',T]);
-      const ends=Date.parse(input.valid_until)-Date.parse(at); if (!(ends>=86400000 && ends<86460000)) throw Error('one day: '+ends); await tap('ap.desk.checkApproval'); await tap('ap.sale.takeBack'); await sees('ap.no.approval'); return 'return-waiting'; },
-    async()=>{ world.approved=true; await tap('ap.desk.checkApproval'); await sees('ap.desk.approved'); await tap('ap.sale.takeBack'); await sees('ap.sale.did.BACK'); await sees('ap.sale.giveBack');
+    async()=>{ await tap('ap.desk.ask'); await sees('ap.desk.asked.SUBMITTED'); const {input,scope_id}=last('request_sale_return_approval'); same([input.order_id,input.reason,scope_id],[SALE(1),'Synthetic wrong cake',T]);
+      const ends=Date.parse(input.valid_until)-Date.parse(at); if (!(ends>=86400000 && ends<86460000)) throw Error('one day: '+ends); await tap('ap.desk.checkApproval'); await sees('ap.desk.asked.SUBMITTED');
+      if (named('ap.sale.takeBack')) throw Error('nothing to press before the approval'); return 'return-waiting'; },
+    // The page was closed: the question comes back from the server. An approval by somebody who had a part in the sale does not count, and another person's question waits for that person.
+    async()=>{ await go(b+'/sales/B31'); world.approved=world.involved=true; await go(b+'/money/B40'); root.querySelector('a[href*="/f/sale/"]').click(); await sees('ap.sale.approverInvolved'); await says('Synthetic wrong cake'); if (named('ap.sale.takeBack')) throw Error('it would be refused');
+      await tap('ap.desk.askNew'); await sees('ap.sale.takeBackWhy'); same(document.getElementById('reason').value,'Synthetic wrong cake'); await tap('ap.back'); await sees('ap.sale.approverInvolved');
+      Object.assign(world,{involved:false,approved:false,mineAsked:false}); await tap('ap.desk.checkApproval'); await sees('ap.desk.asked.SUBMITTED'); await sees('ap.desk.askerFinishes'); world.mineAsked=true; return 'return-kept'; },
+    async()=>{ world.approved=true; await tap('ap.desk.checkApproval'); await sees('ap.desk.asked.APPROVED'); await tap('ap.sale.takeBack'); await sees('ap.sale.did.BACK'); await sees('ap.sale.giveBack');
       same([last('cancel_order').input,last('cancel_order').scope_id],[{order_id:SALE(1),reason:'Synthetic wrong cake'},SS]); return 'taken-back'; },
     async()=>{ await go(s+'/sales/S12/f/commit_order'); await sees('ap.sale.owedBack',{n:'১'}); return 'counter-owes'; },
     async()=>{ [...root.querySelectorAll('.ap-desk a[href*="/f/sale/"]')][0].click(); await tap2('ap.sale.giveNow',{n:'৳২৪'}); await sees('ap.sale.did.GIVEN'); hides('ap.sale.giveBack');

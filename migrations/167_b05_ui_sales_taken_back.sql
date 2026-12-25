@@ -4,9 +4,11 @@
 --   * ui_sales_counter: a sale taken back waits for no money. give_back lists those whose cash is still to go back.
 --   * ui_sales_report: the state CANCELLED, owing nothing. daily_sales says each thing on its own day: a day that is over keeps its sales, and what was taken back
 --     (back_orders, back_net, back_cost) and given back (given_back) stands on the day it happened. to_give_back is what is left of it now.
---   * ui_sale: the cancellation, each payment still to be given back (RecordVerifiedRefund gives one back whole) and the drawers of the shop.
+--   * ui_sale: the cancellation, each payment still to be given back (RecordVerifiedRefund gives one back whole) and the drawers of the shop. requests: a return
+--     that was asked for and is not done yet, with its reason, and whether this person can finish it (K-156, closes K-170 (8)).
+--   * api._ui_may_finish (150): a sale is taken back by who holds CancelOrder at its shop. api._ui_names (154): a sale by its number, for the review page.
 -- ui_cash_drawers (164) needs no change: it asks api._order_unpaid, which 165 taught.
--- K-3: replaces the three functions of 164, by body hash; everything else in them is as it was.
+-- K-3: replaces the three functions of 164, one of 150 and one of 154, by body hash; everything else in them is as it was.
 -- Renumbering: the file name only. Tests: tests/b05-return-reads-postgres.mjs (receipt key b05_return_reads_postgres).
 
 DO $check$ DECLARE x record; BEGIN
@@ -14,9 +16,11 @@ DO $check$ DECLARE x record; BEGIN
     FOR x IN SELECT * FROM (VALUES
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', '8c742a34a9ddb5d1c7ae8e4150ac66adca6c5b500ef248569d58fe981829b2dd'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', '5b300e1fc217a31f8b4abeef6ae0b1e8161bd636a63853151d70f92e79cacafd'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '7fdb05a87b6faa6dec1bd66f78febea7e3ccfbe1cd019623817ceffc10c51def')) v(f, h) LOOP
+        ('api.ui_sale(text,uuid,uuid,uuid)', '7fdb05a87b6faa6dec1bd66f78febea7e3ccfbe1cd019623817ceffc10c51def'),
+        ('api._ui_may_finish(text,uuid,text,jsonb)', '0579f0c3b9c5b9b5509b4632429a6db04068a388d3217eeb95b3307c392ce079'),
+        ('api._ui_names(uuid,uuid[],boolean)', '8960ba777b2ec110f7d218ec3b240286202ef55c4c56c966794f742038f07074')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
-            RAISE EXCEPTION '167 base differs from the reviewed 164 body: %', x.f USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '167 base differs from the reviewed body of 150, 154 or 164: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -29,6 +33,71 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION api._sales_drawers(uuid, uuid, uuid) FROM PUBLIC;
 ALTER FUNCTION api._sales_drawers(uuid, uuid, uuid) OWNER TO c10_definer;
+
+-- who can finish an approved request: the 150 body, and a sale is taken back at its own shop
+CREATE OR REPLACE FUNCTION api._ui_may_finish(p_subject text, p_tenant uuid, p_action text, p_document jsonb) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); sc uuid;
+BEGIN
+    IF p_action = 'RecordReceiptEvidence' THEN
+        SELECT v.scope_id INTO sc FROM ops.artifact_provenance v WHERE v.tenant_id = p_tenant AND v.artifact_id = (p_document->'evidence_ids'->>0)::uuid AND v.kind = 'GOODS_RECEIPT_NOTE';
+    ELSIF p_action = 'RecordManualBankTender' THEN
+        SELECT api._entity_scope(p_tenant, b.entity_id) INTO sc FROM pay.bank_account b WHERE b.tenant_id = p_tenant AND b.id = (p_document->>'bank_account_id')::uuid;
+    ELSIF p_action = 'AllocateOpenItem' THEN
+        SELECT api._entity_scope(p_tenant, i.entity_id) INTO sc FROM fin.open_item i WHERE i.tenant_id = p_tenant AND i.id = (p_document->>'open_item_id')::uuid;
+    ELSIF p_action = 'CancelOrder' THEN
+        SELECT g.id INTO sc FROM com.customer_order o JOIN iam.scope_registry g ON g.tenant_id = p_tenant AND g.site_id = o.site_id AND g.scope_kind = 'SITE' AND g.valid_to IS NULL
+         WHERE o.tenant_id = p_tenant AND o.id = (p_document->>'order_id')::uuid;
+    ELSE sc := mdm._tenant_root(p_tenant); END IF;
+    PERFORM api._prove_scoped(p_subject, p_tenant, sc, p_action);
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN true;
+EXCEPTION WHEN insufficient_privilege THEN RETURN false;
+END $$;
+
+-- what the ids of a document are called: the 154 body, and a sale
+CREATE OR REPLACE FUNCTION api._ui_names(p_tenant uuid, p_ids uuid[], p_money boolean) RETURNS TABLE (id uuid, kind text, label text, facts jsonb)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
+    WITH ids AS MATERIALIZED (SELECT DISTINCT u AS id FROM unnest(p_ids) u)
+    SELECT i.id, 'ENTITY' AS kind, t.legal_name AS label, NULL::jsonb AS facts FROM ids i JOIN org.legal_entity t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'BUSINESS', t.name, NULL FROM ids i JOIN org.business t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'SITE', t.name, NULL FROM ids i JOIN org.site t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'LOCATION', s.name || ' / ' || t.location_code, NULL FROM ids i JOIN org.location t ON t.tenant_id = p_tenant AND t.id = i.id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = t.site_id
+    UNION ALL SELECT i.id, 'PARTY', t.name, NULL FROM ids i JOIN mdm.party t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'ITEM', t.name, NULL FROM ids i JOIN mdm.item t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'UNIT', t.unit_code, NULL FROM ids i JOIN mdm.unit t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'ACCOUNT', t.account_code, NULL FROM ids i JOIN fin.account t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'ORDER', t.order_code, jsonb_build_object('supplier_label', y.name, 'state', t.state) FROM ids i JOIN pur.purchase_order t ON t.tenant_id = p_tenant AND t.id = i.id
+                JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.supplier_id
+    -- a line of an order: what was ordered, to set beside what came
+    UNION ALL SELECT i.id, 'ORDER_LINE', m.name, jsonb_build_object('line_no', t.line_no, 'ordered', trim_scale(t.qty)::text, 'unit', u.unit_code)
+                -- the person who asked may be somebody to whom the order page shows no price
+                || CASE WHEN p_money THEN jsonb_build_object('unit_price', trim_scale(t.unit_price)::text) ELSE '{}'::jsonb END
+                FROM ids i JOIN pur.purchase_line t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = t.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = t.uom_id
+    UNION ALL SELECT i.id, 'BANK_ACCOUNT', t.account_alias, NULL FROM ids i JOIN pay.bank_account t ON t.tenant_id = p_tenant AND t.id = i.id
+    -- a bill by the number the supplier gave it; an opening balance has none
+    UNION ALL SELECT i.id, 'BILL', m.invoice_number, jsonb_build_object('supplier_label', y.name, 'due_date', t.due_date)
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.original_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
+                FROM ids i JOIN fin.open_item t ON t.tenant_id = p_tenant AND t.id = i.id JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.party_id
+                JOIN fin.journal_line l ON l.tenant_id = p_tenant AND l.id = t.journal_line_id JOIN fin.journal j ON j.tenant_id = p_tenant AND j.id = l.journal_id
+                LEFT JOIN pur.invoice_match m ON m.tenant_id = p_tenant AND m.occurrence_id = j.occurrence_id AND m.state = 'MATCHED'
+    -- the earlier payment whose rest is used, by the bank's reference
+    UNION ALL SELECT i.id, 'PAYMENT', t.external_ref, jsonb_build_object('paid_at', t.actual_at)
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END FROM ids i JOIN pay.tender t ON t.tenant_id = p_tenant AND t.id = i.id
+    UNION ALL SELECT i.id, 'DOCUMENT', NULL, jsonb_build_object('document_kind', t.kind, 'registered_at', f.created_at) FROM ids i JOIN ops.artifact_provenance t ON t.tenant_id = p_tenant AND t.artifact_id = i.id
+                JOIN ops.evidence_artifact f ON f.tenant_id = p_tenant AND f.id = i.id
+    -- a line of a count that differs. Who may ask for its adjustment reads the books on the count page
+    UNION ALL SELECT i.id, 'COUNT_DIFFERENCE', m.name, jsonb_build_object('difference', trim_scale(t.signed_base_delta)::text, 'unit', u.unit_code, 'counted', trim_scale(o.base_qty)::text)
+                FROM ids i JOIN inv.count_discrepancy t ON t.tenant_id = p_tenant AND t.id = i.id JOIN inv.count_observation o ON o.tenant_id = p_tenant AND o.id = t.observation_id
+                JOIN inv.stock_account k ON k.tenant_id = p_tenant AND k.id = o.account_id JOIN mdm.item m ON m.tenant_id = p_tenant AND m.id = k.item_id JOIN mdm.unit u ON u.tenant_id = p_tenant AND u.id = m.base_uom_id
+    UNION ALL SELECT i.id, 'COUNT', s.name || ' / ' || l.location_code, jsonb_build_object('sheet_no', t.sheet_no, 'counted_at', t.snapshot_at) FROM ids i JOIN inv.count_session t ON t.tenant_id = p_tenant AND t.id = i.id
+                JOIN org.location l ON l.tenant_id = p_tenant AND l.id = t.location_id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = l.site_id
+    -- a sale: who asked for it to be taken back may see no other sale, but this one is open to that person
+    UNION ALL SELECT i.id, 'SALE', t.order_code, jsonb_build_object('sold_at', t.sold_at, 'site_label', s.name, 'customer_label', y.name)
+                || CASE WHEN p_money THEN jsonb_build_object('amount', trim_scale(t.net_amount)::text, 'currency', t.currency) ELSE '{}'::jsonb END
+                FROM ids i JOIN com.customer_order t ON t.tenant_id = p_tenant AND t.id = i.id JOIN org.site s ON s.tenant_id = p_tenant AND s.id = t.site_id
+                JOIN mdm.party y ON y.tenant_id = p_tenant AND y.id = t.customer_id
+$$;
 
 CREATE OR REPLACE FUNCTION api.ui_sales_counter(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_find text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
@@ -210,7 +279,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION api.ui_sale(p_subject text, p_tenant uuid, p_scope uuid, p_order uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
-DECLARE ctx0 text := current_setting('c10.aud_tenant', true); place iam.scope_registry; o com.customer_order; me uuid; z com.order_cancellation; st com.sales_setting; owner_reads boolean; result jsonb;
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); place iam.scope_registry; o com.customer_order; me uuid; z com.order_cancellation; st com.sales_setting; owner_reads boolean; asked jsonb := '[]'; hands uuid[]; result jsonb;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
@@ -229,7 +298,19 @@ BEGIN
        OR (NOT owner_reads AND place.scope_kind NOT IN ('SITE','BUSINESS')) THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     SELECT x.* INTO z FROM com.order_cancellation x WHERE x.tenant_id=p_tenant AND x.order_id=o.id;
     SELECT x.* INTO st FROM com.sales_setting x WHERE x.tenant_id=p_tenant AND x.business_id=o.business_id ORDER BY x.revision DESC LIMIT 1;
-    SELECT jsonb_build_object('complete', true, 'as_of', clock_timestamp(),
+    -- asked for and not done yet (K-156): the whole question comes back, so closing the page forgets nothing. An approval by somebody who had a hand in the sale
+    -- does not count (165), and the page says so before anybody presses the button
+    IF z.id IS NULL THEN
+        hands := ARRAY[o.sold_by] || ARRAY(SELECT c.custodian_id FROM pay.cash_shift c WHERE c.tenant_id=p_tenant AND c.id=o.cash_shift_id)
+              || ARRAY(SELECT t.actor_id FROM fin.open_item_allocation a JOIN pay.tender t ON t.tenant_id=a.tenant_id AND t.id=a.tender_id WHERE a.tenant_id=p_tenant AND a.open_item_id=o.open_item_id AND t.actor_id IS NOT NULL);
+        SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
+                 'can_finish', k.can_finish AND NOT v.involved, 'approver_involved', v.involved, 'return', k.document) ORDER BY k.asked_at DESC, k.request_id), '[]') INTO asked
+          FROM api._ui_open_requests(p_subject, p_tenant, 'CancelOrder') k
+          CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM pol.review_decision d WHERE d.tenant_id=p_tenant AND d.request_id=k.request_id AND d.decision='APPROVE' AND d.reviewer_id = ANY (hands)) AS involved) v
+         WHERE k.document->>'order_id' = o.id::text;
+        PERFORM api._aud_context(p_tenant);
+    END IF;
+    SELECT jsonb_build_object('complete', true, 'as_of', clock_timestamp(), 'requests', asked,
         -- taken back: when and why, and each payment that is still to be given back, whole, with the drawers of this shop it can go out of
         'cancellation', CASE WHEN z.id IS NOT NULL THEN jsonb_build_object('id', z.id, 'cancelled_at', z.cancelled_at, 'reason', z.reason, 'paid', trim_scale(z.paid_amount)::text,
             'cash_only_from_own_drawer', st.cash_only_into_own_drawer, 'drawers', api._sales_drawers(p_tenant, o.site_id, me),

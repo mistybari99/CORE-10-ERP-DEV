@@ -7,6 +7,8 @@
 //   RR-05  the day: everything on its own day, and all of it is the balance of the accounts; the cost only for who may see it.
 //   RR-06  who reads: the right to take back or to give back opens the sale and nothing more; an old report of the same moment does not change.
 //   RR-07  the drawers: a sale taken back does not wait at the drawer.
+//   RR-08  a return that was asked for comes back with the sale, whole, until it is done; who can finish it, and an approval that does not count.
+//   RR-09  the reviewer reads the sale by its number; the amount only for who votes.
 // Usage: node tests/b05-return-reads-postgres.mjs local <unix-socket-dir> <database>
 import {harness,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
@@ -85,5 +87,34 @@ await test('RR-06',async(o,ok)=>{
 await test('RR-07',async(o,ok)=>{
   const [d]=(await as('kash',tx=>tx`SELECT api.ui_cash_drawers(${S('kash')},${A.T}::uuid,${X.S.scope}::uuid,${X.B.id}::uuid,${X.S.id}::uuid) r`))[0].r.drawers;const [n]=await admin`SELECT count(*)::int n FROM com.customer_order WHERE cash_shift_id=${SH} AND NOT on_credit AND id=${s2}`;
   o.n=[d.unpaid_sales,n.n];ok(d.mine&&d.unpaid_sales===n.n,'only the sale that stands waits');
+});
+// asked as the page asks (K-156): the document stays with the request
+const ask=(who,q,sc=A.R)=>as(who,tx=>tx`SELECT * FROM api.request_effect_review(${S(who)},${A.T}::uuid,${sc}::uuid,'CancelOrder',${tx.json(q)},${new Date(Date.now()+36e5).toISOString()}::timestamptz,${'rr8-'+Math.random()})`).then(r=>r[0].request_id);
+const approve=async id=>{for(const v of ['rev1','rev2'])if((await F.vote(v,A,id)).request_state==='APPROVED')return;throw Error('not approved');};
+const s8=await bill(1),q8={order_id:s8,reason:'Synthetic: wrong cake'};
+await test('RR-08',async(o,ok)=>{
+  const of=(who,id=s8)=>sale(who,X.S.scope,id).then(r=>r.requests);
+  ok((await quiet(ok,'nothing asked',()=>of('mina'))).length===0,'nothing is asked yet');
+  const id=await ask('mina',q8),[w,...more]=o.w=await quiet(ok,'asked',()=>of('mina'));
+  ok(more.length===0&&w.request_id===id&&w.state==='SUBMITTED'&&w.mine&&!w.can_finish&&!w.approver_involved&&Object.keys(w.return).length===2&&w.return.order_id===s8&&w.return.reason===q8.reason,'the question comes back as it was asked');
+  ok((await of('mina',s2)).length===0,'with its own sale only');ok((await of('kash')).length===0,'who neither asked nor votes is told nothing of it');
+  ok((await sale('kash',X.S.scope,s1)).requests.length===0,'a sale taken back has none');
+  await approve(id);const [d]=await of('mina');ok(d.state==='APPROVED'&&d.can_finish&&!d.approver_involved,'approved: who asked can finish it');
+  // the same approval, had one of the approvers sold the goods: the command refuses it, and the page knows before
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE com.customer_order SET sold_by=${P.rev1} WHERE id=${s8}`;});
+  const [v]=await of('mina');ok(v.state==='APPROVED'&&!v.can_finish&&v.approver_involved,'an approver who sold it does not count');const no=await nw(()=>F.cancel('mina',A,q8));ok(no.out==='23514:cancel_order_same_person'&&empty(no.changed),'and the command says the same ('+no.out+')');
+  await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`UPDATE com.customer_order SET sold_by=${P.kash} WHERE id=${s8}`;});
+  ok(F.isPrivate(await F.fn('api._ui_may_finish(text,uuid,text,jsonb)')),'the helper is private');
+  // the right at the shop is what the command asks for: with the right of the company alone the page promises nothing
+  await A.grant('giver','CancelOrder');const g8={order_id:s2,reason:'Synthetic: another person'};await approve(await ask('giver',g8));
+  const [g]=(await of('giver',s2));ok(g.state==='APPROVED'&&g.mine&&!g.can_finish,'without the right at this shop: approved, but not for this person to finish');
+  const ng=await nw(()=>F.cancel('giver',A,g8));ok(ng.out===AUTH&&empty(ng.changed),'and the command says the same ('+ng.out+')');
+  await F.cancel('mina',A,q8);const z=await sale('mina',X.S.scope,s8);ok(z.requests.length===0&&z.cancellation.reason===q8.reason,'done: nothing is asked any more');
+});
+await test('RR-09',async(o,ok)=>{
+  const id=await ask('mina',{order_id:s2,reason:'Synthetic: never fetched'}),subject=who=>as(who,tx=>tx`SELECT api.ui_review_subject(${S(who)},${A.T}::uuid,${A.R}::uuid,${id}::uuid) r`).then(r=>r[0].r);
+  const [t]=await admin`SELECT order_code, sold_at FROM com.customer_order WHERE id=${s2}`,name=r=>r.names.find(x=>x.id===s2);
+  const v=o.v=name(await quiet(ok,'the reviewer',()=>subject('rev1')));ok(v.kind==='SALE'&&v.label===t.order_code&&v.site_label&&v.customer_label==='Synthetic Rahim'&&v.amount==='21'&&v.currency==='XTS'&&new Date(v.sold_at).getTime()===t.sold_at.getTime(),'the sale by its number, day, shop and customer');
+  const m=name(await subject('mina'));ok(m.label===t.order_code&&!('amount' in m),'who only asked reads no amount here');
 });
 await finish('b05_return_reads_postgres');

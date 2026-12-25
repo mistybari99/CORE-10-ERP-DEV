@@ -474,7 +474,7 @@ export function salesPage(ctx) {
       state.scope=null;
       try { state.sale=saw(await ask('sale',{order_id:r.record},own ?? ws.scope_id)); }
       catch (error) { if (!own || own===ws.scope_id || error?.failure?.failed!==403) throw error; state.sale=saw(await ask('sale',{order_id:r.record})); }
-      if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments)) throw Error();
+      if (!state.sale.complete || !Array.isArray(state.sale.lines) || !Array.isArray(state.sale.payments) || !Array.isArray(state.sale.requests)) throw Error();
       state.scope=await scopeOf('SITE',state.sale.site_id);
     },
     view() {
@@ -492,13 +492,17 @@ export function salesPage(ctx) {
   // The whole sale is taken back: the goods, the income and the bill. Another person allows exactly this sale and this reason first.
   function takeBack(x) {
     if (!state.scope || !on('cancel_order')) return null;
-    if (draft.asked) return el('section',{className:'ap-card'},el('strong',{text:t(state.allowed ? 'ap.desk.approved' : 'ap.desk.waiting')}),el('p',{text:draft.asked.reason}),
-      button('ap.desk.checkApproval',()=>void work(async()=>{ state.allowed=(await ask('my_requests')).rows.find(q=>q?.id===draft.request)?.state==='APPROVED'; })),
-      submit(t('ap.sale.takeBack'),()=>go('cancel_order',draft.asked,state.scope)),button('ap.desk.askNew',()=>{ delete draft.asked; delete draft.request; state.allowed=false; state.error=null; draw(); }));
+    // What was asked comes back with the sale, so a closed page forgets nothing. The server says who can finish it and whether the approval counts.
+    const q=draft.back ? null : x.requests.find(a=>a.mine) ?? x.requests[0];
+    if (q) return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takeBack')}),el('span',{className:'ap-chip',text:t('ap.desk.asked.'+q.state)}),el('p',{text:q.return.reason}),
+      q.approver_involved ? el('p',{className:'ap-note',text:t('ap.sale.approverInvolved')}) : q.can_finish ? submit(t('ap.sale.takeBack'),()=>go('cancel_order',q.return,state.scope))
+        : el('p',{className:'ap-card-note',text:t(q.mine ? 'ap.desk.waitingWhy' : 'ap.desk.askerFinishes')}),
+      q.can_finish ? null : button('ap.desk.checkApproval',()=>void work(()=>voucher.load())),
+      on('request_sale_return_approval') ? button('ap.desk.askNew',()=>{ Object.assign(draft,{back:true,reason:q.return.reason}); state.done=state.error=null; draw(); }) : null);
     if (!on('request_sale_return_approval')) return null;
     if (!draft.back) return button('ap.sale.takeBack',()=>{ draft.back=true; state.done=null; draw(); });
     return el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.takeBack')}),el('p',{text:t('ap.sale.takeBackWhy')}),
-      field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,value:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
+      field('reason',t('ws.field.reason'),el('textarea',{id:'reason',maxlength:4000,rows:3,text:draft.reason ?? '',oninput:e=>{ draft.reason=e.target.value; }})),
       submit(t('ap.desk.ask'),()=>{
         const reason=draft.reason?.trim();
         if (!reason) return say('ap.sale.reasonRule');
@@ -517,8 +521,8 @@ export function salesPage(ctx) {
   }
 
   const after={
-    async request_sale_return_approval(receipt,{order_id,reason}) { Object.assign(draft,{asked:{order_id,reason},request:receipt.approval_request_id}); state.allowed=false; },
-    async cancel_order() { for (const k of ['asked','request','reason','back']) delete draft[k]; state.done='BACK'; await voucher.load(); },
+    async request_sale_return_approval() { delete draft.back; delete draft.reason; await voucher.load(); },
+    async cancel_order() { delete draft.back; delete draft.reason; state.done='BACK'; await voucher.load(); },
     async b04_record_verified_refund() { state.done='GIVEN'; await voucher.load(); },
     async commit_order(receipt) {
       const cash=draft.cash, bill={order_id:receipt.order_id,order_code:receipt.order_code,net:receipt.net_amount,currency:state.book.price_list.currency};

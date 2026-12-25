@@ -23,13 +23,13 @@ START=r"""async ([catalog,lang])=>{
   const u=n=>String(n).repeat(8)+'-'+String(n).repeat(4)+'-4'+String(n).repeat(3)+'-8'+String(n).repeat(3)+'-'+String(n).repeat(12);
   const [T,E,SUP,FLOUR,SUGAR,KG,PO,LINE,PLACE]=[1,2,3,4,5,6,7,8,9].map(u), at='2026-12-24T10:00:00Z', until='2026-12-31T10:00:00Z';
   const REQ=n=>'aaaaaaa'+n+'-1111-4111-8111-111111111111', NOTE='bbbbbbbb-1111-4111-8111-111111111111', MOVE='cccccccc-1111-4111-8111-111111111111', ACC='dddddddd-1111-4111-8111-111111111111',
-    [BANK,BILL1,BILL2,PAID]=[1,2,3,4].map(n=>'eeeeeee'+n+'-1111-4111-8111-111111111111');
+    [BANK,BILL1,BILL2,PAID,SOLD]=[1,2,3,4,5].map(n=>'eeeeeee'+n+'-1111-4111-8111-111111111111');
   document.documentElement.dataset.theme='system';
   const N=(id,kind,label,more={})=>({id,kind,label,...more});
   const names=[N(E,'ENTITY','Synthetic Trading'),N(SUP,'PARTY','Synthetic mill'),N(FLOUR,'ITEM','T20 flour'),N(SUGAR,'ITEM','Sugar'),N(KG,'UNIT','kg'),N(PO,'ORDER','PO-000001',{supplier_label:'Synthetic mill',state:'ORDERED'}),
     N(LINE,'ORDER_LINE','T20 flour',{line_no:1,ordered:'10',unit:'kg',unit_price:'50.25'}),N(PLACE,'LOCATION','North WH-1 / SHELF-1'),N(NOTE,'DOCUMENT',null,{document_kind:'GOODS_RECEIPT_NOTE',registered_at:at}),N(ACC,'ACCOUNT','1310'),
     N(BANK,'BANK_ACCOUNT','main-bank'),N(BILL1,'BILL','INV-1',{supplier_label:'Synthetic mill',due_date:'2026-12-20',amount:'600',currency:'BDT'}),N(BILL2,'BILL',null,{supplier_label:'Older mill',due_date:'2026-12-22',amount:'90',currency:'BDT'}),
-    N(PAID,'PAYMENT','TXN-1',{paid_at:at,amount:'700.5',currency:'BDT'})];
+    N(PAID,'PAYMENT','TXN-1',{paid_at:at,amount:'700.5',currency:'BDT'}),N(SOLD,'SALE','BK-7',{sold_at:at,site_label:'North',customer_label:'Rahim',amount:'24.5',currency:'BDT'})];
   const asked={
     1:['AuthorizePurchase','600','BDT',{entity_id:E,supplier_id:SUP,currency:'BDT',approved_limit:'600',lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'10',unit_price:'50.25'},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'90.5'}]}],
     2:['RecordReceiptEvidence','100.5','BDT',{po_id:PO,receipt_lines:[{po_line_id:LINE,uom_id:KG,location_id:PLACE,qty_received:'12',condition:'ACCEPTED'}],actual_at:at,evidence_ids:[NOTE]}],
@@ -39,7 +39,8 @@ START=r"""async ([catalog,lang])=>{
     6:['RecordManualBankTender','700.5','BDT',{bank_account_id:BANK,external_ref:'1.50',amount:'700.5',currency:'BDT',actual_at:at,party_id:SUP,direction:'OUTFLOW',evidence_id:NOTE,allocations:[{open_item_id:BILL1,amount:'510'},{open_item_id:BILL2,amount:'90'}]}],
     7:['AllocateOpenItem','100.25','BDT',{open_item_id:BILL1,tender_id:PAID,amount:'100.25',currency:'BDT'}],
     8:['RegisterBankAccount',null,null,{entity_id:E,account_alias:'main-bank',currency:'BDT',masked_reference:'**** 0001',ledger_account_id:ACC}],
-    9:['RecordDirectPurchase','1025.5','BDT',{supplier_id:SUP,evidence_id:NOTE,bought_at:at,lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'20',unit_price:'50',location_id:PLACE},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'51',location_id:PLACE}]}]};
+    9:['RecordDirectPurchase','1025.5','BDT',{supplier_id:SUP,evidence_id:NOTE,bought_at:at,lines:[{line_key:'1',item_id:FLOUR,uom_id:KG,qty:'20',unit_price:'50',location_id:PLACE},{line_key:'2',item_id:SUGAR,uom_id:KG,qty:'0.5',unit_price:'51',location_id:PLACE}]}],
+    0:['CancelOrder','24.5','BDT',{order_id:SOLD,reason:'Wrong cake'}]};
   window.world={mine:false,fail:null,state:'SUBMITTED'};
   window.sent=[]; window.askedFor=[];
   const app=window.front=mountApp(document.querySelector('#app'));
@@ -131,6 +132,11 @@ with sync_playwright() as engine:
         assert w('ap.desk.ordered')+' '+d('20') not in paper.inner_text(),'nothing was ordered'
         expect(paper.locator('[role=note]')).to_have_count(0)
         fits('market')
+        # A sale to be taken back: by its number, shop, customer and day, and why.
+        show(0)
+        for text in (d('BK-7'),'North','Rahim',d('24.5'),'Wrong cake',w('ap.read.sale'),w('ws.field.reason')): expect(paper).to_contain_text(text)
+        expect(paper.locator('[role=note]')).to_have_count(0)
+        fits('return')
         # The entry to be undone has no name here: the page says a part is missing, and shows no id.
         show(5)
         expect(paper).to_contain_text('Counted twice')
