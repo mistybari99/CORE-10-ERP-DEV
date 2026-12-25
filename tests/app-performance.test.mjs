@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import text,{layout} from '../web/app-text.js';
+import {unpackBundle} from '../web/app-main.js';
 
 test('P0 signed-in static pack matches both locale sources and stays below 160 KiB',()=>{
   assert.ok(text.length<160*1024);
@@ -11,7 +12,7 @@ test('P0 signed-in static pack matches both locale sources and stays below 160 K
     JSON.parse(readFileSync(new URL('../web/preview-registry.json',import.meta.url))));
   const sources=['app-locales.json','workspace-locales.json'].map(name=>
     JSON.parse(readFileSync(new URL('../web/'+name,import.meta.url))));
-  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))),sources,
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(text,'base64'))).map(unpackBundle),sources,
     'Run node tools/gen-app-text.mjs after locale changes');
 });
 

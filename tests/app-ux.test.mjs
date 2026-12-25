@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MENU, readableName, routeHash, parseRoute, screenState, amountText } from '../web/app-main.js';
+import { MENU, readableName, typedName, routeHash, parseRoute, screenState, amountText } from '../web/app-main.js';
 import registry from '../web/preview-registry.json' with { type:'json' };
 import bundle from '../web/app-locales.json' with { type:'json' };
 import { CONSOLE_OPS } from '../src/workspace-console-route.ts';
@@ -33,6 +33,11 @@ test('UX data labels reject technical references and preserve Bangla numbers', (
   for (const name of ['BakeHouse','McDonalds','Shop-2','East Branch-1']) assert.equal(readableName(name,false,commands),name);
   assert.equal(readableName('দোকান 12',true),'দোকান ১২');
   assert.equal(amountText('123456.75','BDT',true),'৳১,২৩,৪৫৬.৭৫');
+});
+test('A name typed by a person is shown as typed, and only a machine identifier or nothing is left out', () => {
+  for (const name of ['Oil_5L','T20 biscuit','WH-1','FAC-2','Tin 2026-12-20']) assert.equal(typedName(name),name);
+  assert.equal(typedName('Oil_5L',true),'Oil_৫L');
+  for (const none of [null,undefined,5,'','  ',id,'Rice '+id]) assert.equal(typedName(none),null);
 });
 test('UX server activation switches an existing screen without a client release', () => {
   const row = MENU.find(x => x.id === 'B15');

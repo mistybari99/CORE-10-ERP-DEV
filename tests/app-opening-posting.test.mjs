@@ -105,7 +105,7 @@ async function exercise(socketDir,database) {
     for(const [code,kind] of [['1300','ASSET'],['3900','EQUITY']])await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text)`;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${randomUUID()},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     for(const action of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])await grantAt('stager',action,leaf);
     for(const who of ['stager','boss'])await A.grant(who,'ApproveOpening');
     await A.grant('boss','ReviewAction');

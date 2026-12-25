@@ -57,6 +57,7 @@ def exercise(info,browser,count):
             p.locator('#app details').evaluate_all('els=>els.forEach(e=>e.open=true)')
             assert p.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth')
             assert p.locator('.ap-sheet').evaluate_all('els=>els.every(s=>s.scrollWidth<=s.clientWidth)')
+            assert p.locator('.ap-facts').evaluate_all("els=>els.every(x=>getComputedStyle(x).display==='block')"),'one fact on each line'
             assert not any(token in p.locator('#app').inner_text() for token in ('CaptureOccurrence','capture_occurrence',info['users']['staff']['principal'][:8]))
             if shot and os.getenv('APP_SHOTS') and width in (390,1280):
                 p.screenshot(path=str(Path(os.environ['APP_SHOTS'])/f'{shot}-{lang}-{width}.png'),scale='css')

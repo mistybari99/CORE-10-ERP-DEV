@@ -141,8 +141,10 @@ BEGIN
             'receipt_lines', (SELECT coalesce(jsonb_agg(jsonb_build_object('receipt_id', g.receipt_id, 'receipt_line_id', g.id, 'po_line_id', g.po_line_id, 'received_at', g.actual_at,
                         'received_on', (g.actual_at AT TIME ZONE api._ui_time_zone(p_tenant, g.business_id, g.actual_at))::date, 'business_id', g.business_id, 'business_label', b.name,
                         'site_id', g.site_id, 'site_label', g.site_name, 'received', trim_scale(g.qty_received)::text, 'unit', u.unit_code,
-                        'left', trim_scale(g.base_qty-g.taken)::text, 'base_uom_id', i.base_uom_id, 'base_unit', bu.unit_code) ORDER BY g.actual_at, g.receipt_id, g.line_no), '[]'::jsonb)
-                       FROM (SELECT rl.id, rl.line_no, rl.po_line_id, rl.qty_received, rl.uom_id, rl.base_qty, re.id AS receipt_id, re.actual_at, s.id AS site_id, s.name AS site_name, s.business_id,
+                        'left', trim_scale(g.base_qty-g.taken)::text, 'base_uom_id', i.base_uom_id, 'base_unit', bu.unit_code,
+                        -- the same in the unit of the order, by the conversion the bill is measured with; null when it does not come out exactly
+                        'order_uom_id', pl.uom_id, 'order_unit', ou.unit_code, 'left_in_order_unit', CASE WHEN v.qty*v.num=(g.base_qty-g.taken)*v.den THEN trim_scale(v.qty)::text END) ORDER BY g.actual_at, g.receipt_id, g.line_no), '[]'::jsonb)
+                       FROM (SELECT rl.id, rl.line_no, rl.po_line_id, rl.qty_received, rl.uom_id, rl.base_qty, re.id AS receipt_id, re.actual_at, re.created_at, s.id AS site_id, s.name AS site_name, s.business_id,
                                     coalesce((SELECT sum(t.base_qty) FROM pur.invoice_receipt_allocation t WHERE t.tenant_id=p_tenant AND t.receipt_line_id=rl.id), 0) AS taken
                                FROM pur.receipt_evidence re JOIN pur.receipt_line rl ON rl.tenant_id=p_tenant AND rl.parent_id=re.id AND rl.condition='ACCEPTED'
                                JOIN inv.movement mv ON mv.tenant_id=p_tenant AND mv.occurrence_id=re.occurrence_id AND mv.movement_slot='pur.receipt_line:'||rl.line_no
@@ -151,7 +153,11 @@ BEGIN
                                 AND NOT EXISTS (SELECT FROM inv.movement rv WHERE rv.tenant_id=p_tenant AND rv.original_movement_id=mv.id)) g
                        JOIN pur.purchase_line pl ON pl.tenant_id=p_tenant AND pl.id=g.po_line_id JOIN mdm.item i ON i.tenant_id=p_tenant AND i.id=pl.item_id
                        JOIN mdm.unit u ON u.tenant_id=p_tenant AND u.id=g.uom_id JOIN mdm.unit bu ON bu.tenant_id=p_tenant AND bu.id=i.base_uom_id
-                       JOIN org.business b ON b.tenant_id=p_tenant AND b.id=g.business_id WHERE g.base_qty>g.taken)) INTO result
+                       JOIN mdm.unit ou ON ou.tenant_id=p_tenant AND ou.id=pl.uom_id JOIN org.business b ON b.tenant_id=p_tenant AND b.id=g.business_id
+                       LEFT JOIN LATERAL api._base_conversion_at(p_tenant, pl.item_id, pl.uom_id, i.base_uom_id, g.actual_at, g.created_at) c ON pl.uom_id<>i.base_uom_id
+                       CROSS JOIN LATERAL (SELECT f.num, f.den, round((g.base_qty-g.taken)*f.den/f.num, 12) AS qty
+                            FROM (SELECT CASE WHEN pl.uom_id=i.base_uom_id THEN 1 ELSE c.numerator END AS num, CASE WHEN pl.uom_id=i.base_uom_id THEN 1 ELSE c.denominator END AS den) f) v
+                      WHERE g.base_qty>g.taken)) INTO result
           FROM pur.purchase_order o JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=o.supplier_id WHERE o.tenant_id=p_tenant AND o.id=p_po;
     ELSE
         -- the bills that wait for another person, oldest first, 100 at a time: the next page starts after the last one shown
@@ -372,7 +378,7 @@ BEGIN
         -- asked for and not carried out yet; a payment whose bank document was used since is not open any more
         'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'action_key', k.action_key, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
                     'can_finish', k.can_finish, 'supplier_id', k.party_id, 'supplier_label', y.name)
-                    || CASE k.action_key WHEN 'RecordManualBankTender' THEN jsonb_build_object('payment', k.document-'direction') ELSE jsonb_build_object('advance_use', k.document) END
+                    || CASE k.action_key WHEN 'RecordManualBankTender' THEN jsonb_build_object('payment', k.document-'direction') ELSE jsonb_build_object('use', k.document) END
                     ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
                    FROM (SELECT 'RecordManualBankTender' AS action_key, q.*, (q.document->>'party_id')::uuid AS party_id FROM api._ui_open_requests(p_subject, p_tenant, 'RecordManualBankTender') q
                            JOIN pay.bank_account b ON b.tenant_id=p_tenant AND b.id=(q.document->>'bank_account_id')::uuid AND b.entity_id=p_entity

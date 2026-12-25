@@ -11,7 +11,9 @@
 --     by api.ui_supplier_invoices (148).
 -- Continuations: 'as recorded up to as_of', tied to a digest, as in 120 and 122 (REPORT_CHANGED).
 -- Authority: the tenant's root Owner (114, H-21.12), over every legal entity of the business unless he selected one. Otherwise PostJournal,
--- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08).
+-- MatchSupplierInvoice, RecordManualBankTender or AllocateOpenItem at the exact scope selected (R-08). Bills and payments are entered at the
+-- legal entity, so a holder of one of the last three at an ENTITY scope may select it and name a business or site: he gets the rows of that
+-- entity only, which api.ui_supplier_invoices and api.ui_supplier_payment_desk (148) show him anyway. PostJournal gives no such read.
 -- enable_nestloop=off: right after a large import the tables have no statistics yet; the planner then took them for one row, joined them by
 -- nested loops and ran the row policies for every pair (500 bills: 59 seconds; now under a second).
 -- Synthetic only by the row policies; without a live marker the read answers HELD, never 'nothing owed'.
@@ -24,6 +26,7 @@ DECLARE
     place iam.scope_registry;
     is_owner boolean;
     proved boolean := false;
+    enters boolean := false;
     only_entity uuid;
     action text;
     result jsonb;
@@ -33,10 +36,11 @@ BEGIN
     PERFORM api._require_bound_subject(p_subject);
     is_owner := coalesce(api._ui_owner_reads(p_subject,p_tenant,p_scope),false);
     IF NOT is_owner THEN
-        FOREACH action IN ARRAY ARRAY['PostJournal','MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem'] LOOP
+        FOREACH action IN ARRAY ARRAY['MatchSupplierInvoice','RecordManualBankTender','AllocateOpenItem','PostJournal'] LOOP
             BEGIN
                 PERFORM api._prove_scoped(p_subject,p_tenant,p_scope,action);
                 proved := true;
+                enters := action<>'PostJournal';
                 EXIT;
             EXCEPTION WHEN insufficient_privilege THEN NULL;
             END;
@@ -62,8 +66,9 @@ BEGIN
         PERFORM set_config('c10.aud_tenant',coalesce(previous_context,''),true);
         RETURN jsonb_build_object('as_of',as_of_time,'complete',false,'rows','[]'::jsonb);
     END IF;
-    -- R-08 grants do not inherit. Staff must select the exact reporting scope.
-    IF NOT is_owner AND (place.scope_kind<>(CASE WHEN p_site IS NULL THEN 'BUSINESS' ELSE 'SITE' END)
+    -- R-08 grants do not inherit. Staff must select the exact reporting scope, or the legal entity they enter bills and payments for.
+    IF NOT is_owner AND NOT (enters AND place.scope_kind='ENTITY' AND EXISTS (SELECT FROM org.business_entity be
+                                  WHERE be.tenant_id=p_tenant AND be.entity_id=place.entity_id AND be.business_id=p_business)) AND (place.scope_kind<>(CASE WHEN p_site IS NULL THEN 'BUSINESS' ELSE 'SITE' END)
                          OR place.business_id IS DISTINCT FROM p_business OR place.site_id IS DISTINCT FROM p_site) THEN
         RAISE EXCEPTION 'authority held' USING ERRCODE='42501';
     END IF;

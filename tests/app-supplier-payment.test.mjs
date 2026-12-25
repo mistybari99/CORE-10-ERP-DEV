@@ -124,7 +124,7 @@ async function exercise(socketDir,database) {
       account[code]=(await admin`SELECT api._publish_synthetic_account(${A.T}::uuid,${entity}::uuid,${code},${kind},NULL::text) AS id`)[0].id;
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${randomUUID()},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${randomUUID()},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     await grantAt('owner','SetAccountRole',leaf);
     for(const [role_key,code] of [['INVENTORY','1300'],['GOODS_RECEIVED_NOT_INVOICED','2100'],['SUPPLIER_PAYABLE','2000'],['SUPPLIER_ADVANCE','1500']])
       await done('owner','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
@@ -141,14 +141,14 @@ async function exercise(socketDir,database) {
     const approve=async id=>{for(const who of ['rev1','rev2'])await reviewBy(who,id);};
     // an order received in part or whole at one shop, through the screens of E4
     let note=0;
-    const delivered=async(qty,price,{s=one,supplier_id=mill,ordered=qty,damaged=0,po=null}={})=>{
-      const q={entity_id:entity,supplier_id,currency:'XTS',approved_limit:String(ordered*price+1),lines:[{line_key:'a',item_id:flour,uom_id:kg,qty:String(ordered),unit_price:String(price)}]};
+    const delivered=async(qty,price,{s=one,supplier_id=mill,ordered=qty,damaged=0,po=null,uom=kg}={})=>{
+      const q={entity_id:entity,supplier_id,currency:'XTS',approved_limit:String(ordered*price+1),lines:[{line_key:'a',item_id:flour,uom_id:uom,qty:String(ordered),unit_price:String(price)}]};
       if(!po)await approve((await done('buyer','request_purchase_approval',{...q,valid_until:until()})).approval_request_id);
       const po_id=po??(await done('buyer','b04_authorize_purchase',q)).result_id,note_no='DN-'+(++note);
       const {intent_id}=await done('shop','open_delivery_note',{po_id,note_no,expires_at:until()},s.scope);
       const note_id=(await done('shop','register_delivery_note',{intent_id,po_id,note_no,captured_at:now(-100)},s.scope)).artifact_id;
       const [{po_line_id}]=(await read('buyer','purchase_orders',{po_id})).rows;
-      await done('shop','b04_record_receipt_evidence',{po_id,note_id,actual_at:now(-20),receipt_lines:[['ACCEPTED',qty],...(damaged?[['DAMAGED',damaged]]:[])].map(([condition,q])=>({po_line_id,qty_received:String(q),uom_id:kg,location_id:s.place,condition}))},s.scope);
+      await done('shop','b04_record_receipt_evidence',{po_id,note_id,actual_at:now(-20),receipt_lines:[['ACCEPTED',qty],...(damaged?[['DAMAGED',damaged]]:[])].map(([condition,q])=>({po_line_id,qty_received:String(q),uom_id:uom,location_id:s.place,condition}))},s.scope);
       return po_id;};
     // the newest receipt of an order is taken back, as an E4 reversal
     const takeBack=async po=>{
@@ -290,7 +290,7 @@ async function exercise(socketDir,database) {
     assert.deepEqual([ask.amount,ask.currency,ask.action_key],['700.5','XTS','RecordManualBankTender']);
     // ---- what was asked is kept and read back by who asked and who may vote (K-156), and by nobody else
     const waits=async(supplier_id,who='payer',scope=leaf)=>(await desk(supplier_id,who,scope)).requests;
-    const brief=r=>[r.request_id,r.action_key,r.state,r.mine,r.can_finish,r.supplier_label,r.payment??r.advance_use];
+    const brief=r=>[r.request_id,r.action_key,r.state,r.mine,r.can_finish,r.supplier_label,r.payment??r.use];
     for(const [supplier_id,scope] of [[null,leaf],[mill,leaf],[mill,A.R]])
       assert.deepEqual((await waits(supplier_id,'payer',scope)).map(brief),[[ask.approval_request_id,'RecordManualBankTender','SUBMITTED',true,false,'Synthetic mill',payment]]);
     assert.deepEqual(await waits(trader),[],'another supplier');
@@ -330,7 +330,7 @@ async function exercise(socketDir,database) {
     assert.deepEqual(named(await subject('rev2',use)),[['BILL','INV 1-00','400'],['PAYMENT','TXN-1','700.5']]);
     await approve(use);
     const [later]=await waits(mill);assert.ok(later.can_finish&&Date.parse(later.valid_until)>Date.now());
-    await done('payer','b04_allocate_open_item',later.advance_use,leaf);
+    await done('payer','b04_allocate_open_item',later.use,leaf);
     assert.deepEqual(await waits(mill),[]);
     const end=await desk(mill);
     assert.deepEqual([end.bills.map(b=>[b.bill_number,b.open]),end.advances.map(a=>a.open),end.rows.map(r=>[r.owed,r.paid_ahead])],[[['INV 1-00','299.75']],['0.25'],[['299.75','0.25']]]);
@@ -363,6 +363,19 @@ async function exercise(socketDir,database) {
     assert.deepEqual([page1.rows.length,page1.next_after,page2.rows.length,page2.next_after,new Set(both.map(r=>r.match_id)).size],[100,page1.rows[99].match_id,30,null,130]);
     assert.deepEqual(both.map(r=>r.entered_at),both.map(r=>r.entered_at).sort());
     await refused(call('checker','supplier_invoices',{entity_id:entity,after_match_id:randomUUID()},leaf),422,'invoice_match_unknown');
+
+    // ---- ordered by the pack of three, in stock by the kilo: what is left is said in both, in packs only when it comes out exactly
+    const [{id:pack}]=await admin`SELECT api._publish_synthetic_unit(${A.T}::uuid,'pack','MASS',3) AS id`;
+    await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
+      await tx`INSERT INTO mdm.conversion (id,tenant_id,version,created_at,updated_at,from_uom_id,to_uom_id,item_id,numerator,denominator,rounding,effective_from,occurrence_id)
+        VALUES (${randomUUID()},${A.T},1,now(),now(),${pack},${kg},${flour},3,1,'NONE','2025-01-01T00:00:00Z',NULL)`;});
+    const packs=await delivered(4,30,{ordered:9,uom:pack}),remains=async()=>(await bills('clerk',{po_id:packs})).receipt_lines.map(r=>[r.received,r.unit,r.left,r.base_unit,r.left_in_order_unit,r.order_unit,r.order_uom_id===pack]).sort();
+    assert.deepEqual(await remains(),[['4','pack','12','kg','4','pack',true]]);
+    const part=await billOf(packs,'INV-P1',{},{qty:'1'});part.invoice_lines[0].receipt_allocations[0]={...part.invoice_lines[0].receipt_allocations[0],quantity:'3'};
+    await done('clerk','b04_match_supplier_invoice',part,leaf);
+    assert.deepEqual(await remains(),[['4','pack','9','kg','3','pack',true]]);
+    await delivered(1,30,{po:packs,uom:kg});
+    assert.deepEqual(await remains(),[['1','kg','1','kg',null,'pack',true],['4','pack','9','kg','3','pack',true]]);
 
     // ---- which of these ops a person is offered, and HELD without the live marker
     const offered=createWorkspaceConsoleRoute(createWorkspaceConsole(w,verify,{visibility:'RELEASED_ONLY'}));

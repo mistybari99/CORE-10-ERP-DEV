@@ -889,9 +889,9 @@ M115 = 'migrations/115_b03_business_item_profile.sql'
 # Center K-149 (1) (K-3 slice B04-K149-ACCOUNT-ROLES): which account of an entity's chart plays each posting role
 M124 = 'migrations/124_b04_eng_account_roles.sql'
 # Center K-158 (1) (K-3 slice B04-K158-DEFAULT-APPROVAL): the default approval route of a tenant
-M125 = 'migrations/125_b04_eng_default_approval.sql'
+M131 = 'migrations/131_b04_eng_default_approval.sql'
 # Center K-156 (1) (K-3 slice B04-K156-EFFECT-SUBJECT): the document of a money approval
-M127 = 'migrations/127_b04_eng_effect_subject.sql'
+M133 = 'migrations/133_b04_eng_effect_subject.sql'
 # Center K-154 (5) (K-3 slice B04-W2-RESOLVE): the one answer of another person to a supplier bill stored HELD
 M143 = 'migrations/143_b04_pur_resolve_invoice_match.sql'
 SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_line')),
@@ -899,8 +899,8 @@ SUPPORT_SUCCESSORS = {M103: ('B04', ('pur.manual_demand', 'pur.purchase_request_
                       M112: ('B03', ('iam.grantable_action_history',)),
                       M115: ('B03', ('mdm.business_item_profile',)),
                       M124: ('B04', ('fin.account_role_assignment',)),
-                      M125: ('B04', ('pol.default_approval_route',)),
-                      M127: ('B04', ('pol.effect_subject',)),
+                      M131: ('B04', ('pol.default_approval_route',)),
+                      M133: ('B04', ('pol.effect_subject',)),
                       M143: ('B04', ('pur.invoice_match_resolution',))}
 
 

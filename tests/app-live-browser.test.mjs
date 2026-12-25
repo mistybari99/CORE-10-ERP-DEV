@@ -692,12 +692,19 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         page.go_back()
         expect(order).to_be_visible()
         order.click()
-        expect(page.locator('.ap-suppliers select')).to_have_value(ref)
-        page.goto(origin+'/#/o/buying/B17/'+info['tenant']+'/f/b04_authorize_purchase/'+info['items']['rice'])
-        expect(page.locator('.ap-suppliers select')).to_have_value('')
+        # The order has its own page once the server gives orders; until then it is the held form.
+        ordering=catalog['b04_authorize_purchase']['outcome']=='SUPPORTED'
+        if ordering:
+            expect(page.locator('#supplier')).to_have_value(ref)
+            layout('order')
+        else:
+            expect(page.locator('.ap-suppliers select')).to_have_value(ref)
+            page.goto(origin+'/#/o/buying/B17/'+info['tenant']+'/f/b04_authorize_purchase/'+info['items']['rice'])
+            expect(page.locator('.ap-suppliers select')).to_have_value('')
         for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
                         ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
                         ('buying/B16','b04_publish_rfq')]:
+            if op=='b04_authorize_purchase' and ordering: continue
             page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
             picker = page.locator('.ap-suppliers')
             expect(picker).to_contain_text('Synthetic Wholesale Ltd')
@@ -978,7 +985,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
     for code in ('S07','S08','S09','S10','S11'):
         expect(link(site+'/stock/'+code)).to_be_visible()
     assert catalog['b04_confirm_receipt']['outcome']=='HELD'
-    expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.BUILT'][lang])
+    expect(link(site+'/stock/S07').locator('.ap-chip')).to_have_text(labels['ap.mstate.'+('OPEN' if 'receipts' in catalog else 'BUILT')][lang])
     layout('stock-site')
     link(site+'/stock/S07').click()
     link(site+'/stock/S07/f/b04_confirm_receipt').click()

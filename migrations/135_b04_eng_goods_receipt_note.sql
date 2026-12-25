@@ -11,7 +11,7 @@
 --   2. ops.evidence_intent admits GOODS_RECEIPT, only with target_key 'goods_receipt'; ops.artifact_provenance admits the pair;
 --      ops.artifact_typed_subject gets the typed column goods_receipt_intent_id (+1 FK, led by an index).
 --   3. C/301 (105 body): the intent sits at a current SITE scope, where the goods arrive (23514 evidence_intent_goods_receipt_scope_not_site).
---   4. C/299 (105 body as 126 left it): bound to an unexpired intent of the same tenant, scope and digest, one artifact per intent, QUARANTINED. Its own
+--   4. C/299 (105 body as 132 left it): bound to an unexpired intent of the same tenant, scope and digest, one artifact per intent, QUARANTINED. Its own
 --      successor key RegisterGoodsReceiptEvidence (the 105 precedent RegisterOpeningSourceEvidence); K-1 RegisterEvidenceArtifact stays HELD.
 -- Every other kind, pair, hold and message is the 105 text. No stock, no journal, no order is touched. No row carries real data.
 -- K-3: replaces api.open_evidence_intent and api.register_evidence_artifact; both installed bodies are checked by hash first.
@@ -27,7 +27,7 @@ BEGIN
         IS DISTINCT FROM 'e1ae090962c2f4a4d851fa2ce00eb4f928556a783386542464c34fbf78168dd5'
     OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.register_evidence_artifact(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '4c2ec0e04f0d82ff5c4686763b30ec7512c12a533054dab1f6784024311a00d7'
-    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the reviewed 105 and 126 bodies' USING ERRCODE='55000'; END IF;
+    THEN RAISE EXCEPTION 'the installed C/301 or C/299 body differs from the reviewed 105 and 132 bodies' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. the pair descriptor and the format check
