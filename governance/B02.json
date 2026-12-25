@@ -4519,9 +4519,6 @@
         "UI-B12-OPENING-PLAN": [
           "api.ui_b04_effect_basis"
         ],
-        "B04-E8-REVERSAL": [
-          "api.reverse_stock_movement"
-        ],
         "B04-E4-PURCHASE-ORDER": [
           "api.authorize_purchase"
         ],

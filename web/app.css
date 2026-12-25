@@ -32,7 +32,7 @@
 .ap-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .ap-lead,.ap-note{margin:0;color:var(--muted)}.ap-note{padding:.7rem .9rem;border-inline-start:.3rem solid var(--warn);background:var(--surface);border-radius:.4rem}
 .ap-h{margin:.4rem 0 0;font-size:1rem;color:var(--ink)}
-.ap-cards,.ap-tiles,.ap-rows,.ap-sites{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
+.ap-cards,.ap-tiles,.ap-rows{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}
 .ap-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
 .ap-tiles{grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
 .ap-card,.ap-tile,.ap-row{display:grid;gap:.3rem;min-height:44px;padding:.8rem .9rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface);color:inherit;text-decoration:none}
@@ -337,7 +337,7 @@ a.ap-card:has(.ap-card-name){border-left:3px solid var(--blue)}
 
 /* Shared working surfaces. Keep amount and state in view when descriptions wrap. */
 :root[data-theme] .rail{background:var(--blue)}
-:root[data-theme] main>section button:not(.ap-row){background:var(--action);color:white}
+:root[data-theme] main>section button:not(.ap-row,.ap-card){background:var(--action);color:white}
 :root[data-theme] main>section input{background:var(--surface);color:var(--ink)}
 header .bar:has(.ap-context) .brand{flex:none}
 header .bar:has(.ap-context) :is(.lang-switch,select){min-width:0}
@@ -485,12 +485,12 @@ main>h1:empty,section[aria-labelledby=access] #access:empty{min-block-size:1lh}
 .ap-desk .ap-order{width:100%;text-align:start}
 .ap-desk .ap-buy-line{background:var(--soft)}
 #app .ap-sheet .ap-desk button.ap-button:not(.ap-buy-send):enabled{background:var(--surface);color:var(--link)}
+.ap-desk-asked{display:grid;gap:.5rem}
+.ap-desk .ap-order .ap-card-note,.ap-desk-asked .ap-card-note{display:block;font-weight:400}
 .ap-desk-done{border-inline-start:4px solid var(--link)}
 .ap-desk-total{font-variant-numeric:tabular-nums}
 .ap-desk-total:empty{display:none}
-.ap-till,.ap-till>section,.ap-basket,.ap-sales .ap-field{display:grid;gap:var(--s2);align-content:start}
+.ap-till,.ap-till>*,.ap-order small{display:grid;gap:var(--s2);align-content:start}
 .ap-goods{grid-template-columns:1fr 1fr}
-.ap-step{display:grid;gap:var(--s2);grid-template-columns:44px 1fr 44px;align-items:end}
-.ap-sales .ap-order small{display:block}
-.ap-sales .ap-desk-total{font-size:1.25rem}
+.ap-step{grid-template-columns:44px 1fr 44px;align-items:end}
 @media(min-width:900px){.ap-till{grid-template-columns:1fr 1fr}}

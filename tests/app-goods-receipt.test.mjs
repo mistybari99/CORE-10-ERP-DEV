@@ -156,7 +156,7 @@ async function exercise(socketDir,database) {
       await refused(send('accountant','set_account_role',set('INVENTORY',null,0),leaf),422,'account_role_default_needs_account');
       for(const who of ['buyer','nobody'])assert.equal((await send(who,'set_account_role',set('INVENTORY',account['1300'],0),leaf)).status,403,who);
     });
-    // the first default may start a moment ago (130), so goods can be received at once
+    // the first default may start a moment ago (124), so goods can be received at once
     const rk=key('role'),firstRole=set('INVENTORY',account['1300'],0,{effective_from:now(-2000)});
     assert.equal((await done('accountant','set_account_role',firstRole,leaf,rk)).revision,'1');
     assert.equal((await send('accountant','set_account_role',firstRole,leaf,rk)).body.status,'REPLAYED');

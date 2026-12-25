@@ -1741,15 +1741,15 @@
    "119_b04_eng_opening_posting.sql",
    "120_ui_ledger_report.sql",
    "121_ui_purchase_requests.sql",
+   "122_b04_eng_journal_marker_policy.sql",
+   "123_b04_eng_stock_reversal.sql",
+   "124_b04_eng_account_roles.sql",
    "125_ui_stock_report.sql",
    "126_ui_opening_plan.sql",
    "127_ui_evidence_intents.sql",
    "128_ui_registered_evidence.sql",
    "129_ui_evidence_places.sql",
    "130_ui_opening_staging.sql",
-   "122_b04_eng_journal_marker_policy.sql",
-   "123_b04_eng_stock_reversal.sql",
-   "124_b04_eng_account_roles.sql",
    "131_b04_eng_authorize_purchase.sql",
    "132_b04_eng_goods_receipt_note.sql",
    "133_b04_eng_goods_receipt.sql",
@@ -2011,6 +2011,11 @@
    ],
    "120_ui_ledger_report.sql": [],
    "121_ui_purchase_requests.sql": [],
+   "122_b04_eng_journal_marker_policy.sql": [],
+   "123_b04_eng_stock_reversal.sql": [
+    "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
+   ],
+   "124_b04_eng_account_roles.sql": [],
    "125_ui_stock_report.sql": [],
    "126_ui_opening_plan.sql": [
     "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
@@ -2019,11 +2024,6 @@
    "128_ui_registered_evidence.sql": [],
    "129_ui_evidence_places.sql": [],
    "130_ui_opening_staging.sql": [],
-   "122_b04_eng_journal_marker_policy.sql": [],
-   "123_b04_eng_stock_reversal.sql": [
-    "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ],
-   "124_b04_eng_account_roles.sql": [],
    "131_b04_eng_authorize_purchase.sql": [
     "api.authorize_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],

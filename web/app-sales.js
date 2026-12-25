@@ -118,7 +118,7 @@ export function salesPage(ctx) {
   }
   const go=(op,input,scope)=>void work(()=>step(op,input,scope));
 
-  const field=(id,label,control,hint)=>el('div',{className:'ap-field'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
+  const field=(id,label,control,hint)=>el('div',{className:'ap-field ap-group'},el('div',{className:'ap-field-title'},el('label',{for:id,text:label})),
     control,hint?el('small',{text:hint}):null);
   const select=(id,list,value,change,first=t('ap.choose'))=>el('select',{id,onchange:e=>{change(e.target.value);}},
     first===null?null:el('option',{value:'',text:first}),list.map(([v,text])=>el('option',{value:v,text,selected:v===value})));
@@ -176,7 +176,7 @@ export function salesPage(ctx) {
   // ------------------------------------------------------------------ money for one bill
   function payForm(bill) {
     const amount=draft.amount ??= bill.owed;
-    const back=el('strong',{className:'ap-desk-total','aria-live':'polite'});
+    const back=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'});
     const reckon=()=>{ const n=draft.given ? changeDue(draft.given,draft.amount) : null; back.textContent=n===null ? '' : t('ap.sale.change')+' '+money(n,bill.currency); };
     reckon();
     return [tillField(),field('amount',t('ap.sale.amount')+' · '+bill.currency,numeric('amount',amount,value=>{ draft.amount=value; reckon(); })),
@@ -199,7 +199,7 @@ export function salesPage(ctx) {
   const paidNote=()=>{
     const x=state.done;
     return x && good(x.amount===undefined?'ap.sale.soldOnCredit':'ap.sale.paid',{code:code(x.order_code)},
-      facts([[x.amount===undefined?'ap.desk.total':'ap.sale.got',money(x.amount ?? x.net,x.currency)]]),x.change ? el('p',{className:'ap-desk-total',text:t('ap.sale.change')+' '+money(x.change,x.currency)}) : null,
+      facts([[x.amount===undefined?'ap.desk.total':'ap.sale.got',money(x.amount ?? x.net,x.currency)]]),x.change ? el('p',{className:'ap-desk-total ap-kpi-n',text:t('ap.sale.change')+' '+money(x.change,x.currency)}) : null,
       voucherLink(x.order_id));
   };
 
@@ -231,15 +231,15 @@ export function salesPage(ctx) {
       const cut=whole(book.settings.max_discount_percent)>0n;
       const priced=()=>basket.map(x=>({qty:x.qty,price:x.price || byKey.get(x.key).unit_price}));
       const sumText=()=>{ const n=basketTotal(priced()); return n===null ? '' : t('ap.desk.total')+' '+money(n,currency); };
-      const sum=el('strong',{className:'ap-desk-total','aria-live':'polite'}), reckon=()=>{ sum.textContent=sumText(); };
-      const rows=el('div',{className:'ap-basket'});
+      const sum=el('strong',{className:'ap-desk-total ap-kpi-n','aria-live':'polite'}), reckon=()=>{ sum.textContent=sumText(); };
+      const rows=el('div',{className:'ap-group'});
       const drawBasket=()=>{
         rows.replaceChildren(...(basket.length ? basket.map((x,i)=>{
           const line=byKey.get(x.key), id='line-'+i+'-', name=displayName(line.item_label);
           const qty=numeric(id+'qty',x.qty,value=>{ x.qty=value; reckon(); });
           const move=n=>{ const now=whole(x.qty) ?? 0n, next=now+BigInt(n)*POINT; if (next<=0n) basket.splice(i,1); else x.qty=plain(next); drawBasket(); };
           return el('fieldset',{className:'ap-buy-line'},el('legend',{text:name}),
-            el('div',{className:'ap-step'},button('ap.sale.less',()=>move(-1),{text:'−','aria-label':t('ap.sale.less')+' · '+name}),
+            el('div',{className:'ap-group ap-step'},button('ap.sale.less',()=>move(-1),{text:'−','aria-label':t('ap.sale.less')+' · '+name}),
               field(id+'qty',t('ws.field.qty')+' · '+unitName(line.unit)+' × '+money(line.unit_price,currency),qty),
               button('ap.sale.more',()=>move(1),{text:'+','aria-label':t('ap.sale.more')+' · '+name})),
             cut ? field(id+'price',t('ap.sale.lower'),numeric(id+'price',x.price,value=>{ x.price=value; reckon(); }),t('ap.sale.lowerHint',{n:digits(book.settings.max_discount_percent)})) : null,
@@ -440,7 +440,7 @@ export function salesPage(ctx) {
         ['ap.sale.difference',d.difference && (d.difference.startsWith('-')?'−':'')+money(d.difference.replace('-',''),d.currency)]]);
       if (draft.sure) {
         const d=live.find(x=>x.cash_shift_id===draft.sure.id), {action,amount}=draft.sure;
-        return wrap(el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.sure.'+action)}),amount==null ? el('p',{text:t('ap.sale.holdWhy')}) : el('p',{className:'ap-desk-total',text:money(amount,d?.currency ?? book.currency)})),
+        return wrap(el('section',{className:'ap-card'},el('strong',{text:t('ap.sale.sure.'+action)}),amount==null ? el('p',{text:t('ap.sale.holdWhy')}) : el('p',{className:'ap-desk-total ap-kpi-n',text:money(amount,d?.currency ?? book.currency)})),
           submit(t('ap.sale.do.'+action),()=>{ delete draft.sure; act(d,action,amount); }),button(amount==null?'ap.back':'ap.sale.countAgain',()=>{ delete draft.sure; draw(); }));
       }
       const count=(d,action)=>[field('count',t('ap.sale.count.'+action)+' · '+(d?.currency ?? book.currency),numeric('count',draft.count,value=>{ draft.count=value; }),t('ap.sale.countHint.'+action)),

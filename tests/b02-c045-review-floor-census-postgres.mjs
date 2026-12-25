@@ -119,7 +119,7 @@ const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 // ================================================================ pinned census (the whole migration chain) ================================================================
 const CORE=['pol.action_request','pol.approval_stage_assignment','pol.review_decision','pol.review_intent_binding','pol.review_intent_consumption','pol.request_transition'];
 const CONSUMER=['fin.account_plan','inv.movement_reversal','mdm.attribute_version','org.locale_policy','pol.effect_enforcement','pol.method_definition_command','pol.policy_version','pol.registered_definition',
-  'pol.settings_adoption','pol.typed_definition_command','pro.capability_assignment_event','pro.capability_transition','sas.entitlement','sas.subscription_term_history',
+  'pol.settings_adoption','pol.typed_definition_command','pro.capability_assignment_event','pro.capability_transition','pur.purchase_order','sas.entitlement','sas.subscription_term_history',
   'sas.subscription_transition','sas.support_lifecycle_setting','sas.tenant_class_history','tre.credit_policy'];
 const AUD=['aud.discrepancy','aud.discrepancy_correction','aud.discrepancy_resolution','aud.verification_case'];
 // platform-plane reviews and the records that consume them (reviewer <> actor at consumption, or reviewer <> requester at review)
@@ -132,7 +132,7 @@ const STORAGE=['fin.asset_book_version','fin.asset_depreciation_slot','fin.asset
   'inv.count_adjustment','inv.count_adjustment_line','inv.count_session','inv.fefo_exception','inv.quality_inspection_review','inv.recall_case',
   'inv.recall_closure_event','inv.recall_disposition_event','inv.recall_scope_revision','mdm.identity_crosswalk','pay.bank_match_allocation',
   'pay.payroll_payment_reversal','pay.refund_attribution_correction','pol.configuration_assignment_event','pur.noninvoice_credit_basis','pur.purchase_advance_case',
-  'pur.purchase_close','pur.purchase_order','pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding',
+  'pur.purchase_close','pur.supplier_claim_disposition','pur.supplier_credit_note','pur.supplier_qualification','sas.issuer_binding',
   'sas.owned_portfolio_membership','sas.platform_activation_review','sas.platform_configuration_receipt','sas.platform_configuration_source_member',
   'sas.platform_settlement','tre.commitment_purchase_basis','tre.commitment_restoration_binding','tre.fund_close','tre.funding_plan','tre.spend_attribution_correction'];
 // review_id here is an EVIDENCE ARTIFACT (FK to ops.evidence_artifact), the cited review document of a lifecycle step, not a review decision; pinned
@@ -151,7 +151,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
 const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
-  'pro.activation_plan','pro.capability_assignment','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
+  'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
   ...PLATFORM.map(t=>[t,'PLATFORM']),...STORAGE.map(t=>[t,'STORAGE']),...Object.keys(EVIDENCE).map(t=>[t,'EVIDENCE']),...Object.keys(NAME_ONLY).map(t=>[t,'NAME_ONLY']),
@@ -186,6 +186,7 @@ const WRITERS={
   'api.apply_resource_policy/2':['sas.resource_degradation_policy'],
   'api.apply_support_lifecycle/4':['sas.support_lifecycle_setting'],
   'api.assign_independent_check/8':['aud.verification_case'],
+  'api.authorize_purchase/4':['pur.purchase_line','pur.purchase_order'],      // 131 C-024 (K-149 (2)): the approved order
   'api.cast_review/5':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
   'api.compose_profile/8':['pro.activation_plan'],
   'api.define_fiscal_period/4':['fin.fiscal_period'],
@@ -197,6 +198,7 @@ const WRITERS={
   'api.publish_master_attribute/4':['mdm.attribute_version'],
   'api.publish_platform_plan/13':['sas.plan_publication','sas.plan_version'],
   'api.publish_settings/11':['pol.policy_version','pol.settings_publication'],
+  'api.record_receipt_evidence/4':['pur.purchase_order','pur.receipt_evidence','pur.receipt_line'],   // 133 E4 C-025
   'api.register_capability/9':['pol.capability','pol.capability_dependency'],
   'api.register_definition/7':['pol.registered_definition'],
   'api.register_method_definition/7':['pol.method_definition_command','pol.registered_definition'],
@@ -221,6 +223,7 @@ const WRITERS={
   'api.transition_platform_subscription/14':['sas.entitlement','sas.platform_subscription','sas.subscription_term_history','sas.subscription_transition'],
   'api.transition_request/7':['pol.action_request','pol.approval_stage_assignment','pol.request_transition'],
   'fin._register_chart_definition/8':['pol.registered_definition'],
+  'pur.order_state_after_reversal/0':['pur.purchase_order'],             // 133: received goods that went back leave the order's state behind its lines
   'api.set_account_role/4':['fin.account_role_assignment'],              // 124 K-149 (1): the account roles of an entity, C-312
 };
 
@@ -242,6 +245,9 @@ const ROLE={
   OPEN:['api.request_action/10','api.request_definition_registration/7','api.request_effect_approval/9','api.request_method_definition/11',
     'api.request_method_definition/12','api.request_policy_publication/10','api.request_support_lifecycle/6','fin._request_chart_definition/12'],
   GATE:['api._adopt_request/10','pol.effect_approval_valid/12','api._enforce_native_effect/8','api._consume_native_effect_approval/9'],
+  // 131 (K-149 (2)): chooses, for a command whose request names none, which approved request the 056 gate will judge. It decides nothing: private, writes
+  // nothing, and every caller refuses an empty answer and hands the answer straight to api._enforce_native_effect (checked below)
+  CHOOSER:['api._approved_request/7'],
   HELD:['api.activate_profile/10','api.transition_capability_assignment/11','api.post_journal/4'],
   TRANSITION:['api.transition_request/7'],
   NO_REVIEW_REF:['api._provision_business/11','api.provision_business/11','api.provision_business_hierarchy/4','api.retire_pack/6'],
@@ -266,7 +272,7 @@ const ROLE={
   PLAN:['api.compose_profile/8','api.preview_activation/4'],
   // lifecycle steps citing a review document (an evidence artifact of the tenant), not a review decision
   EVIDENCE_REF:['api.transition_business_lifecycle/11','api._site_event/14','api._tenant_transition/15'],
-  READ:['api.support_lifecycle/3','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.resource_policy/1',
+  READ:['api.support_lifecycle/3','api.ui_account_roles/4','api.ui_b04_books/3','api.ui_b04_treasury/3','api.ui_my_requests/3','api.ui_opening_plan/4','api.ui_review_queue/3','api.ui_stock_documents/9','api.resource_policy/1',
     'sas.owned_config_source_digest/7','sas.owned_config_source_spec/1','sas.owned_review_basis/10'],
   TRIGGER:['aud.check_discrepancy/0','aud.check_discrepancy_correction/0','aud.check_discrepancy_resolution/0','ops.require_provision_tenant_completion/0',
     'ops.require_typed_adoption_receipt/0','pol.require_apply_consumption_basis/0','pol.require_binding_basis/0','pol.require_consumption_stages/0','pol.require_current_initial_review_membership/0',
@@ -275,7 +281,7 @@ const ROLE={
     'pol.require_live_actor/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_ordinary_review/0','pol.require_ordinary_stage/0',
     'pol.require_request_transition/0','pol.require_request_transition_basis/0','pol.require_settings_publication/0','pol.require_stage_transition/0',
     'sas.require_native_owned_classification/0','sas.require_owned_full_entitlement/0','sas.require_published_plan_floor/0','sas.require_resource_policy_review/0',
-    'sas.require_reviewed_resource_policy/0','sas.require_reviewed_support_lifecycle/0'],
+    'sas.require_reviewed_resource_policy/0','sas.require_reviewed_support_lifecycle/0','pur.order_state_after_reversal/0'],
 };
 // ADOPT: the gate of each adoption path. via = calls this gateway; trigger = 'table:function' (an enabled BEFORE INSERT trigger whose body carries
 // FULLY_APPROVED or the named predicate); body = a gate regex in the path's own body.
@@ -286,6 +292,8 @@ const ADOPT={
   'api.publish_master_attribute/4':{via:'api._adopt_request'},   // 112 (K-130)
   'api.publish_budget/4':{via:'api._enforce_native_effect'},
   'api.approve_opening/4':{via:'api._enforce_native_effect'},      // 119 E3 (K-130): C-22 opening stock posting, the 056 effect approval
+  'api.authorize_purchase/4':{via:'api._enforce_native_effect'},   // 131 C-024: an approval of exactly this order
+  'api.record_receipt_evidence/4':{via:'api._enforce_native_effect'},   // 133 C-025: its own approval above the order, else the order's
   'api.reverse_stock_movement/4':{via:'api._adopt_request'},        // 123 E8 (K-130): C-210, adopted by its requester
   'api.set_account_role/4':{via:'api._adopt_request'},              // 124 K-149 (1): C-312, a change of an account role, adopted by its requester
   'api.publish_credit_policy/4':{via:'api._enforce_native_effect'},
@@ -307,10 +315,10 @@ const GATEWAYS=['api._open_request','api._adopt_request','api._enforce_native_ef
   'pol.effect_approval_valid','pol.request_fully_approved','sas.independent_platform_approval'];
 // the approval primitives: their callers are pinned exactly (a new caller is a new adoption or review path)
 // the private subledger engines and their only callers (116, card #170 E2: api._post_stock_movement posts its journal through the E1 engine;
-// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123) and C-040 CommitOrder (156) only)
-const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api.commit_order/4','api.record_cash_tender/4'],'api._post_stock_movement/7':['api.approve_opening/4','api.commit_order/4','api.reverse_stock_movement/4']};   // 119 E3: the first public writer on the stock engine; 156 and 157: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit)
+// the stock engine itself is private, writes no review column and is called by C-22 ApproveOpening r1 (119), C-210 ReverseStockMovement r1 (123), C-25 RecordReceiptEvidence r1 (133) and C-040 CommitOrder (156) only)
+const ENGINE_CALLERS={'api._post_native_journal/9':['api._post_stock_movement/7','api.commit_order/4','api.record_cash_tender/4'],'api._post_stock_movement/7':['api.approve_opening/4','api.commit_order/4','api.record_receipt_evidence/4','api.reverse_stock_movement/4']};   // 119 E3: the first public writer on the stock engine; 156 and 157: a counter sale and the cash for it need no second person (K-163 (5), for control; the price list is approved and the discount has a limit)
 const PRIMITIVE_CALLERS={
-  'pol.effect_approval_valid':['api._enforce_native_effect/8','pol.require_enforcement_current/0'],
+  'pol.effect_approval_valid':['api._approved_request/7','api._enforce_native_effect/8','pol.require_enforcement_current/0'],
   'pol.request_fully_approved':['api._adopt_request/10','api.cast_review/5','api.review_action/12','ops.require_typed_adoption_receipt/0','pol.effect_approval_valid/12',
     'pol.require_consumption_stages/0','pol.require_native_definition/0','pol.require_native_publication/0','pol.require_request_transition/0',
     'sas.require_reviewed_support_lifecycle/0'],
@@ -376,6 +384,7 @@ DML_ACL['sas.entitlement']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c1
 DML_ACL['sas.subscription_term_history']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(term_end)'];
 for(const t of ['pro.activation_plan','sas.platform_subscription'])DML_ACL[t]=['c10_definer:INSERT','c10_definer:UPDATE'];
 DML_ACL['pro.capability_assignment']=['c10_definer:INSERT','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(valid_to)','c10_definer:UPDATE(version)'];
+DML_ACL['pur.purchase_order']=['c10_definer:INSERT','c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // 131 and 133: a new order, then its state only
 DML_ACL['aud.discrepancy']=['c10_definer:UPDATE(state)','c10_definer:UPDATE(updated_at)','c10_definer:UPDATE(version)'];   // no function opens one (held producer); ResolveDiscrepancy only sets it RESOLVED
 // SECURITY DEFINER outside api (trigger functions that read the settings audit / enforcement history across RLS)
 const DEFINER_OUTSIDE_API=['pol.require_enforcement_current/0','pol.require_settings_audit/0','pol.require_settings_audit_matches/0'];
@@ -526,6 +535,11 @@ await test('CF-03',async(o,ok)=>{
   for(const f of ROLE.GATE)if(f!=='pol.effect_approval_valid/12')chk(privateOk(f),f,'private');
   for(const g of ['api._adopt_request','api._enforce_native_effect','api._consume_native_effect_approval']){
     const cs=callersOf(g);o['callers '+g]=cs;chk(cs.every(c=>ROLE.ADOPT.includes(c)||ROLE.GATE.includes(c)),g,'every caller is a pinned adoption path: '+cs.filter(c=>!ROLE.ADOPT.includes(c)&&!ROLE.GATE.includes(c)));}
+  // the chooser of 131: an empty answer is refused, any other goes straight to the 056 gate, in every caller and at every call
+  for(const f of ROLE.CHOOSER){const nm=BY.get(f)?.nm,cs=callersOf(nm),re=n=>new RegExp('(\\w+)\\s*:=\\s*'+esc(n)+'\\([^;]*\\);\\s*IF\\s+\\1\\s+IS\\s+NULL\\s+THEN\\s+RAISE\\s+EXCEPTION(?:(?!END\\s+IF)[\\s\\S])*END\\s+IF;\\s*SELECT\\s+\\*\\s+INTO\\s+\\w+\\s+FROM\\s+api\\._enforce_native_effect\\([^;]*,\\s*\\1\\);','g');
+    o['callers '+f]=cs;chk(privateOk(f)&&BY.get(f)?.writes.size===0,f,'private and writes nothing');
+    chk(cs.length>0&&cs.every(c=>ROLE.ADOPT.includes(c)),f,'every caller is a pinned adoption path');
+    for(const c of cs){const n=[...body(c).matchAll(new RegExp(esc(nm)+'\\s*\\(','g'))].length;chk(n>0&&[...body(c).matchAll(re(nm))].length===n,c,'refuses an empty answer of '+nm+' and hands it to the 056 gate');}}
   // the HELD gateway raises unconditionally
   const held=BY.get('api._consume_effect_approval/7');
   chk(!!held&&/^\s*BEGIN\s+RAISE\s+EXCEPTION\s+'HELD:[^']*'\s+USING\s+ERRCODE\s*=\s*'55000'(\s*,\s*DETAIL\s*=\s*'[^']*')?\s*;\s*END\s*$/.test(held.body),HELD_GATE,'unconditional HELD');

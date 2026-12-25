@@ -38,7 +38,7 @@ export const LEDGER_OPS = {
   b04_define_fiscal_period:C('DefineFiscalPeriod',{entity_id:'uuid',starts_on:'date',ends_on:'date',review_id:'uuid'}),
   b04_request_chart_approval:C('PublishChartOfAccounts',{entity_id:'uuid',revision:'int',account_definition_ref:'uuid',effective_from:'date',reason:'text',valid_until:'instant'}),
   b04_publish_chart_of_accounts:C('PublishChartOfAccounts',{entity_id:'uuid',revision:'int',account_definition_ref:'uuid',effective_from:'date',review_id:'uuid'}),
-  // E4 (130): which account a legal entity, or one business of it, uses for a role. account_id is always said: null takes a business back to
+  // E4 (124): which account a legal entity, or one business of it, uses for a role. account_id is always said: null takes a business back to
   // the entity's default. expected_revision is the row's revision, 0 when nobody has set the role there yet.
   account_roles:R({entity_id:'uuid'}),
   set_account_role:{...C('SetAccountRole',{entity_id:'uuid',business_id:'uuid?',role_key:['INVENTORY','GOODS_RECEIVED_NOT_INVOICED','COST_OF_GOODS','STOCK_WASTE',

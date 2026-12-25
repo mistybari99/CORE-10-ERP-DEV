@@ -674,7 +674,9 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         supplier.click()
         order=page.locator('.ap-supplier-step[href*="/f/b04_authorize_purchase/"]')
         expect(order).to_be_visible()
-        assert page.locator('.ap-supplier-step').count()==5
+        # A supplier's bill has no page yet: once the server takes bills, the held form is gone and the step waits for its page.
+        billing=catalog['b04_match_supplier_invoice']['outcome']=='SUPPORTED'
+        assert page.locator('.ap-supplier-step').count()==(4 if billing else 5)
         layout('supplier-links')
         ref=order.get_attribute('href').split('/')[-1]
         demand=page.locator('.ap-supplier-demand a')
@@ -705,7 +707,7 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         for path,op in [('parties/B11','b04_approve_supplier_qualification'),('buying/B16','b04_record_supplier_quote'),
                         ('buying/B17','b04_authorize_purchase'),('buying/B19','b04_match_supplier_invoice'),
                         ('buying/B16','b04_publish_rfq')]:
-            if op=='b04_authorize_purchase' and ordering: continue
+            if op=='b04_authorize_purchase' and ordering or op=='b04_match_supplier_invoice' and billing: continue
             page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
             picker = page.locator('.ap-suppliers')
             expect(picker).to_contain_text('Synthetic Wholesale Ltd')
@@ -779,7 +781,15 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
         expect(first.locator('textarea')).to_have_value('ডাল' if lang=='BN' else 'Lentils')
         page.locator('.ap-sheet [type=submit]').click()
         expect(page.locator('.ap-sheet [role=status]')).to_contain_text(labels['ap.form.notLive'][lang])
+        # Goods of an order have their own page once the server takes them; until then it is the held form.
+        receiving=catalog['b04_record_receipt_evidence']['outcome']=='SUPPORTED'
+        if receiving:
+            page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/b04_record_receipt_evidence')
+            expect(page.locator('.ap-desk')).to_contain_text(labels['ap.sitesNone'][lang])
+            expect(page.locator('.ap-receive')).to_have_count(0)
+            layout('receive-order')
         for op in ('b04_confirm_receipt','b04_record_receipt_evidence'):
+            if op=='b04_record_receipt_evidence' and receiving: continue
             page.goto(origin+'/#/o/buying/B18/'+info['tenant']+'/f/'+op)
             row = page.locator('.ap-receive .ap-request-line').first
             find_rice(row)

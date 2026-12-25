@@ -4,9 +4,9 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "2600d8476c5bfaaccbe25941c7726c0bc2985bb53cdac117ffd675195ddc0e86",
+ "source_sha256": "2632eedcce5f6c924c7e93b9c0a48aba85a25375d89a94d65efa4782891653e9",
  "inputs": 222,
- "app_places_sha256": "66112f8ed47e3851b6a58a89331f37d64773c853fa3d23e5f5d4ca73157a9b49",
+ "app_places_sha256": "9f06ee791b0ae21816858bbc57a433b055f401e57ce50d60b71ff0b63c9253df",
  "viewports": [
   320,
   360,
@@ -22,7 +22,7 @@
  "demo_environment": "DEMO-ENV-r1: server fields from api.ui_workspace_status; commands gated by UI-06",
  "totals": {
   "ops": 235,
-  "covered": 218,
+  "covered": 219,
   "held": 87,
   "gap_functions": 122
  },
@@ -6360,7 +6360,7 @@
      "all_profiles": true
     },
     {
-     "message": "ws.field.review_id",
+     "message": "ap.desk.changeNow",
      "all_profiles": true
     }
    ],
@@ -6378,19 +6378,47 @@
    "action": "SetAccountRole",
    "held_reason": null,
    "authority": "the writer proves the caller's grant for the action at the workspace scope",
-   "screens": [],
+   "screens": [
+    {
+     "screen": "app:O23",
+     "as": "task"
+    }
+   ],
    "fields": [],
    "database_function": "api.request_action",
    "demo_gate": "api.ui_require_demo_environment (UI-06)",
    "refusals": "classifyRefusal: 42501 not allowed · 55000 HELD:KEY held · 22023/23514 invalid · 40001 retry · else unavailable",
    "language_keys": [
     {
-     "message": "ws.op.request_account_role_change"
+     "message": "ap.read.request_account_role_change",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.ask",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.roleFor",
+     "all_profiles": true
+    },
+    {
+     "message": "ap.desk.account",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.effective_from",
+     "all_profiles": true
+    },
+    {
+     "message": "ws.field.reason",
+     "all_profiles": true
     }
    ],
-   "tests": [],
+   "tests": [
+    "tests/app-slice1-screens.test.mjs"
+   ],
    "screenshots": [],
-   "covered": false
+   "covered": true
   },
   {
    "op": "b04_register_chart_definition",

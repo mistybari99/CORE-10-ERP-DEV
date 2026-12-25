@@ -183,6 +183,7 @@
  "ws.field.revision": {"BN":"তালিকার পরিবর্তন নম্বর","ENG_BNG":"Chart-এর Revision নম্বর","EN":"Change number of the list"},
  "ws.op.b04_publish_chart_of_accounts": {"BN":"এই অ্যাপ্রুভাল ব্যবহার করুন: হিসাবের তালিকা ঠিক করুন","ENG_BNG":"এই Approval Use করুন: Chart of Accounts Set করুন","EN":"Use this approval: set the list of accounts"},
  "ws.op.set_account_role": {"BN":"কাজের হিসাব বাছুন","ENG_BNG":"Account role বাছুন","EN":"Choose an account for a use"},
+ "ws.op.request_account_role_change": {"BN":"হিসাব বদলের অনুমোদন চান","ENG_BNG":"Account change-এর approval চান","EN":"Ask to change an account"},
  "ws.op.b04_register_chart_definition": {"BN":"নতুন হিসাবের তালিকা যোগ করুন","ENG_BNG":"নতুন Chart of Accounts যোগ করুন","EN":"Add a new list of accounts"},
  "ws.op.b04_publish_fx_rate": {"BN":"বিনিময় হার ঠিক করা","ENG_BNG":"Exchange Rate Set করা","EN":"Set an exchange rate"},
  "ws.op.b04_close_period": {"BN":"সময়কাল বন্ধ করা","ENG_BNG":"Period Close করা","EN":"Close a period"},
