@@ -71,8 +71,11 @@ try{
     // M1b P1 rework (Owner, 2026-12-14 02:00): a read is listed only when it actually answers for this person here: every listed read answers
     // 200 for the owner; a deployed read the owner cannot use (support: no GrantSupport/RevokeSupport) is not listed.
     o.notAnswering=[];for(const [op,x] of ops)if(x.kind==='read'){const r=await showCall('owner',op,{tenant_id:A.T,scope_id:A.R,
-      ...(op==='my_authority'?{input:{actions:['GrantAuthority']}}:{})});if(r.status!==200)o.notAnswering.push(op+':'+r.status);}
+      ...(op==='my_authority'?{input:{actions:['GrantAuthority']}}:{}),...(op==='review_subject'?{input:{request_id:crypto.randomUUID()}}:{})});
+      if(op==='review_subject'){o.reviewSubject={status:r.status,body:r.body};continue;}if(r.status!==200)o.notAnswering.push(op+':'+r.status);}
     ok(o.notAnswering.length===0,'every listed read answers for the owner');
+    // 138 (K-156): review_subject reads one request by its id, and nobody has asked anything here yet. An id that is no request is refused with no document.
+    ok(o.reviewSubject?.status===403&&o.reviewSubject.body?.code==='not_authorized'&&!('rows' in o.reviewSubject.body)&&!('document' in o.reviewSubject.body),'review_subject is listed and refuses an id that is no request');
     ok(!!c.body.ops.my_authority,'my_authority answers for the owner, so it is listed (review of the rework F1)');
     const sg=await call('owner','support',{tenant_id:A.T,scope_id:A.R});o.support=sg.status;
     ok(sg.status===200?!!c.body.ops.support:!c.body.ops.support,'support is listed exactly when it answers for the owner');
@@ -98,6 +101,8 @@ try{
     // Q08: the checks below). HELD B04 steps stay absent (next check) and so do the B04 screens: since Q08 their UI-07/13 reads are
     // deployed (101/102), but a screen with a list is shown only when its read answers, and this owner holds no B04 read (both reads
     // refuse it not_authorized).
+    // E4 and E8 (123, 135, 137): the stock reversal, the purchase order and the goods receipt are deployed writers too, but each names the reads
+    // its form needs (requiresReads). This owner holds none of those reads, so the three are deployed and not listed.
     const money=['request_budget_approval','publish_budget','request_reserve_approval','reserve_headroom','release_commitment','request_credit_approval','publish_credit_policy'];
     const b04w=Object.keys(CONSOLE_OPS).filter(k=>CONSOLE_OPS[k].kind==='command'&&(k.startsWith('b04_')||money.includes(k)));
     ok(money.every(k=>b04w.includes(k)),'every B04 money writer is a console command');
@@ -105,12 +110,15 @@ try{
     const [{u:appRole}]=await w`SELECT current_user AS u`;
     const dep=new Set((await admin`SELECT DISTINCT n.nspname||'.'||p.proname AS f FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace
       WHERE n.nspname||'.'||p.proname = ANY(${fns}) AND pg_catalog.has_function_privilege(${appRole},p.oid,'EXECUTE')`).map(r=>r.f));
-    o.b04_expected=b04w.filter(k=>CONSOLE_OPS[k].outcome==='SUPPORTED'&&(OP_FUNCTIONS[k]??[]).length>0&&OP_FUNCTIONS[k].every(f=>dep.has(f))).sort();
+    o.b04_deployed=b04w.filter(k=>CONSOLE_OPS[k].outcome==='SUPPORTED'&&(OP_FUNCTIONS[k]??[]).length>0&&OP_FUNCTIONS[k].every(f=>dep.has(f))).sort();
     o.b04_listed=cmds.filter(k=>b04w.includes(k)).sort();
-    ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_expected),'a B04 writer is listed exactly when every function it calls is deployed here');
+    o.b04_expected=o.b04_deployed.filter(k=>(CONSOLE_OPS[k].requiresReads??[]).every(r=>!!c.body.ops[r]));
+    ok(JSON.stringify(o.b04_listed)===JSON.stringify(o.b04_expected),'a B04 writer is listed exactly when every function it calls is deployed here and every read it needs is listed');
+    o.b04_waiting=o.b04_deployed.filter(k=>!o.b04_expected.includes(k));
+    ok(JSON.stringify(o.b04_waiting)===JSON.stringify(['b04_authorize_purchase','b04_record_receipt_evidence','b04_reverse_stock_movement']),'exactly the order, the receipt and the stock reversal are deployed and wait for a read this owner does not hold');
     // Q07: FIN S11 (095, replaced in 098 and 100) deploys api.release_commitment, the only function ReleaseCommitment calls, so it was listed
     // from Q07 on. Q08: 101 deploys api.ui_b04_effect_basis, the read every other money writer also calls, so every B04 money writer is listed.
-    ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval','publish_budget','publish_credit_policy','release_commitment','request_budget_approval','request_credit_approval','request_reserve_approval','reserve_headroom']),'exactly the four FIN S1 period and chart commands and the seven B04 money writers are deployed writers');
+    ok(JSON.stringify(o.b04_expected)===JSON.stringify(['b04_define_fiscal_period','b04_publish_chart_of_accounts','b04_request_chart_approval','b04_request_period_approval','publish_budget','publish_credit_policy','release_commitment','request_budget_approval','request_credit_approval','request_reserve_approval','reserve_headroom']),'exactly the four FIN S1 period and chart commands and the seven B04 money writers are listed writers');
     ok(money.every(k=>cmds.includes(k)),'every B04 money writer is listed');
     ok(Object.values(c.body.ops).every(x=>x.outcome==='SUPPORTED'),'still no HELD step');
     o.staff=c.body.screens?.staff;ok(o.staff?.ops.includes('grant_authority')&&o.staff.authority.includes('GrantAuthority'),'the staff screen shows the released step and its fact');
