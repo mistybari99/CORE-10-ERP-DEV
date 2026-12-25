@@ -18,7 +18,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api._ui_names(uuid,uuid[],boolean)', '4aa62a88c44627300def2af4dad9d63b57723f30a9fcf80ed593b5739dd45294'),
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', 'e5d275393bde60200f40f72c186f6e1cf2428eb35b2989c9bdaabb569669cbff'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', '975eb1d3ba35ff3ac61d292f89b8ff02c0e53b7b7ad1f98b395c8262c609bf2e'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '81ef6eb139204dcdfbfb59652cd14f67a67b1cc3de9c75d65a0e54f85f5b5b02'),
+        ('api.ui_sale(text,uuid,uuid,uuid)', '208ab2b09aea87855db5ee31739e39479443685e8e785c497d225ba08de64f2b'),
         ('api.ui_below_cost(text,uuid,uuid,uuid,uuid,timestamptz,integer,text)', '44b8080a3593354ef54a1ad9f759e8a2b3a5de239c7eeed52964a1400a9dba71')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '179 base differs from the reviewed body of 175 or 176: %', x.f USING ERRCODE='55000'; END IF;

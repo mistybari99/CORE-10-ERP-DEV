@@ -16,7 +16,7 @@ DO $check$ DECLARE x record; BEGIN
     FOR x IN SELECT * FROM (VALUES
         ('api.ui_sales_counter(text,uuid,uuid,uuid,uuid,text)', '52a7016d39d75816e5ab9126355f33c63b89c339ee728c7ef870a2c5b59c00fc'),
         ('api.ui_sales_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)', 'ae7a6d2cafe30fb70844708d12b9b2032051db6c58a37476817e1ea2e97c1c8a'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '07b8923187e35ff059f361b1876045727e6890b24fbd1b13e10bbd14d3c73022'),
+        ('api.ui_sale(text,uuid,uuid,uuid)', '61c5757f785bbe14278c944f672d38012e0746278cb6ee83e949e54940a3bf3e'),
         ('api._ui_names(uuid,uuid[],boolean)', '7b9af6dda592444921e42c1e650dca7e9b358088aeb5239e73ca249d6586b1b6')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '185 base differs from the reviewed body of 179 or 181: %', x.f USING ERRCODE='55000'; END IF;

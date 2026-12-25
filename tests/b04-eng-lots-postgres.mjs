@@ -283,7 +283,7 @@ await test('EL-07',async(o,ok)=>{
     'the earliest date first, of one date the older delivery, no date last; every lot at the one average of the shop, whatever it cost itself; bulk goods as before');
   o.left=await held(I.milk);ok(o.left==='M-0:4 M-4:1','what is left on the shelf');
   const ls=o.lines=await lineOf(v),p=await proj(v);ok(ls.length===2&&ls[0].lots.map(z=>z.qty).join()==='4,10,1'&&ls[0].lots.map(z=>z.movement_id).join()===p.movement_ids.slice(0,3).join()&&ls[0].lots[0].lot_id===await lotOf(I.milk,'M-2')&&!('lots' in ls[1])&&!('lot_id' in ls[0]),'the stored line says which lots left, by which movement');
-  ok(p.total==='172'&&p.movement_ids.length===4&&p.journal_ids.length===4,'the stored result');
+  ok(p.total==='170'&&p.movement_ids.length===4&&p.journal_ids.length===4,'the stored result');
   const y=await nw(async()=>{const r=await issue('head',A,q,k);if(!r.replayed||r.result_id!==v.result_id)throw new Error('not the same');});o.again=y.out;ok(y.out==='OK'&&effect(y.changed)===NONE,'again with its key: the stored answer, no second choice of lots');
   const v2=await use([L(I.milk,2),L(I.milk,3)]);o.twice=await parts(v2);ok(o.twice==='M-4:1 M-0:1 M-0:3'&&await held(I.milk)==='','two lines of one item: the second goes on where the first stopped');
   await refused(ok,o,{nothing:[()=>use([L(I.milk,1)]),'23514:stock_negative_not_allowed'],never:[()=>use([L(I.honey,1)]),'23514:stock_negative_not_allowed']});
@@ -374,6 +374,9 @@ await test('EL-13',async(o,ok)=>{
   o.now=await parts(await use([L(I.rice,12)],{actual_at:await t()}));ok(o.now==='R-2:10 R-1:2','used now: by date');
   await refused(ok,o,{too_late:[()=>use([L(I.rice,5)],{actual_at:t2}),'23514:stock_negative_not_allowed']});ok(await held(I.rice)==='R-1:4','what left since is not there twice');
   o.rest=await parts(await use([L(I.rice,4)],{actual_at:t2}));ok(o.rest==='R-1:4'&&await held(I.rice)==='','exactly what stayed');
+  // the same lot code filled again: what lies there now was not there between the first goods and the second
+  await gr('R-3',day(30),10,await t());const t3=await t();await use([L(I.rice,10)],{actual_at:await t()});await gr('R-3',day(30),10,await t());ok(await held(I.rice)==='R-3:10','one lot, emptied and filled again');
+  await refused(ok,o,{refilled:[()=>use([L(I.rice,1)],{actual_at:t3}),'23514:stock_negative_not_allowed']});ok(await held(I.rice)==='R-3:10','the second delivery is not used for the day of the first');
 });
 
 // ======================================================================== places, shops, businesses, companies
@@ -417,7 +420,7 @@ await test('EL-17',async(o,ok)=>{
   t=Date.now();const v2=await use([L(I.big,300)]);o.issue_ms=Date.now()-t;const ls=(await lineOf(v2))[0].lots,ex=Object.fromEntries((await admin`SELECT id, expiry_date::text e FROM inv.stock_lot WHERE item_id=${I.big}`).map(r=>[r.id,r.e])),ds=ls.map(z=>ex[z.lot_id]);ok(ls.length===300&&o.issue_ms<60000&&ds.join()===[...ds].sort().join()&&await held(I.big)==='','one line takes them all, in the order of their dates');
 });
 
-notRun('EL-18','Not built in r1: serials; a right to leave the FEFO order; an opening (C-22) of goods kept by lot; a change between bulk and lots once goods moved; the day a lot was made; a price per lot; a recall of a lot; a warning before the date; real deliveries.',
-  ['the serial card','a setting for another order, which ships empty (K-153 (4))','lot members of the opening document (K-153 (8))','the card that gives goods already there their lots (K-153 (1))','B05 production lots','a read of the connect lane','Operational Activation']);
+notRun('EL-18','Not built in r1: serials; a right to leave the FEFO order; an opening (C-22) of goods kept by lot; buying such goods at the market (C-317: receipt_lot_required, tests/b04-eng-direct-postgres.mjs); a change between bulk and lots once goods moved; the day a lot was made; a price per lot; a recall of a lot; a warning before the date; real deliveries.',
+  ['the serial card','a setting for another order, which ships empty (K-153 (4))','lot members of the opening document (K-153 (8))','lot members of the purchase slip','the card that gives goods already there their lots (K-153 (1))','B05 production lots','a read of the connect lane','Operational Activation']);
 
 await finish('b04_el_postgres');

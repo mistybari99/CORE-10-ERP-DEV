@@ -51,7 +51,7 @@
     "rule": "Every CREATE TABLE in migrations/ is a Master table (01_TABLE_DESIGN_CANDIDATE.json, member sha256 above) or listed here; every listed table is created by a migration. Checked by tools/b02_gates.py check_support_tables.",
     "fields": "migration and line of the CREATE TABLE; purpose (one line); master_basis (C/n command index and T/n table index of the CP0025 command and table design, overlay contract, LC/FND/CR record); package; writers (every function or adapter that inserts it) and sole_writer (null when more than one, with writer_note); synthetic_or_test_only (with synthetic_note where the reason is not obvious); tests that exercise it; mc04_review only where it may be a second copy of a Master table, a second writer of Master data or a second engine.",
     "mc04_review_note": "Marked for MC04 review only; nothing is changed, renamed or removed by this record.",
-    "count": 79,
+    "count": 81,
     "mc04_review_count": 35,
     "tables": {
       "foundation.synthetic_isolation_marker": {
@@ -1611,6 +1611,42 @@
         "synthetic_or_test_only": false,
         "tests": [
           "tests/b04-eng-issue-postgres.mjs"
+        ]
+      },
+      "pol.option_definition": {
+        "migration": "migrations/165_b04_eng_business_option.sql",
+        "line": 69,
+        "purpose": "Which options a business has: the kind of value, the product's default, whether none is a value, where it may be set and which direction loosens a control; rows come from migrations only, each with the command that reads it",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-162 (1) (ruled 2026-12-25): one shared options table and one command; a change that loosens a control needs a second person; until then the default decides",
+          "C10-OWNER-MASTER H-21.34 (what a business may want either way is an option with a logical default; an integrity control never is)"
+        ],
+        "package": "B04",
+        "writers": [
+          "migrations (no runtime writer)"
+        ],
+        "sole_writer": "migrations (no runtime writer)",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-option-postgres.mjs"
+        ]
+      },
+      "pol.option_value": {
+        "migration": "migrations/165_b04_eng_business_option.sql",
+        "line": 83,
+        "purpose": "The value of an option per legal entity or business: append-only revisions with a start, a reason, a receipt and the live synthetic marker; in force is the highest revision that has started, the business's own first, then the entity's, then the default",
+        "master_basis": [
+          "C10-OWNER-MASTER K_Corrections K-162 (1) (ruled 2026-12-25): one shared options table and one command; a change that loosens a control needs a second person; until then the default decides",
+          "C10-OWNER-MASTER H-21.34 (what a business may want either way is an option with a logical default; an integrity control never is)"
+        ],
+        "package": "B04",
+        "writers": [
+          "api.set_business_option"
+        ],
+        "sole_writer": "api.set_business_option",
+        "synthetic_or_test_only": false,
+        "tests": [
+          "tests/b04-eng-option-postgres.mjs"
         ]
       },
       "com.sales_setting": {

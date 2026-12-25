@@ -4,8 +4,8 @@
  "branch": "ui/workspace",
  "status": "LOCAL_CANDIDATE",
  "pinned_to": "the commit that contains this file; source_sha256 covers the files counted in inputs; app_places_sha256 covers the app places, web/app-locales.json and the app tests they name",
- "source_sha256": "2709ff9a13bc3f31ab1b177c02614141e48fa91a05146babcd7d9b4ae3fc71c0",
- "inputs": 249,
+ "source_sha256": "843459dbf416b00bef7ed7978a5a5e123ce0613bdbc977626b4659348d521e0c",
+ "inputs": 251,
  "app_places_sha256": "648852ef1c545c45a74ddd5c93b11a61feee0a142df70ab28bf2d0662303a7ee",
  "viewports": [
   320,
@@ -24,7 +24,7 @@
   "ops": 256,
   "covered": 256,
   "held": 86,
-  "gap_functions": 117
+  "gap_functions": 118
  },
  "ops": [
   {
@@ -12768,16 +12768,20 @@
    "migration": "162_b04_demo_members.sql"
   },
   {
+   "function": "api.set_business_option",
+   "migration": "165_b04_eng_business_option.sql"
+  },
+  {
    "function": "api.sales_settings",
-   "migration": "166_b05_com_sales_settings.sql"
+   "migration": "168_b05_com_sales_settings.sql"
   },
   {
    "function": "api.price_lists",
-   "migration": "167_b05_com_price_list.sql"
+   "migration": "169_b05_com_price_list.sql"
   },
   {
    "function": "api.price_list_lines",
-   "migration": "167_b05_com_price_list.sql"
+   "migration": "169_b05_com_price_list.sql"
   }
  ]
 }

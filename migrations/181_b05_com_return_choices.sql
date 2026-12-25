@@ -21,7 +21,7 @@ DO $check$ DECLARE x record; BEGIN
         ('api._cancel_order_plan(uuid,jsonb)', '0259e05e7cbac21927f10ee81216db8df226893b5c5bbf64be34dbc4f3136d1c'),
         ('api._accept_return_plan(uuid,jsonb)', '1f7d2de52b207eae540c3bf82eefb3d7fb9f147e3988ce773ccbdee09ebb0aa6'),
         ('api.ui_b04_effect_basis(text,uuid,uuid,text,jsonb)', '3fe460b2c2b82c753e99957db546448efaa2af53d646653b0cddee70972a6c5d'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '923c96b46fa346265e7de96b11acea989997ebf34fb595ad1a28742550b48a8d')) v(f, h) LOOP
+        ('api.ui_sale(text,uuid,uuid,uuid)', '0f792e20900e3773733bacfa1d91b828007de892c6cbbb280201334d6241fcc3')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '181 base differs from the reviewed body of 176, 177 or 179: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;

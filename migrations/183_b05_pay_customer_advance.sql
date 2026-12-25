@@ -26,8 +26,8 @@ DO $check$ DECLARE x record; BEGIN
     IF NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = 'com.sales_setting'::regclass AND a.attname = 'customer_advance_allowed') THEN RAISE EXCEPTION '183 requires 182' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api.record_cash_tender(text,uuid,jsonb,text)', 'b4918e3af3371c9407a2d780496dbdfc0647ec64486e91adff474de08774b687'),
-        ('api._cash_tender_request(jsonb)', '5bc0010a4dda08964d7e71ab7f2baff32dfffa5d33ec73183f741dd4a4c69b57'),
-        ('pay.check_w3_allocation_tender()', 'd734b6158880a555076ea711985c1d0ec3c680c51548d046e55e050947451e9a'),
+        ('api._cash_tender_request(jsonb)', '64a8280c3369e9bfada7512c3b188f0d398eb8baa1e3898f584d920b033aa2b5'),
+        ('pay.check_w3_allocation_tender()', 'a6f2e181fc9ad18c6b7bd9447590d7f0984364dfb4ebff8e748aa6049b6578ea'),
         ('api.allocate_open_item(text,uuid,jsonb,text)', '5004c179a893a07caf06ea0df6428be30f49723e51a96baac9a9b6e832f3596d')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '183 base differs from the reviewed body of 149 or 171: %', x.f USING ERRCODE='55000'; END IF;

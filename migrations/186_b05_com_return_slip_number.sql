@@ -18,8 +18,8 @@ DO $check$ DECLARE x record; BEGIN
         RAISE EXCEPTION '186 goes in the same train as 180: a return with a slip and no number stands already' USING ERRCODE='55000'; END IF;
     FOR x IN SELECT * FROM (VALUES
         ('api._return_paper_stands(uuid,uuid,uuid,text,jsonb)', 'a582f7287358aa9068a3f9e78925abb216b26947d7113f1542662ee0dffd3c7d'),
-        ('api.ui_sale(text,uuid,uuid,uuid)', '6eb7a6fd8e8b8e1a4c914405fc6db3f1a6bd3d0aad3e036d94f9e2973edb2be5'),
-        ('api._ui_names(uuid,uuid[],boolean)', '5f01e31eaa1428bf6f60b431778659cfea3837ccb62f71b9a8b9423aca673988')) v(f, h) LOOP
+        ('api.ui_sale(text,uuid,uuid,uuid)', '26688953e6692b5fe196ee31c2bf9d42bf52deea3d67072f4400d921a5f3ba94'),
+        ('api._ui_names(uuid,uuid[],boolean)', 'f521fcb3e610231b654ef6f13356c2d7bfa69d977f5ca1169a5e5b601a2c4a9e')) v(f, h) LOOP
         IF (SELECT encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex') FROM pg_proc p WHERE p.oid = to_regprocedure(x.f)) IS DISTINCT FROM x.h THEN
             RAISE EXCEPTION '186 base differs from the reviewed body of 181 or 185: %', x.f USING ERRCODE='55000'; END IF;
     END LOOP;
