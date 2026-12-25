@@ -1,7 +1,7 @@
--- 167 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): ReverseOperatingExpense r1, a shop's running cost that was
+-- 172 (PROVISIONAL file number; the final number is set by the Integrator at the train; lane L2, C10-PURCHASE): ReverseOperatingExpense r1, a shop's running cost that was
 -- recorded wrongly is taken back.
 -- Sources: Center K-167 (8), ruled YES ("the reversal of an expense is the next of these cards, before real use, with a second person"); H-20.3 (reversal by link, never an
--- edit); K-164, K-170 (1) (money comes back into a running drawer of the same shop); 162 (the expense), 113 (the journal engine), 150 and 151 (the drawer), 144 (a bill).
+-- edit); K-164, K-170 (1) (money comes back into a running drawer of the same shop); 167 (the expense), 113 (the journal engine), 150 and 151 (the drawer), 144 (a bill).
 --
 -- One call takes back one expense, whole, in one transaction, dated now:
 --   * the expense's journal is reversed by link: the engine mirrors it line by line;
@@ -19,21 +19,23 @@
 -- What it cannot do: when the shop's scope has ended there is no place left where the right counts, so a wrong expense is taken back before its shop is closed; while an account of the
 --   expense is not ACTIVE it waits until that account is; money does not go into the drawer of a suspended cashier, whose drawer is closed first.
 -- Changes: pay.tender may be the money of a taken back expense; a trigger on fin.open_item_allocation refuses a payment on a bill whose journal is reversed; api._open_item_position (144)
---   says 0 and TAKEN_BACK for it; api.ui_supplier_report and api.ui_supplier_payment_desk (166) list it no more.
--- Lock order: the idempotency key, the expense, the custodian or both custodians in one order (150), the open item (087). 144, 149, 151, 162 and 163 take none of the first two.
--- Renumbering: the file name and the '167' in the registry rows. Tests: tests/b04-pay-expense-back-postgres.mjs (receipt key b04_peb_postgres).
+--   says 0 and TAKEN_BACK for it; api.ui_supplier_report and api.ui_supplier_payment_desk (171) list it no more;
+--   api.ui_operating_expenses (170) keeps it in the list, with 'taken_back' (when and why) and nothing open.
+-- Lock order: the idempotency key, the expense, the custodian or both custodians in one order (150), the open item (087). 144, 149, 151, 167 and 168 take none of the first two.
+-- Renumbering: the file name and the '172' in the registry rows. Tests: tests/b04-pay-expense-back-postgres.mjs (receipt key b04_peb_postgres).
 
 DO $check$
 BEGIN
-    IF to_regclass('fin.expense_voucher') IS NULL OR to_regprocedure('pay.check_w4_cash_tender()') IS NULL THEN RAISE EXCEPTION '167 requires 144, 151, 162 and 166' USING ERRCODE='55000'; END IF;
+    IF to_regclass('fin.expense_voucher') IS NULL OR to_regprocedure('pay.check_w4_cash_tender()') IS NULL THEN RAISE EXCEPTION '172 requires 144, 151, 167 and 171' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api._open_item_position(uuid,uuid)'::regprocedure) <> '08517336a6a2f72ef1941f529056c314e561e7c4f05d206f5443e6a6faae3f64' THEN
-        RAISE EXCEPTION '167: the installed position of a bill differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '172: the installed position of a bill differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_supplier_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)'::regprocedure) <> '96e32863cb63bb6d5545133edd954c7ad8afda0d6919232bfec34dc4257c0b9f'
-       OR (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)'::regprocedure) <> '55b0a0f9d6d6c7dc4b717d1f06f4ed3b364e8c50a9730e02033ea94428c45db0' THEN
-        RAISE EXCEPTION '167: an installed list of what is owed differs from the one it extends' USING ERRCODE='55000'; END IF;
+       OR (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)'::regprocedure) <> '1cceac9dffcc965bf83dd9f3e5b9163ad7bf75b751388b3964fa63b650dba110'
+       OR (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_operating_expenses(text,uuid,uuid,uuid)'::regprocedure) <> 'ff18d68aa554e767ca50235d8689d4b8f0ea396f49c4adc81c206005e0f4a5c2' THEN
+        RAISE EXCEPTION '172: an installed list of what is owed or spent differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
          WHERE c.conrelid = 'pay.tender'::regclass AND c.conname IN ('tender_facts_of_one_source','tender_cash_out_only')) IS DISTINCT FROM '8e8bca5309ef85ccd5fda133e2832d63ce60caa805f4f395cc918b9c54bb5d2c' THEN
-        RAISE EXCEPTION '167: the tender rule differs from the one it extends' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '172: the tender rule differs from the one it extends' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. storage
@@ -141,14 +143,14 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
       JOIN fin.journal_line x ON x.tenant_id = i.tenant_id AND x.id = i.journal_line_id
       JOIN fin.journal j ON j.tenant_id = x.tenant_id AND j.id = x.journal_id
       JOIN fin.account a ON a.tenant_id = x.tenant_id AND a.id = x.account_id
-      -- 167: what was taken back is owed no more. Asked once for the one bill, by the index of 113: as a join it can meet every journal with every journal, and row security asks for the marker each time
+      -- 172: what was taken back is owed no more. Asked once for the one bill, by the unique index of 084: as a join it can meet every journal with every journal, and row security asks for the marker each time
       CROSS JOIN LATERAL (SELECT count(*) > 0 AS taken FROM fin.journal g WHERE g.tenant_id = j.tenant_id AND g.original_journal_id = j.id) back
       CROSS JOIN LATERAL (SELECT coalesce(sum(o.amount) FILTER (WHERE o.original_allocation_id IS NULL), 0) AS fwd,
                                  coalesce(sum(o.amount) FILTER (WHERE o.original_allocation_id IS NOT NULL), 0) AS rev
                             FROM fin.open_item_allocation o WHERE o.tenant_id = i.tenant_id AND o.open_item_id = i.id) al
      WHERE i.tenant_id = p_tenant AND i.id = p_open_item
 $$;
--- and stands in no list of bills or of what is owed (the bodies of 166; a report as of an earlier moment still shows it)
+-- and stands in no list of bills or of what is owed (the bodies of 171; a report as of an earlier moment still shows it)
 CREATE OR REPLACE FUNCTION api.ui_supplier_report(p_subject text, p_tenant uuid, p_scope uuid, p_business uuid, p_site uuid, p_report text,
     p_as_of timestamptz DEFAULT NULL, p_page integer DEFAULT 0, p_snapshot text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off SET enable_nestloop=off AS $$
@@ -217,7 +219,7 @@ BEGIN
     WITH items AS MATERIALIZED (
         SELECT i.id, i.party_id, i.entity_id, i.due_date, i.original_amount, i.currency, j.occurrence_id, j.posted_at,
                x.site_id, s.name AS site_name, x.credit_base>0 AS is_bill,
-               -- 167: taken back since, as the books stood then: neither a bill nor owed
+               -- 172: taken back since, as the books stood then: neither a bill nor owed
                EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id AND g.original_journal_id IS NOT NULL AND g.created_at<=as_of_time) AS taken_back
           FROM fin.open_item i
           JOIN fin.journal_line x ON x.tenant_id=i.tenant_id AND x.id=i.journal_line_id
@@ -318,7 +320,7 @@ BEGIN
           JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=x.account_id
           JOIN fin.journal j ON j.tenant_id=p_tenant AND j.id=x.journal_id
          WHERE i.tenant_id=p_tenant AND i.entity_id=p_entity
-           AND NOT EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id AND g.original_journal_id IS NOT NULL)   -- 167: taken back, so not owed
+           AND NOT EXISTS (SELECT FROM fin.journal g WHERE g.tenant_id=p_tenant AND g.original_journal_id=j.id AND g.original_journal_id IS NOT NULL)   -- 172: taken back, so not owed
            AND ((x.credit_base>0 AND a.account_kind='LIABILITY') OR (x.debit_base>0 AND a.account_kind='ASSET' AND j.effect_slot ~ '^pay[.]advance(:|$)'))
     ), used AS (
         SELECT o.open_item_id, sum(CASE WHEN o.original_allocation_id IS NULL THEN o.amount ELSE -o.amount END) AS net FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant GROUP BY o.open_item_id
@@ -336,7 +338,7 @@ BEGIN
           LEFT JOIN (SELECT o.occurrence_id, min(o.tender_id::text)::uuid AS tender_id FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant AND o.original_allocation_id IS NOT NULL GROUP BY o.occurrence_id) r
                  ON r.occurrence_id=t.occurrence_id
          WHERE NOT t.is_bill AND t.party_id=p_supplier GROUP BY 1,2,3,4,5,6
-    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (163) for all of them at once
+    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (168) for all of them at once
         SELECT b.id, coalesce(r.entered_by, o.actor_id) AS who FROM bills b JOIN ops.occurrence o ON o.tenant_id=p_tenant AND o.id=b.occurrence_id
           LEFT JOIN pur.invoice_match_resolution r ON r.tenant_id=p_tenant AND r.occurrence_id=b.occurrence_id WHERE b.n<=1000
     ), agreed AS (SELECT DISTINCT h.tender_id, api._payment_approved_by(p_tenant, h.tender_id) AS who FROM ahead h)
@@ -354,7 +356,7 @@ BEGIN
         'more_bills', (SELECT count(*)>1000 FROM bills),
         'advances', (SELECT coalesce(jsonb_agg(jsonb_build_object('tender_id', h.tender_id, 'bank_reference', g.external_ref, 'paid_at', g.actual_at, 'business_id', h.business_id,
                     'business_label', h.business_name, 'site_id', h.site_id, 'site_label', h.site_name, 'currency', h.currency, 'open', trim_scale(h.still)::text,
-                    -- the bills whose clerk agreed to this payment: it never pays them (163)
+                    -- the bills whose clerk agreed to this payment: it never pays them (168)
                     'not_for', (SELECT coalesce(jsonb_agg(e.id ORDER BY e.id), '[]'::jsonb) FROM entered e JOIN agreed c ON c.tender_id=h.tender_id WHERE c.who IS NULL OR e.who = ANY (c.who)))
                     ORDER BY g.actual_at, h.tender_id, h.site_id), '[]'::jsonb)
                    FROM ahead h JOIN pay.tender g ON g.tenant_id=p_tenant AND g.id=h.tender_id),
@@ -395,6 +397,119 @@ BEGIN
     RETURN result;
 END $$;
 
+CREATE OR REPLACE FUNCTION api.ui_operating_expenses(p_subject text, p_tenant uuid, p_scope uuid, p_after uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp SET jit=off AS $$
+DECLARE ctx0 text := current_setting('c10.aud_tenant', true); at timestamptz := statement_timestamp(); place iam.scope_registry; me uuid; everything boolean; ok boolean; ent uuid; cur text;
+        lack text[] := '{}'; r text; edge record; result jsonb;
+BEGIN
+    PERFORM set_config('c10.aud_tenant', '', true);
+    PERFORM pol.require_read_committed();
+    PERFORM api._require_bound_subject(p_subject);
+    SELECT s.* INTO place FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind IN ('TENANT','BUSINESS','SITE');
+    IF NOT FOUND THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    everything := coalesce(api._ui_owner_reads(p_subject, p_tenant, p_scope), false);
+    IF NOT everything AND place.scope_kind<>'BUSINESS' THEN
+        BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, 'RecordOperatingExpense'); everything := true;
+        EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    END IF;
+    ok := everything;
+    IF NOT ok AND place.scope_kind='SITE' THEN
+        BEGIN PERFORM api._prove_scoped(p_subject, p_tenant, p_scope, 'RegisterExpenseEvidence'); ok := true;
+        EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    END IF;
+    IF NOT ok THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
+    SELECT x.principal_id INTO me FROM iam._tenant_actor(p_subject, p_tenant) x;
+    PERFORM api._aud_context(p_tenant);
+    IF sas.live_synthetic_marker() IS NULL THEN
+        RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: expenses are read only inside a live synthetic isolation context' USING ERRCODE='55000'; END IF;
+    -- newest first, 100 at a time; the next page starts after the last expense shown, so a new one never shifts a row
+    SELECT x.created_at, x.id INTO edge FROM fin.expense_voucher x WHERE x.tenant_id=p_tenant AND x.id=p_after AND everything
+       AND (place.site_id IS NULL OR x.site_id=place.site_id) AND (place.business_id IS NULL OR x.business_id=place.business_id);
+    IF p_after IS NOT NULL AND edge.id IS NULL THEN RAISE EXCEPTION 'expense_unknown' USING ERRCODE='23503'; END IF;
+    IF place.scope_kind='SITE' THEN
+        SELECT e.id, e.base_currency INTO ent, cur FROM org.site s JOIN org.business_entity be ON be.tenant_id=p_tenant AND be.business_id=s.business_id AND be.association_period @> at
+          JOIN org.legal_entity e ON e.tenant_id=p_tenant AND e.id=be.entity_id WHERE s.tenant_id=p_tenant AND s.id=place.site_id;
+        FOREACH r IN ARRAY ARRAY['SUPPLIER_PAYABLE','OWNER_SUSPENSE'] LOOP
+            BEGIN PERFORM api._account_role_at(p_tenant, ent, place.business_id, r, at);
+            EXCEPTION WHEN object_not_in_prerequisite_state THEN lack := lack || r; END;
+        END LOOP;
+        PERFORM api._aud_context(p_tenant);
+    END IF;
+    WITH sheets AS MATERIALIZED (
+        SELECT v.artifact_id, v.origin_actor_id=me AS mine, s.id AS site_id, s.name AS site_name, f.created_at, convert_from(f.object_bytes, 'UTF8')::jsonb->'request' AS said
+          FROM ops.artifact_provenance v JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
+          JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=v.scope_id JOIN org.site s ON s.tenant_id=p_tenant AND s.id=g.site_id
+         WHERE v.tenant_id=p_tenant AND v.kind='EXPENSE_VOUCHER' AND (place.site_id IS NULL OR s.id=place.site_id) AND (place.business_id IS NULL OR s.business_id=place.business_id)
+           -- a voucher proves one expense
+           AND NOT EXISTS (SELECT FROM fin.expense_voucher x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)),
+    named AS MATERIALIZED (
+        SELECT h.*, a.account_code, y.name AS party_name, b.account_alias, row_number() OVER (ORDER BY h.created_at DESC, h.artifact_id) AS n FROM sheets h
+          LEFT JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=(h.said->>'expense_account_id')::uuid
+          LEFT JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=(h.said->>'party_id')::uuid
+          LEFT JOIN pay.bank_account b ON b.tenant_id=p_tenant AND b.id=(h.said->>'bank_account_id')::uuid
+         WHERE everything OR h.mine),
+    page AS MATERIALIZED (
+        SELECT x.* FROM fin.expense_voucher x WHERE x.tenant_id=p_tenant AND everything AND (place.site_id IS NULL OR x.site_id=place.site_id)
+           AND (place.business_id IS NULL OR x.business_id=place.business_id) AND (edge.id IS NULL OR (x.created_at, x.id)<(edge.created_at, edge.id))
+         ORDER BY x.created_at DESC, x.id DESC LIMIT 101),
+    shown AS (SELECT p.*, row_number() OVER (ORDER BY p.created_at DESC, p.id DESC) AS n FROM page p)
+    SELECT jsonb_build_object(
+        'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('expense_id', x.id, 'site_id', x.site_id, 'site_label', s.name, 'paid_from', x.paid_from, 'expense_account_id', x.expense_account_id,
+                     'account_code', a.account_code, 'amount', trim_scale(x.amount)::text, 'currency', x.currency, 'actual_at', x.actual_at, 'recorded_at', x.created_at, 'description', x.description,
+                     'party_id', x.party_id, 'party_label', y.name, 'custodian_id', c.custodian_id, 'drawer', CASE WHEN c.id IS NOT NULL THEN jsonb_build_object('site_label', s.name, 'opened_at', c.opened_at) END,
+                     'account_alias', b.account_alias, 'external_ref', t.external_ref, 'journal_id', x.journal_id,
+                     'mine', x.actor_id=me,
+                     -- 172: null, or when and why it was taken back
+                     'taken_back', (SELECT jsonb_build_object('at', z.created_at, 'reason', z.reason) FROM fin.expense_reversal z WHERE z.tenant_id=p_tenant AND z.expense_voucher_id=x.id))
+                     -- owed: how much of it is still to be paid
+                     || CASE WHEN i.id IS NOT NULL THEN jsonb_build_object('due_date', i.due_date, 'open', CASE WHEN EXISTS (SELECT FROM fin.expense_reversal z WHERE z.tenant_id=p_tenant AND z.expense_voucher_id=x.id) THEN '0' ELSE trim_scale(i.original_amount-coalesce(
+                          (SELECT sum(CASE WHEN o.original_allocation_id IS NULL THEN o.amount ELSE -o.amount END) FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant AND o.open_item_id=i.id), 0))::text END)
+                        ELSE '{}'::jsonb END ORDER BY x.n), '[]'::jsonb)
+                   FROM shown x JOIN org.site s ON s.tenant_id=p_tenant AND s.id=x.site_id JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=x.expense_account_id
+                   LEFT JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=x.party_id LEFT JOIN pay.tender t ON t.tenant_id=p_tenant AND t.id=x.tender_id
+                   LEFT JOIN pay.cash_shift c ON c.tenant_id=p_tenant AND c.id=t.cash_shift_id LEFT JOIN pay.bank_account b ON b.tenant_id=p_tenant AND b.id=t.bank_account_id
+                   LEFT JOIN fin.open_item i ON i.tenant_id=p_tenant AND i.id=x.open_item_id WHERE x.n<=100),
+        'next_after', (SELECT x.id FROM shown x WHERE x.n=100 AND EXISTS (SELECT FROM shown z WHERE z.n=101)),
+        -- the newest 200. 'expense' is what the voucher says: with voucher_id it is the whole expense
+        'vouchers', (SELECT coalesce(jsonb_agg(jsonb_build_object('voucher_id', h.artifact_id, 'mine', h.mine, 'registered_at', h.created_at, 'site_label', h.site_name, 'account_code', h.account_code,
+                       'party_label', h.party_name, 'account_alias', h.account_alias, 'drawer', api._ui_drawer(p_tenant, h.site_id, (h.said->>'custodian_id')::uuid),
+                       'expense', h.said || jsonb_build_object('voucher_id', h.artifact_id)) ORDER BY h.n), '[]'::jsonb) FROM named h WHERE h.n<=200),
+        'more_vouchers', (SELECT count(*)>200 FROM named),
+        -- asked for and not recorded yet, while the voucher is still unused
+        'requests', (SELECT coalesce(jsonb_agg(jsonb_build_object('request_id', k.request_id, 'state', k.state, 'mine', k.mine, 'asked_at', k.asked_at, 'valid_until', k.valid_until,
+                       'can_finish', k.can_finish AND NOT z.void, 'vote_not_counted', z.void, 'site_label', h.site_name, 'account_code', a.account_code, 'party_label', y.name, 'account_alias', b.account_alias,
+                       'drawer', api._ui_drawer(p_tenant, h.site_id, (k.document->>'custodian_id')::uuid), 'expense', (k.document-'evidence_id') || jsonb_build_object('voucher_id', k.document->'evidence_id')) ORDER BY k.asked_at DESC, k.request_id), '[]'::jsonb)
+                     FROM api._ui_open_requests(p_subject, p_tenant, 'RecordOperatingExpense') k JOIN sheets h ON h.artifact_id=(k.document->>'evidence_id')::uuid
+                     CROSS JOIN LATERAL (SELECT api._ui_vote_void(p_tenant, k.request_id, 'RecordOperatingExpense', k.document) AS void) z
+                     JOIN fin.account a ON a.tenant_id=p_tenant AND a.id=(k.document->>'expense_account_id')::uuid
+                     LEFT JOIN mdm.party y ON y.tenant_id=p_tenant AND y.id=(k.document->>'party_id')::uuid
+                     LEFT JOIN pay.bank_account b ON b.tenant_id=p_tenant AND b.id=(k.document->>'bank_account_id')::uuid WHERE everything),
+        -- at a shop: what a voucher may name there
+        'choices', CASE WHEN place.scope_kind='SITE' THEN jsonb_build_object('site_id', place.site_id, 'currency', cur, 'missing_roles', to_jsonb(lack),
+            'accounts', (SELECT coalesce(jsonb_agg(jsonb_build_object('expense_account_id', a.id, 'account_code', a.account_code) ORDER BY a.account_code, a.id), '[]'::jsonb) FROM fin.account a
+                          WHERE a.tenant_id=p_tenant AND a.entity_id=ent AND a.account_kind='EXPENSE' AND a.state='ACTIVE' AND (a.currency IS NULL OR a.currency=cur)
+                            AND NOT EXISTS (SELECT FROM fin.account_role_assignment z WHERE z.tenant_id=p_tenant AND z.account_id=a.id)),
+            'drawers', (SELECT coalesce(jsonb_agg(jsonb_build_object('custodian_id', c.custodian_id, 'mine', c.custodian_id=me, 'opened_at', c.opened_at) ORDER BY (c.custodian_id=me) DESC, c.opened_at, c.id), '[]'::jsonb)
+                          FROM pay.cash_shift c LEFT JOIN LATERAL (SELECT e.state FROM pay.cash_shift_event e WHERE e.tenant_id=p_tenant AND e.shift_id=c.id ORDER BY e.event_no DESC LIMIT 1) l ON true
+                         WHERE c.tenant_id=p_tenant AND c.site_id=place.site_id AND coalesce(l.state, 'OPEN')='OPEN' AND api._w4_current_member(p_tenant, c.custodian_id)),
+            'bank_accounts', (SELECT coalesce(jsonb_agg(jsonb_build_object('bank_account_id', b.id, 'account_alias', b.account_alias, 'masked_reference', b.masked_reference, 'currency', b.currency)
+                                ORDER BY b.account_alias, b.id), '[]'::jsonb) FROM pay.bank_account b WHERE b.tenant_id=p_tenant AND b.entity_id=ent AND b.state='ACTIVE' AND b.currency=cur),
+            'bank_documents', (SELECT coalesce(jsonb_agg(jsonb_build_object('bank_evidence_id', v.artifact_id, 'registered_at', f.created_at) || (convert_from(f.object_bytes, 'UTF8')::jsonb-'schema'-'label')
+                                ORDER BY f.created_at, v.artifact_id), '[]'::jsonb)
+                       FROM ops.artifact_provenance v JOIN ops.evidence_artifact f ON f.tenant_id=p_tenant AND f.id=v.artifact_id
+                       JOIN iam.scope_registry g ON g.tenant_id=p_tenant AND g.id=v.scope_id AND g.scope_kind='ENTITY' AND g.entity_id=ent
+                      WHERE v.tenant_id=p_tenant AND v.kind='BANK_PAYMENT_ADVICE' AND (everything OR v.origin_actor_id=me)
+                        AND NOT EXISTS (SELECT FROM pay.tender x WHERE x.tenant_id=p_tenant AND x.evidence_id=v.artifact_id)),
+            -- who may be named as paid or owed: everybody of the register who is not only a customer
+            'parties', (SELECT coalesce(jsonb_agg(jsonb_build_object('party_id', y.id, 'party_label', y.name) ORDER BY y.name, y.id), '[]'::jsonb)
+                          FROM (SELECT p.id, p.name FROM mdm.party p WHERE p.tenant_id=p_tenant AND p.state='ACTIVE'
+                                   AND EXISTS (SELECT FROM mdm.party_role q WHERE q.tenant_id=p_tenant AND q.party_id=p.id AND q.role_key<>'customer' AND q.valid_from<=at AND (q.valid_to IS NULL OR at<q.valid_to)
+                                                  AND q.scope_id IN (mdm._tenant_root(p_tenant), api._entity_scope(p_tenant, ent)))
+                                 ORDER BY p.name, p.id LIMIT 1000) y)) END) INTO result;
+    PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
+    RETURN result;
+END $$;
+
 -- ---------------------------------------------------------------- 3. the request (pure: it reads no table)
 CREATE FUNCTION api._expense_reversal_request(p_request jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
@@ -406,7 +521,7 @@ BEGIN
         SELECT k INTO bad FROM jsonb_object_keys(q) k WHERE k <> ALL (ARRAY['expense_voucher_id','reason','custodian_id']) ORDER BY k COLLATE "C" LIMIT 1;
         IF bad IS NOT NULL THEN bad := bad || ': not of this request';
         ELSE bad := coalesce(api._w4_field_fault(q, 'expense_voucher_id', 'uuid'), api._w4_field_fault(q, 'reason', 'text'), CASE WHEN q ? 'custodian_id' THEN api._w4_field_fault(q, 'custodian_id', 'uuid') END); END IF;
-        -- as the description of the expense (162): something to read, and no sign that turns the order of the letters round
+        -- as the description of the expense (167): something to read, and no sign that turns the order of the letters round
         IF bad IS NULL AND ((q->>'reason') <> btrim(q->>'reason') OR char_length(q->>'reason') > 200 OR (q->>'reason') COLLATE "C" ~ '[[:cntrl:]]'
             OR (q->>'reason') COLLATE "C" ~ '[\u200e\u200f\u202a-\u202e\u2066-\u2069]' OR (q->>'reason') COLLATE "C" !~ '[^\u0020\u00a0\u00ad\u1680\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]') THEN bad := 'reason'; END IF;
     END IF;
@@ -490,7 +605,7 @@ BEGIN
     PERFORM api._aud_context(p_tenant);
     SELECT r.id INTO scope FROM fin.expense_voucher x JOIN iam.scope_registry r ON r.tenant_id = x.tenant_id AND r.scope_kind = 'SITE' AND r.site_id = x.site_id
      WHERE x.tenant_id = p_tenant AND x.id = (q->>'expense_voucher_id')::uuid;
-    IF NOT FOUND THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501', DETAIL='NO_CURRENT_GRANT'; END IF;
+    IF NOT FOUND THEN RAISE EXCEPTION 'authority held' USING ERRCODE='42501'; END IF;
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, scope, 'ReverseOperatingExpense');
     PERFORM api._aud_context(p_tenant);
     PERFORM sas.resource_admission('ReverseOperatingExpense');
@@ -550,7 +665,7 @@ DO $$ DECLARE r record; BEGIN
 END $$;
 GRANT EXECUTE ON FUNCTION api.reverse_operating_expense(text,uuid,jsonb,text) TO c10_app_writer;
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('ReverseOperatingExpense','MONETARY','reverse_operating_expense','167','SUPPORTED',false);
+    ('ReverseOperatingExpense','MONETARY','reverse_operating_expense','172','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('ReverseOperatingExpense','MANDATORY','{reverse_operating_expense}','167',
+    ('ReverseOperatingExpense','MANDATORY','{reverse_operating_expense}','172',
      'B04 ReverseOperatingExpense r1 (Center K-167 (8)): synthetic-only, a wrongly recorded operating expense taken back whole by a linked reversal, always with a second person');

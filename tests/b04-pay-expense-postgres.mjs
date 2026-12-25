@@ -1,4 +1,4 @@
-// Card K-139 (lane L2, C10-PURCHASE): RecordOperatingExpense r1 (migration 162), a shop's running cost paid from a drawer or a bank account, owed, or paid by the owner;
+// Card K-139 (lane L2, C10-PURCHASE): RecordOperatingExpense r1 (migration 167), a shop's running cost paid from a drawer or a bank account, owed, or paid by the owner;
 // the expense voucher on C/301 and C/299; the account role OWNER_SUSPENSE. PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 //   PEX-01 structure   PEX-02 no live marker   PEX-03 the owner's account   PEX-04 the voucher   PEX-05 the request   PEX-06 from a drawer   PEX-07 from a bank account
 //   PEX-08 owed, then paid   PEX-09 paid by the owner   PEX-10 one key   PEX-11 authority   PEX-12 refusals before the approval   PEX-13 the second person

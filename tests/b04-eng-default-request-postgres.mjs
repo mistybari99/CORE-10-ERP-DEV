@@ -1,4 +1,4 @@
-// B04 engine, the default approval route for two changes without an amount, and a refusal without a reason (migration 140 PROVISIONAL; Center K-165
+// B04 engine, the default approval route for four changes without an amount, and a refusal without a reason (migration 164 PROVISIONAL; Center K-165, K-176 (2), K-179 (1)
 // and K-164 (8), ruled 2026-12-25), receipt key b04_en_postgres. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the
 // whole chain (tests/postgres.py B04 loop, key en).
 //   EN-01  structure: the four functions keep their owner, their pinned search_path and who may call them.
@@ -13,6 +13,7 @@
 //   EN-06  an approval on the default route stands for 24 hours; under a setting the request's own time counts, as before.
 //   EN-07  the storage refuses a default stage for a request the default does not serve.
 //   EN-08  two first requests at once share one route row.
+//   EN-09  an option of a business (C-321) in a workspace without any setting: a looser value with one independent reviewer, a stricter one without.
 // Usage: node tests/b04-eng-default-request-postgres.mjs local <unix-socket-dir> <database>
 import {harness,uuid,refusal,AUTH,DAY,ROUTE_MEMBERS} from './lib-b04.mjs';
 import {provisionIsolation} from './lib-synthetic-root.mjs';
@@ -97,7 +98,10 @@ await test('EN-03',async(o,ok)=>{
 });
 
 await test('EN-04',async(o,ok)=>{
-  o.serves={role:await serves(A,ROLE),reverse:await serves(A,'ReverseStockMovement'),bank_without_command:await serves(A,BANK),entity:await serves(A,ROLE,undefined,EA.L),money:await serves(A,ROLE,{amount:'1',currency:'XTS',effect_digest:'a'.repeat(64)}),
+  // the command behind it not registered (the registry row taken away in a rolled back transaction): no default
+  const unregistered=async a=>{let v;await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`DELETE FROM iam.grantable_action WHERE action_key=${a}`;
+    v=one(await tx`SELECT pol.default_route_serves(${A.T}::uuid,${A.R}::uuid,${a},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) v`).v;throw new Error('back');}).catch(e=>{if(e.message!=='back')throw e;});return v;};
+  o.serves={role:await serves(A,ROLE),reverse:await serves(A,'ReverseStockMovement'),bank_without_command:await unregistered(BANK),entity:await serves(A,ROLE,undefined,EA.L),money:await serves(A,ROLE,{amount:'1',currency:'XTS',effect_digest:'a'.repeat(64)}),
     other_family:await serves(A,ROLE,{family_key:'APPROVAL'}),no_family:await serves(A,ROLE,{}),setting:await serves(B,ROLE),other_root:await serves(A,ROLE,undefined,C.R)};
   ok(o.serves.role===true&&Object.entries(o.serves).filter(([k])=>k!=='role').every(([,v])=>v===false),'a change of an account role, as an ordinary request, at this workspace\'s root, and nothing else: '+JSON.stringify(o.serves));
   // also when somebody registered the action below the root, where it then has a kind
@@ -108,12 +112,13 @@ await test('EN-04',async(o,ok)=>{
   for(const a of ['ReverseStockMovement','SetBusinessItemProfile'])await A.grant('acct',a);
   o.typed=[];for(const a of ['ReverseStockMovement','SetBusinessItemProfile'])o.typed.push(await refusal(()=>ask('acct',A,{x:1},{action:a})));ok(o.typed.every(x=>x===ROUTE),'other requests without money still need a setting');
   o.below=await refusal(()=>ask('acct',A,change(a3,2),{scope:EA.L}));ok(o.below!=='OK','below the root there is no default');
+  // the actions K-176 (2) and K-179 (1) add: at the root of a workspace without a setting, once their command is there, and nowhere else
+  o.added={};for(const a of ['SetBusinessOption','CorrectLotExpiry']){const there=one(await admin`SELECT count(*)::int n FROM iam.grantable_action WHERE action_key=${a}`).n===1;
+    o.added[a]={there,root:await serves(A,a),gone:await unregistered(a),entity:await serves(A,a,undefined,EA.L),setting:await serves(B,a),no_family:await serves(A,a,{})};ok(o.added[a].root===there&&['gone','entity','setting','no_family'].every(k=>o.added[a][k]===false),a+': '+JSON.stringify(o.added[a]));}
+  ok(o.added.SetBusinessOption.there,'the command of the options is there');
   await A.grant('acct',BANK).catch(()=>{});
-  // the bank account's command is registered by another card: a registry row that is rolled back stands for it
-  const bank=async live=>{let out;await admin.begin(async tx=>{if(live){await tx`INSERT INTO iam.grantable_action (action_key,subject_kind,handler,handler_migration,state,first_owner_default) VALUES (${BANK},'NONMONETARY','set_account_role','140','SUPPORTED',false)`;
-      out=one(await tx`SELECT pol.default_route_serves(${A.T}::uuid,${A.R}::uuid,${BANK},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) a, pol.default_route_serves(${A.T}::uuid,${EA.L}::uuid,${BANK},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) b,
-        pol.default_route_serves(${B.T}::uuid,${B.R}::uuid,${BANK},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) c`);}throw new Error('back');}).catch(e=>{if(e.message!=='back')throw e;});return out;};
-  o.bank=await bank(true);ok(o.bank.a===true&&o.bank.b===false&&o.bank.c===false,'a new bank account: served at the root of a workspace without a setting');
+  o.bank=one(await admin`SELECT pol.default_route_serves(${A.T}::uuid,${A.R}::uuid,${BANK},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) a, pol.default_route_serves(${A.T}::uuid,${EA.L}::uuid,${BANK},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) b,
+    pol.default_route_serves(${B.T}::uuid,${B.R}::uuid,${BANK},'{"family_key":"NONMONETARY_REQUEST"}'::jsonb) c`);ok(o.bank.a===true&&o.bank.b===false&&o.bank.c===false,'a new bank account: served at the root of a workspace without a setting');
 });
 
 await test('EN-05',async(o,ok)=>{
@@ -149,6 +154,18 @@ await test('EN-08',async(o,ok)=>{
   const ec=await account(C,EC.E),q=i=>({entity_id:EC.E,role_key:'STOCK_WASTE',account_id:ec,expected_revision:i,effective_from:now(3600_000)});
   const r=await Promise.all([1,2].map(i=>ask('other',C,q(i))));o.routes=one(await admin`SELECT count(*)::int n FROM pol.default_approval_route WHERE tenant_id=${C.T}`).n;
   ok(o.routes===1&&r[0].route_version_id===r[1].route_version_id&&r[0].request_id!==r[1].request_id,'two first requests at once share one route row');
+});
+
+await test('EN-09',async(o,ok)=>{
+  const OPT='SetBusinessOption';await admin`INSERT INTO pol.option_definition (option_key,value_kind,default_value,none_allowed,loosens,place,handler_migration,purpose) VALUES ('test.en_limit','AMOUNT','100',true,'HIGHER','ENTITY','165','a synthetic option of the test suite')`;
+  await A.grant('acct',OPT);await grantAt(A,'acct',EA.L,OPT);const put=q=>as('acct',tx=>tx`SELECT * FROM api.set_business_option(${S('acct')},${A.T}::uuid,${tx.json(q)},${key('opt')})`.then(one));
+  const q={entity_id:EA.E,option_key:'test.en_limit',mode:'VALUE',value:'500',reason:'synthetic reason',expected_revision:0};
+  o.alone=await nw(()=>put(q));ok(o.alone.out.startsWith('55000:HELD: ')&&empty(o.alone.changed),'a looser value alone: HELD ('+o.alone.out+')');
+  const r=await ask('acct',A,q,{action:OPT}),s=await stage(r.request_id);ok(r.required_reviewers===1&&s.default_route_id===r.route_version_id&&s.policy_version_id===null,'one reviewer, on the default route');
+  o.self=await refusal(()=>vote('acct',A,r.request_id));ok(o.self!=='OK','not the person who asked');
+  const d=await vote('rev1',A,r.request_id),x=await put({...q,review_id:d.review_id});ok(String(x.revision)==='1','carried out');
+  o.in_force=one(await admin`SELECT value v FROM pol.option_in_force(${A.T}::uuid,${EA.E}::uuid,NULL::uuid,'test.en_limit',clock_timestamp())`).v;ok(o.in_force==='500','in force');
+  const y=await put({...q,value:'50',expected_revision:1});ok(String(y.revision)==='2','a stricter value needs nobody');
 });
 
 await finish('b04_en_postgres');

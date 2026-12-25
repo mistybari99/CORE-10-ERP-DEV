@@ -1,4 +1,4 @@
-// Card K-162 (1) (lane L2, C10-PURCHASE): the options of a business that purchase, payment and the drawer read (migration 170): the second person of a new bank account,
+// Card K-162 (1) (lane L2, C10-PURCHASE): the options of a business that purchase, payment and the drawer read (migration 173): the second person of a new bank account,
 // the limits of a cash difference, the expenses of a paused shop. The store and its command (169) have their own suite, tests/b04-eng-option-postgres.mjs.
 // PostgreSQL 17, synthetic data only, one throwaway database migrated through the whole chain.
 //   POP-01 structure   POP-02 nobody set anything: as before   POP-03 a new bank account   POP-04 the limit when a drawer opens   POP-05 the limit when it closes
@@ -64,11 +64,11 @@ const locks=async(E=EA.E)=>(await admin`SELECT count(*) FILTER (WHERE granted AN
 // ======================================================================== structure
 await test('POP-01',async(o,ok)=>{
   o.options=(await admin`SELECT option_key k, value_kind v, default_value d, none_allowed n, loosens l, place p, handler_migration h FROM pol.option_definition WHERE option_key LIKE 'pay.%' ORDER BY 1`).map(r=>[r.k,r.v,r.d,r.n,r.l,r.p,r.h]);
-  ok(JSON.stringify(o.options)===JSON.stringify([[SECOND,'BOOL','true',false,'FALSE','ENTITY','170'],[CLOSING,'AMOUNT',null,true,'HIGHER','BOTH','170'],[OPENING,'AMOUNT','0',false,'HIGHER','BOTH','170'],[PAUSED,'BOOL','true',false,'TRUE','BOTH','170']]),'four options, each with its default and the direction that loosens');
+  ok(JSON.stringify(o.options)===JSON.stringify([[SECOND,'BOOL','true',false,'FALSE','ENTITY','173'],[CLOSING,'AMOUNT',null,true,'HIGHER','BOTH','173'],[OPENING,'AMOUNT','0',false,'HIGHER','BOTH','173'],[PAUSED,'BOOL','true',false,'TRUE','BOTH','173']]),'four options, each with its default and the direction that loosens');
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.provolatile::text vol, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app, has_function_privilege('c10_definer',p.oid,'EXECUTE') own,
       has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
   for(const s of ['api.register_bank_account(text,uuid,jsonb,text)','api.manage_cash_shift(text,uuid,jsonb,text)']){const c=await fn(s);ok(c.def&&c.owner==='c10_definer'&&c.cfg==='{"search_path=pg_catalog, pg_temp"}'&&c.app&&!c.reader&&!c.pub,s+': definer-owned, pinned search_path, EXECUTE for the application writer only');}
-  for(const s of ['api._bank_account_needs_review(uuid,uuid)','api._cash_difference_limit(uuid,uuid,text,timestamptz)','api._operating_expense_plan(uuid,jsonb)']){const c=await fn(s);ok(!c.def&&c.owner==='c10_definer'&&c.vol==='v'&&c.cfg==='{"search_path=pg_catalog, pg_temp"}'&&c.own&&!c.app&&!c.reader&&!c.pub,s+': private');}
+  for(const s of ['api._bank_account_needs_review(uuid,uuid)','api._cash_difference_limit(uuid,uuid,text)','api._operating_expense_plan(uuid,jsonb)']){const c=await fn(s);ok(!c.def&&c.owner==='c10_definer'&&c.vol==='v'&&c.cfg==='{"search_path=pg_catalog, pg_temp"}'&&c.own&&!c.app&&!c.reader&&!c.pub,s+': private');}
 });
 await H.normalMode();await F.open();
 {const acc=(code,kind)=>F.account(A.T,EA.E,code,kind);Object.assign(ACC,{RENT:await acc('5100','EXPENSE'),OS:await acc('5900','EXPENSE'),OWN:await acc('2300','LIABILITY'),CASH:await acc('1010','ASSET')});}
@@ -120,9 +120,9 @@ await test('POP-05',async(o,ok)=>{
   await loosen(o,ok,CLOSING,null);await openWith('karim',790);ok((await closeWith('karim',1)).state==='CLOSED'&&await limitOf(DR.karim,'CLOSE')===null,'none again: closed with whatever difference');
   // the business left its legal entity: its drawer can still be closed, by the options of the last one
   await setOpt(wish(CLOSING,'5'));await openWith('karim',1);await asReplica(tx=>tx`UPDATE org.business_entity SET valid_to=clock_timestamp() WHERE business_id=${F.BAKERY.id}`);
-  try{const [{l}]=await admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;await tx`SET LOCAL ROLE c10_definer`;return tx`SELECT api._cash_difference_limit(${A.T}::uuid,${MAIN.id}::uuid,'CLOSE',clock_timestamp()+interval '1 hour')::text l`;});ok(l==='5','the last legal entity\'s limit | '+l);}
+  try{const l=await closeWith('karim',7);ok(l.state==='HELD'&&await limitOf(DR.karim,'CLOSE')==='5','the last legal entity\'s limit | '+l.state);}
   finally{await asReplica(tx=>tx`UPDATE org.business_entity SET valid_to=NULL WHERE business_id=${F.BAKERY.id}`);}
-  await closeWith('karim',1);
+  await release('karim');await openWith('karim',7);await closeWith('karim',2);await openWith('karim',2);await closeWith('karim',1);
 });
 
 // ======================================================================== a paused shop
@@ -165,7 +165,19 @@ await test('POP-08',async(o,ok)=>{
     const e3=await req('OWNER',7,{s:BRANCH});await setOpt(await reviewed(wish(PAUSED,'true',F.BAKERY.id)));await approve('boss',e3);let go2,ready2;const gate2=new Promise(z=>{go2=z;}),set2=new Promise(z=>{ready2=z;});
     const q2=wish(PAUSED,'false',F.BAKERY.id),slow2=as('setter',async tx=>{await tx`SELECT * FROM api.set_business_option(${S('setter')},${A.T}::uuid,${tx.json(q2)},${key('op')})`;ready2();await gate2;},s3);await Promise.race([set2,slow2]);REV[place(PAUSED,F.BAKERY.id)]++;
     const late=why(()=>as('boss',tx=>tx`SELECT * FROM api.record_operating_expense(${S('boss')},${A.T}::uuid,${tx.json(e3)},${key('ex')})`,s2)),w2=await until(async()=>(await locks()).waiting===1);go2();await slow2;o.late=await late;ok(w2,'the expense waited for the change | '+o.late);
-    const after=await why(()=>spend('boss',e3));ok(o.late==='OK'?after.startsWith('23505:'):after.startsWith('23514:expense_shop_paused'),'and what is asked next follows it | '+after);
+    const after=await why(()=>spend('boss',e3));ok(o.late.startsWith('23514:expense_shop_paused')&&after.startsWith('23514:expense_shop_paused'),'and follows it, as does what is asked next | '+after);
+    // a command that stands in line behind a change follows that change, however early it was asked: one command still reads the option, the change waits for it, and this one waits for the change
+    const inLine=async(label,q,f)=>{let go,held;const gate=new Promise(z=>{go=z;}),has=new Promise(z=>{held=z;}),reader=s1.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock_shared(hashtextextended(${optionLock(EA.E)},0))`;held();await gate;});await has;
+      const set=setOpt(q,'setter',A,s3),n1=await until(async()=>(await locks()).waiting===1),late=why(()=>f(s2)),n2=await until(async()=>(await locks()).waiting===2);await sleep(60);go();await reader;await set;const out=await late;ok(n1&&n2,label+': stood behind the change | '+out);return o[label]=out;};
+    const L=F.BAKERY.id,e4=await req('OWNER',8,{s:BRANCH});await setOpt(await reviewed(wish(PAUSED,'true',L)));await approve('boss',e4);
+    ok((await inLine('an expense in line',wish(PAUSED,'false',L),c=>spend('boss',e4,key('ex'),A,c))).startsWith('23514:expense_shop_paused'),'refused');
+    await setOpt(await reviewed(wish(SECOND,'false')));const b4=await bankReq();
+    ok((await inLine('a bank account in line',wish(SECOND,'true'),c=>as('setter',tx=>tx`SELECT * FROM api.register_bank_account(${S('setter')},${A.T}::uuid,${tx.json(b4)},${key('ba')})`,c))).startsWith(BANKALONE),'refused');
+    const shift=async(action,n)=>{const m={site_id:MAIN.id,custodian_id:P.karim,action,actual_at:at(),currency:'XTS',counted_amount:String(n)},z={...m,evidence_id:await F.sheet('karim',SHIFT,m)};return c=>as('karim',tx=>tx`SELECT * FROM api.manage_cash_shift(${S('karim')},${A.T}::uuid,${tx.json(z)},${key('sh')})`.then(one),c);};
+    const last=async()=>(await admin`SELECT s.id, s.state, (SELECT e.kind FROM pay.cash_shift_event e WHERE e.shift_id=s.id ORDER BY e.created_at DESC LIMIT 1) k FROM pay.cash_shift s WHERE s.custodian_id=${P.karim} ORDER BY s.created_at DESC LIMIT 1`)[0];
+    await setOpt(await reviewed(wish(CLOSING,'50',L)));await setOpt(await reviewed(wish(OPENING,'50',L)));DR.karim=(await last()).id;
+    ok(await inLine('a closing count in line',wish(CLOSING,'5',L),await shift('CLOSE',11))==='OK'&&(o.close=await pos(DR.karim)).state==='HELD'&&await limitOf(DR.karim,'CLOSE')==='5','10 too much: waits for release by the new limit');await release('karim');
+    ok(await inLine('an opening count in line',wish(OPENING,'5',L),await shift('OPEN',21))==='OK','counted');DR.karim=(await last()).id;ok((o.open=await pos(DR.karim)).state==='HELD'&&await limitOf(DR.karim,'OPEN')==='5','10 too much: on hold by the new limit');
   }finally{await Promise.all([s1.end(),s2.end(),s3.end()]);}
 });
 

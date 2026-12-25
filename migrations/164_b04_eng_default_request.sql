@@ -1,15 +1,15 @@
--- 140 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): two follow-ups of control's rulings of
--- 2026-12-25: K-165 (the default approval also for two changes without an amount) and K-164 (8) (a refusal says nothing more than that it is one).
--- Sources: Center K-157 (1), K-158 (1), K-164 (8), K-165, K-166 (3) (4), H-20.3, H-21.33 (3), H-21.34; 036, 051, 052, 124, 132, 133.
+-- 164 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): two follow-ups of control's rulings of
+-- 2026-12-25: K-165, K-176 (2) and K-179 (1) (the default approval also for four changes without an amount) and K-164 (8) (a refusal says nothing more than that it is one).
+-- Sources: Center K-157 (1), K-158 (1), K-164 (8), K-165, K-166 (3) (4), K-176 (2), K-179 (1), H-20.3, H-21.33 (3), H-21.34; 036, 051, 052, 124, 132, 133.
 --
 -- (1) K-165. In a workspace that never adopted an approval setting nobody could open a review for another account of an account role (C-312) or for
---     a new bank account (C-314): 052 answered review_route_unavailable, so no supplier could be paid from a bank there. Exactly these two actions,
---     as an ordinary request of 052 at the tenant's root, now take the default route of 132: one independent reviewer. An approval is still required.
+--     a new bank account (C-314): 052 answered review_route_unavailable, so no supplier could be paid from a bank there. The same held for a looser
+--     option of a business (C-321) and for another expiry date of a lot (C-319). Exactly these four actions, as an ordinary request of 052 at the tenant's root, now take the default route of 132: one independent reviewer. An approval is still required.
 --     * A setting decides as soon as one is adopted, for any action, because 052 reviews such a request under whatever setting is in force. From
 --       then on the default no longer serves them, also when that setting ends later, and an approval given on the default route is no longer used
 --       (APPROVAL_ROUTE_SUPERSEDED): a new request goes to the setting's reviewers.
 --     * An approval on the default route stands for 24 hours, as K-166 (4) has it for money; after that review_window_closed.
---     * RegisterBankAccount is named here before its command lands (C10-PURCHASE); until then the action has no kind and nothing changes for it.
+--     * CorrectLotExpiry and SetBusinessOption are named here before their commands land; until then the action has no kind and nothing changes for it.
 --     * api.request_action gives the id of the default route back in its column route_version_id, as api.request_effect_approval does.
 -- (2) K-164 (8). api._prove_scoped added a word of detail to 42501 (NO_CURRENT_GRANT, NOT_A_MEMBER, ...). A command that finds its place through a
 --     document could therefore be told apart: with the word the document exists, without it it does not. The word is gone for every command and read
@@ -27,7 +27,7 @@ DO $check$ DECLARE f record; BEGIN
         ) v(sig, h) LOOP
         IF to_regprocedure(f.sig) IS NULL
            OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid = to_regprocedure(f.sig)) IS DISTINCT FROM f.h THEN
-            RAISE EXCEPTION '140 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
+            RAISE EXCEPTION '164 base differs from the reviewed body of %', f.sig USING ERRCODE='55000'; END IF;
     END LOOP;
 END $check$;
 
@@ -38,7 +38,8 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
                 THEN p_payload->>'family_key' IS NOT DISTINCT FROM 'method_version_ref'
                      AND EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT')
                      AND NOT EXISTS (SELECT FROM pol.settings_adoption a WHERE a.tenant_id=p_tenant)
-                WHEN p_action IN ('SetAccountRole','RegisterBankAccount') AND p_payload->>'family_key' IS NOT DISTINCT FROM 'NONMONETARY_REQUEST'   -- K-165
+                WHEN p_action IN ('SetAccountRole','RegisterBankAccount','SetBusinessOption','CorrectLotExpiry')   -- K-165, K-176 (2), K-179 (1)
+                     AND p_payload->>'family_key' IS NOT DISTINCT FROM 'NONMONETARY_REQUEST'
                 THEN pol.action_kind_in_force(p_tenant,p_scope,p_action) IS NOT DISTINCT FROM 'NONMONETARY'
                      AND EXISTS (SELECT FROM iam.scope_registry s WHERE s.tenant_id=p_tenant AND s.id=p_scope AND s.scope_kind='TENANT')
                      AND NOT EXISTS (SELECT FROM pol.settings_adoption a WHERE a.tenant_id=p_tenant)

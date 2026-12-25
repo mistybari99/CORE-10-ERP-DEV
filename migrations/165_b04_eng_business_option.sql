@@ -1,4 +1,4 @@
--- 141 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): the options of a business, one store and
+-- 165 (PROVISIONAL file number; the final number is set on issue #113 at the train; lane L1, C10-ENGINE): the options of a business, one store and
 -- one command for all of them.
 -- Sources: Center K-162 (1) (ruled 2026-12-25), H-21.34 (what a business may want either way is an option with a logical default; an integrity
 -- control never is), H-20.3, H-21.5, K-149 (1) and H-21.33 (3) (the second person, 052). Users to come: K-146 the cash limit, K-157 (3)
@@ -13,20 +13,20 @@
 --     goes back: a business to its entity's value, an entity to the product's default. In force at a time is the highest revision that has
 --     started, the business's own first, then the entity's, then the default. So a later revision that starts earlier takes the place of one
 --     that still waits, and nobody is bound to a mistake with a date in the future. FORCE RLS, producer guard, live synthetic marker.
--- (3) SetBusinessOption (api.set_business_option; provisional name, the C-number is asked): one revision of one option. Authority at the ENTITY's own
+-- (3) C-321 SetBusinessOption (api.set_business_option): one revision of one option. Authority at the ENTITY's own
 --     scope, for a business's value too, as SetAccountRole (C-312). A reason is always given. Prospective only: from now (effective_from left out:
 --     the moment it is carried out) or at most 366 days ahead.
 --     SECOND PERSON (K-162 (1)). A change that loosens a control needs one, also the first change away from the default, and also one that would take
 --     the place of a stricter value that still waits for its day, or that goes back to a looser one. It is compared at every moment from its
 --     start on. A change that tightens, or leaves the control as it is, needs nobody. The review is the 052 route, as C-312: RequestAction with the
 --     same request at the tenant's scope, other people decide, the requester carries out exactly that with review_id. In a workspace that never
---     adopted an approval setting such a review cannot be opened yet: K-165 gave the default route to exactly two actions (asked in Center).
+--     adopted an approval setting one independent reviewer decides (K-176 (2), 164).
 -- (4) For the commands: api._option_on (a switch) and api._option_number (a number; NULL is no limit). Both hold the entity's option lock in SHARE
 --     mode until the command ends, so a change and a command never cross: call them BEFORE any item, pool or slot lock, with the time the command took
 --     after its own first lock. For reads: pol.option_in_force, without a lock. An option nobody registered is an error (OPTION_UNKNOWN), never a guess.
 --     An AMOUNT is in the entity's base currency.
 -- (5) api.ui_business_options: the options, what is in force, what waits, and the open requests. The Owner (114), else SetBusinessOption at the entity.
--- K-3: replaces no function. Renumbering: the file name and the two '169' in the registry rows at the end.
+-- K-3: replaces no function. Renumbering: the file name and the two '165' in the registry rows at the end.
 -- Tests: tests/b04-eng-option-postgres.mjs (receipt key b04_op_postgres).
 
 DO $check$ BEGIN
@@ -35,10 +35,10 @@ DO $check$ BEGIN
        OR to_regprocedure('sas.live_synthetic_marker()') IS NULL OR to_regprocedure('sas.resource_admission(text)') IS NULL
        OR to_regprocedure('api._instant(timestamptz)') IS NULL OR to_regprocedure('iam.reject_identity_retarget()') IS NULL
        OR to_regprocedure('api._ui_owner_reads(text,uuid,uuid)') IS NULL THEN
-        RAISE EXCEPTION '141 requires 038, 050, 051, 052, 054, 061, 062 and 114' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '165 requires 038, 050, 051, 052, 054, 061, 062 and 114' USING ERRCODE='55000'; END IF;
     IF to_regclass('pol.option_definition') IS NOT NULL OR to_regclass('pol.option_value') IS NOT NULL
        OR EXISTS (SELECT FROM pg_proc WHERE proname IN ('set_business_option','ui_business_options','_option_on','_option_number','option_in_force','option_canonical','option_loosens','option_change_loosens')) THEN
-        RAISE EXCEPTION '141 expects none of its objects before it' USING ERRCODE='55000'; END IF;
+        RAISE EXCEPTION '165 expects none of its objects before it' USING ERRCODE='55000'; END IF;
 END $check$;
 
 -- ---------------------------------------------------------------- 1. what a value is, and what loosens
@@ -377,6 +377,6 @@ GRANT EXECUTE ON FUNCTION api.ui_business_options(text, uuid, uuid, uuid) TO c10
 
 -- ---------------------------------------------------------------- 7. registry
 INSERT INTO iam.grantable_action (action_key, subject_kind, handler, handler_migration, state, first_owner_default) VALUES
-    ('SetBusinessOption','NONMONETARY','set_business_option','169','SUPPORTED',false);
+    ('SetBusinessOption','NONMONETARY','set_business_option','165','SUPPORTED',false);
 INSERT INTO sas.action_work_class (action_key, work_class, handlers, handler_migration, rationale) VALUES
-    ('SetBusinessOption','MANDATORY','{set_business_option}','169','K-162 (1) the options of a business: what a business may want either way, read by the engine commands');
+    ('SetBusinessOption','MANDATORY','{set_business_option}','165','K-162 (1) the options of a business: what a business may want either way, read by the engine commands');

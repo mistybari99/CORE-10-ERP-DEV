@@ -706,6 +706,11 @@ def exercise(info, browser, lang, actor="manager", *, revoke=False, overview=Fal
                         ('buying/B16','b04_publish_rfq')]:
             if op=='b04_authorize_purchase' and ordering: continue
             page.goto(origin+'/#/o/'+path+'/'+info['tenant']+'/f/'+op)
+            if op=='b04_match_supplier_invoice' and catalog[op]['outcome']=='SUPPORTED':
+                # A bill has its own page too: it belongs to a legal entity, and this workspace has none.
+                expect(page.locator('.ap-desk')).to_contain_text(labels['ap.empty'][lang])
+                layout('bill')
+                continue
             picker = page.locator('.ap-suppliers')
             expect(picker).to_contain_text('Synthetic Wholesale Ltd')
             expect(picker).not_to_contain_text('Synthetic Corner Shop')

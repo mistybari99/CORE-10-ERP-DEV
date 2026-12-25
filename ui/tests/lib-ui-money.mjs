@@ -23,7 +23,7 @@ import {settingsArtifactBytes,createApprovalSettingsService} from '../../src/app
 import {createRestrictedSettingsStore,createRestrictedSettingsAuthority,createRestrictedLifecycle} from '../../src/restricted-runtime-postgres.ts';
 import {makeFixtures} from '../../tests/lib-pg-fixtures.mjs';
 import {supportHarness} from '../../tests/b02-synthetic-harness.mjs';
-import {platformGrant,provisionIsolation,syntheticRoot} from '../../tests/lib-synthetic-root.mjs';
+import {provisionIsolation} from '../../tests/lib-synthetic-root.mjs';
 
 export const ROUTE_MEMBERS=['req','sign','publisher','adopter','rev1','rev2'];
 export const DAY=86_400_000;
@@ -193,12 +193,13 @@ export async function moneyPolicies(H,A,actions,currency) {
 
 // The stock valuation method by the native route (053 with 132; K-159 (1), K-160): the paper goes in through the console and names MOVING_AVERAGE; the same
 // paper with another method is refused. It is also the paper the capability is proved with. No definition, review or approval row is written by hand.
-// Capability, request and registration have no console op: called as the database's public functions, each by its own signed-in person.
+// Every step goes through the console, each by its own signed-in person, with the values the read method_definitions shows that person.
 // Harness, not product: the platform root with its two grants, and the release row, which a deployment writes (049).
 export const VALUATION={action:'ApproveOpening',schema:'c10.stock-valuation-method.r1',method:'MOVING_AVERAGE'};
-export async function registerMethod(H,{T,R,who,registrar,checker,done,send,review}) {
-  const {admin,as,S,P,key}=H,DAY=86400000,sha=b=>createHash('sha256').update(b).digest('hex'),row=q=>q.then(r=>r[0]);
-  const call=(k,f)=>as(k,tx=>row(f(tx,S(k)))),ACTION=VALUATION.action;
+export async function registerMethod(H,{T,R,who,registrar,checker,done,send,read,review}) {
+  const {admin,P,key}=H,sha=b=>createHash('sha256').update(b).digest('hex'),until=()=>new Date(Date.now()+3600000).toISOString();
+  // every value below is one the page shows to that person
+  const row=async(k,kind)=>{const rows=(await read(k,'method_definitions')).rows.filter(r=>r.kind===kind);if(rows.length!==1)throw new Error(k+' '+kind+' '+JSON.stringify(rows));return rows[0];};
   const paper=async(version_key,body)=>{
     const bytes=Buffer.from(JSON.stringify(body)),hash=sha(bytes),iso=t=>new Date(t).toISOString().replace(/\.\d+Z$/,'Z');
     const {intent_id}=await done(who,'open_evidence_intent',{intent_kind:'RULE_DEFINITION',intent_key:key('method'),target_key:'method_version_ref',version_key,target_digest:hash,
@@ -208,29 +209,23 @@ export async function registerMethod(H,{T,R,who,registrar,checker,done,send,revi
     if(no.status!==200)throw Object.assign(new Error(JSON.stringify(no)),{refusal:[no.status,no.body.reason]});
     return {hash,intent_id,artifact_id:no.body.receipt.artifact_id};
   };
-  // 1. the capability: a PASS of the current release, reviewed by one platform person and registered by another
-  const root=await syntheticRoot(admin),release=uuid(),at=new Date(Date.now()-60000);
-  await platformGrant(admin,root,{principal:P[registrar],capability:'RegisterCapability'});
-  await platformGrant(admin,root,{principal:P[checker],capability:'ReviewCapabilityRegistration'});
-  await admin`INSERT INTO aud.release_identity (id,tenant_id,version,created_at,updated_at,release_key,repository_artifact_hash,commit_ref,build_manifest_hash,environment)
-    VALUES (${release},${T},1,${at},${at},'demo-slice1',${sha('repo')},${sha('commit').slice(0,40)},${sha('build')},'SYNTH-STAGING')`;
-  const [h]=await admin`SELECT handler_key,schema_version FROM pol.capability_handler_schema WHERE action_key=${ACTION}`,version=ACTION+'/1';
-  const document={family_key:'method_version_ref',action_key:ACTION,version_key:version,...h};
-  if(h.schema_version!==VALUATION.schema)throw new Error('another schema is selected: '+h.schema_version);
-  const refused_method=await paper(version,{...document,method:'FIFO'}).then(()=>null,e=>{if(!e.refusal)throw e;return e.refusal;});
-  const doc=await paper(version,{...document,method:VALUATION.method}),proof=doc;
-  const {evidence_receipt_id}=await call(who,(tx,s)=>tx`SELECT * FROM api.record_evidence(${s},${T}::uuid,${R}::uuid,'aud.release_identity',${release}::uuid,'SYNTH-STAGING',${proof.hash},
-    'demo.slice1.release','PASS',${proof.artifact_id}::uuid,${key('proof')})`);
-  const [{d:digest}]=await admin`SELECT api._capability_request_digest(${ACTION},${h.handler_key},${h.schema_version},'{}'::uuid[],${evidence_receipt_id}::uuid,${T}::uuid) d`;
-  const {review_id}=await call(checker,(tx,s)=>tx`SELECT * FROM api.review_capability_registration(${s},${digest},'APPROVE','synthetic capability review',${new Date(Date.now()+3600000)}::timestamptz,${key('cap-review')})`);
-  await call(registrar,(tx,s)=>tx`SELECT * FROM api.register_capability(${s},${ACTION},${h.handler_key},${h.schema_version},'{}'::uuid[],${evidence_receipt_id}::uuid,${T}::uuid,${review_id}::uuid,${key('cap')})`);
+  // 1. the capability: a PASS of the current release, reviewed by one platform person and registered by another. Platform root, release record and the
+  //    two platform grants are the demo members file's (E-135): nothing of it is set up here.
+  const h=await row(who,'SCHEMA'),names={action_key:h.action_key,version_key:h.version_key,schema_version:h.schema_version};
+  const document={family_key:'method_version_ref',...names,handler_key:h.handler_key};
+  if(h.action_key!==VALUATION.action||h.schema_version!==VALUATION.schema)throw new Error('another schema is selected: '+h.schema_version);
+  const refused_method=await paper(h.version_key,{...document,method:'FIFO'}).then(()=>null,e=>{if(!e.refusal)throw e;return e.refusal;});
+  const doc=await paper(h.version_key,{...document,method:VALUATION.method}),release=await row(who,'RELEASE');
+  await done(who,'record_release_evidence',{release_id:release.id,environment:release.environment,artifact_id:doc.artifact_id,artifact_hash:doc.hash,test_key:'demo.slice1.release',result:'PASS'});
+  const proof=await row(checker,'PROOF');
+  await done(checker,'review_capability_registration',{registration_digest:proof.digest,decision:'APPROVE',reason:'synthetic capability review',valid_until:until()});
+  const reviewed=await row(registrar,'REVIEW');
+  await done(registrar,'register_capability',{action_key:h.action_key,handler_key:h.handler_key,schema_version:h.schema_version,proof_id:proof.id,review_id:reviewed.id});
   // 2. the method: its document, the request, the reviews by other people, the registration
-  const {request_id}=await call(who,(tx,s)=>tx`SELECT * FROM api.request_method_definition(${s},${T}::uuid,${R}::uuid,${ACTION},${version},${h.schema_version},${doc.artifact_id}::uuid,${doc.hash},
-    ${doc.intent_id}::uuid,${new Date(Date.now()+DAY)}::timestamptz,${key('method-request')})`);
-  const register=approval=>call(who,(tx,s)=>tx`SELECT * FROM api.register_method_definition(${s},${T}::uuid,${R}::uuid,${approval}::uuid,${new Date(Date.now()+1000)}::timestamptz,NULL::timestamptz,${key('method')})`);
+  const {request_id}=await done(who,'request_method_definition',{...names,artifact_id:doc.artifact_id,artifact_hash:doc.hash,intent_id:doc.intent_id,valid_until:until()});
   await review(request_id);
   const decisions=await admin`SELECT id,reviewer_id FROM pol.review_decision WHERE tenant_id=${T} AND request_id=${request_id} ORDER BY reviewed_at DESC`;
-  const {definition_id}=await register(decisions[0].id);
-  await new Promise(r=>setTimeout(r,1200));
+  const {definition_id}=await done(who,'register_method_definition',{approval_id:(await row(who,'REQUEST')).approval_id,effective_from:new Date(Date.now()+1500).toISOString()});
+  await new Promise(r=>setTimeout(r,1700));
   return {definition_id,requester:P[who],reviewers:decisions.map(d=>d.reviewer_id),refused_method};
 }

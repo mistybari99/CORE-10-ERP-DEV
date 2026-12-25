@@ -38,7 +38,7 @@ if (process.argv.length===2) {
     for(const bad of [[],null,{},[null],Array(1001).fill(line),[{...line,note:'x'}],[{...line,qty:1}],[{...line,qty:'0'}],[{...line,unit_price:'-1'}],[{...line,tax_amount:'-1'}],[{...line,tax_amount:0}],
       [{...line,receipt_allocations:[]}],[{...line,receipt_allocations:null}],[{...line,receipt_allocations:[{...part,quantity:'0'}]}],[{...line,receipt_allocations:[{...part,receipt_line_id:'x'}]}],[{...line,receipt_allocations:[{...part,x:1}]}]])
       assert.equal(validInvoiceLines(bad,isUuid),false,JSON.stringify(bad)?.slice(0,90));
-    // a payment names its bills, or one shop and no bill (163)
+    // a payment names its bills, or one shop and no bill (168)
     assert.ok(validPaymentLines([],isUuid)&&paysOneThing({allocations:[pay]})&&paysOneThing({allocations:[],site_id:id})&&!paysOneThing({allocations:[]})&&!paysOneThing({allocations:[pay],site_id:id}));
     for(const bad of [null,[null],[pay,pay],[pay,{...pay,open_item_id:id.toUpperCase()}],[{...pay,amount:'0'}],[{...pay,amount:5}],[{...pay,amount:'-5'}],[{...pay,amount:'1.1234567'}],[{...pay,open_item_id:'x'}],[{...pay,x:1}]])
       assert.equal(validPaymentLines(bad,isUuid),false,JSON.stringify(bad));
@@ -361,7 +361,14 @@ async function exercise(socketDir,database) {
       [['ADVANCE',null,25,true],['BILL','INV 1-00',29975,false],['BILL','INV-300',10000,false],['BILL','T-1',3000,false]]);
     assert.equal(payables.filter(r=>r.kind==='BILL').reduce((sum,r)=>sum+cents(r.open),0),-cents(await balance('2000')));
 
-    // ======================================================================== paid before the bill came: on account, for one shop (163, K-162 (2) and (3))
+    // ======================================================================== paid before the bill came: on account, for one shop (168, K-162 (2) and (3))
+    // a shop of another company of the same owner is never offered
+    const far=randomUUID();
+    await admin.begin(async tx=>{
+      await tx`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key) VALUES (${far},${A.T},1,now(),now(),'Synthetic far',${profile},'ACTIVE','setup-far')`;
+      await tx`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},1,now(),now(),${far},${entity2},'2025-01-01T00:00:00Z',NULL)`;
+      await tx`INSERT INTO iam.scope_registry (id,tenant_id,scope_kind,entity_id,business_id,valid_from,valid_to) VALUES (${randomUUID()},${A.T},'BUSINESS',${entity2},${far},'2025-01-01T00:00:00Z',NULL)`;});
+    await done('owner','create_site',{business_id:far,site_name:'Synthetic FAR',site_kind:'SHOP',site_code:'FAR',effective_from:now()});
     const start=await desk();
     assert.deepEqual([start.shops.map(x=>[x.site_label,x.business_label]),start.suppliers.map(x=>x.supplier_label)],[[['Synthetic ONE','Synthetic bakery'],['Synthetic TWO','Synthetic bakery']],['Synthetic mill','Synthetic trader']]);
     for(const action of ['OpenEvidenceIntent','RegisterBankPaymentEvidence'])await grantAt('rev2',action,leaf);await grantAt('rev1','MatchSupplierInvoice',leaf);
