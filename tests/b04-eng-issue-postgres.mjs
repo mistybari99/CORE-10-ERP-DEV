@@ -378,6 +378,10 @@ await test('EI-12',async(o,ok)=>{
 await test('EI-13',async(o,ok)=>{
   let r;let x=await nw(async()=>{r=await issue('shop',A,W.q,W.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===W.v.result_id&&r.command_receipt_id===W.v.command_receipt_id&&r.audit_seq===W.v.audit_seq&&effect(x.changed)===NONE,'an issue again with the same key: the stored result, nothing written');
   x=await nw(async()=>{r=await waste('head',A,WW.q,WW.k);});ok(x.out==='OK'&&r.replayed===true&&r.result_id===WW.v.result_id&&r.command_receipt_id===WW.v.command_receipt_id&&r.audit_seq===WW.v.audit_seq&&effect(x.changed)===NONE,'a waste the same');
+  // the tenant context of the caller survives: a first call, a replay and the plan of a waste
+  const ctx=(who,f)=>as(who,async tx=>{await tx`SELECT set_config('c10.aud_tenant','kept',true)`;await f(tx);return (await tx`SELECT current_setting('c10.aud_tenant') v`)[0].v;},admin);
+  o.context=[await ctx('shop',tx=>tx`SELECT * FROM api.issue_stock(${S('shop')},${A.T}::uuid,${tx.json(W.q)},${W.k})`),await ctx('head',tx=>tx`SELECT * FROM api.record_disposition(${S('head')},${A.T}::uuid,${tx.json(WW.q)},${WW.k})`)];
+  ok(o.context.join()==='kept,kept','the caller\'s own context is given back by a replay');
   for(const [k,f,want] of [['issue_payload',()=>issue('shop',A,{...W.q,lines:W.q.lines.slice(0,1)},W.k),'different_payload'],['issue_actor',()=>issue('clerk',A,W.q,W.k),'another_actor'],['waste_payload',()=>waste('head',A,{...WW.q,qty:'2501'},WW.k),'different_payload'],['waste_actor',()=>waste('clerk',A,WW.q,WW.k),'another_actor']]){
     x=await nw(f);o[k]=x.out;ok(x.out.startsWith('23505:idempotency_key_reused_')&&x.out.endsWith(want)&&effect(x.changed)===NONE,k+': '+want);}
   const pool=item=>`inv.pool:${A.T}:${EA.E}:${BA.id}:${item}:${SA.id}`,gate=async(item,f)=>{const s=session();let p;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${pool(item)},0))`;p=Promise.all(f.map(value));await sleep(900);});await s.end();return p;};
@@ -394,6 +398,9 @@ await test('EI-13',async(o,ok)=>{
   {const [lo,hi]=[I.sugar,I.rice].sort(),qf=await Q([L(hi,'0.1'),L(lo,'0.1')]),s=session(),z=session();let f,free;await s.begin(async tx=>{await tx`SELECT pg_advisory_xact_lock(hashtextextended(${pool(lo)},0))`;f=value(()=>issue('shop',A,qf));await sleep(1200);
     free=await z.begin(async t=>(await t`SELECT pg_try_advisory_xact_lock(hashtextextended(${pool(hi)},0)) l`)[0].l);});await s.end();await z.end();const r=await f;o.one_order=[free,r.result_id?'OK':r];ok(o.one_order.join()==='true,OK','while the first stock in that order is busy, the later one is not taken');}
   const qs=[];for(let i=0;i<8;i++)qs.push(await Q(i%2?[L(I.salt,'0.1'),L(I.sugar,'0.1')]:[L(I.sugar,'0.1'),L(I.salt,'0.1')]));const t5=await Promise.all(qs.map((z,i)=>value(()=>issue(i%3?'shop':'clerk',A,z))));o.crossing=t5.map(t=>t.result_id?'OK':t);ok(t5.every(t=>t.result_id),'eight issues of the same goods in crossing order: no deadlock, all recorded');
+  {const qi=await Q([L(I.sugar,'0.1')]),dw=await D(I.sugar,'0.1');await allow(dw,'500');
+    o.context_first=[await ctx('shop',tx=>tx`SELECT * FROM api.issue_stock(${S('shop')},${A.T}::uuid,${tx.json(qi)},${key('ctx')})`),await ctx('head',tx=>tx`SELECT api._disposition_plan(${A.T}::uuid,api._disposition_request(${tx.json(dw)}::jsonb),clock_timestamp())`),
+      await ctx('head',tx=>tx`SELECT * FROM api.record_disposition(${S('head')},${A.T}::uuid,${tx.json(dw)},${key('ctx')})`)];ok(o.context_first.join()==='kept,kept,kept','and by a first issue, the plan of a waste and a first waste');}
 });
 
 // ======================================================================== isolation and one writer
