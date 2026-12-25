@@ -40,7 +40,7 @@ DO $check$ BEGIN
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._goods_receipt_request(jsonb)'::regprocedure)
         IS DISTINCT FROM 'a6ad50b70d7fcf140b22340be66492bc2fad55e6077ba5eb50c71ac17ab893a3'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._goods_receipt_plan(uuid,jsonb,timestamptz)'::regprocedure)
-        IS DISTINCT FROM '4d284534e63580b5e3efd61bfe0452ff06c0abb88582ce58a18b77556420552e'
+        IS DISTINCT FROM '2e4ef4e972415e98bf92c99ad315529fbb43f19f1cd2269862fc97e632faf049'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api.record_receipt_evidence(text,uuid,jsonb,text)'::regprocedure)
         IS DISTINCT FROM '56f6363c6bd9bce95f29dc6e80a4ebef82714a954ba3a08b42000ae600081598'
        OR (SELECT encode(sha256(convert_to(prosrc,'UTF8')),'hex') FROM pg_proc WHERE oid='api._issue_stock_request(jsonb)'::regprocedure)
@@ -799,8 +799,10 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'receipt_note_unknown' USING ERRCODE='23503'; END IF;
     -- 137: the document of a direct purchase names no order; it belongs to the one order that was written from it
     IF coalesce((note->>'po_id')::uuid, (SELECT d.id FROM pur.purchase_order d WHERE d.tenant_id = p_tenant AND d.direct_note_id = eid)) IS DISTINCT FROM pid THEN RAISE EXCEPTION 'receipt_note_names_another_order' USING ERRCODE='23514'; END IF;
-    SELECT p.supplier_id, p.entity_id, p.currency, p.order_code INTO o FROM pur.purchase_order p WHERE p.tenant_id = p_tenant AND p.id = pid;
+    SELECT p.supplier_id, p.entity_id, p.currency, p.order_code, p.direct_note_id INTO o FROM pur.purchase_order p WHERE p.tenant_id = p_tenant AND p.id = pid;
     IF NOT FOUND THEN RAISE EXCEPTION 'receipt_po_unknown' USING ERRCODE='23503'; END IF;
+    -- 137: such an order stands for one purchase that a second person approved; after a reversal the corrected purchase is a new one, and nothing more comes in here
+    IF o.direct_note_id <> eid THEN RAISE EXCEPTION 'receipt_order_of_a_direct_purchase' USING ERRCODE='23514'; END IF;
     IF EXISTS (SELECT FROM pur.receipt_evidence re WHERE re.tenant_id = p_tenant AND re.evidence_ref = eid) THEN
         RAISE EXCEPTION 'receipt_note_already_used' USING ERRCODE='23505'; END IF;
     IF EXISTS (WITH same AS MATERIALIZED (
