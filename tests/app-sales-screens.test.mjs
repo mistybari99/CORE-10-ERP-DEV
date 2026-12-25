@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {basketTotal,changeDue,openTills,salesRefusal,validMoney,validPercent} from '../web/app-sales.js';
+import {basketTotal,changeDue,openTills,salesRefusal,shortCost,validMoney,validPercent} from '../web/app-sales.js';
 import {deskOps,deskReady,placeOps,salesPages,stepOps} from '../web/app-actions.js';
 import {APP_REPORTS,MENU,screenOps,screenState,taskOps,validReport} from '../web/app-main.js';
 
@@ -21,6 +21,9 @@ test('The basket and the change are exact, and nothing is guessed',()=>{
   for (const [value,ok] of [['0.00000001',true],['0',false],['01',false],['1.123456789',false],['-1',false],['',false]]) assert.equal(validMoney(value),ok,value);
   assert.ok(validMoney('0',true));
   for (const [value,ok] of [['0',true],['100',true],['100.00000001',false],['12.5',true],['x',false]]) assert.equal(validPercent(value),ok,value);
+});
+test('A cost of many decimals is shown short enough to compare with a price',()=>{
+  for (const [cost,shown] of [['10.76923077','10.77'],['3.5','3.5'],['12','12'],['1.004','1'],['0.00031','0.00031'],['x','x']]) assert.equal(shortCost(cost),shown,cost);
 });
 test('Money goes into an open drawer of the person, or of another one only where the business has chosen so',()=>{
   const drawers=[{id:1,mine:true,state:'OPEN'},{id:2,mine:false,state:'OPEN'},{id:3,mine:true,state:'HELD'}];
@@ -63,6 +66,9 @@ test('Sales, dues, payments and the day are shown only when every row is whole',
   assert.ok(check('sales',sale) && check('customer_dues',sale) && check('customer_payments',paid) && check('daily_sales',day) && check('daily_sales',{...day,cost:'3'}) && check('sales',{...sale,state:'CANCELLED',paid:'0',owed:'0'}));
   for (const change of [{state:'NEW'},{owed:undefined},{net:10},{currency:'taka'},{customer_label:null},{order_code:''},{site_id:'x'}]) assert.equal(check('sales',{...sale,...change}),false,JSON.stringify(change));
   assert.equal(check('customer_payments',{...paid,amount:null}),false);
+  const loss={...base,id:site,order_id:site,order_code:'BK-1',day:'2026-12-24',item_label:'Cake',unit:'pcs',qty:'1',net:'8',cost:'10.5',loss:'2.5'};
+  assert.ok(check('below_cost',loss));
+  for (const change of [{cost:undefined},{loss:2.5},{order_id:'x'},{item_label:null},{unit:null},{day:'24-12-2026'},{currency:'taka'}]) assert.equal(check('below_cost',{...loss,...change}),false,JSON.stringify(change));
   for (const change of [{day:'2026-13-01'},{orders:'2'},{received:undefined},{cost:3}]) assert.equal(check('daily_sales',{...day,...change}),false,JSON.stringify(change));
 });
 test('Prices, the drawer, a sale, its money and the reports run from the screen, each step once and at its own place',()=>{

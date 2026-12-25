@@ -394,7 +394,7 @@
    },
    "exit_gate_clauses": ["order to close", "duplicate protection"],
    "needs_control": [],
-   "note": "Narrowed (lane L2-sale, K-163): a sale over the counter, handed over at once. Orders that wait, menus and prepared goods are B5-6. com.customer_order.cash_shift_id references pay.cash_shift (B04 W4). SetSalesSettings and com.sales_setting are not in the Master; they hold the walk-in customer and the options of a business."
+   "note": "Narrowed (lane L2-sale, K-163): a sale over the counter, handed over at once. Orders that wait, menus and prepared goods are B5-6. com.customer_order.cash_shift_id references pay.cash_shift (B04 W4). SetSalesSettings and com.sales_setting are not in the Master; they hold the walk-in customer and the options of a business. Whether a sale below cost is stopped is one of those options (168, suite tests/b05-below-cost-postgres.mjs)."
   },
   {
    "card": "B5-7",

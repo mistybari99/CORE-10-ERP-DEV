@@ -121,7 +121,7 @@ export function salesFixtures(H,tag){
   const fn=async sig=>(await admin`SELECT p.prosecdef def, pg_get_userbyid(p.proowner) owner, p.proconfig::text cfg, has_function_privilege('c10_app_writer',p.oid,'EXECUTE') app,
       has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
   const isPublic=c=>c.def&&c.owner==='c10_definer'&&c.cfg===CFG&&c.app&&!c.reader&&!c.pub,isPrivate=c=>!c.def&&c.owner==='c10_definer'&&c.cfg===CFG&&!c.app&&!c.reader&&!c.pub;
-  const table=async t=>{const [x]=await admin`SELECT c.relrowsecurity AND c.relforcerowsecurity rls, has_table_privilege('c10_definer',c.oid,'INSERT') ins,
+  const table=async (t,more=[])=>{const [x]=await admin`SELECT c.relrowsecurity AND c.relforcerowsecurity rls, has_table_privilege('c10_definer',c.oid,'INSERT') ins,
       has_table_privilege('c10_definer',c.oid,'UPDATE,DELETE,TRUNCATE') OR has_any_column_privilege('c10_definer',c.oid,'UPDATE') upd,
       has_table_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('c10_app_reader',c.oid,'SELECT') OR has_any_column_privilege('c10_app_writer',c.oid,'SELECT,INSERT,UPDATE') app,
       (SELECT array_agg(t.tgname::text||':'||t.tgenabled::text ORDER BY t.tgname) FROM pg_trigger t WHERE t.tgrelid=c.oid AND NOT t.tgisinternal) trg,
@@ -129,7 +129,7 @@ export function salesFixtures(H,tag){
       (SELECT array_agg(k.conname::text) FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f' AND NOT EXISTS (SELECT FROM pg_index i WHERE i.indrelid=c.oid
         AND ((i.indkey::int2[])[0:array_length(k.conkey,1)-1] @> k.conkey))) unindexed, (SELECT count(*)::int FROM pg_constraint k WHERE k.conrelid=c.oid AND k.contype='f') fks
     FROM pg_class c WHERE c.oid=${t}::regclass`;
-    return {...x,good:x.rls&&x.ins&&!x.upd&&!x.app&&x.trg.join()==='guard_com_producer:O,preserve_history:O'&&x.pol.join()==='c10_definer_insert:c10_definer:true,c10_definer_select:c10_definer:true'&&x.unindexed===null};};
+    return {...x,good:x.rls&&x.ins&&!x.upd&&!x.app&&x.trg.join()===['guard_com_producer:O','preserve_history:O',...more].sort().join()&&x.pol.join()==='c10_definer_insert:c10_definer:true,c10_definer_select:c10_definer:true'&&x.unindexed===null};};
   const k1=async a=>one(await admin`SELECT g.subject_kind sk, g.handler h, g.state s, g.first_owner_default f, (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5
     FROM iam.grantable_action g WHERE g.action_key=${a}`);
   const inside=(T,f)=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return f(tx);});

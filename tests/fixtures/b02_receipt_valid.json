@@ -10804,6 +10804,20 @@
    "RR-07": "PASS",
    "RR-08": "PASS",
    "RR-09": "PASS"
+  },
+  "b05_below_cost_postgres": "pass",
+  "b05_below_cost_cases": {
+   "BC-01": "PASS",
+   "BC-02": "PASS",
+   "BC-03": "PASS",
+   "BC-04": "PASS",
+   "BC-05": "PASS",
+   "BC-06": "PASS",
+   "BC-07": "PASS",
+   "BC-08": "PASS",
+   "BC-09": "PASS",
+   "BC-10": "PASS",
+   "BC-11": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

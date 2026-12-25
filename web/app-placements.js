@@ -27,7 +27,7 @@ export const APP_PLACEMENTS = Object.freeze([
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B18 S07', {receipts: 'ap.report.receipts ap.desk.note'}),
   ...at('task', 'app-main.js', 'app-slice1-screens', 'B30', {stock_movements: 'ap.report.stock_movements ap.desk.undo'}),
   ...at('task', 'app-main.js', 'app-sales-screens', 'B31', {
-    sales: 'ap.report.sales ap.sale.byBill ap.desk.open ap.sale.seeVoucher', daily_sales: 'ap.report.daily_sales ap.sale.received ap.sale.cost'}),
+    sales: 'ap.report.sales ap.sale.byBill ap.desk.open ap.sale.seeVoucher', daily_sales: 'ap.report.daily_sales ap.sale.received ap.sale.cost', below_cost: 'ap.report.below_cost ap.sale.loss ap.sale.soldFor ap.sale.cost ap.sale.seeVoucher'}),
   ...at('task', 'app-main.js', 'app-sales-screens', 'B37', {customer_dues: 'ap.report.customer_dues ap.sale.take'}),
   ...at('task', 'app-main.js', 'app-sales-screens', 'B40', {customer_payments: 'ap.report.customer_payments ap.sale.seeVoucher'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S12 B31', {
@@ -42,7 +42,7 @@ export const APP_PLACEMENTS = Object.freeze([
     sales_setup: 'ap.read.sales_setup ap.sale.lists ap.sale.noList',
     prepare_price_list: 'ap.read.prepare_price_list ap.sale.listLead ap.sale.note ap.sale.replaceNote ap.sale.saveList ap.read.sales_setup ap.sale.lists',
     approve_price: 'ap.read.approve_price ap.sale.startAt ap.sale.publish ap.read.sales_setup ap.sale.lists',
-    set_sales_settings: 'ap.read.set_sales_settings ap.sale.walkIn ap.sale.maxDiscount ap.sale.opt.customer_credit_allowed ap.sale.opt.walk_in_unpaid_stops_next_sale ap.sale.opt.cash_only_into_own_drawer ap.sale.opt.price_needs_second_person ap.sale.sellFrom ap.read.sales_setup'}),
+    set_sales_settings: 'ap.read.set_sales_settings ap.sale.walkIn ap.sale.maxDiscount ap.sale.opt.customer_credit_allowed ap.sale.opt.walk_in_unpaid_stops_next_sale ap.sale.opt.cash_only_into_own_drawer ap.sale.opt.price_needs_second_person ap.sale.opt.sale_below_cost_stops ap.sale.sellFrom ap.read.sales_setup'}),
   ...at('task', 'app-sales.js', 'app-sales-screens', 'S13', {
     cash_drawers: 'ap.read.cash_drawers ap.sale.myDrawer ap.sale.otherDrawer ap.sale.held.CLOSE_COUNT',
     open_cash_sheet: 'ap.read.open_cash_sheet ap.sale.count.OPEN ap.sale.count.CLOSE ap.site ap.sale.myDrawer ap.sale.do.OPEN ap.sale.do.CLOSE ap.sale.do.RELEASE',
@@ -173,7 +173,7 @@ export const APP_FIELD_WORDS = Object.freeze({
   approve_price: Object.freeze({scope_id: 'ap.read.sales_setup', price_rule_id: 'ap.sale.lists', proof_id: 'ap.sale.lists', effective_from: 'ap.sale.startAt'}),
   set_sales_settings: Object.freeze({business_id: 'ap.read.sales_setup', expected_revision: 'ap.read.sales_setup', walk_in_customer_id: 'ap.sale.walkIn', max_discount_percent: 'ap.sale.maxDiscount',
     customer_credit_allowed: 'ap.sale.opt.customer_credit_allowed', walk_in_unpaid_stops_next_sale: 'ap.sale.opt.walk_in_unpaid_stops_next_sale',
-    cash_only_into_own_drawer: 'ap.sale.opt.cash_only_into_own_drawer', price_needs_second_person: 'ap.sale.opt.price_needs_second_person', sell_from: 'ap.sale.sellFrom'}),
+    cash_only_into_own_drawer: 'ap.sale.opt.cash_only_into_own_drawer', price_needs_second_person: 'ap.sale.opt.price_needs_second_person', sale_below_cost_stops: 'ap.sale.opt.sale_below_cost_stops', sell_from: 'ap.sale.sellFrom'}),
   ...Object.fromEntries(['open_cash_sheet', 'register_cash_sheet'].map(op => [op, Object.freeze({
     site_id: 'ap.site', custodian_id: 'ap.sale.myDrawer', action: 'ap.sale.do.OPEN ap.sale.do.CLOSE ap.sale.do.RELEASE', actual_at: 'ap.sale.count.CLOSE', counted_amount: 'ap.sale.count.CLOSE',
     currency: 'ap.sale.count.CLOSE', cash_shift_id: 'ap.sale.myDrawer', expires_at: 'ap.sale.count.CLOSE', intent_id: 'ap.sale.count.CLOSE', captured_at: 'ap.sale.count.CLOSE'})])),

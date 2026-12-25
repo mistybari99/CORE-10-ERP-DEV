@@ -12,6 +12,7 @@ const REFUSALS={
   price:'PRICE_LIST_MISSING sale_price_version_not_in_force price_list_revision_conflict price_list_changed_since_prepared sales_settings_revision_conflict sale_price_above_list price_rule_already_approved',
   item:'sale_item_not_on_price_list sale_item_not_sold_here price_item_not_sold_here price_item_unknown price_unit_unknown price_unit_without_conversion',
   discount:'sale_discount_above_limit',
+  cost:'sale_below_cost',
   unpaid:'sale_unpaid_before_next',
   drawer:'sale_shift_not_open cash_tender_shift_state cash_refund_shift_state cash_shift_state cash_shift_none',
   other:'cash_tender_not_your_drawer cash_refund_not_your_drawer cash_shift_not_your_drawer CASH_TENDER_OTHER_SITE_HELD CASH_REFUND_OTHER_SITE_HELD',
@@ -52,6 +53,8 @@ export function changeDue(given,amount) {
   const a=whole(given), b=whole(amount);
   return a===null || b===null || a<b ? null : plain(a-b);
 }
+// A reckoned average has many decimals. From one taka up two are enough to compare with a price; below that every digit counts.
+export const shortCost=value=>{ const v=whole(value), cent=POINT/100n; return v===null || v<POINT ? value : plain((v+cent/2n)/cent*cent); };
 export const validMoney=(value,zero=false)=>/^(0|[1-9]\d{0,17})(\.\d{1,8})?$/.test(value ?? '') && (zero || /[1-9]/.test(value));
 export const validPercent=value=>validMoney(value,true) && whole(value)<=100n*POINT;
 // The drawers this person may put money into: their own, and those of others only where the business has chosen so.
@@ -350,7 +353,8 @@ export function salesPage(ctx) {
         now ? el('section',{className:'ap-card'},el('strong',{text:listState(now.state)}),facts([['ap.sale.startAt',now.effective_from?stamp(now.effective_from)+' · '+t('ap.dhaka'):''],
           ['ap.sale.preparedAt',stamp(now.prepared_at)],['ap.sale.note',now.note]]),
           el('ul',{className:'ap-rows'},lines.slice(0,state.all?lines.length:50).map(x=>el('li',{className:'ap-report-row'},el('strong',{text:displayName(x.item_label)}),
-            el('strong',{text:money(x.unit_price,currency)+' / '+unitName(x.unit)})))),
+            el('div',{className:'ap-balances'},el('strong',{text:money(x.unit_price,currency)+' / '+unitName(x.unit)}),
+              x.cost ? el('span',{text:t('ap.sale.cost')+' '+money(shortCost(x.cost),currency)}) : null,x.below_cost ? el('span',{className:'ap-chip',text:t('ap.sale.belowCost')}) : null)))),
           !state.all && lines.length>50 ? button('ap.moreRows',()=>{ state.all=true; draw(); },{text:t('ap.moreRows',{n:num(lines.length-50)})}) : null,instead,start) : null,
         lists.length>1 || lists.length===1 && !now ? [el('h3',{className:'ap-h',text:t('ap.sale.lists')}),el('div',{className:'ap-cards'},lists.filter(x=>x.price_rule_id!==shown).slice(0,20).map(x=>
           el('button',{type:'button',className:'ap-row ap-order',onclick:()=>{ draft.shown=x.price_rule_id; delete draft.from; state.all=false; state.done=null; void work(()=>setupRead(draft.shown)); }},
@@ -394,13 +398,14 @@ export function salesPage(ctx) {
     }};
 
   // ------------------------------------------------------------------ B32: the choices of the business
-  const OPTIONS=['customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','price_needs_second_person'];
+  const OPTIONS=['customer_credit_allowed','walk_in_unpaid_stops_next_sale','cash_only_into_own_drawer','price_needs_second_person','sale_below_cost_stops'];
   const choices={
     load:()=>setupRead(),
     view() {
       const s=state.setup.settings;
       if (!s) return wrap(t('ap.denied'),again());
-      const now={walk_in_customer_id:s.walk_in_customer_id ?? '',max_discount_percent:s.max_discount_percent,...Object.fromEntries(OPTIONS.map(k=>[k,s[k]]))};
+      const options=OPTIONS.filter(k=>typeof s[k]==='boolean');   // a server that does not know a choice yet is not asked about it
+      const now={walk_in_customer_id:s.walk_in_customer_id ?? '',max_discount_percent:s.max_discount_percent,...Object.fromEntries(options.map(k=>[k,s[k]]))};
       const want=draft.want ??= {...now,places:{}};
       if (!s.customers.length && !draft.who) return wrap(el('p',{className:'ap-note',text:t('ap.sale.noCustomer')}),ctx.open({level:'b',business:r.business,hub:'PARTIES',screen:'B11'},t('ap.screen.B11')),again());
       // The one set now, or the one just chosen, stays on the list whatever the search shows.
@@ -411,7 +416,7 @@ export function salesPage(ctx) {
         field('walkIn',t('ap.sale.walkIn'),select('walkIn',people.map(x=>[x.id,displayName(x.label,'ap.sale.customer')]),want.walk_in_customer_id,id=>{ want.walk_in_customer_id=id; draft.chosen=people.find(x=>x.id===id); }),t('ap.sale.walkInHint')),
         findPerson(s.customers_more),
         field('discount',t('ap.sale.maxDiscount'),numeric('discount',want.max_discount_percent,value=>{ want.max_discount_percent=value; }),t('ap.sale.maxDiscountHint')),
-        OPTIONS.map(k=>field(k,t('ap.sale.opt.'+k),select(k,[['true',t('ws.yes')],['false',t('ws.no')]],String(want[k]),value=>{ want[k]=value==='true'; },null))),
+        options.map(k=>field(k,t('ap.sale.opt.'+k),select(k,[['true',t('ws.yes')],['false',t('ws.no')]],String(want[k]),value=>{ want[k]=value==='true'; },null))),
         several.map(x=>field('from-'+x.site_id,t('ap.sale.sellFrom',{name:displayName(x.site_label,'ap.site')}),
           select('from-'+x.site_id,x.locations.map(l=>[l.location_id,publicName(l.location_code) || t('ap.desk.store')]),placeOf(x),id=>{ want.places[x.site_id]=id; }))),
         on('set_sales_settings') ? submit(t('ap.desk.save'),()=>{

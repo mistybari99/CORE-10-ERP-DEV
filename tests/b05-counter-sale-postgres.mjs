@@ -38,7 +38,7 @@ await test('CS-01',async(o,ok)=>{
   o.fn=await F.fn('api.commit_order(text,uuid,jsonb,text)');ok(F.isPublic(o.fn),'definer-owned, pinned search_path, EXECUTE for the application writer only');
   for(const s of ['api._commit_order_request(jsonb)','api._sell_from(uuid,uuid,uuid)','api._order_unpaid(uuid,uuid)','api._stands_for_walk_ins(uuid,uuid)'])ok(F.isPrivate(await F.fn(s)),s+': private');
   const k=o.k1=await F.k1('CommitOrder');ok(k.s==='SUPPORTED'&&k.sk==='MONETARY'&&k.h==='commit_order'&&!k.f&&k.k5==='MANDATORY:{commit_order}','K-1 SUPPORTED MONETARY, no default grant, K-5');
-  for(const [t,n] of [['com.customer_order',13],['com.order_line',4]]){const x=o[t]=await F.table(t);ok(x.good&&x.fks===n,t+': row security, guards, policies, indexes');}
+  for(const [t,n] of [['com.customer_order',13],['com.order_line',4]]){const x=o[t]=await F.table(t,t==='com.order_line'?['stop_sale_below_cost:O']:[]);ok(x.good&&x.fks===n,t+': row security, guards, policies, indexes');}
   o.links=(await admin`SELECT conrelid::regclass::text||'.'||(SELECT string_agg(a.attname,',' ORDER BY a.attnum) FROM pg_attribute a WHERE a.attrelid=conrelid AND a.attnum=ANY(conkey) AND a.attname<>'tenant_id')||'>'||confrelid::regclass::text l
     FROM pg_constraint WHERE contype='f' AND confrelid IN ('com.customer_order'::regclass,'com.order_line'::regclass) AND conrelid::regclass::text<>'com.order_cancellation' ORDER BY 1`).map(r=>r.l);
   ok(o.links.join()==='com.order_line.order_id>com.customer_order,inv.fefo_exception.order_id>com.customer_order,ops.configuration_source_member.com_order_line_id>com.order_line,pay.tender_allocation.order_id>com.customer_order,pay.tender_allocation_line.order_id>com.customer_order','the forward links');

@@ -384,8 +384,8 @@ export function stockPage(body,input) {
 // The stock screens can show the same places by quantity or by value.
 export const APP_STOCK_VIEWS=Object.freeze(['stock_on_hand','stock_valuation']);
 // A screen with two reports of the same places: stock by quantity or by value, sales one by one or by the day. Each has its own read.
-export const APP_REPORT_VIEWS=Object.freeze({stock_on_hand:APP_STOCK_VIEWS,sales:Object.freeze(['sales','daily_sales'])});
-const VIEW_WORDS={stock_on_hand:'ap.stockQty',stock_valuation:'ap.stockValue',sales:'ap.sale.byBill',daily_sales:'ap.report.daily_sales'};
+export const APP_REPORT_VIEWS=Object.freeze({stock_on_hand:APP_STOCK_VIEWS,sales:Object.freeze(['sales','daily_sales','below_cost'])});
+const VIEW_WORDS={stock_on_hand:'ap.stockQty',stock_valuation:'ap.stockValue',sales:'ap.sale.byBill',daily_sales:'ap.report.daily_sales',below_cost:'ap.report.below_cost'};
 const REPORTS = APP_REPORTS;
 function reportState(catalog, op) {
   return catalog?.ops?.[op]?.kind === 'read' && opState(catalog,op) === 'LIVE' ? 'LIVE' : 'BUILT';
@@ -412,6 +412,8 @@ export function validReport(body, route, tenant, op = REPORTS[route.screen]) {
     if (['sales','customer_dues'].includes(op)) return UUID.test(row.id) && UUID.test(row.site_id) && named(row.site_label) && named(row.customer_label) && !!row.order_code &&
       ['PAID','UNPAID','PARTIAL','CANCELLED'].includes(row.state) && [row.gross,row.discount,row.net,row.paid,row.owed].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'customer_payments') return UUID.test(row.order_id) && named(row.customer_label) && !!row.order_code && exact(row.amount) && /^[A-Z]{3}$/.test(row.currency ?? '');
+    if (op === 'below_cost') return UUID.test(row.id) && UUID.test(row.order_id) && calendarDay(row.day) && !!row.order_code && named(row.site_label) && named(row.item_label) && named(row.unit) &&
+      [row.qty,row.net,row.cost,row.loss].every(exact) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'daily_sales') return calendarDay(row.day) && UUID.test(row.site_id) && named(row.site_label) && Number.isSafeInteger(row.orders) &&
       [row.gross,row.discount,row.net,row.received,row.owed].every(exact) && (row.cost === undefined || exact(row.cost)) && /^[A-Z]{3}$/.test(row.currency ?? '');
     if (op === 'stock_movements') return UUID.test(row.movement_id) && ['IN','OUT'].includes(row.direction) && typeof row.can_reverse === 'boolean' &&
@@ -1532,7 +1534,7 @@ export function mountApp(root, options = {}) {
     // Quantity or value. The value has its own read and its own time, so the two are never shown side by side as one moment.
     const stock = op === 'stock_on_hand';
     const plain = !money && !stock;
-    const views=APP_REPORT_VIEWS[op];
+    const views=APP_REPORT_VIEWS[op]?.filter((view,i)=>!i || reportState(catalog,view)==='LIVE');
     const placeKey=[ws.tenant_id,ws.scope_id,r.business,r.site,op].join('/');
     if (views && current.reportView?.key!==placeKey) current.reportView={key:placeKey,op};
     const shownOp=()=>views ? current.reportView.op : op;
@@ -1571,7 +1573,7 @@ export function mountApp(root, options = {}) {
       panel.insertBefore(el('details',{open:view.open,ontoggle:event=>{view.open=event.target.open;}},
         el('summary',{text:t('ap.ledger.period')}),form,error),status);
     }
-    if (views && reportState(catalog,views[1])==='LIVE') {
+    if (views?.length>1) {
       const buttons=views.map(view=>el('button',{type:'button',className:'ap-button','aria-pressed':String(view===shownOp()),
         text:t(VIEW_WORDS[view]),onclick:()=>{
           if (view===shownOp()) return;
@@ -1695,6 +1697,7 @@ export function mountApp(root, options = {}) {
   // The second line of one document: what it is, where and when. A document number is what people wrote on the paper.
   function documentFacts(op,row) {
     if (op==='daily_sales') return [formatDay(row.day,prof()),t('ap.sale.orders',{n:num(row.orders)})].join(' · ');
+    if (op==='below_cost') return [codeText(row.qty)+' '+unitName(row.unit),codeText(row.order_code),nameOf(row.site_label),formatDay(row.day,prof())].join(' · ');
     if (['sales','customer_dues','customer_payments'].includes(op)) return [codeText(row.order_code),nameOf(row.site_label),dayOf(row.sold_at ?? row.paid_at),row.on_credit ? t('ap.sale.onCredit') : ''].filter(Boolean).join(' · ');
     const supplier=op.startsWith('supplier_');
     return [op==='receipts' ? nameOf(row.document_label) : '',
@@ -1722,6 +1725,8 @@ export function mountApp(root, options = {}) {
     if (op==='daily_sales') return el('div',{className:'ap-balances'},el('strong',{text:amount(row.net)}),figure('ap.sale.received',row.received),figure('ap.desk.open',row.owed),
       /[1-9]/.test(row.back_net ?? '') ? figure('ap.sale.takenBack',row.back_net) : null,/[1-9]/.test(row.given_back ?? '') ? figure('ap.sale.did.GIVEN',row.given_back) : null,
       row.cost===undefined ? null : figure('ap.sale.cost',row.cost));
+    if (op==='below_cost') return el('div',{className:'ap-balances'},el('strong',{text:t('ap.sale.loss')+' '+amount(row.loss)}),figure('ap.sale.soldFor',row.net),figure('ap.sale.cost',row.cost),
+      opState(catalog,'sale')==='LIVE' ? link({...r,op:'sale',record:row.order_id},'ap-button',t('ap.sale.seeVoucher')) : null);
     if (row.order_code) {
       const owing=/[1-9]/.test(row.owed ?? '');
       return el('div',{className:'ap-balances'},el('strong',{text:amount(op==='customer_dues' ? row.owed : row.net ?? row.amount)}),

@@ -180,8 +180,17 @@ async function exercise(socketDir,database) {
     assert.deepEqual((await rep('sales')).rows.map(x=>x.state).sort(),['CANCELLED','PAID']);assert.equal(sum((await rep('customer_payments')).rows,'amount'),29.7);assert.equal((await rep('customer_dues')).rows.length,0);
     assert.deepEqual([await F.balance(acc.CUSTOMER_RECEIVABLE),await F.balance(acc.CASH),await F.balance(acc.SALES_REVENUE)],['0','29.7','-30']);
 
+    // ---- below cost: the business chooses whether it is stopped; what was sold so stands in a list for the Owner and the bookkeeper
+    const choose=async more=>{const {revision}=(await setup()).settings;await done('boss','set_sales_settings',{business_id:shop.id,expected_revision:revision,...more},shop.scope);},cheap=order([[bun,'1'],[cake,'1','1.50']],{customer_id:rahim,cash_shift_id:next});
+    assert.equal(s.settings.sale_below_cost_stops,false);assert.ok((await setup()).lines.every(l=>!('cost' in l)),'who sets the prices without the right to see costs reads none');
+    assert.deepEqual((await setup('owner',A.R)).lines.map(l=>[l.unit_price,l.cost,l.below_cost]).sort(),[['10.5','4',false],['3','1',false]]);assert.equal((await rep('below_cost')).rows.length,0);
+    await choose({max_discount_percent:'100',sale_below_cost_stops:true});assert.equal((await setup()).settings.sale_below_cost_stops,true);
+    await quiet(async()=>refused(send('kash','commit_order',cheap,S1.scope),422,'sale_below_cost','stopped'));
+    await choose({sale_below_cost_stops:false});const lost=await done('kash','commit_order',cheap,S1.scope),low=(await rep('below_cost')).rows;
+    assert.deepEqual(low.map(x=>[x.order_id,x.item_id,x.qty,x.net,x.cost,x.loss]),[[lost.order_id,cake,'1','1.5','4','2.5']]);
+
     // ---- who may, and who not
-    for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place]]){
+    for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sale',{order_id:one.order_id}],['sales',place],['customer_dues',place],['customer_payments',place],['daily_sales',place],['below_cost',place]]){
       assert.equal((await call('nobody',op,input,op==='sales_setup'?shop.scope:S1.scope)).status,403,op);assert.equal((await call('outsider',op,input,A.R)).status,403,op);assert.equal((await call('outsider',op,input,B.R,{},B)).status,403,op);}
     await quiet(async()=>{for(const [op,input,scope] of [['set_sales_settings',{business_id:shop.id,expected_revision:2,customer_credit_allowed:false},shop.scope],['prepare_price_list',{scope_id:shop.scope,expected_revision:1,lines},shop.scope],
       ['approve_price',publish,shop.scope],['commit_order',order([[bun,'1']]),S1.scope],['b04_record_cash_tender',pay(two.order_id,'1'),S1.scope],['open_cash_sheet',{...opening,expires_at:now(60000)},S1.scope],
@@ -190,7 +199,7 @@ async function exercise(socketDir,database) {
       for(const input of [order([[bun,'1']],{channel:'WEB'}),order([[bun,'1']],{delivery_method:'COURIER'}),{...order([[bun,'1']]),site_id:S1.id},order([])])assert.equal((await send('kash','commit_order',input,S1.scope)).status,400);});
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');
-    try{for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sales',place],['daily_sales',place]])await refused(call('owner',op,input,A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');
+    try{for(const [op,input] of [['sales_setup',place],['sales_counter',{...place,site_id:S1.id}],['cash_drawers',{...place,site_id:S1.id}],['sales',place],['daily_sales',place],['below_cost',place]])await refused(call('owner',op,input,A.R),409,'SYNTHETIC_CONTEXT_REQUIRED');
     }finally{await admin.unsafe('ALTER ROLE c10_synthetic_provisioner NOLOGIN');}
     console.log(JSON.stringify({sales:'pass'}));
   } finally { await w.end(); await admin.end(); }

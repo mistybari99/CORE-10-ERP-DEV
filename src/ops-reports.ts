@@ -14,4 +14,4 @@ export const REPORT_OPS = {journals:ledgerRead(), trial_balance:ledgerRead(), st
   // R3 (#183): what the business owes its suppliers. Same shape as the stock reads.
   supplier_bills:stockRead(), supplier_payables:stockRead(), supplier_payments:stockRead(),
   // R4: sales (B31), what customers owe and paid (B37, B40), and the day of each shop (B46); same shape
-  sales:stockRead(), customer_dues:stockRead(), customer_payments:stockRead(), daily_sales:stockRead()};
+  sales:stockRead(), customer_dues:stockRead(), customer_payments:stockRead(), daily_sales:stockRead(), below_cost:stockRead()};
