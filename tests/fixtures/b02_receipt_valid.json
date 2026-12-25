@@ -1786,7 +1786,8 @@
    "164_b04_eng_default_request.sql",
    "165_b04_eng_business_option.sql",
    "166_b04_eng_lots_fefo.sql",
-   "167_b04_eng_lot_date.sql"
+   "167_b04_eng_lot_date.sql",
+   "168_b04_eng_slip_withdraw.sql"
   ],
   "violations": [],
   "changed": {
@@ -2175,6 +2176,9 @@
     "api._post_stock_movement(p_tenant uuid, p_occurrence uuid, p_slot text, p_policy_version uuid, p_occurred_at timestamp with time zone, p_request jsonb, p_original_movement uuid)",
     "ops.stock_sheet_schema()",
     "ops.stock_sheet_violation(p_body bytea)"
+   ],
+   "168_b04_eng_slip_withdraw.sql": [
+    "api._direct_purchase_plan(p_tenant uuid, p_request jsonb, p_at timestamp with time zone)"
    ]
   }
  },
@@ -6136,7 +6140,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1488",
+   "fk_unvalidated_over_total": "0/1491",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10238,7 +10242,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1488",
+   "fk_unvalidated_over_total": "0/1491",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -11194,6 +11198,27 @@
    "LD-12": "PASS",
    "LD-13": "NOT_RUN",
    "LD-14": "PASS"
+  },
+  "b04_sw_postgres": "pass",
+  "b04_sw_not_run": {
+   "SW-10": [
+    "a ruling that asks for it",
+    "a ruling that asks for it",
+    "C10-CONNECT and C10-SCREENS",
+    "Operational Activation"
+   ]
+  },
+  "b04_sw_cases": {
+   "SW-01": "PASS",
+   "SW-02": "PASS",
+   "SW-03": "PASS",
+   "SW-04": "PASS",
+   "SW-05": "PASS",
+   "SW-06": "PASS",
+   "SW-07": "PASS",
+   "SW-08": "PASS",
+   "SW-09": "PASS",
+   "SW-10": "NOT_RUN"
   }
  },
  "h21_demo_marker_postgres": {
