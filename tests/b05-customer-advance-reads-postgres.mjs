@@ -116,8 +116,8 @@ await test('CR-08',async(o,ok)=>{
 
 // K-186 (1): the advance may go back all the same, but who gives it and who approves it are told what the customer still owes this shop
 await test('CR-10',async(o,ok)=>{
-  const of=async(t,who='kash')=>(await counter(who)).advances.find(x=>x.tender_id===t),t=await leave(12,SALMA),a=await of(t),was=Number(a.owes),s=await bill(4,SALMA);await pay(2,{order_id:s});
-  o.owes=(await of(t)).owes;ok(Number(o.owes)===was+40&&(await counter()).advances.filter(x=>x.customer_id!==SALMA).every(x=>x.owes==='0'),'40 of this sale more than before, and nothing of it beside another customer');
+  const of=async(t,who='kash')=>(await counter(who)).advances.find(x=>x.tender_id===t),t=await leave(12,SALMA),t2=await leave(5),a=await of(t),was=Number(a.owes),r=(await of(t2)).owes,s=await bill(4,SALMA);await pay(2,{order_id:s});
+  o.owes=(await of(t)).owes;ok(Number(o.owes)===was+40&&(await of(t2)).owes===r,'40 of this sale more than before, and nothing of it beside another customer');
   await sell('rina',A,X.order(X.O.shift,[[cake,pcs,'3']],{customer_id:SALMA}));ok((await of(t)).owes===o.owes,'what is owed to the other shop is not told here (H-21.2a)');
   ok((await counter('rina',X.O.scope,X.O.id)).advances.find(x=>x.tender_id===X.T3).owes==='31.5','and the other shop reads its own alone');
   const id=await ask('kash',back(a)),subject=who=>as(who,tx=>tx`SELECT api.ui_review_subject(${S(who)},${A.T}::uuid,${A.R}::uuid,${id}::uuid) r`).then(r=>r[0].r.names.find(x=>x.id===a.id));
