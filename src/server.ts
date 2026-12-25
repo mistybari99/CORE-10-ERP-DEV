@@ -142,10 +142,19 @@ export interface AppExtras { approvalSettings?: ApprovalSettingsRouteDeps; works
 const AUTH_CLIENT = 'auth-client.js';
 const readFromDisk: ResourceReader = name => readFile(name === AUTH_CLIENT
   ? new URL('../node_modules/@supabase/supabase-js/dist/umd/supabase.js', import.meta.url) : new URL('../web/'+name, import.meta.url));
-async function readSmallJson(req: IncomingMessage): Promise<unknown> {
+// Every request body has a limit. Three workspace commands need more than the usual one: an evidence document of 1 MB travels as base64 text, and
+// a stock count may have 1,000 lines. Their own functions check the content; this only decides how much is read.
+const BODY_LIMIT = 64 * 1024;
+const LARGER_BODY: ReadonlyMap<string, number> = new Map([['register_opening_source_evidence', 1536 * 1024], ['register_rule_definition_evidence', 1536 * 1024],
+  ['b04_record_count', 256 * 1024]].map(([op, limit]) => ['/api/v1/workspace/' + op, limit as number]));
+class BodyTooLarge extends Error {}
+const bodyRefused = (res: ServerResponse, e: unknown) => e instanceof BodyTooLarge
+  ? json(res,413,{code:'request_too_large',effect_refs:[]}) : json(res,400,{code:'invalid_request',effect_refs:[]});
+async function readSmallJson(req: IncomingMessage, limit = BODY_LIMIT): Promise<unknown> {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') throw new TypeError('format');
+  if (Number(req.headers['content-length']) > limit) throw new BodyTooLarge();
   const parts: Buffer[] = []; let size = 0;
-  for await (const chunk of req) { size += chunk.length; if (size > 64 * 1024) throw new TypeError('size'); parts.push(chunk); }
+  for await (const chunk of req) { size += chunk.length; if (size > limit) throw new BodyTooLarge(); parts.push(chunk); }
   return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts)));
 }
 export function createApp(authority?: ResolveScopeBackend | LocalRootConnection, extras?: AppExtras) {
@@ -208,19 +217,19 @@ export function createHandler(authority?: ResolveScopeBackend | LocalRootConnect
       if (path === '/api/v1/commands/ResolveScope' && req.method === 'POST') return await resolveScope(req,res,backend);
       if (settingsRoute && path.startsWith('/api/v1/approval-settings/')) {
         let body: unknown = null;
-        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch (e) { return bodyRefused(res,e); } }
         const result = await settingsRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
         if (result) return json(res,result.status,result.body);
       }
       if (trustRoute && path.startsWith('/api/v1/trust-setup/')) {
         let body: unknown = null;
-        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
+        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch (e) { return bodyRefused(res,e); } }
         const result = await trustRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
         if (result) return json(res,result.status,result.body);
       }
       if (consoleRoute && path.startsWith('/api/v1/workspace/')) {
         let body: unknown = null;
-        if (req.method === 'POST') { try { body = await readSmallJson(req); } catch { return json(res,400,{code:'invalid_request',effect_refs:[]}); } }
+        if (req.method === 'POST') { try { body = await readSmallJson(req, LARGER_BODY.get(path)); } catch (e) { return bodyRefused(res,e); } }
         const result = await consoleRoute({method:req.method ?? '',path,authorization:req.headers.authorization,body});
         if (result) return json(res,result.status,result.body);
       }

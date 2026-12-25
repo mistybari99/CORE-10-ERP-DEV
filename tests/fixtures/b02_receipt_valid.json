@@ -1741,19 +1741,9 @@
    "119_b04_eng_opening_posting.sql",
    "120_ui_ledger_report.sql",
    "121_ui_purchase_requests.sql",
-   "122_ui_stock_report.sql",
-   "123_ui_opening_plan.sql",
-   "124_ui_evidence_intents.sql",
-   "125_ui_registered_evidence.sql",
-   "126_ui_evidence_places.sql",
-   "127_ui_opening_staging.sql",
-   "128_b04_eng_journal_marker_policy.sql",
-   "129_b04_eng_stock_reversal.sql",
-   "130_b04_eng_account_roles.sql",
-   "131_b04_eng_authorize_purchase.sql",
-   "132_b04_eng_goods_receipt_note.sql",
-   "133_b04_eng_goods_receipt.sql",
-   "134_ui_goods_receipt.sql"
+   "122_b04_eng_journal_marker_policy.sql",
+   "123_b04_eng_stock_reversal.sql",
+   "124_b04_eng_account_roles.sql"
   ],
   "violations": [],
   "changed": {
@@ -1987,33 +1977,11 @@
    ],
    "120_ui_ledger_report.sql": [],
    "121_ui_purchase_requests.sql": [],
-   "122_ui_stock_report.sql": [],
-   "123_ui_opening_plan.sql": [
-    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
-   ],
-   "124_ui_evidence_intents.sql": [],
-   "125_ui_registered_evidence.sql": [],
-   "126_ui_evidence_places.sql": [],
-   "127_ui_opening_staging.sql": [],
-   "128_b04_eng_journal_marker_policy.sql": [],
-   "129_b04_eng_stock_reversal.sql": [
+   "122_b04_eng_journal_marker_policy.sql": [],
+   "123_b04_eng_stock_reversal.sql": [
     "api.reverse_stock_movement(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
    ],
-   "130_b04_eng_account_roles.sql": [],
-   "131_b04_eng_authorize_purchase.sql": [
-    "api.authorize_purchase(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ],
-   "132_b04_eng_goods_receipt_note.sql": [
-    "api.open_evidence_intent(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)",
-    "api.register_evidence_artifact(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ],
-   "133_b04_eng_goods_receipt.sql": [
-    "api._reversible_stock_sources()",
-    "api.record_receipt_evidence(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)"
-   ],
-   "134_ui_goods_receipt.sql": [
-    "api.ui_b04_effect_basis(p_subject text, p_tenant uuid, p_scope uuid, p_action text, p_request jsonb)"
-   ]
+   "124_b04_eng_account_roles.sql": []
   }
  },
  "genesis_coordinator_postgres": {
@@ -5974,7 +5942,7 @@
   "restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1412",
+   "fk_unvalidated_over_total": "0/1419",
    "restricted_behaviour_after_restore": true,
    "projection_guard_after_restore": "refused",
    "version_rewind_after_restore": "refused",
@@ -10076,7 +10044,7 @@
   "b03_exit_restore": {
    "owner_acl_policy_census_equal": true,
    "row_census_equal": true,
-   "fk_unvalidated_over_total": "0/1412",
+   "fk_unvalidated_over_total": "0/1419",
    "restricted_behaviour_after_restore": true,
    "b03_row_counts": {
     "mdm.party": 3,
@@ -10421,7 +10389,6 @@
    "EO-16": [
     "fin.open_item producer admitted (W2 / W3) and an approved account-role map: opening receivable, payable, cash and ledger lines in the same command",
     "E7 TR-D lot / expiry with FEFO (card #175): tracked opening stock",
-    "E8 ReverseStockMovement (card #176): reversal of a posted opening by link",
     "K-3 handover of INV_MOVEMENT / FIN_JOURNAL on ops.guard_b03_effect_insert (095): COMMITTED receipts with committed effect slots"
    ]
   },
@@ -10442,6 +10409,55 @@
    "EO-14": "PASS",
    "EO-15": "PASS",
    "EO-16": "NOT_RUN"
+  },
+  "b04_em_postgres": "pass",
+  "b04_em_not_run": {},
+  "b04_em_cases": {
+   "EM-01": "PASS",
+   "EM-02": "PASS",
+   "EM-03": "PASS",
+   "EM-04": "PASS"
+  },
+  "b04_er_postgres": "pass",
+  "b04_er_not_run": {
+   "ER-13": [
+    "E4 / E5 / E6 (cards #172 to #174): the document rule for its movements, then its source in the list",
+    "E7 (card #175): lot and serial custody of a reversed movement",
+    "the 052 route below the tenant root (B02 lane): a shop's own correction request",
+    "a revaluation (K-141): taking back a receipt whose units were used"
+   ]
+  },
+  "b04_er_cases": {
+   "ER-01": "PASS",
+   "ER-02": "PASS",
+   "ER-03": "PASS",
+   "ER-04": "PASS",
+   "ER-05": "PASS",
+   "ER-06": "PASS",
+   "ER-07": "PASS",
+   "ER-08": "PASS",
+   "ER-09": "PASS",
+   "ER-10": "PASS",
+   "ER-11": "PASS",
+   "ER-12": "PASS",
+   "ER-13": "NOT_RUN"
+  },
+  "b04_ar_postgres": "pass",
+  "b04_ar_not_run": {},
+  "b04_ar_cases": {
+   "AR-01": "PASS",
+   "AR-02": "PASS",
+   "AR-03": "PASS",
+   "AR-04": "PASS",
+   "AR-05": "PASS",
+   "AR-06": "PASS",
+   "AR-07": "PASS",
+   "AR-08": "PASS",
+   "AR-09": "PASS",
+   "AR-10": "PASS",
+   "AR-11": "PASS",
+   "AR-12": "PASS",
+   "AR-13": "PASS"
   }
  },
  "h21_demo_marker_postgres": {

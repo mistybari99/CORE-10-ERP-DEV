@@ -159,7 +159,7 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
               --jq 'if .total_count >= 100 then "" else [.workflow_runs[] | select(.head_sha == env.COMMIT and .event == "pull_request" and .status == "completed" and .conclusion == "success" and .repository.id == 1482333914 and .head_repository.id == 1482333914 and .head_branch == env.PRREF) | .id] | unique | if length == 1 then .[0] else "" end end')"
             [[ "$run" =~ ^[0-9]+$ ]] || exit 1
             job="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \\
-              --jq 'if .total_count >= 100 then "" else [.jobs[] | select(.name == "verify" and .status == "completed" and .conclusion == "success") | .id] | if length == 1 then .[0] else "" end end')"
+              --jq 'if .total_count >= 100 then "" else [.jobs[] | select(.name == "gate" or .name == "rest")] | if (map(.name) | sort) == ["gate", "rest"] and all(.[]; .status == "completed" and .conclusion == "success") then (.[] | select(.name == "rest") | .id) else "" end end')"
             [[ "$job" =~ ^[0-9]+$ ]] || exit 1
             base="$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$job/logs" \\
               | sed -nE 's/^[0-9TZ:.-]+ Merge commit and parents: [0-9a-f]{40}( [0-9a-f]{40}){1,2}; payload base ([0-9a-f]{40})\\r?$/\\2/p' | sort -u)"
@@ -183,7 +183,7 @@ GATE = """      - name: Check dispatch, canonical head and exact-head CI
             test "$files" -lt 300 || exit 1
             [[ "$count" =~ ^[1-9][0-9]*$ ]] && (( count >= files && count <= 2 * files && ${#paths[@]} == count )) || exit 1
             for p in "${paths[@]}"; do
-              [[ "$p" =~ ^(migrations/[0-9]{3}_[a-z0-9_]+\\.sql|src/[A-Za-z0-9_/-]+\\.ts|web/[A-Za-z0-9_/-]+\\.(js|css|html|json|svg|png))$ ]] || exit 1
+              [[ ! "${p,,}" =~ ^\\.github(/|$) ]] || exit 1
             done
             runs="pull_request run $run (PR #$pr, tested base $base, fast-forwarded)"
           fi
@@ -1296,14 +1296,15 @@ CI_CONFIRM_HEAD = """      - name: Confirm independently tested candidate tree
           test "$(git rev-parse "$PRODUCT_SHA^{tree}")" = 3ba4e63f5706a0fdf3cce977a269b577bb974f23
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
 """
-CI_STEPS = ['Check trigger and runner identity', 'Check out the commit under test', 'Confirm independently tested candidate tree',
+CI_REST_STEPS = ['Check trigger and runner identity', 'Check out the commit under test', 'Confirm independently tested candidate tree',
             'Lane rules for pattern-admitted files (card U4 #147, Center H-21.7; refuses only)',
             'Install pinned CI toolchain', 'Preload immutable test images on this VM', 'Install pinned development tools',
             'Package gate self-test and B02 exit / B03 admission / B03 exit report (tools/package_gate.py; a check only, admits nothing)',
             'B03 exit record gate (Owner instruction 2026-12-11 step 1; fails while package_gate.exit of governance/B03.json is incomplete; records only, admits nothing)',
             'B03 exit scoped proofs (MC04 ruling CORE10_MC04_COMBINED_RULING_B03EXIT_B04_2026-12-11 section 1; records only, admits nothing)',
             'B04 admission gate and record proofs (MC04 final ruling CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11 section 4; records only, admits nothing)',
-            'Verify B02 (tools/verify.py)', 'Build and typecheck the Worker adapter (no credentials; dry run only)',
+            "tools/verify.py commands other than tests/postgres.py (with verify.py's pinned toolchain check)",
+            'b01 gate shape (tests/test_b01_gate.py)', 'Build and typecheck the Worker adapter (no credentials; dry run only)',
             'Release tooling self-test (batch renderer, Protected DEV deploy and database workflows; no credentials)',
             'Supabase release rehearsal and Worker equivalence (deploy/release-check.py)']
 
@@ -1331,10 +1332,13 @@ CI_DOWNLOAD = """      - name: Collect the part receipts of this run
           pattern: part-*
           path: collected
 """
-CI_PART_STEPS = CI_STEPS[:2] + ["Test the head itself (for a pull request, the merge commit must carry the head's tree)"] + CI_STEPS[4:7] + [
+CI_PART_STEPS = CI_REST_STEPS[:2] + ["Test the head itself (for a pull request, the merge commit must carry the head's tree)"] + CI_REST_STEPS[4:7] + [
     'PostgreSQL suite, part ${{ matrix.part }}', 'Keep the part receipt for the gate job (one day, this run only)']
-CI_REST_STEPS = CI_STEPS[:11] + ["tools/verify.py commands other than tests/postgres.py (with verify.py's pinned toolchain check)",
-                                 'b01 gate shape (tests/test_b01_gate.py)'] + CI_STEPS[12:]
+CI_PREFLIGHT_STEPS = CI_REST_STEPS[:5] + CI_REST_STEPS[6:9] + ["Quick repeats of checks that 'rest' runs in full (B04 admission, types, receipt gate)"]
+CI_CONCURRENCY = """concurrency:
+  group: b01-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+"""
 CI_GATE_STEPS = CI_PART_STEPS[:4] + ['Join negative tests (missing, duplicate, stale, failed or misplaced part; omitted or failed case)',
                                      'Collect the part receipts of this run',
                                      "Join the parts and validate the joined receipt strictly; require every part and 'rest' to have passed"]
@@ -1344,8 +1348,8 @@ class CiWorkflow(unittest.TestCase):
     def setUp(self):
         self.text = CI_WORKFLOW.read_text()
         self.code = '\n'.join(l for l in self.text.splitlines() if not l.lstrip().startswith('#')) + '\n'
-        # H-10.3 (PR #98): the jobs verify (the old single job, kept and still required, control N-078 M1), part, rest and gate. Each job's block and steps
-        # are read on their own, so every check below still sees verify exactly as before, and the new jobs are held to the same rules.
+        # H-10.3 (PR #98) and E-131 (Owner yes 2026-12-24): the jobs preflight, part, rest and gate; 'rest' holds every check of the former
+        # single job 'verify' except the PostgreSQL suite, which the parts run. Each job's block and steps are read on their own.
         split = re.split(r'(?m)^  (\S+):\n', self.code.split('\njobs:\n', 1)[1])
         self.assertEqual(split[0], '')
         self.jobs = dict(zip(split[1::2], split[2::2]))
@@ -1355,7 +1359,7 @@ class CiWorkflow(unittest.TestCase):
             self.assertEqual(raw[0], '')
             self.unnamed += [r for r in raw[1:] if not r.startswith('name: ')]
             self.job_steps[name] = ['      - ' + r for r in raw[1:]]
-        self.steps = self.job_steps['verify']
+        self.steps = self.job_steps['rest']
 
     def test_triggers_exact(self):
         on = re.search(r'^on:\n((?:  .*\n|\n)+?)(?=^\S)', self.code, re.M).group(1)
@@ -1372,7 +1376,9 @@ class CiWorkflow(unittest.TestCase):
 
     def test_read_only_no_secret_no_environment(self):
         self.assertEqual(re.findall(r'^\s*permissions:.*$', self.code, re.M), ['permissions:'])
-        self.assertIn('\npermissions:\n  contents: read\njobs:\n', self.code)
+        self.assertIn('\npermissions:\n  contents: read\n' + CI_CONCURRENCY + 'jobs:\n', self.code)
+        # a dispatch run is alone in its group and is never cancelled; only an older run of the same pull request is
+        self.assertEqual(len(re.findall(r'(?m)^\s*(?:concurrency|cancel-in-progress)\s*:', self.code)), 2)
         # expression contexts and functions are case-insensitive: no secret in any syntax or case, no context dump, no token
         self.assertNotRegex(self.code, r'(?i)\bsecrets\b')
         self.assertNotRegex(self.code, r'(?i)\b(tojson|fromjson)\s*\(')
@@ -1387,7 +1393,7 @@ class CiWorkflow(unittest.TestCase):
         # one pinned checkout action per job, without persisted credentials; the only other actions are the pinned artifact pair that
         # carries the part receipts of this run from 'part' to 'gate'
         checkout = 'uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        actions = {'verify': [checkout], 'part': [checkout, 'uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'],
+        actions = {'preflight': [checkout], 'part': [checkout, 'uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'],
                    'rest': [checkout], 'gate': [checkout, 'uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093']}
         for name, block in self.jobs.items():
             self.assertEqual(re.findall(r'(?m)\buses: \S+', block), actions[name], name)
@@ -1395,37 +1401,37 @@ class CiWorkflow(unittest.TestCase):
         self.assertEqual(self.code.count('uses: '), 6)
 
     def test_identity_first_and_exact(self):
-        for name in ('verify', 'part', 'rest', 'gate'):
+        for name in ('preflight', 'part', 'rest', 'gate'):
             steps = self.job_steps[name]
             self.assertEqual(steps[0], CI_GATE, name)
             self.assertEqual(steps[1], CI_CHECKOUT, name)
-            if name in ('verify', 'rest'):
+            if name in ('preflight', 'rest'):
                 self.assertTrue(steps[2].startswith(CI_CONFIRM_HEAD), steps[2][:400])
             else:
                 self.assertEqual(steps[2], CI_TEST_HEAD, name)
-        self.assertEqual(self.job_steps['rest'][2], self.steps[2])   # the candidate tree and allow-list check, byte for byte
+        self.assertEqual(self.job_steps['preflight'][2], self.job_steps['rest'][2])   # the candidate tree and allow-list check, byte for byte
 
     def test_no_conditional_or_tolerated_step(self):
         # a skipped or failure-tolerant job or step would show a green check without verification. H-10.3 (PR #98), control N-078 M1:
-        # exactly one job-level exception. 'gate' runs always() so that a failed, skipped or cancelled part or 'rest' turns it red (a
-        # skipped required job would count as passing). 'verify' is not tolerated: with continue-on-error a dispatch run whose verify
-        # failed would conclude success, and both Protected DEV release workflows accept such a run. No step is conditional or tolerated.
+        # exactly one job-level exception. 'gate' runs always() so that a failed, skipped or cancelled 'preflight', part or 'rest' turns
+        # it red (a skipped required job would count as passing). No job or step is conditional or tolerated.
         self.assertEqual(re.findall(r'''(?mi)^\s*(?:-\s*)?['"]?\s*(?:if|continue-on-error)\s*['"]?\s*:.*$''', self.code),
                          ['    if: always()'])
-        self.assertEqual(list(self.jobs), ['verify', 'part', 'rest', 'gate'])
-        keys = {'verify': ['runs-on', 'timeout-minutes', 'env', 'steps'],
-                'part': ['strategy', 'runs-on', 'timeout-minutes', 'env', 'steps'],
-                'rest': ['runs-on', 'timeout-minutes', 'env', 'steps'],
+        self.assertEqual(list(self.jobs), ['preflight', 'part', 'rest', 'gate'])
+        keys = {'preflight': ['runs-on', 'timeout-minutes', 'env', 'steps'],
+                'part': ['needs', 'strategy', 'runs-on', 'timeout-minutes', 'env', 'steps'],
+                'rest': ['needs', 'runs-on', 'timeout-minutes', 'env', 'steps'],
                 'gate': ['needs', 'if', 'runs-on', 'timeout-minutes', 'env', 'steps']}
         for name, block in self.jobs.items():
             self.assertEqual(re.findall(r'(?m)^    (\S+):', block), keys[name], name)
-        self.assertNotIn('continue-on-error', self.jobs['verify'])
-        self.assertTrue(self.jobs['gate'].startswith('    needs: [part, rest]\n    if: always()\n'), self.jobs['gate'][:80])
-        # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case); 'rest'
+        self.assertNotIn('continue-on-error', self.code)
+        self.assertTrue(self.jobs['part'].startswith('    needs: preflight\n')); self.assertTrue(self.jobs['rest'].startswith('    needs: preflight\n'))
+        self.assertTrue(self.jobs['gate'].startswith('    needs: [preflight, part, rest]\n    if: always()\n'), self.jobs['gate'][:80])
+        # the one tolerated exit status is grep's 'no line left' in the allow-list line (an empty result is the passing case); 'preflight'
         # carries the byte-identical copy
         allow = [l for l in self.code.splitlines() if '|| true' in l]
         self.assertEqual(len(allow), 2); self.assertEqual(allow[0], allow[1])
-        self.assertIn(allow[0], self.jobs['verify']); self.assertIn(allow[0], self.jobs['rest'])
+        self.assertIn(allow[0], self.jobs['preflight']); self.assertIn(allow[0], self.jobs['rest'])
         self.assertTrue(allow[0].startswith('          changed="$(git diff --name-only "$PRODUCT_SHA" HEAD | grep -vxE '), allow[0][:120])
         self.assertTrue(allow[0].endswith("' || true)\""), allow[0][-40:])
         rest = self.code.replace(allow[0], '')
@@ -1434,10 +1440,10 @@ class CiWorkflow(unittest.TestCase):
         for word in ('always()', 'failure()', 'cancelled()', 'success()', '|| true', 'set +e', '|| :', 'exit 0'):
             self.assertNotIn(word, rest, word)
         # the only other '||' are the pinned TESTED_SHA expressions (two in each job) and the allow-list's own fail-closed
-        # 'test -z ... || { ...; exit 1; }' in verify and its copy in rest
+        # 'test -z ... || { ...; exit 1; }' in preflight and rest
         tested = 'TESTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}'
         fail = 'test -z "$changed" || { printf \'Unexpected change: %s\\n\' $changed; exit 1; }'
-        expect = {'verify': [tested] * 2 + [fail], 'part': [tested] * 2, 'rest': [tested] * 2 + [fail], 'gate': [tested] * 2}
+        expect = {'preflight': [tested] * 2 + [fail], 'part': [tested] * 2, 'rest': [tested] * 2 + [fail], 'gate': [tested] * 2}
         for name, block in self.jobs.items():
             self.assertEqual([l.strip() for l in block.replace(allow[0], '').splitlines() if '||' in l], expect[name], name)
         # in the verification steps of every job no shell construct that hides a failing command from bash -e
@@ -1453,11 +1459,10 @@ class CiWorkflow(unittest.TestCase):
     def test_steps_pinned(self):
         # every verification step runs, in this order, on both triggers; nothing after the confirm step re-checks out another commit
         self.assertEqual(self.unnamed, [])   # every step is named, so none can hide inside another's text
-        self.assertEqual([st.split('\n')[0][14:] for st in self.steps], CI_STEPS)
-        for name, names in (('part', CI_PART_STEPS), ('rest', CI_REST_STEPS), ('gate', CI_GATE_STEPS)):
+        for name, names in (('preflight', CI_PREFLIGHT_STEPS), ('part', CI_PART_STEPS), ('rest', CI_REST_STEPS), ('gate', CI_GATE_STEPS)):
             self.assertEqual([st.split('\n')[0][14:] for st in self.job_steps[name]], names, name)
-        # in the new jobs the only expressions after the first three steps are the matrix part and the two needed results
-        allowed = {'verify': set(), 'rest': set(), 'part': {'matrix.part'}, 'gate': {'needs.part.result', 'needs.rest.result'}}
+        # in the new jobs the only expressions after the first three steps are the matrix part and the three needed results
+        allowed = {'preflight': set(), 'rest': set(), 'part': {'matrix.part'}, 'gate': {'needs.preflight.result', 'needs.part.result', 'needs.rest.result'}}
         for name, steps in self.job_steps.items():
             for st in steps[3:]:
                 self.assertLessEqual(set(re.findall(r'\$\{\{\s*([^}]*?)\s*\}\}', st)), allowed[name], st[:80])
@@ -1509,14 +1514,14 @@ def changed(path, status='modified', **more):
     return {'filename': path, 'status': status, **more}
 
 
-# The fast-forward path's default deny (MC06 ruling C): CI, its tool setup, the verify chain, runners, test selection, harness classes,
-# release tooling and unknown paths. Every one is refused as a changed path and as the exact old path of a declared rename or copy.
+# What the fast-forward path refuses since E-131 (Owner yes 2026-12-24): anything under .github/, that is the CI workflow, its tool setup and
+# the release gates themselves. Every one is refused as a changed path and as the exact old path of a declared rename or copy.
 DENIED_PATHS = ('.github/workflows/b01.yml', '.github/ci/b01-tools.sh', '.github/workflows/protected-dev-db-apply.yml',
-                'tools/verify.py', 'tools/scan.py', 'tools/b02_gates.py', 'tests/postgres.py', 'tests/browser.py',
-                'tests/test_b02_gates.py', 'ui/tests/run_pg.py', 'package.json', 'package-lock.json', 'deploy/supabase/render_increment.py')
-# the product paths it accepts: a migration, server source, and each web asset type
-PRODUCT_PATHS = ('migrations/999_x.sql', 'migrations/104_b04_s8_y.sql', 'src/x.ts', 'src/a/b-c_d.ts', 'web/x.js', 'web/a/x.css',
-                 'web/x.html', 'web/x.json', 'web/x.svg', 'web/x.png')
+                '.github/workflows/protected-dev-worker-deploy.yml', '.github/workflows/new.yaml', '.github/CODEOWNERS', '.github', '.GitHub/workflows/x.yml')
+# What it accepts: the run tested exactly this commit with these very files, so product, test, record and tool paths are alike to it.
+ACCEPTED_PATHS = ('migrations/999_x.sql', 'src/x.ts', 'src/a/b-c_d.ts', 'web/x.js', 'web/a/x.css', 'web/x.png', 'tools/verify.py', 'tools/b02_gates.py',
+                  'tests/postgres.py', 'tests/x-postgres.mjs', 'tests/fixtures/b02_receipt_valid.json', 'ui/reports/COVERAGE.json', 'ui/tests/run_pg.py',
+                  'governance/B04.json', 'deploy/supabase/render_increment.py', 'package-lock.json', 'README.md', 'x/.github/workflows/b01.yml', '.gitignore')
 
 
 class ReleaseGateBehaviour(unittest.TestCase):
@@ -1524,7 +1529,7 @@ class ReleaseGateBehaviour(unittest.TestCase):
     The exact-head dispatch path and the fast-forward pull-request path pass; every acceptance condition, broken alone, fails.
     r4: the world is the one after a fast-forward merge, as GitHub reports it: the run's own pull_requests[] is empty (it lists open PRs
     only; live run 49219281142 of merged PR #81 shows []), the PR is found through commits/{sha}/pulls, and the base is the one the run's
-    verify job printed (the tested payload base); r4 round 2: it must also equal GitHub's record of the PR's base.sha (the merged PR keeps
+    job printed (the tested payload base; job 'rest' since E-131); r4 round 2: it must also equal GitHub's record of the PR's base.sha (the merged PR keeps
     its pre-merge base), so a moved base.sha refuses.
     r5 (MC06 review 6342026201): the compare is one response, read once and judged whole; every file entry is one complete string path
     with a known status, a declared rename or copy carries its exact old path, and no malformed or ambiguous entry is skipped."""
@@ -1547,10 +1552,13 @@ class ReleaseGateBehaviour(unittest.TestCase):
               'base': {'ref': self.CANON, 'sha': self.B, 'repo': {'id': self.RID}}}   # the pre-merge base, as merged PR #81 keeps it
         run = {'id': 99, 'head_sha': self.C, 'head_branch': self.REF, 'event': 'pull_request', 'status': 'completed', 'conclusion': 'success',
                'repository': {'id': self.RID}, 'head_repository': {'id': self.RID}, 'pull_requests': []}
-        job = {'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}
+        job = {'id': 77, 'name': 'rest', 'status': 'completed', 'conclusion': 'success'}
+        gate = {'id': 78, 'name': 'gate', 'status': 'completed', 'conclusion': 'success'}
+        others = [{'id': 79 + i, 'name': n, 'status': 'completed', 'conclusion': 'success'}
+                  for i, n in enumerate(('preflight', 'part (core)', 'part (ui)', 'part (b04)'))]
         cmp = {'status': 'ahead', 'ahead_by': 3, 'behind_by': 0,
                'files': [changed('migrations/999_x.sql', 'added'), changed('src/x-route.ts'), changed('web/x.js')]}
-        head, runs, pulls, jobs, log, tested = self.C, [run], [pr], [job], self.log(self.B), self.B
+        head, runs, pulls, jobs, log, tested = self.C, [run], [pr], [*others, job, gate], self.log(self.B), self.B
         runs_total = pulls_pad = jobs_total = cmp_responses = None
         for k, v in over.items():
             if k == 'head': head = v
@@ -1562,6 +1570,7 @@ class ReleaseGateBehaviour(unittest.TestCase):
             elif k == 'jobs': jobs = v
             elif k == 'jobs_total': jobs_total = v
             elif k.startswith('job_'): job[k[4:]] = v
+            elif k.startswith('gate_'): gate[k[5:]] = v
             elif k == 'log': log = v
             elif k == 'tested': tested = v
             elif k == 'cmp': cmp.update(v)
@@ -1618,16 +1627,17 @@ class ReleaseGateBehaviour(unittest.TestCase):
 
     def test_base_is_the_runs_tested_base(self):
         """SHOULD (r3 review): r3 took the PR's current base.sha. If GitHub moves it to the head, compare is 'identical' with no files and
-        r3 accepted without any path check. Fail-first: the run's tested base B sees tools/verify.py changed and r4 denies."""
+        r3 accepted without any path check. Fail-first: the run's tested base B sees b01.yml changed and r4 denies."""
         pr = {'number': 7, 'head': {'sha': self.C, 'repo': {'id': self.RID}}, 'base': {'ref': self.CANON, 'sha': self.C, 'repo': {'id': self.RID}}}
         for wf in (WORKFLOW, DB_WORKFLOW):
-            data = self.world(pull_requests=[pr], cmp={'files': [changed('tools/verify.py')]})
+            data = self.world(pull_requests=[pr], cmp={'files': [changed('.github/workflows/b01.yml')]})
             data[f'repos/{self.REPO}/compare/{self.C}...{self.C}'] = {'status': 'identical', 'ahead_by': 0, 'behind_by': 0, 'files': []}
             r = self.run_gate(wf, data)
             self.assertNotEqual(r.returncode, 0, f'{wf.name}: {r.stdout}{r.stderr}')
 
     def test_each_condition_negative(self):
         other = 'd' * 40
+        JOB = lambda i, name, end='success': {'id': i, 'name': name, 'status': 'completed', 'conclusion': end}
         cases = {
             'run failed': {'conclusion': 'failure'}, 'run not completed': {'status': 'in_progress'},
             'run head differs': {'head_sha': other}, 'not a pull_request run': {'event': 'push'},
@@ -1645,10 +1655,14 @@ class ReleaseGateBehaviour(unittest.TestCase):
             'compare file list is an object of entries': {'cmp': {'files': {'a': {'filename': 'src/x.ts'}}}},
             'PR number not an integer': {'pr_number': '7x'}, 'run id not an integer': {'id': '99x'},
             'job id not an integer': {'job_id': '77x'}, 'job id with a path': {'job_id': '77/../78'},
-            'no verify job': {'job_name': 'other'}, 'verify job failed': {'job_conclusion': 'failure'},
-            'verify job not completed': {'job_status': 'in_progress'},
-            'two verify jobs': {'jobs': [{'id': 77, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'},
-                                         {'id': 78, 'name': 'verify', 'status': 'completed', 'conclusion': 'success'}]},
+            'no rest job': {'job_name': 'other'}, 'rest job failed': {'job_conclusion': 'failure'},
+            'rest job not completed': {'job_status': 'in_progress'}, 'rest job skipped': {'job_conclusion': 'skipped'},
+            'no gate job': {'gate_name': 'other'}, 'gate job failed': {'gate_conclusion': 'failure'},
+            'gate job not completed': {'gate_status': 'in_progress'}, 'gate job skipped': {'gate_conclusion': 'skipped'},
+            'two rest jobs': {'gate_name': 'rest'}, 'two gate jobs': {'job_name': 'gate'},
+            'a second rest job beside both': {'jobs': [JOB(77, 'rest'), JOB(78, 'gate'), JOB(79, 'rest')]},
+            'a second, failed gate job beside both': {'jobs': [JOB(77, 'rest'), JOB(78, 'gate'), JOB(79, 'gate', 'failure')]},
+            'only the former verify job': {'jobs': [JOB(77, 'verify')]}, 'no job': {'jobs': []},
             'job list incomplete (100 or more)': {'jobs_total': 100},
             'log prints no base': {'log': self.log()}, 'log prints two bases': {'log': self.log(self.B, other)},
             'log base not a SHA': {'log': self.log('b' * 39)}, 'log empty': {'log': ''},
@@ -1663,12 +1677,8 @@ class ReleaseGateBehaviour(unittest.TestCase):
         }
         for path in DENIED_PATHS:
             cases['changes ' + path] = {'cmp': {'files': [changed('migrations/999_x.sql', 'added'), changed(path)]}}
-        cases['renames away from tools/verify.py'] = {'cmp': {'files': [changed('tools/v2.py', 'renamed', previous_filename='tools/verify.py')]}}
-        # MC06 ruling C (2026-12-14): the complete runner and selection dependency closure, every harness class and unknown paths
-        for path in MC06_NAMED + MC06_HARNESS:
-            cases['changes ' + path] = {'cmp': {'files': [changed('migrations/999_x.sql', 'added'), changed(path)]}}
-        cases['renames a harness file into src/'] = {'cmp': {'files': [changed('src/x.ts', 'renamed', previous_filename='tests/lib-b04.mjs')]}}
-        cases['renames a product file into tests/'] = {'cmp': {'files': [changed('tests/x.mjs', 'renamed', previous_filename='src/x.ts')]}}
+        cases['renames away from b01.yml'] = {'cmp': {'files': [changed('tools/b01.yml', 'renamed', previous_filename='.github/workflows/b01.yml')]}}
+        cases['renames a tool into .github/'] = {'cmp': {'files': [changed('.github/ci/x.sh', 'renamed', previous_filename='tools/x.sh')]}}
         cases['compare without a file list'] = {'cmp': {'files': None}}
         cases['compare file list not an array'] = {'cmp': {'files': {'filename': 'src/x.ts'}}}
         for name, over in cases.items():
@@ -1684,9 +1694,9 @@ class ReleaseGateBehaviour(unittest.TestCase):
                 r = self.run_gate(wf, self.world())
                 self.assertEqual(r.returncode, 0, f'{wf.name}: {r.stdout}{r.stderr}')
                 self.assertEqual([c for c in r.calls if '/compare/' in c], [f'repos/{self.REPO}/compare/{self.B}...{self.C}'], wf.name)
-        first = {'status': 'ahead', 'ahead_by': 2, 'behind_by': 0, 'files': [changed('migrations/999_x.sql', 'added'), changed('tools/verify.py')]}
+        first = {'status': 'ahead', 'ahead_by': 2, 'behind_by': 0, 'files': [changed('migrations/999_x.sql', 'added'), changed('.github/workflows/b01.yml')]}
         cases = {
-            'the counted response changes tools/verify.py, a second one only product code':
+            'the counted response changes b01.yml, a second one only product code':
                 {'cmp_responses': [first, dict(first, files=[changed('migrations/999_x.sql', 'added'), changed('src/x.ts')])]},
             'ahead with no file entries': {'cmp': {'files': []}},
             'ahead_by a string': {'cmp': {'ahead_by': '3'}}, 'behind_by a string': {'cmp': {'behind_by': '0'}},
@@ -1698,22 +1708,22 @@ class ReleaseGateBehaviour(unittest.TestCase):
             with self.subTest(name):
                 self.check(False, **over)
 
-    def test_product_paths_positive(self):
-        """The full allow set passes on both gates in every entry form GitHub reports, a declared rename or copy with its exact old path
+    def test_other_paths_positive(self):
+        """Every accepted path passes on both gates in every entry form GitHub reports, a declared rename or copy with its exact old path
         (which is judged too) included; 299 renames are 598 paths, every one judged."""
         for status in ('added', 'modified', 'removed', 'changed', 'unchanged'):
             with self.subTest(status):
-                self.check(True, cmp={'files': [changed(p, status) for p in PRODUCT_PATHS]})
+                self.check(True, cmp={'files': [changed(p, status) for p in ACCEPTED_PATHS]})
         for status in ('renamed', 'copied'):
             with self.subTest(status):
-                self.check(True, cmp={'files': [changed(p, status, previous_filename=PRODUCT_PATHS[i - 1]) for i, p in enumerate(PRODUCT_PATHS)]})
+                self.check(True, cmp={'files': [changed(p, status, previous_filename=ACCEPTED_PATHS[i - 1]) for i, p in enumerate(ACCEPTED_PATHS)]})
         self.check(True, cmp={'files': [changed(f'src/r{i}.ts', 'renamed', previous_filename=f'src/o{i}.ts') for i in range(299)]})
 
     def test_denied_paths_as_the_exact_old_path(self):
-        """The full deny set, as the exact old path of a declared rename into a product path, is refused on both gates (and as the
+        """The full deny set, as the exact old path of a declared rename to another place, is refused on both gates (and as the
         source of a declared copy, which is read the same way)."""
-        for path in DENIED_PATHS + MC06_NAMED + MC06_HARNESS:
-            for status in ('renamed', 'copied') if path in DENIED_PATHS else ('renamed',):
+        for path in DENIED_PATHS:
+            for status in ('renamed', 'copied'):
                 with self.subTest(path=path, status=status):
                     self.check(False, cmp={'files': [changed('migrations/999_x.sql', 'added'), changed('src/x.ts', status, previous_filename=path)]})
 
@@ -1766,59 +1776,156 @@ class ReleaseGateBehaviour(unittest.TestCase):
                 self.check(False, cmp={'files': files})
 
     def test_b01_prints_the_base_the_gate_reads(self):
-        """The gate reads the tested base from the line b01's verify job prints (its success then proves that base an ancestor of the head); pin
+        """The gate reads the tested base from the line b01's job 'rest' prints (its success then proves that base an ancestor of the head); pin
         that producer, so a change to it (a dispatch-only change) cannot silently leave the gate reading nothing or something else."""
         b01 = (WORKFLOW.parents[2] / '.github/workflows/b01.yml').read_text()
-        self.assertIn('\njobs:\n  verify:\n', b01)
-        # H-10.3 (PR #98): the gate reads the log of the job named verify; that job's block holds each producer line exactly once.
-        # 'rest' carries the byte-identical confirm step, and 'part' and 'gate' test the same base on their own runners.
-        verify = b01.split('\njobs:\n  verify:\n', 1)[1].split('\n  part:\n', 1)[0]
+        # H-10.3 (PR #98), E-131: the gate reads the log of the job named rest; that job's block holds each producer line exactly once.
+        # 'preflight' carries the byte-identical confirm step, and 'part' and 'gate' test the same base on their own runners.
+        rest = b01.split('\n  rest:\n', 1)[1].split('\n  gate:\n', 1)[0]
         total = {'PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}': 4, 'parents="$(git rev-list --parents -n 1 HEAD)"': 2,
                  """printf 'Merge commit and parents: %s; payload base %s\\n' "$parents" "$PR_BASE_SHA\"""": 2,
                  'git merge-base --is-ancestor "$PR_BASE_SHA" "$TESTED_SHA"': 4}
         for line, count in total.items():
-            self.assertEqual(verify.count(line), 1, line)
+            self.assertEqual(rest.count(line), 1, line)
             self.assertEqual(b01.count(line), count, line)
-        self.assertLess(verify.index('printf \'Merge commit and parents'), verify.index('git merge-base --is-ancestor "$PR_BASE_SHA"'))
+        self.assertLess(rest.index('printf \'Merge commit and parents'), rest.index('git merge-base --is-ancestor "$PR_BASE_SHA"'))
 
-    def test_runner_closure_is_denied(self):
-        """The fast-forward path only accepts product paths; derive the real runner / selection closure from the repository and check
-        that the gate denies every member (so no runner dependency can be added without a dispatch run)."""
-        import ast as _ast
+    def test_every_tracked_path_is_judged_as_e131_says(self):
+        """E-131 (Owner yes 2026-12-24) replaced the product-only list of MC06 ruling C. Over the repository's real files: the gate's own
+        expression refuses each one under .github/ and none other, so no part of the CI definition can change without a dispatch run."""
         root = WORKFLOW.parents[2]
-        allow = re.search(r'\[\[ "\$p" =~ (\^.*\$) \]\]', self.gate(DB_WORKFLOW)).group(1)
-        b01 = (root / '.github/workflows/b01.yml').read_text()
-        todo = sorted(set(re.findall(r'(?:tools|tests|deploy|ui/tests|ui/tools)/[A-Za-z0-9_./-]+\.(?:py|mjs|sh|json)', b01)) | {'tools/verify.py'})
-        seen, dirs = set(), ('tools', 'tests', 'ui/tests', 'ui/tools', 'deploy', 'deploy/supabase')
-        while todo:
-            f = todo.pop()
-            if f in seen or not (root / f).is_file():
-                continue
-            seen.add(f)
-            text = (root / f).read_text(errors='replace')
-            if f.endswith('.py'):
-                names = set()
-                for n in _ast.walk(_ast.parse(text)):
-                    if isinstance(n, _ast.Import): names |= {a.name.split('.')[0] for a in n.names}
-                    elif isinstance(n, _ast.ImportFrom) and n.module: names.add(n.module.split('.')[0])
-                todo += [f'{d}/{m}.py' for m in names for d in dirs if (root / d / f'{m}.py').is_file()]
-                todo += [x for x in re.findall(r"(?:tools|tests|ui/tests|ui/tools|deploy)/[A-Za-z0-9_./-]+\.(?:py|mjs)", text)]
-            elif f.endswith('.mjs'):
-                found = [str((root / f).parent.joinpath(m).resolve().relative_to(root)) for m in re.findall(r"from '(\.{1,2}/[^']+)'", text)]
-                todo += [x for x in found if x.startswith(dirs)]   # product code the tests import (src/, web/) is under test, not harness
-        for m in MC06_NAMED:
-            self.assertIn(m, seen | {'package.json', 'package-lock.json'}, 'closure derivation misses ' + m)
-        self.assertGreater(len(seen), 30)
-        for f in sorted(seen | {'package.json', 'package-lock.json', 'tsconfig.json'}):
-            self.assertIsNone(re.fullmatch(allow, f), f + ' is a runner dependency but the fast-forward path accepts it')
+        deny = re.search(r'\[\[ ! "\$\{p,,\}" =~ (\S+) \]\]', self.gate(DB_WORKFLOW)).group(1)
+        self.assertEqual(self.gate(DB_WORKFLOW), self.gate(WORKFLOW))
+        tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=root, capture_output=True, text=True, check=True).stdout.split('\0')[:-1]
+        ci = {f for f in tracked if f.split('/')[0].lower() == '.github'}
+        self.assertLessEqual({'.github/workflows/b01.yml', '.github/ci/b01-tools.sh', '.github/workflows/protected-dev-db-apply.yml',
+                              '.github/workflows/protected-dev-worker-deploy.yml'}, ci)
+        self.assertGreater(len(tracked), 400)
+        self.assertEqual({f for f in tracked if re.match(deny, f.lower())}, ci)
 
 
-MC06_NAMED = ('tools/package_gate.py', 'tools/migrate.py', 'tests/authority_chain.py', 'tests/grant_facts.py', 'tests/provider_session.py',
-              'tests/storage_contracts.py', 'tests/test_b03_exit_record.py', 'tests/test_b04_admission_record.py', 'ui/tests/ui_goal_browser.py')
-MC06_HARNESS = ('tests/x-postgres.mjs', 'tests/lib-b04.mjs', 'tests/b02-synthetic-harness.mjs', 'ui/tests/lib-ui.mjs',
-                'ui/tests/ui-00-postgres.mjs', 'tests/fixtures/b02_receipt_valid.json', 'tests/membership.sql', 'governance/B03.json',
-                'b04/design/S4.json', 'ui/tools/coverage.mjs', 'ui/reports/COVERAGE.json', 'tsconfig.json', 'README.md', '.gitignore',
-                'migrations/README.md', 'src/x.js', 'web/x', 'deploy/release-check.py')
+class L0Register(unittest.TestCase):
+    """deploy/l0_register.py (Center H-21.33 (1)): it writes the registrations of a train only when what was measured is what was declared."""
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('l0_register', root/'deploy/l0_register.py')
+        cls.tool = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.tool)
+
+    def setUp(self):
+        import json, shutil
+        self.json = json; tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup); self.tree = Path(tmp.name)/'tree'
+        self.files = ('governance/B02.json', 'governance/B03.json', 'governance/B04.json', self.tool.FIXTURE, self.tool.SUITES, self.tool.GATES, self.tool.RECORD, 'tests/b03-s5-postgres.mjs')
+        for f in self.files: (self.tree/f).parent.mkdir(parents=True, exist_ok=True); shutil.copy(root/f, self.tree/f)
+        shutil.copytree(root/'migrations', self.tree/'migrations')
+        self.first = self.tool.next_number(root); n = self.n = '%03d' % self.first; m = '%03d' % (self.first + 1)
+        (self.tree/f'migrations/{n}_x_one.sql').write_text('SELECT 1;\n'); (self.tree/f'migrations/{m}_x_two.sql').write_text('SELECT 2;\n')
+        owned = next(iter(self.tool.load(root, 'governance/B02.json')['thread_contracts']['K-3']['handover']))
+        self.owned, self.new = owned, ['api.new_name(p uuid)', owned + '(p uuid)']
+        self.train = {'migrations': [
+            {'file': f'{n}_x_one.sql', 'slice': 'X-ONE', 'changes': [owned, 'api.new_name'], 'handover': {owned: 'the reason'},
+             'suites': [{'key': 'zz', 'file': 'tests/b04-eng-zz-postgres.mjs', 'note': 'what it proves', 'cases': ['ZZ-01', 'ZZ-02'], 'not_run': ['ZZ-02']}]},
+            {'file': f'{m}_x_two.sql', 'slice': 'X-TWO'}]}
+        self.measured = ({f'{n}_x_one.sql': self.new, f'{m}_x_two.sql': []}, [self.keys(root)] * 3, {'zz': {'not_run': {'ZZ-02': ['later']}, 'cases': {'ZZ-01': 'PASS', 'ZZ-02': 'NOT_RUN'}}}, self.pinned(root))
+
+    def pinned(self, tree):
+        c = self.tool.load(tree, self.tool.FIXTURE)['runtime_compose']['workspace_console']; return {'ops': c['ops'], 'screens': c['screens']}
+
+    def keys(self, tree): return self.tool.load(tree, self.tool.FIXTURE)['b03_slices_postgres']['b03_exit_restore']['fk_unvalidated_over_total']
+
+    def run_tool(self):
+        path = self.tree.parent/'train.json'; path.write_text(self.json.dumps(self.train)); return self.tool.register(self.tree, path, lambda *_: self.measured)
+
+    def refused(self, words):
+        before = {f: (self.tree/f).read_bytes() for f in self.files}
+        with self.assertRaises(self.tool.Refused) as e: self.run_tool()
+        self.assertIn(words, str(e.exception)); self.assertEqual(before, {f: (self.tree/f).read_bytes() for f in self.files})
+
+    def test_it_adds_to_every_record_and_touches_nothing_else(self):
+        with open(self.tree/'tests/b03-s5-postgres.mjs', 'a') as f: f.write('// changed\n')
+        self.train['successors'] = [{'path': 'tests/b03-s5-postgres.mjs', 'required_by': f'{self.n}_x_one.sql', 'ruling_section': 'a ruling', 'reason': 'a reason'}]
+        self.assertEqual(len(self.run_tool()['written']), 7); load = lambda t, f: self.json.loads((t/f).read_text())
+        k3, old = (load(t, 'governance/B02.json')['thread_contracts']['K-3'] for t in (self.tree, root))
+        self.assertEqual([k3['migrations'].pop('%03d' % (self.first + i)) for i in (0, 1)], ['X-ONE', 'X-TWO']); self.assertEqual(k3['migrations'], old['migrations'])
+        self.assertEqual(k3['may_replace'].pop('X-ONE'), sorted([self.owned, 'api.new_name'])); self.assertEqual(k3['may_replace'], old['may_replace'])
+        steps = old['handover'].pop(self.owned); steps = steps if isinstance(steps, list) else [steps]
+        self.assertEqual(k3['handover'].pop(self.owned), steps + [{'from': steps[-1]['to'], 'to': 'X-ONE', 'reason': 'the reason'}]); self.assertEqual(k3['handover'], old['handover'])
+        new, was = (load(t, 'governance/B03.json')['successor_amendments']['entries'] for t in (self.tree, root)); self.assertEqual(new[:-1], was)
+        self.assertEqual(new[-1]['sha256_after'], sha256((self.tree/'tests/b03-s5-postgres.mjs').read_bytes()).hexdigest())
+        self.assertEqual(new[-1]['sha256_before'], [e['sha256_after'] for e in was if e['path'] == new[-1]['path']][-1])
+        new, was = (load(t, self.tool.FIXTURE) for t in (self.tree, root)); two = [m['file'] for m in self.train['migrations']]
+        self.assertEqual(new['function_ownership']['checked_migrations'], was['function_ownership']['checked_migrations'] + two)
+        self.assertEqual({f: new['function_ownership']['changed'].pop(f) for f in two}, self.measured[0]); new['function_ownership']['checked_migrations'] = was['function_ownership']['checked_migrations']
+        self.assertEqual({k: new['b04_slices_postgres'].pop(k) for k in ('b04_zz_postgres', 'b04_zz_not_run', 'b04_zz_cases')},
+                         {'b04_zz_postgres': 'pass', 'b04_zz_not_run': {'ZZ-02': ['later']}, 'b04_zz_cases': {'ZZ-01': 'PASS', 'ZZ-02': 'NOT_RUN'}}); self.assertEqual(new, was)
+        for f, add in ((self.tool.SUITES, ", ('zz', 'tests/b04-eng-zz-postgres.mjs')"), (self.tool.RECORD, ", 'zz'"), (self.tool.GATES, ', "zz": {"ZZ-01": "PASS", "ZZ-02": "NOT_RUN"}')):
+            self.assertIn(add, (self.tree/f).read_text()); compile((self.tree/f).read_text(), f, 'exec')
+        names = [{} for _ in 'ab']
+        for t, got in zip((self.tree, root), names):
+            for l in (t/self.tool.GATES).read_text().splitlines():
+                if l.startswith(('B04_SUITES = ', 'B04_CASES = ')): exec(l, got)
+        self.assertEqual(names[0]['B04_SUITES'], names[1]['B04_SUITES'] + ('zz',)); self.assertEqual(names[0]['B04_CASES'].pop('zz'), self.measured[2]['zz']['cases'])
+        self.assertEqual(names[0]['B04_CASES'], names[1]['B04_CASES'])
+
+    def test_it_refuses_and_writes_nothing(self):
+        first = self.train['migrations'][0]; first['handover'] = {}; self.refused('belongs to')
+        first['handover'] = {self.owned: 'the reason', 'api.new_name': 'not needed'}; self.refused('not needed')
+        first['handover'] = {self.owned: 'the reason'}; self.train['migrations'].reverse(); self.refused('expected number')
+        self.train['migrations'].reverse(); second = self.train['migrations'].pop(); self.refused('without an entry')
+        self.train['migrations'].append({**second, 'slice': 'X-ONE'}); self.refused('already used')
+        self.train['migrations'][1] = second; self.train['successors'] = [{'path': 'tests/b03-s5-postgres.mjs', 'required_by': second['file'], 'ruling_section': 'a', 'reason': 'b'}]
+        self.refused('did not change'); self.train['successors'][0]['path'] = self.tool.SUITES + 'x'; (self.tree/(self.tool.SUITES + 'x')).write_text(''); self.refused('no earlier entry')
+        del self.train['successors']; first['suites'][0]['key'] = 'eo'; self.measured[2]['eo'] = self.measured[2]['zz']; self.refused('suite key already used')
+
+    def test_the_console_count_is_the_one_of_the_real_route_and_changes_only_when_declared(self):
+        now = self.pinned(root); self.assertEqual(self.tool.console(root), now)   # an operation added without its pinned count is seen here, not after the joined PostgreSQL run
+        more = {'ops': now['ops'] + 2, 'screens': now['screens'] + 1}; self.measured = (*self.measured[:3], more); self.refused('the console lists')
+        self.train['console'] = {**more, 'screens': now['screens']}; self.refused('the console lists')
+        self.train['console'] = more; self.run_tool(); self.assertEqual(self.pinned(self.tree), more)
+        text = [(t/self.tool.GATES).read_text() for t in (root, self.tree)]; say = "'ops': %(ops)d, 'screens': %(screens)d", '(%(ops)d ops on %(screens)d screens at'
+        for w in say: self.assertEqual([text[0].count(w % now), text[1].count(w % now), text[1].count(w % more)], [1, 0, 1])
+
+    def test_a_console_that_did_not_change_needs_no_entry_and_a_wrong_entry_is_refused(self):
+        self.train['console'] = {'ops': 1, 'screens': 1}; self.refused('the console lists')
+        del self.train['console']; self.run_tool(); self.assertEqual(self.pinned(self.tree), self.pinned(root))
+
+    def test_new_foreign_keys_are_declared_per_migration(self):
+        old = self.keys(root); n = int(old[2:]); more = [f'0/{n}', f'0/{n}', f'0/{n + 7}']; self.measured = (self.measured[0], more, *self.measured[2:]); two = self.train['migrations'][1]
+        self.refused('the foreign keys'); two['foreign_keys'] = 6; self.refused('the foreign keys'); two['foreign_keys'] = 7
+        for wrong in ([more[0], more[2], more[2]], [f'0/{n - 1}', *more[1:]], [*more[:2], f'1/{n + 7}']):   # in the other migration; a pin that was already wrong; one key not validated
+            good = self.measured; self.measured = (good[0], wrong, *good[2:]); self.refused('the foreign keys'); self.measured = good
+        self.run_tool(); text = [[(t/f).read_text() for t in (root, self.tree)] for f in (self.tool.FIXTURE, self.tool.GATES)]
+        self.assertEqual(text[0][1].count(f'"0/{n + 7}"'), 2); self.assertNotIn(f'"{old}"', text[0][1]); self.assertEqual(self.keys(self.tree), more[2])
+        line = [next(l for l in t.splitlines() if l.startswith(f" 'fk_unvalidated_over_total': '{k}'")) for t, k in zip(text[1], (old, more[2]))]
+        self.assertEqual(line[1], line[0].replace(old + "'", more[2] + "'", 1) + f"; +7 at {two['file'][:3]} (X-TWO)")
+
+    def test_the_measured_result_must_be_the_declared_one(self):
+        m, s = self.train['migrations'][0], self.train['migrations'][0]['suites'][0]; case = lambda **c: {'b04_zz_postgres': 'pass', 'tests': {k.replace('_', '-'): v for k, v in c.items()}}
+        ok, later = {'status': 'PASS'}, {'status': 'NOT_RUN', 'observed': {'not_run_reentry': ['later']}}
+        self.assertEqual(self.tool.check_functions(m, self.new, []), self.new)
+        self.assertEqual(self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02=later), ''), self.measured[2]['zz'])
+        for words, call in (('K-3', lambda: self.tool.check_functions(m, self.new, ['undeclared'])), ('does not change', lambda: self.tool.check_functions(m, self.new[:1], [])),
+                            ('did not pass', lambda: self.tool.check_suite(s, 1, case(ZZ_01=ok, ZZ_02=later), '')), ('did not pass', lambda: self.tool.check_suite(s, 0, {}, '')),
+                            ('did not pass', lambda: self.tool.check_suite(s, 0, {**case(ZZ_01=ok, ZZ_02=later), 'b04_zz_postgres': 'fail'}, '')),
+                            ('did not pass', lambda: self.tool.check_suite(s, 0, case(ZZ_01={'status': 'FAIL'}, ZZ_02=later), '')),
+                            ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02=ok), '')), ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_01=later, ZZ_02=later), '')),
+                            ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_02=later), '')), ('but declares', lambda: self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02=later, ZZ_03=ok), '')),
+                            ('named re-entry', lambda: self.tool.check_suite(s, 0, case(ZZ_01=ok, ZZ_02={'status': 'NOT_RUN'}), ''))):
+            with self.assertRaises(self.tool.Refused) as e: call()
+            self.assertIn(words, str(e.exception))
+
+    def test_number_renames_the_files_and_shows_the_bare_numbers(self):
+        a, b = (m['file'] for m in self.train['migrations']); w, x = '%03d' % (self.first + 2), '%03d' % (self.first + 3)
+        (self.tree/'migrations'/a).rename(self.tree/f'migrations/{w}_x_one.sql'); (self.tree/'migrations'/b).rename(self.tree/f'migrations/{a[:3]}_x_two.sql')   # one of them swaps into the other's place
+        (self.tree/'tests/y.mjs').write_text(f"read('{w}_x_one.sql'); // {w} adds it\nread('{w}_x_one.sql.bak'); read('{w}_x_ones.sql')\n")
+        self.train = {'migrations': [{'file': f'{w}_x_one.sql', 'slice': 'X-ONE'}, {'file': f'{a[:3]}_x_two.sql', 'slice': 'X-TWO'}]}
+        path = self.tree.parent/'train.json'; path.write_text(self.json.dumps(self.train)); subprocess.run(['git', 'init', '-q'], cwd=self.tree, check=True)
+        got = self.tool.number(self.tree, path)
+        self.assertEqual(got['renamed'], {f'{w}_x_one.sql': a, f'{a[:3]}_x_two.sql': b}); self.assertEqual([(self.tree/'migrations'/f).read_text() for f in (a, b)], ['SELECT 1;\n', 'SELECT 2;\n'])
+        self.assertEqual((self.tree/'tests/y.mjs').read_text(), f"read('{a}'); // {w} adds it\nread('{a}.bak'); read('{w}_x_ones.sql')\n")
+        self.assertEqual([m['file'] for m in self.json.loads(path.read_text())['migrations']], [a, b])
+        self.assertTrue(any(l.startswith('tests/y.mjs:1:') for l in got['read_by_hand']), got['read_by_hand'])
+
 
 if __name__ == '__main__':
     unittest.main()

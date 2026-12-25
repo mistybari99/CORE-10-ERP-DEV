@@ -1,6 +1,6 @@
 name: B01 CI sharding pilot (equivalence benchmark; not a release gate)
 # MC06 fast-pipeline ruling item 3 (CI sharding pilot by 20 Dec; Lead 5). This workflow is evidence only. The release gates read b01.yml
-# (job 'verify') alone, so nothing here can qualify a release. b01.yml stays the controlling full suite until independent proof and an
+# (jobs 'gate' and 'rest') alone, so nothing here can qualify a release. b01.yml stays the controlling full suite until independent proof and an
 # exact gate-change acceptance. Read-only: contents: read, no secret, environment, deploy, hosted action or repository write.
 # It runs:
 # - the PostgreSQL suite as three parts (core, ui, b04), each on its own runner and disposable PostgreSQL. tools/ci_part.py composes each
@@ -12,9 +12,8 @@ name: B01 CI sharding pilot (equivalence benchmark; not a release gate)
 #   equal the full-suite receipt leaf by leaf, except the named, shape-checked run-variant leaves in tools/ci_shards.py.
 #   It fails on anything incomplete.
 # Triggers:
-# - manual dispatch on canonical or the release branch;
-# - pull requests to canonical that change the pilot's own files or tests/postgres.py, the file it partitions (so partition drift shows
-#   during the pilot; tools/ci_part.py also refuses any shape it does not recognise). Not on every PR, so routine CI is not run twice.
+# - manual dispatch on canonical or the release branch, only (E-131, Owner yes 2026-12-24: no longer on pull requests, where b01.yml runs the
+#   same parts and its job 'gate' joins them; tools/ci_part.py refuses any shape of tests/postgres.py it does not recognise).
 # Use "Re-run all jobs" only. "Re-run failed jobs" leaves the passed parts at the earlier attempt, and the join then refuses them as stale
 # (fail closed by design: every part must come from the same run attempt).
 on:
@@ -24,9 +23,6 @@ on:
         description: Full SHA of the commit to benchmark (canonical or release branch head)
         required: true
         type: string
-  pull_request:
-    branches: [ccr-8b686ba2-vitt45]
-    paths: [.github/workflows/b01-shard-pilot.yml, tools/ci_shards.py, tools/ci_part.py, tests/test_ci_shards.py, tests/postgres.py]
 permissions:
   contents: read
 concurrency:
