@@ -705,7 +705,10 @@ export function deskPage(ctx) {
       if (!writing) await orderList();
       else {
         const [parties,items]=[await ask('parties'),await ask('items')];
-        if (catalog.ops.purchase_orders?.outcome==='SUPPORTED') await orderList();
+        if (catalog.ops.purchase_orders?.outcome==='SUPPORTED') {
+          // Who may not read orders has none of their own here. Any other failure is shown: an approval could be hidden behind it.
+          try { await orderList(); } catch (error) { if (error?.failure?.failed!==403) throw error; }
+        }
         state.suppliers=ctx.activeSuppliers(parties.rows);
         // Opened from a supplier's own page: that supplier is chosen already, and can be changed.
         if (state.suppliers.some(x=>x.id===r.record)) draft.supplier ??= r.record;
