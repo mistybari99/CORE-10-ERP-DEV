@@ -533,7 +533,7 @@
    },
    "exit_gate_clauses": ["refund", "duplicate protection"],
    "needs_control": [],
-   "note": "Lane L2-sale, K-174: some of the goods of a counter sale come back, to stock or to waste, after another person approved it. The customer's cash for them goes back by the B04 command RecordVerifiedRefund (170, the same suite). Serial numbers, a delivery line, quarantine and more than one paper stay HELD."
+   "note": "Lane L2-sale, K-175: some of the goods of a counter sale come back, to stock or to waste, after another person approved it. The customer's cash for them goes back by the B04 command RecordVerifiedRefund (170, the same suite). Serial numbers, a delivery line, quarantine and more than one paper stay HELD."
   },
   {
    "card": "B5-6",

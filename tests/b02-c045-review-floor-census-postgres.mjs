@@ -150,7 +150,7 @@ const NULL_REVIEW={'fin.journal':{check:'journal_review_unadmitted',fks:['pol.ac
 // EFFECT: the tables written by the ADOPT, PLATFORM_CONSUMER and HELD paths (directly or through a pinned gateway), other than the surface itself.
 // Their exact writer sets are pinned in CF-02 and every writer has a CF-03 role. ops.occurrence (the generic occurrence log every command appends
 // to, no approval meaning) is the only excluded table.
-const EFFECT=['fin.account','fin.account_role_assignment','fin.fiscal_period','inv.stock_lot','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
+const EFFECT=['com.return_line','fin.account','fin.account_role_assignment','fin.fiscal_period','inv.stock_lot','ops.committed_effect_slot','ops.effect_binding','pol.capability_dependency','pol.settings_publication',
   'pro.activation_plan','pro.capability_assignment','pur.purchase_line','pur.purchase_order','pur.receipt_evidence','pur.receipt_line','sas.plan_version','sas.platform_subscription','tre.budget_envelope','tre.commitment_event','tre.spend_commitment'];
 const EFFECT_EXCLUDED=['ops.occurrence'];
 const SURFACE=Object.fromEntries([...CORE.map(t=>[t,'CORE']),['ops.command_receipt','RECEIPT'],...CONSUMER.map(t=>[t,'CONSUMER']),...AUD.map(t=>[t,'AUD']),
@@ -187,7 +187,7 @@ const WRITERS={
   'api.apply_support_lifecycle/4':['sas.support_lifecycle_setting'],
   'api.assign_independent_check/8':['aud.verification_case'],
   'api.cancel_order/4':['com.order_cancellation'],                          // 165 C-268: a whole sale taken back, with its approval
-  'api.accept_return/4':['com.return_case'],                                // 169 C-043: some goods of a sale come back, with their approval
+  'api.accept_return/4':['com.return_case','com.return_line'],              // 169 C-043: some goods of a sale come back, with their approval
   'api.authorize_purchase/4':['pur.purchase_line','pur.purchase_order'],  // 134 K-149 (2): the order, C-024
   'api.cast_review/5':['pol.action_request','pol.approval_stage_assignment','pol.review_decision'],
   'api.compose_profile/8':['pro.activation_plan'],
