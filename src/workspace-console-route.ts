@@ -12,6 +12,7 @@ import {ARTIFACT_OPS,EVIDENCE_OPS} from './ops-evidence.ts';
 import {OPENING_STAGING_OPS,validOpeningMappings} from './ops-opening-r1.ts';
 import {WORKSPACE_OPS, CONFIGURATION_KEYS} from './ops-workspace.ts';
 import {MASTER_OPS} from './ops-master.ts';
+import {METHOD_OPS} from './ops-methods.ts';
 import {CAPTURE_OPS} from './ops-capture.ts';
 import {REVIEW_OPS, REQUEST_OPS} from './ops-review.ts';
 import {ORGANIZATION_OPS} from './ops-organization.ts';
@@ -37,6 +38,7 @@ export const CONSOLE_OPS:Readonly<Record<string,OpSpec>>=Object.freeze({
   ...ARTIFACT_OPS,
   ...OPENING_STAGING_OPS,
   ...MASTER_OPS,
+  ...METHOD_OPS,
   ...CAPTURE_OPS,
   reviews:R(),
   ...REVIEW_OPS,
