@@ -67,7 +67,7 @@ BEGIN
           LEFT JOIN (SELECT o.occurrence_id, min(o.tender_id::text)::uuid AS tender_id FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant AND o.original_allocation_id IS NOT NULL GROUP BY o.occurrence_id) r
                  ON r.occurrence_id=t.occurrence_id
          WHERE NOT t.is_bill AND t.party_id=p_supplier GROUP BY 1,2,3,4,5,6
-    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (168) for all of them at once
+    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (163) for all of them at once
         SELECT b.id, coalesce(r.entered_by, o.actor_id) AS who FROM bills b JOIN ops.occurrence o ON o.tenant_id=p_tenant AND o.id=b.occurrence_id
           LEFT JOIN pur.invoice_match_resolution r ON r.tenant_id=p_tenant AND r.occurrence_id=b.occurrence_id WHERE b.n<=1000
     ), agreed AS (SELECT DISTINCT h.tender_id, api._payment_approved_by(p_tenant, h.tender_id) AS who FROM ahead h)
@@ -85,7 +85,7 @@ BEGIN
         'more_bills', (SELECT count(*)>1000 FROM bills),
         'advances', (SELECT coalesce(jsonb_agg(jsonb_build_object('tender_id', h.tender_id, 'bank_reference', g.external_ref, 'paid_at', g.actual_at, 'business_id', h.business_id,
                     'business_label', h.business_name, 'site_id', h.site_id, 'site_label', h.site_name, 'currency', h.currency, 'open', trim_scale(h.still)::text,
-                    -- the bills whose clerk agreed to this payment: it never pays them (168)
+                    -- the bills whose clerk agreed to this payment: it never pays them (163)
                     'not_for', (SELECT coalesce(jsonb_agg(e.id ORDER BY e.id), '[]'::jsonb) FROM entered e JOIN agreed c ON c.tender_id=h.tender_id WHERE c.who IS NULL OR e.who = ANY (c.who)))
                     ORDER BY g.actual_at, h.tender_id, h.site_id), '[]'::jsonb)
                    FROM ahead h JOIN pay.tender g ON g.tenant_id=p_tenant AND g.id=h.tender_id),

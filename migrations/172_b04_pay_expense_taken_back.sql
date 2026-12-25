@@ -30,7 +30,7 @@ BEGIN
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api._open_item_position(uuid,uuid)'::regprocedure) <> '08517336a6a2f72ef1941f529056c314e561e7c4f05d206f5443e6a6faae3f64' THEN
         RAISE EXCEPTION '172: the installed position of a bill differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_supplier_report(text,uuid,uuid,uuid,uuid,text,timestamptz,integer,text)'::regprocedure) <> '96e32863cb63bb6d5545133edd954c7ad8afda0d6919232bfec34dc4257c0b9f'
-       OR (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)'::regprocedure) <> '1cceac9dffcc965bf83dd9f3e5b9163ad7bf75b751388b3964fa63b650dba110'
+       OR (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_supplier_payment_desk(text,uuid,uuid,uuid,uuid)'::regprocedure) <> '55b0a0f9d6d6c7dc4b717d1f06f4ed3b364e8c50a9730e02033ea94428c45db0'
        OR (SELECT encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') FROM pg_proc p WHERE p.oid = 'api.ui_operating_expenses(text,uuid,uuid,uuid)'::regprocedure) <> 'ff18d68aa554e767ca50235d8689d4b8f0ea396f49c4adc81c206005e0f4a5c2' THEN
         RAISE EXCEPTION '172: an installed list of what is owed or spent differs from the one it extends' USING ERRCODE='55000'; END IF;
     IF (SELECT encode(sha256(convert_to(string_agg(pg_get_constraintdef(c.oid), '|' ORDER BY c.conname),'UTF8')),'hex') FROM pg_constraint c
@@ -338,7 +338,7 @@ BEGIN
           LEFT JOIN (SELECT o.occurrence_id, min(o.tender_id::text)::uuid AS tender_id FROM fin.open_item_allocation o WHERE o.tenant_id=p_tenant AND o.original_allocation_id IS NOT NULL GROUP BY o.occurrence_id) r
                  ON r.occurrence_id=t.occurrence_id
          WHERE NOT t.is_bill AND t.party_id=p_supplier GROUP BY 1,2,3,4,5,6
-    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (168) for all of them at once
+    ), entered AS (   -- who entered each bill, the rule of api._bills_entered_by (163) for all of them at once
         SELECT b.id, coalesce(r.entered_by, o.actor_id) AS who FROM bills b JOIN ops.occurrence o ON o.tenant_id=p_tenant AND o.id=b.occurrence_id
           LEFT JOIN pur.invoice_match_resolution r ON r.tenant_id=p_tenant AND r.occurrence_id=b.occurrence_id WHERE b.n<=1000
     ), agreed AS (SELECT DISTINCT h.tender_id, api._payment_approved_by(p_tenant, h.tender_id) AS who FROM ahead h)
@@ -356,7 +356,7 @@ BEGIN
         'more_bills', (SELECT count(*)>1000 FROM bills),
         'advances', (SELECT coalesce(jsonb_agg(jsonb_build_object('tender_id', h.tender_id, 'bank_reference', g.external_ref, 'paid_at', g.actual_at, 'business_id', h.business_id,
                     'business_label', h.business_name, 'site_id', h.site_id, 'site_label', h.site_name, 'currency', h.currency, 'open', trim_scale(h.still)::text,
-                    -- the bills whose clerk agreed to this payment: it never pays them (168)
+                    -- the bills whose clerk agreed to this payment: it never pays them (163)
                     'not_for', (SELECT coalesce(jsonb_agg(e.id ORDER BY e.id), '[]'::jsonb) FROM entered e JOIN agreed c ON c.tender_id=h.tender_id WHERE c.who IS NULL OR e.who = ANY (c.who)))
                     ORDER BY g.actual_at, h.tender_id, h.site_id), '[]'::jsonb)
                    FROM ahead h JOIN pay.tender g ON g.tenant_id=p_tenant AND g.id=h.tender_id),

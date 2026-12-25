@@ -9,10 +9,10 @@ export function validPaymentLines(value:unknown,uuid:(v:unknown)=>boolean):boole
 }
 const bank={entity_id:'uuid',account_alias:'key',currency:'key',masked_reference:'text',ledger_account_id:'uuid'} as const;
 const advice={bank_account_id:'uuid',external_ref:'key',amount:'decimal',currency:'key',actual_at:'expiry'} as const;
-// 163: a payment names its bills, or one shop it is on account for and then no bill (paysOneThing).
+// 168: a payment names its bills, or one shop it is on account for and then no bill (paysOneThing).
 const payment={...advice,party_id:'uuid',evidence_id:'uuid',allocations:'payment_lines',site_id:'uuid?'} as const;
 export const paysOneThing=(i:Record<string,unknown>)=>(i.site_id===undefined)===((i.allocations as unknown[]).length>0);
-// 162: a shop's running cost. Which of the last six fields belong to it follows from paid_from; the server refuses the others by name.
+// 167: a shop's running cost. Which of the last six fields belong to it follows from paid_from; the server refuses the others by name.
 const expense={site_id:'uuid',expense_account_id:'uuid',amount:'decimal',currency:'key',actual_at:'expiry',paid_from:['CASH','BANK','PAYABLE','OWNER'],description:'text',party_id:'uuid?',
   custodian_id:'uuid?',bank_account_id:'uuid?',external_ref:'key?',bank_evidence_id:'uuid?',due_date:'date?'} as const;
 const use={open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'} as const;
@@ -34,7 +34,7 @@ export const PAYMENTS_OPS = {
   b04_record_manual_bank_tender:{...C('RecordManualBankTender',payment),requiresReads:['supplier_payment_desk']},
   // C-202 (149): a part of what a payment left with the supplier, used for a later bill of the same shop
   request_advance_use_approval:{...C('AllocateOpenItem',{...use,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
-  // C-318 (162, K-139): the voucher is opened, then registered at the shop with the same facts. The expense repeats them and names the voucher; it always needs
+  // C-318 (167, K-139): the voucher is opened, then registered at the shop with the same facts. The expense repeats them and names the voucher; it always needs
   // the approval of another person, asked for at the tenant root. A bank expense also names the bank's own document (register_bank_advice).
   operating_expenses:R({after_expense_id:'uuid?'}),
   open_expense_voucher:{...C('OpenEvidenceIntent',{...expense,expires_at:'instant'}),requiresReads:['operating_expenses']},

@@ -71,7 +71,7 @@ const adviceOf=(i:In)=>{const body=JSON.stringify({schema:'c261.bank-payment-adv
 // registering it state the same digest and no screen handles a file.
 const noteOf=(i:In)=>{const body=JSON.stringify({schema:'c25.goods-receipt-note.synthetic.r1',label:'SYNTHETIC delivery note (NOT OPERATIONAL)',
   note_no:i.note_no,po_id:String(i.po_id).toLowerCase()});return {body,hash:createHash('sha256').update(body).digest('hex')};};
-// The voucher of a running cost (162) says the expense word for word, so voucher, approval and command are built from the same fields. Only what was sent is
+// The voucher of a running cost (167) says the expense word for word, so voucher, approval and command are built from the same fields. Only what was sent is
 // passed on: a field that does not belong to the source of the money is refused by its name.
 const EXPENSE=['site_id','expense_account_id','amount','currency','actual_at','paid_from','description','party_id','custodian_id','bank_account_id','external_ref','bank_evidence_id','due_date'];
 const spentOf=(i:In)=>Object.fromEntries(EXPENSE.filter(f=>i[f]!==undefined).map(f=>[f,i[f]]));
@@ -428,7 +428,7 @@ const COMMANDS:Record<string,(c:Ctx)=>Promise<Record<string,unknown>>>={
   b04_record_manual_bank_tender:native('record_manual_bank_tender',paymentOf),
   request_advance_use_approval:askApproval('AllocateOpenItem',useOf),
   b04_allocate_open_item:native('allocate_open_item',useOf),
-  // C-318 (162): a shop's running cost
+  // C-318 (167): a shop's running cost
   open_expense_voucher:b04(async({q,s,t,sc,i,k})=>one(await q<Record<string,unknown>[]>`SELECT * FROM api.open_evidence_intent(${s},${t}::uuid,
     ${json(q,{scope_id:sc.toLowerCase(),intent_kind:'EXPENSE',intent_key:k,target_key:'operating_expense',version_key:'c318-r1',target_digest:voucherOf(i).hash,expires_at:i.expires_at})}::jsonb,${k})`)),
   register_expense_voucher:b04(async({q,s,t,sc,i,k})=>{const {body,hash}=voucherOf(i),tenant=t.toLowerCase();
