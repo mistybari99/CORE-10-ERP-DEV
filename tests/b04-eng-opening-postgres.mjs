@@ -181,11 +181,11 @@ await profile(BA2,I.flour,U.kg);await profile(BA2,I.sugar,U.kg);await profile(BX
 await profile(BA,I.mixer,U.pc,{roles:['SELLABLE'],can_sell:true});
 await profile(BA2,I.mixer,U.pc,{roles:['EQUIPMENT'],can_stock:false,can_maintain:true,accounting_class:'ASSET'});
 await profile(BB,IB,UB,{},'other',B.T);
-// the moving-average method definition: a direct synthetic pol.registered_definition row (no admitted producer of the family yet; disclosed)
+// the moving-average method definition: a direct synthetic pol.registered_definition row (its public path is tests/b04-eng-valuation-method-postgres.mjs, 132; disclosed)
 const MREF=uuid(),MREFB=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   for(const [id,X] of [[MREF,A],[MREFB,B]])await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-    VALUES (${id},${X.T},'method_version_ref','moving-average/1',${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
+    VALUES (${id},${X.T},'method_version_ref','ApproveOpening/1',${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
 // staging authority at the entity leaf (the b03-c21ff shape): stager and boss in A, bstager in B
 for(const k of ['stager','boss'])for(const a of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])for(const e of [EA,EA2])await grantAt(A,k,a,e.L);
 for(const a of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])await grantAt(B,'bstager',a,EB.L);
@@ -424,8 +424,13 @@ await test('EO-08',async(o,ok)=>{
   await profile(BA,I.mint,U.kg,{expected_revision:2});await sleep(600);const mr=await nw(()=>approve('boss',A,mint.q,key('p')));o.resumed=mr.out;ok(mr.out==='OK'&&mr.changed['inv.movement']===1,'resumed: the same approval posts');
   o.location_later=await inTx(two,tx=>tx`UPDATE org.location SET effective_from=now(), created_at=now(), updated_at=now() WHERE id=${LA.id}`);ok(o.location_later==='23503:opening_location_unknown [row:1]','a location not yet in force at the opening date: 23503');
   o.two_methods=await inTx(two,tx=>tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-    VALUES (${uuid()},${A.T},'method_version_ref','moving-average/2',${A.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`);
+    VALUES (${uuid()},${A.T},'method_version_ref','ApproveOpening/2',${A.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`);
   ok(String(o.two_methods).startsWith('55000:HELD: OPENING_METHOD_AMBIGUOUS'),'two valuation methods in force: HELD, the command never picks');
+  // 132 (K-160 (2)): only a definition of the stock valuation schema is a valuation method
+  const beside=await inTx(two,tx=>tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
+    VALUES (${uuid()},${A.T},'method_version_ref','RegisterRuleDefinition/1',${A.R},'0.11-part02-e10-design-candidate',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`);
+  o.other_schema=[beside?.method_version_ref===MREF,await inTx(two,tx=>tx`UPDATE pol.registered_definition SET schema_version='0.11-part02-e10-design-candidate' WHERE id=${MREF}`)];
+  ok(o.other_schema[0]&&String(o.other_schema[1]).startsWith('55000:HELD: OPENING_METHOD_NOT_REGISTERED'),'a method definition of another schema beside it changes nothing, and alone it is no valuation method');
   const swapped=await inTx(two,async tx=>{await tx`UPDATE mdm.item SET item_code='tmp-swap' WHERE id=${I.salt.id}`;await tx`UPDATE mdm.item SET item_code=${I.salt.code} WHERE id=${I.oil.id}`;});
   o.digest_binds=[swapped?.total===base.total,swapped?.effect_digest!==base.effect_digest];ok(o.digest_binds.every(Boolean),'the same total on another item is another digest: an approval binds what the lines resolve to');
   const many=await stage(Array.from({length:12},(_,i)=>row(I.salt,String(i+1),'10')));o.order=(await planOf(many.batch_id)).lines.map(l=>l.qty).join();

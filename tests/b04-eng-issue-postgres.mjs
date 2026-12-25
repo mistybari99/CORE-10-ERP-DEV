@@ -1,5 +1,5 @@
-// B04 engine, E5 #173 goods leave the stock: the stock sheet (migration 126 PROVISIONAL, K-152 (3)), C-206 IssueStock r1 and C-033 RecordDisposition r1
-// (migration 127 PROVISIONAL, K-152 (1)-(5), (8)), receipt key b04_ei_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130, K-149 (1). Real PostgreSQL,
+// B04 engine, E5 #173 goods leave the stock: the stock sheet (migration 138 PROVISIONAL, K-152 (3)), C-206 IssueStock r1 and C-033 RecordDisposition r1
+// (migration 139 PROVISIONAL, K-152 (1)-(5), (8)), receipt key b04_ei_postgres. Center H-20.3, H-21.2 (a), H-21.5, K-130, K-149 (1). Real PostgreSQL,
 // SYNTHETIC data only, a throwaway database migrated through the whole chain (tests/postgres.py B04 loop, key ei).
 //   EI-01  structure: signatures, ACL, private helpers, K-1 / K-5, the two tables, the reversal list.
 //   EI-02  no live marker: the sheet's intent, the sheet, the issue and the waste are HELD; malformed 23514 first; nothing written.
@@ -41,8 +41,8 @@ const WRITES=['inv.stock_issue','inv.disposition','inv.movement','inv.stock_acco
 const effect=c=>WRITES.filter(t=>c[t]).map(t=>t+':'+c[t]).join(),NONE='';
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'shop','shop2','head','clerk','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pi:await H.routePolicy(o.a,'IssueStock'),pw:await H.routePolicy(o.a,'RecordDisposition'),pb:await H.routePolicy(o.b,'RecordDisposition')})});
-const A=worlds.a,B=worlds.b,POLI=worlds.extra.pi.policyVersionId,POLW=worlds.extra.pw.policyVersionId,POLB=worlds.extra.pb.policyVersionId;
+  {beforePin:async o=>({pi:await H.routePolicy(o.a,'IssueStock'),pw:await H.routePolicy(o.a,'RecordDisposition')})});   // tenant B never adopts a setting: its goods leave on the default route (131)
+const A=worlds.a,B=worlds.b,POLI=worlds.extra.pi.policyVersionId,POLW=worlds.extra.pw.policyVersionId;
 const issue=(who,X,q,ik=key('is'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.issue_stock(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 const waste=(who,X,q,ik=key('wa'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.record_disposition(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 const iso=(ms=0)=>new Date(Date.now()+ms).toISOString();
@@ -109,7 +109,7 @@ const SA=await site(A,'owner',BA),SA2=await site(A,'owner',BA),SB2=await site(A,
 const LA=await location(A,'owner',SA),LAb=await location(A,'owner',SA),LA2=await location(A,'owner',SA2),LB2=await location(A,'owner',SB2),LX=await location(A,'owner',SX),LB=await location(B,'other',SB);
 const SHEET=['OpenEvidenceIntent','RegisterStockSheetEvidence'],ALL=[...SHEET,'IssueStock'];
 for(const s of [SA,SA2,SB2,SX])for(const a of ALL)await grantAt(A,'head',a,s.scope);
-for(const a of ALL){await grantAt(A,'shop',a,SA.scope);await grantAt(A,'clerk',a,SA.scope);await grantAt(A,'shop2',a,SA2.scope);await grantAt(B,'other',a,SB.scope);}
+await B.grant('rev1','ReviewAction');for(const a of ALL){await grantAt(A,'shop',a,SA.scope);await grantAt(A,'clerk',a,SA.scope);await grantAt(A,'shop2',a,SA2.scope);await grantAt(B,'other',a,SB.scope);}
 await grantAt(A,'nob','OpenEvidenceIntent',EA.L);await grantAt(A,'nob','OpenEvidenceIntent',SA.scope);await A.grant('nob','IssueStock');
 for(const k of ['head','clerk','rev1'])await A.grant(k,'RecordDisposition');await grantAt(A,'shop','RecordDisposition',SA.scope);await B.grant('other','RecordDisposition');await B.grant('owner','RecordDisposition');
 
@@ -156,6 +156,9 @@ const ACC={INV:await account(A.T,EA.E,'1300'),INV2:await account(A.T,EA.E,'1310'
   ACCB={INV:await account(B.T,EB.E,'1300'),COGS:await account(B.T,EB.E,'5000','EXPENSE'),WASTE:await account(B.T,EB.E,'5100','EXPENSE'),EQ:await account(B.T,EB.E,'3900','EQUITY')};
 for(const e of [EA,EA2])await grantAt(A,'setter','SetAccountRole',e.L);await grantAt(B,'other','SetAccountRole',EB.L);
 const role=(who,X,E,role_key,account_id,over={})=>as(who,tx=>tx`SELECT * FROM api.set_account_role(${S(who)},${X.T}::uuid,${tx.json({entity_id:E.E,role_key,account_id,expected_revision:0,effective_from:iso(-1000),...over})},${key('role')})`);
+// a later account of a role: reviewed by two others first (C-312), then in force after `ms`
+const RO=accountRoles(H);await RO.open(A,['setter']);
+const reRole=async(E,role_key,account_id,ms,over={})=>{const q={entity_id:E.E,role_key,account_id,expected_revision:1,effective_from:iso(ms),...over};await RO.change('setter',A,q);await sleep(Math.max(0,Date.parse(q.effective_from)-Date.now()+50));};
 await role('setter',A,EA,'INVENTORY',ACC.INV);await role('setter',A,EA,'COST_OF_GOODS',ACC.COGS);await role('setter',A,EA,'STOCK_WASTE',ACC.WASTE);await role('other',B,EB,'COST_OF_GOODS',ACCB.COGS);await role('other',B,EB,'STOCK_WASTE',ACCB.WASTE);
 const method=async(X,version,from='2025-01-01T00:00:00Z')=>{const id=uuid();await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
@@ -167,7 +170,8 @@ const stockIn=async(item,qty,val,{X=A,E=EA,Bz=BA,loc=LA,inv=ACC.INV,eq=ACC.EQ,uo
 await sleep(900);
 await stockIn(I.flour,100,5000);await stockIn(I.flour,20,1300,{loc:LAb});await stockIn(I.sugar,50,4525);await stockIn(I.rice,40,2400);await stockIn(I.ghee,10,9000);await stockIn(I.salt,30,300);await stockIn(I.oil,100,20000);await stockIn(I.yeast,3,'10');await stockIn(I.paused,5,50);const BEFORE_PAUSE=iso();
 await setProfile('setter',A.T,{business_id:BA.id,item_id:I.paused,expected_revision:1,effective_from:iso(300),state:'SUSPENDED'});
-await stockIn(IB,10,70,{X:B,E:EB,Bz:BB,loc:LB,inv:ACCB.INV,eq:ACCB.EQ,uom:UB,pol:POLB,m:MREFB});
+const [{id:DEFB}]=await admin`SELECT d.id FROM api._default_approval_route(${B.T}::uuid) d`;
+await stockIn(IB,10,70,{X:B,E:EB,Bz:BB,loc:LB,inv:ACCB.INV,eq:ACCB.EQ,uom:UB,pol:DEFB,m:MREFB});
 await stockIn(I.flour,10,800,{E:EA2,Bz:BX,loc:LX,inv:ACC.INVX,eq:ACC.EQX});await sleep(500);
 
 const L=(item_id,qty,over={})=>({line_key:'L'+(++nn),item_id,qty:String(qty),uom_id:U.kg,...over});
@@ -207,7 +211,7 @@ await test('EI-03',async(o,ok)=>{
 // ======================================================================== the worked example of an issue
 let W;
 await test('EI-04',async(o,ok)=>{
-  // flour: 100 kg for 5000 and 20 kg for 1300 at the same shop = 120 kg for 6300, 52.5 a kilo; sugar 50 kg for 4525, 90.5 a kilo
+  // flour: 100 kg for 5000 and 20 kg for 1300 at the same shop = 122 kg for 6300, 52.5 a kilo; sugar 50 kg for 4525, 90.5 a kilo
   const q=await Q([L(I.flour,1,{uom_id:U.bag}),L(I.sugar,'2.5'),L(I.flour,'500',{uom_id:U.g})]),k=key('first');let v;
   const x=await nw(async()=>{v=await issue('shop',A,q,k);});o.out=x.out;o.changed=x.changed;W={q,k,v};ok(x.out==='OK'&&v.replayed===false&&Number(v.audit_seq)>0,'issued');
   ok(effect(x.changed)==='inv.stock_issue:1,inv.movement:3,fin.cost_layer:3,fin.journal:3,fin.journal_line:6,ops.command_receipt:1,ops.occurrence:1,aud.audit_record:1','exactly: 1 issue, 3 movements with cost layer and journal, 1 command receipt, occurrence and audit row, no approval spent');
@@ -272,7 +276,12 @@ await test('EI-07',async(o,ok)=>{
   o.business_left=await tamper(tx=>tx`UPDATE org.business_entity SET valid_to=now()-interval '1 hour' WHERE tenant_id=${A.T} AND business_id=${BA.id}`);ok(o.business_left==='23514:stock_business_not_of_entity','the business had left the legal entity by that day');
   o.place_later=await tamper(tx=>tx`UPDATE org.location SET effective_from=now(), created_at=now(), updated_at=now() WHERE id=${LA}`);ok(o.place_later==='23503:stock_location_unknown','a place that came later than that day');
   {const q=IQ([L(I.flour,1)],{location_id:LX,purpose_ref:SX.id,evidence_id:await sheet('ISSUE',{s:SX})});x=await nw(()=>issue('head',A,q));o.x_role=x.out;ok(x.out.startsWith('55000:HELD: ACCOUNT_ROLE_UNASSIGNED: COST_OF_GOODS'),'an entity without the account: HELD');}
-  {const q=IQ([{...L(IB,1),uom_id:UB}],{location_id:LB,purpose_ref:SB.id,evidence_id:await sheet('ISSUE',{who:'other',X:B,s:SB})});x=await nw(()=>issue('other',B,q));o.no_policy=x.out;ok(x.out.startsWith('55000:HELD: ISSUE_POLICY_HELD')&&effect(x.changed)===NONE,'a tenant without a policy for IssueStock: HELD');}
+  {const q=IQ([{...L(IB,1),uom_id:UB}],{location_id:LB,purpose_ref:SB.id,evidence_id:await sheet('ISSUE',{who:'other',X:B,s:SB})});
+    o.ended=(await refusal(()=>as('other',async tx=>{await tx`SET LOCAL session_replication_role=replica`;await tx`INSERT INTO pol.settings_adoption (id,tenant_id,scope_id,action_key,publication_id,assigned_scope_id,assignment_digest,adopted_by,authority_decision_id,observed_at)
+        VALUES (${uuid()},${B.T},${B.R},'IssueStock',${uuid()},${B.R},${'a'.repeat(64)},${P.adopter},${uuid()},'1')`;await tx`SET LOCAL session_replication_role=origin`;
+      await tx`SELECT * FROM api.issue_stock(${S('other')},${B.T}::uuid,${tx.json(q)},${key('is')})`;},admin)));ok(o.ended.startsWith('55000:HELD: ISSUE_POLICY_HELD'),'a tenant whose setting for IssueStock is no longer in force: HELD, the default does not come back');
+    const v=await issue('other',B,q),[j]=await admin`SELECT j.policy_version_id p, j.default_route_id d FROM fin.journal j JOIN ops.command_receipt c ON c.occurrence_id=j.occurrence_id WHERE c.id=${v.command_receipt_id}`;o.on_default=j;
+    ok(j.p===null&&j.d===DEFB&&(await proj(v)).policy_version_id===DEFB,'a tenant that never adopted a setting: issued, the journal names the default route');}
 });
 
 // ======================================================================== the lines of an issue
@@ -344,7 +353,7 @@ await test('EI-11',async(o,ok)=>{
   const n1=await D(I.salt,'0.1',{no:{sheet_no:'NO-1'}});await allow(n1,'50');x=await nw(()=>waste('head',A,n1));o.number_kind=x.out;ok(x.out==='OK','a waste sheet may carry a number an issue sheet carries');const n2=await D(I.salt,'0.1',{no:{sheet_no:'NO-1'}});x=await nw(()=>waste('head',A,n2));o.number=x.out;ok(x.out==='23505:stock_sheet_no_already_recorded','the same number again');
 });
 
-// ---------------------------------------------------------------- the reversal (121)
+// ---------------------------------------------------------------- the reversal (123)
 await A.grant('clerk','ReverseStockMovement');
 {const r=await refusal(()=>as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${A.T}::uuid,${A.R}::uuid,'ReverseStockMovement'::text,'NONMONETARY'::text)`));if(r!=='OK')throw new Error('register_action: '+r);}
 const askReverse=async m=>{const pl={movement_id:m,reason:'synthetic: counted wrongly',evidence_id:W.q.evidence_id};
@@ -391,11 +400,11 @@ await test('EI-13',async(o,ok)=>{
 
 // ======================================================================== isolation and one writer
 await test('EI-14',async(o,ok)=>{
-  const q=WQ(IB,1,{uom_id:UB,location_id:LB,evidence_ids:[await sheet('WASTE',{who:'other',X:B,s:SB})]});await allow(q,'7',{X:B});const v=await waste('other',B,q);o.b=(await proj(v)).value;ok(o.b==='7','tenant B wastes its own goods');
+  const q=WQ(IB,1,{uom_id:UB,location_id:LB,evidence_ids:[await sheet('WASTE',{who:'other',X:B,s:SB})]});await allow(q,'7',{X:B,reviewers:['rev1']});const v=await waste('other',B,q);o.b=(await proj(v)).value;const [dr]=await admin`SELECT x.policy_version_id p, x.default_route_id d FROM pol.effect_enforcement x WHERE x.tenant_id=${B.T} AND x.action_key='RecordDisposition'`;o.dr=dr;ok(o.b==='7'&&dr.p===null&&dr.d===DEFB,'tenant B wastes its own goods, on the default route');
   const seen=T=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT count(*)::int d, count(*) FILTER (WHERE tenant_id<>${T})::int df, (SELECT count(*)::int FROM inv.stock_issue) i, (SELECT count(*)::int FROM inv.stock_issue WHERE tenant_id<>${T}) f FROM inv.disposition`)[0];});
-  o.rows={a:await seen(A.T),b:await seen(B.T)};ok(o.rows.a.i>10&&o.rows.a.d>3&&o.rows.a.f===0&&o.rows.a.df===0&&o.rows.b.i===0&&o.rows.b.d===1&&o.rows.b.df===0,'each tenant\'s context sees its own rows only');
+  o.rows={a:await seen(A.T),b:await seen(B.T)};ok(o.rows.a.i>10&&o.rows.a.d>3&&o.rows.a.f===0&&o.rows.a.df===0&&o.rows.b.i===1&&o.rows.b.d===1&&o.rows.b.df===0,'each tenant\'s context sees its own rows only');
   for(const [t,id] of [['stock_issue',W.v.result_id],['disposition',WW.v.result_id]]){const [row]=await admin`SELECT * FROM inv.${admin(t)} WHERE id=${id}`;
-    o[t]=await refusal(()=>admin`INSERT INTO inv.${admin(t)} ${admin({...row,id:uuid(),evidence_id:uuid(),...(t==='stock_issue'?{lines:admin.json(row.lines)}:{})})}`);ok(o[t]===`55000:HELD: inv.${t} is produced only by its B04 stock command (D-30)`,t+': the owner\'s own insert is refused');
+    o[t]=await refusal(()=>admin`INSERT INTO inv.${admin(t)} ${admin({...row,id:uuid(),evidence_id:uuid(),...(t==='stock_issue'?{lines:admin.json(row.lines)}:{})})}`);ok(o[t]===`55000:HELD: inv.${t} is produced only by its B04 ${t==='stock_issue'?'S5':'S4'} writer (D-30)`,t+': the owner\'s own insert is refused');
     ok((await refusal(()=>w`INSERT INTO inv.${w(t)} (id) VALUES (${uuid()})`)).startsWith('42501:')&&(await refusal(()=>w`SELECT 1 FROM inv.${w(t)}`)).startsWith('42501:'),t+': the application neither writes nor reads');
     for(const f of [()=>admin`DELETE FROM inv.${admin(t)} WHERE id=${id}`,()=>admin`UPDATE inv.${admin(t)} SET version=2 WHERE id=${id}`]){const e=await refusal(f);ok(e===`23514:${t} identity is immutable`,t+': no change, no delete ('+e+')');}}
 });
@@ -403,9 +412,7 @@ await test('EI-14',async(o,ok)=>{
 // ======================================================================== accounts, method, pools
 await test('EI-15',async(o,ok)=>{
   // the INVENTORY role moves to another account; the goods still leave from the account they stand on; the other side follows the day
-  const RO=accountRoles(H);await RO.open(A,['setter']);const moved={INVENTORY:[ACC.INV2,iso(4000)],COST_OF_GOODS:[ACC.COGS2,iso(5000)]};   // a change is reviewed by two others (130)
-  for(const [role_key,[account_id,effective_from]] of Object.entries(moved))await RO.change('setter',A,{entity_id:EA.E,role_key,account_id,expected_revision:1,effective_from});
-  const before=iso(-100);await sleep(Math.max(0,Date.parse(moved.COST_OF_GOODS[1])-Date.now())+200);
+  const before=iso(-100);await reRole(EA,'INVENTORY',ACC.INV2,1500);await reRole(EA,'COST_OF_GOODS',ACC.COGS2,1500);
   const v1=await issue('shop',A,await Q([L(I.flour,1)],{actual_at:before})),v2=await issue('shop',A,await Q([L(I.flour,1)],{actual_at:iso(-50)})),[a]=await books(v1),[b]=await books(v2);o.jl=[a.jl,b.jl];
   ok(a.jl.startsWith(`D:${ACC.COGS}:`)&&a.jl.includes(`C:${ACC.INV}:`)&&b.jl.startsWith(`D:${ACC.COGS2}:`)&&b.jl.includes(`C:${ACC.INV}:`),'out of the account the pool stands on; cost to the account of that day');
   // another method version in force: the pool goes on under its own

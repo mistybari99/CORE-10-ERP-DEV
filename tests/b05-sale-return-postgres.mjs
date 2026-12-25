@@ -1,6 +1,6 @@
-// CancelOrder, a whole counter sale is taken back (migration 159 PLACEHOLDER; Master C-268; H-20.3, H-21.2, H-21.34), receipt key b05_sale_return_postgres.
-// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Bills are made by CommitOrder (156), money by RecordCashTender
-// (157), the drawers by the private shift engine of 150.
+// CancelOrder, a whole counter sale is taken back (migration 165 PLACEHOLDER; Master C-268; H-20.3, H-21.2, H-21.34), receipt key b05_sale_return_postgres.
+// Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated through the whole chain. Bills are made by CommitOrder (162), money by RecordCashTender
+// (163), the drawers by the private shift engine of 156.
 //   SR-01  structure: the command, the private helpers, K-1 and K-5, the table, the second line on a bill.
 //   SR-02  an unpaid sale with a discount and two lots: goods, cost, income, discount and bill go back, each by link; the sale stays as it was sold.
 //   SR-03  a paid sale and one paid in part: no money moves; what was paid is told; the bill owes nothing and takes nothing any more.

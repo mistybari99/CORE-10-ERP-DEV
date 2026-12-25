@@ -17,10 +17,10 @@ const use={open_item_id:'uuid',tender_id:'uuid',amount:'decimal',currency:'key'}
 export const PAYMENTS_OPS = {
   // UI-B04-S8 (074): every command HELD by its writer; the key is the writer's own hold key
   b04_record_cash_handover:H('RecordCashHandover','CASH_CUSTODY_NOT_ADMITTED'),
-  // B40, S12 (157): a customer's cash into an open drawer, for one bill, or from a named customer with a paper for the bills they owe
+  // B40, S12 (163): a customer's cash into an open drawer, for one bill, or from a named customer with a paper for the bills they owe
   b04_record_cash_tender:{...C('RecordCashTender',{cash_shift_id:'uuid',order_id:'uuid?',party_id:'uuid?',amount:'decimal',currency:'key',actual_at:'instant?',evidence_id:'uuid?'}),
     requiresReads:['sales_counter']},
-  // R3 (140 to 142). A new bank account is asked for at the tenant root, approved by others and registered by the person who asked, with the
+  // R3 (144 to 146). A new bank account is asked for at the tenant root, approved by others and registered by the person who asked, with the
   // same fields and the review_id bank_accounts gives.
   bank_accounts:R({entity_id:'uuid?'}),
   request_bank_account:{...C('RegisterBankAccount',{...bank,reason:'text',valid_until:'instant'}),requiresReads:['bank_accounts']},
@@ -31,11 +31,11 @@ export const PAYMENTS_OPS = {
   register_bank_advice:{...C('RegisterBankPaymentEvidence',{...advice,intent_id:'uuid',captured_at:'instant'}),requiresReads:['supplier_payment_desk']},
   request_supplier_payment_approval:{...C('RecordManualBankTender',{...payment,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
   b04_record_manual_bank_tender:{...C('RecordManualBankTender',payment),requiresReads:['supplier_payment_desk']},
-  // C-202 (142): a part of what a payment left with the supplier, used for a later bill of the same shop
+  // C-202 (146): a part of what a payment left with the supplier, used for a later bill of the same shop
   request_advance_use_approval:{...C('AllocateOpenItem',{...use,valid_until:'instant'}),requiresReads:['supplier_payment_desk']},
   b04_record_verified_capture:H('RecordVerifiedCapture','PROVIDER_BRANCH_HELD'),
   b04_resolve_diversion:H('ResolveDiversion','CASH_CUSTODY_NOT_ADMITTED'),
-  // S13 (150, 152, 158): a cashier's drawer at one shop. Each step has its count sheet, opened and registered with the same facts as the step itself.
+  // S13 (156, 158, 164): a cashier's drawer at one shop. Each step has its count sheet, opened and registered with the same facts as the step itself.
   // POST_DIFFERENCE is not offered here: it needs an approval of its own.
   cash_drawers:R({business_id:'uuid',site_id:'uuid'}),
   open_cash_sheet:{...C('OpenEvidenceIntent',{...drawerStep,expires_at:'instant'}),requiresReads:['cash_drawers']},
@@ -46,7 +46,7 @@ export const PAYMENTS_OPS = {
   b04_import_bank_statement:H('ImportBankStatement','EVIDENCE_PRODUCER_HELD'),
   b04_match_settlement:H('MatchSettlement','TENDER_NOT_ADMITTED'),
   b04_record_payroll_payment:H('RecordPayrollPayment','FORWARD_LINK_HELD'),
-  // C-262 (160): one payment of a sale that was taken back goes out of an open drawer, whole. refund_id names the taking back.
+  // C-262 (166): one payment of a sale that was taken back goes out of an open drawer, whole. refund_id names the taking back.
   b04_record_verified_refund:{...C('RecordVerifiedRefund',{refund_id:'uuid',original_tender_id:'uuid',cash_shift_id:'uuid',amount:'decimal',currency:'key',actual_at:'instant?',verified_evidence_id:'uuid?'}),
     requiresReads:['sale']},
   b04_reverse_payroll_payment:H('ReversePayrollPayment','FORWARD_LINK_HELD'),

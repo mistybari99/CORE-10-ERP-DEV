@@ -228,7 +228,7 @@ export const purchaseWorld=async(H,A,B)=>{
       await role(who,X,E,'INVENTORY',c.INV);await role(who,X,E,'GOODS_RECEIVED_NOT_INVOICED',c.GRNI);if(k!=='a2')await role(who,X,E,'SUPPLIER_PAYABLE',c.AP);await role(who,X,E,'SUPPLIER_ADVANCE',c.ADV);}
     for(const X of [A,B])await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${uuid()},${X.T},'method_version_ref','moving-average/1',${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${uuid()},${X.T},'method_version_ref','ApproveOpening/1',${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
     const party=(who,X,name='Synthetic mill')=>as(who,tx=>tx`SELECT * FROM api.register_party(${S(who)},${X.T}::uuid,${tx.json({party_name:name,party_kind:'ORGANIZATION',roles:[{scope_id:X.R,role_key:'supplier'}]})},${key('party')})`).then(r=>r[0].party_id);
     W.MILL=await party('setter',A);W.TRADER=await party('setter',A,'Synthetic trader');W.SUPB=await party('other',B);
     await sleep(1200);   // the profiles and conversions are in force from here on

@@ -61,7 +61,7 @@ await test('ER-01',async(o,ok)=>{
   ok(o.command?.def&&o.command.owner==='c10_definer'&&o.command.cfg==='{"search_path=pg_catalog, pg_temp"}'&&o.command.app&&!o.command.reader&&!o.command.pub
     &&o.command.ret==='TABLE(result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)','the command: the 088 signature and result, definer-owned, pinned search_path, EXECUTE for the application writer only');
   o.sources=await fn('api._reversible_stock_sources()');ok(o.sources?.owner==='c10_definer'&&!o.sources.app&&!o.sources.reader&&!o.sources.pub,'the list of sources: private');
-  o.list=(await admin`SELECT api._reversible_stock_sources() s`)[0].s;ok(JSON.stringify(o.list)==='["mdm.opening_posting","pur.receipt_evidence","inv.stock_issue","inv.disposition"]','the opening posting, the goods receipt since 125, issue and waste since 127');
+  o.list=(await admin`SELECT api._reversible_stock_sources() s`)[0].s;ok(JSON.stringify(o.list)==='["mdm.opening_posting","pur.receipt_evidence","inv.stock_issue","inv.disposition"]','the opening posting, the goods receipt since 136, issue and waste since 139');
   [o.k1]=await admin`SELECT g.subject_kind sk, g.handler h, g.state s, (SELECT x.from_state||'>'||x.to_state||':'||x.from_migration FROM iam.grantable_action_history x WHERE x.action_key=g.action_key) hist,
       (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key='ReverseStockMovement'`;
   ok(o.k1?.s==='SUPPORTED'&&o.k1.sk==='NONMONETARY'&&o.k1.h==='reverse_stock_movement'&&o.k1.hist==='HELD>SUPPORTED:070'&&o.k1.k5==='MANDATORY:{reverse_stock_movement}','K-1 SUPPORTED through the K-130 history from 070, K-5 MANDATORY');
@@ -153,11 +153,11 @@ const profile=(b,item,uom,over={},who='setter',T=A.T)=>as(who,tx=>tx`SELECT * FR
   tracking_mode:'BULK',expiry_required:false,valuation_method:'MOVING_AVERAGE',negative_stock_allowed:false,stock_uom_id:uom,purchase_uom_id:uom,sales_uom_id:uom,...over})}, ${key('p')})`);
 for(const k of ['flour','sugar','rice','oil','salt','yeast','ghee','milk','nuts','cocoa','soda','jam','basil','mint'])await profile(BA,I[k],U.kg,k==='nuts'?{stock_cost_per_site:false}:{});await profile(BA,I.anise,U.kg);   // per site is the default (K-148); nuts: one cost for the business
 await profile(BB,IB,UB,{},'other',B.T);
-// the moving-average method definition: a direct synthetic pol.registered_definition row (no admitted producer of the family yet; disclosed)
+// the moving-average method definition: a direct synthetic pol.registered_definition row (its public path is tests/b04-eng-valuation-method-postgres.mjs, 132; disclosed)
 const MREF=uuid(),MREFB=uuid();
 await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
   for(const [id,X] of [[MREF,A],[MREFB,B]])await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-    VALUES (${id},${X.T},'method_version_ref','moving-average/1',${X.R},'v1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
+    VALUES (${id},${X.T},'method_version_ref','ApproveOpening/1',${X.R},'c10.stock-valuation-method.r1',${uuid()},${'d'.repeat(64)},${uuid()},'2025-01-01T00:00:00Z',NULL)`;});
 // staging authority at the entity leaf (the b03-c21ff shape): stager and boss in A, bstager in B
 for(const k of ['stager','boss'])for(const a of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])for(const e of [EA,EA2])await grantAt(A,k,a,e.L);
 for(const a of ['OpenEvidenceIntent','RegisterOpeningSourceEvidence','StageOpeningR1'])await grantAt(B,'bstager',a,EB.L);

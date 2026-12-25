@@ -3969,37 +3969,12 @@
         "128": "UI-EVIDENCE-REGISTERED",
         "129": "UI-EVIDENCE-PLACES",
         "130": "UI-B12-OPENING-STAGING",
-        "131": "B04-E4-PURCHASE-ORDER",
-        "132": "B04-E4-RECEIPT-NOTE",
-        "133": "B04-E4-RECEIPT",
-        "134": "UI-E4-RECEIPT",
-        "135": "B04-W2-MATCH-CORE",
-        "136": "B04-W2-POST",
-        "137": "B04-W3-PAYMENT",
-        "138": "B04-W2-MATCH-COMMAND",
-        "139": "B04-W2-RESOLVE",
-        "140": "B04-W3-BANK-ACCOUNT",
-        "141": "B04-W3-BANK-TENDER",
-        "142": "B04-W3-ALLOCATE",
-        "143": "UI-R3-SUPPLIERS",
-        "144": "UI-W2-W3-COMMANDS",
-        "145": "B04-E5-STOCK-SHEET",
-        "146": "B04-E5-ISSUE-WASTE",
-        "147": "B04-E6-COUNT",
-        "148": "UI-E5-E6",
-        "149": "B04-E7-LOTS",
-        "150": "B04-W4-DRAWER",
-        "151": "B04-W4-CASH-PAYMENT",
-        "152": "B04-W4-COMMANDS",
-        "153": "B05-SALE-ROLES",
-        "154": "B05-SALES-SETTINGS",
-        "155": "B05-5-PRICE-LIST",
-        "156": "B05-3-COUNTER-SALE",
-        "157": "B05-CASH-TENDER",
-        "158": "UI-R4-SALES",
-        "159": "B05-7-SALE-TAKEN-BACK",
-        "160": "B05-CASH-REFUND",
-        "161": "UI-R4-TAKEN-BACK"
+        "131": "B04-K158-DEFAULT-APPROVAL",
+        "132": "B04-K160-VALUATION-METHOD",
+        "133": "B04-K156-EFFECT-SUBJECT",
+        "134": "B04-K149-PURCHASE",
+        "135": "B04-E4-RECEIPT-NOTE",
+        "136": "B04-E4-RECEIPT"
       },
       "handover": {
         "pol.require_native_request": [
@@ -4032,6 +4007,11 @@
             "from": "B04-S1",
             "to": "LEAD-K3-UNION",
             "reason": "Q06 Lead K-3 union (CORE10_LEAD_INTEGRATION_PLAN_2026-12-12 section 6): B04-S1 (084) merged first; migration 085 (slice LEAD-K3-UNION, Lead-authored) replaces the function with the three-way merge of the 065 base, the HW5 (081) body and the B04-S1 (084) body, so both the TR families (formula_version_ref, formula_ref) and the CHART_OF_ACCOUNTS arm hold; nothing else changes. 084-087 ship in one batch and one PR"
+          },
+          {
+            "from": "LEAD-K3-UNION",
+            "to": "B04-K158-DEFAULT-APPROVAL",
+            "reason": "Center K-158 (1) (2), ruled 2026-12-25: the kind of an action comes from the workspace's own row, else from the grant registry at the root; the conditions are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "pol.require_native_definition": [
@@ -4125,30 +4105,16 @@
           "to": "TR-001",
           "reason": "G-TR-01, MC04 TR-AUTH-SCOPE-r1. C/300 pins the current chain in the existing server evidence bytes."
         },
-        "ops.bind_evidence_source": [
-          {
-            "from": "HW5",
-            "to": "HW6",
-            "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the IMPACT_PREVIEW_EVIDENCE / SERVER_DERIVED branch (the C/300 receipt wire); the other branches unchanged"
-          },
-          {
-            "from": "HW6",
-            "to": "B05-5-PRICE-LIST",
-            "reason": "B5-5 (C-041, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the server-derived price list of PreparePriceList is one more wire; the other branches are unchanged"
-          }
-        ],
-        "ops.evidence_result_hash": [
-          {
-            "from": "HW5",
-            "to": "HW6",
-            "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
-          },
-          {
-            "from": "HW6",
-            "to": "B05-5-PRICE-LIST",
-            "reason": "B5-5 (C-041, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the server-derived price list of PreparePriceList is one more wire; the other branches are unchanged"
-          }
-        ],
+        "ops.bind_evidence_source": {
+          "from": "HW5",
+          "to": "HW6",
+          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the IMPACT_PREVIEW_EVIDENCE / SERVER_DERIVED branch (the C/300 receipt wire); the other branches unchanged"
+        },
+        "ops.evidence_result_hash": {
+          "from": "HW5",
+          "to": "HW6",
+          "reason": "B03 HW6, TR-C of the MC04 final ruling (CORE10_MC04_FINAL_VERIFICATION_B03EXIT_B04_2026-12-11, Drive 1TgG-tGTG9YBu3iPm19cNXgcs4D8UIfuNY_HHmA9pPLI, TR-04 C/78 RunScenario and C/300 CreateImpactPreview, TR-05, TR-06 C/8 EnableTracking; Owner instruction 2026-12-11 under CR-OWNER-SYNTHETIC-COMPLETE-20261211): the 069 body plus the CreateImpactPreview mc04.impact-preview.synthetic.r1 wire"
+        },
         "api.open_evidence_intent": [
           {
             "from": "HW1",
@@ -4163,34 +4129,33 @@
           {
             "from": "B03-RD082-R1",
             "to": "B04-E4-RECEIPT-NOTE",
-            "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-E4-RECEIPT-NOTE",
-            "to": "B04-W3-BANK-ACCOUNT",
-            "reason": "W3 (H-21.33 (4), K-161): the goods receipt note merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-W3-BANK-ACCOUNT",
-            "to": "B04-E5-STOCK-SHEET",
-            "reason": "E5 (H-21.4, K-152 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, STOCK_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-E5-STOCK-SHEET",
-            "to": "B04-W4-COMMANDS",
-            "reason": "W4 (K-146 (2)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+            "reason": "Center K-149 (3): an intent for a delivery note at the site where the goods arrive; every other kind is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
-        "api.request_method_definition": {
-          "from": "HW1",
-          "to": "B04-S1",
-          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
-        },
-        "api.register_method_definition": {
-          "from": "HW1",
-          "to": "B04-S1",
-          "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
-        },
+        "api.request_method_definition": [
+          {
+            "from": "HW1",
+            "to": "B04-S1",
+            "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+          },
+          {
+            "from": "B04-S1",
+            "to": "B04-K160-VALUATION-METHOD",
+            "reason": "Center K-159 (1) and K-160 (1) (2), ruled 2026-12-25: the document check reads one shared function, and a workspace that never adopted an approval setting uses the default route of 131; the typed forms are not touched. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
+        "api.register_method_definition": [
+          {
+            "from": "HW1",
+            "to": "B04-S1",
+            "reason": "B04 S1-W1 (MC04 final verification 2026-12-11 s6 S1, BUILD-NOW, DEMO/synthetic only; b04/DECISIONS.md D-36; Q06 of CORE10_LEAD_INTEGRATION_PLAN_2026-12-12): HW1 (065) merged first; migration 084 (slice B04-S1, FIN lane 067, byte-identical) continues the same function in number order and admits exactly one more RULE_DEFINITION family, account_definition_ref (CHART_OF_ACCOUNTS, schema b04.chart_of_accounts.r1), only under a live synthetic isolation marker and only through the native chart writer; every other family and action unchanged"
+          },
+          {
+            "from": "B04-S1",
+            "to": "B04-K160-VALUATION-METHOD",
+            "reason": "Center K-159 (1) and K-160 (1) (2), ruled 2026-12-25: an approval given on the default route no longer registers once an approval setting was adopted; the typed forms are not touched. A function keeps one owner otherwise; two owners are refused without this entry."
+          }
+        ],
         "api.define_fiscal_period": {
           "from": "B04-000R",
           "to": "B04-000R-R1",
@@ -4209,23 +4174,13 @@
           },
           {
             "from": "B03-RD082-R1",
+            "to": "B04-K160-VALUATION-METHOD",
+            "reason": "Center K-159 (1) and K-160 (1) (2), ruled 2026-12-25: the paper of a method definition (family method_version_ref) is taken with the document check 053 makes, inside a live synthetic isolation context; every other branch is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
+          },
+          {
+            "from": "B04-K160-VALUATION-METHOD",
             "to": "B04-E4-RECEIPT-NOTE",
-            "reason": "E4 (H-21.4, K-149 (3)): 105 merged first; this migration continues the same function in number order and admits exactly one more pair, GOODS_RECEIPT_NOTE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-E4-RECEIPT-NOTE",
-            "to": "B04-W3-BANK-ACCOUNT",
-            "reason": "W3 (H-21.33 (4), K-161): the goods receipt note merged first; this migration continues the same function in number order and admits exactly one more pair, BANK_PAYMENT_ADVICE, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-W3-BANK-ACCOUNT",
-            "to": "B04-E5-STOCK-SHEET",
-            "reason": "E5 (H-21.4, K-152 (3)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, STOCK_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
-          },
-          {
-            "from": "B04-E5-STOCK-SHEET",
-            "to": "B04-W4-COMMANDS",
-            "reason": "W4 (K-146 (2)): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; it admits exactly one more pair, CASH_COUNT_SHEET, only under a live synthetic isolation marker; every other kind and pair is unchanged"
+            "reason": "Center K-149 (3): the delivery note joins the opening source and the rule documents; every other pair is unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
           }
         ],
         "api.capture_occurrence": {
@@ -4233,77 +4188,35 @@
           "to": "B03-D37",
           "reason": "H-17 B02 / B03 catch-up Q-D-063-D37 (MC04 final ruling 2026-12-11 section 3 Q-D, D37 ACCEPT-MODIFIED; card #115): B03-S4-R1 (104) merged first; migration 111 (slice B03-D37) continues the same function in number order: the sensitive-value hold moves after api._mint_scoped (a tenant member without the grant gets the outsider's 42501) and step 5 holds the form revision lock shared before the supersession check. 111 checks the 104 body by hash first; nothing else of 104's replay re-proof changes."
         },
-        "api.ui_b04_effect_basis": [
-          {
-            "from": "UI-B12-OPENING-PLAN",
-            "to": "UI-E4-RECEIPT",
-            "reason": "E4 console wiring (H-21.4): the opening plan merged first; this migration continues the same read in number order and adds the approval basis of the purchase order, the receipt and the reversal; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
-          },
-          {
-            "from": "UI-E4-RECEIPT",
-            "to": "UI-W2-W3-COMMANDS",
-            "reason": "W2/W3 console wiring (H-21.33 (4)): the receipt reads merged first; this migration continues the same read in number order and adds the approval basis of the bank payment and of the use of an advance; the basis of every earlier action is unchanged, and the prior body is checked by its hash first"
-          },
-          {
-            "from": "UI-W2-W3-COMMANDS",
-            "to": "UI-E5-E6",
-            "reason": "E5/E6 console wiring: the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of waste and of a count difference is added; the basis of every earlier action is unchanged"
-          },
-          {
-            "from": "UI-E5-E6",
-            "to": "B05-7-SALE-TAKEN-BACK",
-            "reason": "L2-sale (C-268, K-170): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the approval basis of a sale taken back is added; the basis of every earlier action is unchanged"
-          }
-        ],
-        "api._reversible_stock_sources": {
-          "from": "B04-E4-RECEIPT",
-          "to": "B04-E5-ISSUE-WASTE",
-          "reason": "E5 (H-21.4, K-152): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; an issue and a waste may go back by ReverseMovement as well; every earlier source is unchanged"
+        "api._open_request": {
+          "from": "E",
+          "to": "B04-K158-DEFAULT-APPROVAL",
+          "reason": "Center K-158 (1) (2), ruled 2026-12-25: the request may stand on the default approval route, so its stage names that route. A function keeps one owner otherwise; two owners are refused without this entry."
         },
         "api._post_native_journal": {
           "from": "B04-E2-R2",
-          "to": "B04-E7-LOTS",
-          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+          "to": "B04-K158-DEFAULT-APPROVAL",
+          "reason": "Center K-158 (1) (2), ruled 2026-12-25: a journal names the policy version or the default approval route it was approved under; lines, balance and slots are unchanged. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api._post_stock_movement": {
-          "from": "B04-E2-R2",
-          "to": "B04-E7-LOTS",
-          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        "api.cast_review": {
+          "from": "E",
+          "to": "B04-K158-DEFAULT-APPROVAL",
+          "reason": "Center K-158 (1) (2), ruled 2026-12-25: a review names the default approval route of its stage, with that route's digest. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.approve_count_adjustment": {
-          "from": "B04-E6-COUNT",
-          "to": "B04-E7-LOTS",
-          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        "api.request_effect_approval": {
+          "from": "E",
+          "to": "B04-K158-DEFAULT-APPROVAL",
+          "reason": "Center K-158 (1) (2), ruled 2026-12-25: without an approval setting ever adopted for a money action the request opens on the default approval route. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.issue_stock": {
-          "from": "B04-E5-ISSUE-WASTE",
-          "to": "B04-E7-LOTS",
-          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
+        "api.ui_review_queue": {
+          "from": "H2112-OWNER-READS",
+          "to": "B04-K158-DEFAULT-APPROVAL",
+          "reason": "Center K-158 (1) (2), ruled 2026-12-25: the queue shows the id of the default approval route where a request stands on it. A function keeps one owner otherwise; two owners are refused without this entry."
         },
-        "api.record_disposition": {
-          "from": "B04-E5-ISSUE-WASTE",
-          "to": "B04-E7-LOTS",
-          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
-        },
-        "api.record_receipt_evidence": {
-          "from": "B04-E4-RECEIPT",
-          "to": "B04-E7-LOTS",
-          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
-        },
-        "api.set_business_item_profile": {
-          "from": "B04-E2-R2",
-          "to": "B04-E7-LOTS",
-          "reason": "E7 (H-21.4): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; goods kept by lot and expiry are admitted, first expiry first; goods kept in bulk keep their behaviour"
-        },
-        "api.set_account_role": {
-          "from": "B04-W4-COMMANDS",
-          "to": "B05-SALE-ROLES",
-          "reason": "L2-sale (K-149, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; the three roles of a sale are added, SALES_REVENUE, SALES_DISCOUNT and CUSTOMER_RECEIVABLE; every other role is unchanged"
-        },
-        "pay.check_w3_allocation_tender": {
-          "from": "B04-W3-ALLOCATE",
-          "to": "B05-CASH-TENDER",
-          "reason": "L2-sale (C-260, K-163): the earlier slice merged first; this migration continues the same function in number order; the prior body is checked by its hash first; money that comes in may pay a customer's bill; the rule of money that goes out is unchanged"
+        "pol.require_ordinary_review": {
+          "from": "E",
+          "to": "B04-K158-DEFAULT-APPROVAL",
+          "reason": "Center K-158 (1) (2), ruled 2026-12-25: the guard of a review also covers a stage on the default approval route; every other condition stands. A function keeps one owner otherwise; two owners are refused without this entry."
         }
       },
       "may_replace": {
@@ -4527,7 +4440,28 @@
         "UI-B12-OPENING-PLAN": [
           "api.ui_b04_effect_basis"
         ],
-        "B04-E4-PURCHASE-ORDER": [
+        "B04-K158-DEFAULT-APPROVAL": [
+          "api._enforce_native_effect",
+          "api._open_request",
+          "api._post_native_journal",
+          "api.cast_review",
+          "api.request_action",
+          "api.request_effect_approval",
+          "api.review_action",
+          "api.ui_review_queue",
+          "pol.effect_approval_valid",
+          "pol.require_enforcement_current",
+          "pol.require_native_request",
+          "pol.require_ordinary_review",
+          "pol.require_ordinary_stage"
+        ],
+        "B04-K160-VALUATION-METHOD": [
+          "api._opening_posting_plan",
+          "api.register_evidence_artifact",
+          "api.register_method_definition",
+          "api.request_method_definition"
+        ],
+        "B04-K149-PURCHASE": [
           "api.authorize_purchase"
         ],
         "B04-E4-RECEIPT-NOTE": [
@@ -4537,89 +4471,6 @@
         "B04-E4-RECEIPT": [
           "api._reversible_stock_sources",
           "api.record_receipt_evidence"
-        ],
-        "UI-E4-RECEIPT": [
-          "api.ui_b04_effect_basis"
-        ],
-        "B04-W2-MATCH-COMMAND": [
-          "api.match_supplier_invoice"
-        ],
-        "B04-W3-BANK-ACCOUNT": [
-          "api.open_evidence_intent",
-          "api.register_evidence_artifact"
-        ],
-        "B04-W3-BANK-TENDER": [
-          "api.record_manual_bank_tender"
-        ],
-        "B04-W3-ALLOCATE": [
-          "api.allocate_open_item",
-          "pay.check_w3_allocation_tender"
-        ],
-        "UI-W2-W3-COMMANDS": [
-          "api.ui_b04_effect_basis"
-        ],
-        "B04-E5-STOCK-SHEET": [
-          "api.open_evidence_intent",
-          "api.register_evidence_artifact"
-        ],
-        "B04-E5-ISSUE-WASTE": [
-          "api._reversible_stock_sources",
-          "api.issue_stock",
-          "api.record_disposition"
-        ],
-        "B04-E6-COUNT": [
-          "api.approve_count_adjustment",
-          "api.record_count"
-        ],
-        "UI-E5-E6": [
-          "api.ui_b04_effect_basis",
-          "api.ui_stock_documents"
-        ],
-        "B04-E7-LOTS": [
-          "api._count_adjustment_plan",
-          "api._disposition_plan",
-          "api._disposition_request",
-          "api._goods_receipt_plan",
-          "api._goods_receipt_request",
-          "api._issue_stock_request",
-          "api._post_native_journal",
-          "api._post_stock_movement",
-          "api.approve_count_adjustment",
-          "api.issue_stock",
-          "api.record_disposition",
-          "api.record_receipt_evidence",
-          "api.set_business_item_profile"
-        ],
-        "B04-W4-COMMANDS": [
-          "api.manage_cash_shift",
-          "api.open_evidence_intent",
-          "api.record_cash_handover",
-          "api.register_evidence_artifact",
-          "api.set_account_role"
-        ],
-        "B05-SALE-ROLES": [
-          "api.set_account_role"
-        ],
-        "B05-5-PRICE-LIST": [
-          "ops.bind_evidence_source",
-          "ops.evidence_result_hash"
-        ],
-        "B05-CASH-TENDER": [
-          "api.record_cash_tender",
-          "pay.check_w3_allocation_tender"
-        ],
-        "B05-7-SALE-TAKEN-BACK": [
-          "api._order_unpaid",
-          "api.ui_b04_effect_basis"
-        ],
-        "B05-CASH-REFUND": [
-          "api.record_verified_refund",
-          "pay.check_customer_cash_reversal"
-        ],
-        "UI-R4-TAKEN-BACK": [
-          "api.ui_sale",
-          "api.ui_sales_counter",
-          "api.ui_sales_report"
         ]
       },
       "lane_number_map": {

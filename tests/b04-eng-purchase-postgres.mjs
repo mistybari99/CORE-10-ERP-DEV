@@ -1,4 +1,4 @@
-// B04 engine, C-024 AuthorizePurchase r1 (migration 123 PROVISIONAL; Center K-149 (2), ruled 2026-12-24), receipt key b04_eq_postgres: one
+// B04 engine, C-024 AuthorizePurchase r1 (migration 134 PROVISIONAL; Center K-149 (2), ruled 2026-12-24), receipt key b04_eq_postgres: one
 // approved purchase order with its lines. Center H-20.3, H-21.5, K-130. Real PostgreSQL, SYNTHETIC data only, a throwaway database migrated
 // through the whole chain (tests/postgres.py B04 loop, key eq).
 //   EQ-01  structure: the command keeps the 091 signature and ACL, the two helpers are private, K-1 promoted from 073, K-5 MANDATORY; the two
@@ -36,7 +36,7 @@ const effect=c=>TABLES.filter(t=>c[t]).map(t=>t+':'+c[t]).join(),NONE='';
 const ROLL=new Error('rollback');
 
 const worlds=await setup({a:[...ROUTE_MEMBERS,'buyer','buyer2','setter','nob'],b:[...ROUTE_MEMBERS,'other']},
-  {beforePin:async o=>({pa:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'ApproveOpening'),pb:await H.routePolicy(o.b,'AuthorizePurchase')})});
+  {beforePin:async o=>({pa:await H.routePolicy(o.a,'AuthorizePurchase'),pr:await H.routePolicy(o.a,'ApproveOpening')})});   // tenant B never adopts a setting: its orders stand on the default route (131)
 const A=worlds.a,B=worlds.b;
 const order=(who,X,q,ik=key('po'),conn=w)=>as(who,tx=>tx`SELECT * FROM api.authorize_purchase(${S(who)},${X.T}::uuid,${tx.json(q)},${ik})`.then(one),conn);
 for(const k of ['buyer','buyer2','rev1'])await A.grant(k,'AuthorizePurchase');await A.grant('buyer','ReviewAction');await A.grant('buyer','ApproveOpening');await B.grant('other','AuthorizePurchase');
@@ -293,7 +293,7 @@ await test('EQ-12',async(o,ok)=>{
   o.b_in_a=(await nw(()=>order('other',A,qb))).out;ok(o.b_in_a===AUTH,'a person of tenant B in tenant A: 42501');
   o.mixed=(await nw(()=>order('other',B,{...qb,lines:[L(I.flour,1,5)]}))).out;ok(o.mixed==='23503:purchase_item_unknown','an item of tenant A in an order of tenant B: unknown');
   o.no_approval=(await nw(()=>order('other',B,qb))).out;ok(o.no_approval===NO_APPROVAL,'tenant B has its own approvals');
-  await B.grant('owner','AuthorizePurchase');await ask(B,pb,{requester:'owner'});const r=await order('other',B,qb);o.b_code=(await head(r.result_id)).order_code;ok(o.b_code==='PO-000001','the order of tenant B with its own approval and its own numbers');
+  await B.grant('owner','AuthorizePurchase');await B.grant('rev1','ReviewAction');await ask(B,pb,{requester:'owner',reviewers:['rev1']});const r=await order('other',B,qb);o.b_code=(await head(r.result_id)).order_code;const [dr]=await admin`SELECT x.policy_version_id p, x.default_route_id IS NOT NULL d FROM pol.effect_enforcement x WHERE x.tenant_id=${B.T}`;o.b_route=dr;ok(dr.p===null&&dr.d,'no setting in tenant B: one independent reviewer, on the default route');ok(o.b_code==='PO-000001','the order of tenant B with its own approval and its own numbers');
   const seen=T=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${T},true)`;await tx`SET LOCAL ROLE c10_definer`;return (await tx`SELECT count(*)::int n, count(*) FILTER (WHERE tenant_id<>${T})::int f FROM pur.purchase_order`)[0];});
   o.rows={a:await seen(A.T),b:await seen(B.T)};ok(o.rows.a.n>5&&o.rows.a.f===0&&o.rows.b.n===1&&o.rows.b.f===0,'each tenant\'s context sees its own orders only');
   const [ord]=await admin`SELECT * FROM pur.purchase_order WHERE id=${r.result_id}`,[ln]=await admin`SELECT * FROM pur.purchase_line WHERE po_id=${r.result_id}`;

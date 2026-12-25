@@ -1,6 +1,6 @@
 import {R, C, H} from './ops-spec.ts';
 
-// The lines of an issue and of a count, checked before any database call; quantities stay decimal strings with the writer's own digits (146, 147).
+// The lines of an issue and of a count, checked before any database call; quantities stay decimal strings with the writer's own digits (152, 153).
 // What a line may name but the writers hold (lots, serials, another source or place) is not offered here. A counted quantity may be zero.
 const QTY=/^(0|[1-9]\d{0,25})(\.\d{1,12})?$/;
 const rows=(value:unknown,keys:string)=>Array.isArray(value)&&value.length>=1&&value.length<=1000&&
@@ -29,7 +29,7 @@ export const STOCK_OPS = {
   // E4 (123): a movement of an opening or a goods receipt goes back whole, once, after the review of exactly this request.
   request_stock_reversal:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',valid_until:'instant'}),requiresReads:['stock_movements']},
   b04_reverse_stock_movement:{...C('ReverseStockMovement',{movement_id:'uuid',reason:'text',evidence_id:'uuid',review_id:'uuid'}),requiresReads:['stock_movements']},
-  // E5, E6 (145 to 147): the paper of an issue, a waste or a count is opened, then registered with the same two facts, at the site it belongs to.
+  // E5, E6 (151 to 153): the paper of an issue, a waste or a count is opened, then registered with the same two facts, at the site it belongs to.
   stock_places:R({location_id:'uuid?',after_account_id:'uuid?'}),
   open_stock_sheet:{...C('OpenEvidenceIntent',{sheet_kind:SHEET,sheet_no:'key',expires_at:'instant'}),requiresReads:['stock_places']},
   register_stock_sheet:{...C('RegisterStockSheetEvidence',{intent_id:'uuid',sheet_kind:SHEET,sheet_no:'key',captured_at:'instant'}),requiresReads:['stock_places']},

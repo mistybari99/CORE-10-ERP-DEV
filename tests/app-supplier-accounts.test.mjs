@@ -86,7 +86,7 @@ async function exercise(socketDir,database) {
     const mills=await party('Synthetic Mills'), traders=await party('Synthetic Traders');
     for(const [action,handler] of [['SetBusinessItemProfile','set_business_item_profile'],['PostJournal','post_journal']]){
       const [{m}]=await admin`SELECT handler_migration AS m FROM iam.grantable_action WHERE action_key=${action}`;
-      await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'138')`;
+      await admin`SELECT iam._promote_grantable_action(${action},${handler},${m},'142')`;
     }
     await grantAt('owner','SetBusinessItemProfile',businessScope);
     await H.as('owner',tx=>tx`SELECT * FROM api.set_business_item_profile(${S('owner')},${A.T}::uuid,${tx.json({business_id:business,item_id:flour,expected_revision:0,
@@ -279,6 +279,28 @@ async function exercise(socketDir,database) {
     assert.equal((await everyBill(entire,entityScope)).length,had);
     assert.deepEqual((await everyBill(entire,scope2)).map(r=>r.entity_label),['Synthetic Second Ltd']);
     assert.deepEqual((await everyBill({business_id:business2},A.R)).map(r=>r.site_label),['Synthetic THREE']);
+    // who enters bills or payments does so at the legal entity: at that scope he reads the businesses and sites of that entity, and of no other
+    const at=(who,input,scope,op=bills)=>call(who,op,input,{scope_id:scope});
+    for(const scope of [entityScope,scope2])assert.equal((await at('staff',entire,scope)).status,403,'before the grant');
+    await grantAt('staff','AllocateOpenItem',entityScope);await grantAt('clerk','PostJournal',entityScope);await grantAt('clerk','RecordManualBankTender',scope2);
+    for(const op of [bills,payables,payments])for(const input of [entire,atOne,{business_id:business2},{business_id:business2,site_id:three}]){
+      const mine=await at('staff',input,entityScope,op),his=await at('maker',input,entityScope,op);
+      assert.equal(mine.status,200,op+JSON.stringify(input));
+      assert.deepEqual([mine.body.rows,mine.body.complete],[his.body.rows,his.body.complete]);
+    }
+    assert.ok((await at('staff',entire,entityScope)).body.rows.every(r=>r.entity_label==='Synthetic Trading Ltd'));
+    for(const [who,input,scope] of [['clerk',entire,entityScope],['clerk',entire,scope2],['clerk',{business_id:business2},scope2],['staff',entire,scope2],['staff',{business_id:foreign},entityScope],
+      ['staff',{business_id:business,site_id:three},entityScope],['staff',{business_id:randomUUID()},entityScope],['staff',entire,A.R]])
+      assert.equal((await at(who,input,scope)).status,403,who+JSON.stringify(input));
+    // the second entity gets a business of its own: its people read that one, and still not the first entity's
+    const business3=randomUUID();
+    await admin`INSERT INTO org.business (id,tenant_id,version,created_at,updated_at,name,profile_version_id,state,setup_key)
+      VALUES (${business3},${A.T},1,now(),now(),'Synthetic second shop',${profile},'ACTIVE','setup-supplier-3')`;
+    await admin`INSERT INTO org.business_entity (id,tenant_id,version,created_at,updated_at,business_id,entity_id,valid_from,valid_to)
+      SELECT ${randomUUID()},tenant_id,1,now(),now(),${business3},${entity2},'2025-01-01T00:00:00Z',NULL FROM org.business WHERE id=${business}`;
+    const own=await at('clerk',{business_id:business3},scope2);
+    assert.deepEqual([own.status,own.body.rows],[200,[]]);
+    assert.equal((await at('clerk',entire,scope2)).status,403);
 
     // ---- without the live synthetic marker
     await admin.unsafe('ALTER ROLE c10_synthetic_provisioner LOGIN');

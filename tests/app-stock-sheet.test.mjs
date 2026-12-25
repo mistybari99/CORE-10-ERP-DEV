@@ -1,4 +1,4 @@
-// E5 and E6 (#173, #174; Center K-152, proposed): goods used at a site, waste, a count and its differences on the screens S10, S11, B24 and B27
+// E5 and E6 (#173, #174; Center K-152, ruled 2026-12-25): goods used at a site, waste, a count and its differences on the screens S10, S11, B24 and B27
 // (Center D-05). Throwaway synthetic database only; the restricted application login. Everything a person does goes through the production
 // route. Checked here:
 //   * the sheet: opened, registered and used once, by a command of its own kind; each step sent again replays;
@@ -8,6 +8,7 @@
 //   * a count is blind: who counts sees which lines differ, never by how much; the root sees the books, the difference and its worth;
 //   * a difference is booked once, after two reviews, never by the person who counted, and not when goods moved since;
 //   * the movements name an issue, a waste and a count difference; an issue is taken back with its own sheet; the ledger balances;
+//   * what was asked for and not finished is on the page again, with its whole document, and is gone once its sheet or line is used;
 //   * every read: the Owner, the exact grant, and nobody else; another tenant; HELD without the live synthetic marker; refusals write nothing.
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -131,7 +132,7 @@ async function exercise(socketDir,database) {
     const method=randomUUID();
     await admin.begin(async tx=>{await tx`SET LOCAL session_replication_role=replica`;
       await tx`INSERT INTO pol.registered_definition (id,tenant_id,family_key,version_key,scope_id,schema_version,definition_artifact_id,definition_hash,approval_id,effective_from,effective_to)
-        VALUES (${method},${A.T},'method_version_ref','moving-average/1',${A.R},'v1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
+        VALUES (${method},${A.T},'method_version_ref','ApproveOpening/1',${A.R},'c10.stock-valuation-method.r1',${randomUUID()},${'d'.repeat(64)},${randomUUID()},'2025-01-01T00:00:00Z',NULL)`;});
     await A.grant('owner','SetAccountRole');await grantAt('owner','SetAccountRole',leaf);
     for(const [role_key,code] of [['INVENTORY','1300'],['COST_OF_GOODS','5100'],['STOCK_WASTE','5200'],['STOCK_COUNT_DIFFERENCE','5300']])
       await done('owner','set_account_role',{entity_id:entity,role_key,account_id:account[code],expected_revision:0,effective_from:now(-2000)},leaf);
@@ -227,12 +228,24 @@ async function exercise(socketDir,database) {
     // the first ceiling is lower than the goods are worth (1.5 x 90): the reviewers agreed to less, so nothing is posted
     const low=await done('head','request_waste_approval',limited(waste,'100'));
     assert.deepEqual([low.amount,low.currency,low.action_key,low.state],['100','XTS','RecordDisposition','SUBMITTED']);
+    // what was asked for is on the page again after it was closed, with the whole document; nobody at a site sees a ceiling
+    const named=(subject,id)=>subject.names.find(n=>n.id===id)??{};
+    const asks=async(who='head')=>(await read(who,'stock_places',{})).requests;
+    assert.deepEqual((await asks()).map(x=>[x.request_id,x.state,x.mine,x.can_finish,x.approved_limit,x.currency,x.sheet_no,x.site_label,x.location_code,x.item_label,x.unit,x.waste]),
+      [[low.approval_request_id,'SUBMITTED',true,false,'100','XTS','WS-1','Synthetic ONE','STORE-ONE','Synthetic sugar','kg',waste]]);
+    assert.deepEqual((await read('head','stock_places',{},one.scope)).requests,[],'not even to the person who asked, at a site');
+    assert.deepEqual([(await read('keeper','stock_places',{},one.scope)).requests,(await read('maker','stock_places',{},one.scope)).requests],[[],[]]);
+    const thrown=await read('rev1','review_subject',{request_id:low.approval_request_id});
+    assert.deepEqual([thrown.action_key,thrown.document.qty,thrown.document.reason,thrown.document.disposition_kind,named(thrown,sugar).label,named(thrown,one.place).label.includes('STORE-ONE')],['RecordDisposition','1.5',waste.reason,'DAMAGED','Synthetic sugar',true]);
     await approve(low.approval_request_id);
     await quiet(async()=>refused(send('head','b04_record_disposition',waste),409,'DISPOSITION_ABOVE_APPROVAL_HELD'));
     await approve((await done('head','request_waste_approval',limited(waste,'140.5'))).approval_request_id);
+    const [ready]=await asks();assert.deepEqual([ready.approved_limit,ready.can_finish,(await asks()).length],['140.5',true,2]);assert.deepEqual(ready.waste,waste);
     await quiet(async()=>{for(const other of [{qty:'1.4'},{reason:'Synthetic: another reason'},{disposition_kind:'SPOILED'},{item_id:flour}])
       await refused(send('head','b04_record_disposition',{...waste,...other}),409,'DISPOSITION_APPROVAL_HELD');});
-    const wk=key('waste');await done('head','b04_record_disposition',waste,A.R,wk);
+    // another request for the same sheet, still waiting: it leads nowhere once the sheet is used
+    await done('head','request_waste_approval',limited({...waste,reason:'Synthetic: the same bag, other words'},'140.5'));assert.equal((await asks()).length,3);
+    const wk=key('waste');await done('head','b04_record_disposition',ready.waste,A.R,wk);assert.deepEqual(await asks(),[],'a used sheet leaves nothing to finish');
     assert.equal((await send('head','b04_record_disposition',waste,A.R,wk)).body.status,'REPLAYED');
     await quiet(async()=>refused(send('head','request_waste_approval',limited(waste,'200')),409,'stock_sheet_already_used'));
     assert.deepEqual(await stock(),{flour:'75',salt:'4',sugar:'6'});
@@ -285,12 +298,21 @@ async function exercise(socketDir,database) {
     assert.equal((await reviewBy('rev1',enough.approval_request_id)).status,200);
     await quiet(async()=>refused(send('head','b04_approve_count_adjustment',both),409,'COUNT_ABOVE_APPROVAL_HELD'));     // one of two is not an approval
     assert.equal((await reviewBy('rev2',enough.approval_request_id)).status,200);
+    // the reviewer reads what differs and by how much; the page brings the request back, beside the list and beside its own count only
+    const differs=await read('rev1','review_subject',{request_id:enough.approval_request_id});
+    assert.deepEqual([dSalt,count1].map(x=>[named(differs,x).kind,named(differs,x).label]),[['COUNT_DIFFERENCE','Synthetic salt'],['COUNT','Synthetic ONE / STORE-ONE']]);
+    assert.deepEqual([named(differs,dFlour),named(differs,dSalt).difference,named(differs,count1).sheet_no],[{id:dFlour,kind:'COUNT_DIFFERENCE',label:'Synthetic flour',difference:'-25',unit:'kg',counted:'50'},'0.25','CT-1']);
+    const pending=async(input={},who='head',scope=A.R)=>(await read(who,'stock_counts',input,scope)).requests,asked=await pending();
+    assert.deepEqual(asked.map(x=>[x.request_id,x.can_finish,x.mine,x.approved_limit,x.sheet_no,x.site_label,x.adjustment]),[[enough.approval_request_id,true,true,'1255','CT-1','Synthetic ONE',both],[little.approval_request_id,true,true,'1254','CT-1','Synthetic ONE',both]]);
+    assert.deepEqual([(await pending({count_id:count1})).length,await pending({count_id:count2}),await pending({},'counter',one.scope)],[2,[],undefined]);
     await quiet(async()=>{
       await refused(send('counter','b04_approve_count_adjustment',both),422,'count_adjustment_by_the_counter');
       await refused(send('head','b04_approve_count_adjustment',{...both,discrepancy_ids:[dFlour]}),409,'COUNT_APPROVAL_HELD');
       await refused(send('head','b04_approve_count_adjustment',{...both,reason:'Another reason'}),409,'COUNT_APPROVAL_HELD');
     });
-    const ak=key('adjust');await done('head','b04_approve_count_adjustment',both,A.R,ak);
+    // a newer approval of one of the two lines: the adjustment of both still finds its own approval, and afterwards the newer one leads nowhere
+    await approve((await done('head','request_count_approval',limited({...both,discrepancy_ids:[dFlour]},'1250'))).approval_request_id);assert.equal((await pending()).length,3);
+    const ak=key('adjust');await done('head','b04_approve_count_adjustment',asked[0].adjustment,A.R,ak);assert.deepEqual(await pending(),[]);
     assert.equal((await send('head','b04_approve_count_adjustment',both,A.R,ak)).body.status,'REPLAYED');
     await quiet(async()=>{await refused(send('head','b04_approve_count_adjustment',both),409,'count_discrepancy_already_adjusted');
       await refused(send('head','request_count_approval',limited(both,'1255')),409,'count_discrepancy_already_adjusted');});
