@@ -4,9 +4,13 @@
 -- 124 (the evidence pair as the pattern), 128 (the payment engine).
 --
 -- What 131 opens, and only that:
---   * RegisterBankAccount (api.register_bank_account; the Master names no command that makes a bank account; its Center number is assigned by control).
+--   * RegisterBankAccount, C-314 (K-161 (5); the Master names no command that makes a bank account; api.register_bank_account).
 --     One row of pay.bank_account: legal entity, alias, currency, masked reference, ledger account. K-1 NONMONETARY SUPPORTED at birth, K-5 MANDATORY, authority
---     at the ENTITY scope. No second person: it posts nothing and says nothing of where money goes; a change of an account does not exist.
+--     at the ENTITY scope.
+--   * SECOND PERSON, an option that is ON (K-161 (5)): a wrong ledger account cannot be changed in r1. It goes through the 052 typed route as C-312 (122) does:
+--     RequestAction carries the request without review_id at the tenant's scope, other people review it, and the person who asked calls with review_id = the
+--     final APPROVE; what is done is exactly what was reviewed, once. Asked last, so that a wrong request is not sent to a reviewer. The option is read in one
+--     place, api._bank_account_needs_review; nothing can turn it OFF yet: that needs the shared store of such options, which is for control.
 --   * pay.bank_account loses its CHECK (false) and takes the ledger account: one bank account, one ledger account, and that one is new to the
 --     books and gets no other use here: no journal line yet, no other bank account, no account role (in either order). That other writers of journals leave it
 --     alone (an opening may name any asset account) is not checked in r1. A payment must credit the ledger account of its own bank account (foreign key).
@@ -81,22 +85,26 @@ CREATE POLICY c10_definer_select ON pay.bank_account FOR SELECT TO c10_definer U
 CREATE POLICY c10_definer_insert ON pay.bank_account FOR INSERT TO c10_definer WITH CHECK (tenant_id = aud.rls_tenant() AND sas.live_synthetic_marker() IS NOT NULL);
 
 -- ---------------------------------------------------------------- 2. RegisterBankAccount
--- Request: entity_id, account_alias, currency, masked_reference, ledger_account_id. Result: result_id (the bank account), command_receipt_id, audit_seq, replayed.
+-- the option of K-161 (5): ON for every legal entity until a store of options exists
+CREATE FUNCTION api._bank_account_needs_review(p_tenant uuid, p_entity uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$ SELECT true $$;
+
+-- Request: entity_id, account_alias, currency, masked_reference, ledger_account_id; optional review_id. Result: result_id (the bank account), command_receipt_id, audit_seq, replayed.
 CREATE FUNCTION api.register_bank_account(p_subject text, p_tenant uuid, p_request jsonb, p_idempotency_key text)
 RETURNS TABLE (result_id uuid, command_receipt_id uuid, audit_seq bigint, replayed boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog, pg_temp AS $$
 #variable_conflict use_column
 DECLARE ctx0 text := current_setting('c10.aud_tenant', true); uu text := '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
         q jsonb := p_request; ok boolean; h char(64); sc uuid; ent uuid; led uuid; w record; prior ops.command_receipt; acc record; at timestamptz; s bigint; res jsonb;
-        bid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid();
+        bid uuid := gen_random_uuid(); occ uuid := gen_random_uuid(); rcp uuid := gen_random_uuid(); rv uuid; d pol.review_decision; r pol.action_request;
 BEGIN
     PERFORM set_config('c10.aud_tenant', '', true);
     PERFORM pol.require_read_committed();
     PERFORM api._require_bound_subject(p_subject);
     ok := p_tenant IS NOT NULL AND jsonb_typeof(q) = 'object' AND p_idempotency_key IS NOT NULL AND p_idempotency_key COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$';
     IF ok THEN
-        ok := NOT EXISTS (SELECT FROM jsonb_each(q) e WHERE e.key NOT IN ('entity_id','account_alias','currency','masked_reference','ledger_account_id') OR jsonb_typeof(e.value) <> 'string')
-              AND (SELECT count(*) FROM jsonb_object_keys(q)) = 5
+        ok := NOT EXISTS (SELECT FROM jsonb_each(q) e WHERE e.key NOT IN ('entity_id','account_alias','currency','masked_reference','ledger_account_id','review_id') OR jsonb_typeof(e.value) <> 'string')
+              AND (SELECT count(*) FROM jsonb_object_keys(q - 'review_id')) = 5 AND (NOT q ? 'review_id' OR (q->>'review_id') COLLATE "C" ~ uu)
               AND (q->>'entity_id') COLLATE "C" ~ uu AND (q->>'ledger_account_id') COLLATE "C" ~ uu
               AND (q->>'account_alias') COLLATE "C" ~ '^[A-Za-z0-9_.:/-]{1,160}$' AND (q->>'currency') COLLATE "C" ~ '^[A-Z]{3}$'
               AND (q->>'masked_reference') COLLATE "C" ~ '^[A-Za-z0-9* .-]{1,64}$';
@@ -108,8 +116,9 @@ BEGIN
         RAISE EXCEPTION 'HELD: SYNTHETIC_CONTEXT_REQUIRED: RegisterBankAccount acts only inside a live synthetic isolation context (H-20.3); re-entry Operational Activation'
             USING ERRCODE='55000'; END IF;
     IF NOT EXISTS (SELECT FROM sas.tenant t WHERE t.id = p_tenant AND t.state = 'ACTIVE') THEN RAISE EXCEPTION 'HELD: tenant not ACTIVE' USING ERRCODE='55000'; END IF;
-    ent := (q->>'entity_id')::uuid; led := (q->>'ledger_account_id')::uuid;
-    h := api._payload_hash(jsonb_build_object('action','RegisterBankAccount','tenant_id',p_tenant,'request',q || jsonb_build_object('entity_id',ent,'ledger_account_id',led)));
+    ent := (q->>'entity_id')::uuid; led := (q->>'ledger_account_id')::uuid; rv := (q->>'review_id')::uuid;
+    h := api._payload_hash(jsonb_build_object('action','RegisterBankAccount','tenant_id',p_tenant,'request',q || jsonb_build_object('entity_id',ent,'ledger_account_id',led)
+            || CASE WHEN rv IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('review_id',rv) END));
     -- the entity's current scope; an unknown or foreign entity is refused as authority (no existence oracle)
     PERFORM api._aud_context(p_tenant);
     sc := api._entity_scope(p_tenant, ent);
@@ -117,15 +126,25 @@ BEGIN
     SELECT * INTO w FROM api._mint_scoped(p_subject, p_tenant, sc, 'RegisterBankAccount');
     PERFORM api._aud_context(p_tenant);
     PERFORM sas.resource_admission('RegisterBankAccount');
+    IF rv IS NOT NULL THEN
+        SELECT * INTO d FROM pol.review_decision x WHERE x.tenant_id = p_tenant AND x.id = rv;
+        SELECT * INTO r FROM pol.action_request x WHERE x.tenant_id = p_tenant AND x.id = d.request_id AND x.action_key = 'RegisterBankAccount'
+           AND x.scope_id IN (SELECT c.scope_id FROM iam.scope_chain(p_tenant, sc) c);
+        IF d.id IS NULL OR r.id IS NULL THEN RAISE EXCEPTION 'bank_account_review_unknown' USING ERRCODE='23503'; END IF;
+    END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('pay.bank_account.key:'||p_tenant::text||':'||p_idempotency_key, 0));
     SELECT * INTO prior FROM ops.command_receipt c WHERE (c.tenant_id,c.action_key,c.idempotency_key)=(p_tenant,'RegisterBankAccount',p_idempotency_key);
     IF FOUND THEN
         IF prior.actor_id<>w.actor_id THEN RAISE EXCEPTION 'idempotency_key_reused_by_another_actor' USING ERRCODE='23505'; END IF;
-        IF prior.payload_hash<>h OR prior.scope_id<>sc THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
+        IF coalesce(prior.result_projection->>'request_hash', prior.payload_hash::text)<>h::text THEN RAISE EXCEPTION 'idempotency_key_reused_with_different_payload' USING ERRCODE='23505'; END IF;
         RETURN QUERY SELECT (prior.result_projection->>'bank_account_id')::uuid, prior.id,
             (SELECT a.seq FROM aud.audit_record a WHERE a.tenant_id=p_tenant AND a.subject_table='pay.bank_account'
                AND a.subject_id=(prior.result_projection->>'bank_account_id')::uuid AND a.action_key='RegisterBankAccount'), true;
         PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true); RETURN;
+    END IF;
+    IF rv IS NOT NULL THEN
+        IF d.decision <> 'APPROVE' THEN RAISE EXCEPTION 'review_not_an_approval' USING ERRCODE='23514'; END IF;
+        IF r.state = 'ADOPTED' THEN RAISE EXCEPTION 'request_already_adopted' USING ERRCODE='23505'; END IF;
     END IF;
     -- the lock of the entity's account roles (122): an account becomes a bank's or a role's, never both
     PERFORM pg_advisory_xact_lock(hashtextextended('fin.account_role:'||p_tenant::text||':'||ent::text, 0));
@@ -141,15 +160,25 @@ BEGIN
     IF EXISTS (SELECT FROM pay.bank_account b WHERE b.tenant_id=p_tenant AND b.ledger_account_id=led) THEN
         RAISE EXCEPTION 'bank_account_ledger_account_taken' USING ERRCODE='23505'; END IF;
     res := jsonb_build_object('bank_account_id', bid, 'entity_id', ent, 'account_alias', q->>'account_alias', 'currency', q->>'currency', 'masked_reference', q->>'masked_reference',
-             'ledger_account_id', led, 'state', 'ACTIVE');
-    INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
-      VALUES (occ,p_tenant,1,at,at,'pay.bank_account',bid::text,h,w.actor_id,at,at,'RECORDED');
+             'ledger_account_id', led, 'account_state', 'ACTIVE');
+    -- the row first: its own guard judges the ledger account, and only a request that could be done is sent to a reviewer
     INSERT INTO pay.bank_account (id,tenant_id,entity_id,account_alias,currency,masked_reference,state,ledger_account_id)
       VALUES (bid,p_tenant,ent,q->>'account_alias',q->>'currency',q->>'masked_reference','ACTIVE',led);
-    INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
-        contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions)
-      VALUES (rcp,p_tenant,1,at,at,occ,'RegisterBankAccount',p_idempotency_key,h,'RECORDED',w.actor_id,sc,'k154-bank-account.synthetic.r1',
-        gen_random_uuid(),api._payload_hash(res),res,'[]','{}');
+    IF rv IS NULL AND api._bank_account_needs_review(p_tenant, ent) THEN
+        RAISE EXCEPTION 'HELD: BANK_ACCOUNT_NEEDS_REVIEW: a new bank account is checked by another person; re-entry the same request reviewed by another person (review_id)'
+            USING ERRCODE='55000'; END IF;
+    IF rv IS NOT NULL THEN   -- the adoption: the requester only, exactly the approved payload, once; it writes the receipt
+        SELECT x.target_receipt_id INTO rcp FROM api._adopt_request(p_subject, p_tenant, r.id, 'RegisterBankAccount', r.version, r.payload_hash::text,
+            api._payload_hash(q - 'review_id')::text, ARRAY[bid], res || jsonb_build_object('request_hash', h), p_idempotency_key) x;
+        occ := NULL;
+    ELSE
+        INSERT INTO ops.occurrence (id,tenant_id,version,created_at,updated_at,origin_namespace,origin_id,payload_hash,actor_id,occurred_at,submitted_at,state)
+          VALUES (occ,p_tenant,1,at,at,'pay.bank_account',bid::text,h,w.actor_id,at,at,'RECORDED');
+        INSERT INTO ops.command_receipt (id,tenant_id,version,created_at,updated_at,occurrence_id,action_key,idempotency_key,payload_hash,state,actor_id,scope_id,
+            contract_version,correlation_id,result_hash,result_projection,effect_refs,aggregate_versions)
+          VALUES (rcp,p_tenant,1,at,at,occ,'RegisterBankAccount',p_idempotency_key,h,'RECORDED',w.actor_id,sc,'k154-bank-account.synthetic.r1',
+            gen_random_uuid(),api._payload_hash(res),res,'[]','{}');
+    END IF;
     s := api._append_audit(p_tenant, sc, w.actor_id, occ, 'RegisterBankAccount', 'pay.bank_account', bid, h);
     RETURN QUERY SELECT bid, rcp, s, false;
     PERFORM set_config('c10.aud_tenant', coalesce(ctx0, ''), true);
@@ -162,11 +191,12 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog, pg_temp AS $$
      WHERE r.tenant_id = p_tenant AND r.scope_kind = 'ENTITY' AND r.entity_id = p_entity AND r.valid_from <= statement_timestamp() AND (r.valid_to IS NULL OR statement_timestamp() < r.valid_to)
        AND EXISTS (SELECT FROM iam.scope_chain(p_tenant, r.id))
 $$;
-REVOKE ALL ON FUNCTION api.register_bank_account(text,uuid,jsonb,text), api._entity_scope(uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION api.register_bank_account(text,uuid,jsonb,text), api._entity_scope(uuid,uuid), api._bank_account_needs_review(uuid,uuid) FROM PUBLIC;
 ALTER FUNCTION api.register_bank_account(text,uuid,jsonb,text) OWNER TO c10_definer;
 ALTER FUNCTION api._entity_scope(uuid,uuid) OWNER TO c10_definer;
+ALTER FUNCTION api._bank_account_needs_review(uuid,uuid) OWNER TO c10_definer;
 GRANT EXECUTE ON FUNCTION api.register_bank_account(text,uuid,jsonb,text) TO c10_definer, c10_app_writer;
-GRANT EXECUTE ON FUNCTION api._entity_scope(uuid,uuid) TO c10_definer;
+GRANT EXECUTE ON FUNCTION api._entity_scope(uuid,uuid), api._bank_account_needs_review(uuid,uuid) TO c10_definer;
 
 -- ---------------------------------------------------------------- 3. the pair descriptor and the format check
 CREATE FUNCTION ops.bank_payment_advice_schema() RETURNS jsonb

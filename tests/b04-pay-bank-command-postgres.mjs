@@ -22,6 +22,7 @@ for(const e of [F.EA,F.EA2]){await F.grantAt(A,'clerk','MatchSupplierInvoice',e.
   for(const a of [PAY,USE,DOC,'OpenEvidenceIntent'])await F.grantAt(A,'payer',a,e.L);}
 for(const a of [PAY,USE]){await A.grant('payer',a);await A.grant('payer2',a);await F.grantAt(A,'payer2',a,F.EA.L);await A.grant('rev1',a);await A.grant('rev2',a);await F.grantAt(A,'rev1',a,F.EA.L);
   await A.grant('nob',a);await F.grantAt(A,'nob',a,F.EA2.L);await F.grantAt(A,'noroot',a,F.EA.L);}
+for(const p of ['setter','payer2'])await A.grant(p,BANKACT);await F.grantAt(A,'payer2',BANKACT,F.EA.L);   // the one who asks for the review needs the right at the root too (K-157 (1))
 for(const a of ['MatchSupplierInvoice',PAY,USE,BANKACT,DOC,'OpenEvidenceIntent'])await F.grantAt(B,'other',a,F.EB.L);
 const refused=async(o,ok,label,f,want)=>{const x=await nw(f);o[label]=x.out;ok(x.out.startsWith(want)&&empty(writes(x.changed)),label+': '+want+' | '+x.out);};
 
@@ -31,7 +32,7 @@ await test('PBC-01',async(o,ok)=>{
       has_function_privilege('c10_app_reader',p.oid,'EXECUTE') reader, EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) pub FROM pg_proc p WHERE p.oid=${sig}::regprocedure`)[0];
   const CFG='{"search_path=pg_catalog, pg_temp"}',T='(text,uuid,jsonb,text)';
   for(const n of ['register_bank_account','record_manual_bank_tender','allocate_open_item','open_evidence_intent','register_evidence_artifact']){const c=await fn('api.'+n+T);ok(c.def&&c.owner==='c10_definer'&&c.cfg===CFG&&c.app&&!c.reader&&!c.pub,n+': definer-owned, pinned search_path, EXECUTE for the application writer only');}
-  for(const s of ['api._entity_scope(uuid,uuid)','api._manual_bank_tender_request(jsonb)','api._manual_bank_tender_plan(uuid,jsonb)','api._advance_items(uuid,uuid)','api._advance_use_plan(uuid,jsonb)','api._post_advance_use(uuid,uuid,uuid,timestamptz,jsonb,jsonb)','pay.guard_bank_account_insert()','pay.guard_role_not_a_bank()','ops.bank_payment_advice_violation(bytea)','ops.bank_payment_advice_schema()']){
+  for(const s of ['api._entity_scope(uuid,uuid)','api._bank_account_needs_review(uuid,uuid)','api._manual_bank_tender_request(jsonb)','api._manual_bank_tender_plan(uuid,jsonb)','api._advance_items(uuid,uuid)','api._advance_use_plan(uuid,jsonb)','api._post_advance_use(uuid,uuid,uuid,timestamptz,jsonb,jsonb)','pay.guard_bank_account_insert()','pay.guard_role_not_a_bank()','ops.bank_payment_advice_violation(bytea)','ops.bank_payment_advice_schema()']){
     const c=await fn(s);ok(c.cfg.includes('pg_catalog')&&!c.app&&!c.reader&&!c.pub,s+': private');}
   o.k=await admin`SELECT g.action_key a, g.subject_kind sk, g.state s, g.first_owner_default f, (SELECT string_agg(h.from_state||'>'||h.to_state||':'||h.from_migration,',') FROM iam.grantable_action_history h WHERE h.action_key=g.action_key) hist,
       (SELECT c.work_class||':'||c.handlers::text FROM sas.action_work_class c WHERE c.action_key=g.action_key) k5 FROM iam.grantable_action g WHERE g.action_key IN (${PAY},${USE},${BANKACT},${DOC}) ORDER BY 1`;
@@ -59,15 +60,23 @@ const {ACC}=F,led=(kind='ASSET',E=F.EA,X=A)=>F.account(X.T,E.E,'10-'+uuid().slic
 let BANK,LED;
 await test('PBC-03',async(o,ok)=>{
   LED=await led();const q=F.bankReq(F.EA,LED,{account_alias:'main-bank'}),k=key('first');let v;
-  const x=await nw(async()=>{v=await F.registerBank('setter',A,{...q,entity_id:q.entity_id.toUpperCase()},k);});BANK=v?.result_id;o.changed=x.changed;
-  ok(x.out==='OK'&&same(writes(x.changed),{'pay.bank_account':1,'ops.command_receipt':1,'ops.occurrence':1,'aud.audit_record':1}),'registered: one row, receipt, occurrence and audit row | '+x.out);
-  const p=o.projection=await F.projection(v);ok(p.bank_account_id===BANK&&p.ledger_account_id===LED&&p.state==='ACTIVE'&&p.entity_id===F.EA.E,'the stored result names the account and its ledger account');
+  await refused(o,ok,'without another person',()=>F.registerBank('setter',A,q),'55000:HELD: BANK_ACCOUNT_NEEDS_REVIEW');
+  const rq=await F.bankAsk('setter',A,q);await refused(o,ok,'the vote of the person who asked',()=>F.bankVote('setter',A,rq.request_id),AUTH);const v1=await F.bankVote('rev1',A,rq.request_id);
+  await refused(o,ok,'the first of two votes',()=>F.registerBank('setter',A,{...q,review_id:v1.review_id}),'23514:request_not_approved');const v2=await F.bankVote('rev2',A,rq.request_id),qr={...q,review_id:v2.review_id};
+  await refused(o,ok,'the review of another account',()=>F.registerBank('setter',A,{...qr,masked_reference:'**** 0002'}),'23514:adopt_effect_digest_mismatch');await refused(o,ok,'by somebody else than the one who asked',()=>F.registerBank('payer2',A,qr),'42501:adopter_not_requester');
+  await refused(o,ok,'an unknown review',()=>F.registerBank('setter',A,{...q,review_id:uuid()}),'23503:bank_account_review_unknown');
+  const x=await nw(async()=>{v=await F.registerBank('setter',A,qr,k);});BANK=v?.result_id;o.changed=x.changed;
+  ok(x.out==='OK'&&same(writes(x.changed),{'pay.bank_account':1,'ops.command_receipt':1,'ops.occurrence':1,'aud.audit_record':2,'pol.review_intent_consumption':1}),'registered after the review: one row, receipt and occurrence, the review used up, audit rows of both | '+x.out);
+  const p=o.projection=await F.projection(v);ok(p.bank_account_id===BANK&&p.ledger_account_id===LED&&p.account_state==='ACTIVE'&&p.request_id===rq.request_id&&p.entity_id===F.EA.E,'the stored result names the account and its ledger account');
   const [r]=await admin`SELECT b.entity_id=${F.EA.E} e, b.ledger_account_id=${LED} l, b.state s, a.seq::text seq, a.actor_id=${P.setter} actor, a.scope_id=${F.EA.L} sc FROM pay.bank_account b JOIN aud.audit_record a ON a.subject_id=b.id WHERE b.id=${BANK}`;ok(r.e&&r.l&&r.s==='ACTIVE'&&r.actor&&r.sc&&r.seq===String(v.audit_seq),'the row and its audit agree');
-  const again=await nw(async()=>{v=await F.registerBank('setter',A,q,k);});ok(again.out==='OK'&&v.replayed&&v.result_id===BANK&&empty(writes(again.changed)),'the same key and request, spelled otherwise: the stored answer');
-  await refused(o,ok,'the same key for another account',()=>F.registerBank('setter',A,{...q,account_alias:'second'},k),'23505:idempotency_key_reused_with_different_payload');
+  const again=await nw(async()=>{v=await F.registerBank('setter',A,{...qr,entity_id:qr.entity_id.toUpperCase(),review_id:qr.review_id.toUpperCase()},k);});ok(again.out==='OK'&&v.replayed&&v.result_id===BANK&&empty(writes(again.changed)),'the same key and request, spelled otherwise: the stored answer');
+  await refused(o,ok,'the same key for another account',()=>F.registerBank('setter',A,{...qr,account_alias:'second'},k),'23505:idempotency_key_reused_with_different_payload');await refused(o,ok,'the same key by another person',()=>F.registerBank('payer2',A,qr,k),'23505:idempotency_key_reused_by_another_actor');
+  await refused(o,ok,'the same review a second time',()=>F.registerBank('setter',A,qr),'23505:request_already_adopted');
+  const no=await F.bankAsk('setter',A,F.bankReq(F.EA,await led()));const vr=await F.bankVote('rev1',A,no.request_id,'REJECT');await refused(o,ok,'a review that says no',()=>F.registerBank('setter',A,{...F.bankReq(F.EA,uuid()),review_id:vr.review_id}),'23514:review_not_an_approval');
 });
 await test('PBC-04',async(o,ok)=>{
   const L=await led(),q=F.bankReq(F.EA,L),R='23514:bank_account_request_invalid',r=(l,over,want,who='setter')=>refused(o,ok,l,()=>F.registerBank(who,A,{...q,...over}),want);
+  await r('a request that is right, but unreviewed',{},'55000:HELD: BANK_ACCOUNT_NEEDS_REVIEW');await r('a review that is no id',{review_id:'x'},R);await r('an empty review',{review_id:null},R);
   await r('a field missing',{currency:undefined},R);await r('an unknown field',{note:'x'},R);await r('a number as alias',{account_alias:5},R);await r('a space in the alias',{account_alias:'a b'},R);
   await r('a full account number',{masked_reference:'1234567890'},'23514:bank_account_reference_not_masked');await r('an account number as the alias',{account_alias:'1234567890'},'23514:bank_account_reference_not_masked');await r('five digits',{masked_reference:'**12 345'},'23514:bank_account_reference_not_masked');
   await r('a person without the right',{},AUTH,'payer');await r('an unknown legal entity',{entity_id:uuid()},AUTH);await r('another tenant\'s legal entity',{entity_id:F.EB.E},AUTH);
@@ -132,6 +141,10 @@ await test('PBC-08',async(o,ok)=>{
   await refused(o,ok,'the right at the entity but not at the root',()=>F.pay('noroot',A,req),AUTH);
   await refused(o,ok,'one who approved it',()=>F.pay('rev1',A,req),'C1E01:enforcement_held:APPROVAL_INVALID');
   ok((await F.pay('payer',A,req)).replayed===false,'the person who asked records it');
+  // the frame of the three commands: a key that is no key, a request that is no object
+  for(const [n,who,fn] of [['bank_account','setter','register_bank_account'],['record_manual_bank_tender','payer','record_manual_bank_tender'],['allocate_open_item','payer','allocate_open_item']])
+    for(const [k,ik,body] of [['no key',null,{}],['a key with a space','a b',{}],['a list as the request',key('l'),[]]])
+      await refused(o,ok,fn+', '+k,()=>as(who,tx=>tx.unsafe(`SELECT * FROM api.${fn}($1,$2::uuid,$3::jsonb,$4)`,[S(who),A.T,body,ik])),'23514:'+n+'_request_invalid');
 });
 await test('PBC-09',async(o,ok)=>{
   const NO='C1E01:enforcement_held:APPROVAL_INVALID',p=await F.payable(),req=await F.payment(BANK,[[p,300]]),plan=await F.payPlan(A,req);
@@ -157,7 +170,7 @@ await test('PBC-10',async(o,ok)=>{
   await r('a payment of tomorrow',{actual_at:iso(86_400_000)},'23514:supplier_payment_in_future',true);await r('before the bill',{actual_at:iso(-3_600_000)},'55000:HELD: PAYMENT_BEFORE_BILL_HELD',true);
   await r('another supplier\'s bill',{party_id:F.TRADER},'23514:supplier_payment_party_mismatch');await r('an unknown bill',{allocations:[{open_item_id:uuid(),amount:'600'}]},'23503:supplier_payment_open_item_unknown');
   await r('an unknown bill, and money left',{allocations:[{open_item_id:uuid(),amount:'1'}]},'23503:supplier_payment_open_item_unknown');await r('seven decimal places',{amount:'600.0000001'},'23514:supplier_payment_amount_not_enforceable',true);
-  const bank2=(await F.registerBank('setter',A,F.bankReq(F.EA2,await led('ASSET',F.EA2)))).result_id,q2=await F.payment(bank2,[[p,600]],{E:F.EA2});await refused(o,ok,'the bank of another legal entity',()=>F.pay('payer',A,q2),'23503:supplier_payment_open_item_unknown');
+  const bank2=(await F.newBank('setter',A,F.bankReq(F.EA2,await led('ASSET',F.EA2)))).result_id,q2=await F.payment(bank2,[[p,600]],{E:F.EA2});await refused(o,ok,'the bank of another legal entity',()=>F.pay('payer',A,q2),'23503:supplier_payment_open_item_unknown');
   await F.whileSuspended(A,()=>r('a suspended workspace',{},'55000:HELD: tenant not ACTIVE'));
   const doc2=await F.advice({...req},{E:F.EA2});await r('a document registered at another legal entity',{evidence_id:doc2},'23503:supplier_payment_evidence_unknown');
   ok((await F.payApproved(req)).amount==='600'&&(await F.pay('payer',A,req)).replayed===false,'the sound payment of the same bill is recorded');
@@ -198,7 +211,7 @@ await test('PBC-12',async(o,ok)=>{
 });
 await test('PBC-13',async(o,ok)=>{
   const {tender,p}=await paid([[await F.payable(),600]],{amount:1000}),bill=await F.payable(),branch=await F.payable({s:F.BRANCH}),other=await F.payable({sup:F.TRADER}),q=useReq(bill,tender,100),r=(l,over,want,who='payer',X=A)=>refused(o,ok,l,()=>F.use(who,X,{...q,...over}),want);
-  await r('an unknown field',{allocation_basis_id:uuid()},'23514:open_item_allocation_request_invalid');await r('an amount of zero',{amount:'0'},'23514:open_item_allocation_request_invalid');
+  await r('an unknown field',{allocation_basis_id:uuid()},'23514:open_item_allocation_request_invalid');await r('seven decimal places',{amount:'0.0000001'},'23514:allocate_open_item_amount_not_enforceable');await r('an amount of zero',{amount:'0'},'23514:open_item_allocation_request_invalid');
   await r('an unknown bill',{open_item_id:uuid()},AUTH);await r('the right at another entity',{},AUTH,'nob');await r('another tenant',{},AUTH,'other',B);
   await r('an unknown payment',{tender_id:uuid()},'23503:allocate_open_item_tender_unknown');await r('another supplier\'s bill',{open_item_id:other},'23514:allocate_open_item_party_mismatch');await r('another currency',{currency:'XTT'},'23514:allocate_open_item_currency_mismatch');
   await r('an advance as the bill',{open_item_id:p.advance.open_item_id},'55000:HELD: ALLOCATION_SIDE_HELD');await r('more than the bill owes',{amount:'601'},'23514:allocate_open_item_above_bill');await r('more than the advance holds',{amount:'401'},'23514:allocate_open_item_above_advance');
@@ -224,7 +237,7 @@ await test('PBC-14',async(o,ok)=>{
   const branch=await F.payable({s:F.BRANCH});o.shop=await put(O=>[row(O,1,branch,'100'),row(O,2,adv,'100')]);ok(o.shop==='23514:open_item_allocation_without_money','a bill of one shop from the advance of another: refused by the table too | '+o.shop);
   const v=await used(useReq(bill,tender,100)),[a]=await admin`SELECT * FROM fin.open_item_allocation WHERE id=${v.allocation_id}`;o.back=await put(O=>[row(O,1,bill,'100',{original_allocation_id:a.id})]);ok(o.back.startsWith('55000:HELD: ADVANCE_USE_REVERSAL_HELD'),'taking a use back: held | '+o.back);
   // bank accounts
-  const L=await led(),taken=await led();await F.registerBank('setter',A,F.bankReq(F.EA,taken));const ba=(over={},role='c10_definer')=>refusal(()=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;if(role)await tx.unsafe('SET LOCAL ROLE '+role);
+  const L=await led(),taken=await led();await F.newBank('setter',A,F.bankReq(F.EA,taken));const ba=(over={},role='c10_definer')=>refusal(()=>admin.begin(async tx=>{await tx`SELECT set_config('c10.aud_tenant',${A.T},true)`;if(role)await tx.unsafe('SET LOCAL ROLE '+role);
     await tx`INSERT INTO pay.bank_account ${tx({id:uuid(),tenant_id:A.T,entity_id:F.EA.E,account_alias:'direct',currency:'XTS',masked_reference:'**1',state:'ACTIVE',ledger_account_id:L,...over})}`;throw new Error('fine');}));
   for(const [k,over,want,role] of [['a sound bank account by the writer\'s role',{},'fine'],['by the table owner',{},'55000:HELD: BANK_ACCOUNT_PRODUCER_ONLY',null],['another entity\'s ledger account',{entity_id:F.EA2.E},'23514:bank_account_ledger_account_invalid'],['an account with a role',{ledger_account_id:ACC.a.INV},'23514:bank_account_ledger_account_in_use'],
     ['a taken ledger account',{ledger_account_id:taken},'23505:'],['an unmasked reference',{masked_reference:'123456'},'23514:'],['an account number in other digits',{masked_reference:'১২৩৪৫৬৭৮'},'23514:'],['an account number as the alias',{account_alias:'12345678'},'23514:']]){const r=await ba(over,role===undefined?'c10_definer':role);o[k]=r;ok(r.startsWith(want),k+': '+want+' | '+r);}
@@ -238,7 +251,7 @@ await test('PBC-15',async(o,ok)=>{
   const p=await F.payable(),a=await F.payment(BANK,[[p,400]]),b=await F.payment(BANK,[[p,400]]);await F.payApproved(a);await F.payApproved(b);o.bill=outs(await settle([F.pay('payer',A,a),F.pay('payer',A,b)]));ok(o.bill==='23514:supplier_payment_over_allocated,OK','two payments of 400 on a bill of 600: one counts | '+o.bill);
   const c=await F.payment(BANK,[[p,100]]);await F.payApproved(c);const k=key('same'),r=await settle([F.pay('payer',A,c,k),F.pay('payer',A,c,k),F.pay('payer',A,c,k)]);o.key=r.map(x=>x.e??x.v.replayed);ok(r.every(x=>x.v)&&new Set(r.map(x=>x.v.result_id)).size===1,'one key sent three times: one payment | '+o.key);
   const {tender}=await paid([[await F.payable(),600]],{amount:1000}),n1=await F.payable(),n2=await F.payable(),u1=useReq(n1,tender,300),u2=useReq(n2,tender,300);await F.useApproved(u1);await F.useApproved(u2);o.advance=outs(await settle([F.use('payer',A,u1),F.use('payer',A,u2)]));ok(o.advance==='23514:allocate_open_item_above_advance,OK','300 and 300 out of an advance of 400: one counts | '+o.advance);
-  const L=await led();o.ledger=outs(await settle([F.registerBank('setter',A,F.bankReq(F.EA,L)),F.role('setter',A,F.EA,'SUPPLIER_ADVANCE',L,{business_id:F.SWEETS.id,effective_from:iso(400)})]));ok(['23514:account_role_account_is_a_bank,OK','23514:bank_account_ledger_account_in_use,OK'].includes(o.ledger),'one account as a bank\'s and as a role\'s: one counts | '+o.ledger);
+  const L=await led(),ba0=await F.bankReviewed('setter',A,F.bankReq(F.EA,L));o.ledger=outs(await settle([F.registerBank('setter',A,ba0),F.role('setter',A,F.EA,'SUPPLIER_ADVANCE',L,{business_id:F.SWEETS.id,effective_from:iso(400)})]));ok(['23514:account_role_account_is_a_bank,OK','23514:bank_account_ledger_account_in_use,OK'].includes(o.ledger),'one account as a bank\'s and as a role\'s: one counts | '+o.ledger);
   // a use waits for its bill while a reversal commits another advance of the same payment: that one was not locked by this use and is left alone
   const y=await paid([[await F.payable(),600]],{amount:1000}),big=await F.payable({qty:20}),ur=useReq(big,y.tender,500),dg=(await admin`SELECT api._payload_hash(jsonb_build_object('action','AllocateOpenItem','contract','c202.allocate-open-item.synthetic.r1','tenant_id',${A.T}::uuid,'request',api._open_item_allocation_request(${admin.json(ur)}::jsonb),'equal_use_no',1)) h`)[0].h;
   await F.approve(A,'payer',USE,{amount:'500',currency:'XTS',digest:dg});let go,free;const gate=new Promise(z=>free=z),started=new Promise(z=>go=z);

@@ -1,6 +1,6 @@
 -- 130 (PROVISIONAL file number; the final number is set by the Integrator at the train; card W2 #178, lane L2, C10-PURCHASE): ResolveInvoiceMatch r1,
 -- what another person does with a supplier bill that was stored HELD. Ruled by K-154 (5) under H-21.28; K-144 (4), K-151. The Master names no command
--- for it, so the command number in BP_Commands is control's to give.
+-- for it; its number is C-313 (K-161 (4)).
 --
 -- What it is: a bill that does not agree with its order, or whose number resembles another bill's, is stored HELD by C-026 (127/129) and has no effect.
 -- One other person looks at it once and says:

@@ -110,6 +110,15 @@ export const purchaseWorld=async(H,A,B)=>{
   // ---------------------------------------------------------------- a bank account, the bank's document and a payment of bills (RegisterBankAccount, C-261)
   let ba=0,tx0=0;
   W.registerBank=(who,X,req,ik=key('ba'))=>as(who,tx=>tx`SELECT * FROM api.register_bank_account(${S(who)},${X.T}::uuid,${tx.json(req)},${ik})`.then(one));
+  // its second person (K-161 (5)): the request at the workspace's root, votes on the 052 route, then the same request with review_id by the person who asked
+  const typed=new Set();
+  W.bankAsk=async(who,X,req)=>{if(!typed.has(X.T)){typed.add(X.T);await as('owner',tx=>tx`SELECT api.register_action(${S('owner')},${X.T}::uuid,${X.R}::uuid,'RegisterBankAccount'::text,'NONMONETARY'::text)`);}
+    return as(who,tx=>tx`SELECT * FROM api.request_action(${S(who)},${X.T}::uuid,${X.R}::uuid,'RegisterBankAccount'::text,${tx.json(req)}::jsonb,'synthetic new bank account'::text,'{}'::uuid[],NULL::bigint,${new Date(Date.now()+DAY)}::timestamptz,${key('ba-ask')}::text)`.then(one));};
+  W.bankVote=async(who,X,id,decision='APPROVE')=>{const [i]=await admin`SELECT r.version::int v, r.payload_hash::text h, s.id stage, s.stage_key sk, s.policy_version_id route FROM pol.action_request r
+      JOIN pol.approval_stage_assignment s ON (s.tenant_id,s.request_id)=(r.tenant_id,r.id) WHERE r.id=${id}`;
+    return as(who,tx=>tx`SELECT * FROM api.review_action(${S(who)},${X.T}::uuid,${id}::uuid,${decision},'synthetic review','{}'::uuid[],${i.v}::bigint,${i.sk},${i.h},${i.route}::uuid,${i.stage}::uuid,${key('ba-rv')})`.then(one));};
+  W.bankReviewed=async(who,X,req)=>{const r=await W.bankAsk(who,X,req);await W.bankVote('rev1',X,r.request_id);return {...req,review_id:(await W.bankVote('rev2',X,r.request_id)).review_id};};
+  W.newBank=async(who,X,req,ik)=>W.registerBank(who,X,await W.bankReviewed(who,X,req),ik);
   W.bankReq=(E,ledger_account_id,over={})=>({entity_id:E.E,account_alias:'bank-'+(++ba),currency:'XTS',masked_reference:'**** 0001',ledger_account_id,...over});
   W.adviceText=(t,over={})=>JSON.stringify({schema:'c261.bank-payment-advice.synthetic.r1',label:'SYNTHETIC bank document (NOT OPERATIONAL)',bank_account_id:t.bank_account_id,external_ref:t.external_ref,amount:t.amount,currency:t.currency,actual_at:t.actual_at,...over});
   W.bankIntent=(who,X,E,text,over={})=>as(who,tx=>tx`SELECT * FROM api.open_evidence_intent(${S(who)},${X.T}::uuid,${tx.json({scope_id:E.L,intent_kind:'BANK_PAYMENT',intent_key:'bp-'+uuid().slice(0,12),target_key:'bank_payment',version_key:'c261-r1',target_digest:sha(text),expires_at:iso(3_600_000),...over})}::jsonb,${key('intent')})`.then(one)).then(r=>r.intent_id);
