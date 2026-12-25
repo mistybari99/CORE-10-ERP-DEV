@@ -93,6 +93,9 @@ await test('SR-05',async(o,ok)=>{
   o.own=await refusal(()=>vote('mina',A,id));ok(o.own!=='OK','who asks does not vote');
   for(const [k,v] of [['the seller and holder of the drawer','kash'],['who took the money','kash2']]){const u=(await bill([['cake',1]])).order_id,z=why(u);await pay(u,'10.5','kash2');await approveReturn('mina',A,z,[v,'rev1']);o[k]=await n(k,'23514:cancel_order_same_person',()=>cancel('mina',A,z),'approval');
     await approveReturn('mina',A,z);ok(await refusal(()=>cancel('mina',A,z))==='OK','approved again by others: taken back');}
+  // sold into the drawer of somebody else and not paid: the seller and the keeper of the drawer are two people here, and neither may approve
+  for(const [k,v] of [['the seller, into another\'s drawer','kash'],['the holder of the drawer, who did not sell','kash2']]){const u=(await bill([['cake',1]],{shift:SH2})).order_id,z=why(u);await approveReturn('mina',A,z,[v,'rev1']);
+    o[k]=await n(k,'23514:cancel_order_same_person',()=>cancel('mina',A,z),'approval');await approveReturn('mina',A,z);ok(await refusal(()=>cancel('mina',A,z))==='OK','approved again by others: taken back');}
   for(const v of ['rev1','rev2'])if((await vote(v,A,id)).request_state==='APPROVED')break;
   o.reason=await n('another reason',HELDA,()=>cancel('mina',A,{...q,reason:'Another one'}));o.paper=await n('with a paper nobody saw',HELDA,()=>cancel('mina',A,{...q,evidence_id:PAPER}));
   o.sale=await n('another sale',HELDA,()=>cancel('mina',A,why(t)));await F.grantAt(A,'nob','CancelOrder',X.S.scope);
