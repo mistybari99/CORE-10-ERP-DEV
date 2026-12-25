@@ -121,8 +121,15 @@ with sync_playwright() as engine:
         show(1)
         expect(paper).to_contain_text(d('547.75'))
         expect(paper.locator('.ap-review-actions')).to_have_count(0)
-        # Not readable for this person, then it is: said in words, and read again on a press.
+        # Who neither asked nor decides is told who can open it, not that something is forbidden.
         page.evaluate("world.fail=403; location.hash='#/o/approvals/O06'")
+        expect(page.locator('.ap-review').first).to_be_visible()
+        page.evaluate("hash=>{location.hash=hash}",'#/o/approvals/O06/'+T+'/f/review_subject/'+REQ(1))
+        expect(page.locator('.ap-subject-box [role=note]')).to_contain_text(w('ap.desk.paperVoters'))
+        expect(page.locator('.ap-subject-box')).not_to_contain_text(w('ap.denied'))
+        expect(paper).to_have_count(0)
+        # The read fails: said in words, and read again on a press.
+        page.evaluate("world.fail=500; location.hash='#/o/approvals/O06'")
         expect(page.locator('.ap-review').first).to_be_visible()
         page.evaluate("hash=>{location.hash=hash}",'#/o/approvals/O06/'+T+'/f/review_subject/'+REQ(1))
         expect(page.locator('.ap-subject-box [role=alert]')).to_be_visible()

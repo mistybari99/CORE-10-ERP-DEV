@@ -51,7 +51,7 @@ def exercise(info,browser,count):
                     body=response.json()
                     del body['rows'][0]['synthetic_scope']
                     return route.fulfill(response=response,json=body)
-                if op in ['catalog','status','hierarchy','reviews','my_requests'] and 'idempotency_key' not in req.post_data_json:
+                if op in ['catalog','status','hierarchy','reviews','my_requests','review_subject'] and 'idempotency_key' not in req.post_data_json:
                     return route.continue_()
                 p.writes.append(op)
                 if p.allow==op:
