@@ -2208,7 +2208,7 @@ export function deskPage(ctx) {
           onclick:()=>{ state.draft={site:draft.site,voucher:x.voucher_id}; draw(); }},el('span',{className:'ap-row-name'},cost.line(x))))))] : null,
         state.book.more_vouchers===true ? el('p',{className:'ap-note',text:t('ap.desk.newestOnly')}) : null,
         rows.length ? [el('h3',{className:'ap-h',text:t('ap.cost.recorded')}),el('ul',{className:'ap-rows'},rows.map(x=>el('li',{className:'ap-report-row'},
-          el('div',{},el('strong',{text:publicName(x.description)}),el('small',{className:'ap-card-note',text:[cost.shop(x),t('ap.cost.from.'+x.paid_from),code(x.account_code),publicName(x.party_label),stamp(x.actual_at)].filter(Boolean).join(' · ')})),
+          el('div',{},el('strong',{text:publicName(x.description)}),el('small',{className:'ap-card-note',text:[cost.shop(x),x.paid_from==='PAYABLE' ? '' : t('ap.cost.from.'+x.paid_from),code(x.account_code),publicName(x.party_label),stamp(x.actual_at)].filter(Boolean).join(' · ')})),
           // Taken back is not paid, though nothing is open on it any more. The sum is struck out, with the day and the reason.
           x.taken_back ? el('div',{className:'ap-balances ap-not-in-stock'},el('span',{className:'ap-chip',text:t('ap.desk.undone')}),el('s',{text:money(x.amount,x.currency)}),
             el('small',{className:'ap-card-note',text:[stamp(x.taken_back.at),x.taken_back.reason].filter(Boolean).join(' · ')}))

@@ -378,7 +378,7 @@ with sync_playwright() as p:
     fresh()
     first=page.locator('.ap-rows li').first
     for text in (w('ap.desk.undone'),'Synthetic wrong shop'): expect(first).to_contain_text(text)
-    expect(first).not_to_contain_text(w('ap.desk.state.CLEARED'))
+    for key in ('ap.desk.state.CLEARED','ap.cost.from.PAYABLE'): expect(first).not_to_contain_text(w(key))
     expect(first.locator('s')).to_have_text('৳১,০০০')
     look('takenback')
 
