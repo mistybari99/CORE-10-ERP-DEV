@@ -24,7 +24,7 @@ import {createApp} from '../src/server.ts';
 import {createRestrictedLifecycle,createRestrictedRootQueries} from '../src/restricted-runtime-postgres.ts';
 import {createWorkspaceConsole} from '../src/workspace-console-postgres.ts';
 import {CONSOLE_OPS,createWorkspaceConsoleRoute} from '../src/workspace-console-route.ts';
-import {DEMO_KEY,demoWorkspace,moneyPolicies,registerMethod,withPostgres} from './app-demo-lib.mjs';
+import {DEMO_KEY,VALUATION,demoWorkspace,hasValuationSchema,moneyPolicies,registerMethod,withPostgres} from './app-demo-lib.mjs';
 
 const WORDS=JSON.parse(readFileSync(new URL('../web/app-locales.json',import.meta.url),'utf8')).messages;
 // The lists of bills and payments on B19 and B41 come with C10-SCREENS' pages (#428); without them those two pages are opened, but show no figure to check.
@@ -77,11 +77,15 @@ async function exercise(host) {
     const m=Object.fromEntries((await admin`SELECT principal_id,id FROM iam.membership WHERE tenant_id=${T}`).map(r=>[Object.keys(P).find(k=>P[k]===r.principal_id),r.id])),vf=new Date();
     // The approval policies' own rights, and RecordEvidence, are not in the grant registry, so the console refuses them: given here as setup.
     const setup=(who,action)=>admin`INSERT INTO iam.authority_grant (id,tenant_id,version,created_at,updated_at,membership_id,action_key,scope_id,parent_grant_id,amount_cap,valid_from,valid_to,revoked_at,effect)
-      VALUES (${uuid()},${T},1,${vf},${vf},${m[who]},${action},${R},NULL,NULL,${vf},NULL,NULL,'ALLOW')`;
-    await moneyPolicies(H,{T,R,m,vf,grant:setup},['ApproveOpening','AuthorizePurchase','RecordManualBankTender','AllocateOpenItem'],'BDT');
+      VALUES (${uuid()},${T},1,${vf},${vf},${m[who]},${action},${R},NULL,NULL,${vf},NULL,NULL,'ALLOW') ON CONFLICT DO NOTHING`;
+    // With C10-ENGINE's default route (#432, K-158) a workspace without approval settings needs one independent reviewer: nothing is set up here, and the Owner
+    // grants RecordEvidence in the console. Without it: settings, two reviewers, for all four money actions.
+    const byDefault=await hasValuationSchema(admin),people={T,R,m,vf,grant:setup};let reviewers=byDefault?['rev1']:['rev1','rev2'];
+    if(byDefault)for(const [who,a] of [['rev1','ReviewAction'],['req','RegisterRuleDefinition']])await setup(who,a);
+    else await moneyPolicies(H,people,['ApproveOpening','AuthorizePurchase','RecordManualBankTender','AllocateOpenItem'],'BDT');
     for(const a of ['OpenEvidenceIntent','RegisterRuleDefinitionEvidence'])await grant('req',a);
-    await setup('req','RecordEvidence');
-    const review=async request=>{for(const who of ['rev1','rev2']){const r=(await read(who,'reviews')).rows.find(x=>x.id===request||x.request_id===request);assert.ok(r,who+' sees the request');
+    await (byDefault?grant:setup)('req','RecordEvidence');
+    const review=async request=>{for(const who of reviewers){const r=(await read(who,'reviews')).rows.find(x=>x.id===request||x.request_id===request);assert.ok(r,who+' sees the request');
       await done(who,'review_approve',{request_id:request,expected_request_version:Number(r.request_version),review_stage_key:r.stage_key,request_payload_hash:r.request_payload_hash,
         route_version_id:r.route_version_id,stage_assignment_id:r.stage_assignment_id,reason:'কাল্পনিক: মিলিয়ে দেখা হয়েছে'});}};
 
@@ -108,17 +112,22 @@ async function exercise(host) {
     assert.match(JSON.stringify(blocked.body),/OPENING_METHOD_NOT_REGISTERED/);
     await quiet(async()=>assert.notEqual((await send('approver','request_opening_approval',{batch_id:early.batch_id,valid_until:until()})).status,200));
     result.opening_without_method='HELD';
-    // the method, by the native route: 'req' asks, 'rev1' and 'rev2' review, 'req' registers what they approved
+    // the method, by the native route: 'req' asks, others review, 'req' registers what they approved
     const method=await registerMethod(H,{T,R,who:'req',registrar:'registrar',checker:'checker',done,send,review});
     assert.deepEqual(await admin`SELECT family_key,(approval_id IS NOT NULL) approved FROM pol.registered_definition WHERE id=${method.definition_id}`.then(r=>r.map(x=>({...x}))),[{family_key:'method_version_ref',approved:true}]);
-    assert.deepEqual([new Set(method.reviewers).size,method.reviewers.includes(method.requester)],[2,false]);
+    assert.deepEqual([new Set(method.reviewers).size,method.reviewers.includes(method.requester)],[reviewers.length,false]);
+    if(method.native){                                                     // the choice, not only the route (K-160 (2))
+      assert.deepEqual(method.refused_method,[409,'VALUATION_METHOD_HELD'],'only the moving average can be chosen');
+      const [chosen]=await admin`SELECT d.schema_version,convert_from(a.object_bytes,'UTF8')::jsonb->>'method' AS method,pol.stock_valuation_method(${T}::uuid,now()) in_force FROM pol.registered_definition d
+        JOIN ops.evidence_artifact a ON a.id=d.definition_artifact_id WHERE d.id=${method.definition_id}`;
+      assert.deepEqual({...chosen},{schema_version:VALUATION.schema,method:VALUATION.method,in_force:[method.definition_id]});}
     for(const op of ['request_method_definition','register_method_definition'])assert.equal(CONSOLE_OPS[op],undefined,op+' is in the console now: walk it here instead of the database function');
     result.method='DONE';
     const batch_id=(await done('opener','stage_opening_r1',sheet(),leaf)).batch_id,plan=()=>read('approver','opening_plan',{batch_id});
     const ready=await plan();
     assert.deepEqual([ready.state,ready.total,ready.currency,ready.rows.length],['READY','12260','BDT',3]);
     const asked=await done('approver','request_opening_approval',{batch_id,valid_until:until()});
-    await quiet(async()=>assert.notEqual((await send('approver','approve_opening',{batch_id,review_receipt_id:uuid()})).status,200,'not without the two reviewers'));
+    await quiet(async()=>assert.notEqual((await send('approver','approve_opening',{batch_id,review_receipt_id:uuid()})).status,200,'not without a review'));
     await review(asked.approval_request_id);
     const approve={batch_id,review_receipt_id:(await plan()).approval.review_id},ak=key('open');
     await quiet(async()=>assert.notEqual((await send('opener','approve_opening',approve)).status,200,'who staged it does not post it'));
@@ -177,6 +186,9 @@ async function exercise(host) {
     await look('06-bill','b/{business}/buying/B19',LISTS(['DEMO-INV-১','৩,৩০০']));
 
     // ======================================================================== 5. the bank account (K-161 (5): others review it), then the payment
+    if(byDefault){
+      // The default does not reach a new bank account (K-165): it needs one adopted setting. From here the payments have settings for two reviewers.
+      await moneyPolicies(H,people,['RecordManualBankTender','AllocateOpenItem'],'BDT');reviewers=['rev1','rev2'];}
     await H.as('sign',tx=>tx`SELECT api.register_action(${S('sign')},${T}::uuid,${R}::uuid,'RegisterBankAccount','NONMONETARY')`);       // K-158 (2)
     const banks=()=>read('setter','bank_accounts',{entity_id:entity},leaf),offered=(await banks()).accounts;
     assert.ok(offered.some(a=>a.account_code==='1200'),'the seed\'s bank account is free');
